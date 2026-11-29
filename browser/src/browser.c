@@ -1863,9 +1863,15 @@ static void selftest_shot(void)
 	g_object_unref(p);
 }
 
+static gboolean selftest_shot_soon(gpointer d)
+{
+	(void)d;
+	selftest_shot();
+	return G_SOURCE_REMOVE;
+}
+
 static void selftest_finish(void)
 {
-	selftest_shot();
 	printf("%d failed\n", st.failed);
 	fflush(stdout);
 	app.exit_status = st.failed ? 1 : 0;
@@ -2035,6 +2041,8 @@ static void selftest_next(void)
 
 static void selftest_event(const char *what)
 {
+	static gboolean shot;      /* the window drawn once, when its first page is in (the test closes it later) */
+	if (!shot && !strcmp(what, "loaded")) { shot = TRUE; g_timeout_add(400, selftest_shot_soon, NULL); }
 	if (!st.pending_check || strcmp(st.pending_check, what) != 0) return;
 	st.pending_check = NULL;
 	g_idle_add_once((GSourceOnceFunc)selftest_next, NULL);
