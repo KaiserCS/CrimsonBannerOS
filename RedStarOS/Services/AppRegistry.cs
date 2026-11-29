@@ -40,7 +40,7 @@ public static class AppRegistry
         new("online",      "Crimson Online",     "RSOnline",    null, true, () => BrowserLauncher.Launch()),
         new("messenger",   "Messenger",          "RSOnline",    () => new MessengerWindow(), true),
         new("video",       "Video",              "RSMedia",     null, false, () => VideoLauncher.Launch()),
-        new("cdplayer",    "CD Player",          "RSMedia",     null, false, () => CdPlayerLauncher.Launch()),
+        new("cdplayer",    "Music",              "RSMedia",     null, false, () => CdPlayerLauncher.Launch()),
         new("terminal",    "Terminal",           "RSUtilities", null, true, () => TerminalLauncher.Launch()),
         new("files",       "File Manager",       "RSUtilities", () => new FileManagerWindow()),
         new("calculator",  "Calculator",         "RSUtilities", () => new CalculatorWindow()),

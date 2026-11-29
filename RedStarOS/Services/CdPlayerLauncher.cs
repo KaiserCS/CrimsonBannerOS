@@ -6,7 +6,7 @@ using RedStarOS.Views;
 
 namespace RedStarOS.Services;
 
-/// <summary>CD Player: one window; music opened from elsewhere goes into it.</summary>
+/// <summary>Music (internally cdplayer): one window; music opened from elsewhere goes into it.</summary>
 public static class CdPlayerLauncher
 {
     public static void Launch(params string[] files)

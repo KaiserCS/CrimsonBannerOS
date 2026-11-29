@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// CD Player: a music player built like a hi-fi CD deck. The disc spins in its case, a deck display shows the track
+// Music (internally cdplayer; it was called CD Player): a music player built like a hi-fi CD deck. The disc spins in its case, a deck display shows the track
 // and time, the shelf holds the albums in ~/Music, and audio CDs play from the drive. Sound through LibVLC.
 //
 // After CDPlayer by Kizarov3 (MIT licence, github.com/Kizarov3/CDPlayer): its look, layout and keys, rebuilt as a
@@ -91,7 +91,7 @@ public sealed class CdPlayerWindow : Window
     public CdPlayerWindow(LibVLC? lib)
     {
         _lib = lib;
-        Title = "CD Player";
+        Title = "Music";
         Width = 1180; Height = 720; MinWidth = 920; MinHeight = 600;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         RequestedThemeVariant = ThemeVariant.Dark;
@@ -118,7 +118,7 @@ public sealed class CdPlayerWindow : Window
         else
         {
             SetStatus("● NEEDS LIBVLC");
-            _artist.Text = "CD Player plays through libVLC: install vlc with your package manager.";
+            _artist.Text = "Music plays through libVLC: install vlc with your package manager.";
         }
 
         _seek.PropertyChanged += (_, e) =>
@@ -779,7 +779,7 @@ public sealed class CdPlayerWindow : Window
         UpdateTitle();
     }
 
-    private void UpdateTitle() => Title = Current is { } t && (_playing || _paused) ? $"{t.Title} — CD Player" : "CD Player";
+    private void UpdateTitle() => Title = Current is { } t && (_playing || _paused) ? $"{t.Title} — Music" : "Music";
 
     // ───────────────────────── modes ─────────────────────────
     private void ToggleShuffle()
@@ -891,7 +891,7 @@ public sealed class CdPlayerWindow : Window
                 new() { Id = "prev", Label = "Previous" },
                 new() { Id = "next", Label = "Next" },
                 new() { Separator = true },
-                new() { Id = "show", Label = "Show CD Player" },
+                new() { Id = "show", Label = "Show Music" },
                 new() { Id = "close", Label = "Close" }
             },
             Click = () => Dispatcher.UIThread.Post(Raise),

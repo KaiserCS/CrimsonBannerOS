@@ -56,7 +56,7 @@
           <SolidColorBrush x:Key="ShellHoverBrush" Color="#1AFFFFFF" />
           <SolidColorBrush x:Key="ShellBorderBrush" Color="#26FFFFFF" />
           <SolidColorBrush x:Key="ShellToastBrush" Color="#F72B2B2B" />
-          <!-- panels (the deck look, as CD Player's): graphite backdrop, panels in dark plastic -->
+          <!-- panels (the deck look, as Music's): graphite backdrop, panels in dark plastic -->
           <LinearGradientBrush x:Key="ShellBackdropBrush" StartPoint="0%,0%" EndPoint="0%,100%">
             <GradientStop Color="#1C1C1F" Offset="0" />
             <GradientStop Color="#09090A" Offset="1" />
@@ -654,9 +654,9 @@
   </Style>
 
   <!-- =====================================================================================
-       Panels: CD Player's deck look for every window, in light and dark. A backdrop (ShellBackdropBrush) with
+       Panels: Music's deck look for every window, in light and dark. A backdrop (ShellBackdropBrush) with
        panels lifted off it, small spaced capitals for labels (kicker), pill buttons, and a dark display with red
-       digits for figures (lcd). Software uses them first; Styles/Deck.axaml keeps CD Player's own, always dark.
+       digits for figures (lcd). Software uses them first; Styles/Deck.axaml keeps Music's own, always dark.
        ===================================================================================== -->
   <Style Selector="Border.panel">
     <Setter Property="Background" Value="{DynamicResource ShellPanelBrush}" />

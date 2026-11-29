@@ -11,7 +11,7 @@ public static class JumpList
 {
     private static readonly Dictionary<string, string> AppOf = new()
     {
-        ["Image Viewer"] = "imageviewer", ["Writer"] = "writer", ["CD Player"] = "cdplayer", ["Video"] = "video",
+        ["Image Viewer"] = "imageviewer", ["Writer"] = "writer", ["Music"] = "cdplayer", ["Video"] = "video",
         ["Sheets"] = "sheets", ["Slides"] = "slides", ["Crimson Online"] = "online",
     };
 

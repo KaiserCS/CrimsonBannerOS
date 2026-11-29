@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The deck look shared by CD Player and Video: colours, transport glyphs and button builders. Styles/Deck.axaml has
+// The deck look shared by Music and Video: colours, transport glyphs and button builders. Styles/Deck.axaml has
 // the styles. After CDPlayer by Kizarov3 (MIT), see NOTICE in this folder.
 using System;
 using System.Collections.Generic;

@@ -61,8 +61,8 @@ same change that adds it, or it doesn't go in.
 | GTK 4, json-glib, libsoup | Crimson Online's window, data file, filter-list downloads; the login screen (crimson-login, `greeter/`, without libsoup) | GNOME Foundation (non-profit) | LGPL-2.1 | accepted (commons) |
 | Vala | the language of crimson-login, the login screen (`greeter/`), and of the shell as it leaves .NET and Avalonia | the GNOME project (the GNOME Foundation, non-profit) | LGPL-2.1-or-later (the compiler) | **commons, chosen 27 Nov 2026** by the head of the committee over plain C (the most code), C# on Gir.Core (keeps .NET) and Qt (led by one company, the Qt Company). Only needed to build: Vala compiles to C that uses GLib, so nothing of Vala itself is installed or run. The GNU licence list counts the LGPL-2.1 as free and GPL-compatible (the Free Software Directory's page couldn't be reached on 27 Nov 2026 to check its entry). Way out: the C it writes, or plain C and GTK 4 as Crimson Online is |
 | GStreamer, FFmpeg (gst-libav) | sound and video in Crimson Online's pages | community (freedesktop.org; FFmpeg project) | LGPL-2.1 | accepted (commons); system packages, not bundled |
-| libVLC | Video, CD Player (files and audio CDs) | VideoLAN (non-profit) | LGPL-2.1 | accepted |
-| CDPlayer's design (Kizarov3, github.com/Kizarov3/CDPlayer) | the look of CD Player and Video: palette, pills, transport keys, deck display, disc and shelf (`Styles/Deck.axaml`, `Views/HiFi/`, `CdPlayerWindow`) | an independent developer | MIT (Expat) | **ours, after theirs** (22 Nov 2026): rebuilt in C# for the shell, so nothing of the Electron app is shipped or run. Its streaming services (Spotify, YouTube Music, SoundCloud) are left out, so there are no accounts and no hosted services. GNU lists the Expat licence as free and GPL-compatible, and our version is GPL-3.0-or-later with CDPlayer's notice kept (`Views/HiFi/NOTICE`). The FSF would prefer copyleft, but the rule is about what we depend on, and nothing here runs their code. Way out: none needed. |
+| libVLC | Video, Music (files and audio CDs) | VideoLAN (non-profit) | LGPL-2.1 | accepted |
+| CDPlayer's design (Kizarov3, github.com/Kizarov3/CDPlayer) | the look of Music (formerly CD Player) and Video: palette, pills, transport keys, deck display, disc and shelf (`Styles/Deck.axaml`, `Views/HiFi/`, `CdPlayerWindow`) | an independent developer | MIT (Expat) | **ours, after theirs** (22 Nov 2026): rebuilt in C# for the shell, so nothing of the Electron app is shipped or run. Its streaming services (Spotify, YouTube Music, SoundCloud) are left out, so there are no accounts and no hosted services. GNU lists the Expat licence as free and GPL-compatible, and our version is GPL-3.0-or-later with CDPlayer's notice kept (`Views/HiFi/NOTICE`). The FSF would prefer copyleft, but the rule is about what we depend on, and nothing here runs their code. Way out: none needed. |
 | systemd (logind, timedated, localed), polkit, Linux-PAM, libxcrypt | sleep, time zone, language, administrator prompts, the lock screen's password check, password hashing | community (systemd project, freedesktop.org, Linux-PAM and libxcrypt maintainers) | LGPL-2.1+, BSD/GPL | accepted (commons); the system's own services, reached through their command-line tools or our D-Bus client. Without them the matching setting says so. |
 | UDisks2, AccountsService, PackageKit, power-profiles-daemon | drives and Disks, Users, system updates, power mode | community (freedesktop.org) | GPL-2.0+/LGPL, GPL-3.0+ (AccountsService, power-profiles-daemon) | accepted (commons); spoken over the system bus with our own client (`Services/DBus.cs`); each is optional and the page says what to install. On Arch, system updates and Software's pacman installs go to pacman directly instead of PackageKit (22 Nov 2026), whose pacman backend parses pacman.conf with its own, older parser. |
 | pacman-contrib (`checkupdates`) | the list of system updates on Arch, from a copy of pacman's database (no root, the system's own lists untouched) | Arch Linux community | GPL-2.0-or-later | accepted (commons). Way out: `pacman -Qu` after a sync, which Software falls back to |
@@ -299,6 +299,17 @@ it without giving back is free-riding, so:
 - When the Party has money for it, the commons it depends on is supported first where the work is done by a
   community, a cooperative or volunteers.
 
+## 12. A worker's record is their own
+
+Labor, and anything else that records work, organises work; it does not measure workers (agreed 29 Nov 2026):
+
+- **No individual scores.** No productivity figures, rankings, output per person or time-tracking of a person, in
+  any program, report or file. Planning gets totals: hours available, skills needed, by workplace or council.
+- **Each person keeps their own record** (skills, training, hours they offered) on their own computer, and hands
+  over what they choose. A council sees what's handed to it, and only the totals go further.
+- **Not a setting.** These are how the programs are built, so they can't be switched off, by an administrator or
+  anyone else; a program that would need them off is not one the project ships.
+
 ## Applying it: checks for a change
 
 - Does it add a dependency? Then it adds a row to the table, and the change says why nothing more self-reliant works, and says who pays for it (a company's staff, a foundation, volunteers), when that is known.
@@ -309,6 +320,7 @@ it without giving back is free-riding, so:
 - Does the layer score stay at or above 75%? Is the weighted figure updated too?
 - Does it keep an exception alive? Then its review date in section 7 is set.
 - Does it serve the people the system is for (10), and work on old hardware?
+- Does it record anything about a person's work? Then it keeps to 12: totals only, and the person's record their own.
 - Does it change a dependency? Can the fix go upstream too (11)?
 - For a dependency, licence or distribution question: what do the FSF's Free Software Directory, licence list and
   FSDG say?

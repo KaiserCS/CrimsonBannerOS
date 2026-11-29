@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The compact disc in CD Player's tray: the album cover printed on a silver disc, which spins while it plays.
+// The compact disc in Music's tray: the album cover printed on a silver disc, which spins while it plays.
 // After CDPlayer by Kizarov3 (MIT), see NOTICE in this folder.
 using System;
 using System.Diagnostics;

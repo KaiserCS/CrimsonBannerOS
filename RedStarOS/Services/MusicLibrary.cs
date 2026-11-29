@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// CD Player's shelf: the music in ~/Music, one album per folder, with the cover found next to the tracks.
+// Music's shelf: the music in ~/Music, one album per folder, with the cover found next to the tracks.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,7 +23,7 @@ public static class MusicLibrary
 {
     public const string UnknownArtist = "Unknown artist";
 
-    /// <summary>What CD Player plays: the shell's audio types, and the lossless ones people keep albums in.</summary>
+    /// <summary>What Music plays: the shell's audio types, and the lossless ones people keep albums in.</summary>
     public static readonly string[] Extensions =
         FileOps.AudioExtensions.Concat(new[] { ".aif", ".aiff", ".wv", ".ape", ".wma", ".mka", ".oga" }).Distinct().ToArray();
 

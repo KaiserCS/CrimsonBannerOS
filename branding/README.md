@@ -14,7 +14,7 @@ licence, GPL-3.0-or-later.
 | `src/app-atlas.svg` | Atlas (`apps/atlas`): a folded map with a road, a river and a crimson pin |
 | `src/wallpaper-banner.svg` | **Banner**, the default wallpaper (`Assets/wallpaper.jpg`), and, blurred and dimmed, the login screen's backdrop |
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |
-| `src/wallpaper-deck.svg` | **Deck**: plain graphite with one red line of light, like CD Player's panel |
+| `src/wallpaper-deck.svg` | **Deck**: plain graphite with one red line of light, like Music's panel |
 | `src/wallpaper-daylight.svg` | **Daylight**: the banner in a pale room, for the light theme |
 
 ```bash
@@ -31,7 +31,7 @@ tools: run it again only after changing a source.
 - **Colours:** crimson `#C8102E` (the accent; brighter `#E8243A` where it's lit, deeper `#7E0A1C` in shade), the
   display's red `#F02028`, and graphite from `#1C1C1F` to `#09090A`. In the light theme, `#F6F6F8` to `#E8E8EC`.
 - **Shapes:** panels with 12 px corners lifted off a backdrop, pill buttons, small spaced capitals for labels, and
-  figures in red digits on a dark display (`RedStarOS/Styles/Shell.axaml`, "Panels"; CD Player's own in
+  figures in red digits on a dark display (`RedStarOS/Styles/Shell.axaml`, "Panels"; Music's own in
   `Styles/Deck.axaml`).
 - **App icons:** the graphite tile (`#2A2A2F` to `#0C0C0E`, a 12% white rim, corners of 54 on 240), a simple drawn
   picture in light greys (`#F2F2F5`, `#DCDCE3`, `#B4B4BC`, `#6E6E78`), and one crimson detail. They must still read at

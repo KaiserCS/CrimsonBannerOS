@@ -56,8 +56,9 @@ Now that people can install it, a bad release reaches every installed system at 
       councils' reports, the verification ledger, turnover as shadow price, Leontief's input–output model, labour
       time, ratification with a quorum, recounts, quotas down to every council~~ (25 Nov 2026; published with
       `tools/publish-app.sh apps/planner`). Next: optimising a plan (linear programming), encrypted plan files.
-- [ ] **Planner's simple view**: one page that walks anyone through a period (hand in reports, read what they
-      say, decide, send out the quotas) in plain words, with the advanced pages a switch away.
+- [x] ~~**Planner's simple view**: one page that walks anyone through a period (hand in reports, read what they
+      say, decide, send out the quotas) in plain words, with the advanced pages a switch away~~ (27 Nov 2026,
+      Planner 1.1.0).
 - [x] ~~**People's Archive** 1.0 (`apps/archive`): Project Gutenberg, Wikisource and the Marxists Internet Archive
       (and any OPDS catalogue), a shelf, and a reading room for EPUB and text~~ (25 Nov 2026; published with
       `tools/publish-app.sh apps/archive`). Gutenberg comes from its catalogue file and PGLAF's
@@ -65,6 +66,46 @@ Now that people can install it, a bad release reaches every installed system at 
 - [x] ~~**Atlas** 1.0 (`apps/atlas`): maps that work without the network: the Mapsforge project's maps of
       OpenStreetMap (from the Esslingen mirror, resumable), drawn on this computer, with search~~ (25 Nov 2026;
       publish with `tools/publish-app.sh apps/atlas`). Next: routes, and labels along roads and rivers.
+
+### Planner's sister apps (agreed 29 Nov 2026)
+
+Planner advises; these give it real ground and carry its plans into practice. All of them are written in Vala and
+GTK 4 on `crimson-gtk` (no new Avalonia code: it would only be more to move, ROADMAP 5), work without the network,
+and pass their records to one another as plain, signed files, like Planner's council reports. Messenger (Matrix) can
+carry those files between councils; nothing depends on a hosted service. In this order:
+
+- [ ] **Council**: collective decisions of every kind. Agendas and minutes, proposals and amendments, a time for
+      discussion, votes and ratification with quorum checked, responsibilities handed to someone, and the decision
+      history. It takes over decisions from Planner: Planner sends its proposed quotas to Council and reads the
+      ratified ones back, so decisions live in one place.
+- [ ] **Resources**: what there is to plan with. Raw materials and finished goods, equipment and machines,
+      warehouse stock, what's used, requests for more, surpluses and shortages, upkeep schedules. It gives Planner
+      real stocks and real capacity.
+- [ ] **Production**: plans into practice. Production orders, schedules, capacity, materials needed, delivery
+      targets, bottlenecks and progress. It turns ratified quotas into schedules and sends what was actually made
+      back to the next count.
+- [ ] **Accounts**: money, kept apart from Planner's labour time and input–output arithmetic (they measure
+      different things). Income and spending, budgets and allocations, reports, project costs, budget against
+      actual, and records that can be audited. (Named Accounts, not Ledger: Planner's Ledger is the sealed record
+      of reports.)
+- [ ] **Labor**: organising work without scoring workers. Skills and training, tasks people take on, working
+      hours, the shared work calendar, safety reports, workload and capacity. It gives Planner only totals (hours
+      available, skills needed); PRINCIPLES.md, 12, comes first and is not a setting.
+- [ ] **Atlas's layers**, not a new app: public infrastructure, transport, energy and water, farmland, housing and
+      facilities, where resources are, and proposals for building, on the maps Atlas already has.
+- [ ] Planner, People's Archive and Atlas themselves move to Vala and GTK 4 (ROADMAP 5).
+
+### Music (was CD Player; renamed 29 Nov 2026)
+
+Music already plays albums from ~/Music, single files and audio CDs (the disc's tracks through libVLC). Next:
+- [ ] A CD put in the drive is noticed: Music offers to play it (and shows it on its shelf), without starting by
+      itself.
+- [ ] The disc's own track names (CD-Text) where it has them; looking them up in MusicBrainz (the MetaBrainz
+      Foundation, non-profit; CC0 data) only when the person asks, since it means the network.
+- [ ] Copy a CD into the library: each track to FLAC (lossless) or Opus, with its names, into ~/Music.
+- [ ] Playlists of one's own; lyrics from .lrc files beside the tracks (no lyrics service); the CD changer (several
+      discs in turn); a mini mode.
+- [ ] Music in Vala and GTK 4 with the rest (ROADMAP 5); libVLC stays.
 
 ## 4. Reach more people
 
@@ -113,7 +154,6 @@ Now that people can install it, a bad release reaches every installed system at 
 - [ ] **Upgrade test in CI:** install the last release, update to the new one through `[crimson-banner]`, and sign in
       (put aside 25 Nov 2026; the install test covers installing, and updates are tried by hand for now).
 - [ ] The libre and Intel Mac ISOs (their recipes are in `iso/`).
-- [ ] CD Player: lyrics, the CD changer, mini mode.
 
 ## Trajectory
 

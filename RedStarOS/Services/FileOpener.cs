@@ -22,7 +22,7 @@ public static class FileOpener
         if (ext == ".pdf") return "Crimson Online";
         if (FileOps.ImageExtensions.Contains(ext)) return "Image Viewer";
         if (ext == ".docx" || (FileOps.TextExtensions.Contains(ext) && ext != ".csv")) return "Writer";
-        if (FileOps.AudioExtensions.Contains(ext)) return "CD Player";
+        if (FileOps.AudioExtensions.Contains(ext)) return "Music";
         if (FileOps.VideoExtensions.Contains(ext)) return "Video";
         if (ext is ".csv" or ".tsv" or ".xlsx") return "Sheets";
         if (ext == ".rsslides") return "Slides";

@@ -83,7 +83,7 @@ public class MusicLibraryTests
     [Fact]
     public void Music_opens_in_CD_Player_and_films_in_Video()
     {
-        Assert.Equal("CD Player", FileOpener.RedStarAppFor("/x/a.flac"));
+        Assert.Equal("Music", FileOpener.RedStarAppFor("/x/a.flac"));
         Assert.Equal("Video", FileOpener.RedStarAppFor("/x/a.mkv"));
         Assert.NotNull(AppRegistry.Find("cdplayer"));
     }
