@@ -1845,18 +1845,19 @@ static void selftest_shot(void)
 {
 	const char *file = g_getenv("REDSTAR_SELFTEST_SHOT");
 	Browser *b = app.windows ? app.windows->data : NULL;
-	if (!file || !*file || !b) return;
+	if (!file || !*file) return;
+	if (!b) { printf("(no window to draw)\n"); return; }
 	GtkWidget *w = GTK_WIDGET(b->win);
 	int W = gtk_widget_get_width(w), H = gtk_widget_get_height(w);
 	GskRenderer *r = gtk_native_get_renderer(GTK_NATIVE(w));
-	if (W <= 0 || H <= 0 || !r) return;
+	if (W <= 0 || H <= 0 || !r) { printf("(the window isn't drawable: %d×%d, renderer %p)\n", W, H, (void *)r); return; }
 	GdkPaintable *p = gtk_widget_paintable_new(w);
 	GtkSnapshot *sn = gtk_snapshot_new();
 	gdk_paintable_snapshot(p, sn, W, H);
 	GskRenderNode *node = gtk_snapshot_free_to_node(sn);
 	if (node) {
 		GdkTexture *t = gsk_renderer_render_texture(r, node, &GRAPHENE_RECT_INIT(0, 0, W, H));
-		gdk_texture_save_to_png(t, file);
+		printf(gdk_texture_save_to_png(t, file) ? "(drawn to %s)\n" : "(couldn't write %s)\n", file);
 		g_object_unref(t);
 		gsk_render_node_unref(node);
 	}
