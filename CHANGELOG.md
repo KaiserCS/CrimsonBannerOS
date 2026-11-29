@@ -2,6 +2,43 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 26.11.8 (2026-11-29)
+
+- **Council 1.0**, the first of Planner's sister apps, in Vala and GTK 4 and published to Software. It holds an
+  organisation's meetings and decisions, and enforces only the rules the organisation adopts: either a named
+  authority, as the Digital Infrastructure Committee works now, or voting rules (quorum, thresholds, abstentions, open
+  or secret ballots, proxies, ties). Meetings run in order, from opening to minutes. Amendments are decided before
+  the motion, and each vote fixes its electorate and rules when it begins. Corrections make a new revision of the
+  minutes, and every action goes into a tamper-evident history. Minutes export as Markdown or PDF, records as JSON.
+- **The Crimson Banner GTK theme** (crimson-gtk) for GTK 4 and GTK 3 programs, and the default in a Crimson Banner
+  session: crimson rather than blue in selections, buttons, switches, menus, menu bars and toolbars, dark or light
+  with the desktop. A person's own copy in their accent is made again when the system's is updated.
+- **A new login screen**, crimson-login, in Vala and GTK 4: the first part of the system off .NET and Avalonia.
+  The old one is removed.
+- **New system sounds**: chimes, synthesised by tools/make-sounds.py (no recordings). Screenshots now have the
+  shutter sound they asked for. The sounds are also installed as the "crimson-banner" sound theme for other
+  programs.
+- **The Crimson Banner icon theme**: every Linux program's icon on the graphite tile.
+- **CD Player is now Music**, with CD playback, ripping and more planned on the roadmap.
+- **Planner 1.1.0** has a simple view, for anyone.
+- The shell:
+  - Start hangs from the taskbar as the banner and opens on pinned and recent apps.
+  - The taskbar groups an app's windows.
+  - The office apps work as one suite: one toolbar, tab row, colour picker and zoom. Studio is redone.
+  - Settings takes in Account, Software Updates and Network.
+  - Icons replace emoji, and button order and wording are the same everywhere.
+- Fixes:
+  - Crimson Online's menu was as wide as the screen with long page titles.
+  - The login screen's picture was far too large.
+  - Links in the source tarball pointed nowhere.
+  - ./check.sh's picture tests now draw as CI does.
+- PRINCIPLES.md:
+  - The project's governance: the Workers Party of America, with the head of its Digital Infrastructure Committee
+    deciding.
+  - The mass line, and who the system serves.
+  - A worker's record is their own.
+  - A weighted score, and exceptions with review dates, both checked by tools/test-principles.sh.
+
 ## 26.11.7 (2026-11-26)
 
 - Installing onto btrfs works: the installed system stopped at "premature end of file /@/boot/vmlinuz-linux", because
