@@ -39,6 +39,7 @@ struct Browser {
 	GtkWindow *win;
 	GtkNotebook *tabs;
 	GtkEntry *address;
+	GtkWidget *toolbar;         /* Crimson Banner's toolbar (hidden while a video is full screen) */
 	GtkWidget *back, *forward, *reload, *menu_button, *downloads_button, *bookmarks_bar, *bookmarks_box;
 	GtkSearchBar *find_bar;
 	GtkSearchEntry *find_entry;
@@ -522,6 +523,7 @@ static gboolean tab_fullscreen(WebKitWebView *v, Tab *t)
 	/* a video going full screen: no tabs or bookmarks bar (WebKit makes the window full screen itself) */
 	gtk_notebook_set_show_tabs(t->b->tabs, FALSE);
 	gtk_widget_set_visible(t->b->bookmarks_bar, FALSE);
+	gtk_widget_set_visible(t->b->toolbar, FALSE);
 	return FALSE;
 }
 
@@ -529,6 +531,7 @@ static gboolean tab_unfullscreen(WebKitWebView *v, Tab *t)
 {
 	(void)v;
 	rebuild_bookmarks();
+	gtk_widget_set_visible(t->b->toolbar, TRUE);
 	gtk_notebook_set_show_tabs(t->b->tabs, gtk_notebook_get_n_pages(t->b->tabs) > 1);
 	return FALSE;
 }
@@ -1219,7 +1222,9 @@ WIN_ACTION(act_fullscreen)
 {
 	UNUSED;
 	Browser *b = data;
-	if (gtk_window_is_fullscreen(b->win)) gtk_window_unfullscreen(b->win); else gtk_window_fullscreen(b->win);
+	gboolean going = !gtk_window_is_fullscreen(b->win);
+	gtk_widget_set_visible(b->toolbar, !going);       /* full screen is the page alone (F11 again brings it back) */
+	if (going) gtk_window_fullscreen(b->win); else gtk_window_unfullscreen(b->win);
 }
 WIN_ACTION(act_downloads) { UNUSED; Browser *b = data; gtk_widget_set_visible(b->downloads_button, TRUE); gtk_menu_button_popup(GTK_MENU_BUTTON(b->downloads_button)); }
 static void act_block_site(GSimpleAction *a, GVariant *p, gpointer data)
@@ -1483,7 +1488,12 @@ static Browser *browser_new(gboolean private)
 	if (private) gtk_widget_add_css_class(GTK_WIDGET(b->win), "private");
 	g_action_map_add_action_entries(G_ACTION_MAP(b->win), win_actions, G_N_ELEMENTS(win_actions), b);
 
-	GtkWidget *header = gtk_header_bar_new();
+	/* The toolbar is Crimson Banner's own, in the window (not a GNOME header bar): the compositor draws the frame,
+	 * with its title and its window buttons, as for every other window. */
+	GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+	gtk_widget_add_css_class(header, "cb-toolbar");
+	b->toolbar = header;
+	GtkWidget *header_end = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 	b->back = gtk_button_new_from_icon_name("go-previous-symbolic");
 	b->forward = gtk_button_new_from_icon_name("go-next-symbolic");
 	b->reload = gtk_button_new_from_icon_name("view-refresh-symbolic");
@@ -1492,9 +1502,9 @@ static Browser *browser_new(gboolean private)
 	gtk_widget_set_tooltip_text(b->back, "Back (Alt+Left)");
 	gtk_widget_set_tooltip_text(b->forward, "Forward (Alt+Right)");
 	g_signal_connect(b->reload, "clicked", G_CALLBACK(reload_clicked), b);
-	gtk_header_bar_pack_start(GTK_HEADER_BAR(header), b->back);
-	gtk_header_bar_pack_start(GTK_HEADER_BAR(header), b->forward);
-	gtk_header_bar_pack_start(GTK_HEADER_BAR(header), b->reload);
+	gtk_box_append(GTK_BOX(header), b->back);
+	gtk_box_append(GTK_BOX(header), b->forward);
+	gtk_box_append(GTK_BOX(header), b->reload);
 
 	b->address = GTK_ENTRY(gtk_entry_new());
 	gtk_entry_set_placeholder_text(b->address, private ? "Search privately or type an address" : "Search the web or type an address");
@@ -1512,14 +1522,17 @@ static Browser *browser_new(gboolean private)
 	gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
 	g_signal_connect(keys, "key-pressed", G_CALLBACK(address_key), b);
 	gtk_widget_add_controller(GTK_WIDGET(b->address), keys);
-	gtk_header_bar_set_title_widget(GTK_HEADER_BAR(header), GTK_WIDGET(b->address));
+	gtk_widget_add_css_class(GTK_WIDGET(b->address), "cb-address");
+	gtk_widget_set_margin_start(GTK_WIDGET(b->address), 6);
+	gtk_widget_set_margin_end(GTK_WIDGET(b->address), 6);
+	gtk_box_append(GTK_BOX(header), GTK_WIDGET(b->address));
 
 	b->menu = g_menu_new();
 	b->menu_button = gtk_menu_button_new();
 	gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(b->menu_button), "open-menu-symbolic");
 	gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(b->menu_button), G_MENU_MODEL(b->menu));
 	gtk_widget_set_tooltip_text(b->menu_button, "Menu");
-	gtk_header_bar_pack_end(GTK_HEADER_BAR(header), b->menu_button);
+
 	b->downloads_button = gtk_menu_button_new();
 	gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(b->downloads_button), "folder-download-symbolic");
 	gtk_widget_set_tooltip_text(b->downloads_button, "Downloads (Ctrl+J)");
@@ -1527,14 +1540,19 @@ static Browser *browser_new(gboolean private)
 	g_signal_connect(pop, "show", G_CALLBACK(downloads_popover_show), NULL);
 	gtk_menu_button_set_popover(GTK_MENU_BUTTON(b->downloads_button), pop);
 	gtk_widget_set_visible(b->downloads_button, app.downloads->len > 0);
-	gtk_header_bar_pack_end(GTK_HEADER_BAR(header), b->downloads_button);
+
 	GtkWidget *plus = gtk_button_new_from_icon_name("tab-new-symbolic");
 	gtk_actionable_set_action_name(GTK_ACTIONABLE(plus), "win.new-tab");
 	gtk_widget_set_tooltip_text(plus, "New tab (Ctrl+T)");
-	gtk_header_bar_pack_end(GTK_HEADER_BAR(header), plus);
-	gtk_window_set_titlebar(b->win, header);
+	gtk_box_append(GTK_BOX(header_end), plus);
+	gtk_box_append(GTK_BOX(header_end), b->downloads_button);
+	gtk_box_append(GTK_BOX(header_end), b->menu_button);
+	gtk_box_append(GTK_BOX(header), header_end);
+	GtkWidget *tool_buttons[] = { b->back, b->forward, b->reload, plus, b->downloads_button, b->menu_button };
+	for (size_t k = 0; k < G_N_ELEMENTS(tool_buttons); k++) gtk_widget_add_css_class(tool_buttons[k], "cb-tool");
 
 	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_box_append(GTK_BOX(box), header);
 	if (!media_ok()) {
 		GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 		gtk_widget_add_css_class(bar, "media-banner");
@@ -1602,15 +1620,32 @@ static Browser *browser_new(gboolean private)
 // ───────────────────────────── start-up ─────────────────────────────
 
 static const char *app_css =
+	/* the toolbar: round, frameless tools either side of a pill-shaped address field (Crimson Banner's look) */
+	".cb-toolbar { padding: 6px 8px; border-bottom: 1px solid alpha(currentColor, 0.10); }"
+	".cb-tool, .cb-tool > button { min-width: 32px; min-height: 32px; padding: 0; border: none; border-radius: 999px;"
+	"  background: transparent; box-shadow: none; }"
+	".cb-tool:hover, .cb-tool > button:hover { background: alpha(currentColor, 0.09); }"
+	".cb-tool:active, .cb-tool > button:active, .cb-tool > button:checked { background: alpha(currentColor, 0.15); }"
+	".cb-tool:disabled { opacity: 0.35; }"
+	".cb-address { min-height: 34px; border-radius: 999px; padding: 0 14px; border: 1px solid alpha(currentColor, 0.12);"
+	"  background: alpha(currentColor, 0.06); box-shadow: none; }"
+	".cb-address:focus-within { border-color: #C8102E; box-shadow: 0 0 0 2px alpha(#C8102E, 0.30); }"
+	".cb-address > image { opacity: 0.7; }"
+	/* tabs: rounded, the open one lifted, the crimson rule under it */
+	"notebook > header { background: transparent; border-bottom: 1px solid alpha(currentColor, 0.10); padding: 4px 8px 0; }"
+	"notebook > header > tabs > tab { border-radius: 8px 8px 0 0; padding: 6px 12px; margin-right: 2px; min-height: 0;"
+	"  background: transparent; border: none; }"
+	"notebook > header > tabs > tab:hover { background: alpha(currentColor, 0.06); }"
+	"notebook > header > tabs > tab:checked { background: alpha(currentColor, 0.09); box-shadow: inset 0 -3px #C8102E; }"
 	".link-status { background: alpha(@window_bg_color, 0.96); color: @window_fg_color; padding: 3px 10px; "
 	"  border-top-right-radius: 6px; border: 1px solid alpha(@borders, 0.6); border-left: none; border-bottom: none; font-size: smaller; }"
-	".tab-close { min-width: 18px; min-height: 18px; padding: 0; margin: 0; }"
-	"notebook > header > tabs > tab:checked { box-shadow: inset 0 -3px #c62828; }"
-	".bookmarks-bar { border-bottom: 1px solid alpha(@borders, 0.5); }"
+	".tab-close { min-width: 18px; min-height: 18px; padding: 0; margin: 0; border-radius: 999px; }"
+	".bookmarks-bar { border-bottom: 1px solid alpha(currentColor, 0.10); }"
 	".media-banner { background: alpha(#e0a800, 0.18); padding: 4px 4px 4px 12px; border-bottom: 1px solid alpha(@borders, 0.5); }"
-	".bookmarks-bar button { padding: 2px 8px; min-height: 26px; }"
-	"window.private headerbar { background: #3a1f4d; color: white; }"
-	"window.private headerbar entry { background: alpha(white, 0.12); color: white; }";
+	".bookmarks-bar button { padding: 2px 10px; min-height: 26px; border-radius: 999px; }"
+	/* a private window: the toolbar in deep violet, so it's never mistaken for an ordinary one */
+	"window.private .cb-toolbar { background: #3a1f4d; color: white; }"
+	"window.private .cb-address { background: alpha(white, 0.12); color: white; border-color: alpha(white, 0.18); }"; color: white; }";
 
 /* Red Star's own light/dark choice (Settings → Appearance) */
 static void follow_red_star_theme(void)
@@ -1805,8 +1840,32 @@ static void check(gboolean ok, const char *what)
 	if (!ok) st.failed++;
 }
 
+/* REDSTAR_SELFTEST_SHOT=FILE: the window as the self-test left it, drawn to FILE (PNG), for CI to show */
+static void selftest_shot(void)
+{
+	const char *file = g_getenv("REDSTAR_SELFTEST_SHOT");
+	Browser *b = app.windows ? app.windows->data : NULL;
+	if (!file || !*file || !b) return;
+	GtkWidget *w = GTK_WIDGET(b->win);
+	int W = gtk_widget_get_width(w), H = gtk_widget_get_height(w);
+	GskRenderer *r = gtk_native_get_renderer(GTK_NATIVE(w));
+	if (W <= 0 || H <= 0 || !r) return;
+	GdkPaintable *p = gtk_widget_paintable_new(w);
+	GtkSnapshot *sn = gtk_snapshot_new();
+	gdk_paintable_snapshot(p, sn, W, H);
+	GskRenderNode *node = gtk_snapshot_free_to_node(sn);
+	if (node) {
+		GdkTexture *t = gsk_renderer_render_texture(r, node, &GRAPHENE_RECT_INIT(0, 0, W, H));
+		gdk_texture_save_to_png(t, file);
+		g_object_unref(t);
+		gsk_render_node_unref(node);
+	}
+	g_object_unref(p);
+}
+
 static void selftest_finish(void)
 {
+	selftest_shot();
 	printf("%d failed\n", st.failed);
 	fflush(stdout);
 	app.exit_status = st.failed ? 1 : 0;

@@ -266,7 +266,9 @@ jobs:
       - name: Self-test (the real browser, headless in redstar-comp)
         env:
           REDSTAR_SELFTEST_GDB: 1
-        run: browser/test/run-selftest.sh
+        run: |
+          REDSTAR_SELFTEST_SHOT="$PWD/online.png" browser/test/run-selftest.sh
+          if [ -s online.png ]; then echo "---- screen.png (Online-window) ----"; base64 -w 0 online.png; echo; echo "---- end screen.png ----"; fi
 
   login:
     name: Login screen (Vala + GTK 4)
