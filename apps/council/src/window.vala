@@ -1152,8 +1152,10 @@ public class CouncilWindow : Gtk.ApplicationWindow {
     private void minutes_panel (Gtk.Box s, Meeting m) {
         var cur = m.latest_minutes ();
         if (cur == null) { s.append (plain ("No minutes were written.")); return; }
-        s.append (plain ("Revision %d, %s%s.".printf (cur.number, cur.state, cur.approved_at.length > 0 ? ", approved at " + cur.approved_at : ""), true));
-        if (cur.note.length > 0) s.append (Crimson.muted (cur.note));
+        s.append (plain (cur.state == "approved" && cur.approved_at.length > 0
+            ? "Revision %d, approved at %s.".printf (cur.number, cur.approved_at)
+            : "Revision %d, %s.".printf (cur.number, cur.state), true));
+        if (cur.note.length > 0 && cur.state != "approved") s.append (Crimson.muted (cur.note));
         var tv = new Gtk.TextView ();
         tv.editable = false;
         tv.monospace = true;

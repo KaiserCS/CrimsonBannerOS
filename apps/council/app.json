@@ -10,6 +10,8 @@
     "Office"
   ],
   "icon": "icon.png",
-  "screenshots": [],
+  "screenshots": [
+    "screenshot-1.png"
+  ],
   "package": "crimson-council"
 }
