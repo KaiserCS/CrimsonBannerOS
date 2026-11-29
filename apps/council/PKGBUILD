@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Council, for Software's Crimson Banner tab (tools/publish-app.sh builds it).
+# It's built on Crimson Banner's GTK theme (crimson-gtk/), so it's built from the source tree:
+# tools/publish-app.sh sets $CRIMSON_TREE to it; by hand: CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
+pkgname=crimson-council
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Council: meetings and decisions, as an organisation'"'"'s own rules say (Crimson Banner OS)'
+arch=(x86_64 aarch64)
+url='https://github.com/KaiserCS/CrimsonBannerOS'
+license=(GPL-3.0-or-later)
+depends=(gtk4 json-glib glib2 cairo pango)
+makedepends=(vala meson ninja)
+
+prepare() {
+  : "${CRIMSON_TREE:?Council is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
+  # the parts of the tree Council is built from, laid out as in it
+  rm -rf "$srcdir/tree"
+  mkdir -p "$srcdir/tree/apps"
+  cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
+  cp -a "$CRIMSON_TREE/apps/council" "$srcdir/tree/apps/"
+  rm -rf "$srcdir/tree/apps/council/build" "$srcdir/tree/apps/council/build-model" "$srcdir/tree/crimson-gtk/build"
+}
+
+build() {
+  cd "$srcdir/tree/apps/council"
+  meson setup build --prefix=/usr --buildtype=release
+  meson compile -C build
+}
+
+check() {
+  meson test -C "$srcdir/tree/apps/council/build" --print-errorlogs
+}
+
+package() {
+  meson install -C "$srcdir/tree/apps/council/build" --destdir "$pkgdir"
+}

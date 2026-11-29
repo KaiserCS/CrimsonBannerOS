@@ -158,7 +158,23 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     greeter/test/run-screenshot.sh "$shot" >/dev/null || { greeter/test/run-screenshot.sh "$shot"; rm -f "$shot"; exit 1; }
     rm -f "$shot"
   fi
-  ok "crimson-gtk and crimson-login"
+  # Council (apps/council): its rules, votes and minutes tested, and the window built
+  if ! build_out="$(apps/council/build.sh 2>&1)"; then
+    printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
+    echo "Council didn't build"
+    exit 1
+  fi
+  if ! out="$(meson test -C apps/council/build --print-errorlogs 2>&1)"; then
+    printf '%s\n' "$out" | tail -n 40
+    exit 1
+  fi
+  if [ -x compositor/build/redstar-comp ]; then
+    shot="$(mktemp --suffix=.png)"
+    crimson-gtk/test/headless.sh "$shot" apps/council/build/crimson-council --example --page meeting >/dev/null \
+      || { crimson-gtk/test/headless.sh "$shot" apps/council/build/crimson-council --example --page meeting; rm -f "$shot"; exit 1; }
+    rm -f "$shot"
+  fi
+  ok "crimson-gtk, crimson-login and Council"
 else
   echo "(crimson-login skipped: it needs Vala, GTK 4, json-glib and meson — Arch/CachyOS: pacman -S vala gtk4 json-glib meson)"
 fi

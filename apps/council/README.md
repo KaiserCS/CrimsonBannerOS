@@ -1,0 +1,61 @@
+# Council
+
+Meetings and decisions for an organisation, as the organisation's own adopted rules say. Council facilitates the
+discussion, records what's decided, and enforces the rules the organisation has formally adopted. It adds no
+political or constitutional rules of its own. Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`).
+GPL-3.0-or-later. It works offline, and nothing goes over the network.
+
+## What it keeps
+
+- **Members.** The organisation's own register: pending, active, inactive, suspended or former. Active members take
+  part in meetings. The vote is a separate permission. Guests and observers are recorded but never vote. Every change
+  goes into the history.
+- **Rules.** Rules are adopted as numbered versions, and each version records how it was adopted. A version is one of two kinds:
+  - *a named authority decides*: proposals and discussion are recorded, and the decision is documented as that
+    authority's. No member vote is claimed. This is how Crimson Banner's own Digital Infrastructure Committee works
+    for now (PRINCIPLES.md, 8).
+  - *decided by vote*: the rules set who may vote; the quorum (none, a number present or a share of the electorate); a simple,
+    absolute or supermajority threshold; whether abstentions count toward the total; whether secret ballots and proxies are
+    allowed; and what a tie does (it fails unless the rules say the chair's casting vote decides, or that it's voted again).
+
+  Meetings, votes and decisions keep the version they were held under.
+- **Meetings.** A meeting goes in order:
+  1. Open it, recording the chair and the secretary.
+  2. Take attendance and check quorum.
+  3. Review the previous minutes: approve them, approve them with corrections, or don't approve them.
+  4. Work through the agenda. Each item can carry background, attachments, a proposal, discussion notes and an outcome.
+  5. Assign responsibilities and deadlines.
+  6. Close the meeting. Closing writes the minutes.
+- **Proposals.** Each proposal has a number (P-2026-001) and an author. It records the exact resolution, the explanation,
+  documents and status. The status is draft, submitted, under discussion, amended, adopted, rejected, withdrawn or deferred. Amendments are recorded on their own, linked to the motion, and are decided first, each with its own outcome.
+- **Votes.** Every member chooses For, Against or Abstain. An open ballot keeps each voter's choice. A secret ballot keeps only
+  the count and the number of ballots given out. When a vote begins, it fixes its electorate, its rules and who is present. Without quorum, a vote decides
+  nothing. Recounts and challenges are recorded with the vote.
+- **Minutes.** The minutes record:
+  - the date and times, who attended, and the chair and secretary;
+  - the agenda and its discussion;
+  - the exact wording of every motion and amendment;
+  - the vote totals, and each voter's choice on an open ballot;
+  - the decisions;
+  - the tasks, with who is responsible and the deadline.
+
+  The minutes are approved at the next meeting. A correction makes a new revision and keeps the old one.
+- **History.** Every action is recorded, and each entry is sealed to the one before it with SHA-256. An entry changed or removed later
+  breaks the chain, and Council shows where.
+
+## Files
+
+Each organisation is a file, `~/Documents/Council/NAME.council.json` (format `crimson-council`, open JSON). Exports go to
+`~/Documents/Council/Exports/`: minutes as Markdown or PDF, and a meeting's records as JSON
+(`crimson-council-meeting`).
+
+## Running and building
+
+```bash
+sudo pacman -S --needed vala gtk4 json-glib meson ninja
+apps/council/build.sh && apps/council/build/crimson-council --example   # a made-up tenants' association; nothing saved
+meson test -C apps/council/build                                        # the rules, votes, minutes and audit tests
+```
+
+`crimson-council FILE` opens an organisation. With no argument, it opens the last one. `--page NAME` starts on a page, and
+`--screenshot FILE` draws the window to a PNG and closes, for CI.

@@ -10,7 +10,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         cc.find_library('m', required: false)]
 
 # the records, the rules and the minutes: no GTK, so the tests run anywhere
-model = files('src/model.vala', 'src/rules.vala', 'src/organization.vala', 'src/minutes.vala')
+model = files('src/model.vala', 'src/rules.vala', 'src/organization.vala', 'src/minutes.vala',
+                'src/example.vala')
 
 unit = executable('council-unit', model, 'test/unit.vala', dependencies: base)
 test('rules, votes, decisions, minutes, the audit chain and the file', unit)

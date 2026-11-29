@@ -294,6 +294,17 @@ jobs:
         run: |
           (cd apps/council && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
+      - name: Council built, and its pages drawn with the example (headless, inside redstar-comp)
+        run: |
+          apps/council/build.sh
+          for page in overview meeting proposal rules members history; do
+            crimson-gtk/test/headless.sh council-$page.png apps/council/build/crimson-council --example --page $page
+          done
+          crimson-gtk/test/headless.sh council-meeting-light.png apps/council/build/crimson-council --example --page meeting --light
+          for f in overview meeting proposal rules members history meeting-light; do
+            echo "---- screen.png (Council-$f) ----"; base64 -w 0 council-$f.png; echo; echo "---- end screen.png ----"
+          done
+
       - name: The GTK theme folder, read by GTK 4 and GTK 3 themselves (inside redstar-comp, for a display)
         run: crimson-gtk/test/in-compositor.sh meson test -C crimson-gtk/build --print-errorlogs
 
@@ -416,6 +427,12 @@ jobs:
           pacman -Sy --noconfirm crimson-atlas
           test -x /usr/bin/crimson-atlas && test -f /usr/lib/crimson-atlas/CrimsonAtlas.dll && test -f /usr/share/applications/crimson-atlas.desktop
           pacman -Rns --noconfirm crimson-atlas
+          # Council (Vala + GTK 4): built from the tree (it's built on crimson-gtk), its tests run by makepkg
+          sudo -u builder -H tools/publish-app.sh --local apps/council
+          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/council/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='council'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-council'}], a"
+          pacman -Sy --noconfirm crimson-council
+          test -x /usr/bin/crimson-council && test -f /usr/share/applications/crimson-council.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-council.png
+          pacman -Rns --noconfirm crimson-council
           crimson-apps-repo disable
           # leave the tree as it was (publishing writes the shell's copy of the catalogue and the key)
           sudo -u builder git checkout -- software/catalog.json software/crimson-banner.gpg

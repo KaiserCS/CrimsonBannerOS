@@ -74,10 +74,15 @@ GTK 4 on `crimson-gtk` (no new Avalonia code: it would only be more to move, ROA
 and pass their records to one another as plain, signed files, like Planner's council reports. Messenger (Matrix) can
 carry those files between councils; nothing depends on a hosted service. In this order:
 
-- [ ] **Council**: collective decisions of every kind. Agendas and minutes, proposals and amendments, a time for
+- [x] ~~**Council**: collective decisions of every kind. Agendas and minutes, proposals and amendments, a time for
       discussion, votes and ratification with quorum checked, responsibilities handed to someone, and the decision
-      history. It takes over decisions from Planner: Planner sends its proposed quotas to Council and reads the
-      ratified ones back, so decisions live in one place.
+      history~~ (Council 1.0, 29 Nov 2026, apps/council: Vala + GTK 4, to the owner's specification. It enforces only
+      the rules an organisation adopts, either a named authority, as the committee works now, or voting rules. Votes
+      fix their electorate and rules when they begin, minutes are revised rather than overwritten, and the history
+      is a SHA-256 chain).
+  - [ ] Planner sends its proposed quotas to Council and reads the ratified ones back, so decisions live in one
+        place.
+  - [ ] Signed exports between organisations (the same signature as Planner's reports).
 - [ ] **Resources**: what there is to plan with. Raw materials and finished goods, equipment and machines,
       warehouse stock, what's used, requests for more, surpluses and shortages, upkeep schedules. It gives Planner
       real stocks and real capacity.

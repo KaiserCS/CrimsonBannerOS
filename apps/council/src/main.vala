@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// crimson-council: meetings and decisions for an organisation, as its own adopted rules say.
+//   crimson-council [FILE]              open an organisation's file (otherwise the last one opened)
+//   crimson-council --example           a made-up tenants' association to try it with; nothing is saved
+//   crimson-council --page NAME         start on a page: overview, meetings, meeting, proposals, members, rules, tasks, history
+//   crimson-council --screenshot FILE   draw the window to FILE (PNG) once it's on screen, then close (CI's check)
+//   crimson-council --light             light, whatever the desktop says (with --screenshot)
+using Council;
+
+int main (string[] args) {
+    bool use_example = false, light = false;
+    string? shot = null, file = null, start = null;
+    for (int i = 1; i < args.length; i++) {
+        if (args[i] == "--example") use_example = true;
+        else if (args[i] == "--light") light = true;
+        else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
+        else if (args[i] == "--page" && i + 1 < args.length) start = args[++i];
+        else if (args[i] == "--help" || args[i] == "-h") {
+            print ("crimson-council [FILE] [--example] [--page NAME] [--screenshot FILE] [--light]\n");
+            return 0;
+        }
+        else if (!args[i].has_prefix ("--")) file = args[i];
+    }
+
+    Organization org;
+    bool persist = true;
+    if (use_example) {
+        org = example ();
+        persist = false;
+    } else {
+        string? path = file;
+        if (path == null) {
+            string last;
+            try {
+                if (FileUtils.get_contents (Path.build_filename (Environment.get_user_config_dir (), "crimson-council", "last"), out last)
+                    && FileUtils.test (last.strip (), FileTest.EXISTS)) path = last.strip ();
+            } catch (Error e) { }
+        }
+        if (path != null) {
+            try {
+                org = Organization.load (path);
+                CouncilWindow.remember (path);
+            } catch (Error e) {
+                printerr ("crimson-council: can't open %s: %s\n", path, e.message);
+                return 1;
+            }
+        } else {
+            // nothing yet: an empty organisation until one is started or opened (it isn't written until then)
+            org = new Organization ("No organisation open");
+            persist = false;
+            if (start == null) start = "organisations";
+        }
+    }
+
+    var app = new Gtk.Application ("org.redstaros.Council", ApplicationFlags.NON_UNIQUE);
+    app.activate.connect (() => {
+        if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
+        var win = new CouncilWindow (app, org, persist);
+        if (start != null) {
+            string sel = "";
+            if (start == "meeting" && org.meetings.length > 0) sel = org.meetings[org.meetings.length - 1].id;
+            if (start == "proposal" && org.proposals.length > 0) sel = org.proposals[org.proposals.length - 1].id;
+            win.show_page (start, sel);
+        }
+        win.present ();
+        if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
+    });
+    return app.run (new string[] { args[0] });
+}

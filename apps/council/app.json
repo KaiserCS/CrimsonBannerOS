@@ -1,0 +1,15 @@
+{
+  "id": "council",
+  "name": "Council",
+  "summary": "Meetings and decisions, as your organisation's own rules say",
+  "description": "Council holds an organisation's meetings and keeps their record. It facilitates the discussion, records what's decided and checks it against the rules the organisation has formally adopted. It brings no political or constitutional rules of its own.\n\nThe organisation keeps its own register of members: pending, active, inactive, suspended or former, with the vote as a separate permission. A meeting is held in order: it's opened with its chair and secretary, attendance is taken and quorum checked, the last minutes are approved, and the agenda is worked through. Proposals carry their exact wording and their history, and amendments are decided before the motion.\n\nVotes follow the adopted rules: who may vote, quorum, simple, absolute or supermajority, whether abstentions count, open or secret ballots, proxies, ties, recounts and challenges. Each vote fixes its electorate and its rules when it begins, so a later change can't alter it. Under a named authority, the decision is recorded as that person's, and no vote is claimed.\n\nClosing a meeting writes its minutes. Corrections make a new revision, and the old one is kept. Every action goes into a tamper-evident history. Minutes export as Markdown or PDF, and the records as open JSON. It all stays on this computer.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/council",
+  "categories": [
+    "Office"
+  ],
+  "icon": "icon.png",
+  "screenshots": [],
+  "package": "crimson-council"
+}

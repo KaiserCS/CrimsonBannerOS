@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Council
+GenericName=Meetings and decisions
+Comment=Meetings, motions, votes and minutes, as your organisation's own rules say
+Exec=crimson-council %f
+Icon=crimson-council
+Terminal=false
+Categories=Office;
+Keywords=meeting;minutes;motion;vote;agenda;quorum;proposal;amendment;council;committee;
+StartupWMClass=crimson-council
+X-CrimsonBanner-App=true

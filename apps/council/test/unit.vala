@@ -269,5 +269,18 @@ int main (string[] args) {
         } catch (Error e) { error ("%s", e.message); }
     });
 
+    Test.add_func ("/example", () => {
+        // the example the window offers: built through the same actions, so its record holds and survives the file
+        var org = example ();
+        assert (org.broken_at () == 0 && org.meetings.length == 2 && org.rules.voting);
+        assert (org.meetings[0].state == "closed" && org.meetings[0].latest_minutes ().state == "approved");
+        assert (org.meetings[1].state == "open" && org.proposals[1].pending_amendments () == 1);
+        assert (org.proposals[0].status == "adopted" && org.decisions.length == 1);
+        try {
+            var back = Organization.from_json (org.to_json ());
+            assert (back.broken_at () == 0 && back.meetings[1].agenda.length == 2);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
     return Test.run ();
 }
