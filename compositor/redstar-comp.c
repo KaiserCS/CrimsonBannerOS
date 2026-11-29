@@ -84,6 +84,7 @@
 #include <wlr/types/wlr_idle_inhibit_v1.h>
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_xdg_decoration_v1.h>
+#include <wlr/types/wlr_server_decoration.h>
 #include <wlr/types/wlr_xdg_output_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/box.h>
@@ -202,6 +203,7 @@ struct server {
 
 	struct wlr_xdg_shell *xdg_shell;
 	struct wlr_xdg_decoration_manager_v1 *deco_mgr;
+	struct wlr_server_decoration_manager *kde_deco_mgr;
 	struct wlr_seat *seat;
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *xcursor;
@@ -262,6 +264,7 @@ struct server {
 	struct wlr_output_manager_v1 *output_mgr;
 	struct wl_listener output_apply, output_test, xdg_activate, new_virtual_keyboard, new_virtual_pointer;
 
+	struct wl_listener new_kde_decoration;
 	struct wl_listener new_output, layout_change, new_input, new_toplevel, new_popup, new_decoration,
 		request_cursor, request_selection, request_primary, request_drag, start_drag, cursor_motion,
 		cursor_motion_abs, cursor_button, cursor_axis, cursor_frame, xwayland_ready, new_xsurface;
@@ -1544,6 +1547,57 @@ static void new_decoration(struct wl_listener *l, void *data)
 	wl_signal_add(&deco->events.request_mode, &d->request_mode);
 	d->commit.notify = deco_commit;
 	wl_signal_add(&deco->toplevel->base->surface->events.commit, &d->commit);
+}
+
+/* KDE's server-decoration protocol, offered with "server" as the default: GTK 3 and 4 then leave the title bar to
+ * us (the Crimson frame) unless a window has its own (a header bar with controls in it, like Crimson Online's
+ * address bar), which it says by asking for client-side. GTK doesn't speak xdg-decoration. */
+struct kde_decoration {
+	struct wlr_server_decoration *deco;
+	struct wl_listener mode, destroy;
+};
+
+static void kde_deco_apply(struct wlr_server_decoration *d)
+{
+	struct wlr_xdg_toplevel *t = wlr_xdg_toplevel_try_from_wlr_surface(d->surface);
+	struct view *v = t ? view_from_xdg_toplevel(t) : NULL;
+	if (!v) return;
+	bool framed = d->mode == WLR_SERVER_DECORATION_MANAGER_MODE_SERVER && !v->bare;
+	if (v->decorated != framed) {
+		v->decorated = framed;
+		v->title_w = -1;
+		if (v->mapped) view_apply_geometry(v);
+	}
+}
+
+static void kde_deco_mode(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct kde_decoration *k = wl_container_of(l, k, mode);
+	kde_deco_apply(k->deco);
+}
+
+static void kde_deco_destroy(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct kde_decoration *k = wl_container_of(l, k, destroy);
+	wl_list_remove(&k->mode.link);
+	wl_list_remove(&k->destroy.link);
+	free(k);
+}
+
+static void new_kde_decoration(struct wl_listener *l, void *data)
+{
+	(void)l;
+	struct wlr_server_decoration *d = data;
+	struct kde_decoration *k = calloc(1, sizeof *k);
+	if (!k) return;
+	k->deco = d;
+	k->mode.notify = kde_deco_mode;
+	wl_signal_add(&d->events.mode, &k->mode);
+	k->destroy.notify = kde_deco_destroy;
+	wl_signal_add(&d->events.destroy, &k->destroy);
+	kde_deco_apply(d);
 }
 
 /* ───────────────────────── Xwayland (Red Star's own windows, X11 apps) ───────────────────────── */
@@ -4021,6 +4075,10 @@ int main(int argc, char **argv)
 	s->deco_mgr = wlr_xdg_decoration_manager_v1_create(s->display);
 	s->new_decoration.notify = new_decoration;
 	wl_signal_add(&s->deco_mgr->events.new_toplevel_decoration, &s->new_decoration);
+	s->kde_deco_mgr = wlr_server_decoration_manager_create(s->display);
+	wlr_server_decoration_manager_set_default_mode(s->kde_deco_mgr, WLR_SERVER_DECORATION_MANAGER_MODE_SERVER);
+	s->new_kde_decoration.notify = new_kde_decoration;
+	wl_signal_add(&s->kde_deco_mgr->events.new_decoration, &s->new_kde_decoration);
 
 	s->cursor = wlr_cursor_create();
 	wlr_cursor_attach_output_layout(s->cursor, s->layout);
@@ -4116,6 +4174,7 @@ int main(int argc, char **argv)
 	wl_list_remove(&s->new_toplevel.link);
 	wl_list_remove(&s->new_popup.link);
 	wl_list_remove(&s->new_decoration.link);
+	wl_list_remove(&s->new_kde_decoration.link);
 	wl_list_remove(&s->cursor_motion.link);
 	wl_list_remove(&s->cursor_motion_abs.link);
 	wl_list_remove(&s->cursor_button.link);
