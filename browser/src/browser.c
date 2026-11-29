@@ -1645,7 +1645,7 @@ static const char *app_css =
 	".bookmarks-bar button { padding: 2px 10px; min-height: 26px; border-radius: 999px; }"
 	/* a private window: the toolbar in deep violet, so it's never mistaken for an ordinary one */
 	"window.private .cb-toolbar { background: #3a1f4d; color: white; }"
-	"window.private .cb-address { background: alpha(white, 0.12); color: white; border-color: alpha(white, 0.18); }"; color: white; }";
+	"window.private .cb-address { background: alpha(white, 0.12); color: white; border-color: alpha(white, 0.18); }";
 
 /* Red Star's own light/dark choice (Settings → Appearance) */
 static void follow_red_star_theme(void)
