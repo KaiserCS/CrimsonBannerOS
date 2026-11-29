@@ -36,3 +36,5 @@ packaging/arch/*.pkg.tar.*
 /out/
 /iso-repo/
 !/iso/profile/airootfs/usr/local/bin/
+apps/council/build/
+apps/council/build-model/

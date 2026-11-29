@@ -290,6 +290,10 @@ jobs:
           meson test -C crimson-gtk/build --print-errorlogs
           meson test -C greeter/build --print-errorlogs
 
+      - name: Council's rules, votes, decisions and minutes (apps/council)
+        run: |
+          (cd apps/council && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
+
       - name: The GTK theme folder, read by GTK 4 and GTK 3 themselves (inside redstar-comp, for a display)
         run: crimson-gtk/test/in-compositor.sh meson test -C crimson-gtk/build --print-errorlogs
 

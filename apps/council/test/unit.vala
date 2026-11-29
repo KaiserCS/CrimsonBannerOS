@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Council's rules, tested: counting under every threshold, quorum, abstentions and ties; the electorate and rules
+// fixed when a vote begins; open and secret ballots and proxies; amendments before their motion; decisions under
+// current authority (never passed off as a vote); recounts; minutes and their revisions; the audit chain; the file.
+using Council;
+
+Ruleset voting_rules () {
+    var r = new Ruleset ();
+    r.mode = "voting";
+    r.quorum_kind = "fraction";
+    r.quorum_fraction = 0.5;
+    r.threshold = "simple";
+    return r;
+}
+
+/// An organisation of five voting members and one without the vote, voting rules adopted, a meeting open with all
+/// present.
+Organization committee (out Meeting m) {
+    var org = new Organization ("Test committee");
+    org.recorder = "secretary";
+    foreach (var n in new string[] { "Ana", "Ben", "Cai", "Dee", "Eli" }) org.add_member (n, "active", true);
+    org.add_member ("Fay", "active", false);
+    org.adopt (voting_rules (), "by the founding meeting");
+    m = org.new_meeting ("General meeting", "2026-11-29");
+    try { org.open_meeting (m, "Ana", "Ben"); } catch (Error e) { error ("%s", e.message); }
+    for (int i = 0; i < org.members.length; i++) org.set_attendance (m, org.members[i].id, true);
+    return org;
+}
+
+string id_of (Organization org, string name) {
+    for (int i = 0; i < org.members.length; i++) if (org.members[i].name == name) return org.members[i].id;
+    return "";
+}
+
+void cast_all (Organization org, Vote v, string[] names, string choice) throws Error {
+    foreach (var n in names) org.cast (v, id_of (org, n), choice);
+}
+
+int main (string[] args) {
+    Test.init (ref args);
+
+    Test.add_func ("/count/simple-majority", () => {
+        var r = voting_rules ();
+        assert (Rules.count (r, 5, 5, 3, 2, 0).result == "adopted");
+        assert (Rules.count (r, 5, 5, 2, 3, 0).result == "rejected");
+        // abstentions left out: 2 for, 1 against, 2 abstaining passes
+        assert (Rules.count (r, 5, 5, 2, 1, 2).result == "adopted");
+        // counted in: the same fails (2 is not more than half of 5)
+        r.abstentions_count = true;
+        assert (Rules.count (r, 5, 5, 2, 1, 2).result == "rejected");
+        assert (Rules.count (r, 5, 5, 3, 1, 1).result == "adopted");
+    });
+
+    Test.add_func ("/count/absolute-and-super", () => {
+        var r = voting_rules ();
+        r.threshold = "absolute";
+        // more than half of the electorate of 9: 5 needed, whatever the turnout
+        assert (Rules.count (r, 9, 6, 4, 1, 1).result == "rejected");
+        assert (Rules.count (r, 9, 6, 5, 1, 0).result == "adopted");
+        r.threshold = "super";
+        r.super_fraction = 2.0 / 3.0;
+        assert (Rules.count (r, 9, 9, 6, 3, 0).result == "adopted");   // exactly two thirds
+        assert (Rules.count (r, 9, 9, 5, 4, 0).result == "rejected");
+        assert (Rules.count (r, 9, 9, 6, 3, 0).needed == 6);
+    });
+
+    Test.add_func ("/count/quorum", () => {
+        var r = voting_rules ();
+        var o = Rules.count (r, 10, 4, 4, 0, 0);
+        assert (!o.quorum && !o.binding && o.result == "no-quorum");   // unanimous, but no quorum: nothing decided
+        assert (Rules.count (r, 10, 5, 4, 1, 0).result == "adopted");
+        r.quorum_kind = "count";
+        r.quorum_count = 7;
+        assert (Rules.count (r, 10, 6, 6, 0, 0).result == "no-quorum");
+        r.quorum_kind = "none";
+        assert (Rules.count (r, 10, 1, 1, 0, 0).result == "adopted");
+    });
+
+    Test.add_func ("/count/ties", () => {
+        var r = voting_rules ();
+        var o = Rules.count (r, 6, 6, 3, 3, 0);
+        assert (o.result == "tie-fails" && o.binding && !o.adopted);   // a tie fails unless the rules say otherwise
+        r.tie = "casting";
+        o = Rules.count (r, 6, 6, 3, 3, 0);
+        assert (o.result == "tie-casting" && !o.binding);
+        assert (Rules.count (r, 6, 6, 3, 3, 0, "for").adopted);
+        assert (Rules.count (r, 6, 6, 3, 3, 0, "against").result == "rejected");
+        r.tie = "revote";
+        assert (Rules.count (r, 6, 6, 3, 3, 0).result == "tie-revote");
+    });
+
+    Test.add_func ("/vote/snapshot", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            var p = org.propose ("Buy a printer", "Ana", "The committee buys a printer.", "");
+            var v = org.start_vote (m, p.id, "open");
+            assert (v.electorate.length == 5);          // Fay has no vote
+            // a change of membership and of rules after the vote began changes nothing in it
+            org.set_can_vote (org.member (id_of (org, "Fay")), true);
+            org.set_status (org.member (id_of (org, "Eli")), "suspended");
+            var stricter = org.rules.copy ();
+            stricter.threshold = "super";
+            org.adopt (stricter, "by vote");
+            assert (v.electorate.length == 5 && v.rules.threshold == "simple" && v.rules.version == 1);
+            cast_all (org, v, { "Ana", "Ben", "Cai" }, "for");
+            cast_all (org, v, { "Dee", "Eli" }, "against");
+            assert (org.close_vote (v).adopted);         // 3 of 5: adopted under the rules it began with
+            var d = org.decision (p.decision_id);
+            assert (d != null && d.how == "vote" && d.ruleset_version == 1 && p.status == "adopted");
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/vote/who-may-cast", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            var p = org.propose ("X", "Ana", "X.", "");
+            var v = org.start_vote (m, p.id, "open");
+            try { org.cast (v, id_of (org, "Fay"), "for"); assert_not_reached (); } catch (CouncilError e) { }   // no vote
+            org.close_vote (v);
+            // proxies, where adopted rules allow them: Ana holds absent Dee's
+            var r = org.rules.copy ();
+            r.proxies_allowed = true;
+            org.adopt (r, "by vote");
+            var m2 = org.new_meeting ("Second", "2026-11-30");
+            org.open_meeting (m2, "Ana", "Ben");
+            foreach (var n in new string[] { "Ana", "Ben", "Cai" }) org.set_attendance (m2, id_of (org, n), true);
+            m2.proxies.insert (id_of (org, "Ana"), id_of (org, "Dee"));
+            var p2 = org.propose ("Y", "Ana", "Y.", "");
+            var v2 = org.start_vote (m2, p2.id, "open");
+            assert (v2.present_with_proxies () == 4);
+            org.cast (v2, id_of (org, "Dee"), "for");                                                   // by proxy
+            try { org.cast (v2, id_of (org, "Eli"), "for"); assert_not_reached (); } catch (CouncilError e) { }   // absent
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/vote/secret", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            var p = org.propose ("Elect a treasurer", "Ben", "Cai is treasurer.", "");
+            var v = org.start_vote (m, p.id, "secret");
+            try { org.cast (v, id_of (org, "Ana"), "for"); assert_not_reached (); } catch (CouncilError e) { }
+            try { org.set_secret_count (v, 4, 2, 0, 5); assert_not_reached (); } catch (CouncilError e) { }   // 6 votes, 5 ballots
+            org.set_secret_count (v, 3, 1, 1, 5);
+            org.close_vote (v);
+            var json = org.to_json ();
+            assert (!json.contains ("\"choices\"") || !json.contains (id_of (org, "Ana") + "\" : \"for"));
+            assert (v.outcome.adopted);
+            // a recount that turns the result is recorded, and replaces the decision
+            org.recount (v, 2, 2, 1, "two ballots misread");
+            assert (v.events.length == 1 && v.outcome.result == "tie-fails");
+            assert (p.status == "rejected");
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/amendments-first", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            var p = org.propose ("Hours", "Ana", "The office opens at 9.", "");
+            var a = org.amend (p, "Ben", "The office opens at 8.", "Earlier buses");
+            try { org.start_vote (m, p.id, "open"); assert_not_reached (); } catch (CouncilError e) { }   // the amendment first
+            var va = org.start_vote (m, a.id, "open");
+            cast_all (org, va, { "Ana", "Ben", "Cai" }, "for");
+            org.close_vote (va);
+            assert (a.status == "adopted" && p.resolution == "The office opens at 8." && p.status == "amended");
+            assert (p.original == "The office opens at 9.");
+            assert (va.outcome != null && a.vote_id == va.id);                      // its own outcome
+            var vm = org.start_vote (m, p.id, "open");
+            assert (vm.motion_text == "The office opens at 8.");
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/authority", () => {
+        try {
+            var org = new Organization ("Digital Infrastructure Committee");
+            org.add_member ("Head", "active", false);
+            var m = org.new_meeting ("Weekly", "2026-11-29");
+            var p = org.propose ("Adopt Vala", "Head", "The shell moves to Vala and GTK 4.", "");
+            // nothing adopted yet: no one is assumed to decide
+            try { org.decide_by_authority (m, p.id, "adopted", ""); assert_not_reached (); } catch (CouncilError e) { }
+            var r = new Ruleset ();
+            r.mode = "authority";
+            r.authority = "the head of the Digital Infrastructure Committee";
+            org.adopt (r, "as PRINCIPLES.md, 8, sets out");
+            org.open_meeting (m, "Head", "Head");
+            try { org.start_vote (m, p.id, "open"); assert_not_reached (); } catch (CouncilError e) { }       // no vote to pretend
+            var d = org.decide_by_authority (m, p.id, "adopted", "Recorded at the meeting");
+            assert (d.how == "authority" && d.by == "the head of the Digital Infrastructure Committee" && d.vote_id == "");
+            assert (p.status == "adopted");
+            org.close_meeting (m);
+            var text = m.latest_minutes ().text;
+            assert (text.contains ("no member vote was held") && text.contains ("The shell moves to Vala and GTK 4."));
+            assert (!text.contains ("Vote V-"));
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/minutes", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            var it = new AgendaItem ();
+            var p = org.propose ("Buy a printer", "Ana", "The committee buys a printer.", "");
+            it.title = "Printing";
+            it.proposal_id = p.id;
+            m.agenda.add (it);
+            var v = org.start_vote (m, p.id, "open");
+            cast_all (org, v, { "Ana", "Ben", "Cai" }, "for");
+            org.cast (v, id_of (org, "Dee"), "abstain");
+            org.close_vote (v);
+            org.assign (m, "Order the printer", "Cai", "2026-12-15");
+            org.close_meeting (m);
+            var r1 = m.latest_minutes ();
+            assert (r1.number == 1 && r1.state == "draft");
+            assert (r1.text.contains ("> The committee buys a printer.") && r1.text.contains ("3 for, 0 against, 1 abstaining"));
+            assert (r1.text.contains ("- Dee: abstain") && r1.text.contains ("Order the printer. Cai, by 2026-12-15"));
+            // corrections make a new revision; the first stays, superseded
+            var r2 = org.correct_minutes (m, r1.text.replace ("Printing", "Printing and paper"), "the item's name");
+            assert (m.minutes.length == 2 && r1.state == "superseded" && r2.number == 2);
+            // the next meeting approves them
+            var next = org.new_meeting ("Next", "2026-12-06");
+            assert (next.previous_meeting_id == m.id);
+            org.previous_minutes (next, "approved");
+            assert (m.latest_minutes ().state == "approved" && m.latest_minutes ().approved_at == next.id);
+            // a meeting with a vote still open can't close
+            org.open_meeting (next, "Ana", "Ben");
+            var p2 = org.propose ("Z", "Ana", "Z.", "");
+            org.start_vote (next, p2.id, "open");
+            try { org.close_meeting (next); assert_not_reached (); } catch (CouncilError e) { }
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/audit-and-file", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            assert (org.audit.length > 5 && org.broken_at () == 0);
+            var back = Organization.from_json (org.to_json ());
+            assert (back.broken_at () == 0 && back.audit.length == org.audit.length);
+            assert (back.members.length == 6 && back.rulesets.length == 1 && back.meetings[0].present.length == 6);
+            // an entry changed afterwards breaks the chain from there
+            back.audit[2].details = back.audit[2].details + " (edited)";
+            assert (back.broken_at () == 3);
+            // a removed entry too
+            var again = Organization.from_json (org.to_json ());
+            again.audit.remove_index (1);
+            assert (again.broken_at () == 2);
+            try { Organization.from_json ("{\"format\":\"something else\"}"); assert_not_reached (); } catch (Error e) { }
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/exports", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            org.close_meeting (m);
+            var dir = DirUtils.make_tmp ("council-XXXXXX");
+            var pdf = Path.build_filename (dir, "minutes.pdf");
+            Minutes.pdf (m.latest_minutes ().text, pdf);
+            uint8[] head;
+            FileUtils.get_data (pdf, out head);
+            assert (head.length > 500 && head[0] == (uint8) '%' && head[1] == (uint8) 'P' && head[2] == (uint8) 'D' && head[3] == (uint8) 'F');
+            var json = Minutes.meeting_json (org, m);
+            var p = new Json.Parser ();
+            p.load_from_data (json, -1);
+            assert (p.get_root ().get_object ().get_string_member ("format") == "crimson-council-meeting");
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    return Test.run ();
+}
