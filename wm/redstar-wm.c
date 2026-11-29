@@ -1096,8 +1096,16 @@ static void start_drag(Client *c, int mode, int edge, int px, int py)
     if (!c || c->fullscreen || c->type == T_DESKTOP || c->type == T_DOCK) return;
     Cursor cur = cur_move;
     if (mode == DRAG_RESIZE) { int i = edge_cursor_index(edge); if (i < 0) return; cur = cur_edge[i]; }
-    if (XGrabPointer(dpy, root, False, ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None, cur, CurrentTime) != GrabSuccess)
-        return;
+    /* An app's own title bar lets go of the pointer just before it asks to be moved, and the server may not have
+       caught up: try again for a moment rather than miss the drag. */
+    int got = GrabNotViewable;
+    for (int tries = 0; tries < 20; tries++) {
+        got = XGrabPointer(dpy, root, False, ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None, cur, CurrentTime);
+        if (got == GrabSuccess || got == GrabNotViewable || got == GrabInvalidTime) break;
+        XSync(dpy, False);
+        usleep(5000);
+    }
+    if (got != GrabSuccess) return;
     drag_mode = mode; drag_edge = edge; drag_c = c; drag_px = px; drag_py = py;
     drag_fx = c->x; drag_fy = c->y; drag_fw = c->w; drag_fh = c->h;
 }

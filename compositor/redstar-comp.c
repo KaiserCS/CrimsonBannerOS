@@ -223,6 +223,8 @@ struct server {
 	enum grab grab;
 	struct view *grab_view;
 	double grab_x, grab_y;
+	double press_x, press_y;           /* where the last button went down (a client's move starts from there) */
+	int buttons_down;
 	struct wlr_box grab_box;
 	uint32_t grab_edges;
 	int grab_button_part;
@@ -1107,6 +1109,27 @@ static void begin_grab(struct view *v, enum grab mode, uint32_t edges)
 	if (mode == G_RESIZE && !v->x11 && v->xdg) wlr_xdg_toplevel_set_resizing(v->xdg, true);
 }
 
+static void grab_motion(struct server *s);
+
+/* A client's own title bar asks to be moved or resized (xdg_toplevel.move/resize, or Xwayland's). Clients ask
+ * once the pointer has passed their drag threshold, so:
+ *  - with no button down any more (a quick flick), it's ignored: starting it would leave the window stuck to the
+ *    pointer until the next click;
+ *  - it starts from where the button went down, so the window doesn't trail the pointer;
+ *  - the client's pointer focus is cleared, so it isn't left thinking the button is still held on its title bar
+ *    (it never gets the release, which ends the move here); the next press then reaches it as a fresh one. */
+static void client_grab(struct view *v, enum grab mode, uint32_t edges)
+{
+	struct server *s = v->server;
+	if (s->buttons_down <= 0 || s->grab != G_NONE) return;
+	begin_grab(v, mode, edges);
+	if (s->grab != mode) return;
+	s->grab_x = s->press_x;
+	s->grab_y = s->press_y;
+	wlr_seat_pointer_notify_clear_focus(s->seat);
+	grab_motion(s);
+}
+
 static void end_grab(struct server *s)
 {
 	struct view *v = s->grab_view;
@@ -1264,14 +1287,14 @@ static void xdg_request_move(struct wl_listener *l, void *data)
 {
 	(void)data;
 	struct view *v = wl_container_of(l, v, request_move);
-	begin_grab(v, G_MOVE, 0);
+	client_grab(v, G_MOVE, 0);
 }
 
 static void xdg_request_resize(struct wl_listener *l, void *data)
 {
 	struct wlr_xdg_toplevel_resize_event *e = data;
 	struct view *v = wl_container_of(l, v, request_resize);
-	begin_grab(v, G_RESIZE, e->edges);
+	client_grab(v, G_RESIZE, e->edges);
 }
 
 static void xdg_request_maximize(struct wl_listener *l, void *data)
@@ -1735,14 +1758,14 @@ static void x_request_move(struct wl_listener *l, void *data)
 {
 	(void)data;
 	struct view *v = wl_container_of(l, v, request_move);
-	if (v->mapped) begin_grab(v, G_MOVE, 0);
+	if (v->mapped) client_grab(v, G_MOVE, 0);
 }
 
 static void x_request_resize(struct wl_listener *l, void *data)
 {
 	struct wlr_xwayland_resize_event *e = data;
 	struct view *v = wl_container_of(l, v, request_resize);
-	if (v->mapped) begin_grab(v, G_RESIZE, e->edges);
+	if (v->mapped) client_grab(v, G_RESIZE, e->edges);
 }
 
 static void x_request_maximize(struct wl_listener *l, void *data)
@@ -3051,6 +3074,8 @@ static void cursor_button(struct wl_listener *l, void *data)
 	input_activity(s);
 	uint32_t state = e->state;
 	bool pressed = state == WL_POINTER_BUTTON_STATE_PRESSED;
+	if (pressed) { s->buttons_down++; s->press_x = s->cursor->x; s->press_y = s->cursor->y; }
+	else if (s->buttons_down > 0) s->buttons_down--;
 
 	if (!pressed) {
 		if (s->grab == G_BUTTON) {
@@ -3068,6 +3093,12 @@ static void cursor_button(struct wl_listener *l, void *data)
 		}
 		if (s->grab == G_MOVE || s->grab == G_RESIZE) {
 			end_grab(s);
+			/* a client's own move or resize (client_grab cleared its pointer focus): the seat's count of held
+			   buttons kept right, with no client to hear it, then the window under the pointer gets focus back */
+			if (!s->seat->pointer_state.focused_surface) {
+				wlr_seat_pointer_notify_button(s->seat, e->time_msec, e->button, state);
+				process_motion(s, e->time_msec);
+			}
 			return;
 		}
 		wlr_seat_pointer_notify_button(s->seat, e->time_msec, e->button, state);

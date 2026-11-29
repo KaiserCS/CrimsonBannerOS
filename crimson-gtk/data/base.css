@@ -149,7 +149,19 @@ menubar { background-color: transparent; }
 menubar > item:hover, menubar > item:selected { box-shadow: inset 0 -3px @accent; color: @fg; }
 entry > image, entry:focus-within > image { color: @muted; }
 
-headerbar { background-color: transparent; background-image: none; box-shadow: none; border-bottom: 1px solid @rule; min-height: 46px; color: @fg; }
+headerbar { background-color: transparent; background-image: none; box-shadow: none; border-bottom: 1px solid @rule; min-height: 38px; padding: 0 6px; color: @fg; }
+headerbar .title { font-weight: 600; }
+/* the window's own controls: small round buttons with no frame, close in the accent on hover (as the shell's) */
+windowcontrols { border-spacing: 4px; margin: 0 2px; }
+windowcontrols > button, headerbar windowcontrols > button {
+  min-width: 24px; min-height: 24px; padding: 0; margin: 0;
+  border: none; border-radius: 999px; background-color: transparent; box-shadow: none; color: @muted;
+}
+windowcontrols > button > image { -gtk-icon-size: 14px; }
+windowcontrols > button:hover { background-color: @hover; color: @fg; }
+windowcontrols > button:active { background-color: @card; }
+windowcontrols > button.close:hover { background-color: @accent; color: #FFFFFF; }
+windowcontrols > button.close:active { background-color: shade(@accent, 0.92); color: #FFFFFF; }
 
 /* ── the shell's composite parts ── */
 .app-header .app-name { font-size: 17px; font-weight: 600; }
