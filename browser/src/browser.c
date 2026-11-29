@@ -1845,6 +1845,7 @@ static void selftest_shot(void)
 {
 	const char *file = g_getenv("REDSTAR_SELFTEST_SHOT");
 	Browser *b = app.windows ? app.windows->data : NULL;
+	printf("(drawing the window: %s)\n", file ? file : "no REDSTAR_SELFTEST_SHOT");
 	if (!file || !*file) return;
 	if (!b) { printf("(no window to draw)\n"); return; }
 	GtkWidget *w = GTK_WIDGET(b->win);
