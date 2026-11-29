@@ -127,6 +127,19 @@ package_crimson-banner-shell() {
   # the Crimson Banner GTK theme (share/themes/CrimsonBanner) and crimson-gtk-theme, which makes a person's own copy
   # in their accent
   meson install -C "$srcdir/gtk" --destdir "$pkgdir" --no-rebuild
+  # the system sounds (tools/make-sounds.py) as the "crimson-banner" sound theme, under freedesktop's names
+  local snd="$pkgdir/usr/share/sounds/crimson-banner"
+  install -Dm644 packaging/sounds/index.theme "$snd/index.theme"
+  install -d "$snd/stereo"
+  install -m644 RedStarOS/Assets/Sounds/*.wav "$snd/stereo/"
+  ln -s startup.wav "$snd/stereo/desktop-login.wav"
+  ln -s login.wav "$snd/stereo/service-login.wav"
+  ln -s notify.wav "$snd/stereo/message-new-instant.wav"
+  ln -s notify.wav "$snd/stereo/dialog-information.wav"
+  ln -s error.wav "$snd/stereo/dialog-error.wav"
+  ln -s error.wav "$snd/stereo/bell.wav"
+  ln -s camera.wav "$snd/stereo/camera-shutter.wav"
+  ln -s camera.wav "$snd/stereo/screen-capture.wav"
   install -Dm644 packaging/crimson-banner.pam "$pkgdir/etc/pam.d/crimson-banner"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 RedStarOS/Views/HiFi/NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE.CDPlayer"

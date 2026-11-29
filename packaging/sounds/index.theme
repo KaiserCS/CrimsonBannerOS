@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=Crimson Banner
+Comment=Crimson Banner OS's system sounds (tools/make-sounds.py), with freedesktop's for anything else
+Inherits=freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

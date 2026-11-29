@@ -60,6 +60,9 @@ jobs:
         run: tools/test-split-iso.sh
       - name: PRINCIPLES.md matches its tables (tools/test-principles.sh)
         run: tools/test-principles.sh
+
+      - name: The system sounds are what tools/make-sounds.py makes
+        run: python3 tools/make-sounds.py --check
       - name: The Crimson Banner icon theme is whole (tools/test-icon-theme.sh)
         run: tools/test-icon-theme.sh
       - name: Build

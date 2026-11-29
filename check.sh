@@ -178,6 +178,9 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
 else
   echo "(crimson-login skipped: it needs Vala, GTK 4, json-glib and meson — Arch/CachyOS: pacman -S vala gtk4 json-glib meson)"
 fi
+echo "==> System sounds (tools/make-sounds.py)"
+python3 tools/make-sounds.py --check || exit 1
+ok "the sounds in RedStarOS/Assets/Sounds are what the script makes"
 echo "==> Arch packaging"
 bash -n packaging/arch/PKGBUILD && bash -n tools/repo.sh && bash -n install-arch.sh && bash -n tools/iso.sh \
   && for f in iso/pkgs/*/PKGBUILD; do bash -n "$f" || exit 1; done \

@@ -271,12 +271,7 @@ public static class SettingsPages
         p.Children.Add(Eyebrow("OUTPUT"));
         p.Children.Add(outList);
         p.Children.Add(Row(Icons.Create("volume", 18), outVol, outLabel, outMute));
-        p.Children.Add(Btn("Play test sound", () =>
-        {
-            foreach (var f in new[] { "/usr/share/sounds/freedesktop/stereo/complete.oga", "/usr/share/sounds/freedesktop/stereo/bell.oga", "/usr/share/sounds/alsa/Front_Center.wav" })
-                if (File.Exists(f)) { ProcessUtil.StartDetached(ProcessUtil.Which("paplay") ?? "paplay", new[] { f }); return; }
-            SystemSounds.Play("notify");
-        }));
+        p.Children.Add(Btn("Play test sound", () => SystemSounds.Play("notify", true)));
         p.Children.Add(Eyebrow("INPUT"));
         p.Children.Add(inList);
         p.Children.Add(Row(Icons.Create("user", 18), inVol, inLabel, inMute));
