@@ -1198,6 +1198,8 @@ static void grab_motion(struct server *s)
 
 /* ───────────────────────── xdg-shell (native Wayland apps) ───────────────────────── */
 
+static void kde_deco_apply(struct wlr_server_decoration *d);
+
 static void xdg_commit(struct wl_listener *l, void *data)
 {
 	(void)data;
@@ -1208,6 +1210,11 @@ static void xdg_commit(struct wl_listener *l, void *data)
 		wlr_xdg_toplevel_set_wm_capabilities(t, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE |
 			XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE | XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN);
 		wlr_xdg_toplevel_set_size(t, 0, 0);
+		/* GTK 4 asks for the server's title bar (KDE's protocol) before its window has a role, when there's no view
+		   to give it to yet: look its choice up now */
+		struct wlr_server_decoration *kd;
+		wl_list_for_each(kd, &v->server->kde_deco_mgr->decorations, link)
+			if (kd->surface == t->base->surface) kde_deco_apply(kd);
 		return;
 	}
 	if (!v->mapped) return;
