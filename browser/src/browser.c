@@ -1840,29 +1840,42 @@ static void check(gboolean ok, const char *what)
 	if (!ok) st.failed++;
 }
 
-/* REDSTAR_SELFTEST_SHOT=FILE: the window as the self-test left it, drawn to FILE (PNG), for CI to show */
+/* REDSTAR_SELFTEST_SHOT=FILE: the window drawn to FILE (PNG), for CI to show: tried on each frame from the first
+ * page's load until there's something drawn to take */
+static gboolean selftest_shot_try(GtkWidget *w, GdkFrameClock *clock, gpointer data)
+{
+	(void)clock;
+	const char *file = data;
+	static int tries;
+	int W = gtk_widget_get_width(w), H = gtk_widget_get_height(w);
+	GskRenderer *r = gtk_native_get_renderer(GTK_NATIVE(w));
+	GskRenderNode *node = NULL;
+	if (W > 0 && H > 0 && r) {
+		GdkPaintable *p = gtk_widget_paintable_new(w);
+		GtkSnapshot *sn = gtk_snapshot_new();
+		gdk_paintable_snapshot(p, sn, W, H);
+		node = gtk_snapshot_free_to_node(sn);
+		g_object_unref(p);
+	}
+	if (!node) {
+		if (++tries < 240) return G_SOURCE_CONTINUE;
+		printf("(the window was never drawn)\n");
+		return G_SOURCE_REMOVE;
+	}
+	GdkTexture *t = gsk_renderer_render_texture(r, node, &GRAPHENE_RECT_INIT(0, 0, W, H));
+	printf(gdk_texture_save_to_png(t, file) ? "(drawn to %s)\n" : "(couldn't write %s)\n", file);
+	fflush(stdout);
+	g_object_unref(t);
+	gsk_render_node_unref(node);
+	return G_SOURCE_REMOVE;
+}
+
 static void selftest_shot(void)
 {
 	const char *file = g_getenv("REDSTAR_SELFTEST_SHOT");
 	Browser *b = app.windows ? app.windows->data : NULL;
-	printf("(drawing the window: %s)\n", file ? file : "no REDSTAR_SELFTEST_SHOT");
-	if (!file || !*file) return;
-	if (!b) { printf("(no window to draw)\n"); return; }
-	GtkWidget *w = GTK_WIDGET(b->win);
-	int W = gtk_widget_get_width(w), H = gtk_widget_get_height(w);
-	GskRenderer *r = gtk_native_get_renderer(GTK_NATIVE(w));
-	if (W <= 0 || H <= 0 || !r) { printf("(the window isn't drawable: %d×%d, renderer %p)\n", W, H, (void *)r); return; }
-	GdkPaintable *p = gtk_widget_paintable_new(w);
-	GtkSnapshot *sn = gtk_snapshot_new();
-	gdk_paintable_snapshot(p, sn, W, H);
-	GskRenderNode *node = gtk_snapshot_free_to_node(sn);
-	if (node) {
-		GdkTexture *t = gsk_renderer_render_texture(r, node, &GRAPHENE_RECT_INIT(0, 0, W, H));
-		printf(gdk_texture_save_to_png(t, file) ? "(drawn to %s)\n" : "(couldn't write %s)\n", file);
-		g_object_unref(t);
-		gsk_render_node_unref(node);
-	}
-	g_object_unref(p);
+	if (!file || !*file || !b) return;
+	gtk_widget_add_tick_callback(GTK_WIDGET(b->win), selftest_shot_try, (gpointer)file, NULL);
 }
 
 static void selftest_finish(void)
