@@ -71,11 +71,12 @@ to `DRAWN`, and run the script.
 ## Sounds
 
 The system sounds (start-up, sign-in, notification, error, camera) are synthesised by `tools/make-sounds.py` into
-`RedStarOS/Assets/Sounds/`; there are no recordings or samples. They're ceremonial, like the banner:
-- brass-like signal calls for start-up and sign-in;
-- a struck bell, two notes a fifth apart, for messages;
-- a short, muted, falling call for errors;
-- a mechanical shutter for the camera.
+`RedStarOS/Assets/Sounds/`; there are no recordings or samples. They're chimes:
+- start-up: a chime rising through C major to the octave;
+- sign-in: two chimes rising a fourth;
+- messages: two quick chimes, a major third apart;
+- errors: two low chimes, falling;
+- the camera: a mechanical shutter.
 
 To change one, edit the script, run it and commit the WAVs (`check.sh` checks they match). The Arch package installs
 them as the `crimson-banner` sound theme, under freedesktop's names, so other programs can use them too.

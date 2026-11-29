@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Crimson Banner OS's system sounds, synthesised: no recordings, no samples, nothing to license but this script.
-# The character is the banner's: brass-like signal calls for the big moments, a struck bell for messages, a muted low
-# call for errors, a mechanical shutter for the camera. All in C, with a little hall around them.
+# Chimes, all in C with a little hall around them: rising for start-up and sign-in, two quick notes for messages, two
+# low falling ones for errors, and a mechanical shutter for the camera.
 #   tools/make-sounds.py            write RedStarOS/Assets/Sounds/*.wav (the shell plays these; the Arch package
 #                                   installs them as the "crimson-banner" sound theme, under freedesktop names)
 #   tools/make-sounds.py --check    check the files in the tree are what this script makes (check.sh)
@@ -27,37 +27,20 @@ def add(buf, start, samples):
             buf[i0 + i] += s
 
 
-def bell(f, dur, amp):
-    """A struck bell: inharmonic partials, the high ones dying first, the fundamental beating slowly."""
-    partials = [(1.0, 1.0, 1.0), (2.0, 0.42, 0.55), (2.76, 0.20, 0.38), (5.40, 0.09, 0.22), (8.93, 0.035, 0.12)]
+def chime(f, dur, amp):
+    """A chime: a soft strike, near-harmonic partials (so it's sweet rather than clangy) that fade from the top
+    down, and a gentle shimmer from a pair of slightly detuned fundamentals."""
+    partials = [(1.0, 1.0, 1.0), (2.0, 0.28, 0.55), (3.0, 0.10, 0.35), (4.16, 0.04, 0.22)]
     out = []
     for i in range(int(dur * RATE)):
         x = i / RATE
-        attack = min(1.0, x / 0.002)
+        attack = math.sin(min(1.0, x / 0.006) * math.pi / 2)
         s = 0.0
         for ratio, a, keep in partials:
-            s += a * math.exp(-x / (dur * keep * 0.45)) * math.sin(2 * math.pi * f * ratio * x)
-        s += 0.35 * math.exp(-x / (dur * 0.45)) * math.sin(2 * math.pi * (f + 0.9) * x)   # the slow beat
+            s += a * math.exp(-x / (dur * keep * 0.38)) * math.sin(2 * math.pi * f * ratio * x)
+        s += 0.25 * math.exp(-x / (dur * 0.38)) * math.sin(2 * math.pi * (f * 1.0012) * x)
         tail = min(1.0, (dur - x) / (dur * 0.3))   # faded out, never cut off while it rings (a cut clicks)
         out.append(amp * attack * tail * s)
-    return out
-
-
-def brass(f, dur, amp, bright=1.0):
-    """A brass-like call: harmonics that bloom in from the bottom (the higher, the later), a held note with a
-    little vibrato once it's sounding, and a short release. bright < 1 mutes it."""
-    n_harm = 10
-    out = []
-    release = min(0.12, dur * 0.4)
-    for i in range(int(dur * RATE)):
-        x = i / RATE
-        env = min(1.0, x / 0.025) * (1.0 if x < dur - release else max(0.0, (dur - x) / release))
-        vib = 1.0 + (0.0025 * math.sin(2 * math.pi * 5.2 * x) * min(1.0, max(0.0, (x - 0.18) / 0.2)))
-        s = 0.0
-        for n in range(1, n_harm + 1):
-            bloom = min(1.0, x / (0.010 + 0.007 * n))
-            s += bloom * (bright ** (n - 1)) / (n ** 1.15) * math.sin(2 * math.pi * f * n * vib * x)
-        out.append(amp * env * s)
     return out
 
 
@@ -109,39 +92,36 @@ def finish(buf, peak=0.70):
 
 
 def startup():
-    """The banner raised: a rising call to a held fifth, the bell on top."""
-    b = blank(2.0)
-    for start, note, dur in ((0.00, "G4", 0.17), (0.19, "C5", 0.17), (0.38, "E5", 0.17), (0.57, "G5", 1.30)):
-        add(b, start, brass(NOTE[note], dur, 0.55))
-    add(b, 0.57, brass(NOTE["C4"], 1.30, 0.30, bright=0.8))
-    add(b, 0.57, brass(NOTE["G4"], 1.30, 0.22, bright=0.8))
-    add(b, 0.57, bell(NOTE["C6"], 1.4, 0.18))
-    return finish(hall(b))
+    """The banner raised: a chime rising through C major to the octave, the last note left to ring."""
+    b = blank(2.4)
+    for start, note, dur, amp in ((0.00, "C5", 1.6, 0.42), (0.16, "E5", 1.6, 0.40), (0.32, "G5", 1.6, 0.40),
+                                  (0.48, "C6", 1.9, 0.46)):
+        add(b, start, chime(NOTE[note], dur, amp))
+    return finish(hall(b, wet=0.22))
 
 
 def login():
-    """Signed in: a soft rising fourth and fifth."""
-    b = blank(1.4)
-    add(b, 0.00, brass(NOTE["C5"], 0.60, 0.45, bright=0.85))
-    add(b, 0.15, brass(NOTE["G5"], 0.95, 0.45, bright=0.85))
-    add(b, 0.15, bell(NOTE["G5"], 1.1, 0.25))
-    return finish(hall(b))
+    """Signed in: two chimes rising a fourth."""
+    b = blank(1.6)
+    add(b, 0.00, chime(NOTE["G5"], 1.2, 0.45))
+    add(b, 0.17, chime(NOTE["C6"], 1.4, 0.45))
+    return finish(hall(b, wet=0.20))
 
 
 def notify():
-    """A message: two struck bells, a fifth apart."""
-    b = blank(1.1)
-    add(b, 0.00, bell(NOTE["C6"], 0.9, 0.55))
-    add(b, 0.11, bell(NOTE["G6"], 0.9, 0.45))
-    return finish(hall(b), peak=0.6)
+    """A message: two quick chimes, a major third apart."""
+    b = blank(1.2)
+    add(b, 0.00, chime(NOTE["E6"], 0.9, 0.45))
+    add(b, 0.10, chime(NOTE["C6"], 1.0, 0.50))
+    return finish(hall(b, wet=0.18), peak=0.6)
 
 
 def error():
-    """Refused: a short, muted, falling call, low."""
-    b = blank(0.6)
-    add(b, 0.00, brass(NOTE["D4"], 0.14, 0.6, bright=0.6))
-    add(b, 0.15, brass(NOTE["A3"], 0.30, 0.6, bright=0.6))
-    return finish(hall(b, wet=0.10), peak=0.6)
+    """Refused: two low chimes falling, short and soft."""
+    b = blank(0.9)
+    add(b, 0.00, chime(NOTE["E4"], 0.55, 0.55))
+    add(b, 0.14, chime(NOTE["C4"], 0.70, 0.55))
+    return finish(hall(b, wet=0.12), peak=0.6)
 
 
 def camera():
