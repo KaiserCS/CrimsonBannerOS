@@ -42,6 +42,8 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         org_name.add_css_class ("h2");
         org_name.xalign = 0;
         org_name.wrap = true;
+        org_name.max_width_chars = 18;
+        org_name.width_chars = 18;
         org_name.margin_start = 10;
         org_name.margin_bottom = 14;
         side.append (org_name);
@@ -66,6 +68,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         file_line.xalign = 0;
         file_line.wrap = true;
         file_line.wrap_mode = Pango.WrapMode.CHAR;
+        file_line.max_width_chars = 24;
         foot.append (file_line);
         side.append (foot);
 
@@ -114,6 +117,15 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         default: content = overview_page (); break;
         }
         scroll.child = content;
+    }
+
+    /// Scrolls the page to a share of its height (for screenshots of a long page).
+    public void scroll_to (double share) {
+        Timeout.add (600, () => {
+            var a = scroll.vadjustment;
+            a.value = (a.upper - a.page_size) * share;
+            return Source.REMOVE;
+        });
     }
 
     private void refresh () {
@@ -214,6 +226,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
     }
 
     private delegate void Commit (string text);
+    private delegate void Sync ();
 
     /// A text area that keeps what's written when it loses focus.
     private Gtk.Widget area (string text, owned Commit commit, int height = 70) {
@@ -473,7 +486,8 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         var mode = choice (modes, draft.voting ? 1 : 0);
         ed.append (labelled ("How decisions are made", mode));
         var authority = entry ("e.g. the head of the Digital Infrastructure Committee", draft.authority, 420);
-        ed.append (labelled ("Who decides (under a named authority)", authority));
+        var authority_box = labelled ("Who decides (under a named authority)", authority);
+        ed.append (authority_box);
         var officers = entry ("e.g. the chair and secretary are appointed by the head", draft.officers, 420);
         ed.append (labelled ("How the chair and secretary are chosen", officers));
 
@@ -482,25 +496,28 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         grid.row_spacing = 10;
         string[] elig = { "Active members granted the vote", "Every active member" };
         var eligibility = choice (elig, draft.eligibility == "all-active" ? 1 : 0);
-        grid.attach (labelled ("Who may vote", eligibility), 0, 0);
+        grid.attach (labelled ("Who may vote", eligibility), 0, 0, 2, 1);
         string[] qk = { "No quorum", "A number present", "A share of the electorate present" };
         var quorum = choice (qk, draft.quorum_kind == "none" ? 0 : draft.quorum_kind == "count" ? 1 : 2);
-        grid.attach (labelled ("Quorum", quorum), 1, 0);
+        grid.attach (labelled ("Quorum", quorum), 0, 1);
         var qcount = new Gtk.SpinButton.with_range (0, 10000, 1);
         qcount.value = draft.quorum_count;
-        grid.attach (labelled ("Members present (a number)", qcount), 2, 0);
+        var qcount_box = labelled ("Members present", qcount);
+        grid.attach (qcount_box, 1, 1);
         var qfrac = new Gtk.SpinButton.with_range (1, 100, 1);
         qfrac.value = (int) (draft.quorum_fraction * 100 + 0.5);
-        grid.attach (labelled ("Share of the electorate (%)", qfrac), 3, 0);
+        var qfrac_box = labelled ("Share of the electorate (%)", qfrac);
+        grid.attach (qfrac_box, 1, 1);
         string[] th = { "Simple majority", "Absolute majority", "Supermajority" };
         var threshold = choice (th, draft.threshold == "absolute" ? 1 : draft.threshold == "super" ? 2 : 0);
-        grid.attach (labelled ("Majority needed", threshold), 0, 1);
+        grid.attach (labelled ("Majority needed", threshold), 0, 2);
         var sup = new Gtk.SpinButton.with_range (51, 100, 1);
         sup.value = (int) (draft.super_fraction * 100 + 0.5);
-        grid.attach (labelled ("Supermajority (%)", sup), 1, 1);
+        var sup_box = labelled ("Supermajority (%)", sup);
+        grid.attach (sup_box, 1, 2);
         string[] ties = { "A tie fails", "The chair's casting vote decides", "It's voted again" };
         var tie = choice (ties, draft.tie == "casting" ? 1 : draft.tie == "revote" ? 2 : 0);
-        grid.attach (labelled ("A tie", tie), 2, 1);
+        grid.attach (labelled ("A tie", tie), 0, 3);
         ed.append (grid);
         var abst = new Gtk.CheckButton.with_label ("Abstentions count toward the total");
         abst.active = draft.abstentions_count;
@@ -513,6 +530,20 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         checks.append (secret);
         checks.append (proxies);
         ed.append (checks);
+        // only what applies: the authority's name, or the voting rules; one quorum figure; the supermajority's share
+        Sync sync = () => {
+            bool voting = mode.selected == 1;
+            authority_box.visible = !voting;
+            grid.visible = voting;
+            checks.visible = voting;
+            qcount_box.visible = quorum.selected == 1;
+            qfrac_box.visible = quorum.selected == 2;
+            sup_box.visible = threshold.selected == 2;
+        };
+        sync ();
+        mode.notify["selected"].connect (() => sync ());
+        quorum.notify["selected"].connect (() => sync ());
+        threshold.notify["selected"].connect (() => sync ());
         var how = entry ("How it was adopted, e.g. by the head, 29 Nov 2026; by a two-thirds vote", "", 520);
         ed.append (labelled ("How this version was adopted (required)", how));
         var adopt = Crimson.pill ("Adopt as version %d".printf (cur.version + 1), true);
@@ -757,7 +788,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             grid.append (c);
         }
         s2.append (grid);
-        var guests = entry ("Guests and observers, separated by commas (they don't vote)", join_list (m.guests), 520);
+        var guests = entry ("Names, separated by commas", join_list (m.guests), 520);
         guests.sensitive = open;
         guests.activate.connect (() => {
             var g = guests.text;
@@ -767,7 +798,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
                 org.record ("guests", "%s: %s".printf (m.id, g));
             });
         });
-        s2.append (guests);
+        s2.append (labelled ("Guests and observers (they don't vote; press Enter to record)", guests));
         if (r.proxies_allowed) s2.append (proxy_row (m));
         string q;
         bool ok = org.quorate (m, out q);

@@ -2,21 +2,24 @@
 // crimson-council: meetings and decisions for an organisation, as its own adopted rules say.
 //   crimson-council [FILE]              open an organisation's file (otherwise the last one opened)
 //   crimson-council --example           a made-up tenants' association to try it with; nothing is saved
-//   crimson-council --page NAME         start on a page: overview, meetings, meeting, proposals, members, rules, tasks, history
+//   crimson-council --page NAME         start on a page: overview, meetings, meeting, minutes (the first meeting's), proposals, members, rules, tasks, history
 //   crimson-council --screenshot FILE   draw the window to FILE (PNG) once it's on screen, then close (CI's check)
+//   crimson-council --scroll SHARE      scrolled down that share of the page, 0 to 1 (with --screenshot)
 //   crimson-council --light             light, whatever the desktop says (with --screenshot)
 using Council;
 
 int main (string[] args) {
     bool use_example = false, light = false;
     string? shot = null, file = null, start = null;
+    double scroll = 0;
     for (int i = 1; i < args.length; i++) {
         if (args[i] == "--example") use_example = true;
         else if (args[i] == "--light") light = true;
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--page" && i + 1 < args.length) start = args[++i];
+        else if (args[i] == "--scroll" && i + 1 < args.length) scroll = double.parse (args[++i]);
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-council [FILE] [--example] [--page NAME] [--screenshot FILE] [--light]\n");
+            print ("crimson-council [FILE] [--example] [--page NAME] [--screenshot FILE] [--scroll SHARE] [--light]\n");
             return 0;
         }
         else if (!args[i].has_prefix ("--")) file = args[i];
@@ -58,11 +61,13 @@ int main (string[] args) {
         var win = new CouncilWindow (app, org, persist);
         if (start != null) {
             string sel = "";
-            if (start == "meeting" && org.meetings.length > 0) sel = org.meetings[org.meetings.length - 1].id;
+            if (start == "minutes" && org.meetings.length > 0) { start = "meeting"; sel = org.meetings[0].id; }
+            else if (start == "meeting" && org.meetings.length > 0) sel = org.meetings[org.meetings.length - 1].id;
             if (start == "proposal" && org.proposals.length > 0) sel = org.proposals[org.proposals.length - 1].id;
             win.show_page (start, sel);
         }
         win.present ();
+        if (scroll > 0) win.scroll_to (scroll);
         if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
     });
     return app.run (new string[] { args[0] });

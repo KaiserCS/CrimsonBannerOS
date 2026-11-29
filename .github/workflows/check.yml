@@ -301,7 +301,10 @@ jobs:
             crimson-gtk/test/headless.sh council-$page.png apps/council/build/crimson-council --example --page $page
           done
           crimson-gtk/test/headless.sh council-meeting-light.png apps/council/build/crimson-council --example --page meeting --light
-          for f in overview meeting proposal rules members history meeting-light; do
+          crimson-gtk/test/headless.sh council-agenda.png apps/council/build/crimson-council --example --page meeting --scroll 0.5
+          crimson-gtk/test/headless.sh council-agenda-end.png apps/council/build/crimson-council --example --page meeting --scroll 1
+          crimson-gtk/test/headless.sh council-minutes.png apps/council/build/crimson-council --example --page minutes --scroll 0.6
+          for f in overview meeting proposal rules members history meeting-light agenda agenda-end minutes; do
             echo "---- screen.png (Council-$f) ----"; base64 -w 0 council-$f.png; echo; echo "---- end screen.png ----"
           done
 
