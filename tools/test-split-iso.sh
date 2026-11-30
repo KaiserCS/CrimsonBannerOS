@@ -8,6 +8,7 @@ fail=0
 eq() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2', expected '$3'"; fail=1; fi; }
 split_() { CRIMSON_ISO_LIMIT=4000000 CRIMSON_ISO_PART_SIZE=1500000 "$SRC/tools/split-iso.sh" "$@" 2>/dev/null; }
 
+# A part is "broken" with a 17-byte phrase, not one byte: one random byte can already be the one written (1 in 256).
 mkdir -p "$T/out" "$T/dl"
 head -c 1000000 /dev/urandom > "$T/out/small.iso"
 eq "a small ISO is uploaded as it is" "$(split_ "$T/out/small.iso")" "$T/out/small.iso"
@@ -27,7 +28,7 @@ eq "into the very same ISO" "$(cmp -s "$T/dl/crimson-banner-1-x86_64.iso" "$T/ou
 eq "and says it checks out" "$(grep -c "is whole and matches" <<<"$out")" "1"
 
 rm "$T/dl/crimson-banner-1-x86_64.iso"
-printf 'x' | dd of="$T/dl/crimson-banner-1-x86_64.iso.part02" bs=1 seek=100 conv=notrunc 2>/dev/null
+printf 'broken on purpose' | dd of="$T/dl/crimson-banner-1-x86_64.iso.part02" bs=1 seek=100 conv=notrunc 2>/dev/null
 out="$(cd "$T/dl" && sh merge-iso.sh crimson-banner-1-x86_64.iso 2>&1)"; code=$?
 eq "a broken part stops it" "$code" "1"
 eq "and is named" "$(grep -c "broken: crimson-banner-1-x86_64.iso.part02" <<<"$out")" "1"
@@ -51,7 +52,7 @@ if command -v pwsh >/dev/null 2>&1; then
   eq "into the very same ISO (PowerShell)" "$(cmp -s "$T/win/crimson-banner-1-x86_64.iso" "$T/out/crimson-banner-1-x86_64.iso" && echo same)" "same"
   eq "and says it checks out (PowerShell)" "$(grep -c "is whole and matches" <<<"$out")" "1"
   rm "$T/win/crimson-banner-1-x86_64.iso"
-  printf 'x' | dd of="$T/win/crimson-banner-1-x86_64.iso.part03" bs=1 seek=7 conv=notrunc 2>/dev/null
+  printf 'broken on purpose' | dd of="$T/win/crimson-banner-1-x86_64.iso.part03" bs=1 seek=7 conv=notrunc 2>/dev/null
   out="$(cd "$T/win" && pwsh -NoProfile -NonInteractive -File merge-iso.ps1 crimson-banner-1-x86_64.iso 2>&1)"; code=$?
   eq "a broken part stops it (PowerShell)" "$code $(grep -c "broken: crimson-banner-1-x86_64.iso.part03" <<<"$out")" "1 1"
   eq "with nothing joined (PowerShell)" "$([ -e "$T/win/crimson-banner-1-x86_64.iso" ] && echo joined || echo none)" "none"

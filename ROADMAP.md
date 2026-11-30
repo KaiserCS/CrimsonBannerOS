@@ -39,9 +39,13 @@ Now that people can install it, a bad release reaches every installed system at 
 
 ## 2. Real hardware
 
-- [ ] **The hardware checklist** (README: TBD): Intel, AMD and NVIDIA graphics; a laptop's Wi-Fi, suspend and
-      brightness; two monitors; a HiDPI screen.
-- [ ] **NVIDIA** with redstar-comp: the likeliest to fail (wlroots and the proprietary driver).
+- [ ] **The hardware checklist** (README: TBD): graphics on the free drivers, a laptop's Wi-Fi, suspend and
+      brightness, two monitors, a HiDPI screen.
+  - [x] ~~AMD graphics (Mesa)~~: the owner's machine, in daily use, Wayland included (29 Nov 2026).
+  - [ ] Intel graphics (Mesa): expected to be fine (the same free driver stack), not yet tried.
+  - [ ] A laptop's Wi-Fi, suspend and brightness; two monitors; a HiDPI screen.
+- NVIDIA isn't a focus (decided 29 Nov 2026): its driver is proprietary, against PRINCIPLES.md, and wlroots
+  supports it least. Nouveau (free) works as far as Mesa does; nothing is done for the proprietary driver.
 - [ ] **Wayland by default**, once the hardware checklist passes on it with no fallbacks to X11.
 
 ## 3. Finish the new look
@@ -80,6 +84,8 @@ carry those files between councils; nothing depends on a hosted service. In this
       the rules an organisation adopts, either a named authority, as the committee works now, or voting rules. Votes
       fix their electorate and rules when they begin, minutes are revised rather than overwritten, and the history
       is a SHA-256 chain).
+  - [x] ~~In use~~: the owner has run meetings through it and found it stable and useful for keeping the agenda
+        (29 Nov 2026).
   - [ ] Planner sends its proposed quotas to Council and reads the ratified ones back, so decisions live in one
         place.
   - [ ] Signed exports between organisations (the same signature as Planner's reports).
