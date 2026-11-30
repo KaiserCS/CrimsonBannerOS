@@ -104,7 +104,11 @@ carry those files between councils; nothing depends on a hosted service. In this
       available, skills needed); PRINCIPLES.md, 12, comes first and is not a setting.
 - [ ] **Atlas's layers**, not a new app: public infrastructure, transport, energy and water, farmland, housing and
       facilities, where resources are, and proposals for building, on the maps Atlas already has.
-- [ ] Planner, People's Archive and Atlas themselves move to Vala and GTK 4 (ROADMAP 5).
+- [ ] Planner, People's Archive and Atlas themselves move to Vala and GTK 4 (ROADMAP 5), as the owner asked
+      (29 Nov 2026: "since the council app is written in Vala so should the rest").
+  - [x] ~~Planner 2.0 in Vala~~ (29 Nov 2026): the same plan files, the C# version removed.
+  - [ ] People's Archive.
+  - [ ] Atlas.
 
 ### Music (was CD Player; renamed 29 Nov 2026)
 
@@ -150,7 +154,7 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
   - [x] ~~Remove the shell's login screen~~ (27 Nov 2026).
   - [x] ~~A shared GTK 4 theme for everything that moves (`crimson-gtk/`): the shell's tokens and components~~
         (27 Nov 2026).
-  - [ ] Planner, People's Archive and Atlas.
+  - [x] ~~Planner~~ (29 Nov 2026). [ ] People's Archive. [ ] Atlas.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 
 ## 6. Security housekeeping

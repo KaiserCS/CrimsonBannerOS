@@ -59,7 +59,7 @@ explained to the council deciding it. Encrypting plan files is left for a later 
 
 - Plans are saved after every change to `~/Documents/Plans/NAME.plan.json`: the one file every report is compiled
   into, with the ledger and the decisions.
-- Reports can be dropped on the window, given by path, or put in `~/Documents/Plans/Reports`. Reports → "Write a blank
+- Reports can be dropped on the window, chosen with "Choose report files", or put in `~/Documents/Plans/Reports`. Reports → "Write a blank
   report form" writes one to fill in.
 - Quotas are exported to `~/Documents/Plans/Quotas/PLAN/period-N/`: everything in one file, and a file per council in
   its region's folder.
@@ -69,10 +69,25 @@ deliberately out of line, to show a recount.
 
 ## Building
 
-The source is in `src/` (C#, Avalonia, sharing the shell's `Styles/Shell.axaml`). The engine and window are tested
-with the shell's tests (`tests/RedStarOS.Tests/PlannerTests.cs`, and screenshots of every page).
+Planner 2.0 is written in Vala and GTK 4, on Crimson Banner's GTK theme (`crimson-gtk/`). Version 1 was C# and
+Avalonia. The plan files are the same: plans made with version 1 open, and their ledgers still check out.
+
+- `src/plan.vala`: the plan and its file.
+- `src/ledger.vala`: the ledger.
+- `src/engine.vala`: the arithmetic.
+- `src/decisions.vala`: the councils' decisions.
+- `src/csv.vala`: the files councils send and receive.
+- `src/example.vala`: the example economy.
+- `src/window.vala` and `src/simple.vala`: the window.
+
+`test/unit.vala` checks the arithmetic against examples worked by hand. It also tests the ledger, the decisions and
+the files, and opens a plan written by version 1.
 
 ```bash
-dotnet run --project apps/planner/src          # from the tree
-tools/publish-app.sh apps/planner              # build, sign and publish it to Software
+sudo pacman -S --needed vala gtk4 json-glib meson ninja
+apps/planner/build.sh && apps/planner/build/crimson-planner --example   # the example; nothing saved
+meson test -C apps/planner/build                                        # the engine's tests
+tools/publish-app.sh apps/planner                                       # build, sign and publish it to Software
 ```
+
+`--page NAME` (and `--period N`) starts on a page, and `--screenshot FILE` draws the window to a PNG, for CI.

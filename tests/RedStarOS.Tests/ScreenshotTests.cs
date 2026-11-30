@@ -141,23 +141,6 @@ public class ScreenshotTests
         ShowAndCapture(w, "CdPlayerWindow-disc");
     }
 
-    // ─────────── Planner (apps/planner), on its example economy ───────────
-    [AvaloniaTheory]
-    [InlineData("overview", null)]
-    [InlineData("economy", null)]
-    [InlineData("councils", null)]
-    [InlineData("reports", null)]
-    [InlineData("plan", null)]
-    [InlineData("quotas", 3)]
-    [InlineData("ledger", null)]
-    [InlineData("simple", null)]
-    [InlineData("howto", null)]
-    public void Planner_pages(string page, int? period)
-    {
-        var w = CrimsonPlanner.Views.PlannerWindow.Sample(page, period);
-        ShowAndCapture(w, "Planner-" + page);
-    }
-
     // ─────────── People's Archive (apps/archive), with a sample shelf ───────────
     [AvaloniaTheory]
     [InlineData("shelf")]

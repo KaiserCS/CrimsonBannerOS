@@ -67,8 +67,6 @@ jobs:
         run: tools/test-icon-theme.sh
       - name: Build
         run: dotnet build RedStarOS/RedStarOS.csproj -c Release
-      - name: Build Planner (apps/planner)
-        run: dotnet build apps/planner/src/CrimsonPlanner.csproj -c Release
       - name: Build People's Archive (apps/archive)
         run: dotnet build apps/archive/src/PeoplesArchive.csproj -c Release
       - name: Build Atlas (apps/atlas)
@@ -436,7 +434,7 @@ jobs:
           sudo -u builder -H tools/publish-app.sh --local apps/planner
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/planner/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='planner'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-planner'}] and a['license']=='GPL-3.0-or-later', a"
           pacman -Sy --noconfirm crimson-planner
-          test -x /usr/bin/crimson-planner && test -f /usr/lib/crimson-planner/CrimsonPlanner.dll
+          test -x /usr/bin/crimson-planner
           test -f /usr/share/applications/crimson-planner.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-planner.png
           pacman -Rns --noconfirm crimson-planner
           # People's Archive, the same way
