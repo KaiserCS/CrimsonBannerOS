@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Planner's engine: the arithmetic against examples worked by hand, the example economy's flags and limits, the
+// ledger, the files councils send, the councils' decisions, and a plan written by the earlier (C#) Planner.
+using Planner;
+
+/// Two sectors: A = [[0.2, 0.3], [0.4, 0.1]], labour [1, 2].
+Plan two (double[]? a = null) {
+    var p = new Plan ();
+    p.add_product ("Grain", "t", 1);
+    p.add_product ("Tools", "units", 2);
+    double[] m = a ?? new double[] { 0.2, 0.3, 0.4, 0.1 };
+    for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) p.set_a (i, j, m[i * 2 + j]);
+    var r = new Region ();
+    r.name = "R";
+    var c = new Council ();
+    c.name = "C";
+    r.councils.add (c);
+    p.regions.add (r);
+    return p;
+}
+
+void report (Plan p, int period, string council, string[] products, double[] figures) {
+    var r = new Report ();
+    r.council = council; r.period = period; r.imported = "2026-01-%02dT00:00:00Z".printf (period);
+    for (int i = 0; i < products.length; i++) {
+        var l = new ReportLine ();
+        l.product = products[i]; l.produced = figures[i * 3]; l.depleted = figures[i * 3 + 1]; l.stock = figures[i * 3 + 2];
+        r.lines.add (l);
+    }
+    Ledger.record (p, r);
+}
+
+void near (double got, double want, double tol, string what) {
+    if (Math.fabs (got - want) > tol) error ("%s: got %.10g, expected %.10g", what, got, want);
+}
+
+const string[] GT = { "grain", "tools" };
+
+int main (string[] args) {
+    Test.init (ref args);
+
+    Test.add_func ("/leontief", () => {
+        var p = two ();
+        var ia = Engine.identity_minus (Engine.matrix (p), 2);
+        var x = Engine.solve (ia, 2, new double[] { 100, 200 });
+        near (x[0], 250, 1e-6, "x0");
+        near (x[1], 1000.0 / 3, 1e-6, "x1");
+        var v = Engine.solve (Engine.transpose (ia, 2), 2, new double[] { 1, 2 });
+        near (v[0], 1.7 / 0.6, 1e-6, "v0");
+        near (v[1], 1.9 / 0.6, 1e-6, "v1");
+        // the labour in final demand, counted through the labour values, is the labour of the gross output
+        near (v[0] * 100 + v[1] * 200, 1 * x[0] + 2 * x[1], 1e-6, "labour");
+        near (Engine.spectral_radius (Engine.matrix (p), 2), 0.5, 1e-4, "rho");
+    });
+
+    Test.add_func ("/unproductive", () => {
+        var p = two (new double[] { 0.6, 0.5, 0.5, 0.6 });
+        report (p, 1, "C", GT, { 10, 10, 5, 10, 10, 5 });
+        var r = Engine.run (p);
+        assert (!r.productive);
+        near (r.spectral_radius, 1.1, 1e-3, "rho");
+        assert (r.problem.contains ("can't produce a surplus"));
+    });
+
+    Test.add_func ("/final-demand", () => {
+        var p = two (new double[] { 0, 0, 0, 0 });
+        p.products[0].stock_cover = 0.5;
+        p.settings.smoothing = 0.5;
+        p.settings.correction_periods = 2;
+        report (p, 1, "C", GT, { 100, 100, 50, 0, 0, 0 });
+        report (p, 2, "C", GT, { 200, 200, 50, 0, 0, 0 });
+        var g = Engine.run (p).products[0];
+        near (g.expected_demand, 150, 1e-6, "expected");      // 0.5·200 + 0.5·100
+        near (g.target_stock, 75, 1e-6, "target stock");      // half a period of it
+        near (g.final_demand, 150 + (75 - 50) / 2.0, 1e-6, "final");
+        near (g.turnover, 4, 1e-6, "turnover");               // 200 used from an average of 50 held
+        assert (g.signal == Signal.RAPID);                    // against a target of 2
+        near (g.gross_output, g.final_demand, 1e-6, "no inputs: the need is the demand");
+    });
+
+    Test.add_func ("/turnover", () => {
+        var p = two (new double[] { 0, 0, 0, 0 });
+        report (p, 1, "C", GT, { 10, 10, 100, 10, 10, 5 });
+        report (p, 2, "C", GT, { 10, 10, 100, 10, 10, 5 });
+        var r = Engine.run (p);
+        assert (r.products[0].signal == Signal.LOW);          // 0.1 against a target of 2
+        assert (r.products[1].signal == Signal.NORMAL);       // 2 against 2
+    });
+
+    Test.add_func ("/example-flags", () => {
+        var plan = Example.small_economy ();
+        var r = Engine.run (plan, 4);
+        assert (r.productive && r.ledger_intact);
+        assert (r.flags.length >= 1);
+        for (int i = 0; i < r.flags.length; i++) {
+            if (r.flags[i].council != "Eastvale" || r.flags[i].product != "clothing")
+                error ("flagged %s / %s: %s", r.flags[i].council, r.flags[i].product, r.flags[i].why);
+        }
+        assert (Engine.anomalies (plan, 3).length == 0);
+    });
+
+    Test.add_func ("/capacity", () => {
+        var plan = Example.small_economy ();
+        var r = Engine.run (plan, 4);
+        var clothing = r.find ("clothing");
+        near (clothing.proposed, (double) clothing.capacity, 1e-3, "clothing at its capacity");
+        assert (clothing.gross_output > clothing.proposed);
+        assert (r.limited_by ("Clothing capacity"));
+        assert (clothing.major);
+        var steel = r.find ("steel");
+        // steel isn't at its capacity: it only moves by the little less clothing's machinery needs
+        assert (Math.fabs (steel.gross_output - steel.proposed) < steel.gross_output * 0.001);
+        assert (!steel.major);
+        assert ((double) r.labour_available >= r.labour_proposed);
+    });
+
+    Test.add_func ("/labour", () => {
+        var p = two ();
+        report (p, 1, "C", GT, { 100, 100, 50, 100, 100, 50 });
+        var full = Engine.run (p);
+        p.settings.labour_available = full.labour_required / 2;
+        var half = Engine.run (p);
+        assert (half.limited_by ("labour"));
+        near (half.labour_proposed, full.labour_required / 2, 1e-6, "labour proposed");
+        near (half.products[0].proposed, full.products[0].gross_output / 2, 1e-6, "scaled");
+    });
+
+    Test.add_func ("/ledger", () => {
+        var plan = Example.small_economy ();
+        assert (Ledger.verify (plan).ok);
+        for (int i = 0; i < plan.reports.length; i++)
+            if (plan.reports[i].council == "Dunmore" && plan.reports[i].period == 2) { plan.reports[i].lines[0].depleted += 1; break; }
+        var c = Ledger.verify (plan);
+        assert (!c.ok);
+        assert (c.is_altered ("Dunmore", 2));
+        var flags = Engine.anomalies (plan, 4);
+        bool caught = false;
+        for (int i = 0; i < flags.length; i++) if (flags[i].council == "Dunmore" && flags[i].why.contains ("changed since it was imported")) caught = true;
+        assert (caught);
+
+        var other = Example.small_economy ();
+        other.ledger[5].council = "Somewhere else";
+        assert (Ledger.verify (other).broken_at == 5);
+    });
+
+    Test.add_func ("/file", () => {
+        var plan = Example.small_economy ();
+        try {
+            var again = Plan.from_json (plan.to_json ());
+            assert (again.to_json () == plan.to_json ());
+            assert (Ledger.verify (again).ok);
+            near (Engine.run (again, 4).labour_required, Engine.run (plan, 4).labour_required, 1e-6, "same plan");
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/csharp-file", () => {
+        // a plan the earlier (C#) Planner saved: it opens, its ledger still checks out, its decisions stand
+        try {
+            var plan = Plan.load (Path.build_filename (Environment.get_variable ("PLANNER_TEST_DIR") ?? "test", "csharp.plan.json"));
+            assert (plan.name == "Made by the earlier Planner");
+            assert (plan.products.length == 2 && plan.a (1, 0) == 0.4);
+            var c = Ledger.verify (plan);
+            if (!c.ok) error ("the earlier Planner's ledger: %s", c.summary ());
+            assert (plan.councils ()[0].cap ("grain") == 500 && !plan.councils ()[0].has ("tools"));
+            var d = Decisions.find (plan, 1, "tools");
+            assert (d.status == DecisionStatus.REJECTED && d.value == null);
+            assert (plan.settings.labour_available == null);
+            near ((double) Engine.last_enacted (plan, "grain", 2), 250.5, 1e-9, "the grain quota enacted");
+            var back = Plan.from_json (plan.to_json ());
+            assert (Ledger.verify (back).ok);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/csv", () => {
+        var p = two ();
+        var csv = "# a region's reports\n" + PlanCsv.REPORT_HEADER + "\n" +
+                  "C,1,grain,10,8,4\nC,1,Tools,5,4,\"2\"\nNowhere,1,grain,1,1,1\nC,1,bread,1,1,1\nC,x,grain,1,1,1\nC,1,grain,1,-1,1\n";
+        var r = PlanCsv.read_reports (p, csv, "region.csv");
+        assert (r.reports.length == 1);
+        var rep = r.reports[0];
+        assert (rep.lines.length == 2);
+        near (rep.line ("tools").depleted, 4, 0, "tools used");
+        assert (r.problems.length == 4);
+        bool nowhere = false, bread = false;
+        for (int i = 0; i < r.problems.length; i++) { nowhere |= r.problems[i].contains ("Nowhere"); bread |= r.problems[i].contains ("bread"); }
+        assert (nowhere && bread);
+        // taken in twice: the newer replaces the older, and both are in the ledger
+        Ledger.record (p, rep);
+        Ledger.record (p, PlanCsv.read_reports (p, csv, "again.csv").reports[0]);
+        assert (p.reports.length == 1 && p.ledger.length == 2);
+        assert (Ledger.verify (p).ok);
+        var written = PlanCsv.write_reports (p, p.reports);
+        assert (written == PlanCsv.write_reports (p, PlanCsv.read_reports (p, written, "x").reports));
+    });
+
+    Test.add_func ("/decisions", () => {
+        var plan = Example.small_economy ();
+        var r = Engine.run (plan, 4);
+        var clothing = r.find ("clothing");
+        assert (Decisions.decide (plan, 4, clothing, DecisionStatus.RATIFIED, null, "Council", 1, 0).contains ("quorum"));
+        assert (Decisions.decide (plan, 4, clothing, DecisionStatus.RATIFIED, null, "Council", 3, 1) == null);
+        near ((double) Decisions.find (plan, 4, "clothing").value, clothing.proposed, 1e-6, "ratified");
+
+        var steel = r.find ("steel");
+        assert (Decisions.decide (plan, 4, steel, DecisionStatus.RATIFIED, null, " ").contains ("which council"));
+        assert (Decisions.decide (plan, 4, steel, DecisionStatus.REJECTED, null, "Council") == null);
+        near ((double) Decisions.find (plan, 4, "steel").value, (double) steel.last_enacted, 1e-6, "rejected: the last quota");
+        // an amendment far from the last quota is a major shift too
+        assert (Decisions.decide (plan, 4, steel, DecisionStatus.AMENDED, (double) steel.last_enacted * 2, "Council").contains ("major shift"));
+    });
+
+    Test.add_func ("/quotas", () => {
+        var plan = Example.small_economy ();
+        var q = Engine.disaggregate (plan, 3);
+        var councils = plan.councils ();
+        for (int pi = 0; pi < plan.products.length; pi++) {
+            var id = plan.products[pi].id;
+            double enacted = (double) Decisions.find (plan, 3, id).value, total = 0, first = -1;
+            for (int k = 0; k < q.length; k++) if (q[k].product == id) { total += q[k].quota; if (q[k].council == councils[0].name) first = q[k].quota; }
+            near (total, enacted, 1e-6, "shares add up");
+            double all = 0;
+            for (int c = 0; c < councils.length; c++) all += councils[c].cap (id);
+            near (first, enacted * councils[0].cap (id) / all, 1e-6, "by capacity");
+        }
+        var dir = DirUtils.make_tmp ("planner-test-XXXXXX");
+        var files = PlanCsv.export_quotas (plan, 3, dir);
+        assert (files.length == 1 + councils.length);
+        assert (FileUtils.test (Path.build_filename (dir, "Northern Region", "Ashford.csv"), FileTest.EXISTS));
+    });
+
+    Test.add_func ("/words", () => {
+        assert (Engine.fmt (12345.6) == "12,346");
+        assert (Engine.fmt (12.34) == "12.3");
+        assert (Engine.fmt (1.005) == "1" || Engine.fmt (1.005) == "1.01");
+        assert (Engine.fmt (double.INFINITY) == "∞");
+        assert (Engine.signed_percent (0.125) == "+12.5%" && Engine.signed_percent (-0.03) == "-3%" && Engine.signed_percent (0.00001) == "0%");
+        assert (Ledger.r (5200.5) == "5200.5" && Ledger.r (100) == "100" && Ledger.r (0.1) == "0.1" && Ledger.r (1e16) == "1E+16");
+    });
+
+    return Test.run ();
+}

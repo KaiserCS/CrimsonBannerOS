@@ -38,3 +38,5 @@ packaging/arch/*.pkg.tar.*
 !/iso/profile/airootfs/usr/local/bin/
 apps/council/build/
 apps/council/build-model/
+apps/planner/build/
+apps/planner/build-model/

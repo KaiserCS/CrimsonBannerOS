@@ -299,6 +299,10 @@ jobs:
         run: |
           (cd apps/council && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
+      - name: Planner's arithmetic, ledger, decisions and files (apps/planner, Vala)
+        run: |
+          (cd apps/planner && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
+
       - name: Council built, and its pages drawn with the example (headless, inside redstar-comp)
         run: |
           apps/council/build.sh

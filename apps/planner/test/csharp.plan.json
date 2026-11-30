@@ -1,0 +1,143 @@
+{
+  "name": "Made by the earlier Planner",
+  "products": [
+    {
+      "id": "grain",
+      "name": "Grain",
+      "unit": "t",
+      "labour": 1,
+      "stockCover": 0.5
+    },
+    {
+      "id": "tools",
+      "name": "Tools",
+      "unit": "units",
+      "labour": 2,
+      "stockCover": 0.5
+    }
+  ],
+  "inputs": [
+    [
+      0.2,
+      0.3
+    ],
+    [
+      0.4,
+      0.1
+    ]
+  ],
+  "regions": [
+    {
+      "name": "R",
+      "councils": [
+        {
+          "name": "Ashford",
+          "capacity": {
+            "grain": 500
+          }
+        }
+      ]
+    }
+  ],
+  "reports": [
+    {
+      "council": "Ashford",
+      "period": 1,
+      "lines": [
+        {
+          "product": "grain",
+          "produced": 120.5,
+          "depleted": 100,
+          "stock": 40
+        },
+        {
+          "product": "tools",
+          "produced": 10,
+          "depleted": 8,
+          "stock": 3.25
+        }
+      ],
+      "imported": "2026-01-01T09:00:00Z",
+      "source": "ashford.csv"
+    },
+    {
+      "council": "Ashford",
+      "period": 2,
+      "lines": [
+        {
+          "product": "grain",
+          "produced": 130,
+          "depleted": 110.75,
+          "stock": 35
+        },
+        {
+          "product": "tools",
+          "produced": 12,
+          "depleted": 9,
+          "stock": 4
+        }
+      ],
+      "imported": "2026-02-01T09:00:00Z",
+      "source": "ashford.csv"
+    }
+  ],
+  "ledger": [
+    {
+      "index": 0,
+      "council": "Ashford",
+      "period": 1,
+      "report": "867df0bd4c44c5fd0a21a0c3c59da1e6f146803df65428dd87a644ccf0fb3b9d",
+      "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "30e27e3a7bf522a31fc420ec74810d1ee9a9c93490caf2c646fd987ed69e4430",
+      "when": "2026-01-01T09:00:00Z"
+    },
+    {
+      "index": 1,
+      "council": "Ashford",
+      "period": 2,
+      "report": "cbc987325b169fbc4a1791a8891b971c4f5c89fecf8a12c430017c6affa2354e",
+      "previous": "30e27e3a7bf522a31fc420ec74810d1ee9a9c93490caf2c646fd987ed69e4430",
+      "hash": "b93c61ed4d8dbabf2a0db5ce1dee7bfdb4c177aec51e2c59fefbcd955716f58e",
+      "when": "2026-02-01T09:00:00Z"
+    }
+  ],
+  "decisions": [
+    {
+      "period": 1,
+      "product": "grain",
+      "proposed": 250.5,
+      "status": "ratified",
+      "value": 250.5,
+      "decidedBy": "R council",
+      "major": true,
+      "votesFor": 3,
+      "votesAgainst": 0,
+      "quorum": 3,
+      "note": "",
+      "when": "2026-01-20T10:00:00.1234567Z"
+    },
+    {
+      "period": 1,
+      "product": "tools",
+      "proposed": 300,
+      "status": "rejected",
+      "value": null,
+      "decidedBy": "R council",
+      "major": false,
+      "votesFor": 0,
+      "votesAgainst": 0,
+      "quorum": 3,
+      "note": "",
+      "when": "2026-01-20T10:00:00Z"
+    }
+  ],
+  "settings": {
+    "smoothing": 0.5,
+    "turnoverBand": 0.25,
+    "correctionPeriods": 2,
+    "majorShift": 0.1,
+    "quorum": 3,
+    "anomalyThreshold": 3.5,
+    "labourAvailable": null
+  }
+}
