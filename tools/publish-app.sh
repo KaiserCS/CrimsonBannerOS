@@ -82,8 +82,8 @@ if [ "$CATALOG_ONLY" = 0 ]; then
       # name with new contents breaks installing it: computers that downloaded the earlier build keep it in pacman's
       # cache and refuse the new checksum.
       srcinfo="$(cd "$work" && makepkg --printsrcinfo)"
-      pname="$(sed -n 's/^\tpkgname = //p' <<<"$srcinfo" | head -n1)"
-      pver="$(sed -n 's/^\tpkgver = //p' <<<"$srcinfo" | head -n1)"
+      pname="$(sed -n 's/^[[:space:]]*pkgname = //p' <<<"$srcinfo" | head -n1)"
+      pver="$(sed -n 's/^[[:space:]]*pkgver = //p' <<<"$srcinfo" | head -n1)"
       prel=0
       for f in "$OUT/$ARCH/$pname-$pver"-*-*.pkg.tar.zst; do
         [ -e "$f" ] || continue
