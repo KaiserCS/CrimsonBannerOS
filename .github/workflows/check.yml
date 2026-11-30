@@ -454,6 +454,14 @@ jobs:
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/council/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='council'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-council'}], a"
           pacman -Sy --noconfirm crimson-council
           test -x /usr/bin/crimson-council && test -f /usr/share/applications/crimson-council.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-council.png
+          # published again at the same version: it's release 2 (a new file name, so no computer's pacman cache holds a
+          # stale copy), the first is gone, and it installs over the first
+          sudo -u builder -H tools/publish-app.sh --local apps/council
+          v=$(sed -n 's/^pkgver=//p' apps/council/PKGBUILD)
+          ls /srv/crimson-banner-apps/x86_64/crimson-council-$v-2-x86_64.pkg.tar.zst /srv/crimson-banner-apps/x86_64/crimson-council-$v-2-x86_64.pkg.tar.zst.sig
+          ! ls /srv/crimson-banner-apps/x86_64/crimson-council-$v-1-x86_64.pkg.tar.zst 2>/dev/null
+          pacman -Sy --noconfirm crimson-council
+          pacman -Q crimson-council | grep -q -- "$v-2"
           pacman -Rns --noconfirm crimson-council
           crimson-apps-repo disable
           # leave the tree as it was (publishing writes the shell's copy of the catalogue and the key)

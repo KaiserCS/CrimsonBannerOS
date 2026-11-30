@@ -78,6 +78,22 @@ if [ "$CATALOG_ONLY" = 0 ]; then
       step "Building $id"
       work="$(mktemp -d)"
       cp -a "$app/." "$work/"
+      # A rebuild of a version already published gets the next release number (2.0.0-1 → 2.0.0-2). The same file
+      # name with new contents breaks installing it: computers that downloaded the earlier build keep it in pacman's
+      # cache and refuse the new checksum.
+      srcinfo="$(cd "$work" && makepkg --printsrcinfo)"
+      pname="$(sed -n 's/^\tpkgname = //p' <<<"$srcinfo" | head -n1)"
+      pver="$(sed -n 's/^\tpkgver = //p' <<<"$srcinfo" | head -n1)"
+      prel=0
+      for f in "$OUT/$ARCH/$pname-$pver"-*-*.pkg.tar.zst; do
+        [ -e "$f" ] || continue
+        r="${f%-*.pkg.tar.zst}"; r="${r##*-}"
+        [[ "$r" =~ ^[0-9]+$ ]] && [ "$r" -gt "$prel" ] && prel="$r"
+      done
+      if [ "$prel" -gt 0 ]; then
+        sed -i "s/^pkgrel=.*/pkgrel=$((prel + 1))/" "$work/PKGBUILD"
+        echo "$pname $pver was published before: this build is release $((prel + 1))"
+      fi
       SIGN=(); [ "$UNSIGNED" = 1 ] || SIGN=(--sign --key "$KEY")
       # CRIMSON_TREE: apps that share the shell's parts (Planner, its styles) are built from the tree
       (cd "$work" && CRIMSON_TREE="$PWD_TREE" PKGDEST="$work/out" makepkg --syncdeps --noconfirm --needed --cleanbuild "${SIGN[@]}")

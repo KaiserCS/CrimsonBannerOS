@@ -22,7 +22,8 @@ sync_release() {     # tag dir
   for f in "$stage"/*; do
     b="$(basename "$f")"
     case "$b" in
-      *.db|*.db.*|*.files|*.files.*|catalog.json|catalog.json.sig) up+=("$f") ;;   # always: same size can mean new contents
+      # always: the same size can mean new contents (a signature is always the same size)
+      *.db|*.db.*|*.files|*.files.*|catalog.json|*.sig) up+=("$f") ;;
       *) [ "${remote[$b]:-}" = "$(stat -c %s "$f")" ] || up+=("$f") ;;
     esac
   done
