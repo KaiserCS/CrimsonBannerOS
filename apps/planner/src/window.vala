@@ -635,7 +635,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
         var box = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
         box.append (Crimson.kicker ("PER PRODUCT"));
-        var g = table ("Product,StockSignal,Need,Proposed,Change,Decision,Turnover (target),Expected demand,Final demand,Capacity used,Labour per unit (h)");
+        var g = table ("Product,Signal,Need,Proposed,Change,Decision,Turnover (target),Expected demand,Final demand,Capacity used,Labour per unit (h)");
         for (int i = 0; i < r.products.length; i++) {
             var p = r.products[i];
             int row_ = i + 1;
