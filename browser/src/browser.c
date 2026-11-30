@@ -1842,6 +1842,10 @@ static void check(gboolean ok, const char *what)
 
 /* REDSTAR_SELFTEST_SHOT=FILE: the window drawn to FILE (PNG), for CI to show: tried on each frame from the first
  * page's load until there's something drawn to take */
+static void selftest_event(const char *what);
+/* the first page's "loaded", held back while the window was drawn, handed on */
+static void selftest_resume(void) { selftest_event("loaded"); }
+
 static gboolean selftest_shot_try(GtkWidget *w, GdkFrameClock *clock, gpointer data)
 {
 	(void)clock;
@@ -1860,6 +1864,7 @@ static gboolean selftest_shot_try(GtkWidget *w, GdkFrameClock *clock, gpointer d
 	if (!node) {
 		if (++tries < 240) return G_SOURCE_CONTINUE;
 		printf("(the window was never drawn)\n");
+		g_idle_add_once((GSourceOnceFunc)selftest_resume, NULL);
 		return G_SOURCE_REMOVE;
 	}
 	GdkTexture *t = gsk_renderer_render_texture(r, node, &GRAPHENE_RECT_INIT(0, 0, W, H));
@@ -1867,6 +1872,7 @@ static gboolean selftest_shot_try(GtkWidget *w, GdkFrameClock *clock, gpointer d
 	fflush(stdout);
 	g_object_unref(t);
 	gsk_render_node_unref(node);
+	g_idle_add_once((GSourceOnceFunc)selftest_resume, NULL);
 	return G_SOURCE_REMOVE;
 }
 
@@ -1874,7 +1880,7 @@ static void selftest_shot(void)
 {
 	const char *file = g_getenv("REDSTAR_SELFTEST_SHOT");
 	Browser *b = app.windows ? app.windows->data : NULL;
-	if (!file || !*file || !b) return;
+	if (!file || !*file || !b) { g_idle_add_once((GSourceOnceFunc)selftest_resume, NULL); return; }
 	gtk_widget_add_tick_callback(GTK_WIDGET(b->win), selftest_shot_try, (gpointer)file, NULL);
 }
 
@@ -2049,8 +2055,11 @@ static void selftest_next(void)
 
 static void selftest_event(const char *what)
 {
-	static gboolean shot;      /* the window drawn once, when its first page is in (the test closes it later) */
-	if (!shot && !strcmp(what, "loaded")) { shot = TRUE; selftest_shot(); }
+	/* the window drawn once, when its first page is in (the test closes it later); the test waits for it, so the
+	   drawing and the next step's typing never overlap (selftest_shot_try hands this event back when it's done) */
+	static gboolean shot;
+	const char *want = g_getenv("REDSTAR_SELFTEST_SHOT");
+	if (!shot && want && *want && !strcmp(what, "loaded")) { shot = TRUE; selftest_shot(); return; }
 	if (!st.pending_check || strcmp(st.pending_check, what) != 0) return;
 	st.pending_check = NULL;
 	g_idle_add_once((GSourceOnceFunc)selftest_next, NULL);
