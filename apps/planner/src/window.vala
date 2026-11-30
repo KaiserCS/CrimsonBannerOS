@@ -143,7 +143,8 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         view_switch.append (a);
     }
 
-    public void show_page (string id) {
+    // owned: the page is often shown again by its own name (refresh), and assigning it would free what was passed
+    public void show_page (owned string id) {
         page = id;
         for (var c = nav.get_first_child (); c != null; c = c.get_next_sibling ()) {
             if (c.get_data<string> ("page") == id) c.add_css_class ("on"); else c.remove_css_class ("on");

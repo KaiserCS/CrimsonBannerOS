@@ -99,7 +99,8 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         file_line.label = persist ? org.path : "An example: nothing is saved";
     }
 
-    public void show_page (string id, string sel = "") {
+    // owned: the page is often shown again by its own name (refresh), and assigning it would free what was passed
+    public void show_page (owned string id, owned string sel = "") {
         page = id;
         if (sel.length > 0) selected = sel;
         build_nav ();
