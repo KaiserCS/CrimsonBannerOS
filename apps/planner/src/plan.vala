@@ -81,7 +81,7 @@ public string now_iso () {
 /// An ISO 8601 time as microseconds (0 when it can't be read), to order by.
 public int64 time_of (string iso) {
     var t = new DateTime.from_iso8601 (iso, new TimeZone.utc ());
-    return t != null ? t.to_unix_usec () : 0;
+    return t != null ? t.to_unix () * 1000000 + t.get_microsecond () : 0;
 }
 
 /// An ISO time as the person's own: "4 Aug 2026" (with_time: "4 Aug 2026 09:00").

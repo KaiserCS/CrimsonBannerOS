@@ -303,6 +303,18 @@ jobs:
         run: |
           (cd apps/planner && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
+      - name: Planner built, and its pages drawn with the example (headless, inside redstar-comp)
+        run: |
+          apps/planner/build.sh
+          for page in simple howto overview economy councils reports plan quotas ledger; do
+            crimson-gtk/test/headless.sh planner-$page.png apps/planner/build/crimson-planner --example --page $page
+          done
+          crimson-gtk/test/headless.sh planner-simple-light.png apps/planner/build/crimson-planner --example --page simple --light
+          crimson-gtk/test/headless.sh planner-plan-3.png apps/planner/build/crimson-planner --example --page plan --period 3
+          for f in simple howto overview economy councils reports plan quotas ledger simple-light plan-3; do
+            echo "---- screen.png (Planner-$f) ----"; base64 -w 0 planner-$f.png; echo; echo "---- end screen.png ----"
+          done
+
       - name: Council built, and its pages drawn with the example (headless, inside redstar-comp)
         run: |
           apps/council/build.sh

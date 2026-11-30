@@ -9,7 +9,7 @@
 namespace Planner {
 
 /// Turnover against its target: the shadow price's signal.
-public enum Signal { RAPID, NORMAL, LOW, NO_STOCK }
+public enum StockSignal { RAPID, NORMAL, LOW, NO_STOCK }
 
 public class ProductResult : Object {
     public Product product;
@@ -19,7 +19,7 @@ public class ProductResult : Object {
     /// Depletion over the average stock held in the period (times the stock turned over).
     public double turnover;
     public double target_turnover;
-    public Signal signal;
+    public StockSignal sig;
     /// Depletion, smoothed with the periods before it: the demand expected next period.
     public double expected_demand;
     public double target_stock;
@@ -150,7 +150,7 @@ namespace Engine {
         var turnover = new double[n];
         var target = new double[n];
         var target_stock = new double[n];
-        var signal = new Signal[n];
+        var sig = new StockSignal[n];
         for (int i = 0; i < n; i++) {
             double cover = double.max (plan.products[i].stock_cover, 1e-9);
             target[i] = 1 / cover;
@@ -158,10 +158,10 @@ namespace Engine {
             double start = prev_stock != null ? prev_stock[i] : double.max (0, stock[i] - produced[i] + depleted[i]);
             double avg = (start + stock[i]) / 2;
             turnover[i] = avg > 0 ? depleted[i] / avg : depleted[i] > 0 ? double.INFINITY : 0;
-            signal[i] = avg <= 0 && depleted[i] > 0 ? Signal.NO_STOCK
-                : turnover[i] > target[i] * (1 + s.turnover_band) ? Signal.RAPID
-                : turnover[i] < target[i] * (1 - s.turnover_band) ? Signal.LOW
-                : Signal.NORMAL;
+            sig[i] = avg <= 0 && depleted[i] > 0 ? StockSignal.NO_STOCK
+                : turnover[i] > target[i] * (1 + s.turnover_band) ? StockSignal.RAPID
+                : turnover[i] < target[i] * (1 - s.turnover_band) ? StockSignal.LOW
+                : StockSignal.NORMAL;
             target_stock[i] = cover * expected[i];
             final_d[i] = double.max (0, expected[i] + (target_stock[i] - stock[i]) / double.max (s.correction_periods, 1));
         }
@@ -202,7 +202,7 @@ namespace Engine {
             var r = new ProductResult ();
             r.product = p;
             r.produced = produced[i]; r.depleted = depleted[i]; r.stock = stock[i];
-            r.turnover = turnover[i]; r.target_turnover = target[i]; r.signal = signal[i];
+            r.turnover = turnover[i]; r.target_turnover = target[i]; r.sig = sig[i];
             r.expected_demand = expected[i]; r.target_stock = target_stock[i]; r.final_demand = final_d[i];
             r.gross_output = x[i]; r.intermediate_use = intermediate[i]; r.labour_value = v[i]; r.direct_labour = labour[i] * x[i];
             r.capacity = capacity[i];

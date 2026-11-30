@@ -74,7 +74,7 @@ int main (string[] args) {
         near (g.target_stock, 75, 1e-6, "target stock");      // half a period of it
         near (g.final_demand, 150 + (75 - 50) / 2.0, 1e-6, "final");
         near (g.turnover, 4, 1e-6, "turnover");               // 200 used from an average of 50 held
-        assert (g.signal == Signal.RAPID);                    // against a target of 2
+        assert (g.sig == StockSignal.RAPID);                    // against a target of 2
         near (g.gross_output, g.final_demand, 1e-6, "no inputs: the need is the demand");
     });
 
@@ -83,8 +83,8 @@ int main (string[] args) {
         report (p, 1, "C", GT, { 10, 10, 100, 10, 10, 5 });
         report (p, 2, "C", GT, { 10, 10, 100, 10, 10, 5 });
         var r = Engine.run (p);
-        assert (r.products[0].signal == Signal.LOW);          // 0.1 against a target of 2
-        assert (r.products[1].signal == Signal.NORMAL);       // 2 against 2
+        assert (r.products[0].sig == StockSignal.LOW);          // 0.1 against a target of 2
+        assert (r.products[1].sig == StockSignal.NORMAL);       // 2 against 2
     });
 
     Test.add_func ("/example-flags", () => {
@@ -222,10 +222,12 @@ int main (string[] args) {
             for (int c = 0; c < councils.length; c++) all += councils[c].cap (id);
             near (first, enacted * councils[0].cap (id) / all, 1e-6, "by capacity");
         }
-        var dir = DirUtils.make_tmp ("planner-test-XXXXXX");
-        var files = PlanCsv.export_quotas (plan, 3, dir);
-        assert (files.length == 1 + councils.length);
-        assert (FileUtils.test (Path.build_filename (dir, "Northern Region", "Ashford.csv"), FileTest.EXISTS));
+        try {
+            var dir = DirUtils.make_tmp ("planner-test-XXXXXX");
+            var files = PlanCsv.export_quotas (plan, 3, dir);
+            assert (files.length == 1 + councils.length);
+            assert (FileUtils.test (Path.build_filename (dir, "Northern Region", "Ashford.csv"), FileTest.EXISTS));
+        } catch (Error e) { error ("%s", e.message); }
     });
 
     Test.add_func ("/words", () => {
