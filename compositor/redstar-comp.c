@@ -62,6 +62,8 @@
 
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
+#include <wlr/backend/headless.h>
+#include <wlr/backend/multi.h>
 #include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/pixman.h>
@@ -2452,6 +2454,28 @@ static void peek_buffer(struct wlr_scene_buffer *b, int sx, int sy, void *data)
 	wlr_scene_buffer_set_opacity(b, *(float *)data);
 }
 
+/* The tests (REDSTAR_TEST_HOTPLUG, on the headless backend): every screen unplugged, as a monitor that's switched
+ * off goes from DisplayPort or HDMI, and a screen plugged in again. */
+static void test_unplug(struct server *s, struct ipc_client *c)
+{
+	struct output *o, *tmp;
+	wl_list_for_each_safe(o, tmp, &s->outputs, link) wlr_output_destroy(o->wlr);
+	ipc_send(s, c, "test-unplugged");
+}
+
+static void find_headless(struct wlr_backend *b, void *data)
+{
+	if (wlr_backend_is_headless(b)) *(struct wlr_backend **)data = b;
+}
+
+static void test_plug(struct server *s, struct ipc_client *c)
+{
+	struct wlr_backend *h = NULL;
+	if (wlr_backend_is_multi(s->backend)) wlr_multi_for_each_backend(s->backend, find_headless, &h);
+	else if (wlr_backend_is_headless(s->backend)) h = s->backend;
+	ipc_send(s, c, "%s", h && wlr_headless_add_output(h, 1280, 720) ? "test-plugged" : "test-plug-failed");
+}
+
 static void ipc_command(struct ipc_client *c, char *line)
 {
 	struct server *s = c->server;
@@ -2530,6 +2554,8 @@ static void ipc_command(struct ipc_client *c, char *line)
 	}
 	if (strcmp(line, "nightlight") == 0) { night_set(s, c, arg); return; }
 	if (strcmp(line, "outputs") == 0) { outputs_describe(s, c); return; }
+	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-unplug") == 0) { test_unplug(s, c); return; }
+	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-plug") == 0) { test_plug(s, c); return; }
 	if (strcmp(line, "role") == 0) { if (arg) role_command(s, arg); return; }
 	if (strcmp(line, "outputs-save") == 0) { outputs_save(s); return; }
 	if (strcmp(line, "output-set") == 0) { output_set_from_ipc(s, c, arg ? arg : (char *)""); return; }
@@ -3887,9 +3913,13 @@ static void output_destroy(struct wl_listener *l, void *data)
 	wl_list_remove(&o->scene_destroy.link);
 	wl_list_remove(&o->link);
 	struct server *s = o->server;
+	bool nested = nested_output(o->wlr);
 	free(o);
 	output_manager_update(s);
-	if (wl_list_empty(&s->outputs)) wl_display_terminate(s->display);   /* the nested window was closed */
+	/* Running in a window on another desktop, closing that window ends the session. On the hardware the last
+	 * screen going is a monitor switched off or unplugged (DisplayPort and HDMI monitors disconnect when they're
+	 * off): everything carries on, and comes back on the screen when it's plugged in again. */
+	if (nested && wl_list_empty(&s->outputs)) wl_display_terminate(s->display);
 }
 
 /* A custom mode at 60 Hz rather than 0, which GTK 4 divides by; but the nested backends (a window on another
@@ -3985,11 +4015,13 @@ static void layout_change(struct wl_listener *l, void *data)
 	struct server *s = wl_container_of(l, s, layout_change);
 	struct wlr_box all;
 	wlr_output_layout_get_box(s->layout, NULL, &all);
+	output_manager_update(s);
+	/* no screen (the monitor is off or unplugged): leave the windows where they are until one comes back */
+	if (all.width <= 0 || all.height <= 0) return;
 	if (s->background) {
 		wlr_scene_node_set_position(&s->background->node, all.x, all.y);
 		wlr_scene_rect_set_size(s->background, all.width, all.height);
 	}
-	output_manager_update(s);
 	memset(&s->workarea, 0, sizeof s->workarea);      /* force a refit */
 	update_workarea(s);
 	struct view *v;

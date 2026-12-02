@@ -324,6 +324,19 @@ int main(void)
 	if (write(ipc, "outputs-save\n", 13) < 0) return 1;
 	wait_line("\x01never", NULL, 0, 300);
 
+	/* the monitor switched off (DisplayPort and HDMI monitors disconnect): the session carries on with no screen,
+	 * and comes back when a screen is plugged in again */
+	if (write(ipc, "test-unplug\n", 12) < 0) return 1;
+	check(wait_line("test-unplugged", NULL, 0, 2000), "every screen unplugged");
+	if (write(ipc, "outputs\n", 8) < 0) return 1;
+	check(wait_line("outputs-end", line, sizeof line, 2000), "still running with no screen");
+	if (write(ipc, "test-plug\n", 10) < 0) return 1;
+	check(wait_line("test-plugged", NULL, 0, 2000), "a screen plugged in again");
+	if (write(ipc, "outputs\n", 8) < 0) return 1;
+	got = wait_line("output\tHEADLESS-", line, sizeof line, 2000);
+	check(got && strstr(line, "\t1\t") != NULL, "and it's on");
+	wait_line("outputs-end", NULL, 0, 1000);
+
 	/* the shell's desktop, drawn natively on Wayland: it says which window is the desktop and how much the
 	 * taskbar takes, then that window fills the screen, isn't listed on the taskbar and moves the work area */
 	{
