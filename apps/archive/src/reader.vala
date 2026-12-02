@@ -142,7 +142,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         text.cursor_visible = false;
         text.wrap_mode = Gtk.WrapMode.WORD_CHAR;
         text.add_css_class ("reading");
-        text.top_margin = 36; text.bottom_margin = 60;
+        text.top_margin = 20; text.bottom_margin = 60;
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.vexpand = true;
         scroll.hexpand = true;
@@ -150,7 +150,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         text.halign = Gtk.Align.CENTER;
         text.hexpand = false;
         var column = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        column.hexpand = true;
+        column.halign = Gtk.Align.CENTER;
         column.append (text);
         scroll.child = column;
         scroll.add_css_class ("reading-paper");
