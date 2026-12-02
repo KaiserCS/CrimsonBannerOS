@@ -505,7 +505,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         bar.margin_top = 6;
         var box = new Gtk.Entry ();
         box.text = query;
-        box.placeholder_text = src is WikisourceSource ? "A title, an author or a phrase" : "A title or an author";
+        box.placeholder_text = (src is WikisourceSource) ? "A title, an author or a phrase" : "A title or an author";
         box.width_request = 420;
         var go = Crimson.pill (busy ? "Searching…" : "Search", true);
         go.sensitive = !busy;
