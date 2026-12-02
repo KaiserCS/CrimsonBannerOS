@@ -290,7 +290,7 @@ public class MapView : Gtk.DrawingArea {
         var order = new GenericArray<int?> ();
         for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) order.add (y * 100000 + (x - x0));
         double mx = (x0 + x1) / 2.0 - x0, my = (y0 + y1) / 2.0;
-        order.sort ((a, b) => {
+        order.sort_with_data ((a, b) => {
             double da = Math.fabs (a % 100000 - mx) + Math.fabs (a / 100000 - my);
             double db = Math.fabs (b % 100000 - mx) + Math.fabs (b / 100000 - my);
             return da < db ? -1 : da > db ? 1 : 0;
