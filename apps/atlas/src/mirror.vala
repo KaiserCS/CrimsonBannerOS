@@ -61,7 +61,7 @@ public class Mirror : Object {
                 if (parsed.length > 0) return parsed;
             } catch (Error e) {
                 if (cancel != null && cancel.is_cancelled ()) throw e;
-                last = e is IOError.CANCELLED ? new NetError.FAILED ("The Mapsforge server took too long to answer. Try again in a while.") : e;
+                last = (e is IOError.CANCELLED) ? new NetError.FAILED ("The Mapsforge server took too long to answer. Try again in a while.") : e;
             } finally {
                 if (timer != 0) GLib.Source.remove (timer);
                 if (cancel != null) cancel.disconnect (link);
