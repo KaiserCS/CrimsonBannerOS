@@ -214,7 +214,9 @@ public class Mirror : Object {
         if (!resumed) have = 0;
         int64 total = msg.response_headers.get_encoding () == Soup.Encoding.CONTENT_LENGTH ? msg.response_headers.get_content_length () + have : -1;
         var f = File.new_for_path (part);
-        OutputStream output = resumed ? (OutputStream) f.append_to (FileCreateFlags.NONE, cancel) : (OutputStream) f.replace (null, false, FileCreateFlags.NONE, cancel);
+        FileOutputStream output;
+        if (resumed) output = f.append_to (FileCreateFlags.NONE, cancel);
+        else output = f.replace (null, false, FileCreateFlags.NONE, cancel);
         debug ("fetch: writing to %s (resumed: %s)", part, resumed.to_string ());
         var buf = new uint8[1 << 16];
         int64 got = have;
