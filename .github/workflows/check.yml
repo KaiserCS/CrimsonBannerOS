@@ -67,8 +67,6 @@ jobs:
         run: tools/test-icon-theme.sh
       - name: Build
         run: dotnet build RedStarOS/RedStarOS.csproj -c Release
-      - name: Build Atlas (apps/atlas)
-        run: dotnet build apps/atlas/src/CrimsonAtlas.csproj -c Release
 
       - name: C# tests (with a screenshot of every window)
         env:
@@ -81,7 +79,7 @@ jobs:
       - name: Our apps' pages and the shell's parts, printed (base64 PNG between "---- screen.png (NAME) ----" lines)
         if: always()
         run: |
-          for f in screenshots/Atlas-*.png screenshots/Shell-*.png screenshots/SettingsWindow.png screenshots/FileManagerWindow.png screenshots/GemsWindow.png screenshots/RichWriterWindow.png screenshots/SpreadsheetWindow.png screenshots/SlidesWindow.png screenshots/StudioWindow.png screenshots/CalculatorWindow.png screenshots/ClockWindow.png screenshots/CalendarWindow.png screenshots/CameraWindow.png screenshots/VoiceMemosWindow.png screenshots/ScreenshotWindow.png screenshots/ScreenRecorderWindow.png screenshots/DisksWindow.png screenshots/NotesWindow.png; do
+          for f in screenshots/Shell-*.png screenshots/SettingsWindow.png screenshots/FileManagerWindow.png screenshots/GemsWindow.png screenshots/RichWriterWindow.png screenshots/SpreadsheetWindow.png screenshots/SlidesWindow.png screenshots/StudioWindow.png screenshots/CalculatorWindow.png screenshots/ClockWindow.png screenshots/CalendarWindow.png screenshots/CameraWindow.png screenshots/VoiceMemosWindow.png screenshots/ScreenshotWindow.png screenshots/ScreenRecorderWindow.png screenshots/DisksWindow.png screenshots/NotesWindow.png; do
             [ -f "$f" ] || continue
             echo "---- screen.png ($(basename "$f" .png)) ----"; base64 -w0 "$f"; echo; echo "---- end screen.png ----"
           done
@@ -307,6 +305,17 @@ jobs:
         run: |
           (cd apps/atlas && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
+      - name: Atlas built, and its pages drawn on the example island (headless, inside redstar-comp)
+        run: |
+          apps/atlas/build.sh
+          for page in map map-search map-street maps about; do
+            crimson-gtk/test/headless.sh atlas-$page.png apps/atlas/build/crimson-atlas --sample $page
+          done
+          crimson-gtk/test/headless.sh atlas-map-day.png apps/atlas/build/crimson-atlas --sample map-street --palette day --light
+          for f in map map-search map-street maps about map-day; do
+            echo "---- screen.png (Atlas-$f) ----"; base64 -w 0 atlas-$f.png; echo; echo "---- end screen.png ----"
+          done
+
       - name: People's Archive built, and its pages drawn with a sample shelf (headless, inside redstar-comp)
         run: |
           apps/archive/build.sh
@@ -469,7 +478,7 @@ jobs:
           sudo -u builder -H tools/publish-app.sh --local apps/atlas
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/atlas/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='atlas'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-atlas'}], a"
           pacman -Sy --noconfirm crimson-atlas
-          test -x /usr/bin/crimson-atlas && test -f /usr/lib/crimson-atlas/CrimsonAtlas.dll && test -f /usr/share/applications/crimson-atlas.desktop
+          test -x /usr/bin/crimson-atlas && test -f /usr/share/applications/crimson-atlas.desktop
           pacman -Rns --noconfirm crimson-atlas
           # Council (Vala + GTK 4): built from the tree (it's built on crimson-gtk), its tests run by makepkg
           sudo -u builder -H tools/publish-app.sh --local apps/council

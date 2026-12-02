@@ -202,9 +202,26 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
       rm -f "$shot"
     fi
     ok "crimson-gtk, crimson-login, Council, Planner and People's Archive"
+    # Atlas (apps/atlas): map files, tiles, places and the server tested (a stand-in server, no network)
+    if ! build_out="$(apps/atlas/build.sh 2>&1)"; then
+      printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
+      echo "Atlas didn't build"
+      exit 1
+    fi
+    if ! out="$(meson test -C apps/atlas/build --print-errorlogs 2>&1)"; then
+      printf '%s\n' "$out" | tail -n 40
+      exit 1
+    fi
+    if [ -x compositor/build/redstar-comp ]; then
+      shot="$(mktemp --suffix=.png)"
+      crimson-gtk/test/headless.sh "$shot" apps/atlas/build/crimson-atlas --sample map >/dev/null \
+        || { crimson-gtk/test/headless.sh "$shot" apps/atlas/build/crimson-atlas --sample map; rm -f "$shot"; exit 1; }
+      rm -f "$shot"
+    fi
+    ok "Atlas"
   else
     ok "crimson-gtk, crimson-login, Council and Planner"
-    echo "(People's Archive skipped: it needs libsoup3, libxml2 and libarchive — Arch/CachyOS: pacman -S libsoup3 libxml2 libarchive)"
+    echo "(People's Archive and Atlas skipped: they need libsoup3, libxml2 and libarchive — Arch/CachyOS: pacman -S libsoup3 libxml2 libarchive)"
   fi
 else
   echo "(crimson-login skipped: it needs Vala, GTK 4, json-glib and meson — Arch/CachyOS: pacman -S vala gtk4 json-glib meson)"
