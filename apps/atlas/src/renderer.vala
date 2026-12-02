@@ -38,7 +38,7 @@ public class Palette : Object {
                 p.motorway = Rgb (0xE892A2); p.motorway_case = Rgb (0xC8102E); p.trunk = Rgb (0xF9B29C); p.primary = Rgb (0xFCD6A4);
                 p.secondary = Rgb (0xF7FABF); p.tertiary = Rgb (0xFFFFFF); p.minor = Rgb (0xFFFFFF); p.casing = Rgb (0xB8B4AE);
                 p.path = Rgb (0xC86A5A); p.rail = Rgb (0x707074); p.boundary = Rgb (0x9E7CA8); p.runway = Rgb (0xBBBBCC);
-                p.label_argb = 0xFF1D1D1F; p.halo_argb = 0xE6FFFFFF; p.water_label_argb = 0xFF2E6A8C;
+                p.label_argb = (uint32) 0xFF1D1D1F; p.halo_argb = (uint32) 0xE6FFFFFF; p.water_label_argb = (uint32) 0xFF2E6A8C;
                 day_ = p;
             }
             return day_;
@@ -57,7 +57,7 @@ public class Palette : Object {
                 p.motorway = Rgb (0xC8102E); p.motorway_case = Rgb (0x5A0814); p.trunk = Rgb (0xA03A30); p.primary = Rgb (0x8A6A3A);
                 p.secondary = Rgb (0x6A6648); p.tertiary = Rgb (0x55555C); p.minor = Rgb (0x44444A); p.casing = Rgb (0x101012);
                 p.path = Rgb (0x8A4A44); p.rail = Rgb (0x606068); p.boundary = Rgb (0x8A6096); p.runway = Rgb (0x444450);
-                p.label_argb = 0xFFE6E6EA; p.halo_argb = 0xD0101012; p.water_label_argb = 0xFF7FB0D0;
+                p.label_argb = (uint32) 0xFFE6E6EA; p.halo_argb = (uint32) 0xD0101012; p.water_label_argb = (uint32) 0xFF7FB0D0;
                 night_ = p;
             }
             return night_;

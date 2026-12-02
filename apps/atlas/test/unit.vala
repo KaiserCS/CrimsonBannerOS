@@ -4,6 +4,7 @@
 using Atlas;
 
 string dir;
+string self_path;
 
 void eq (string? got, string? want, string what) {
     if (got != want) error ("%s: got «%s», expected «%s»", what, got ?? "(null)", want ?? "(null)");
@@ -170,6 +171,7 @@ void wait_download_test () {
 
 int main (string[] args) {
     Test.init (ref args);
+    self_path = args[0];
     try { dir = DirUtils.make_tmp ("atlas-test-XXXXXX"); } catch (Error e) { error (e.message); }
 
     Test.add_func ("/numbers", () => {
@@ -207,7 +209,7 @@ int main (string[] args) {
         var iv = m.intervals[0];
         yes (iv.base_zoom == 12 && iv.min == 0 && iv.max == 21, "its zooms");
         yes (MapFile.is_map_file (m.path), "a map");
-        yes (!MapFile.is_map_file (args[0]), "not a map");
+        yes (!MapFile.is_map_file (self_path), "not a map");
 
         // the port's tile at zoom 12
         int x = Mercator.lon_to_tile_x (SampleMap.PORT_LON, 12), y = Mercator.lat_to_tile_y (SampleMap.PORT_LAT, 12);
