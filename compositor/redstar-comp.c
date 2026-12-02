@@ -236,6 +236,11 @@ struct server {
 	double grab_x, grab_y;
 	double press_x, press_y;           /* where the last button went down (a client's move starts from there) */
 	int buttons_down;
+	/* The surface a button went down in keeps the pointer until every button is up (the implicit grab every
+	   desktop has): a text selection dragged over the title bar, the desktop or another window stays with its
+	   program, and the release reaches it. Its origin on the screen, to give it coordinates of its own. */
+	struct wlr_surface *press_surface;
+	double press_ox, press_oy;
 	struct wlr_box grab_box;
 	uint32_t grab_edges;
 	int grab_button_part;
@@ -3115,6 +3120,10 @@ static void process_motion(struct server *s, uint32_t time)
 		grab_motion(s);
 		return;
 	}
+	if (s->press_surface && s->buttons_down > 0 && s->seat->pointer_state.focused_surface == s->press_surface) {
+		wlr_seat_pointer_notify_motion(s->seat, time, s->cursor->x - s->press_ox, s->cursor->y - s->press_oy);
+		return;
+	}
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	int part;
@@ -3213,6 +3222,7 @@ static void cursor_button(struct wl_listener *l, void *data)
 	else if (s->buttons_down > 0) s->buttons_down--;
 
 	if (!pressed) {
+		if (s->buttons_down == 0 && s->grab != G_NONE) s->press_surface = NULL;
 		if (s->grab == G_BUTTON) {
 			struct view *v = s->grab_view;
 			double sx, sy; struct wlr_surface *surf; int part; uint32_t edges;
@@ -3237,6 +3247,11 @@ static void cursor_button(struct wl_listener *l, void *data)
 			return;
 		}
 		wlr_seat_pointer_notify_button(s->seat, e->time_msec, e->button, state);
+		if (s->buttons_down == 0 && s->press_surface) {
+			/* all buttons up: the pointer goes back to whatever is under it */
+			s->press_surface = NULL;
+			process_motion(s, e->time_msec);
+		}
 		return;
 	}
 
@@ -3264,6 +3279,13 @@ static void cursor_button(struct wl_listener *l, void *data)
 		return;
 	}
 	if (!v || part == P_CLIENT || surface) {
+		/* the first button down in a surface: it keeps the pointer until they're all up */
+		if (surface && s->buttons_down == 1) {
+			if (s->seat->pointer_state.focused_surface != surface) wlr_seat_pointer_notify_enter(s->seat, surface, sx, sy);
+			s->press_surface = surface;
+			s->press_ox = s->cursor->x - sx;
+			s->press_oy = s->cursor->y - sy;
+		}
 		wlr_seat_pointer_notify_button(s->seat, e->time_msec, e->button, state);
 		return;
 	}
