@@ -141,7 +141,7 @@ public class MapView : Gtk.DrawingArea {
         queue_draw ();
     }
 
-    public void set_palette (Palette p) {
+    public void use_palette (Palette p) {
         if (p == palette) return;
         palette = p;
         texts.remove_all ();

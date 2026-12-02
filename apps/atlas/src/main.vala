@@ -31,7 +31,7 @@ int main (string[] args) {
             try { sample_dir = DirUtils.make_tmp ("atlas-sample-XXXXXX"); }
             catch (Error e) { printerr ("%s\n", e.message); app.quit (); return; }
             win = new AtlasWindow (app, new MapStore (sample_dir), true);
-            if (palette != null) win.view.set_palette (Palette.named (palette));
+            if (palette != null) win.view.use_palette (Palette.named (palette));
             win.sample (sample);
         } else {
             var store = new MapStore ();

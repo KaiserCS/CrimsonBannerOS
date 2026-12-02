@@ -97,7 +97,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         Crimson.Mode mode;
         string accent;
         Crimson.Theme.from_settings (out mode, out accent);
-        view.set_palette (Palette.named (settings.theme ?? (mode == Crimson.Mode.LIGHT ? "day" : "night")));
+        view.use_palette (Palette.named (settings.theme ?? (mode == Crimson.Mode.LIGHT ? "day" : "night")));
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         side.width_request = 206;
@@ -144,7 +144,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
 
         theme_button = Crimson.pill ("Day");
         theme_button.clicked.connect (() => {
-            view.set_palette (view.palette == Palette.day ? Palette.night : Palette.day);
+            view.use_palette (view.palette == Palette.day ? Palette.night : Palette.day);
             settings.theme = view.palette.name;
             theme_button.label = (view.palette == Palette.day ? "NIGHT" : "DAY");
         });
