@@ -17,7 +17,7 @@ books come one at a time. A download has to be an EPUB or plain text; a web page
 send, is refused with a message. The terms each book comes under go on the shelf with it.
 
 WS Export's download address isn't documented in a form People's Archive could check while it was written. If
-Wikisource downloads stop working, `WikisourceSource.ExportUrl` in `src/Model/Sources.cs` is the one line to change.
+Wikisource downloads stop working, `WikisourceSource.export_url` in `src/sources.vala` is the one line to change.
 A source that's busy or turning programs away is said so in plain words, with its status (503, 429), rather than as an
 error.
 
@@ -34,11 +34,22 @@ error.
 
 ## Building
 
-The source is in `src/` (C#, Avalonia), sharing the shell's `Styles/Shell.axaml` and `apps/shared`. The engine and
-windows are tested with the shell's tests (`tests/RedStarOS.Tests/ArchiveTests.cs`, and screenshots of every page),
-on sample books made by `Samples` (the openings of three public-domain books), so the tests need no network.
+People's Archive 2.0 is Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`), like Council and Planner. It
+reads EPUBs with libxml2 and libarchive and reaches its sources with libsoup; the shelf, `library.json` and the
+settings are the same as 1.x's, so a shelf carries over.
+
+| File | What it is |
+|---|---|
+| `src/book.vala`, `src/xhtml.vala` | a book: EPUB 2 and 3 (spine, contents, cover, pictures) and plain text, chapters as blocks |
+| `src/library.vala` | the shelf and `library.json` |
+| `src/sources.vala` | Project Gutenberg, Wikisource, the Marxists Internet Archive, OPDS catalogues, and the network |
+| `src/samples.vala` | the sample books the tests and screenshots use (the openings of three public-domain books) |
+| `src/window.vala`, `src/reader.vala`, `src/main.vala` | the window (shelf, find, sources) and the reading room |
+| `test/unit.vala` | the model's tests: books, the shelf, the sources' feeds, and the network through a stand-in server on this computer, so no test goes online |
 
 ```bash
-dotnet run --project apps/archive/src          # from the tree
-tools/publish-app.sh apps/archive              # build, sign and publish it to Software
+sudo pacman -S --needed vala gtk4 json-glib libsoup3 libxml2 libarchive meson ninja
+apps/archive/build.sh && meson test -C apps/archive/build     # build and test
+apps/archive/build/crimson-archive --sample shelf               # a sample shelf; nothing fetched or saved
+tools/publish-app.sh apps/archive                                # build, sign and publish it to Software
 ```

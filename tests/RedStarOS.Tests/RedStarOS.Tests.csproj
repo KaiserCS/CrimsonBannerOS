@@ -23,11 +23,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\RedStarOS\RedStarOS.csproj" />
   </ItemGroup>
-  <!-- Our apps still in C# (apps/archive, apps/atlas): their engines and windows, tested and pictured with the shell's (their
+  <!-- Our app still in C# (apps/atlas): its engine and windows, tested and pictured with the shell's (its
        Program and App are left out: the tests run as the shell's app, with the same styles) -->
   <ItemGroup>
-    <Compile Include="../../apps/archive/src/Model/*.cs" Link="Archive/Model/%(Filename)%(Extension)" />
-    <Compile Include="../../apps/archive/src/Views/*.cs" Link="Archive/Views/%(Filename)%(Extension)" />
     <Compile Include="../../apps/atlas/src/Model/*.cs" Link="Atlas/Model/%(Filename)%(Extension)" />
     <Compile Include="../../apps/atlas/src/Views/*.cs" Link="Atlas/Views/%(Filename)%(Extension)" />
     <Compile Include="../../apps/shared/Deck.cs" Link="Apps/Deck.cs" />

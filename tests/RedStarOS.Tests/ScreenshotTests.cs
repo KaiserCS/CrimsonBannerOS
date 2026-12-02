@@ -141,31 +141,6 @@ public class ScreenshotTests
         ShowAndCapture(w, "CdPlayerWindow-disc");
     }
 
-    // ─────────── People's Archive (apps/archive), with a sample shelf ───────────
-    [AvaloniaTheory]
-    [InlineData("shelf")]
-    [InlineData("find")]
-    [InlineData("sources")]
-    public void Archive_pages(string page)
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "archive-shot-" + Guid.NewGuid().ToString("N"));
-        try { ShowAndCapture(PeoplesArchive.Views.ArchiveWindow.Sample(page, dir), "Archive-" + page); }
-        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
-    }
-
-    [AvaloniaFact]
-    public void Archive_reading_room()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "archive-shot-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var lib = PeoplesArchive.Model.Samples.Shelf(dir);
-            var book = lib.Books.First(b => b.Title.StartsWith("Manifesto"));
-            ShowAndCapture(new PeoplesArchive.Views.ReaderWindow(lib, book, save: false), "Archive-reader");
-        }
-        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
-    }
-
     // ─────────── Atlas (apps/atlas), on its example island ───────────
     [AvaloniaTheory]
     [InlineData("map", "night")]

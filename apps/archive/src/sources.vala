@@ -469,7 +469,7 @@ public class MiaSource : Source {
 
     public override async Results search (Net net, string query, string? next, Cancellable? c) throws Error {
         if (all == null) {
-            string html;
+            string html = "";
             if (fresh (cache)) FileUtils.get_contents (cache, out html);
             else {
                 html = yield net.text (INDEX_URL, c);
@@ -574,7 +574,7 @@ public class GutenbergSource : Source {
 
     public override async Results search (Net net, string query, string? next, Cancellable? c) throws Error {
         if (all == null) {
-            string csv;
+            string csv = "";
             if (MiaSource.fresh (cache)) FileUtils.get_contents (cache, out csv);
             else {
                 var gz = Path.build_filename (Environment.get_tmp_dir (), "pg_catalog-%s.csv.gz".printf (Uuid.string_random ()));

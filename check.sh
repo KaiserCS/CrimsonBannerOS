@@ -184,7 +184,28 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     printf '%s\n' "$out" | tail -n 40
     exit 1
   fi
-  ok "crimson-gtk, crimson-login, Council and Planner"
+  # People's Archive (apps/archive): books, the shelf and the sources tested (a stand-in server, no network)
+  if pkg-config --exists libsoup-3.0 libxml-2.0 libarchive 2>/dev/null; then
+    if ! build_out="$(apps/archive/build.sh 2>&1)"; then
+      printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
+      echo "People's Archive didn't build"
+      exit 1
+    fi
+    if ! out="$(meson test -C apps/archive/build --print-errorlogs 2>&1)"; then
+      printf '%s\n' "$out" | tail -n 40
+      exit 1
+    fi
+    if [ -x compositor/build/redstar-comp ]; then
+      shot="$(mktemp --suffix=.png)"
+      crimson-gtk/test/headless.sh "$shot" apps/archive/build/crimson-archive --sample shelf >/dev/null \
+        || { crimson-gtk/test/headless.sh "$shot" apps/archive/build/crimson-archive --sample shelf; rm -f "$shot"; exit 1; }
+      rm -f "$shot"
+    fi
+    ok "crimson-gtk, crimson-login, Council, Planner and People's Archive"
+  else
+    ok "crimson-gtk, crimson-login, Council and Planner"
+    echo "(People's Archive skipped: it needs libsoup3, libxml2 and libarchive — Arch/CachyOS: pacman -S libsoup3 libxml2 libarchive)"
+  fi
 else
   echo "(crimson-login skipped: it needs Vala, GTK 4, json-glib and meson — Arch/CachyOS: pacman -S vala gtk4 json-glib meson)"
 fi

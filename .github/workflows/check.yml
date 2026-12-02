@@ -67,8 +67,6 @@ jobs:
         run: tools/test-icon-theme.sh
       - name: Build
         run: dotnet build RedStarOS/RedStarOS.csproj -c Release
-      - name: Build People's Archive (apps/archive)
-        run: dotnet build apps/archive/src/PeoplesArchive.csproj -c Release
       - name: Build Atlas (apps/atlas)
         run: dotnet build apps/atlas/src/CrimsonAtlas.csproj -c Release
 
@@ -83,7 +81,7 @@ jobs:
       - name: Our apps' pages and the shell's parts, printed (base64 PNG between "---- screen.png (NAME) ----" lines)
         if: always()
         run: |
-          for f in screenshots/Planner-*.png screenshots/Archive-*.png screenshots/Atlas-*.png screenshots/Shell-*.png screenshots/SettingsWindow.png screenshots/FileManagerWindow.png screenshots/GemsWindow.png screenshots/RichWriterWindow.png screenshots/SpreadsheetWindow.png screenshots/SlidesWindow.png screenshots/StudioWindow.png screenshots/CalculatorWindow.png screenshots/ClockWindow.png screenshots/CalendarWindow.png screenshots/CameraWindow.png screenshots/VoiceMemosWindow.png screenshots/ScreenshotWindow.png screenshots/ScreenRecorderWindow.png screenshots/DisksWindow.png screenshots/NotesWindow.png; do
+          for f in screenshots/Atlas-*.png screenshots/Shell-*.png screenshots/SettingsWindow.png screenshots/FileManagerWindow.png screenshots/GemsWindow.png screenshots/RichWriterWindow.png screenshots/SpreadsheetWindow.png screenshots/SlidesWindow.png screenshots/StudioWindow.png screenshots/CalculatorWindow.png screenshots/ClockWindow.png screenshots/CalendarWindow.png screenshots/CameraWindow.png screenshots/VoiceMemosWindow.png screenshots/ScreenshotWindow.png screenshots/ScreenRecorderWindow.png screenshots/DisksWindow.png screenshots/NotesWindow.png; do
             [ -f "$f" ] || continue
             echo "---- screen.png ($(basename "$f" .png)) ----"; base64 -w0 "$f"; echo; echo "---- end screen.png ----"
           done
@@ -305,6 +303,17 @@ jobs:
         run: |
           (cd apps/archive && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
+      - name: People's Archive built, and its pages drawn with a sample shelf (headless, inside redstar-comp)
+        run: |
+          apps/archive/build.sh
+          for page in shelf find sources reader; do
+            crimson-gtk/test/headless.sh archive-$page.png apps/archive/build/crimson-archive --sample $page
+          done
+          crimson-gtk/test/headless.sh archive-shelf-light.png apps/archive/build/crimson-archive --sample shelf --light
+          for f in shelf find sources reader shelf-light; do
+            echo "---- screen.png (Archive-$f) ----"; base64 -w 0 archive-$f.png; echo; echo "---- end screen.png ----"
+          done
+
       - name: Planner built, and its pages drawn with the example (headless, inside redstar-comp)
         run: |
           apps/planner/build.sh
@@ -450,7 +459,7 @@ jobs:
           sudo -u builder -H tools/publish-app.sh --local apps/archive
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/archive/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='archive'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-archive'}], a"
           pacman -Sy --noconfirm crimson-archive
-          test -x /usr/bin/crimson-archive && test -f /usr/lib/crimson-archive/PeoplesArchive.dll && test -f /usr/share/applications/crimson-archive.desktop
+          test -x /usr/bin/crimson-archive && test -f /usr/share/applications/crimson-archive.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-archive.png
           pacman -Rns --noconfirm crimson-archive
           # Atlas, the same way
           sudo -u builder -H tools/publish-app.sh --local apps/atlas
