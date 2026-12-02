@@ -201,6 +201,12 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         }
     }
 
+    /// The map's colours, by name ("day", "night").
+    public void use_colours (string name) {
+        view.use_palette (Palette.named (name));
+        theme_button.label = view.palette == Palette.day ? "NIGHT" : "DAY";
+    }
+
     public void show_page (owned string id) {
         page = id;
         for (var c = nav.get_first_child (); c != null; c = c.get_next_sibling ()) {

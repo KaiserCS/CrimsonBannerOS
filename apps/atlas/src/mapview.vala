@@ -287,16 +287,18 @@ public class MapView : Gtk.DrawingArea {
         int n = 1 << zoom;
         var labels = new GenericArray<MapLabel> ();
         // the middle first, so it's asked for soonest
+        int[] xs = {}, ys = {};
+        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { xs += x; ys += y; }
+        double mx = (x0 + x1) / 2.0, my = (y0 + y1) / 2.0;
         var order = new GenericArray<int?> ();
-        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) order.add (y * 100000 + (x - x0));
-        double mx = (x0 + x1) / 2.0 - x0, my = (y0 + y1) / 2.0;
+        for (int i = 0; i < xs.length; i++) order.add (i);
         order.sort_with_data ((a, b) => {
-            double da = Math.fabs (a % 100000 - mx) + Math.fabs (a / 100000 - my);
-            double db = Math.fabs (b % 100000 - mx) + Math.fabs (b / 100000 - my);
+            double da = Math.fabs (xs[a] - mx) + Math.fabs (ys[a] - my);
+            double db = Math.fabs (xs[b] - mx) + Math.fabs (ys[b] - my);
             return da < db ? -1 : da > db ? 1 : 0;
         });
         for (int i = 0; i < order.length; i++) {
-            int y = order[i] / 100000, x = order[i] % 100000 + x0;
+            int x = xs[order[i]], y = ys[order[i]];
             int wx = ((x % n) + n) % n;
             double dx = x * Mercator.TILE_SIZE - left, dy = y * Mercator.TILE_SIZE - top;
             var t = get_tile (zoom, wx, y, true);

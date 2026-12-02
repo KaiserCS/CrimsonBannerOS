@@ -15,7 +15,7 @@ name it (`CrimsonAtlas/1.0`); one map downloads at a time, into a `.part` file t
 (an HTTP Range request) rather than starting again, and the file has to be a Mapsforge map before it takes its name.
 Some countries come in regions (Germany, France, the United States…) and some files are several gigabytes.
 
-Atlas reads Mapsforge's file format with its own reader (`src/Model/Mapsforge.cs`, from the format's specification);
+Atlas reads Mapsforge's file format with its own reader (`src/mapsforge.vala`, from the format's specification);
 it uses none of Mapsforge's code.
 
 ## Using it
@@ -32,19 +32,28 @@ it uses none of Mapsforge's code.
 
 ## How it draws
 
-`Renderer` draws each 256-point tile with SkiaSharp (which comes with Avalonia) on worker threads, at the screen's
-density: land, then the sea polygons the Mapsforge files carry, land cover, water, buildings (from zoom 14), roads
-(casing, then fill, by importance, sized for the zoom), railways and borders. `MapView` keeps the tiles near the view,
-shows a lower zoom's tile enlarged until a new one is ready, and places the names over the tiles so none overlap.
+`Renderer` (`src/renderer.vala`) draws each 256-point tile with cairo on worker threads, at the screen's density:
+land, then the sea polygons the Mapsforge files carry, land cover, water, buildings (from zoom 14), roads (casing,
+then fill, by importance, sized for the zoom), railways and borders. `MapView` keeps the tiles near the view, shows a
+lower zoom's tile enlarged until a new one is ready, and places the names over the tiles with Pango so none overlap.
 
 ## Building
 
-The source is in `src/` (C#, Avalonia), sharing the shell's `Styles/Shell.axaml` and `apps/shared`. The engine and
-window are tested with the shell's tests (`tests/RedStarOS.Tests/AtlasTests.cs`, and screenshots of every page) on the
-example island and a stand-in server, so the tests need no network. `MapWriter` writes the small Mapsforge files they
-use.
+Atlas 2.0 is Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`), like Council, Planner and People's
+Archive. The maps, the places index (`<map>.places.json`) and the settings are the same as 1.x's.
+
+| File | What it is |
+|---|---|
+| `src/mercator.vala`, `src/mapsforge.vala` | Web Mercator, and the Mapsforge map file reader |
+| `src/writer.vala`, `src/sample.vala` | a small Mapsforge writer, and the example island it writes |
+| `src/renderer.vala`, `src/places.vala` | tiles drawn with cairo; the places on a map, and search |
+| `src/mirror.vala` | the Mapsforge server's lists and resumed downloads (libsoup), and the maps on this computer |
+| `src/mapview.vala`, `src/window.vala`, `src/main.vala` | the map, the window (Map, Maps, About the maps) |
+| `test/unit.vala` | the tests: map files written and read back, tiles drawn, places, and the server through a stand-in on this computer, so no test goes online |
 
 ```bash
-dotnet run --project apps/atlas/src            # from the tree
-tools/publish-app.sh apps/atlas                # build, sign and publish it to Software
+sudo pacman -S --needed vala gtk4 json-glib libsoup3 cairo pango meson ninja
+apps/atlas/build.sh && meson test -C apps/atlas/build     # build and test
+apps/atlas/build/crimson-atlas --sample map               # the example island; nothing saved
+tools/publish-app.sh apps/atlas                           # build, sign and publish it to Software
 ```
