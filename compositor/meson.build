@@ -56,6 +56,8 @@ protocols = {
   'ext-image-copy-capture-v1': wp_dir / 'staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml',
   'xdg-activation-v1': wp_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
   'cursor-shape-v1': wp_dir / 'staging/cursor-shape/cursor-shape-v1.xml',
+  'pointer-constraints-unstable-v1': wp_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
+  'relative-pointer-unstable-v1': wp_dir / 'unstable/relative-pointer/relative-pointer-unstable-v1.xml',
 }
 # Only xdg-shell and xdg-decoration need their interface code here: nested.c is a client of the host's xdg-shell.
 # For the others the headers are enough — wlroots has the code (and some of it refers to further protocols).

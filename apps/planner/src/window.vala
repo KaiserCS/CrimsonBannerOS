@@ -25,6 +25,8 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     internal int votes_for;
     internal int votes_against;
     private PlanResult? result_;
+    /// Why a product's decision wasn't recorded, shown beside it (not only at the top of a page scrolled out of view).
+    internal HashTable<string, string> refused = new HashTable<string, string> (str_hash, str_equal);
     private string message = "";
     private bool message_bad;
 
@@ -57,6 +59,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         }
         period = plan.latest_period ();
         simple = !save || load_simple ();
+        remember_council ();
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         side.width_request = 216;
@@ -713,10 +716,27 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         for (int i = 0; i < r.products.length; i++)
             if (r.products[i].major && Decisions.find (plan, period, r.products[i].product.id) == null) waiting = true;
         if (waiting) {
-            line.append (labelled ("Votes for", number (votes_for, (v) => { votes_for = (int) Math.round (v ?? 0); }, 70)));
-            line.append (labelled ("Against", number (votes_against, (v) => { votes_against = (int) Math.round (v ?? 0); }, 70)));
+            line.append (labelled ("Votes for", votes (votes_for, (v) => { votes_for = v; })));
+            line.append (labelled ("Against", votes (votes_against, (v) => { votes_against = v; })));
         }
         return line;
+    }
+
+    internal delegate void SetVotes (int v);
+
+    /// A number of votes, counted as it's typed.
+    private static Gtk.Entry votes (int value, owned SetVotes set) {
+        var e = new Gtk.Entry ();
+        e.text = value.to_string ();
+        e.width_request = 70;
+        e.xalign = 1;
+        e.input_purpose = Gtk.InputPurpose.DIGITS;
+        e.changed.connect (() => {
+            int v = 0;
+            if (int.try_parse (e.text.strip (), out v) && v >= 0) set (v);
+            else if (e.text.strip () == "") set (0);
+        });
+        return e;
     }
 
     internal void ratify_small (string done, string who_first) {
@@ -735,8 +755,30 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
     internal void decide (ProductResult p, DecisionStatus st, double? value) {
         var err = Decisions.decide (plan, period, p, st, value, decided_by, votes_for, votes_against);
-        if (err != null) say (p.product.name + ": " + err, true); else changed ();
+        if (err != null) refused.insert (p.product.id, err);
+        else { refused.remove (p.product.id); changed (); }
         refresh ();
+    }
+
+    /// Why the last try at deciding a product was refused, in red, said once.
+    internal void show_refusal (Gtk.Box box, string product_id) {
+        var why = refused.get (product_id);
+        if (why == null) return;
+        var l = new Gtk.Label (why);
+        l.wrap = true;
+        l.xalign = 0;
+        l.max_width_chars = 60;
+        l.add_css_class ("error");
+        box.append (l);
+        refused.remove (product_id);
+    }
+
+    /// The council named in the latest decision, so it needn't be typed again each time.
+    private void remember_council () {
+        QuotaDecision? last = null;
+        for (int i = 0; i < plan.decisions.length; i++)
+            if (last == null || time_of (plan.decisions[i].when) > time_of (last.when)) last = plan.decisions[i];
+        if (last != null && decided_by == "") decided_by = last.decided_by;
     }
 
     private Gtk.Widget decision_cell (ProductResult p) {
@@ -759,6 +801,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             s.append (again);
             return s;
         }
+        show_refusal (s, p.product.id);
         var buttons = row (4);
         var ok = Crimson.pill ("Ratify");
         ok.clicked.connect (() => decide (p, DecisionStatus.RATIFIED, null));

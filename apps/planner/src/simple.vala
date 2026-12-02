@@ -135,6 +135,7 @@ public class SimplePages : Object {
             box.append (done);
             return box;
         }
+        w.show_refusal (box, p.product.id);
         var buttons = row ();
         var agree = Crimson.pill ("Agree", true);
         agree.clicked.connect (() => w.decide (p, DecisionStatus.RATIFIED, null));

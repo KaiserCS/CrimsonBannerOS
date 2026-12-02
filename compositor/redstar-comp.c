@@ -104,6 +104,9 @@
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <wlr/types/wlr_virtual_pointer_v1.h>
+#include <wlr/types/wlr_relative_pointer_v1.h>
+#include <wlr/types/wlr_pointer_constraints_v1.h>
+#include <wlr/util/region.h>
 
 #include "nested.h"
 
@@ -204,6 +207,12 @@ struct server {
 	struct wlr_xdg_shell *xdg_shell;
 	struct wlr_xdg_decoration_manager_v1 *deco_mgr;
 	struct wlr_server_decoration_manager *kde_deco_mgr;
+	/* games and 3D programs: raw mouse movement (relative pointer) and the pointer held in place or kept in a window
+	   (pointer constraints); Xwayland needs both for X11 games that grab the mouse (Minecraft) */
+	struct wlr_relative_pointer_manager_v1 *relative_pointer;
+	struct wlr_pointer_constraints_v1 *constraints;
+	struct wlr_pointer_constraint_v1 *constraint;       /* the one in force, if any */
+	struct wl_listener new_constraint;
 	struct wlr_seat *seat;
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *xcursor;
@@ -700,11 +709,62 @@ static void view_set_activated(struct view *v, bool on)
 	else if (v->xdg) wlr_xdg_toplevel_set_activated(v->xdg, on);
 }
 
+/* A program's pointer constraint is in force while it has both the pointer and the keyboard: switching to another
+ * window (Alt+Tab, Super) always lets the pointer go. */
+static void update_constraint(struct server *s)
+{
+	struct wlr_surface *focus = s->seat->pointer_state.focused_surface;
+	struct wlr_pointer_constraint_v1 *c = NULL;
+	if (focus && focus == s->seat->keyboard_state.focused_surface)
+		c = wlr_pointer_constraints_v1_constraint_for_surface(s->constraints, focus, s->seat);
+	if (c == s->constraint) return;
+	if (s->constraint) wlr_pointer_constraint_v1_send_deactivated(s->constraint);
+	s->constraint = c;
+	if (c) wlr_pointer_constraint_v1_send_activated(c);
+}
+
 static void keyboard_enter(struct server *s, struct wlr_surface *surface)
 {
 	struct wlr_keyboard *kb = wlr_seat_get_keyboard(s->seat);
 	if (kb) wlr_seat_keyboard_notify_enter(s->seat, surface, kb->keycodes, kb->num_keycodes, &kb->modifiers);
 	else wlr_seat_keyboard_notify_enter(s->seat, surface, NULL, 0, NULL);
+	update_constraint(s);
+}
+
+struct constraint_ref {
+	struct server *s;
+	struct wlr_pointer_constraint_v1 *c;
+	struct wl_listener destroy;
+};
+
+static void constraint_destroy(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct constraint_ref *r = wl_container_of(l, r, destroy);
+	struct server *s = r->s;
+	if (s->constraint == r->c) {
+		/* unlocked: the pointer goes where the program asked, if it said (inside its window) */
+		struct wlr_pointer_constraint_v1 *c = r->c;
+		if (c->current.cursor_hint.enabled && c->surface == s->seat->pointer_state.focused_surface) {
+			double dx = s->cursor->x - s->seat->pointer_state.sx, dy = s->cursor->y - s->seat->pointer_state.sy;
+			wlr_cursor_warp(s->cursor, NULL, dx + c->current.cursor_hint.x, dy + c->current.cursor_hint.y);
+		}
+		s->constraint = NULL;
+	}
+	wl_list_remove(&r->destroy.link);
+	free(r);
+}
+
+static void new_constraint(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, new_constraint);
+	struct constraint_ref *r = calloc(1, sizeof *r);
+	if (!r) return;
+	r->s = s;
+	r->c = data;
+	r->destroy.notify = constraint_destroy;
+	wl_signal_add(&r->c->events.destroy, &r->destroy);
+	update_constraint(s);
 }
 
 /* ───────────────────────── virtual desktops ─────────────────────────
@@ -769,6 +829,7 @@ static void focus_next(struct server *s, struct view *except)
 	else {
 		s->focused = NULL;
 		wlr_seat_keyboard_notify_clear_focus(s->seat);
+		update_constraint(s);
 		shell_stack(s);
 	}
 }
@@ -3065,20 +3126,33 @@ static void process_motion(struct server *s, uint32_t time)
 		set_cursor(s, part == P_EDGE ? edge_cursor(edges) : "default");
 		wlr_seat_pointer_clear_focus(s->seat);
 		trace_focus(s, before, v, part);
+		if (before) update_constraint(s);
 		return;
 	}
 	s->cursor_name = NULL;                   /* the client sets its own cursor */
 	wlr_seat_pointer_notify_enter(s->seat, surface, sx, sy);
 	wlr_seat_pointer_notify_motion(s->seat, time, sx, sy);
 	trace_focus(s, before, v, part);
+	if (before != surface) update_constraint(s);
 }
 
 static void cursor_motion(struct wl_listener *l, void *data)
 {
 	struct server *s = wl_container_of(l, s, cursor_motion);
 	struct wlr_pointer_motion_event *e = data;
-	wlr_cursor_move(s->cursor, &e->pointer->base, e->delta_x, e->delta_y);
+	double dx = e->delta_x, dy = e->delta_y;
+	/* the raw movement, for games, whatever happens to the pointer */
+	wlr_relative_pointer_manager_v1_send_relative_motion(s->relative_pointer, s->seat, (uint64_t)e->time_msec * 1000,
+		dx, dy, e->unaccel_dx, e->unaccel_dy);
 	input_activity(s);
+	struct wlr_pointer_constraint_v1 *c = s->constraint;
+	if (c && s->grab == G_NONE && c->surface == s->seat->pointer_state.focused_surface) {
+		if (c->type == WLR_POINTER_CONSTRAINT_V1_LOCKED) return;       /* held in place: only the raw movement counts */
+		/* kept inside the window (its region) */
+		double sx = s->seat->pointer_state.sx, sy = s->seat->pointer_state.sy, cx, cy;
+		if (wlr_region_confine(&c->region, sx, sy, sx + dx, sy + dy, &cx, &cy)) { dx = cx - sx; dy = cy - sy; }
+	}
+	wlr_cursor_move(s->cursor, &e->pointer->base, dx, dy);
 	process_motion(s, e->time_msec);
 }
 
@@ -4106,6 +4180,10 @@ int main(int argc, char **argv)
 	s->new_input.notify = new_input;
 	wl_signal_add(&s->backend->events.new_input, &s->new_input);
 	s->seat = wlr_seat_create(s->display, "seat0");
+	s->relative_pointer = wlr_relative_pointer_manager_v1_create(s->display);
+	s->constraints = wlr_pointer_constraints_v1_create(s->display);
+	s->new_constraint.notify = new_constraint;
+	wl_signal_add(&s->constraints->events.new_constraint, &s->new_constraint);
 	s->request_cursor.notify = request_cursor;
 	wl_signal_add(&s->seat->events.request_set_cursor, &s->request_cursor);
 	s->idle_notifier = wlr_idle_notifier_v1_create(s->display);           /* ext-idle-notify-v1, for other programs */
