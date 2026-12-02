@@ -64,6 +64,9 @@ build() {
   # the login screen, in Vala and GTK 4 (greeter/)
   arch-meson greeter "$srcdir/login"
   meson compile -C "$srcdir/login"
+  # the shell's small apps, now programs of their own in Vala and GTK 4: Calculator, Clock, Notes, Voice Memos
+  arch-meson utilities "$srcdir/utilities"
+  meson compile -C "$srcdir/utilities"
 
   # shellcheck disable=SC2086 # makepkg's flags are word lists
   gcc $CPPFLAGS $CFLAGS -Wall -DREDSTAR_VERSION="\"$(tools/version.sh)\"" -o "$srcdir/redstar-wm" wm/redstar-wm.c $LDFLAGS -lX11 -ldl -lm
@@ -74,6 +77,7 @@ check() {
   meson test -C "$srcdir/online" --print-errorlogs
   meson test -C "$srcdir/login" --print-errorlogs
   meson test -C "$srcdir/gtk" --print-errorlogs
+  meson test -C "$srcdir/utilities" --print-errorlogs
 }
 
 package_crimson-banner() {
@@ -95,6 +99,7 @@ package_crimson-banner() {
               'maim: screenshots (X11)'
               'xclip: copying pictures (X11)'
               'ffmpeg: Screen Recorder (X11)'
+              'gst-plugins-good: Voice Memos (recording and playing)'
               'picom: shadows and transparency in the X11 session'
               'flatpak: the Flatpak tab in Software')
 }
@@ -127,6 +132,8 @@ package_crimson-banner-shell() {
   # the Crimson Banner GTK theme (share/themes/CrimsonBanner) and crimson-gtk-theme, which makes a person's own copy
   # in their accent
   meson install -C "$srcdir/gtk" --destdir "$pkgdir" --no-rebuild
+  # Calculator, Clock, Notes and Voice Memos (utilities/): the shell starts them
+  meson install -C "$srcdir/utilities" --destdir "$pkgdir" --no-rebuild
   # the sound themes: Modern Minimal UI (cadecomposer, CC BY-SA 4.0), the default, as it comes with its licence;
   # and Crimson Banner's own chimes (tools/make-sounds.py) as "crimson-banner", under freedesktop's names
   local mm="$pkgdir/usr/share/sounds/modern-minimal-ui"

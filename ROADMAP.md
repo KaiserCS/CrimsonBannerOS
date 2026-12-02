@@ -162,6 +162,13 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
   - [x] ~~A shared GTK 4 theme for everything that moves (`crimson-gtk/`): the shell's tokens and components~~
         (27 Nov 2026).
   - [x] ~~Planner~~ (29 Nov 2026). [x] ~~People's Archive~~ (2 Dec 2026). [x] ~~Atlas~~ (2 Dec 2026).
+  - [ ] The shell's windows, a few at a time, each a program of its own the shell starts (`utilities/`, the shell's
+        app ids kept, so pins and icons stay):
+    - [x] ~~Calculator, Clock, Notes and Voice Memos~~ (2 Dec 2026).
+    - [ ] Image Viewer, Camera, Screenshot, Screen Recorder, Calendar.
+    - [ ] The games: Ping Pong, Blocks, Mahjongg, Gems.
+    - [ ] Task Manager, Disks, Software; then File Manager, Terminal, Settings and the office suite.
+    - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 
 ## 6. Security housekeeping

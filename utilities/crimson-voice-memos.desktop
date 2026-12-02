@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Voice Memos
+Comment=Record from the microphone and play it back
+Exec=crimson-voice-memos
+Icon=crimson-voice-memos
+Terminal=false
+Categories=AudioVideo;Audio;Recorder;
+StartupWMClass=org.redstaros.VoiceMemos
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=voicememos

@@ -97,6 +97,8 @@ public static class DesktopEntries
                     case "MimeType": mimes = val; break;
                     case "Terminal": terminal = val.Equals("true", StringComparison.OrdinalIgnoreCase); break;
                     case "X-CrimsonBanner-App": ours = val.Equals("true", StringComparison.OrdinalIgnoreCase); break;
+                    // one of the shell's own apps (utilities/): the shell lists it itself
+                    case "X-CrimsonBanner-Builtin": hidden = true; break;
                     case "NoDisplay":
                     case "Hidden":
                         if (val.Equals("true", StringComparison.OrdinalIgnoreCase)) hidden = true;

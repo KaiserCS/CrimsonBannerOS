@@ -27,15 +27,6 @@ public class RecorderTests
     }
 
     [Fact]
-    public void Voice_memos_record_to_ogg_opus_and_finish_the_file_on_stop()
-    {
-        var a = VoiceMemosWindow.RecordArgs("/tmp/m.ogg");
-        Assert.Equal("-e", a[0]);                     // end-of-stream on Ctrl+C: the file is closed properly
-        Assert.Contains("opusenc", a);
-        Assert.Contains("location=/tmp/m.ogg", a);
-    }
-
-    [Fact]
     public void Times_read_like_a_clock()
     {
         Assert.Equal("0:05", Recorder.Format(System.TimeSpan.FromSeconds(5)));

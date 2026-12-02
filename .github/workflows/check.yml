@@ -289,6 +289,18 @@ jobs:
           meson test -C crimson-gtk/build --print-errorlogs
           meson test -C greeter/build --print-errorlogs
 
+      - name: Calculator, Clock, Notes and Voice Memos (utilities/, Vala), tested and drawn
+        run: |
+          utilities/build.sh
+          meson test -C utilities/build --print-errorlogs
+          for p in calculator clock notes voice-memos; do
+            crimson-gtk/test/headless.sh util-$p.png utilities/build/crimson-$p --sample
+            crimson-gtk/test/headless.sh util-$p-light.png utilities/build/crimson-$p --sample --light
+            for f in $p $p-light; do
+              echo "---- screen.png (Utility-$f) ----"; base64 -w 0 util-$f.png; echo; echo "---- end screen.png ----"
+            done
+          done
+
       - name: Council's rules, votes, decisions and minutes (apps/council)
         run: |
           (cd apps/council && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)

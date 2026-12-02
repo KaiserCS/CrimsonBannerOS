@@ -143,9 +143,11 @@ public sealed class X11Task : TaskItem
         if (w.Instance != Instance || w.Class != Class)
         {
             Instance = w.Instance; Class = w.Class;
-            // Red Star Online's own window is the Red Star Online app (its pinned button and icon)
-            App = RedStarOnline.IsItsWindow(Instance, Class) ? null : DesktopEntries.ForWindow(Instance, Class);
-            AppId = RedStarOnline.IsItsWindow(Instance, Class) ? "online" : App?.Id;
+            // Crimson Online's windows, and the shell's apps now programs of their own (Calculator, Clock, Notes, Voice
+            // Memos), are the shell's apps: their pinned button and icon
+            var builtin = RedStarOnline.IsItsWindow(Instance, Class) ? "online" : Utilities.AppFor(Instance, Class);
+            App = builtin != null ? null : DesktopEntries.ForWindow(Instance, Class);
+            AppId = builtin ?? App?.Id;
             changed = true;
         }
         if (w.IconVersion != _iconVersion) { _iconVersion = w.IconVersion; _icon = null; }

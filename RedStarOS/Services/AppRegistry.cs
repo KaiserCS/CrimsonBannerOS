@@ -43,16 +43,16 @@ public static class AppRegistry
         new("cdplayer",    "Music",              "RSMedia",     null, false, () => CdPlayerLauncher.Launch()),
         new("terminal",    "Terminal",           "RSUtilities", null, true, () => TerminalLauncher.Launch()),
         new("files",       "File Manager",       "RSUtilities", () => new FileManagerWindow()),
-        new("calculator",  "Calculator",         "RSUtilities", () => new CalculatorWindow()),
-        new("notes",       "Notes",              "RSUtilities", () => new NotesWindow()),
+        new("calculator",  "Calculator",         "RSUtilities", null, false, () => Utilities.Launch("calculator")),
+        new("notes",       "Notes",              "RSUtilities", null, false, () => Utilities.Launch("notes")),
         new("imageviewer", "Image Viewer",       "RSUtilities", () => new ImageViewerWindow()),
         new("camera",      "Camera",             "RSUtilities", () => new CameraWindow()),
         new("screenshot",  "Screenshot",         "RSUtilities", () => new ScreenshotWindow()),
         new("disks",         "Disks",              "RSUtilities", () => new DisksWindow()),
         new("recorder",    "Screen Recorder",    "RSMedia",     () => new ScreenRecorderWindow()),
-        new("voicememos",  "Voice Memos",        "RSMedia",     () => new VoiceMemosWindow()),
+        new("voicememos",  "Voice Memos",        "RSMedia",     null, false, () => Utilities.Launch("voicememos")),
         new("paint",       "Paint",              "RSMedia",     () => new PaintWindow()),
-        new("clock",       "Clock",              "RSUtilities", () => new ClockWindow()),
+        new("clock",       "Clock",              "RSUtilities", null, false, () => Utilities.Launch("clock")),
         new("software",    "Software",           "System",      () => new SoftwareWindow()),
         new("taskmgr",     "Task Manager",       "System",      () => new TaskManagerWindow()),
         new("calendar",    "Calendar",           "RSUtilities", () => new CalendarWindow()),
@@ -63,11 +63,11 @@ public static class AppRegistry
     private static readonly Dictionary<string, string> WindowApps = new()
     {
         ["BlocksWindow"] = "blocks", ["MahjonggWindow"] = "mahjongg", ["GemsWindow"] = "gems", ["ScreenshotWindow"] = "screenshot", ["AreaPickerWindow"] = "screenshot",
-        ["ScreenRecorderWindow"] = "recorder", ["DisksWindow"] = "disks", ["SoftwareWindow"] = "software", ["VoiceMemosWindow"] = "voicememos",
+        ["ScreenRecorderWindow"] = "recorder", ["DisksWindow"] = "disks", ["SoftwareWindow"] = "software",
         ["StudioWindow"] = "studio", ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["TerminalWindow"] = "terminal", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
         ["PongWindow"] = "pong", ["MessengerWindow"] = "messenger", ["FileManagerWindow"] = "files",
-        ["CalculatorWindow"] = "calculator", ["NotesWindow"] = "notes", ["ImageViewerWindow"] = "imageviewer",
-        ["CameraWindow"] = "camera", ["PaintWindow"] = "paint", ["ClockWindow"] = "clock", ["TaskManagerWindow"] = "taskmgr", ["CalendarWindow"] = "calendar", ["SettingsWindow"] = "settings",
+        ["ImageViewerWindow"] = "imageviewer",
+        ["CameraWindow"] = "camera", ["PaintWindow"] = "paint", ["TaskManagerWindow"] = "taskmgr", ["CalendarWindow"] = "calendar", ["SettingsWindow"] = "settings",
         ["WallpaperPickerWindow"] = "settings"
     };
 

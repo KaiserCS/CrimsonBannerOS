@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Comment=Add, subtract, multiply and divide
+Exec=crimson-calculator
+Icon=crimson-calculator
+Terminal=false
+Categories=Utility;Calculator;
+StartupWMClass=org.redstaros.Calculator
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=calculator

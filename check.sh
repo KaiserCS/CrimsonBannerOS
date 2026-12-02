@@ -158,6 +158,24 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     greeter/test/run-screenshot.sh "$shot" >/dev/null || { greeter/test/run-screenshot.sh "$shot"; rm -f "$shot"; exit 1; }
     rm -f "$shot"
   fi
+  # Calculator, Clock, Notes and Voice Memos (utilities/): their model tested, and each program drawn
+  if ! build_out="$(utilities/build.sh 2>&1)"; then
+    printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
+    echo "The utilities (Calculator, Clock, Notes, Voice Memos) didn't build"
+    exit 1
+  fi
+  if ! out="$(meson test -C utilities/build --print-errorlogs 2>&1)"; then
+    printf '%s\n' "$out" | tail -n 40
+    exit 1
+  fi
+  if [ -x compositor/build/redstar-comp ]; then
+    for p in calculator clock notes voice-memos; do
+      shot="$(mktemp --suffix=.png)"
+      crimson-gtk/test/headless.sh "$shot" utilities/build/crimson-$p --sample >/dev/null \
+        || { crimson-gtk/test/headless.sh "$shot" utilities/build/crimson-$p --sample; rm -f "$shot"; exit 1; }
+      rm -f "$shot"
+    done
+  fi
   # Council (apps/council): its rules, votes and minutes tested, and the window built
   if ! build_out="$(apps/council/build.sh 2>&1)"; then
     printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
@@ -201,7 +219,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
         || { crimson-gtk/test/headless.sh "$shot" apps/archive/build/crimson-archive --sample shelf; rm -f "$shot"; exit 1; }
       rm -f "$shot"
     fi
-    ok "crimson-gtk, crimson-login, Council, Planner and People's Archive"
+    ok "crimson-gtk, crimson-login, the utilities, Council, Planner and People's Archive"
     # Atlas (apps/atlas): map files, tiles, places and the server tested (a stand-in server, no network)
     if ! build_out="$(apps/atlas/build.sh 2>&1)"; then
       printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
@@ -220,7 +238,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     fi
     ok "Atlas"
   else
-    ok "crimson-gtk, crimson-login, Council and Planner"
+    ok "crimson-gtk, crimson-login, the utilities, Council and Planner"
     echo "(People's Archive and Atlas skipped: they need libsoup3, libxml2 and libarchive — Arch/CachyOS: pacman -S libsoup3 libxml2 libarchive)"
   fi
 else

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Comment=Plain text notes that save as you type
+Exec=crimson-notes
+Icon=crimson-notes
+Terminal=false
+Categories=Utility;TextEditor;
+StartupWMClass=org.redstaros.Notes
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=notes
