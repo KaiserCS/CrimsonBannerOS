@@ -2,7 +2,7 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
-## 26.12.1 (not released yet)
+## 26.12.1 (2026-12-02)
 
 - **Every app of ours is now Vala and GTK 4.** People's Archive 2.0 and Atlas 2.0 join Council and Planner, so
   none of them needs .NET any more. Your shelf, maps, places and settings open as they are.
