@@ -293,12 +293,14 @@ public class MapView : Gtk.DrawingArea {
         var order = new GenericArray<int?> ();
         for (int i = 0; i < xs.length; i++) order.add (i);
         order.sort_with_data ((a, b) => {
-            double da = Math.fabs (xs[a] - mx) + Math.fabs (ys[a] - my);
-            double db = Math.fabs (xs[b] - mx) + Math.fabs (ys[b] - my);
+            int ia = (int) a, ib = (int) b;
+            double da = Math.fabs (xs[ia] - mx) + Math.fabs (ys[ia] - my);
+            double db = Math.fabs (xs[ib] - mx) + Math.fabs (ys[ib] - my);
             return da < db ? -1 : da > db ? 1 : 0;
         });
         for (int i = 0; i < order.length; i++) {
-            int x = xs[order[i]], y = ys[order[i]];
+            int at = (int) order[i];
+            int x = xs[at], y = ys[at];
             int wx = ((x % n) + n) % n;
             double dx = x * Mercator.TILE_SIZE - left, dy = y * Mercator.TILE_SIZE - top;
             var t = get_tile (zoom, wx, y, true);
