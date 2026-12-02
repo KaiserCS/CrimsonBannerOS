@@ -131,8 +131,9 @@ public class Net : Object {
         int64 got = 0;
         try {
             while (true) {
-                var n = yield input.read_async (buf, Priority.DEFAULT, c);
-                if (n <= 0) break;
+                var got_now = yield input.read_async (buf, Priority.DEFAULT, c);
+                if (got_now <= 0) break;
+                int n = (int) got_now;
                 got += n;
                 if (got > MAX_DOWNLOAD) throw new NetError.TOO_LARGE ("The book is larger than People's Archive takes (300 MB).");
                 size_t written;
@@ -195,18 +196,28 @@ namespace Web {
             return /&(#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);/.replace_eval (s, -1, 0, 0, (m, sb) => {
                 var e = m.fetch (1);
                 unichar c = 0;
-                if (e.has_prefix ("#x") || e.has_prefix ("#X")) c = (unichar) uint64.parse ("0x" + e.substring (2));
-                else if (e.has_prefix ("#")) c = (unichar) uint64.parse (e.substring (1));
+                if (e.has_prefix ("#x") || e.has_prefix ("#X")) c = number (e.substring (2), 16);
+                else if (e.has_prefix ("#")) c = number (e.substring (1), 10);
                 else {
-                    unowned Html.EntityDesc? d = Html.EntityDesc.lookup (e);
+                    Html.EntityDesc* d = Html.EntityDesc.lookup (e);
                     if (d == null) d = Html.EntityDesc.lookup (e.down ());
-                    if (d != null) c = (unichar) d.value;
+                    if (d != null) c = (unichar) d->value;
                     else if (e == "apos") c = '\'';
                 }
                 if (c != 0 && c.validate ()) sb.append_unichar (c); else sb.append (m.fetch (0));
                 return false;
             });
         } catch (RegexError e) { return s; }
+    }
+
+    private unichar number (string digits, uint radix) {
+        uint64 v = 0;
+        for (int i = 0; i < digits.length && v < 0x110000; i++) {
+            int d = ((unichar) digits[i]).xdigit_value ();
+            if (d < 0 || d >= radix) return 0;
+            v = v * radix + d;
+        }
+        return v < 0x110000 ? (unichar) v : 0;
     }
 
     public string strip_tags (string s) {
@@ -253,10 +264,10 @@ namespace Opds {
     /// An OPDS 1 (Atom) feed: its books, the next page, and how to search it.
     public OpdsFeed parse (string xml, string base_url, string source, string licence) {
         var feed = new OpdsFeed ();
-        XDoc doc;
+        XDoc? doc = null;
         try { doc = new XDoc (xml); } catch (Error e) { return feed; }
         Xml.Node* root = doc.root;
-        if (!X.is (root, "feed")) return feed;
+        if (!X.named (root, "feed")) return feed;
         foreach (var link in X.children (root, "link")) {
             var rel = X.attr (link, "rel") ?? ""; var href = X.attr (link, "href"); var type = X.attr (link, "type") ?? "";
             if (href == null) continue;
@@ -349,19 +360,23 @@ public class OpdsSource : Source {
         else {
             if (search_template == null) {
                 // the catalogue says how to search it on its first page
-                var first = Opds.parse (yield net.text (start, c, user_), start, name, licence);
+                var first_text = yield net.text (start, c, user_);
+                var first = Opds.parse (first_text, start, name, licence);
                 search_template = first.search_template;
-                if (search_template == null && first.search_description != null)
-                    search_template = Opds.search_template_from (yield net.text (first.search_description, c, user_), first.search_description);
+                if (search_template == null && first.search_description != null) {
+                    var osd = yield net.text (first.search_description, c, user_);
+                    search_template = Opds.search_template_from (osd, first.search_description);
+                }
                 if (search_template == null) {
-                    var r = new Results ();
-                    r.note = "%s can't be searched, only browsed: clear the search to see what it offers.".printf (name);
-                    return r;
+                    var none = new Results ();
+                    none.note = "%s can't be searched, only browsed: clear the search to see what it offers.".printf (name);
+                    return none;
                 }
             }
             url = search_template.replace ("{searchTerms}", Web.escape (query.strip ()));
         }
-        var feed = Opds.parse (yield net.text (url, c, user_), url, name, licence);
+        var text = yield net.text (url, c, user_);
+        var feed = Opds.parse (text, url, name, licence);
         var r = new Results ();
         r.next = feed.next;
         r.books = feed.entries;
@@ -372,7 +387,8 @@ public class OpdsSource : Source {
         if (l.download != null) return l.download;
         if (l.feed == null) return null;
         // the book's own feed names its files
-        var feed = Opds.parse (yield net.text (l.feed, c, user_), l.feed, name, licence);
+        var text = yield net.text (l.feed, c, user_);
+        var feed = Opds.parse (text, l.feed, name, licence);
         for (int i = 0; i < feed.entries.length; i++) if (feed.entries[i].download != null) return feed.entries[i].download;
         return null;
     }
@@ -413,7 +429,8 @@ public class WikisourceSource : Source {
         }
         int offset;
         if (!Web.parse_int (next, out offset)) offset = 0;
-        return parse (yield net.text (search_url (query.strip (), offset), c), this);
+        var json = yield net.text (search_url (query.strip (), offset), c);
+        return parse (json, this);
     }
 
     /// The search API's answer: whole works first (pages of a work, "Work/Chapter", after).
@@ -569,7 +586,8 @@ public class GutenbergSource : Source {
     /// The files to try for a book, best first: EPUB 3 with pictures, older EPUBs, plain text.
     public string[] files_for (int id) {
         var dir = "%s/cache/epub/%d/pg%d".printf (mirror, id, id);
-        return { dir + "-images-3.epub", dir + "-images.epub", dir + ".epub", dir + ".txt" };
+        string[] files = { dir + "-images-3.epub", dir + "-images.epub", dir + ".epub", dir + ".txt" };
+        return files;
     }
 
     public override async Results search (Net net, string query, string? next, Cancellable? c) throws Error {
@@ -625,8 +643,10 @@ public class GutenbergSource : Source {
     public override async string? download_for (Net net, Listing l, Cancellable? c) throws Error {
         int id;
         if (!Web.parse_int (l.download, out id)) return l.download;
-        foreach (var url in files_for (id))
-            if (yield net.exists (url, c)) return url;
+        foreach (var url in files_for (id)) {
+            var there = yield net.exists (url, c);
+            if (there) return url;
+        }
         throw new NetError.NO_FILE ("Project Gutenberg's mirror has no EPUB or text of book %d yet; its page may say more.", id);
     }
 

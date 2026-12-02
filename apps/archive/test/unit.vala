@@ -52,10 +52,10 @@ void yes (bool ok, string what) {
     if (!ok) error ("%s", what);
 }
 
-string texts (GenericArray<Block> blocks, BlockKind? kind = null) {
+string texts (GenericArray<Block> blocks, int kind = -1) {
     var sb = new StringBuilder ();
     for (int i = 0; i < blocks.length; i++) {
-        if (kind != null && blocks[i].kind != kind) continue;
+        if (kind >= 0 && (int) blocks[i].kind != kind) continue;
         if (sb.len > 0) sb.append (" | ");
         sb.append (blocks[i].text);
     }
@@ -218,7 +218,7 @@ int main (string[] args) {
     try { dir = DirUtils.make_tmp ("archive-test-XXXXXX"); } catch (Error e) { error (e.message); }
 
     Test.add_func ("/epub3", () => {
-        Book b;
+        Book? b = null;
         try { b = Book.open (epub3 ()); } catch (Error e) { error (e.message); }
         eq (b.title, "A Test Book", "title");
         eq (b.author, "Ann Author", "author");
@@ -274,7 +274,7 @@ int main (string[] args) {
             Samples.put (zip, "OEBPS/Images/c.png", Base64.decode (PNG));
             zip.close ();
         } catch (Error e) { error (e.message); }
-        Book b;
+        Book? b = null;
         try { b = Book.open (f); } catch (Error e) { error (e.message); }
         eq (b.title, "Old Book", "title");
         eq (b.author, "One, Two", "authors");
@@ -296,7 +296,7 @@ int main (string[] args) {
 
     Test.add_func ("/text", () => {
         var f = Path.build_filename (dir, "pg.txt");
-        Book b;
+        Book? b = null;
         try {
             FileUtils.set_contents (f, "Title: The Text\nAuthor: Some Writer\n\nFirst para\ncontinues here.\n\n\nSecond.\n");
             b = Book.open (f);
@@ -421,7 +421,7 @@ int main (string[] args) {
     var r = Test.run ();
     try {
         // tidy up
-        var p = new Subprocess (SubprocessFlags.NONE, "rm", "-rf", dir);
+        var p = new Subprocess.newv ({ "rm", "-rf", dir }, SubprocessFlags.NONE);
         p.wait ();
     } catch (Error e) { }
     return r;

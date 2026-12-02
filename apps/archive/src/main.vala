@@ -52,7 +52,7 @@ int main (string[] args) {
     });
     var r = app.run (new string[] { args[0] });
     if (sample_dir != null) {
-        try { new Subprocess (SubprocessFlags.NONE, "rm", "-rf", sample_dir).wait (); } catch (Error e) { }
+        try { new Subprocess.newv ({ "rm", "-rf", sample_dir }, SubprocessFlags.NONE).wait (); } catch (Error e) { }
     }
     return r;
 }

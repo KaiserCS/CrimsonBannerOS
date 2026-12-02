@@ -8,7 +8,7 @@ project('crimson-archive', ['vala', 'c'], version: '2.0.0', license: 'GPL-3.0-or
 cc = meson.get_compiler('c')
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
         dependency('json-glib-1.0', version: '>= 1.6'), dependency('libsoup-3.0'), dependency('libxml-2.0'),
-        dependency('libarchive'), cc.find_library('m', required: false)]
+        dependency('libarchive'), meson.get_compiler('vala').find_library('posix'), cc.find_library('m', required: false)]
 
 # books, the shelf and the sources: no GTK, so the tests run anywhere
 model = files('src/book.vala', 'src/xhtml.vala', 'src/library.vala', 'src/samples.vala', 'src/sources.vala')

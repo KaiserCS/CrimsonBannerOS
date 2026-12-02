@@ -7,7 +7,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
     private Library lib;
     private ShelfBook entry;
     private Book book;
-    private Settings settings;
+    private ArchiveSettings settings;
     private int chapter;
     private Gtk.TextView text = new Gtk.TextView ();
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
@@ -26,7 +26,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
 
     private static Gtk.CssProvider? tone_css;
 
-    public ReaderWindow (Gtk.Application app, Library lib, ShelfBook entry, Settings settings) throws Error {
+    public ReaderWindow (Gtk.Application app, Library lib, ShelfBook entry, ArchiveSettings settings) throws Error {
         Object (application: app, title: entry.title + " — People's Archive");
         set_default_size (1100, 840);
         this.lib = lib; this.entry = entry; this.settings = settings;
@@ -150,8 +150,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         scroll.overflow = Gtk.Overflow.HIDDEN;
         scroll.margin_start = 12; scroll.margin_end = 12; scroll.margin_bottom = 12;
         // a measure of about 70 characters, centred, whatever the window's width
-        scroll.notify["width"].connect (measure);
-        text.notify["width"].connect (measure);
+        text.add_tick_callback ((w, clock) => { measure (); return Source.CONTINUE; });
         var main = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         main.hexpand = true;
         main.append (bar);
@@ -275,7 +274,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
             var b = blocks[i];
             buf.get_end_iter (out end);
             int start_offset = end.get_offset ();
-            if (b.anchor != null) buf.create_mark ("#" + b.anchor, end, true);
+            if (b.anchor != null && buf.get_mark ("#" + b.anchor) == null) buf.create_mark ("#" + b.anchor, end, true);
             if (b.kind == BlockKind.RULE) {
                 buf.insert (ref end, "⁂\n", -1);
                 apply (buf, start_offset, body, soft_tag, buf.create_tag (null, "justification", Gtk.Justification.CENTER,

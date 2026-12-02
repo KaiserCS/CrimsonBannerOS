@@ -224,7 +224,7 @@ public class Book : Object {
 
     private void walk_nav (Xml.Node* list, string d, int depth) {
         for (Xml.Node* li = list->children; li != null; li = li->next) {
-            if (!X.is (li, "li")) continue;
+            if (!X.named (li, "li")) continue;
             Xml.Node* a = X.child (li, "a");
             if (a == null) a = X.child (li, "span");
             if (a != null) {
@@ -247,7 +247,7 @@ public class Book : Object {
 
     private void walk_ncx (Xml.Node* parent, string d, int depth) {
         for (Xml.Node* p = parent->children; p != null; p = p->next) {
-            if (!X.is (p, "navPoint")) continue;
+            if (!X.named (p, "navPoint")) continue;
             Xml.Node* label = X.child (p, "navLabel");
             Xml.Node* content = X.child (p, "content");
             var src = content != null ? X.attr (content, "src") : null;
@@ -288,7 +288,7 @@ public class Book : Object {
             uint8[] chunk = new uint8[65536];
             ssize_t n;
             while ((n = a.read_data (chunk)) > 0) {
-                buf.append (chunk[0:n]);
+                buf.append (chunk[0:(int) n]);
                 if (buf.len > 30000000) return null;
             }
             return ByteArray.free_to_bytes ((owned) buf);
@@ -433,46 +433,53 @@ public class XDoc : Object {
     /// The first element with this local name, anywhere.
     public Xml.Node* first (string name) {
         Xml.Node* r = root;
-        if (X.is (r, name)) return r;
+        if (X.named (r, name)) return r;
         return X.descendant (r, name);
     }
 
     /// Every element with this local name, in document order.
     public Xml.Node*[] all (string name) {
-        Xml.Node*[] list = {};
-        X.collect (root, name, ref list);
-        return list;
+        return X.collect (root, name);
     }
 }
 
 namespace X {
-    public bool is (Xml.Node* n, string name) {
+    public bool named (Xml.Node* n, string name) {
         return n != null && n->type == Xml.ElementType.ELEMENT_NODE && n->name == name;
     }
 
     public Xml.Node* child (Xml.Node* parent, string name) {
-        for (Xml.Node* c = parent->children; c != null; c = c->next) if (is (c, name)) return c;
+        for (Xml.Node* c = parent->children; c != null; c = c->next) if (named (c, name)) return c;
         return null;
     }
 
     public Xml.Node*[] children (Xml.Node* parent, string name) {
         Xml.Node*[] list = {};
-        for (Xml.Node* c = parent->children; c != null; c = c->next) if (is (c, name)) list += c;
+        for (Xml.Node* c = parent->children; c != null; c = c->next) if (named (c, name)) list += c;
         return list;
     }
 
     public Xml.Node* descendant (Xml.Node* parent, string name) {
         for (Xml.Node* c = parent->children; c != null; c = c->next) {
-            if (is (c, name)) return c;
+            if (named (c, name)) return c;
             Xml.Node* d = descendant (c, name);
             if (d != null) return d;
         }
         return null;
     }
 
-    public void collect (Xml.Node* n, string name, ref Xml.Node*[] list) {
-        if (is (n, name)) list += n;
-        for (Xml.Node* c = n->children; c != null; c = c->next) collect (c, name, ref list);
+    /// Every element with this local name under (and including) a node, in document order.
+    public Xml.Node*[] collect (Xml.Node* root, string name) {
+        Xml.Node*[] list = {};
+        Xml.Node* n = root;
+        while (n != null) {
+            if (named (n, name)) list += n;
+            if (n->children != null) { n = n->children; continue; }
+            while (n != null && n != root && n->next == null) n = n->parent;
+            if (n == null || n == root) break;
+            n = n->next;
+        }
+        return list;
     }
 
     /// An attribute by its local name, whatever its namespace (xlink:href is href).

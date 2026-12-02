@@ -34,8 +34,8 @@ public string entities (string text) {
         return /&([A-Za-z][A-Za-z0-9]*);/.replace_eval (text, -1, 0, 0, (m, sb) => {
             var name = m.fetch (1);
             if (name == "amp" || name == "lt" || name == "gt" || name == "quot" || name == "apos") { sb.append (m.fetch (0)); return false; }
-            unowned Html.EntityDesc? e = Html.EntityDesc.lookup (name);
-            if (e != null) sb.append ("&#%u;".printf (e.value));
+            Html.EntityDesc* e = Html.EntityDesc.lookup (name);
+            if (e != null) sb.append ("&#%u;".printf (e->value));
             return false;
         });
     } catch (RegexError e) { return text; }
@@ -187,11 +187,11 @@ class Walker {
                     start (BlockKind.PARAGRAPH, 0, s);
                     bool first = true;
                     for (Xml.Node* cell = row->children; cell != null; cell = cell->next) {
-                        if (!X.is (cell, "td") && !X.is (cell, "th")) continue;
+                        if (!X.named (cell, "td") && !X.named (cell, "th")) continue;
                         if (!first) text (" · ", s);
                         first = false;
                         Style c = s;
-                        c.bold = s.bold || X.is (cell, "th");
+                        c.bold = s.bold || X.named (cell, "th");
                         walk (cell, c);
                     }
                     flush ();
@@ -232,9 +232,7 @@ class Walker {
     }
 
     private static Xml.Node*[] table_rows (Xml.Node* table) {
-        Xml.Node*[] rows = {};
-        X.collect (table, "tr", ref rows);
-        return rows;
+        return X.collect (table, "tr");
     }
 }
 

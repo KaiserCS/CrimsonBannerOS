@@ -5,7 +5,7 @@
 namespace PeoplesArchive {
 
 /// People's Archive's own settings (~/.config/peoples-archive/settings.json; the names the C# version wrote).
-public class Settings : Object {
+public class ArchiveSettings : Object {
     public string wikisource_language = "en";
     public double font_size = 19;
     public string tone = "paper";
@@ -14,8 +14,8 @@ public class Settings : Object {
 
     private static string file () { return Path.build_filename (Sources.config_folder (), "settings.json"); }
 
-    public static Settings load () {
-        var s = new Settings ();
+    public static ArchiveSettings load () {
+        var s = new ArchiveSettings ();
         try {
             var p = new Json.Parser ();
             p.load_from_file (file ());
@@ -52,7 +52,7 @@ public class Settings : Object {
 
 public class ArchiveWindow : Gtk.ApplicationWindow {
     internal Library lib;
-    internal Settings settings;
+    internal ArchiveSettings settings;
     private GenericArray<Source> sources;
     private Net net = new Net ();
     private bool offline;
@@ -79,7 +79,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         set_default_size (1180, 800);
         this.lib = lib;
         this.offline = offline;
-        settings = offline ? new Settings () : Settings.load ();
+        settings = offline ? new ArchiveSettings () : ArchiveSettings.load ();
         settings.keep = !offline;
         if (!offline) lib.load ();
         load_sources ();
@@ -372,9 +372,9 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         for (int i = 0; i < title.length; i++) hash = hash * 31 + (uchar) title[i];
         double[] top;
         switch (hash % 3) {
-        case 0: top = { 0x2A / 255.0, 0x2A / 255.0, 0x2F / 255.0 }; break;
-        case 1: top = { 0x3A / 255.0, 0x10 / 255.0, 0x16 / 255.0 }; break;
-        default: top = { 0x23 / 255.0, 0x2A / 255.0, 0x2E / 255.0 }; break;
+        case 0: top = new double[] { 0x2A / 255.0, 0x2A / 255.0, 0x2F / 255.0 }; break;
+        case 1: top = new double[] { 0x3A / 255.0, 0x10 / 255.0, 0x16 / 255.0 }; break;
+        default: top = new double[] { 0x23 / 255.0, 0x2A / 255.0, 0x2E / 255.0 }; break;
         }
         var area = new Gtk.DrawingArea ();
         area.set_size_request (w, h);
