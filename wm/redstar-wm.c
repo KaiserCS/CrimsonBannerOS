@@ -357,7 +357,7 @@ static void set_default_desktop_names(void)
 static void button_rects(Client *c, int fw, int *bw, int *x_min, int *x_max, int *x_close)
 {
     (void)c;
-    *bw = S(38);          /* each button's slot; its round plate is 28 */
+    *bw = S(38);          /* each button's slot; its hover plate is 32 by 24 */
     *x_close = fw - *bw;
     *x_max = *x_close - *bw;
     *x_min = *x_max - *bw;
@@ -382,12 +382,20 @@ static void draw_frame(Client *c)
 
     int bw, xmin, xmax, xclose;
     button_rects(c, fw, &bw, &xmin, &xmax, &xclose);
-    int cy = (rule + TH - 1) / 2, r = S(14), g = S(9), h = g / 2;
-    /* a round plate under the button the pointer is on (close: the danger colour) */
+    int cy = (rule + TH - 1) / 2, g = S(9), h = g / 2;
+    /* under the button the pointer is on, a plate shaped like the shell's flat buttons: a rounded rectangle,
+     * radius 6, 32 by 24 (close: the danger colour) */
     if (hover_c == c && hover_btn) {
         int hx = hover_btn == BTN_MIN ? xmin : hover_btn == BTN_MAX ? xmax : xclose;
+        int pw = S(32), ph = S(24), rr = S(6), d = 2 * rr;
+        int px = hx + (bw - pw) / 2, py = cy - ph / 2;
         XSetForeground(dpy, gc, hover_btn == BTN_CLOSE ? col_close_hover : col_btn_hover);
-        XFillArc(dpy, pm, gc, hx + bw / 2 - r, cy - r, 2 * r, 2 * r, 0, 360 * 64);
+        XFillRectangle(dpy, pm, gc, px + rr, py, pw - d, ph);
+        XFillRectangle(dpy, pm, gc, px, py + rr, pw, ph - d);
+        XFillArc(dpy, pm, gc, px, py, d, d, 0, 360 * 64);
+        XFillArc(dpy, pm, gc, px + pw - d, py, d, d, 0, 360 * 64);
+        XFillArc(dpy, pm, gc, px, py + ph - d, d, d, 0, 360 * 64);
+        XFillArc(dpy, pm, gc, px + pw - d, py + ph - d, d, d, 0, 360 * 64);
     }
     unsigned long fg = isact ? col_text : col_text_dim;
     XSetForeground(dpy, gc, fg);

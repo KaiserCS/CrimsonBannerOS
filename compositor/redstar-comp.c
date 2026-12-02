@@ -292,7 +292,7 @@ struct server {
 static double ui_scale = 1.0;
 static bool want_fullscreen = true;     /* on another desktop: one full-screen window (-w: an ordinary window) */
 static char *host_display;              /* the X11 desktop we run on, if any (DISPLAY is ours once Xwayland is up) */
-static int TH = 32, BW = 3, SHADOW = 18, BTN_W = 38;   /* BTN_W: each button's slot (its round plate is 28) */
+static int TH = 32, BW = 3, SHADOW = 18, BTN_W = 38;   /* BTN_W: each button's slot (its hover plate is 32 by 24) */
 static int S(int v) { return (int)(v * ui_scale + 0.5); }
 static double Sd(double v) { return v * ui_scale; }   /* unrounded, for line widths */
 
@@ -432,16 +432,22 @@ static cairo_font_face_t *title_face(void)
 	return face;
 }
 
-/* A window's button: a round plate on hover (28, as the GTK windows' own), and its line icon drawn as DESIGN.md's
- * are, round caps and joins, in the text's colour. */
+/* A window's button: on hover a plate shaped like the shell's flat buttons (a rounded rectangle, radius 6, 32 by 24;
+ * close: the danger colour), and its line icon drawn as DESIGN.md's are, round caps and joins, in the text's colour. */
 static void title_button(cairo_t *cr, int part, int x, int bw, double cy, bool hovered, bool maximized,
 	const double *fg)
 {
-	double cx = x + bw / 2.0, r = S(14), g = S(9);
+	double cx = x + bw / 2.0, g = S(9);
 	if (hovered) {
 		const double *c = part == P_CLOSE ? C_CLOSE_HOVER : C_BTN_HOVER;
+		double pw = S(32), ph = S(24), rr = S(6), px = cx - pw / 2, py = cy - ph / 2;
 		cairo_set_source_rgb(cr, c[0], c[1], c[2]);
-		cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
+		cairo_new_sub_path(cr);
+		cairo_arc(cr, px + pw - rr, py + rr, rr, -M_PI / 2, 0);
+		cairo_arc(cr, px + pw - rr, py + ph - rr, rr, 0, M_PI / 2);
+		cairo_arc(cr, px + rr, py + ph - rr, rr, M_PI / 2, M_PI);
+		cairo_arc(cr, px + rr, py + rr, rr, M_PI, 3 * M_PI / 2);
+		cairo_close_path(cr);
 		cairo_fill(cr);
 	}
 	if (part == P_CLOSE && hovered) cairo_set_source_rgb(cr, 1, 1, 1);
