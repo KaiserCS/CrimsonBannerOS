@@ -4260,6 +4260,7 @@ int main(int argc, char **argv)
 	wl_list_remove(&s->new_popup.link);
 	wl_list_remove(&s->new_decoration.link);
 	wl_list_remove(&s->new_kde_decoration.link);
+	wl_list_remove(&s->new_constraint.link);
 	wl_list_remove(&s->cursor_motion.link);
 	wl_list_remove(&s->cursor_motion_abs.link);
 	wl_list_remove(&s->cursor_button.link);
