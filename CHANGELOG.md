@@ -2,6 +2,32 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 26.12.0 (2026-12-01)
+
+- **Planner 2.0**, rewritten in Vala and GTK 4, in Software. .NET is no longer needed. Plans made with Planner 1
+  open as they are, and their ledgers still check out. Its simple and advanced views are as before.
+- **GTK programs take the Crimson frame.** Firefox, the printer settings, Council, Planner and other GTK 3 and 4
+  programs now get the compositor's title bar and window buttons, like the shell's own windows. Dragging them by
+  the title bar works every time. Programs with their own controls in the title bar keep theirs, with small round
+  buttons and a slimmer header.
+- **Crimson Online has a toolbar of its own**, in place of GNOME Web's header bar:
+  - round, frameless buttons;
+  - a pill-shaped address field with a crimson ring;
+  - rounded tabs, with a crimson line under the open one;
+  - full screen shows only the page.
+- **Games can capture the mouse.** The compositor now supports pointer locking and raw mouse movement, which
+  Xwayland needs for X11 games such as Minecraft. Switching windows always lets the mouse go.
+- Fixes:
+  - A text selection carried on after the button was released (Firefox, the terminal), and clicks were sometimes
+    ignored until a right-click. The window a button goes down in now keeps the pointer until it's released.
+  - Council and Planner jumped back to Overview after every action.
+  - Planner's Ratify, Amend and Change seemed to do nothing when a decision was refused. The reason now shows under
+    the button, votes count as they're typed, and the deciding council is remembered.
+  - Publishing an app again at the same version broke installing it. A rebuild is now the next release (1.0.0-2),
+    and its signature is always uploaded.
+- The roadmap: AMD graphics are confirmed, NVIDIA isn't a focus, and Council is in use. The old name goes as each
+  part is rewritten.
+
 ## 26.11.8 (2026-11-29)
 
 - **Council 1.0**, the first of Planner's sister apps, in Vala and GTK 4 and published to Software. It holds an
