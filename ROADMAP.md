@@ -138,7 +138,7 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
 - [ ] **Mirror to Codeberg** (Forgejo, run by a non-profit) with `check.sh` on Forgejo Actions: source hosting and CI
       move from dependent to commons, 14 of 17 (82%), and there's a way out of GitHub.
 - [ ] **The old name goes as the code is rewritten** (asked 1 Dec 2026). "Red Star OS" (30 times in 17 files) and
-      "Red Star" on its own (about 300 more, mostly comments in the C# shell) are replaced with Crimson Banner OS in
+      "Red Star" on its own (about 200 more, mostly comments in the C# shell) are replaced with Crimson Banner OS in
       each part as it moves to Vala, and in the C and shell scripts as they're next touched. Internal names
       (`redstar-*`, `RedStarOS`, `~/.config/redstaros`, app ids) stay, as the project's rules say, unless the head
       decides otherwise: renaming them breaks people's settings and installed sessions.
