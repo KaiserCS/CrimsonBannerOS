@@ -1,5 +1,5 @@
 [Sound Theme]
-Name=Crimson Banner
+Name=Crimson Banner chimes
 Comment=Crimson Banner OS's system sounds (tools/make-sounds.py), with freedesktop's for anything else
 Inherits=freedesktop
 Directories=stereo

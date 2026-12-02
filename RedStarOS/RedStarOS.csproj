@@ -20,6 +20,9 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <!-- the default sound theme (packaging/sounds/modern-minimal-ui), built in: the sounds the shell plays -->
+    <AvaloniaResource Include="..\packaging\sounds\modern-minimal-ui\stereo\desktop-login.oga;..\packaging\sounds\modern-minimal-ui\stereo\service-login.oga;..\packaging\sounds\modern-minimal-ui\stereo\message-new-instant.oga;..\packaging\sounds\modern-minimal-ui\stereo\dialog-information.oga;..\packaging\sounds\modern-minimal-ui\stereo\bell.oga;..\packaging\sounds\modern-minimal-ui\stereo\dialog-error.oga;..\packaging\sounds\modern-minimal-ui\stereo\dialog-warning.oga;..\packaging\sounds\modern-minimal-ui\stereo\screen-capture.ogg;..\packaging\sounds\modern-minimal-ui\stereo\camera-shutter.ogg"
+                      Link="Assets\Sounds\modern-minimal-ui\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- -p:RedStarNative=false leaves out the three C programs below: the Arch packages (packaging/arch) build them on

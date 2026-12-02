@@ -127,9 +127,15 @@ package_crimson-banner-shell() {
   # the Crimson Banner GTK theme (share/themes/CrimsonBanner) and crimson-gtk-theme, which makes a person's own copy
   # in their accent
   meson install -C "$srcdir/gtk" --destdir "$pkgdir" --no-rebuild
-  # the system sounds (tools/make-sounds.py) as the "crimson-banner" sound theme, under freedesktop's names
+  # the sound themes: Modern Minimal UI (cadecomposer, CC BY-SA 4.0), the default, as it comes with its licence;
+  # and Crimson Banner's own chimes (tools/make-sounds.py) as "crimson-banner", under freedesktop's names
+  local mm="$pkgdir/usr/share/sounds/modern-minimal-ui"
+  install -Dm644 packaging/sounds/modern-minimal-ui/index.theme "$mm/index.theme"
+  install -Dm644 -t "$mm/stereo" packaging/sounds/modern-minimal-ui/stereo/*
+  install -Dm644 packaging/sounds/modern-minimal-ui/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.modern-minimal-ui"
+  install -Dm644 packaging/sounds/modern-minimal-ui/README.md "$mm/README.md"
   local snd="$pkgdir/usr/share/sounds/crimson-banner"
-  install -Dm644 packaging/sounds/index.theme "$snd/index.theme"
+  install -Dm644 packaging/sounds/crimson-banner.theme "$snd/index.theme"
   install -d "$snd/stereo"
   install -m644 RedStarOS/Assets/Sounds/*.wav "$snd/stereo/"
   ln -s startup.wav "$snd/stereo/desktop-login.wav"

@@ -135,6 +135,7 @@ public partial class DesktopWindow : Window
                     "Your other desktop may react to Super and Alt+Tab. Install Xephyr (or Xwayland 23.1+ on Wayland) — see Settings → Desktop & Taskbar.", "settings",
                     new NotificationAction("Details", () => SettingsWindow.OpenPage("Desktop & Taskbar")));
             LookAndFeel.ApplyPointer();
+            SystemSounds.ApplyToOtherPrograms();
             SystemSounds.Play("startup");
             if (!SettingsStore.Current.WelcomeDone)
                 Avalonia.Threading.DispatcherTimer.RunOnce(() => WelcomeWindow.Open(), TimeSpan.FromSeconds(1.2));

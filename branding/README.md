@@ -70,13 +70,19 @@ to `DRAWN`, and run the script.
 
 ## Sounds
 
-The system sounds (start-up, sign-in, notification, error, camera) are synthesised by `tools/make-sounds.py` into
-`RedStarOS/Assets/Sounds/`; there are no recordings or samples. They're chimes:
-- start-up: a chime rising through C major to the octave;
-- sign-in: two chimes rising a fourth;
-- messages: two quick chimes, a major third apart;
-- errors: two low chimes, falling;
-- the camera: a mechanical shutter.
+The system sounds (start-up, sign-in, notification, error, screenshot) come from a freedesktop sound theme, chosen in
+Settings → Sound, where each one can be played before choosing. Two come with the system:
 
-To change one, edit the script, run it and commit the WAVs (`check.sh` checks they match). The Arch package installs
-them as the `crimson-banner` sound theme, under freedesktop's names, so other programs can use them too.
+- **Modern Minimal UI**, the default since 2 Dec 2026: minimal UI sounds by cadecomposer
+  ([modern-minimal-ui-sounds](https://github.com/cadecomposer/modern-minimal-ui-sounds), v1.2), under CC BY-SA 4.0.
+  It's in `packaging/sounds/modern-minimal-ui/` as it comes, with its licence and README (its REAPER project file is
+  left out: it needs REAPER, which isn't free software, and the licence doesn't ask for it). The sounds the shell
+  plays are also built into it (`RedStarOS.csproj`), so they work before the package installs the theme.
+- **Crimson Banner chimes**, our own, synthesised by `tools/make-sounds.py` into `RedStarOS/Assets/Sounds/`, with
+  no recordings or samples: start-up rising through C major to the octave, sign-in two chimes a fourth apart,
+  messages two quick chimes a major third apart, errors two low falling chimes, and a mechanical shutter. To change
+  one, edit the script, run it and commit the WAVs (`check.sh` checks they match).
+
+The Arch package installs both in `/usr/share/sounds` (`modern-minimal-ui`, `crimson-banner`), and any other theme
+there or in `~/.local/share/sounds` can be chosen too. GTK's and GNOME's sound settings follow the choice, so other
+programs' sounds match.

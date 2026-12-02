@@ -256,7 +256,7 @@ public static class SettingsPages
     public static Control Sound()
     {
         var p = Page("Sound", "Output and input devices and volume (PulseAudio or PipeWire).");
-        if (ProcessUtil.Which("pactl") == null) { p.Children.Add(Missing("Sound settings", "pulseaudio-utils (pactl)")); return p; }
+        if (ProcessUtil.Which("pactl") == null) { p.Children.Add(Missing("Sound settings", "pulseaudio-utils (pactl)")); AddSystemSounds(p); return p; }
         var outList = new ComboBox { MinWidth = 320 };
         var inList = new ComboBox { MinWidth = 320 };
         var outVol = new Slider { Minimum = 0, Maximum = 150, Width = 320 };
@@ -302,8 +302,64 @@ public static class SettingsPages
         inVol.PropertyChanged += async (_, e) => { if (e.Property == RangeBase.ValueProperty && !loading) { inLabel.Text = (int)inVol.Value + "%"; await Run("pactl", "set-source-volume", "@DEFAULT_SOURCE@", (int)inVol.Value + "%"); } };
         outMute.IsCheckedChanged += async (_, _) => { if (!loading) await SystemInfo.SetMuted(outMute.IsChecked == true); };
         inMute.IsCheckedChanged += async (_, _) => { if (!loading) await Run("pactl", "set-source-mute", "@DEFAULT_SOURCE@", inMute.IsChecked == true ? "1" : "0"); };
+        AddSystemSounds(p);
         _ = Load();
         return p;
+    }
+
+    /// <summary>System sounds: on or off, the sound theme (the two that come with Crimson Banner and any installed),
+    /// and each of its sounds to hear before choosing.</summary>
+    private static void AddSystemSounds(StackPanel p)
+    {
+        p.Children.Add(Eyebrow("SYSTEM SOUNDS"));
+        var on = new CheckBox { Content = "Play system sounds (start-up, sign-in, notifications, errors, screenshots)", IsChecked = SystemSounds.Enabled };
+        on.IsCheckedChanged += (_, _) => SystemSounds.Enabled = on.IsChecked == true;
+        p.Children.Add(on);
+
+        var themes = SystemSounds.Themes();
+        var chosen = Math.Max(0, themes.FindIndex(t => t.Id == SystemSounds.Theme));
+        var pick = new ComboBox { MinWidth = 320, ItemsSource = themes.Select(t => t.Name).ToList(), SelectedIndex = chosen };
+        p.Children.Add(Row(new TextBlock { Text = "Sound theme", Width = 160, VerticalAlignment = VerticalAlignment.Center }, pick));
+
+        // the preview: each of the theme's sounds, played whether system sounds are on or not
+        var preview = new StackPanel { Spacing = 6 };
+        var credit = Note("");
+        void Fill()
+        {
+            preview.Children.Clear();
+            var theme = themes[Math.Clamp(pick.SelectedIndex, 0, themes.Count - 1)];
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("160,Auto,*"), RowSpacing = 6 };
+            int row = 0;
+            foreach (var (ev, label, _) in SystemSounds.Events)
+            {
+                grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+                var file = SystemSounds.FileFor(ev, theme.Id);
+                Control action;
+                if (file != null)
+                {
+                    var b = new Button { Content = "▶  Play", Padding = new Thickness(12, 4) };
+                    ToolTip.SetTip(b, Path.GetFileName(file));
+                    b.Click += (_, _) => { if (!SystemSounds.PlayFile(file)) credit.Text = "No sound player was found: install pipewire-pulse (paplay) or gst-plugins-base (gst-play-1.0)."; };
+                    action = b;
+                }
+                else action = new TextBlock { Text = "None in this theme", Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetRow(name, row); Grid.SetRow(action, row); Grid.SetColumn(action, 1);
+                grid.Children.Add(name); grid.Children.Add(action);
+                row++;
+            }
+            preview.Children.Add(grid);
+            credit.Text = SystemSounds.Credit(theme.Id) ?? (theme.Dir != null ? "Installed in " + theme.Dir + "." : "");
+        }
+        Fill();
+        pick.SelectionChanged += (_, _) =>
+        {
+            if (pick.SelectedIndex < 0 || pick.SelectedIndex >= themes.Count) return;
+            SystemSounds.Theme = themes[pick.SelectedIndex].Id;
+            Fill();
+        };
+        p.Children.Add(Card(new StackPanel { Spacing = 10, Children = { preview, credit } }));
+        p.Children.Add(Note("Programs that make their own sounds through GTK or GNOME (libcanberra) follow the theme too. More themes go in ~/.local/share/sounds."));
     }
 
     // ═════════════════════════════════ Bluetooth ═════════════════════════════════
@@ -1267,7 +1323,7 @@ public static class SettingsPages
         sounds.IsCheckedChanged += (_, _) => SystemSounds.Enabled = sounds.IsChecked == true;
         p.Children.Add(sounds);
         p.Children.Add(Row(Btn("Play start-up", () => SystemSounds.Play("startup", true)), Btn("Play notification", () => SystemSounds.Play("notify", true)), Btn("Play error", () => SystemSounds.Play("error", true))));
-        p.Children.Add(Note("Notifications always show on screen as well, and stay in the notification centre."));
+        p.Children.Add(Note("Notifications always show on screen as well, and stay in the notification centre. The sounds themselves (their theme) are chosen in Settings → Sound."));
 
         p.Children.Add(Eyebrow("KEYBOARD"));
         p.Children.Add(Note("Tab and Shift+Tab move between controls; the one with keyboard focus gets an outline in your accent colour. Space or Enter presses it, Esc closes menus and dialogs. Super opens Start; Alt+Tab switches windows."));
