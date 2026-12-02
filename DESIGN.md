@@ -45,6 +45,7 @@ Rules:
 - Text on the accent is white. Text on graphite is the default foreground, or `ShellMutedBrush` when secondary.
 - Errors use words and `ShellDangerBrush` for the destructive action, not the accent; with a crimson accent the two must not be confused.
 - The compositor and the X11 window manager receive the accent too (snap previews, active title bars): don't hard-code crimson in C either.
+- A window's title bar (redstar-comp, redstar-wm): the red star on the left in `RedStarBrush`'s red (dimmed by half when the window isn't active), then the title; the accent's 2-point rule along the top of the active window; the buttons 46 wide, quiet until hovered, then filling their slot edge to edge (`ShellHoverBrush`, close `ShellDangerBrush`). GTK programs' own controls (`crimson-gtk/`) do the same.
 
 ## Type
 

@@ -89,7 +89,8 @@ static int hover_btn; static Client *hover_c;
 static Time last_click; static Client *last_click_c;
 
 /* colours */
-static unsigned long col_title_active, col_title_inactive, col_border, col_accent, col_text, col_text_dim, col_close_hover, col_btn_hover, col_hairline;
+static unsigned long col_title_active, col_title_inactive, col_border, col_accent, col_text, col_text_dim, col_close_hover, col_btn_hover, col_hairline,
+    col_brand, col_brand_dim;
 
 /* atoms */
 enum {
@@ -357,7 +358,7 @@ static void set_default_desktop_names(void)
 static void button_rects(Client *c, int fw, int *bw, int *x_min, int *x_max, int *x_close)
 {
     (void)c;
-    *bw = S(38);          /* each button's slot; its hover plate is 32 by 24 */
+    *bw = S(46);          /* each button's slot, filled on hover */
     *x_close = fw - *bw;
     *x_max = *x_close - *bw;
     *x_min = *x_max - *bw;
@@ -365,6 +366,19 @@ static void button_rects(Client *c, int fw, int *bw, int *x_min, int *x_max, int
 
 static int frame_width(Client *c) { return c->w + 2 * deco_side(c); }
 static int frame_height(Client *c) { return c->h + deco_top(c) + deco_side(c); }
+
+/* A five-pointed star (the brand's mark), its top point up. */
+static void draw_star(Drawable d, int cx, int cy, double r, unsigned long col)
+{
+    XPoint p[10];
+    for (int i = 0; i < 10; i++) {
+        double a = -3.14159265358979 / 2 + i * 3.14159265358979 / 5, rad = (i % 2 == 0) ? r : r * 0.382;
+        p[i].x = (short)(cx + rad * __builtin_cos(a) + 0.5);
+        p[i].y = (short)(cy + rad * __builtin_sin(a) + 0.5);
+    }
+    XSetForeground(dpy, gc, col);
+    XFillPolygon(dpy, d, gc, p, 10, Nonconvex, CoordModeOrigin);
+}
 
 static void draw_frame(Client *c)
 {
@@ -383,19 +397,12 @@ static void draw_frame(Client *c)
     int bw, xmin, xmax, xclose;
     button_rects(c, fw, &bw, &xmin, &xmax, &xclose);
     int cy = (rule + TH - 1) / 2, g = S(9), h = g / 2;
-    /* under the button the pointer is on, a plate shaped like the shell's flat buttons: a rounded rectangle,
-     * radius 6, 32 by 24 (close: the danger colour) */
+    /* the button the pointer is on fills its whole slot, edge to edge, from under the top rule to the hairline
+     * (close: the danger colour) */
     if (hover_c == c && hover_btn) {
         int hx = hover_btn == BTN_MIN ? xmin : hover_btn == BTN_MAX ? xmax : xclose;
-        int pw = S(32), ph = S(24), rr = S(6), d = 2 * rr;
-        int px = hx + (bw - pw) / 2, py = cy - ph / 2;
         XSetForeground(dpy, gc, hover_btn == BTN_CLOSE ? col_close_hover : col_btn_hover);
-        XFillRectangle(dpy, pm, gc, px + rr, py, pw - d, ph);
-        XFillRectangle(dpy, pm, gc, px, py + rr, pw, ph - d);
-        XFillArc(dpy, pm, gc, px, py, d, d, 0, 360 * 64);
-        XFillArc(dpy, pm, gc, px + pw - d, py, d, d, 0, 360 * 64);
-        XFillArc(dpy, pm, gc, px, py + ph - d, d, d, 0, 360 * 64);
-        XFillArc(dpy, pm, gc, px + pw - d, py + ph - d, d, d, 0, 360 * 64);
+        XFillRectangle(dpy, pm, gc, hx, rule, bw, TH - 1 - rule);
     }
     unsigned long fg = isact ? col_text : col_text_dim;
     XSetForeground(dpy, gc, fg);
@@ -416,8 +423,11 @@ static void draw_frame(Client *c)
     XDrawLine(dpy, pm, gc, xclose + bw / 2 - h, cy - h, xclose + bw / 2 + h, cy + h);
     XDrawLine(dpy, pm, gc, xclose + bw / 2 + h, cy - h, xclose + bw / 2 - h, cy + h);
 
-    /* the title, on the left */
-    int tx = S(14), maxw = xmin - tx - S(8);
+    /* the red star, the brand's mark, before the title: always the brand's red (DESIGN.md), dimmed with the window */
+    int sx = S(17);
+    draw_star(pm, sx, cy, 6.5 * scale, isact ? col_brand : col_brand_dim);
+    /* the title */
+    int tx = sx + S(13), maxw = xmin - tx - S(8);
     if (maxw > 10 && c->title[0]) {
         char buf[600]; snprintf(buf, sizeof buf, "%s", c->title);
         int len = (int)strlen(buf);
@@ -1468,6 +1478,7 @@ int main(int argc, char **argv)
     col_title_active = rgb("#1c1c1f"); col_title_inactive = rgb("#1c1c1f"); col_border = rgb("#1c1c1f");
     col_accent = rgb("#c8102e"); col_text = rgb("#ffffff"); col_text_dim = rgb("#969aa0");
     col_close_hover = rgb("#e81123"); col_btn_hover = rgb("#333336"); col_hairline = rgb("#313134");
+    col_brand = rgb("#c8102e"); col_brand_dim = rgb("#721626");   /* the star; dimmed: half over the graphite */
     gc = XCreateGC(dpy, root, 0, NULL);
     read_accent();
     load_fonts();
