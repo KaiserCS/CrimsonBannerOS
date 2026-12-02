@@ -2,6 +2,29 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 26.12.1 (not released yet)
+
+- **Every app of ours is now Vala and GTK 4.** People's Archive 2.0 and Atlas 2.0 join Council and Planner, so
+  none of them needs .NET any more. Your shelf, maps, places and settings open as they are.
+  - **People's Archive:** "Add a book…" opens a file chooser. The reading room sets the text as a centred column
+    about 70 characters wide, so quotes and lists indent from it. It still has paper, sepia and night, A− and
+    A+, contents and bookmarks.
+  - **Atlas:** maps are drawn with cairo on several threads, and place names with Pango. Search results show over
+    the map. Everything else works as before: dragging, zooming, Day and Night, and resumable map downloads.
+- **New system sounds:** Modern Minimal UI by cadecomposer (CC BY-SA 4.0) is the default. Settings → Sound now has
+  a sound theme menu, a Play button for each sound, and the switch. The old chimes stay as "Crimson Banner chimes",
+  and any other installed sound theme can be chosen. GTK and GNOME programs follow the choice.
+- **Window title bars, redrawn to the design guideline:**
+  - graphite, with the accent's line along the top of the window you're using;
+  - the red star back before the title, always in the brand red and dimmed on other windows;
+  - semibold titles;
+  - wider buttons whose highlight fills the whole button on hover, with close in red.
+
+  GTK programs' own window buttons match.
+- Fixes:
+  - Switching the monitor off ended the session and closed every program. DisplayPort and HDMI monitors disconnect
+    when they're off; the session now carries on, and the screen comes back when the monitor does.
+
 ## 26.12.0 (2026-12-01)
 
 - **Planner 2.0**, rewritten in Vala and GTK 4, in Software. .NET is no longer needed. Plans made with Planner 1
