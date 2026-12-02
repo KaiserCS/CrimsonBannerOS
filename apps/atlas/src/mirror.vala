@@ -189,6 +189,7 @@ public class Mirror : Object {
                 if (e is NetError || e is Soup.SessionError || e is IOError || e is ResolverError || e is TlsError) { last = e; continue; }
                 throw e;
             }
+            debug ("download: fetched %s", part);
             if (!MapFile.is_map_file (part)) {
                 FileUtils.remove (part);
                 throw new NetError.NOT_A_MAP ("The server sent something other than a map file. Try again later.");
@@ -206,6 +207,7 @@ public class Mirror : Object {
         var msg = new Soup.Message ("GET", url);
         if (have > 0) msg.request_headers.replace ("Range", "bytes=%lld-".printf (have));
         var input = yield session.send_async (msg, Priority.DEFAULT, cancel);
+        debug ("fetch: %s answered %u", url, msg.status_code);
         if (msg.status_code == 416 && have > 0) { yield input.close_async (); return; }   // it was all there
         check (msg);
         bool resumed = msg.status_code == 206;
@@ -213,6 +215,7 @@ public class Mirror : Object {
         int64 total = msg.response_headers.get_encoding () == Soup.Encoding.CONTENT_LENGTH ? msg.response_headers.get_content_length () + have : -1;
         var f = File.new_for_path (part);
         OutputStream output = resumed ? (OutputStream) f.append_to (FileCreateFlags.NONE, cancel) : (OutputStream) f.replace (null, false, FileCreateFlags.NONE, cancel);
+        debug ("fetch: writing to %s (resumed: %s)", part, resumed.to_string ());
         var buf = new uint8[1 << 16];
         int64 got = have;
         int64 last = 0;

@@ -133,7 +133,9 @@ async void download_test () throws Error {
     var region = new Region ("Saint Helena", "africa/saint-helena.map", false, whole.length);
     yes (store.partial (region) == third, "a third is here");
     yes (!store.has (region), "not yet on this computer");
+    debug ("test: downloading");
     var got = yield mirror.download (region.path, folder);
+    debug ("test: downloaded");
     eq (got, Path.build_filename (folder, "Saint Helena.map"), "the map's name");
     uint8[] back;
     FileUtils.get_data (got, out back);
@@ -144,6 +146,7 @@ async void download_test () throws Error {
     var maps = store.maps ();
     eq ("%s|%s".printf (Path.get_basename (maps[0]), Path.get_basename (maps[1])), "Saint Helena.map|" + SampleMap.FILE_NAME, "the maps, the example last");
 
+    debug ("test: the maps listed");
     // a web page in the map's place is refused and not kept
     var busy = new Stand ((path, msg) => Stand.reply (msg, 200, "text/html", "<!DOCTYPE html><html>Busy</html>".data));
     var bad = new Mirror ({ busy.base_url + "/maps/v5/" });
