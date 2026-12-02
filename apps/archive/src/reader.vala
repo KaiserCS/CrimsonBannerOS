@@ -58,6 +58,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         }
         side.append (head);
         contents.add_css_class ("navigation-sidebar");
+        contents.add_css_class ("contents-list");
         for (int i = 0; i < book.contents.length; i++) {
             var c = book.contents[i];
             var row = new Gtk.Label (c.title);
@@ -145,7 +146,13 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.vexpand = true;
         scroll.hexpand = true;
-        scroll.child = text;
+        // the page is a column in the middle of the paper, about 70 characters wide (measure)
+        text.halign = Gtk.Align.CENTER;
+        text.hexpand = false;
+        var column = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        column.hexpand = true;
+        column.append (text);
+        scroll.child = column;
         scroll.add_css_class ("reading-paper");
         scroll.overflow = Gtk.Overflow.HIDDEN;
         scroll.margin_start = 12; scroll.margin_end = 12; scroll.margin_bottom = 12;
@@ -184,7 +191,8 @@ public class ReaderWindow : Gtk.ApplicationWindow {
     }
 
     /// The tones' colours (the paper is the book's, not the desktop's: it stays as chosen in light or dark).
-    private static void add_tone_css () {
+    /// The reading room's and the shelf's own styles.
+    internal static void add_tone_css () {
         if (tone_css != null) return;
         tone_css = new Gtk.CssProvider ();
         tone_css.load_from_string ("""
@@ -196,15 +204,16 @@ public class ReaderWindow : Gtk.ApplicationWindow {
             textview.reading text selection { background-color: alpha(#C8102E, 0.25); }
             .cover-button { padding: 0; border-radius: 6px; }
             .book-cover { border-radius: 6px; }
+            .contents-list, .contents-list > row:not(:selected):not(:hover) { background-color: transparent; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), tone_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     }
 
     private void measure () {
         int w = scroll.get_width ();
-        int size = (int) (settings.font_size * 36);    // about 70 characters of the book face
-        int side = int.max (40, (w - size) / 2);
-        if (text.left_margin != side) { text.left_margin = side; text.right_margin = side; }
+        // about 70 characters of the book face, less on a narrow window
+        int column = int.max (200, int.min ((int) (settings.font_size * 36), w - 80));
+        if (text.width_request != column) text.width_request = column;
     }
 
     private void resize (int step) {
@@ -241,7 +250,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
     }
 
     private void show_mark () {
-        mark.label = entry.has_bookmark (chapter) ? "Bookmarked" : "Bookmark";
+        mark.label = entry.has_bookmark (chapter) ? "BOOKMARKED" : "BOOKMARK";
         if (entry.has_bookmark (chapter)) mark.add_css_class ("accent"); else mark.remove_css_class ("accent");
     }
 
@@ -373,7 +382,15 @@ public class ReaderWindow : Gtk.ApplicationWindow {
 
     private void scroll_to (string anchor) {
         var m = text.buffer.get_mark ("#" + anchor);
-        if (m != null) text.scroll_to_mark (m, 0, true, 0, 0);
+        if (m == null) return;
+        // the page isn't scrolled itself (the paper is): the mark's place in the page is its place on the paper
+        Gtk.TextIter at;
+        text.buffer.get_iter_at_mark (out at, m);
+        Gdk.Rectangle r;
+        text.get_iter_location (at, out r);
+        int wx, wy;
+        text.buffer_to_window_coords (Gtk.TextWindowType.WIDGET, r.x, r.y, out wx, out wy);
+        scroll.vadjustment.value = double.max (0, wy - 12);
     }
 
     /// How far down the chapter the reader is (0–1).

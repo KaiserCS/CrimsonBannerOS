@@ -81,6 +81,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         this.offline = offline;
         settings = offline ? new ArchiveSettings () : ArchiveSettings.load ();
         settings.keep = !offline;
+        ReaderWindow.add_tone_css ();
         if (!offline) lib.load ();
         load_sources ();
 
@@ -301,14 +302,14 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         t.wrap = true;
         t.lines = 2;
         t.ellipsize = Pango.EllipsizeMode.END;
-        t.max_width_chars = 22;
+        t.max_width_chars = 1;      // as wide as the card, no wider
         t.xalign = 0;
         card.append (t);
         if (b.author.length > 0) {
             var a = Crimson.muted (b.author);
             a.add_css_class ("caption");
             a.ellipsize = Pango.EllipsizeMode.END;
-            a.max_width_chars = 24;
+            a.max_width_chars = 1;
             a.xalign = 0;
             card.append (a);
         }
@@ -500,6 +501,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         about.append (muted (src.about));
         var terms = plain ("Terms: %s   ·   Run by %s".printf (src.licence, src.run_by));
         terms.add_css_class ("caption");
+        terms.max_width_chars = 150;
         about.append (terms);
         var bar = row (8);
         bar.margin_top = 6;
