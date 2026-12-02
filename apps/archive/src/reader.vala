@@ -74,7 +74,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
             if (c.chapter != chapter) go (c.chapter, 0);
             if (c.fragment != null) {
                 var frag = c.fragment;
-                Timeout.add (120, () => { scroll_to (frag); return Source.REMOVE; });
+                Timeout.add (120, () => { scroll_to (frag); return GLib.Source.REMOVE; });
             }
         });
         var cs = new Gtk.ScrolledWindow ();
@@ -150,7 +150,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         scroll.overflow = Gtk.Overflow.HIDDEN;
         scroll.margin_start = 12; scroll.margin_end = 12; scroll.margin_bottom = 12;
         // a measure of about 70 characters, centred, whatever the window's width
-        text.add_tick_callback ((w, clock) => { measure (); return Source.CONTINUE; });
+        text.add_tick_callback ((w, clock) => { measure (); return GLib.Source.CONTINUE; });
         var main = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         main.hexpand = true;
         main.append (bar);
@@ -162,8 +162,8 @@ public class ReaderWindow : Gtk.ApplicationWindow {
 
         scroll.vadjustment.value_changed.connect (() => {
             if (pending >= 0) return;
-            if (save_timer != 0) Source.remove (save_timer);
-            save_timer = Timeout.add_seconds (2, () => { save_timer = 0; remember (); return Source.REMOVE; });
+            if (save_timer != 0) GLib.Source.remove (save_timer);
+            save_timer = Timeout.add_seconds (2, () => { save_timer = 0; remember (); return GLib.Source.REMOVE; });
         });
         scroll.vadjustment.changed.connect (() => { if (pending >= 0) place_at (pending); });
 
@@ -223,15 +223,15 @@ public class ReaderWindow : Gtk.ApplicationWindow {
             if (book.contents[i].chapter == c) { contents.select_row (contents.get_row_at_index (i)); break; }
         picking = false;
         hold (position);
-        Timeout.add (600, () => { remember (); return Source.REMOVE; });
+        Timeout.add (600, () => { remember (); return GLib.Source.REMOVE; });
     }
 
     /// Keeps the page at a place while the chapter is laid out (its height grows as GTK measures it).
     private void hold (double place) {
         pending = place.clamp (0, 1);
         place_at (pending);
-        if (pending_timer != 0) Source.remove (pending_timer);
-        pending_timer = Timeout.add (500, () => { pending_timer = 0; place_at (pending); pending = -1; return Source.REMOVE; });
+        if (pending_timer != 0) GLib.Source.remove (pending_timer);
+        pending_timer = Timeout.add (500, () => { pending_timer = 0; place_at (pending); pending = -1; return GLib.Source.REMOVE; });
     }
 
     private void place_at (double p) {
@@ -284,7 +284,8 @@ public class ReaderWindow : Gtk.ApplicationWindow {
             if (b.kind == BlockKind.IMAGE) {
                 var tex = picture (b.image, (int) (size * 36));
                 if (tex != null) {
-                    buf.insert_paintable (ref end, tex);
+                    buf.insert_paintable (end, tex);
+                    buf.get_end_iter (out end);
                     buf.insert (ref end, "\n", -1);
                     apply (buf, start_offset, body, buf.create_tag (null, "justification", Gtk.Justification.CENTER,
                         "pixels-above-lines", (int) (size * 0.6), "pixels-below-lines", (int) (size * 0.6)));

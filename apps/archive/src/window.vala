@@ -177,7 +177,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
     private void refresh () {
         var v = scroll.vadjustment.value;
         show_page (page);
-        Idle.add (() => { scroll.vadjustment.value = v; return Source.REMOVE; });
+        Idle.add (() => { scroll.vadjustment.value = v; return GLib.Source.REMOVE; });
     }
 
     private void say (string text, bool bad = false) { message = text; message_bad = bad; }
@@ -706,7 +706,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
                     settings.wikisource_language = chosen;
                     settings.save ();
                     load_sources ();
-                    Idle.add (() => { refresh (); return Source.REMOVE; });
+                    Idle.add (() => { refresh (); return GLib.Source.REMOVE; });
                 });
                 var r = row (10);
                 var l = new Gtk.Label ("Wikisource in");

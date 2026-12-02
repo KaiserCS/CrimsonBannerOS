@@ -44,11 +44,11 @@ int main (string[] args) {
             shown = win;
             if (file != null && FileUtils.test (file, FileTest.IS_REGULAR)) {
                 var f = file;
-                Idle.add (() => { win.open_file (f); return Source.REMOVE; });
+                Idle.add (() => { win.open_file (f); return GLib.Source.REMOVE; });
             }
         }
         shown.present ();
-        if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (shown, shot); app.quit (); return Source.REMOVE; });
+        if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (shown, shot); app.quit (); return GLib.Source.REMOVE; });
     });
     var r = app.run (new string[] { args[0] });
     if (sample_dir != null) {
