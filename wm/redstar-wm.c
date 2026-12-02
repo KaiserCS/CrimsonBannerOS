@@ -1,5 +1,5 @@
 /*
- * redstar-wm — the Red Star OS window manager.
+ * redstar-wm — the Crimson Banner OS window manager.
  *
  * Used inside Red Star's own display (keyboard/mouse isolation) and in the Red Star session when no other window
  * manager is installed. Small, Xlib only (titles use Xft when the library is present, loaded at run time):
@@ -89,7 +89,7 @@ static int hover_btn; static Client *hover_c;
 static Time last_click; static Client *last_click_c;
 
 /* colours */
-static unsigned long col_title_active, col_title_inactive, col_border, col_accent, col_text, col_text_dim, col_close_hover, col_btn_hover;
+static unsigned long col_title_active, col_title_inactive, col_border, col_accent, col_text, col_text_dim, col_close_hover, col_btn_hover, col_hairline;
 
 /* atoms */
 enum {
@@ -357,7 +357,7 @@ static void set_default_desktop_names(void)
 static void button_rects(Client *c, int fw, int *bw, int *x_min, int *x_max, int *x_close)
 {
     (void)c;
-    *bw = S(46);
+    *bw = S(38);          /* each button's slot; its round plate is 28 */
     *x_close = fw - *bw;
     *x_max = *x_close - *bw;
     *x_min = *x_max - *bw;
@@ -365,18 +365,6 @@ static void button_rects(Client *c, int fw, int *bw, int *x_min, int *x_max, int
 
 static int frame_width(Client *c) { return c->w + 2 * deco_side(c); }
 static int frame_height(Client *c) { return c->h + deco_top(c) + deco_side(c); }
-
-static void draw_star(Drawable d, int cx, int cy, int r, unsigned long col)
-{
-    XPoint p[10];
-    for (int i = 0; i < 10; i++) {
-        double a = -3.14159265 / 2 + i * 3.14159265 / 5, rad = (i % 2 == 0) ? r : r * 0.382;
-        p[i].x = (short)(cx + rad * __builtin_cos(a));
-        p[i].y = (short)(cy + rad * __builtin_sin(a));
-    }
-    XSetForeground(dpy, gc, col);
-    XFillPolygon(dpy, d, gc, p, 10, Nonconvex, CoordModeOrigin);
-}
 
 static void draw_frame(Client *c)
 {
@@ -387,41 +375,41 @@ static void draw_frame(Client *c)
     Pixmap pm = XCreatePixmap(dpy, c->frame, fw, TH, DefaultDepth(dpy, scr));
     XSetForeground(dpy, gc, bg);
     XFillRectangle(dpy, pm, gc, 0, 0, fw, TH);
-    if (isact) { XSetForeground(dpy, gc, col_accent); XFillRectangle(dpy, pm, gc, 0, 0, fw, S(2)); }
+    int rule = S(2);
+    if (isact) { XSetForeground(dpy, gc, col_accent); XFillRectangle(dpy, pm, gc, 0, 0, fw, rule); }
+    XSetForeground(dpy, gc, col_hairline);
+    XFillRectangle(dpy, pm, gc, 0, TH - 1, fw, 1);
 
     int bw, xmin, xmax, xclose;
     button_rects(c, fw, &bw, &xmin, &xmax, &xclose);
-    /* hover backgrounds */
+    int cy = (rule + TH - 1) / 2, r = S(14), g = S(9), h = g / 2;
+    /* a round plate under the button the pointer is on (close: the danger colour) */
     if (hover_c == c && hover_btn) {
         int hx = hover_btn == BTN_MIN ? xmin : hover_btn == BTN_MAX ? xmax : xclose;
         XSetForeground(dpy, gc, hover_btn == BTN_CLOSE ? col_close_hover : col_btn_hover);
-        XFillRectangle(dpy, pm, gc, hx, isact ? S(2) : 0, bw, TH - (isact ? S(2) : 0));
+        XFillArc(dpy, pm, gc, hx + bw / 2 - r, cy - r, 2 * r, 2 * r, 0, 360 * 64);
     }
     unsigned long fg = isact ? col_text : col_text_dim;
     XSetForeground(dpy, gc, fg);
-    XSetLineAttributes(dpy, gc, S(1) < 1 ? 1 : S(1), LineSolid, CapRound, JoinMiter);
-    int g = S(10), cy = TH / 2;
+    XSetLineAttributes(dpy, gc, S(2) < 1 ? 1 : S(2), LineSolid, CapRound, JoinRound);
     /* minimise: a line */
-    XDrawLine(dpy, pm, gc, xmin + bw / 2 - g / 2, cy, xmin + bw / 2 + g / 2, cy);
+    XDrawLine(dpy, pm, gc, xmin + bw / 2 - h, cy, xmin + bw / 2 + h, cy);
     /* maximise: a square (two when maximised) */
+    int mx = xmax + bw / 2;
     if (c->maximized) {
         int o = S(2);
-        XDrawRectangle(dpy, pm, gc, xmax + bw / 2 - g / 2 + o, cy - g / 2 - o, g - o, g - o);
-        XSetForeground(dpy, gc, (hover_c == c && hover_btn == BTN_MAX) ? col_btn_hover : bg);
-        XFillRectangle(dpy, pm, gc, xmax + bw / 2 - g / 2, cy - g / 2 + o, g - o, g - o);
-        XSetForeground(dpy, gc, fg);
-        XDrawRectangle(dpy, pm, gc, xmax + bw / 2 - g / 2, cy - g / 2 + o, g - o, g - o);
+        XDrawLine(dpy, pm, gc, mx - h + o, cy - h, mx + h, cy - h);
+        XDrawLine(dpy, pm, gc, mx + h, cy - h, mx + h, cy + h - o);
+        XDrawRectangle(dpy, pm, gc, mx - h, cy - h + o, g - o, g - o);
     } else
-        XDrawRectangle(dpy, pm, gc, xmax + bw / 2 - g / 2, cy - g / 2, g, g);
-    /* close: an X */
+        XDrawRectangle(dpy, pm, gc, mx - h, cy - h, g, g);
+    /* close: an X (white on the danger plate) */
     if (hover_c == c && hover_btn == BTN_CLOSE) XSetForeground(dpy, gc, col_text);
-    XDrawLine(dpy, pm, gc, xclose + bw / 2 - g / 2, cy - g / 2, xclose + bw / 2 + g / 2, cy + g / 2);
-    XDrawLine(dpy, pm, gc, xclose + bw / 2 + g / 2, cy - g / 2, xclose + bw / 2 - g / 2, cy + g / 2);
+    XDrawLine(dpy, pm, gc, xclose + bw / 2 - h, cy - h, xclose + bw / 2 + h, cy + h);
+    XDrawLine(dpy, pm, gc, xclose + bw / 2 + h, cy - h, xclose + bw / 2 - h, cy + h);
 
-    /* red star + title */
-    int sx = S(16);
-    draw_star(pm, sx, cy, S(7), col_accent);
-    int tx = sx + S(14), maxw = xmin - tx - S(8);
+    /* the title, on the left */
+    int tx = S(14), maxw = xmin - tx - S(8);
     if (maxw > 10 && c->title[0]) {
         char buf[600]; snprintf(buf, sizeof buf, "%s", c->title);
         int len = (int)strlen(buf);
@@ -1410,9 +1398,9 @@ static void load_fonts(void)
         pXftTextExtentsUtf8 = dlsym(h, "XftTextExtentsUtf8");
         if (pXftFontOpenName && pXftDrawCreate && pXftDrawDestroy && pXftColorAllocValue && pXftDrawStringUtf8 && pXftTextExtentsUtf8) {
             char name[256];
-            snprintf(name, sizeof name, "Noto Sans,DejaVu Sans,Liberation Sans,Cantarell,sans-serif:size=%.1f:weight=medium", 10.0 * scale);
+            snprintf(name, sizeof name, "Noto Sans,DejaVu Sans,Liberation Sans,Cantarell,sans-serif:pixelsize=%.1f:weight=demibold", 13.0 * scale);
             xftfont = pXftFontOpenName(dpy, scr, name);
-            XRColor w = { 0xffff, 0xffff, 0xffff, 0xffff }, d = { 0xb4b4, 0xb4b4, 0xbaba, 0xffff };
+            XRColor w = { 0xffff, 0xffff, 0xffff, 0xffff }, d = { 0x9696, 0x9a9a, 0xa0a0, 0xffff };
             pXftColorAllocValue(dpy, DefaultVisual(dpy, scr), DefaultColormap(dpy, scr), &w, &xft_white);
             pXftColorAllocValue(dpy, DefaultVisual(dpy, scr), DefaultColormap(dpy, scr), &d, &xft_dim);
         }
@@ -1467,9 +1455,11 @@ int main(int argc, char **argv)
     if (other_wm) { fprintf(stderr, "redstar-wm: another window manager is already running\n"); return 1; }
 
     XInternAtoms(dpy, (char **)atom_names, ATOM_COUNT, False, A);
-    col_title_active = rgb("#1c1c21"); col_title_inactive = rgb("#2c2c33"); col_border = rgb("#3a3a42");
-    col_accent = rgb("#c8102e"); col_text = rgb("#ffffff"); col_text_dim = rgb("#b4b4ba");
-    col_close_hover = rgb("#e81123"); col_btn_hover = rgb("#3d3d46");
+    /* DESIGN.md, as redstar-comp draws it: the window backdrop's graphite whether active or not, the muted token for
+       an inactive title, white 10% on hover, white 9% for the hairline under the title bar */
+    col_title_active = rgb("#1c1c1f"); col_title_inactive = rgb("#1c1c1f"); col_border = rgb("#1c1c1f");
+    col_accent = rgb("#c8102e"); col_text = rgb("#ffffff"); col_text_dim = rgb("#969aa0");
+    col_close_hover = rgb("#e81123"); col_btn_hover = rgb("#333336"); col_hairline = rgb("#313134");
     gc = XCreateGC(dpy, root, 0, NULL);
     read_accent();
     load_fonts();

@@ -154,14 +154,14 @@ headerbar .title { font-weight: 600; }
 /* the window's own controls: small round buttons with no frame, close in the accent on hover (as the shell's) */
 windowcontrols { border-spacing: 4px; margin: 0 2px; }
 windowcontrols > button, headerbar windowcontrols > button {
-  min-width: 24px; min-height: 24px; padding: 0; margin: 0;
+  min-width: 28px; min-height: 28px; padding: 0; margin: 0;
   border: none; border-radius: 999px; background-color: transparent; box-shadow: none; color: @muted;
 }
 windowcontrols > button > image { -gtk-icon-size: 14px; }
 windowcontrols > button:hover { background-color: @hover; color: @fg; }
 windowcontrols > button:active { background-color: @card; }
-windowcontrols > button.close:hover { background-color: @accent; color: #FFFFFF; }
-windowcontrols > button.close:active { background-color: shade(@accent, 0.92); color: #FFFFFF; }
+windowcontrols > button.close:hover { background-color: #E81123; color: #FFFFFF; }   /* ShellDangerBrush, not the accent */
+windowcontrols > button.close:active { background-color: shade(#E81123, 0.9); color: #FFFFFF; }
 
 /* ── the shell's composite parts ── */
 .app-header .app-name { font-size: 17px; font-weight: 600; }

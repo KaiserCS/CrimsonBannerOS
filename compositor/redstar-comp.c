@@ -1,8 +1,8 @@
 /*
- * redstar-comp — Red Star OS's Wayland compositor (wlroots 0.20).
+ * redstar-comp — Crimson Banner OS's Wayland compositor (wlroots 0.20).
  *
  * Phase 2 of the Wayland plan: it replaces redstar-wm + picom. Red Star's shell and apps still talk X11, through a
- * rootless Xwayland this compositor runs; native Wayland apps work too (xdg-shell), with Red Star title bars.
+ * rootless Xwayland this compositor runs; native Wayland apps work too (xdg-shell), with Crimson Banner title bars.
  *
  *   redstar-comp [-d] [-- command args…]
  *
@@ -11,7 +11,7 @@
  * compositor quits when it exits.
  *
  * What it does, matching redstar-wm:
- *   • title bars drawn by the compositor (red star, title, minimise / maximise / close; double-click maximises),
+ *   • title bars drawn by the compositor (title, minimise / maximise / close; double-click maximises),
  *     3 px borders, resize from the edges, soft shadows on framed windows that aren't maximised or full screen;
  *   • virtual desktops: each window is on one (or on all); the shell switches, adds and moves (Task View);
  *   • night light: the shell's warm tint as each screen's gamma ramp;
@@ -53,6 +53,8 @@
 #endif
 
 #include <cairo.h>
+#include <cairo-ft.h>
+#include <fontconfig/fontconfig.h>
 #include <wayland-server-core.h>
 #include <xkbcommon/xkbcommon.h>
 #include <xcb/xcb.h>
@@ -290,20 +292,23 @@ struct server {
 static double ui_scale = 1.0;
 static bool want_fullscreen = true;     /* on another desktop: one full-screen window (-w: an ordinary window) */
 static char *host_display;              /* the X11 desktop we run on, if any (DISPLAY is ours once Xwayland is up) */
-static int TH = 32, BW = 3, SHADOW = 18, BTN_W = 46;
+static int TH = 32, BW = 3, SHADOW = 18, BTN_W = 38;   /* BTN_W: each button's slot (its round plate is 28) */
 static int S(int v) { return (int)(v * ui_scale + 0.5); }
+static double Sd(double v) { return v * ui_scale; }   /* unrounded, for line widths */
 
 static const float C_BG[4] = { 0.10f, 0.10f, 0.12f, 1.0f };
 #define HEX(r, g, b) (r) / 255.0, (g) / 255.0, (b) / 255.0
-static const double C_TITLE_ACTIVE[3] = { HEX(0x1c, 0x1c, 0x21) };
-static const double C_TITLE_INACTIVE[3] = { HEX(0x2c, 0x2c, 0x33) };
+/* The frame, by DESIGN.md: the window backdrop's own graphite, so frame and window are one piece; active and inactive
+ * differ in the title's colour and the accent rule along the top, never in the graphite. */
+static const double C_TITLE_ACTIVE[3] = { HEX(0x1c, 0x1c, 0x1f) };
+static const double C_TITLE_INACTIVE[3] = { HEX(0x1c, 0x1c, 0x1f) };
 static double C_ACCENT[3] = { HEX(0xc8, 0x10, 0x2e) };     /* the shell's accent ("accent\t#RRGGBB") */
 static const double C_CLOSE_HOVER[3] = { HEX(0xe8, 0x11, 0x23) };
-static const double C_BTN_HOVER[3] = { HEX(0x3d, 0x3d, 0x46) };
+static const double C_BTN_HOVER[3] = { HEX(0x33, 0x33, 0x36) };     /* the frame + white 10% (ShellHoverBrush) */
 static const double C_TEXT[3] = { 1, 1, 1 };
-static const double C_TEXT_DIM[3] = { HEX(0xb4, 0xb4, 0xba) };
-static const float F_BORDER_ACTIVE[4] = { 0x1c / 255.f, 0x1c / 255.f, 0x21 / 255.f, 1 };
-static const float F_BORDER_INACTIVE[4] = { 0x3a / 255.f, 0x3a / 255.f, 0x42 / 255.f, 1 };
+static const double C_TEXT_DIM[3] = { HEX(0x96, 0x9a, 0xa0) };      /* ShellMutedBrush */
+static const float F_BORDER_ACTIVE[4] = { 0x1c / 255.f, 0x1c / 255.f, 0x1f / 255.f, 1 };
+static const float F_BORDER_INACTIVE[4] = { 0x1c / 255.f, 0x1c / 255.f, 0x1f / 255.f, 1 };
 
 static int deco_top(struct view *v) { return v->decorated && !v->fullscreen ? TH : 0; }
 static int deco_side(struct view *v) { return v->decorated && !v->fullscreen && !v->maximized ? BW : 0; }
@@ -409,16 +414,75 @@ static bool no_input(struct wlr_scene_buffer *b, double *sx, double *sy)
 
 /* ───────────────────────── title bar ───────────────────────── */
 
-static void star_path(cairo_t *cr, double cx, double cy, double r)
+/* The title's face: Noto Sans semibold at 13, as DESIGN.md sets a window's title (through fontconfig, which cairo
+ * already uses for its text: the toy API knows only regular and bold). */
+static cairo_font_face_t *title_face(void)
 {
-	for (int i = 0; i < 10; i++) {
-		double a = -M_PI / 2 + i * M_PI / 5, rad = (i % 2 == 0) ? r : r * 0.382;
-		if (i == 0) cairo_move_to(cr, cx + rad * cos(a), cy + rad * sin(a));
-		else cairo_line_to(cr, cx + rad * cos(a), cy + rad * sin(a));
-	}
-	cairo_close_path(cr);
+	static cairo_font_face_t *face;
+	if (face) return face;
+	FcPattern *p = FcNameParse((const FcChar8 *)"Noto Sans,DejaVu Sans,sans-serif:weight=semibold");
+	FcConfigSubstitute(NULL, p, FcMatchPattern);
+	FcDefaultSubstitute(p);
+	FcResult r;
+	FcPattern *m = FcFontMatch(NULL, p, &r);
+	FcPatternDestroy(p);
+	face = m ? cairo_ft_font_face_create_for_pattern(m) : NULL;
+	if (m) FcPatternDestroy(m);
+	if (!face) face = cairo_toy_font_face_create("sans-serif", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+	return face;
 }
 
+/* A window's button: a round plate on hover (28, as the GTK windows' own), and its line icon drawn as DESIGN.md's
+ * are, round caps and joins, in the text's colour. */
+static void title_button(cairo_t *cr, int part, int x, int bw, double cy, bool hovered, bool maximized,
+	const double *fg)
+{
+	double cx = x + bw / 2.0, r = S(14), g = S(9);
+	if (hovered) {
+		const double *c = part == P_CLOSE ? C_CLOSE_HOVER : C_BTN_HOVER;
+		cairo_set_source_rgb(cr, c[0], c[1], c[2]);
+		cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
+		cairo_fill(cr);
+	}
+	if (part == P_CLOSE && hovered) cairo_set_source_rgb(cr, 1, 1, 1);
+	else cairo_set_source_rgb(cr, fg[0], fg[1], fg[2]);
+	cairo_set_line_width(cr, Sd(1.5) < 1 ? 1 : Sd(1.5));
+	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+	double h = g / 2;
+	if (part == P_MIN) {
+		cairo_move_to(cr, cx - h, cy);
+		cairo_line_to(cr, cx + h, cy);
+	} else if (part == P_MAX) {
+		double rr = S(2);
+		if (maximized) {
+			/* two squares: the back one's corner behind the front */
+			double o = Sd(2.5), sz = g - o;
+			cairo_move_to(cr, cx - h + o, cy - h);
+			cairo_line_to(cr, cx + h, cy - h);
+			cairo_line_to(cr, cx + h, cy + h - o);
+			cairo_stroke(cr);
+			cairo_new_sub_path(cr);
+			cairo_rectangle(cr, cx - h, cy - h + o, sz, sz);
+		} else {
+			cairo_new_sub_path(cr);
+			cairo_arc(cr, cx + h - rr, cy - h + rr, rr, -M_PI / 2, 0);
+			cairo_arc(cr, cx + h - rr, cy + h - rr, rr, 0, M_PI / 2);
+			cairo_arc(cr, cx - h + rr, cy + h - rr, rr, M_PI / 2, M_PI);
+			cairo_arc(cr, cx - h + rr, cy - h + rr, rr, M_PI, 3 * M_PI / 2);
+			cairo_close_path(cr);
+		}
+	} else {
+		cairo_move_to(cr, cx - h, cy - h);
+		cairo_line_to(cr, cx + h, cy + h);
+		cairo_move_to(cr, cx + h, cy - h);
+		cairo_line_to(cr, cx - h, cy + h);
+	}
+	cairo_stroke(cr);
+}
+
+/* The title bar: the window's graphite, its title on the left, its buttons quiet until the pointer is on them, a
+ * hairline under it, and the accent rule along the top of the window you're working in (the only colour in it). */
 static void draw_titlebar(struct view *v)
 {
 	int fw = v->w + 2 * deco_side(v);
@@ -437,63 +501,27 @@ static void draw_titlebar(struct view *v)
 	const double *bg = active ? C_TITLE_ACTIVE : C_TITLE_INACTIVE;
 	cairo_set_source_rgb(cr, bg[0], bg[1], bg[2]);
 	cairo_paint(cr);
+	int rule = S(2);
 	if (active) {
 		cairo_set_source_rgb(cr, C_ACCENT[0], C_ACCENT[1], C_ACCENT[2]);
-		cairo_rectangle(cr, 0, 0, fw, S(2));
+		cairo_rectangle(cr, 0, 0, fw, rule);
 		cairo_fill(cr);
 	}
-
-	int bw = S(BTN_W), x_close = fw - bw, x_max = x_close - bw, x_min = x_max - bw;
-	if (v->hover == P_MIN || v->hover == P_MAX || v->hover == P_CLOSE) {
-		int hx = v->hover == P_MIN ? x_min : v->hover == P_MAX ? x_max : x_close;
-		const double *c = v->hover == P_CLOSE ? C_CLOSE_HOVER : C_BTN_HOVER;
-		cairo_set_source_rgb(cr, c[0], c[1], c[2]);
-		cairo_rectangle(cr, hx, active ? S(2) : 0, bw, TH - (active ? S(2) : 0));
-		cairo_fill(cr);
-	}
-
-	const double *fg = active ? C_TEXT : C_TEXT_DIM;
-	cairo_set_source_rgb(cr, fg[0], fg[1], fg[2]);
-	cairo_set_line_width(cr, S(1) < 1 ? 1 : S(1));
-	double g = S(10), cy = TH / 2.0 + 0.5;
-	/* minimise: a line */
-	cairo_move_to(cr, x_min + bw / 2.0 - g / 2, cy);
-	cairo_line_to(cr, x_min + bw / 2.0 + g / 2, cy);
-	cairo_stroke(cr);
-	/* maximise: a square, two when maximised */
-	double mx = x_max + bw / 2.0 - g / 2 + 0.5;
-	if (v->maximized) {
-		double o = S(2);
-		cairo_rectangle(cr, mx + o, cy - g / 2 - o, g - o, g - o);
-		cairo_stroke(cr);
-		cairo_set_source_rgb(cr, v->hover == P_MAX ? C_BTN_HOVER[0] : bg[0], v->hover == P_MAX ? C_BTN_HOVER[1] : bg[1],
-			v->hover == P_MAX ? C_BTN_HOVER[2] : bg[2]);
-		cairo_rectangle(cr, mx, cy - g / 2 + o, g - o, g - o);
-		cairo_fill(cr);
-		cairo_set_source_rgb(cr, fg[0], fg[1], fg[2]);
-		cairo_rectangle(cr, mx, cy - g / 2 + o, g - o, g - o);
-		cairo_stroke(cr);
-	} else {
-		cairo_rectangle(cr, mx, cy - g / 2, g, g);
-		cairo_stroke(cr);
-	}
-	/* close: an X */
-	if (v->hover == P_CLOSE) cairo_set_source_rgb(cr, 1, 1, 1);
-	double cx = x_close + bw / 2.0;
-	cairo_move_to(cr, cx - g / 2, cy - g / 2);
-	cairo_line_to(cr, cx + g / 2, cy + g / 2);
-	cairo_move_to(cr, cx + g / 2, cy - g / 2);
-	cairo_line_to(cr, cx - g / 2, cy + g / 2);
-	cairo_stroke(cr);
-
-	/* red star + title */
-	double sx = S(16);
-	cairo_set_source_rgb(cr, C_ACCENT[0], C_ACCENT[1], C_ACCENT[2]);
-	star_path(cr, sx, cy, S(7));
+	/* the hairline between the frame and the window (white 9%, as a panel's edge) */
+	cairo_set_source_rgba(cr, 1, 1, 1, 0.09);
+	cairo_rectangle(cr, 0, TH - 1, fw, 1);
 	cairo_fill(cr);
-	int tx = (int)sx + S(14), maxw = x_min - tx - S(8);
+
+	double cy = (rule + TH - 1) / 2.0;
+	const double *fg = active ? C_TEXT : C_TEXT_DIM;
+	int bw = S(BTN_W), x_close = fw - bw, x_max = x_close - bw, x_min = x_max - bw;
+	title_button(cr, P_MIN, x_min, bw, cy, v->hover == P_MIN, v->maximized, fg);
+	title_button(cr, P_MAX, x_max, bw, cy, v->hover == P_MAX, v->maximized, fg);
+	title_button(cr, P_CLOSE, x_close, bw, cy, v->hover == P_CLOSE, v->maximized, fg);
+
+	int tx = S(14), maxw = x_min - tx - S(8);
 	if (maxw > 10 && v->title[0]) {
-		cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+		cairo_set_font_face(cr, title_face());
 		cairo_set_font_size(cr, S(13));
 		char buf[300];
 		snprintf(buf, sizeof buf, "%s", v->title);

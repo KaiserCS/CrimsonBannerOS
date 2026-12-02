@@ -1,4 +1,4 @@
-# redstar-comp — Red Star OS's Wayland compositor.
+# redstar-comp — Crimson Banner OS's Wayland compositor.
 #   meson setup build && meson compile -C build      (or: ./build.sh)
 # Needs: wlroots 0.20 (Arch/CachyOS: pacman -S wlroots0.20), wayland, wayland-protocols, libxkbcommon, libxcb,
 # xcb-util-wm, cairo, libdrm, pixman, and Xwayland at run time.
@@ -23,6 +23,9 @@ xkbcommon = dependency('xkbcommon')
 xcb = dependency('xcb')
 xcb_icccm = dependency('xcb-icccm')
 cairo = dependency('cairo')
+# the title bar's face, semibold (cairo's own FreeType backend, through fontconfig: both already under cairo)
+cairo_ft = dependency('cairo-ft')
+fontconfig = dependency('fontconfig')
 libdrm = dependency('libdrm').partial_dependency(compile_args: true, includes: true)
 pixman = dependency('pixman-1')
 math = meson.get_compiler('c').find_library('m')
@@ -93,5 +96,5 @@ endforeach
 
 executable('redstar-comp',
   ['redstar-comp.c', 'nested.c', version_h] + protocol_src,
-  dependencies: [wlroots, wayland_server, wayland_client, xkbcommon, xcb, xcb_icccm, cairo, libdrm, pixman, math],
+  dependencies: [wlroots, wayland_server, wayland_client, xkbcommon, xcb, xcb_icccm, cairo, cairo_ft, fontconfig, libdrm, pixman, math],
   install: true)

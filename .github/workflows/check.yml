@@ -278,7 +278,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 json-glib \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
-            mesa ttf-dejavu
+            mesa ttf-dejavu noto-fonts grim
 
       - uses: actions/checkout@v5
 
@@ -326,6 +326,11 @@ jobs:
           for f in overview meeting proposal rules members history meeting-light agenda agenda-end minutes; do
             echo "---- screen.png (Council-$f) ----"; base64 -w 0 council-$f.png; echo; echo "---- end screen.png ----"
           done
+
+      - name: The window frames redstar-comp draws (two windows, the second active), pictured with grim
+        run: |
+          compositor/test/frames-shot.sh frames.png
+          echo "---- screen.png (Frames) ----"; base64 -w 0 frames.png; echo; echo "---- end screen.png ----"
 
       - name: The GTK theme folder, read by GTK 4 and GTK 3 themselves (inside redstar-comp, for a display)
         run: crimson-gtk/test/in-compositor.sh meson test -C crimson-gtk/build --print-errorlogs
