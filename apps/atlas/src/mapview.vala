@@ -329,7 +329,7 @@ public class MapView : Gtk.DrawingArea {
         cr.translate (dx - sx * span, dy - sy * span);
         cr.scale (k * span, k * span);
         cr.set_source_surface (img.surface, 0, 0);
-        ((Cairo.SurfacePattern) cr.get_source ()).set_filter (span > 1 ? Cairo.Filter.BILINEAR : Cairo.Filter.GOOD);
+        cr.get_source ().set_filter (span > 1 ? Cairo.Filter.BILINEAR : Cairo.Filter.GOOD);
         cr.paint ();
         cr.restore ();
     }
