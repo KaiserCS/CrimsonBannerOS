@@ -158,7 +158,7 @@ public class MapFile : Object {
 
     private uint8[] read_at (int64 pos, int length) throws Error {
         var b = new uint8[length];
-        size_t got;
+        size_t got = 0;
         lock_.lock ();
         try {
             file.seek (pos, SeekType.SET);
