@@ -446,6 +446,7 @@ public class Window : Gtk.ApplicationWindow {
         g.row_spacing = 14;
         g.min_children_per_line = 1;
         g.max_children_per_line = 6;
+        g.valign = Gtk.Align.START;    // not the page's leftover height
         return g;
     }
 
