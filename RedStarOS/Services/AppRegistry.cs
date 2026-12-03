@@ -48,7 +48,7 @@ public static class AppRegistry
         new("imageviewer", "Image Viewer",       "RSUtilities", null, false, () => Utilities.Launch("imageviewer")),
         new("camera",      "Camera",             "RSUtilities", null, false, () => Utilities.Launch("camera")),
         new("screenshot",  "Screenshot",         "RSUtilities", null, false, () => Utilities.Launch("screenshot")),
-        new("disks",         "Disks",              "RSUtilities", () => new DisksWindow()),
+        new("disks",         "Disks",              "RSUtilities", null, false, () => Utilities.Launch("disks")),
         new("recorder",    "Screen Recorder",    "RSMedia",     null, false, () => Utilities.Launch("recorder")),
         new("voicememos",  "Voice Memos",        "RSMedia",     null, false, () => Utilities.Launch("voicememos")),
         new("paint",       "Paint",              "RSMedia",     () => new PaintWindow()),
@@ -62,7 +62,7 @@ public static class AppRegistry
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["DisksWindow"] = "disks", ["SoftwareWindow"] = "software",
+        ["SoftwareWindow"] = "software",
         ["StudioWindow"] = "studio", ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["TerminalWindow"] = "terminal", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
         ["MessengerWindow"] = "messenger", ["FileManagerWindow"] = "files",
         ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings",

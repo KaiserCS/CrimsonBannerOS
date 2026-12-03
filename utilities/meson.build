@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The shell's small apps, moved to Vala and GTK 4 (ROADMAP, 5), each its own program on Crimson Banner's GTK theme
 # (crimson-gtk/): Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder,
-# Calendar, Task Manager, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
+# Calendar, Task Manager, Disks, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib meson ninja; at run time, as they're used: gstreamer
 # (Voice Memos), ffmpeg (Camera; Screen Recorder on X11), grim and wf-recorder (Screenshot and Screen Recorder on Wayland)
 project('crimson-utilities', ['vala', 'c'], version: files('../VERSION'), license: 'GPL-3.0-or-later',
@@ -9,10 +9,10 @@ project('crimson-utilities', ['vala', 'c'], version: files('../VERSION'), licens
 
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
         dependency('json-glib-1.0', version: '>= 1.6'), meson.get_compiler('c').find_library('m', required: false)]
-model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala')
+model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala')
 
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
-test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games and the running programs', unit)
+test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs and the drives', unit)
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
@@ -39,7 +39,7 @@ if get_option('app')
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr']]
+               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
     executable(p[0], common, p[1], dependencies: base + [gtk, posix] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
     install_data('../RedStarOS/Assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',

@@ -16,5 +16,6 @@
     <file alias="mahjongg.png">mahjongg.png</file>
     <file alias="gems.png">gems.png</file>
     <file alias="taskmgr.png">taskmgr.png</file>
+    <file alias="disks.png">disks.png</file>
   </gresource>
 </gresources>

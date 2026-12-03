@@ -359,5 +359,39 @@ int main (string[] args) {
         yes (found, "this test among the running programs");
     });
 
+    Test.add_func ("/disks", () => {
+        // UDisks2's objects for an SSD the computer runs from, with its partitions out of order, and a USB stick
+        // holding a filesystem without a partition table
+        var text = """{
+          objectpath '/org/freedesktop/UDisks2/drives/Samsung_SSD': {'org.freedesktop.UDisks2.Drive': {'Vendor': <'Samsung'>, 'Model': <'SSD'>, 'Size': <uint64 500000000000>}},
+          '/org/freedesktop/UDisks2/block_devices/nvme0n1': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/nvme0n1'>, 'Drive': <objectpath '/org/freedesktop/UDisks2/drives/Samsung_SSD'>}, 'org.freedesktop.UDisks2.PartitionTable': {'Type': <'gpt'>}},
+          '/org/freedesktop/UDisks2/block_devices/nvme0n1p2': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/nvme0n1p2'>, 'Size': <uint64 400000000000>, 'IdType': <'ext4'>, 'Drive': <objectpath '/org/freedesktop/UDisks2/drives/Samsung_SSD'>}, 'org.freedesktop.UDisks2.Partition': {'Number': <uint32 2>, 'Offset': <uint64 1000000000>}, 'org.freedesktop.UDisks2.Filesystem': {'MountPoints': <[b'/']>}},
+          '/org/freedesktop/UDisks2/block_devices/nvme0n1p1': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/nvme0n1p1'>, 'Size': <uint64 999000000>, 'IdType': <'vfat'>, 'Drive': <objectpath '/org/freedesktop/UDisks2/drives/Samsung_SSD'>}, 'org.freedesktop.UDisks2.Partition': {'Number': <uint32 1>, 'Offset': <uint64 1000000>}, 'org.freedesktop.UDisks2.Filesystem': {'MountPoints': <[b'/boot']>}},
+          '/org/freedesktop/UDisks2/drives/SanDisk': {'org.freedesktop.UDisks2.Drive': {'Vendor': <'SanDisk'>, 'Model': <'Ultra'>, 'ConnectionBus': <'usb'>, 'CanPowerOff': <true>}},
+          '/org/freedesktop/UDisks2/block_devices/sda': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/sda'>, 'Size': <uint64 32000000000>, 'IdType': <'exfat'>, 'IdLabel': <'PAMPHLETS'>, 'Drive': <objectpath '/org/freedesktop/UDisks2/drives/SanDisk'>}, 'org.freedesktop.UDisks2.Filesystem': {'MountPoints': <@aay []>}}
+        }""";
+        try {
+            var v = Variant.parse (new VariantType ("a{oa{sa{sv}}}"), text);
+            var list = parse_udisks (v);
+            eq (list.length.to_string (), "2", "two drives");
+            var ssd = list[0];
+            eq (ssd.name, "Samsung SSD", "the fixed drive first, by its maker and model");
+            eq (ssd.device, "/dev/nvme0n1", "its device");
+            eq (ssd.parts.length.to_string (), "2", "its two partitions, not the whole disk");
+            yes (ssd.parts[0].number == 1 && ssd.parts[1].number == 2, "in order on the disk");
+            eq (ssd.parts[1].mount_point, "/", "where they're open");
+            yes (ssd.in_use_by_system && !ssd.removable, "the computer runs from it");
+            var usb = list[1];
+            yes (usb.removable && usb.can_power_off, "the stick: removable, and it can be powered off");
+            eq (usb.parts.length.to_string (), "1", "a filesystem on the whole stick counts as one partition");
+            eq (usb.parts[0].title (), "PAMPHLETS", "by its name");
+            yes (usb.parts[0].mount_point == null && !usb.in_use_by_system, "not open");
+            eq (usb.whole_block, "/org/freedesktop/UDisks2/block_devices/sda", "formatted as a whole through its block");
+        } catch (Error e) { error (e.message); }
+        eq (drive_size (500107862016), "500.1 GB", "sizes as drives are sold");
+        eq (drive_size (32000000000), "32 GB", "no .0");
+        yes (label_limit ("vfat") == 11 && label_limit ("exfat") == 15 && label_limit ("ext4") == 16, "how long a name may be");
+    });
+
     return Test.run ();
 }
