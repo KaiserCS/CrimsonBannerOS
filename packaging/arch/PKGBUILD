@@ -132,7 +132,7 @@ package_crimson-banner-shell() {
   # in their accent
   meson install -C "$srcdir/gtk" --destdir "$pkgdir" --no-rebuild
   # the utilities (utilities/: Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen
-  # Recorder, Calendar, and the games Ping Pong, Blocks, Mahjongg and Gems): the shell starts them
+  # Recorder, Calendar, Task Manager, and the games Ping Pong, Blocks, Mahjongg and Gems): the shell starts them
   meson install -C "$srcdir/utilities" --destdir "$pkgdir" --no-rebuild
   # the sound themes: Modern Minimal UI (cadecomposer, CC BY-SA 4.0), the default, as it comes with its licence;
   # and Crimson Banner's own chimes (tools/make-sounds.py) as "crimson-banner", under freedesktop's names

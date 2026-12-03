@@ -7,7 +7,8 @@ namespace RedStarOS.Services;
 
 /// <summary>
 /// The shell's small apps that have moved to Vala and GTK 4 (utilities/, ROADMAP 5), each its own program now:
-/// Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder, Calendar, and the games
+/// Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder, Calendar, Task Manager,
+/// and the games
 /// Ping Pong, Blocks, Mahjongg and Gems. The shell
 /// starts them and shows their windows as its own apps (their icon, their pinned button), by the application id each
 /// window carries. They ask things of the shell through <see cref="ShellService"/>.
@@ -30,6 +31,7 @@ public static class Utilities
         ("blocks", "crimson-blocks", "org.redstaros.Blocks"),
         ("mahjongg", "crimson-mahjongg", "org.redstaros.Mahjongg"),
         ("gems", "crimson-gems", "org.redstaros.Gems"),
+        ("taskmgr", "crimson-task-manager", "org.redstaros.TaskManager"),
     };
 
     /// <summary>The program: next to the shell first (a build tree, the AppImage), then on PATH.</summary>

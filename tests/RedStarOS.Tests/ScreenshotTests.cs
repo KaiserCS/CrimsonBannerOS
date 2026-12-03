@@ -229,7 +229,7 @@ public class ScreenshotTests
         var owner = WindowManager.Desktop;
         WindowManager.Desktop = null;                 // (another test may have left a closed one)
         var calc = WindowManager.Open(new PaintWindow(), "paint");
-        var notes = WindowManager.Open(new TaskManagerWindow(), "taskmgr");
+        var notes = WindowManager.Open(new FileManagerWindow(), "files");
         var names = SettingsStore.Current.DesktopNames;
         var saved = new List<string>(names);
         try

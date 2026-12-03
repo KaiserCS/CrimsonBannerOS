@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Comment=See what's running, and end programs that stopped answering
+Exec=crimson-task-manager
+Icon=crimson-task-manager
+Terminal=false
+Categories=System;Monitor;
+StartupWMClass=org.redstaros.TaskManager
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=taskmgr

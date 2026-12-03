@@ -332,5 +332,32 @@ int main (string[] args) {
         } catch (Error e) { error (e.message); }
     });
 
+    Test.add_func ("/task-manager", () => {
+        string name;
+        uint64 ticks;
+        yes (parse_stat ("1234 (Web Content (2)) S 1 1234 1234 0 -1 4194560 100 0 0 0 250 50 0 0 20 0 30 0 100 1000 200", out name, out ticks), "a stat line");
+        eq (name, "Web Content (2)", "the name, brackets and spaces and all");
+        eq (ticks.to_string (), "300", "user and system time");
+        yes (!parse_stat ("nonsense", out name, out ticks), "not a stat line");
+        uint64 busy, total;
+        yes (parse_cpu_line ("cpu  100 0 50 800 50 0 0 0 0 0", out busy, out total), "the processor's line");
+        yes (busy == 150 && total == 1000, "idle and waiting aren't busy: %s of %s".printf (busy.to_string (), total.to_string ()));
+        int64 used, whole;
+        yes (parse_meminfo ("MemTotal:       16000000 kB\nMemFree:  1000 kB\nMemAvailable:   10000000 kB\n", out used, out whole), "meminfo");
+        yes (used == 6000000 && whole == 16000000, "in use: total less available");
+        eq (memory_text (used, whole), "5.7 / 15.3 GB", "in gigabytes");
+        eq (uptime_text (3 * 3600 + 12 * 60 + 5), "3h 12m", "under a day");
+        eq (uptime_text (2 * 86400 + 4 * 3600), "2d 4h", "days");
+        eq (process_memory (512L << 20), "512 MB", "megabytes");
+        eq (process_memory (3L << 29), "1.5 GB", "gigabytes");
+        eq (percent (3.456), "3.5 %", "one place");
+        yes (is_desktop ("RedStarOS") && is_desktop ("redstar-comp") && !is_desktop ("crimson-online"), "the desktop's own programs");
+        var mine = read_processes ();
+        bool found = false;
+        int self = (int) Posix.getpid ();
+        foreach (var p in mine) if (p.pid == self) { found = true; yes (p.bytes > 0 && p.name.length > 0, "its memory and name"); }
+        yes (found, "this test among the running programs");
+    });
+
     return Test.run ();
 }
