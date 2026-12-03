@@ -224,10 +224,10 @@ int main (string[] args) {
         try {
             var items = parse_appimagehub (FEED);
             eq (items.length.to_string (), "3", "projects with a GitHub release, each once");
-            var k = items[0];
+            eq (items[0].name, "Closed", "the one that isn't free, kept and judged (by name)");
+            yes (items[0].licence == Verdict.NOT_FREE, "marked as not free");
+            var k = items[1];
             eq (k.name, "Kdenlive", "Kdenlive");
-            eq (items[1].name, "Closed", "the one that isn't free, kept and judged");
-            yes (items[1].licence == Verdict.NOT_FREE, "marked as not free");
             eq (items[2].name, "Unstated", "and the one that doesn't say");
             eq (k.methods[0].github, "KDE/kdenlive", "its GitHub project");
             eq (k.summary, "Video editor.", "the first sentence");
