@@ -81,7 +81,9 @@ public sealed class PolkitAgent
             if (id.Length < 2 || id[0] as string != "unix-user" || id[1] is not Dictionary<object, object> d) continue;
             if (!d.TryGetValue("uid", out var v)) continue;
             var uid = Convert.ToUInt32(v is Variant vv ? vv.Value : v);
+            // a user /etc/passwd doesn't list (systemd-homed, a directory service): at least the signed-in one
             if (NameOf(uid) is { } n) users.Add(n);
+            else if (uid == getuid()) users.Add(Environment.UserName);
         }
         var me = Environment.UserName;
         return users.Distinct().OrderBy(u => u == me ? 0 : u == "root" ? 2 : 1).ToList();
@@ -137,8 +139,10 @@ public sealed class PolkitAgent
         lock (_running) _running[req.Cookie] = cts;
         try
         {
+            Console.Error.WriteLine($"polkit: asked for {req.ActionId} ({req.Users.Count} user(s) may answer)");
             if (req.Users.Count == 0 || Prompt == null)
             {
+                Console.Error.WriteLine("polkit: nobody here can answer for " + req.ActionId);
                 _bus.ReplyError(call, "org.freedesktop.PolicyKit1.Error.Failed", "nobody here can answer for this");
                 return;
             }

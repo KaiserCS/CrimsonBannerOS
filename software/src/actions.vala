@@ -115,8 +115,25 @@ public async string? pacman_as_root (string[] args, owned Progress? progress, Ca
     if (!yield j.run (argv, cancel, (owned) progress)) return j.reason ();
     if (cancel != null && cancel.is_cancelled ()) return "cancelled";
     if (j.code == 0) return null;
-    if (j.code == 126 || j.code == 127) return "the administrator password wasn't given";
-    return j.reason ();
+    return pkexec_said (j) ?? j.reason ();
+}
+
+/// What pkexec's refusal means, in words (126: the prompt was closed; 127: polkit said no, or nobody could ask), with
+/// pkexec's own words after it; null when pkexec didn't refuse (the command itself failed).
+public string? pkexec_said (Job j) {
+    if (j.code != 126 && j.code != 127) return null;
+    string? own = null;
+    foreach (var l in j.tail.split ("\n")) if (l.contains ("pkexec") || l.contains ("authentication agent") || l.contains ("Not authorized") || l.contains ("dismissed")) own = l.strip ();
+    string why;
+    if (own != null && own.contains ("No authentication agent"))
+        why = "no password prompt is running in this session (polkit found no authentication agent)";
+    else if (own != null && own.contains ("dismissed"))
+        why = "the password prompt was closed";
+    else if (j.code == 126)
+        why = "the password prompt was closed";
+    else
+        why = "polkit refused without asking for a password (this session may not count as the active one at this computer)";
+    return own != null && !why.contains (own) ? "%s. pkexec said: %s".printf (why, own) : why;
 }
 
 /// Which of these packages are installed.
