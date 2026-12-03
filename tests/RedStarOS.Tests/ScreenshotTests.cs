@@ -141,31 +141,6 @@ public class ScreenshotTests
         ShowAndCapture(w, "CdPlayerWindow-disc");
     }
 
-    // ─────────── Software's pages, with sample programs (CI has no catalogue to read) ───────────
-    [AvaloniaTheory]
-    [InlineData("explore")]
-    [InlineData("crimson")]
-    [InlineData("installed")]
-    [InlineData("search")]
-    [InlineData("detail")]
-    [InlineData("explore-light")]
-    public void Software_pages(string page)
-    {
-        var light = page.EndsWith("-light");
-        var before = RedStarOS.Services.SettingsStore.Current.Theme;
-        if (light) { RedStarOS.Services.SettingsStore.Current.Theme = "Light"; RedStarOS.Services.ThemeService.Apply(); }
-        try
-        {
-            var w = new SoftwareWindow();
-            w.ShowSample(light ? page[..^"-light".Length] : page);
-            ShowAndCapture(w, "Software-" + page);
-        }
-        finally
-        {
-            if (light) { RedStarOS.Services.SettingsStore.Current.Theme = before; RedStarOS.Services.ThemeService.Apply(); }
-        }
-    }
-
     private static Window OnWallpaper(Control content, int width, int height)
     {
         var w = new Window { Width = width, Height = height, Content = content };

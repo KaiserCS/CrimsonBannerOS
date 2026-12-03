@@ -53,7 +53,7 @@ public static class AppRegistry
         new("voicememos",  "Voice Memos",        "RSMedia",     null, false, () => Utilities.Launch("voicememos")),
         new("paint",       "Paint",              "RSMedia",     () => new PaintWindow()),
         new("clock",       "Clock",              "RSUtilities", null, false, () => Utilities.Launch("clock")),
-        new("software",    "Software",           "System",      () => new SoftwareWindow()),
+        new("software",    "Software",           "System",      null, false, () => Utilities.Launch("software")),
         new("taskmgr",     "Task Manager",       "System",      null, false, () => Utilities.Launch("taskmgr")),
         new("calendar",    "Calendar",           "RSUtilities", null, false, () => Utilities.Launch("calendar")),
         new("settings",    "System Settings",    "System",      () => new SettingsWindow()),
@@ -62,7 +62,6 @@ public static class AppRegistry
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["SoftwareWindow"] = "software",
         ["StudioWindow"] = "studio", ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["TerminalWindow"] = "terminal", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
         ["MessengerWindow"] = "messenger", ["FileManagerWindow"] = "files",
         ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings",

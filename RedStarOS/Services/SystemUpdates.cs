@@ -18,7 +18,8 @@ public sealed record PackageUpdate(string Id, string Name, string Version, strin
 /// (freedesktop.org's package-manager service, which drives apt, dnf… through its backends), spoken over the system
 /// bus with our own D-Bus client. PackageKit isn't used with pacman: its backend reads pacman.conf with a parser of
 /// its own, which lags behind pacman's (on CachyOS it stops at "url contained $arch, which is not set").
-/// Crimson Banner's AppImage has its own updater (UpdateChecker); this is for everything else on the system.
+/// Crimson Banner's AppImage has its own updater (UpdateChecker); this is for everything else on the system. Settings
+/// shows what's waiting; Software (software/, crimson-software) installs it on Arch.
 /// </summary>
 public static class SystemUpdates
 {
@@ -33,15 +34,14 @@ public static class SystemUpdates
             .Select(p => new PackageUpdate(p[0], p[0], p[3], p[1] + " → " + p[3], false))
             .OrderBy(u => u.Name, StringComparer.Ordinal).ToList();
 
-    /// <summary>Runs pacman as root through pkexec (the password prompt); null when it worked, else why not.</summary>
-    private static async Task<string?> PacmanAsRoot(IEnumerable<string> args, Action<int>? progress, CancellationToken ct)
+    /// <summary>Where updates are installed: Software's Updates page on Arch (pacman), else Settings → Software
+    /// Updates, which installs them through PackageKit.</summary>
+    public static void OpenUpdates()
     {
-        var (code, tail) = await Software.Runner.RunAsync(ProcessUtil.Which("pkexec")!, new[] { ProcessUtil.Which("pacman")! }.Concat(args), progress, ct);
-        if (code == 0) return null;
-        if (code is 126 or 127) return "the administrator password wasn't given";
-        var lines = tail.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        return lines.LastOrDefault(l => l.StartsWith("error:", StringComparison.Ordinal))?.Trim() ?? lines.LastOrDefault() ?? "pacman didn't finish";
+        if (UsePacman) Utilities.Launch("software", "--updates");
+        else Views.SettingsWindow.OpenPage("Software Updates");
     }
+
     public const string Name = "org.freedesktop.PackageKit", Root = "/org/freedesktop/PackageKit", TxIface = "org.freedesktop.PackageKit.Transaction";
     private const ulong FilterNone = 1UL << 1, OnlyTrusted = 1UL << 1;
     private const uint InfoSecurity = 8;              // PK_INFO_ENUM_SECURITY
@@ -143,81 +143,16 @@ public static class SystemUpdates
         return (list.GroupBy(p => p.Id).Select(g => g.First()).OrderByDescending(p => p.Security).ThenBy(p => p.Name).ToList(), error);
     }
 
-    /// <summary>Installs them (polkit asks for the password). Null when it worked, else why not.</summary>
+    /// <summary>Installs them through PackageKit (polkit asks for the password); on Arch, Software installs them
+    /// instead (<see cref="OpenUpdates"/>). Null when it worked, else why not.</summary>
     public static async Task<string?> InstallAsync(IReadOnlyList<PackageUpdate> updates, Action<int>? progress, CancellationToken ct = default)
     {
         if (updates.Count == 0) return null;
-        // Arch updates everything together (partial upgrades aren't supported)
-        if (UsePacman) return await PacmanAsRoot(new[] { "-Syu", "--noconfirm" }, progress, ct);
+        if (UsePacman) return "Software installs the updates on this system";
         using var bus = await DBusConnection.ConnectAsync("unix:path=/run/dbus/system_bus_socket");
         var ids = updates.Select(u => (object)u.Id).ToList();
         var (_, error) = await Transaction(bus, tx => bus.CallAsync(Name, tx, TxIface, "UpdatePackages", "tas", new object[] { OnlyTrusted, ids }, 600000),
             progress, ct);
-        return error;
-    }
-
-    private const ulong FilterInstalled = 1UL << 2, FilterNotInstalled = 1UL << 3;
-
-    /// <summary>Fetches the repositories' package lists again (after a repository is added). Null when it worked.</summary>
-    public static async Task<string?> RefreshAsync(CancellationToken ct = default)
-    {
-        if (UsePacman) return null;      // pacman installs with -Syu, which refreshes first
-        using var bus = await DBusConnection.ConnectAsync("unix:path=/run/dbus/system_bus_socket");
-        var (_, err) = await Transaction(bus, tx => bus.CallAsync(Name, tx, TxIface, "RefreshCache", "b", new object[] { true }, 300000), null, ct);
-        return err;
-    }
-
-    /// <summary>Which of these package names are installed (PackageKit's Resolve).</summary>
-    public static async Task<HashSet<string>> InstalledAsync(IReadOnlyList<string> names, CancellationToken ct = default)
-    {
-        var set = new HashSet<string>();
-        if (names.Count == 0) return set;
-        if (UsePacman)
-        {
-            var (_, output) = await ProcessUtil.RunAsync("pacman", new[] { "-Qq" }.Concat(names), 30000);
-            foreach (var l in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                if (names.Contains(l)) set.Add(l);
-            return set;
-        }
-        using var bus = await DBusConnection.ConnectAsync("unix:path=/run/dbus/system_bus_socket");
-        var (list, _) = await Transaction(bus, tx => bus.CallAsync(Name, tx, TxIface, "Resolve", "tas",
-            new object[] { FilterInstalled, names.Select(n => (object)n).ToList() }), null, ct);
-        foreach (var p in list) set.Add(p.Name);
-        return set;
-    }
-
-    /// <summary>Installs packages by name, from whichever repository has them ([crimson-banner] included); polkit asks
-    /// for the password. Null when it worked, else why not.</summary>
-    public static async Task<string?> InstallByNameAsync(IReadOnlyList<string> names, Action<int>? progress, CancellationToken ct = default)
-    {
-        // with the system brought up to date in the same go, as Arch expects (no partial upgrades)
-        if (UsePacman) return await PacmanAsRoot(new[] { "-Syu", "--needed", "--noconfirm" }.Concat(names), progress, ct);
-        using var bus = await DBusConnection.ConnectAsync("unix:path=/run/dbus/system_bus_socket");
-        var (found, err) = await Transaction(bus, tx => bus.CallAsync(Name, tx, TxIface, "Resolve", "tas",
-            new object[] { FilterNotInstalled, names.Select(n => (object)n).ToList() }), null, ct);
-        if (err != null) return err;
-        var ids = found.Where(p => names.Contains(p.Name)).GroupBy(p => p.Name).Select(g => (object)g.First().Id).ToList();
-        if (ids.Count == 0) return "No repository has " + string.Join(", ", names) + " (or it's installed already).";
-        var (_, error) = await Transaction(bus, tx => bus.CallAsync(Name, tx, TxIface, "InstallPackages", "tas", new object[] { OnlyTrusted, ids }, 600000), progress, ct);
-        return error;
-    }
-
-    /// <summary>Removes installed packages by name, with what only they needed.</summary>
-    public static async Task<string?> RemoveByNameAsync(IReadOnlyList<string> names, Action<int>? progress, CancellationToken ct = default)
-    {
-        if (UsePacman)
-        {
-            var installed = await InstalledAsync(names, ct);
-            return installed.Count == 0 ? null : await PacmanAsRoot(new[] { "-Rns", "--noconfirm" }.Concat(installed), progress, ct);
-        }
-        using var bus = await DBusConnection.ConnectAsync("unix:path=/run/dbus/system_bus_socket");
-        var (found, err) = await Transaction(bus, tx => bus.CallAsync(Name, tx, TxIface, "Resolve", "tas",
-            new object[] { FilterInstalled, names.Select(n => (object)n).ToList() }), null, ct);
-        if (err != null) return err;
-        var ids = found.Where(p => names.Contains(p.Name)).Select(p => (object)p.Id).Distinct().ToList();
-        if (ids.Count == 0) return null;
-        var (_, error) = await Transaction(bus, tx => bus.CallAsync(Name, tx, TxIface, "RemovePackages", "tasbb",
-            new object[] { OnlyTrusted, ids, true, true }, 600000), progress, ct);
         return error;
     }
 
@@ -239,7 +174,7 @@ public static class SystemUpdates
                 if (list.Count == 0) return;
                 int sec = list.Count(u => u.Security);
                 Notifier.Show("System updates", $"{list.Count} update{(list.Count == 1 ? " is" : "s are")} ready" + (sec > 0 ? $", {sec} for security." : "."),
-                    "settings", new NotificationAction("Open Updates", () => Views.SettingsWindow.OpenPage("Software Updates")));
+                    "settings", new NotificationAction("Open Updates", OpenUpdates));
             });
         }
         catch (Exception ex) { Console.Error.WriteLine("updates: " + ex.Message); }

@@ -238,13 +238,26 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
       rm -f "$shot"
     fi
     ok "Atlas"
-    # Software (software/): its rules tested (licences, our catalogue and its signature, Flathub, AppImageHub)
-    if ! out="$( (cd software && { [ -d build-model ] || meson setup build-model -Dapp=false >/dev/null; } && meson compile -C build-model >/dev/null && meson test -C build-model --print-errorlogs) 2>&1)"; then
-      printf '%s\n' "$out" | grep -E "error|Error|FAILED|ERROR" | head -n 30
-      echo "Software's rules didn't build or pass"
+    # Software (software/): its rules tested (licences, our catalogue and its signature, Flathub, AppImageHub, updates),
+    # and its pages drawn with sample programs
+    if ! build_out="$(software/build.sh 2>&1)"; then
+      printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
+      echo "Software (software/) didn't build"
       exit 1
     fi
-    ok "Software's rules"
+    if ! out="$(meson test -C software/build --print-errorlogs 2>&1)"; then
+      printf '%s\n' "$out" | tail -n 40
+      exit 1
+    fi
+    if [ -x compositor/build/redstar-comp ]; then
+      for page in explore installed updates detail; do
+        shot="$(mktemp --suffix=.png)"
+        crimson-gtk/test/headless.sh "$shot" software/build/crimson-software --sample $page >/dev/null \
+          || { crimson-gtk/test/headless.sh "$shot" software/build/crimson-software --sample $page; rm -f "$shot"; exit 1; }
+        rm -f "$shot"
+      done
+    fi
+    ok "Software"
   else
     ok "crimson-gtk, crimson-login, the utilities, Council and Planner"
     echo "(People's Archive and Atlas skipped: they need libsoup3, libxml2 and libarchive — Arch/CachyOS: pacman -S libsoup3 libxml2 libarchive)"

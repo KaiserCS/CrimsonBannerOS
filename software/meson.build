@@ -33,6 +33,9 @@ if get_option('app')
   executable('crimson-software', model, config, theme, theme_resources, pictures, 'src/online.vala', 'src/actions.vala', 'src/window.vala',
     'src/main.vala', dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('pangocairo')], install: true)
   install_data('catalog.json', install_dir: data_dir)
+  install_data('crimson-software.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data(tree / 'RedStarOS/Assets/apps/software.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+    rename: 'crimson-software.png')
   if import('fs').exists('crimson-banner.gpg')
     install_data('crimson-banner.gpg', install_dir: data_dir)
   endif

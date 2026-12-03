@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Software
+Comment=Install, update and remove programs: Crimson Banner's own, Flatpaks and AppImages
+Exec=crimson-software
+Icon=crimson-software
+Terminal=false
+Categories=System;PackageManager;
+Keywords=install;update;upgrade;flatpak;appimage;packages;
+StartupWMClass=org.redstaros.Software
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=software

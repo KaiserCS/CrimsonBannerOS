@@ -380,7 +380,7 @@ public partial class StartMenu : UserControl
             // nothing installed by that name: offer to look for it in Software
             if (matches.Count == 0 && SettingsStore.Current.AccountType != "Child")
                 rest.Insert(0, new SearchIndex.Hit("software", "Find “" + q + "” in Software", "Apps you can install", "bag",
-                    () => { var w = new SoftwareWindow(); WindowManager.Open(w, "software"); w.SearchFor(q); }));
+                    () => Utilities.Launch("software", "--search", q)));
             // the section you're in comes first
             var groups = new[] { (Linux: false, Label: "OUR APPS"), (Linux: true, Label: "LINUX APPS") };
             if (_linuxSection) Array.Reverse(groups);

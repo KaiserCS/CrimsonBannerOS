@@ -33,6 +33,7 @@ public static class Utilities
         ("gems", "crimson-gems", "org.redstaros.Gems"),
         ("taskmgr", "crimson-task-manager", "org.redstaros.TaskManager"),
         ("disks", "crimson-disks", "org.redstaros.Disks"),
+        ("software", "crimson-software", "org.redstaros.Software"),
     };
 
     /// <summary>The program: next to the shell first (a build tree, the AppImage), then on PATH.</summary>
@@ -43,7 +44,8 @@ public static class Utilities
         return ProcessUtil.Which(program);
     }
 
-    /// <summary>Starts it, with files for it to open (Image Viewer: a picture). A running one takes them over.</summary>
+    /// <summary>Starts it, with files for it to open (Image Viewer: a picture) or options (Software: --search, --updates).
+    /// A running one takes them over.</summary>
     public static void Launch(string id, params string[] files)
     {
         var u = All.FirstOrDefault(a => a.Id == id);
@@ -51,7 +53,7 @@ public static class Utilities
         if (ProgramPath(u.Program) is { } path && ProcessUtil.StartDetached(path, files)) return;
         var name = AppRegistry.Find(id)?.Name ?? id;
         Dispatcher.UIThread.Post(() => Notifier.Show(name,
-            $"{name} isn't installed ({u.Program}). It comes with the crimson-banner-shell package; from the source tree, build it with utilities/build.sh.", id));
+            $"{name} isn't installed ({u.Program}). It comes with the crimson-banner-shell package; from the source tree, build it with {(id == "software" ? "software" : "utilities")}/build.sh.", id));
     }
 
     /// <summary>The shell's app a window belongs to, by the id it carries (Wayland's app id, X11's class), or null.</summary>

@@ -38,9 +38,8 @@
           ContinueOnError="true" />
   </Target>
   <ItemGroup>
-    <!-- Software's own catalogue as it was at build time, for when the latest can't be fetched -->
-    <None Include="../software/catalog.json" Link="software/catalog.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- the project's public key: Software checks the catalogue's signature with it (tools/publish-app.sh writes it) -->
+    <!-- the project's public key, and the marker that [crimson-banner] is published: crimson-repo, install-arch.sh and
+         the live ISO read them from the shell's folder (Software, software/, installs its own copy of the key) -->
     <None Include="../software/crimson-banner.gpg" Link="software/crimson-banner.gpg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../software/crimson-banner.gpg')" />
     <None Include="../software/os-repo" Link="software/os-repo" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../software/os-repo')" />
     <None Include="../wm/redstar-wm" Link="redstar-wm" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../wm/redstar-wm') And '$(RedStarNative)' == 'true'" />

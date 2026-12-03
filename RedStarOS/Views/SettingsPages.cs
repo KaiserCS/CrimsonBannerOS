@@ -1125,7 +1125,8 @@ public static class SettingsPages
         });
     }
 
-    /// <summary>The system's packages, through PackageKit (pacman on Arch).</summary>
+    /// <summary>The system's packages: what's waiting, installed by Software on Arch (pacman) and here through
+    /// PackageKit elsewhere.</summary>
     private static void SystemPackagesSection(StackPanel p)
     {
         // everything else on the system: its packages, through PackageKit
@@ -1155,11 +1156,12 @@ public static class SettingsPages
             foreach (var u in list.Take(60))
                 sysList.Children.Add(new TextBlock { Text = (u.Security ? "● " : "  ") + u.Name + "  " + u.Version, Classes = { "caption" } });
             if (list.Count > 60) sysList.Children.Add(Note($"…and {list.Count - 60} more."));
-            install.IsEnabled = list.Count > 0;
+            install.IsEnabled = list.Count > 0 || SystemUpdates.UsePacman;
             SettingsStore.Current.LastSystemUpdateCheck = DateTime.Now; SettingsStore.Save();
         }
         checkSys = Btn("Check for system updates", () => _ = Check(true));
-        install = Btn("Install updates", async () =>
+        // on Arch, Software installs them, with the programs' own updates (Flatpak, AppImages)
+        install = SystemUpdates.UsePacman ? Btn("Open Software", SystemUpdates.OpenUpdates, true) : Btn("Install updates", async () =>
         {
             install!.IsEnabled = checkSys!.IsEnabled = false;
             bar.IsVisible = true; bar.Value = 0;
@@ -1172,7 +1174,9 @@ public static class SettingsPages
             sysList.Children.Clear();
             pending = new();
         }, true);
-        install.IsEnabled = false;
+        install.IsEnabled = SystemUpdates.UsePacman;
+        if (SystemUpdates.UsePacman)
+            p.Children.Insert(p.Children.IndexOf(sysButtons), Note("Software installs them, together with your programs' updates."));
         _ = System.Threading.Tasks.Task.Run(async () =>
         {
             bool pk = await SystemUpdates.AvailableAsync();

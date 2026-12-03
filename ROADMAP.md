@@ -170,7 +170,11 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
     - [x] ~~The games: Ping Pong, Blocks, Mahjongg, Gems~~ (2 Dec 2026), their scores taken over into games.ini.
     - [x] ~~Task Manager~~ (2 Dec 2026), reading /proc itself.
     - [x] ~~Disks~~ (2 Dec 2026), on UDisks2 through GLib's D-Bus.
-    - [ ] Software; then File Manager, Terminal, Settings and the office suite.
+    - [x] ~~Software~~ (3 Dec 2026, `software/`): our catalogue, Flatpaks, AppImages and the system's updates, which
+          moved there from Settings (Settings shows what's waiting and opens it).
+    - [ ] Software: Arch's repositories and the AUR (through yay), free licences only, the PKGBUILD shown first; then
+          its redesign.
+    - [ ] File Manager, Terminal, Settings and the office suite.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

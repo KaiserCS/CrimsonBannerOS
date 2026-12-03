@@ -139,6 +139,9 @@ public class Window : Gtk.ApplicationWindow {
 
     public void search_for (string q) { search.text = q; }
 
+    /// Opens on Updates (Settings' "Open Software", the shell's notice that updates are waiting).
+    public void show_updates () { go (Place.UPDATES); }
+
     // ── the frame ──
 
     private Gtk.Widget sidebar () {

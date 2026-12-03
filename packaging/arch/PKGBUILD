@@ -19,7 +19,7 @@ license=(GPL-3.0-or-later)
 # dotnet-runtime>=10: the SDK's own runtime (dotnet-runtime-8.0 would otherwise count as it)
 makedepends=(dotnet-sdk 'dotnet-runtime>=10' dotnet-targeting-pack-8.0 meson ninja pkgconf vala
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
-             webkitgtk-6.0 gtk4 json-glib libsoup3 gstreamer glib2
+             webkitgtk-6.0 gtk4 json-glib libsoup3 libxml2 gnupg gstreamer glib2
              libx11)
 # .NET's files and its native libraries are shipped as they are
 options=(!strip !debug !lto)
@@ -67,6 +67,9 @@ build() {
   # the shell's small apps, now programs of their own in Vala and GTK 4: Calculator, Clock, Notes, Voice Memos
   arch-meson utilities "$srcdir/utilities"
   meson compile -C "$srcdir/utilities"
+  # Software, the software centre (software/): our catalogue, Flatpaks, AppImages and the system's updates
+  arch-meson software "$srcdir/software"
+  meson compile -C "$srcdir/software"
 
   # shellcheck disable=SC2086 # makepkg's flags are word lists
   gcc $CPPFLAGS $CFLAGS -Wall -DREDSTAR_VERSION="\"$(tools/version.sh)\"" -o "$srcdir/redstar-wm" wm/redstar-wm.c $LDFLAGS -lX11 -ldl -lm
@@ -78,6 +81,7 @@ check() {
   meson test -C "$srcdir/login" --print-errorlogs
   meson test -C "$srcdir/gtk" --print-errorlogs
   meson test -C "$srcdir/utilities" --print-errorlogs
+  meson test -C "$srcdir/software" --print-errorlogs
 }
 
 package_crimson-banner() {
@@ -85,7 +89,7 @@ package_crimson-banner() {
   depends=(crimson-banner-shell crimson-banner-greeter redstar-comp redstar-wm crimson-online)
   optdepends=('udisks2: drives and Disks'
               'accountsservice: Settings → Users'
-              'packagekit: system updates in Settings'
+              'packagekit: system updates in Settings (on systems without pacman)'
               'power-profiles-daemon: power mode'
               'vlc: Video and CD Player'
               'gst-plugins-good: sound and video in web pages; Voice Memos (recording and playing)'
@@ -105,7 +109,7 @@ package_crimson-banner() {
 
 package_crimson-banner-shell() {
   pkgdesc='Crimson Banner OS: the desktop shell, its apps and the login-screen sessions'
-  depends=(dotnet-runtime-8.0 gtk4 gdk-pixbuf2 json-glib fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
+  depends=(dotnet-runtime-8.0 gtk4 gdk-pixbuf2 json-glib libsoup3 libxml2 gnupg fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
            dbus polkit pam libxcrypt systemd zlib gcc-libs glibc pacman-contrib)
   backup=(etc/pam.d/crimson-banner)
   cd "$pkgbase-$pkgver"
@@ -134,6 +138,8 @@ package_crimson-banner-shell() {
   # the utilities (utilities/: Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen
   # Recorder, Calendar, Task Manager, Disks, and the games Ping Pong, Blocks, Mahjongg and Gems): the shell starts them
   meson install -C "$srcdir/utilities" --destdir "$pkgdir" --no-rebuild
+  # Software (software/): the shell starts it, and Settings and the update notice open its Updates page
+  meson install -C "$srcdir/software" --destdir "$pkgdir" --no-rebuild
   # the sound themes: Modern Minimal UI (cadecomposer, CC BY-SA 4.0), the default, as it comes with its licence;
   # and Crimson Banner's own chimes (tools/make-sounds.py) as "crimson-banner", under freedesktop's names
   local mm="$pkgdir/usr/share/sounds/modern-minimal-ui"
