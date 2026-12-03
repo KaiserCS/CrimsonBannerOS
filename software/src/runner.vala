@@ -12,7 +12,8 @@ public int progress_of (string line) {
             do { last = int.parse (m.fetch (1)); } while (m.next ());
             if (last <= 100) return last;
         }
-        if (new Regex ("^\\(\\s*(\\d+)/(\\d+)\\)").match (line.strip (), 0, out m)) {
+        var trimmed = line.strip ();           // kept: the match points into it
+        if (new Regex ("^\\(\\s*(\\d+)/(\\d+)\\)").match (trimmed, 0, out m)) {
             int n = int.parse (m.fetch (1)), of = int.parse (m.fetch (2));
             if (of > 0 && n <= of) return n * 100 / of;
         }
