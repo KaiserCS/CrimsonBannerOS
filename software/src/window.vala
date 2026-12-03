@@ -131,6 +131,7 @@ public class Window : Gtk.ApplicationWindow {
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         side.add_css_class ("sw-side");
         side.width_request = 236;
+        side.hexpand = false;          // set, so the labels' own hexpand doesn't spread up to it
         var brand = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         brand.margin_start = 10;
         brand.margin_bottom = 20;
@@ -338,7 +339,7 @@ public class Window : Gtk.ApplicationWindow {
         row.margin_top = 14;
         row.margin_start = 4;
         var k = Crimson.kicker (title);
-        k.hexpand = false;
+        k.wrap = false;
         row.append (k);
         if (count >= 0) row.append (Crimson.badge (count.to_string ()));
         var spring = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
