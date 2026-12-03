@@ -494,7 +494,7 @@ public class Window : Gtk.ApplicationWindow {
         bar.width_request = 280;
         bar.halign = Gtk.Align.START;
         bar.pulse ();
-        Timeout.add (120, () => { if (bar.get_root () == null) return Source.REMOVE; bar.pulse (); return Source.CONTINUE; });
+        Timeout.add (120, () => { if (bar.get_root () == null) return GLib.Source.REMOVE; bar.pulse (); return GLib.Source.CONTINUE; });
         c.append (bar);
         return c;
     }
