@@ -54,9 +54,6 @@ class TaskWindow : Gtk.ApplicationWindow {
         row.append (filter); row.append (sort); row.append (end);
         b.append (row);
 
-        var heads = row_widget ("Name", "PID", "CPU", "Memory", true);
-        heads.margin_start = 14; heads.margin_end = 14;
-        b.append (heads);
         list.selection_mode = Gtk.SelectionMode.SINGLE;
         list.add_css_class ("navigation-sidebar");
         list.row_selected.connect ((r) => {
@@ -66,9 +63,13 @@ class TaskWindow : Gtk.ApplicationWindow {
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.child = list;
         scroll.vexpand = true;
-        var panel = Crimson.panel ();
+        var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 4);
         panel.vexpand = true;
         panel.margin_top = 4;
+        // the columns' names, lined up with the rows below (a row's own padding on either side)
+        var heads = row_widget ("Name", "PID", "CPU", "Memory", true);
+        heads.margin_start = 14; heads.margin_end = 15;
+        panel.append (heads);
         panel.append (scroll);
         b.append (panel);
         status.margin_top = 8;
