@@ -109,19 +109,28 @@ entry:focus-within, spinbutton:focus-within { border-color: @accent; outline: 2p
 entry.pill-field { background-color: @field; border-color: @border; border-radius: 999px; padding: 0 16px; }
 entry > placeholder, entry > text > placeholder { color: @muted; }
 
-/* drop-downs, menus and popovers: graphite (or white) with a hairline */
+/* drop-downs, menus and popovers: graphite (or white) with a hairline, one surface: a drop-down's list sits on the
+   menu itself, not in a darker box of its own; the chosen item has its tick, set apart, in the accent */
 dropdown > button, combobox > button, menubutton > button { padding: 7px 12px; }
 popover > contents, popover.menu > contents {
   background-color: @menu;
   border: 1px solid @border;
-  border-radius: 12px;
-  padding: 4px;
+  border-radius: 10px;
+  padding: 5px;
   color: @fg;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 popover > arrow { background-color: @menu; border: 1px solid @border; }
-popover modelbutton, popover listview > row, popover list > row { border-radius: 6px; padding: 6px 10px; }
-popover modelbutton:hover, popover listview > row:hover, popover list > row:hover { background-color: @hover; }
+popover listview, popover list, popover scrolledwindow, popover viewport, popover .view {
+  background-color: transparent;
+  background-image: none;
+}
+popover modelbutton, popover listview > row, popover list > row { border-radius: 6px; padding: 7px 12px; min-height: 20px; }
+popover modelbutton:hover, popover listview > row:hover, popover list > row:hover,
+popover listview > row:selected:hover, popover list > row:selected:hover { background-color: @hover; }
+popover listview > row:selected, popover list > row:selected { background-color: transparent; color: @fg; }
+popover listview > row image { color: @accent_text; -gtk-icon-size: 14px; }
+popover listview > row box > image:last-child { margin-left: 18px; }
 row:selected, listview > row:selected { background-color: @accent_soft; color: @fg; }
 tooltip, tooltip.background { background-color: @menu; color: @fg; border: 1px solid @border; border-radius: 8px; }
 

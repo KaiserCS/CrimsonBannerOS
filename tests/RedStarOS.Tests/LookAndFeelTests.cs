@@ -76,4 +76,31 @@ public class LookAndFeelTests
         Assert.Equal((true, false, false), LookAndFeel.UserGtkThemePlan("#107C10", "[Desktop Entry]\nName=Mine\n"));
         Assert.Equal((true, false, false), LookAndFeel.UserGtkThemePlan("#107C10", null));
     }
+
+    [Theory]
+    [InlineData("#C8102E", "red")]
+    [InlineData("#0078D4", "blue")]
+    [InlineData("#107C10", "green")]
+    [InlineData("#D83B01", "orange")]
+    [InlineData("#808080", "slate")]
+    public void GNOMEs_accent_is_the_nearest_to_ours(string ours, string gnome) =>
+        Assert.Equal(gnome, LookAndFeel.GnomeAccent(ours));
+
+    [Fact]
+    public void Qt_programs_highlight_in_the_accent()
+    {
+        var text = LookAndFeel.QtPalette("#C8102E", dark: true);
+        var lines = text.Split('\n', System.StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("[ColorScheme]", lines[0]);
+        foreach (var l in lines.Skip(1))
+        {
+            var colours = l[(l.IndexOf('=') + 1)..].Split(", ");
+            Assert.Equal(22, colours.Length);
+            Assert.All(colours, c => Assert.Matches("^#ff[0-9a-f]{6}$", c));
+        }
+        var active = lines[1][(lines[1].IndexOf('=') + 1)..].Split(", ");
+        Assert.Equal("#ffc8102e", active[12]);                     // Highlight
+        Assert.Equal("#ffffffff", active[13]);                     // its text
+        Assert.DoesNotContain("#ff308cc6", text);                  // Fusion's blue
+    }
 }

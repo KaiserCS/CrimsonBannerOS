@@ -274,6 +274,9 @@ public static class LookAndFeel
         {
             void Set(string key, string value) => _ = ProcessUtil.RunAsync(gs, new[] { "set", "org.gnome.desktop.interface", key, value }, 5000);
             Set("color-scheme", dark ? "prefer-dark" : "default");
+            // GNOME 47's accent (libadwaita programs, and the settings portal other toolkits ask): the nearest of its
+            // named colours to ours, so they don't fall back to blue. Older GNOME hasn't the key: gsettings says so.
+            Set("accent-color", GnomeAccent(ThemeService.AccentHex));
             if (EffectiveGtkTheme(s) is { } gtk) Set("gtk-theme", gtk);
             if (EffectiveIconTheme(s) is { } icons) Set("icon-theme", icons);
             if (!string.IsNullOrEmpty(s.CursorTheme)) Set("cursor-theme", s.CursorTheme);
@@ -285,8 +288,72 @@ public static class LookAndFeel
             var qt = new List<KeyValuePair<string, string>>();
             if (EffectiveIconTheme(s) is { } icons) qt.Add(new("icon_theme", icons));
             qt.Add(new("style", "Fusion"));
+            // Fusion's own palette highlights in blue: ours instead, in the accent, light or dark
+            try
+            {
+                var scheme = Path.Combine(cfg, "qt6ct", "colors", "CrimsonBanner.conf");
+                Directory.CreateDirectory(Path.GetDirectoryName(scheme)!);
+                File.WriteAllText(scheme, QtPalette(ThemeService.AccentHex, dark));
+                qt.Add(new("custom_palette", "true"));
+                qt.Add(new("color_scheme_path", scheme));
+            }
+            catch (Exception ex) { Console.Error.WriteLine("appearance: qt6ct colours: " + ex.Message); }
             try { MergeIni(Path.Combine(cfg, "qt6ct", "qt6ct.conf"), "Appearance", qt); } catch { }
         }
+    }
+
+    /// <summary>GNOME's named accents (org.gnome.desktop.interface accent-color) and the colours they stand for.</summary>
+    private static readonly (string Name, Color Colour)[] GnomeAccents =
+    {
+        ("blue", Color.Parse("#3584E4")), ("teal", Color.Parse("#2190A4")), ("green", Color.Parse("#3A944A")),
+        ("yellow", Color.Parse("#C88800")), ("orange", Color.Parse("#ED5B00")), ("red", Color.Parse("#E62D42")),
+        ("pink", Color.Parse("#D56199")), ("purple", Color.Parse("#9141AC")), ("slate", Color.Parse("#6F8396")),
+    };
+
+    /// <summary>The GNOME accent nearest an accent colour (crimson: red). Public for the tests.</summary>
+    public static string GnomeAccent(string hex)
+    {
+        if (!Color.TryParse(hex, out var c)) return "red";
+        static (double H, double S, double V) Hsv(Color x)
+        {
+            double r = x.R / 255.0, g = x.G / 255.0, b = x.B / 255.0, max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min;
+            double h = d == 0 ? 0 : max == r ? 60 * (((g - b) / d % 6 + 6) % 6) : max == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+            return (h, max == 0 ? 0 : d / max, max);
+        }
+        var (h, sat, _) = Hsv(c);
+        if (sat < 0.25) return "slate";                   // greys and near-greys
+        string best = "red";
+        double bestD = double.MaxValue;
+        foreach (var (name, colour) in GnomeAccents)
+        {
+            if (name == "slate") continue;
+            var (gh, _, _) = Hsv(colour);
+            double dh = Math.Abs(h - gh);
+            dh = Math.Min(dh, 360 - dh);
+            if (dh < bestD) { bestD = dh; best = name; }
+        }
+        return best;
+    }
+
+    /// <summary>A qt6ct colour scheme in Crimson Banner's colours, the accent highlighting (QPalette's roles in order:
+    /// WindowText, Button, Light, Midlight, Dark, Mid, Text, BrightText, ButtonText, Base, Window, Shadow, Highlight,
+    /// HighlightedText, Link, LinkVisited, AlternateBase, NoRole, ToolTipBase, ToolTipText, PlaceholderText, Accent).
+    /// Public for the tests.</summary>
+    public static string QtPalette(string accent, bool dark)
+    {
+        if (!Color.TryParse(accent, out var a)) a = Color.Parse("#C8102E");
+        string A(Color x) => $"#ff{x.R:x2}{x.G:x2}{x.B:x2}";
+        var link = dark ? Color.FromRgb((byte)(a.R * 0.55 + 255 * 0.45), (byte)(a.G * 0.55 + 255 * 0.45), (byte)(a.B * 0.55 + 255 * 0.45)) : a;
+        string[] active = dark
+            ? new[] { "#ffffffff", "#ff2a2a30", "#ff3a3a42", "#ff323238", "#ff121215", "#ff26262c", "#ffffffff", "#ffffffff", "#ffffffff",
+                      "#ff141418", "#ff1c1c1f", "#ff000000", A(a), "#ffffffff", A(link), A(link), "#ff1f1f24", "#ff000000", "#ff26262c", "#ffffffff", "#ff969aa0", A(a) }
+            : new[] { "#ff1a1a1e", "#ffffffff", "#ffffffff", "#fff2f2f5", "#ffc8c8cf", "#ffdcdce2", "#ff1a1a1e", "#ffffffff", "#ff1a1a1e",
+                      "#ffffffff", "#fff6f6f8", "#ff9a9aa2", A(a), "#ffffffff", A(link), A(link), "#fff3f3f6", "#ff000000", "#ffffffff", "#ff1a1a1e", "#ff686b71", A(a) };
+        var disabled = (string[])active.Clone();
+        foreach (var i in new[] { 0, 6, 8 }) disabled[i] = dark ? "#ff6e6e76" : "#ffa0a0a8";
+        disabled[12] = dark ? "#ff3a3a42" : "#ffdcdce2";
+        return "[ColorScheme]\nactive_colors=" + string.Join(", ", active) + "\ndisabled_colors=" + string.Join(", ", disabled)
+             + "\ninactive_colors=" + string.Join(", ", active) + "\n";
     }
 
     /// <summary>"Family 10.5": GTK's font names are in points, Red Star's sizes in pixels at 96 dpi.</summary>

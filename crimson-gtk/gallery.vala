@@ -3,6 +3,7 @@
 //   crimson-gtk-gallery [--light] [--accent #RRGGBB] [--screenshot FILE]
 //   crimson-gtk-gallery --menu FILE      also a program's main menu (a popover menu, as Crimson Online's), drawn
 //                                        to FILE with its size printed
+//   crimson-gtk-gallery --dropdown FILE  also a drop-down's open list, drawn to FILE
 //   crimson-gtk-gallery --as-other-program [--light]    without our own styling: GTK's installed "Crimson Banner"
 //                                                       theme instead, as any other GTK 4 program gets it
 int main (string[] args) {
@@ -11,10 +12,12 @@ int main (string[] args) {
     string? shot = null;
     bool other = false;
     string? menu_shot = null;
+    string? drop_shot = null;
     for (int i = 1; i < args.length; i++) {
         if (args[i] == "--light") mode = Crimson.Mode.LIGHT;
         else if (args[i] == "--as-other-program") other = true;
         else if (args[i] == "--menu" && i + 1 < args.length) menu_shot = args[++i];
+        else if (args[i] == "--dropdown" && i + 1 < args.length) drop_shot = args[++i];
         else if (args[i] == "--accent" && i + 1 < args.length) accent = args[++i];
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
     }
@@ -31,8 +34,19 @@ int main (string[] args) {
             Crimson.Theme.apply_mode (mode, accent);
         }
         Gtk.MenuButton menu_button;
-        var win = gallery (app, out menu_button);
+        Gtk.DropDown dropdown;
+        var win = gallery (app, out menu_button, out dropdown);
         win.present ();
+        if (drop_shot != null) Timeout.add (1200, () => {
+            dropdown.selected = 1;
+            dropdown.activate ();
+            Timeout.add (1200, () => {
+                for (var c = dropdown.get_first_child (); c != null; c = c.get_next_sibling ())
+                    if (c is Gtk.Popover) { print ("dropdown: %d x %d\n", c.get_width (), c.get_height ()); Crimson.save_drawing (c, drop_shot); }
+                return Source.REMOVE;
+            });
+            return Source.REMOVE;
+        });
         if (menu_shot != null) Timeout.add (1200, () => {
             menu_button.popup ();
             Timeout.add (1200, () => {
@@ -44,12 +58,12 @@ int main (string[] args) {
             return Source.REMOVE;
         });
         // with a menu to draw, after it: it opens at 1.2 s and is drawn at 2.4 s
-        if (shot != null) Timeout.add (menu_shot != null ? 4000 : 2000, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
+        if (shot != null) Timeout.add (menu_shot != null || drop_shot != null ? 4000 : 2000, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
     });
     return app.run (new string[] { args[0] });
 }
 
-Gtk.Window gallery (Gtk.Application app, out Gtk.MenuButton menu_button) {
+Gtk.Window gallery (Gtk.Application app, out Gtk.MenuButton menu_button, out Gtk.DropDown dropdown) {
     var win = new Gtk.ApplicationWindow (app);
     win.title = "Crimson Banner GTK";
     win.set_default_size (1180, 820);
@@ -172,8 +186,9 @@ Gtk.Window gallery (Gtk.Application app, out Gtk.MenuButton menu_button) {
     search.placeholder_text = "Search";
     search.add_css_class ("pill-field");
     fields.append (search);
-    var dd = new Gtk.DropDown.from_strings ({ "Crimson Banner OS (Wayland)", "Crimson Banner OS (X11)" });
+    var dd = new Gtk.DropDown.from_strings ({ "Crimson Banner OS (Wayland)", "Crimson Banner OS (X11)", "Crimson Banner OS (nested)" });
     dd.halign = Gtk.Align.START;
+    dropdown = dd;
     fields.append (dd);
     grid.attach (fields, 0, 1);
 

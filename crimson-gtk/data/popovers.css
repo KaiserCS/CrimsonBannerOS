@@ -8,17 +8,23 @@ popover:not(.cb-plain) > contents, popover.background.menu:not(.cb-plain) > cont
   background-color: @menu;
   background-image: none;
   border: 1px solid @border;
-  border-radius: 12px;
-  padding: 4px;
+  border-radius: 10px;
+  padding: 5px;
   color: @fg;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 popover:not(.cb-plain) > arrow, popover.background.menu:not(.cb-plain) > arrow { background-color: @menu; background-image: none; border: 1px solid @border; }
 popover:not(.cb-plain) label, popover:not(.cb-plain) modelbutton, popover:not(.cb-plain) image { color: @fg; }
-popover:not(.cb-plain) modelbutton, popover:not(.cb-plain) listview > row, popover:not(.cb-plain) list > row { border-radius: 6px; padding: 6px 10px; }
+popover:not(.cb-plain) listview, popover:not(.cb-plain) list, popover:not(.cb-plain) scrolledwindow,
+popover:not(.cb-plain) viewport, popover:not(.cb-plain) .view { background-color: transparent; background-image: none; }
+popover:not(.cb-plain) modelbutton, popover:not(.cb-plain) listview > row, popover:not(.cb-plain) list > row { border-radius: 6px; padding: 7px 12px; min-height: 20px; }
+popover:not(.cb-plain) listview > row:selected, popover:not(.cb-plain) list > row:selected { background-color: transparent; color: @fg; }
+popover:not(.cb-plain) listview > row image { color: @accent_text; -gtk-icon-size: 14px; }
+popover:not(.cb-plain) listview > row box > image:last-child { margin-left: 18px; }
 popover.background.menu:not(.cb-plain) modelbutton:hover, popover.background.menu:not(.cb-plain) modelbutton:selected,
 popover:not(.cb-plain) modelbutton:hover, popover:not(.cb-plain) modelbutton:selected,
-popover:not(.cb-plain) listview > row:hover, popover:not(.cb-plain) list > row:hover {
+popover:not(.cb-plain) listview > row:hover, popover:not(.cb-plain) list > row:hover,
+popover:not(.cb-plain) listview > row:selected:hover, popover:not(.cb-plain) list > row:selected:hover {
   background-color: @hover;
   background-image: none;
   color: @fg;
