@@ -96,7 +96,7 @@ class ShotWindow : Gtk.ApplicationWindow {
                 else {
                     try {
                         DirUtils.create_with_parents (screenshots_folder (), 0755);
-                        whole.new_subpixbuf (r.x, r.y, r.width, r.height).savev (target, "png", null, null);
+                        new Gdk.Pixbuf.subpixbuf ((Gdk.Pixbuf) whole, r.x, r.y, r.width, r.height).savev (target, "png", null, null);
                     } catch (Error e) { error = "Couldn't cut out the area: " + e.message; }
                 }
             }
