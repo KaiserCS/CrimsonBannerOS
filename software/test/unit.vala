@@ -368,7 +368,7 @@ Licenses        : BSD-3-Clause  GPL-2.0-only
         eq (items[0].version, "3.0.4-1", "version");
         eq (items[0].license, "GPL-3.0-or-later AND LGPL-3.0-or-later", "licences, two spaces apart");
         eq (items[0].homepage, "https://www.gimp.org/", "website");
-        yes (items[0].source == Source.ARCH && items[0].methods[0].kind == Method.ARCH && items[0].methods[0].package == "gimp", "pacman");
+        yes (items[0].source == Software.Source.ARCH && items[0].methods[0].kind == Method.ARCH && items[0].methods[0].package == "gimp", "pacman");
         yes (items[0].licence == Verdict.FREE && items[1].licence == Verdict.NOT_FREE && items[2].licence == Verdict.FREE, "judged");
         eq (items[2].homepage, null, "no website");
         var q = parse_pacman_q ("gimp 3.0.4-1\nzstd 1.5.7-2\n");

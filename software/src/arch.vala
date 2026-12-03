@@ -223,7 +223,7 @@ public string[] srcinfo_needs (string srcinfo, string arch = "x86_64") {
 /// first (the AUR's popularity).
 public void rank_aur (GenericArray<Item> items, string words) {
     var q = words.down ();
-    items.sort ((a, b) => {
+    items.sort_with_data ((a, b) => {
         int ra = a.name.down () == q ? 0 : a.name.down ().has_prefix (q) ? 1 : 2;
         int rb = b.name.down () == q ? 0 : b.name.down ().has_prefix (q) ? 1 : 2;
         if (ra != rb) return ra - rb;
