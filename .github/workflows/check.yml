@@ -272,7 +272,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 json-glib libsoup3 libxml2 libarchive \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 json-glib libsoup3 libxml2 libarchive gnupg \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim
 
@@ -300,6 +300,10 @@ jobs:
               echo "---- screen.png (Utility-$f) ----"; base64 -w 0 util-$f.png; echo; echo "---- end screen.png ----"
             done
           done
+
+      - name: Software's rules (software/, Vala)
+        run: |
+          (cd software && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
       - name: Council's rules, votes, decisions and minutes (apps/council)
         run: |

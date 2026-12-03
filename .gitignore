@@ -40,3 +40,7 @@ apps/council/build/
 apps/council/build-model/
 apps/planner/build/
 apps/planner/build-model/
+
+# Software (software/: tools/../build.sh, and the model-only build check.sh and CI make)
+software/build/
+software/build-model/

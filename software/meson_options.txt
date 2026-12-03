@@ -1,0 +1,1 @@
+option('app', type: 'boolean', value: true, description: 'Build the program (GTK 4, libsoup); false: only the model and its tests')
