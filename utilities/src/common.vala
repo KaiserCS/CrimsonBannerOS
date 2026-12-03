@@ -131,9 +131,17 @@ private void add_css () {
         .rec-dot { color: #E81123; }
         .thumb { padding: 0; border-radius: 8px; }
         .danger-text { color: @danger; }
-        calendar { border: none; background-color: transparent; }
+        calendar { border: none; background-color: transparent; padding: 0; }
+        calendar > header { border-bottom: 1px solid @rule; padding-bottom: 4px; margin-bottom: 4px; }
+        calendar > header > button { background-color: transparent; border-color: transparent; min-height: 26px; min-width: 26px; padding: 2px; }
+        calendar > header > button:hover { background-color: @hover; }
+        calendar > header > label { font-weight: 600; }
         calendar > grid > label.day-number { border-radius: 999px; min-width: 30px; min-height: 30px; }
+        calendar > grid > label.day-number:checked { background-color: @accent_soft; color: @accent_text; font-weight: 600; }
         calendar > grid > label.day-number:selected { background-color: @accent; color: #FFFFFF; }
+        list.navigation-sidebar { background-color: transparent; }
+        .viewer-tools menubutton > button { background-color: transparent; border-color: transparent; padding: 5px 9px; }
+        .viewer-tools menubutton > button:hover { background-color: @hover; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 }

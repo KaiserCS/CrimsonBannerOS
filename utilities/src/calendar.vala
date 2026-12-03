@@ -22,7 +22,7 @@ class CalendarWindow : Gtk.ApplicationWindow {
 
     public CalendarWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Calendar");
-        set_default_size (700, 480);
+        set_default_size (860, 500);
         if (sample) {
             string dir = Environment.get_tmp_dir ();
             try { dir = DirUtils.make_tmp ("calendar-sample-XXXXXX"); } catch (Error e) { }
