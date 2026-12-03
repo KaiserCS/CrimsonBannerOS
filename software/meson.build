@@ -15,3 +15,25 @@ model = files('src/item.vala', 'src/licences.vala', 'src/catalog.vala', 'src/fla
 unit = executable('software-unit', model, 'test/unit.vala', dependencies: base)
 test('licences, our catalogue and its signature, Flathub, AppImageHub, releases, records and updates', unit,
      timeout: 120, env: {'SOFTWARE_SOURCE': meson.current_source_dir()})
+
+if get_option('app')
+  gtk = dependency('gtk4', version: '>= 4.12')
+  gnome = import('gnome')
+  tree = meson.current_source_dir() / '..'
+  # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside
+  # the project's folder)
+  theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
+    source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
+  pictures = gnome.compile_resources('software-resources', 'data/software.gresource.xml',
+    source_dir: tree / 'RedStarOS/Assets/apps', c_name: 'software')
+  data_dir = get_option('prefix') / get_option('datadir') / 'crimson-banner' / 'software'
+  config = configure_file(input: 'src/config.vala.in', output: 'config.vala', configuration: {
+    'VERSION': meson.project_version(), 'DATA': data_dir, 'SOURCE': meson.current_source_dir() })
+  executable('crimson-software', model, config, theme, theme_resources, pictures, 'src/online.vala', 'src/window.vala',
+    'src/main.vala', dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('pangocairo')], install: true)
+  install_data('catalog.json', install_dir: data_dir)
+  if import('fs').exists('crimson-banner.gpg')
+    install_data('crimson-banner.gpg', install_dir: data_dir)
+  endif
+endif

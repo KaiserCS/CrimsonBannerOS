@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Software's picture (the shell's own, RedStarOS/Assets/apps) -->
+<gresources>
+  <gresource prefix="/org/redstaros/software">
+    <file alias="software.png">software.png</file>
+  </gresource>
+</gresources>

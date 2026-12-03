@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Filled in by meson: the version, and where the catalogue and key Software ships with are.
+namespace Config {
+    public const string VERSION = "@VERSION@";
+    public const string DATA = "@DATA@";            // installed: /usr/share/crimson-banner/software
+    public const string SOURCE = "@SOURCE@";        // a build tree: software/ itself
+}
