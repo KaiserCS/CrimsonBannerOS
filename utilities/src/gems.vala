@@ -179,7 +179,7 @@ class GemsWindow : Gtk.ApplicationWindow {
     }
 
     private void pressed (double x, double y) {
-        int cx, cy;
+        int cx = 0, cy = 0;
         if (busy || !cell_at (x, y, out cx, out cy)) return;
         press_x = cx; press_y = cy;
         if (sel_x >= 0 && (sel_x != cx || sel_y != cy)) { attempt (sel_x, sel_y, cx, cy); press_x = -1; return; }
@@ -188,7 +188,7 @@ class GemsWindow : Gtk.ApplicationWindow {
     }
 
     private void moved (double x, double y) {
-        int cx, cy;
+        int cx = 0, cy = 0;
         if (busy || press_x < 0 || !cell_at (x, y, out cx, out cy) || (cx == press_x && cy == press_y)) return;
         if (Gems.adjacent (press_x, press_y, cx, cy)) { int px = press_x, py = press_y; press_x = -1; attempt (px, py, cx, cy); }
     }
