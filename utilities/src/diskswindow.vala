@@ -181,12 +181,7 @@ class DisksWindow : Gtk.ApplicationWindow {
             var pi = Crimson.muted ("%s · %s · %s".printf (sel.device, sel.fs_type.length > 0 ? sel.fs_type : "no filesystem", drive_size (sel.size)) + where);
             pi.add_css_class ("caption");
             detail.append (pi);
-            var row = new Gtk.FlowBox ();
-            row.selection_mode = Gtk.SelectionMode.NONE;
-            row.column_spacing = 8;
-            row.row_spacing = 8;
-            row.max_children_per_line = 6;
-            row.homogeneous = false;
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
             if (sel.has_filesystem && sel.mount_point == null)
                 row.append (act ("Open", true, () => open_part.begin (sel)));
             if (sel.mount_point != null) {
