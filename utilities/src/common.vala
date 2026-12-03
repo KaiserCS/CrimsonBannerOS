@@ -114,6 +114,7 @@ private void add_css () {
         .notes-editor { border-radius: 10px; padding: 14px; }
         .undo-bar { padding: 6px 12px; border-radius: 10px; background-color: @card; }
         .viewer-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
+        .game-bar { padding: 10px 14px; border-bottom: 1px solid @rule; }
         .viewer-tools button { padding: 5px 9px; min-height: 0; }
         .viewer-tools .zoom { min-width: 52px; }
         .viewer-stage { background-color: #1A1A1A; }

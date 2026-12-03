@@ -38,9 +38,12 @@ public void over_board (Gtk.Widget w, Cairo.Context cr, string text, double x, d
     layout.get_pixel_size (out tw, out th);
     double px = x + (width - tw) / 2, py = y + (height - th) / 2;
     if (plate) {
-        cr.set_source_rgba (20 / 255.0, 20 / 255.0, 24 / 255.0, 0.75);
+        cr.set_source_rgba (30 / 255.0, 30 / 255.0, 36 / 255.0, 0.92);
         rounded (cr, px - 24, py - 16, tw + 48, th + 32, 14);
-        cr.fill ();
+        cr.fill_preserve ();
+        cr.set_source_rgba (1, 1, 1, 0.12);
+        cr.set_line_width (1);
+        cr.stroke ();
     }
     cr.set_source_rgb (1, 1, 1);
     cr.move_to (px, py);
