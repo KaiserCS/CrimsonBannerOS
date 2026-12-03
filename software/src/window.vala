@@ -4,7 +4,7 @@
 // what's installed, a search across all three, or one program's own page.
 namespace Software {
 
-public enum Place { EXPLORE, CRIMSON, FLATPAK, APPIMAGE, INSTALLED, SEARCH }
+public enum Place { EXPLORE, CRIMSON, FLATPAK, APPIMAGE, INSTALLED, UPDATES, SEARCH }
 
 /// Well-known free programs shown on Explore when Flathub has them.
 private const string[] PICKS = {
@@ -85,15 +85,31 @@ public class Window : Gtk.ApplicationWindow {
     private Gtk.Label status_dot = new Gtk.Label ("●");
     private Gtk.Label status_text = new Gtk.Label ("");
     private Gtk.ScrolledWindow page = new Gtk.ScrolledWindow ();
-    private Gtk.Button[] nav = new Gtk.Button[5];
+    private Gtk.Button[] nav = new Gtk.Button[6];
     private Gtk.Label updates_badge;
 
-    /// Install, update, open or remove: what the window was asked to do (stage 3 does it; ROADMAP, 5).
+    // what's on this computer
+    private GenericArray<FlatpakInstalled> flatpak_rows = new GenericArray<FlatpakInstalled> ();
+    private GenericSet<string> flatpak_update_ids = new GenericSet<string> (str_hash, str_equal);
+    private HashTable<string, Asset> appimage_update_assets = new HashTable<string, Asset> (str_hash, str_equal);
+    private GenericSet<string> pacman_here_set = new GenericSet<string> (str_hash, str_equal);
+    private GenericArray<PackageUpdate> system = new GenericArray<PackageUpdate> ();
+    private string? system_error;
+    private bool checking;
+    private int64 checked_at;
+    // what's being done: progress (-1 while it can't say) and a way to stop it, by source:id
+    private HashTable<string, Busy> busy = new HashTable<string, Busy> (str_hash, str_equal);
+
+    private class Busy { public int pct = -1; public Cancellable cancel = new Cancellable (); public string verb = ""; }
+
+    /// Install, update, open or remove: what the window was asked to do.
     public signal void asked (Item item, string verb);
 
     public Window (Gtk.Application app, string? sample_page) {
         Object (application: app, title: "Software");
         set_default_size (1120, 740);
+        system_item.id = "system";
+        system_item.name = "The system";
         data_dir = FileUtils.test (Path.build_filename (Config.DATA, "catalog.json"), FileTest.EXISTS) ? Config.DATA : Config.SOURCE;
 
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
@@ -114,9 +130,7 @@ public class Window : Gtk.ApplicationWindow {
             return false;
         });
         ((Gtk.Widget) this).add_controller (keys);
-        asked.connect ((item, verb) => {
-            status_text.label = "%s %s: coming in the next stage".printf (verb, item.name).up ();
-        });
+        asked.connect ((item, verb) => act.begin (item, verb));
 
         if (sample_page != null) { show_sample (sample_page); return; }
         render ();
@@ -141,9 +155,10 @@ public class Window : Gtk.ApplicationWindow {
         name.xalign = 0;
         brand.append (name);
         side.append (brand);
-        string[] labels = { "Explore", "Crimson Banner", "Flatpak", "AppImage", "Installed" };
-        string[] icons = { "view-grid-symbolic", "security-high-symbolic", "folder-download-symbolic", "application-x-executable-symbolic", "view-list-symbolic" };
-        for (int i = 0; i < 5; i++) {
+        string[] labels = { "Explore", "Crimson Banner", "Flatpak", "AppImage", "Installed", "Updates" };
+        string[] icons = { "view-grid-symbolic", "security-high-symbolic", "folder-download-symbolic", "application-x-executable-symbolic",
+                           "view-list-symbolic", "software-update-available-symbolic" };
+        for (int i = 0; i < 6; i++) {
             var b = new Gtk.Button ();
             b.add_css_class ("nav");
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
@@ -152,7 +167,7 @@ public class Window : Gtk.ApplicationWindow {
             t.xalign = 0;
             t.hexpand = true;
             row.append (t);
-            if (i == 4) {
+            if (i == 5) {
                 updates_badge = Crimson.badge ("0", true);
                 updates_badge.visible = false;
                 row.append (updates_badge);
@@ -202,6 +217,8 @@ public class Window : Gtk.ApplicationWindow {
         render ();
         yield load_flatpak ();
         yield load_appimages (false);
+        yield refresh_installed (true);
+        render ();
     }
 
     private async void load_flatpak () {
@@ -219,6 +236,7 @@ public class Window : Gtk.ApplicationWindow {
         flatpaks = found ?? new GenericArray<Item> ();
         loading_flatpak = false;
         loaded_flatpak = true;
+        foreach (var i in flatpaks) mark (i);
         render ();
     }
 
@@ -231,6 +249,7 @@ public class Window : Gtk.ApplicationWindow {
         appimage_note = note;
         loading_appimage = false;
         loaded_appimage = true;
+        foreach (var i in appimages) mark (i);
         render ();
     }
 
@@ -258,32 +277,46 @@ public class Window : Gtk.ApplicationWindow {
 
     private int update_count () { int n = 0; foreach (var i in installed) if (i.update_available) n++; return n; }
 
-    private void render () {
+    /// Programs and the system's packages waiting.
+    private int all_updates () { return update_count () + (system.length > 0 ? 1 : 0); }
+
+    private void render (bool keep_scroll = false) {
+        double at = page.vadjustment.value;
         int updates = update_count ();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             bool on = (Place) i == place || (place == Place.SEARCH && (Place) i == before_search);
             if (on) nav[i].add_css_class ("on"); else nav[i].remove_css_class ("on");
         }
-        updates_badge.label = updates.to_string ();
-        updates_badge.visible = updates > 0;
+        int waiting = updates + system.length;
+        updates_badge.label = waiting.to_string ();
+        updates_badge.visible = waiting > 0;
         set_status (updates);
         Gtk.Widget content;
         if (detail != null) content = detail_page (detail);
         else switch (place) {
             case Place.EXPLORE: content = explore_page (); break;
             case Place.INSTALLED: content = installed_page (); break;
+            case Place.UPDATES: content = updates_page (); break;
             case Place.SEARCH: content = search_page (); break;
             default: content = source_page (place); break;
         }
         page.child = content;
-        page.vadjustment.value = 0;
+        if (keep_scroll) Idle.add (() => { page.vadjustment.value = at; return GLib.Source.REMOVE; });
+        else page.vadjustment.value = 0;
     }
 
     private void set_status (int updates) {
         string text, kind;
-        if (loading_flatpak) { text = "Reading Flathub…"; kind = "busy"; }
+        if (busy.size () > 0) {
+            Busy? first = null;
+            busy.foreach ((k, b) => { if (first == null) first = b; });
+            text = busy.size () == 1 ? first.verb + (first.pct >= 0 ? " · %d%%".printf (first.pct) : "…") : "%u things in hand…".printf (busy.size ());
+            kind = "busy";
+        }
+        else if (checking) { text = "Looking for updates…"; kind = "busy"; }
+        else if (loading_flatpak) { text = "Reading Flathub…"; kind = "busy"; }
         else if (loading_appimage) { text = "Reading AppImageHub…"; kind = "busy"; }
-        else if (updates > 0) { text = "%d update%s waiting".printf (updates, updates == 1 ? "" : "s"); kind = "updates"; }
+        else if (updates + system.length > 0) { int u = updates + system.length; text = "%d update%s waiting".printf (u, u == 1 ? "" : "s"); kind = "updates"; }
         else { text = "Ready"; kind = "ready"; }
         status_text.label = text.up ();
         foreach (var k in new string[] { "busy", "updates", "ready" }) status_dot.remove_css_class (k);
@@ -528,7 +561,7 @@ public class Window : Gtk.ApplicationWindow {
         var updates = new GenericArray<Item> ();
         foreach (var i in installed) if (i.update_available) updates.add (i);
         if (updates.length > 0) {
-            col.append (section_head ("Updates", updates.length, "Update all", () => { foreach (var u in updates) asked (u, "Updating"); }));
+            col.append (section_head ("Updates", updates.length, "Update all", () => update_all.begin ()));
             col.append (card_grid (updates, true, 6));
         }
 
@@ -584,15 +617,15 @@ public class Window : Gtk.ApplicationWindow {
             kicker = "Flathub"; title = "Flatpak";
             about = "Free programs from Flathub (run by the GNOME Foundation with KDE). New ones go into your own account: no password needed.";
             items = flatpaks; busy = loading_flatpak;
-            if (flatpak_here ()) actions.append (pill (flatpaks.length == 0 ? "Set up Flathub" : "Refresh", flatpaks.length == 0, () => { load_flatpak.begin (); }));
-            else actions.append (pill ("Install Flatpak", true, () => asked (new Item (), "Installing Flatpak")));
+            if (flatpak_here ()) actions.append (pill (flatpaks.length == 0 ? "Set up Flathub" : "Refresh", flatpaks.length == 0, () => prepare_flathub.begin ()));
+            else actions.append (pill ("Install Flatpak", true, () => install_flatpak_itself.begin ()));
         } else {
             kicker = "AppImageHub"; title = "AppImage";
             about = "Free programs from AppImageHub, downloaded from each project's own release into your Applications folder, checked and added to the Start menu.";
             items = new GenericArray<Item> ();
             foreach (var i in appimages) if (show_unstated || i.licence == Verdict.FREE) items.add (i);
             note = appimage_note; busy = loading_appimage;
-            actions.append (pill ("Add an AppImage file…", false, () => asked (new Item (), "Adding a file")));
+            actions.append (pill ("Add an AppImage file…", false, add_appimage_file));
             actions.append (pill ("Refresh", false, () => { load_appimages.begin (true); }));
             var unstated = new Gtk.CheckButton.with_label ("Include ones that don't state a licence");
             unstated.active = show_unstated;
@@ -659,8 +692,8 @@ public class Window : Gtk.ApplicationWindow {
             : installed.length > 0 ? "Everything is up to date." : "Programs installed from any of the three sources appear here, with their updates."));
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         actions.margin_top = 10;
-        if (updates > 0) actions.append (pill ("Update all", true, () => { foreach (var i in installed) if (i.update_available) asked (i, "Updating"); }));
-        actions.append (pill ("Check for updates", false, () => asked (new Item (), "Checking")));
+        if (updates > 0) actions.append (pill ("Update all", true, () => update_all.begin ()));
+        actions.append (pill (checking ? "Checking…" : "Check for updates", false, () => check.begin ()));
         words.append (actions);
         row.append (words);
         row.append (lcd ({ "Installed", "Updates" }, { installed.length, updates }, { 2, 2 }));
@@ -762,6 +795,26 @@ public class Window : Gtk.ApplicationWindow {
         var panel = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         panel.valign = Gtk.Align.CENTER;
         panel.width_request = 190;
+        var b_now = busy.lookup (key_of (item));
+        if (b_now != null) {
+            var what = new Gtk.Label (b_now.verb + "…");
+            what.add_css_class ("heading");
+            what.xalign = 0;
+            panel.append (what);
+            var bar = new Gtk.ProgressBar ();
+            if (b_now.pct >= 0) bar.fraction = b_now.pct / 100.0; else bar.pulse ();
+            bar.name = "busy-bar";
+            panel.append (bar);
+            var stop = pill ("Cancel", false, () => b_now.cancel.cancel ());
+            stop.halign = Gtk.Align.FILL;
+            panel.append (stop);
+            Timeout.add (150, () => {
+                if (bar.get_root () == null) return GLib.Source.REMOVE;
+                if (b_now.pct >= 0) bar.fraction = b_now.pct / 100.0; else bar.pulse ();
+                return GLib.Source.CONTINUE;
+            });
+            return panel;
+        }
         if (!item.installed) {
             var m = sample ? (item.methods.length > 0 ? item.methods[0] : null) : usable (item, (p) => Environment.find_program_in_path (p));
             if (m != null) {
@@ -782,8 +835,10 @@ public class Window : Gtk.ApplicationWindow {
             }
         } else {
             if (item.update_available) { var u = pill ("Update", true, () => asked (item, "Updating")); u.add_css_class ("large"); u.halign = Gtk.Align.FILL; panel.append (u); }
-            var o = pill ("Open", !item.update_available, () => asked (item, "Opening"));
-            o.add_css_class ("large"); o.halign = Gtk.Align.FILL; panel.append (o);
+            if (can_open (item)) {
+                var o = pill ("Open", !item.update_available, () => asked (item, "Opening"));
+                o.add_css_class ("large"); o.halign = Gtk.Align.FILL; panel.append (o);
+            }
             var r = pill ("Remove", false, () => asked (item, "Removing"));
             r.add_css_class ("large"); r.halign = Gtk.Align.FILL; panel.append (r);
         }
@@ -849,6 +904,362 @@ public class Window : Gtk.ApplicationWindow {
         return frame;
     }
 
+
+    // ── what's installed ──
+
+    private GenericArray<Record> records = new GenericArray<Record> ();
+    private Item system_item = new Item ();
+
+    private static string key_of (Item i) { return "%d:%s".printf ((int) i.source, i.id); }
+
+    private FlatpakInstalled? flatpak_row (Item item) {
+        string? id = null;
+        if (item.source == Source.FLATPAK) id = item.id;
+        else foreach (var m in item.methods) if (m.kind == Method.FLATPAK && m.ref_name != null) {
+            var parts = m.ref_name.split ("/");
+            id = parts.length >= 2 ? parts[1] : m.ref_name;
+            break;
+        }
+        if (id == null) return null;
+        foreach (var f in flatpak_rows) if (f.id == id) return f;
+        return null;
+    }
+
+    private Record? appimage_record (Item item) {
+        foreach (var r in records) if (r.id == item.id) return r;
+        return null;
+    }
+
+    private static string? pacman_package (Item item) {
+        foreach (var m in item.methods) if (m.kind == Method.PACMAN) return m.package;
+        return null;
+    }
+
+    private bool can_open (Item item) { return sample || flatpak_row (item) != null || appimage_record (item) != null; }
+
+    private void mark (Item i) {
+        if (sample) return;
+        var fp = flatpak_row (i);
+        var rec = fp == null ? appimage_record (i) : null;
+        var pkg = pacman_package (i);
+        bool pac = pkg != null && pacman_here_set.contains (pkg);
+        i.installed = fp != null || rec != null || pac;
+        i.installed_version = null;
+        i.installed_where = null;
+        if (fp != null) { i.installed_version = fp.version; i.installed_where = fp.installation == "system" ? "the system (all users)" : "your account"; }
+        else if (rec != null) { i.installed_version = rec.version; i.installed_where = rec.file; }
+        else if (pac) i.installed_where = "the system (pacman)";
+        i.update_available = (fp != null && flatpak_update_ids.contains (fp.id)) || (rec != null && appimage_update_assets.contains (rec.id))
+            || (i.source == Source.CRIMSON_BANNER && rec != null && i.version != null && rec.version != i.version);
+    }
+
+    /// What's installed from each source, and (when asked) which have updates, the system's included.
+    private async void refresh_installed (bool check_updates) {
+        if (sample) return;
+        flatpak_rows = yield flatpak_installed ();
+        records = installed_records ();
+        if (check_updates) {
+            checking = true;
+            set_status (update_count ());
+            flatpak_update_ids = yield flatpak_updates ();
+            appimage_update_assets = yield appimage_updates (null);
+            string? err;
+            system = yield system_updates (out err);
+            system_error = err;
+            checking = false;
+            checked_at = get_real_time ();
+        }
+        string[] names = {};
+        foreach (var i in ours) { var p = pacman_package (i); if (p != null) names += p; }
+        pacman_here_set = yield pacman_installed (names);
+
+        var list = new GenericArray<Item> ();
+        foreach (var i in ours) { mark (i); if (i.installed) list.add (i); }
+        foreach (var f in flatpak_rows) {
+            bool have = false;
+            foreach (var i in list) { var r = flatpak_row (i); if (r != null && r.id == f.id) have = true; }
+            if (have) continue;
+            Item? known = null;
+            foreach (var c in flatpaks) if (c.id == f.id) { known = c; break; }
+            if (known == null) {
+                known = new Item ();
+                known.source = Source.FLATPAK; known.id = f.id; known.name = f.name;
+                var m = new Method (Method.FLATPAK);
+                m.remote = f.origin; m.ref_name = f.id;
+                known.methods.add (m);
+            }
+            mark (known);
+            list.add (known);
+        }
+        foreach (var r in records) {
+            bool have = false;
+            foreach (var i in list) if (i.id == r.id) have = true;
+            if (have) continue;
+            Item? known = null;
+            foreach (var c in appimages) if (c.id == r.id) { known = c; break; }
+            if (known == null) {
+                known = new Item ();
+                known.source = Source.APPIMAGE; known.id = r.id; known.name = r.name; known.summary = Path.get_basename (r.file);
+                known.icon_path = r.icon;
+                var m = new Method (Method.APPIMAGE);
+                m.github = r.github;
+                known.methods.add (m);
+            }
+            var up = appimage_update_assets.lookup (r.id);
+            if (up != null) known.version = up.tag; else if (known.version == null) known.version = r.version;
+            mark (known);
+            list.add (known);
+        }
+        list.sort ((a, b) => a.update_available != b.update_available ? (a.update_available ? -1 : 1) : a.name.casefold ().collate (b.name.casefold ()));
+        installed = list;
+        foreach (var i in flatpaks) mark (i);
+        foreach (var i in appimages) mark (i);
+    }
+
+    // ── doing things ──
+
+    private void tell (string text) {
+        var n = new Notification ("Software");
+        n.set_body (text);
+        application.send_notification (null, n);
+    }
+
+    /// The shell's Start menu looks again (a program installed or removed); nothing when the shell isn't there.
+    private static void apps_changed () {
+        try {
+            Bus.get_sync (BusType.SESSION).call_sync ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell", "ReloadApps",
+                null, null, DBusCallFlags.NO_AUTO_START, 2000);
+        } catch (Error e) { }
+    }
+
+    private async void act (Item item, string verb) {
+        if (verb == "Opening") { open_item (item); return; }
+        if (sample) return;
+        var key = key_of (item);
+        if (busy.contains (key)) return;
+        var b = new Busy ();
+        b.verb = verb;
+        busy.insert (key, b);
+        render (true);
+        string? err;
+        if (verb == "Installing") err = yield install (item, b);
+        else if (verb == "Updating") err = yield update (item, b);
+        else err = yield remove (item, b);
+        busy.remove (key);
+        if (err == null) apps_changed ();
+        var name = item == system_item ? "the system" : item.name;
+        if (err == null) tell ("%s %s: done.".printf (verb, name));
+        else if (err != "cancelled") tell ("%s %s didn't work: %s".printf (verb, name, err));
+        yield refresh_installed (item == system_item);
+        render (true);
+    }
+
+    private void progress_to (Busy b, int pct) {
+        b.pct = pct;
+        set_status (update_count ());
+    }
+
+    private async string? install (Item item, Busy b) {
+        Method? m = null;
+        if (item.source == Source.CRIMSON_BANNER) m = usable (item, (p) => Environment.find_program_in_path (p));
+        else if (item.methods.length > 0) m = item.methods[0];
+        if (m == null) return "This computer can't install it.";
+        if (m.kind == Method.FLATPAK) return yield flatpak_install (m, (p) => progress_to (b, p), b.cancel);
+        if (m.kind == Method.APPIMAGE) return yield appimage_install (item, m, (p) => progress_to (b, p), b.cancel);
+        if (m.kind == Method.PACMAN) {
+            // the first of our programs: [crimson-banner-apps] is added (the password is asked for)
+            var e = yield enable_apps_repo ();
+            if (e != null) return "the apps repository couldn't be added: " + e;
+            return yield pacman_install ({ m.package }, (p) => progress_to (b, p), b.cancel);
+        }
+        return "it can't be installed that way";
+    }
+
+    private async string? update (Item item, Busy b) {
+        if (item == system_item) return yield system_upgrade ((p) => progress_to (b, p), b.cancel);
+        var fp = flatpak_row (item);
+        if (fp != null) return yield flatpak_update (fp.id, fp.installation, (p) => progress_to (b, p), b.cancel);
+        var rec = appimage_record (item);
+        if (rec != null) {
+            Method? m = null;
+            foreach (var x in item.methods) if (x.kind == Method.APPIMAGE) m = x;
+            if (m == null) { m = new Method (Method.APPIMAGE); m.github = rec.github; }
+            var it = new Item ();
+            it.source = item.source; it.id = rec.id; it.name = rec.name; it.version = item.version;
+            return yield appimage_install (it, m, (p) => progress_to (b, p), b.cancel);
+        }
+        // pacman's packages update with the system (Arch has no partial upgrades)
+        if (pacman_package (item) != null) return yield system_upgrade ((p) => progress_to (b, p), b.cancel);
+        return "There's no update for it here.";
+    }
+
+    private async string? remove (Item item, Busy b) {
+        var fp = flatpak_row (item);
+        if (fp != null) return yield flatpak_remove (fp.id, fp.installation, b.cancel);
+        var rec = appimage_record (item);
+        if (rec != null) return appimage_remove (rec);
+        var pkg = pacman_package (item);
+        if (pkg != null && pacman_here_set.contains (pkg)) return yield pacman_remove ({ pkg }, (p) => progress_to (b, p), b.cancel);
+        return "It isn't installed in a way Software can remove.";
+    }
+
+    private void open_item (Item item) {
+        var fp = flatpak_row (item);
+        if (fp != null) { flatpak_run (fp.id); return; }
+        var rec = appimage_record (item);
+        if (rec != null) appimage_run (rec);
+    }
+
+    private async void update_all () {
+        var waiting = new GenericArray<Item> ();
+        foreach (var i in installed) if (i.update_available) waiting.add (i);
+        foreach (var i in waiting) yield act (i, "Updating");
+    }
+
+    /// Everything: the system first (Arch's way), then the programs.
+    private async void update_everything () {
+        if (system.length > 0) yield act (system_item, "Updating");
+        yield update_all ();
+    }
+
+    private async void check () {
+        if (checking || sample) return;
+        render (true);
+        yield refresh_installed (true);
+        render (true);
+    }
+
+    private async void install_flatpak_itself () {
+        var b = new Busy ();
+        b.verb = "Installing Flatpak";
+        busy.insert ("flatpak-itself", b);
+        render (true);
+        var err = yield pacman_install ({ "flatpak" }, (p) => progress_to (b, p), b.cancel);
+        busy.remove ("flatpak-itself");
+        if (err != null) { if (err != "cancelled") tell ("Couldn't install Flatpak: " + err); render (true); return; }
+        yield prepare_flathub ();
+    }
+
+    /// Flathub added for you and its catalogue fetched, then read.
+    private async void prepare_flathub () {
+        if (sample || loading_flatpak) return;
+        loading_flatpak = true;
+        render (true);
+        var err = yield flatpak_prepare (null);
+        loading_flatpak = false;
+        if (err != null) tell (err);
+        yield load_flatpak ();
+        yield refresh_installed (false);
+        render (true);
+    }
+
+    private void add_appimage_file () {
+        var d = new Gtk.FileDialog ();
+        d.title = "Add an AppImage";
+        var f = new Gtk.FileFilter ();
+        f.name = "AppImages";
+        f.add_pattern ("*.AppImage");
+        f.add_pattern ("*.appimage");
+        var filters = new ListStore (typeof (Gtk.FileFilter));
+        filters.append (f);
+        d.filters = filters;
+        d.open.begin (this, null, (o, r) => {
+            try {
+                var file = d.open.end (r);
+                if (file == null || file.get_path () == null) return;
+                var path = file.get_path ();
+                appimage_add_file.begin (path, (o2, r2) => {
+                    var err = appimage_add_file.end (r2);
+                    tell (err == null ? "%s is in your Applications folder and the Start menu.".printf (Path.get_basename (path)) : "Couldn't add it: " + err);
+                    if (err == null) apps_changed ();
+                    refresh_installed.begin (false, (o3, r3) => { refresh_installed.end (r3); render (true); });
+                });
+            } catch (Error e) { }
+        });
+    }
+
+    // ── the updates page ──
+
+    private Gtk.Widget updates_page () {
+        var col = column ();
+        int programs = update_count ();
+        var h = hero ();
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 24);
+        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        words.hexpand = true;
+        words.append (Crimson.kicker ("This computer", true));
+        words.append (display ("Updates"));
+        string when = checked_at > 0 ? " Last looked at %s.".printf (new DateTime.from_unix_local (checked_at / 1000000).format ("%H:%M")) : "";
+        words.append (Crimson.muted ((programs + system.length > 0
+            ? "The system and every program, from all three sources, brought up to date in one place."
+            : "Everything is up to date.") + when));
+        var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        actions.margin_top = 10;
+        if (programs + system.length > 0) actions.append (pill ("Update everything", true, () => update_everything.begin ()));
+        actions.append (pill (checking ? "Looking…" : "Check for updates", false, () => check.begin ()));
+        words.append (actions);
+        row.append (words);
+        row.append (lcd ({ "System", "Programs" }, { system.length, programs }, { 3, 2 }));
+        h.append (row);
+        col.append (h);
+
+        col.append (section_head ("The system", system.length, system.length > 0 && !busy.contains (key_of (system_item)) ? "Update the system" : null,
+                                  () => act.begin (system_item, "Updating")));
+        var sb = busy.lookup (key_of (system_item));
+        if (sb != null) {
+            var c = Crimson.panel (Gtk.Orientation.VERTICAL, 10);
+            c.append (Crimson.kicker ("Updating the system… pacman asks for the administrator password", true));
+            var bar = new Gtk.ProgressBar ();
+            Timeout.add (150, () => {
+                if (bar.get_root () == null) return GLib.Source.REMOVE;
+                if (sb.pct >= 0) bar.fraction = sb.pct / 100.0; else bar.pulse ();
+                return GLib.Source.CONTINUE;
+            });
+            c.append (bar);
+            var stop = pill ("Cancel", false, () => sb.cancel.cancel ());
+            c.append (stop);
+            col.append (c);
+        } else if (!pacman_here () && !sample)
+            col.append (empty_card ("applications-system-symbolic", "The system isn't updated from here",
+                "This system doesn't use pacman: its own update tool keeps it up to date."));
+        else if (system_error != null)
+            col.append (empty_card ("dialog-warning-symbolic", "Couldn't look for system updates", system_error));
+        else if (system.length == 0)
+            col.append (empty_card ("emblem-ok-symbolic", checking ? "Looking for updates…" : "The system is up to date",
+                checked_at > 0 || sample ? "Arch's packages, the kernel and Crimson Banner OS itself." : "Press Check for updates to look."));
+        else {
+            var list = Crimson.panel (Gtk.Orientation.VERTICAL, 0);
+            var head = Crimson.muted ("Arch updates everything together, so these are installed as one (pacman -Syu).");
+            head.add_css_class ("caption");
+            head.margin_bottom = 8;
+            list.append (head);
+            for (int i = 0; i < system.length && i < 200; i++) {
+                var u = system[i];
+                var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+                r.margin_top = 4; r.margin_bottom = 4;
+                var n = new Gtk.Label (u.name);
+                n.xalign = 0;
+                n.hexpand = true;
+                n.ellipsize = Pango.EllipsizeMode.END;
+                r.append (n);
+                var v = new Gtk.Label ("%s  →  %s".printf (u.from, u.to));
+                v.add_css_class ("caption");
+                v.add_css_class ("numeric");
+                r.append (v);
+                list.append (r);
+            }
+            if (system.length > 200) list.append (Crimson.muted ("and %d more".printf (system.length - 200)));
+            col.append (list);
+        }
+
+        var waiting = new GenericArray<Item> ();
+        foreach (var i in installed) if (i.update_available) waiting.add (i);
+        col.append (section_head ("Programs", waiting.length, waiting.length > 0 ? "Update all" : null, () => update_all.begin ()));
+        if (waiting.length > 0) col.append (card_grid (waiting, true));
+        else col.append (empty_card ("emblem-ok-symbolic", "Every program is up to date", "Flatpaks, AppImages and Crimson Banner's own programs."));
+        return col;
+    }
+
     // ── the sample: a few programs in each place, as if the catalogues had been read ──
 
     private Item sample_item (Source src, string id, string name, string summary, string cat, bool is_installed = false, bool update = false) {
@@ -881,11 +1292,24 @@ public class Window : Gtk.ApplicationWindow {
         loaded_flatpak = true;
         loaded_appimage = true;
         foreach (var list in new GenericArray<Item>[] { ours, flatpaks }) foreach (var i in list) if (i.installed) installed.add (i);
+        string[] pk = { "linux", "mesa", "firefox", "pipewire", "systemd", "gtk4", "vala" };
+        string[] from = { "6.18.3.arch1-1", "25.3.1-1", "145.0-1", "1.4.9-1", "258.2-1", "1:4.20.2-1", "0.56.18-1" };
+        string[] to = { "6.18.4.arch1-1", "25.3.2-1", "145.0.1-1", "1.4.10-1", "258.3-1", "1:4.20.3-1", "0.56.19-1" };
+        for (int i = 0; i < pk.length; i++) { var u = new PackageUpdate (); u.name = pk[i]; u.from = from[i]; u.to = to[i]; system.add (u); }
+        checked_at = new DateTime.local (2026, 12, 3, 9, 41, 0).to_unix () * 1000000;
+        if (which == "busy") {
+            var b = new Busy ();
+            b.verb = "Installing";
+            b.pct = 42;
+            busy.insert (key_of (flatpaks[1]), b);
+            detail = flatpaks[1];
+        }
         switch (which) {
         case "crimson": place = Place.CRIMSON; break;
         case "flatpak": place = Place.FLATPAK; break;
         case "appimage": place = Place.APPIMAGE; break;
         case "installed": place = Place.INSTALLED; break;
+        case "updates": place = Place.UPDATES; break;
         default: place = Place.EXPLORE; break;
         }
         if (which == "detail") detail = flatpaks[0];

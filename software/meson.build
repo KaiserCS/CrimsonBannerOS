@@ -30,7 +30,7 @@ if get_option('app')
   data_dir = get_option('prefix') / get_option('datadir') / 'crimson-banner' / 'software'
   config = configure_file(input: 'src/config.vala.in', output: 'config.vala', configuration: {
     'VERSION': meson.project_version(), 'DATA': data_dir, 'SOURCE': meson.current_source_dir() })
-  executable('crimson-software', model, config, theme, theme_resources, pictures, 'src/online.vala', 'src/window.vala',
+  executable('crimson-software', model, config, theme, theme_resources, pictures, 'src/online.vala', 'src/actions.vala', 'src/window.vala',
     'src/main.vala', dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('pangocairo')], install: true)
   install_data('catalog.json', install_dir: data_dir)
   if import('fs').exists('crimson-banner.gpg')

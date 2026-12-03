@@ -87,6 +87,7 @@ public class UtilitiesTests
         Assert.NotNull(ShellService.Check("OpenApp", new object[] { "paint", new System.Collections.Generic.List<object> { "relative.png" } }));
         Assert.NotNull(ShellService.Check("SetWallpaper", new object[] { "/no/such/picture.png" }));
         Assert.Null(ShellService.Check("PlaySound", new object[] { "camera" }));
+        Assert.Null(ShellService.Check("ReloadApps", System.Array.Empty<object>()));
         Assert.NotNull(ShellService.Check("Delete", new object[] { "/" }));
     }
 }
