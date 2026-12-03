@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Flatpak, through its own command (flatpak), and what Flathub offers, from the AppStream data flatpak keeps on disk
 // (no web API). New programs go into your own installation (--user), which needs no administrator password;
-// programs already installed system-wide are updated and removed where they are (polkit asks then). Only free
-// software is listed.
+// programs already installed system-wide are updated and removed where they are (polkit asks then). Each
+// program keeps its stated licence: the window lists free software first.
 namespace Software {
 
 public const string FLATHUB = "flathub";
@@ -78,7 +78,7 @@ public void appstream_screenshots (Xml.Node* component, GenericArray<string> int
         }
 }
 
-/// AppStream's components → programs: only applications, only free software. icon_dir: where its cached icons are.
+/// AppStream's components → programs: only applications, each with its licence. icon_dir: where its cached icons are.
 public GenericArray<Item> parse_appstream (string xml, string? icon_dir, string remote) {
     var list = new GenericArray<Item> ();
     Xml.Doc* doc = Xml.Parser.read_memory (xml, xml.length, null, null, (int) (Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING));
@@ -94,8 +94,7 @@ public GenericArray<Item> parse_appstream (string xml, string? icon_dir, string 
         for (Xml.Node* b = c->children; b != null; b = b->next)
             if (b->type == Xml.ElementType.ELEMENT_NODE && b->name == "bundle" && b->get_prop ("type") == "flatpak") { bundle = b->get_content ().strip (); break; }
         if (id == null || id.length == 0 || name == null || name.length == 0 || bundle == null) continue;
-        var licence = child_text (c, "project_license");
-        if (!is_free (licence)) continue;
+        var licence = child_text (c, "project_license");        // judged by the window: free first, the rest marked
         // the app id is the bundle's second part (app/org.example.App/x86_64/stable)
         var parts = bundle.split ("/");
         var app_id = parts.length >= 2 ? parts[1] : id;

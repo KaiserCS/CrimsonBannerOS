@@ -10,7 +10,7 @@ software under the GPL:
 | **redstar-wm** (`wm/`) | The window manager for the X11 session: frames, snapping, virtual desktops. C, Xlib |
 | **Crimson Online** (`browser/`) | The web browser: tabs, a content blocker, reader view, Save as PDF. C, GTK 4, WebKitGTK |
 | **The login screen** | Replaces SDDM, GDM or LightDM. Runs on greetd, inside redstar-comp |
-| **Software** | Installs more programs: our own catalogue, Flatpaks from Flathub, AppImages. Free software only |
+| **Software** | Installs more programs: our own catalogue, Arch's packages, the AUR (through yay), Flatpaks from Flathub, AppImages. Free software first; the rest is marked |
 
 Why it's built this way, and which dependencies it accepts, is set out in [PRINCIPLES.md](PRINCIPLES.md).
 How it looks (colour, type, icons, components, words, accessibility) is set out in [DESIGN.md](DESIGN.md).

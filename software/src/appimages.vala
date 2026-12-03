@@ -2,7 +2,7 @@
 // AppImages: AppImageHub's catalogue (appimage.github.io/feed.json, a community list) for finding them, each
 // program's own latest GitHub release for downloading them, ~/Applications for keeping them, and a Start menu entry
 // with the program's own name and icon. A download is checked against the checksum its release or our catalogue
-// gives, and must really be an AppImage, before it's kept. Only free software is listed. What's installed is
+// gives, and must really be an AppImage, before it's kept. Each keeps its stated licence (free ones come first). What's installed is
 // recorded in ~/.config/redstaros/appimages.json, in the form the shell's Software wrote, so nothing is lost.
 namespace Software {
 
@@ -37,8 +37,8 @@ public string html_text (string html) {
     } catch (RegexError e) { return html; }
 }
 
-/// AppImageHub's feed → the programs that name their GitHub project (where the download comes from), by name. Ones
-/// that aren't free are left out; ones that don't state a licence are kept, marked, for the window to show or not.
+/// AppImageHub's feed → the programs that name their GitHub project (where the download comes from), by name, each
+/// with its licence as the feed states it (the window puts free ones first and marks the rest).
 public GenericArray<Item> parse_appimagehub (string json) throws Error {
     var p = new Json.Parser ();
     p.load_from_data (json);
@@ -64,7 +64,6 @@ public GenericArray<Item> parse_appimagehub (string json) throws Error {
             });
         if (github == null) return;
         var licence = member_text (e, "license");
-        if (judge_licence (licence) == Verdict.NOT_FREE) return;
         var item = new Item ();
         item.source = Source.APPIMAGE;
         item.id = name;

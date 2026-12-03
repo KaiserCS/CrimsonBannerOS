@@ -116,8 +116,9 @@ int main (string[] args) {
         DirUtils.create_with_parents (Path.build_filename (dir, "icons", "128x128"), 0755);
         try { FileUtils.set_contents (Path.build_filename (dir, "icons", "128x128", "org.gnome.Mahjongg.png"), "x"); } catch (Error e) { error (e.message); }
         var items = parse_appstream (APPSTREAM, dir, "flathub");
-        eq ("%s,%s".printf (items[0].id, items[1].id), "org.gnome.Mahjongg,org.example.Old", "the free applications, not the runtime");
-        eq (items.length.to_string (), "2", "two of them");
+        eq ("%s,%s,%s".printf (items[0].id, items[1].id, items[2].id), "org.gnome.Mahjongg,com.example.Closed,org.example.Old", "the applications, not the runtime");
+        eq (items.length.to_string (), "3", "three of them");
+        yes (items[0].licence == Verdict.FREE && items[1].licence == Verdict.NOT_FREE, "each with its licence judged");
         var m = items[0];
         eq (m.name, "Mahjongg", "its own name, not a translation");
         eq (m.summary, "Match tiles and clear the board", "summary");
@@ -222,17 +223,19 @@ int main (string[] args) {
         ] }""";
         try {
             var items = parse_appimagehub (FEED);
-            eq (items.length.to_string (), "2", "projects with a GitHub release and no closed licence, each once");
+            eq (items.length.to_string (), "3", "projects with a GitHub release, each once");
             var k = items[0];
             eq (k.name, "Kdenlive", "Kdenlive");
-            eq (items[1].name, "Unstated", "and the one that doesn't say");
+            eq (items[1].name, "Closed", "the one that isn't free, kept and judged");
+            yes (items[1].licence == Verdict.NOT_FREE, "marked as not free");
+            eq (items[2].name, "Unstated", "and the one that doesn't say");
             eq (k.methods[0].github, "KDE/kdenlive", "its GitHub project");
             eq (k.summary, "Video editor.", "the first sentence");
             eq (k.description, "Video editor. Does lots & more.", "the description, as text");
             eq (k.icon_url, APPIMAGEHUB_BASE + "Kdenlive/icons/128x128/kdenlive.png", "its icon");
             eq (k.homepage, "https://kdenlive.org", "its homepage");
             eq (joined (k.screenshots), APPIMAGEHUB_BASE + "Kdenlive/screenshot.png", "its screenshot");
-            yes (items[1].licence == Verdict.UNSTATED, "marked as not saying");
+            yes (items[2].licence == Verdict.UNSTATED, "marked as not saying");
         } catch (Error e) { error (e.message); }
     });
 

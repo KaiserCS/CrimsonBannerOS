@@ -74,6 +74,25 @@ public string source_name (Source s) {
     }
 }
 
+private string settings_file () { return Path.build_filename (Environment.get_user_config_dir (), "redstaros", "software.ini"); }
+
+/// The sidebar's "Free software only" switch, kept between runs (off unless turned on).
+private bool load_free_only () {
+    var k = new KeyFile ();
+    try { k.load_from_file (settings_file (), KeyFileFlags.NONE); return k.get_boolean ("Software", "FreeSoftwareOnly"); }
+    catch (Error e) { return false; }
+}
+
+private void save_free_only (bool on) {
+    var k = new KeyFile ();
+    try { k.load_from_file (settings_file (), KeyFileFlags.KEEP_COMMENTS); } catch (Error e) { }
+    k.set_boolean ("Software", "FreeSoftwareOnly", on);
+    try {
+        DirUtils.create_with_parents (Path.get_dirname (settings_file ()), 0700);
+        k.save_to_file (settings_file ());
+    } catch (Error e) { }
+}
+
 public class Window : Gtk.ApplicationWindow {
     private Place place = Place.EXPLORE;
     private Place before_search = Place.EXPLORE;
@@ -83,7 +102,7 @@ public class Window : Gtk.ApplicationWindow {
     private GenericArray<Item> installed = new GenericArray<Item> ();
     // Arch's repositories (read once, from this computer's lists) and the AUR (asked as you search)
     private GenericArray<Item> arch = new GenericArray<Item> ();
-    private int arch_hidden;
+    private int arch_not_free;
     private bool loaded_arch;
     private bool loading_arch;
     private GenericArray<Item> aur_found = new GenericArray<Item> ();
@@ -100,7 +119,7 @@ public class Window : Gtk.ApplicationWindow {
     private bool loaded_appimage;
     private bool loading_flatpak;
     private bool loading_appimage;
-    private bool show_unstated;
+    private bool free_only = load_free_only ();   // the sidebar's switch: hide what isn't free
     private Item? detail;
     private string? category;
     private int shown = PAGE;
@@ -235,8 +254,19 @@ public class Window : Gtk.ApplicationWindow {
         var spring = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         spring.vexpand = true;
         side.append (spring);
-        var foot = Crimson.kicker ("Free software only");
+        // free software comes first everywhere; this hides the rest, for those who want only free software
+        var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         foot.margin_start = 10;
+        var label = Crimson.kicker ("Free software only");
+        label.hexpand = true;
+        label.xalign = 0;
+        foot.append (label);
+        var only = new Gtk.Switch ();
+        only.active = free_only;
+        only.valign = Gtk.Align.CENTER;
+        only.tooltip_text = "Hide programs whose licence isn't free, or doesn't say";
+        only.notify["active"].connect (() => { free_only = only.active; save_free_only (free_only); shown = PAGE; render (); });
+        foot.append (only);
         side.append (foot);
         return side;
     }
@@ -308,17 +338,29 @@ public class Window : Gtk.ApplicationWindow {
         });
         yield;
         var kept = new GenericArray<Item> ();
-        int hidden = 0;
+        int not_free = 0;
         foreach (var i in found) {
             if (i.repository != null && i.repository.has_prefix ("crimson-banner")) continue;
-            if (i.licence == Verdict.FREE) kept.add (i); else hidden++;
+            kept.add (i);
+            if (i.licence != Verdict.FREE) not_free++;
         }
         arch = kept;
-        arch_hidden = hidden;
+        arch_not_free = not_free;
         loading_arch = false;
         loaded_arch = true;
         foreach (var i in arch) mark (i);
         render (true);
+    }
+
+    /// Whether a program is shown: everything, free software first, unless the sidebar's switch hides what isn't free.
+    private bool shows (Item i) { return !free_only || i.licence == Verdict.FREE; }
+
+    /// The ones shown, free software first, otherwise in the order they came.
+    private GenericArray<Item> free_first (GenericArray<Item> items) {
+        var out_ = new GenericArray<Item> ();
+        foreach (var i in items) if (i.licence == Verdict.FREE) out_.add (i);
+        if (!free_only) foreach (var i in items) if (i.licence != Verdict.FREE) out_.add (i);
+        return out_;
     }
 
     /// Asks the AUR, once the typing has paused; only the newest question's answer is shown.
@@ -583,6 +625,12 @@ public class Window : Gtk.ApplicationWindow {
         }
         var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         if (show_source) foot.append (Crimson.badge (source_name (item.source)));
+        if (item.licence != Verdict.FREE && !item.update_available && !item.installed) {
+            var nf = new Gtk.Label (item.licence == Verdict.NOT_FREE ? "NOT FREE SOFTWARE" : "LICENCE NOT STATED");
+            nf.add_css_class ("mark");
+            nf.add_css_class ("dim-label");
+            foot.append (nf);
+        }
         if (item.update_available || item.installed) {
             var m = new Gtk.Label (item.update_available ? "● UPDATE AVAILABLE" : "● INSTALLED");
             m.add_css_class ("mark");
@@ -670,9 +718,9 @@ public class Window : Gtk.ApplicationWindow {
         var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         words.hexpand = true;
         words.valign = Gtk.Align.CENTER;
-        words.append (Crimson.kicker ("Software · free programs only", true));
+        words.append (Crimson.kicker ("Software · free software first", true));
         words.append (display ("Everything for Crimson Banner OS"));
-        words.append (Crimson.muted ("Our own catalogue, Arch's packages, the AUR, Flathub and AppImageHub, in one place. Every program here is free software, checked before it's shown."));
+        words.append (Crimson.muted ("Our own catalogue, Arch's packages, the AUR, Flathub and AppImageHub, in one place. Free software comes first; programs that aren't free are marked as such."));
         row.append (words);
         row.append (lcd ({ "Ours", "Flatpak", "AppImage" }, { ours.length, flatpaks.length, appimages.length }, { 2, 3, 3 }));
         h.append (row);
@@ -740,22 +788,17 @@ public class Window : Gtk.ApplicationWindow {
             }));
         } else if (p == Place.FLATPAK) {
             kicker = "Flathub"; title = "Flatpak";
-            about = "Free programs from Flathub (run by the GNOME Foundation with KDE). New ones go into your own account: no password needed.";
-            items = flatpaks; busy = loading_flatpak;
+            about = "Programs from Flathub (run by the GNOME Foundation with KDE), free software first. New ones go into your own account: no password needed.";
+            items = free_first (flatpaks); busy = loading_flatpak;
             if (flatpak_here ()) actions.append (pill (flatpaks.length == 0 ? "Set up Flathub" : "Refresh", flatpaks.length == 0, () => prepare_flathub.begin ()));
             else actions.append (pill ("Install Flatpak", true, () => install_flatpak_itself.begin ()));
         } else {
             kicker = "AppImageHub"; title = "AppImage";
-            about = "Free programs from AppImageHub, downloaded from each project's own release into your Applications folder, checked and added to the Start menu.";
-            items = new GenericArray<Item> ();
-            foreach (var i in appimages) if (show_unstated || i.licence == Verdict.FREE) items.add (i);
+            about = "Programs from AppImageHub, free software first, downloaded from each project's own release into your Applications folder, checked and added to the Start menu.";
+            items = free_first (appimages);
             note = appimage_note; busy = loading_appimage;
             actions.append (pill ("Add an AppImage file…", false, add_appimage_file));
             actions.append (pill ("Refresh", false, () => { load_appimages.begin (true); }));
-            var unstated = new Gtk.CheckButton.with_label ("Include ones that don't state a licence");
-            unstated.active = show_unstated;
-            unstated.toggled.connect (() => { show_unstated = unstated.active; render (); });
-            actions.append (unstated);
         }
         var h = hero ();
         h.append (Crimson.kicker (kicker, true));
@@ -799,7 +842,7 @@ public class Window : Gtk.ApplicationWindow {
             if (p == Place.CRIMSON) col.append (empty_card ("security-high-symbolic", "Nothing published yet", "When the project publishes a program (tools/publish-app.sh), it appears here."));
             else if (p == Place.FLATPAK && !flatpak_here ()) col.append (empty_card ("folder-download-symbolic", "Flatpak isn't installed", "Install it, and Flathub's programs appear here."));
             else if (p == Place.FLATPAK) col.append (empty_card ("folder-download-symbolic", "Flathub isn't set up yet", "Set it up to see its programs."));
-            else col.append (empty_card ("application-x-executable-symbolic", "No programs to show", "Refresh, or tick the box to include ones that don't state a licence."));
+            else col.append (empty_card ("application-x-executable-symbolic", "No programs to show", free_only ? "Refresh, or turn off “Free software only”." : "Refresh to fetch AppImageHub's list."));
         } else grid_with_more (col, filtered, false);
         return col;
     }
@@ -844,23 +887,20 @@ public class Window : Gtk.ApplicationWindow {
         var rank = new HashTable<Item, int?> (direct_hash, direct_equal);
         var aur = aur_words == q ? aur_found : new GenericArray<Item> ();
         GenericArray<Item>[] sources = { ours, flatpaks, appimages, arch, aur };
-        int aur_hidden = 0;
+        int hidden = 0;
         foreach (var list in sources) foreach (var i in list) {
-            if ((i.source == Source.APPIMAGE || i.source == Source.AUR) && !show_unstated && i.licence != Verdict.FREE) {
-                if (i.source == Source.AUR) aur_hidden++;
-                continue;
-            }
+            if (!shows (i)) { hidden++; continue; }
             var n = i.name.casefold ();
             if (!n.contains (qf) && !i.summary.casefold ().contains (qf) && !i.id.down ().contains (q.down ())) continue;
             int r = n == qf ? 0 : n.has_prefix (qf) ? 1 : n.contains (qf) ? 2 : 3;
-            rank.insert (i, r * 10 + (int) i.source);
+            rank.insert (i, (i.licence == Verdict.FREE ? 0 : 100) + r * 10 + (int) i.source);     // free software first
             found.add (i);
         }
         found.sort_with_data ((a, b) => (int) rank.get (a) - (int) rank.get (b));
         string? about_aur = aur_asking ? "Asking the AUR…" : aur_note;
         if (about_aur == null && aur_words == q && aur.length > 0)
-            about_aur = "AUR · community: build scripts shared by Arch's users, which nobody reviews; Software shows each one before it builds anything."
-                        + (aur_hidden > 0 ? " %d more from the AUR aren't shown: their licence isn't free, or isn't stated.".printf (aur_hidden) : "");
+            about_aur = "AUR · community: build scripts shared by Arch's users, which nobody reviews; Software shows each one before it builds anything.";
+        if (hidden > 0) about_aur = (about_aur != null ? about_aur + " " : "") + "%d more aren't shown: their licence isn't free, or doesn't say (“Free software only” is on).".printf (hidden);
         if (about_aur != null) {
             var a = Crimson.muted (about_aur);
             a.add_css_class ("caption");
@@ -896,6 +936,7 @@ public class Window : Gtk.ApplicationWindow {
         badges.margin_top = 4;
         badges.append (Crimson.badge (source_name (item.source)));
         if (item.licence == Verdict.FREE) badges.append (Crimson.badge ("Free software"));
+        else badges.append (Crimson.badge (item.licence == Verdict.NOT_FREE ? "Not free software" : "Licence not stated", true));
         if (item.version != null && item.version.length > 0) badges.append (Crimson.badge ("Version " + item.version));
         if (item.out_of_date > 0) badges.append (Crimson.badge ("Flagged out of date", true));
         if (item.update_available) badges.append (Crimson.badge ("Update available", true));
@@ -906,6 +947,7 @@ public class Window : Gtk.ApplicationWindow {
         h.append (head);
         col.append (h);
         if (item.source == Source.AUR) col.append (aur_warning ());
+        if (item.licence != Verdict.FREE) col.append (licence_note (item));
 
         if (item.screenshots.length > 0) {
             var strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
@@ -1010,7 +1052,7 @@ public class Window : Gtk.ApplicationWindow {
         string?[] values = {
             source_name (item.source) + (item.source == Source.FLATPAK ? " (%s)".printf (item.methods.length > 0 && item.methods[0].remote != null ? item.methods[0].remote : FLATHUB)
                                          : item.source == Source.ARCH && item.repository != null ? " [%s]".printf (item.repository) : ""),
-            item.license != null && item.license.length > 0 ? item.license + (item.licence == Verdict.FREE ? " · free software" : "") : "Not stated: check the project's page before relying on it",
+            item.license != null && item.license.length > 0 ? item.license + (item.licence == Verdict.FREE ? " · free software" : " · not free software") : "Not stated: check the project's page before relying on it",
             version,
             item.installed ? item.installed_where : null,
             item.homepage,
@@ -1078,14 +1120,15 @@ public class Window : Gtk.ApplicationWindow {
         words.append (Crimson.kicker ("Arch Linux · its own repositories", true));
         words.append (display ("Arch packages"));
         words.append (Crimson.muted ("Packages built and signed by Arch Linux's packagers, installed with pacman (the administrator password is asked for) and kept up to date with the system."));
-        if (loaded_arch && arch_hidden > 0)
-            words.append (Crimson.muted ("Only free software is shown: %d packages are left out, because their licence isn't free or isn't one Software knows.".printf (arch_hidden)));
+        if (loaded_arch && arch_not_free > 0)
+            words.append (Crimson.muted ((free_only ? "Only free software is shown: %d packages are left out, because their licence isn't free or isn't one Software knows."
+                                                    : "Free software comes first; %d packages whose licence isn't free, or isn't one Software knows, are marked.").printf (arch_not_free)));
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         actions.margin_top = 10;
         actions.append (pill ("Search Arch's packages", true, () => search.grab_focus ()));
         words.append (actions);
         row.append (words);
-        row.append (lcd ({ "Free packages" }, { arch.length }, { 5 }));
+        row.append (lcd ({ "Packages", "Free" }, { arch.length, arch.length - arch_not_free }, { 5, 5 }));
         h.append (row);
         col.append (h);
         if (!pacman_here () && !sample) {
@@ -1105,6 +1148,24 @@ public class Window : Gtk.ApplicationWindow {
         col.append (empty_card ("system-search-symbolic", "Thousands more",
             "Arch has programs, fonts, libraries and tools. Search for any of them: matches from Arch appear with everything else."));
         return col;
+    }
+
+    /// What it means that a program isn't free software, said once, plainly, on its page: no refusal, no lecture.
+    private Gtk.Widget licence_note (Item item) {
+        var w = Crimson.panel (Gtk.Orientation.HORIZONTAL, 14);
+        var d = disc ("dialog-information-symbolic", 40);
+        d.valign = Gtk.Align.START;
+        w.append (d);
+        var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        var head = new Gtk.Label (item.licence == Verdict.NOT_FREE ? "Not free software" : "Its licence isn't stated");
+        head.add_css_class ("h2");
+        head.xalign = 0;
+        t.append (head);
+        t.append (Crimson.muted (item.licence == Verdict.NOT_FREE
+            ? "Its licence doesn't give everyone the freedom to use, study, change and share it, so only its makers can see what it does or fix it. Crimson Banner puts free software first and marks programs like this one; it's your choice whether to install it."
+            : "The project doesn't say under which licence it's shared, so Software can't tell whether it's free software. Its own page may say more."));
+        w.append (t);
+        return w;
     }
 
     private Gtk.Widget aur_warning () {
@@ -1128,7 +1189,7 @@ public class Window : Gtk.ApplicationWindow {
         var h = hero ();
         h.append (Crimson.kicker ("Arch User Repository · community-built", true));
         h.append (display ("AUR"));
-        h.append (Crimson.muted ("Build scripts (PKGBUILDs) shared by Arch's users, for programs Arch doesn't package. yay builds them here and installs them with pacman. Only free software is shown."));
+        h.append (Crimson.muted ("Build scripts (PKGBUILDs) shared by Arch's users, for programs Arch doesn't package. yay builds them here and installs them with pacman. Free software comes first."));
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         actions.margin_top = 10;
         actions.append (pill ("Search the AUR", true, () => search.grab_focus ()));
@@ -1148,8 +1209,7 @@ public class Window : Gtk.ApplicationWindow {
             col.append (card_grid (mine, false));
         }
         if (aur_words.length > 0 && aur_found.length > 0) {
-            var shown_ = new GenericArray<Item> ();
-            foreach (var i in aur_found) if (show_unstated || i.licence == Verdict.FREE) shown_.add (i);
+            var shown_ = free_first (aur_found);
             col.append (section_head ("Last search: “%s”".printf (aur_words), shown_.length, null, null));
             col.append (card_grid (shown_, false, 12));
         } else
@@ -1796,12 +1856,18 @@ public class Window : Gtk.ApplicationWindow {
         flatpaks.add (sample_item (Source.FLATPAK, "org.kde.krita", "Krita", "Digital painting", "Graphics"));
         flatpaks.add (sample_item (Source.FLATPAK, "org.videolan.VLC", "VLC", "Plays every kind of film and music", "AudioVideo"));
         flatpaks.add (sample_item (Source.FLATPAK, "org.blender.Blender", "Blender", "3D modelling and animation", "Graphics"));
+        var closed = sample_item (Source.FLATPAK, "com.example.StudioPro", "Studio Pro", "A sound editor sold by its maker", "AudioVideo");
+        closed.license = "LicenseRef-proprietary";
+        flatpaks.add (closed);
         appimages.add (sample_item (Source.APPIMAGE, "kdenlive", "Kdenlive", "Video editing", "AudioVideo"));
         arch.add (sample_item (Source.ARCH, "gimp", "gimp", "GNU Image Manipulation Program", "Graphics"));
         arch.add (sample_item (Source.ARCH, "inkscape", "inkscape", "Professional vector graphics editor", "Graphics"));
         arch.add (sample_item (Source.ARCH, "vlc", "vlc", "Multi-platform MPEG, VCD/DVD, and DivX player", "AudioVideo", true));
         arch.add (sample_item (Source.ARCH, "emacs", "emacs", "The extensible, customizable, self-documenting real-time display editor", "Development"));
-        arch_hidden = 214;
+        var fw = sample_item (Source.ARCH, "example-blobs", "example-blobs", "Firmware for a few wireless cards, as their makers ship it", "System");
+        fw.license = "LicenseRef-custom";
+        arch.add (fw);
+        arch_not_free = 1;
         loaded_arch = true;
         aur_found.add (sample_item (Source.AUR, "freetube", "freetube", "An open source desktop YouTube player built with privacy in mind", "AudioVideo"));
         aur_found.add (sample_item (Source.AUR, "librewolf", "librewolf", "Community-maintained fork of Firefox, focused on privacy, security and freedom", "Network", true, true));
@@ -1836,6 +1902,7 @@ public class Window : Gtk.ApplicationWindow {
         default: place = Place.EXPLORE; break;
         }
         if (which == "detail") detail = flatpaks[0];
+        if (which == "not-free") detail = closed;
         if (which == "aur-detail") detail = aur_found[0];
         if (which == "review") {
             var rv = new Review (aur_found[0], "Installing");

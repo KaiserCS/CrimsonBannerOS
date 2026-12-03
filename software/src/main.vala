@@ -4,7 +4,7 @@
 //   --search WORDS     opens on a search (the Start menu's "Find … in Software")
 //   --updates          opens on Updates (Settings → Software Updates, the shell's notice of updates waiting)
 //   --sample PAGE      sample programs, on a page: explore, crimson, arch, aur, flatpak, appimage, installed, updates,
-//                      search, detail, aur-detail, review (an AUR package's build scripts) or busy
+//                      search, detail, aur-detail, review (an AUR package's build scripts), not-free or busy
 //   --screenshot FILE  draws the window to FILE (PNG) once it's on screen, then closes (CI's check)
 //   --light            light, whatever the desktop says
 int main (string[] args) {

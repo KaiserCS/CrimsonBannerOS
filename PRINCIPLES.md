@@ -42,7 +42,7 @@ same change that adds it, or it doesn't go in.
 | Non-free firmware and drivers: linux-firmware, AMD and Intel microcode, sof-firmware, Broadcom wl | the Linux and Mac ISOs only: Wi-Fi, graphics, sound and CPU fixes on most hardware; wl for the Wi-Fi of older Macs | the hardware makers, packaged by Arch | proprietary (redistributable) | **an exception, by decision (22 Nov 2026).** The owner chose it so the hardware works; it is the one place Crimson Banner ships non-free code. The libre ISO carries none of it (`tools/iso.sh` checks every build), and T2 Macs' Wi-Fi firmware is copied from the Mac's own macOS, never shipped. Way out: free firmware as it appears, and the libre ISO |
 | greetd (and agreety) | the login screen's base: it starts on the console, signs people in through PAM and starts their desktop; Crimson Banner's own login screen runs on it, and agreety is its text fallback | community project (kennylevinsen and contributors) | GPL-3.0-or-later | **commons** (21 Nov 2026), replacing SDDM (KDE community, GPL-2.0). Way out: any display manager; `crimson-greeter-setup disable` returns to the previous one |
 | Flatpak | Software's Flatpak tab: installing, updating and running Flatpaks (its own `flatpak` command) | freedesktop.org community | LGPL-2.1-or-later | **commons, optional** (21 Nov 2026): nothing needs it to build, test or run; Software offers to install it. Way out: the AppImage tab and our own catalogue don't use it |
-| Flathub | where most Flatpaks come from; Software reads its AppStream catalogue from disk, not a web API | the Flathub team, a GNOME Foundation program (non-profit) with KDE e.V. | the catalogue is CC0; each program has its own licence | **accepted, optional, filtered** (21 Nov 2026): Software lists only free software (`FreeLicences`), because Flathub also carries non-free programs. Hosted, but nothing needs it to build, test or run. Way out: any other Flatpak remote, or our own |
+| Flathub | where most Flatpaks come from; Software reads its AppStream catalogue from disk, not a web API | the Flathub team, a GNOME Foundation program (non-profit) with KDE e.V. | the catalogue is CC0; each program has its own licence | **accepted, optional, marked** (21 Nov 2026): Flathub also carries non-free programs; Software lists free software first and marks the rest (owner's decision, 3 Dec 2026; until then, free software only). Hosted, but nothing needs it to build, test or run. Way out: any other Flatpak remote, or our own |
 | AppImageHub and AppImage | Software's AppImage tab: the community's list of AppImages (appimage.github.io), and each project's own GitHub release for the download | the AppImage community (AppImageHub is served from GitHub Pages) | MIT (AppImage's tools); each program has its own licence | **accepted, optional, filtered** (21 Nov 2026): not-free programs aren't listed; a download must match its release's checksum and be a real AppImage. Way out: adding an AppImage file you have, and our own catalogue |
 | Our own software catalogue and apps repository | Software's Crimson Banner tab: `apps/`, published by `tools/publish-app.sh` as a signed catalogue (`catalog.json` + `.sig`) and the signed `[crimson-banner-apps]` pacman repository, on two GitHub releases kept up to date in place ("apps", "apps-x86_64") | us | GPL-3.0-or-later; programs must be free software | **ours** (21 Nov 2026). Signed with the project's key, which stays on the owner's computer; the shell checks the catalogue with gpgv against the public key it ships with (`software/crimson-banner.gpg`), keeps the last good one and has the one it was built with, so it works offline. Way out: `--local` writes the same files to a folder any web server can serve; `CRIMSON_CATALOG_URL` (Software) and `CRIMSON_APPS_SERVER` point at it |
 | Our own update repository | Installed systems' updates: `tools/publish-os.sh` builds each release's packages from its tagged commit, signs them with the project's key and publishes the `[crimson-banner]` pacman repository on a GitHub release kept up to date in place ("os-x86_64"); `crimson-repo enable os` (run by the installer) trusts the key and adds it to pacman.conf | us | GPL-3.0-or-later | **ours** (25 Nov 2026). The key (`19E71BACDC32A511D657F1FA9EC9146D98BEECA0`) stays on the owner's computer (owner's decision, 25 Nov 2026: no signing in CI). Way out: `--local` writes the same signed folder for any web server, a USB stick or file://; `CRIMSON_OS_SERVER` points installed systems at it |
@@ -67,7 +67,7 @@ same change that adds it, or it doesn't go in.
 | systemd (logind, timedated, localed), polkit, Linux-PAM, libxcrypt | sleep, time zone, language, administrator prompts, the lock screen's password check, password hashing | community (systemd project, freedesktop.org, Linux-PAM and libxcrypt maintainers) | LGPL-2.1+, BSD/GPL | accepted (commons); the system's own services, reached through their command-line tools or our D-Bus client. Without them the matching setting says so. |
 | UDisks2, AccountsService, PackageKit, power-profiles-daemon | drives and Disks, Users, system updates, power mode | community (freedesktop.org) | GPL-2.0+/LGPL, GPL-3.0+ (AccountsService, power-profiles-daemon) | accepted (commons); spoken over the system bus with our own client (`Services/DBus.cs`); each is optional and the page says what to install. On Arch, system updates and Software's pacman installs go to pacman directly instead of PackageKit (22 Nov 2026), whose pacman backend parses pacman.conf with its own, older parser. |
 | pacman-contrib (`checkupdates`) | the list of system updates on Arch, from a copy of pacman's database (no root, the system's own lists untouched) | Arch Linux community | GPL-2.0-or-later | accepted (commons). Way out: `pacman -Qu` after a sync, which Software falls back to |
-| The AUR (Arch User Repository) | Software's AUR page and search: build scripts (PKGBUILDs) Arch's users share, searched through its web interface (`rpc/v5`) and fetched from its git web view to be read before anything is built | the Arch Linux team (volunteers; Arch is an associated project of Software in the Public Interest, a non-profit); each script by whoever published it, unreviewed | the AUR's web software (aurweb): GPL-2.0-or-later; each package under its own licence | accepted (commons), **community-built, not reviewed** (3 Dec 2026, the owner's choice). Only free licences are shown (Arch's licence names read as SPDX, `software/src/arch.vala`); every build script is shown before it's built; nothing is built without a person agreeing to it, and AUR updates are never part of "Update everything". Way out: the page can go without touching the rest of Software; the same scripts are a `git clone` and a `makepkg` away |
+| The AUR (Arch User Repository) | Software's AUR page and search: build scripts (PKGBUILDs) Arch's users share, searched through its web interface (`rpc/v5`) and fetched from its git web view to be read before anything is built | the Arch Linux team (volunteers; Arch is an associated project of Software in the Public Interest, a non-profit); each script by whoever published it, unreviewed | the AUR's web software (aurweb): GPL-2.0-or-later; each package under its own licence | accepted (commons), **community-built, not reviewed** (3 Dec 2026, the owner's choice). Free software comes first and the rest is marked (Arch's licence names read as SPDX, `software/src/arch.vala`); every build script is shown before it's built; nothing is built without a person agreeing to it, and AUR updates are never part of "Update everything". Way out: the page can go without touching the rest of Software; the same scripts are a `git clone` and a `makepkg` away |
 | yay | building and installing the AUR's packages, and listing their updates (`yay -Qua`) | its community of volunteers on GitHub (started by Jguer); no company | GPL-3.0-or-later | accepted (commons), 3 Dec 2026, chosen by the owner. Not in Arch's repositories: Software installs it from a repository that has it (CachyOS's does), else builds it here from the AUR's own script (shown first), with Go fetching its modules straight from their projects (`GOPROXY=direct`, not Google's module proxy) and checked against yay's own go.sum. Asked through pkexec (`--sudo`), so no terminal is needed. Way out: paru (GPL-3.0) takes the same commands; or `makepkg` and `pacman -U` by hand |
 | Matrix (the client-server standard) and the user's homeserver | Messenger | the Matrix.org Foundation (non-profit) for the standard; the server is whichever the user signs in to (matrix.org, a community's, their own) | Apache-2.0 (the specification) | accepted (commons); Messenger is our own client, written to the specification with no SDK. Federated, so no single server is required; self-hosting (Synapse, Conduit and others) is the way out of any one operator. |
 | Orca, Onboard | screen reader, on-screen keyboard (X11) | GNOME project; Onboard's community | LGPL-2.1+, GPL-3.0 | accepted (commons); optional, started when the user switches them on |
@@ -108,7 +108,7 @@ is reported beside the count. The floor is on the count, as the owner set it; th
 | Package sources | our own feed (`tools/packages.sh`), locked versions and hashes | ours | 2 |
 | Distribution base | Arch Linux (pacman) | commons | 3 |
 | Packages and their repository | `packaging/arch`, `tools/repo.sh`, `tools/publish-os.sh`: our PKGBUILDs, signed with our own key, in our own pacman repository, which installed systems update from | ours | 2 |
-| Installing more software | Software: our own catalogue, Flatpak and AppImage in one app of our own, free software only | ours | 1 |
+| Installing more software | Software: our own catalogue, Arch, the AUR, Flatpak and AppImage in one app of our own, free software first | ours | 1 |
 | Login screen | Crimson Banner's own login screen (crimson-login, Vala and GTK 4, in redstar-comp), on greetd | ours | 1 |
 | Installer images | `iso/` and `tools/iso.sh` on archiso; Calamares as the installer; the libre and Mac kernels built by us | commons | 1 |
 
@@ -162,20 +162,22 @@ doesn't make it.
   free software, as the FSDG asks of what a distribution ships.
 
 - **Software (21 Nov 2026).** The FSDG asks a distribution not to steer people to non-free software, and the FSF
-  doesn't endorse Flathub or AppImageHub, since both carry non-free programs as well. Software lists only programs
-  whose licence is free (the FSF's list of free licences, by SPDX id; `FreeLicences`), and our own catalogue accepts
-  only free software.
+  doesn't endorse Flathub or AppImageHub, since both carry non-free programs as well. Software first listed only
+  programs whose licence is free (the FSF's list of free licences, by SPDX id), and our own catalogue accepts only free
+  software. **Changed on 3 Dec 2026, by the owner's decision:** free software is the rule of thumb, not a gate. Software
+  puts free software first everywhere and marks the rest ("Not free software", "Licence not stated", with a plain
+  note on the program's page), and people choose; its "Free software only" switch hides the rest for those who want
+  that. Our own catalogue and repositories still carry only free software.
 
 - **Arch's repositories and the AUR in Software (3 Dec 2026).** The FSF says Arch "has no policy against distributing
   nonfree software through their normal channels" (gnu.org/distros/common-distros), and the FSDG asks a distribution
   for no repositories of non-free software and no recipes for installing it; the AUR is a repository of such recipes
   among free ones. The FSF's way is Parabola's: Arch's packages with a blacklist (`your-freedom`) of the non-free ones.
-  Software instead hides every package whose stated licence isn't on the FSF's list of free licences (custom and
-  unknown licences included), and marks the AUR as community-built and unreviewed. The difference: a licence field is
-  the packager's claim, which nobody checks (Arch's `linux` says GPL-2.0-only and carries non-free firmware blobs,
-  which the FSF counts as non-free), so a few non-free packages can still show. What would close it: Parabola's
-  blacklist applied on top of the licence check (the owner's call: it also hides some programs people expect, such as
-  Firefox, which Parabola replaces with a rebranded build).
+  Software judges each package by its stated licence (custom and unknown ones count as not free), puts the free ones
+  first and marks the rest, as everywhere else in Software (owner's decision, 3 Dec 2026: free software first, not
+  free software only), and marks the AUR as community-built and unreviewed. A licence field is the packager's claim,
+  which nobody checks (Arch's `linux` says GPL-2.0-only and carries non-free firmware blobs, which the FSF counts as
+  non-free), so a few packages marked free aren't. Parabola's blacklist isn't used (owner's decision, 3 Dec 2026).
 
 - **Installer images (22 Nov 2026).** The FSDG asks that a distribution ship only free software and free firmware,
   with Linux-libre as its kernel. The libre ISO follows that for everything on it: Linux-libre, no firmware blobs, no
@@ -192,10 +194,11 @@ Known differences with that advice, recorded openly:
 - **The libre ISO's installed system updates from Arch.** Nothing non-free is installed from the ISO, but Arch's
   repositories offer non-free packages afterwards. What would change it: a blacklist like Parabola's `your-freedom`
   on the libre edition, or Parabola's repositories underneath it.
-- **AppImages that don't state a licence.** Many of AppImageHub's entries name no licence. Software hides them unless
-  you tick "Include AppImages that don't state a licence", and then marks each one as not stated. That box can show a
-  program that turns out not to be free, which the FSDG wouldn't allow. What would change it: dropping the box, if
-  enough of the list states its licence.
+- **Software lists programs that aren't free (decided 3 Dec 2026, by the owner).** The FSDG asks a distribution not
+  to steer people to non-free programs. Software shows them after the free ones, each marked as not free (or as not
+  stating its licence), with what that means on its page; nothing non-free is installed unless a person picks it, and
+  the "Free software only" switch hides them all. The owner's reasoning: free software first is a rule of thumb for
+  the people using the system, not a restriction on what they can reach. What would change it: the owner's call.
 - **The kernel: mainline Linux, not Linux-libre (decided 20 Nov 2026).** The FSDG asks a distribution for a kernel
   without non-free firmware blobs, and the FSF's endorsed distributions (Parabola, Trisquel, Guix System and others)
   ship Linux-libre. Crimson Banner keeps the mainline kernel so that hardware works (Wi-Fi cards, GPUs and other
@@ -208,8 +211,9 @@ Known differences with that advice, recorded openly:
 - **GitHub** grades poorly on GNU's repository criteria. It's kept by decision (19 Nov 2026, see the dependency
   table).
 - **Proprietary programs** like Discord and Steam work with Crimson Banner through open standards, such as the system
-  tray. Crimson Banner doesn't ship them or advertise them. To meet the FSDG as a distribution, the defaults, store and
-  recommendations stay free software only.
+  tray. Crimson Banner doesn't ship them or advertise them: the defaults and recommendations are free software, and
+  Software lists free software first, with programs like these after it, marked as not free (owner's decision, 3 Dec
+  2026).
 - **Chromium (Electron)** is free software, but the FSF prefers browsers without Google's services built in. It's gone:
   Crimson Online runs on WebKitGTK, Video on libVLC, and Electron was removed (20 Nov 2026).
 
@@ -251,7 +255,7 @@ passed (`tools/test-principles.sh`).
 | GitHub for hosting and CI | 19 Nov 2026 | 2027-05-27 | Codeberg's terms allow the project, or Forgejo's upkeep is affordable |
 | .NET and Avalonia under the shell | 18 Nov 2026 | 2027-05-27 | a toolkit and runtime governed by a community can carry the shell at a cost the project can pay |
 | AI-assisted development with a company's tool | from the start | 2027-05-27 | a model the project can run itself, or work done without one |
-| "Include AppImages that don't state a licence" in Software | 21 Nov 2026 | 2027-05-27 | enough of AppImageHub's list states its licence |
+| Software lists programs that aren't free (after the free ones, marked; a switch hides them) | 3 Dec 2026 | 2027-06-03 | the owner decides Software should list free software only |
 
 ## 8. Who decides, and who holds the keys
 

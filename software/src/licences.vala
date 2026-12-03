@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Whether a program's licence is a free software licence, from its SPDX expression (AppStream's project_license,
-// AppImageHub's license, our catalogue's license). Software shows only free software (PRINCIPLES.md: "never
-// proprietary"; the FSF's FSDG asks the same of what a distribution steers people to). An expression is free when
+// AppImageHub's license, our catalogue's license). Software lists free software first and marks the rest (the owner's
+// decision, 3 Dec 2026: a rule of thumb, not a gate); our own catalogue takes only free software. An expression is free when
 // every licence it requires is: "A AND B" needs both, "A OR B" either one. A licence not on the list counts as not
 // free, so an unknown one is never presented as free.
 namespace Software {
