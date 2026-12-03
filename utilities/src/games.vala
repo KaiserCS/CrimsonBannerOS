@@ -443,7 +443,7 @@ public class Gems : Object {
         do {
             for (int yy = 0; yy < SIZE; yy++)
                 for (int xx = 0; xx < SIZE; xx++) {
-                    int k;
+                    int k = 0;
                     do { k = rng.int_range (0, KINDS); }
                     while ((xx >= 2 && board[xx - 1, yy] == k && board[xx - 2, yy] == k) || (yy >= 2 && board[xx, yy - 1] == k && board[xx, yy - 2] == k));
                     board[xx, yy] = k;
