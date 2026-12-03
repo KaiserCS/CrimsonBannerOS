@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Linq;
 using RedStarOS.Services;
 using Xunit;
 
@@ -13,6 +14,11 @@ public class UtilitiesTests
     [InlineData("clock", "org.redstaros.Clock")]
     [InlineData("notes", "org.redstaros.Notes")]
     [InlineData("voicememos", "org.redstaros.VoiceMemos")]
+    [InlineData("imageviewer", "org.redstaros.ImageViewer")]
+    [InlineData("camera", "org.redstaros.Camera")]
+    [InlineData("screenshot", "org.redstaros.Screenshot")]
+    [InlineData("recorder", "org.redstaros.ScreenRecorder")]
+    [InlineData("calendar", "org.redstaros.Calendar")]
     public void Their_windows_are_the_shells_apps(string id, string windowId)
     {
         Assert.Equal(id, Utilities.AppFor(windowId, windowId));                     // Wayland: the app id
@@ -40,5 +46,41 @@ public class UtilitiesTests
         System.IO.File.WriteAllText(f, "[Desktop Entry]\nType=Application\nName=Calculator\nExec=crimson-calculator\nX-CrimsonBanner-Builtin=calculator\n");
         try { Assert.Null(DesktopEntries.ParseFile(f)); }
         finally { System.IO.Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void The_shell_reads_the_events_again_after_Calendar_writes_them()
+    {
+        var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "events-" + System.Guid.NewGuid().ToString("N") + ".json");
+        CalendarStore.FileOverride = file;
+        try
+        {
+            CalendarStore.Add(new System.DateTime(2026, 12, 2), "14:00", "Library");
+            Assert.Single(CalendarStore.All);
+            // Calendar (crimson-calendar) adds one, in the same names
+            var text = System.IO.File.ReadAllText(file);
+            Assert.Contains("\"Title\":\"Library\"", text);
+            System.IO.File.WriteAllText(file, text.TrimEnd(']') + ",{\"Id\":\"x\",\"Date\":\"2026-12-03\",\"Time\":\"\",\"Title\":\"Rent\",\"Notified\":false}]");
+            System.IO.File.SetLastWriteTimeUtc(file, System.DateTime.UtcNow.AddSeconds(5));
+            Assert.Equal(2, CalendarStore.All.Count);
+            Assert.Equal("Rent", CalendarStore.ForDate(new System.DateTime(2026, 12, 3)).Single().Title);
+        }
+        finally
+        {
+            CalendarStore.FileOverride = null;
+            System.IO.File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void The_shell_service_checks_what_it_is_asked()
+    {
+        Assert.Null(ShellService.Check("OpenApp", new object[] { "paint", new System.Collections.Generic.List<object> { "/tmp/a.png" } }));
+        Assert.Null(ShellService.Check("OpenApp", new object[] { "files", new System.Collections.Generic.List<object>() }));
+        Assert.NotNull(ShellService.Check("OpenApp", new object[] { "nosuchapp", new System.Collections.Generic.List<object>() }));
+        Assert.NotNull(ShellService.Check("OpenApp", new object[] { "paint", new System.Collections.Generic.List<object> { "relative.png" } }));
+        Assert.NotNull(ShellService.Check("SetWallpaper", new object[] { "/no/such/picture.png" }));
+        Assert.Null(ShellService.Check("PlaySound", new object[] { "camera" }));
+        Assert.NotNull(ShellService.Check("Delete", new object[] { "/" }));
     }
 }

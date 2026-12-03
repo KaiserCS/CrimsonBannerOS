@@ -228,8 +228,8 @@ public class ScreenshotTests
     {
         var owner = WindowManager.Desktop;
         WindowManager.Desktop = null;                 // (another test may have left a closed one)
-        var calc = WindowManager.Open(new CalendarWindow(), "calendar");
-        var notes = WindowManager.Open(new ImageViewerWindow(), "imageviewer");
+        var calc = WindowManager.Open(new PaintWindow(), "paint");
+        var notes = WindowManager.Open(new TaskManagerWindow(), "taskmgr");
         var names = SettingsStore.Current.DesktopNames;
         var saved = new List<string>(names);
         try
@@ -300,11 +300,11 @@ public class ScreenshotTests
     [AvaloniaFact]
     public void Shell_taskbar_preview()
     {
-        var calc = new CalendarWindow();
+        var calc = new PaintWindow();
         calc.Show();
         try
         {
-            var card = TaskPreview.Card(new NativeTask(calc, "calendar"));
+            var card = TaskPreview.Card(new NativeTask(calc, "paint"));
             ShowAndCapture(OnWallpaper(new Border { Padding = new Avalonia.Thickness(16), Child = card, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top }, 280, 230), "Shell-TaskbarPreview");
         }
         finally { calc.Close(); }

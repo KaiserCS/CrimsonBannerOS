@@ -88,7 +88,7 @@ package_crimson-banner() {
               'packagekit: system updates in Settings'
               'power-profiles-daemon: power mode'
               'vlc: Video and CD Player'
-              'gst-plugins-good: sound and video in web pages and Voice Memos'
+              'gst-plugins-good: sound and video in web pages; Voice Memos (recording and playing)'
               'gst-plugins-bad: sound and video in web pages'
               'gst-libav: sound and video in web pages'
               'orca: screen reader'
@@ -98,15 +98,14 @@ package_crimson-banner() {
               'wl-clipboard: copying pictures (Wayland)'
               'maim: screenshots (X11)'
               'xclip: copying pictures (X11)'
-              'ffmpeg: Screen Recorder (X11)'
-              'gst-plugins-good: Voice Memos (recording and playing)'
+              'ffmpeg: Camera; Screen Recorder (X11)'
               'picom: shadows and transparency in the X11 session'
               'flatpak: the Flatpak tab in Software')
 }
 
 package_crimson-banner-shell() {
   pkgdesc='Crimson Banner OS: the desktop shell, its apps and the login-screen sessions'
-  depends=(dotnet-runtime-8.0 gtk4 json-glib fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
+  depends=(dotnet-runtime-8.0 gtk4 gdk-pixbuf2 json-glib fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
            dbus polkit pam libxcrypt systemd zlib gcc-libs glibc pacman-contrib)
   backup=(etc/pam.d/crimson-banner)
   cd "$pkgbase-$pkgver"
@@ -132,7 +131,8 @@ package_crimson-banner-shell() {
   # the Crimson Banner GTK theme (share/themes/CrimsonBanner) and crimson-gtk-theme, which makes a person's own copy
   # in their accent
   meson install -C "$srcdir/gtk" --destdir "$pkgdir" --no-rebuild
-  # Calculator, Clock, Notes and Voice Memos (utilities/): the shell starts them
+  # the utilities (utilities/: Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen
+  # Recorder, Calendar): the shell starts them
   meson install -C "$srcdir/utilities" --destdir "$pkgdir" --no-rebuild
   # the sound themes: Modern Minimal UI (cadecomposer, CC BY-SA 4.0), the default, as it comes with its licence;
   # and Crimson Banner's own chimes (tools/make-sounds.py) as "crimson-banner", under freedesktop's names

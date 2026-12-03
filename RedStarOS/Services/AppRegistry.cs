@@ -45,29 +45,28 @@ public static class AppRegistry
         new("files",       "File Manager",       "RSUtilities", () => new FileManagerWindow()),
         new("calculator",  "Calculator",         "RSUtilities", null, false, () => Utilities.Launch("calculator")),
         new("notes",       "Notes",              "RSUtilities", null, false, () => Utilities.Launch("notes")),
-        new("imageviewer", "Image Viewer",       "RSUtilities", () => new ImageViewerWindow()),
-        new("camera",      "Camera",             "RSUtilities", () => new CameraWindow()),
-        new("screenshot",  "Screenshot",         "RSUtilities", () => new ScreenshotWindow()),
+        new("imageviewer", "Image Viewer",       "RSUtilities", null, false, () => Utilities.Launch("imageviewer")),
+        new("camera",      "Camera",             "RSUtilities", null, false, () => Utilities.Launch("camera")),
+        new("screenshot",  "Screenshot",         "RSUtilities", null, false, () => Utilities.Launch("screenshot")),
         new("disks",         "Disks",              "RSUtilities", () => new DisksWindow()),
-        new("recorder",    "Screen Recorder",    "RSMedia",     () => new ScreenRecorderWindow()),
+        new("recorder",    "Screen Recorder",    "RSMedia",     null, false, () => Utilities.Launch("recorder")),
         new("voicememos",  "Voice Memos",        "RSMedia",     null, false, () => Utilities.Launch("voicememos")),
         new("paint",       "Paint",              "RSMedia",     () => new PaintWindow()),
         new("clock",       "Clock",              "RSUtilities", null, false, () => Utilities.Launch("clock")),
         new("software",    "Software",           "System",      () => new SoftwareWindow()),
         new("taskmgr",     "Task Manager",       "System",      () => new TaskManagerWindow()),
-        new("calendar",    "Calendar",           "RSUtilities", () => new CalendarWindow()),
+        new("calendar",    "Calendar",           "RSUtilities", null, false, () => Utilities.Launch("calendar")),
         new("settings",    "System Settings",    "System",      () => new SettingsWindow()),
     };
 
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["BlocksWindow"] = "blocks", ["MahjonggWindow"] = "mahjongg", ["GemsWindow"] = "gems", ["ScreenshotWindow"] = "screenshot", ["AreaPickerWindow"] = "screenshot",
-        ["ScreenRecorderWindow"] = "recorder", ["DisksWindow"] = "disks", ["SoftwareWindow"] = "software",
+        ["BlocksWindow"] = "blocks", ["MahjonggWindow"] = "mahjongg", ["GemsWindow"] = "gems",
+        ["DisksWindow"] = "disks", ["SoftwareWindow"] = "software",
         ["StudioWindow"] = "studio", ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["TerminalWindow"] = "terminal", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
         ["PongWindow"] = "pong", ["MessengerWindow"] = "messenger", ["FileManagerWindow"] = "files",
-        ["ImageViewerWindow"] = "imageviewer",
-        ["CameraWindow"] = "camera", ["PaintWindow"] = "paint", ["TaskManagerWindow"] = "taskmgr", ["CalendarWindow"] = "calendar", ["SettingsWindow"] = "settings",
+        ["PaintWindow"] = "paint", ["TaskManagerWindow"] = "taskmgr", ["SettingsWindow"] = "settings",
         ["WallpaperPickerWindow"] = "settings"
     };
 

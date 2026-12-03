@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=A month at a glance, with your events and reminders
+Exec=crimson-calendar
+Icon=crimson-calendar
+Terminal=false
+Categories=Office;Calendar;
+StartupWMClass=org.redstaros.Calendar
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=calendar

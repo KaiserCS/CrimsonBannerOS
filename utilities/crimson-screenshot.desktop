@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+Comment=Take a picture of the screen or part of it
+Exec=crimson-screenshot
+Icon=crimson-screenshot
+Terminal=false
+Categories=Utility;Graphics;
+StartupWMClass=org.redstaros.Screenshot
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=screenshot

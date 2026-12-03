@@ -99,6 +99,7 @@ public partial class DesktopWindow : Window
             PortalSetup.Run();                         // inside redstar-comp: screenshots and screen sharing for other apps
             SystemTray.Start();                        // other programs' tray icons (Discord, Steam…) on the taskbar
             OtherAppsNotifications.Start();            // other programs' notifications (org.freedesktop.Notifications)
+            ShellService.Start();                      // what the utilities ask of the shell (org.redstaros.Shell)
             // drives: shown in Files, and "plugged in" notifications when Crimson Banner is the session
             RemovableDrives.Arrived += v => { if (Autostart.IsSession) DriveArrived(v); };
             _ = RemovableDrives.StartAsync();

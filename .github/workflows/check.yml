@@ -289,11 +289,11 @@ jobs:
           meson test -C crimson-gtk/build --print-errorlogs
           meson test -C greeter/build --print-errorlogs
 
-      - name: Calculator, Clock, Notes and Voice Memos (utilities/, Vala), tested and drawn
+      - name: The utilities (utilities/, Vala), tested and drawn
         run: |
           utilities/build.sh
           meson test -C utilities/build --print-errorlogs
-          for p in calculator clock notes voice-memos; do
+          for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar; do
             crimson-gtk/test/headless.sh util-$p.png utilities/build/crimson-$p --sample
             crimson-gtk/test/headless.sh util-$p-light.png utilities/build/crimson-$p --sample --light
             for f in $p $p-light; do

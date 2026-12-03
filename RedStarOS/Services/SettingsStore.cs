@@ -28,7 +28,6 @@ public sealed class Settings
 
     public bool Fullscreen { get; set; } = true;       // desktop covers the whole screen
     public bool SnapAssist { get; set; } = true;       // after snapping a window, offer the others for the space left
-    public bool ImageZoomToFit { get; set; }           // Image Viewer: fitting enlarges small pictures too
     // virtual desktops (Task View)
     public int DesktopCount { get; set; } = 1;
     public List<string> DesktopNames { get; set; } = new();   // "" or missing: "Desktop n"

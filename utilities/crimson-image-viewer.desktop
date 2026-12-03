@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Image Viewer
+Comment=Look through pictures, turn them and show them as a slideshow
+Exec=crimson-image-viewer %f
+Icon=crimson-image-viewer
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/gif;image/bmp;image/webp;image/tiff;
+StartupWMClass=org.redstaros.ImageViewer
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=imageviewer

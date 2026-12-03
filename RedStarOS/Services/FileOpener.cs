@@ -40,9 +40,7 @@ public static class FileOpener
         }
         if (FileOps.ImageExtensions.Contains(ext))
         {
-            var viewer = new ImageViewerWindow();
-            WindowManager.Open(viewer);
-            viewer.LoadFile(path);
+            Utilities.Launch("imageviewer", Path.GetFullPath(path));
         }
         else if (ext == ".docx" || (FileOps.TextExtensions.Contains(ext) && ext != ".csv"))
         {

@@ -7,8 +7,9 @@ namespace RedStarOS.Services;
 
 /// <summary>
 /// The shell's small apps that have moved to Vala and GTK 4 (utilities/, ROADMAP 5), each its own program now:
-/// Calculator, Clock, Notes and Voice Memos. The shell starts them and shows their windows as its own apps (their icon,
-/// their pinned button), by the application id each window carries.
+/// Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder and Calendar. The shell
+/// starts them and shows their windows as its own apps (their icon, their pinned button), by the application id each
+/// window carries. They ask things of the shell through <see cref="ShellService"/>.
 /// </summary>
 public static class Utilities
 {
@@ -19,6 +20,11 @@ public static class Utilities
         ("clock", "crimson-clock", "org.redstaros.Clock"),
         ("notes", "crimson-notes", "org.redstaros.Notes"),
         ("voicememos", "crimson-voice-memos", "org.redstaros.VoiceMemos"),
+        ("imageviewer", "crimson-image-viewer", "org.redstaros.ImageViewer"),
+        ("camera", "crimson-camera", "org.redstaros.Camera"),
+        ("screenshot", "crimson-screenshot", "org.redstaros.Screenshot"),
+        ("recorder", "crimson-screen-recorder", "org.redstaros.ScreenRecorder"),
+        ("calendar", "crimson-calendar", "org.redstaros.Calendar"),
     };
 
     /// <summary>The program: next to the shell first (a build tree, the AppImage), then on PATH.</summary>
@@ -29,11 +35,12 @@ public static class Utilities
         return ProcessUtil.Which(program);
     }
 
-    public static void Launch(string id)
+    /// <summary>Starts it, with files for it to open (Image Viewer: a picture). A running one takes them over.</summary>
+    public static void Launch(string id, params string[] files)
     {
         var u = All.FirstOrDefault(a => a.Id == id);
         if (u.Program == null) return;
-        if (ProgramPath(u.Program) is { } path && ProcessUtil.StartDetached(path, Array.Empty<string>())) return;
+        if (ProgramPath(u.Program) is { } path && ProcessUtil.StartDetached(path, files)) return;
         var name = AppRegistry.Find(id)?.Name ?? id;
         Dispatcher.UIThread.Post(() => Notifier.Show(name,
             $"{name} isn't installed ({u.Program}). It comes with the crimson-banner-shell package; from the source tree, build it with utilities/build.sh.", id));

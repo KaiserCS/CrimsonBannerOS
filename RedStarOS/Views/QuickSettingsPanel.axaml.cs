@@ -123,7 +123,7 @@ public partial class QuickSettingsPanel : UserControl, IShellPanel
         // after this panel has gone: the history opens from the same corner
         Avalonia.Threading.Dispatcher.UIThread.Post(() => (WindowManager.Desktop as DesktopWindow)?.Bar.ShowClipboard());
     }
-    private void OnScreenshot(object? s, RoutedEventArgs e) { CloseRequested?.Invoke(); WindowManager.Open(new ScreenshotWindow(), "screenshot"); }
+    private void OnScreenshot(object? s, RoutedEventArgs e) { CloseRequested?.Invoke(); Utilities.Launch("screenshot"); }
     private void OnTaskView(object? s, RoutedEventArgs e) { CloseRequested?.Invoke(); TaskViewWindow.Toggle(); }
 
     private async void OnMute(object? s, RoutedEventArgs e)

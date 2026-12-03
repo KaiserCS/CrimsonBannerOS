@@ -165,7 +165,8 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
   - [ ] The shell's windows, a few at a time, each a program of its own the shell starts (`utilities/`, the shell's
         app ids kept, so pins and icons stay):
     - [x] ~~Calculator, Clock, Notes and Voice Memos~~ (2 Dec 2026).
-    - [ ] Image Viewer, Camera, Screenshot, Screen Recorder, Calendar.
+    - [x] ~~Image Viewer, Camera, Screenshot, Screen Recorder, Calendar~~ (2 Dec 2026), with org.redstaros.Shell on the
+          session bus for what they still ask of the shell (Paint, File Manager, the wallpaper, its sounds).
     - [ ] The games: Ping Pong, Blocks, Mahjongg, Gems.
     - [ ] Task Manager, Disks, Software; then File Manager, Terminal, Settings and the office suite.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.

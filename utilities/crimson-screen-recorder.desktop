@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Recorder
+Comment=Record the screen or part of it to a video
+Exec=crimson-screen-recorder
+Icon=crimson-screen-recorder
+Terminal=false
+Categories=AudioVideo;Video;Recorder;
+StartupWMClass=org.redstaros.ScreenRecorder
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=recorder

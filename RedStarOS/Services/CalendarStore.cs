@@ -27,16 +27,26 @@ public sealed class CalEvent
     public override string ToString() => (Time.Length > 0 ? Time + "  " : "All day  ") + Title;
 }
 
+/// <summary>
+/// The events file, ~/.config/redstaros/events.json. Calendar (crimson-calendar, utilities/) adds and deletes events in
+/// it; the shell reads it for the flyout's next event and the reminders, and marks reminders shown. Each reads it
+/// again when the other has written it.
+/// </summary>
 public static class CalendarStore
 {
     private static List<CalEvent>? _events;
-    private static string FilePath => AppPaths.ConfigFile("events.json");
+    private static DateTime _read;
+    public static string? FileOverride;      // the tests'
+    private static string FilePath => FileOverride ?? AppPaths.ConfigFile("events.json");
+
+    private static DateTime Written() { try { return File.GetLastWriteTimeUtc(FilePath); } catch { return default; } }
 
     public static List<CalEvent> All
     {
         get
         {
-            if (_events != null) return _events;
+            if (_events != null && Written() == _read) return _events;
+            _read = Written();
             try
             {
                 _events = File.Exists(FilePath)
@@ -50,7 +60,7 @@ public static class CalendarStore
 
     public static void Save()
     {
-        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(All)); }
+        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(_events ?? All)); _read = Written(); }
         catch (Exception ex) { Console.Error.WriteLine("Could not save events: " + ex.Message); }
     }
 

@@ -6,5 +6,10 @@
     <file alias="clock.png">clock.png</file>
     <file alias="notes.png">notes.png</file>
     <file alias="voicememos.png">voicememos.png</file>
+    <file alias="imageviewer.png">imageviewer.png</file>
+    <file alias="camera.png">camera.png</file>
+    <file alias="screenshot.png">screenshot.png</file>
+    <file alias="recorder.png">recorder.png</file>
+    <file alias="calendar.png">calendar.png</file>
   </gresource>
 </gresources>

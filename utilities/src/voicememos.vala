@@ -7,42 +7,6 @@ int main (string[] args) {
     return Utility.run ("org.redstaros.VoiceMemos", args, (app, sample) => new MemosWindow (app, sample));
 }
 
-/// A recording or playing program, run until it's stopped: SIGINT first, so a recording's file is finished
-/// properly, and a kill if it's still there a few seconds later. Its messages go to ~/.config/redstaros/voice-memos.log.
-class Run : Object {
-    public Subprocess? proc;
-    public int64 started;
-    public signal void ended (int code);
-
-    public bool start (string[] argv) {
-        try {
-            var l = new SubprocessLauncher (SubprocessFlags.STDIN_PIPE);
-            var log = Path.build_filename (config_dir (), "voice-memos.log");
-            l.set_stdout_file_path (log);
-            l.set_stderr_file_path (log);
-            var p = l.spawnv (argv);
-            proc = p;
-            started = get_monotonic_time ();
-            p.wait_async.begin (null, (o, r) => {
-                try { p.wait_async.end (r); } catch (Error e) { }
-                int code = p.get_if_exited () ? p.get_exit_status () : -1;
-                if (proc == p) proc = null;
-                ended (code);
-            });
-            return true;
-        } catch (Error e) { warning ("%s", e.message); return false; }
-    }
-
-    public bool running { get { return proc != null; } }
-
-    public void stop (uint grace_ms = 4000) {
-        var p = proc;
-        if (p == null) return;
-        p.send_signal (2);                              // SIGINT: gst-launch's -e sends end-of-stream and finishes
-        Timeout.add (grace_ms, () => { if (proc == p) p.force_exit (); return GLib.Source.REMOVE; });
-    }
-}
-
 class MemosWindow : Gtk.ApplicationWindow {
     private const string MISSING = "Voice Memos needs GStreamer. Install gstreamer, gst-plugins-base and gst-plugins-good from Software (or with pacman), then open Voice Memos again.";
     private string folder;
@@ -215,7 +179,7 @@ class MemosWindow : Gtk.ApplicationWindow {
             } else status.label = "Saved %s.".printf (Path.get_basename (file));
             fill (file);
         });
-        if (!r.start (argv)) { status.label = "Couldn't start GStreamer."; return; }
+        if (!r.start (argv, "voice-memos.log")) { status.label = "Couldn't start GStreamer."; return; }
         rec = r;
         record.label = "STOP";
         status.label = "Recording…";
@@ -232,7 +196,8 @@ class MemosWindow : Gtk.ApplicationWindow {
         p.ended.connect ((code) => { if (player == p) play.label = "PLAY"; });
         string uri;
         try { uri = Filename.to_uri (f); } catch (Error e) { return; }
-        if (!p.start ({ gst, "-q", "playbin", "uri=" + uri })) return;
+        string[] play_argv = { gst, "-q", "playbin", "uri=" + uri };
+        if (!p.start (play_argv, "voice-memos.log")) return;
         player = p;
         play.label = "STOP";
     }

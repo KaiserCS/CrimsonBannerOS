@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Threading;
+using RedStarOS.Services.DBus;
+using RedStarOS.Views;
+
+namespace RedStarOS.Services;
+
+/// <summary>
+/// What the apps that left the shell (utilities/: Image Viewer, Screenshot, Camera…) still ask of it, on the session
+/// bus as org.redstaros.Shell at /org/redstaros/Shell: open one of its apps (Paint with a picture, File Manager with a
+/// folder), open a file in its Crimson Banner app, set the wallpaper, play one of its sounds. Only the person's own
+/// programs reach their session bus, and each call does what they could do by hand.
+/// </summary>
+public static class ShellService
+{
+    public const string Name = "org.redstaros.Shell", ObjectPath = "/org/redstaros/Shell", Iface = "org.redstaros.Shell";
+
+    private static DBusConnection? _bus;
+
+    public static async void Start()
+    {
+        if (_bus != null || DBusConnection.SessionAddress() == null) return;
+        try
+        {
+            var bus = await DBusConnection.ConnectAsync();
+            bus.MethodCall = m => OnCall(bus, m);
+            bus.Closed += () => _bus = null;
+            _bus = bus;
+            uint got = await bus.RequestNameAsync(Name);
+            Console.Error.WriteLine(got is 1 or 4 ? "shell: the utilities can reach the shell (org.redstaros.Shell)"
+                                                  : "shell: another Crimson Banner shell answers org.redstaros.Shell");
+        }
+        catch (Exception ex)
+        {
+            _bus = null;
+            Console.Error.WriteLine("shell: org.redstaros.Shell unavailable: " + ex.Message);
+        }
+    }
+
+    /// <summary>What a call asks for, checked (public for the tests): null when it's fine, else why not.</summary>
+    public static string? Check(string member, IReadOnlyList<object> body)
+    {
+        string? First() => body.Count > 0 ? body[0] as string : null;
+        switch (member)
+        {
+            case "OpenApp":
+                if (First() is not { Length: > 0 } id || AppRegistry.Find(id) == null) return "no such app";
+                var paths = body.Count > 1 ? (body[1] as List<object>)?.OfType<string>().ToList() : null;
+                if (paths != null && paths.Any(p => !Path.IsPathRooted(p))) return "paths must be absolute";
+                return null;
+            case "OpenFile":
+            case "SetWallpaper":
+                return First() is { Length: > 0 } p2 && Path.IsPathRooted(p2) && File.Exists(p2) ? null : "no such file";
+            case "PlaySound":
+                return First() is { Length: > 0 } ? null : "no sound named";
+        }
+        return "unknown";
+    }
+
+    private static bool OnCall(DBusConnection bus, Message m)
+    {
+        if (m.Path != ObjectPath) return false;
+        if (m.Member == "Introspect" && m.Interface is "org.freedesktop.DBus.Introspectable" or null)
+        {
+            bus.Reply(m, "s", Introspection);
+            return true;
+        }
+        if (m.Member == "Ping" && m.Interface == "org.freedesktop.DBus.Peer") { bus.Reply(m); return true; }
+        if (m.Interface is not (Iface or null) || m.Member is not ("OpenApp" or "OpenFile" or "SetWallpaper" or "PlaySound")) return false;
+        var body = m.Body.ToList();
+        if (Check(m.Member, body) is { } why)
+        {
+            bus.ReplyError(m, "org.freedesktop.DBus.Error.InvalidArgs", why);
+            return true;
+        }
+        var arg = (string)body[0];
+        var paths = body.Count > 1 ? (body[1] as List<object>)?.OfType<string>().ToList() ?? new() : new List<string>();
+        bus.Reply(m);
+        Dispatcher.UIThread.Post(() =>
+        {
+            try
+            {
+                switch (m.Member)
+                {
+                    case "OpenApp": OpenApp(arg, paths); break;
+                    case "OpenFile": FileOpener.Open(arg); break;
+                    case "SetWallpaper": WallpaperService.Set(arg); break;
+                    case "PlaySound": SystemSounds.Play(arg); break;
+                }
+            }
+            catch (Exception ex) { Console.Error.WriteLine($"shell: {m.Member} failed: {ex.Message}"); }
+        });
+        return true;
+    }
+
+    private static void OpenApp(string id, List<string> paths)
+    {
+        var path = paths.FirstOrDefault();
+        if (id == "paint" && path != null && File.Exists(path))
+        {
+            var paint = new PaintWindow();
+            WindowManager.Open(paint, "paint");
+            _ = paint.OpenPath(path);
+        }
+        else if (id == "files" && path != null && Directory.Exists(path))
+            WindowManager.Open(new FileManagerWindow(path), "files");
+        else
+            AppRegistry.Launch(id);
+    }
+
+    private const string Introspection =
+        "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\" \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">\n" +
+        "<node>\n" +
+        "  <interface name=\"org.redstaros.Shell\">\n" +
+        "    <method name=\"OpenApp\"><arg type=\"s\" direction=\"in\"/><arg type=\"as\" direction=\"in\"/></method>\n" +
+        "    <method name=\"OpenFile\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"SetWallpaper\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"PlaySound\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "  </interface>\n" +
+        "  <interface name=\"org.freedesktop.DBus.Introspectable\"><method name=\"Introspect\"><arg type=\"s\" direction=\"out\"/></method></interface>\n" +
+        "</node>\n";
+}

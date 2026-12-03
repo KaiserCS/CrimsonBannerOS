@@ -1,34 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What Calculator, Clock, Notes and Voice Memos share: starting as a GTK application on Crimson Banner's theme,
-// their header with the app's picture, and CI's screenshots.
-//   PROGRAM [--sample] [--screenshot FILE] [--light]
+// What the utilities share: starting as a GTK application on Crimson Banner's theme, their header with the app's
+// picture, CI's screenshots, running a recording program, and asking the shell to open things.
+//   PROGRAM [--sample] [--screenshot FILE] [--light] [FILE…]
 //   --sample           an example state (screenshots; nothing saved where it would be kept)
 //   --screenshot FILE  draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   --light            light, whatever the desktop says
+//   FILE               for the ones that open files (Image Viewer): open it, in the running window if there is one
 namespace Utility {
 
 public delegate Gtk.Window Build (Gtk.Application app, bool sample);
+private delegate Gtk.Window Made ();
 
-/// Runs one of the utilities: once per person (a second start brings the window forward), unless it's a sample.
+/// A window that opens files given on the command line, or passed on from a second start.
+public interface Opener : Object {
+    public abstract void open_path (string path);
+}
+
+/// Runs one of the utilities: once per person (a second start brings the window forward, with its files), unless
+/// it's a sample.
 public int run (string app_id, string[] args, owned Build build) {
     bool light = false, sample = false;
     string? shot = null;
+    string[] pass = { args[0] };
     for (int i = 1; i < args.length; i++) {
         if (args[i] == "--light") light = true;
         else if (args[i] == "--sample") sample = true;
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
+        else if (!args[i].has_prefix ("--")) pass += args[i];
     }
-    var app = new Gtk.Application (app_id, sample || shot != null ? ApplicationFlags.NON_UNIQUE : ApplicationFlags.DEFAULT_FLAGS);
-    app.activate.connect (() => {
+    var flags = ApplicationFlags.HANDLES_OPEN;
+    if (sample || shot != null) flags |= ApplicationFlags.NON_UNIQUE;
+    var app = new Gtk.Application (app_id, flags);
+    Gtk.Window? made = null;
+    Made window = () => {
         var existing = app.get_active_window ();
-        if (existing != null) { existing.present (); return; }
+        if (existing != null) return existing;
+        if (made != null) return made;
         if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
         add_css ();
-        var win = build (app, sample);
-        win.present ();
-        if (shot != null) Timeout.add (2000, () => { Crimson.save_screenshot (win, shot); app.quit (); return GLib.Source.REMOVE; });
+        made = build (app, sample);
+        if (shot != null) Timeout.add (2000, () => { Crimson.save_screenshot (made, shot); app.quit (); return GLib.Source.REMOVE; });
+        return made;
+    };
+    app.activate.connect (() => window ().present ());
+    app.open.connect ((files, hint) => {
+        var w = window ();
+        w.present ();
+        if (files.length > 0 && files[0].get_path () != null && w is Opener) ((Opener) w).open_path (files[0].get_path ());
     });
-    return app.run (new string[] { args[0] });
+    return app.run (pass);
 }
 
 /// The app's picture, built in (the shell's own app pictures).
@@ -51,6 +71,34 @@ public Gtk.Box body () {
     return b;
 }
 
+/// A form row: its label in a column of 110, then the control.
+public Gtk.Box form_row (string label, Gtk.Widget control) {
+    var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    var l = new Gtk.Label (label);
+    l.xalign = 0;
+    l.width_request = 110;
+    r.append (l);
+    control.halign = Gtk.Align.START;
+    r.append (control);
+    return r;
+}
+
+/// A drop-down of fixed words.
+public Gtk.DropDown choice (string[] words, int width = 200) {
+    var d = new Gtk.DropDown.from_strings (words);
+    d.width_request = width;
+    return d;
+}
+
+/// A status line under the controls.
+public Gtk.Label status_line () {
+    var l = new Gtk.Label ("");
+    l.add_css_class ("caption");
+    l.xalign = 0;
+    l.wrap = true;
+    return l;
+}
+
 private bool css_added;
 
 private void add_css () {
@@ -65,6 +113,27 @@ private void add_css () {
         .notes-editor, .notes-editor text { font-size: 15px; }
         .notes-editor { border-radius: 10px; padding: 14px; }
         .undo-bar { padding: 6px 12px; border-radius: 10px; background-color: @card; }
+        .viewer-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
+        .viewer-tools button { padding: 5px 9px; min-height: 0; }
+        .viewer-tools .zoom { min-width: 52px; }
+        .viewer-stage { background-color: #1A1A1A; }
+        .viewer-hint { color: #B0B0B0; font-size: 16px; }
+        .viewer-strip { background-color: #141414; padding: 6px; }
+        .viewer-strip button { padding: 0; border-radius: 4px; border: 2px solid transparent; background-color: #2A2A2A; }
+        .viewer-strip button.on { border-color: @accent; }
+        .viewer-status { padding: 5px 12px; border-top: 1px solid @rule; }
+        .camera-frame { background-color: #000000; border-radius: 12px; }
+        .camera-frame .title { color: #FFFFFF; font-size: 17px; font-weight: 600; }
+        .camera-frame .caption { color: rgba(255, 255, 255, 0.7); }
+        .camera-frame image { color: rgba(255, 255, 255, 0.6); }
+        .countdown { color: #FFFFFF; font-size: 120px; font-weight: 300; }
+        .rec-badge { background-color: rgba(0, 0, 0, 0.7); border-radius: 12px; padding: 4px 10px; color: #FFFFFF; font-size: 13px; }
+        .rec-dot { color: #E81123; }
+        .thumb { padding: 0; border-radius: 8px; }
+        .danger-text { color: @danger; }
+        calendar { border: none; background-color: transparent; }
+        calendar > grid > label.day-number { border-radius: 999px; min-width: 30px; min-height: 30px; }
+        calendar > grid > label.day-number:selected { background-color: @accent; color: #FFFFFF; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 }
@@ -74,6 +143,146 @@ public void tell (Gtk.Application app, string title, string body) {
     var n = new Notification (title);
     n.set_body (body);
     app.send_notification (null, n);
+}
+
+// ── the shell ──
+
+/// Asks the shell (org.redstaros.Shell on the session bus) to do something; false when it isn't there.
+public bool shell_call (string method, Variant parameters) {
+    try {
+        var bus = Bus.get_sync (BusType.SESSION);
+        bus.call_sync ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell", method, parameters,
+                       null, DBusCallFlags.NO_AUTO_START, 3000);
+        return true;
+    } catch (Error e) {
+        return false;
+    }
+}
+
+/// One of the shell's apps, with a file or folder for it (Paint with a picture, File Manager with a folder).
+public bool shell_open_app (string id, string? path = null) {
+    string[] args = {};
+    if (path != null) args += path;
+    return shell_call ("OpenApp", new Variant.tuple ({ new Variant.string (id), new Variant.strv (args) }));
+}
+
+/// Opens a file in its Crimson Banner app (the shell's choice), else in the desktop's default program.
+public void open_file (Gtk.Window? parent, string path) {
+    if (shell_call ("OpenFile", new Variant ("(s)", path))) return;
+    new Gtk.FileLauncher (File.new_for_path (path)).launch.begin (parent, null);
+}
+
+/// Shows a folder in File Manager (the shell's), else in the desktop's file manager.
+public void show_folder (Gtk.Window? parent, string folder) {
+    DirUtils.create_with_parents (folder, 0755);
+    if (shell_open_app ("files", folder)) return;
+    new Gtk.FileLauncher (File.new_for_path (folder)).launch.begin (parent, null);
+}
+
+// ── recording programs ──
+
+/// A recording or playing program, run until it's stopped: SIGINT first, so a recording's file is finished
+/// properly (gst-launch's -e, wf-recorder and FFmpeg all finish on it), and a kill if it's still there a few seconds
+/// later. Its messages go to a log in ~/.config/redstaros.
+public class Run : Object {
+    public Subprocess? proc;
+    public int64 started;
+    public signal void ended (int code);
+
+    public bool start (string[] argv, string log_name) {
+        try {
+            var l = new SubprocessLauncher (SubprocessFlags.STDIN_PIPE);
+            var log = Path.build_filename (config_dir (), log_name);
+            DirUtils.create_with_parents (config_dir (), 0700);
+            l.set_stdout_file_path (log);
+            l.set_stderr_file_path (log);
+            var p = l.spawnv (argv);
+            proc = p;
+            started = get_monotonic_time ();
+            p.wait_async.begin (null, (o, r) => {
+                try { p.wait_async.end (r); } catch (Error e) { }
+                int code = p.get_if_exited () ? p.get_exit_status () : -1;
+                if (proc == p) proc = null;
+                ended (code);
+            });
+            return true;
+        } catch (Error e) { warning ("%s", e.message); return false; }
+    }
+
+    public bool running { get { return proc != null; } }
+
+    public void stop (uint grace_ms = 4000) {
+        var p = proc;
+        if (p == null) return;
+        p.send_signal (2);
+        Timeout.add (grace_ms, () => { if (proc == p) p.force_exit (); return GLib.Source.REMOVE; });
+    }
+}
+
+/// Runs a program to its end (at most `seconds`); its exit code, and what it said on stderr.
+public async int run_to_end (string[] argv, int seconds, out string said) {
+    said = "";
+    try {
+        var p = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE);
+        uint timer = Timeout.add_seconds (seconds, () => { p.force_exit (); return GLib.Source.REMOVE; });
+        string? outs, err;
+        yield p.communicate_utf8_async (null, null, out outs, out err);
+        GLib.Source.remove (timer);
+        said = (err ?? "").strip ();
+        return p.get_if_exited () ? p.get_exit_status () : -1;
+    } catch (Error e) {
+        said = e.message;
+        return -1;
+    }
+}
+
+/// Waits, without blocking the window.
+public async void pause (uint ms) {
+    Timeout.add (ms, () => { pause.callback (); return GLib.Source.REMOVE; });
+    yield;
+}
+
+/// A picture made for the samples: a soft sky, hills, and a sun, in the given hues.
+public Gdk.Pixbuf sample_picture (int w, int h, double hue) {
+    var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, w, h);
+    var cr = new Cairo.Context (surface);
+    var sky = new Cairo.Pattern.linear (0, 0, 0, h);
+    double r, g, b;
+    hsv (hue, 0.45, 0.95, out r, out g, out b);
+    sky.add_color_stop_rgb (0, r, g, b);
+    hsv (hue + 0.08, 0.25, 1.0, out r, out g, out b);
+    sky.add_color_stop_rgb (1, r, g, b);
+    cr.set_source (sky);
+    cr.paint ();
+    cr.set_source_rgb (1, 0.93, 0.7);
+    cr.arc (w * 0.72, h * 0.3, h * 0.11, 0, 2 * Math.PI);
+    cr.fill ();
+    for (int layer = 0; layer < 3; layer++) {
+        hsv (hue + 0.3 + layer * 0.04, 0.5, 0.55 - layer * 0.13, out r, out g, out b);
+        cr.set_source_rgb (r, g, b);
+        cr.move_to (0, h);
+        double base_y = h * (0.58 + layer * 0.12);
+        for (int x = 0; x <= w; x += 8) cr.line_to (x, base_y + Math.sin (x / (w * 0.12) + layer * 2) * h * 0.06);
+        cr.line_to (w, h);
+        cr.close_path ();
+        cr.fill ();
+    }
+    surface.flush ();
+    return Gdk.pixbuf_get_from_surface (surface, 0, 0, w, h);
+}
+
+private void hsv (double h, double s, double v, out double r, out double g, out double b) {
+    h = (h - Math.floor (h)) * 6;
+    int i = (int) Math.floor (h);
+    double f = h - i, p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+    switch (i % 6) {
+    case 0: r = v; g = t; b = p; break;
+    case 1: r = q; g = v; b = p; break;
+    case 2: r = p; g = v; b = t; break;
+    case 3: r = p; g = q; b = v; break;
+    case 4: r = t; g = p; b = v; break;
+    default: r = v; g = p; b = q; break;
+    }
 }
 
 }
