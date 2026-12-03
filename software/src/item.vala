@@ -3,16 +3,19 @@
 namespace Software {
 
 /// Where a program comes from.
-public enum Source { CRIMSON_BANNER, FLATPAK, APPIMAGE }
+public enum Source { CRIMSON_BANNER, FLATPAK, APPIMAGE, ARCH, AUR }
 
-/// One way to install a program: a pacman package, a Flatpak or an AppImage.
+/// One way to install a program: a pacman package (ours, or from Arch's repositories), a Flatpak, an AppImage, or a
+/// build script from the AUR.
 public class Method : Object {
     public const string PACMAN = "pacman";
     public const string FLATPAK = "flatpak";
     public const string APPIMAGE = "appimage";
+    public const string ARCH = "arch";
+    public const string AUR = "aur";
 
     public string kind;
-    public string? package;          // pacman: the package (in [crimson-banner-apps] or Arch's repositories)
+    public string? package;          // pacman: the package in [crimson-banner-apps]; arch, aur: the package
     public string? remote;           // flatpak: the remote's name, e.g. flathub
     public string? remote_url;       // flatpak: its .flatpakrepo, added when missing
     public string? ref_name;         // flatpak: the app id or full ref (app/org.example.App/x86_64/stable)
@@ -38,6 +41,13 @@ public class Item : Object {
     public GenericArray<string> categories = new GenericArray<string> ();
     public GenericArray<string> screenshots = new GenericArray<string> ();   // picture addresses, the main one first
     public GenericArray<Method> methods = new GenericArray<Method> ();
+
+    // Arch's repositories and the AUR
+    public string? repository;       // arch: core, extra…
+    public int votes = -1;           // aur: its votes and popularity, and since when it's been flagged out of date (0: not)
+    public double popularity;
+    public int64 out_of_date;
+    public GenericArray<string> needs = new GenericArray<string> ();   // aur: what it depends on and builds with
 
     // what's on this computer
     public bool installed;

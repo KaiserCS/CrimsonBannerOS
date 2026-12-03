@@ -104,7 +104,8 @@ package_crimson-banner() {
               'xclip: copying pictures (X11)'
               'ffmpeg: Camera; Screen Recorder (X11)'
               'picom: shadows and transparency in the X11 session'
-              'flatpak: the Flatpak tab in Software')
+              'flatpak: the Flatpak tab in Software'
+              'yay: building programs from the AUR in Software (Software sets it up when it is missing)')
 }
 
 package_crimson-banner-shell() {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Software's rules: which licences are free, our catalogue and its signature, Flathub's AppStream, AppImageHub's
-// feed, a release's AppImage, the Start menu entry and the records, progress, and pacman's update list.
+// feed, a release's AppImage, the Start menu entry and the records, progress, pacman's update list, and Arch's
+// packages and the AUR's (their licence names, records, answers and build information).
 using Software;
 
 void eq (string? got, string? want, string what) {
@@ -321,6 +322,95 @@ int main (string[] args) {
         eq (first_sentence ("Video editor. Does lots.\nMore"), "Video editor.", "first sentence");
     });
 
+    Test.add_func ("/arch/licences", () => {
+        eq (arch_licence ({ "GPL" }), "GPL-2.0-or-later", "Arch's old GPL: any version");
+        eq (arch_licence ({ "GPL3", "custom:MIT" }), "GPL-3.0-only AND MIT", "several, and custom:MIT");
+        eq (arch_licence ({ "GPL", "PerlArtistic" }), "GPL-2.0-or-later AND (GPL-1.0-or-later OR Artistic-1.0-Perl)", "Perl's");
+        eq (arch_licence ({ "GPL-2.0-only WITH Linux-syscall-note" }), "(GPL-2.0-only WITH Linux-syscall-note)", "an SPDX expression kept whole");
+        eq (arch_licence ({}), null, "none listed");
+        yes (judge_licence (arch_licence ({ "GPL3", "custom:MIT" })) == Verdict.FREE, "free");
+        yes (judge_licence (arch_licence ({ "GPL-2.0-only WITH Linux-syscall-note" })) == Verdict.FREE, "free, with an exception");
+        yes (judge_licence (arch_licence ({ "GPL", "PerlArtistic" })) == Verdict.FREE, "Perl's licence is free");
+        foreach (var n in new string[] { "custom", "custom:Steam", "unknown", "LicenseRef-NVIDIA" })
+            yes (judge_licence (arch_licence ({ "MIT", n })) == Verdict.NOT_FREE, "not free with " + n);
+        yes (judge_licence (arch_licence ({})) == Verdict.UNSTATED, "unstated");
+    });
+
+    Test.add_func ("/arch/info", () => {
+        var items = parse_pacman_info ("""Repository      : extra
+Name            : gimp
+Version         : 3.0.4-1
+Description     : GNU Image Manipulation Program
+Architecture    : x86_64
+URL             : https://www.gimp.org/
+Licenses        : GPL-3.0-or-later  LGPL-3.0-or-later
+Groups          : None
+Optional Deps   : gutenprint: for sophisticated printing only
+                  poppler-glib: for pdf support [installed]
+
+Repository      : multilib
+Name            : steam
+Version         : 1.0.0.82-1
+Description     : Valve's digital software delivery system
+URL             : https://steampowered.com/
+Licenses        : LicenseRef-steam-subscriber-agreement
+
+Repository      : core
+Name            : zstd
+Version         : 1.5.7-2
+Description     : Zstandard - Fast real-time compression algorithm
+URL             : None
+Licenses        : BSD-3-Clause  GPL-2.0-only
+""");
+        yes (items.length == 3, "three: %d".printf (items.length));
+        eq (items[0].name, "gimp", "name");
+        eq (items[0].repository, "extra", "repository");
+        eq (items[0].version, "3.0.4-1", "version");
+        eq (items[0].license, "GPL-3.0-or-later AND LGPL-3.0-or-later", "licences, two spaces apart");
+        eq (items[0].homepage, "https://www.gimp.org/", "website");
+        yes (items[0].source == Source.ARCH && items[0].methods[0].kind == Method.ARCH && items[0].methods[0].package == "gimp", "pacman");
+        yes (items[0].licence == Verdict.FREE && items[1].licence == Verdict.NOT_FREE && items[2].licence == Verdict.FREE, "judged");
+        eq (items[2].homepage, null, "no website");
+        var q = parse_pacman_q ("gimp 3.0.4-1\nzstd 1.5.7-2\n");
+        eq (q.lookup ("zstd"), "1.5.7-2", "installed versions");
+    });
+
+    Test.add_func ("/aur", () => {
+        try {
+            var items = parse_aur ("""{"resultcount":3,"results":[
+              {"Name":"freetube","Version":"0.23.5-1","Description":"A YouTube player","URL":"https://freetubeapp.io","NumVotes":412,
+               "Popularity":3.18,"OutOfDate":null,"Maintainer":"someone","License":["AGPL3"],"Depends":["electron>=35","gtk3"],"MakeDepends":["yarn"]},
+              {"Name":"closed-thing","Version":"1-1","Popularity":9,"OutOfDate":1700000000,"Maintainer":null,"License":["custom"]},
+              {"Name":"../../etc","Version":"1-1"}],"type":"multiinfo","version":5}""");
+            yes (items.length == 2, "an unsafe name is dropped: %d".printf (items.length));
+            eq (items[0].license, "AGPL-3.0-only", "licence");
+            yes (items[0].licence == Verdict.FREE && items[1].licence == Verdict.NOT_FREE, "judged");
+            eq (joined (items[0].needs), "electron,gtk3,yarn", "needs, without versions");
+            yes (items[0].votes == 412 && items[0].popularity > 3 && items[0].out_of_date == 0, "votes, popularity");
+            yes (items[1].out_of_date > 0 && items[1].developer == null, "flagged, orphaned");
+            yes (items[0].methods[0].kind == Method.AUR && items[0].methods[0].package == "freetube", "built from the AUR");
+            rank_aur (items, "freetube");
+            eq (items[0].name, "freetube", "a whole-name match first, whatever its popularity");
+        } catch (Error e) { error (e.message); }
+        try { parse_aur ("""{"type":"error","error":"Too many package results.","resultcount":0,"results":[]}"""); error ("an error answer"); }
+        catch (Error e) { eq (e.message, "Too many package results.", "the AUR's error"); }
+        yes (aur_name_ok ("python-foo_bar+1.2@x") && !aur_name_ok ("-rf") && !aur_name_ok ("a b") && !aur_name_ok ("a/b") && !aur_name_ok (""), "names");
+        eq (aur_search_url ("video editor"), "https://aur.archlinux.org/rpc/v5/search/video%20editor?by=name-desc", "search address");
+        eq (aur_info_url ({ "a", "b+c" }), "https://aur.archlinux.org/rpc/v5/info?arg[]=a&arg[]=b%2Bc", "info address");
+        eq (aur_pkgbuild_url ("yay"), "https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=yay", "PKGBUILD address");
+        eq (string.joinv (",", srcinfo_needs ("""pkgbase = yay
+	pkgver = 12.5.0
+	makedepends = go>=1.24
+	depends = pacman>6.1
+	depends = git
+	depends_aarch64 = qemu
+	depends_x86_64 = glibc
+
+pkgname = yay
+""")), "go,pacman,git,glibc", "what yay is built with");
+        eq (strip_version ("electron35>=35.1:1"), "electron35", "versions stripped");
+    });
+
     Test.add_func ("/runner", () => {
         var loop = new MainLoop ();
         var job = new Job ();
@@ -331,6 +421,13 @@ int main (string[] args) {
         yes (job.code == 3, "its exit code: %d".printf (job.code));
         yes (last == 100, "its progress, through \\r");
         eq (job.reason (), "error: target not found: x", "what went wrong");
+        var at = new Job ();
+        at.cwd = "/";
+        at.env = { "CRIMSON_TEST=yes" };
+        var loop2 = new MainLoop ();
+        at.run.begin ({ "sh", "-c", "echo \"$PWD $CRIMSON_TEST\"" }, null, null, (o, r) => { at.run.end (r); loop2.quit (); });
+        loop2.run ();
+        eq (at.reason (), "/ yes", "where it runs, and what it's given");
     });
 
     return Test.run ();

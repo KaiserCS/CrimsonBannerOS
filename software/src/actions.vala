@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What Software does to the computer: Flatpaks through the flatpak command (your own installation, no password),
 // pacman packages through pkexec (polkit asks for the administrator password; Arch updates everything together, so
-// installing brings the system up to date too), and AppImages downloaded, checked against their checksum, kept in
+// installing brings the system up to date too), the AUR's packages built by yay (which asks through pkexec too), and
+// AppImages downloaded, checked against their checksum, kept in
 // ~/Applications and given a Start menu entry. Each returns null when it worked, else why not, in plain words.
 namespace Software {
 
@@ -183,6 +184,176 @@ public async string? enable_apps_repo () {
     if (code == 126 || code == 127) return "the password wasn't given";
     var lines = (text ?? "").strip ().split ("\n");
     return lines.length > 0 && lines[lines.length - 1].length > 0 ? lines[lines.length - 1] : "it didn't work";
+}
+
+// ── Arch's repositories ──
+
+/// Every package in this system's repositories (pacman -Si, from the lists on this computer): tens of megabytes of
+/// text, so it's read away from the window.
+public GenericArray<Item> arch_catalogue () {
+    var pacman = Environment.find_program_in_path ("pacman");
+    if (pacman == null) return new GenericArray<Item> ();
+    try {
+        var l = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
+        l.setenv ("LC_ALL", "C.UTF-8", true);
+        var p = l.spawnv ({ pacman, "-Si" });
+        string? text, err;
+        p.communicate_utf8 (null, null, out text, out err);
+        return parse_pacman_info (text ?? "");
+    } catch (Error e) { return new GenericArray<Item> (); }
+}
+
+/// What's installed, with its version.
+public async HashTable<string, string> pacman_versions () {
+    var pacman = Environment.find_program_in_path ("pacman");
+    if (pacman == null) return new HashTable<string, string> (str_hash, str_equal);
+    int code;
+    var text = yield output_of ({ pacman, "-Q" }, 30, out code);
+    return parse_pacman_q (code == 0 && text != null ? text : "");
+}
+
+/// The packages Software installed from Arch's repositories and the AUR (~/.local/share/redstaros/software-packages:
+/// "arch NAME" or "aur NAME" a line), so Installed can show them among the system's thousand.
+private string package_records_file () {
+    return Path.build_filename (Environment.get_user_data_dir (), "redstaros", "software-packages");
+}
+
+public HashTable<string, string> load_package_records () {
+    var t = new HashTable<string, string> (str_hash, str_equal);
+    try {
+        string text;
+        FileUtils.get_contents (package_records_file (), out text);
+        foreach (var l in text.split ("\n")) {
+            var p = l.strip ().split (" ");
+            if (p.length == 2 && (p[0] == "arch" || p[0] == "aur") && aur_name_ok (p[1])) t.insert (p[1], p[0]);
+        }
+    } catch (Error e) { }
+    return t;
+}
+
+public void save_package_records (HashTable<string, string> t) {
+    var s = new StringBuilder ();
+    var names = t.get_keys ();
+    names.sort (strcmp);
+    foreach (var n in names) s.append ("%s %s\n".printf (t.lookup (n), n));
+    try {
+        DirUtils.create_with_parents (Path.get_dirname (package_records_file ()), 0700);
+        FileUtils.set_contents (package_records_file (), s.str);
+    } catch (Error e) { }
+}
+
+// ── the AUR, through yay ──
+
+public string? yay_program () { return Environment.find_program_in_path ("yay"); }
+
+/// yay without its questions: pkexec for the password (no terminal here), no diffs or edits offered (Software shows
+/// the build scripts first), the tools only the build needed removed afterwards, and the build folder cleaned.
+private string[] yay_quiet () {
+    return { "--noconfirm", "--sudo", Environment.find_program_in_path ("pkexec") ?? "pkexec",
+             "--answerdiff", "None", "--answeredit", "None", "--answerclean", "None", "--removemake", "--cleanafter" };
+}
+
+/// Builds and installs packages from the AUR (names checked: aur_name_ok).
+public async string? aur_install (string[] names, owned Progress? progress, Cancellable? cancel) {
+    var yay = yay_program ();
+    if (yay == null) return "yay isn't installed";
+    string[] argv = { yay, "-S", "--needed" };
+    foreach (var f in yay_quiet ()) argv += f;
+    foreach (var n in names) { if (!aur_name_ok (n)) return "“%s” isn't a package name".printf (n); argv += "aur/" + n; }
+    return yield job (argv, (owned) progress, cancel);
+}
+
+/// Every package from the AUR with a newer version there (yay -Qua: the AUR is asked, nothing is built).
+public async GenericArray<PackageUpdate> aur_updates () {
+    var yay = yay_program ();
+    if (yay == null) return new GenericArray<PackageUpdate> ();
+    int code;
+    var text = yield output_of ({ yay, "-Qua" }, 120, out code);
+    return parse_checkupdates (text ?? "");
+}
+
+public async string? aur_update_all (owned Progress? progress, Cancellable? cancel) {
+    var yay = yay_program ();
+    if (yay == null) return "yay isn't installed";
+    string[] argv = { yay, "-Sua" };
+    foreach (var f in yay_quiet ()) argv += f;
+    return yield job (argv, (owned) progress, cancel);
+}
+
+/// Whether one of this system's repositories has yay (CachyOS's does; Arch's own don't).
+public async bool yay_in_repos () {
+    var pacman = Environment.find_program_in_path ("pacman");
+    if (pacman == null) return false;
+    int code;
+    yield output_of ({ pacman, "-Si", "yay" }, 30, out code);
+    return code == 0;
+}
+
+/// Sets yay up: from the system's repositories when one has it; else built here from the AUR's own build script
+/// (shown first, like every other), with what its .SRCINFO says it needs installed from Arch's repositories, then
+/// installed with pacman. Go fetches yay's modules straight from their projects, not through Google's module proxy.
+public async string? yay_setup (owned Progress? progress, Cancellable? cancel) {
+    if (yay_program () != null) return null;
+    if (yield yay_in_repos ()) return yield pacman_install ({ "yay" }, (owned) progress, cancel);
+    var makepkg = Environment.find_program_in_path ("makepkg");
+    string srcinfo;
+    try { srcinfo = bytes_text (yield fetch (aur_srcinfo_url ("yay"), cancel)); }
+    catch (Error e) { return "yay's build information couldn't be fetched: " + e.message; }
+    string[] needs = { "base-devel", "git" };
+    foreach (var n in srcinfo_needs (srcinfo)) if (n != "pacman") needs += n;
+    var err = yield pacman_install (needs, null, cancel);
+    if (err != null) return "the tools yay is built with couldn't be installed: " + err;
+    makepkg = makepkg ?? Environment.find_program_in_path ("makepkg");
+    if (makepkg == null) return "makepkg (base-devel) is missing";
+    string dir;
+    try { dir = DirUtils.make_tmp ("crimson-yay-XXXXXX"); } catch (Error e) { return e.message; }
+    var result = yield build_yay (dir, makepkg, (owned) progress, cancel);
+    remove_tree (dir);
+    return result;
+}
+
+private async string? build_yay (string dir, string makepkg, owned Progress? progress, Cancellable? cancel) {
+    try {
+        var tarball = Path.build_filename (dir, "yay.tar.gz");
+        FileUtils.set_data (tarball, (yield fetch (aur_snapshot_url ("yay"), cancel)).get_data ());
+        int code;
+        var said = yield output_of ({ "tar", "-xzf", tarball, "-C", dir }, 60, out code);
+        if (code != 0) return "yay's build script couldn't be unpacked: " + (said ?? "").strip ();
+        var j = new Job ();
+        j.cwd = Path.build_filename (dir, "yay");
+        j.env = { "GOPROXY=direct", "GOSUMDB=off", "GOTOOLCHAIN=local", "GOFLAGS=-modcacherw" };
+        if (!yield j.run ({ makepkg, "--noconfirm", "--cleanbuild" }, cancel, (owned) progress)) return j.reason ();
+        if (cancel != null && cancel.is_cancelled ()) return "cancelled";
+        if (j.code != 0) return "yay didn't build: " + j.reason ();
+        string? built = null;
+        var d = Dir.open (j.cwd);
+        string? f;
+        while ((f = d.read_name ()) != null)
+            if (f.has_prefix ("yay-") && !f.has_prefix ("yay-debug") && f.contains (".pkg.tar") && !f.has_suffix (".sig")) built = Path.build_filename (j.cwd, f);
+        if (built == null) return "yay built, but its package wasn't found";
+        return yield pacman_as_root ({ "-U", "--noconfirm", built }, null, cancel);
+    } catch (Error e) {
+        return e.message;
+    }
+}
+
+/// Of these dependencies, the ones neither installed nor in this system's repositories: the AUR's own.
+public async string[] aur_only (string[] needs) {
+    string[] out_ = {};
+    var pacman = Environment.find_program_in_path ("pacman");
+    if (pacman == null || needs.length == 0) return out_;
+    string[] argv = { pacman, "-T" };
+    foreach (var n in needs) argv += n;
+    int code;
+    var missing = yield output_of (argv, 30, out code);        // what isn't satisfied by what's installed
+    if (missing == null) return out_;
+    foreach (var raw in missing.split ("\n")) {
+        var n = strip_version (raw);
+        if (n.length == 0 || !aur_name_ok (n)) continue;
+        yield output_of ({ pacman, "-Sp", "--print-format", "%n", n }, 30, out code);
+        if (code != 0) out_ += n;                                   // no repository provides it
+    }
+    return out_;
 }
 
 // ── AppImages ──

@@ -42,9 +42,9 @@ public async GenericArray<Item> load_catalog (bool fetch_now, string keyring, st
     bool keyed = FileUtils.test (keyring, FileTest.IS_REGULAR);
     if (fetch_now) {
         try {
-            var data = yield fetch (CATALOG_URL);
+            var data = yield fetch (catalog_url ());
             Bytes? sig = null;
-            try { sig = yield fetch (CATALOG_URL + ".sig"); } catch (Error e) { }
+            try { sig = yield fetch (catalog_url () + ".sig"); } catch (Error e) { }
             string? bad = null;
             if (keyed) bad = sig == null ? "it isn't signed" : yield verify_signature (data.get_data (), sig.get_data (), keyring);
             if (bad != null) note = "The latest list wasn't used: " + bad + ".";
@@ -109,6 +109,80 @@ public async GenericArray<Item> load_appimagehub (bool fetch_now, out string? no
         if (text == null) FileUtils.get_contents (cached, out text);
         return parse_appimagehub (text);
     } catch (Error e) { return new GenericArray<Item> (); }
+}
+
+// ── the AUR ──
+
+/// The AUR's packages matching the words (at least two letters), the best 60 with their licences and dependencies.
+public async GenericArray<Item> aur_search (string words, Cancellable? cancel) throws Error {
+    var found = parse_aur (bytes_text (yield fetch (aur_search_url (words), cancel)));
+    rank_aur (found, words);
+    string[] names = {};
+    for (int i = 0; i < found.length && i < 60; i++) names += found[i].name;
+    if (names.length == 0) return found;
+    var info = parse_aur (bytes_text (yield fetch (aur_info_url (names), cancel)));
+    rank_aur (info, words);
+    return info;
+}
+
+/// One package's full record from the AUR (licence, dependencies), or null.
+public async Item? aur_info (string name, Cancellable? cancel) {
+    try {
+        var list = parse_aur (bytes_text (yield fetch (aur_info_url ({ name }), cancel)));
+        return list.length > 0 ? list[0] : null;
+    } catch (Error e) { return null; }
+}
+
+/// A build script to read before anything is built: whose it is, why it's there, and the script.
+public class Script : Object {
+    public string name = "";
+    public string why = "";
+    public string text = "";
+}
+
+/// The PKGBUILD of a package on the AUR, or null when it has none (a name another package provides).
+public async string? aur_pkgbuild (string name, Cancellable? cancel) {
+    if (!aur_name_ok (name)) return null;
+    try {
+        var t = bytes_text (yield fetch (aur_pkgbuild_url (name), cancel));
+        return t.contains ("pkgname") ? t : null;
+    } catch (Error e) { return null; }
+}
+
+/// Everything that will be built to install `item` from the AUR: its own build script, those of the AUR packages it
+/// needs (one level down; yay builds deeper ones too, and says so), and yay's own when yay has to be built first.
+public async GenericArray<Script> review_scripts (Item item, bool with_yay, Cancellable? cancel, out string? note) {
+    note = null;
+    var list = new GenericArray<Script> ();
+    var own = yield aur_pkgbuild (item.name, cancel);
+    if (own == null) { note = "The AUR didn't give %s's build script.".printf (item.name); return list; }
+    var s = new Script ();
+    s.name = item.name; s.why = "The program"; s.text = own;
+    list.add (s);
+    Item? full = item;
+    if (item.needs.length == 0) full = yield aur_info (item.name, cancel);
+    if (full != null) {
+        var deps = yield aur_only (full.needs.data);
+        int shown = 0;
+        foreach (var d in deps) {
+            if (shown == 6) { note = "It needs more from the AUR than is shown here; yay builds those too."; break; }
+            var t = yield aur_pkgbuild (d, cancel);
+            if (t == null) continue;
+            var x = new Script ();
+            x.name = d; x.why = "Needed by " + item.name; x.text = t;
+            list.add (x);
+            shown++;
+        }
+    }
+    if (with_yay) {
+        var t = yield aur_pkgbuild ("yay", cancel);
+        if (t != null) {
+            var y = new Script ();
+            y.name = "yay"; y.why = "Builds the others; set up first"; y.text = t;
+            list.add (y);
+        }
+    }
+    return list;
 }
 
 // ── pictures ──

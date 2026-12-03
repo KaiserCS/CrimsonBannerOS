@@ -309,13 +309,13 @@ jobs:
       - name: Software's window, every page drawn on sample programs (software/, Vala)
         run: |
           software/build.sh
-          for p in explore crimson flatpak appimage installed updates search detail busy; do
+          for p in explore crimson arch aur flatpak appimage installed updates search detail aur-detail review busy; do
             crimson-gtk/test/headless.sh sw-$p.png software/build/crimson-software --sample $p
           done
           crimson-gtk/test/headless.sh sw-detail-light.png software/build/crimson-software --sample detail --light
           crimson-gtk/test/headless.sh sw-explore-light.png software/build/crimson-software --sample explore --light
           crimson-gtk/test/headless.sh sw-updates-light.png software/build/crimson-software --sample updates --light
-          for f in explore crimson flatpak appimage installed updates search detail busy detail-light explore-light updates-light; do
+          for f in explore crimson arch aur flatpak appimage installed updates search detail aur-detail review busy detail-light explore-light updates-light; do
             echo "---- screen.png (Software-Vala-$f) ----"; base64 -w 0 sw-$f.png; echo; echo "---- end screen.png ----"
           done
 

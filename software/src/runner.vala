@@ -26,6 +26,8 @@ public delegate void Progress (int percent);
 /// A program run to its end, its output read as it comes: progress reported, the last eight lines kept.
 public class Job : Object {
     public int code = -1;
+    public string? cwd;                       // where it runs (makepkg: the build script's folder)
+    public string[] env = {};                 // NAME=value, set for it
     public string tail { owned get { return string.joinv ("\n", lines.data); } }
     private GenericArray<string> lines = new GenericArray<string> ();
     private StringBuilder partial = new StringBuilder ();
@@ -36,6 +38,8 @@ public class Job : Object {
             var l = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_MERGE);
             foreach (var k in new string[] { "APPIMAGE", "APPDIR", "ARGV0", "OWD" }) l.unsetenv (k);
             l.setenv ("LC_ALL", "C.UTF-8", true);
+            foreach (var e in env) { int eq = e.index_of ("="); if (eq > 0) l.setenv (e.substring (0, eq), e.substring (eq + 1), true); }
+            if (cwd != null) l.set_cwd (cwd);
             var p = l.spawnv (argv);
             ulong handler = 0;
             if (cancel != null) handler = cancel.connect (() => p.force_exit ());

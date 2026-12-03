@@ -7,6 +7,13 @@
 namespace Software {
 
 public const string CATALOG_URL = "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/catalog.json";
+
+/// Where the catalogue is fetched from: CRIMSON_CATALOG_URL when set (a copy served elsewhere: tools/publish-app.sh
+/// --local), else the project's release.
+public string catalog_url () {
+    var own = Environment.get_variable ("CRIMSON_CATALOG_URL");
+    return own != null && (own.has_prefix ("https://") || own.has_prefix ("http://")) ? own : CATALOG_URL;
+}
 public const string APPS_REPO = "crimson-banner-apps";
 
 public errordomain CatalogError { NEWER_FORMAT, UNREADABLE }
@@ -105,6 +112,10 @@ public Method? usable (Item item, Which which, int apps_repo = -1) {
         } else if (m.kind == Method.FLATPAK) {
             if (which ("flatpak") != null) return m;
         } else if (m.kind == Method.APPIMAGE) return m;
+        else if (m.kind == Method.ARCH || m.kind == Method.AUR) {
+            // Arch's repositories, or the AUR through yay (which Software sets up when it's missing)
+            if (which ("pacman") != null && which ("pkexec") != null) return m;
+        }
     }
     return null;
 }
