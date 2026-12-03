@@ -8,7 +8,7 @@ project('crimson-utilities', ['vala', 'c'], version: files('../VERSION'), licens
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 1.1')
 
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
-        dependency('json-glib-1.0', version: '>= 1.6')]
+        dependency('json-glib-1.0', version: '>= 1.6'), meson.get_compiler('c').find_library('m', required: false)]
 model = files('src/model.vala', 'src/media.vala')
 
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base)
