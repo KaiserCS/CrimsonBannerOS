@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ping Pong
+Comment=Keep the rally going, or play the computer to seven
+Exec=crimson-pong
+Icon=crimson-pong
+Terminal=false
+Categories=Game;ArcadeGame;
+StartupWMClass=org.redstaros.Pong
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=pong

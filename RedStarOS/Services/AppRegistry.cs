@@ -33,10 +33,10 @@ public static class AppRegistry
         new("writer",      "Writer",             "RSOffice",    () => new RichWriterWindow(), false, () => WriterLauncher.Launch()),
         new("sheets",      "Sheets",             "RSOffice",    () => new SpreadsheetWindow()),
         new("slides",      "Slides",             "RSOffice",    () => new SlidesWindow()),
-        new("pong",        "Ping Pong",          "RSGames",     () => new PongWindow()),
-        new("blocks",      "Blocks",             "RSGames",     () => new BlocksWindow()),
-        new("mahjongg",    "Mahjongg",           "RSGames",     () => new MahjonggWindow()),
-        new("gems",        "Gems",               "RSGames",     () => new GemsWindow()),
+        new("pong",        "Ping Pong",          "RSGames",     null, false, () => Utilities.Launch("pong")),
+        new("blocks",      "Blocks",             "RSGames",     null, false, () => Utilities.Launch("blocks")),
+        new("mahjongg",    "Mahjongg",           "RSGames",     null, false, () => Utilities.Launch("mahjongg")),
+        new("gems",        "Gems",               "RSGames",     null, false, () => Utilities.Launch("gems")),
         new("online",      "Crimson Online",     "RSOnline",    null, true, () => BrowserLauncher.Launch()),
         new("messenger",   "Messenger",          "RSOnline",    () => new MessengerWindow(), true),
         new("video",       "Video",              "RSMedia",     null, false, () => VideoLauncher.Launch()),
@@ -62,10 +62,9 @@ public static class AppRegistry
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["BlocksWindow"] = "blocks", ["MahjonggWindow"] = "mahjongg", ["GemsWindow"] = "gems",
         ["DisksWindow"] = "disks", ["SoftwareWindow"] = "software",
         ["StudioWindow"] = "studio", ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["TerminalWindow"] = "terminal", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
-        ["PongWindow"] = "pong", ["MessengerWindow"] = "messenger", ["FileManagerWindow"] = "files",
+        ["MessengerWindow"] = "messenger", ["FileManagerWindow"] = "files",
         ["PaintWindow"] = "paint", ["TaskManagerWindow"] = "taskmgr", ["SettingsWindow"] = "settings",
         ["WallpaperPickerWindow"] = "settings"
     };

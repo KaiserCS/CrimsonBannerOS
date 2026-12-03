@@ -79,7 +79,7 @@ jobs:
       - name: Our apps' pages and the shell's parts, printed (base64 PNG between "---- screen.png (NAME) ----" lines)
         if: always()
         run: |
-          for f in screenshots/Shell-*.png screenshots/SettingsWindow.png screenshots/FileManagerWindow.png screenshots/GemsWindow.png screenshots/RichWriterWindow.png screenshots/SpreadsheetWindow.png screenshots/SlidesWindow.png screenshots/StudioWindow.png screenshots/CalculatorWindow.png screenshots/ClockWindow.png screenshots/CalendarWindow.png screenshots/CameraWindow.png screenshots/VoiceMemosWindow.png screenshots/ScreenshotWindow.png screenshots/ScreenRecorderWindow.png screenshots/DisksWindow.png screenshots/NotesWindow.png; do
+          for f in screenshots/Shell-*.png screenshots/SettingsWindow.png screenshots/FileManagerWindow.png screenshots/RichWriterWindow.png screenshots/SpreadsheetWindow.png screenshots/SlidesWindow.png screenshots/StudioWindow.png screenshots/DisksWindow.png; do
             [ -f "$f" ] || continue
             echo "---- screen.png ($(basename "$f" .png)) ----"; base64 -w0 "$f"; echo; echo "---- end screen.png ----"
           done
@@ -293,7 +293,7 @@ jobs:
         run: |
           utilities/build.sh
           meson test -C utilities/build --print-errorlogs
-          for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar; do
+          for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar pong blocks mahjongg gems; do
             crimson-gtk/test/headless.sh util-$p.png utilities/build/crimson-$p --sample
             crimson-gtk/test/headless.sh util-$p-light.png utilities/build/crimson-$p --sample --light
             for f in $p $p-light; do

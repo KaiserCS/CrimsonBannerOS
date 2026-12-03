@@ -64,6 +64,8 @@ public sealed class Settings
     public bool FilesDetails { get; set; }                      // File Manager: details panel (F9)
     public string? LastFolder { get; set; }                     // the folder last open in Files or an Open / Save dialog
     public List<string> RecentServers { get; set; } = new();    // File Manager: Connect to server history
+    // the games' scores and choices, from when they were the shell's windows: kept so that the games (utilities/,
+    // their own programs now) can take them over into ~/.config/redstaros/games.ini the first time they start
     public int PongBest { get; set; }                          // solo mode: longest rally
     public int PongAiWins { get; set; }                        // versus-computer wins
     public bool LockWithSystemPassword { get; set; } = true;  // the lock screen checks the Linux password (PAM)

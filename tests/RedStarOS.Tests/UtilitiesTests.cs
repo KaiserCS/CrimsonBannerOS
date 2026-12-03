@@ -19,6 +19,10 @@ public class UtilitiesTests
     [InlineData("screenshot", "org.redstaros.Screenshot")]
     [InlineData("recorder", "org.redstaros.ScreenRecorder")]
     [InlineData("calendar", "org.redstaros.Calendar")]
+    [InlineData("pong", "org.redstaros.Pong")]
+    [InlineData("blocks", "org.redstaros.Blocks")]
+    [InlineData("mahjongg", "org.redstaros.Mahjongg")]
+    [InlineData("gems", "org.redstaros.Gems")]
     public void Their_windows_are_the_shells_apps(string id, string windowId)
     {
         Assert.Equal(id, Utilities.AppFor(windowId, windowId));                     // Wayland: the app id

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the games' own pictures: Ping Pong's ball, and GNOME Mahjongg's tile sets (mahjongg/README.md) -->
+<gresources>
+  <gresource prefix="/org/redstaros/utilities">
+    <file>ball.png</file>
+    <file>mahjongg/smooth.png</file>
+    <file>mahjongg/postmodern.png</file>
+    <file>mahjongg/educational.png</file>
+  </gresource>
+</gresources>

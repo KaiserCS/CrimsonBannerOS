@@ -159,7 +159,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     rm -f "$shot"
   fi
   # The utilities (utilities/: Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen
-  # Recorder, Calendar): their model tested, and each program drawn
+  # Recorder, Calendar, Ping Pong, Blocks, Mahjongg, Gems): their model tested, and each program drawn
   if ! build_out="$(utilities/build.sh 2>&1)"; then
     printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
     echo "The utilities (utilities/) didn't build"
@@ -170,7 +170,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     exit 1
   fi
   if [ -x compositor/build/redstar-comp ]; then
-    for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar; do
+    for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar pong blocks mahjongg gems; do
       shot="$(mktemp --suffix=.png)"
       crimson-gtk/test/headless.sh "$shot" utilities/build/crimson-$p --sample >/dev/null \
         || { crimson-gtk/test/headless.sh "$shot" utilities/build/crimson-$p --sample; rm -f "$shot"; exit 1; }

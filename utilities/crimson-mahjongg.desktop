@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mahjongg
+Comment=Clear the pyramid of tiles in matching pairs
+Exec=crimson-mahjongg
+Icon=crimson-mahjongg
+Terminal=false
+Categories=Game;BoardGame;
+StartupWMClass=org.redstaros.Mahjongg
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=mahjongg

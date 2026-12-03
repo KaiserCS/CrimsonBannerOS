@@ -12,5 +12,5 @@ Crimson Banner OS: **GPL-3.0-or-later** (see LICENSE in the repository root).
 
 Each sheet holds 43 tiles in a row (dots, the four winds, red and green dragons, characters, bamboo, flowers, the white
 dragon, seasons, a blank tile), and below them the same tiles highlighted. Each picture is the tile plus its depth:
-1/7 of the tile's width on the left and 1/10 of its height at the bottom. `MahjonggView.SheetIndex` maps Crimson
-Banner's faces onto them.
+1/7 of the tile's width on the left and 1/10 of its height at the bottom. `Mahjongg.sheet_index` (`utilities/src/games.vala`)
+maps Crimson Banner's faces onto them.

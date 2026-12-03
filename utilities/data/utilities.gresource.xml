@@ -11,5 +11,9 @@
     <file alias="screenshot.png">screenshot.png</file>
     <file alias="recorder.png">recorder.png</file>
     <file alias="calendar.png">calendar.png</file>
+    <file alias="pong.png">pong.png</file>
+    <file alias="blocks.png">blocks.png</file>
+    <file alias="mahjongg.png">mahjongg.png</file>
+    <file alias="gems.png">gems.png</file>
   </gresource>
 </gresources>

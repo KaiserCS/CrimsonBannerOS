@@ -167,7 +167,7 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
     - [x] ~~Calculator, Clock, Notes and Voice Memos~~ (2 Dec 2026).
     - [x] ~~Image Viewer, Camera, Screenshot, Screen Recorder, Calendar~~ (2 Dec 2026), with org.redstaros.Shell on the
           session bus for what they still ask of the shell (Paint, File Manager, the wallpaper, its sounds).
-    - [ ] The games: Ping Pong, Blocks, Mahjongg, Gems.
+    - [x] ~~The games: Ping Pong, Blocks, Mahjongg, Gems~~ (2 Dec 2026), their scores taken over into games.ini.
     - [ ] Task Manager, Disks, Software; then File Manager, Terminal, Settings and the office suite.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
