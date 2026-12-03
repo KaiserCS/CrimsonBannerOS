@@ -9,7 +9,7 @@ public string? flatpak_program () { return Environment.find_program_in_path ("fl
 public bool pacman_here () { return Environment.find_program_in_path ("pacman") != null && Environment.find_program_in_path ("pkexec") != null; }
 
 /// Runs a program to its end and gives its output (stdout and stderr), or null when it couldn't start.
-public async string? output_of (string[] argv, out int code, int seconds = 60) {
+public async string? output_of (string[] argv, int seconds, out int code) {
     code = -1;
     try {
         var l = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_MERGE);
@@ -47,7 +47,7 @@ public async GenericArray<FlatpakInstalled> flatpak_installed () {
     var fp = flatpak_program ();
     if (fp == null) return new GenericArray<FlatpakInstalled> ();
     int code;
-    var text = yield output_of ({ fp, "list", "--app", "--columns=application,name,version,branch,installation,origin" }, out code, 20);
+    var text = yield output_of ({ fp, "list", "--app", "--columns=application,name,version,branch,installation,origin" }, 20, out code);
     return code == 0 && text != null ? parse_flatpak_list (text) : new GenericArray<FlatpakInstalled> ();
 }
 
@@ -58,7 +58,7 @@ public async GenericSet<string> flatpak_updates () {
     if (fp == null) return set;
     foreach (var where in new string[] { "--user", "--system" }) {
         int code;
-        var text = yield output_of ({ fp, "remote-ls", where, "--updates", "--app", "--columns=application" }, out code, 60);
+        var text = yield output_of ({ fp, "remote-ls", where, "--updates", "--app", "--columns=application" }, 60, out code);
         if (code == 0 && text != null) foreach (var l in text.split ("\n")) if (l.contains (".")) set.add (l.strip ());
     }
     return set;
@@ -126,7 +126,7 @@ public async GenericSet<string> pacman_installed (string[] names) {
     string[] argv = { pacman, "-Qq" };
     foreach (var n in names) argv += n;
     int code;
-    var text = yield output_of (argv, out code, 30);
+    var text = yield output_of (argv, 30, out code);
     if (text != null) foreach (var l in text.split ("\n")) foreach (var n in names) if (l.strip () == n) set.add (n);
     return set;
 }
@@ -154,14 +154,14 @@ public async GenericArray<PackageUpdate> system_updates (out string? error) {
     int code;
     var cu = Environment.find_program_in_path ("checkupdates");
     if (cu != null) {
-        var text = yield output_of ({ cu }, out code, 300);
+        var text = yield output_of ({ cu }, 300, out code);
         if (code == 2) return new GenericArray<PackageUpdate> ();      // nothing to update
         if (code != 0 || text == null) { error = "checkupdates didn't work"; return new GenericArray<PackageUpdate> (); }
         return parse_checkupdates (text);
     }
     var pacman = Environment.find_program_in_path ("pacman");
     if (pacman == null) { error = "this system isn't updated with pacman"; return new GenericArray<PackageUpdate> (); }
-    var text = yield output_of ({ pacman, "-Qu" }, out code, 60);
+    var text = yield output_of ({ pacman, "-Qu" }, 60, out code);
     if ((code != 0 && code != 1) || text == null) { error = "pacman -Qu didn't work"; return new GenericArray<PackageUpdate> (); }
     return parse_checkupdates (text);
 }
@@ -178,7 +178,7 @@ public async string? enable_apps_repo () {
     var pkexec = Environment.find_program_in_path ("pkexec");
     if (helper == null || pkexec == null) return "crimson-apps-repo or pkexec is missing, so the apps repository can't be added";
     int code;
-    var text = yield output_of ({ pkexec, helper, "enable" }, out code, 300);
+    var text = yield output_of ({ pkexec, helper, "enable" }, 300, out code);
     if (code == 0) return null;
     if (code == 126 || code == 127) return "the password wasn't given";
     var lines = (text ?? "").strip ().split ("\n");
@@ -388,7 +388,7 @@ public async HashTable<string, Asset> appimage_updates (Cancellable? cancel) {
 }
 
 public bool appimage_run (Record rec) {
-    try { Process.spawn_async (null, { rec.file }, null, SpawnFlags.DEFAULT, null, null); return true; }
+    try { Process.spawn_async (null, { rec.file }, null, (SpawnFlags) 0, null, null); return true; }
     catch (SpawnError e) { return false; }
 }
 
