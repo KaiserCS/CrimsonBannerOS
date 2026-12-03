@@ -18,7 +18,13 @@ popover:not(.cb-plain) label, popover:not(.cb-plain) modelbutton, popover:not(.c
 popover:not(.cb-plain) listview, popover:not(.cb-plain) list, popover:not(.cb-plain) scrolledwindow,
 popover:not(.cb-plain) viewport, popover:not(.cb-plain) .view { background-color: transparent; background-image: none; }
 popover:not(.cb-plain) modelbutton, popover:not(.cb-plain) listview > row, popover:not(.cb-plain) list > row { border-radius: 6px; padding: 7px 12px; min-height: 20px; }
-popover:not(.cb-plain) listview > row:selected, popover:not(.cb-plain) list > row:selected { background-color: transparent; color: @fg; }
+popover:not(.cb-plain) listview > row:selected, popover:not(.cb-plain) list > row:selected,
+popover.background:not(.cb-plain) > contents listview.view > row:selected,
+popover.background:not(.cb-plain) > contents listview.view > row:selected:focus,
+popover.background:not(.cb-plain) > contents listview.view > row:selected:focus-within { background-color: transparent; background-image: none; color: @fg; }
+popover.background:not(.cb-plain) > contents listview.view > row:selected:hover,
+popover.background:not(.cb-plain) > contents listview.view > row:hover { background-color: @hover; color: @fg; }
+popover.background:not(.cb-plain) > contents listview.view > row label { color: @fg; }
 popover:not(.cb-plain) listview > row image { color: @accent_text; -gtk-icon-size: 14px; }
 popover:not(.cb-plain) listview > row box > image:last-child { margin-left: 18px; }
 popover.background.menu:not(.cb-plain) modelbutton:hover, popover.background.menu:not(.cb-plain) modelbutton:selected,
