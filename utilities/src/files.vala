@@ -921,7 +921,7 @@ public class Pane : Object {
                 l.xalign = 0;
                 l.ellipsize = Pango.EllipsizeMode.END;
                 l.hexpand = true;
-                l.width_chars = 18;
+                l.width_chars = 6;
                 row.append (l);
                 var tags = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
                 row.append (tags);

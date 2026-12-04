@@ -246,6 +246,9 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         path_scroll.valign = Gtk.Align.CENTER;
         path_scroll.hexpand = true;
         path_scroll.min_content_width = 170;
+        // where it is matters more than where it starts: a path too long for the room shows its end, once it's laid out
+        path_scroll.hadjustment.notify["upper"].connect (() => { var adj = path_scroll.hadjustment; adj.value = adj.upper - adj.page_size; });
+        path_scroll.hadjustment.notify["page-size"].connect (() => { var adj = path_scroll.hadjustment; adj.value = adj.upper - adj.page_size; });
         path_stack.halign = Gtk.Align.START;
         row.append (path_scroll);
         search.width_request = 260;
@@ -638,8 +641,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             crumbs_box.append (b);
             if (i < parts.length - 1) crumbs_box.append (sep ());
         }
-        // where it is matters more than where it starts: a path too long for the room shows its end
-        Idle.add (() => { var a = path_scroll.hadjustment; a.value = a.upper - a.page_size; return GLib.Source.REMOVE; });
+
     }
 
     private Gtk.Label sep () {
