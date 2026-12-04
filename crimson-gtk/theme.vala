@@ -353,7 +353,7 @@ public async int ask (Gtk.Window? parent, string heading, string? detail, string
         if (k == Gdk.Key.Escape) { answer = cancel; w.close (); return true; }
         return false;
     });
-    w.add_controller (keys);
+    box.add_controller (keys);          // (the window's own add_controller takes only shortcut controllers here)
     w.close_request.connect (() => { Idle.add (() => { done (); return GLib.Source.REMOVE; }); return false; });
     w.child = box;
     last_ask = w;
