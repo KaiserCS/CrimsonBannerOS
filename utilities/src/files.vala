@@ -99,8 +99,8 @@ public void files_css () {
         .fm-status button { color: #E8E8EC; }
         .dot { font-size: 10px; }
         .dot.ready { color: #38A169; } .dot.busy { color: #D99A1E; } .dot.problem { color: #E81123; }
-        .fm-details { border-left: 1px solid @rule; background-color: alpha(black, 0.12); }
-        .preview { border-radius: 12px; background-color: rgba(12, 12, 14, 0.6); border: 1px solid @panel_border; }
+        .fm-details { border-left: 1px solid @rule; background-color: @panel; }
+        .preview { border-radius: 12px; background-color: @field; border: 1px solid @panel_border; }
         .preview-text { font-family: monospace; font-size: 10.5px; color: alpha(@fg, 0.8); }
         .det-name { font-size: 18px; font-weight: bold; }
         .fact-key { color: @muted; }
