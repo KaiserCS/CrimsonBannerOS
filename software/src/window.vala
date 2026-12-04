@@ -160,6 +160,7 @@ public class Window : Gtk.ApplicationWindow {
     private int shown = PAGE;
     private bool sample;
     private bool narrow;
+    private int content_width;
     private string data_dir;
 
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
@@ -263,9 +264,12 @@ public class Window : Gtk.ApplicationWindow {
     public override void size_allocate (int width, int height, int baseline) {
         base.size_allocate (width, height, baseline);
         bool n = width < NARROW;
-        if (n == narrow) return;
-        narrow = n;
-        Idle.add (() => { fit_width (); return GLib.Source.REMOVE; });
+        int cols = columns_for (250);
+        content_width = width - (n ? 64 : 236);
+        if (n != narrow) {
+            narrow = n;
+            Idle.add (() => { fit_width (); return GLib.Source.REMOVE; });
+        } else if (columns_for (250) != cols) Idle.add (() => { render (true); return GLib.Source.REMOVE; });
     }
 
     private void fit_width () {
@@ -730,7 +734,6 @@ public class Window : Gtk.ApplicationWindow {
         var face = p.face;
         var b = new Gtk.Button ();
         b.add_css_class ("card");
-        b.width_request = narrow ? 220 : 250;
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
         row.append (icon_for (face, 52));
         var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 3);
@@ -770,26 +773,35 @@ public class Window : Gtk.ApplicationWindow {
         return b;
     }
 
-    private Gtk.FlowBox grid () {
-        var g = new Gtk.FlowBox ();
-        g.selection_mode = Gtk.SelectionMode.NONE;
-        g.homogeneous = true;
-        g.column_spacing = 12;
-        g.row_spacing = 12;
-        // two at least when there's room: GTK otherwise sizes the height for one a line, and leaves a gap
-        g.min_children_per_line = narrow ? 1 : 2;
-        g.max_children_per_line = 6;
-        g.valign = Gtk.Align.START;    // not the page's leftover height
-        return g;
+    /// Tiles in as many equal columns as the page has room for (each at least min_w wide), laid out by hand: GTK's
+    /// FlowBox sizes a short one's height for narrower lines than it draws, and leaves a gap under it.
+    private class Tiles : Gtk.Grid {
+        private int cols;
+        private int n;
+        public Tiles (int cols) {
+            this.cols = cols;
+            column_homogeneous = true;
+            column_spacing = 12;
+            row_spacing = 12;
+            valign = Gtk.Align.START;
+        }
+        public void add (Gtk.Widget w) { attach (w, n % cols, n / cols); n++; }
+        /// Empty cells to the end of the first line, so a short row's tiles keep their width.
+        public void finish () { for (int i = n; i < cols; i++) attach (new Gtk.Box (Gtk.Orientation.VERTICAL, 0), i, 0); }
     }
 
+    private int columns_for (int min_w) {
+        int cw = content_width > 0 ? content_width : 1120 - 236;
+        cw -= narrow ? 32 : 56;
+        return int.max (1, int.min (6, (cw + 12) / (min_w + 12)));
+    }
+
+    private Tiles tiles (int min_w) { return new Tiles (columns_for (min_w)); }
+
     private Gtk.Widget card_grid (GenericArray<Program> list, int limit = int.MAX) {
-        var g = grid ();
-        int n = int.min (list.length, limit);
-        // no more a line than there are cards: GTK sizes a short grid's height for its widest lines otherwise
-        g.max_children_per_line = (uint) int.max (1, int.min (6, n));
-        if (g.min_children_per_line > g.max_children_per_line) g.min_children_per_line = g.max_children_per_line;
-        for (int i = 0; i < n; i++) g.append (card (list[i]));
+        var g = tiles (250);
+        for (int i = 0; i < list.length && i < limit; i++) g.add (card (list[i]));
+        g.finish ();
         return g;
     }
 
@@ -964,8 +976,9 @@ public class Window : Gtk.ApplicationWindow {
             col.append (empty_card ("security-high-symbolic", "Nothing published yet", "When the project publishes an app (tools/publish-app.sh), it appears here."));
             return col;
         }
-        var g = grid ();
-        foreach (var p in mine) g.append (our_card (p));
+        var g = tiles (300);
+        foreach (var p in mine) g.add (our_card (p));
+        g.finish ();
         col.append (g);
         return col;
     }
@@ -974,7 +987,6 @@ public class Window : Gtk.ApplicationWindow {
     private Gtk.Widget our_card (Program p) {
         var it = p.suggested;
         var c = Crimson.panel (Gtk.Orientation.VERTICAL, 12);
-        c.width_request = narrow ? 260 : 300;
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
         head.append (icon_for (it, 56));
         var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
@@ -1019,7 +1031,7 @@ public class Window : Gtk.ApplicationWindow {
         var col = column ();
         if (category == null) {
             col.append (page_title ("Browse", "Categories", "Programs by what they're for, free software first."));
-            var g = grid ();
+            var g = tiles (200);
             for (int i = 0; i < CAT_KEYS.length; i++) {
                 int n = 0;
                 var key = CAT_KEYS[i];
@@ -1041,8 +1053,9 @@ public class Window : Gtk.ApplicationWindow {
                 r.append (t);
                 b.child = r;
                 b.clicked.connect (() => { category = key; shown = PAGE; render (); });
-                g.append (b);
+                g.add (b);
             }
+            g.finish ();
             col.append (g);
             return col;
         }
