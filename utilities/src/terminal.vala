@@ -75,7 +75,7 @@ public class TermPane : Object {
         frame.hexpand = true;
         frame.vexpand = true;
         term.allow_hyperlink = true;
-        term.mouse_autohide = true;
+        term.pointer_autohide = true;
         try {
             var url = new Vte.Regex.for_match (URL_PATTERN, -1, PCRE2_MULTILINE | PCRE2_UTF | PCRE2_CASELESS);
             int tag = term.match_add_regex (url, 0);
