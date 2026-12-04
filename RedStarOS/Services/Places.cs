@@ -2,13 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Xml;
 
 namespace RedStarOS.Services;
 
 /// <summary>
-/// The virtual places in the Files sidebar: <b>Recent</b> (files opened lately, from Red Star and from other Linux
-/// apps through ~/.local/share/recently-used.xbel) and <b>Starred</b> (files and folders you starred).
+/// The virtual places in the shell's file dialogs: <b>Recent</b> (files opened lately, from Crimson Banner and from
+/// other Linux apps through ~/.local/share/recently-used.xbel) and <b>Starred</b> (what's starred in Files), and the
+/// folders pinned in Files.
 /// </summary>
 public static class Places
 {
@@ -78,33 +80,45 @@ public static class Places
         SettingsStore.Save();
     }
 
-    // ─────────── Starred ───────────
-    public static bool IsStarred(string path) => SettingsStore.Current.StarredPaths.Contains(path.TrimEnd('/'));
-
+    // ─────────── Starred and pinned: Files' own ───────────
+    /// <summary>Files' stars (~/.config/redstaros/files.json, "Starred"), for the shell's file dialogs.</summary>
     public static List<string> StarredItems() =>
-        SettingsStore.Current.StarredPaths.Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
+        StarredIn(AppPaths.ConfigFile("files.json")).Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
 
-    /// <summary>Stars or un-stars; returns whether it is starred now.</summary>
-    public static bool ToggleStar(string path)
+    /// <summary>The stars in a files.json (public for the tests).</summary>
+    public static List<string> StarredIn(string filesJson)
     {
-        var p = path.TrimEnd('/');
-        var list = SettingsStore.Current.StarredPaths;
-        bool now = !list.Remove(p);
-        if (now) list.Insert(0, p);
-        SettingsStore.Save();
-        return now;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(filesJson));
+            if (doc.RootElement.TryGetProperty("Starred", out var s) && s.ValueKind == JsonValueKind.Array)
+                return s.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList();
+        }
+        catch { }
+        return new();
     }
 
-    /// <summary>Keeps stars on things that were moved or renamed in Files.</summary>
-    public static void Moved(string from, string to)
+    /// <summary>The pinned folders: GTK's bookmarks, where Files pins them (so GTK's own file choosers show them too).</summary>
+    public static List<string> PinnedFolders()
     {
-        var list = SettingsStore.Current.StarredPaths;
-        bool changed = false;
-        for (int i = 0; i < list.Count; i++)
+        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } x ? x : Path.Combine(AppPaths.Home, ".config");
+        return PinnedIn(Path.Combine(config, "gtk-3.0", "bookmarks")).Where(Directory.Exists).ToList();
+    }
+
+    /// <summary>The local folders in a GTK bookmarks file ("URI [label]" a line; public for the tests).</summary>
+    public static List<string> PinnedIn(string bookmarks)
+    {
+        var list = new List<string>();
+        try
         {
-            if (list[i] == from) { list[i] = to; changed = true; }
-            else if (list[i].StartsWith(from + "/")) { list[i] = to + list[i][from.Length..]; changed = true; }
+            foreach (var line in File.ReadLines(bookmarks))
+            {
+                var uri = line.Trim().Split(' ', 2)[0];
+                if (!uri.StartsWith("file://")) continue;
+                try { list.Add(new Uri(uri).LocalPath); } catch { }
+            }
         }
-        if (changed) SettingsStore.Save();
+        catch { }
+        return list;
     }
 }

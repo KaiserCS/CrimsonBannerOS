@@ -105,12 +105,14 @@ package_crimson-banner() {
               'ffmpeg: Camera; Screen Recorder (X11)'
               'picom: shadows and transparency in the X11 session'
               'flatpak: the Flatpak tab in Software'
-              'yay: building programs from the AUR in Software (Software sets it up when it is missing)')
+              'yay: building programs from the AUR in Software (Software sets it up when it is missing)'
+              'gvfs: network folders in Files (gvfs-smb for Windows shares)'
+              'rclone: cloud drives in Files')
 }
 
 package_crimson-banner-shell() {
   pkgdesc='Crimson Banner OS: the desktop shell, its apps and the login-screen sessions'
-  depends=(dotnet-runtime-8.0 gtk4 vte4 gdk-pixbuf2 json-glib libsoup3 libxml2 gnupg archlinux-appstream-data fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
+  depends=(dotnet-runtime-8.0 gtk4 vte4 gdk-pixbuf2 json-glib libsoup3 libxml2 libarchive gnupg archlinux-appstream-data fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
            dbus polkit pam libxcrypt systemd zlib gcc-libs glibc pacman-contrib)
   backup=(etc/pam.d/crimson-banner)
   cd "$pkgbase-$pkgver"
@@ -137,7 +139,8 @@ package_crimson-banner-shell() {
   # in their accent
   meson install -C "$srcdir/gtk" --destdir "$pkgdir" --no-rebuild
   # the utilities (utilities/: Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen
-  # Recorder, Calendar, Task Manager, Disks, and the games Ping Pong, Blocks, Mahjongg and Gems): the shell starts them
+  # Recorder, Calendar, Task Manager, Disks, Terminal, Files, and the games Ping Pong, Blocks, Mahjongg and Gems): the
+  # shell starts them
   meson install -C "$srcdir/utilities" --destdir "$pkgdir" --no-rebuild
   # Software (software/): the shell starts it, and Settings and the update notice open its Updates page
   meson install -C "$srcdir/software" --destdir "$pkgdir" --no-rebuild

@@ -56,13 +56,10 @@ public sealed class Settings
     public List<string> StartPins { get; set; } = new()      // Start menu's pinned tiles (StartMenu item keys)
         { "rs:files", "rs:online", "rs:studio", "rs:software", "rs:settings", "rs:terminal", "rs:calculator", "rs:notes" };
     public string StartSection { get; set; } = "redstar";      // Start menu tab: "redstar" or "linux"
-    public string FilesView { get; set; } = "list";            // File Manager: "list" or "grid"
-    public bool FilesShowHidden { get; set; }                   // File Manager: show dot-files
-    public List<string> PinnedFolders { get; set; } = new();    // File Manager sidebar: Pinned
-    public List<string> StarredPaths { get; set; } = new();     // File Manager: Starred files and folders
-    public bool FilesDetails { get; set; }                      // File Manager: details panel (F9)
-    public string? LastFolder { get; set; }                     // the folder last open in Files or an Open / Save dialog
-    public List<string> RecentServers { get; set; } = new();    // File Manager: Connect to server history
+    public bool FilesShowHidden { get; set; }                   // the file dialogs: show dot-files
+    public List<string> PinnedFolders { get; set; } = new();    // the old File Manager's pins: Files brings them over once
+    public List<string> StarredPaths { get; set; } = new();     // the old File Manager's stars: Files brings them over once
+    public string? LastFolder { get; set; }                     // the folder last open in an Open / Save dialog
     // the games' scores and choices, from when they were the shell's windows: kept so that the games (utilities/,
     // their own programs now) can take them over into ~/.config/redstaros/games.ini the first time they start
     public int PongBest { get; set; }                          // solo mode: longest rally

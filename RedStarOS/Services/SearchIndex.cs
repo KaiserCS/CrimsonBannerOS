@@ -123,7 +123,7 @@ public static class SearchIndex
                 bool dir = p.EndsWith('/');
                 var full = p.TrimEnd('/');
                 hits.Add(new Hit(dir ? "folder" : "file", Path.GetFileName(full), (dir ? "Folder · " : "File · ") + Short(Path.GetDirectoryName(full) ?? ""), IconFor(p),
-                    () => { if (dir) WindowManager.Open(new Views.FileManagerWindow(full), "files"); else FileOpener.Open(full); }));
+                    () => { if (dir) FilesLauncher.Open(full); else FileOpener.Open(full); }));
             }
         }
 

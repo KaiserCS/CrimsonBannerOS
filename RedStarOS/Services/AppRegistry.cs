@@ -42,7 +42,7 @@ public static class AppRegistry
         new("video",       "Video",              "RSMedia",     null, false, () => VideoLauncher.Launch()),
         new("cdplayer",    "Music",              "RSMedia",     null, false, () => CdPlayerLauncher.Launch()),
         new("terminal",    "Terminal",           "RSUtilities", null, true, () => TerminalLauncher.Launch()),
-        new("files",       "File Manager",       "RSUtilities", () => new FileManagerWindow()),
+        new("files",       "Files",              "RSUtilities", null, true, () => FilesLauncher.Open()),
         new("calculator",  "Calculator",         "RSUtilities", null, false, () => Utilities.Launch("calculator")),
         new("notes",       "Notes",              "RSUtilities", null, false, () => Utilities.Launch("notes")),
         new("imageviewer", "Image Viewer",       "RSUtilities", null, false, () => Utilities.Launch("imageviewer")),
@@ -63,7 +63,7 @@ public static class AppRegistry
     private static readonly Dictionary<string, string> WindowApps = new()
     {
         ["StudioWindow"] = "studio", ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
-        ["MessengerWindow"] = "messenger", ["FileManagerWindow"] = "files",
+        ["MessengerWindow"] = "messenger",
         ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings",
         ["WallpaperPickerWindow"] = "settings"
     };

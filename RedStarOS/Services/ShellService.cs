@@ -12,7 +12,7 @@ namespace RedStarOS.Services;
 
 /// <summary>
 /// What the apps that left the shell (utilities/: Image Viewer, Screenshot, Camera…) still ask of it, on the session
-/// bus as org.redstaros.Shell at /org/redstaros/Shell: open one of its apps (Paint with a picture, File Manager with a
+/// bus as org.redstaros.Shell at /org/redstaros/Shell: open one of its apps (Paint with a picture, Files with a
 /// folder), open a file in its Crimson Banner app, set the wallpaper, play one of its sounds, and look at the Start
 /// menu's programs again (Software installed or removed one). Only the person's own
 /// programs reach their session bus, and each call does what they could do by hand.
@@ -111,8 +111,8 @@ public static class ShellService
             WindowManager.Open(paint, "paint");
             _ = paint.OpenPath(path);
         }
-        else if (id == "files" && path != null && Directory.Exists(path))
-            WindowManager.Open(new FileManagerWindow(path), "files");
+        else if (id == "files")
+            FilesLauncher.Open(path);
         else if (id == "terminal" && path != null && Directory.Exists(path))
             TerminalLauncher.Launch(path);
         else

@@ -1269,7 +1269,7 @@ public static class SettingsPages
                     var zip = Diagnostics.Export(folder);
                     status.Text = "Saved " + zip;
                     Notifier.Show("Diagnostics exported", Path.GetFileName(zip) + " — attach it to a bug report.", "files",
-                        new NotificationAction("Show in folder", () => WindowManager.Open(new FileManagerWindow(folder), "files")));
+                        new NotificationAction("Show in folder", () => FilesLauncher.Open(folder)));
                 }
                 catch (Exception ex) { status.Text = "Couldn't export: " + ex.Message; }
             }, true),
@@ -1280,7 +1280,7 @@ public static class SettingsPages
                 ClipboardHistory.Use(sb.ToString());
                 status.Text = "Copied.";
             }),
-            Btn("Open logs folder", () => WindowManager.Open(new FileManagerWindow(AppPaths.ConfigDir), "files")),
+            Btn("Open logs folder", () => FilesLauncher.Open(AppPaths.ConfigDir)),
             Btn("Clear logs", () => { Diagnostics.ClearLogs(); status.Text = "Logs cleared. Reopen this page to refresh."; })));
         p.Children.Add(status);
         return p;

@@ -176,7 +176,7 @@ public string kind_class (FileKind k) {
 // ── sizes and dates, as Files shows them ──
 
 /// 512 B, 84 KB, 2.4 MB (in 1024s, a figure after the point only when it isn't 0).
-public string size_text (int64 bytes) {
+public string file_size_text (int64 bytes) {
     string[] units = { "B", "KB", "MB", "GB", "TB" };
     double v = bytes;
     int i = 0;
@@ -207,7 +207,7 @@ public string when_text (int64 unix, DateTime? now = null) {
 }
 
 /// "1:05" left, "0:41"; hours when it's that long.
-public string duration_text (int seconds) {
+public string left_text (int seconds) {
     if (seconds < 0) return "–";
     if (seconds >= 3600) return "%d:%02d:%02d".printf (seconds / 3600, (seconds / 60) % 60, seconds % 60);
     return "%d:%02d".printf (seconds / 60, seconds % 60);

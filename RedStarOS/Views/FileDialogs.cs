@@ -35,7 +35,7 @@ public static class FileDialogs
         try
         {
             if (Places.IsVirtual(folder) || !Directory.Exists(folder)) return;
-            if (folder.TrimEnd('/') == FileOps.TrashFolder.TrimEnd('/') || Archives.SourceOf(folder) != null) return;
+            if (folder.TrimEnd('/') == FileOps.TrashFolder.TrimEnd('/') || folder.Contains("/.cache/redstaros/archives/")) return;
             if (SettingsStore.Current.LastFolder == folder) return;
             SettingsStore.Current.LastFolder = folder;
             SettingsStore.Save();

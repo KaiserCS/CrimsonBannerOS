@@ -45,7 +45,7 @@ public static class ShareService
             Notifier.Show("Copied", file ?? body);
         }));
         if (file != null)
-            t.Add(new("Show in folder", "folder", () => WindowManager.Open(new FileManagerWindow(Path.GetDirectoryName(file)))));
+            t.Add(new("Show in folder", "folder", () => FilesLauncher.Open(Path.GetDirectoryName(file))));
         return t;
     }
 

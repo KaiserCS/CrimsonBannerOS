@@ -105,21 +105,6 @@ public class ScreenshotTests
     }
 
     [AvaloniaFact]
-    public void Batch_rename()
-    {
-        var dir = Sandbox();
-        var files = Directory.GetFiles(dir).OrderBy(f => f).ToList();
-        ShowAndCapture(new BatchRenameWindow(files), "BatchRename");
-    }
-
-    [AvaloniaFact]
-    public void Files_in_a_folder()
-    {
-        var dir = Sandbox();
-        ShowAndCapture(new FileManagerWindow(dir), "FileManager-folder");
-    }
-
-    [AvaloniaFact]
     public void CD_Player_with_a_disc()
     {
         if (ShotDir == null) return;
@@ -204,7 +189,7 @@ public class ScreenshotTests
         var owner = WindowManager.Desktop;
         WindowManager.Desktop = null;                 // (another test may have left a closed one)
         var calc = WindowManager.Open(new PaintWindow(), "paint");
-        var notes = WindowManager.Open(new FileManagerWindow(), "files");
+        var notes = WindowManager.Open(new SpreadsheetWindow(), "sheets");
         var names = SettingsStore.Current.DesktopNames;
         var saved = new List<string>(names);
         try

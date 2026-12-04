@@ -686,8 +686,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             lcd_speed.visible = true;
             lcd_left.visible = true;
             var sp = t.speed;
-            lcd_set (lcd_speed, sp > 0 ? size_text ((int64) sp) + "/s" : "–");
-            lcd_set (lcd_left, duration_text (t.seconds_left));
+            lcd_set (lcd_speed, sp > 0 ? file_size_text ((int64) sp) + "/s" : "–");
+            lcd_set (lcd_left, left_text (t.seconds_left));
         } else {
             status_dot.add_css_class ("ready");
             status_words.label = (hub.note ?? summary ()).up ();
@@ -704,7 +704,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             file.query_filesystem_info_async.begin (FileAttribute.FILESYSTEM_FREE, Priority.LOW, null, (o, r) => {
                 try {
                     var info = file.query_filesystem_info_async.end (r);
-                    free_text = size_text ((int64) info.get_attribute_uint64 (FileAttribute.FILESYSTEM_FREE));
+                    free_text = file_size_text ((int64) info.get_attribute_uint64 (FileAttribute.FILESYSTEM_FREE));
                 } catch (Error e) { free_text = "–"; }
                 lcd_set (lcd_free, free_text);
             });
@@ -721,7 +721,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             int64 bytes = 0;
             bool any_file = false;
             foreach (var e in sel) if (!e.is_dir) { bytes += e.size; any_file = true; }
-            s += " · %d selected%s".printf (sel.length, any_file ? " (%s)".printf (size_text (bytes)) : "");
+            s += " · %d selected%s".printf (sel.length, any_file ? " (%s)".printf (file_size_text (bytes)) : "");
         }
         if (hub.history.next_label != null) s += " · Ctrl+Z undoes " + hub.history.next_label.down ();
         return s;
@@ -989,7 +989,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             var n = words.get_next_sibling () as Gtk.Label;
             double used = 1.0 - (double) free / size;
             if (bar != null) { bar.fraction = used; if (used > 0.85) bar.add_css_class ("full"); }
-            if (n != null) { n.label = size_text ((int64) free); n.tooltip_text = "%s free of %s".printf (size_text ((int64) free), size_text ((int64) size)); }
+            if (n != null) { n.label = file_size_text ((int64) free); n.tooltip_text = "%s free of %s".printf (file_size_text ((int64) free), file_size_text ((int64) size)); }
         } catch (Error e) { }
     }
 
@@ -1191,7 +1191,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         var dl = Path.build_filename (f);
         var size = fact (g, "Size", "Counting…");
         size_of.begin (File.new_for_path (dl), null, (o, r) => {
-            try { var bytes = size_of.end (r); if (gen == details_gen) size.label = size_text (bytes); }
+            try { var bytes = size_of.end (r); if (gen == details_gen) size.label = file_size_text (bytes); }
             catch (Error e) { if (gen == details_gen) size.label = "–"; }
         });
     }
@@ -1225,10 +1225,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             var d = ContentType.get_description (e.content_type);
             if (d != null && d != "") kind = d;
         }
-        var sub = name_label (e.name, e.is_dir ? (e.items >= 0 ? "Folder · %s".printf (items_text (e.items)) : "Folder") : "%s · %s".printf (kind_name (e.kind), size_text (e.size)));
+        var sub = name_label (e.name, e.is_dir ? (e.items >= 0 ? "Folder · %s".printf (items_text (e.items)) : "Folder") : "%s · %s".printf (kind_name (e.kind), file_size_text (e.size)));
         if (e.is_dir) {
             size_of.begin (File.new_for_path (e.path), null, (o, r) => {
-                try { var b = size_of.end (r); if (gen == details_gen) sub.label = "Folder · %s%s".printf (e.items >= 0 ? items_text (e.items) + " · " : "", size_text (b)); }
+                try { var b = size_of.end (r); if (gen == details_gen) sub.label = "Folder · %s%s".printf (e.items >= 0 ? items_text (e.items) + " · " : "", file_size_text (b)); }
                 catch (Error err) { }
             });
         }
@@ -1385,7 +1385,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
                 if (v.when == e.modified) continue;             // the file as it is now
                 var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
                 row.add_css_class ("det-version");
-                var l = new Gtk.Label ("%s · %s".printf (when_text (v.when), size_text (v.size)));
+                var l = new Gtk.Label ("%s · %s".printf (when_text (v.when), file_size_text (v.size)));
                 l.xalign = 0;
                 l.hexpand = true;
                 row.append (l);
@@ -1436,11 +1436,11 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         int64 bytes = 0;
         int folders = 0;
         foreach (var e in sel) { if (e.is_dir) folders++; else bytes += e.size; }
-        var sub = name_label (items_text (sel.length), folders == 0 ? "%s in all".printf (size_text (bytes)) : "Counting…");
+        var sub = name_label (items_text (sel.length), folders == 0 ? "%s in all".printf (file_size_text (bytes)) : "Counting…");
         if (folders > 0) {
             string[] paths = {};
             foreach (var e in sel) paths += e.path;
-            total_size.begin (paths, (o, r) => { var t = total_size.end (r); if (gen == details_gen) sub.label = "%s in all".printf (size_text (t)); });
+            total_size.begin (paths, (o, r) => { var t = total_size.end (r); if (gen == details_gen) sub.label = "%s in all".printf (file_size_text (t)); });
         }
         var acts = action_row ();
         var s = Crimson.pill ("To Shelf", true);

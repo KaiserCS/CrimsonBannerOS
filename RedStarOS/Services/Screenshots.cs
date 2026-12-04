@@ -61,6 +61,6 @@ public static class Screenshots
         Notifier.Show("Screenshot saved", Path.GetFileName(file), "photos",
             new NotificationAction("Open", () => FileOpener.Open(file)),
             new NotificationAction("Show in Files", () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                WindowManager.Open(new Views.FileManagerWindow(Folder), "files"))));
+                FilesLauncher.Open(Folder))));
     }
 }

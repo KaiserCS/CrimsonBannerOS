@@ -166,7 +166,7 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
         app ids kept, so pins and icons stay):
     - [x] ~~Calculator, Clock, Notes and Voice Memos~~ (2 Dec 2026).
     - [x] ~~Image Viewer, Camera, Screenshot, Screen Recorder, Calendar~~ (2 Dec 2026), with org.redstaros.Shell on the
-          session bus for what they still ask of the shell (Paint, File Manager, the wallpaper, its sounds).
+          session bus for what they still ask of the shell (Paint, Files, the wallpaper, its sounds).
     - [x] ~~The games: Ping Pong, Blocks, Mahjongg, Gems~~ (2 Dec 2026), their scores taken over into games.ini.
     - [x] ~~Task Manager~~ (2 Dec 2026), reading /proc itself.
     - [x] ~~Disks~~ (2 Dec 2026), on UDisks2 through GLib's D-Bus.
@@ -180,8 +180,12 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
           sidebar that keeps only its icons in a narrow window.
     - [x] ~~Terminal~~ (4 Dec 2026, `utilities/`, crimson-terminal): on VTE, with the shell's tabs, split panes,
           profiles and colour schemes (terminal.json read and written as before).
-    - [ ] File Manager, then the smaller windows (Video, CD Player, Studio, Welcome, Wallpaper picker), Messenger,
-          Paint, the office suite, and Settings.
+    - [x] ~~Files~~ (4 Dec 2026, `utilities/`, crimson-files), redesigned: list, grid, columns and side-by-side views,
+          kinds to narrow a folder to, the Shelf (files gathered from several folders, moved or copied together),
+          coloured tags, earlier versions of documents, copies under way in the status strip, pins kept as GTK's
+          bookmarks, and everything the shell's File Manager did (the Trash, archives, network folders, Undo).
+    - [ ] The smaller windows (Video, CD Player, Studio, Welcome, Wallpaper picker), Messenger, Paint, the office suite,
+          and Settings.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

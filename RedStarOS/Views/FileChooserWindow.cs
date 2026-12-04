@@ -284,13 +284,13 @@ public sealed class FileChooserWindow : Window
             var p = AppPaths.UserFolder(name);
             if (Directory.Exists(p)) Nav(icon, name, p);
         }
-        var pins = SettingsStore.Current.PinnedFolders.Where(Directory.Exists).ToList();
+        var pins = Places.PinnedFolders();
         if (pins.Count > 0)
         {
             Section("PINNED");
             foreach (var p in pins) Nav("pin", Path.GetFileName(p.TrimEnd('/')) is { Length: > 0 } n ? n : p, p);
         }
-        var drives = FileManagerWindow.Drives();
+        var drives = Drives();
         if (drives.Count > 0)
         {
             Section("DEVICES");
@@ -459,7 +459,7 @@ public sealed class FileChooserWindow : Window
         return new Row
         {
             Name = Path.GetFileName(full.TrimEnd('/')), FullPath = full, IsDir = dir, Size = size, Modified = modified,
-            IconKey = icon + "|" + FileManagerWindow.ColorFor(icon),
+            IconKey = icon + "|" + ColorFor(icon),
             Kind = kind ?? FileOps.KindOf(full, dir),
             SizeText = dir ? "" : FileOps.FormatSize(size),
             DateText = modified == DateTime.MinValue ? "" : modified.Date == DateTime.Today ? "Today " + modified.ToString("HH:mm") : modified.ToString("d MMM yyyy"),
@@ -675,4 +675,36 @@ public sealed class FileChooserWindow : Window
         else if (alt && e.Key == Key.Left) { if (_back.Count > 0) Navigate(_back.Pop(), record: false); e.Handled = true; }
         else if (e.Key == Key.Enter && !_pathBox.IsFocused && !_name.IsFocused && !_list.IsKeyboardFocusWithin) { _ = Accept(); e.Handled = true; }
     }
+
+    /// <summary>Mounted drives worth showing: /, /home when separate, and anything under /media, /run/media, /mnt.</summary>
+    internal static List<(string Mount, string Label, long Total, long Free)> Drives()
+    {
+        var list = new List<(string, string, long, long)>();
+        try
+        {
+            foreach (var line in File.ReadLines("/proc/mounts"))
+            {
+                var f = line.Split(' ');
+                if (f.Length < 3 || !f[0].StartsWith("/dev/")) continue;
+                var mount = f[1].Replace("\\040", " ");
+                bool show = mount == "/" || mount == "/home" || mount.StartsWith("/media/") || mount.StartsWith("/run/media/") || mount.StartsWith("/mnt/");
+                if (!show || list.Any(x => x.Item1 == mount)) continue;
+                long total = 0, free = 0;
+                try { var di = new DriveInfo(mount); total = di.TotalSize; free = di.AvailableFreeSpace; } catch { }
+                var label = mount == "/" ? "File System" : mount == "/home" ? "Home drive" : Path.GetFileName(mount);
+                list.Add((mount, label, total, free));
+            }
+        }
+        catch { }
+        if (list.Count == 0) list.Add(("/", "File System", 0, 0));
+        return list;
+    }
+
+    internal static string ColorFor(string icon) => icon switch
+    {
+        "folder" => SettingsStore.Current.Accent is { Length: > 0 } a ? a : "#C8102E",
+        "image" => "#2F855A", "music" => "#805AD5", "film" => "#DD6B20", "archive" => "#B7791F",
+        "sheet" => "#38A169", "slides" => "#E53E3E", "document" => "#3182CE", "code" => "#718096", "apps" => "#C8102E",
+        _ => "#A0AEC0"
+    };
 }

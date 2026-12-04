@@ -913,7 +913,7 @@ public class Pane : Object {
         col_size = column ("SIZE", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.SIZE)), false,
             () => muted_label (), (w, e) => {
                 var l = (Gtk.Label) w;
-                if (!e.is_dir) { l.label = size_text (e.size); return; }
+                if (!e.is_dir) { l.label = file_size_text (e.size); return; }
                 if (e.items >= 0) { l.label = items_text (e.items); return; }
                 l.label = "";
                 if (e.items == -1) {

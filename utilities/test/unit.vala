@@ -170,8 +170,8 @@ int main (string[] args) {
         eq (timer_text (299000001), "05:00", "rounded up to the second");
         eq (timer_text (0), "00:00", "time's up");
         eq (timer_text (-5), "00:00", "not below nothing");
-        eq (duration_text (65000000), "1:05", "a minute");
-        eq (duration_text (3723000000), "1:02:03", "an hour");
+        eq (left_text (65000000), "1:05", "a minute");
+        eq (left_text (3723000000), "1:02:03", "an hour");
     });
 
     Test.add_func ("/notes", () => {
@@ -253,10 +253,10 @@ int main (string[] args) {
             yes (fit_zoom (2000, 1000, 90, 1000, 1000, false) == 0.5, "sideways: its height across");
             yes (clamp_zoom (100) == 32 && clamp_zoom (0) == 0.02, "zoom kept to 2%–3200%");
             eq (zoom_text (0.8649), "86%", "zoom as a percentage");
-            eq (size_text (500), "1 KB", "at least a kilobyte");
-            eq (size_text (655360), "640 KB", "kilobytes");
-            eq (size_text (2516582), "2.4 MB", "megabytes, one place, with a point");
-            eq (size_text (3145728), "3 MB", "no .0");
+            eq (bytes_text (500), "1 KB", "at least a kilobyte");
+            eq (bytes_text (655360), "640 KB", "kilobytes");
+            eq (bytes_text (2516582), "2.4 MB", "megabytes, one place, with a point");
+            eq (bytes_text (3145728), "3 MB", "no .0");
         } catch (Error e) { error (e.message); }
     });
 
@@ -574,10 +574,10 @@ int main (string[] args) {
         split_name (".bashrc", out stem, out ext);
         eq (stem + "|" + ext, ".bashrc|", "a dot file has no extension");
         eq (archive_base ("Old minutes 2025.tar.gz"), "Old minutes 2025", "an archive's name without its extension");
-        eq (size_text (512), "512 B", "bytes");
-        eq (size_text (86016), "84 KB", "no .0");
-        eq (size_text (2516582), "2.4 MB", "one figure after the point");
-        eq (size_text ((int64) 412 * 1024 * 1024 * 1024), "412 GB", "gigabytes");
+        eq (file_size_text (512), "512 B", "bytes");
+        eq (file_size_text (86016), "84 KB", "no .0");
+        eq (file_size_text (2516582), "2.4 MB", "one figure after the point");
+        eq (file_size_text ((int64) 412 * 1024 * 1024 * 1024), "412 GB", "gigabytes");
         eq (items_text (1) + ", " + items_text (6), "1 item, 6 items", "items");
         var now = new DateTime.local (2026, 12, 3, 12, 0, 0);
         eq (when_text (new DateTime.local (2026, 12, 3, 10, 41, 0).to_unix (), now), "Today 10:41", "today");
@@ -585,7 +585,7 @@ int main (string[] args) {
         eq (when_text (new DateTime.local (2026, 11, 26, 9, 0, 0).to_unix (), now), "Thu 26 Nov", "this week");
         eq (when_text (new DateTime.local (2026, 1, 14, 9, 0, 0).to_unix (), now), "14 Jan", "this year");
         eq (when_text (new DateTime.local (2025, 1, 14, 9, 0, 0).to_unix (), now), "14 Jan 2025", "before");
-        eq (duration_text (41) + " " + duration_text (3725), "0:41 1:02:05", "time left");
+        eq (left_text (41) + " " + left_text (3725), "0:41 1:02:05", "time left");
         var c = crumbs ("/home/ana/Documents/Committee", "/home/ana");
         eq (c.length.to_string (), "3", "home and two folders");
         eq (c[0].label + "|" + c[2].label + "|" + c[1].path, "Home|Committee|/home/ana/Documents", "their names and paths");

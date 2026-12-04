@@ -377,7 +377,7 @@ public sealed class DesktopIconsView : Canvas
         {
             Entry("Open", null, () => { foreach (var i in sel) Activated?.Invoke(i); }, "Enter"),
         };
-        if (one is { IsDir: false, App: null }) items.Add(Entry("Open with Files", "folder", () => WindowManager.Open(new FileManagerWindow(_folder()), "files")));
+        if (one is { IsDir: false, App: null }) items.Add(Entry("Open with Files", "folder", () => FilesLauncher.Open(_folder())));
         items.Add(new Separator());
         items.Add(Entry("Cut", "cut", () => ToClipboard(cut: true), "Ctrl+X"));
         items.Add(Entry("Copy", "copy", () => ToClipboard(cut: false), "Ctrl+C"));
@@ -385,7 +385,7 @@ public sealed class DesktopIconsView : Canvas
         items.Add(Entry("Rename", "rename", () => { if (one != null) Rename(one); }, "F2", one != null));
         items.Add(Entry("Delete", "trash", Delete, "Delete"));
         items.Add(new Separator());
-        items.Add(Entry("Show in Files", "folder", () => WindowManager.Open(new FileManagerWindow(_folder()), "files")));
+        items.Add(Entry("Show in Files", "folder", () => FilesLauncher.Open(_folder())));
         return new ContextMenu { ItemsSource = items };
     }
 

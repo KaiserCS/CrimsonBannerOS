@@ -397,7 +397,7 @@ public sealed class WallpaperPickerWindow : Window
         bar.Children.Add(B("Pictures", () => LoadFolder(AppPaths.UserFolder("Pictures"), remember: true)));
         bar.Children.Add(B("Choose folder…", ChooseFolder));
         bar.Children.Add(B("Use the default wallpaper", () => WallpaperService.Set(null)));
-        bar.Children.Add(B("Show in Files", () => WindowManager.Open(new FileManagerWindow(_folderLabel.Text ?? WallpaperSearch.SaveFolder), "files")));
+        bar.Children.Add(B("Show in Files", () => FilesLauncher.Open(_folderLabel.Text ?? WallpaperSearch.SaveFolder)));
 
         var slide = new StackPanel
         {

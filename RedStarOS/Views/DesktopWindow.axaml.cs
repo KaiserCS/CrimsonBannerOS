@@ -25,7 +25,7 @@ public partial class DesktopWindow : Window
             try
             {
                 var at = await RemovableDrives.Mount(RemovableDrives.Volumes.FirstOrDefault(x => x.ObjectPath == v.ObjectPath) ?? v);
-                WindowManager.Open(new FileManagerWindow(at), "files");
+                FilesLauncher.Open(at);
             }
             catch (Exception ex) { Notifier.Show("Drive", $"Couldn't open “{v.Label}”: {ex.Message}", "files"); }
         })));
@@ -184,7 +184,7 @@ public partial class DesktopWindow : Window
         {
             case "start": case "search": Bar.ToggleStart(); break;
             case "clipboard": Bar.ShowClipboard(); break;
-            case "files": WindowManager.Open(new FileManagerWindow(AppPaths.Home), "files"); break;
+            case "files": FilesLauncher.Open(AppPaths.Home); break;
             case "terminal": TerminalLauncher.Launch(); break;
             case "lock": ShellActions.Lock(); break;
             case "screen-reader": ScreenReader.Toggle(); break;
@@ -509,7 +509,7 @@ public partial class DesktopWindow : Window
 
     private void OpenIcon(DesktopIconsView.Item item)
     {
-        if (item.IsDir) WindowManager.Open(new FileManagerWindow(item.Path), "files");
+        if (item.IsDir) FilesLauncher.Open(item.Path);
         else if (item.App != null) DesktopEntries.Launch(item.App);
         else FileOpener.Open(item.Path);
     }
