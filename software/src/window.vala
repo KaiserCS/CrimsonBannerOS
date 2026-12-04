@@ -350,8 +350,6 @@ public class Window : Gtk.ApplicationWindow {
         status.halign = Gtk.Align.START;
         status_dot.add_css_class ("dot");
         status.append (status_dot);
-        status_text.ellipsize = Pango.EllipsizeMode.END;
-        status_text.max_width_chars = 40;
         status.append (status_text);
         top.append (status);
         search.placeholder_text = "Search programs";
@@ -583,6 +581,7 @@ public class Window : Gtk.ApplicationWindow {
         else if (aur_asking) { text = "Asking the AUR…"; kind = "busy"; }
         else if (updates + system.length + aur_waiting.length > 0) { int u = updates + system.length + aur_waiting.length; text = "%d update%s waiting".printf (u, u == 1 ? "" : "s"); kind = "updates"; }
         else { text = "Ready"; kind = "ready"; }
+        if (text.char_count () > 52) text = text.substring (0, text.index_of_nth_char (51)) + "…";
         status_text.label = text.up ();
         foreach (var k in new string[] { "busy", "updates", "ready" }) status_dot.remove_css_class (k);
         status_dot.add_css_class (kind);
@@ -777,7 +776,8 @@ public class Window : Gtk.ApplicationWindow {
         g.homogeneous = true;
         g.column_spacing = 12;
         g.row_spacing = 12;
-        g.min_children_per_line = 1;
+        // two at least when there's room: GTK otherwise sizes the height for one a line, and leaves a gap
+        g.min_children_per_line = narrow ? 1 : 2;
         g.max_children_per_line = 6;
         g.valign = Gtk.Align.START;    // not the page's leftover height
         return g;
@@ -994,7 +994,7 @@ public class Window : Gtk.ApplicationWindow {
         about.valign = Gtk.Align.START;
         c.append (about);
         var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        foot.append (Crimson.badge (it.update_available ? "Update waiting" : it.installed ? "Installed" : "Free software", it.installed));
+        foot.append (Crimson.badge (it.update_available ? "Update waiting" : it.installed ? "Installed" : "Free software"));
         var spring = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         spring.hexpand = true;
         foot.append (spring);
@@ -2341,6 +2341,7 @@ public class Window : Gtk.ApplicationWindow {
         checked_at = new DateTime.local (2026, 12, 3, 18, 51, 0).to_unix () * 1000000;
         Program? gimp = null;
         foreach (var p in programs) if (p.name == "GIMP") gimp = p;
+        if (which == "narrow") { set_default_size (720, 760); which = "program"; }
         switch (which) {
         case "crimson": place = Place.CRIMSON; break;
         case "categories": place = Place.CATEGORIES; break;
