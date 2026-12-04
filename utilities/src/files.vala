@@ -59,7 +59,8 @@ public void files_css () {
         .fm-pane.split.active { border-color: alpha(@accent, 0.8); }
         .pane-head { padding: 2px 6px 8px 6px; }
         .pane-bar { background-color: @panel; border: 1px solid @panel_border; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
-        columnview, gridview, listview.miller { background-color: transparent; }
+        .fm-pane columnview, .fm-pane columnview > listview, .fm-pane gridview, .fm-pane listview.miller,
+        .fm-pane scrolledwindow, .fm-pane scrolledwindow > viewport { background-color: transparent; }
         columnview > header > button { font-size: 11px; font-weight: bold; letter-spacing: 0.6px; color: @muted; padding: 4px 10px; }
         columnview > listview > row { border-radius: 8px; }
         columnview > listview > row > cell { padding: 6px 10px; }
@@ -831,6 +832,9 @@ public class Pane : Object {
 
     public void set_split (bool split) {
         head.visible = split;
+        col_kind.visible = !split;
+        col_mod.fixed_width = split ? 130 : 150;
+        col_size.fixed_width = split ? 84 : 100;
         if (split) widget.add_css_class ("split"); else widget.remove_css_class ("split");
     }
 
@@ -894,6 +898,7 @@ public class Pane : Object {
                 l.xalign = 0;
                 l.ellipsize = Pango.EllipsizeMode.END;
                 l.hexpand = true;
+                l.width_chars = 18;
                 row.append (l);
                 var tags = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
                 row.append (tags);

@@ -288,6 +288,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         shelf_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
         shelf_scroll.hexpand = true;
         shelf_scroll.propagate_natural_height = true;
+        shelf_scroll.propagate_natural_width = true;
         shelf.append (shelf_scroll);
         shelf_move = Crimson.pill ("Move here", true);
         shelf_move.clicked.connect (() => shelf_send (true));
@@ -337,6 +338,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             var words = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
             var l = new Gtk.Label (e.name);
             l.ellipsize = Pango.EllipsizeMode.MIDDLE;
+            l.width_chars = int.min (e.name.char_count (), 16);
             l.max_width_chars = 22;
             words.append (l);
             var from = new Gtk.Label (Path.get_basename (Path.get_dirname (p)));
@@ -2309,6 +2311,7 @@ int main (string[] args) {
         if (existing != null && !is_sample) { existing.present (); return; }
         var w = make (Environment.get_home_dir ());
         first = w;
+        if (sample == "narrow") w.set_default_size (720, 800);
         w.present ();
         if (is_sample) {
             w.show_sample (sample);
