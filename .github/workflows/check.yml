@@ -308,6 +308,14 @@ jobs:
           for f in window find profiles light; do
             echo "---- screen.png (Terminal-$f) ----"; base64 -w 0 term-$f.png; echo; echo "---- end screen.png ----"
           done
+          # Files: its views, the Trash, a search, renaming many, connecting, narrow, and light
+          for s in list grid columns split trash search rename connect narrow; do
+            crimson-gtk/test/headless.sh files-$s.png utilities/build/crimson-files --sample $s
+          done
+          crimson-gtk/test/headless.sh files-light.png utilities/build/crimson-files --sample list --light
+          for f in list grid columns split trash search rename connect narrow light; do
+            echo "---- screen.png (Files-$f) ----"; base64 -w 0 files-$f.png; echo; echo "---- end screen.png ----"
+          done
 
       - name: Software's rules (software/, Vala)
         run: |

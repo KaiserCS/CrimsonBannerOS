@@ -25,6 +25,122 @@ Calc keys (string seq) {
     return c;
 }
 
+
+// Files: copying, moving, undoing, versions and archives, in a folder of its own
+async void files_on_disk (string tmp) throws Error {
+    var a = Path.build_filename (tmp, "a");
+    var b = Path.build_filename (tmp, "b");
+    DirUtils.create_with_parents (Path.build_filename (a, "Drafts", "old"), 0755);
+    DirUtils.create_with_parents (b, 0755);
+    FileUtils.set_contents (Path.build_filename (a, "Budget 2027.ods"), "budget");
+    FileUtils.set_contents (Path.build_filename (a, "Drafts", "speech.odt"), "speech");
+    FileUtils.set_contents (Path.build_filename (a, "Drafts", "old", "notes.txt"), "notes");
+    FileUtils.set_contents (Path.build_filename (b, "Budget 2027.ods"), "older budget");
+
+    var listed = yield list_folder (a);
+    eq (listed.length.to_string (), "2", "a folder's two things listed");
+    listed.sort_with_data ((x, y) => { int r = folders_first (x, y); return r != 0 ? r : compare_entries (x, y, SortBy.NAME); });
+    eq (listed[0].name, "Drafts", "folders first");
+    yes (listed[1].kind == FileKind.SPREADSHEET && listed[1].size == 6, "the spreadsheet, its kind and size");
+    int counted = yield count_items (Path.build_filename (a, "Drafts"), false);
+    eq (counted.to_string (), "2", "a folder's items counted");
+    int64 bytes = yield size_of (File.new_for_path (a));
+    eq (bytes.to_string (), "17", "everything in a folder, in bytes");
+
+    // copying a folder tree, and a clash kept beside
+    var t = new Transfer ({ Path.build_filename (a, "Drafts"), Path.build_filename (a, "Budget 2027.ods") }, b, false);
+    yield t.run ();
+    eq (t.errors.length.to_string (), "0", "copied without errors");
+    yes (exists (Path.build_filename (b, "Drafts", "old", "notes.txt")), "the folder copied with what's in it");
+    yes (exists (Path.build_filename (b, "Budget 2027 (copy).ods")), "a copy beside what was there, not over it");
+    eq (t.total_bytes.to_string (), "17", "the bytes counted first");
+    eq (t.done_bytes.to_string (), "17", "and all of them done");
+    yes (t.fraction == 1, "all the way");
+    string text;
+    FileUtils.get_contents (Path.build_filename (b, "Budget 2027.ods"), out text);
+    eq (text, "older budget", "what was there is untouched");
+
+    // copying into its own folder makes a copy; a folder can't go inside itself
+    var d = new Transfer ({ Path.build_filename (a, "Budget 2027.ods") }, a, false);
+    yield d.run ();
+    yes (exists (Path.build_filename (a, "Budget 2027 (copy).ods")), "a duplicate");
+    var self = new Transfer ({ Path.build_filename (a, "Drafts") }, Path.build_filename (a, "Drafts", "old"), true);
+    yield self.run ();
+    eq (self.errors.length.to_string (), "1", "a folder into itself refused");
+
+    // moving, then undoing it
+    var history = new History ();
+    var m = new Transfer ({ Path.build_filename (a, "Budget 2027 (copy).ods") }, Path.build_filename (a, "Drafts"), true);
+    yield m.run ();
+    yes (exists (Path.build_filename (a, "Drafts", "Budget 2027 (copy).ods")) && !exists (Path.build_filename (a, "Budget 2027 (copy).ods")), "moved");
+    var step = new Step (Did.MOVED, "Moving 1 item");
+    step.from = m.made_from.data;
+    step.to = m.made_to.data;
+    history.record (step);
+    eq (history.next_label, "Moving 1 item", "what Undo would undo");
+    var undone = yield history.undo ();
+    eq (undone, "Moving 1 item", "undone");
+    yes (exists (Path.build_filename (a, "Budget 2027 (copy).ods")), "back where it was");
+    yes (history.next_label == null, "nothing more to undo");
+
+    // renaming many at once, two names swapped
+    FileUtils.set_contents (Path.build_filename (b, "x.txt"), "x");
+    FileUtils.set_contents (Path.build_filename (b, "y.txt"), "y");
+    var o = new RenameOptions ();
+    o.mode = RenameMode.REPLACE;
+    o.find = "^x$|^y$";
+    o.regex = true;
+    o.replace_with = "z";
+    var clash = rename_preview ({ Path.build_filename (b, "x.txt"), Path.build_filename (b, "y.txt") }, o);
+    yes (clash[1].problem != null && clash[1].problem.contains ("Same new name"), "two can't end up with one name");
+    var swap = new GenericArray<Renamed> ();
+    swap.add (new Renamed (Path.build_filename (b, "x.txt"), "y.txt", null));
+    swap.add (new Renamed (Path.build_filename (b, "y.txt"), "x.txt", null));
+    var from = new GenericArray<string> ();
+    var to = new GenericArray<string> ();
+    var errors = new GenericArray<string> ();
+    rename_apply (swap, from, to, errors);
+    FileUtils.get_contents (Path.build_filename (b, "x.txt"), out text);
+    eq (text, "y", "names swapped in two steps");
+    eq (to.length.to_string (), "2", "both recorded");
+
+    // earlier versions
+    var doc = Path.build_filename (a, "Drafts", "speech.odt");
+    bool kept = yield keep_version (doc);
+    yes (kept, "a version kept");
+    kept = yield keep_version (doc);
+    yes (!kept, "the same version isn't kept twice");
+    FileUtils.set_contents (doc, "speech, longer");
+    File.new_for_path (doc).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 2000000000, FileQueryInfoFlags.NONE);
+    kept = yield keep_version (doc);
+    yes (kept, "a changed one is");
+    var vs = versions_of (doc);
+    eq (vs.length.to_string (), "2", "two versions");
+    yes (vs[0].when == 2000000000, "newest first");
+    yield restore_version (doc, vs[1]);
+    FileUtils.get_contents (doc, out text);
+    eq (text, "speech", "an earlier version put back");
+
+    // archives, when bsdtar is here (libarchive)
+    if (which ("bsdtar") != null) {
+        var zip = Path.build_filename (tmp, "Drafts.zip");
+        yield run_tool (compress_argv (a, { "Drafts" }, zip), null, null);
+        yes (exists (zip), "packed");
+        var into = Path.build_filename (tmp, "out");
+        DirUtils.create_with_parents (into, 0755);
+        var made = yield extract (zip, into);
+        eq (made, Path.build_filename (into, "Drafts"), "one folder inside lands as it is");
+        yes (exists (Path.build_filename (into, "Drafts", "old", "notes.txt")), "with everything in it");
+        var again = yield extract (zip, into);
+        eq (again, Path.build_filename (into, "Drafts 2"), "again: beside, not over");
+    }
+
+    // searching below a folder: nearest first
+    var found = yield search_below (tmp, "notes", false, 50, null);
+    yes (found.length >= 2, "found in both copies");
+    yes (found[0].place == Path.build_filename (a, "Drafts", "old") || found[0].place == Path.build_filename (b, "Drafts", "old"), "with the folder each is in");
+}
+
 int main (string[] args) {
     Test.init (ref args);
 
@@ -443,6 +559,112 @@ int main (string[] args) {
         eq (drive_size (500107862016), "500.1 GB", "sizes as drives are sold");
         eq (drive_size (32000000000), "32 GB", "no .0");
         yes (label_limit ("vfat") == 11 && label_limit ("exfat") == 15 && label_limit ("ext4") == 16, "how long a name may be");
+    });
+
+    Test.add_func ("/files", () => {
+        yes (kind_of ("Budget 2027.ods", false) == FileKind.SPREADSHEET, "a spreadsheet");
+        yes (kind_of ("photos.tar.gz", false) == FileKind.ARCHIVE, "an archive by its two extensions");
+        yes (kind_of ("Meeting.OGG", false) == FileKind.AUDIO, "any case");
+        yes (kind_of ("README", false, "text/plain") == FileKind.TEXT, "by its content type when the name doesn't say");
+        yes (kind_of ("Drafts.odt", true) == FileKind.FOLDER, "a folder is a folder, whatever it's called");
+        yes (group_of (FileKind.PDF) == KindGroup.DOCUMENTS, "PDFs with the documents");
+        string stem, ext;
+        split_name ("photos.tar.gz", out stem, out ext);
+        eq (stem + "|" + ext, "photos|.tar.gz", "two-part extensions");
+        split_name (".bashrc", out stem, out ext);
+        eq (stem + "|" + ext, ".bashrc|", "a dot file has no extension");
+        eq (archive_base ("Old minutes 2025.tar.gz"), "Old minutes 2025", "an archive's name without its extension");
+        eq (size_text (512), "512 B", "bytes");
+        eq (size_text (86016), "84 KB", "no .0");
+        eq (size_text (2516582), "2.4 MB", "one figure after the point");
+        eq (size_text ((int64) 412 * 1024 * 1024 * 1024), "412 GB", "gigabytes");
+        eq (items_text (1) + ", " + items_text (6), "1 item, 6 items", "items");
+        var now = new DateTime.local (2026, 12, 3, 12, 0, 0);
+        eq (when_text (new DateTime.local (2026, 12, 3, 10, 41, 0).to_unix (), now), "Today 10:41", "today");
+        eq (when_text (new DateTime.local (2026, 12, 2, 17, 20, 0).to_unix (), now), "Yesterday 17:20", "yesterday");
+        eq (when_text (new DateTime.local (2026, 11, 26, 9, 0, 0).to_unix (), now), "Thu 26 Nov", "this week");
+        eq (when_text (new DateTime.local (2026, 1, 14, 9, 0, 0).to_unix (), now), "14 Jan", "this year");
+        eq (when_text (new DateTime.local (2025, 1, 14, 9, 0, 0).to_unix (), now), "14 Jan 2025", "before");
+        eq (duration_text (41) + " " + duration_text (3725), "0:41 1:02:05", "time left");
+        var c = crumbs ("/home/ana/Documents/Committee", "/home/ana");
+        eq (c.length.to_string (), "3", "home and two folders");
+        eq (c[0].label + "|" + c[2].label + "|" + c[1].path, "Home|Committee|/home/ana/Documents", "their names and paths");
+        var r = crumbs ("/etc/pacman.d", "/home/ana");
+        eq (r[0].label + "|" + r[1].path + "|" + r[2].path, "This computer|/etc|/etc/pacman.d", "outside home");
+        eq (place_text ("/home/ana/Documents", "/home/ana"), "Home › Documents", "as a line");
+        yes (name_matches ("Minutes 26 November.odt", search_words ("nov  minutes")), "every word, any order, any case");
+        yes (!name_matches ("Minutes.odt", search_words ("minutes budget")), "all the words");
+        string? origin;
+        int64 when;
+        yes (parse_trashinfo ("[Trash Info]\nPath=/home/ana/My%20Notes.txt\nDeletionDate=2026-12-03T10:41:00\n", out origin, out when), "a .trashinfo");
+        eq (origin, "/home/ana/My Notes.txt", "where it came from, unescaped");
+        yes (when == new DateTime.local (2026, 12, 3, 10, 41, 0).to_unix (), "when it was deleted, in local time");
+        yes (!parse_trashinfo ("[Other]\nPath=/x\n", out origin, out when), "only its own section");
+        eq (number_name ("Trip ###", 7, "x"), "Trip 007", "numbered with zeros");
+        eq (number_name ("* - #", 12, "Banner"), "Banner - 12", "the old name kept");
+        eq (number_name ("Photo", 3, "x"), "Photo 3", "no # puts the number at the end");
+        eq (change_case ("meeting MINUTES-draft", CaseKind.TITLE), "Meeting Minutes-Draft", "title case");
+        eq (change_case ("MEETING minutes", CaseKind.SENTENCE), "Meeting minutes", "sentence case");
+        var o = new RenameOptions ();
+        o.mode = RenameMode.NUMBER;
+        o.pattern = "Banner ##";
+        var p = rename_preview ({ "/nowhere/a.png", "/nowhere/b.png" }, o);
+        eq (p[0].new_name + "|" + p[1].new_name, "Banner 01.png|Banner 02.png", "extensions kept");
+        o.mode = RenameMode.REPLACE;
+        o.find = "A";
+        o.replace_with = "x/y";
+        p = rename_preview ({ "/nowhere/a.png" }, o);
+        eq (p[0].problem, "A name can't contain “/”.", "no slashes");
+        o.find = "[";
+        o.regex = true;
+        p = rename_preview ({ "/nowhere/a.png" }, o);
+        yes (p[0].problem != null && p[0].problem.has_prefix ("Not a valid pattern"), "a broken pattern said so");
+        yes (!versionable (new Entry ("/x/Drafts", "Drafts", true)), "folders have no versions");
+        var doc = new Entry ("/x/a.odt", "a.odt", false);
+        doc.size = 100;
+        yes (versionable (doc), "documents do");
+        eq (moved_path ("/h/a/b/c.txt", "/h/a", "/h/z"), "/h/z/b/c.txt", "inside what moved");
+        eq (moved_path ("/h/ab", "/h/a", "/h/z"), "/h/ab", "not a folder of a similar name");
+        var bm = Bookmarks.parse ("file:///home/ana/Banner%20artwork\nsftp://server/x Server\nfile:///home/ana/Committee Committee work\n");
+        var pins = bm.pins ();
+        eq (pins.length.to_string (), "2", "only local folders are pins");
+        eq (pins[0].label + "|" + pins[0].path, "Banner artwork|/home/ana/Banner artwork", "a pin without a label: its folder's name");
+        eq (pins[1].label, "Committee work", "with one");
+        bm.moved ("/home/ana/Committee", "/home/ana/Party/Committee");
+        bm.remove ("/home/ana/Banner artwork");
+        bm.add ("/home/ana/Leaflets");
+        eq (bm.to_text (), "sftp://server/x Server\nfile:///home/ana/Party/Committee Committee work\nfile:///home/ana/Leaflets\n", "the others kept as they were");
+        eq (string.joinv (",", parse_remotes ("gdrive:\nnextcloud:\n\n")), "gdrive,nextcloud", "rclone's remotes");
+        string tmp = "";
+        try { tmp = DirUtils.make_tmp ("files-XXXXXX"); } catch (Error e) { error (e.message); }
+        var store = new FilesStore (Path.build_filename (tmp, "files.json"));
+        store.toggle_star ("/home/ana/Committee/Budget 2027.ods");
+        store.tag ("/home/ana/Committee/Budget 2027.ods", "Committee", true);
+        store.tag ("/home/ana/Committee/Minutes.odt", "Due Friday", true);
+        store.shelve ({ "/home/ana/Drafts/Speech.odt" });
+        store.view = "columns";
+        store.save ();
+        var back = FilesStore.load (store.file);
+        yes (back.is_starred ("/home/ana/Committee/Budget 2027.ods") && back.view == "columns", "kept and read back");
+        eq (string.joinv (",", back.tags_of ("/home/ana/Committee/Budget 2027.ods")), "Committee", "tags");
+        yes (back.tag_colour ("Due Friday") == 1, "each tag its colour, in turn");
+        back.moved ("/home/ana/Committee", "/home/ana/Party");
+        yes (back.is_starred ("/home/ana/Party/Budget 2027.ods") && back.has_tag ("/home/ana/Party/Minutes.odt", "Due Friday"), "stars and tags follow a move");
+        back.forget ("/home/ana/Party");
+        yes (!back.tagged ("/home/ana/Party/Minutes.odt") && back.starred.length == 0, "and go with what's deleted");
+        yes (back.on_shelf ("/home/ana/Drafts/Speech.odt"), "the Shelf kept");
+        try { FileUtils.set_contents (Path.build_filename (tmp, "settings.json"), "{\"StarredPaths\": [\"/s\"], \"PinnedFolders\": [\"/p q\"]}"); } catch (Error e) { }
+        var fresh = new FilesStore (Path.build_filename (tmp, "new.json"));
+        var marks = new Bookmarks ();
+        fresh.import_shell (Path.build_filename (tmp, "settings.json"), marks);
+        yes (fresh.is_starred ("/s") && marks.has ("/p q"), "the shell's stars and pins brought over");
+
+        var loop = new MainLoop ();
+        files_on_disk.begin (tmp, (obj, res) => {
+            try { files_on_disk.end (res); } catch (Error e) { error ("files on disk: %s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
     });
 
     return Test.run ();
