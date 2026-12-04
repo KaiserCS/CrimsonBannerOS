@@ -244,11 +244,9 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         path_scroll.propagate_natural_width = true;
         path_scroll.propagate_natural_height = true;
         path_scroll.valign = Gtk.Align.CENTER;
+        path_scroll.hexpand = true;
+        path_stack.halign = Gtk.Align.START;
         row.append (path_scroll);
-
-        var spring = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        spring.hexpand = true;
-        row.append (spring);
         search.width_request = 260;
         search.add_css_class ("pill-field");
         search.valign = Gtk.Align.CENTER;
