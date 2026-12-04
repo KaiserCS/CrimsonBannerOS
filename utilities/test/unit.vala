@@ -644,9 +644,10 @@ int main (string[] args) {
         store.tag ("/home/ana/Committee/Minutes.odt", "Due Friday", true);
         store.shelve ({ "/home/ana/Drafts/Speech.odt" });
         store.view = "columns";
+        store.name_width = 300;
         store.save ();
         var back = FilesStore.load (store.file);
-        yes (back.is_starred ("/home/ana/Committee/Budget 2027.ods") && back.view == "columns", "kept and read back");
+        yes (back.is_starred ("/home/ana/Committee/Budget 2027.ods") && back.view == "columns" && back.name_width == 300, "kept and read back");
         eq (string.joinv (",", back.tags_of ("/home/ana/Committee/Budget 2027.ods")), "Committee", "tags");
         yes (back.tag_colour ("Due Friday") == 1, "each tag its colour, in turn");
         back.moved ("/home/ana/Committee", "/home/ana/Party");

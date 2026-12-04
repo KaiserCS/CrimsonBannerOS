@@ -1257,6 +1257,7 @@ public class FilesStore : Object {
     public bool shelf_shown = true;
     public bool versions = true;
     public int64 downloads_seen;
+    public int name_width = 420;          // the list's Name column, as it was last dragged
     public signal void changed ();
 
     public FilesStore (string file) { this.file = file; }
@@ -1288,6 +1289,7 @@ public class FilesStore : Object {
         s.shelf_shown = bool_member (o, "ShowShelf", true);
         s.versions = bool_member (o, "KeepVersions", true);
         if (o.has_member ("DownloadsSeen")) s.downloads_seen = o.get_int_member ("DownloadsSeen");
+        if (o.has_member ("NameWidth")) s.name_width = (int) o.get_int_member ("NameWidth").clamp (120, 2000);
         return s;
     }
 
@@ -1325,6 +1327,7 @@ public class FilesStore : Object {
         b.set_member_name ("ShowShelf"); b.add_boolean_value (shelf_shown);
         b.set_member_name ("KeepVersions"); b.add_boolean_value (versions);
         b.set_member_name ("DownloadsSeen"); b.add_int_value (downloads_seen);
+        b.set_member_name ("NameWidth"); b.add_int_value (name_width);
         b.end_object ();
         var g = new Json.Generator ();
         g.pretty = true;

@@ -375,6 +375,9 @@ public class Pane : Object {
     private Cancellable? loading;
     private HashTable<string, Entry> by_path = new HashTable<string, Entry> (str_hash, str_equal);
     private bool setting_sort;
+    private bool splitting;
+    private bool split_now;
+    private uint width_id;
     public signal void changed ();
     public signal void picked_here ();
 
@@ -832,6 +835,10 @@ public class Pane : Object {
 
     public void set_split (bool split) {
         head.visible = split;
+        split_now = split;
+        splitting = true;
+        col_name.fixed_width = split ? int.min (hub.store.name_width, 260) : hub.store.name_width;
+        splitting = false;
         col_kind.visible = !split;
         col_mod.fixed_width = split ? 130 : 150;
         col_size.fixed_width = split ? 84 : 100;
@@ -888,7 +895,7 @@ public class Pane : Object {
         list.show_column_separators = false;
         list.enable_rubberband = true;
         list.reorderable = false;
-        col_name = column ("NAME", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.NAME)), true,
+        col_name = column ("NAME", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.NAME)), false,
             () => {
                 var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
                 var img = new Gtk.Image ();
@@ -931,6 +938,18 @@ public class Pane : Object {
         col_kind.fixed_width = 170;
         col_size.fixed_width = 100;
         col_mod.fixed_width = 150;
+        // the name has a width of its own, dragged and kept; the last column takes what's left
+        col_name.fixed_width = hub.store.name_width;
+        col_mod.expand = true;
+        col_name.notify["fixed-width"].connect (() => {
+            if (splitting || col_name.fixed_width <= 0) return;
+            if (width_id != 0) GLib.Source.remove (width_id);
+            width_id = Timeout.add (400, () => {
+                width_id = 0;
+                if (hub.store.name_width != col_name.fixed_width && !split_now) { hub.store.name_width = col_name.fixed_width; hub.store.save (); }
+                return GLib.Source.REMOVE;
+            });
+        });
         list.append_column (col_name);
         list.append_column (col_kind);
         list.append_column (col_size);
