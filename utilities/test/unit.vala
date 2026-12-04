@@ -170,8 +170,8 @@ int main (string[] args) {
         eq (timer_text (299000001), "05:00", "rounded up to the second");
         eq (timer_text (0), "00:00", "time's up");
         eq (timer_text (-5), "00:00", "not below nothing");
-        eq (left_text (65000000), "1:05", "a minute");
-        eq (left_text (3723000000), "1:02:03", "an hour");
+        eq (duration_text (65000000), "1:05", "a minute");
+        eq (duration_text (3723000000), "1:02:03", "an hour");
     });
 
     Test.add_func ("/notes", () => {
@@ -253,10 +253,10 @@ int main (string[] args) {
             yes (fit_zoom (2000, 1000, 90, 1000, 1000, false) == 0.5, "sideways: its height across");
             yes (clamp_zoom (100) == 32 && clamp_zoom (0) == 0.02, "zoom kept to 2%–3200%");
             eq (zoom_text (0.8649), "86%", "zoom as a percentage");
-            eq (bytes_text (500), "1 KB", "at least a kilobyte");
-            eq (bytes_text (655360), "640 KB", "kilobytes");
-            eq (bytes_text (2516582), "2.4 MB", "megabytes, one place, with a point");
-            eq (bytes_text (3145728), "3 MB", "no .0");
+            eq (size_text (500), "1 KB", "at least a kilobyte");
+            eq (size_text (655360), "640 KB", "kilobytes");
+            eq (size_text (2516582), "2.4 MB", "megabytes, one place, with a point");
+            eq (size_text (3145728), "3 MB", "no .0");
         } catch (Error e) { error (e.message); }
     });
 
