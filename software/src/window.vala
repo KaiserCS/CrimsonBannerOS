@@ -563,6 +563,12 @@ public class Window : Gtk.ApplicationWindow {
             case Place.SEARCH: content = search_page (); break;
             default: content = explore_page (); break;
         }
+        // a short page's spare height goes below it, never between its parts
+        if (content is Gtk.Box) {
+            var spare = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            spare.vexpand = true;
+            ((Gtk.Box) content).append (spare);
+        }
         page.child = content;
         if (keep_scroll) Idle.add (() => { page.vadjustment.value = at; return GLib.Source.REMOVE; });
         else page.vadjustment.value = 0;
@@ -683,6 +689,7 @@ public class Window : Gtk.ApplicationWindow {
         frame.overflow = Gtk.Overflow.HIDDEN;
         frame.valign = Gtk.Align.CENTER;
         frame.add_css_class ("app-icon");
+        frame.vexpand = false;          // set, so the picture's own vexpand doesn't spread up through the page
         if (show_picture (frame, item.icon_path)) return frame;
         frame.add_css_class ("letter-icon");
         var letter = new Gtk.Label (item.name.length > 0 ? item.name.get_char ().toupper ().to_string () : "?");
@@ -784,6 +791,7 @@ public class Window : Gtk.ApplicationWindow {
             column_spacing = 12;
             row_spacing = 12;
             valign = Gtk.Align.START;
+            vexpand = false;
         }
         public void add (Gtk.Widget w) { attach (w, n % cols, n / cols); n++; }
         /// Empty cells to the end of the first line, so a short row's tiles keep their width.
