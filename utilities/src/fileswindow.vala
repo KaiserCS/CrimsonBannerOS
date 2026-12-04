@@ -68,6 +68,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         files_css ();
         build ();
         actions ();
+        notify["default-width"].connect (() => fit_to (default_width));
         volumes = VolumeMonitor.get ();
         volumes.mount_added.connect (() => sidebar_soon ());
         volumes.mount_removed.connect (() => sidebar_soon ());
@@ -100,20 +101,23 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         p.load.begin (path);
     }
 
-    public override void size_allocate (int w, int h, int baseline) {
-        base.size_allocate (w, h, baseline);
+    /// Narrow windows lose the details first, then the sidebar: by the size the window is set to (its allocation
+    /// can't shrink below what the panels ask for, so it can't be what decides).
+    private void fit_to (int w) {
+        if (w <= 0) return;
         bool nd = w < 1100, ns = w < 760;
         if (nd != narrow_details || ns != narrow_side) {
             narrow_details = nd;
             narrow_side = ns;
-            Idle.add (() => { fit (); return GLib.Source.REMOVE; });
+            fit ();
         }
     }
 
     private void fit () {
         details_scroll.visible = hub.store.details && !narrow_details;
         side_scroll.visible = !narrow_side;
-        search.width_request = narrow_details ? 160 : 260;
+        search.width_request = narrow_details ? 150 : 260;
+        split_btn.label = narrow_details ? "Two" : "Side by side";
     }
 
     // ── the frame ──
@@ -159,7 +163,12 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         chips.margin_start = 14;
         chips.margin_end = 14;
         chips.margin_bottom = 8;
-        main.append (chips);
+        var chips_scroll = new Gtk.ScrolledWindow ();
+        chips_scroll.child = chips;
+        chips_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        chips_scroll.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
+        chips_scroll.propagate_natural_height = true;
+        main.append (chips_scroll);
         tab_stack.vexpand = true;
         tab_stack.hexpand = true;
         tab_stack.margin_start = 10;
@@ -228,7 +237,14 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         path_stack.add_named (entry_box, "entry");
         path_stack.hhomogeneous = false;
         path_stack.valign = Gtk.Align.CENTER;
-        row.append (path_stack);
+        var path_scroll = new Gtk.ScrolledWindow ();
+        path_scroll.child = path_stack;
+        path_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        path_scroll.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
+        path_scroll.propagate_natural_width = true;
+        path_scroll.propagate_natural_height = true;
+        path_scroll.valign = Gtk.Align.CENTER;
+        row.append (path_scroll);
 
         var spring = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         spring.hexpand = true;
@@ -2128,7 +2144,6 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             Timeout.add (2300, () => { Crimson.save_screenshot (c, sample_shot); return GLib.Source.REMOVE; });
             break;
         case "narrow":
-            set_default_size (720, 800);
             p.load.begin (budget);
             break;
         default:
@@ -2311,7 +2326,7 @@ int main (string[] args) {
         if (existing != null && !is_sample) { existing.present (); return; }
         var w = make (Environment.get_home_dir ());
         first = w;
-        if (sample == "narrow") w.set_default_size (720, 800);
+        if (sample == "narrow") { w.set_default_size (740, 800); w.maximized = false; }
         w.present ();
         if (is_sample) {
             w.show_sample (sample);
