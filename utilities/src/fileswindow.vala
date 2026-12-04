@@ -117,7 +117,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private void fit () {
         details_scroll.visible = hub.store.details && !narrow_details;
         side_scroll.visible = !narrow_side;
-        search.width_request = narrow_details ? 150 : 260;
+        search.width_request = narrow_details ? 150 : 210;
         split_btn.label = narrow_details ? "Two" : "Side by side";
     }
 
@@ -247,11 +247,11 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         path_scroll.hexpand = true;
         path_scroll.min_content_width = 170;
         // where it is matters more than where it starts: a path too long for the room shows its end, once it's laid out
-        path_scroll.hadjustment.notify["upper"].connect (() => { var adj = path_scroll.hadjustment; adj.value = adj.upper - adj.page_size; });
-        path_scroll.hadjustment.notify["page-size"].connect (() => { var adj = path_scroll.hadjustment; adj.value = adj.upper - adj.page_size; });
+        path_scroll.hadjustment.notify["upper"].connect (() => path_to_end ());
+        path_scroll.hadjustment.notify["page-size"].connect (() => path_to_end ());
         path_stack.halign = Gtk.Align.START;
         row.append (path_scroll);
-        search.width_request = 260;
+        search.width_request = 210;
         search.add_css_class ("pill-field");
         search.valign = Gtk.Align.CENTER;
         search.search_changed.connect (() => { if (!quiet_search) active.search (search.text); });
@@ -642,6 +642,14 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             if (i < parts.length - 1) crumbs_box.append (sep ());
         }
 
+    }
+
+    private void path_to_end () {
+        Idle.add (() => {
+            var adj = path_scroll.hadjustment;
+            if (adj.upper > adj.page_size) adj.value = adj.upper - adj.page_size;
+            return GLib.Source.REMOVE;
+        });
     }
 
     private Gtk.Label sep () {
