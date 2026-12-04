@@ -582,7 +582,8 @@ int main (string[] args) {
         var now = new DateTime.local (2026, 12, 3, 12, 0, 0);
         eq (when_text (new DateTime.local (2026, 12, 3, 10, 41, 0).to_unix (), now), "Today 10:41", "today");
         eq (when_text (new DateTime.local (2026, 12, 2, 17, 20, 0).to_unix (), now), "Yesterday 17:20", "yesterday");
-        eq (when_text (new DateTime.local (2026, 11, 26, 9, 0, 0).to_unix (), now), "Thu 26 Nov", "this week");
+        eq (when_text (new DateTime.local (2026, 11, 28, 9, 0, 0).to_unix (), now), "Sat 28 Nov", "this week");
+        eq (when_text (new DateTime.local (2026, 11, 26, 9, 0, 0).to_unix (), now), "26 Nov", "a week ago: the date");
         eq (when_text (new DateTime.local (2026, 1, 14, 9, 0, 0).to_unix (), now), "14 Jan", "this year");
         eq (when_text (new DateTime.local (2025, 1, 14, 9, 0, 0).to_unix (), now), "14 Jan 2025", "before");
         eq (left_text (41) + " " + left_text (3725), "0:41 1:02:05", "time left");
