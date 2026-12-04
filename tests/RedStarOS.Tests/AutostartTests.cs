@@ -87,6 +87,16 @@ public class PolkitAgentTests
     }
 
     [Fact]
+    public void The_agent_registers_for_logind_s_session_when_there_is_one()
+    {
+        var s = PolkitAgent.SessionSubject("7")!;
+        Assert.Equal("unix-session", s[0]);
+        var d = (System.Collections.Generic.Dictionary<object, object>)s[1];
+        Assert.Equal("7", ((RedStarOS.Services.DBus.Variant)d["session-id"]).Value);
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("XDG_SESSION_ID"))) Assert.Null(PolkitAgent.SessionSubject());
+    }
+
+    [Fact]
     public void Identities_become_user_names_with_the_signed_in_user_first()
     {
         var ids = new System.Collections.Generic.List<object>

@@ -118,7 +118,8 @@ public async string? pacman_as_root (string[] args, owned Progress? progress, Ca
     return pkexec_said (j) ?? j.reason ();
 }
 
-/// What pkexec's refusal means, in words (126: the prompt was closed; 127: polkit said no, or nobody could ask), with
+/// What pkexec's refusal means, in words (126: the prompt was closed; 127: polkit said no, which with no prompt shown
+/// means no agent answered for the session: polkit says "Not authorized" then too), with
 /// pkexec's own words after it; null when pkexec didn't refuse (the command itself failed).
 public string? pkexec_said (Job j) {
     if (j.code != 126 && j.code != 127) return null;
@@ -132,7 +133,7 @@ public string? pkexec_said (Job j) {
     else if (j.code == 126)
         why = "the password prompt was closed";
     else
-        why = "polkit refused without asking for a password (this session may not count as the active one at this computer)";
+        why = "polkit said no without asking for a password: no password prompt answered in this session (the shell's, which Crimson Banner starts at sign-in)";
     return own != null && !why.contains (own) ? "%s. pkexec said: %s".printf (why, own) : why;
 }
 

@@ -55,20 +55,36 @@ public sealed class PolkitAgent
         } };
     }
 
+    /// <summary>"unix-session" for logind's session (XDG_SESSION_ID, which pam_systemd sets), as polkit's own agents
+    /// register; null outside one.</summary>
+    public static object[]? SessionSubject(string? id = null)
+    {
+        id ??= Environment.GetEnvironmentVariable("XDG_SESSION_ID");
+        if (string.IsNullOrWhiteSpace(id)) return null;
+        return new object[] { "unix-session", new Dictionary<object, object> { ["session-id"] = new Variant("s", id) } };
+    }
+
     [DllImport("libc")] private static extern uint getuid();
 
-    /// <summary>Registers with polkit. False (and why) when another agent already serves this session.</summary>
+    /// <summary>Registers with polkit for this session: by the session, as polkit's own agents do, else by this
+    /// process. False (and why, each way tried) when it can't, such as when another agent already serves it.</summary>
     public async Task<(bool Ok, string? Why)> RegisterAsync()
     {
         _bus.MethodCall = OnMethodCall;
-        try
+        var locale = Environment.GetEnvironmentVariable("LANG") ?? "en_US.UTF-8";
+        var why = new List<string>();
+        foreach (var subject in new[] { SessionSubject(), Subject() })
         {
-            var locale = (Environment.GetEnvironmentVariable("LANG") ?? "en_US.UTF-8");
-            await _bus.CallAsync(AuthorityName, AuthorityPath, AuthorityIface, "RegisterAuthenticationAgent", "(sa{sv})ss",
-                new object[] { Subject(), locale, AgentPath });
-            return (true, null);
+            if (subject == null) continue;
+            try
+            {
+                await _bus.CallAsync(AuthorityName, AuthorityPath, AuthorityIface, "RegisterAuthenticationAgent", "(sa{sv})ss",
+                    new object[] { subject, locale, AgentPath });
+                return (true, null);
+            }
+            catch (DBusException ex) { why.Add($"{subject[0]}: {ex.Message}"); }
         }
-        catch (DBusException ex) { return (false, ex.Message); }
+        return (false, why.Count > 0 ? string.Join("; ", why) : "no session to register for");
     }
 
     /// <summary>Users from polkit's identities ("unix-user" with a uid); the signed-in user first, root last.</summary>
@@ -268,16 +284,27 @@ public sealed class PolkitAgent
     public static async void Start(Func<Request, Func<string, string, Task<(bool Ok, string? Error)>>, CancellationToken, Task<bool>> prompt)
     {
         if (_agent != null || !File.Exists("/run/dbus/system_bus_socket")) return;
-        try
+        // a few tries: early in a session polkit may still be starting
+        for (int attempt = 1; attempt <= 4 && _agent == null; attempt++)
         {
-            var bus = await DBusConnection.ConnectAsync("unix:path=/run/dbus/system_bus_socket");
-            var agent = new PolkitAgent(bus) { Prompt = prompt };
-            var (ok, why) = await agent.RegisterAsync();
-            if (!ok) { Console.Error.WriteLine("polkit: not the authentication agent: " + why); bus.Dispose(); return; }
-            _agent = agent;
-            bus.Closed += () => _agent = null;
-            Console.Error.WriteLine("polkit: Crimson Banner answers administrator password prompts");
+            try
+            {
+                var bus = await DBusConnection.ConnectAsync("unix:path=/run/dbus/system_bus_socket");
+                var agent = new PolkitAgent(bus) { Prompt = prompt };
+                var (ok, why) = await agent.RegisterAsync();
+                if (ok)
+                {
+                    _agent = agent;
+                    bus.Closed += () => { _agent = null; Console.Error.WriteLine("polkit: the system bus closed; registering again"); Start(prompt); };
+                    Console.Error.WriteLine("polkit: Crimson Banner answers administrator password prompts (session "
+                                            + (Environment.GetEnvironmentVariable("XDG_SESSION_ID") ?? "unknown") + ")");
+                    return;
+                }
+                Console.Error.WriteLine($"polkit: not the authentication agent (try {attempt}): {why}");
+                bus.Dispose();
+            }
+            catch (Exception ex) { Console.Error.WriteLine($"polkit: unavailable (try {attempt}): {ex.Message}"); }
+            await Task.Delay(TimeSpan.FromSeconds(3 * attempt));
         }
-        catch (Exception ex) { Console.Error.WriteLine("polkit: unavailable: " + ex.Message); }
     }
 }
