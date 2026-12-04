@@ -35,7 +35,7 @@ public class Program : Object {
 
     /// The offer whose name, words and pictures are shown.
     public Item face {
-        get {
+        owned get {
             Item best = offers[0];
             foreach (var o in offers) if (face_rank (o) < face_rank (best)) best = o;
             return best;
@@ -49,7 +49,7 @@ public class Program : Object {
 
     /// The offer that's installed, if one is.
     public Item? installed_offer {
-        get { foreach (var o in offers) if (o.installed) return o; return null; }
+        owned get { foreach (var o in offers) if (o.installed) return o; return null; }
     }
 
     public bool update_available { get { foreach (var o in offers) if (o.update_available) return true; return false; } }
