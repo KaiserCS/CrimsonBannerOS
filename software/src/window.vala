@@ -785,7 +785,11 @@ public class Window : Gtk.ApplicationWindow {
 
     private Gtk.Widget card_grid (GenericArray<Program> list, int limit = int.MAX) {
         var g = grid ();
-        for (int i = 0; i < list.length && i < limit; i++) g.append (card (list[i]));
+        int n = int.min (list.length, limit);
+        // no more a line than there are cards: GTK sizes a short grid's height for its widest lines otherwise
+        g.max_children_per_line = (uint) int.max (1, int.min (6, n));
+        if (g.min_children_per_line > g.max_children_per_line) g.min_children_per_line = g.max_children_per_line;
+        for (int i = 0; i < n; i++) g.append (card (list[i]));
         return g;
     }
 
