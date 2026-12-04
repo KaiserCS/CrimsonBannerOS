@@ -98,6 +98,8 @@ string? verify (uint8[] data, uint8[] sig, string keyring) {
     return result;
 }
 
+GenericArray<Item> arr (Item[] items) { var a = new GenericArray<Item> (); foreach (var i in items) a.add (i); return a; }
+
 int main (string[] args) {
     Test.init (ref args);
 
@@ -115,7 +117,7 @@ int main (string[] args) {
         var dir = temp_dir ();
         DirUtils.create_with_parents (Path.build_filename (dir, "icons", "128x128"), 0755);
         try { FileUtils.set_contents (Path.build_filename (dir, "icons", "128x128", "org.gnome.Mahjongg.png"), "x"); } catch (Error e) { error (e.message); }
-        var items = parse_appstream (APPSTREAM, dir, "flathub");
+        var items = parse_appstream (APPSTREAM, Path.build_filename (dir, "icons"), "flathub");
         eq ("%s,%s,%s".printf (items[0].id, items[1].id, items[2].id), "org.gnome.Mahjongg,com.example.Closed,org.example.Old", "the applications, not the runtime");
         eq (items.length.to_string (), "3", "three of them");
         yes (items[0].licence == Verdict.FREE && items[1].licence == Verdict.NOT_FREE, "each with its licence judged");
@@ -374,6 +376,10 @@ Licenses        : BSD-3-Clause  GPL-2.0-only
         yes (items[0].source == Software.Source.ARCH && items[0].methods[0].kind == Method.ARCH && items[0].methods[0].package == "gimp", "pacman");
         yes (items[0].licence == Verdict.FREE && items[1].licence == Verdict.NOT_FREE && items[2].licence == Verdict.FREE, "judged");
         eq (items[2].homepage, null, "no website");
+        yes (items[0].needs.length == 0, "gimp's record here lists no dependencies");
+        var withdeps = parse_pacman_info ("Repository : extra\nName : gegl\nDepends On : babl>=0.1.112  json-glib  libraw\nInstalled Size : 9.40 MiB\n");
+        eq (joined (withdeps[0].needs), "babl,json-glib,libraw", "what it depends on, without versions");
+        eq (withdeps[0].size, "9.40 MB", "its installed size");
         var q = parse_pacman_q ("gimp 3.0.4-1\nzstd 1.5.7-2\n");
         eq (q.lookup ("zstd"), "1.5.7-2", "installed versions");
     });
@@ -412,6 +418,72 @@ Licenses        : BSD-3-Clause  GPL-2.0-only
 pkgname = yay
 """)), "go,pacman,git,glibc", "what yay is built with");
         eq (strip_version ("electron35>=35.1:1"), "electron35", "versions stripped");
+    });
+
+    Test.add_func ("/programs/arch", () => {
+        var dir = temp_dir ();
+        DirUtils.create_with_parents (Path.build_filename (dir, "xml"), 0755);
+        DirUtils.create_with_parents (Path.build_filename (dir, "icons", "archlinux-arch-extra", "64x64"), 0755);
+        try {
+            FileUtils.set_contents (Path.build_filename (dir, "icons", "archlinux-arch-extra", "64x64", "gimp_org.gimp.GIMP.png"), "x");
+            FileUtils.set_contents (Path.build_filename (dir, "xml", "extra.xml"), """<?xml version="1.0"?>
+<components origin="archlinux-arch-extra">
+  <component type="desktop-application"><id>org.gimp.GIMP</id><pkgname>gimp</pkgname><name>GNU Image Manipulation Program</name>
+    <summary>Create images and edit photographs</summary><project_license>GPL-3.0+</project_license>
+    <icon type="cached" width="64" height="64">gimp_org.gimp.GIMP.png</icon><categories><category>Graphics</category></categories></component>
+  <component type="desktop-application"><id>org.inkscape.Inkscape</id><pkgname>inkscape</pkgname><name>Inkscape</name></component>
+  <component type="desktop-application"><id>gone.App</id><pkgname>not-in-the-repos</pkgname><name>Gone</name></component>
+</components>""");
+        } catch (Error e) { error (e.message); }
+        var appstream = arch_appstream (dir);
+        yes (appstream.length == 3, "three of Arch's programs: %d".printf (appstream.length));
+        var g = appstream[0];
+        yes (g.source == Software.Source.ARCH && g.id == "gimp" && g.app_id == "org.gimp.GIMP" && g.repository == "extra", "Arch's GIMP, by its package");
+        eq (g.icon_path, Path.build_filename (dir, "icons", "archlinux-arch-extra", "64x64", "gimp_org.gimp.GIMP.png"), "its icon");
+        yes (g.methods[0].kind == Method.ARCH && g.methods[0].package == "gimp", "installed with pacman");
+        var pacman = parse_pacman_info ("Repository : extra\nName : gimp\nVersion : 3.0.4-1\nLicenses : GPL-3.0-or-later\n\nRepository : extra\nName : inkscape\nVersion : 1.4-1\nLicenses : GPL-2.0-or-later\n\nRepository : extra\nName : gegl\nVersion : 0.4.62-1\nLicenses : LGPL-3.0-or-later\n");
+        var packages = new GenericArray<Item> ();
+        var progs = arch_programs (pacman, appstream, packages);
+        yes (progs.length == 2 && packages.length == 1 && packages[0].id == "gegl", "two programs; gegl a package");
+        eq (progs[0].version, "3.0.4-1", "the package's version");
+        eq (progs[0].license, "GPL-3.0-or-later", "the packagers' licence");
+        remove_tree (dir);
+    });
+
+    Test.add_func ("/programs/group", () => {
+        var gimp_arch = new Item (); gimp_arch.source = Software.Source.ARCH; gimp_arch.id = "gimp"; gimp_arch.app_id = "org.gimp.GIMP"; gimp_arch.name = "GNU Image Manipulation Program";
+        var gimp_fp = new Item (); gimp_fp.source = Software.Source.FLATPAK; gimp_fp.id = "org.gimp.GIMP"; gimp_fp.app_id = "org.gimp.GIMP"; gimp_fp.name = "GIMP";
+        var ink_arch = new Item (); ink_arch.source = Software.Source.ARCH; ink_arch.id = "inkscape"; ink_arch.app_id = "inkscape.desktop"; ink_arch.name = "Inkscape";
+        var ink_fp = new Item (); ink_fp.source = Software.Source.FLATPAK; ink_fp.id = "org.inkscape.Inkscape"; ink_fp.app_id = "org.inkscape.Inkscape"; ink_fp.name = "Inkscape";
+        var kden_ai = new Item (); kden_ai.source = Software.Source.APPIMAGE; kden_ai.id = "Kdenlive"; kden_ai.name = "Kdenlive";
+        var lone_ai = new Item (); lone_ai.source = Software.Source.APPIMAGE; lone_ai.id = "Lone"; lone_ai.name = "Lone";
+        var kden_fp = new Item (); kden_fp.source = Software.Source.FLATPAK; kden_fp.id = "org.kde.kdenlive"; kden_fp.app_id = "org.kde.kdenlive"; kden_fp.name = "Kdenlive";
+        var zet_aur = new Item (); zet_aur.source = Software.Source.AUR; zet_aur.id = "zettlr"; zet_aur.name = "zettlr";
+        var zet_fp = new Item (); zet_fp.source = Software.Source.FLATPAK; zet_fp.id = "com.zettlr.Zettlr"; zet_fp.app_id = "com.zettlr.Zettlr"; zet_fp.name = "Zettlr";
+        var lib_aur = new Item (); lib_aur.source = Software.Source.AUR; lib_aur.id = "libfoo-git"; lib_aur.name = "libfoo-git";
+        var planner = new Item (); planner.source = Software.Source.CRIMSON_BANNER; planner.id = "planner"; planner.name = "Planner";
+        var packages = new GenericArray<Item> ();
+        var all = group_programs ({ arr ({ planner }), arr ({ gimp_arch, ink_arch }), arr ({ gimp_fp, ink_fp, kden_fp, zet_fp }), arr ({ kden_ai, lone_ai }), arr ({ zet_aur, lib_aur }) }, packages);
+        string[] names = {};
+        foreach (var p in all) names += p.name + "=" + p.offers.length.to_string ();
+        eq (string.joinv (",", names), "Planner=1,GIMP=2,Inkscape=2,Kdenlive=2,Zettlr=2,Lone=1", "one program each, by id, then by name");
+        yes (all[1].suggested == gimp_arch && all[1].face == gimp_fp, "Arch suggested, Flathub's words shown");
+        yes (all[4].suggested == zet_fp && all[4].offers[1] == zet_aur, "the AUR last");
+        yes (packages.length == 1 && packages[0] == lib_aur, "an AUR package that matches nothing stays a package");
+        gimp_fp.license = "GPL-3.0-or-later";
+        yes (all[1].licence == Verdict.FREE, "free when any source says so");
+    });
+
+    Test.add_func ("/pacman-steps", () => {
+        var s = pacman_step ("( 12/43) upgrading gmic                     [#########-----------]  46%");
+        yes (s != null && s.stage == 3 && s.n == 12 && s.total == 43 && s.package == "gmic" && s.verb == "upgrading", "an install step");
+        s = pacman_step ("(43/43) checking package integrity");
+        yes (s != null && s.stage == 2, "checking");
+        yes (pacman_step (":: Synchronizing package databases...").stage == 0, "the lists");
+        yes (pacman_step (":: Retrieving packages...").stage == 1, "downloading");
+        yes (pacman_step (":: Running post-transaction hooks...").stage == 4, "finishing up");
+        yes (pacman_step ("(1/5) Arming ConditionNeedsUpdate...").stage == 4, "a hook");
+        yes (pacman_step ("warning: something") == null, "not a step");
     });
 
     Test.add_func ("/runner", () => {

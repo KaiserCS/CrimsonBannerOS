@@ -21,7 +21,8 @@ public int progress_of (string line) {
     return -1;
 }
 
-public delegate void Progress (int percent);
+/// How a job is going: a percentage when a line gives one (else -1), and the line itself.
+public delegate void Progress (int percent, string line);
 
 /// A program run to its end, its output read as it comes: progress reported, the last eight lines kept.
 public class Job : Object {
@@ -69,8 +70,7 @@ public class Job : Object {
     private void line (string raw, Progress? progress) {
         var l = raw.strip ();
         if (l.length == 0) return;
-        int pct = progress_of (l);
-        if (pct >= 0 && progress != null) progress (pct);
+        if (progress != null) progress (progress_of (l), l);
         lines.add (l);
         while (lines.length > 8) lines.remove_index (0);
     }
@@ -80,6 +80,47 @@ public class Job : Object {
         for (int i = lines.length - 1; i >= 0; i--) if (lines[i].has_prefix ("error:")) return lines[i];
         return lines.length > 0 ? lines[lines.length - 1] : "it didn't finish";
     }
+}
+
+/// Where pacman is, from one of its lines: the stage (0 getting the lists, 1 downloading, 2 checking, 3 installing,
+/// 4 finishing up), and for steps it counts ("( 12/43) upgrading gmic") the step, the count and the package.
+public class PacmanStep : Object {
+    public int stage;
+    public int n;
+    public int total;
+    public string package = "";
+    public string verb = "";
+}
+
+public PacmanStep? pacman_step (string raw) {
+    var l = raw.strip ();
+    var s = new PacmanStep ();
+    if (l.has_prefix (":: Synchronizing")) { s.stage = 0; return s; }
+    if (l.has_prefix (":: Retrieving") || l.has_prefix ("downloading ")) { s.stage = 1; return s; }
+    if (l.has_prefix (":: Running post-transaction") || l.has_prefix (":: Processing package changes")) { s.stage = l.has_prefix (":: Running") ? 4 : 3; return s; }
+    if (!l.has_prefix ("(")) return null;
+    int close = l.index_of (")");
+    if (close < 0) return null;
+    var count = l.substring (1, close - 1).strip ().split ("/");
+    if (count.length != 2) return null;
+    s.n = int.parse (count[0]);
+    s.total = int.parse (count[1]);
+    if (s.n <= 0 || s.total <= 0) return null;
+    var rest = l.substring (close + 1).strip ();
+    if (rest.has_prefix ("checking") || rest.has_prefix ("loading")) { s.stage = 2; s.verb = rest; return s; }
+    foreach (var v in new string[] { "upgrading", "installing", "reinstalling", "removing", "downgrading" })
+        if (rest.has_prefix (v + " ")) {
+            s.stage = 3;
+            s.verb = v;
+            var p = rest.substring (v.length + 1).strip ();
+            int sp = p.index_of (" ");
+            s.package = sp > 0 ? p.substring (0, sp) : p;
+            if (s.package.has_suffix ("...")) s.package = s.package.substring (0, s.package.length - 3);
+            return s;
+        }
+    s.stage = 4;           // a hook's count: "(1/5) Arming ConditionNeedsUpdate..."
+    s.verb = rest;
+    return s;
 }
 
 /// One package with an update waiting.

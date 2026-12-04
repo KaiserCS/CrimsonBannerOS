@@ -76,6 +76,10 @@ public GenericArray<Item> parse_pacman_info (string text) {
             if (url != null && url != "None") i.homepage = url;
             var lic = fields.lookup ("Licenses");
             if (lic != null && lic != "None") i.license = arch_licence (split_wide (lic));
+            var deps = fields.lookup ("Depends On");
+            if (deps != null && deps != "None") foreach (var d in split_wide (deps)) add_once (i.needs, strip_version (d));
+            var size = fields.lookup ("Installed Size");
+            if (size != null) i.size = size.replace ("MiB", "MB").replace ("KiB", "kB").replace ("GiB", "GB");
             var m = new Method (Method.ARCH);
             m.package = name;
             i.methods.add (m);

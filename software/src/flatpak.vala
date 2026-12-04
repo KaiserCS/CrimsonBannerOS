@@ -78,8 +78,10 @@ public void appstream_screenshots (Xml.Node* component, GenericArray<string> int
         }
 }
 
-/// AppStream's components → programs: only applications, each with its licence. icon_dir: where its cached icons are.
-public GenericArray<Item> parse_appstream (string xml, string? icon_dir, string remote) {
+/// AppStream's components → programs: only applications, each with its licence. icons: the folder of its cached
+/// icons (64x64/, 128x128/…). A Flatpak remote's components carry a flatpak bundle; Arch's (archlinux-appstream-data,
+/// arch_repo set) carry the package's name instead, and become Arch's programs.
+public GenericArray<Item> parse_appstream (string xml, string? icons, string remote, string? arch_repo = null) {
     var list = new GenericArray<Item> ();
     Xml.Doc* doc = Xml.Parser.read_memory (xml, xml.length, null, null, (int) (Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING));
     if (doc == null) return list;
@@ -93,15 +95,18 @@ public GenericArray<Item> parse_appstream (string xml, string? icon_dir, string 
         string? bundle = null;
         for (Xml.Node* b = c->children; b != null; b = b->next)
             if (b->type == Xml.ElementType.ELEMENT_NODE && b->name == "bundle" && b->get_prop ("type") == "flatpak") { bundle = b->get_content ().strip (); break; }
-        if (id == null || id.length == 0 || name == null || name.length == 0 || bundle == null) continue;
+        var pkgname = arch_repo != null ? child_text (c, "pkgname") : null;
+        if (id == null || id.length == 0 || name == null || name.length == 0 || (bundle == null && pkgname == null)) continue;
         var licence = child_text (c, "project_license");        // judged by the window: free first, the rest marked
         // the app id is the bundle's second part (app/org.example.App/x86_64/stable)
-        var parts = bundle.split ("/");
+        var parts = (bundle ?? "").split ("/");
         var app_id = parts.length >= 2 ? parts[1] : id;
         if (app_id.has_suffix (".desktop")) app_id = app_id.substring (0, app_id.length - 8);
         var item = new Item ();
-        item.source = Source.FLATPAK;
-        item.id = app_id;
+        item.source = bundle != null ? Source.FLATPAK : Source.ARCH;
+        item.id = bundle != null ? app_id : pkgname;
+        item.app_id = app_id;
+        if (bundle == null) item.repository = arch_repo;
         item.name = name;
         item.summary = child_text (c, "summary") ?? "";
         item.description = description_text (child (c, "description"));
@@ -115,14 +120,14 @@ public GenericArray<Item> parse_appstream (string xml, string? icon_dir, string 
             var first = child (releases, "release", false);
             if (first != null) item.version = first->get_prop ("version");
         }
-        if (icon_dir != null) {
+        if (icons != null) {
             // the largest cached icon that's there
             int best = -1;
             for (Xml.Node* ic = c->children; ic != null; ic = ic->next) {
                 if (ic->type != Xml.ElementType.ELEMENT_NODE || ic->name != "icon" || ic->get_prop ("type") != "cached") continue;
                 int w = int.parse (ic->get_prop ("width") ?? "64");
                 if (w == 0) w = 64;
-                var path = Path.build_filename (icon_dir, "icons", "%dx%d".printf (w, w), ic->get_content ().strip ());
+                var path = Path.build_filename (icons, "%dx%d".printf (w, w), ic->get_content ().strip ());
                 if (w > best && FileUtils.test (path, FileTest.EXISTS)) { best = w; item.icon_path = path; }
             }
         }
@@ -130,10 +135,16 @@ public GenericArray<Item> parse_appstream (string xml, string? icon_dir, string 
         for (Xml.Node* k = cats == null ? null : cats->children; k != null; k = k->next)
             if (k->type == Xml.ElementType.ELEMENT_NODE && k->name == "category") item.categories.add (k->get_content ().strip ());
         appstream_screenshots (c, item.screenshots);
-        var m = new Method (Method.FLATPAK);
-        m.remote = remote;
-        m.ref_name = app_id;
-        item.methods.add (m);
+        if (bundle != null) {
+            var m = new Method (Method.FLATPAK);
+            m.remote = remote;
+            m.ref_name = app_id;
+            item.methods.add (m);
+        } else {
+            var m = new Method (Method.ARCH);
+            m.package = pkgname;
+            item.methods.add (m);
+        }
         list.add (item);
     }
     delete doc;
@@ -152,10 +163,36 @@ public GenericArray<Item> flathub_catalogue (string remote = FLATHUB) {
             if (FileUtils.test (gz, FileTest.EXISTS)) text = gunzip (gz);
             else FileUtils.get_contents (Path.build_filename (dir, "appstream.xml"), out text);
         } catch (Error e) { continue; }            // not there, or damaged: the other installation may have it
-        foreach (var item in parse_appstream (text, dir, remote))
+        foreach (var item in parse_appstream (text, Path.build_filename (dir, "icons"), remote))
             if (!by_id.contains (item.id)) { by_id.insert (item.id, item); all.add (item); }
     }
     all.sort ((a, b) => a.name.casefold ().collate (b.name.casefold ()));
+    return all;
+}
+
+/// Arch's programs, from archlinux-appstream-data (its AppStream catalogue of the repositories' desktop programs,
+/// with icons and screenshots): /usr/share/swcatalog, or /usr/share/app-info before 2023. Empty when it isn't
+/// installed. root: for the tests.
+public GenericArray<Item> arch_appstream (string? root = null) {
+    var all = new GenericArray<Item> ();
+    foreach (var base_ in root != null ? new string[] { root } : new string[] { "/usr/share/swcatalog", "/usr/share/app-info" }) {
+        var xmls = Path.build_filename (base_, base_.has_suffix ("app-info") ? "xmls" : "xml");
+        Dir d;
+        try { d = Dir.open (xmls); } catch (FileError e) { continue; }
+        string? f;
+        while ((f = d.read_name ()) != null) {
+            if (!f.has_suffix (".xml.gz") && !f.has_suffix (".xml")) continue;
+            var repo = f.substring (0, f.index_of ("."));
+            string text;
+            try {
+                var path = Path.build_filename (xmls, f);
+                if (f.has_suffix (".gz")) text = gunzip (path); else FileUtils.get_contents (path, out text);
+            } catch (Error e) { continue; }
+            var icons = Path.build_filename (base_, "icons", "archlinux-arch-" + repo);
+            foreach (var item in parse_appstream (text, icons, "arch", repo)) all.add (item);
+        }
+        if (all.length > 0) break;
+    }
     return all;
 }
 

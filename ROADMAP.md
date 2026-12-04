@@ -174,7 +174,10 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
           moved there from Settings (Settings shows what's waiting and opens it).
     - [x] ~~Software: Arch's repositories and the AUR (through yay), free licences only, the PKGBUILD shown first~~
           (3 Dec 2026).
-    - [ ] Software's redesign.
+    - [x] ~~Software's redesign~~ (3 Dec 2026): programs, not sources (one card each, "Get it from" on its page, Arch
+          suggested after our own), Arch's programs from its AppStream data, pages for packages and what needs them,
+          Categories, a Crimson Banner apps page, Updates as three rows with the detail of a running update, and a
+          sidebar that keeps only its icons in a narrow window.
     - [ ] File Manager, Terminal, Settings and the office suite.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).

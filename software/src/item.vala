@@ -29,6 +29,7 @@ public class Method : Object {
 public class Item : Object {
     public Source source;
     public string id = "";
+    public string? app_id;           // its AppStream id (org.gimp.GIMP): the same program from several sources shares it
     public string name = "";
     public string summary = "";
     public string description = "";
@@ -47,7 +48,8 @@ public class Item : Object {
     public int votes = -1;           // aur: its votes and popularity, and since when it's been flagged out of date (0: not)
     public double popularity;
     public int64 out_of_date;
-    public GenericArray<string> needs = new GenericArray<string> ();   // aur: what it depends on and builds with
+    public GenericArray<string> needs = new GenericArray<string> ();   // arch, aur: what it depends on (and builds with)
+    public string? size;             // arch: installed size, as pacman says it
 
     // what's on this computer
     public bool installed;

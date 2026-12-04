@@ -10,7 +10,7 @@ project('crimson-software', ['vala', 'c'], version: files('../VERSION'), license
 vala = meson.get_compiler('vala')
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
         dependency('json-glib-1.0', version: '>= 1.6'), dependency('libxml-2.0'), vala.find_library('posix')]
-model = files('src/item.vala', 'src/licences.vala', 'src/arch.vala', 'src/catalog.vala', 'src/flatpak.vala', 'src/appimages.vala',
+model = files('src/item.vala', 'src/licences.vala', 'src/arch.vala', 'src/programs.vala', 'src/catalog.vala', 'src/flatpak.vala', 'src/appimages.vala',
               'src/runner.vala')
 
 unit = executable('software-unit', model, 'test/unit.vala', dependencies: base)

@@ -404,7 +404,7 @@ public async void download (string url, string target, string? sha256, owned Pro
             got += n;
             if (total > 0 && progress != null) {
                 int pct = (int) (got * 100 / total);
-                if (pct != last) { last = pct; progress (pct); }
+                if (pct != last) { last = pct; progress (pct, ""); }
             }
         }
         yield output.close_async (Priority.DEFAULT, cancel);
