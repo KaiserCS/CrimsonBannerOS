@@ -418,6 +418,28 @@ int main(void)
 			xdg_toplevel_destroy(t5); xdg_surface_destroy(x5); wl_surface_destroy(s5); wl_buffer_destroy(b5);
 			wl_display_roundtrip(dpy);
 		}
+		/* another of the shell's windows with the desktop's title (its Ctrl+Alt+Delete menu was one): an ordinary
+		 * window, not a second desktop under everything */
+		{
+			struct wl_surface *s9 = wl_compositor_create_surface(compositor);
+			struct xdg_surface *x9 = xdg_wm_base_get_xdg_surface(wm, s9);
+			configured = false;
+			xdg_surface_add_listener(x9, &surf_listener, NULL);
+			struct xdg_toplevel *t9 = xdg_surface_get_toplevel(x9);
+			xdg_toplevel_add_listener(t9, &top_listener, NULL);
+			xdg_toplevel_set_parent(t9, t3);
+			xdg_toplevel_set_app_id(t9, "comptest-samename");
+			xdg_toplevel_set_title(t9, "comptest-desktop");
+			wl_surface_commit(s9);
+			for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+			struct wl_buffer *b9 = make_buffer(260, 180);
+			wl_surface_attach(s9, b9, 0, 0);
+			wl_surface_commit(s9);
+			check(wait_line("comptest-samename\tcomptest-desktop", NULL, 0, 2000),
+				"a second window with the desktop's title stays an ordinary window (one desktop only)");
+			xdg_toplevel_destroy(t9); xdg_surface_destroy(x9); wl_surface_destroy(s9); wl_buffer_destroy(b9);
+			wl_display_roundtrip(dpy);
+		}
 		/* a frameless window of the shell (its Alt+Tab switcher): no frame, not on the taskbar */
 		{
 			char bare[256];

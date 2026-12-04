@@ -30,7 +30,9 @@ public static class PowerMenu
         var list = new StackPanel { Spacing = 6, Width = 260 };
         var win = new Window
         {
-            Title = "Crimson Banner OS",
+            // a title of its own: natively on Wayland, redstar-comp knows the desktop by its title ("Crimson Banner OS"),
+            // and a window sharing it was taken for a second desktop, under everything
+            Title = "Lock, log off or shut down",
             SizeToContent = SizeToContent.WidthAndHeight,
             CanResize = false,
             Topmost = true,
@@ -63,6 +65,7 @@ public static class PowerMenu
         win.Opened += (_, _) => (list.Children[0] as Button)?.Focus();
         win.Closed += (_, _) => _open = null;
         _open = win;
+        WaylandShell.Name(win);
         if (WindowManager.Desktop is { } d) win.Show(d); else win.Show();
     }
 }

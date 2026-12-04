@@ -2719,6 +2719,14 @@ static bool roles_check(struct view *v)
 	for (int i = 0; i < MAX_ROLES; i++) {
 		struct shell_role *r = &roles[i];
 		if (!r->used || r->pid != pid || strcmp(r->title, v->xdg->title) != 0) continue;
+		/* one desktop: another of the shell's windows that happens to share its title (a dialog called
+		 * "Crimson Banner OS") stays an ordinary window, not a second desktop under everything */
+		if (r->kind == K_DESKTOP && v->kind != K_DESKTOP) {
+			struct view *o;
+			bool taken = false;
+			wl_list_for_each(o, &v->server->views, link) if (o != v && o->kind == K_DESKTOP) taken = true;
+			if (taken) return false;
+		}
 		role_apply(v, r);
 		return r->kind != K_NORMAL;
 	}
