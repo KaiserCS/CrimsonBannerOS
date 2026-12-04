@@ -491,7 +491,7 @@ pkgname = yay
         var job = new Job ();
         int last = -1;
         job.run.begin ({ "sh", "-c", "printf '10%%\\r50%%\\r100%%\\n'; echo 'error: target not found: x' >&2; exit 3" }, null,
-                       (p) => { last = p; }, (o, r) => { job.run.end (r); loop.quit (); });
+                       (p, l) => { if (p >= 0) last = p; }, (o, r) => { job.run.end (r); loop.quit (); });
         loop.run ();
         yes (job.code == 3, "its exit code: %d".printf (job.code));
         yes (last == 100, "its progress, through \\r");
