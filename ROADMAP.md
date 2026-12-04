@@ -178,7 +178,10 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
           suggested after our own), Arch's programs from its AppStream data, pages for packages and what needs them,
           Categories, a Crimson Banner apps page, Updates as three rows with the detail of a running update, and a
           sidebar that keeps only its icons in a narrow window.
-    - [ ] File Manager, Terminal, Settings and the office suite.
+    - [x] ~~Terminal~~ (4 Dec 2026, `utilities/`, crimson-terminal): on VTE, with the shell's tabs, split panes,
+          profiles and colour schemes (terminal.json read and written as before).
+    - [ ] File Manager, then the smaller windows (Video, CD Player, Studio, Welcome, Wallpaper picker), Messenger,
+          Paint, the office suite, and Settings.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

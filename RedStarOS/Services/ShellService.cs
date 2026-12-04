@@ -113,6 +113,8 @@ public static class ShellService
         }
         else if (id == "files" && path != null && Directory.Exists(path))
             WindowManager.Open(new FileManagerWindow(path), "files");
+        else if (id == "terminal" && path != null && Directory.Exists(path))
+            TerminalLauncher.Launch(path);
         else
             AppRegistry.Launch(id);
     }

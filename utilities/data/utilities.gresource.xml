@@ -17,5 +17,6 @@
     <file alias="gems.png">gems.png</file>
     <file alias="taskmgr.png">taskmgr.png</file>
     <file alias="disks.png">disks.png</file>
+    <file alias="terminal.png">terminal.png</file>
   </gresource>
 </gresources>

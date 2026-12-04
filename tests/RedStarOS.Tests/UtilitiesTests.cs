@@ -26,6 +26,7 @@ public class UtilitiesTests
     [InlineData("taskmgr", "org.redstaros.TaskManager")]
     [InlineData("disks", "org.redstaros.Disks")]
     [InlineData("software", "org.redstaros.Software")]
+    [InlineData("terminal", "org.redstaros.Terminal")]
     public void Their_windows_are_the_shells_apps(string id, string windowId)
     {
         Assert.Equal(id, Utilities.AppFor(windowId, windowId));                     // Wayland: the app id
@@ -35,6 +36,12 @@ public class UtilitiesTests
         Assert.NotNull(app);
         Assert.Null(app!.Create);                                                    // started as a program
         Assert.NotNull(app.Run);
+    }
+
+    [Fact]
+    public void A_program_runs_in_a_new_terminal_tab_in_its_folder()
+    {
+        Assert.Equal(new[] { "--dir", "/srv", "--", "htop", "-d", "5" }, TerminalLauncher.Arguments(new[] { "htop", "-d", "5" }, "/srv"));
     }
 
     [Fact]

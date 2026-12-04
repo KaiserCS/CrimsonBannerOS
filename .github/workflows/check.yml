@@ -272,7 +272,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 json-glib libsoup3 libxml2 libarchive gnupg \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 json-glib libsoup3 libxml2 libarchive gnupg \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim
 
@@ -299,6 +299,14 @@ jobs:
             for f in $p $p-light; do
               echo "---- screen.png (Utility-$f) ----"; base64 -w 0 util-$f.png; echo; echo "---- end screen.png ----"
             done
+          done
+          # Terminal: tabs and a split, the find bar, the profiles window, and light
+          for s in window find profiles; do
+            crimson-gtk/test/headless.sh term-$s.png utilities/build/crimson-terminal --sample $s
+          done
+          crimson-gtk/test/headless.sh term-light.png utilities/build/crimson-terminal --sample window --light
+          for f in window find profiles light; do
+            echo "---- screen.png (Terminal-$f) ----"; base64 -w 0 term-$f.png; echo; echo "---- end screen.png ----"
           done
 
       - name: Software's rules (software/, Vala)

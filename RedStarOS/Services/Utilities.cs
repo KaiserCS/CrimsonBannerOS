@@ -34,6 +34,7 @@ public static class Utilities
         ("taskmgr", "crimson-task-manager", "org.redstaros.TaskManager"),
         ("disks", "crimson-disks", "org.redstaros.Disks"),
         ("software", "crimson-software", "org.redstaros.Software"),
+        ("terminal", "crimson-terminal", "org.redstaros.Terminal"),
     };
 
     /// <summary>The program: next to the shell first (a build tree, the AppImage), then on PATH.</summary>
