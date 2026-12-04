@@ -26,6 +26,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Button back_btn;
     private Gtk.Button fwd_btn;
     private Gtk.Stack path_stack = new Gtk.Stack ();
+    private Gtk.ScrolledWindow path_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Box crumbs_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.Entry path_entry = new Gtk.Entry ();
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
@@ -237,7 +238,6 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         path_stack.add_named (entry_box, "entry");
         path_stack.hhomogeneous = false;
         path_stack.valign = Gtk.Align.CENTER;
-        var path_scroll = new Gtk.ScrolledWindow ();
         path_scroll.child = path_stack;
         path_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         path_scroll.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
@@ -637,6 +637,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             crumbs_box.append (b);
             if (i < parts.length - 1) crumbs_box.append (sep ());
         }
+        // where it is matters more than where it starts: a path too long for the room shows its end
+        Idle.add (() => { var a = path_scroll.hadjustment; a.value = a.upper - a.page_size; return GLib.Source.REMOVE; });
     }
 
     private Gtk.Label sep () {
