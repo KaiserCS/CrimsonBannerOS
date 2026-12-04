@@ -378,6 +378,7 @@ public class Pane : Object {
     private bool splitting;
     private bool split_now;
     private uint width_id;
+    private Gtk.ScrolledWindow list_scroll = new Gtk.ScrolledWindow ();
     public signal void changed ();
     public signal void picked_here ();
 
@@ -445,8 +446,8 @@ public class Pane : Object {
         empty.append (empty_title);
         empty.append (empty_body);
 
-        var list_scroll = new Gtk.ScrolledWindow ();
         list_scroll.child = list;
+        list_scroll.hadjustment.notify["page-size"].connect (() => fit_columns ());
         var grid_scroll = new Gtk.ScrolledWindow ();
         grid_scroll.child = grid;
         stack.add_named (list_scroll, "list");
@@ -842,7 +843,22 @@ public class Pane : Object {
         col_kind.visible = !split;
         col_mod.fixed_width = split ? 130 : 150;
         col_size.fixed_width = split ? 84 : 100;
+        fit_columns ();
         if (split) widget.add_css_class ("split"); else widget.remove_css_class ("split");
+    }
+
+    /// The name keeps the width it was dragged to while everything fits; in less room it gives way, so the other
+    /// columns stay in sight.
+    private void fit_columns () {
+        int page = (int) list_scroll.hadjustment.page_size;
+        if (page <= 0) return;
+        int others = (col_kind.visible ? col_kind.fixed_width : 0) + col_size.fixed_width + col_mod.fixed_width + 30;
+        int want = split_now ? int.min (hub.store.name_width, 260) : hub.store.name_width;
+        int w = int.max (140, int.min (want, page - others));
+        if (w == col_name.fixed_width) return;
+        splitting = true;
+        col_name.fixed_width = w;
+        splitting = false;
     }
 
     public void set_active (bool on) {

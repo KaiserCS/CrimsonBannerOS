@@ -245,6 +245,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         path_scroll.propagate_natural_height = true;
         path_scroll.valign = Gtk.Align.CENTER;
         path_scroll.hexpand = true;
+        path_scroll.min_content_width = 170;
         path_stack.halign = Gtk.Align.START;
         row.append (path_scroll);
         search.width_request = 260;
