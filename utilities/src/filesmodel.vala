@@ -192,10 +192,10 @@ public string items_text (int n) {
 }
 
 /// Today 10:41, Yesterday 17:20, Thu 26 Nov (this week), 14 Jan (this year), 14 Jan 2025.
-public string when_text (int64 unix, DateTime? now = null) {
-    if (unix <= 0) return "";
+public string when_text (int64 seconds, DateTime? now = null) {
+    if (seconds <= 0) return "";
     var n = now ?? new DateTime.now_local ();
-    var t = new DateTime.from_unix_local (unix);
+    var t = new DateTime.from_unix_local (seconds);
     var dn = new DateTime.local (n.get_year (), n.get_month (), n.get_day_of_month (), 0, 0, 0);
     var dt = new DateTime.local (t.get_year (), t.get_month (), t.get_day_of_month (), 0, 0, 0);
     int64 days = (int64) Math.round ((double) dn.difference (dt) / TimeSpan.DAY);
