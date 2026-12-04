@@ -299,6 +299,76 @@ public Gtk.Button pill (string text, bool accent = false) {
     return b;
 }
 
+/// A question in Crimson Banner's own style: a heading, the details, and the buttons on the right, the one that acts
+/// filled with the accent. (GTK's own alert dialog comes out narrow and tall, and untitled in redstar-comp's frame.)
+/// The answer is the chosen button's index; closing the window or Escape answers `cancel`. With `careful` (deleting,
+/// ending, emptying), Enter doesn't act: the focus starts on Cancel.
+/// The question showing now (for the samples CI draws).
+public Gtk.Window? last_ask = null;
+
+public async int ask (Gtk.Window? parent, string heading, string? detail, string[] buttons, int cancel = 0, int act = -1, bool careful = false) {
+    int answer = cancel;
+    int acting = act < 0 ? buttons.length - 1 : act;
+    SourceFunc done = ask.callback;
+    var w = new Gtk.Window ();
+    w.transient_for = parent;
+    w.modal = parent != null;
+    w.resizable = false;
+    w.title = parent != null && parent.title != null && parent.title != "" ? parent.title : heading;
+    w.default_width = 460;
+    w.add_css_class ("crimson-ask");
+    var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
+    box.margin_start = 24; box.margin_end = 24; box.margin_top = 22; box.margin_bottom = 20;
+    var h = new Gtk.Label (heading);
+    h.add_css_class ("ask-heading");
+    h.xalign = 0;
+    h.wrap = true;
+    h.wrap_mode = Pango.WrapMode.WORD_CHAR;
+    h.max_width_chars = 44;
+    h.width_chars = 30;
+    box.append (h);
+    if (detail != null && detail != "") {
+        var d = muted (detail);
+        d.xalign = 0;
+        d.wrap = true;
+        d.wrap_mode = Pango.WrapMode.WORD_CHAR;
+        d.max_width_chars = 56;
+        d.selectable = true;
+        box.append (d);
+    }
+    var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+    row.halign = Gtk.Align.END;
+    row.margin_top = 12;
+    Gtk.Button? first = null;
+    for (int i = 0; i < buttons.length; i++) {
+        var b = pill (buttons[i], i == acting);
+        int index = i;
+        b.clicked.connect (() => { answer = index; w.close (); });
+        row.append (b);
+        if (careful ? i == cancel : i == acting) first = b;
+    }
+    box.append (row);
+    var keys = new Gtk.EventControllerKey ();
+    keys.key_pressed.connect ((k, c, m) => {
+        if (k == Gdk.Key.Escape) { answer = cancel; w.close (); return true; }
+        return false;
+    });
+    w.add_controller (keys);
+    w.close_request.connect (() => { Idle.add (() => { done (); return GLib.Source.REMOVE; }); return false; });
+    w.child = box;
+    last_ask = w;
+    w.present ();
+    if (first != null) first.grab_focus ();
+    yield;
+    if (last_ask == w) last_ask = null;
+    return answer;
+}
+
+/// Something to know (an error, mostly), with OK.
+public async void tell (Gtk.Window? parent, string heading, string? detail) {
+    yield ask (parent, heading, detail, { "OK" }, 0, 0);
+}
+
 /// A state word in a small pill.
 public Gtk.Label badge (string text, bool accent = false) {
     var l = new Gtk.Label (text.up ());

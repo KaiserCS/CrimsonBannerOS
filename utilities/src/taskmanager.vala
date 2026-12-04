@@ -204,13 +204,8 @@ class TaskWindow : Gtk.ApplicationWindow {
         }
         var pid = p.pid;
         var name = p.name;
-        var d = new Gtk.AlertDialog ("End “%s” (PID %d)?", name, pid);
-        d.detail = "Anything not saved in it will be lost.";
-        d.buttons = new string[] { "Cancel", "End task" };
-        d.cancel_button = 0;
-        d.default_button = 1;
-        d.choose.begin (this, null, (o, r) => {
-            try { if (d.choose.end (r) != 1) return; } catch (Error e) { return; }
+        Crimson.ask.begin (this, "End “%s” (PID %d)?".printf (name, pid), "Anything not saved in it will be lost.", { "Cancel", "End task" }, 0, 1, true, (o, r) => {
+            if (Crimson.ask.end (r) != 1) return;
             if (Posix.kill (pid, 15) != 0) {                   // SIGTERM: asked to end
                 status.label = "Couldn't end %s: %s".printf (name, GLib.strerror (GLib.errno));
                 return;

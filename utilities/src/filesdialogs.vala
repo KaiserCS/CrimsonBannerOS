@@ -246,9 +246,7 @@ public class BatchRenameWindow : Gtk.Window {
         rename_apply (planned, from, to, errors);
         if (from.length > 0) renamed (from.data, to.data);
         if (errors.length > 0) {
-            var d = new Gtk.AlertDialog ("Some couldn't be renamed");
-            d.detail = string.joinv ("\n", errors.data);
-            d.show (transient_for);
+            Crimson.tell.begin (transient_for, "Some couldn't be renamed", string.joinv ("\n", errors.data));
         }
         close ();
     }
@@ -393,9 +391,7 @@ public class OpenWithWindow : Gtk.Window {
             a.launch (files, get_display ().get_app_launch_context ());
             close ();
         } catch (Error err) {
-            var d = new Gtk.AlertDialog ("Couldn't open it with %s", a.get_display_name ());
-            d.detail = err.message;
-            d.show (this);
+            Crimson.tell.begin (this, "Couldn't open it with %s".printf (a.get_display_name ()), err.message);
         }
     }
 }

@@ -179,3 +179,9 @@ windowcontrols > button.close:active { background-color: shade(#E81123, 0.9); co
 .app-header .app-name { font-size: 17px; font-weight: 600; }
 .empty-state image { opacity: 0.55; }
 .empty-state .title { font-weight: 600; }
+
+/* Crimson.ask: a question of our own (not GTK's narrow alert) */
+.crimson-ask .ask-heading { font-size: 17px; font-weight: 700; }
+
+/* dragging out a selection in a list or grid: the accent, not GTK's blue */
+rubberband { background-color: alpha(@accent, 0.14); border: 1px solid alpha(@accent, 0.7); border-radius: 4px; }

@@ -3,7 +3,7 @@
 // kinds to narrow the files to, the views, the Shelf (files gathered from anywhere, to move or copy together), the
 // status strip (copies under way, in the display's red digits) and the details on the right (a preview, facts, tags
 // and earlier versions).
-//   crimson-files [--sample [list|grid|columns|split|trash|search|rename|connect|narrow]] [--screenshot FILE] [--light] [FOLDER|FILE…]
+//   crimson-files [--sample [list|grid|columns|split|trash|search|rename|connect|narrow|ask]] [--screenshot FILE] [--light] [FOLDER|FILE…]
 using Utility;
 
 namespace Utility {
@@ -1435,13 +1435,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     }
 
     private async void restore_earlier (string path, Version v) {
-        var d = new Gtk.AlertDialog ("Put back the version from %s?".printf (when_text (v.when)));
-        d.detail = "The document as it is now is kept as an earlier version, so this can be undone.";
-        d.buttons = { "Cancel", "Put it back" };
-        d.cancel_button = 0;
-        d.default_button = 1;
-        int a = 0;
-        try { a = yield d.choose (this, null); } catch (Error e) { return; }
+        int a = yield Crimson.ask (this, "Put back the version from %s?".printf (when_text (v.when)),
+                                   "The document as it is now is kept as an earlier version, so this can be undone.", { "Cancel", "Put it back" });
         if (a != 1) return;
         try { yield restore_version (path, v); note ("Put back the version from %s".printf (when_text (v.when))); }
         catch (Error e) { show_error ("Couldn't put it back", e.message); }
@@ -1897,12 +1892,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             sidebar_soon ();
         }
         if (failed.length > 0) {
-            var d = new Gtk.AlertDialog ("%s can't go to the Trash".printf (failed.length == 1 ? "“%s”".printf (Path.get_basename (failed[0])) : items_text (failed.length)));
-            d.detail = string.joinv ("\n", problems) + "\n\nDelete for good instead? That can't be undone.";
-            d.buttons = { "Cancel", "Delete for good" };
-            d.cancel_button = 0;
-            int a = 0;
-            try { a = yield d.choose (this, null); } catch (Error e) { return; }
+            int a = yield Crimson.ask (this, "%s can't go to the Trash".printf (failed.length == 1 ? "“%s”".printf (Path.get_basename (failed[0])) : items_text (failed.length)),
+                                       string.joinv ("\n", problems) + "\n\nDelete for good instead? That can't be undone.", { "Cancel", "Delete for good" }, 0, 1, true);
             if (a == 1) yield delete_paths (failed);
         }
     }
@@ -1911,13 +1902,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         var p = active;
         var sel = p.selected ();
         if (sel.length == 0) return;
-        var d = new Gtk.AlertDialog ("Delete %s for good?".printf (sel.length == 1 ? "“%s”".printf (sel[0].name) : items_text (sel.length)));
-        d.detail = "This can't be undone.";
-        d.buttons = { "Cancel", "Delete" };
-        d.cancel_button = 0;
-        d.default_button = 0;
-        int a = 0;
-        try { a = yield d.choose (this, null); } catch (Error e) { return; }
+        int a = yield Crimson.ask (this, "Delete %s for good?".printf (sel.length == 1 ? "“%s”".printf (sel[0].name) : items_text (sel.length)),
+                                   "This can't be undone.", { "Cancel", "Delete" }, 0, 1, true);
         if (a != 1) return;
         if (p.location == TRASH) {
             foreach (var e in sel) { try { yield delete_from_trash (e.trash_name); } catch (Error err) { show_error ("Couldn't delete “%s”".printf (e.name), err.message); } }
@@ -1956,12 +1942,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private async void empty () {
         int n = trash_count ();
         if (n == 0) return;
-        var d = new Gtk.AlertDialog ("Empty the Trash?");
-        d.detail = "The %s in it will be deleted for good. This can't be undone.".printf (items_text (n));
-        d.buttons = { "Cancel", "Empty Trash" };
-        d.cancel_button = 0;
-        int a = 0;
-        try { a = yield d.choose (this, null); } catch (Error e) { return; }
+        int a = yield Crimson.ask (this, "Empty the Trash?", "The %s in it will be deleted for good. This can't be undone.".printf (items_text (n)),
+                                   { "Cancel", "Empty Trash" }, 0, 1, true);
         if (a != 1) return;
         yield empty_trash ();
         note ("The Trash is empty");
@@ -2100,9 +2082,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     }
 
     public void show_error (string title, string detail) {
-        var d = new Gtk.AlertDialog ("%s", title);
-        d.detail = detail;
-        d.show (this);
+        Crimson.tell.begin (this, title, detail);
     }
 
     // ── the samples CI draws ──
@@ -2156,6 +2136,12 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             break;
         case "narrow":
             p.load.begin (budget);
+            break;
+        case "ask":
+            hub.running = null;
+            p.load.begin (budget);
+            Crimson.ask.begin (this, "Delete “Budget 2027.ods” for good?", "This can't be undone.", { "Cancel", "Delete" }, 0, 1, true);
+            Timeout.add (2300, () => { if (Crimson.last_ask != null) Crimson.save_screenshot (Crimson.last_ask, sample_shot); return GLib.Source.REMOVE; });
             break;
         default:
             p.load.begin (budget);
@@ -2341,7 +2327,7 @@ int main (string[] args) {
         w.present ();
         if (is_sample) {
             w.show_sample (sample);
-            if (shot != null && sample != "rename" && sample != "connect")
+            if (shot != null && sample != "rename" && sample != "connect" && sample != "ask")
                 Timeout.add (2500, () => { Crimson.save_screenshot (w, shot); app.quit (); return GLib.Source.REMOVE; });
             else if (shot != null) Timeout.add (2800, () => { app.quit (); return GLib.Source.REMOVE; });
         }

@@ -673,12 +673,7 @@ public class TermWindow : Gtk.ApplicationWindow {
     // ── asking ──
 
     private async bool ask (string question, string detail, string action) {
-        var d = new Gtk.AlertDialog ("%s", question);
-        d.detail = detail;
-        d.buttons = { action, "Cancel" };
-        d.default_button = 1;
-        d.cancel_button = 1;
-        try { return (yield d.choose (this, null)) == 0; } catch (Error e) { return false; }
+        return (yield Crimson.ask (this, question, detail, { "Cancel", action }, 0, 1, true)) == 1;
     }
 
     private void help () {

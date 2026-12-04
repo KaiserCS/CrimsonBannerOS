@@ -611,12 +611,8 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
     private void trash () {
         if (path == null) return;
         var file = path;
-        var d = new Gtk.AlertDialog ("Move “%s” to the Trash?", Path.get_basename (file));
-        d.buttons = new string[] { "Cancel", "Move to Trash" };
-        d.cancel_button = 0;
-        d.default_button = 1;
-        d.choose.begin (this, null, (o, r) => {
-            try { if (d.choose.end (r) != 1) return; } catch (Error e) { return; }
+        Crimson.ask.begin (this, "Move “%s” to the Trash?".printf (Path.get_basename (file)), null, { "Cancel", "Move to Trash" }, 0, 1, false, (o, r) => {
+            if (Crimson.ask.end (r) != 1) return;
             try { File.new_for_path (file).trash (); }
             catch (Error e) { say ("Couldn't move it to the Trash: " + e.message); return; }
             int i = index;

@@ -746,13 +746,33 @@ static void view_update_decorations(struct view *v)
 	}
 }
 
-static void view_raise(struct view *v)
+static struct view *view_parent(struct view *v);
+
+static void raise_one(struct view *v)
 {
-	if (!v->tree || v->kind == K_DESKTOP) return;
 	wl_list_remove(&v->link);
 	wl_list_insert(&v->server->views, &v->link);
 	wlr_scene_node_raise_to_top(&v->tree->node);
 	if (v->x11 && v->xs) wlr_xwayland_surface_restack(v->xs, NULL, XCB_STACK_MODE_ABOVE);
+}
+
+/* Raising a window raises its dialogs with it, above it: a dialog the program waits on (a "Delete for good?")
+ * must never end up behind its window, which would then look frozen, ignoring every click. */
+static void view_raise(struct view *v)
+{
+	if (!v->tree || v->kind == K_DESKTOP) return;
+	raise_one(v);
+	/* its dialogs (and theirs), in the order they were stacked so the top one stays on top; collected first, as
+	 * raising reorders the list */
+	struct view *kids[16];
+	int n = 0;
+	struct view *c;
+	wl_list_for_each_reverse(c, &v->server->views, link) {
+		if (n == 16) break;
+		if (c == v || !c->mapped || !c->tree || c->minimized || c->kind != K_DIALOG) continue;
+		for (struct view *p = view_parent(c); p; p = view_parent(p)) if (p == v) { kids[n++] = c; break; }
+	}
+	for (int i = 0; i < n; i++) raise_one(kids[i]);
 }
 
 static void view_set_activated(struct view *v, bool on)
@@ -1511,11 +1531,15 @@ static struct view *view_from_xdg_toplevel(struct wlr_xdg_toplevel *t)
 
 /* Red Star opens its app windows as children of its desktop window (so they stay with it): they are ordinary
  * windows, not dialogs — on the taskbar, in Alt+Tab, with their own place. */
+static struct view *view_parent(struct view *v)
+{
+	if (v->x11) return v->xs && v->xs->parent ? v->xs->parent->data : NULL;
+	return v->xdg && v->xdg->parent ? view_from_xdg_toplevel(v->xdg->parent) : NULL;
+}
+
 static bool child_of_desktop(struct view *v)
 {
-	struct view *p = NULL;
-	if (v->x11) p = v->xs && v->xs->parent ? v->xs->parent->data : NULL;
-	else p = v->xdg && v->xdg->parent ? view_from_xdg_toplevel(v->xdg->parent) : NULL;
+	struct view *p = view_parent(v);
 	return p && p->kind == K_DESKTOP;
 }
 

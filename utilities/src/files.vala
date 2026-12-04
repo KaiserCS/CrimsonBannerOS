@@ -272,14 +272,11 @@ public class Hub : Object {
         var c = clashes (paths, dest);
         var clash = Clash.KEEP_BOTH;
         if (c.length > 0) {
-            var d = new Gtk.AlertDialog (c.length == 1 ? "“%s” is already in %s".printf (c[0], Path.get_basename (dest))
-                                                      : "%d items are already in %s".printf (c.length, Path.get_basename (dest)));
-            d.detail = "Replacing puts what's there now in the Trash" + (store.versions ? ", and documents are kept as earlier versions." : ".");
-            d.buttons = { "Cancel", "Skip", "Keep both", "Replace" };
-            d.cancel_button = 0;
-            d.default_button = 2;
-            int answer = 0;
-            try { answer = yield d.choose (parent, null); } catch (Error e) { answer = 0; }
+            int answer = yield Crimson.ask (parent, c.length == 1 ? "“%s” is already in %s".printf (c[0], Path.get_basename (dest))
+                                                                  : "%d items are already in %s".printf (c.length, Path.get_basename (dest)),
+                                            "Replacing puts what's there now in the Trash" + (store.versions ? ", and documents are kept as earlier versions." : "."),
+                                            { "Cancel", "Skip", "Replace", "Keep both" }, 0, 3);
+            if (answer == 2) answer = 3; else if (answer == 3) answer = 2;   // the buttons' order: the safe choice last
             if (answer == 0) return;
             clash = answer == 1 ? Clash.SKIP : (answer == 2 ? Clash.KEEP_BOTH : Clash.REPLACE);
         }
