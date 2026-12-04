@@ -38,6 +38,9 @@ private void term_css () {
         .term-tabs > header tab label { font-size: 13px; }
         .term-tabs > header tab button { padding: 2px; min-height: 18px; min-width: 18px; }
         .term-tabs > header .bell { color: @accent_text; }
+        .term-tabs > header tab, .term-tabs > header tab:hover { box-shadow: none; }
+        .term-tabs > header tab:checked { box-shadow: inset 0 -2px @accent; }
+        .term-tabs > header tab:hover { background-color: @hover; }
         .term-pane { border: 1px solid transparent; }
         .term-pane.active { border-color: alpha(@accent, 0.55); }
         .term-pane.rang { border-color: @accent; }
@@ -124,6 +127,7 @@ public class TermTab : Object {
         root.hexpand = true;
         root.vexpand = true;
         label.ellipsize = Pango.EllipsizeMode.END;
+        label.width_chars = 14;
         label.max_width_chars = 24;
         bell.add_css_class ("bell");
         bell.visible = false;
@@ -192,7 +196,7 @@ public class TermWindow : Gtk.ApplicationWindow {
         b.append (plus);
         var more = new Gtk.MenuButton ();
         more.icon_name = "open-menu-symbolic";
-        more.add_css_class ("flat");
+        more.has_frame = false;
         more.tooltip_text = "Menu";
         more.menu_model = window_menu ();
         b.append (more);
@@ -840,7 +844,7 @@ public class TermProfilesWindow : Gtk.Window {
         var bold = new Gtk.Switch ();
         bold.active = prof.bold_is_bright;
         bold.notify["active"].connect (() => { prof.bold_is_bright = bold.active; changed (); });
-        form.append (form_row ("Bold in bright colours", bold));
+        form.append (form_row ("Bright bold", bold));
 
         form.append (Crimson.kicker ("Colours"));
         var all = term_schemes ();
@@ -906,7 +910,7 @@ public class TermProfilesWindow : Gtk.Window {
         var bell = new Gtk.Switch ();
         bell.active = prof.visual_bell;
         bell.notify["active"].connect (() => { prof.visual_bell = bell.active; changed (); });
-        form.append (form_row ("Flash, don't beep", bell));
+        form.append (form_row ("Bell flashes", bell));
         filling = false;
     }
 
