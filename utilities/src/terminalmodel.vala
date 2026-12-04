@@ -238,17 +238,19 @@ public class TermArgs : Object {
 
     public static TermArgs parse (string[] argv) {
         var a = new TermArgs ();
+        string[] cmd = {};
         for (int i = 1; i < argv.length; i++) {
             var s = argv[i];
-            if (s == "--") { for (int j = i + 1; j < argv.length; j++) a.command += argv[j]; break; }
+            if (s == "--") { for (int j = i + 1; j < argv.length; j++) cmd += argv[j]; break; }
             else if ((s == "--dir" || s == "--working-directory") && i + 1 < argv.length) a.dir = argv[++i];
             else if (s.has_prefix ("--working-directory=")) a.dir = s.substring (20);
             else if (s == "--profile" && i + 1 < argv.length) a.profile = argv[++i];
             else if (s == "--screenshot" && i + 1 < argv.length) a.shot = argv[++i];
             else if (s == "--light") a.light = true;
             else if (s == "--sample") a.sample = i + 1 < argv.length && !argv[i + 1].has_prefix ("-") ? argv[++i] : "window";
-            else if (s == "-e" || s == "-x") { for (int j = i + 1; j < argv.length; j++) a.command += argv[j]; break; }
+            else if (s == "-e" || s == "-x") { for (int j = i + 1; j < argv.length; j++) cmd += argv[j]; break; }
         }
+        a.command = cmd;
         return a;
     }
 }
