@@ -77,7 +77,7 @@ class Player : Object {
         var s = sink.pull_sample ();
         if (s == null) return Gst.FlowReturn.OK;
         var buf = s.get_buffer ();
-        var st = s.get_caps ().get_structure (0);
+        unowned Gst.Structure st = s.get_caps ().get_structure (0);
         int w = 0, h = 0;
         if (buf == null || !st.get_int ("width", out w) || !st.get_int ("height", out h)) return Gst.FlowReturn.OK;
         Gst.MapInfo map;
