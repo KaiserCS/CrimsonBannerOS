@@ -165,7 +165,7 @@ public class WriterView : Gtk.Widget {
             return false;
         });
         add_controller (scroll);
-        set_doc (WDoc.empty ());
+        show_doc (WDoc.empty ());
     }
 
     /// The scrolled window it's in: what's in view is drawn, and the caret kept in view.
@@ -183,7 +183,7 @@ public class WriterView : Gtk.Widget {
 
     // ── the document ──
 
-    public void set_doc (WDoc d) {
+    public void show_doc (WDoc d) {
         d.ensure_valid ();
         doc = d;
         pl.remove_all ();

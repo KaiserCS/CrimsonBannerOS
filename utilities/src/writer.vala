@@ -833,7 +833,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
 
     public void load_doc (WDoc d, string? p) {
         path = p;
-        view.set_doc (d);
+        view.show_doc (d);
         saved_note = p != null ? "Opened" : "Not saved yet";
         stack.visible_child_name = "doc";
         update_names ();
