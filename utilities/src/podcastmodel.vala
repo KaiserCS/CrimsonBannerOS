@@ -255,18 +255,20 @@ public string[] parse_opml (string xml) {
     Xml.Doc* doc = Xml.Parser.read_memory (xml, xml.length, null, null,
         Xml.ParserOption.RECOVER | Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING);
     if (doc == null) return feeds;
-    collect_outlines (doc->get_root_element (), ref feeds);
+    var found = new GenericArray<string> ();
+    collect_outlines (doc->get_root_element (), found);
     delete doc;
+    foreach (var f in found) feeds += f;
     return feeds;
 }
 
-private void collect_outlines (Xml.Node* n, ref string[] feeds) {
+private void collect_outlines (Xml.Node* n, GenericArray<string> feeds) {
     for (Xml.Node* c = n != null ? n->children : null; c != null; c = c->next) {
         if (xml_named (c, "outline")) {
             var u = c->get_prop ("xmlUrl") ?? c->get_prop ("xmlurl");
-            if (u != null && (u.has_prefix ("http://") || u.has_prefix ("https://")) && !(u in feeds)) feeds += u;
+            if (u != null && (u.has_prefix ("http://") || u.has_prefix ("https://")) && !feeds.find_with_equal_func (u, str_equal)) feeds.add (u);
         }
-        collect_outlines (c, ref feeds);
+        collect_outlines (c, feeds);
     }
 }
 
