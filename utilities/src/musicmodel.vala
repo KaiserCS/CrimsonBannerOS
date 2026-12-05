@@ -269,7 +269,14 @@ public class PlayQueue : Object {
 
     /// The disc's track at pos (its index in tracks), or -1.
     public int index { get { return pos >= 0 && pos < order.length ? order[pos] : -1; } }
-    public Track? current { owned get { return index >= 0 ? tracks[index] : null; } }
+    public Track? current {
+        owned get {
+            int i = index;
+            if (i < 0 || i >= tracks.length) return null;
+            Track t = tracks[i];
+            return t;
+        }
+    }
 
     public void jump (int track_index) {
         for (int i = 0; i < order.length; i++) if (order[i] == track_index) { pos = i; break; }
