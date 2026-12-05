@@ -78,7 +78,7 @@ class Player : Object {
         if (s == null) return Gst.FlowReturn.OK;
         var buf = s.get_buffer ();
         var st = s.get_caps ().get_structure (0);
-        int w, h;
+        int w = 0, h = 0;
         if (buf == null || !st.get_int ("width", out w) || !st.get_int ("height", out h)) return Gst.FlowReturn.OK;
         Gst.MapInfo map;
         if (!buf.map (out map, Gst.MapFlags.READ)) return Gst.FlowReturn.OK;
@@ -115,7 +115,7 @@ class Player : Object {
         case Gst.MessageType.ASYNC_DONE:
             if (!started) {
                 started = true;
-                int64 d;
+                int64 d = 0;
                 if (bin.query_duration (Gst.Format.TIME, out d)) length_ms = d / 1000000;
                 if (start_ms > 0 || rate != 1.0) seek_to (start_ms);
                 tracks ();
@@ -124,7 +124,7 @@ class Player : Object {
             changed ();
             break;
         case Gst.MessageType.DURATION_CHANGED:
-            int64 d;
+            int64 d = 0;
             if (bin.query_duration (Gst.Format.TIME, out d)) length_ms = d / 1000000;
             changed ();
             break;
@@ -152,7 +152,7 @@ class Player : Object {
     public bool playing {
         get {
             if (bin == null) return false;
-            Gst.State s, p;
+            Gst.State s = Gst.State.NULL, p = Gst.State.VOID_PENDING;
             bin.get_state (out s, out p, 0);
             return (p != Gst.State.VOID_PENDING ? p : s) == Gst.State.PLAYING;
         }
@@ -164,7 +164,7 @@ class Player : Object {
     }
 
     public int64 position_ms () {
-        int64 p;
+        int64 p = 0;
         if (bin == null || !bin.query_position (Gst.Format.TIME, out p)) return 0;
         return p / 1000000;
     }
