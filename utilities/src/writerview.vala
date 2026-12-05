@@ -75,8 +75,8 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
     public signal void link_activated (string url);
     public signal void context_menu (double x, double y, string? word, WPara? p, int start, int end);
 
-    public Gtk.Adjustment? hadjustment { get { return _h; } set { set_adj (ref _h, value); } }
-    public Gtk.Adjustment? vadjustment { get { return _v; } set { set_adj (ref _v, value); } }
+    public Gtk.Adjustment? hadjustment { owned get { return _h; } set { set_adj (ref _h, value); } }
+    public Gtk.Adjustment? vadjustment { owned get { return _v; } set { set_adj (ref _v, value); } }
     public Gtk.ScrollablePolicy hscroll_policy { get; set; }
     public Gtk.ScrollablePolicy vscroll_policy { get; set; }
     private Gtk.Adjustment? _h;
@@ -267,9 +267,9 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         Act1 add = (x) => { x.start_index = a; x.end_index = b; attrs.insert (x.copy ()); };
         double size = r.size > 0 ? r.size : wstyle_size (p.style);
         if (r.sup || r.sub) {
-            add (Pango.attr_size_new ((int) (size * 0.7 * Pango.SCALE)));
+            add (Pango.AttrSize.@new ((int) (size * 0.7 * Pango.SCALE)));
             add (Pango.attr_rise_new ((int) ((r.sup ? 0.38 : -0.12) * size * Pango.SCALE)));
-        } else if (r.size > 0) add (Pango.attr_size_new ((int) (size * Pango.SCALE)));
+        } else if (r.size > 0) add (Pango.AttrSize.@new ((int) (size * Pango.SCALE)));
         if (r.bold) add (Pango.attr_weight_new (Pango.Weight.BOLD));
         if (r.italic) add (Pango.attr_style_new (Pango.Style.ITALIC));
         if (r.underline || r.link != null) add (Pango.attr_underline_new (Pango.Underline.SINGLE));
