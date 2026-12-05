@@ -574,6 +574,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
     private Gtk.Box directory_page = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
     private Gtk.Box network_page = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private string? pending_share;
+    private Gtk.Button add_button;
 
     private static bool css_added;
 
@@ -597,9 +598,9 @@ class MessengerWindow : Gtk.ApplicationWindow {
             seg.append (btn);
         }
         actions.append (seg);
-        var add = Crimson.pill ("Add a contact", true);
-        add.clicked.connect (() => add_contact (null));
-        actions.append (add);
+        add_button = Crimson.pill ("Add a contact", true);
+        add_button.clicked.connect (() => add_contact (null));
+        actions.append (add_button);
 
         pages.add_named (setup_page (), "first");
         pages.add_named (chats_page (), "chats");
@@ -665,6 +666,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
         if (store.me == null && name != "first") name = "first";
         pages.visible_child_name = name;
         seg.visible = name != "first";
+        add_button.visible = name != "first";
         var c = seg.get_first_child ();
         while (c != null) {
             if (c.get_data<string> ("page") == name) c.add_css_class ("on"); else c.remove_css_class ("on");
@@ -740,9 +742,9 @@ class MessengerWindow : Gtk.ApplicationWindow {
         names.append (chat_name);
         names.append (chat_state);
         head.append (names);
-        var info = new Gtk.Button.from_icon_name ("dialog-information-symbolic");
-        info.add_css_class ("flat");
-        info.tooltip_text = "About this contact";
+        var info = Crimson.pill ("Details");
+        info.valign = Gtk.Align.CENTER;
+        info.tooltip_text = "Who they are, to check, and removing them";
         info.clicked.connect (() => { if (current != null) about_contact.begin (current); });
         head.append (info);
         chat.append (head);
@@ -1059,7 +1061,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
             directory_page.append (e);
             return;
         }
-        var when = new DateTime.from_unix_local (d.issued).format ("%e %B %Y").strip ();
+        var when = new DateTime.from_unix_local (d.issued).format ("%-d %B %Y");
         var sub = Crimson.muted ("%d members · signed by the committee, issued %s%s".printf (d.members.length, when, net.directory_note != null ? " · " + net.directory_note : ""));
         sub.xalign = 0;
         directory_page.append (sub);
