@@ -89,6 +89,14 @@ public class UtilitiesTests
     }
 
     [Fact]
+    public void Welcome_is_a_program_of_its_own_but_not_on_the_Start_menu()
+    {
+        Assert.Equal("welcome", Utilities.AppFor("org.redstaros.Welcome", "org.redstaros.Welcome"));
+        Assert.Equal("crimson-welcome", System.Array.Find(Utilities.All, u => u.Id == "welcome").Program);
+        Assert.Null(AppRegistry.Find("welcome"));
+    }
+
+    [Fact]
     public void The_shell_service_checks_what_it_is_asked()
     {
         Assert.Null(ShellService.Check("OpenApp", new object[] { "paint", new System.Collections.Generic.List<object> { "/tmp/a.png" } }));
@@ -100,6 +108,18 @@ public class UtilitiesTests
         Assert.Null(ShellService.Check("ClearRecentDocuments", new object[0]));
         Assert.Null(ShellService.Check("AddRecentDocument", new object[] { "/home/ana/Budget.xlsx" }));
         Assert.NotNull(ShellService.Check("AddRecentDocument", new object[] { "Budget.xlsx" }));
+        // the settings Welcome (and later Settings) may change: listed keys, checked values
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "Theme", "Light" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "Theme", "Purple" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "Accent", "#107c10" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "Accent", "#123456" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "UiScale", "1.25" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "UiScale", "9" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "HighContrast", "yes" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "PinnedFolders", "/" }));
+        Assert.Contains(ShellSettings.Accents(), a => a == "Crimson\t#C8102E");
+        Assert.True(ShellSettings.All().ContainsKey("ReduceMotion"));
+        Assert.NotNull(ShellService.Check("ImportBrowser", new object[] { "/no/such/profile", true, false }));
         Assert.Null(ShellService.Check("PlaySound", new object[] { "camera" }));
         Assert.Null(ShellService.Check("ReloadApps", System.Array.Empty<object>()));
         Assert.NotNull(ShellService.Check("Delete", new object[] { "/" }));

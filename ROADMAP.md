@@ -186,8 +186,11 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
           bookmarks, and everything the shell's File Manager did (the Trash, archives, network folders, Undo).
     - [x] ~~Studio~~ (5 Dec 2026, `utilities/`, crimson-studio): the office suite's front door; it asks the shell for
           the recent documents (and to open Writer, Sheets and Slides) over the session bus.
-    - [ ] The rest, smallest first: Welcome, the Wallpaper picker, Messenger, Video, CD Player, Writer, Slides,
-          Settings, Paint and Sheets.
+    - [x] ~~Welcome~~ (5 Dec 2026, crimson-welcome): the first-run tour; its choices are made through the shell, which
+          now offers its settings on the session bus (GetSettings, SetSetting: listed keys, checked values), the
+          groundwork for Settings.
+    - [ ] The rest, smallest first: the Wallpaper picker, Messenger, Video, CD Player, Writer, Slides, Settings,
+          Paint and Sheets.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

@@ -37,6 +37,7 @@ public static class Utilities
         ("terminal", "crimson-terminal", "org.redstaros.Terminal"),
         ("files", "crimson-files", "org.redstaros.Files"),
         ("studio", "crimson-studio", "org.redstaros.Studio"),
+        ("welcome", "crimson-welcome", "org.redstaros.Welcome"),      // not on the Start menu: shown once, and from Settings
     };
 
     /// <summary>The program: next to the shell first (a build tree, the AppImage), then on PATH.</summary>

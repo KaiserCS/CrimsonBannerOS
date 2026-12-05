@@ -1331,7 +1331,7 @@ public static class SettingsPages
 
         p.Children.Add(Eyebrow("KEYBOARD"));
         p.Children.Add(Note("Tab and Shift+Tab move between controls; the one with keyboard focus gets an outline in your accent colour. Space or Enter presses it, Esc closes menus and dialogs. Super opens Start; Alt+Tab switches windows."));
-        p.Children.Add(Btn("Show all shortcuts", WelcomeWindow.OpenShortcuts));
+        p.Children.Add(Btn("Show all shortcuts", () => Utilities.Launch("welcome", "--shortcuts")));
 
         p.Children.Add(Eyebrow("SCREEN READER"));
         var reader = new CheckBox { Content = "Read the screen aloud (Orca) · Super+Alt+S", IsChecked = SettingsStore.Current.ScreenReaderOn, IsEnabled = ScreenReader.Installed };

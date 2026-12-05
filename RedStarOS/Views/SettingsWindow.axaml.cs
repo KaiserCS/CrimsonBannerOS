@@ -175,7 +175,7 @@ public partial class SettingsWindow : Window
 
         p.Children.Add(Eyebrow("GETTING STARTED"));
         var welcome = new Button { Content = "Show the welcome again", Padding = new Avalonia.Thickness(12, 6), HorizontalAlignment = HorizontalAlignment.Left };
-        welcome.Click += (_, _) => WelcomeWindow.Open();
+        welcome.Click += (_, _) => Utilities.Launch("welcome");
         p.Children.Add(welcome);
         return p;
     }

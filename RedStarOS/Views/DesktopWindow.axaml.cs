@@ -139,7 +139,7 @@ public partial class DesktopWindow : Window
             SystemSounds.ApplyToOtherPrograms();
             SystemSounds.Play("startup");
             if (!SettingsStore.Current.WelcomeDone)
-                Avalonia.Threading.DispatcherTimer.RunOnce(() => WelcomeWindow.Open(), TimeSpan.FromSeconds(1.2));
+                Avalonia.Threading.DispatcherTimer.RunOnce(() => Utilities.Launch("welcome"), TimeSpan.FromSeconds(1.2));
         };
     }
 

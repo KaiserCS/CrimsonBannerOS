@@ -308,6 +308,11 @@ jobs:
           for f in window find profiles light; do
             echo "---- screen.png (Terminal-$f) ----"; base64 -w 0 term-$f.png; echo; echo "---- end screen.png ----"
           done
+          # Welcome: each of its pages
+          for s in hello look comfort browser shortcuts; do
+            crimson-gtk/test/headless.sh welcome-$s.png utilities/build/crimson-welcome --sample $s
+            echo "---- screen.png (Welcome-$s) ----"; base64 -w 0 welcome-$s.png; echo; echo "---- end screen.png ----"
+          done
           # Files: its views, the Trash, a search, renaming many, connecting, narrow, and light
           for s in list grid columns split trash search rename connect narrow ask; do
             crimson-gtk/test/headless.sh files-$s.png utilities/build/crimson-files --sample $s

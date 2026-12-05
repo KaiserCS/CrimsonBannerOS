@@ -29,7 +29,7 @@ public static class AppRegistry
 {
     public static readonly IReadOnlyList<AppInfo> Apps = new List<AppInfo>
     {
-        new("studio",      "Studio",             "RSOffice",    null, true, () => Utilities.Launch("studio")),
+        new("studio",      "Studio",             "RSOffice",    null, false, () => Utilities.Launch("studio")),
         new("writer",      "Writer",             "RSOffice",    () => new RichWriterWindow(), false, () => WriterLauncher.Launch()),
         new("sheets",      "Sheets",             "RSOffice",    () => new SpreadsheetWindow()),
         new("slides",      "Slides",             "RSOffice",    () => new SlidesWindow()),
@@ -42,7 +42,7 @@ public static class AppRegistry
         new("video",       "Video",              "RSMedia",     null, false, () => VideoLauncher.Launch()),
         new("cdplayer",    "Music",              "RSMedia",     null, false, () => CdPlayerLauncher.Launch()),
         new("terminal",    "Terminal",           "RSUtilities", null, true, () => TerminalLauncher.Launch()),
-        new("files",       "Files",              "RSUtilities", null, true, () => FilesLauncher.Open()),
+        new("files",       "Files",              "RSUtilities", null, false, () => FilesLauncher.Open()),
         new("calculator",  "Calculator",         "RSUtilities", null, false, () => Utilities.Launch("calculator")),
         new("notes",       "Notes",              "RSUtilities", null, false, () => Utilities.Launch("notes")),
         new("imageviewer", "Image Viewer",       "RSUtilities", null, false, () => Utilities.Launch("imageviewer")),

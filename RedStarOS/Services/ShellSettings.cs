@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace RedStarOS.Services;
+
+/// <summary>
+/// The shell's settings that its programs outside it (Welcome now, Settings later) may read and change over the
+/// session bus (ShellService: GetSettings, SetSetting). Only the keys listed here, each value checked, and each change
+/// applied as the shell's own Settings applies it.
+/// </summary>
+public static class ShellSettings
+{
+    private sealed record Key(Func<string> Get, Func<string, bool> Valid, Action<string> Set);
+
+    private static bool Bool(string v) => v is "true" or "false";
+    private static string B(bool b) => b ? "true" : "false";
+    private static readonly double[] Scales = { 1.0, 1.25, 1.5, 1.75, 2.0 };
+
+    private static readonly Dictionary<string, Key> Keys = new()
+    {
+        ["Theme"] = new(() => SettingsStore.Current.Theme, v => v is "Light" or "Dark" or "System",
+            v => { SettingsStore.Current.Theme = v; ThemeService.Apply(); }),
+        ["Accent"] = new(() => SettingsStore.Current.Accent, v => ThemeService.Accents.Any(a => a.Hex.Equals(v, StringComparison.OrdinalIgnoreCase)),
+            v => { SettingsStore.Current.Accent = v.ToUpperInvariant(); ThemeService.Apply(); }),
+        ["UiScale"] = new(() => SettingsStore.Current.UiScale.ToString(CultureInfo.InvariantCulture),
+            v => double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && Scales.Any(s => Math.Abs(s - d) < 0.001),
+            v => SettingsStore.Current.UiScale = double.Parse(v, CultureInfo.InvariantCulture)),
+        ["HighContrast"] = new(() => B(SettingsStore.Current.HighContrast), Bool,
+            v => { SettingsStore.Current.HighContrast = v == "true"; ThemeService.Apply(); }),
+        ["ReduceMotion"] = new(() => B(SettingsStore.Current.ReduceMotion), Bool,
+            v => { SettingsStore.Current.ReduceMotion = v == "true"; ThemeService.Apply(); }),
+        ["Sounds"] = new(() => B(SystemSounds.Enabled), Bool,
+            v => { SystemSounds.Enabled = v == "true"; if (v == "true") SystemSounds.Play("notify"); }),
+        ["WelcomeDone"] = new(() => B(SettingsStore.Current.WelcomeDone), Bool,
+            v => SettingsStore.Current.WelcomeDone = v == "true"),
+    };
+
+    /// <summary>Every key and its value now.</summary>
+    public static Dictionary<string, string> All() => Keys.ToDictionary(k => k.Key, k => k.Value.Get());
+
+    /// <summary>The accents to choose from, "Name\t#RRGGBB" each.</summary>
+    public static string[] Accents() => ThemeService.Accents.Select(a => a.Name + "\t" + a.Hex).ToArray();
+
+    /// <summary>Null when the change may be made, else why not (public for the tests).</summary>
+    public static string? Check(string key, string value) =>
+        !Keys.TryGetValue(key, out var k) ? "no such setting" : k.Valid(value) ? null : "not a value " + key + " takes";
+
+    /// <summary>Makes a checked change (on the UI thread), saves, and tells the shell's windows.</summary>
+    public static void Set(string key, string value)
+    {
+        if (Check(key, value) != null) return;
+        Keys[key].Set(value);
+        SettingsStore.Save();
+        WindowManager.RaiseChanged();
+    }
+}
