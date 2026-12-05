@@ -67,13 +67,13 @@ class WZip {
             table = new uint32[256];
             for (uint32 n = 0; n < 256; n++) {
                 uint32 c = n;
-                for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+                for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? ((uint32) 0xEDB88320) ^ (c >> 1) : c >> 1;
                 table[n] = c;
             }
         }
-        uint32 crc = 0xFFFFFFFF;
+        uint32 crc = (uint32) 0xFFFFFFFF;
         foreach (var b in data) crc = table[(crc ^ b) & 0xFF] ^ (crc >> 8);
-        return crc ^ 0xFFFFFFFF;
+        return crc ^ (uint32) 0xFFFFFFFF;
     }
 
     private static void le16 (ByteArray a, uint v) { a.append ({ (uint8) (v & 0xFF), (uint8) ((v >> 8) & 0xFF) }); }
@@ -105,7 +105,7 @@ class WZip {
         le32 (c, 0x02014b50);
         le16 (c, 20); le16 (c, 20); le16 (c, 0x0800); le16 (c, method); le16 (c, dos_time); le16 (c, dos_date);
         le32 (c, crc); le32 (c, (uint32) body.length); le32 (c, (uint32) data.length);
-        le16 (c, name.length); le16 (c, 0); le16 (c, 0); le16 (c, 0); le16 (c, 0); le32 (c, 0x81A40000); le32 (c, (uint32) at);
+        le16 (c, name.length); le16 (c, 0); le16 (c, 0); le16 (c, 0); le16 (c, 0); le32 (c, (uint32) 0x81A40000); le32 (c, (uint32) at);
         c.append (name.data);
         at += head.len + body.length;
         count++;
