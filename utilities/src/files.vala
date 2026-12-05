@@ -1273,6 +1273,16 @@ public class Pane : Object {
             popup (w, x, y, true);
         });
         w.add_controller (click);
+        // a click on empty space (not on a row or tile, whose own click takes it) lets go of the selection, as in
+        // every file manager; Ctrl or Shift keeps it, to start a rubber band that adds to it
+        var plain = new Gtk.GestureClick ();
+        plain.button = Gdk.BUTTON_PRIMARY;
+        plain.pressed.connect ((n, x, y) => {
+            var state = plain.get_current_event_state ();
+            if ((state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) != 0) return;
+            if (mode != ViewMode.COLUMNS) selection.unselect_all ();
+        });
+        w.add_controller (plain);
     }
 
     private void popup (Gtk.Widget w, double x, double y, bool background) {
