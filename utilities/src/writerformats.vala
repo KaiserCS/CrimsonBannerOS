@@ -2,8 +2,12 @@
 // Writer's exchange formats: OpenDocument text (.odt, ISO/IEC 26300) and Word (.docx, Office Open XML). Both are
 // zips of XML: libarchive reads and writes the zip, libxml2 the XML. What Writer's model holds goes both ways;
 // the rest of a file (comments, tracked changes, fields) is read as its text, or left out.
+namespace Utility {
 
 // ── zips ──
+
+[CCode (cname = "archive_write_set_options")]
+extern int warchive_options (Archive.Write a, string options);
 
 public HashTable<string, Bytes> wzip_read (string path) throws Error {
     var files = new HashTable<string, Bytes> (str_hash, str_equal);
@@ -422,9 +426,9 @@ public void odt_write (WDoc d, string path) throws Error {
     var content = w.content ();
     var zip = wzip_open (path);
     // the mimetype first and not compressed, as OpenDocument asks, so the file is known by its first bytes
-    zip.set_options ("zip:compression=store");
+    warchive_options (zip, "zip:compression=store");
     wzip_put (zip, "mimetype", "application/vnd.oasis.opendocument.text".data);
-    zip.set_options ("zip:compression=deflate");
+    warchive_options (zip, "zip:compression=deflate");
     var manifest = new StringBuilder ("""<?xml version="1.0" encoding="UTF-8"?>
 <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">
  <manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.text"/>
@@ -1362,4 +1366,6 @@ class DocxReader {
 public WDoc docx_read (string path) throws Error {
     var files = wzip_read (path);
     return new DocxReader (files).read ();
+}
+
 }

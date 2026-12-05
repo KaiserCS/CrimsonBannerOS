@@ -2,6 +2,7 @@
 // Writer's document: blocks (paragraphs, tables, pictures, lines, page breaks), each paragraph a list of runs of
 // text with one format. Offsets are byte offsets into a paragraph's UTF-8 text, as Pango counts them.
 // Its own file is .cbdoc: this model as JSON. Text, Markdown and HTML here; OpenDocument and Word in writerformats.
+namespace Utility {
 
 public enum WStyle { NORMAL, H1, H2, H3, QUOTE, CODE }
 public enum WList { NONE, BULLET, NUMBER }
@@ -1232,4 +1233,6 @@ public void wdoc_save (WDoc d, string path) throws Error {
 public bool wformat_loses (string path) {
     var e = wfile_ext (path);
     return e == ".md" || e == ".markdown" || e == ".txt" || e == ".text";
+}
+
 }
