@@ -457,7 +457,10 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             return a == null || album_matches (a, search.text);
         });
         var scroll = new Gtk.ScrolledWindow ();
-        scroll.child = shelf;
+        var watch = new WidthWatch ();
+        watch.set_child (shelf);
+        watch.width_changed.connect (size_tiles);
+        scroll.child = watch;
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.vexpand = true;
         shelf_or_empty.add_named (scroll, "albums");
@@ -548,7 +551,27 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         refresh_covers ();
     }
 
+    private GenericArray<Gtk.Image> tile_pics = new GenericArray<Gtk.Image> ();
+    private GenericArray<Gtk.Label> tile_names = new GenericArray<Gtk.Label> ();
+    private int tile_size = 156;
+
+    /// As many columns as fit at 150 px or more, the covers grown to fill the width.
+    private void size_tiles (int width) {
+        const int GAP = 16;
+        if (width <= 0) return;
+        int cols = int.max (2, (width + GAP) / (150 + GAP));
+        int size = (width - (cols - 1) * GAP) / cols - 2;
+        shelf.min_children_per_line = cols;
+        shelf.max_children_per_line = cols;
+        if (size == tile_size) return;
+        tile_size = size;
+        foreach (var p in tile_pics) p.pixel_size = size;
+        foreach (var l in tile_names) l.width_request = size;
+    }
+
     private void fill_shelf () {
+        tile_pics = new GenericArray<Gtk.Image> ();
+        tile_names = new GenericArray<Gtk.Label> ();
         var c = shelf.get_first_child ();
         while (c != null) { var n = c.get_next_sibling (); shelf.remove (c); c = n; }
         int songs = 0;
@@ -561,7 +584,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             var v = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
             // an image at a fixed size: a picture would grow to its texture's own size
             var pic = new Gtk.Image.from_paintable (cover_of (a));
-            pic.pixel_size = 156;
+            pic.pixel_size = tile_size;
+            tile_pics.add (pic);
             pic.halign = Gtk.Align.START;
             pic.add_css_class ("cover");
             pic.overflow = Gtk.Overflow.HIDDEN;
@@ -570,7 +594,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             var t = text (a.title, "album-tile-title");
             t.ellipsize = Pango.EllipsizeMode.END;
             t.max_width_chars = 16;
-            t.width_request = 156;
+            t.width_request = tile_size;
+            tile_names.add (t);
             v.append (t);
             var ar = text (a.artist, "caption dim-label");
             ar.ellipsize = Pango.EllipsizeMode.END;
@@ -800,6 +825,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         name.hexpand = true;
         head.append (name);
         var back = Crimson.pill ("← Your music");
+        back.tooltip_text = "Back to the shelf (Esc)";
         back.clicked.connect (() => show_page (back_to));
         head.append (back);
         var m = Crimson.pill ("Mini deck");
@@ -917,8 +943,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         book.append (acts);
         cols.append (book);
         page.append (cols);
-        var hint = text ("Space play · J/L previous/next · ←/→ 5 s · X shuffle · R repeat · D next disc · Esc back to your music · M mini deck", "music-hint", 0.5f);
-        page.append (hint);
         return page;
     }
 
@@ -1041,7 +1065,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var gap = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         gap.hexpand = true;
         row.append (gap);
-        row.append (volume_row (60));
+        var mv = volume_row (100);
+        mv.get_last_child ().visible = false;
+        row.append (mv);
         col.append (row);
         box.append (col);
         w.child = box;
@@ -1273,6 +1299,15 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var meta = text (bits.str, "caption dim-label");
         meta.ellipsize = Pango.EllipsizeMode.END;
         v.append (meta);
+        if (e.description != "") {
+            var about = text (e.description, "caption");
+            about.wrap = true;
+            about.lines = 2;
+            about.ellipsize = Pango.EllipsizeMode.END;
+            about.opacity = 0.8;
+            about.margin_top = 2;
+            v.append (about);
+        }
         var bar = new Gtk.ProgressBar ();
         bar.add_css_class ("thin-bar");
         bar.width_request = 220;
@@ -1521,7 +1556,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var w = new Gtk.Window ();
         w.title = "Add a podcast";
         if (as_main) w.application = application; else { w.transient_for = this; w.modal = true; }
-        w.set_default_size (580, 560);
+        w.set_default_size (580, 680);
         w.add_css_class ("music-window");
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
         box.margin_start = 22; box.margin_end = 22; box.margin_top = 18; box.margin_bottom = 18;
@@ -1533,6 +1568,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var rs = new Gtk.ScrolledWindow ();
         rs.child = results;
         rs.vexpand = true;
+        rs.min_content_height = 260;
         rs.hscrollbar_policy = Gtk.PolicyType.NEVER;
         var found = text ("", "caption dim-label");
         var auto = new Gtk.CheckButton.with_label ("Download new episodes by themselves (the newest %d kept)".printf (AUTO_KEEP));
@@ -2133,7 +2169,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             a.year = 1981 + i;
             for (int j = 0; j < (i == 0 ? 11 : 9); j++) {
                 var t = new Track ();
-                t.path = "/sample/%d/%d.flac".printf (i, j);
+                t.path = Path.build_filename (music_folder (), list[i, 0], "%02d.flac".printf (j + 1));
                 t.title = i == 0 ? songs[j] : "Song %d".printf (j + 1);
                 t.artist = a.artist;
                 t.album = a.title;
@@ -2166,6 +2202,13 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             { "3", "The mill girls of Lowell", "7", "3840", "progress" },
             { "2", "Night shift at the bakery", "11", "1740", "progress" }
         };
+        string[] abouts = {
+            "Three neighbours, one leaking roof and a landlord who wouldn't answer: how a single building became a union, and what they'd do differently.",
+            "Where the money comes from, who decides how it's spent, and why a fund that's never used can still win a strike.",
+            "What rent control does and doesn't do, the arguments against it, and what the cities that have it found.",
+            "The women who ran New England's first factories, and the strikes of 1834 and 1836.",
+            "A night with the bakers who start work at ten so the city has bread at six."
+        };
         for (int i = 0; i < eps.length[0]; i++) {
             var e = new Episode ();
             e.id = "s%d".printf (i);
@@ -2174,6 +2217,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             e.length = int.parse (eps[i, 3]) * 1000;
             e.url = "https://example.org/%d.mp3".printf (i);
             e.fresh = eps[i, 4] == "new";
+            e.description = abouts[i];
             if (eps[i, 4] == "down") e.file = "/sample/ep.mp3";
             if (eps[i, 4] == "progress") e.position = e.length * 45 / 100;
             pods.podcasts[int.parse (eps[i, 0])].episodes.add (e);
@@ -2185,5 +2229,38 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         else if (page == "deck") show_page ("deck");
         else if (page == "podcasts") show_page ("podcasts");
         else show_page ("shelf");
+    }
+}
+
+/// Holds one widget and says when its width changes (after the layout, so what it sets lands on the next one).
+class WidthWatch : Gtk.Widget {
+    private Gtk.Widget? kid;
+    private int last = -1;
+    public signal void width_changed (int width);
+
+    public override Gtk.SizeRequestMode get_request_mode () {
+        return kid != null ? kid.get_request_mode () : Gtk.SizeRequestMode.CONSTANT_SIZE;
+    }
+
+    public override void measure (Gtk.Orientation o, int for_size, out int min, out int nat, out int min_base, out int nat_base) {
+        min = 0; nat = 0; min_base = -1; nat_base = -1;
+        if (kid != null) kid.measure (o, for_size, out min, out nat, out min_base, out nat_base);
+    }
+
+    public void set_child (Gtk.Widget w) {
+        kid = w;
+        w.set_parent (this);
+    }
+
+    public override void size_allocate (int width, int height, int baseline) {
+        if (kid != null) kid.allocate (width, height, baseline, null);
+        if (width == last) return;
+        last = width;
+        Idle.add (() => { width_changed (width); return GLib.Source.REMOVE; });
+    }
+
+    public override void dispose () {
+        if (kid != null) { kid.unparent (); kid = null; }
+        base.dispose ();
     }
 }

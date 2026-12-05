@@ -65,7 +65,7 @@ class Disc : Gtk.Widget {
             cr.move_to (0, 0);
             cr.arc (0, 0, r * 0.98, a, a + Math.PI / 9);
             cr.close_path ();
-            cr.set_source_rgba (1, 1, 1, i % 2 == 0 ? 0.22 : 0.10);
+            cr.set_source_rgba (1, 1, 1, i % 2 == 0 ? 0.13 : 0.06);
             cr.fill ();
         }
         cr.arc (0, 0, r, 0, 2 * Math.PI);
