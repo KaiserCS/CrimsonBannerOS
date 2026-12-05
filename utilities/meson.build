@@ -12,7 +12,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         dependency('json-glib-1.0', version: '>= 1.6'), meson.get_compiler('c').find_library('m', required: false),
         meson.get_compiler('vala').find_library('posix'),
         # GNU Nettle: Messenger's keys, signatures and sealing (vapi/)
-        dependency('nettle', version: '>= 3.6'), dependency('hogweed', version: '>= 3.6')]
+        dependency('nettle', version: '>= 4.0'), dependency('hogweed', version: '>= 4.0')]
 add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
 model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',

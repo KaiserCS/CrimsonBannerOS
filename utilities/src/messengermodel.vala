@@ -472,7 +472,7 @@ public Envelope seal (Identity me, Card reader, string id, string text, int64 ti
     var boxed = new uint8[plain.length + 16];
     ctx.encrypt (plain.length, boxed, plain);
     var tag = new uint8[16];
-    ctx.digest (16, tag);
+    ctx.digest (tag);
     Memory.copy ((uint8*) boxed + plain.length, tag, 16);
 
     var e = new Envelope ();
@@ -503,7 +503,7 @@ public Letter? open_envelope (Identity me, Envelope e) {
     var plain = new uint8[n + 1];
     ctx.decrypt (n, plain, boxed);
     var tag = new uint8[16];
-    ctx.digest (16, tag);
+    ctx.digest (tag);
     if (!same_bytes (tag, boxed[n:boxed.length])) return null;
     plain[n] = 0;
     var json = (string) plain;

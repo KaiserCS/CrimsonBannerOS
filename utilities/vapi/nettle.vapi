@@ -46,6 +46,6 @@ namespace Nettle {
         [CCode (cname = "chacha_poly1305_decrypt")]
         public void decrypt (size_t length, [CCode (array_length = false)] uint8[] dst, [CCode (array_length = false)] uint8[] src);
         [CCode (cname = "chacha_poly1305_digest")]
-        public void digest (size_t length, [CCode (array_length = false)] uint8[] digest);
+        public void digest ([CCode (array_length = false)] uint8[] digest);       // Nettle 4: always the full 16 bytes
     }
 }
