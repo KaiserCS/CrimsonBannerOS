@@ -733,7 +733,7 @@ public class WriterView : Gtk.Widget {
         bl2.layout.xy_to_index ((int) ((dx - bl2.x) * Pango.SCALE), (int) ((bl2.line_ly[best_line] + bl2.line_h[best_line] / 2) * Pango.SCALE), out index, out trailing);
         var t = best.text ();
         int off = index;
-        for (int k = 0; k < trailing && off < t.length; k++) { unichar c; t.get_next_char (ref off, out c); }
+        for (int k = 0; k < trailing && off < t.length; k++) { unichar c = 0; t.get_next_char (ref off, out c); }
         return wpos (best, clamp_int (off, 0, t.length));
     }
 
@@ -950,11 +950,11 @@ public class WriterView : Gtk.Widget {
         if (dir < 0) {
             if (off == 0) { int i = flat_index.lookup (p); if (i > 0) { var q = flat[i - 1]; set_caret (wpos (q, q.length ()), extend); } return; }
             if (word) { off = word_left (t, off); }
-            else { unichar c; t.get_prev_char (ref off, out c); }
+            else { unichar c = 0; t.get_prev_char (ref off, out c); }
         } else {
             if (off >= t.length) { int i = flat_index.lookup (p); if (i + 1 < flat.length) set_caret (wpos (flat[i + 1], 0), extend); return; }
             if (word) { off = word_right (t, off); }
-            else { unichar c; t.get_next_char (ref off, out c); }
+            else { unichar c = 0; t.get_next_char (ref off, out c); }
         }
         set_caret (wpos (p, off), extend);
     }
@@ -1006,7 +1006,7 @@ public class WriterView : Gtk.Widget {
         int off = start ? ll.start_index : ll.start_index + ll.length;
         var t = caret.p.text ();
         // the end of a wrapped line is before its space, not after
-        if (!start && off < t.length && off > ll.start_index) { int k = off; unichar c; t.get_prev_char (ref k, out c); if (c == ' ' || c == '\n') off = k; }
+        if (!start && off < t.length && off > ll.start_index) { int k = off; unichar c = 0; t.get_prev_char (ref k, out c); if (c == ' ' || c == '\n') off = k; }
         set_caret (wpos (caret.p, clamp_int (off, 0, t.length)), extend);
     }
 
@@ -1192,7 +1192,7 @@ public class WriterView : Gtk.Widget {
             var t = p.text ();
             int off = caret.off;
             if (word) off = word_left (t, off);
-            else { unichar ch; t.get_prev_char (ref off, out ch); }
+            else { unichar ch = 0; t.get_prev_char (ref off, out ch); }
             p.remove_range (off, caret.off - off);
             caret.off = off;
             anchor = caret;
@@ -1238,7 +1238,7 @@ public class WriterView : Gtk.Widget {
             push ("type");
             int off = caret.off;
             if (word) off = word_right (t, off);
-            else { unichar ch; t.get_next_char (ref off, out ch); }
+            else { unichar ch = 0; t.get_next_char (ref off, out ch); }
             p.remove_range (caret.off, off - caret.off);
             after_change ();
             return;
