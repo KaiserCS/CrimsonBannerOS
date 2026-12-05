@@ -74,8 +74,8 @@ public Track track_from_path (string path) {
     var base_name = Path.get_basename (path);
     int dot = base_name.last_index_of_char ('.');
     var name = (dot > 0 ? base_name.substring (0, dot) : base_name).replace ("_", " ").strip ();
-    MatchInfo m;
-    if (numbered_re != null && numbered_re.match (name, 0, out m)) {
+    MatchInfo? m = null;
+    if (numbered_re != null && numbered_re.match (name, 0, out m) && m != null) {
         int n = int.parse (m.fetch (1));
         if (n < 200) { t.number = n; name = m.fetch (2).strip (); }
     }
