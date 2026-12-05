@@ -171,7 +171,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     exit 1
   fi
   if [ -x compositor/build/redstar-comp ]; then
-    for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar task-manager disks files studio pong blocks mahjongg gems; do
+    for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar task-manager disks files studio wallpaper pong blocks mahjongg gems; do
       shot="$(mktemp --suffix=.png)"
       crimson-gtk/test/headless.sh "$shot" utilities/build/crimson-$p --sample >/dev/null \
         || { crimson-gtk/test/headless.sh "$shot" utilities/build/crimson-$p --sample; rm -f "$shot"; exit 1; }

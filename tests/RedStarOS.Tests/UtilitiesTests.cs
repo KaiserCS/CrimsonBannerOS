@@ -119,6 +119,16 @@ public class UtilitiesTests
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "PinnedFolders", "/" }));
         Assert.Contains(ShellSettings.Accents(), a => a == "Crimson\t#C8102E");
         Assert.True(ShellSettings.All().ContainsKey("ReduceMotion"));
+        // Wallpapers': the slideshow and its folder, and "" for the default wallpaper
+        Assert.Null(ShellService.Check("SetWallpaper", new object[] { "" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "SlideshowMinutes", "30" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "SlideshowMinutes", "0" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "SlideshowMinutes", "-5" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "WallpaperFolder", "" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "WallpaperFolder", "/no/such/folder" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "WallpaperPath", "/etc/passwd" }));
+        Assert.True(ShellSettings.All().ContainsKey("CollectionFolder"));
+        Assert.Equal("settings", Utilities.AppFor("org.redstaros.Wallpaper", ""));
         Assert.NotNull(ShellService.Check("ImportBrowser", new object[] { "/no/such/profile", true, false }));
         Assert.Null(ShellService.Check("PlaySound", new object[] { "camera" }));
         Assert.Null(ShellService.Check("ReloadApps", System.Array.Empty<object>()));

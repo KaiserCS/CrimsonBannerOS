@@ -13,7 +13,10 @@ public static class WallpaperService
     public static string DefaultFolder =>
         SettingsStore.Current.WallpaperFolder is { Length: > 0 } f && Directory.Exists(f)
             ? f
-            : ImagesIn(WallpaperSearch.SaveFolder, 1).Count > 0 ? WallpaperSearch.SaveFolder : CollectionFolder;
+            : ImagesIn(SaveFolder, 1).Count > 0 ? SaveFolder : CollectionFolder;
+
+    /// <summary>Where Wallpapers (crimson-wallpaper) saves what it finds online: ~/Pictures/Wallpapers.</summary>
+    public static string SaveFolder => Path.Combine(AppPaths.UserFolder("Pictures"), "Wallpapers");
 
     /// <summary>Set the wallpaper; null restores the built-in one.</summary>
     public static void Set(string? path)

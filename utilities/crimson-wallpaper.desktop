@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpapers
+Comment=Find full-resolution wallpapers online, or use your own pictures and a slideshow
+Exec=crimson-wallpaper
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=wallpaper;background;desktop;slideshow;picture;
+StartupWMClass=org.redstaros.Wallpaper
+# the shell opens it itself (from Settings and the desktop's menu)
+X-CrimsonBanner-Builtin=settings
+NoDisplay=true

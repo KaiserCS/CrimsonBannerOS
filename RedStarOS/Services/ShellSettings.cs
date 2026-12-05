@@ -7,7 +7,7 @@ using System.Linq;
 namespace RedStarOS.Services;
 
 /// <summary>
-/// The shell's settings that its programs outside it (Welcome now, Settings later) may read and change over the
+/// The shell's settings that its programs outside it (Welcome and Wallpapers now, Settings later) may read and change over the
 /// session bus (ShellService: GetSettings, SetSetting). Only the keys listed here, each value checked, and each change
 /// applied as the shell's own Settings applies it.
 /// </summary>
@@ -36,10 +36,24 @@ public static class ShellSettings
             v => { SystemSounds.Enabled = v == "true"; if (v == "true") SystemSounds.Play("notify"); }),
         ["WelcomeDone"] = new(() => B(SettingsStore.Current.WelcomeDone), Bool,
             v => SettingsStore.Current.WelcomeDone = v == "true"),
+        ["SlideshowEnabled"] = new(() => B(SettingsStore.Current.SlideshowEnabled), Bool,
+            v => SettingsStore.Current.SlideshowEnabled = v == "true"),
+        ["SlideshowMinutes"] = new(() => SettingsStore.Current.SlideshowMinutes.ToString(CultureInfo.InvariantCulture),
+            v => int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var m) && m is >= 1 and <= 1440,
+            v => SettingsStore.Current.SlideshowMinutes = int.Parse(v, CultureInfo.InvariantCulture)),
+        ["WallpaperFolder"] = new(() => SettingsStore.Current.WallpaperFolder ?? "",
+            v => v == "" || (System.IO.Path.IsPathRooted(v) && System.IO.Directory.Exists(v)),
+            v => SettingsStore.Current.WallpaperFolder = v == "" ? null : v),
     };
 
     /// <summary>Every key and its value now.</summary>
-    public static Dictionary<string, string> All() => Keys.ToDictionary(k => k.Key, k => k.Value.Get());
+    public static Dictionary<string, string> All()
+    {
+        var all = Keys.ToDictionary(k => k.Key, k => k.Value.Get());
+        all["WallpaperPath"] = SettingsStore.Current.WallpaperPath ?? "";        // read-only: SetWallpaper changes it
+        all["CollectionFolder"] = WallpaperService.CollectionFolder;
+        return all;
+    }
 
     /// <summary>The accents to choose from, "Name\t#RRGGBB" each.</summary>
     public static string[] Accents() => ThemeService.Accents.Select(a => a.Name + "\t" + a.Hex).ToArray();

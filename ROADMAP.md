@@ -189,7 +189,10 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
     - [x] ~~Welcome~~ (5 Dec 2026, crimson-welcome): the first-run tour; its choices are made through the shell, which
           now offers its settings on the session bus (GetSettings, SetSetting: listed keys, checked values), the
           groundwork for Settings.
-    - [ ] The rest, smallest first: the Wallpaper picker, Messenger, Video, CD Player, Writer, Slides, Settings,
+    - [x] ~~Wallpapers~~ (5 Dec 2026, crimson-wallpaper): Wallhaven and Openverse searched over libsoup, the
+          pictures saved to ~/Pictures/Wallpapers, your own folders and the slideshow; the wallpaper is still the
+          shell's, set through it.
+    - [ ] The rest, smallest first: Messenger, Video, CD Player, Writer, Slides, Settings,
           Paint and Sheets.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).

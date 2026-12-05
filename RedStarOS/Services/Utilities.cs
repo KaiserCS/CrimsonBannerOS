@@ -37,7 +37,8 @@ public static class Utilities
         ("terminal", "crimson-terminal", "org.redstaros.Terminal"),
         ("files", "crimson-files", "org.redstaros.Files"),
         ("studio", "crimson-studio", "org.redstaros.Studio"),
-        ("welcome", "crimson-welcome", "org.redstaros.Welcome"),      // not on the Start menu: shown once, and from Settings
+        ("welcome", "crimson-welcome", "org.redstaros.Welcome"),
+        ("wallpaper", "crimson-wallpaper", "org.redstaros.Wallpaper"),  // opened from Settings and the desktop's menu      // not on the Start menu: shown once, and from Settings
     };
 
     /// <summary>The program: next to the shell first (a build tree, the AppImage), then on PATH.</summary>
@@ -64,7 +65,7 @@ public static class Utilities
     public static string? AppFor(string instance, string cls)
     {
         foreach (var u in All)
-            if (Eq(instance, u.WindowId) || Eq(cls, u.WindowId) || Eq(instance, u.Program) || Eq(cls, u.Program)) return u.Id;
+            if (Eq(instance, u.WindowId) || Eq(cls, u.WindowId) || Eq(instance, u.Program) || Eq(cls, u.Program)) return u.Id == "wallpaper" ? "settings" : u.Id;   // Wallpapers counts as Settings
         return null;
     }
 

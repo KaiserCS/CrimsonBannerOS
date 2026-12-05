@@ -478,8 +478,8 @@ public partial class DesktopWindow : Window
         return scaled;
     }
 
-    private void OnMoreWallpapers(object? s, RoutedEventArgs e) => WallpaperPickerWindow.Open(online: true);
-    private void OnWallpaperPicker(object? s, RoutedEventArgs e) => WallpaperPickerWindow.Open();
+    private void OnMoreWallpapers(object? s, RoutedEventArgs e) => Utilities.Launch("wallpaper", "--online");
+    private void OnWallpaperPicker(object? s, RoutedEventArgs e) => Utilities.Launch("wallpaper", "--local");
     private void OnNextWallpaper(object? s, RoutedEventArgs e) => WallpaperService.Next();
     private void OnDefaultWallpaper(object? s, RoutedEventArgs e) => WallpaperService.Set(null);
 
@@ -568,10 +568,10 @@ public partial class DesktopWindow : Window
         var look = new MenuItem { Header = "Personalise", Icon = Icons.Glyph("palette", 16) };
         look.ItemsSource = new Control[]
         {
-            Item("Wallpapers…", "image", () => WallpaperPickerWindow.Open()),
+            Item("Wallpapers…", "image", () => Utilities.Launch("wallpaper", "--local")),
             Item("Next wallpaper", "refresh", () => WallpaperService.Next()),
             Item("Choose a picture…", "folder", () => OnChangeWallpaper(null, new RoutedEventArgs())),
-            Item("Find wallpapers online…", "globe", () => WallpaperPickerWindow.Open(online: true)),
+            Item("Find wallpapers online…", "globe", () => Utilities.Launch("wallpaper", "--online")),
             Item("Default wallpaper", "restore", () => WallpaperService.Set(null)),
             new Separator(),
             Item("Appearance settings", "palette", () => SettingsWindow.OpenPage("Appearance")),

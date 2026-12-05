@@ -57,7 +57,7 @@ public static class ShellService
                 return null;
             case "OpenFile":
             case "SetWallpaper":
-                return First() is { Length: > 0 } p2 && Path.IsPathRooted(p2) && File.Exists(p2) ? null : "no such file";
+                return First() is not { } p2 ? "no path" : p2 == "" || (Path.IsPathRooted(p2) && File.Exists(p2)) ? null : "no such file";   // "": the default
             case "PlaySound":
                 return First() is { Length: > 0 } ? null : "no sound named";
             case "ReloadApps":
@@ -135,7 +135,7 @@ public static class ShellService
                 {
                     case "OpenApp": OpenApp(arg, paths); break;
                     case "OpenFile": FileOpener.Open(arg); break;
-                    case "SetWallpaper": WallpaperService.Set(arg); break;
+                    case "SetWallpaper": WallpaperService.Set(arg == "" ? null : arg); break;
                     case "PlaySound": SystemSounds.Play(arg); break;
                     case "ReloadApps": DesktopEntries.Reload(); break;     // Software installed or removed a program
                     case "AddRecentDocument": RecentDocs.Add(arg); break;

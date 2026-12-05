@@ -73,7 +73,7 @@ public partial class SettingsWindow : Window
         {
             new("Appearance", "palette", AppIcons.Plate, BuildAppearance),
             new("Desktop & Taskbar", "panel", AppIcons.Plate, BuildTaskbar),
-            new("Wallpapers", "image", AppIcons.Plate, () => PageLauncher("Wallpapers", "Search online for full-resolution wallpapers that fit your screen, or use your own pictures and slideshows.", "Open Wallpapers", () => WallpaperPickerWindow.Open())),
+            new("Wallpapers", "image", AppIcons.Plate, () => PageLauncher("Wallpapers", "Search online for full-resolution wallpapers that fit your screen, or use your own pictures and slideshows.", "Open Wallpapers", () => Utilities.Launch("wallpaper"))),
             new("Wi-Fi & Network", "wifi", AppIcons.Plate, SettingsPages.Network),
             new("Sound", "volume", AppIcons.Plate, SettingsPages.Sound),
             new("Bluetooth", "bluetooth", AppIcons.Plate, SettingsPages.Bluetooth),

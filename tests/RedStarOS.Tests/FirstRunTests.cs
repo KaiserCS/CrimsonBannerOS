@@ -46,15 +46,8 @@ public class FirstRunTests
     }
 
     [Fact]
-    public void Online_wallpapers_save_under_Pictures_Wallpapers_with_a_safe_name()
-    {
-        var r = new WallpaperSearch.Result("wallhaven", "ab/12?x", "General wallpaper", "https://th.example/a.jpg",
-            "https://w.example/full/wallhaven-ab12.png", 3840, 2160, "https://wallhaven.cc/w/ab12", null, null, "image/png");
-        var p = WallpaperSearch.LocalPath(r);
-        Assert.EndsWith(Path.Combine("Pictures", "Wallpapers", "wallhaven-ab12x.png"), p);
-        Assert.Equal("4K", r.Quality);
-        Assert.Equal("3840 × 2160", r.Resolution);
-    }
+    public void Wallpapers_found_online_are_saved_under_Pictures_Wallpapers()
+        => Assert.EndsWith(Path.Combine("Pictures", "Wallpapers"), WallpaperService.SaveFolder);
 
     [AvaloniaFact]
     public void Red_Star_collection_is_4K()

@@ -308,6 +308,13 @@ jobs:
           for f in window find profiles light; do
             echo "---- screen.png (Terminal-$f) ----"; base64 -w 0 term-$f.png; echo; echo "---- end screen.png ----"
           done
+          # Wallpapers: found online (sample results, no network) and my own
+          for s in online local; do
+            crimson-gtk/test/headless.sh wall-$s.png utilities/build/crimson-wallpaper --sample $s
+            echo "---- screen.png (Wallpaper-$s) ----"; base64 -w 0 wall-$s.png; echo; echo "---- end screen.png ----"
+          done
+          crimson-gtk/test/headless.sh wall-light.png utilities/build/crimson-wallpaper --sample online --light
+          echo "---- screen.png (Wallpaper-light) ----"; base64 -w 0 wall-light.png; echo; echo "---- end screen.png ----"
           # Welcome: each of its pages
           for s in hello look comfort browser shortcuts; do
             crimson-gtk/test/headless.sh welcome-$s.png utilities/build/crimson-welcome --sample $s

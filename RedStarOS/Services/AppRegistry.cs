@@ -64,8 +64,7 @@ public static class AppRegistry
     {
         ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
         ["MessengerWindow"] = "messenger",
-        ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings",
-        ["WallpaperPickerWindow"] = "settings"
+        ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings"
     };
 
     public static string? IdForWindow(Window w) =>
