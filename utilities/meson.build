@@ -88,6 +88,14 @@ if get_option('app')
   install_data('crimson-video.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/video.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-video.png')
+  # Writer: documents on real pages; libspelling (on Enchant's dictionaries) for spelling
+  executable('crimson-writer', common, 'src/writerview.vala', 'src/writer.vala',
+    dependencies: base + [gtk, dependency('libspelling-1')] + pixbuf,
+    install: true)
+  install_data('crimson-writer.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('../RedStarOS/Assets/apps/writer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+    rename: 'crimson-writer.png')
+  install_data('crimson-writer.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Music: albums from the Music folder, podcasts, audio CDs; GStreamer for the sound, libsoup for the feeds
   executable('crimson-music', common, 'src/musicparts.vala', 'src/music.vala',
     dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,

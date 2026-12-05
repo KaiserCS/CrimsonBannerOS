@@ -30,7 +30,7 @@ public static class AppRegistry
     public static readonly IReadOnlyList<AppInfo> Apps = new List<AppInfo>
     {
         new("studio",      "Studio",             "RSOffice",    null, false, () => Utilities.Launch("studio")),
-        new("writer",      "Writer",             "RSOffice",    () => new RichWriterWindow(), false, () => WriterLauncher.Launch()),
+        new("writer",      "Writer",             "RSOffice",    null, false, () => WriterLauncher.Launch()),
         new("sheets",      "Sheets",             "RSOffice",    () => new SpreadsheetWindow()),
         new("slides",      "Slides",             "RSOffice",    () => new SlidesWindow()),
         new("pong",        "Ping Pong",          "RSGames",     null, false, () => Utilities.Launch("pong")),
@@ -62,7 +62,7 @@ public static class AppRegistry
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["RichWriterWindow"] = "writer", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
+        ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
         ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings"
     };
 

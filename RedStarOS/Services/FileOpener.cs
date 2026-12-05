@@ -42,7 +42,7 @@ public static class FileOpener
         {
             Utilities.Launch("imageviewer", Path.GetFullPath(path));
         }
-        else if (ext == ".docx" || (FileOps.TextExtensions.Contains(ext) && ext != ".csv"))
+        else if (ext == ".docx" || ext == ".odt" || ext == ".cbdoc" || (FileOps.TextExtensions.Contains(ext) && ext != ".csv"))
         {
             WriterLauncher.Launch(path);
         }

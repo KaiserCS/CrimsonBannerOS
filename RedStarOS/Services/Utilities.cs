@@ -41,7 +41,8 @@ public static class Utilities
         ("wallpaper", "crimson-wallpaper", "org.redstaros.Wallpaper"),
         ("messenger", "crimson-messenger", "org.redstaros.Messenger"),
         ("video", "crimson-video", "org.redstaros.Video"),
-        ("cdplayer", "crimson-music", "org.redstaros.Music"),  // and in the background from sign-in  // opened from Settings and the desktop's menu      // not on the Start menu: shown once, and from Settings
+        ("cdplayer", "crimson-music", "org.redstaros.Music"),
+        ("writer", "crimson-writer", "org.redstaros.Writer"),  // and in the background from sign-in  // opened from Settings and the desktop's menu      // not on the Start menu: shown once, and from Settings
     };
 
     /// <summary>The program: next to the shell first (a build tree, the AppImage), then on PATH.</summary>

@@ -20,6 +20,11 @@ public struct WPos {
     public int off;
 }
 
+public WPos wpos (WPara? p, int off) {
+    WPos w = { p, off };
+    return w;
+}
+
 /// One paragraph as laid out.
 class ParaLayout {
     public Pango.Layout? layout;
@@ -179,8 +184,8 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         return false;
     }
 
-    public void set_spelling (WordCheck? c) {
-        check_word = c;
+    public void set_spelling (owned WordCheck? c) {
+        check_word = (owned) c;
         marks.remove_all ();
         queue_draw ();
     }
@@ -193,14 +198,14 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         pl.remove_all ();
         textures.remove_all ();
         marks.remove_all ();
-        undo_list = new GenericArray<WWSnap> ().length == 0 ? new GenericArray<Snap> () : undo_list;
+        undo_list = new GenericArray<Snap> ();
         redo_list = new GenericArray<Snap> ();
         modified = false;
         picked = null;
         pending = null;
         relayout ();
         var first = flat[0];
-        caret = { first, 0 };
+        caret = wpos (first, 0);
         anchor = caret;
         clear_find ();
         queue_resize ();
@@ -259,7 +264,6 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
     }
 
     private void run_attrs (Pango.AttrList attrs, WPara p, WRun r, int a, int b) {
-        Pango.Attribute? at;
         Act1 add = (x) => { x.start_index = a; x.end_index = b; attrs.insert (x.copy ()); };
         double size = r.size > 0 ? r.size : wstyle_size (p.style);
         if (r.sup || r.sub) {
@@ -274,7 +278,6 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         var fg = r.color ?? (r.link != null ? "#0b57d0" : null);
         if (fg != null) { uint16 rr, gg, bb; hex16 (fg, out rr, out gg, out bb); add (Pango.attr_foreground_new (rr, gg, bb)); }
         if (r.highlight != null) { uint16 rr, gg, bb; hex16 (r.highlight, out rr, out gg, out bb); add (Pango.attr_background_new (rr, gg, bb)); }
-        at = null;
     }
 
     private static void hex16 (string hex, out uint16 r, out uint16 g, out uint16 b) {
@@ -736,14 +739,14 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
                 if (d < best_d) { best_d = d; best = p; best_line = i; }
             }
         }
-        if (best == null) return { flat[0], 0 };
+        if (best == null) return wpos (flat[0], 0);
         var bl2 = pl.lookup (best);
         int index, trailing;
         bl2.layout.xy_to_index ((int) ((dx - bl2.x) * Pango.SCALE), (int) ((bl2.line_ly[best_line] + bl2.line_h[best_line] / 2) * Pango.SCALE), out index, out trailing);
         var t = best.text ();
         int off = index;
         for (int k = 0; k < trailing && off < t.length; k++) { unichar c; t.get_next_char (ref off, out c); }
-        return { best, clamp_int (off, 0, t.length) };
+        return wpos (best, clamp_int (off, 0, t.length));
     }
 
     private static double dist (double y, double top, double h) {
@@ -827,7 +830,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         }
         clicks = n;
         if (n == 2) { select_word (pos); return; }
-        if (n >= 3) { set_caret ({ pos.p, 0 }, false); caret = { pos.p, pos.p.length () }; queue_draw (); selection_changed (); return; }
+        if (n >= 3) { set_caret (wpos (pos.p, 0), false); caret = wpos (pos.p, pos.p.length ()); queue_draw (); selection_changed (); return; }
         if ((st & Gdk.ModifierType.CONTROL_MASK) != 0) {
             var r = pos.p != null ? pos.p.run_at (pos.off) : null;
             if (r != null && r.link != null) { link_activated (r.link); return; }
@@ -876,25 +879,25 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
     private void select_word (WPos pos) {
         int s, e;
         word_at (pos, out s, out e);
-        anchor = { pos.p, s };
-        caret = { pos.p, e };
+        anchor = wpos (pos.p, s);
+        caret = wpos (pos.p, e);
         picked = null;
         queue_draw ();
         selection_changed ();
     }
 
     public void select_all () {
-        anchor = { flat[0], 0 };
+        anchor = wpos (flat[0], 0);
         var last = flat[flat.length - 1];
-        caret = { last, last.length () };
+        caret = wpos (last, last.length ());
         picked = null;
         queue_draw ();
         selection_changed ();
     }
 
     public void select_range (WPara p, int s, int e) {
-        anchor = { p, s };
-        caret = { p, e };
+        anchor = wpos (p, s);
+        caret = wpos (p, e);
         picked = null;
         reveal ();
         queue_draw ();
@@ -914,10 +917,10 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         case Gdk.Key.Page_Up: move_v (-1, shift, true); return true;
         case Gdk.Key.Page_Down: move_v (1, shift, true); return true;
         case Gdk.Key.Home: case Gdk.Key.KP_Home:
-            if (ctrl) set_caret ({ flat[0], 0 }, shift); else line_edge (true, shift);
+            if (ctrl) set_caret (wpos (flat[0], 0), shift); else line_edge (true, shift);
             return true;
         case Gdk.Key.End: case Gdk.Key.KP_End:
-            if (ctrl) { var l = flat[flat.length - 1]; set_caret ({ l, l.length () }, shift); } else line_edge (false, shift);
+            if (ctrl) { var l = flat[flat.length - 1]; set_caret (wpos (l, l.length ()), shift); } else line_edge (false, shift);
             return true;
         case Gdk.Key.BackSpace: backspace (ctrl); return true;
         case Gdk.Key.Delete: case Gdk.Key.KP_Delete: delete_forward (ctrl); return true;
@@ -957,15 +960,15 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         var t = p.text ();
         int off = caret.off;
         if (dir < 0) {
-            if (off == 0) { int i = flat_index.lookup (p); if (i > 0) { var q = flat[i - 1]; set_caret ({ q, q.length () }, extend); } return; }
+            if (off == 0) { int i = flat_index.lookup (p); if (i > 0) { var q = flat[i - 1]; set_caret (wpos (q, q.length ()), extend); } return; }
             if (word) { off = word_left (t, off); }
             else { unichar c; t.get_prev_char (ref off, out c); }
         } else {
-            if (off >= t.length) { int i = flat_index.lookup (p); if (i + 1 < flat.length) set_caret ({ flat[i + 1], 0 }, extend); return; }
+            if (off >= t.length) { int i = flat_index.lookup (p); if (i + 1 < flat.length) set_caret (wpos (flat[i + 1], 0), extend); return; }
             if (word) { off = word_right (t, off); }
             else { unichar c; t.get_next_char (ref off, out c); }
         }
-        set_caret ({ p, off }, extend);
+        set_caret (wpos (p, off), extend);
     }
 
     private static int word_left (string t, int off) {
@@ -997,8 +1000,8 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         var pos = hit (goal_x, ty, out whole);
         // the same line again: past the start or the end
         if (pos.p == caret.p && pos.off == caret.off) {
-            if (dir < 0) pos = { flat[0], 0 };
-            else { var l = flat[flat.length - 1]; pos = { l, l.length () }; }
+            if (dir < 0) pos = wpos (flat[0], 0);
+            else { var l = flat[flat.length - 1]; pos = wpos (l, l.length ()); }
         }
         double keep = goal_x;
         set_caret (pos, extend, true);
@@ -1016,7 +1019,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         var t = caret.p.text ();
         // the end of a wrapped line is before its space, not after
         if (!start && off < t.length && off > ll.start_index) { int k = off; unichar c; t.get_prev_char (ref k, out c); if (c == ' ' || c == '\n') off = k; }
-        set_caret ({ caret.p, clamp_int (off, 0, t.length) }, extend);
+        set_caret (wpos (caret.p, clamp_int (off, 0, t.length)), extend);
     }
 
     // ── undo ──
@@ -1049,8 +1052,8 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         picked = null;
         relayout ();
         var ci = clamp_int (s.caret_i, 0, flat.length - 1), ai = clamp_int (s.anchor_i, 0, flat.length - 1);
-        caret = { flat[ci], clamp_int (s.caret_off, 0, flat[ci].length ()) };
-        anchor = { flat[ai], clamp_int (s.anchor_off, 0, flat[ai].length ()) };
+        caret = wpos (flat[ci], clamp_int (s.caret_off, 0, flat[ci].length ()));
+        anchor = wpos (flat[ai], clamp_int (s.anchor_off, 0, flat[ai].length ()));
         after_change ();
     }
 
@@ -1079,7 +1082,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         modified = true;
         dirty = true;
         relayout ();
-        if (caret.p == null || !flat_index.contains (caret.p)) caret = { flat[0], 0 };
+        if (caret.p == null || !flat_index.contains (caret.p)) caret = wpos (flat[0], 0);
         if (anchor.p == null || !flat_index.contains (anchor.p)) anchor = caret;
         caret.off = clamp_int (caret.off, 0, caret.p.length ());
         anchor.off = clamp_int (anchor.off, 0, anchor.p.length ());
@@ -1112,7 +1115,8 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         after_change ();
         // "- " or "1. " at the start of a paragraph makes a list
         var p = caret.p;
-        var block = block_of (p, null, null);
+        int br, bc;
+        var block = block_of (p, out br, out bc);
         if (block != null && block.kind == WKind.PARA && p.list == WList.NONE && text == " ") {
             var t = p.text ();
             if (t == "- " || t == "* ") { p.remove_range (0, 2); p.list = WList.BULLET; caret.off = 0; anchor = caret; after_change (); }
@@ -1127,7 +1131,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
             doc.ensure_valid ();
             relayout ();
             var next = i < doc.blocks.length ? first_para_from (i) : flat[flat.length - 1];
-            caret = { next, 0 };
+            caret = wpos (next, 0);
             anchor = caret;
         }
         picked = null;
@@ -1224,13 +1228,13 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
             int at = prev.para.length ();
             prev.para.append (p);
             doc.blocks.remove_index (bi);
-            caret = { prev.para, at };
+            caret = wpos (prev.para, at);
             anchor = caret;
         } else if (prev.kind == WKind.TABLE) {
             var last = prev.rows[prev.rows.length - 1];
             var cell = last[last.length - 1];
             if (p.length () == 0) doc.blocks.remove_index (bi);
-            caret = { cell, cell.length () };
+            caret = wpos (cell, cell.length ());
             anchor = caret;
         } else {
             doc.blocks.remove_index (bi - 1);
@@ -1287,7 +1291,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         if ((p.style == WStyle.H1 || p.style == WStyle.H2 || p.style == WStyle.H3) && tail.length () == 0) tail.style = WStyle.NORMAL;
         int bi = index_of_block (block);
         doc.blocks.insert (bi + 1, new WBlock.of (tail));
-        caret = { tail, 0 };
+        caret = wpos (tail, 0);
         anchor = caret;
         if (tail.length () == 0) { fmt.link = null; pending = fmt.plain () ? null : fmt; }
         var keep = pending;
@@ -1306,9 +1310,9 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
             if (idx < 0) return;
             if (idx >= block.rows.length * cols) { push ("table"); var row = new GenericArray<WPara> (); for (int k = 0; k < cols; k++) row.add (new WPara ()); block.rows.add (row); after_change (); }
             var cell = block.rows[idx / cols][idx % cols];
-            set_caret ({ cell, 0 }, false);
-            caret = { cell, cell.length () };
-            anchor = { cell, 0 };
+            set_caret (wpos (cell, 0), false);
+            caret = wpos (cell, cell.length ());
+            anchor = wpos (cell, 0);
             queue_draw ();
             return;
         }
@@ -1431,12 +1435,12 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
             if (r != null && r.link != null) {
                 int pos = 0;
                 foreach (var x in caret.p.runs) { if (x == r) break; pos += x.text.length; }
-                anchor = { caret.p, pos };
-                caret = { caret.p, pos + r.text.length };
+                anchor = wpos (caret.p, pos);
+                caret = wpos (caret.p, pos + r.text.length);
             } else {
                 int s, e;
                 word_at (caret, out s, out e);
-                if (e > s) { anchor = { caret.p, s }; caret = { caret.p, e }; }
+                if (e > s) { anchor = wpos (caret.p, s); caret = wpos (caret.p, e); }
                 else if (url != null) {
                     push ("link");
                     var f = typing_format ();
@@ -1486,8 +1490,8 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         doc.ensure_valid ();
         relayout ();
         int ni = index_of_block (nb);
-        if (nb.kind == WKind.TABLE) caret = { nb.rows[0][0], 0 };
-        else caret = { first_para_from (ni + 1), 0 };
+        if (nb.kind == WKind.TABLE) caret = wpos (nb.rows[0][0], 0);
+        else caret = wpos (first_para_from (ni + 1), 0);
         anchor = caret;
         after_change ();
     }
@@ -1509,23 +1513,23 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
             var row = new GenericArray<WPara> ();
             for (int k = 0; k < cols; k++) row.add (new WPara ());
             t.rows.insert (op == "row-above" ? r : r + 1, row);
-            caret = { row[c], 0 };
+            caret = wpos (row[c], 0);
             break;
         }
         case "col-left":
         case "col-right":
             foreach (var row in t.rows) row.insert (op == "col-left" ? c : c + 1, new WPara ());
-            caret = { t.rows[r][op == "col-left" ? c : c + 1], 0 };
+            caret = wpos (t.rows[r][op == "col-left" ? c : c + 1], 0);
             break;
         case "row-delete":
             if (t.rows.length <= 1) { remove_block (t); break; }
             t.rows.remove_index (r);
-            caret = { t.rows[int.min (r, t.rows.length - 1)][c], 0 };
+            caret = wpos (t.rows[int.min (r, t.rows.length - 1)][c], 0);
             break;
         case "col-delete":
             if (cols <= 1) { remove_block (t); break; }
             foreach (var row in t.rows) if (c < row.length) row.remove_index (c);
-            caret = { t.rows[r][int.min (c, cols - 2)], 0 };
+            caret = wpos (t.rows[r][int.min (c, cols - 2)], 0);
             break;
         case "delete":
             remove_block (t);
@@ -1546,7 +1550,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         doc.blocks.remove_index (i);
         doc.ensure_valid ();
         relayout ();
-        caret = { first_para_from (int.min (i, doc.blocks.length - 1)), 0 };
+        caret = wpos (first_para_from (int.min (i, doc.blocks.length - 1)), 0);
         anchor = caret;
     }
 
@@ -1677,7 +1681,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
                 if (i > 0) { p.insert (at, "\n", p.format_at (at)); at++; }
                 foreach (var run in src[i].runs) { p.insert (at, run.text, run); at += run.text.length; }
             }
-            caret = { p, at };
+            caret = wpos (p, at);
             anchor = caret;
             after_change ();
             return;
@@ -1691,7 +1695,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         var last = doc.blocks[at - 1].para;
         int end = last.length ();
         last.append (tail);
-        caret = { last, end };
+        caret = wpos (last, end);
         anchor = caret;
         after_change ();
     }
@@ -1776,7 +1780,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         var f = fmt.copy_with ("");
         p.remove_range (s, e - s);
         p.insert (s, with, f);
-        caret = { p, s + with.length };
+        caret = wpos (p, s + with.length);
         anchor = caret;
         int keep = match_cur;
         after_change ();
@@ -1793,7 +1797,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
             p.remove_range (match_s[m], match_e[m] - match_s[m]);
             p.insert (match_s[m], with, f);
         }
-        caret = { caret.p, clamp_int (caret.off, 0, caret.p.length ()) };
+        caret = wpos (caret.p, clamp_int (caret.off, 0, caret.p.length ()));
         anchor = caret;
         after_change ();
         return n;
@@ -1854,7 +1858,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         var f = (p.run_at (s) ?? p.format_at (s)).copy_with ("");
         p.remove_range (s, e - s);
         p.insert (s, with, f);
-        caret = { p, s + with.length };
+        caret = wpos (p, s + with.length);
         anchor = caret;
         after_change ();
     }
@@ -1876,7 +1880,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
 
     public void go_to (WPara p) {
         if (!flat_index.contains (p)) return;
-        set_caret ({ p, 0 }, false);
+        set_caret (wpos (p, 0), false);
         if (_v != null) {
             var l = pl.lookup (p);
             if (l != null && l.line_y.length > 0) _v.value = double.max (0, (l.line_y[0] + PAGE_PAD) * _zoom - 24);
@@ -1906,7 +1910,7 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         if (target > i0) target -= (i1 - i0);
         for (int i = 0; i < section.length; i++) doc.blocks.insert (target + i, section[i]);
         doc.ensure_valid ();
-        caret = { from, 0 };
+        caret = wpos (from, 0);
         anchor = caret;
         after_change ();
     }

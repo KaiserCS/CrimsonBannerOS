@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Writer
+Comment=Write letters, minutes, reports and notices, on real pages
+Exec=crimson-writer %F
+Icon=crimson-writer
+Terminal=false
+Categories=Office;WordProcessor;
+MimeType=application/x-crimson-document;application/vnd.oasis.opendocument.text;application/vnd.openxmlformats-officedocument.wordprocessingml.document;text/markdown;text/plain;text/html;
+Keywords=document;writer;word;letter;odt;docx;
+StartupWMClass=org.redstaros.Writer
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=writer

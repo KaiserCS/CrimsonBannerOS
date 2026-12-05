@@ -17,7 +17,7 @@ arch=(x86_64 aarch64)
 url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
 # dotnet-runtime>=10: the SDK's own runtime (dotnet-runtime-8.0 would otherwise count as it)
-makedepends=(dotnet-sdk 'dotnet-runtime>=10' dotnet-targeting-pack-8.0 meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs
+makedepends=(dotnet-sdk 'dotnet-runtime>=10' dotnet-targeting-pack-8.0 meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs libspelling libarchive
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
              webkitgtk-6.0 gtk4 json-glib libsoup3 libxml2 gnupg gstreamer glib2
              libx11)
@@ -92,6 +92,7 @@ package_crimson-banner() {
               'packagekit: system updates in Settings (on systems without pacman)'
               'power-profiles-daemon: power mode'
               'cdparanoia: audio CDs in Music'
+              'hunspell-en_gb: British English spelling in Writer (and hunspell-de, -fr, -es… for other languages)'
               "gst-plugin-gtk4: smoother video in Video (GTK 4's own video sink)"
               'gst-plugins-bad: more kinds of video in Video'
               'gst-plugins-good: sound and video in web pages; Voice Memos (recording and playing)'
@@ -114,7 +115,7 @@ package_crimson-banner() {
 
 package_crimson-banner-shell() {
   pkgdesc='Crimson Banner OS: the desktop shell, its apps and the login-screen sessions'
-  depends=(dotnet-runtime-8.0 gtk4 vte4 gdk-pixbuf2 json-glib libsoup3 libxml2 libarchive gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-libav archlinux-appstream-data fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
+  depends=(dotnet-runtime-8.0 gtk4 vte4 gdk-pixbuf2 json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-libav archlinux-appstream-data fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
            dbus polkit pam libxcrypt systemd zlib gcc-libs glibc pacman-contrib)
   backup=(etc/pam.d/crimson-banner)
   cd "$pkgbase-$pkgver"

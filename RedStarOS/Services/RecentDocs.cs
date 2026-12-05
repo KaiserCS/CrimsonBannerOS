@@ -9,7 +9,7 @@ namespace RedStarOS.Services;
 public static class RecentDocs
 {
     public static readonly string[] Extensions =
-        { ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".rsslides" };
+        { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".rsslides" };
 
     public static void Add(string path)
     {

@@ -275,7 +275,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs json-glib libsoup3 libxml2 libarchive gnupg \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim
 
@@ -328,6 +328,13 @@ jobs:
             crimson-gtk/test/headless.sh music-$s.png utilities/build/crimson-music --sample $s
             echo "---- screen.png (Music-$s) ----"; base64 -w 0 music-$s.png; echo; echo "---- end screen.png ----"
           done
+          # Writer: the minutes on real pages (with a word spelt wrong), the start page, find in a table, Save as; and light
+          for s in doc start find save; do
+            crimson-gtk/test/headless.sh writer-$s.png utilities/build/crimson-writer --sample $s
+            echo "---- screen.png (Writer-$s) ----"; base64 -w 0 writer-$s.png; echo; echo "---- end screen.png ----"
+          done
+          crimson-gtk/test/headless.sh writer-light.png utilities/build/crimson-writer --sample doc --light
+          echo "---- screen.png (Writer-light) ----"; base64 -w 0 writer-light.png; echo; echo "---- end screen.png ----"
           # Wallpapers: found online (sample results, no network) and my own
           for s in online local; do
             crimson-gtk/test/headless.sh wall-$s.png utilities/build/crimson-wallpaper --sample $s

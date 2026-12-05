@@ -17,7 +17,7 @@ How it looks (colour, type, icons, components, words, accessibility) is set out 
 
 ## The apps
 
-- **Office:** Writer, Sheets, Slides, Studio
+- **Office:** Writer (its own .cbdoc, OpenDocument and Word, on real pages), Sheets, Slides, Studio
 - **Media:** Music (albums, podcasts and audio CDs) and Video (GStreamer; the deck look after [CDPlayer](https://github.com/Kizarov3/CDPlayer) by Kizarov3, MIT), Paint, Screen Recorder, Voice Memos
 - **Online:** Crimson Online, Messenger (the Crimson Banner network: computer to computer, sealed, no servers)
 - **Games:** Blocks, Gems, Mahjongg, Ping Pong

@@ -209,8 +209,13 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           deck. Podcasts: subscriptions, episodes by new, in progress and downloaded, downloads (the newest 3 by
           themselves), OPML in and out, a feed's address or a search of gpodder.net's index. Audio CDs, up next,
           MPRIS for media keys. GStreamer in place of libVLC, which has left the system.
-    - [ ] The rest, smallest first: Writer, Slides, Settings,
-          Paint and Sheets.
+    - [x] ~~Writer~~ (5 Dec 2026, crimson-writer), to layout A on the canvas: one row of tools, an outline of
+          the headings beside real pages (a line that doesn't fit goes to the next page, a table row moves whole),
+          find and replace, a table's and a picture's tools while one is in hand, a start page of templates and
+          recent documents. Its own format .cbdoc (JSON); OpenDocument and Word open and save (our own code, through
+          libarchive and libxml2), Markdown, web pages and text as words; PDF and printing from the same drawing.
+          Spelling through libspelling. Recovery of unsaved documents.
+    - [ ] The rest, smallest first: Slides, Settings, Paint and Sheets.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

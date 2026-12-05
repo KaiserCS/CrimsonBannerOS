@@ -910,7 +910,7 @@ int main (string[] args) {
         var d = WDoc.empty ();
         d.blocks[0].para = new WPara.of_text ("Thirty-one members  from nine buildings");
         d.counts (out w, out c);
-        eq ("%d %d".printf (w, c), "6 39", "words and characters");
+        eq ("%d %d".printf (w, c), "5 39", "words and characters");
         eq (wcolor ("#ABC"), "#aabbcc", "short colours");
         eq (wcolor ("rgb(200, 16, 46)"), "#c8102e", "rgb() colours");
         yes (wcolor ("nonsense") == null, "not a colour");

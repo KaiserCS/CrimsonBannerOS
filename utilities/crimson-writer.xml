@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Writer's own documents (.cbdoc): JSON inside, known by their name and their first bytes -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-crimson-document">
+    <comment>Writer document</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.cbdoc"/>
+    <magic priority="60"><match type="string" value="{&quot;format&quot;:&quot;crimson-document&quot;" offset="0"/></magic>
+    <generic-icon name="x-office-document"/>
+  </mime-type>
+</mime-info>

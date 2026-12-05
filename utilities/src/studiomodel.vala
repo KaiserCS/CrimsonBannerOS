@@ -3,7 +3,7 @@
 // presentations), and the recent ones from the shell's settings when the shell can't be asked.
 namespace Utility {
 
-public const string[] OFFICE_EXTENSIONS = { ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".rsslides" };
+public const string[] OFFICE_EXTENSIONS = { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".rsslides" };
 
 private string office_ext (string path) {
     var name = Path.get_basename (path);

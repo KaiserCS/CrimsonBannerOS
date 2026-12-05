@@ -21,6 +21,29 @@ namespace RedStarOS.Views;
 /// </summary>
 public static class OfficeChrome
 {
+    private static readonly Dictionary<string, string> NamedColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["black"] = "#000000", ["white"] = "#FFFFFF", ["red"] = "#FF0000", ["green"] = "#008000", ["blue"] = "#0000FF",
+        ["yellow"] = "#FFFF00", ["orange"] = "#FFA500", ["purple"] = "#800080", ["gray"] = "#808080", ["grey"] = "#808080",
+        ["pink"] = "#FFC0CB", ["brown"] = "#A52A2A", ["cyan"] = "#00FFFF", ["magenta"] = "#FF00FF", ["navy"] = "#000080", ["teal"] = "#008080"
+    };
+
+    /// <summary>A colour typed as #RGB, #RRGGBB, rgb(…) or a name, as #RRGGBB; null when it isn't one.</summary>
+    public static string? ParseColor(string? v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return null;
+        v = v.Trim();
+        if (v.StartsWith("#"))
+        {
+            if (v.Length == 4) return "#" + string.Concat(v.Skip(1).Select(c => $"{c}{c}")).ToUpperInvariant();
+            if (v.Length == 7) return v.ToUpperInvariant();
+            return null;
+        }
+        var m = System.Text.RegularExpressions.Regex.Match(v, @"rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)");
+        if (m.Success) return $"#{int.Parse(m.Groups[1].Value):X2}{int.Parse(m.Groups[2].Value):X2}{int.Parse(m.Groups[3].Value):X2}";
+        return NamedColors.TryGetValue(v, out var c) ? c : null;
+    }
+
     /// <summary>The colours every office app offers, in one order: greys, then the hues, then soft tints.</summary>
     public static readonly string[] Palette =
     {
@@ -81,7 +104,7 @@ public static class OfficeChrome
             {
                 fly.Hide();
                 var v = await Dialogs.Prompt(owner, customTitle, "Colour as hex, for example #1A73E8", "#");
-                if (DocTextIO.ParseColor(v) is { } c) pick(c);
+                if (ParseColor(v) is { } c) pick(c);
             };
             row.Children.Add(custom);
         }
