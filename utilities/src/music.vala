@@ -481,20 +481,22 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             var b = new Gtk.Button ();
             b.add_css_class ("album-tile");
             var v = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-            var pic = new Gtk.Picture.for_paintable (cover_of (a));
-            pic.content_fit = Gtk.ContentFit.COVER;
-            pic.set_size_request (150, 150);
+            // an image at a fixed size: a picture would grow to its texture's own size
+            var pic = new Gtk.Image.from_paintable (cover_of (a));
+            pic.pixel_size = 156;
+            pic.halign = Gtk.Align.START;
             pic.add_css_class ("cover");
             pic.overflow = Gtk.Overflow.HIDDEN;
             pic.set_data<Album> ("album", a);
             v.append (pic);
             var t = text (a.title, "album-tile-title");
             t.ellipsize = Pango.EllipsizeMode.END;
-            t.max_width_chars = 18;
+            t.max_width_chars = 16;
+            t.width_request = 156;
             v.append (t);
             var ar = text (a.artist, "caption dim-label");
             ar.ellipsize = Pango.EllipsizeMode.END;
-            ar.max_width_chars = 20;
+            ar.max_width_chars = 16;
             v.append (ar);
             b.child = v;
             b.set_data<Album> ("album", a);
@@ -515,7 +517,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             var a = b.get_data<Album> ("album");
             var v = b as Gtk.Button;
             if (a != null && v != null) {
-                var pic = ((Gtk.Box) v.child).get_first_child () as Gtk.Picture;
+                var pic = ((Gtk.Box) v.child).get_first_child () as Gtk.Image;
                 if (pic != null) pic.paintable = cover_of (a);
             }
             c = c.get_next_sibling ();
@@ -939,6 +941,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         db.add_css_class ("disc-button");
         db.child = disc (76);
         db.tooltip_text = "Back to the full window";
+        db.valign = Gtk.Align.CENTER;
         db.clicked.connect (show_full);
         box.append (db);
         var col = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
@@ -1062,9 +1065,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     private Gtk.Widget small_cover (Podcast? p, int size) {
         Gdk.Texture? t = p != null ? image_of (p) : null;
-        var pic = new Gtk.Picture.for_paintable (t ?? made_cover (p != null ? p.feed : "all"));
-        pic.content_fit = Gtk.ContentFit.COVER;
-        pic.set_size_request (size, size);
+        var pic = new Gtk.Image.from_paintable (t ?? made_cover (p != null ? p.feed : "all"));
+        pic.pixel_size = size;
         pic.add_css_class ("cover");
         pic.overflow = Gtk.Overflow.HIDDEN;
         pic.valign = Gtk.Align.CENTER;
@@ -1547,6 +1549,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         uint pending = 0;
         Cancellable? asking = null;
         search_now = () => {
+            if (sample) return;    // the screenshot's results, no network
             var q = find.text.strip ();
             var c = results.get_first_child ();
             while (c != null) { var n = c.get_next_sibling (); results.remove (c); c = n; }
@@ -1586,9 +1589,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
     private Gtk.Widget hit_row (IndexHit h, Gtk.CheckButton auto, Gtk.Label said) {
         var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         box.margin_top = 4; box.margin_bottom = 4;
-        var pic = new Gtk.Picture.for_paintable (made_cover (h.feed));
-        pic.set_size_request (48, 48);
-        pic.content_fit = Gtk.ContentFit.COVER;
+        var pic = new Gtk.Image.from_paintable (made_cover (h.feed));
+        pic.pixel_size = 48;
         pic.add_css_class ("cover");
         pic.overflow = Gtk.Overflow.HIDDEN;
         pic.valign = Gtk.Align.CENTER;
