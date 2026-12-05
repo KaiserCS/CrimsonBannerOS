@@ -123,11 +123,6 @@ class WZip {
     }
 }
 
-void wzip_put (WZip zip, string path, uint8[] data) throws Error { zip.add (path, data); }
-
-WZip wzip_open (string path) throws Error { return new WZip (path); }
-
-void wzip_close (WZip zip, string path) throws Error { zip.close (); }
 
 // ── XML helpers ──
 
@@ -490,7 +485,7 @@ string odt_styles (WDoc d) {
 public void odt_write (WDoc d, string path) throws Error {
     var w = new OdtWriter (d);
     var content = w.content ();
-    var zip = wzip_open (path);
+    var zip = new WZip (path);
     // the mimetype first and not compressed, as OpenDocument asks, so the file is known by its first bytes
     zip.add ("mimetype", "application/vnd.oasis.opendocument.text".data, true);
     var manifest = new StringBuilder ("""<?xml version="1.0" encoding="UTF-8"?>
@@ -503,15 +498,15 @@ public void odt_write (WDoc d, string path) throws Error {
     for (int i = 0; i < w.pictures.length; i++)
         manifest.append (" <manifest:file-entry manifest:full-path=\"%s\" manifest:media-type=\"%s\"/>\n".printf (w.picture_names[i], wtype_of_name (w.picture_names[i])));
     manifest.append ("</manifest:manifest>\n");
-    wzip_put (zip, "META-INF/manifest.xml", manifest.str.data);
-    wzip_put (zip, "content.xml", content.data);
-    wzip_put (zip, "styles.xml", odt_styles (d).data);
+    zip.add ("META-INF/manifest.xml", manifest.str.data);
+    zip.add ("content.xml", content.data);
+    zip.add ("styles.xml", odt_styles (d).data);
     var now = new DateTime.now_utc ().format ("%Y-%m-%dT%H:%M:%S");
-    wzip_put (zip, "meta.xml", ("""<?xml version="1.0" encoding="UTF-8"?>
+    zip.add ("meta.xml", ("""<?xml version="1.0" encoding="UTF-8"?>
 <office:document-meta %s><office:meta><meta:generator>Crimson Banner Writer</meta:generator>%s<meta:creation-date>%s</meta:creation-date><dc:date>%s</dc:date></office:meta></office:document-meta>
 """).printf (ODF_NS, d.title != "" ? "<dc:title>%s</dc:title>".printf (wesc (d.title)) : "", now, now).data);
-    for (int i = 0; i < w.pictures.length; i++) wzip_put (zip, w.picture_names[i], w.pictures[i].get_data ());
-    wzip_close (zip, path);
+    for (int i = 0; i < w.pictures.length; i++) zip.add (w.picture_names[i], w.pictures[i].get_data ());
+    zip.close ();
 }
 
 /// What an ODF style says, its parents' included.
@@ -1033,7 +1028,7 @@ string docx_numbering () {
 public void docx_write (WDoc d, string path) throws Error {
     var w = new DocxWriter (d);
     var document = w.document ();
-    var zip = wzip_open (path);
+    var zip = new WZip (path);
     var types = new StringBuilder ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -1046,29 +1041,29 @@ public void docx_write (WDoc d, string path) throws Error {
 """);
     if (d.page_numbers) types.append ("<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>\n");
     types.append ("</Types>\n");
-    wzip_put (zip, "[Content_Types].xml", types.str.data);
-    wzip_put (zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    zip.add ("[Content_Types].xml", types.str.data);
+    zip.add ("_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>
 """.data);
-    wzip_put (zip, "word/document.xml", document.data);
-    wzip_put (zip, "word/styles.xml", docx_styles ().data);
-    wzip_put (zip, "word/numbering.xml", docx_numbering ().data);
+    zip.add ("word/document.xml", document.data);
+    zip.add ("word/styles.xml", docx_styles ().data);
+    zip.add ("word/numbering.xml", docx_numbering ().data);
     var rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
         "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
         "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>" +
         (d.page_numbers ? "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" : "") +
         w.rels.str + "</Relationships>\n";
-    wzip_put (zip, "word/_rels/document.xml.rels", rels.data);
+    zip.add ("word/_rels/document.xml.rels", rels.data);
     if (d.page_numbers)
-        wzip_put (zip, "word/footer1.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        zip.add ("word/footer1.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>
 """.data);
     var now = new DateTime.now_utc ().format ("%Y-%m-%dT%H:%M:%SZ");
-    wzip_put (zip, "docProps/core.xml", ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    zip.add ("docProps/core.xml", ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>%s</dc:title><dc:creator></dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">%s</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">%s</dcterms:modified></cp:coreProperties>
 """).printf (wesc (d.title), now, now).data);
-    for (int i = 0; i < w.media.length; i++) wzip_put (zip, "word/" + w.media_names[i], w.media[i].get_data ());
-    wzip_close (zip, path);
+    for (int i = 0; i < w.media.length; i++) zip.add ("word/" + w.media_names[i], w.media[i].get_data ());
+    zip.close ();
 }
 
 class DocxReader {
