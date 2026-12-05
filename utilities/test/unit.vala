@@ -1002,9 +1002,11 @@ int main (string[] args) {
         try {
             uint8[] raw;
             FileUtils.get_data (Path.build_filename (dir, "minutes.odt"), out raw);
+            // the zip's first entry: stored (method 0), named mimetype at byte 30, its content right after it
             var head = new StringBuilder ();
-            head.append_len ((string) raw, int.min (raw.length, 90));
-            yes (head.str.contains ("mimetypeapplication/vnd.oasis.opendocument.text"), "the .odt's mimetype comes first, stored");
+            if (raw.length > 77) head.append_len ((string) raw[30:77], 47);
+            yes (raw.length > 77 && raw[8] == 0 && raw[9] == 0 && head.str == "mimetypeapplication/vnd.oasis.opendocument.text",
+                 "the .odt's mimetype comes first, stored: «%s»".printf (head.str));
         } catch (Error e) { error ("%s", e.message); }
         // text and Markdown
         var md = wdoc_from_markdown ("# Agenda\n\n1. Repairs\n2. **The fund**, [notes](https://example.org)\n\n> Quoted\n\n```\ncode line\n```\n");
