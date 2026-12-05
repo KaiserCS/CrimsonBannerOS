@@ -561,7 +561,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         if (width <= 0) return;
         int cols = int.max (2, (width + GAP) / (150 + GAP));
         int size = (width - (cols - 1) * GAP) / cols - 2;
-        shelf.min_children_per_line = cols;
+        // only the most: a fixed least would make the shelf's minimum width grow the window, which grows it again
         shelf.max_children_per_line = cols;
         if (size == tile_size) return;
         tile_size = size;
