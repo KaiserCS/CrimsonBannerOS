@@ -72,15 +72,15 @@ class Disc : Gtk.Widget {
         cr.set_source_rgba (0, 0, 0, 0.25);
         cr.set_line_width (1);
         cr.stroke ();
-        // the label area: plain, the art is on the case's square, not the disc
+        // the label area: black, the art is on the case's square, not the disc
         float lr = r * 0.44f;
         Graphene.Rect lab = { { -lr, -lr }, { 2 * lr, 2 * lr } };
         var c2 = s.append_cairo (lab);
         c2.arc (0, 0, lr, 0, 2 * Math.PI);
-        c2.set_source_rgba (1, 1, 1, 0.10);
+        c2.set_source_rgb (0.06, 0.06, 0.07);
         c2.fill ();
         c2.arc (0, 0, lr, 0, 2 * Math.PI);
-        c2.set_source_rgba (0, 0, 0, 0.12);
+        c2.set_source_rgba (1, 1, 1, 0.08);
         c2.set_line_width (1);
         c2.stroke ();
         // the clear ring and the hole
