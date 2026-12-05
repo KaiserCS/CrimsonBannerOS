@@ -6,8 +6,11 @@ namespace Utility {
 
 // ── zips ──
 
-[CCode (cname = "archive_write_set_options")]
-extern int warchive_options (Archive.Write a, string options);
+// between entries, unlike the options (which are set before the zip is opened)
+[CCode (cname = "archive_write_zip_set_compression_store")]
+extern int wzip_store (Archive.Write a);
+[CCode (cname = "archive_write_zip_set_compression_deflate")]
+extern int wzip_deflate (Archive.Write a);
 
 public HashTable<string, Bytes> wzip_read (string path) throws Error {
     var files = new HashTable<string, Bytes> (str_hash, str_equal);
@@ -426,9 +429,9 @@ public void odt_write (WDoc d, string path) throws Error {
     var content = w.content ();
     var zip = wzip_open (path);
     // the mimetype first and not compressed, as OpenDocument asks, so the file is known by its first bytes
-    warchive_options (zip, "zip:compression=store");
+    wzip_store (zip);
     wzip_put (zip, "mimetype", "application/vnd.oasis.opendocument.text".data);
-    warchive_options (zip, "zip:compression=deflate");
+    wzip_deflate (zip);
     var manifest = new StringBuilder ("""<?xml version="1.0" encoding="UTF-8"?>
 <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">
  <manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.text"/>
