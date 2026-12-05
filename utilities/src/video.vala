@@ -21,7 +21,10 @@ int main (string[] args) {
         }
         rest += args[i];
     }
-    if (!sample) Gst.init (ref rest);
+    if (!sample) {
+        unowned string[] gst_args = rest;
+        Gst.init (ref gst_args);
+    }
     return Utility.run ("org.redstaros.Video", rest, (app, s) => new VideoWindow (app, s, page));
 }
 
@@ -57,7 +60,7 @@ class Player : Object {
             bin.set ("video-sink", gtk_sink);
         } else {
             try {
-                var b = Gst.parse_bin_from_description ("videoconvert ! videoscale ! video/x-raw,format=BGRA,pixel-aspect-ratio=1/1 ! appsink name=frames max-buffers=2 drop=true", true);
+                var b = (Gst.Bin) Gst.parse_bin_from_description ("videoconvert ! videoscale ! video/x-raw,format=BGRA,pixel-aspect-ratio=1/1 ! appsink name=frames max-buffers=2 drop=true", true);
                 var sink = (Gst.App.Sink) b.get_by_name ("frames");
                 sink.emit_signals = true;
                 sink.new_sample.connect (on_sample);
