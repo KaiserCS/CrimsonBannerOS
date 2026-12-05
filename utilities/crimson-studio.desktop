@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Studio
+Comment=Start a document, spreadsheet or presentation, or carry on with a recent one
+Exec=crimson-studio
+Icon=crimson-studio
+Terminal=false
+Categories=Office;
+Keywords=office;document;spreadsheet;presentation;writer;sheets;slides;
+StartupWMClass=org.redstaros.Studio
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=studio

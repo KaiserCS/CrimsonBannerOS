@@ -28,6 +28,7 @@ public class UtilitiesTests
     [InlineData("software", "org.redstaros.Software")]
     [InlineData("terminal", "org.redstaros.Terminal")]
     [InlineData("files", "org.redstaros.Files")]
+    [InlineData("studio", "org.redstaros.Studio")]
     public void Their_windows_are_the_shells_apps(string id, string windowId)
     {
         Assert.Equal(id, Utilities.AppFor(windowId, windowId));                     // Wayland: the app id
@@ -95,6 +96,10 @@ public class UtilitiesTests
         Assert.NotNull(ShellService.Check("OpenApp", new object[] { "nosuchapp", new System.Collections.Generic.List<object>() }));
         Assert.NotNull(ShellService.Check("OpenApp", new object[] { "paint", new System.Collections.Generic.List<object> { "relative.png" } }));
         Assert.NotNull(ShellService.Check("SetWallpaper", new object[] { "/no/such/picture.png" }));
+        Assert.Null(ShellService.Check("RecentDocuments", new object[0]));
+        Assert.Null(ShellService.Check("ClearRecentDocuments", new object[0]));
+        Assert.Null(ShellService.Check("AddRecentDocument", new object[] { "/home/ana/Budget.xlsx" }));
+        Assert.NotNull(ShellService.Check("AddRecentDocument", new object[] { "Budget.xlsx" }));
         Assert.Null(ShellService.Check("PlaySound", new object[] { "camera" }));
         Assert.Null(ShellService.Check("ReloadApps", System.Array.Empty<object>()));
         Assert.NotNull(ShellService.Check("Delete", new object[] { "/" }));

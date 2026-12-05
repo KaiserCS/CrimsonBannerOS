@@ -11,10 +11,10 @@ project('crimson-utilities', ['vala', 'c'], version: files('../VERSION'), licens
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
         dependency('json-glib-1.0', version: '>= 1.6'), meson.get_compiler('c').find_library('m', required: false)]
 model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
-              'src/filesmodel.vala')
+              'src/filesmodel.vala', 'src/studiomodel.vala')
 
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
-test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal and files', unit)
+test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files and studio', unit)
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
@@ -59,4 +59,9 @@ if get_option('app')
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
+  # Studio, the office suite's front door (Writer, Sheets and Slides are still the shell's)
+  executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
+  install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('../RedStarOS/Assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+    rename: 'crimson-studio.png')
 endif

@@ -49,6 +49,21 @@ public static class RecentDocs
                   .ToList();
     }
 
+    /// <summary>Studio's "Clear the list": the documents, spreadsheets and presentations (other recent files stay).</summary>
+    public static void Clear()
+    {
+        SettingsStore.Current.RecentFiles.RemoveAll(p => Extensions.Contains(Path.GetExtension(p).ToLowerInvariant()));
+        SettingsStore.Save();
+        try
+        {
+            var cfg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            if (string.IsNullOrEmpty(cfg)) cfg = Path.Combine(AppPaths.Home, ".config");
+            var f = Path.Combine(cfg, "redstar-writer", "recent.json");
+            if (File.Exists(f)) File.WriteAllText(f, "[]");
+        }
+        catch (Exception) { /* ignore */ }
+    }
+
     public static string Describe(string path)
     {
         return Path.GetExtension(path).ToLowerInvariant() switch

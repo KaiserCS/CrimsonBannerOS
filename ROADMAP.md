@@ -184,8 +184,10 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
           kinds to narrow a folder to, the Shelf (files gathered from several folders, moved or copied together),
           coloured tags, earlier versions of documents, copies under way in the status strip, pins kept as GTK's
           bookmarks, and everything the shell's File Manager did (the Trash, archives, network folders, Undo).
-    - [ ] The smaller windows (Video, CD Player, Studio, Welcome, Wallpaper picker), Messenger, Paint, the office suite,
-          and Settings.
+    - [x] ~~Studio~~ (5 Dec 2026, `utilities/`, crimson-studio): the office suite's front door; it asks the shell for
+          the recent documents (and to open Writer, Sheets and Slides) over the session bus.
+    - [ ] The rest, smallest first: Welcome, the Wallpaper picker, Messenger, Video, CD Player, Writer, Slides,
+          Settings, Paint and Sheets.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

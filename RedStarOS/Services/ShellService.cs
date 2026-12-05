@@ -13,8 +13,8 @@ namespace RedStarOS.Services;
 /// <summary>
 /// What the apps that left the shell (utilities/: Image Viewer, Screenshot, Camera…) still ask of it, on the session
 /// bus as org.redstaros.Shell at /org/redstaros/Shell: open one of its apps (Paint with a picture, Files with a
-/// folder), open a file in its Crimson Banner app, set the wallpaper, play one of its sounds, and look at the Start
-/// menu's programs again (Software installed or removed one). Only the person's own
+/// folder), open a file in its Crimson Banner app, set the wallpaper, play one of its sounds, look at the Start
+/// menu's programs again (Software installed or removed one), and Studio's recent documents (listed, added, cleared). Only the person's own
 /// programs reach their session bus, and each call does what they could do by hand.
 /// </summary>
 public static class ShellService
@@ -60,7 +60,11 @@ public static class ShellService
             case "PlaySound":
                 return First() is { Length: > 0 } ? null : "no sound named";
             case "ReloadApps":
+            case "RecentDocuments":
+            case "ClearRecentDocuments":
                 return null;
+            case "AddRecentDocument":
+                return First() is { Length: > 0 } p3 && Path.IsPathRooted(p3) ? null : "paths must be absolute";
         }
         return "unknown";
     }
@@ -74,7 +78,8 @@ public static class ShellService
             return true;
         }
         if (m.Member == "Ping" && m.Interface == "org.freedesktop.DBus.Peer") { bus.Reply(m); return true; }
-        if (m.Interface is not (Iface or null) || m.Member is not ("OpenApp" or "OpenFile" or "SetWallpaper" or "PlaySound" or "ReloadApps")) return false;
+        if (m.Interface is not (Iface or null) || m.Member is not ("OpenApp" or "OpenFile" or "SetWallpaper" or "PlaySound" or "ReloadApps"
+                                                                  or "RecentDocuments" or "AddRecentDocument" or "ClearRecentDocuments")) return false;
         var body = m.Body.ToList();
         if (Check(m.Member, body) is { } why)
         {
@@ -83,6 +88,11 @@ public static class ShellService
         }
         var arg = body.Count > 0 ? body[0] as string ?? "" : "";
         var paths = body.Count > 1 ? (body[1] as List<object>)?.OfType<string>().ToList() ?? new() : new List<string>();
+        if (m.Member == "RecentDocuments")                 // Studio's list: documents, spreadsheets, presentations
+        {
+            bus.Reply(m, "as", (object)RecentDocs.List(40).ToArray());
+            return true;
+        }
         bus.Reply(m);
         Dispatcher.UIThread.Post(() =>
         {
@@ -95,6 +105,8 @@ public static class ShellService
                     case "SetWallpaper": WallpaperService.Set(arg); break;
                     case "PlaySound": SystemSounds.Play(arg); break;
                     case "ReloadApps": DesktopEntries.Reload(); break;     // Software installed or removed a program
+                    case "AddRecentDocument": RecentDocs.Add(arg); break;
+                    case "ClearRecentDocuments": RecentDocs.Clear(); break;
                 }
             }
             catch (Exception ex) { Console.Error.WriteLine($"shell: {m.Member} failed: {ex.Message}"); }
@@ -128,6 +140,9 @@ public static class ShellService
         "    <method name=\"SetWallpaper\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"PlaySound\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"ReloadApps\"/>\n" +
+        "    <method name=\"RecentDocuments\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"AddRecentDocument\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"ClearRecentDocuments\"/>\n" +
         "  </interface>\n" +
         "  <interface name=\"org.freedesktop.DBus.Introspectable\"><method name=\"Introspect\"><arg type=\"s\" direction=\"out\"/></method></interface>\n" +
         "</node>\n";

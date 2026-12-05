@@ -29,7 +29,7 @@ public static class AppRegistry
 {
     public static readonly IReadOnlyList<AppInfo> Apps = new List<AppInfo>
     {
-        new("studio",      "Studio",             "RSOffice",    () => new StudioWindow()),
+        new("studio",      "Studio",             "RSOffice",    null, true, () => Utilities.Launch("studio")),
         new("writer",      "Writer",             "RSOffice",    () => new RichWriterWindow(), false, () => WriterLauncher.Launch()),
         new("sheets",      "Sheets",             "RSOffice",    () => new SpreadsheetWindow()),
         new("slides",      "Slides",             "RSOffice",    () => new SlidesWindow()),
@@ -62,7 +62,7 @@ public static class AppRegistry
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["StudioWindow"] = "studio", ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
+        ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
         ["MessengerWindow"] = "messenger",
         ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings",
         ["WallpaperPickerWindow"] = "settings"
