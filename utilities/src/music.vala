@@ -37,7 +37,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
     private bool sample;
     private MusicPlayer? player;
     private Mpris? mpris;
-    private Queue queue = new Queue ();
+    private PlayQueue queue = new PlayQueue ();
     private GenericArray<Album> albums = new GenericArray<Album> ();
     private Album? album_now;               // what's on the deck
     private Album? album_view;              // what's open on the album page

@@ -224,7 +224,7 @@ public Album loose_album (string[] files) {
 }
 
 /// What plays, in which order: the disc's tracks, shuffled or not, with songs put next, and where it is.
-public class Queue : Object {
+public class PlayQueue : Object {
     public GenericArray<Track> tracks = new GenericArray<Track> ();   // the disc, in its own order
     public int[] order = {};                                           // the play order: indices into tracks
     public int pos = -1;                                               // where in order

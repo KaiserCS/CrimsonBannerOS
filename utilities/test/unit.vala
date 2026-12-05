@@ -931,7 +931,7 @@ int main (string[] args) {
     Test.add_func ("/music/queue", () => {
         var list = new GenericArray<Track> ();
         for (int i = 0; i < 5; i++) { var t = new Track (); t.title = "t%d".printf (i); list.add (t); }
-        var q = new Queue ();
+        var q = new PlayQueue ();
         q.load (list, 2);
         eq (q.current.title + " " + q.track_text (), "t2 03/05", "starts where asked");
         eq (q.next ().title + q.next ().title + (q.next () == null ? "end" : "more"), "t3t4end", "to the end, then stops");
@@ -951,7 +951,7 @@ int main (string[] args) {
         for (int i = 0; i < 4; i++) { var n = q.next (); if (n != null) seen.insert (n.title, true); }
         eq (seen.size ().to_string (), "5", "shuffled, each once");
         eq (lcd_time (102000) + " " + lcd_time (3785000), "01:42 63:05", "the deck's time");
-        var empty = new Queue ();
+        var empty = new PlayQueue ();
         empty.load (new GenericArray<Track> ());
         eq (empty.track_text () + (empty.next () == null ? " none" : ""), "--/-- none", "nothing loaded");
     });
