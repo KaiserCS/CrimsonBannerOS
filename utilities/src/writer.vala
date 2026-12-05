@@ -402,6 +402,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         body.shrink_start_child = false;
         var scroll = new Gtk.ScrolledWindow ();
         scroll.child = view;
+        view.use_scroller (scroll);
         scroll.hexpand = true;
         body.end_child = scroll;
         body.position = 220;

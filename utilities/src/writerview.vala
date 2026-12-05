@@ -67,7 +67,7 @@ class Snap {
     public int anchor_off;
 }
 
-public class WriterView : Gtk.Widget, Gtk.Scrollable {
+public class WriterView : Gtk.Widget {
     public WDoc doc { get; private set; default = WDoc.empty (); }
     public signal void changed ();
     public signal void selection_changed ();
@@ -75,10 +75,6 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
     public signal void link_activated (string url);
     public signal void context_menu (double x, double y, string? word, WPara? p, int start, int end);
 
-    public Gtk.Adjustment? hadjustment { owned get { return _h; } set { set_adj (ref _h, value); } }
-    public Gtk.Adjustment? vadjustment { owned get { return _v; } set { set_adj (ref _v, value); } }
-    public Gtk.ScrollablePolicy hscroll_policy { get; set; }
-    public Gtk.ScrollablePolicy vscroll_policy { get; set; }
     private Gtk.Adjustment? _h;
     private Gtk.Adjustment? _v;
 
@@ -172,16 +168,11 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
         set_doc (WDoc.empty ());
     }
 
-    private void set_adj (ref Gtk.Adjustment? field, Gtk.Adjustment? a) {
-        if (field == a) return;
-        field = a;
-        if (a != null) a.value_changed.connect (() => queue_draw ());
-        queue_allocate ();
-    }
-
-    public bool get_border (out Gtk.Border border) {
-        border = Gtk.Border ();
-        return false;
+    /// The scrolled window it's in: what's in view is drawn, and the caret kept in view.
+    public void use_scroller (Gtk.ScrolledWindow sw) {
+        _h = sw.hadjustment;
+        _v = sw.vadjustment;
+        _v.value_changed.connect (() => queue_draw ());
     }
 
     public void set_spelling (owned WordCheck? c) {
@@ -443,27 +434,21 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
     public override Gtk.SizeRequestMode get_request_mode () { return Gtk.SizeRequestMode.CONSTANT_SIZE; }
 
     public override void measure (Gtk.Orientation o, int for_size, out int min, out int nat, out int min_base, out int nat_base) {
-        min = 100;
-        nat = o == Gtk.Orientation.HORIZONTAL ? (int) ((page_w + 2 * PAGE_PAD) * _zoom) : 600;
+        if (dirty) relayout ();
+        if (o == Gtk.Orientation.HORIZONTAL) min = (int) ((page_w + 2 * PAGE_PAD) * _zoom);
+        else min = (int) ((doc_h + 2 * PAGE_PAD) * _zoom);
+        nat = min;
         min_base = -1;
         nat_base = -1;
-    }
-
-    public override void size_allocate (int width, int height, int baseline) {
-        if (dirty) relayout ();
-        double total_w = (page_w + 2 * PAGE_PAD) * _zoom;
-        double total_h = (doc_h + 2 * PAGE_PAD) * _zoom;
-        if (_h != null) _h.configure (wclamp (_h.value, 0, double.max (0, total_w - width)), 0, double.max (total_w, width), 40, width * 0.9, width);
-        if (_v != null) _v.configure (wclamp (_v.value, 0, double.max (0, total_h - height)), 0, double.max (total_h, height), 48, height * 0.9, height);
     }
 
     private double origin_x () {
         double total_w = (page_w + 2 * PAGE_PAD) * _zoom;
         double w = get_width ();
-        return total_w < w ? (w - total_w) / 2 : -(_h != null ? _h.value : 0);
+        return total_w < w ? (w - total_w) / 2 : 0;
     }
 
-    private double origin_y () { return -(_v != null ? _v.value : 0); }
+    private double origin_y () { return 0; }
 
     /// Widget coordinates to document ones.
     private void to_doc (double wx, double wy, out double dx, out double dy) {
@@ -476,13 +461,16 @@ public class WriterView : Gtk.Widget, Gtk.Scrollable {
     public override void snapshot (Gtk.Snapshot s) {
         if (dirty) relayout ();
         int w = get_width (), h = get_height ();
-        Graphene.Rect all = { { 0, 0 }, { w, h } };
+        // only what's in view: the widget is as tall as the document
+        double vy = _v != null ? _v.value : 0, vh = _v != null && _v.page_size > 0 ? _v.page_size : h;
+        double vx = _h != null ? _h.value : 0, vw = _h != null && _h.page_size > 0 ? _h.page_size : w;
+        Graphene.Rect all = { { (float) vx, (float) vy }, { (float) double.min (vw, w), (float) double.min (vh, h) } };
         var cr = s.append_cairo (all);
         cr.set_source_rgb (0.165, 0.165, 0.18);
         cr.paint ();
         cr.translate (origin_x () + PAGE_PAD * _zoom, origin_y () + PAGE_PAD * _zoom);
         cr.scale (_zoom, _zoom);
-        double top = -origin_y () / _zoom - PAGE_PAD, bottom = top + h / _zoom;
+        double top = vy / _zoom - PAGE_PAD, bottom = top + vh / _zoom;
         for (int pg = 0; pg < pages; pg++) {
             double pt = page_top (pg);
             if (pt > bottom || pt + page_h < top) continue;
