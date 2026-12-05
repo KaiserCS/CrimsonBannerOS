@@ -13,13 +13,13 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         meson.get_compiler('vala').find_library('posix'),
         # GNU Nettle: Messenger's keys, signatures and sealing (vapi/)
         dependency('nettle', version: '>= 4.0'), dependency('hogweed', version: '>= 4.0'),
-        # libxml2: Music's podcast feeds and lists (OPML)
-        dependency('libxml-2.0')]
+        # libxml2: Music's podcast feeds and lists (OPML), Writer's documents; libarchive: Writer's .odt and .docx (zips)
+        dependency('libxml-2.0'), dependency('libarchive')]
 add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
 model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
               'src/messengermodel.vala', 'src/videomodel.vala',
-              'src/musicmodel.vala', 'src/podcastmodel.vala')
+              'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala')
 
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
 test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit)
