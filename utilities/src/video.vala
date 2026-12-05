@@ -240,6 +240,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private Gtk.Box fs_left = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.Button play_key = new Gtk.Button ();
     private Gtk.Button back_key;
+    private Gtk.Button prev_key;
+    private Gtk.Button next_key;
     private Gtk.Button ahead_key;
     private Gtk.Button mute_key = new Gtk.Button ();
     private Gtk.Scale volume = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 100, 1);
@@ -350,6 +352,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             .video-list list { background: none; }
             .video-list row { padding: 7px 8px; border-radius: 6px; margin: 1px 6px; }
             .video-list row.now { background-color: @accent_soft; box-shadow: inset 0 0 0 1px @accent; }
+            .video-list row:selected { background-color: transparent; }
+            .video-list row.now:selected { background-color: @accent_soft; }
+            button.deck-key:disabled { opacity: 0.45; }
             .video-thumb { border-radius: 4px; background-color: #24242A; min-width: 64px; min-height: 36px; color: #6E6E78; }
             .video-drop { border: 2px dashed @border; border-radius: 12px; padding: 24px; }
             .video-drop.over { border-color: @accent; background-color: @accent_soft; }
@@ -588,17 +593,17 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         back_key.clicked.connect (() => skip (-10000));
         back_key.visible = false;
         transport.append (back_key);
-        var prev = key ("media-skip-backward-symbolic", "Previous (Page Up)");
-        prev.clicked.connect (() => play_index (list.previous (memory.repeat)));
-        transport.append (prev);
+        prev_key = key ("media-skip-backward-symbolic", "Previous (Page Up)");
+        prev_key.clicked.connect (() => play_index (list.previous (memory.repeat)));
+        transport.append (prev_key);
         play_key.add_css_class ("deck-key");
         play_key.add_css_class ("main");
         play_key.valign = Gtk.Align.CENTER;
         play_key.clicked.connect (play_pause);
         transport.append (play_key);
-        var next = key ("media-skip-forward-symbolic", "Next (Page Down)");
-        next.clicked.connect (() => play_index (list.next (memory.repeat)));
-        transport.append (next);
+        next_key = key ("media-skip-forward-symbolic", "Next (Page Down)");
+        next_key.clicked.connect (() => play_index (list.next (memory.repeat)));
+        transport.append (next_key);
         ahead_key = new Gtk.Button.with_label ("+10");
         ahead_key.add_css_class ("deck-key"); ahead_key.add_css_class ("small");
         ahead_key.tooltip_text = "Forward 10 seconds (→)";
@@ -913,6 +918,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         pills.visible = !on;
         face_left.visible = !on;
         fs_left.visible = on;
+        sample_caption.margin_bottom = on ? 150 : 14;       // above the floating controls
         back_key.visible = on; ahead_key.visible = on;
         list_reveal.reveal_child = memory.show_list && !on;
         wake ();
@@ -1006,6 +1012,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         fs_sub.label = open ? "%d of %d in the playlist%s".printf (list.index + 1, list.count,
             next != list.index && next >= 0 ? " · next: " + video_title (list.paths[next]) : "") : "";
         seek.sensitive = open;
+        prev_key.sensitive = open && list.count > 1;
+        next_key.sensitive = open && list.count > 1;
+        fill_track_menus ();
         fill_list ();
         refresh_settings ();
     }
@@ -1031,8 +1040,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private void fill_track_menus () {
         subs_menu.remove_all ();
         audio_menu.remove_all ();
-        int n_text = player != null ? player.count ("text") : (sample ? 2 : 0);
-        int n_audio = player != null ? player.count ("audio") : (sample ? 2 : 0);
+        bool open = list.current != null;
+        int n_text = !open ? 0 : player != null ? player.count ("text") : (sample ? 2 : 0);
+        int n_audio = !open ? 0 : player != null ? player.count ("audio") : (sample ? 2 : 0);
         int cur_text = player != null ? player.current ("text") : 0;
         int cur_audio = player != null ? player.current ("audio") : 0;
         bool on = memory.subtitles && n_text > 0;
@@ -1093,6 +1103,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             if (i == list.index) r.add_css_class ("now");
             list_box.append (r);
         }
+        // the one playing is the one marked: no other row selected
+        var now_row = list.index >= 0 ? list_box.get_row_at_index (list.index) : null;
+        if (now_row != null) list_box.select_row (now_row); else list_box.unselect_all ();
         list_summary.label = list.summary () + (list.count > 1 && list.next ("off") != list.index ? " · next: " + video_title (list.paths[list.next ("off")]) : "");
     }
 
