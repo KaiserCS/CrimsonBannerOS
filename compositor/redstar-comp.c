@@ -2756,7 +2756,7 @@ static void role_apply(struct view *v, struct shell_role *r)
 	if (changed) {
 		shell_gone(v);
 		v->kind = r->kind;
-		v->decorated = r->kind == K_NORMAL ? v->decorated : false;
+		v->decorated = r->kind == K_NORMAL || r->kind == K_DIALOG ? v->decorated : false;
 		v->title_w = -1;
 		if (!keeps_state) v->maximized = v->fullscreen = false;
 		if (r->kind == K_DOCK && r->strut[3]) {      /* a bottom panel: along the bottom of the screen */
@@ -2806,8 +2806,9 @@ static void role_command(struct server *s, char *arg)
 	}
 	if (n < 3) return;
 	bool bare = strcmp(f[0], "bare") == 0;
+	/* "dialog": one of the shell's own prompts (Ctrl+Alt+Delete's menu), framed like a popup, with only Close */
 	enum kind k = strcmp(f[0], "desktop") == 0 ? K_DESKTOP : strcmp(f[0], "dock") == 0 ? K_DOCK
-		: strcmp(f[0], "notification") == 0 ? K_NOTIFY : bare ? K_UTILITY : K_NORMAL;
+		: strcmp(f[0], "notification") == 0 ? K_NOTIFY : strcmp(f[0], "dialog") == 0 ? K_DIALOG : bare ? K_UTILITY : K_NORMAL;
 	int pid = atoi(f[1]);
 	struct shell_role *r = NULL;
 	for (int i = 0; i < MAX_ROLES && !r; i++)

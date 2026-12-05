@@ -67,6 +67,16 @@ public static class WaylandShell
         if (Active) CompIpc.Role("bare", title);
     }
 
+    /// <summary>
+    /// Natively on Wayland, one of the shell's prompts (Ctrl+Alt+Delete's menu) is a popup to redstar-comp: framed,
+    /// with only Close, never maximised or snapped. Matched by title, so the title must be its own.
+    /// </summary>
+    public static void Prompt(Avalonia.Controls.Window w, string title)
+    {
+        w.Title = title;
+        if (Active) CompIpc.Role("dialog", title);
+    }
+
     // ─────────── a stable identity for each of Red Star's windows ───────────
     // Titles repeat (two "Files — Documents"), so each window is named once: its title becomes an invisible marker
     // (U+2063) + "rs:" + a token for a moment, redstar-comp binds the token to that window for good (never showing

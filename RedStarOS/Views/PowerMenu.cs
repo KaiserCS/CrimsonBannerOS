@@ -65,6 +65,7 @@ public static class PowerMenu
         win.Opened += (_, _) => (list.Children[0] as Button)?.Focus();
         win.Closed += (_, _) => _open = null;
         _open = win;
+        WaylandShell.Prompt(win, win.Title!);       // a popup to redstar-comp: only Close, never maximised
         WaylandShell.Name(win);
         if (WindowManager.Desktop is { } d) win.Show(d); else win.Show();
     }

@@ -464,6 +464,32 @@ int main(void)
 			xdg_toplevel_destroy(t9); xdg_surface_destroy(x9); wl_surface_destroy(s9); wl_buffer_destroy(b9);
 			wl_display_roundtrip(dpy);
 		}
+		/* one of the shell's prompts (Ctrl+Alt+Delete's menu): a popup, so asking to be maximised does nothing */
+		{
+			char dlg[256];
+			int dn = snprintf(dlg, sizeof dlg, "role\tdialog\t%d\tcomptest-prompt\t0\t0\t0\t0\n", (int)getpid());
+			if (write(ipc, dlg, (size_t)dn) < 0) return 1;
+			wait_line("\x01never", NULL, 0, 200);
+			struct wl_surface *s5 = wl_compositor_create_surface(compositor);
+			struct xdg_surface *x5 = xdg_wm_base_get_xdg_surface(wm, s5);
+			configured = false;
+			xdg_surface_add_listener(x5, &surf_listener, NULL);
+			struct xdg_toplevel *t5 = xdg_surface_get_toplevel(x5);
+			xdg_toplevel_add_listener(t5, &top_listener, NULL);
+			xdg_toplevel_set_title(t5, "comptest-prompt");
+			wl_surface_commit(s5);
+			for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+			struct wl_buffer *b5 = make_buffer(300, 200);
+			wl_surface_attach(s5, b5, 0, 0);
+			wl_surface_commit(s5);
+			wait_line("\x01never", NULL, 0, 200);
+			maximized_state = false;
+			xdg_toplevel_set_maximized(t5);
+			wl_surface_commit(s5);
+			check(!wait_for(&maximized_state, true, 800), "the shell's prompt (role dialog) can't be maximised");
+			xdg_toplevel_destroy(t5); xdg_surface_destroy(x5); wl_surface_destroy(s5); wl_buffer_destroy(b5);
+			wl_display_roundtrip(dpy);
+		}
 		/* a frameless window of the shell (its Alt+Tab switcher): no frame, not on the taskbar */
 		{
 			char bare[256];
