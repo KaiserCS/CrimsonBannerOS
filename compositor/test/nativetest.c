@@ -238,6 +238,30 @@ int main(void)
 	wl_surface_commit(surf);
 	wait_line("\x01never", NULL, 0, 300);
 
+	/* a popup (a dialog of that window) that asks to be maximised stays as it is */
+	{
+		struct wl_surface *sd = wl_compositor_create_surface(compositor);
+		struct xdg_surface *xd = xdg_wm_base_get_xdg_surface(wm, sd);
+		configured = false;
+		xdg_surface_add_listener(xd, &surf_listener, NULL);
+		struct xdg_toplevel *td = xdg_surface_get_toplevel(xd);
+		xdg_toplevel_add_listener(td, &top_listener, NULL);
+		xdg_toplevel_set_parent(td, top);
+		xdg_toplevel_set_title(td, "A question");
+		wl_surface_commit(sd);
+		for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+		struct wl_buffer *bd = make_buffer(320, 140);
+		wl_surface_attach(sd, bd, 0, 0);
+		wl_surface_commit(sd);
+		wait_line("\x01never", NULL, 0, 200);
+		maximized_state = false;
+		xdg_toplevel_set_maximized(td);
+		wl_surface_commit(sd);
+		check(!wait_for(&maximized_state, true, 800), "a popup that asks to be maximised isn't");
+		xdg_toplevel_destroy(td); xdg_surface_destroy(xd); wl_surface_destroy(sd); wl_buffer_destroy(bd);
+		wl_display_roundtrip(dpy);
+	}
+
 	/* virtual desktops */
 	char want[128];
 	if (write(ipc, "desktops\t3\n", 11) < 0) return 1;

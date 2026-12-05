@@ -497,6 +497,36 @@ static void title_button(cairo_t *cr, int part, int x, int bw, double cy, bool h
 
 /* The title bar: the window's graphite, its title on the left, its buttons quiet until the pointer is on them, a
  * hairline under it, and the accent rule along the top of the window you're working in (the only colour in it). */
+/* A window that can't be resized: its minimum and maximum sizes are the same */
+static bool fixed_size(struct view *v)
+{
+	if (v->x11) {
+		xcb_size_hints_t *h = v->xs ? v->xs->size_hints : NULL;
+		return h && h->min_width > 0 && h->min_width == h->max_width && h->min_height == h->max_height;
+	}
+	if (v->xdg) {
+		struct wlr_xdg_toplevel_state *st = &v->xdg->current;
+		return st->min_width > 0 && st->min_width == st->max_width && st->min_height == st->max_height;
+	}
+	return false;
+}
+
+/* Popups (dialogs, tool windows, splashes) and windows that can't be resized aren't maximised or snapped to half
+ * the screen, whoever asks: the title bar, a double-click, Super+Up, a drag to an edge, the program itself. */
+static bool can_maximize(struct view *v)
+{
+	return v->kind == K_NORMAL && !v->unmanaged && !fixed_size(v);
+}
+
+/* The title bar's buttons, from the right: Close; Maximise (when it can be); Minimise (main windows only). -1: none */
+static void title_buttons(struct view *v, int fw, int *x_min, int *x_max, int *x_close)
+{
+	int bw = S(BTN_W);
+	*x_close = fw - bw;
+	*x_max = can_maximize(v) ? *x_close - bw : -1;
+	*x_min = v->kind == K_NORMAL ? (*x_max >= 0 ? *x_max : *x_close) - bw : -1;
+}
+
 static void draw_titlebar(struct view *v)
 {
 	int fw = v->w + 2 * deco_side(v);
@@ -528,9 +558,10 @@ static void draw_titlebar(struct view *v)
 
 	double cy = (rule + TH - 1) / 2.0;
 	const double *fg = active ? C_TEXT : C_TEXT_DIM;
-	int bw = S(BTN_W), x_close = fw - bw, x_max = x_close - bw, x_min = x_max - bw;
-	title_button(cr, P_MIN, x_min, bw, cy, v->hover == P_MIN, v->maximized, fg);
-	title_button(cr, P_MAX, x_max, bw, cy, v->hover == P_MAX, v->maximized, fg);
+	int bw = S(BTN_W), x_close, x_max, x_min;
+	title_buttons(v, fw, &x_min, &x_max, &x_close);
+	if (x_min >= 0) title_button(cr, P_MIN, x_min, bw, cy, v->hover == P_MIN, v->maximized, fg);
+	if (x_max >= 0) title_button(cr, P_MAX, x_max, bw, cy, v->hover == P_MAX, v->maximized, fg);
 	title_button(cr, P_CLOSE, x_close, bw, cy, v->hover == P_CLOSE, v->maximized, fg);
 
 	/* the red star, the brand's mark, before the title: always the brand's red (DESIGN.md), dimmed with the window */
@@ -538,7 +569,8 @@ static void draw_titlebar(struct view *v)
 	cairo_set_source_rgba(cr, C_BRAND[0], C_BRAND[1], C_BRAND[2], active ? 1 : 0.5);
 	star_path(cr, sx, cy, Sd(6.5));
 	cairo_fill(cr);
-	int tx = (int)sx + S(13), maxw = x_min - tx - S(8);
+	int leftmost = x_min >= 0 ? x_min : (x_max >= 0 ? x_max : x_close);
+	int tx = (int)sx + S(13), maxw = leftmost - tx - S(8);
 	if (maxw > 10 && v->title[0]) {
 		cairo_set_font_face(cr, title_face());
 		cairo_set_font_size(cr, S(13));
@@ -586,11 +618,12 @@ static int frame_part(struct view *v, double fx, double fy, uint32_t *edges)
 		if (fy >= fh - grip) *edges |= WLR_EDGE_BOTTOM;
 	}
 	if (fy < top) {
-		int bw = S(BTN_W), x_close = fw - bw, x_max = x_close - bw, x_min = x_max - bw;
+		int x_close, x_max, x_min;
+		title_buttons(v, fw, &x_min, &x_max, &x_close);
 		if (fy >= S(4) || *edges == WLR_EDGE_NONE) {
 			if (fx >= x_close) return P_CLOSE;
-			if (fx >= x_max) return P_MAX;
-			if (fx >= x_min) return P_MIN;
+			if (x_max >= 0 && fx >= x_max) return P_MAX;
+			if (x_min >= 0 && fx >= x_min) return P_MIN;
 		}
 		if (*edges) return P_EDGE;
 		return P_TITLE;
@@ -909,6 +942,11 @@ static void focus_next(struct server *s, struct view *except)
 static void view_set_maximized(struct view *v, bool on)
 {
 	if (v->kind == K_DESKTOP || v->fullscreen || v->maximized == on) return;
+	if (on && !can_maximize(v)) {
+		/* a popup asked to be maximised: it's told it isn't, so its own maximise state stays right */
+		if (!v->x11 && v->xdg && v->xdg->base->initialized) wlr_xdg_surface_schedule_configure(v->xdg->base);
+		return;
+	}
 	if (on) {
 		if (!v->snapped) v->saved = (struct wlr_box){ v->x, v->y, v->w, v->h };
 		v->maximized = true;
@@ -1007,7 +1045,7 @@ static uint64_t view_shell_id(struct view *v);
  * ("snapped\tID\tZONE"), to offer the other windows for the space left (Snap Assist). */
 static void view_snap_zone(struct view *v, int zone, bool tell)
 {
-	if (v->kind == K_DESKTOP || v->fullscreen || zone == ZONE_NONE) return;
+	if (v->kind == K_DESKTOP || v->fullscreen || zone == ZONE_NONE || !can_maximize(v)) return;
 	if (zone == ZONE_TOP) { view_set_maximized(v, true); return; }
 	if (v->maximized) view_set_maximized(v, false);
 	if (!v->snapped) v->saved = (struct wlr_box){ v->x, v->y, v->w, v->h };
@@ -1306,7 +1344,7 @@ static void grab_motion(struct server *s)
 		wlr_scene_node_set_position(&v->tree->node, v->x - deco_side(v), v->y - deco_top(v));
 		popups_follow(v);
 		if (v->x11 && v->xs) wlr_xwayland_surface_configure(v->xs, v->x, v->y, v->w, v->h);
-		snap_preview_show(s, v, zone_at(workarea_for(v), s->cursor->x, s->cursor->y));
+		snap_preview_show(s, v, can_maximize(v) ? zone_at(workarea_for(v), s->cursor->x, s->cursor->y) : ZONE_NONE);
 	} else if (s->grab == G_RESIZE) {
 		struct wlr_box b = s->grab_box;
 		int x = b.x, y = b.y, w = b.width, h = b.height;
