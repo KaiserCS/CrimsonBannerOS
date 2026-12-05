@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The shell's small apps, moved to Vala and GTK 4 (ROADMAP, 5), each its own program on Crimson Banner's GTK theme
 # (crimson-gtk/): Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder,
-# Calendar, Task Manager, Disks, Terminal, Files, Studio, Welcome, Wallpapers, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
+# Calendar, Task Manager, Disks, Terminal, Files, Studio, Welcome, Wallpapers, Messenger, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 vte4 json-glib meson ninja; at run time, as they're used: gstreamer
 # (Voice Memos), ffmpeg (Camera; Screen Recorder on X11), grim and wf-recorder (Screenshot and Screen Recorder on Wayland),
 # libsoup3 (Wallpapers' online search), libarchive's bsdtar (Files' archives), gvfs (Files' network folders and Trash on other drives), rclone (cloud drives)
@@ -9,12 +9,17 @@ project('crimson-utilities', ['vala', 'c'], version: files('../VERSION'), licens
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 1.1')
 
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
-        dependency('json-glib-1.0', version: '>= 1.6'), meson.get_compiler('c').find_library('m', required: false)]
+        dependency('json-glib-1.0', version: '>= 1.6'), meson.get_compiler('c').find_library('m', required: false),
+        meson.get_compiler('vala').find_library('posix'),
+        # GNU Nettle: Messenger's keys, signatures and sealing (vapi/)
+        dependency('nettle', version: '>= 3.6'), dependency('hogweed', version: '>= 3.6')]
+add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
 model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
-              'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala')
+              'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
+              'src/messengermodel.vala')
 
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
-test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio and wallpapers', unit)
+test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers and messenger', unit)
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
@@ -70,4 +75,11 @@ if get_option('app')
   executable('crimson-wallpaper', common, 'src/wallpaper.vala', dependencies: base + [gtk, dependency('libsoup-3.0')] + pixbuf,
     install: true)
   install_data('crimson-wallpaper.desktop', install_dir: get_option('datadir') / 'applications')
+  # Messenger: Crimson Banner's own network, computer to computer over Yggdrasil (packaging/network), sealed with
+  # GNU Nettle; it runs in the background from sign-in, to receive and to hold messages for contacts who are away
+  executable('crimson-messenger', common, 'src/messenger.vala', dependencies: base + [gtk], install: true)
+  install_data('crimson-messenger.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('crimson-messenger-background.desktop', install_dir: get_option('sysconfdir') / 'xdg' / 'autostart')
+  install_data('../RedStarOS/Assets/apps/messenger.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+    rename: 'crimson-messenger.png')
 endif

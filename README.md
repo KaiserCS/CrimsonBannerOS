@@ -19,7 +19,7 @@ How it looks (colour, type, icons, components, words, accessibility) is set out 
 
 - **Office:** Writer, Sheets, Slides, Studio
 - **Media:** Music and Video (LibVLC; the deck look after [CDPlayer](https://github.com/Kizarov3/CDPlayer) by Kizarov3, MIT), Paint, Screen Recorder, Voice Memos
-- **Online:** Crimson Online, Messenger (Matrix)
+- **Online:** Crimson Online, Messenger (the Crimson Banner network: computer to computer, sealed, no servers)
 - **Games:** Blocks, Gems, Mahjongg, Ping Pong
 - **Utilities:** Files, Terminal, Calculator, Calendar, Camera, Clock, Notes, Image Viewer, Screenshot, Disks
 - **System:** Software, Task Manager, Settings:

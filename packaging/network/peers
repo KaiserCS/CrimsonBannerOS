@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Computers this one connects to across the internet, to reach members who aren't on the same local network:
+# one Yggdrasil peer address a line (tls://host:port, quic://host:port, tcp://host:port). A member whose computer
+# has a public address can serve as one (its Listen line, /etc/crimson-banner/network-listen). On the same local
+# network, computers find each other by themselves.
+#
+# The committee's own peers go here (PRINCIPLES.md, 8). Add your own in /etc/crimson-banner/network-peers.

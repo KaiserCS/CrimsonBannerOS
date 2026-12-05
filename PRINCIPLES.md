@@ -73,7 +73,8 @@ same change that adds it, or it doesn't go in.
 | The AUR (Arch User Repository) | Software's AUR page and search: build scripts (PKGBUILDs) Arch's users share, searched through its web interface (`rpc/v5`) and fetched from its git web view to be read before anything is built | the Arch Linux team (volunteers; Arch is an associated project of Software in the Public Interest, a non-profit); each script by whoever published it, unreviewed | the AUR's web software (aurweb): GPL-2.0-or-later; each package under its own licence | accepted (commons), **community-built, not reviewed** (3 Dec 2026, the owner's choice). Free software comes first and the rest is marked (Arch's licence names read as SPDX, `software/src/arch.vala`); every build script is shown before it's built; nothing is built without a person agreeing to it, and AUR updates are never part of "Update everything". Way out: the page can go without touching the rest of Software; the same scripts are a `git clone` and a `makepkg` away |
 | yay | building and installing the AUR's packages, and listing their updates (`yay -Qua`) | its community of volunteers on GitHub (started by Jguer); no company | GPL-3.0-or-later | accepted (commons), 3 Dec 2026, chosen by the owner. Not in Arch's repositories: Software installs it from a repository that has it (CachyOS's does), else builds it here from the AUR's own script (shown first), with Go fetching its modules straight from their projects (`GOPROXY=direct`, not Google's module proxy) and checked against yay's own go.sum. Asked through pkexec (`--sudo`), so no terminal is needed. Way out: paru (GPL-3.0) takes the same commands; or `makepkg` and `pacman -U` by hand |
 | archlinux-appstream-data | Software's view of Arch's desktop programs: names, icons, screenshots, categories and AppStream ids (so the same program from Arch and Flathub is one), read from `/usr/share/swcatalog` | the Arch Linux team (volunteers; Arch is an associated project of Software in the Public Interest, a non-profit), generated from the repositories' own metainfo files | the data: each program's metadata licence (mostly CC0 and other free ones), as packaged by Arch | accepted (commons), 3 Dec 2026, for Software's redesign. The FSF has no advice on it: it is data, not a program. It describes everything in Arch's repositories, non-free ones included, which Software marks as it does anywhere. Way out: without it, Arch's programs show by package name with their initials, and only Flathub's matching programs carry pictures |
-| Matrix (the client-server standard) and the user's homeserver | Messenger | the Matrix.org Foundation (non-profit) for the standard; the server is whichever the user signs in to (matrix.org, a community's, their own) | Apache-2.0 (the specification) | accepted (commons); Messenger is our own client, written to the specification with no SDK. Federated, so no single server is required; self-hosting (Synapse, Conduit and others) is the way out of any one operator. |
+| Yggdrasil (yggdrasil-go) | the Crimson Banner network that Messenger runs on (4 Dec 2026, in place of Matrix): an encrypted IPv6 mesh, closed to our computers by its group password (`packaging/network`), so there's no server, account or operator | the Yggdrasil Network project (community, volunteers) | LGPL-3.0-only | accepted (commons). GNU lists the LGPL-3.0 as free and GPL-compatible; Yggdrasil isn't in the Free Software Directory, but GNU Guix and Trisquel (FSF-endorsed distributions) ship it. It runs as its own program, so Messenger's protocol and messages are ours; way out: the protocol is plain TCP between addresses, so another mesh (cjdns, a VPN of our own) could carry it. Across the internet it needs peers: the committee's, or members' computers with a public address (`packaging/network/peers`). |
+| GNU Nettle | Messenger's keys, signatures and sealing (X25519, Ed25519, ChaCha20-Poly1305) | GNU project | LGPL-3.0-or-later / GPL-2.0-or-later | accepted (commons). A GNU package, already beneath GnuTLS on every system; no cryptography of our own, only its use (`utilities/src/messengermodel.vala`). |
 | Orca, Onboard | screen reader, on-screen keyboard (X11) | GNOME project; Onboard's community | LGPL-2.1+, GPL-3.0 | accepted (commons); optional, started when the user switches them on |
 | grim, wf-recorder, wl-clipboard; scrot, maim, ImageMagick, xclip | Screenshot, Screen Recorder, copying pictures (optional programs, run when installed) | community projects (independent maintainers; ImageMagick Studio LLC for ImageMagick) | MIT, Apache-2.0 (ImageMagick), GPL-2.0+ (xclip) | accepted (commons); Crimson Banner says what to install when they're missing. FFmpeg (above) records on X11 and takes Camera's pictures and videos, GStreamer (above) records Voice Memos. |
 | xUnit | tests | .NET Foundation community | Apache-2.0 | tests only; the window manager's session test uses GTK 3 and PyGObject (GNOME) since 20 Nov 2026, replacing Playwright's Chromium (Microsoft) |
@@ -115,12 +116,15 @@ is reported beside the count. The floor is on the count, as the owner set it; th
 | Installing more software | Software: our own catalogue, Arch, the AUR, Flatpak and AppImage in one app of our own, free software first | ours | 1 |
 | Login screen | Crimson Banner's own login screen (crimson-login, Vala and GTK 4, in redstar-comp), on greetd | ours | 1 |
 | Installer images | `iso/` and `tools/iso.sh` on archiso; Calamares as the installer; the libre and Mac kernels built by us | commons | 1 |
+| Communication | Messenger, our own, computer to computer on the Crimson Banner network (Yggdrasil, closed to our computers) | commons | 1 |
 
-**Weighted: 24 of 32 (75%).** The three *dependent* layers (UI toolkit, runtime, hosting and CI) carry 8 of the 32
-points, and the shell, which is ours, stands on two of them. There is no margin: one more weight-1 layer going to a
-company would take the weighted figure under 75%.
+**Weighted: 25 of 33 (76%).** The three *dependent* layers (UI toolkit, runtime, hosting and CI) carry 8 of the 33
+points, and the shell, which is ours, stands on two of them. The margin is thin: one more weight-1 layer going to a
+company would take the weighted figure under 75%. (Communication was added on 4 Dec 2026, when Messenger left Matrix
+for a network of our own: 24 of 32 before.)
 
-**Now: 14 of 17 (82%).** (Corrected on 27 Nov 2026: the text said 13 of 17 since 22 Nov, but only three layers are
+**Now: 15 of 18 (83%).** Communication was added on 4 Dec 2026 as a commons layer (Messenger is ours; the mesh
+under it, Yggdrasil, is the community's). Before that, 14 of 17 (82%). (Corrected on 27 Nov 2026: the text said 13 of 17 since 22 Nov, but only three layers are
 *dependent*, so it is 14. `tools/test-principles.sh` now checks the sentence against the table.) The installer images were added on 22 Nov 2026 as a commons layer: the ISOs and their
 build are ours, but the installer program is Calamares. Before that, 13 of 16 (81%): the login screen, our own on greetd in place of SDDM, was added on 21 Nov 2026, as was
 Software, our own way to install more programs (12 of 15). Before that,
@@ -154,6 +158,10 @@ doesn't make it.
   it ships, a kernel without non-free blobs (Linux-libre), and no steering users towards non-free programs.
 - [Ethical repository criteria](https://www.gnu.org/software/repo-criteria.html): how GNU grades code hosts.
 
+- **Messenger's network (4 Dec 2026).** Yggdrasil is LGPL-3.0-only, which GNU lists as free and GPL-compatible; it
+  has no Free Software Directory entry, but GNU Guix and Trisquel, both FSF-endorsed distributions, ship it. Nettle
+  is a GNU package. Matrix, which Messenger left, was a standard run by a non-profit foundation and is not a step
+  down from; the change is the owner's choice of a network of our own, with no servers to sign in to.
 - **Package feed (20 Nov 2026).** Every package in the lock files is under a licence on GNU's free-licence list (MIT,
   Apache-2.0, BSD). nuget.org is a proprietary service, but it is only a download point: our feed takes it out of
   every build, which is what GNU's advice on depending on services points towards.
@@ -289,7 +297,7 @@ Committee**. As the head of the committee set out on 27 Nov 2026:
 
 The system is worked out from what the people using it need, and goes back to them as the plan.
 
-- Suggestions are taken by whatever way the person chooses: an issue, a Matrix message, in person. Nothing is
+- Suggestions are taken by whatever way the person chooses: an issue, a Messenger message, in person. Nothing is
   gathered without them (5): a suggestion is something a person sends.
 - Every suggestion gets an answer: taken up (into the plan, ROADMAP.md), put aside with the reason, or declined with
   the reason.
@@ -304,7 +312,7 @@ A common platform for communication, organising and planning, for the Workers Pa
 - tenants' and community organisations;
 - the old and cheap computers the people who most need a free system have.
 
-Messenger (Matrix), Planner, People's Archive and Atlas serve this directly. A feature for these groups comes before
+Messenger (the Crimson Banner network), Planner, People's Archive and Atlas serve this directly. A feature for these groups comes before
 one for nobody in particular, and the system has to stay usable on old hardware.
 
 Translations wait until the system is past beta (decided 27 Nov 2026). Until then every string is in English.

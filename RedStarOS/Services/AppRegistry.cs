@@ -38,7 +38,7 @@ public static class AppRegistry
         new("mahjongg",    "Mahjongg",           "RSGames",     null, false, () => Utilities.Launch("mahjongg")),
         new("gems",        "Gems",               "RSGames",     null, false, () => Utilities.Launch("gems")),
         new("online",      "Crimson Online",     "RSOnline",    null, true, () => BrowserLauncher.Launch()),
-        new("messenger",   "Messenger",          "RSOnline",    () => new MessengerWindow(), true),
+        new("messenger",   "Messenger",          "RSOnline",    null, true, () => Utilities.Launch("messenger")),
         new("video",       "Video",              "RSMedia",     null, false, () => VideoLauncher.Launch()),
         new("cdplayer",    "Music",              "RSMedia",     null, false, () => CdPlayerLauncher.Launch()),
         new("terminal",    "Terminal",           "RSUtilities", null, true, () => TerminalLauncher.Launch()),
@@ -63,7 +63,6 @@ public static class AppRegistry
     private static readonly Dictionary<string, string> WindowApps = new()
     {
         ["VideoWindow"] = "video", ["CdPlayerWindow"] = "cdplayer", ["RichWriterWindow"] = "writer", ["SpreadsheetWindow"] = "sheets", ["SlidesWindow"] = "slides", ["SlideShowWindow"] = "slides", ["SheetChartWindow"] = "sheets",
-        ["MessengerWindow"] = "messenger",
         ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings"
     };
 

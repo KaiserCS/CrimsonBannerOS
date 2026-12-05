@@ -75,8 +75,8 @@ Now that people can install it, a bad release reaches every installed system at 
 
 Planner advises; these give it real ground and carry its plans into practice. All of them are written in Vala and
 GTK 4 on `crimson-gtk` (no new Avalonia code: it would only be more to move, ROADMAP 5), work without the network,
-and pass their records to one another as plain, signed files, like Planner's council reports. Messenger (Matrix) can
-carry those files between councils; nothing depends on a hosted service. In this order:
+and pass their records to one another as plain, signed files, like Planner's council reports. Messenger (the Crimson Banner
+network) can carry those files between councils, once it sends files; nothing depends on a hosted service. In this order:
 
 - [x] ~~**Council**: collective decisions of every kind. Agendas and minutes, proposals and amendments, a time for
       discussion, votes and ratification with quorum checked, responsibilities handed to someone, and the decision
@@ -128,8 +128,8 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
 
 - [ ] **Translations**, once the system is past beta (decided 27 Nov 2026, PRINCIPLES.md, 10). Every string is in
       English in the code until then.
-- [ ] **"Tell the committee"**: a suggestion the person writes and sends themselves, from Settings, by Matrix or as
-      an issue; nothing is sent unless they send it (PRINCIPLES.md, 9).
+- [ ] **"Tell the committee"**: a suggestion the person writes and sends themselves, from Settings, by Messenger or
+      as an issue; nothing is sent unless they send it (PRINCIPLES.md, 9).
 - [ ] **Accessibility:** what works with Orca (screen-reader support for Avalonia on Linux is limited), and
       everything reachable from the keyboard.
 - [ ] **Docs:** a user guide; a contributor guide (CONTRIBUTING, issue templates). One person carries the project
@@ -192,7 +192,12 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
     - [x] ~~Wallpapers~~ (5 Dec 2026, crimson-wallpaper): Wallhaven and Openverse searched over libsoup, the
           pictures saved to ~/Pictures/Wallpapers, your own folders and the slideshow; the wallpaper is still the
           shell's, set through it.
-    - [ ] The rest, smallest first: Messenger, Video, CD Player, Writer, Slides, Settings,
+    - [x] ~~Messenger~~ (4 Dec 2026, crimson-messenger): no longer a Matrix client but Crimson Banner's own network,
+          computer to computer over Yggdrasil closed by its group password; messages sealed and signed (GNU Nettle),
+          held by contacts while someone is away, contacts by invite code or the committee's signed directory, which
+          spreads from member to member. To come: files and pictures, groups, a QR code for invites, and the
+          committee's peers across the internet (`packaging/network/peers`).
+    - [ ] The rest, smallest first: Video, CD Player, Writer, Slides, Settings,
           Paint and Sheets.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).

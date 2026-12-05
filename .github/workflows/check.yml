@@ -61,6 +61,9 @@ jobs:
       - name: PRINCIPLES.md matches its tables (tools/test-principles.sh)
         run: tools/test-principles.sh
 
+      - name: The Crimson Banner network's settings (packaging/network/test.sh)
+        run: packaging/network/test.sh
+
       - name: The system sounds are what tools/make-sounds.py makes
         run: python3 tools/make-sounds.py --check
       - name: The Crimson Banner icon theme is whole (tools/test-icon-theme.sh)
@@ -272,7 +275,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 json-glib libsoup3 libxml2 libarchive gnupg \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle json-glib libsoup3 libxml2 libarchive gnupg \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim
 
@@ -308,6 +311,13 @@ jobs:
           for f in window find profiles light; do
             echo "---- screen.png (Terminal-$f) ----"; base64 -w 0 term-$f.png; echo; echo "---- end screen.png ----"
           done
+          # Messenger: its conversations, the members' directory, the network, and joining (sample people, no network)
+          for s in chats directory network first; do
+            crimson-gtk/test/headless.sh msg-$s.png utilities/build/crimson-messenger --sample $s
+            echo "---- screen.png (Messenger-$s) ----"; base64 -w 0 msg-$s.png; echo; echo "---- end screen.png ----"
+          done
+          crimson-gtk/test/headless.sh msg-light.png utilities/build/crimson-messenger --sample chats --light
+          echo "---- screen.png (Messenger-light) ----"; base64 -w 0 msg-light.png; echo; echo "---- end screen.png ----"
           # Wallpapers: found online (sample results, no network) and my own
           for s in online local; do
             crimson-gtk/test/headless.sh wall-$s.png utilities/build/crimson-wallpaper --sample $s

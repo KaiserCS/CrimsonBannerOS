@@ -20,11 +20,9 @@ public static class ShareService
     {
         var t = new List<Target>();
         string body = url ?? text ?? file ?? "";
-        t.Add(new("Send to Messenger", "chat", () =>
-        {
-            MessengerWindow.Share(title, file != null ? "file://" + file : body);
-            Notifier.Show("Sent to Messenger", title, "messenger");
-        }));
+        if (file == null)          // Messenger sends words for now; files are to come (ROADMAP)
+            t.Add(new("Send to Messenger", "chat", () =>
+                Utilities.Launch("messenger", "--share", string.IsNullOrWhiteSpace(title) || title == body ? body : title + "\n" + body)));
         if (file == null)
             t.Add(new("Open in Writer", "document", () =>
                 WriterLauncher.OpenHtml(title, url != null

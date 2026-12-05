@@ -51,6 +51,8 @@ ok "the catalogue, its signature, the apps repository, and ISOs split and joined
 echo "==> Principles (PRINCIPLES.md)"
 tools/test-principles.sh || exit 1
 ok "PRINCIPLES.md's scores match its tables, and its exceptions have review dates"
+# the Crimson Banner network's settings (packaging/network)
+packaging/network/test.sh || exit 1
 
 echo "==> Icon theme (icons/CrimsonBanner)"
 tools/test-icon-theme.sh >/dev/null || { tools/test-icon-theme.sh; exit 1; }
@@ -171,7 +173,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     exit 1
   fi
   if [ -x compositor/build/redstar-comp ]; then
-    for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar task-manager disks files studio wallpaper pong blocks mahjongg gems; do
+    for p in calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar task-manager disks files studio wallpaper messenger pong blocks mahjongg gems; do
       shot="$(mktemp --suffix=.png)"
       crimson-gtk/test/headless.sh "$shot" utilities/build/crimson-$p --sample >/dev/null \
         || { crimson-gtk/test/headless.sh "$shot" utilities/build/crimson-$p --sample; rm -f "$shot"; exit 1; }

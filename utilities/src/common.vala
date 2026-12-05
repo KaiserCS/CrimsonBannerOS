@@ -99,6 +99,12 @@ public Gtk.Label status_line () {
     return l;
 }
 
+/// The theme and the utilities' shared look, for a program that makes its own Gtk.Application (Messenger).
+public void prepare_look (bool light) {
+    if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
+    add_css ();
+}
+
 private bool css_added;
 
 private void add_css () {

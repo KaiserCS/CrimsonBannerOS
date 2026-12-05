@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Messenger (in the background)
+Comment=Receives messages, and holds them for contacts who are away, while you're signed in
+Exec=crimson-messenger --background
+Icon=crimson-messenger
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-Phase=Applications

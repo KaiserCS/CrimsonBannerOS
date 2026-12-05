@@ -38,7 +38,8 @@ public static class Utilities
         ("files", "crimson-files", "org.redstaros.Files"),
         ("studio", "crimson-studio", "org.redstaros.Studio"),
         ("welcome", "crimson-welcome", "org.redstaros.Welcome"),
-        ("wallpaper", "crimson-wallpaper", "org.redstaros.Wallpaper"),  // opened from Settings and the desktop's menu      // not on the Start menu: shown once, and from Settings
+        ("wallpaper", "crimson-wallpaper", "org.redstaros.Wallpaper"),
+        ("messenger", "crimson-messenger", "org.redstaros.Messenger"),  // and in the background from sign-in  // opened from Settings and the desktop's menu      // not on the Start menu: shown once, and from Settings
     };
 
     /// <summary>The program: next to the shell first (a build tree, the AppImage), then on PATH.</summary>

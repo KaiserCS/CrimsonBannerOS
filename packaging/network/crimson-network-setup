@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Writes Yggdrasil's settings (/etc/yggdrasil.conf) for the Crimson Banner network, keeping this computer's key:
+# the network's group password, finding Crimson Banner computers on the local network (multicast, with the same
+# password), the peers across the internet (the committee's, /usr/share/crimson-banner/network/peers, and this
+# computer's own, /etc/crimson-banner/network-peers) and, for a computer that serves as a peer, where it listens
+# (/etc/crimson-banner/network-listen). Run by yggdrasil.service before it starts (its crimson-banner.conf).
+#   crimson-network-setup [--add-peer URL] [--print]
+set -euo pipefail
+SHARE=${CRIMSON_NET_SHARE:-/usr/share/crimson-banner/network}
+ETC=${CRIMSON_NET_ETC:-/etc/crimson-banner}
+CONF=${CRIMSON_YGG_CONF:-/etc/yggdrasil.conf}
+YGG=${CRIMSON_YGG:-yggdrasil}
+
+PEER_RE='^(tls|tcp|quic|ws|wss)://[][A-Za-z0-9.:_-]+(\?[A-Za-z0-9=&._-]+)?$'
+valid_peer() { [[ "$1" =~ $PEER_RE ]]; }
+
+if [ "${1:-}" = "--add-peer" ]; then
+  valid_peer "${2:-}" || { echo "Not a peer address: ${2:-} (tls://host:port, quic://…, tcp://…)" >&2; exit 2; }
+  install -d -m 755 "$ETC"
+  grep -qxF "$2" "$ETC/network-peers" 2>/dev/null || echo "$2" >> "$ETC/network-peers"
+  systemctl try-restart yggdrasil.service 2>/dev/null || true
+  exit 0
+fi
+
+GROUP=crimson-banner-network-1
+# shellcheck disable=SC1091
+[ -f "$SHARE/network.conf" ] && GROUP=$(sed -n 's/^GROUP=\([A-Za-z0-9._-]*\)$/\1/p' "$SHARE/network.conf" | tail -n 1)
+[ -n "$GROUP" ] || { echo "network.conf: no GROUP" >&2; exit 1; }
+
+# this computer's key: kept from the settings there are, or a new one
+key=""
+[ -f "$CONF" ] && key=$(sed -n 's/^[[:space:]]*"\{0,1\}PrivateKey"\{0,1\}[[:space:]]*:[[:space:]]*"\{0,1\}\([0-9a-f]\{128\}\)"\{0,1\}.*$/\1/p' "$CONF" | head -n 1)
+if [ -z "$key" ]; then
+  key=$("$YGG" -genconf -json | sed -n 's/^[[:space:]]*"PrivateKey"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{128\}\)".*$/\1/p' | head -n 1)
+fi
+[ -n "$key" ] || { echo "couldn't make or find this computer's key" >&2; exit 1; }
+
+list() {   # the valid addresses in the given files, as JSON strings, once each
+  local seen=" " out="" line
+  for f in "$@"; do
+    [ -f "$f" ] || continue
+    while IFS= read -r line || [ -n "$line" ]; do
+      line="${line%%#*}"; line="${line//[[:space:]]/}"
+      [ -n "$line" ] && valid_peer "$line" || continue
+      case "$seen" in *" $line "*) continue ;; esac
+      seen="$seen$line "
+      out="$out${out:+, }\"$line\""
+    done < "$f"
+  done
+  printf '%s' "$out"
+}
+peers=$(list "$SHARE/peers" "$ETC/network-peers")
+listen=$(list "$ETC/network-listen")
+
+text=$(cat <<JSON
+{
+  "PrivateKey": "$key",
+  "Peers": [$peers],
+  "InterfacePeers": {},
+  "Listen": [$listen],
+  "AdminListen": "unix:///var/run/yggdrasil.sock",
+  "MulticastInterfaces": [
+    { "Regex": ".*", "Beacon": true, "Listen": true, "Port": 0, "Priority": 0, "Password": "$GROUP" }
+  ],
+  "AllowedPublicKeys": [],
+  "GroupPassword": "$GROUP",
+  "IfName": "auto",
+  "IfMTU": 65535,
+  "NodeInfoPrivacy": true,
+  "NodeInfo": {}
+}
+JSON
+)
+if [ "${1:-}" = "--print" ]; then printf '%s\n' "$text"; exit 0; fi
+umask 077
+printf '%s\n' "$text" > "$CONF.crimson-new"
+mv -f "$CONF.crimson-new" "$CONF"
