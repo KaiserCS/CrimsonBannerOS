@@ -3,6 +3,7 @@
 <gresources>
   <gresource prefix="/org/redstaros/utilities">
     <file alias="calculator.png">calculator.png</file>
+    <file alias="settings.png">settings.png</file>
     <file alias="clock.png">clock.png</file>
     <file alias="notes.png">notes.png</file>
     <file alias="voicememos.png">voicememos.png</file>
