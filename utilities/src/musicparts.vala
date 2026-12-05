@@ -282,7 +282,8 @@ async int cd_track_count (string device) {
     int count = 0;
     SourceFunc back = cd_track_count.callback;
     new Thread<void*> ("cd", () => {
-        var src = Gst.Element.make_from_uri (Gst.URIType.SRC, "cdda://1", null);
+        Gst.Element? src = null;
+        try { src = Gst.Element.make_from_uri (Gst.URIType.SRC, "cdda://1", null); } catch (Error e) { src = null; }
         if (src != null) {
             src.set ("device", device);
             var sink = Gst.ElementFactory.make ("fakesink", null);

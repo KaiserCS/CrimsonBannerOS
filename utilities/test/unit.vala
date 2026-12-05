@@ -930,30 +930,53 @@ int main (string[] args) {
 
     Test.add_func ("/music/queue", () => {
         var list = new GenericArray<Track> ();
+        printerr ("queue step 1\n");
         for (int i = 0; i < 5; i++) { var t = new Track (); t.title = "t%d".printf (i); list.add (t); }
         var q = new PlayQueue ();
+        printerr ("queue step 2\n");
         q.load (list, 2);
+        printerr ("queue step 3\n");
         eq (q.current.title + " " + q.track_text (), "t2 03/05", "starts where asked");
+        printerr ("queue step 4\n");
         eq (q.next ().title + q.next ().title + (q.next () == null ? "end" : "more"), "t3t4end", "to the end, then stops");
+        printerr ("queue step 5\n");
         q.repeat = "all";
+        printerr ("queue step 6\n");
         eq (q.after_end ().title, "t0", "repeat all goes round");
+        printerr ("queue step 7\n");
         q.repeat = "one";
+        printerr ("queue step 8\n");
         eq (q.after_end ().title + q.next ().title, "t0t1", "repeat one: again when it ends, on with Next");
+        printerr ("queue step 9\n");
         q.repeat = "off";
+        printerr ("queue step 10\n");
         var extra = new Track (); extra.title = "x";
+        printerr ("queue step 11\n");
         q.put_next (extra);
+        printerr ("queue step 12\n");
         eq (q.next ().title + q.next ().title, "xt2", "a song put next, then the disc goes on");
+        printerr ("queue step 13\n");
         eq (q.previous ().title, "t1", "previous");
+        printerr ("queue step 14\n");
         q.set_shuffle (true, 42);
+        printerr ("queue step 15\n");
         eq (q.current.title, "t1", "shuffling keeps the one playing first");
+        printerr ("queue step 16\n");
         var seen = new HashTable<string, bool> (str_hash, str_equal);
+        printerr ("queue step 17\n");
         seen.insert (q.current.title, true);
+        printerr ("queue step 18\n");
         for (int i = 0; i < 4; i++) { var n = q.next (); if (n != null) seen.insert (n.title, true); }
         eq (seen.size ().to_string (), "5", "shuffled, each once");
+        printerr ("queue step 19\n");
         eq (lcd_time (102000) + " " + lcd_time (3785000), "01:42 63:05", "the deck's time");
+        printerr ("queue step 20\n");
         var empty = new PlayQueue ();
+        printerr ("queue step 21\n");
         empty.load (new GenericArray<Track> ());
+        printerr ("queue step 22\n");
         eq (empty.track_text () + (empty.next () == null ? " none" : ""), "--/-- none", "nothing loaded");
+        printerr ("queue step 23\n");
     });
 
     Test.add_func ("/music/podcasts", () => {
