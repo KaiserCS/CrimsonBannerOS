@@ -7,11 +7,9 @@ using Utility;
 
 /// A CD, drawn: silver, its label (the album's cover), the hole. It turns while `spinning` (and animations are on).
 class Disc : Gtk.Widget {
-    private Gdk.Texture? label_pic;
     private double angle;
     private uint tick;
     private int64 last_frame;
-    private double label_hue;
     public bool spinning { get; set; }
     public int size { get; set; default = 240; }
 
@@ -37,12 +35,6 @@ class Disc : Gtk.Widget {
     private bool animations () {
         var s = Gtk.Settings.get_default ();
         return s == null || s.gtk_enable_animations;
-    }
-
-    public void set_label (Gdk.Texture? t, string key) {
-        label_pic = t;
-        label_hue = (str_hash (key) % 360) / 360.0;
-        queue_draw ();
     }
 
     public override Gtk.SizeRequestMode get_request_mode () { return Gtk.SizeRequestMode.CONSTANT_SIZE; }
@@ -80,23 +72,17 @@ class Disc : Gtk.Widget {
         cr.set_source_rgba (0, 0, 0, 0.25);
         cr.set_line_width (1);
         cr.stroke ();
-        // the label: the cover, or a colour of its own
+        // the label area: plain, the art is on the case's square, not the disc
         float lr = r * 0.44f;
         Graphene.Rect lab = { { -lr, -lr }, { 2 * lr, 2 * lr } };
-        if (label_pic != null) {
-            var rr = Gsk.RoundedRect ();
-            rr.init_from_rect (lab, lr);
-            s.push_rounded_clip (rr);
-            s.append_texture (label_pic, lab);
-            s.pop ();
-        } else {
-            var c2 = s.append_cairo (lab);
-            float rr2, gg, bb;
-            Gtk.hsv_to_rgb ((float) label_hue, 0.55f, 0.55f, out rr2, out gg, out bb);
-            c2.arc (0, 0, lr, 0, 2 * Math.PI);
-            c2.set_source_rgb (rr2, gg, bb);
-            c2.fill ();
-        }
+        var c2 = s.append_cairo (lab);
+        c2.arc (0, 0, lr, 0, 2 * Math.PI);
+        c2.set_source_rgba (1, 1, 1, 0.10);
+        c2.fill ();
+        c2.arc (0, 0, lr, 0, 2 * Math.PI);
+        c2.set_source_rgba (0, 0, 0, 0.12);
+        c2.set_line_width (1);
+        c2.stroke ();
         // the clear ring and the hole
         float hr = r * 0.13f;
         Graphene.Rect hole = { { -hr * 1.6f, -hr * 1.6f }, { hr * 3.2f, hr * 3.2f } };

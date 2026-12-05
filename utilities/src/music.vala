@@ -201,7 +201,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             button.deck-key.main { min-width: 56px; min-height: 46px; border-radius: 12px; border: none; background-image: none; background-color: @accent; color: #FFFFFF; }
             button.deck-key.small { min-width: 36px; min-height: 30px; border-radius: 8px; }
             button.deck-key.small.main { min-width: 44px; min-height: 32px; border-radius: 9px; }
-            button.disc-button { padding: 0; border-radius: 999px; background: none; border: none; box-shadow: 0 0 0 2px @accent; }
+            button.case-button { padding: 4px; border-radius: 8px; background: none; border: none; }
+            button.case-button:hover { background-color: @hover; }
             .music-kicker { font-size: 10.5px; font-weight: bold; letter-spacing: 0.8px; color: @muted; }
             .music-status { background-color: @accent_soft; border: 1px solid @accent; color: @accent_text; border-radius: 999px; padding: 3px 10px;
                             font-size: 10.5px; font-weight: bold; letter-spacing: 0.6px; }
@@ -368,6 +369,34 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         return row;
     }
 
+    private GenericArray<Gtk.Image> case_covers = new GenericArray<Gtk.Image> ();
+
+    /// The album's case and its disc: the cover on the square, the disc (plain, no art on it) half out to the right.
+    /// For one album, or (of == null) whatever's on the deck.
+    private Gtk.Widget case_and_disc (Album? of, int cover, int disc_size, int out_by) {
+        var o = new Gtk.Overlay ();
+        var room = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        room.set_size_request (out_by + disc_size, int.max (cover, disc_size));
+        o.child = room;
+        var d = disc (disc_size);
+        d.halign = Gtk.Align.START;
+        d.valign = Gtk.Align.CENTER;
+        d.margin_start = out_by;
+        if (of != null) d.set_data<Album> ("album", of);
+        o.add_overlay (d);
+        var pic = new Gtk.Image.from_paintable (cover_of (of));
+        pic.pixel_size = cover;
+        pic.halign = Gtk.Align.START;
+        pic.valign = Gtk.Align.CENTER;
+        pic.add_css_class (cover > 100 ? "cover-case" : "cover");
+        pic.overflow = Gtk.Overflow.HIDDEN;
+        if (of != null) pic.set_data<Album> ("album", of);
+        case_covers.add (pic);
+        o.add_overlay (pic);
+        o.can_target = false;
+        return o;
+    }
+
     private Disc disc (int size) {
         var d = new Disc (size);
         discs.add (d);
@@ -463,11 +492,64 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             if (t != null) return t;
             if (!sample) covers.want (a.cover);
         }
+        var inside = a.get_data<Gdk.Texture> ("embedded");
+        if (inside != null) return inside;
         var cached = a.get_data<Gdk.Texture> ("made");
         if (cached != null) return cached;
         var m = made_cover (a.key);
         a.set_data<Gdk.Texture> ("made", m);
         return m;
+    }
+
+    /// The picture a song carries inside it (its cover), made small.
+    private static Gdk.Texture? art_in (Gst.TagList tags) {
+        Gst.Sample? img = null;
+        if (!tags.get_sample (Gst.Tags.IMAGE, out img) || img == null) {
+            img = null;
+            if (!tags.get_sample (Gst.Tags.PREVIEW_IMAGE, out img) || img == null) return null;
+        }
+        var buf = img.get_buffer ();
+        if (buf == null) return null;
+        Gst.MapInfo map;
+        if (!buf.map (out map, Gst.MapFlags.READ)) return null;
+        Gdk.Texture? t = null;
+        try {
+            var bytes = new Bytes (map.data);
+            var pb = new Gdk.Pixbuf.from_stream_at_scale (new MemoryInputStream.from_bytes (bytes), 400, 400, true);
+            t = Gdk.Texture.for_pixbuf (pb);
+        } catch (Error e) { }
+        buf.unmap (map);
+        return t;
+    }
+
+    /// Covers inside the songs, for albums with none beside them: the first song of each, read in turn.
+    private async void find_inside_covers () {
+        if (sample) return;
+        var want = new GenericArray<Album> ();
+        foreach (var a in albums) if (a.cover == null && a.tracks.length > 0 && a.tracks[0].path.has_prefix ("/")) want.add (a);
+        if (want.length == 0) return;
+        Gst.PbUtils.Discoverer? reader = null;
+        try { reader = new Gst.PbUtils.Discoverer (5 * Gst.SECOND); } catch (Error e) { return; }
+        var by_uri = new HashTable<string, Album> (str_hash, str_equal);
+        foreach (var a in want) by_uri.insert (File.new_for_path (a.tracks[0].path).get_uri (), a);
+        SourceFunc back = find_inside_covers.callback;
+        bool waiting = true;
+        int found = 0;
+        reader.discovered.connect ((info, err) => {
+            var a = by_uri.lookup (info.get_uri ());
+            var tags = info.get_tags ();
+            if (a != null && tags != null && a.get_data<Gdk.Texture> ("embedded") == null) {
+                var art = art_in (tags);
+                if (art != null) { a.set_data<Gdk.Texture> ("embedded", art); found++; }
+                if (found % 12 == 0) refresh_covers ();
+            }
+        });
+        reader.finished.connect (() => { if (waiting) { waiting = false; Idle.add ((owned) back); } });
+        reader.start ();
+        foreach (var u in by_uri.get_keys ()) reader.discover_uri_async (u);
+        yield;
+        reader.stop ();
+        refresh_covers ();
     }
 
     private void fill_shelf () {
@@ -541,6 +623,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         yield;
         albums = found ?? new GenericArray<Album> ();
         fill_shelf ();
+        find_inside_covers.begin ();
         // the album last on the deck, ready where it was
         if (album_now == null && last_album != "") {
             foreach (var a in albums) if (a.key == last_album) { load_album (a, 0, false); break; }
@@ -563,6 +646,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     private void fill_album_page () {
         var a = album_view;
+        // the old page's case and disc go from the lists kept in step
+        for (int i = discs.length - 1; i >= 0; i--) if (discs[i].get_data<Album> ("album") != null) discs.remove_index (i);
+        for (int i = case_covers.length - 1; i >= 0; i--) if (case_covers[i].get_data<Album> ("album") != null) case_covers.remove_index (i);
         var c = album_page.get_first_child ();
         while (c != null) { var n = c.get_next_sibling (); album_page.remove (c); c = n; }
         if (a == null) return;
@@ -574,24 +660,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         back.clicked.connect (() => show_page ("shelf"));
         left.append (back);
         // the case, the disc halfway out of it (spinning when it's this album playing)
-        var o = new Gtk.Overlay ();
-        var room = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        room.set_size_request (380, 280);
-        o.child = room;
-        var d = disc (260);
-        d.halign = Gtk.Align.START;
-        d.valign = Gtk.Align.CENTER;
-        d.margin_start = 110;
-        d.set_data<Album> ("album", a);
-        o.add_overlay (d);
-        var pic = new Gtk.Picture.for_paintable (cover_of (a));
-        pic.content_fit = Gtk.ContentFit.COVER;
-        pic.set_size_request (280, 280);
-        pic.halign = Gtk.Align.START;
-        pic.add_css_class ("cover-case");
-        pic.overflow = Gtk.Overflow.HIDDEN;
-        o.add_overlay (pic);
-        left.append (o);
+        left.append (case_and_disc (a, 280, 260, 110));
         var t = text (a.title, "title-2");
         t.wrap = true;
         t.margin_top = 10;
@@ -697,6 +766,10 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
                     if (tags.get_uint (Gst.Tags.TRACK_NUMBER, out n) && n > 0 && n < 1000) t.number = (int) n;
                     Gst.DateTime? dt = null;
                     if (tags.get_date_time (Gst.Tags.DATE_TIME, out dt) && dt != null && dt.has_year ()) a.year = dt.get_year ();
+                    if (a.cover == null && a.get_data<Gdk.Texture> ("embedded") == null) {
+                        var art = art_in (tags);
+                        if (art != null) a.set_data<Gdk.Texture> ("embedded", art);
+                    }
                 }
             }
             left--;
@@ -714,6 +787,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         if (artist_tag != null) a.artist = artist_tag;
         if (album_view == a && pages.visible_child_name == "album") fill_album_page ();
         if (album_now == a) fill_booklet ();
+        refresh_covers ();
         refresh ();
     }
 
@@ -750,13 +824,11 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         cols.vexpand = true;
         // the disc in its case
         var left = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-        left.width_request = 310;
+        left.width_request = 330;
         left.valign = Gtk.Align.CENTER;
-        var jewel = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        jewel.add_css_class ("jewel");
-        jewel.halign = Gtk.Align.CENTER;
-        jewel.append (disc (240));
-        left.append (jewel);
+        var deck_case = case_and_disc (null, 230, 214, 112);
+        deck_case.halign = Gtk.Align.CENTER;
+        left.append (deck_case);
         var ct = text ("", "heading", 0.5f);
         ct.margin_top = 14;
         ct.ellipsize = Pango.EllipsizeMode.END;
@@ -886,8 +958,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var left = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         left.width_request = 300;
         var db = new Gtk.Button ();
-        db.add_css_class ("disc-button");
-        db.child = disc (54);
+        db.add_css_class ("case-button");
+        db.child = case_and_disc (null, 54, 50, 26);
         db.tooltip_text = "Open the deck: the disc spinning in its case";
         db.valign = Gtk.Align.CENTER;
         db.clicked.connect (() => show_page ("deck"));
@@ -938,8 +1010,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
         box.margin_start = 14; box.margin_end = 14; box.margin_top = 12; box.margin_bottom = 12;
         var db = new Gtk.Button ();
-        db.add_css_class ("disc-button");
-        db.child = disc (76);
+        db.add_css_class ("case-button");
+        db.child = case_and_disc (null, 76, 70, 36);
         db.tooltip_text = "Back to the full window";
         db.valign = Gtk.Align.CENTER;
         db.clicked.connect (show_full);
@@ -1712,17 +1784,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         }
         // a cover inside the file, for a disc that has none beside it
         if (album_now != null && album_now.cover == null && album_now.get_data<Gdk.Texture> ("embedded") == null) {
-            Gst.Sample? img = null;
-            if (list.get_sample (Gst.Tags.IMAGE, out img) && img != null) {
-                var buf = img.get_buffer ();
-                if (buf != null) {
-                    Gst.MapInfo map;
-                    if (buf.map (out map, Gst.MapFlags.READ)) {
-                        try { album_now.set_data<Gdk.Texture> ("embedded", Gdk.Texture.from_bytes (new Bytes (map.data))); changed = true; } catch (Error e) { }
-                        buf.unmap (map);
-                    }
-                }
-            }
+            var art = art_in (list);
+            if (art != null) { album_now.set_data<Gdk.Texture> ("embedded", art); changed = true; refresh_covers (); }
         }
         if (changed) { refresh (); if (mpris != null) mpris.changed (); }
     }
@@ -1885,16 +1948,14 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     private void refresh_discs () {
         bool playing = deck_playing ();
+        foreach (var pic in case_covers) {
+            var of = pic.get_data<Album> ("album");
+            var a = of ?? album_now;
+            pic.paintable = cover_of (a);
+            pic.opacity = a != null ? 1 : 0.25;
+        }
         foreach (var d in discs) {
             var of = d.get_data<Album> ("album");
-            var a = of ?? album_now;
-            Gdk.Texture? label = null;
-            if (a != null) {
-                if (a.cover != null) label = covers.get (a.cover);
-                if (label == null) label = a.get_data<Gdk.Texture> ("embedded");
-                if (label == null) label = cover_of (a);
-            }
-            d.set_label (label, a != null ? a.key : "");
             d.spinning = playing && (of == null || of == album_now) && !sample;
         }
     }
