@@ -171,7 +171,7 @@ class Player : Object {
 
     public void seek_to (int64 ms) {
         if (bin == null) return;
-        if (length_ms > 0) ms = ms.clamp (0, length_ms);
+        if (length_ms > 0) ms = clamp_int64 (ms, 0, length_ms);
         bin.seek (rate, Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, Gst.SeekType.SET, ms * 1000000, Gst.SeekType.NONE, -1);
     }
 
@@ -710,7 +710,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         for (int i = 0; i < VIDEO_SPEEDS.length; i++)
             speed_menu.append (VIDEO_SPEEDS[i] == 1.0 ? "1× (normal)" : video_speed_text (VIDEO_SPEEDS[i]), "win.speed(%d)".printf (i));
         var speed = new SimpleAction.stateful ("speed", VariantType.INT32, new Variant.int32 (3));
-        speed.activate.connect ((a, v) => set_speed (VIDEO_SPEEDS[v.get_int32 ().clamp (0, VIDEO_SPEEDS.length - 1)]));
+        speed.activate.connect ((a, v) => set_speed (VIDEO_SPEEDS[clamp_int (v.get_int32 (), 0, VIDEO_SPEEDS.length - 1)]));
         add_action (speed);
         var sub = new SimpleAction ("subtitle", VariantType.INT32);
         sub.activate.connect ((a, v) => choose_subtitle (v.get_int32 ()));
@@ -944,8 +944,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         case Gdk.Key.space: case Gdk.Key.k: play_pause (); return true;
         case Gdk.Key.Left: skip (-step); return true;
         case Gdk.Key.Right: skip (step); return true;
-        case Gdk.Key.Up: volume.set_value ((memory.volume + 5).clamp (0, 100)); return true;
-        case Gdk.Key.Down: volume.set_value ((memory.volume - 5).clamp (0, 100)); return true;
+        case Gdk.Key.Up: volume.set_value (clamp_int (memory.volume + 5, 0, 100)); return true;
+        case Gdk.Key.Down: volume.set_value (clamp_int (memory.volume - 5, 0, 100)); return true;
         case Gdk.Key.m: memory.muted = !memory.muted; apply_volume (); return true;
         case Gdk.Key.f: case Gdk.Key.F11: if (list.current != null) set_full (!full); return true;
         case Gdk.Key.Escape: if (full) { set_full (false); return true; } return false;

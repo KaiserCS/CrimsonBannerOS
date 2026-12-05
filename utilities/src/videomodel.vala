@@ -9,6 +9,9 @@ public const string[] VIDEO_EXTENSIONS = { ".mp4", ".m4v", ".mkv", ".webm", ".av
 public const string[] SUBTITLE_EXTENSIONS = { ".srt", ".vtt", ".ass", ".ssa", ".sub" };
 public const double[] VIDEO_SPEEDS = { 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0 };
 
+public int clamp_int (int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+public int64 clamp_int64 (int64 v, int64 lo, int64 hi) { return v < lo ? lo : v > hi ? hi : v; }
+
 public bool video_file (string path) {
     var l = path.down ();
     foreach (var e in VIDEO_EXTENSIONS) if (l.has_suffix (e)) return true;
@@ -48,7 +51,10 @@ public string video_speed_text (double s) {
 public double video_step_speed (double now, int dir) {
     int at = 3;
     for (int i = 0; i < VIDEO_SPEEDS.length; i++) if (Math.fabs (VIDEO_SPEEDS[i] - now) < 0.001) at = i;
-    return VIDEO_SPEEDS[(at + dir).clamp (0, VIDEO_SPEEDS.length - 1)];
+    int to = at + dir;
+    if (to < 0) to = 0;
+    if (to > VIDEO_SPEEDS.length - 1) to = VIDEO_SPEEDS.length - 1;
+    return VIDEO_SPEEDS[to];
 }
 
 /// off → all → one → off.
@@ -213,7 +219,7 @@ public class VideoMemory : Object {
         var r = p.get_root ();
         if (r == null || r.get_node_type () != Json.NodeType.OBJECT) return;
         var o = r.get_object ();
-        if (o.has_member ("volume")) volume = ((int) o.get_int_member ("volume")).clamp (0, 100);
+        if (o.has_member ("volume")) volume = clamp_int ((int) o.get_int_member ("volume"), 0, 100);
         if (o.has_member ("muted")) muted = o.get_boolean_member ("muted");
         if (o.has_member ("speed")) speed = video_step_speed (o.get_double_member ("speed"), 0);
         if (o.has_member ("repeat")) { var rp = o.get_string_member ("repeat"); repeat = rp == "all" || rp == "one" ? rp : "off"; }
