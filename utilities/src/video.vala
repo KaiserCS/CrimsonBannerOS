@@ -352,7 +352,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             .video-list list { background: none; }
             .video-list row { padding: 7px 8px; border-radius: 6px; margin: 1px 6px; }
             .video-list row.now { background-color: @accent_soft; box-shadow: inset 0 0 0 1px @accent; }
-            .video-list row:selected { background-color: transparent; }
+            .video-list row:selected { background-color: @hover; }
             .video-list row.now:selected { background-color: @accent_soft; }
             button.deck-key:disabled { opacity: 0.45; }
             .video-thumb { border-radius: 4px; background-color: #24242A; min-width: 64px; min-height: 36px; color: #6E6E78; }
