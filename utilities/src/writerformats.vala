@@ -234,7 +234,7 @@ class OdtWriter {
     private static string odf_text (string t) {
         var s = new StringBuilder ();
         int spaces = 0;
-        unichar c;
+        unichar c = 0;
         int i = 0;
         WAct flush = () => {
             if (spaces == 0) return;
@@ -786,7 +786,7 @@ class DocxWriter {
         var s = new StringBuilder ();
         var cur = new StringBuilder ();
         WAct flush = () => { if (cur.len > 0) { s.append ("<w:t xml:space=\"preserve\">%s</w:t>".printf (wesc (cur.str))); cur.truncate (0); } };
-        unichar c;
+        unichar c = 0;
         int i = 0;
         while (t.get_next_char (ref i, out c)) {
             if (c == '\t') { flush (); s.append ("<w:tab/>"); }

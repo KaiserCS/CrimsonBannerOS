@@ -849,14 +849,14 @@ public class WriterView : Gtk.Widget {
         end = start;
         while (start > 0) {
             int k = start;
-            unichar c;
+            unichar c = 0;
             t.get_prev_char (ref k, out c);
             if (!word_char (c)) break;
             start = k;
         }
         while (end < t.length) {
             int k = end;
-            unichar c;
+            unichar c = 0;
             t.get_next_char (ref k, out c);
             if (!word_char (c)) break;
             end = k;
@@ -960,7 +960,7 @@ public class WriterView : Gtk.Widget {
     }
 
     private static int word_left (string t, int off) {
-        unichar c;
+        unichar c = 0;
         int k = off;
         while (k > 0) { int j = k; t.get_prev_char (ref j, out c); if (word_char (c)) break; k = j; }
         while (k > 0) { int j = k; t.get_prev_char (ref j, out c); if (!word_char (c)) break; k = j; }
@@ -968,7 +968,7 @@ public class WriterView : Gtk.Widget {
     }
 
     private static int word_right (string t, int off) {
-        unichar c;
+        unichar c = 0;
         int k = off;
         while (k < t.length) { int j = k; t.get_next_char (ref j, out c); if (word_char (c)) break; k = j; }
         while (k < t.length) { int j = k; t.get_next_char (ref j, out c); if (!word_char (c)) break; k = j; }
@@ -1709,7 +1709,7 @@ public class WriterView : Gtk.Widget {
                     int e = i + needle.length;
                     bool ok = true;
                     if (whole) {
-                        unichar c;
+                        unichar c = 0;
                         int k = i;
                         if (k > 0 && t.get_prev_char (ref k, out c) && word_char (c)) ok = false;
                         k = e;
@@ -1812,7 +1812,7 @@ public class WriterView : Gtk.Widget {
         int i = 0;
         while (i < t.length) {
             int start = i;
-            unichar c;
+            unichar c = 0;
             int k = i;
             t.get_next_char (ref k, out c);
             if (!c.isalpha ()) { i = k; continue; }
@@ -1820,7 +1820,7 @@ public class WriterView : Gtk.Widget {
             bool digits = false;
             while (end < t.length) {
                 int j = end;
-                unichar d;
+                unichar d = 0;
                 t.get_next_char (ref j, out d);
                 if (d.isdigit ()) digits = true;
                 if (!(d.isalnum () || d == '\'' || d == '’')) break;

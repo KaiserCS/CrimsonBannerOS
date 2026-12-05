@@ -385,7 +385,7 @@ public class WDoc : Object {
             var t = p.text ();
             chars += t.char_count ();
             bool in_word = false;
-            unichar c;
+            unichar c = 0;
             int i = 0;
             while (t.get_next_char (ref i, out c)) {
                 if (c.isspace ()) in_word = false;
@@ -611,7 +611,7 @@ public WDoc wdoc_from_text (string text) {
 
 string md_escape (string s) {
     var b = new StringBuilder ();
-    unichar c;
+    unichar c = 0;
     int i = 0;
     while (s.get_next_char (ref i, out c)) {
         if (c == '*' || c == '_' || c == '`' || c == '[' || c == ']' || c == '\\' || c == '~') b.append_c ('\\');
@@ -1055,7 +1055,7 @@ class HtmlWalk {
     private static string collapse (string t) {
         var b = new StringBuilder ();
         bool space = false;
-        unichar c;
+        unichar c = 0;
         int i = 0;
         while (t.get_next_char (ref i, out c)) {
             if (c == ' ' || c == '\n' || c == '\t' || c == '\r') { if (!space) b.append_c (' '); space = true; }
