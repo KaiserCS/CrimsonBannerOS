@@ -1128,7 +1128,6 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         n.xalign = 0;
         n.wrap = true;
         n.wrap_mode = Pango.WrapMode.WORD_CHAR;
-        n.selectable = true;
         box.append (n);
         var s = new Gtk.Label (sub ?? "");
         s.add_css_class ("muted");

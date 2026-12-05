@@ -333,7 +333,6 @@ public async int ask (Gtk.Window? parent, string heading, string? detail, string
         d.wrap = true;
         d.wrap_mode = Pango.WrapMode.WORD_CHAR;
         d.max_width_chars = 56;
-        d.selectable = true;
         box.append (d);
     }
     var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
