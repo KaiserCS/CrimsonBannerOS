@@ -219,7 +219,7 @@ public GenericArray<Episode> to_download (Podcast p) {
 }
 
 /// A file name from anything: the characters a file system takes, and short.
-public string safe_name (string s, int max = 80) {
+public string episode_file_name (string s, int max = 80) {
     var b = new StringBuilder ();
     int i = 0;
     unichar c;
@@ -244,7 +244,7 @@ public string episode_path (Podcast p, Episode e, string root) {
     if (e.type == "audio/ogg") ext = low.has_suffix (".opus") ? ".opus" : ".ogg";
     if (e.type == "audio/x-m4a" || e.type == "audio/mp4") ext = ".m4a";
     var day = e.date > 0 ? new DateTime.from_unix_utc (e.date).format ("%Y-%m-%d") + " " : "";
-    return Path.build_filename (root, "Podcasts", safe_name (p.title, 60), safe_name (day + e.title, 90) + ext);
+    return Path.build_filename (root, "Podcasts", episode_file_name (p.title, 60), episode_file_name (day + e.title, 90) + ext);
 }
 
 // ── lists of podcasts (OPML) ──

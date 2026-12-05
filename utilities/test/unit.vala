@@ -989,7 +989,7 @@ int main (string[] args) {
         kept.auto_download = false;
         eq (to_download (kept).length.to_string (), "0", "unless the podcast says not to");
         eq (Path.get_basename (episode_path (kept, kept.find ("e1"), "/m")), "2026-12-01 Ep. 1.mp3", "where an episode goes");
-        eq (safe_name ("a/b:c?"), "a b c", "a safe name");
+        eq (episode_file_name ("a/b:c?"), "a b c", "a safe name");
 
         var one = new GenericArray<Podcast> ();
         one.add (kept);
