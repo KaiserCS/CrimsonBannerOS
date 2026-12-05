@@ -169,7 +169,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             .wall-seg button.on { background-color: @accent; color: #FFFFFF; }
             button.wall-card { padding: 0; border-radius: 10px; border: 2px solid transparent; background-color: @field; }
             button.wall-card.on { border-color: @accent; }
-            button.wall-card picture { border-radius: 8px; }
+            button.wall-card picture, button.wall-card overlay { border-radius: 8px; }
             .wall-badge { background-color: rgba(0, 0, 0, 0.66); color: #FFFFFF; border-radius: 4px; padding: 1px 6px; font-size: 11px; margin: 6px; }
             .wall-saved { background-color: rgba(16, 124, 16, 0.85); }
             .wall-preview { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 14px; }
@@ -362,10 +362,26 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         return page;
     }
 
+    /// A card's picture at a fixed size, whatever the picture's own: it fills the frame (cropped) and doesn't
+    /// widen it, so the grid fits as many as there's room for.
+    private static Gtk.Overlay frame (Gtk.Picture pic) {
+        var o = new Gtk.Overlay ();
+        var room = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        room.set_size_request (232, 131);
+        o.child = room;
+        pic.content_fit = Gtk.ContentFit.COVER;
+        pic.can_shrink = true;
+        pic.overflow = Gtk.Overflow.HIDDEN;
+        o.add_overlay (pic);
+        o.overflow = Gtk.Overflow.HIDDEN;
+        return o;
+    }
+
     private Gtk.Box labelled (string text, Gtk.Widget w) {
         var b = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         var l = Crimson.muted (text);
         l.valign = Gtk.Align.CENTER;
+        l.wrap = false;
         b.append (l);
         b.append (w);
         return b;
@@ -542,11 +558,8 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         var b = new Gtk.Button ();
         b.add_css_class ("wall-card");
         b.tooltip_text = r.title + (r.resolution != "" ? ", " + r.resolution : "");
-        var o = new Gtk.Overlay ();
         var pic = new Gtk.Picture ();
-        pic.content_fit = Gtk.ContentFit.COVER;
-        pic.set_size_request (232, 131);
-        o.child = pic;
+        var o = frame (pic);
         if (r.width > 0) {
             var badge = new Gtk.Label ((r.quality != "" ? r.quality + " · " : "") + r.resolution);
             badge.add_css_class ("wall-badge");
@@ -562,6 +575,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         saved.visible = !sample && FileUtils.test (wall_local_path (r, wall_save_folder ()), FileTest.EXISTS);
         o.add_overlay (saved);
         b.child = o;
+        b.halign = Gtk.Align.CENTER;
         b.set_data<Gtk.Label> ("saved", saved);
         b.clicked.connect (() => pick (r, b, pic));
         var twice = new Gtk.GestureClick ();
@@ -749,9 +763,8 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             b.add_css_class ("wall-card");
             b.tooltip_text = Path.get_basename (f);
             var pic = new Gtk.Picture ();
-            pic.content_fit = Gtk.ContentFit.COVER;
-            pic.set_size_request (232, 131);
-            b.child = pic;
+            b.child = frame (pic);
+            b.halign = Gtk.Align.CENTER;
             b.set_data<string> ("file", f);
             var file = f;
             b.clicked.connect (() => {
