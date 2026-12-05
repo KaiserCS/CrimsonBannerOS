@@ -1,46 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using Avalonia.Threading;
-using RedStarOS.Views;
+using LibVLCSharp.Shared;
 
 namespace RedStarOS.Services;
 
 /// <summary>
-/// Red Star Video, on libVLC. When libvlc isn't installed the user is told how to get it.
+/// Video is its own program now (crimson-video, utilities/: Vala, GTK 4 and GStreamer); a running one takes the files
+/// over and plays them.
 /// </summary>
 public static class VideoLauncher
 {
-    private static bool _warned;
+    public static void Launch(params string[] files) =>
+        Utilities.Launch("video", files.Where(f => !string.IsNullOrEmpty(f)).ToArray());
+}
 
-    public static void Launch(params string[] files)
+/// <summary>Loads libvlc once, for Music (audio files and CDs); null when it is not installed.</summary>
+public static class VideoEngine
+{
+    private static LibVLC? _lib;
+    private static bool _tried;
+    public static string? Error { get; private set; }
+
+    public static LibVLC? Get()
     {
-        var list = files.Where(f => !string.IsNullOrEmpty(f)).ToList();
-        Dispatcher.UIThread.Post(() => LaunchCore(list));
-    }
-
-    private static void LaunchCore(List<string> files)
-    {
-        if (VideoWindow.Instance is { } open)
-        {
-            if (files.Count > 0) open.AddFiles(files, true);
-            open.Raise();
-            return;
-        }
-
-        var lib = VideoEngine.Get();
-        if (lib == null)
-        {
-            if (!_warned || files.Count > 0)
-            {
-                _warned = true;
-                Notifier.Show("Video", "Video needs libVLC, which isn't installed. Install it with your package manager (vlc, or libvlc and its plugins), then open the video again.", "video");
-            }
-            return;
-        }
-
-        var win = new VideoWindow(lib);
-        WindowManager.Open(win, "video");
-        if (files.Count > 0) win.AddFiles(files, true);
+        if (_tried) return _lib;
+        _tried = true;
+        try { Core.Initialize(); _lib = new LibVLC(); }
+        catch (Exception e) { Error = e.Message; _lib = null; }
+        return _lib;
     }
 }

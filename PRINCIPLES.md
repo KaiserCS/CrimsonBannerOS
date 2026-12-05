@@ -64,8 +64,8 @@ same change that adds it, or it doesn't go in.
 | GVfs (gvfs, gvfs-smb and the other backends) | Files' network folders (Connect to server: Samba and Windows shares, SSH, FTP, WebDAV), through GIO; also how GIO sees drives and phones (since 4 Dec 2026; the shell's File Manager used its `gio` command before) | the GNOME project (GNOME Foundation, a non-profit) | LGPL-2.0-or-later | **commons, optional**: nothing needs it to build or test; without it, Files shows local folders and drives only. The FSF lists the LGPL as a free licence compatible with ours. Way out: sshfs and the kernel's CIFS for the common cases |
 | rclone | Files' cloud drives: each remote set up with `rclone config` is mounted in ~/Cloud when opened (as the shell's File Manager did) | the rclone community (Nick Craig-Wood and contributors) | MIT | **commons, optional**: only used when installed and set up; nothing needs it. The FSF's GNU licence list counts the Expat licence as free and GPL-compatible, though it prefers copyleft; no copyleft tool reaches as many services. Way out: GVfs's WebDAV for Nextcloud and the like |
 | Modern Minimal UI (cadecomposer's sound theme, github.com/cadecomposer/modern-minimal-ui-sounds, v1.2) | the system sounds' default theme (since 2 Dec 2026; `packaging/sounds/modern-minimal-ui`) | an independent sound designer | CC BY-SA 4.0 | **commons.** Shipped as it comes, with its licence and credit (Settings → Sound names it). The FSF lists CC BY-SA 4.0 as a free licence for works of art and entertainment, though not for software, and as one-way compatible with the GPLv3; it's copyleft, as we prefer. The sounds were made in REAPER (proprietary) with the Vital synthesiser; we ship only the sounds, not the REAPER project, so nothing proprietary is needed to use them. Way out: our own chimes (`tools/make-sounds.py`), the other built-in theme |
-| GStreamer, FFmpeg (gst-libav) | sound and video in Crimson Online's pages | community (freedesktop.org; FFmpeg project) | LGPL-2.1 | accepted (commons); system packages, not bundled |
-| libVLC | Video, Music (files and audio CDs) | VideoLAN (non-profit) | LGPL-2.1 | accepted |
+| GStreamer, FFmpeg (gst-libav) | Video (crimson-video, 5 Dec 2026: playbin, in place of libVLC), sound and video in Crimson Online's pages, Voice Memos | community (freedesktop.org; FFmpeg project) | LGPL-2.1 | accepted (commons); system packages, not bundled |
+| libVLC | Music (files and audio CDs), until it moves to GTK 4 (Video left it for GStreamer on 5 Dec 2026) | VideoLAN (non-profit) | LGPL-2.1 | accepted |
 | CDPlayer's design (Kizarov3, github.com/Kizarov3/CDPlayer) | the look of Music (formerly CD Player) and Video: palette, pills, transport keys, deck display, disc and shelf (`Styles/Deck.axaml`, `Views/HiFi/`, `CdPlayerWindow`) | an independent developer | MIT (Expat) | **ours, after theirs** (22 Nov 2026): rebuilt in C# for the shell, so nothing of the Electron app is shipped or run. Its streaming services (Spotify, YouTube Music, SoundCloud) are left out, so there are no accounts and no hosted services. GNU lists the Expat licence as free and GPL-compatible, and our version is GPL-3.0-or-later with CDPlayer's notice kept (`Views/HiFi/NOTICE`). The FSF would prefer copyleft, but the rule is about what we depend on, and nothing here runs their code. Way out: none needed. |
 | systemd (logind, timedated, localed), polkit, Linux-PAM, libxcrypt | sleep, time zone, language, administrator prompts, the lock screen's password check, password hashing | community (systemd project, freedesktop.org, Linux-PAM and libxcrypt maintainers) | LGPL-2.1+, BSD/GPL | accepted (commons); the system's own services, reached through their command-line tools or our D-Bus client. Without them the matching setting says so. |
 | UDisks2, AccountsService, PackageKit, power-profiles-daemon | drives and Disks, Users, system updates, power mode | community (freedesktop.org) | GPL-2.0+/LGPL, GPL-3.0+ (AccountsService, power-profiles-daemon) | accepted (commons); spoken over the system bus with our own client (`Services/DBus.cs`); each is optional and the page says what to install. On Arch, system updates and Software's pacman installs go to pacman directly instead of PackageKit (22 Nov 2026), whose pacman backend parses pacman.conf with its own, older parser. |
@@ -106,7 +106,7 @@ is reported beside the count. The floor is on the count, as the owner set it; th
 | UI toolkit | Avalonia; on GTK 4 since 27 Nov 2026: the login screen, then Council, Planner, People's Archive and Atlas: every app of ours (ROADMAP, 5) | dependent | 3 |
 | Runtime | .NET | dependent | 3 |
 | Web engine | Crimson Online on WebKitGTK | commons | 1 |
-| Media | libVLC | commons | 1 |
+| Media | GStreamer (Video, Voice Memos, Crimson Online's pages); libVLC (Music, for now) | commons | 1 |
 | Tests | xUnit, our own harnesses | commons | 1 |
 | Build and release | check.sh, build-appimage.sh | ours | 2 |
 | Source hosting and CI | GitHub | dependent | 2 |
@@ -158,6 +158,10 @@ doesn't make it.
   it ships, a kernel without non-free blobs (Linux-libre), and no steering users towards non-free programs.
 - [Ethical repository criteria](https://www.gnu.org/software/repo-criteria.html): how GNU grades code hosts.
 
+- **Video on GStreamer (5 Dec 2026).** GStreamer is LGPL-2.1, on GNU's list of free, GPL-compatible licences, and
+  in the Free Software Directory. It replaces libVLC (also LGPL-2.1, VideoLAN, a non-profit) in Video because GTK 4
+  and our other programs already stand on it, so one media stack serves them; gst-libav brings FFmpeg's decoders
+  (LGPL). Nothing changes in freedom; the owner chose it to have one stack.
 - **Messenger's network (4 Dec 2026).** Yggdrasil is LGPL-3.0-only, which GNU lists as free and GPL-compatible; it
   has no Free Software Directory entry, but GNU Guix and Trisquel, both FSF-endorsed distributions, ship it. Nettle
   is a GNU package. Matrix, which Messenger left, was a standard run by a non-profit foundation and is not a step
@@ -227,7 +231,7 @@ Known differences with that advice, recorded openly:
   Software lists free software first, with programs like these after it, marked as not free (owner's decision, 3 Dec
   2026).
 - **Chromium (Electron)** is free software, but the FSF prefers browsers without Google's services built in. It's gone:
-  Crimson Online runs on WebKitGTK, Video on libVLC, and Electron was removed (20 Nov 2026).
+  Crimson Online runs on WebKitGTK, Video on GStreamer (libVLC until 5 Dec 2026), and Electron was removed (20 Nov 2026).
 
 ## 4. Build and verify without the platforms
 

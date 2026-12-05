@@ -827,5 +827,66 @@ int main (string[] args) {
         eq (frame_text ("dir?"), "{\"t\":\"dir?\"}\n", "a frame written");
     });
 
+    Test.add_func ("/video", () => {
+        eq (video_time_text (7000) + " " + video_time_text (724000) + " " + video_time_text (3891000), "0:07 12:04 1:04:51", "times on the deck");
+        eq (video_total_text (2460000) + " " + video_total_text (9660000) + " " + video_total_text (7200000), "41 min 2 h 41 min 2 h", "totals in words");
+        eq (video_speed_text (1) + " " + video_speed_text (0.75) + " " + video_speed_text (1.5), "1× 0.75× 1.5×", "speeds");
+        eq (video_speed_text (video_step_speed (1, 1)) + " " + video_speed_text (video_step_speed (3, 1)) + " " + video_speed_text (video_step_speed (0.25, -1)), "1.25× 3× 0.25×", "a step up or down, kept in range");
+        eq (video_next_repeat ("off") + video_next_repeat ("all") + video_next_repeat ("one"), "alloneoff", "repeat goes round");
+        yes (video_file ("/v/Film.MKV") && !video_file ("/v/notes.txt") && subtitle_file ("/v/film.en.srt"), "what it opens");
+        eq (video_title ("/v/Harbour_at.dusk.mkv"), "Harbour at dusk", "a video's name");
+        eq (language_name ("eng") + "," + language_name ("fr") + "," + language_name (null) + "," + language_name ("tlh"), "English,French,Unknown language,tlh", "track languages");
+        var l = new VideoList ();
+        eq (l.track_text () + " " + l.summary (), "--/-- Empty", "an empty playlist");
+        eq (l.add ({ "/a.mp4", "/b.mkv", "/c.webm" }).to_string (), "0", "added; the first given plays");
+        eq (l.add ({ "/b.mkv", "/d.mp4" }).to_string () + " " + l.count.to_string (), "1 4", "each once");
+        l.index = 3;
+        eq (l.after_end ("off").to_string () + l.after_end ("all").to_string () + l.after_end ("one").to_string (), "-103", "after the last: stop, start again, or again");
+        eq (l.next ("off").to_string () + l.previous ("off").to_string (), "32", "next stays on the last; previous goes back");
+        l.index = 0;
+        eq (l.previous ("all").to_string () + l.previous ("off").to_string (), "30", "previous from the first");
+        eq (l.track_text (), "01/04", "the deck's track");
+        l.lengths.insert ("/a.mp4", 2460000); l.lengths.insert ("/b.mkv", 3600000); l.lengths.insert ("/c.webm", 60000);
+        eq (l.summary (), "4 videos", "no total until every length is known");
+        l.lengths.insert ("/d.mp4", 3540000);
+        eq (l.summary (), "4 videos · 2 h 41 min", "the total");
+        l.index = 2;
+        l.remove_at (0);
+        eq (l.index.to_string () + l.current, "1/c.webm", "removing one before keeps the one playing");
+        l.remove_at (1);
+        eq (l.index.to_string () + l.current, "1/d.mp4", "removing the one playing moves on");
+        l.clear ();
+        eq (l.index.to_string () + l.count.to_string (), "-10", "cleared");
+
+        string tmp = "";
+        try { tmp = DirUtils.make_tmp ("video-XXXXXX"); } catch (Error e) { error (e.message); }
+        foreach (var n in new string[] { "Part 10.mp4", "Part 2.mp4", "notes.txt", ".hidden.mkv", "Intro.webm" }) {
+            try { FileUtils.set_contents (Path.build_filename (tmp, n), "x"); } catch (Error e) { error (e.message); }
+        }
+        eq (string.joinv (",", videos_in (tmp)).replace (tmp + "/", ""), "Intro.webm,Part 2.mp4,Part 10.mp4", "a folder's videos, numbers in order");
+        var m = new VideoMemory (Path.build_filename (tmp, "video.json"));
+        var a = Path.build_filename (tmp, "Part 2.mp4");
+        var b = Path.build_filename (tmp, "Part 10.mp4");
+        m.remember (a, 724000, 2600000, 100);
+        m.remember (b, 10000, 2600000, 200);
+        eq (m.places.length.to_string (), "1", "barely started: not kept");
+        m.remember (b, 2580000, 2600000, 300);
+        eq (m.places.length.to_string (), "1", "finished: not kept");
+        m.remember (b, 600000, 2600000, 400);
+        eq (m.recent ().length.to_string () + Path.get_basename (m.recent ()[0].path), "2Part 10.mp4", "the most recent first");
+        eq (m.start_at (a).to_string () + " " + m.start_at ("/none.mp4").to_string (), "719000 0", "starts a few seconds back, or from the beginning");
+        m.volume = 55; m.repeat = "one"; m.speed = 1.5;
+        m.save ();
+        var m2 = new VideoMemory (m.file);
+        m2.load ();
+        eq ("%d %s %s %d".printf (m2.volume, m2.repeat, video_speed_text (m2.speed), m2.places.length), "55 one 1.5× 2", "remembered");
+        FileUtils.remove (b);
+        eq (m2.recent ().length.to_string (), "1", "a video no longer here isn't offered");
+        m2.forget (a);
+        eq (m2.recent ().length.to_string (), "0", "forgotten");
+        eq (video_when_text (1764900000, 1764900000 + 3600), new DateTime.from_unix_local (1764900000).get_day_of_year () == new DateTime.from_unix_local (1764903600).get_day_of_year () ? "today" : "yesterday", "when, in words");
+        Posix.system ("rm -rf '%s'".printf (tmp));
+    });
+
     return Test.run ();
 }

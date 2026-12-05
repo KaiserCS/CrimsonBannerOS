@@ -275,7 +275,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle json-glib libsoup3 libxml2 libarchive gnupg \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs json-glib libsoup3 libxml2 libarchive gnupg \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim
 
@@ -318,6 +318,11 @@ jobs:
           done
           crimson-gtk/test/headless.sh msg-light.png utilities/build/crimson-messenger --sample chats --light
           echo "---- screen.png (Messenger-light) ----"; base64 -w 0 msg-light.png; echo; echo "---- end screen.png ----"
+          # Video: playing, the playlist open, nothing open (Carry on watching), full screen (no media: sample frames)
+          for s in playing playlist empty fullscreen; do
+            crimson-gtk/test/headless.sh video-$s.png utilities/build/crimson-video --sample $s
+            echo "---- screen.png (Video-$s) ----"; base64 -w 0 video-$s.png; echo; echo "---- end screen.png ----"
+          done
           # Wallpapers: found online (sample results, no network) and my own
           for s in online local; do
             crimson-gtk/test/headless.sh wall-$s.png utilities/build/crimson-wallpaper --sample $s

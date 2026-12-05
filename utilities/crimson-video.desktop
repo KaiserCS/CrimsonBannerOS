@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Video
+Comment=Watch films, recordings and clips, with a playlist, subtitles and where you left off
+Exec=crimson-video %F
+Icon=crimson-video
+Terminal=false
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/x-ms-wmv;video/x-flv;video/mpeg;video/ogg;video/mp2t;video/3gpp;
+Keywords=video;film;movie;player;subtitles;playlist;
+StartupWMClass=org.redstaros.Video
+# the shell lists it itself (AppRegistry): its Start menu shouldn't show it twice
+X-CrimsonBanner-Builtin=video

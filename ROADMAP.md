@@ -198,7 +198,11 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
           spreads from member to member. Across the public internet through public
           Yggdrasil peers run by volunteers. To come: files and pictures, groups, a QR code for invites, and the
           committee's own peers beside the volunteers' (`packaging/network/peers`).
-    - [ ] The rest, smallest first: Video, CD Player, Writer, Slides, Settings,
+    - [x] ~~Video~~ (5 Dec 2026, crimson-video): on GStreamer in place of libVLC, to the design agreed on the
+          canvas: the deck's faceplate, the playlist beside the picture, "Carry on watching" with where each video was
+          left, subtitles and the sound's language from the video's own tracks, full screen with floating controls.
+          To come: thumbnails in the playlist and a preview picture on the seek bar.
+    - [ ] The rest, smallest first: CD Player, Writer, Slides, Settings,
           Paint and Sheets.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
