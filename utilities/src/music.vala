@@ -1713,10 +1713,12 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             Gst.Sample? img = null;
             if (list.get_sample (Gst.Tags.IMAGE, out img) && img != null) {
                 var buf = img.get_buffer ();
-                Gst.MapInfo map;
-                if (buf != null && buf.map (out map, Gst.MapFlags.READ)) {
-                    try { album_now.set_data<Gdk.Texture> ("embedded", Gdk.Texture.from_bytes (new Bytes (map.data))); changed = true; } catch (Error e) { }
-                    buf.unmap (map);
+                if (buf != null) {
+                    Gst.MapInfo map;
+                    if (buf.map (out map, Gst.MapFlags.READ)) {
+                        try { album_now.set_data<Gdk.Texture> ("embedded", Gdk.Texture.from_bytes (new Bytes (map.data))); changed = true; } catch (Error e) { }
+                        buf.unmap (map);
+                    }
                 }
             }
         }
