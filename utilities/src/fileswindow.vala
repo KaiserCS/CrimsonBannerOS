@@ -51,6 +51,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Box details = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
     private string? details_path;
     private int details_gen;
+    // the details' counting (a folder's size, all of it): one at a time, stopped when the selection changes, so a
+    // rubber-band drag over big folders doesn't pile up walks through them (each holds folders open: enough of them
+    // and the program runs out of files and can't draw)
+    private Cancellable? counting;
     private uint refresh_id;
     private uint details_id;
     private uint sidebar_id;
@@ -1177,6 +1181,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (tab == null) return;
         details_gen++;
         int gen = details_gen;
+        if (counting != null) counting.cancel ();
+        counting = new Cancellable ();
         clear_details ();
         details_path = null;
         var p = active;
@@ -1218,7 +1224,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         } catch (Error e) { }
         var dl = Path.build_filename (f);
         var size = fact (g, "Size", "Counting…");
-        size_of.begin (File.new_for_path (dl), null, (o, r) => {
+        size_of.begin (File.new_for_path (dl), counting, (o, r) => {
             try { var bytes = size_of.end (r); if (gen == details_gen) size.label = file_size_text (bytes); }
             catch (Error e) { if (gen == details_gen) size.label = "–"; }
         });
@@ -1255,7 +1261,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         }
         var sub = name_label (e.name, e.is_dir ? (e.items >= 0 ? "Folder · %s".printf (items_text (e.items)) : "Folder") : "%s · %s".printf (kind_name (e.kind), file_size_text (e.size)));
         if (e.is_dir) {
-            size_of.begin (File.new_for_path (e.path), null, (o, r) => {
+            size_of.begin (File.new_for_path (e.path), counting, (o, r) => {
                 try { var b = size_of.end (r); if (gen == details_gen) sub.label = "Folder · %s%s".printf (e.items >= 0 ? items_text (e.items) + " · " : "", file_size_text (b)); }
                 catch (Error err) { }
             });
@@ -1463,7 +1469,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (folders > 0) {
             string[] paths = {};
             foreach (var e in sel) paths += e.path;
-            total_size.begin (paths, (o, r) => { var t = total_size.end (r); if (gen == details_gen) sub.label = "%s in all".printf (file_size_text (t)); });
+            total_size.begin (paths, counting, (o, r) => { var t = total_size.end (r); if (gen == details_gen) sub.label = "%s in all".printf (file_size_text (t)); });
         }
         var acts = action_row ();
         var s = Crimson.pill ("To Shelf", true);
@@ -1482,9 +1488,12 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         details.append (l);
     }
 
-    private async int64 total_size (string[] paths) {
+    private async int64 total_size (string[] paths, Cancellable cancel) {
         int64 t = 0;
-        foreach (var p in paths) { try { t += yield size_of (File.new_for_path (p), null); } catch (Error e) { } }
+        foreach (var p in paths) {
+            if (cancel.is_cancelled ()) break;
+            try { t += yield size_of (File.new_for_path (p), cancel); } catch (Error e) { }
+        }
         return t;
     }
 

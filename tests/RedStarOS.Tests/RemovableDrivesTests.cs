@@ -46,7 +46,7 @@ public class RemovableDrivesTests
         {
             ["org.freedesktop.UDisks2.Block"] = new Dictionary<object, object>
             {
-                ["Device"] = V("ay", Z("/dev/mmcblk0p1")), ["Size"] = V("t", 32_000_000_000UL), ["HintSystem"] = V("b", false), ["Drive"] = V("o", new ObjectPath("/")),
+                ["Device"] = V("ay", Z("/dev/mmcblk0p1")), ["Size"] = V("t", 32_000_000_000UL), ["HintSystem"] = V("b", false), ["HintAuto"] = V("b", false), ["Drive"] = V("o", new ObjectPath("/")),
             },
             ["org.freedesktop.UDisks2.Filesystem"] = new Dictionary<object, object> { ["MountPoints"] = V("aay", new List<object> { Z("/run/media/me/SD") }) },
         },
@@ -65,5 +65,8 @@ public class RemovableDrivesTests
         var sd = list.Single(v => v.Device == "/dev/mmcblk0p1");
         Assert.Equal("/run/media/me/SD", sd.MountPoint);
         Assert.EndsWith("drive", sd.Label);
+        // mounted by itself when plugged in, unless UDisks2 says not to (HintAuto false: noauto and the like)
+        Assert.True(stick.AutoMount);
+        Assert.False(sd.AutoMount);
     }
 }

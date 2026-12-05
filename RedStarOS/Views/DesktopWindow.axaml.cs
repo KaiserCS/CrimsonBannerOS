@@ -19,16 +19,30 @@ namespace RedStarOS.Views;
 /// <summary>The desktop shell: wallpaper, icons, toasts and the taskbar (see <see cref="Taskbar"/>).</summary>
 public partial class DesktopWindow : Window
 {
-    private static void DriveArrived(DriveVolume v) =>
-        Notifier.Show("Drive connected", $"“{v.Label}” is plugged in.", "files", new NotificationAction("Open", () => Dispatcher.UIThread.Post(async () =>
+    /// <summary>
+    /// A drive plugged in is mounted at once (where UDisks2 says it may be: not one marked noauto), so it's in Files
+    /// with its files, and the notice offers to open it. A drive that can't be mounted by itself still offers Open,
+    /// which asks (polkit may want the administrator's password).
+    /// </summary>
+    private static void DriveArrived(DriveVolume v) => Dispatcher.UIThread.Post(async () =>
+    {
+        string? at = null;
+        if (v.AutoMount)
         {
-            try
+            try { at = await RemovableDrives.Mount(v); }
+            catch (Exception ex) { Console.Error.WriteLine($"drives: couldn't mount {v.Device} by itself: {ex.Message}"); }
+        }
+        Notifier.Show("Drive connected", at != null ? $"“{v.Label}” is ready." : $"“{v.Label}” is plugged in.", "files",
+            new NotificationAction("Open", () => Dispatcher.UIThread.Post(async () =>
             {
-                var at = await RemovableDrives.Mount(RemovableDrives.Volumes.FirstOrDefault(x => x.ObjectPath == v.ObjectPath) ?? v);
-                FilesLauncher.Open(at);
-            }
-            catch (Exception ex) { Notifier.Show("Drive", $"Couldn't open “{v.Label}”: {ex.Message}", "files"); }
-        })));
+                try
+                {
+                    var where = at ?? await RemovableDrives.Mount(RemovableDrives.Volumes.FirstOrDefault(x => x.ObjectPath == v.ObjectPath) ?? v);
+                    FilesLauncher.Open(where);
+                }
+                catch (Exception ex) { Notifier.Show("Drive", $"Couldn't open “{v.Label}”: {ex.Message}", "files"); }
+            })));
+    });
 
     private static bool _autostarted;
 

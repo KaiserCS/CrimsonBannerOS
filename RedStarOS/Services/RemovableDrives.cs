@@ -9,7 +9,9 @@ using RedStarOS.Services.DBus;
 namespace RedStarOS.Services;
 
 /// <summary>A drive's filesystem that can be opened: a USB stick, an SD card, a phone in storage mode, a second disk.</summary>
-public sealed record DriveVolume(string ObjectPath, string Device, string Label, ulong Size, string? MountPoint, bool Removable, string? DrivePath, bool CanPowerOff);
+/// <param name="AutoMount">UDisks2's hint that it may be mounted by itself when plugged in (false for drives marked
+/// noauto, and the like).</param>
+public sealed record DriveVolume(string ObjectPath, string Device, string Label, ulong Size, string? MountPoint, bool Removable, string? DrivePath, bool CanPowerOff, bool AutoMount = true);
 
 /// <summary>
 /// Drives through UDisks2 (freedesktop.org's disk service) on the system bus, spoken with our own D-Bus client: which
@@ -108,7 +110,8 @@ public static class RemovableDrives
                     ? (size > 0 ? $"{FileOps.FormatSize((long)size)} {vm}" : vm)
                 : size > 0 ? $"{FileOps.FormatSize((long)size)} drive" : "Drive";
             list.Add(new DriveVolume(path.ToString()!, Bytes(Val(block, "PreferredDevice") ?? Val(block, "Device")), label, size,
-                mounts.FirstOrDefault(), removable, drivePath is { Length: > 1 } ? drivePath : null, Val(drive, "CanPowerOff") is true));
+                mounts.FirstOrDefault(), removable, drivePath is { Length: > 1 } ? drivePath : null, Val(drive, "CanPowerOff") is true,
+                Val(block, "HintAuto") is not false));
         }
         return list.OrderBy(v => v.Label, StringComparer.OrdinalIgnoreCase).ToList();
     }

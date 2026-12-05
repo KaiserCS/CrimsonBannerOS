@@ -304,15 +304,24 @@ public async int64 size_of (File f, Cancellable? cancel = null) throws Error {
     var info = yield f.query_info_async ("standard::type,standard::size", FileQueryInfoFlags.NOFOLLOW_SYMLINKS, Priority.LOW, cancel);
     if (info.get_file_type () != FileType.DIRECTORY) return info.get_size ();
     int64 total = 0;
+    // the folder's names read first and the folder closed, then each child counted: only one folder is open at a
+    // time however deep it goes
+    var names = new GenericArray<string> ();
     var en = yield f.enumerate_children_async ("standard::name", FileQueryInfoFlags.NOFOLLOW_SYMLINKS, Priority.LOW, cancel);
-    while (true) {
-        var batch = yield en.next_files_async (200, Priority.LOW, cancel);
-        if (batch == null) break;
-        foreach (var i in batch) {
-            try { total += yield size_of (f.get_child (i.get_name ()), cancel); }
-            catch (IOError.CANCELLED e) { throw e; }
-            catch (Error e) { }
+    Error? failed = null;
+    try {
+        while (true) {
+            var batch = yield en.next_files_async (200, Priority.LOW, cancel);
+            if (batch == null) break;
+            foreach (var i in batch) names.add (i.get_name ());
         }
+    } catch (Error e) { failed = e.copy (); }
+    try { yield en.close_async (Priority.LOW, null); } catch (Error e) { }
+    if (failed != null) throw failed.copy ();
+    foreach (var n in names) {
+        try { total += yield size_of (f.get_child (n), cancel); }
+        catch (IOError.CANCELLED e) { throw e; }
+        catch (Error e) { }
     }
     return total;
 }
