@@ -178,7 +178,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             .music-card { background-color: #1A1A1D; border: 1px solid @panel_border; border-radius: 12px; }
             .music-seg { background-color: #1A1A1D; border: 1px solid @border; border-radius: 999px; padding: 3px; }
             .music-seg button { border: none; background: none; border-radius: 999px; padding: 4px 14px; min-height: 0; color: @muted; font-weight: 600; }
-            .music-seg button.on { background-color: @accent; color: #FFFFFF; }
+            .music-seg button.on { background-color: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
             .jewel { border: 1px solid rgba(255, 255, 255, 0.16); border-left: 6px solid rgba(255, 255, 255, 0.18); border-radius: 6px;
                      background-color: rgba(255, 255, 255, 0.05); padding: 14px; }
             .cover { border-radius: 6px; }
@@ -197,25 +197,25 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             button.deck-key { min-width: 44px; min-height: 38px; padding: 0; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.133);
                               background-image: linear-gradient(#2A2A2F, #18181B); color: #DCDCE3; }
             button.deck-key:hover { background-image: linear-gradient(#34343A, #1E1E22); }
-            button.deck-key.on { border-color: @accent; background-image: none; background-color: @accent_soft; color: @accent_text; }
+            button.deck-key.on { border-color: @accent; color: #FFFFFF; }
             button.deck-key.main { min-width: 56px; min-height: 46px; border-radius: 12px; border: none; background-image: none; background-color: @accent; color: #FFFFFF; }
             button.deck-key.small { min-width: 36px; min-height: 30px; border-radius: 8px; }
             button.deck-key.small.main { min-width: 44px; min-height: 32px; border-radius: 9px; }
             button.case-button { padding: 4px; border-radius: 8px; background: none; border: none; }
             button.case-button:hover { background-color: @hover; }
             .music-kicker { font-size: 10.5px; font-weight: bold; letter-spacing: 0.8px; color: @muted; }
-            .music-status { background-color: @accent_soft; border: 1px solid @accent; color: @accent_text; border-radius: 999px; padding: 3px 10px;
-                            font-size: 10.5px; font-weight: bold; letter-spacing: 0.6px; }
+            .music-status { background-color: rgba(255, 255, 255, 0.06); border: 1px solid @border; border-radius: 999px; padding: 3px 12px; font-size: 12px; }
             .now-title { font-size: 26px; font-weight: bold; }
             .music-hint { font-size: 10.5px; color: #7C7F87; }
             .music-list { background: none; }
             .music-list row { border-radius: 6px; padding: 6px 8px; margin: 0 4px; }
-            .music-list row.now { background-color: @accent_soft; box-shadow: inset 0 0 0 1px @accent; font-weight: 600; }
+            .music-list row.now { background-color: rgba(255, 255, 255, 0.07); box-shadow: inset 3px 0 @accent; font-weight: 600; }
+            .music-list row:selected { background-color: rgba(255, 255, 255, 0.09); color: @fg; }
             .episode { background-color: #1A1A1D; border: 1px solid @panel_border; border-radius: 10px; padding: 10px 12px; }
             .chip { border-radius: 999px; padding: 4px 12px; min-height: 0; font-weight: 600; font-size: 12px;
                     background-color: rgba(255, 255, 255, 0.06); border: 1px solid @border; color: #DCDCE3; }
-            .chip.on { background-color: @accent_soft; border-color: @accent; color: @accent_text; }
-            .fresh-badge { background-color: @accent; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: bold; }
+            .chip.on { background-color: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.35); color: #FFFFFF; }
+            .fresh-badge { background-color: rgba(255, 255, 255, 0.10); color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: bold; }
             .thin-bar, .thin-bar > trough, .thin-bar > trough > progress { min-height: 3px; border-radius: 2px; }
             progressbar.thin-bar > trough { background-color: rgba(255, 255, 255, 0.12); }
             progressbar.thin-bar > trough > progress { background-color: @accent; }
@@ -278,8 +278,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     private Gtk.Box seek_row (bool small) {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        var a = text ("0:00", "caption dim-label");
-        a.width_chars = 5;
         var b = text ("0:00", "caption dim-label", 1);
         b.width_chars = 5;
         var s = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 1000, 1);
@@ -292,10 +290,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             if (len > 0) deck_seek ((int64) (v / 1000.0 * len));
             return false;
         });
-        elapsed.add (a);
         totals.add (b);
         seeks.add (s);
-        row.append (a);
         row.append (s);
         row.append (b);
         return row;
@@ -845,9 +841,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         card.add_css_class ("music-card");
         card.hexpand = true;
-        card.valign = Gtk.Align.CENTER;
-        card.margin_top = 4;
         var inner = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        inner.vexpand = true;
+        inner.valign = Gtk.Align.CENTER;
         inner.margin_start = 26; inner.margin_end = 26; inner.margin_top = 22; inner.margin_bottom = 22;
         inner.append (text ("NOW PLAYING", "music-kicker"));
         var nt = text ("", "now-title");
@@ -860,7 +856,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         artists.add (na);
         inner.append (na);
         deck_source.xalign = 0;
-        deck_source.add_css_class ("accent");
+        deck_source.add_css_class ("dim-label");
         deck_source.margin_top = 6;
         deck_source.margin_bottom = 14;
         deck_source.ellipsize = Pango.EllipsizeMode.END;
@@ -908,11 +904,12 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         nd.tooltip_text = "The next album on the shelf (D)";
         nd.clicked.connect (next_disc);
         acts.append (nd);
-        var up = new Gtk.MenuButton ();
-        up.label = "UP NEXT";
-        up.add_css_class ("pill");
-        up.popover = new Gtk.Popover ();
-        up.popover.show.connect (() => fill_up_next ((Gtk.Popover) up.popover));
+        var up = Crimson.pill ("Up next");
+        up.tooltip_text = "What plays after this one";
+        var up_pop = new Gtk.Popover ();
+        up_pop.set_parent (up);
+        up.clicked.connect (() => { fill_up_next (up_pop); up_pop.popup (); });
+        up.destroy.connect (() => up_pop.unparent ());
         acts.append (up);
         var cl = Crimson.pill ("Clear");
         cl.clicked.connect (eject);
@@ -1574,10 +1571,13 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         export.add_css_class ("flat");
         export.sensitive = pods.podcasts.length > 0;
         foot.append (export);
-        var idx = new Gtk.MenuButton ();
-        idx.label = "Index…";
+        var idx = new Gtk.Button.with_label ("Index…");
         idx.add_css_class ("flat");
+        idx.tooltip_text = "Which podcast index to search, or none";
         var ipop = new Gtk.Popover ();
+        ipop.set_parent (idx);
+        idx.clicked.connect (() => ipop.popup ());
+        idx.destroy.connect (() => ipop.unparent ());
         var ib = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         ib.margin_start = 12; ib.margin_end = 12; ib.margin_top = 12; ib.margin_bottom = 12;
         var on = new Gtk.CheckButton.with_label ("Search a podcast index");
@@ -1589,7 +1589,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         ib.append (server);
         ib.append (text ("Any server with gpodder.net's API: gpodder.net, or one your organisation runs (mygpo).", "caption dim-label"));
         ipop.child = ib;
-        idx.popover = ipop;
         ipop.closed.connect (() => {
             var s = server.text.strip ();
             pods.index_on = on.active;
@@ -1823,11 +1822,10 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
     }
 
     private void set_shuffle (bool on) { queue.set_shuffle (on); save_memory (); refresh (); }
-    private void toggle_shuffle () { set_shuffle (!queue.shuffle); status_text = queue.shuffle ? "Shuffle on." : "Shuffle off."; }
+    private void toggle_shuffle () { set_shuffle (!queue.shuffle); }
 
     private void cycle_repeat () {
         queue.repeat = video_next_repeat (queue.repeat);
-        status_text = queue.repeat == "off" ? "Repeat off." : queue.repeat == "all" ? "Repeating all." : "Repeating this one.";
         save_memory ();
         refresh ();
     }
@@ -1995,14 +1993,16 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         foreach (var v in volumes) v.set_value (volume_pct);
         syncing = false;
         foreach (var l in volume_texts) l.label = muted ? "Muted" : "%d%%".printf (volume_pct);
-        deck_status.label = status_text != null ? "● " + status_text.up () : playing ? "● PLAYING" : loaded ? "● PAUSED" : t != null ? "● STOPPED" : "● NO DISC";
+        deck_status.label = status_text != null ? status_text : "";
+        deck_status.visible = status_text != null;
         string source = "";
         if (t != null) {
             if (t.podcast != null) source = episode_of (t) != null && episode_of (t).file != null ? "A podcast episode, downloaded" : "A podcast episode, from its site";
             else if (t.path.has_prefix ("cdda://")) source = "From the CD in the drive";
-            else source = "From your Music folder" + (t.path.has_prefix (music_folder ()) ? "" : " · " + Path.get_dirname (t.path).replace (Environment.get_home_dir (), "~"));
+            else if (t.path.has_prefix (music_folder () + "/") || !t.path.has_prefix ("/")) source = "From your Music folder";
+            else source = "From " + Path.get_basename (Path.get_dirname (t.path));
         }
-        deck_source.label = status_text ?? source;
+        deck_source.label = source;
         update_time ();
         refresh_discs ();
         // the playing row, wherever a list of the disc shows
