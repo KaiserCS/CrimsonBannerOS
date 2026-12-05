@@ -81,7 +81,7 @@ public static class Diagnostics
             ("Graphics", GraphicsFact()),
             ("Crimson Banner windows", Graphics.ShellRenderer + (Graphics.ShellReason.Length > 0 ? " — " + Graphics.ShellReason : "")),
             ("Browser fallbacks", OnlineFallbacks()),
-            ("Video (libvlc)", File.Exists("/usr/lib/x86_64-linux-gnu/libvlc.so.5") || File.Exists("/usr/lib/libvlc.so.5") || File.Exists("/usr/lib64/libvlc.so.5") ? "yes" : "not found"),
+            ("Video and Music (GStreamer)", $"crimson-video {(Utilities.ProgramPath("crimson-video") ?? "not installed")}, crimson-music {(Utilities.ProgramPath("crimson-music") ?? "not installed")}, gst-inspect-1.0 {Tool("gst-inspect-1.0")}"),
             ("Tools", $"nmcli {Tool("nmcli")}, pactl {Tool("pactl")}, bluetoothctl {Tool("bluetoothctl")}, xrandr {Tool("xrandr")}, cups {Tool("lpstat")}, setsid {Tool("setsid")}, python3 {Tool("python3")}, xdg-open {Tool("xdg-open")}"),
             ("Programs", string.Join("; ", AppVersion.Components().Skip(1).Select(c => c.Name + " " + c.Version))),
             ("Memory", Read("/proc/meminfo").Split('\n').FirstOrDefault(l => l.StartsWith("MemTotal"))?.Replace("MemTotal:", "").Trim() ?? "?"),

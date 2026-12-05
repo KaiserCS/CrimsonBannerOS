@@ -21,8 +21,6 @@ public class WindowSmokeTests
     // windows that need hardware or native libraries the build machine may not have
     private static bool Environmental(Exception e) =>
         e is DllNotFoundException or EntryPointNotFoundException ||
-        e.GetType().Name.Contains("VLC", StringComparison.OrdinalIgnoreCase) ||
-        e.Message.Contains("libvlc", StringComparison.OrdinalIgnoreCase) ||      // VideoWindow without VLC installed
         (e.InnerException != null && Environmental(e.InnerException));
 
     [AvaloniaTheory]

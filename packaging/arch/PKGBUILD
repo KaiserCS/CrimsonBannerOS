@@ -91,7 +91,7 @@ package_crimson-banner() {
               'accountsservice: Settings → Users'
               'packagekit: system updates in Settings (on systems without pacman)'
               'power-profiles-daemon: power mode'
-              'vlc: Music (audio files and CDs)'
+              'cdparanoia: audio CDs in Music'
               "gst-plugin-gtk4: smoother video in Video (GTK 4's own video sink)"
               'gst-plugins-bad: more kinds of video in Video'
               'gst-plugins-good: sound and video in web pages; Voice Memos (recording and playing)'
@@ -173,7 +173,7 @@ package_crimson-banner-shell() {
   install -Dm644 packaging/network/yggdrasil-crimson-banner.conf "$pkgdir/usr/lib/systemd/system/yggdrasil.service.d/crimson-banner.conf"
   install -Dm644 packaging/network/crimson-banner-network.preset "$pkgdir/usr/lib/systemd/system-preset/80-crimson-banner-network.preset"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  install -Dm644 RedStarOS/Views/HiFi/NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE.CDPlayer"
+  install -Dm644 utilities/NOTICE-music "$pkgdir/usr/share/licenses/$pkgname/NOTICE.CDPlayer"
 }
 
 package_crimson-banner-greeter() {

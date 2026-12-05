@@ -888,5 +888,134 @@ int main (string[] args) {
         Posix.system ("rm -rf '%s'".printf (tmp));
     });
 
+    Test.add_func ("/music/library", () => {
+        string[,] cases = {
+            { "/m/Music/Kraftwerk/Radio-Activity/03 - Airwaves.flac", "3", "Airwaves", "Kraftwerk", "Radio-Activity" },
+            { "/m/Music/Kraftwerk - Computer World/01. Pocket Calculator.mp3", "1", "Pocket Calculator", "Kraftwerk", "Computer World" },
+            { "/m/Music/Mix/07 Laibach - Life Is Life.ogg", "7", "Life Is Life", "Laibach", "Mix" },
+            { "/m/Music/song_title.opus", "0", "song title", UNKNOWN_ARTIST, LOOSE_TRACKS },
+            { "/m/Music/Artist/Album/CD1-02 Second.flac", "2", "Second", "Artist", "Album" }
+        };
+        for (int i = 0; i < cases.length[0]; i++) {
+            var t = track_from_path (cases[i, 0]);
+            eq ("%d|%s|%s|%s".printf (t.number, t.title, t.artist, t.album), "%s|%s|%s|%s".printf (cases[i, 1], cases[i, 2], cases[i, 3], cases[i, 4]), "read from its path: " + cases[i, 0]);
+        }
+        var albums = group_albums ({ "/m/B/Second/02 b.mp3", "/m/B/Second/01 a.mp3", "/m/B/Second/notes.txt",
+                                     "/m/A/First/10 ten.flac", "/m/A/First/2 two.flac", "/m/A/First/bonus.flac" }, (d) => null);
+        eq (albums[0].title + "," + albums[1].title, "First,Second", "albums by artist");
+        eq (albums[0].tracks[0].title + "," + albums[0].tracks[1].title + "," + albums[0].tracks[2].title, "two,ten,bonus", "numbered order, the rest last");
+        eq (albums[0].artist + " " + albums[1].tracks.length.to_string (), "A 2", "the artist, and only music");
+        yes (album_matches (albums[0], "two") && album_matches (albums[0], "first a") && !album_matches (albums[0], "first second") && album_matches (albums[1], "  "), "search: every word, songs too");
+        var loose = loose_album ({ "/x/One - Song.mp3", "/y/Two - Other.mp3" });
+        eq (loose.title + "|" + loose.artist + "|" + loose.tracks[1].number.to_string (), "Loaded tracks|Various artists|2", "loose tracks, in the order given");
+
+        string tmp = "";
+        try { tmp = DirUtils.make_tmp ("music-XXXXXX"); } catch (Error e) { error (e.message); }
+        var dir = Path.build_filename (tmp, "Band", "Record");
+        DirUtils.create_with_parents (dir, 0755);
+        DirUtils.create_with_parents (Path.build_filename (tmp, "Podcasts", "Show"), 0755);
+        foreach (var n in new string[] { "Band/Record/01 a.mp3", "Band/Record/back.jpg", "Podcasts/Show/ep.mp3", ".hidden.mp3" }) {
+            try { FileUtils.set_contents (Path.build_filename (tmp, n), ""); } catch (Error e) { error (e.message); }
+        }
+        eq (Path.get_basename (find_cover (dir)), "back.jpg", "the only picture is the cover");
+        try { FileUtils.set_contents (Path.build_filename (dir, "Folder.PNG"), ""); } catch (Error e) { }
+        eq (Path.get_basename (find_cover (dir)), "Folder.PNG", "folder.* before others");
+        try { FileUtils.set_contents (Path.build_filename (dir, "cover.jpg"), ""); } catch (Error e) { }
+        eq (Path.get_basename (find_cover (dir)), "cover.jpg", "cover.* first");
+        yes (find_cover (Path.build_filename (dir, "none")) == null, "no folder, no cover");
+        var files = music_files_in (tmp);
+        eq (files.length.to_string () + Path.get_basename (files[0]), "101 a.mp3", "the library leaves out hidden files and Podcasts");
+        Posix.system ("rm -rf '%s'".printf (tmp));
+    });
+
+    Test.add_func ("/music/queue", () => {
+        var list = new GenericArray<Track> ();
+        for (int i = 0; i < 5; i++) { var t = new Track (); t.title = "t%d".printf (i); list.add (t); }
+        var q = new Queue ();
+        q.load (list, 2);
+        eq (q.current.title + " " + q.track_text (), "t2 03/05", "starts where asked");
+        eq (q.next ().title + q.next ().title + (q.next () == null ? "end" : "more"), "t3t4end", "to the end, then stops");
+        q.repeat = "all";
+        eq (q.after_end ().title, "t0", "repeat all goes round");
+        q.repeat = "one";
+        eq (q.after_end ().title + q.next ().title, "t0t1", "repeat one: again when it ends, on with Next");
+        q.repeat = "off";
+        var extra = new Track (); extra.title = "x";
+        q.put_next (extra);
+        eq (q.next ().title + q.next ().title, "xt2", "a song put next, then the disc goes on");
+        eq (q.previous ().title, "t1", "previous");
+        q.set_shuffle (true, 42);
+        eq (q.current.title, "t1", "shuffling keeps the one playing first");
+        var seen = new HashTable<string, bool> (str_hash, str_equal);
+        seen.insert (q.current.title, true);
+        for (int i = 0; i < 4; i++) { var n = q.next (); if (n != null) seen.insert (n.title, true); }
+        eq (seen.size ().to_string (), "5", "shuffled, each once");
+        eq (lcd_time (102000) + " " + lcd_time (3785000), "01:42 63:05", "the deck's time");
+        var empty = new Queue ();
+        empty.load (new GenericArray<Track> ());
+        eq (empty.track_text () + (empty.next () == null ? " none" : ""), "--/-- none", "nothing loaded");
+    });
+
+    Test.add_func ("/music/podcasts", () => {
+        var feed = """<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+          <channel><title>The Organiser&apos;s Hour</title><link>https://o.example</link>
+          <itunes:author>Local 12</itunes:author><description><![CDATA[<p>Talk about <b>organising</b>.</p>]]></description>
+          <image><url>https://o.example/small.png</url></image><itunes:image href="https://o.example/big.png"/>
+          <item><title>Ep. 1</title><guid>e1</guid><pubDate>Mon, 01 Dec 2026 09:00:00 GMT</pubDate>
+            <enclosure url="https://o.example/1.mp3?x=1" length="1234" type="audio/mpeg"/><itunes:duration>1:02:03</itunes:duration></item>
+          <item><title>Ep. 2</title><guid>e2</guid><pubDate>Thu, 04 Dec 2026 09:00:00 -0500</pubDate>
+            <enclosure url="https://o.example/2.m4a" type="audio/x-m4a"/><itunes:duration>2730</itunes:duration></item>
+          <item><title>No sound</title><guid>e3</guid></item>
+          </channel></rss>""";
+        var p = parse_feed (feed, "https://o.example/feed");
+        yes (p != null, "a feed read");
+        eq (p.title + "|" + p.author + "|" + p.image + "|" + p.description, "The Organiser's Hour|Local 12|https://o.example/big.png|Talk about organising.", "the podcast");
+        eq (p.episodes.length.to_string () + " " + p.episodes[0].title, "2 Ep. 2", "episodes with sound, newest first");
+        eq (p.episodes[1].length.to_string () + " " + p.episodes[0].length.to_string (), "3723000 2730000", "lengths");
+        eq (p.episodes[0].date.to_string (), new DateTime.utc (2026, 12, 4, 14, 0, 0).to_unix ().to_string (), "a date with its zone");
+        eq (rss_date ("Sun, 30 Nov 2026 23:15:00 EST").to_string (), new DateTime.utc (2026, 12, 1, 4, 15, 0).to_unix ().to_string (), "a US zone");
+        eq (rss_date ("nonsense").to_string (), "0", "not a date");
+        yes (parse_feed ("<html><body>no</body></html>", "x") == null, "not a feed");
+
+        var kept = new Podcast ();
+        kept.feed = p.feed;
+        eq (merge_feed (kept, p, true).to_string () + (kept.episodes[1].fresh ? "f" : "s"), "1s", "a first read: only the newest is new");
+        kept.episodes[0].position = 60000;
+        kept.episodes[1].file = "/m/Podcasts/x.mp3";
+        var again = parse_feed (feed.replace ("<item><title>Ep. 1</title>", "<item><title>Ep. 3</title><guid>e9</guid><pubDate>Fri, 05 Dec 2026 09:00:00 GMT</pubDate><enclosure url=\"https://o.example/3.mp3\"/></item><item><title>Ep. 1</title>"), p.feed);
+        eq (merge_feed (kept, again, false).to_string () + " " + kept.episodes[0].title, "1 Ep. 3", "a new episode comes in as new");
+        eq (kept.find ("e2").position.to_string () + " " + kept.find ("e1").file, "60000 /m/Podcasts/x.mp3", "what was known keeps its state");
+        eq (to_download (kept).length.to_string (), "2", "the newest not heard nor downloaded, to download");
+        kept.auto_download = false;
+        eq (to_download (kept).length.to_string (), "0", "unless the podcast says not to");
+        eq (Path.get_basename (episode_path (kept, kept.find ("e1"), "/m")), "2026-12-01 Ep. 1.mp3", "where an episode goes");
+        eq (safe_name ("a/b:c?"), "a b c", "a safe name");
+
+        var one = new GenericArray<Podcast> ();
+        one.add (kept);
+        var opml = make_opml (one);
+        var feeds = parse_opml (opml + "");
+        eq (string.joinv (",", feeds), "https://o.example/feed", "a list exported and read back");
+        eq (parse_opml ("<opml><body><outline text=\"g\"><outline xmlUrl=\"https://a/f\"/><outline xmlUrl=\"https://a/f\"/><outline xmlUrl=\"file:///x\"/></outline></body></opml>").length.to_string (), "1", "nested lists, each feed once, web addresses only");
+
+        eq (index_search_url ("https://gpodder.net/", "tenants union"), "https://gpodder.net/search.json?q=tenants%20union&scale_logo=64", "the index's search");
+        var hits = parse_index ("[{\"url\":\"https://a/feed\",\"title\":\"A\",\"subscribers\":5,\"scaled_logo_url\":\"https://a/l.png\"},{\"url\":\"https://b/feed\",\"title\":\"B\",\"subscribers\":50},{\"url\":\"javascript:x\",\"title\":\"bad\"}]");
+        eq (hits.length.to_string () + hits[0].title + hits[1].logo, "2Bhttps://a/l.png", "the index's answers: feeds only, most followed first");
+
+        string tmp = "";
+        try { tmp = DirUtils.make_tmp ("pods-XXXXXX"); } catch (Error e) { error (e.message); }
+        var s = new PodcastStore (Path.build_filename (tmp, "podcasts.json"));
+        s.podcasts.add (kept);
+        s.index = "https://my.example";
+        s.save ();
+        var s2 = new PodcastStore (s.file);
+        s2.load ();
+        eq ("%d %s %s %s".printf (s2.podcasts.length, s2.index, s2.podcasts[0].find ("e2").position.to_string (), s2.podcasts[0].auto_download ? "auto" : "by hand"), "1 https://my.example 60000 by hand", "kept");
+        var c = s2.counts ();
+        eq ("%d %d %d".printf (c[0], c[1], c[2]), "2 1 1", "new, in progress, downloaded");
+        eq (episode_day (new DateTime.now_local ().to_unix (), new DateTime.now_local ().to_unix ()), "today", "today");
+        Posix.system ("rm -rf '%s'".printf (tmp));
+    });
+
     return Test.run ();
 }

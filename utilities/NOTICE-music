@@ -1,6 +1,6 @@
-The deck look of CD Player and Video (RedStarOS/Styles/Deck.axaml, RedStarOS/Views/HiFi/, CdPlayerWindow) follows
+The deck look of Music (utilities/src/music.vala and musicparts.vala), and before it of the shell's CD Player, follows
 CDPlayer by Kizarov3, https://github.com/Kizarov3/CDPlayer: its palette, pills, transport keys, deck display, disc
-and shelf. It is a rebuild in C# and Avalonia, not a copy of CDPlayer's code. CDPlayer's licence:
+and shelf. It is a rebuild in Vala and GTK 4, not a copy of CDPlayer's code. CDPlayer's licence:
 
 MIT License
 

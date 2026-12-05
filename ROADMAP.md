@@ -114,15 +114,16 @@ network) can carry those files between councils, once it sends files; nothing de
 
 ### Music (was CD Player; renamed 29 Nov 2026)
 
-Music already plays albums from ~/Music, single files and audio CDs (the disc's tracks through libVLC). Next:
+Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer's `cdda://`). Next:
 - [ ] A CD put in the drive is noticed: Music offers to play it (and shows it on its shelf), without starting by
       itself.
 - [ ] The disc's own track names (CD-Text) where it has them; looking them up in MusicBrainz (the MetaBrainz
       Foundation, non-profit; CC0 data) only when the person asks, since it means the network.
 - [ ] Copy a CD into the library: each track to FLAC (lossless) or Opus, with its names, into ~/Music.
 - [ ] Playlists of one's own; lyrics from .lrc files beside the tracks (no lyrics service); the CD changer (several
-      discs in turn); a mini mode.
-- [ ] Music in Vala and GTK 4 with the rest (ROADMAP 5); libVLC stays.
+      discs in turn).
+- [x] ~~Music in Vala and GTK 4 with the rest~~ (5 Dec 2026, crimson-music): on GStreamer, libVLC gone from the
+      system; the mini deck, up next, MPRIS, and podcasts as KDE's Kasts keeps them.
 
 ## 4. Reach more people
 
@@ -202,7 +203,13 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
           canvas: the deck's faceplate, the playlist beside the picture, "Carry on watching" with where each video was
           left, subtitles and the sound's language from the video's own tracks, full screen with floating controls.
           To come: thumbnails in the playlist and a preview picture on the seek bar.
-    - [ ] The rest, smallest first: CD Player, Writer, Slides, Settings,
+    - [x] ~~Music~~ (5 Dec 2026, crimson-music, was CD Player): to the design agreed on the canvas: the shelf of
+          albums first with the deck's faceplate along the bottom, an album open with its disc halfway out of the
+          case, the deck (the disc spinning in its case, the LCD, the booklet) from the faceplate's disc, and a mini
+          deck. Podcasts: subscriptions, episodes by new, in progress and downloaded, downloads (the newest 3 by
+          themselves), OPML in and out, a feed's address or a search of gpodder.net's index. Audio CDs, up next,
+          MPRIS for media keys. GStreamer in place of libVLC, which has left the system.
+    - [ ] The rest, smallest first: Writer, Slides, Settings,
           Paint and Sheets.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).

@@ -97,6 +97,8 @@ public class UtilitiesTests
         // Video: its own program now (GStreamer)
         Assert.Equal("crimson-video", System.Array.Find(Utilities.All, u => u.Id == "video").Program);
         Assert.Equal("video", Utilities.AppFor("org.redstaros.Video", ""));
+        Assert.Equal("crimson-music", System.Array.Find(Utilities.All, u => u.Id == "cdplayer").Program);
+        Assert.Equal("cdplayer", Utilities.AppFor("org.redstaros.Music", ""));
         // Messenger: its own program now (the Crimson Banner network), still kept from children's accounts
         Assert.Equal("crimson-messenger", System.Array.Find(Utilities.All, u => u.Id == "messenger").Program);
         Assert.True(AppRegistry.Find("messenger")!.RestrictedForChild);

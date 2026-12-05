@@ -656,7 +656,7 @@
   <!-- =====================================================================================
        Panels: Music's deck look for every window, in light and dark. A backdrop (ShellBackdropBrush) with
        panels lifted off it, small spaced capitals for labels (kicker), pill buttons, and a dark display with red
-       digits for figures (lcd). Software uses them first; Styles/Deck.axaml keeps Music's own, always dark.
+       digits for figures (lcd). Software uses them first (Music itself is crimson-music now, in GTK).
        ===================================================================================== -->
   <Style Selector="Border.panel">
     <Setter Property="Background" Value="{DynamicResource ShellPanelBrush}" />

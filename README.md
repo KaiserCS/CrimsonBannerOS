@@ -18,7 +18,7 @@ How it looks (colour, type, icons, components, words, accessibility) is set out 
 ## The apps
 
 - **Office:** Writer, Sheets, Slides, Studio
-- **Media:** Music and Video (LibVLC; the deck look after [CDPlayer](https://github.com/Kizarov3/CDPlayer) by Kizarov3, MIT), Paint, Screen Recorder, Voice Memos
+- **Media:** Music (albums, podcasts and audio CDs) and Video (GStreamer; the deck look after [CDPlayer](https://github.com/Kizarov3/CDPlayer) by Kizarov3, MIT), Paint, Screen Recorder, Voice Memos
 - **Online:** Crimson Online, Messenger (the Crimson Banner network: computer to computer, sealed, no servers)
 - **Games:** Blocks, Gems, Mahjongg, Ping Pong
 - **Utilities:** Files, Terminal, Calculator, Calendar, Camera, Clock, Notes, Image Viewer, Screenshot, Disks
@@ -175,6 +175,6 @@ License as published by the Free Software Foundation, either version 3 of the Li
 version (SPDX: `GPL-3.0-or-later`). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 see [LICENSE](LICENSE) for the full text.
 
-It uses Avalonia (MIT), LibVLC (LGPL-2.1-or-later, linked dynamically), wlroots (MIT), WebKitGTK (LGPL/BSD) and other
+It uses Avalonia (MIT), GStreamer (LGPL-2.1-or-later, linked dynamically), wlroots (MIT), WebKitGTK (LGPL/BSD) and other
 libraries under GPL-compatible licences; their own terms still apply to them. Music's and Video's look follows CDPlayer by Kizarov3 (MIT); its notice is in
-`RedStarOS/Views/HiFi/NOTICE`.
+`utilities/NOTICE-music`.

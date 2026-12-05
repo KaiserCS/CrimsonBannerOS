@@ -12,14 +12,17 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         dependency('json-glib-1.0', version: '>= 1.6'), meson.get_compiler('c').find_library('m', required: false),
         meson.get_compiler('vala').find_library('posix'),
         # GNU Nettle: Messenger's keys, signatures and sealing (vapi/)
-        dependency('nettle', version: '>= 4.0'), dependency('hogweed', version: '>= 4.0')]
+        dependency('nettle', version: '>= 4.0'), dependency('hogweed', version: '>= 4.0'),
+        # libxml2: Music's podcast feeds and lists (OPML)
+        dependency('libxml-2.0')]
 add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
 model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
-              'src/messengermodel.vala', 'src/videomodel.vala')
+              'src/messengermodel.vala', 'src/videomodel.vala',
+              'src/musicmodel.vala', 'src/podcastmodel.vala')
 
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
-test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger and video', unit)
+test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit)
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
@@ -85,6 +88,13 @@ if get_option('app')
   install_data('crimson-video.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/video.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-video.png')
+  # Music: albums from the Music folder, podcasts, audio CDs; GStreamer for the sound, libsoup for the feeds
+  executable('crimson-music', common, 'src/musicparts.vala', 'src/music.vala',
+    dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,
+    install: true)
+  install_data('crimson-music.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('../RedStarOS/Assets/apps/cdplayer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+    rename: 'crimson-music.png')
   install_data('crimson-messenger-background.desktop', install_dir: get_option('sysconfdir') / 'xdg' / 'autostart')
   install_data('../RedStarOS/Assets/apps/messenger.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-messenger.png')
