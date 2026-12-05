@@ -368,7 +368,7 @@ public class Envelope : Object {
     public string to = "";          // the reader's signing key
     public string eph = "";         // a key made for this message alone
     public string nonce = "";
-    public string box = "";         // the sealed message and its tag
+    public string box = "";         // the boxed message and its tag
     public int64 held_at;           // when a holder took it (not sent)
 
     public Json.Node to_node () {
@@ -393,8 +393,8 @@ public class Envelope : Object {
         e.box = jtext (o, "box") ?? "";
         e.held_at = jnum (o, "held_at");
         if (!valid_id (e.id) || unb64 (e.to, 32) == null || unb64 (e.eph, 32) == null || unb64 (e.nonce, 12) == null) return null;
-        var sealed = unb64 (e.box);
-        if (sealed == null || sealed.length < 16 || sealed.length > MAX_FRAME) return null;
+        var boxed = unb64 (e.box);
+        if (boxed == null || boxed.length < 16 || boxed.length > MAX_FRAME) return null;
         return e;
     }
 }
@@ -469,18 +469,18 @@ public Envelope seal (Identity me, Card reader, string id, string text, int64 ti
     ctx.set_key (key);
     ctx.set_nonce (nonce);
     ctx.update (seal_aad (id, reader.sign).data);
-    var sealed = new uint8[plain.length + 16];
-    ctx.encrypt (plain.length, sealed, plain);
+    var boxed = new uint8[plain.length + 16];
+    ctx.encrypt (plain.length, boxed, plain);
     var tag = new uint8[16];
     ctx.digest (16, tag);
-    Memory.copy ((uint8*) sealed + plain.length, tag, 16);
+    Memory.copy ((uint8*) boxed + plain.length, tag, 16);
 
     var e = new Envelope ();
     e.id = id;
     e.to = reader.sign;
     e.eph = b64 (eph_pub);
     e.nonce = b64 (nonce);
-    e.box = b64 (sealed);
+    e.box = b64 (boxed);
     return e;
 }
 
@@ -489,22 +489,22 @@ public Letter? open_envelope (Identity me, Envelope e) {
     if (e.to != me.sign_b64) return null;
     var eph = unb64 (e.eph, 32);
     var nonce = unb64 (e.nonce, 12);
-    var sealed = unb64 (e.box);
-    if (eph == null || nonce == null || sealed == null || sealed.length < 16) return null;
+    var boxed = unb64 (e.box);
+    if (eph == null || nonce == null || boxed == null || boxed.length < 16) return null;
     var shared = new uint8[32];
     Nettle.curve25519_mul (shared, me.box_secret, eph);
     if (all_zero (shared)) return null;
     var key = seal_key (shared, eph, me.box_public);
-    int n = sealed.length - 16;
+    int n = boxed.length - 16;
     var ctx = Nettle.ChachaPoly1305 ();
     ctx.set_key (key);
     ctx.set_nonce (nonce);
     ctx.update (seal_aad (e.id, e.to).data);
     var plain = new uint8[n + 1];
-    ctx.decrypt (n, plain, sealed);
+    ctx.decrypt (n, plain, boxed);
     var tag = new uint8[16];
     ctx.digest (16, tag);
-    if (!same_bytes (tag, sealed[n:sealed.length])) return null;
+    if (!same_bytes (tag, boxed[n:boxed.length])) return null;
     plain[n] = 0;
     var json = (string) plain;
     if (!json.validate ()) return null;

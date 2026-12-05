@@ -195,8 +195,9 @@ Music already plays albums from ~/Music, single files and audio CDs (the disc's 
     - [x] ~~Messenger~~ (4 Dec 2026, crimson-messenger): no longer a Matrix client but Crimson Banner's own network,
           computer to computer over Yggdrasil closed by its group password; messages sealed and signed (GNU Nettle),
           held by contacts while someone is away, contacts by invite code or the committee's signed directory, which
-          spreads from member to member. To come: files and pictures, groups, a QR code for invites, and the
-          committee's peers across the internet (`packaging/network/peers`).
+          spreads from member to member. Across the public internet through public
+          Yggdrasil peers run by volunteers. To come: files and pictures, groups, a QR code for invites, and the
+          committee's own peers beside the volunteers' (`packaging/network/peers`).
     - [ ] The rest, smallest first: Video, CD Player, Writer, Slides, Settings,
           Paint and Sheets.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.

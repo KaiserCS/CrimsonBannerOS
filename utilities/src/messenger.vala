@@ -1173,7 +1173,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
         st.add_css_class ("heading");
         line.append (st);
         status.append (line);
-        var detail = Crimson.muted (up ? "This computer is %s. Messages for you arrive on port %d, sealed for you alone.".printf (net.addr, net.port)
+        var detail = Crimson.muted (up ? "This computer is %s. Members reach it from anywhere: on the same local network directly, across the internet through public peers that pass the traffic on but can't read it. Messages for you arrive on port %d, sealed for you alone.".printf (net.addr, net.port)
             : net.addr == null ? "The network service (Yggdrasil) isn't running on this computer. It starts with the system; your system administrator can start it with: sudo systemctl enable --now yggdrasil"
             : net.problem ?? "");
         detail.wrap = true;

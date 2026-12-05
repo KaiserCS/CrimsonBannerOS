@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Writes Yggdrasil's settings (/etc/yggdrasil.conf) for the Crimson Banner network, keeping this computer's key:
 # the network's group password, finding Crimson Banner computers on the local network (multicast, with the same
-# password), the peers across the internet (the committee's, /usr/share/crimson-banner/network/peers, and this
-# computer's own, /etc/crimson-banner/network-peers) and, for a computer that serves as a peer, where it listens
+# password), peers across the public internet (a few of /usr/share/crimson-banner/network/peers, near this computer,
+# and all of this computer's own, /etc/crimson-banner/network-peers) and, for a computer that serves as a peer, where it listens
 # (/etc/crimson-banner/network-listen). Run by yggdrasil.service before it starts (its crimson-banner.conf).
 #   crimson-network-setup [--add-peer URL] [--print]
 set -euo pipefail
@@ -50,7 +50,23 @@ list() {   # the valid addresses in the given files, as JSON strings, once each
   done
   printf '%s' "$out"
 }
-peers=$(list "$SHARE/peers" "$ETC/network-peers")
+# public peers across the internet: 4 from this computer's region (by its time zone) and 2 from elsewhere, picked
+# again at each start; none when /etc/crimson-banner/network-local-only exists
+region=${CRIMSON_NET_REGION:-}
+if [ -z "$region" ]; then
+  case "$(readlink -f /etc/localtime 2>/dev/null)" in
+    */zoneinfo/America/*|*/zoneinfo/Canada/*|*/zoneinfo/US/*|*/zoneinfo/Mexico/*) region=north-america ;;
+    */zoneinfo/Europe/*|*/zoneinfo/Africa/*|*/zoneinfo/GB|*/zoneinfo/Atlantic/*) region=europe ;;
+    *) region=other ;;
+  esac
+fi
+chosen=$(mktemp); trap 'rm -f "$chosen"' EXIT
+if [ ! -e "$ETC/network-local-only" ] && [ -f "$SHARE/peers" ]; then
+  near=$(awk -v r="$region" '$1 == r { print $2 }' "$SHARE/peers" | shuf -n 4)
+  far=$(awk -v r="$region" '$1 != r && $1 !~ /^#/ && NF >= 2 { print $2 }' "$SHARE/peers" | shuf -n 2)
+  printf '%s\n%s\n' "$near" "$far" > "$chosen"
+fi
+peers=$(list "$chosen" "$ETC/network-peers")
 listen=$(list "$ETC/network-listen")
 
 text=$(cat <<JSON
