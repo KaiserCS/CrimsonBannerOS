@@ -191,7 +191,7 @@ public class SheetsXlsx : Object {
                 }
             }
             sheet.append_printf("<c r=\"%s\" s=\"%d\"",SheetDocument.address(entry.row,entry.col),si);
-            string raw=cell.raw;double n;
+            string raw=cell.raw;double n=0;
             if(raw=="")sheet.append("/>");
             else if(raw.has_prefix("=")&&raw.length>1){
                 var v=engine.evaluate(entry.row,entry.col);
