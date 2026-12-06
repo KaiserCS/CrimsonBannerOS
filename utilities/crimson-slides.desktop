@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Slides (native preview)
+Comment=Create and present slides
+Exec=crimson-slides %F
+Icon=crimson-slides
+Terminal=false
+Categories=Office;Presentation;
+StartupWMClass=org.redstaros.Slides
+NoDisplay=true
