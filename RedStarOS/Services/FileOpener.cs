@@ -62,9 +62,7 @@ public static class FileOpener
         }
         else if (ext == ".rsslides")
         {
-            var slides = new SlidesWindow();
-            WindowManager.Open(slides);
-            _ = slides.OpenPath(path);
+            Utilities.Launch("slides", path);
         }
         else return false;
         return true;
