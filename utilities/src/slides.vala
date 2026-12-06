@@ -194,7 +194,6 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         var tab_scroll = new Gtk.ScrolledWindow ();
         tab_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tab_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tabs.append (tab_scroll);
-        tabs.append (tool ("list-add-symbolic", "New presentation tab (Ctrl+N)", () => new_deck ()));
         var present = new Gtk.Button.with_label ("Present"); present.add_css_class ("primary");
         present.tooltip_text = "Present from the beginning (F5)";
         present.clicked.connect (() => present_deck (0)); tabs.append (present);
@@ -752,6 +751,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             tab.append (tool ("window-close-symbolic", "Close presentation tab", () => { if (!tab_busy) close_tab.begin (index); }));
             tab_strip.append (tab);
         }
+        tab_strip.append (tool ("list-add-symbolic", "New presentation tab (Ctrl+N)", () => new_deck ()));
     }
     private async void close_tab (int index) {
         if (tab_busy) return; tab_busy = true;
