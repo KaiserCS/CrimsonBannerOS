@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Slides' native presentations use the existing .rsslides JSON format. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-crimson-presentation">
+    <comment>Crimson Slides presentation</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.rsslides"/>
+    <generic-icon name="x-office-presentation"/>
+  </mime-type>
+</mime-info>

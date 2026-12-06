@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Studio: the office suite's front door. Start a new document, spreadsheet or presentation, open a file, or carry on
-// with a recent one. Writer, Sheets and Slides are still the shell's, so it asks the shell (on the session bus) to
-// open them and for the list of recent documents; without the shell it reads that list from its settings.
+// with a recent one. Writer and Slides are native programs; Sheets still belongs to the shell. Studio asks the
+// shell to launch them and for recent documents; without the shell it reads that list from its settings.
 using Utility;
 
 int main (string[] args) {
@@ -121,7 +121,15 @@ class StudioWindow : Gtk.ApplicationWindow {
         b.tooltip_text = "%s in %s".printf (title, name);
         b.clicked.connect (() => {
             if (sample) return;
-            if (!shell_open_app (app)) status.label = "%s is part of the desktop, which isn't running.".printf (name);
+            if (shell_open_app (app)) return;
+            if (app == "slides") {
+                var program = Environment.find_program_in_path ("crimson-slides");
+                if (program != null) {
+                    try { new Subprocess.newv ({program}, SubprocessFlags.NONE); return; }
+                    catch (Error e) { status.label = e.message; return; }
+                }
+            }
+            status.label = "%s is unavailable.".printf (name);
         });
         return b;
     }

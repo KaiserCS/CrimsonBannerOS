@@ -67,7 +67,7 @@ if get_option('app')
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
-  # Studio, the office suite's front door (Writer, Sheets and Slides are still the shell's)
+  # Studio, the office suite's front door (native Writer and Slides; Sheets remains in the shell)
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
@@ -96,6 +96,13 @@ if get_option('app')
   install_data('../RedStarOS/Assets/apps/writer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-writer.png')
   install_data('crimson-writer.xml', install_dir: get_option('datadir') / 'mime/packages')
+  # Slides: native GTK editor, retaining the legacy .rsslides document format.
+  executable('crimson-slides', common, 'src/slidesmodel.vala', 'src/slidesrender.vala', 'src/slides.vala',
+    dependencies: base + [gtk] + pixbuf, install: true)
+  install_data('crimson-slides.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('../RedStarOS/Assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+    rename: 'crimson-slides.png')
+  install_data('crimson-slides.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Music: albums from the Music folder, podcasts, audio CDs; GStreamer for the sound, libsoup for the feeds
   executable('crimson-music', common, 'src/musicparts.vala', 'src/music.vala',
     dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,
