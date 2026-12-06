@@ -227,13 +227,13 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         notes.buffer.changed.connect (() => { if (!syncing) { remember (); current ().set_string_member ("Notes", notes.buffer.text); changed (); } });
         words.buffer.changed.connect (() => { if (!syncing && selected != null) { remember (); selected.set_string_member ("Text", words.buffer.text); changed (); } });
         bullets.toggled.connect (() => set_flag ("Bullets", bullets.active));
-        stroke.notify["rgba"].connect (() => set_word ("Stroke", colour_string (stroke.rgba)));
+        stroke.notify["rgba"].connect (() => set_word ("Stroke", colour_string (read_colour (stroke))));
         stroke_width.value_changed.connect (() => set_number ("StrokeW", stroke_width.value));
         vertical_align_box.notify["selected"].connect (() => { string[] values = {"top", "middle", "bottom"}; if (vertical_align_box.selected < values.length) set_word ("VAlign", values[vertical_align_box.selected]); });
         themes.notify["selected"].connect (() => { if (!syncing) apply_theme (); });
         font.notify["selected"].connect (() => { if (font.selected < font_names.length) set_word ("Font", font_names[font.selected]); });
-        ink.notify["rgba"].connect (() => set_word ("Color", colour_string (ink.rgba))); fill.notify["rgba"].connect (() => set_word ("Fill", colour_string (fill.rgba)));
-        background.notify["rgba"].connect (() => { if (!syncing) { remember (); current ().set_string_member ("Background", colour_string (background.rgba)); changed (); } });
+        ink.notify["rgba"].connect (() => set_word ("Color", colour_string (read_colour (ink)))); fill.notify["rgba"].connect (() => set_word ("Fill", colour_string (read_colour (fill))));
+        background.notify["rgba"].connect (() => { if (!syncing) { remember (); current ().set_string_member ("Background", colour_string (read_colour (background))); changed (); } });
         size.notify["selected"].connect (() => { if (size.selected < font_sizes.length) set_number ("Size", font_sizes[size.selected]); });
         rotation.value_changed.connect (() => set_number ("Rot", rotation.value));
         bold.toggled.connect (() => set_flag ("Bold", bold.active)); italic.toggled.connect (() => set_flag ("Italic", italic.active));
@@ -297,6 +297,17 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private static void set_colour (Gtk.ColorDialogButton b, string value) {
         Gdk.RGBA rgba = Gdk.RGBA (); if (!rgba.parse (value)) rgba.parse ("transparent"); b.rgba = rgba;
+    }
+    // Vala 0.56's GTK binding treats the RGBA getter as an out parameter,
+    // but GTK returns a pointer to a boxed value. Read the GObject property
+    // instead, which works with either version of the binding.
+    private static Gdk.RGBA read_colour (Gtk.ColorDialogButton button) {
+        Value value = Value (typeof (Gdk.RGBA));
+        button.get_property ("rgba", ref value);
+        unowned Gdk.RGBA? rgba = (Gdk.RGBA?) value.get_boxed ();
+        if (rgba != null) return rgba;
+        Gdk.RGBA empty = Gdk.RGBA ();
+        return empty;
     }
     private static string colour_string (Gdk.RGBA c) {
         if (c.alpha == 0) return "";
@@ -408,7 +419,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         at = (int) doc.slides.get_length () - 1; selected = null; dirty = true; refresh (true);
     }
     private void duplicate_slide () {
-        remember (); var node = items (); // copy through JSON to avoid sharing mutable objects
+        remember (); // copy through JSON to avoid sharing mutable objects
         var gen = new Json.Generator (); var n = new Json.Node (Json.NodeType.OBJECT); n.set_object (current ()); gen.set_root (n);
         try { var p = new Json.Parser (); p.load_from_data (gen.to_data (null)); doc.slides.add_object_element (p.get_root ().get_object ()); at = (int) doc.slides.get_length () - 1; selected = null; dirty = true; refresh (true); } catch (Error e) {}
     }
