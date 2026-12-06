@@ -30,6 +30,7 @@ public class SheetValue : Object {
 }
 public class SheetsFormula : Object {
     private weak SheetDocument doc;
+    private uint64 cached_revision;
     private HashTable<int, SheetValue> cache = new HashTable<int, SheetValue> (direct_hash, direct_equal);
     private GenericSet<int> visiting = new GenericSet<int> (direct_hash, direct_equal);
     public SheetsFormula (SheetDocument d) { doc = d; }
@@ -37,6 +38,7 @@ public class SheetsFormula : Object {
     public int used_rows () { return doc.used_rows; }
     public int used_cols () { return doc.used_cols; }
     public SheetValue evaluate (int r, int c) {
+        if (cached_revision != doc.revision) { invalidate (); cached_revision = doc.revision; }
         if (!SheetDocument.valid (r,c)) return new SheetValue.failure ("#REF!");
         int k = (r << 10) | c; var cached = cache.lookup (k); if (cached != null) return cached;
         if (visiting.contains (k)) return new SheetValue.failure ("#CIRC!");
@@ -54,7 +56,7 @@ public class SheetsFormula : Object {
             if (double.try_parse (raw, out n) && !n.is_nan () && !n.is_infinity ()) v = new SheetValue.numeric (n);
             else v = new SheetValue.string_value (raw);
         }
-        cache.insert (k,v); return v;
+        if (v.kind != SheetValueKind.BLANK) cache.insert (k,v); return v;
     }
 }
 private class SheetParser : Object {
