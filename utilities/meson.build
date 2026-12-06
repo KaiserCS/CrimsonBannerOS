@@ -24,6 +24,11 @@ model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
 test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit)
 
+# Sheets' model is tested independently of GTK and the legacy shell.
+sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala')
+sheets_unit = executable('sheets-unit', sheets_model, 'test/sheets-unit.vala', dependencies: base)
+test('native Sheets model and formulas', sheets_unit)
+
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
   gnome = import('gnome')
