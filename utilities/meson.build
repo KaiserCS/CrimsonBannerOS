@@ -67,7 +67,7 @@ if get_option('app')
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
-  # Studio, the office suite's front door (Writer, Sheets and Slides are still the shell's)
+  # Studio, the office suite's front door (native Writer and Slides; Sheets remains in the shell)
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
