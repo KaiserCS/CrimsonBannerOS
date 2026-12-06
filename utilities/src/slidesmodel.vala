@@ -92,16 +92,16 @@ public class SlidesDocument : Object {
         var a = new Json.Array ();
         s.set_array_member ("Items", a);
         if (layout != "Blank") {
-            var title = item ("text", width * .08, height * .08, width * .84, height * .20);
+            var title = item ("text", width * 0.08, height * 0.08, width * 0.84, height * 0.20);
             title.set_string_member ("Placeholder", "Click to add title");
             title.set_double_member ("Size", 56);
             title.set_boolean_member ("Bold", true);
             a.add_object_element (title);
-            var text = item ("text", width * .08, height * .34, width * (layout == "Two content" ? .39 : .84), height * .52);
+            var text = item ("text", width * 0.08, height * 0.34, width * (layout == "Two content" ? 0.39 : 0.84), height * 0.52);
             text.set_string_member ("Placeholder", layout == "Title slide" ? "Click to add subtitle" : "Click to add text");
             a.add_object_element (text);
             if (layout == "Two content") {
-                var right = item ("text", width * .53, height * .34, width * .39, height * .52);
+                var right = item ("text", width * 0.53, height * 0.34, width * 0.39, height * 0.52);
                 right.set_string_member ("Placeholder", "Click to add text");
                 a.add_object_element (right);
             }
