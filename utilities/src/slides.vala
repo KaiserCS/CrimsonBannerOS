@@ -56,6 +56,8 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private bool dirty;
     private bool closing;
     private bool dragging;
+    private double guide_x = -1;
+    private double guide_y = -1;
     private double ox;
     private double oy;
     private double scale = 1;
@@ -215,6 +217,16 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             scale = double.max (0.001, double.min ((w - 32.0) / doc.width, (h - 32.0) / doc.height)) * double.min (1, zoom / 100.0);
             left = (w - doc.width * scale) / 2; top = (h - doc.height * scale) / 2;
             c.translate (left, top); c.scale (scale, scale); render.draw (c, doc, current (), true, selected);
+            // Smart guides are editor overlays, not document content.
+            if (guide_x >= 0 || guide_y >= 0) {
+                Crimson.Mode mode; string accent; Crimson.Theme.from_settings (out mode, out accent);
+                Gdk.RGBA rgba = Gdk.RGBA (); rgba.parse (accent);
+                c.set_source_rgba (rgba.red, rgba.green, rgba.blue, 0.65);
+                c.set_line_width (1.0 / scale); c.set_dash ({4.0 / scale, 3.0 / scale}, 0);
+                if (guide_x >= 0) { c.move_to (guide_x, 0); c.line_to (guide_x, doc.height); }
+                if (guide_y >= 0) { c.move_to (0, guide_y); c.line_to (doc.width, guide_y); }
+                c.stroke (); c.set_dash ({}, 0);
+            }
         });
         stage.child = canvas;
         stage_scroll.child = stage; stage_scroll.vexpand = true; stage_scroll.hexpand = true;
@@ -265,9 +277,14 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         drag.drag_update.connect ((dx, dy) => {
             if (selected == null || (!dragging && Math.fabs (dx) < 4 && Math.fabs (dy) < 4)) return;
             if (!dragging) { remember (); dragging = true; }
-            selected.set_double_member ("X", ox + dx / scale); selected.set_double_member ("Y", oy + dy / scale); canvas.queue_draw ();
+            guide_x = -1; guide_y = -1;
+            selected.set_double_member ("X", snap_axis (ox + dx / scale, SlidesDocument.number (selected, "W", 400), doc.width, true));
+            selected.set_double_member ("Y", snap_axis (oy + dy / scale, SlidesDocument.number (selected, "H", 100), doc.height, false));
+            canvas.queue_draw ();
         });
-        drag.drag_end.connect (() => { if (dragging) changed (); dragging = false; }); canvas.add_controller (drag);
+        drag.drag_end.connect (() => { if (dragging) changed (); dragging = false; guide_x = -1; guide_y = -1; canvas.queue_draw (); }); 
+        drag.cancel.connect (() => { if (dragging) changed (); dragging = false; guide_x = -1; guide_y = -1; canvas.queue_draw (); });
+        canvas.add_controller (drag);
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, code, mod) => {
             if (k == Gdk.Key.Delete && canvas.has_focus) { remove_object (); return true; }
@@ -415,6 +432,31 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             string v = SlidesDocument.word (selected, "VAlign"); vertical_align_box.selected = v == "middle" ? 1 : v == "bottom" ? 2 : 0;
         } else words.buffer.text = "";
         syncing = false;
+    }
+    // Match the original editor: compare all three edges/centres against the
+    // slide and every other object, using an eight-screen-pixel tolerance.
+    private double snap_axis (double pos, double extent, double total, bool horizontal) {
+        double[] targets = {0, total / 2, total};
+        string axis = horizontal ? "X" : "Y";
+        string dimension = horizontal ? "W" : "H";
+        foreach (var n in items ().get_elements ()) {
+            var o = n.get_object (); if (o == selected) continue;
+            double p = SlidesDocument.number (o, axis);
+            double e = SlidesDocument.number (o, dimension, horizontal ? 400 : 100);
+            targets += p; targets += p + e / 2; targets += p + e;
+        }
+        double tolerance = 8 / double.max (0.01, scale);
+        double best = tolerance + 1;
+        double delta = 0;
+        double guide = -1;
+        foreach (double feature in new double[] {pos, pos + extent / 2, pos + extent}) {
+            foreach (double t in targets) {
+                double d = t - feature;
+                if (Math.fabs (d) <= tolerance && Math.fabs (d) < best) { best = Math.fabs (d); delta = d; guide = t; }
+            }
+        }
+        if (horizontal) guide_x = guide; else guide_y = guide;
+        return pos + delta;
     }
     private void select_at (double sx, double sy) {
         double x = (sx - left) / scale, y = (sy - top) / scale; selected = null;
