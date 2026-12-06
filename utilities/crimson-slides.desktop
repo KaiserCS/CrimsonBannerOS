@@ -1,10 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Slides (native preview)
+Name=Slides
 Comment=Create and present slides
-Exec=crimson-slides %F
+Exec=crimson-slides %f
 Icon=crimson-slides
 Terminal=false
 Categories=Office;Presentation;
+MimeType=application/x-crimson-presentation;
+Keywords=slides;presentation;office;
 StartupWMClass=org.redstaros.Slides
-NoDisplay=true
+X-CrimsonBanner-Builtin=slides
