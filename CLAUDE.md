@@ -25,6 +25,9 @@
 
 - Builds and tests on CachyOS (wlroots 0.20, gcc 16, .NET 8): `./check.sh`. The sandbox here usually lacks wlroots,
   Wayland headers and dotnet, so say plainly what couldn't be compiled or run.
+- Run the fast, deterministic checks before pushing, so CI's minutes go on what only CI can find: `tools/lint-vala.py`
+  (Vala's compile-time mistakes, without valac), `tools/test-principles.sh`, `bash -n` on changed scripts, and any
+  compiler, linter or unit test the sandbox does have. Push fixes together, not one CI run per error.
 - Versions are YY.MM.N from `VERSION` (README, "Versions"); `tools/version.sh` gives every part its version, and
   development builds are `26.11.0+5.g1a2b3c4`. Releases only with `tools/release.sh` when the owner asks (it tags;
   pushing a `v*` tag publishes a release). Don't hand-edit versions elsewhere.
