@@ -377,6 +377,7 @@ public class Pane : Object {
     private uint width_id;
     private Gtk.ScrolledWindow list_scroll = new Gtk.ScrolledWindow ();
     public signal void changed ();
+    public signal void selection_updated ();
     public signal void picked_here ();
 
     public Pane (FilesWindow win, string start, ViewMode mode) {
@@ -413,7 +414,7 @@ public class Pane : Object {
         list.model = selection;
         build_grid ();
         grid.model = selection;
-        selection.selection_changed.connect (() => changed ());
+        selection.selection_changed.connect (() => selection_updated ());
         list.sorter.changed.connect (() => {
             if (setting_sort || !is_folder_place (this.location)) return;
             var cs = list.sorter as Gtk.ColumnViewSorter;
@@ -465,6 +466,10 @@ public class Pane : Object {
         take.button = 0;
         take.propagation_phase = Gtk.PropagationPhase.CAPTURE;
         take.pressed.connect (() => picked_here ());
+        // Observe focus without competing with GTK’s native selection gestures.
+        var focus = new Gtk.EventControllerFocus ();
+        focus.enter.connect (() => picked_here ());
+        widget.add_controller (focus);
         widget.add_controller (take);
 
         // dropped on the pane: into the folder it shows
@@ -1247,6 +1252,8 @@ public class Pane : Object {
         drag.prepare.connect ((x, y) => {
             var e = li.item as Entry;
             if (e == null) return null;
+            var state = drag.get_current_event_state ();
+            if ((state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) != 0) return null;
             string[] paths;
             if (m != null) paths = { e.path };
             else {
@@ -1282,16 +1289,9 @@ public class Pane : Object {
             popup (w, x, y, true);
         });
         w.add_controller (click);
-        // a click on empty space (not on a row or tile, whose own click takes it) lets go of the selection, as in
-        // every file manager; Ctrl or Shift keeps it, to start a rubber band that adds to it
-        var plain = new Gtk.GestureClick ();
-        plain.button = Gdk.BUTTON_PRIMARY;
-        plain.pressed.connect ((n, x, y) => {
-            var state = plain.get_current_event_state ();
-            if ((state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) != 0) return;
-            if (mode != ViewMode.COLUMNS) selection.unselect_all ();
-        });
-        w.add_controller (plain);
+        // Do not install a primary-button gesture on the scrolled window:
+        // it also sees row clicks and interferes with GTK's anchor and rubber band.
+        // ColumnView and GridView own primary selection gestures.
     }
 
     private void popup (Gtk.Widget w, double x, double y, bool background) {
