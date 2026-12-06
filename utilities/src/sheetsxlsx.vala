@@ -122,11 +122,22 @@ public class SheetsXlsx : Object {
         try {
             Xml.Node* root=sheet->get_root_element();Xml.Node* data=wchild(root,"sheetData");
             if(data==null)throw new SheetsFileError.INVALID("No worksheet data found.");
-            foreach(string feature in new string[]{"cols","mergeCells","drawing","conditionalFormatting","autoFilter","dataValidations","tableParts","hyperlinks","extLst"})
+            foreach(string feature in new string[]{"mergeCells","drawing","conditionalFormatting","autoFilter","dataValidations","tableParts","hyperlinks","extLst"})
                 if(wchild(root,feature)!=null)doc.requires_save_as=true;
             if(wchild(wchild(wchild(root,"sheetViews"),"sheetView"),"pane")!=null)doc.requires_save_as=true;
             // First collect masters, including masters appearing after a dependent in the XML.
             var shared=new HashTable<string,XlsxSharedFormula>(str_hash,str_equal);
+            Xml.Node* cols=wchild(root,"cols");
+            for(Xml.Node* node=cols==null?null:cols->children;node!=null;node=node->next){
+                if(node->type!=Xml.ElementType.ELEMENT_NODE||node->name!="col")continue;
+                if(attr(node,"hidden")=="1")doc.requires_save_as=true;
+                double width=0;int min=int.parse(attr(node,"min")),max=int.parse(attr(node,"max"));
+                if(min<1||max<min||max>SheetDocument.MAX_COLS){doc.requires_save_as=true;continue;}
+                if(double.try_parse(attr(node,"width"),out width)&&!width.is_nan()&&width.is_infinity()==0){
+                    if(width>227||width<2.7)doc.requires_save_as=true;
+                    for(int col=min-1;col<max;col++)doc.load_size(true,col,(int)Math.round(width.clamp(2.7,227)*7+5));
+                }
+            }
             int master_row=0;
             for(Xml.Node* row=data->children;row!=null;row=row->next){
                 if(row->type!=Xml.ElementType.ELEMENT_NODE||row->name!="row")continue;
@@ -143,7 +154,12 @@ public class SheetsXlsx : Object {
             for(Xml.Node* row=data->children;row!=null;row=row->next){
                 if(row->type!=Xml.ElementType.ELEMENT_NODE||row->name!="row")continue;
                 int r=attr(row,"r")==""?ar:int.parse(attr(row,"r"))-1;ar=r+1;int ac=0;
-                if(attr(row,"ht")!=""||attr(row,"hidden")=="1")doc.requires_save_as=true;
+                if(attr(row,"hidden")=="1")doc.requires_save_as=true;
+                double height=0;
+                if(double.try_parse(attr(row,"ht"),out height)&&!height.is_nan()&&height.is_infinity()==0){
+                    if(height<12||height>600)doc.requires_save_as=true;
+                    doc.load_size(false,r,(int)Math.round(height.clamp(12,600)/0.75));
+                }
                 for(Xml.Node* n=row->children;n!=null;n=n->next){
                     if(n->type!=Xml.ElementType.ELEMENT_NODE||n->name!="c")continue;
                     int rr=r,cc=ac;string reference=attr(n,"r");
@@ -193,9 +209,22 @@ public class SheetsXlsx : Object {
     private static string edge(string name,bool enabled){return enabled?"<"+name+" style=\"thin\"><color auto=\"1\"/></"+name+">":"<"+name+"/>";}
     public static void save(SheetDocument doc,string path) throws Error {
         var cells=new GenericArray<XlsxCell>();doc.each_cell((r,c,v)=>cells.add(new XlsxCell(r,c,v)));
+        // Include a marker for rows containing only a custom height; never emit a fake cell.
+        doc.each_row_size((i,v)=>cells.add(new XlsxCell(i,-1,new SheetCell())));
         cells.sort((a,b)=>a.row==b.row?a.col-b.col:a.row-b.row);
         var engine=new SheetsFormula(doc);
-        var sheet=new StringBuilder(XML_HEAD+"<worksheet xmlns=\""+SHEET_NS+"\"><sheetData>");
+        var sheet=new StringBuilder(XML_HEAD+"<worksheet xmlns=\""+SHEET_NS+"\"><sheetFormatPr defaultRowHeight=\"18\"/>");
+        int[] columns={};doc.each_column_size((i,v)=>{columns+=i;});
+        if(columns.length>0){
+            sheet.append("<cols>");
+            // OOXML requires columns in ascending order.
+            for(int i=0;i<SheetDocument.MAX_COLS;i++){
+                int w=doc.column_width(i);if(w==(int)SheetDocument.DEFAULT_COL_WIDTH)continue;
+                sheet.append_printf("<col min=\"%d\" max=\"%d\" width=\"%s\" customWidth=\"1\"/>",i+1,i+1,((w-5)/7.0).to_string());
+            }
+            sheet.append("</cols>");
+        }
+        sheet.append("<sheetData>");
         var fonts=new StringBuilder("<font><sz val=\"11\"/><name val=\"Calibri\"/></font>");
         var fills=new StringBuilder("<fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>");
         var borders=new StringBuilder("<border><left/><right/><top/><bottom/><diagonal/></border>");
@@ -203,7 +232,13 @@ public class SheetsXlsx : Object {
         var styles=new HashTable<string,int>(str_hash,str_equal);
         int count=1,ncount=0,row=-1;
         foreach(var entry in cells){
-            if(entry.row!=row){if(row>=0)sheet.append("</row>");row=entry.row;sheet.append_printf("<row r=\"%d\">",row+1);}
+            if(entry.row!=row){
+                if(row>=0)sheet.append("</row>");row=entry.row;
+                sheet.append_printf("<row r=\"%d\"",row+1);
+                int height=doc.row_height(row);if(height!=(int)SheetDocument.DEFAULT_ROW_HEIGHT)sheet.append_printf(" ht=\"%s\" customHeight=\"1\"",(height*0.75).to_string());
+                sheet.append(">");
+            }
+            if(entry.col<0)continue;
             var cell=entry.cell;var f=cell.format;int si=0;
             if(f!=null&&!f.is_default()){
                 string key="%d/%d/%d/%u/%u/%u/%u/%d/%d".printf(f.bold?1:0,f.italic?1:0,f.underline?1:0,f.color,f.fill,(uint)f.align,(uint)f.borders,(int)f.number_format,f.decimals);
