@@ -2,6 +2,63 @@
 using Utility;
 namespace Utility {
 delegate void SlidesAction ();
+// Same office palette and small colour indicator as the original OfficeChrome.
+class SlidesColour : Gtk.MenuButton {
+    private Gtk.Box line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private Gtk.CssProvider line_style = new Gtk.CssProvider ();
+    private string current_colour = "";
+    public signal void picked (string value);
+    public void configure (string? label, string? icon, string tip, string? none, Gtk.Window owner) {
+        add_css_class ("flat"); add_css_class ("office-tool"); add_css_class ("slides-colour");
+        tooltip_text = tip; always_show_arrow = false;
+        var face = new Gtk.Box (Gtk.Orientation.VERTICAL, 1);
+        face.valign = Gtk.Align.CENTER; face.halign = Gtk.Align.CENTER;
+        if (label != null) face.append (new Gtk.Label (label));
+        else if (icon != null) face.append (new Gtk.Image.from_icon_name (icon));
+        line.add_css_class ("slides-colour-line"); line.get_style_context ().add_provider (line_style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+        face.append (line); child = face;
+        var pop = new Gtk.Popover (); pop.has_arrow = false;
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        box.margin_start = 6; box.margin_end = 6; box.margin_top = 6; box.margin_bottom = 6;
+        var grid = new Gtk.Grid (); grid.column_spacing = 4; grid.row_spacing = 4;
+        string[] palette = {"#000000","#404040","#7F7F7F","#BFBFBF","#FFFFFF","#C8102E","#E8590C","#F2C200","#2F9E44","#0B7285","#1C7ED6","#5F3DC4","#A61E4D","#8B4513","#FFD8A8","#FFF3BF","#D3F9D8","#C5F6FA","#D0EBFF","#E5DBFF"};
+        for (int i = 0; i < palette.length; i++) {
+            string colour = palette[i];
+            var swatch = new Gtk.Button (); swatch.add_css_class ("slides-swatch"); swatch.tooltip_text = colour;
+            swatch.update_property (Gtk.AccessibleProperty.LABEL, colour, -1);
+            var css = new Gtk.CssProvider (); css.load_from_string ("* { background-color: %s; background-image: none; }".printf (colour));
+            swatch.get_style_context ().add_provider (css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+            swatch.clicked.connect (() => { pop.popdown (); set_colour (colour); picked (colour); });
+            grid.attach (swatch, i % 5, i / 5);
+        }
+        box.append (grid);
+        if (none != null) {
+            var clear = new Gtk.Button.with_label (none); clear.add_css_class ("flat");
+            clear.clicked.connect (() => { pop.popdown (); set_colour (""); picked (""); }); box.append (clear);
+        }
+        var custom = new Gtk.Entry (); custom.placeholder_text = "#RRGGBB"; custom.width_chars = 9;
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        var apply = new Gtk.Button.with_label ("Apply"); apply.add_css_class ("flat");
+        custom.tooltip_text = "Custom colour";
+        apply.clicked.connect (() => { if (apply_custom (custom.text)) pop.popdown (); });
+        custom.activate.connect (() => { if (apply_custom (custom.text)) pop.popdown (); });
+        row.append (custom); row.append (apply); box.append (row);
+        pop.child = box; popover = pop; set_colour ("");
+    }
+    private bool apply_custom (string value) {
+        Gdk.RGBA rgba = Gdk.RGBA (); if (!rgba.parse (value)) return false;
+        string hex = "#%02X%02X%02X".printf ((int) (rgba.red * 255 + 0.5), (int) (rgba.green * 255 + 0.5), (int) (rgba.blue * 255 + 0.5));
+        set_colour (hex); picked (hex); return true;
+    }
+    public void set_colour (string value) {
+        current_colour = value;
+        Gdk.RGBA rgba = Gdk.RGBA ();
+        string style = "* { background: transparent; border: 1px solid @border; }";
+        if (value != "" && rgba.parse (value)) style = "* { background: %s; border: none; }".printf (rgba.to_string ());
+        line_style.load_from_string (style);
+    }
+}
+
 class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private SlidesDocument doc = new SlidesDocument ();
     private SlidesRender render = new SlidesRender ();
@@ -18,7 +75,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.DropDown themes = choice ({"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"}, 120);
     private Gtk.DropDown vertical_align_box = choice ({"Top", "Middle", "Bottom"}, 96);
     private Gtk.ToggleButton bullets = new Gtk.ToggleButton ();
-    private Gtk.ColorDialogButton stroke = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
+    private SlidesColour stroke = new SlidesColour ();
     private Gtk.SpinButton stroke_width = new Gtk.SpinButton.with_range (0, 12, 1);
     private Gtk.Box note_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.Overlay stage = new Gtk.Overlay ();
@@ -46,9 +103,9 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.ToggleButton align_center = new Gtk.ToggleButton ();
     private Gtk.ToggleButton align_right = new Gtk.ToggleButton ();
     private Gtk.SpinButton rotation = new Gtk.SpinButton.with_range (-360, 360, 1);
-    private Gtk.ColorDialogButton ink = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
-    private Gtk.ColorDialogButton background = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
-    private Gtk.ColorDialogButton fill = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
+    private SlidesColour ink = new SlidesColour ();
+    private SlidesColour background = new SlidesColour ();
+    private SlidesColour fill = new SlidesColour ();
     private Json.Object? selected;
     private int at;
     private string? path;
@@ -83,6 +140,11 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             .slides-tools { background-color: @panel; padding: 4px 8px; border-bottom: 1px solid @border; }
             .office-tool, button.office-tool.flat, togglebutton.office-tool.flat, menubutton.office-tool > button { min-height: 26px; min-width: 26px; padding: 0 5px; border-radius: 6px; }
             .office-tool image { -gtk-icon-size: 18px; }
+            .slides-colour-line { min-width: 16px; min-height: 3px; border-radius: 1px; }
+            .slides-swatch { min-width: 24px; min-height: 24px; padding: 0; border-radius: 5px; border: 1px solid @border; }
+            menubutton.slides-colour > button { background: none; border-color: transparent; padding: 0 5px; min-width: 26px; min-height: 26px; }
+            menubutton.slides-colour > button:hover { background-color: @hover; }
+            .slides-colour arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
             .office-tool:checked { background-color: @accent_soft; border-color: @accent; }
             .slides-tools dropdown > button, .slides-tools entry, .slides-tools spinbutton { min-height: 26px; padding: 0 6px; border-radius: 6px; }
             .slides-tools spinbutton button { min-height: 24px; min-width: 18px; padding: 0; }
@@ -168,12 +230,12 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         align_right.child = new Gtk.Image.from_icon_name ("format-justify-right-symbolic"); align_right.tooltip_text = "Align right";
         bullets.child = new Gtk.Image.from_icon_name ("view-list-symbolic"); bullets.tooltip_text = "Bulleted list";
         tools.append (bold); tools.append (italic); tools.append (underline);
-        ink.tooltip_text = "Text colour"; tools.append (ink);
+        ink.configure ("A", null, "Text colour", null, this); tools.append (ink);
         separator (tools); tools.append (align_left); tools.append (align_center); tools.append (align_right); tools.append (bullets);
         vertical_align_box.tooltip_text = "Text position in the box"; tools.append (vertical_align_box);
         separator (tools);
-        fill.tooltip_text = "Fill colour"; tools.append (fill);
-        stroke.tooltip_text = "Outline colour"; tools.append (stroke);
+        fill.configure (null, "color-select-symbolic", "Fill colour", "No colour", this); tools.append (fill);
+        stroke.configure (null, "draw-freehand-symbolic", "Outline colour", "No outline", this); tools.append (stroke);
         stroke_width.tooltip_text = "Outline width"; tools.append (stroke_width);
         tools.append (tool ("go-top-symbolic", "Bring to front", () => reorder_object (true)));
         tools.append (tool ("go-up-symbolic", "Bring forward", () => step_object (1)));
@@ -181,7 +243,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         tools.append (tool ("go-bottom-symbolic", "Send to back", () => reorder_object (false)));
         rotation.tooltip_text = "Rotation (degrees)"; tools.append (rotation);
         separator (tools); themes.tooltip_text = "Theme"; tools.append (themes);
-        background.tooltip_text = "Slide background"; tools.append (background);
+        background.configure (null, "preferences-desktop-wallpaper-symbolic", "Slide background", null, this); tools.append (background);
         transition.tooltip_text = "Transition to this slide"; tools.append (transition);
         for (var w = tools.get_first_child (); w != null; w = w.get_next_sibling ()) toolbar_items += w;
         var more_pop = new Gtk.Popover (); more_pop.child = overflow_box; more.popover = more_pop;
@@ -256,13 +318,13 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         notes.buffer.changed.connect (() => { if (!syncing) { remember (); current ().set_string_member ("Notes", notes.buffer.text); changed (); } });
         words.buffer.changed.connect (() => { if (!syncing && selected != null) { remember (); selected.set_string_member ("Text", words.buffer.text); changed (); } });
         bullets.toggled.connect (() => set_flag ("Bullets", bullets.active));
-        stroke.notify["rgba"].connect (() => set_word ("Stroke", colour_string (read_colour (stroke))));
+        stroke.picked.connect ((value) => set_word ("Stroke", value));
         stroke_width.value_changed.connect (() => set_number ("StrokeW", stroke_width.value));
         vertical_align_box.notify["selected"].connect (() => { string[] values = {"top", "middle", "bottom"}; if (vertical_align_box.selected < values.length) set_word ("VAlign", values[vertical_align_box.selected]); });
         themes.notify["selected"].connect (() => { if (!syncing) apply_theme (); });
         font.notify["selected"].connect (() => { if (font.selected < font_names.length) set_word ("Font", font_names[font.selected]); });
-        ink.notify["rgba"].connect (() => set_word ("Color", colour_string (read_colour (ink)))); fill.notify["rgba"].connect (() => set_word ("Fill", colour_string (read_colour (fill))));
-        background.notify["rgba"].connect (() => { if (!syncing) { remember (); current ().set_string_member ("Background", colour_string (read_colour (background))); changed (); } });
+        ink.picked.connect ((value) => set_word ("Color", value)); fill.picked.connect ((value) => set_word ("Fill", value));
+        background.picked.connect ((value) => { if (!syncing) { remember (); current ().set_string_member ("Background", value); changed (); } });
         size.notify["selected"].connect (() => { if (size.selected < font_sizes.length) set_number ("Size", font_sizes[size.selected]); });
         rotation.value_changed.connect (() => set_number ("Rot", rotation.value));
         bold.toggled.connect (() => set_flag ("Bold", bold.active)); italic.toggled.connect (() => set_flag ("Italic", italic.active));
@@ -329,24 +391,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         }
         if (full) toolbar.append (more);
     }
-    private static void set_colour (Gtk.ColorDialogButton b, string value) {
-        Gdk.RGBA rgba = Gdk.RGBA (); if (!rgba.parse (value)) rgba.parse ("transparent"); b.rgba = rgba;
-    }
-    // Vala 0.56's GTK binding treats the RGBA getter as an out parameter,
-    // but GTK returns a pointer to a boxed value. Read the GObject property
-    // instead, which works with either version of the binding.
-    private static Gdk.RGBA read_colour (Gtk.ColorDialogButton button) {
-        Value value = Value (typeof (Gdk.RGBA));
-        button.get_property ("rgba", ref value);
-        unowned Gdk.RGBA? rgba = (Gdk.RGBA?) value.get_boxed ();
-        if (rgba != null) return rgba;
-        Gdk.RGBA empty = Gdk.RGBA ();
-        return empty;
-    }
-    private static string colour_string (Gdk.RGBA c) {
-        if (c.alpha == 0) return "";
-        return "#%02X%02X%02X".printf ((int) (c.red * 255 + 0.5), (int) (c.green * 255 + 0.5), (int) (c.blue * 255 + 0.5));
-    }
+    private static void set_colour (SlidesColour b, string value) { b.set_colour (value); }
     private void choose_alignment (string value) { set_word ("Align", value); sync_object (); }
     private Gtk.Button tool (string icon, string tip, owned SlidesAction action) {
         var b = new Gtk.Button.from_icon_name (icon); b.add_css_class ("flat"); b.add_css_class ("office-tool"); b.tooltip_text = tip;
