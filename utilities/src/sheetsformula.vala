@@ -48,7 +48,7 @@ public class SheetsFormula : Object {
         else if (raw.has_prefix ("'")) v = new SheetValue.string_value (raw.substring (1));
         else if (raw.has_prefix ("=") && raw.length > 1) {
             visiting.add (k);
-            try { v = new SheetParser (this, raw.substring (1)).parse (); }
+            try { v = new SheetParser (this, raw.substring (1), r, c).parse (); }
             catch (SheetFormulaError e) { v = new SheetValue.failure (e.message); }
             visiting.remove (k);
         } else {
@@ -64,7 +64,74 @@ private class SheetParser : Object {
     private string input;
     private int p;
     private int nesting;
-    public SheetParser (SheetsFormula e, string s) { engine = e; input = s; }
+    private int current_row;
+    private int current_col;
+    private int depth;
+    public SheetParser (SheetsFormula e, string s, int r, int c, int depth = 0) { engine = e; input = s; current_row = r; current_col = c; this.depth = depth; }
+    // Split only at top-level separators; quoted strings and nested calls stay intact.
+    private GenericArray<string> arguments () throws SheetFormulaError {
+        var args = new GenericArray<string> (); if (eat (")")) return args;
+        int start = p, level = 0; bool quoted = false;
+        while (p < input.length) {
+            char ch = input[p++];
+            if (ch == '"') { if (quoted && p < input.length && input[p] == '"') p++; else quoted = !quoted; continue; }
+            if (quoted) continue;
+            if (ch == '(') { level++; if (level > 128) throw new SheetFormulaError.INVALID ("#DEPTH!"); }
+            else if (ch == ')' && level > 0) level--;
+            else if (level == 0 && (ch == ',' || ch == ';' || ch == ')')) {
+                args.add (input.substring (start,p-start-1)); start = p;
+                if (ch == ')') return args;
+            }
+        }
+        throw new SheetFormulaError.INVALID ("#ERROR!");
+    }
+    private SheetValue argument (string s) {
+        if (depth >= 128) return new SheetValue.failure ("#DEPTH!");
+        if (s.strip () == "") return new SheetValue.blank ();
+        try {
+            var child = new SheetParser (engine,s,current_row,current_col,depth+1);
+            var v = child.comparison (); child.ws ();
+            if (child.p != s.length) return new SheetValue.failure ("#ERROR!");
+            return v;
+        } catch (SheetFormulaError e) { return new SheetValue.failure (e.message); }
+    }
+    private SheetValue safe_scalar (SheetValue v) {
+        try { return scalar (v); } catch (SheetFormulaError e) { return new SheetValue.failure (e.message); }
+    }
+    private bool truth (SheetValue v) throws SheetFormulaError {
+        v = scalar (v);
+        if (v.kind == SheetValueKind.BLANK) return false;
+        if (v.kind == SheetValueKind.NUMBER || v.kind == SheetValueKind.BOOLEAN) return v.number != 0;
+        if (v.text.up () == "TRUE") return true;
+        if (v.text.up () == "FALSE") return false;
+        throw new SheetFormulaError.INVALID ("#VALUE!");
+    }
+    private SheetValue invoke (owned string name, GenericArray<string> a) throws SheetFormulaError {
+        name = name.replace ("_XLFN.","").replace ("_XLWS.","");
+        if (name == "IF") {
+            if (a.length < 2 || a.length > 3) throw new SheetFormulaError.INVALID ("#N/A");
+            return truth (argument (a[0])) ? scalar (argument (a[1])) : a.length == 3 ? scalar (argument (a[2])) : new SheetValue.logical (false);
+        }
+        if (name == "IFERROR" || name == "IFNA") {
+            if (a.length != 2) throw new SheetFormulaError.INVALID ("#N/A");
+            var v = safe_scalar (argument (a[0]));
+            if (v.kind == SheetValueKind.ERROR && (name == "IFERROR" || v.text == "#N/A")) return scalar (argument (a[1]));
+            return check (v);
+        }
+        if (name == "CHOOSE") {
+            if (a.length < 2) throw new SheetFormulaError.INVALID ("#N/A");
+            int i = (int)num (argument (a[0]));
+            if (i < 1 || i >= a.length) throw new SheetFormulaError.INVALID ("#VALUE!");
+            return scalar (argument (a[i]));
+        }
+        if (name == "ISERROR" || name == "ISNUMBER" || name == "ISTEXT" || name == "ISBLANK") {
+            if (a.length != 1) throw new SheetFormulaError.INVALID ("#N/A");
+            var v = safe_scalar (argument (a[0]));
+            return new SheetValue.logical (name == "ISERROR" ? v.kind == SheetValueKind.ERROR : name == "ISNUMBER" ? v.kind == SheetValueKind.NUMBER : name == "ISTEXT" ? v.kind == SheetValueKind.TEXT : v.kind == SheetValueKind.BLANK);
+        }
+        var values = new GenericArray<SheetValue> (); foreach (string s in a) values.add (argument (s));
+        return call (name,values);
+    }
     private void ws () { while (p < input.length && input[p].isspace ()) p++; }
     private bool eat (string s) { ws (); if (!input.substring (p).has_prefix (s)) return false; p += s.length; return true; }
     private SheetValue check (SheetValue v) throws SheetFormulaError {
@@ -143,17 +210,18 @@ private class SheetParser : Object {
             int start = p; while (p < input.length && (input[p].isdigit () || input[p] == '.')) p++;
             if (p < input.length && (input[p] == 'e' || input[p] == 'E')) { p++; if (p < input.length && (input[p] == '+' || input[p] == '-')) p++; while (p < input.length && input[p].isdigit ()) p++; }
             double n; if (!double.try_parse (input.substring (start,p-start),out n)) throw new SheetFormulaError.INVALID ("#ERROR!"); v = number (n);
+        } else if (input[p] == '#') {
+            foreach (string error in new string[] {"#DIV/0!","#VALUE!","#REF!","#NAME?","#NUM!","#N/A","#NULL!"}) if (eat (error)) { nesting--; return new SheetValue.failure (error); }
+            throw new SheetFormulaError.INVALID ("#ERROR!");
         } else {
             string id = identifier ().up (); if (id == "") throw new SheetFormulaError.INVALID ("#ERROR!");
             if (eat ("(")) {
-                var args = new GenericArray<SheetValue> ();
-                if (!eat (")")) { do { args.add (comparison ()); } while (eat (",") || eat (";")); if (!eat (")")) throw new SheetFormulaError.INVALID ("#ERROR!"); }
-                v = call (id,args);
+                v = invoke (id,arguments ());
             } else if (id == "TRUE" || id == "FALSE") v = new SheetValue.logical (id == "TRUE");
             else {
                 int r,c; if (!SheetDocument.parse_address (id,out r,out c)) throw new SheetFormulaError.INVALID ("#NAME?");
                 if (eat (":")) { int rr,cc; if (!SheetDocument.parse_address (identifier (),out rr,out cc)) throw new SheetFormulaError.INVALID ("#REF!"); v = new SheetValue.range (r,c,rr,cc); }
-                else v = check (engine.evaluate (r,c));
+                else v = new SheetValue.range (r,c,r,c);
             }
         }
         nesting--; return v;
