@@ -3,7 +3,7 @@
 namespace Utility {
 public errordomain SheetsFileError { INVALID, UNSUPPORTED, TOO_LARGE }
 public class SheetsDelimited : Object {
-    public static SheetDocument parse (string text, char delimiter) throws Error {
+    public static SheetDocument parse (owned string text, char delimiter) throws Error {
         if (text.has_prefix ("﻿")) text = text.substring (3);
         if (!text.validate ()) throw new SheetsFileError.INVALID ("The file is not valid UTF-8.");
         var doc = new SheetDocument ();
