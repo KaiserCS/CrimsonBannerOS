@@ -17,6 +17,20 @@ public class SheetsGrid : Gtk.DrawingArea {
     public double zoom = 1;
     private double drag_x;
     private double drag_y;
+    private int drag_mode;
+    private int resize_index;
+    private int resize_size;
+    private int fill_r1;
+    private int fill_c1;
+    private int fill_r2;
+    private int fill_c2;
+    private bool resizing;
+    private bool moved;
+    private int preview_size;
+    private int source_r1;
+    private int source_c1;
+    private int source_r2;
+    private int source_c2;
     public signal void selection_changed ();
     public signal void edit_requested (string? initial);
     public signal void command (string name);
@@ -28,12 +42,65 @@ public class SheetsGrid : Gtk.DrawingArea {
         vertical.value_changed.connect (() => queue_draw ());
         var click = new Gtk.GestureClick (); click.button = Gdk.BUTTON_PRIMARY;
         click.pressed.connect ((n,x,y) => {
-            grab_focus (); select_point (x,y,false);
-            if (n == 2 && x >= 54*zoom && y >= 26*zoom) edit_requested (null);
+            grab_focus ();
+            int boundary=boundary_at(x,y,true);
+            if(boundary>=0){if(n==2)auto_fit(boundary);return;}
+            boundary=boundary_at(x,y,false);
+            if(boundary>=0){if(n==2)document.set_size(false,boundary,(int)SheetDocument.DEFAULT_ROW_HEIGHT);return;}
+            if(on_handle(x,y))return;
+            bool shift=(click.get_current_event_state()&Gdk.ModifierType.SHIFT_MASK)!=0;
+            if(x<54*zoom&&y<26*zoom){select_all();return;}
+            if(y<26*zoom){select_column(col_at(x),shift);return;}
+            if(x<54*zoom){select_row(row_at(y),shift);return;}
+            select_point (x,y,shift);
+            if (n == 2) edit_requested (null);
         }); add_controller (click);
         var drag = new Gtk.GestureDrag (); drag.button = Gdk.BUTTON_PRIMARY;
-        drag.drag_begin.connect ((x,y) => { drag_x = x; drag_y = y; });
-        drag.drag_update.connect ((dx,dy) => { if (Math.fabs(dx)+Math.fabs(dy)>4) select_point (drag_x+dx,drag_y+dy,true); }); add_controller (drag);
+        drag.drag_begin.connect ((x,y) => {
+            drag_x=x;drag_y=y;moved=false;resizing=false;drag_mode=0;
+            int c=boundary_at(x,y,true),r=boundary_at(x,y,false);
+            if(c>=0||r>=0){drag_mode=c>=0?1:2;resize_index=c>=0?c:r;resize_size=c>=0?document.column_width(c):document.row_height(r);preview_size=resize_size;}
+            else if(on_handle(x,y)){
+                drag_mode=3;source_r1=first_row;source_c1=first_col;source_r2=last_row;source_c2=last_col;
+                fill_r1=source_r1;fill_c1=source_c1;fill_r2=source_r2;fill_c2=source_c2;
+            }else if(y<26*zoom&&x>=54*zoom)drag_mode=4;
+            else if(x<54*zoom&&y>=26*zoom)drag_mode=5;
+            else if(x<54*zoom&&y<26*zoom)drag_mode=6;
+        });
+        drag.drag_update.connect ((dx,dy) => {
+            if(!moved&&Math.fabs(dx)+Math.fabs(dy)<=4)return;
+            moved=true;
+            if(drag_mode==1||drag_mode==2){
+                resizing=true;preview_size=(resize_size+(int)Math.round((drag_mode==1?dx:dy)/zoom)).clamp(drag_mode==1?24:16,drag_mode==1?1600:800);queue_draw();return;
+            }
+            if(drag_mode==6)return;
+            double x=drag_x+dx,y=drag_y+dy;
+            if(drag_mode!=5){if(x>get_width()-8)horizontal.value+=1;else if(x<54*zoom)horizontal.value-=1;}
+            if(drag_mode!=4){if(y>get_height()-8)vertical.value+=1;else if(y<26*zoom)vertical.value-=1;}
+            if(drag_mode==3){
+                int r=row_at(y),c=col_at(x);
+                fill_r1=source_r1;fill_c1=source_c1;fill_r2=source_r2;fill_c2=source_c2;
+                double dist_r=r<source_r1?source_r1-r:r>source_r2?r-source_r2:0;
+                double dist_c=c<source_c1?source_c1-c:c>source_c2?c-source_c2:0;
+                if(dist_r*24>=dist_c*96){fill_r1=int.min(source_r1,r);fill_r2=int.max(source_r2,r);}
+                else{fill_c1=int.min(source_c1,c);fill_c2=int.max(source_c2,c);}
+                queue_draw();
+            }else if(drag_mode==4)select_column(col_at(x),true);
+            else if(drag_mode==5)select_row(row_at(y),true);
+            else select_point(x,y,true);
+        });
+        drag.drag_end.connect (() => {
+            if(resizing){resizing=false;document.set_size(drag_mode==1,resize_index,preview_size);}
+            else if(drag_mode==3&&moved){
+                if(document.fill(source_r1,source_c1,source_r2,source_c2,fill_r1,fill_c1,fill_r2,fill_c2)){
+                    select_range(fill_r1,fill_c1,fill_r2,fill_c2);
+                }
+            }
+            drag_mode=0;moved=false;queue_draw();
+        });
+        drag.cancel.connect(()=>{resizing=false;drag_mode=0;moved=false;queue_draw();});
+        add_controller (drag);
+        click.group(drag);
         var scroll = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.BOTH_AXES);
         scroll.scroll.connect ((dx,dy) => { horizontal.value += dx*3; vertical.value += dy*3; return true; }); add_controller (scroll);
         var keys = new Gtk.EventControllerKey ();
@@ -49,6 +116,9 @@ public class SheetsGrid : Gtk.DrawingArea {
                 case Gdk.Key.b: command ("bold"); return true;
                 case Gdk.Key.i: command ("italic"); return true;
                 case Gdk.Key.u: command ("underline"); return true;
+                case Gdk.Key.a: select_all(); return true;
+                case Gdk.Key.d: command ("fill-down"); return true;
+                case Gdk.Key.r: command ("fill-right"); return true;
                 default: return false;
                 }
             }
@@ -71,7 +141,7 @@ public class SheetsGrid : Gtk.DrawingArea {
     public void attach_document (SheetDocument doc, int r, int c, int ar, int ac, double sx, double sy, double z) {
         document = doc; formula = new SheetsFormula (doc);
         row = r; column = c; anchor_row = ar; anchor_col = ac; zoom = z;
-        horizontal.value = sx; vertical.value = sy; queue_draw ();
+        drag_mode=0;resizing=false;moved=false;horizontal.value = sx; vertical.value = sy; queue_draw ();
     }
     public void select (int r,int c,bool extend=false) {
         row = r.clamp (0,SheetDocument.MAX_ROWS-1); column = c.clamp (0,SheetDocument.MAX_COLS-1);
@@ -82,15 +152,59 @@ public class SheetsGrid : Gtk.DrawingArea {
         if (column >= horizontal.value+horizontal.page_size) horizontal.value = column-horizontal.page_size+1;
         selection_changed (); queue_draw ();
     }
-    private void select_point (double x,double y,bool extend) {
-        int c = (int) horizontal.value + (int) Math.floor ((x/zoom-54)/96);
-        int r = (int) vertical.value + (int) Math.floor ((y/zoom-26)/24);
-        select (r,c,extend);
+    private double view_x(int c){return 54+document.column_offset((int)horizontal.value,c);}
+    private double view_y(int r){return 26+document.row_offset((int)vertical.value,r);}
+    private int col_at(double x){
+        int c=(int)horizontal.value;double at=54,p=x/zoom;
+        while(c<SheetDocument.MAX_COLS-1&&p>=at+document.column_width(c)){at+=document.column_width(c);c++;}
+        return c;
     }
+    private int row_at(double y){
+        int r=(int)vertical.value;double at=26,p=y/zoom;
+        while(r<SheetDocument.MAX_ROWS-1&&p>=at+document.row_height(r)){at+=document.row_height(r);r++;}
+        return r;
+    }
+    private int boundary_at(double x,double y,bool col){
+        if(col?(y>=26*zoom||x<54*zoom):(x>=54*zoom||y<26*zoom))return -1;
+        int i=col?col_at(x):row_at(y);
+        double p=(col?x:y)/zoom,edge=col?view_x(i):view_y(i);
+        if(Math.fabs(p-edge)<=5/zoom&&i>(col?(int)horizontal.value:(int)vertical.value))return i-1;
+        edge+=col?document.column_width(i):document.row_height(i);
+        return Math.fabs(p-edge)<=5/zoom?i:-1;
+    }
+    private bool on_handle(double x,double y){
+        if(last_row==SheetDocument.MAX_ROWS-1||last_col==SheetDocument.MAX_COLS-1)return false;
+        double hx=view_x(last_col+1)*zoom,hy=view_y(last_row+1)*zoom;
+        return x>=54*zoom&&y>=26*zoom&&Math.fabs(x-hx)<=6&&Math.fabs(y-hy)<=6;
+    }
+    public void select_range(int r1,int c1,int r2,int c2){
+        row=r1;column=c1;anchor_row=r2;anchor_col=c2;selection_changed();queue_draw();
+    }
+    public void select_all(){select_range(0,0,SheetDocument.MAX_ROWS-1,SheetDocument.MAX_COLS-1);}
+    private void select_column(int c,bool extend){
+        int start=extend&&first_row==0&&last_row==SheetDocument.MAX_ROWS-1?anchor_col:c;
+        select_range(0,c,SheetDocument.MAX_ROWS-1,start);
+    }
+    private void select_row(int r,bool extend){
+        int start=extend&&first_col==0&&last_col==SheetDocument.MAX_COLS-1?anchor_row:r;
+        select_range(r,0,start,SheetDocument.MAX_COLS-1);
+    }
+    private void select_point (double x,double y,bool extend) {select(row_at(y),col_at(x),extend);}
     public void cell_position (out int x,out int y,out int w,out int h) {
-        x = (int)((54+(column-(int)horizontal.value)*96)*zoom);
-        y = (int)((26+(row-(int)vertical.value)*24)*zoom);
-        w = (int)(96*zoom); h = (int)(24*zoom);
+        x=(int)(view_x(column)*zoom);y=(int)(view_y(row)*zoom);
+        w=(int)(document.column_width(column)*zoom);h=(int)(document.row_height(row)*zoom);
+    }
+    public void auto_fit(int c){
+        int width=24;
+        document.each_cell((r,col,cell)=>{
+            if(col!=c||cell.raw=="")return;
+            var layout=create_pango_layout(display(formula.evaluate(r,c),cell.format));
+            var fd=new Pango.FontDescription();fd.set_family("Sans");fd.set_absolute_size(13*Pango.SCALE);
+            if(cell.format!=null&&cell.format.bold)fd.set_weight(Pango.Weight.BOLD);
+            if(cell.format!=null&&cell.format.italic)fd.set_style(Pango.Style.ITALIC);
+            layout.set_font_description(fd);int w,h;layout.get_pixel_size(out w,out h);width=int.max(width,w+12);
+        });
+        document.set_size(true,c,width);
     }
     private void argb (Cairo.Context cr,uint c) {
         cr.set_source_rgb (((c>>16)&255)/255.0,((c>>8)&255)/255.0,(c&255)/255.0);
@@ -124,36 +238,52 @@ public class SheetsGrid : Gtk.DrawingArea {
         uint paper = dark?0x1e1f24:0xffffff, grid = dark?0x35373f:0xdadce2, ink = dark?0xe8e8ec:0x1b1b1f, header = dark?0x292a30:0xf0f1f4;
         Gdk.RGBA a = Gdk.RGBA (); a.parse (accent);
         double w=width/zoom,h=height/zoom;
-        int nr=int.max(1,(int)Math.floor((h-26)/24)), nc=int.max(1,(int)Math.floor((w-54)/96));
-        if (vertical.page_size!=nr) vertical.page_size=nr;
-        if (horizontal.page_size!=nc) horizontal.page_size=nc;
         int r0=(int)vertical.value,c0=(int)horizontal.value;
+        int rend=r0,cend=c0;double next_y=26,next_x=54;
+        while(rend<SheetDocument.MAX_ROWS&&next_y<h){next_y+=document.row_height(rend);rend++;}
+        while(cend<SheetDocument.MAX_COLS&&next_x<w){next_x+=document.column_width(cend);cend++;}
+        int nr=int.max(1,rend-r0),nc=int.max(1,cend-c0);
+        if(vertical.page_size!=nr){vertical.upper=SheetDocument.MAX_ROWS+nr-1;vertical.page_size=nr;}
+        if(horizontal.page_size!=nc){horizontal.upper=SheetDocument.MAX_COLS+nc-1;horizontal.page_size=nc;}
         cr.scale(zoom,zoom); argb(cr,paper); cr.paint ();
-        for (int r=r0;r<int.min(SheetDocument.MAX_ROWS,r0+nr+1);r++) {
-            double y=26+(r-r0)*24;
-            for (int c=c0;c<int.min(SheetDocument.MAX_COLS,c0+nc+1);c++) {
-                double x=54+(c-c0)*96; var cell=document.cell(r,c); var f=cell!=null?cell.format:null;
-                if (f!=null && f.fill!=0) { argb(cr,f.fill); cr.rectangle(x,y,96,24); cr.fill (); }
-                if (r>=first_row && r<=last_row && c>=first_col && c<=last_col) { cr.set_source_rgba(a.red,a.green,a.blue,0.12); cr.rectangle(x,y,96,24); cr.fill (); }
-                argb(cr,grid); cr.set_line_width(1/zoom); cr.rectangle(x,y,96,24); cr.stroke ();
-                if (f!=null && f.borders!=0) { argb(cr,ink); cr.rectangle(x,y,96,24); cr.stroke (); }
+        double y=26;
+        for(int r=r0;r<rend;r++){
+            double rh=document.row_height(r),x=54;
+            for(int c=c0;c<cend;c++){
+                double cw=document.column_width(c);var cell=document.cell(r,c);var f=cell!=null?cell.format:null;
+                if (f!=null && f.fill!=0) { argb(cr,f.fill); cr.rectangle(x,y,cw,rh); cr.fill (); }
+                if (r>=first_row && r<=last_row && c>=first_col && c<=last_col) { cr.set_source_rgba(a.red,a.green,a.blue,0.12); cr.rectangle(x,y,cw,rh); cr.fill (); }
+                argb(cr,grid); cr.set_line_width(1/zoom); cr.rectangle(x,y,cw,rh); cr.stroke ();
+                if (f!=null && f.borders!=0) { argb(cr,ink); cr.rectangle(x,y,cw,rh); cr.stroke (); }
                 if (cell!=null && cell.raw!="") {
                     var v=formula.evaluate(r,c); int align=f!=null?f.align:0;
                     if (align==0) align=v.kind==SheetValueKind.NUMBER?3:v.kind==SheetValueKind.ERROR||v.kind==SheetValueKind.BOOLEAN?2:1;
-                    label(cr,display(v,f),x,y,96,24,v.kind==SheetValueKind.ERROR?0xd64545:f!=null&&f.color!=0?f.color:ink,align,f);
+                    label(cr,display(v,f),x,y,cw,rh,v.kind==SheetValueKind.ERROR?0xd64545:f!=null&&f.color!=0?f.color:ink,align,f);
                 }
+                x+=cw;
             }
+            y+=rh;
         }
         argb(cr,header); cr.rectangle(0,0,w,26); cr.rectangle(0,0,54,h); cr.fill ();
-        for (int c=c0;c<int.min(SheetDocument.MAX_COLS,c0+nc+1);c++) {
-            double x=54+(c-c0)*96; argb(cr,grid); cr.rectangle(x,0,96,26); cr.stroke (); label(cr,SheetDocument.column_name(c),x,0,96,26,ink,2);
+        double hx=54;
+        for(int c=c0;c<cend;c++){
+            double cw=document.column_width(c);
+            if(c>=first_col&&c<=last_col){cr.set_source_rgba(a.red,a.green,a.blue,0.18);cr.rectangle(hx,0,cw,26);cr.fill();}
+            argb(cr,grid);cr.rectangle(hx,0,cw,26);cr.stroke();label(cr,SheetDocument.column_name(c),hx,0,cw,26,ink,2);hx+=cw;
         }
-        for (int r=r0;r<int.min(SheetDocument.MAX_ROWS,r0+nr+1);r++) {
-            double y=26+(r-r0)*24; argb(cr,grid); cr.rectangle(0,y,54,24); cr.stroke (); label(cr,(r+1).to_string(),0,y,54,24,ink,2);
+        double hy=26;
+        for(int r=r0;r<rend;r++){
+            double rh=document.row_height(r);
+            if(r>=first_row&&r<=last_row){cr.set_source_rgba(a.red,a.green,a.blue,0.18);cr.rectangle(0,hy,54,rh);cr.fill();}
+            argb(cr,grid);cr.rectangle(0,hy,54,rh);cr.stroke();label(cr,(r+1).to_string(),0,hy,54,rh,ink,2);hy+=rh;
         }
         cr.save (); cr.rectangle(54,26,double.max(0,w-54),double.max(0,h-26)); cr.clip ();
-        double sx=54+(first_col-c0)*96,sy=26+(first_row-r0)*24,sw=(last_col-first_col+1)*96,sh=(last_row-first_row+1)*24;
-        cr.set_source_rgb(a.red,a.green,a.blue); cr.set_line_width(2/zoom); cr.rectangle(sx,sy,sw,sh); cr.stroke (); cr.rectangle(sx+sw-3,sy+sh-3,6,6); cr.fill (); cr.restore ();
+        double sx=view_x(first_col),sy=view_y(first_row),sw=view_x(last_col+1)-sx,sh=view_y(last_row+1)-sy;
+        cr.set_source_rgb(a.red,a.green,a.blue);cr.set_line_width(2/zoom);cr.rectangle(sx,sy,sw,sh);cr.stroke();
+        if(last_row<SheetDocument.MAX_ROWS-1&&last_col<SheetDocument.MAX_COLS-1){cr.rectangle(sx+sw-3,sy+sh-3,6,6);cr.fill();}
+        if(drag_mode==3&&moved){double fx=view_x(fill_c1),fy=view_y(fill_r1);cr.set_source_rgba(a.red,a.green,a.blue,0.8);cr.set_dash({4,3},0);cr.rectangle(fx,fy,view_x(fill_c2+1)-fx,view_y(fill_r2+1)-fy);cr.stroke();cr.set_dash({},0);}
+        cr.restore();
+        if(resizing){cr.set_source_rgb(a.red,a.green,a.blue);cr.set_line_width(1/zoom);if(drag_mode==1){double edge=view_x(resize_index)+preview_size;cr.move_to(edge,0);cr.line_to(edge,h);}else{double edge=view_y(resize_index)+preview_size;cr.move_to(0,edge);cr.line_to(w,edge);}cr.stroke();}
     }
 }
 }
