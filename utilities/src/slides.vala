@@ -11,7 +11,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.TextView words = new Gtk.TextView ();
     private Gtk.Label status = new Gtk.Label ("");
     private Gtk.Label name_label = new Gtk.Label ("");
-    private Gtk.DropDown layouts = choice ({"Title slide", "Title and content", "Two content", "Blank"}, 160);
+    private Gtk.DropDown layouts = choice ({"Title slide", "Title and content", "Section header", "Two content", "Blank"}, 160);
     private Gtk.DropDown transition = choice ({"None", "Fade", "Push"}, 96);
     private Gtk.DropDown shapes = choice ({"Rectangle", "Ellipse", "Triangle", "Diamond", "Line"}, 128);
     private Gtk.DropDown themes = choice ({"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"}, 120);
@@ -226,7 +226,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         close_request.connect (() => { if (closing || !dirty) return false; confirm_close.begin (); return true; });
         if (sample) {
             var first = items ().get_object_element (0); first.set_string_member ("Text", "A more refined Linux experience");
-            items ().get_object_element (1).set_string_member ("Text", "A modern, open platform for creative work.");
+            items ().get_object_element (2).set_string_member ("Text", "A modern, open platform for creative work.");
             doc.slides.add_object_element (doc.make_slide ("Two content"));
             current ().set_string_member ("Notes", "Introduce the design principles.");
         }
@@ -330,7 +330,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private void set_number (string key, double v) { if (!syncing && selected != null) { remember (); selected.set_double_member (key, v); changed (); } }
     private void set_flag (string key, bool v) { if (!syncing && selected != null) { remember (); selected.set_boolean_member (key, v); changed (); } }
     private void add_slide () {
-        remember (); string[] names = {"Title slide", "Title and content", "Two content", "Blank"};
+        remember (); string[] names = {"Title slide", "Title and content", "Section header", "Two content", "Blank"};
         doc.slides.add_object_element (doc.make_slide (names[layouts.selected < names.length ? layouts.selected : 0]));
         at = (int) doc.slides.get_length () - 1; selected = null; dirty = true; refresh (true);
     }
