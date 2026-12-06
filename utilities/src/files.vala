@@ -1296,9 +1296,52 @@ public class Pane : Object {
             popup (w, x, y, true);
         });
         w.add_controller (click);
-        // Do not install a primary-button gesture on the scrolled window:
-        // it also sees row clicks and interferes with GTK's anchor and rubber band.
-        // ColumnView and GridView own primary selection gestures.
+        // Observe a completed background click without claiming GTK's selection gestures.
+        // A press on a file, header or scrollbar is never a background click.
+        var observer = new Gtk.EventControllerLegacy ();
+        observer.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        bool background_pressed = false;
+        double start_x = 0, start_y = 0;
+        observer.event.connect ((event) => {
+            var type = event.get_event_type ();
+            if (type != Gdk.EventType.BUTTON_PRESS && type != Gdk.EventType.BUTTON_RELEASE &&
+                type != Gdk.EventType.MOTION_NOTIFY) return false;
+            double sx, sy;
+            if (!event.get_position (out sx, out sy)) { background_pressed = false; return false; }
+            if (type == Gdk.EventType.MOTION_NOTIFY) {
+                if (background_pressed && (Math.fabs (sx - start_x) > 4 || Math.fabs (sy - start_y) > 4))
+                    background_pressed = false;
+                return false;
+            }
+            var button = (Gdk.ButtonEvent) event;
+            if (button.get_button () != Gdk.BUTTON_PRIMARY) return false;
+            var modifiers = event.get_modifier_state ();
+            bool plain = (modifiers & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) == 0;
+            bool blank = false;
+            var root = w.get_root () as Gtk.Widget;
+            if (root != null) {
+                Graphene.Point point = { (float) sx, (float) sy };
+                Graphene.Point local;
+                if (root.compute_point (w, point, out local)) {
+                    var hit = w.pick (local.x, local.y, Gtk.PickFlags.DEFAULT);
+                    // GTK's list/grid background is the view itself (ColumnView also
+                    // has an internal listview). Rows, tiles and scrollbars are children.
+                    blank = hit == grid || hit == list || hit == empty ||
+                        (hit != null && hit.get_css_name () == "listview" && hit.get_ancestor (typeof (Gtk.ColumnView)) == list);
+                }
+            }
+            if (type == Gdk.EventType.BUTTON_PRESS) {
+                background_pressed = plain && blank;
+                start_x = sx; start_y = sy;
+            } else {
+                bool clear = background_pressed && plain && blank &&
+                    Math.fabs (sx - start_x) <= 4 && Math.fabs (sy - start_y) <= 4;
+                background_pressed = false;
+                if (clear && mode != ViewMode.COLUMNS) selection.unselect_all ();
+            }
+            return false;
+        });
+        w.add_controller (observer);
     }
 
     private void popup (Gtk.Widget w, double x, double y, bool background) {
