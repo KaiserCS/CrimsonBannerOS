@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// CSV and TSV exchange. Delimited files retain raw cell contents, not styles.
+// CSV and TSV exchange. Delimited files export calculated values, matching the legacy Sheets editor.
 namespace Utility {
 public errordomain SheetsFileError { INVALID, UNSUPPORTED, TOO_LARGE }
 public class SheetsDelimited : Object {
@@ -49,10 +49,11 @@ public class SheetsDelimited : Object {
         if ((int64)doc.used_rows * doc.used_cols > 10000000)
             throw new SheetsFileError.TOO_LARGE ("The rectangular text export is too large; use XLSX instead.");
         var b = new StringBuilder ();
+        var engine = new SheetsFormula (doc);
         for (int r=0;r<doc.used_rows;r++) {
             for (int c=0;c<doc.used_cols;c++) {
                 if (c>0) b.append_c (delimiter);
-                b.append (quote (doc.raw(r,c),delimiter));
+                b.append (quote (engine.evaluate(r,c).display(),delimiter));
             }
             b.append ("\r\n");
         }
