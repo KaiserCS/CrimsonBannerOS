@@ -15,7 +15,8 @@ public class SheetsGrid : Gtk.DrawingArea {
     public int first_col { get { return int.min (column,anchor_col); } }
     public int last_col { get { return int.max (column,anchor_col); } }
     public double zoom = 1;
-    private double drag_x, drag_y;
+    private double drag_x;
+    private double drag_y;
     public signal void selection_changed ();
     public signal void edit_requested (string? initial);
     public signal void command (string name);
