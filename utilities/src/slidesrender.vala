@@ -48,7 +48,7 @@ public class SlidesRender : Object {
                 }
             }
             c.new_path ();
-            if (kind == "shape" && shape == "Ellipse") {
+            if (kind == "shape" && (shape == "Ellipse" || shape == "Oval")) {
                 c.save (); c.translate (w / 2, h / 2); c.scale (w / 2, h / 2);
                 c.arc (0, 0, 1, 0, Math.PI * 2); c.restore ();
             } else if (kind == "shape" && shape == "Line") {
