@@ -714,7 +714,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     public void open_path (string p) { open_document.begin (p); }
     private async void open_document (string p) {
         if (!(yield confirm ())) return;
-        try { string data; FileUtils.get_contents (p, out data); doc = SlidesDocument.parse (data); path = p; reset_document (); }
+        try { string data; FileUtils.get_contents (p, out data); doc = SlidesDocument.parse (data); path = p; reset_document (); shell_call ("AddRecentDocument", new Variant ("(s)", p)); }
         catch (Error e) { Crimson.tell.begin (this, "Couldn't open presentation", e.message); }
     }
     private async void choose_open () {
@@ -727,7 +727,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             if (dest == null) { var d = new Gtk.FileDialog (); d.title = "Save presentation"; d.initial_name = "Presentation.rsslides"; var f = yield d.save (this, null); dest = f.get_path (); }
             if (dest == null) return false;
             if (!dest.down ().has_suffix (".rsslides")) dest += ".rsslides";
-            doc.save (dest); path = dest; dirty = false; update_status (); return true;
+            doc.save (dest); path = dest; dirty = false; update_status (); shell_call ("AddRecentDocument", new Variant ("(s)", dest)); return true;
         } catch (Error e) { if (!(e is Gtk.DialogError.DISMISSED)) Crimson.tell.begin (this, "Couldn't save presentation", e.message); return false; }
     }
     private async void export_pdf () {
