@@ -3,20 +3,23 @@ using Utility;
 namespace Utility {
 delegate void SlidesAction ();
 // Same office palette and small colour indicator as the original OfficeChrome.
-class SlidesColour : Gtk.MenuButton {
+class SlidesColour : Gtk.Box {
+    private Gtk.MenuButton control = new Gtk.MenuButton ();
     private Gtk.Box line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.CssProvider line_style = new Gtk.CssProvider ();
     private string current_colour = "";
     public signal void picked (string value);
     public void configure (string? label, string? icon, string tip, string? none, Gtk.Window owner) {
-        add_css_class ("flat"); add_css_class ("office-tool"); add_css_class ("slides-colour");
-        tooltip_text = tip; always_show_arrow = false;
+        control.add_css_class ("flat"); control.add_css_class ("office-tool"); control.add_css_class ("slides-colour");
+        tooltip_text = tip; control.tooltip_text = tip; control.always_show_arrow = false;
+        control.update_property (Gtk.AccessibleProperty.LABEL, tip, -1);
+        append (control);
         var face = new Gtk.Box (Gtk.Orientation.VERTICAL, 1);
         face.valign = Gtk.Align.CENTER; face.halign = Gtk.Align.CENTER;
         if (label != null) face.append (new Gtk.Label (label));
         else if (icon != null) face.append (new Gtk.Image.from_icon_name (icon));
         line.add_css_class ("slides-colour-line"); line.get_style_context ().add_provider (line_style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
-        face.append (line); child = face;
+        face.append (line); control.child = face;
         var pop = new Gtk.Popover (); pop.has_arrow = false;
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         box.margin_start = 6; box.margin_end = 6; box.margin_top = 6; box.margin_bottom = 6;
@@ -43,7 +46,7 @@ class SlidesColour : Gtk.MenuButton {
         apply.clicked.connect (() => { if (apply_custom (custom.text)) pop.popdown (); });
         custom.activate.connect (() => { if (apply_custom (custom.text)) pop.popdown (); });
         row.append (custom); row.append (apply); box.append (row);
-        pop.child = box; popover = pop; set_colour ("");
+        pop.child = box; control.popover = pop; set_colour ("");
     }
     private bool apply_custom (string value) {
         Gdk.RGBA rgba = Gdk.RGBA (); if (!rgba.parse (value)) return false;
