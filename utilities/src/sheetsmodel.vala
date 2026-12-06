@@ -36,13 +36,64 @@ private class SheetChange : Object {
         this.key = key; this.before = before; this.after = after;
     }
 }
+private class SheetSizeChange : Object {
+    public bool column;
+    public int index;
+    public int before;
+    public int after;
+    public SheetSizeChange(bool col,int i,int b,int a){column=col;index=i;before=b;after=a;}
+}
 private class SheetEdit : Object {
+    public GenericArray<SheetSizeChange> sizes = new GenericArray<SheetSizeChange>();
     public GenericArray<SheetChange> changes = new GenericArray<SheetChange> ();
     public HashTable<int, SheetChange> index = new HashTable<int, SheetChange> (direct_hash, direct_equal);
 }
 public delegate void SheetCellVisitor (int row, int column, SheetCell cell);
+public delegate void SheetSizeVisitor(int index,int pixels);
 public class SheetDocument : Object {
     public string sheet_name = "Sheet1";
+    private HashTable<int,int> column_sizes = new HashTable<int,int>(direct_hash,direct_equal);
+    private HashTable<int,int> row_sizes = new HashTable<int,int>(direct_hash,direct_equal);
+    public int column_width(int c){int w=column_sizes.lookup(c);return w==0?(int)DEFAULT_COL_WIDTH:w;}
+    public int row_height(int r){int h=row_sizes.lookup(r);return h==0?(int)DEFAULT_ROW_HEIGHT:h;}
+    public void each_column_size(SheetSizeVisitor cb){column_sizes.foreach((i,v)=>cb(i,v));}
+    public void each_row_size(SheetSizeVisitor cb){row_sizes.foreach((i,v)=>cb(i,v));}
+    public double column_offset(int from,int to){
+        if(to<from)return -column_offset(to,from);
+        double x=(to-from)*DEFAULT_COL_WIDTH;
+        column_sizes.foreach((i,v)=>{if(i>=from&&i<to)x+=v-DEFAULT_COL_WIDTH;});return x;
+    }
+    public double row_offset(int from,int to){
+        if(to<from)return -row_offset(to,from);
+        double y=(to-from)*DEFAULT_ROW_HEIGHT;
+        row_sizes.foreach((i,v)=>{if(i>=from&&i<to)y+=v-DEFAULT_ROW_HEIGHT;});return y;
+    }
+    private void put_size(bool col,int i,int pixels){
+        var sizes=col?column_sizes:row_sizes;int normal=col?(int)DEFAULT_COL_WIDTH:(int)DEFAULT_ROW_HEIGHT;
+        if(pixels==normal)sizes.remove(i);else sizes.insert(i,pixels);
+    }
+    public void load_size(bool col,int i,int pixels){
+        if(i<0||i>=(col?MAX_COLS:MAX_ROWS))return;
+        put_size(col,i,pixels.clamp(col?24:16,col?1600:800));
+    }
+    public void set_size(bool col,int i,int pixels){
+        if(i<0||i>=(col?MAX_COLS:MAX_ROWS))return;
+        int before=col?column_width(i):row_height(i);pixels=pixels.clamp(col?24:16,col?1600:800);
+        if(before==pixels)return;
+        bool own=depth==0;if(own)begin_edit();
+        pending.sizes.add(new SheetSizeChange(col,i,before,pixels));put_size(col,i,pixels);
+        if(own)end_edit();
+    }
+    public void reset_sizes(){
+        int[] cols={};int[] rows={};
+        column_sizes.foreach((i,v)=>{cols+=i;});row_sizes.foreach((i,v)=>{rows+=i;});
+        begin_edit();foreach(int i in cols)set_size(true,i,(int)DEFAULT_COL_WIDTH);foreach(int i in rows)set_size(false,i,(int)DEFAULT_ROW_HEIGHT);end_edit();
+    }
+    public void clear_range(int r1,int c1,int r2,int c2){
+        var targets=new GenericArray<SheetChange>();
+        each_cell((r,c,v)=>{if(r>=r1&&r<=r2&&c>=c1&&c<=c2&&v.raw!="")targets.add(new SheetChange(key(r,c),v,null));});
+        begin_edit();foreach(var t in targets)set_raw(t.key>>10,t.key&1023,"");end_edit();
+    }
     // Imported features outside the preview's model must not be silently overwritten.
     public bool requires_save_as;
     public string import_notice = "";
@@ -60,7 +111,7 @@ public class SheetDocument : Object {
         return found;
     }
     public bool has_formatting () {
-        bool found = false;
+        bool found = column_sizes.size()>0 || row_sizes.size()>0;
         cells.foreach ((k,v) => { if (v.format != null && !v.format.is_default ()) found = true; });
         return found;
     }
@@ -96,7 +147,7 @@ public class SheetDocument : Object {
     public void end_edit () {
         if (depth == 0 || --depth > 0) return;
         var group = pending; pending = null;
-        if (group == null || group.changes.length == 0) return;
+        if (group == null || (group.changes.length == 0 && group.sizes.length == 0)) return;
         undo_stack.add (group);
         if (undo_stack.length > 200) undo_stack.remove_index (0);
         redo_stack.remove_range (0, redo_stack.length); changed ();
@@ -130,12 +181,14 @@ public class SheetDocument : Object {
         if (depth != 0 || !can_undo) return false;
         var g = undo_stack[undo_stack.length - 1]; undo_stack.remove_index (undo_stack.length - 1);
         for (int i = (int) g.changes.length - 1; i >= 0; i--) { var e = g.changes[i]; put (e.key, e.before); }
+        for(int i=(int)g.sizes.length-1;i>=0;i--){var s=g.sizes[i];put_size(s.column,s.index,s.before);}
         redo_stack.add (g); changed (); return true;
     }
     public bool redo () {
         if (depth != 0 || !can_redo) return false;
         var g = redo_stack[redo_stack.length - 1]; redo_stack.remove_index (redo_stack.length - 1);
         for (uint i = 0; i < g.changes.length; i++) { var e = g.changes[i]; put (e.key, e.after); }
+        foreach(var s in g.sizes)put_size(s.column,s.index,s.after);
         undo_stack.add (g); changed (); return true;
     }
     public void clear_history () { undo_stack.remove_range (0, undo_stack.length); redo_stack.remove_range (0, redo_stack.length); }
