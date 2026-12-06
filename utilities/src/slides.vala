@@ -348,7 +348,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             if (k == Gdk.Key.Right || k == Gdk.Key.space || k == Gdk.Key.Page_Down) index = int.min (index + 1, (int) doc.slides.get_length () - 1);
             else if (k == Gdk.Key.Left || k == Gdk.Key.Page_Up) index = int.max (0, index - 1); else return false;
             area.queue_draw (); return true;
-        }); show.add_controller (keys); show.fullscreen (); show.present ();
+        }); ((Gtk.Widget) show).add_controller (keys); show.fullscreen (); show.present ();
     }
 }
 }
