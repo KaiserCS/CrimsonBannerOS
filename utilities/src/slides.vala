@@ -136,6 +136,8 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             .office-menu { background-color: @panel; padding: 0 4px; }
             .office-menu menubutton > button { background: none; border: 1px solid transparent; padding: 0 8px; min-height: 23px; }
             .office-menu menubutton > button:hover { background-color: @hover; }
+            button.slides-menu-item.flat { min-height: 20px; padding: 7px 12px; border-radius: 6px; }
+            .slides-menu-item image { -gtk-icon-size: 16px; }
             .office-menu menubutton arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
             .slides-tools { background-color: @panel; padding: 4px 8px; border-bottom: 1px solid @border; }
             .office-tool, button.office-tool.flat, togglebutton.office-tool.flat, menubutton.office-tool > button { min-height: 26px; min-width: 26px; padding: 0 5px; border-radius: 6px; }
@@ -246,7 +248,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         background.configure (null, "preferences-desktop-wallpaper-symbolic", "Slide background", null, this); tools.append (background);
         transition.tooltip_text = "Transition to this slide"; tools.append (transition);
         for (var w = tools.get_first_child (); w != null; w = w.get_next_sibling ()) toolbar_items += w;
-        var more_pop = new Gtk.Popover (); more_pop.child = overflow_box; more.popover = more_pop;
+        var more_pop = new Gtk.Popover (); more_pop.has_arrow = false; more_pop.child = overflow_box; more.popover = more_pop;
         more.icon_name = "view-more-symbolic"; more.tooltip_text = "More tools"; more.add_css_class ("office-tool");
         // Keep the bar's minimum width independent of its children, just as OfficeToolbar does.
         var toolbar_view = new Gtk.ScrolledWindow ();
@@ -334,6 +336,8 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         var click = new Gtk.GestureClick (); click.button = Gdk.BUTTON_PRIMARY;
         click.pressed.connect ((n, x, y) => { select_at (x, y); if (n == 2 && selected != null) edit_text (x, y); else canvas.grab_focus (); });
         canvas.add_controller (click);
+        var secondary = new Gtk.GestureClick (); secondary.button = Gdk.BUTTON_SECONDARY;
+        secondary.pressed.connect ((n, x, y) => canvas_menu (x, y)); canvas.add_controller (secondary);
         var drag = new Gtk.GestureDrag (); drag.button = Gdk.BUTTON_PRIMARY;
         drag.drag_begin.connect ((x, y) => { select_at (x, y); dragging = false; if (selected != null) { ox = SlidesDocument.number (selected, "X"); oy = SlidesDocument.number (selected, "Y"); } });
         drag.drag_update.connect ((dx, dy) => {
@@ -400,11 +404,48 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private void separator (Gtk.Box box) { box.append (new Gtk.Separator (Gtk.Orientation.VERTICAL)); }
     private Gtk.Box menu (Gtk.Box bar, string label) {
         var b = new Gtk.MenuButton (); b.label = label; b.add_css_class ("flat"); b.always_show_arrow = false;
-        var pop = new Gtk.Popover (); var rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 2); pop.child = rows; b.popover = pop; bar.append (b); return rows;
+        var pop = new Gtk.Popover (); pop.has_arrow = false;
+        var rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        rows.margin_start = 4; rows.margin_end = 4; rows.margin_top = 4; rows.margin_bottom = 4;
+        pop.child = rows; b.popover = pop; bar.append (b); return rows;
     }
-    private void menu_action (Gtk.Box rows, string label, owned SlidesAction action) {
-        var b = new Gtk.Button.with_label (label); b.add_css_class ("flat");
+    private void menu_action (Gtk.Box rows, string label, owned SlidesAction action, string? icon = null, bool enabled = true) {
+        var b = new Gtk.Button (); b.add_css_class ("flat"); b.add_css_class ("slides-menu-item"); b.sensitive = enabled;
+        var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        if (icon != null) line.append (new Gtk.Image.from_icon_name (icon));
+        else { var blank = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0); blank.width_request = 16; line.append (blank); }
+        var text = new Gtk.Label (label); text.xalign = 0; text.hexpand = true; line.append (text); b.child = line;
         b.clicked.connect (() => { var pop = rows.get_ancestor (typeof (Gtk.Popover)) as Gtk.Popover; if (pop != null) pop.popdown (); action (); }); rows.append (b);
+    }
+    private void canvas_menu (double x, double y) {
+        select_at (x, y);
+        var pop = new Gtk.Popover (); pop.set_parent (canvas); pop.has_arrow = false;
+        Gdk.Rectangle rect = {(int) x, (int) y, 1, 1}; pop.pointing_to = rect;
+        var rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        rows.margin_start = 4; rows.margin_end = 4; rows.margin_top = 4; rows.margin_bottom = 4;
+        bool has_item = selected != null;
+        if (has_item) {
+            if (SlidesDocument.word (selected, "Type") != "image") menu_action (rows, "Edit text", () => edit_text (x, y), "insert-text-symbolic");
+            menu_action (rows, "Cut", () => { copy_object (); remove_object (); }, "edit-cut-symbolic");
+            menu_action (rows, "Copy", () => copy_object (), "edit-copy-symbolic");
+        }
+        menu_action (rows, "Paste", () => paste_object (), "edit-paste-symbolic", clipboard_item != null);
+        if (has_item) {
+            menu_action (rows, "Duplicate", () => duplicate_object (), "edit-copy-symbolic");
+            rows.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+            menu_action (rows, "Bring to front", () => reorder_object (true), "go-top-symbolic");
+            menu_action (rows, "Send to back", () => reorder_object (false), "go-bottom-symbolic");
+            rows.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+            menu_action (rows, "Delete", () => remove_object (), "user-trash-symbolic");
+        } else {
+            rows.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+            menu_action (rows, "Text box", () => add_object ("text"), "insert-text-symbolic");
+            menu_action (rows, "Picture…", () => insert_image.begin (), "insert-image-symbolic");
+            menu_action (rows, "Shape", () => add_object ("shape"), "insert-object-symbolic");
+        }
+        pop.child = rows;
+        pop.closed.connect (() => { Idle.add (() => { pop.unparent (); return GLib.Source.REMOVE; }); });
+        pop.popup ();
     }
     private void edit_text (double x, double y) {
         if (selected == null || SlidesDocument.word (selected, "Type") == "image") return;
