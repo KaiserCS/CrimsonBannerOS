@@ -37,6 +37,9 @@ class SheetsWindow : Gtk.ApplicationWindow {
     private Gtk.ToggleButton underline = new Gtk.ToggleButton.with_label ("U");
     private bool syncing;
     private bool editing;
+    private bool formula_pending;
+    private int formula_r;
+    private int formula_c;
     private bool dirty;
     private bool closing;
     private int edit_r;
@@ -73,7 +76,7 @@ class SheetsWindow : Gtk.ApplicationWindow {
         var tab_scroll = new Gtk.ScrolledWindow ();
         tab_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tab_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tabs.append (tab_scroll);
-        tabs.append(tool("list-add-symbolic","New spreadsheet tab (Ctrl+N)",()=>new_sheet())); root.append(tabs);
+        root.append(tabs);
         var menus = new GLib.Menu ();
         var file = new GLib.Menu (); var edit = new GLib.Menu (); var fmt = new GLib.Menu (); var data = new GLib.Menu (); var insert = new GLib.Menu (); var help = new GLib.Menu ();
         menus.append_submenu("File",file); menus.append_submenu("Edit",edit); menus.append_submenu("Format",fmt); menus.append_submenu("Data",data); menus.append_submenu("Insert",insert); menus.append_submenu("Help",help);
@@ -123,7 +126,9 @@ class SheetsWindow : Gtk.ApplicationWindow {
         var bar=new Gtk.Box(Gtk.Orientation.HORIZONTAL,8); bar.add_css_class("sheets-formula");
         address.width_request=90; address.add_css_class("sheets-name"); bar.append(address);
         var fx=new Gtk.Label("fx"); fx.add_css_class("dim-label"); bar.append(fx); formula_entry.hexpand=true; bar.append(formula_entry); root.append(bar);
-        formula_entry.activate.connect(()=>{doc.set_raw(grid.row,grid.column,formula_entry.text); grid.grab_focus();});
+        formula_entry.changed.connect(()=>{if(!syncing){if(!formula_pending){formula_r=grid.row;formula_c=grid.column;}formula_pending=true;}});
+        formula_entry.activate.connect(()=>{commit_formula();grid.grab_focus();});
+        var formula_focus=new Gtk.EventControllerFocus();formula_focus.leave.connect(()=>commit_formula());formula_entry.add_controller(formula_focus);
         host.child=grid; host.hexpand=true; host.vexpand=true;
         editor.halign=Gtk.Align.START; editor.valign=Gtk.Align.START; editor.add_css_class("sheets-editor"); editor.visible=false; host.add_overlay(editor);
         editor.activate.connect(()=>end_edit(true,1,0));
@@ -163,7 +168,9 @@ class SheetsWindow : Gtk.ApplicationWindow {
     }
     private void toggle_format(string key){var f=current_format();bool value=key=="bold"?!f.bold:key=="italic"?!f.italic:!f.underline;apply_format(g=>{if(key=="bold")g.bold=value;else if(key=="italic")g.italic=value;else g.underline=value;});}
     private void decimals(int delta){apply_format(f=>{if(f.number_format==SheetNumberFormat.GENERAL)f.number_format=SheetNumberFormat.NUMBER;f.decimals=int.max(0,int.min(10,(f.decimals<0?2:f.decimals)+delta));});}
+    private void commit_formula(){if(!formula_pending)return;formula_pending=false;doc.set_raw(formula_r,formula_c,formula_entry.text);}
     private void sync_selection(){
+        if(formula_pending)commit_formula();
         syncing=true;address.label=SheetDocument.address(grid.row,grid.column);formula_entry.text=doc.raw(grid.row,grid.column);
         var f=current_format();bold.active=f.bold;italic.active=f.italic;underline.active=f.underline;num_format.selected=(uint)f.number_format;
         status.label=grid.first_row==grid.last_row&&grid.first_col==grid.last_col?"Ready":"%d rows × %d columns".printf(grid.last_row-grid.first_row+1,grid.last_col-grid.first_col+1);syncing=false;
@@ -191,6 +198,7 @@ class SheetsWindow : Gtk.ApplicationWindow {
     }
     private void stash_tab(){
         if(editing)end_edit(true,0,0,false);
+        commit_formula();
         var t=documents[active_tab];t.document=doc;t.dirty=dirty;
         t.row=grid.row;t.column=grid.column;t.anchor_row=grid.anchor_row;t.anchor_col=grid.anchor_col;
         t.scroll_x=grid.horizontal.value;t.scroll_y=grid.vertical.value;t.zoom=grid.zoom;
@@ -214,6 +222,7 @@ class SheetsWindow : Gtk.ApplicationWindow {
             tab.append(tool("window-close-symbolic","Close spreadsheet tab",()=>{if(!tab_busy)close_tab.begin(index);}));
             tab_strip.append(tab);
         }
+        tab_strip.append(tool("list-add-symbolic","New spreadsheet tab (Ctrl+N)",()=>new_sheet()));
     }
     private async void close_tab(int index){
         if(tab_busy)return;tab_busy=true;stash_tab();int previous=active_tab;switch_tab(index);
