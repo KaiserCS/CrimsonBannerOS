@@ -11,19 +11,30 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.TextView words = new Gtk.TextView ();
     private Gtk.Label status = new Gtk.Label ("");
     private Gtk.Label name_label = new Gtk.Label ("");
-    private Gtk.Box inspector = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
-    private Gtk.Box object_fields = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
     private Gtk.DropDown layouts = choice ({"Title slide", "Title and content", "Two content", "Blank"}, 160);
-    private Gtk.DropDown transition = choice ({"None", "Fade", "Push"}, 130);
+    private Gtk.DropDown transition = choice ({"None", "Fade", "Push"}, 96);
+    private Gtk.DropDown shapes = choice ({"Rectangle", "Ellipse", "Triangle", "Diamond", "Line"}, 128);
+    private Gtk.DropDown themes = choice ({"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"}, 120);
+    private Gtk.DropDown valign = choice ({"Top", "Middle", "Bottom"}, 96);
+    private Gtk.ToggleButton bullets = new Gtk.ToggleButton.with_label ("Bullets");
+    private Gtk.Entry stroke = new Gtk.Entry ();
+    private Gtk.SpinButton stroke_width = new Gtk.SpinButton.with_range (0, 12, 1);
+    private Gtk.Box note_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+    private Gtk.Overlay stage = new Gtk.Overlay ();
+    private Gtk.ScrolledWindow stage_scroll = new Gtk.ScrolledWindow ();
+    private Gtk.Label zoom_label = new Gtk.Label ("100%");
+    private int zoom = 100;
+    private Gtk.Popover text_editor = new Gtk.Popover ();
+    private string? clipboard_item;
+    private string? clipboard_image;
+    private string? clipboard_id;
     private Gtk.SpinButton size = new Gtk.SpinButton.with_range (8, 200, 1);
     private Gtk.Entry font = new Gtk.Entry ();
-    private Gtk.CheckButton bold = new Gtk.CheckButton.with_label ("Bold");
-    private Gtk.CheckButton italic = new Gtk.CheckButton.with_label ("Italic");
-    private Gtk.CheckButton underline = new Gtk.CheckButton.with_label ("Underline");
+    private Gtk.ToggleButton bold = new Gtk.ToggleButton.with_label ("B");
+    private Gtk.ToggleButton italic = new Gtk.ToggleButton.with_label ("I");
+    private Gtk.ToggleButton underline = new Gtk.ToggleButton.with_label ("U");
     private Gtk.DropDown align = choice ({"Left", "Center", "Right"}, 130);
     private Gtk.SpinButton rotation = new Gtk.SpinButton.with_range (-360, 360, 1);
-    private Gtk.SpinButton obj_width = new Gtk.SpinButton.with_range (1, 16384, 1);
-    private Gtk.SpinButton obj_height = new Gtk.SpinButton.with_range (1, 16384, 1);
     private Gtk.Entry ink = new Gtk.Entry ();
     private Gtk.Entry background = new Gtk.Entry ();
     private Gtk.Entry fill = new Gtk.Entry ();
@@ -46,12 +57,11 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
 
     public SlidesWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Slides");
-        set_default_size (1280, 800);
+        set_default_size (1320, 820);
         var css = new Gtk.CssProvider ();
         css.load_from_string ("""
             .slides-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
             .slides-side { padding: 10px; border-right: 1px solid @rule; }
-            .slides-inspector { padding: 12px; border-left: 1px solid @rule; }
             .slides-stage { background-color: @field; }
             .slides-status { padding: 6px 12px; border-top: 1px solid @rule; }
             .slides-thumbs row { padding: 6px; border-radius: 6px; }
@@ -59,103 +69,132 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        Gtk.Box actions;
-        var header = Crimson.app_header (picture ("slides"), "Slides", null, out actions);
-        header.margin_start = 12; header.margin_end = 12; header.margin_top = 10; header.margin_bottom = 8;
-        name_label.add_css_class ("caption"); name_label.hexpand = true; name_label.xalign = 0;
-        actions.append (name_label);
-        var present = Crimson.pill ("Present", true);
-        present.clicked.connect (() => present_deck ());
-        actions.append (present); root.append (header);
-        var tools = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
-        tools.add_css_class ("slides-tools");
-        tools.append (button ("New", () => new_deck.begin ()));
-        tools.append (button ("Open…", () => choose_open.begin ()));
-        tools.append (button ("Save", () => save.begin (false)));
-        tools.append (button ("Undo", () => restore (undo, redo)));
-        tools.append (button ("Redo", () => restore (redo, undo)));
-        tools.append (button ("Add slide", () => add_slide ()));
-        tools.append (button ("Text", () => add_object ("text")));
-        tools.append (button ("Image…", () => insert_image.begin ()));
-        tools.append (button ("Shape", () => add_object ("shape")));
-        tools.append (button ("Export PDF…", () => export_pdf.begin ()));
+        var tabs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        tabs.add_css_class ("slides-tools");
+        var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        var icon = new Gtk.Image.from_paintable (picture ("slides")); icon.pixel_size = 18; tab.append (icon);
+        name_label.add_css_class ("caption"); name_label.xalign = 0; tab.append (name_label);
+        tab.add_css_class ("card"); tabs.append (tab);
+        var spacer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0); spacer.hexpand = true; tabs.append (spacer);
+        var present = new Gtk.Button.with_label ("Present"); present.add_css_class ("primary");
+        present.tooltip_text = "Present from the beginning (F5)";
+        present.clicked.connect (() => present_deck (0)); tabs.append (present);
+        tabs.append (tool ("list-add-symbolic", "New presentation (Ctrl+N)", () => new_deck.begin ()));
+        root.append (tabs);
+        var menus = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2); menus.add_css_class ("slides-tools");
+        var file = menu (menus, "File");
+        menu_action (file, "New presentation", () => new_deck.begin ());
+        menu_action (file, "Open…", () => choose_open.begin ());
+        menu_action (file, "Save", () => save.begin (false));
+        menu_action (file, "Save as…", () => save.begin (true));
+        menu_action (file, "Export as PDF…", () => export_pdf.begin ());
+        menu_action (file, "Export slides as images…", () => export_images.begin ());
+        menu_action (file, "Close", () => close ());
+        var edit = menu (menus, "Edit");
+        menu_action (edit, "Undo", () => restore (undo, redo)); menu_action (edit, "Redo", () => restore (redo, undo));
+        menu_action (edit, "Cut", () => { copy_object (); remove_object (); });
+        menu_action (edit, "Copy", () => copy_object ()); menu_action (edit, "Paste", () => paste_object ());
+        menu_action (edit, "Duplicate", () => duplicate_object ()); menu_action (edit, "Delete", () => remove_object ());
+        var slide = menu (menus, "Slide");
+        menu_action (slide, "New slide", () => add_slide ()); menu_action (slide, "Duplicate slide", () => duplicate_slide ());
+        menu_action (slide, "Delete slide", () => remove_slide ()); menu_action (slide, "Move up", () => move_slide (-1));
+        menu_action (slide, "Move down", () => move_slide (1));
+        var insert = menu (menus, "Insert");
+        menu_action (insert, "Text box", () => add_object ("text")); menu_action (insert, "Picture…", () => insert_image.begin ());
+        menu_action (insert, "Shape", () => add_object ("shape"));
+        var show = menu (menus, "Slide show"); menu_action (show, "From beginning", () => present_deck (0));
+        menu_action (show, "From current slide", () => present_deck (at));
+        var view = menu (menus, "View"); menu_action (view, "Speaker notes", () => note_box.visible = !note_box.visible);
+        root.append (menus);
+        var tools = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4); tools.add_css_class ("slides-tools");
+        tools.append (button ("New slide", () => add_slide ())); layouts.tooltip_text = "Layout of new slides"; layouts.selected = 1; tools.append (layouts);
+        tools.append (tool ("edit-copy-symbolic", "Duplicate slide", () => duplicate_slide ()));
+        tools.append (tool ("user-trash-symbolic", "Delete slide", () => remove_slide ()));
+        tools.append (tool ("go-up-symbolic", "Move slide up", () => move_slide (-1)));
+        tools.append (tool ("go-down-symbolic", "Move slide down", () => move_slide (1)));
+        separator (tools);
+        tools.append (tool ("insert-text-symbolic", "Text box", () => add_object ("text")));
+        tools.append (tool ("insert-image-symbolic", "Picture", () => insert_image.begin ()));
+        shapes.tooltip_text = "Shape to add"; tools.append (shapes);
+        tools.append (button ("Add shape", () => add_object ("shape")));
+        separator (tools);
+        font.width_chars = 12; font.tooltip_text = "Font"; tools.append (font);
+        size.tooltip_text = "Font size"; tools.append (size);
+        bold.tooltip_text = "Bold"; italic.tooltip_text = "Italic"; underline.tooltip_text = "Underline";
+        foreach (var b in new Gtk.ToggleButton[] {bold, italic, underline, bullets}) b.add_css_class ("flat");
+        tools.append (bold); tools.append (italic); tools.append (underline);
+        ink.width_chars = 8; ink.tooltip_text = "Text colour"; tools.append (ink);
+        separator (tools); align.tooltip_text = "Text alignment"; tools.append (align); tools.append (bullets);
+        valign.tooltip_text = "Text position in the box"; tools.append (valign);
+        separator (tools);
+        fill.width_chars = 8; fill.tooltip_text = "Fill colour"; tools.append (fill);
+        stroke.width_chars = 8; stroke.tooltip_text = "Outline colour"; tools.append (stroke);
+        stroke_width.tooltip_text = "Outline width"; tools.append (stroke_width);
+        tools.append (tool ("go-top-symbolic", "Bring to front", () => reorder_object (true)));
+        tools.append (tool ("go-up-symbolic", "Bring forward", () => step_object (1)));
+        tools.append (tool ("go-down-symbolic", "Send backward", () => step_object (-1)));
+        tools.append (tool ("go-bottom-symbolic", "Send to back", () => reorder_object (false)));
+        rotation.tooltip_text = "Rotation (degrees)"; tools.append (rotation);
+        separator (tools); themes.tooltip_text = "Theme"; tools.append (themes);
+        background.width_chars = 8; background.tooltip_text = "Slide background"; tools.append (background);
+        transition.tooltip_text = "Transition to this slide"; tools.append (transition);
         var tool_scroll = new Gtk.ScrolledWindow ();
         tool_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tool_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         tool_scroll.child = tools; tool_scroll.propagate_natural_height = true; root.append (tool_scroll);
-        var main = new Gtk.Paned (Gtk.Orientation.HORIZONTAL);
-        main.vexpand = true; main.position = 214;
-        var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 8); side.add_css_class ("slides-side");
-        side.append (Crimson.kicker ("Slides"));
+        var main = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0); main.vexpand = true;
+        var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); side.add_css_class ("slides-side"); side.width_request = 200;
         thumbnails.add_css_class ("slides-thumbs");
         var scroll = new Gtk.ScrolledWindow (); scroll.vexpand = true; scroll.hscrollbar_policy = Gtk.PolicyType.NEVER; scroll.child = thumbnails;
-        side.append (scroll);
-        var slide_actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-        slide_actions.append (button ("↑", () => move_slide (-1)));
-        slide_actions.append (button ("↓", () => move_slide (1)));
-        slide_actions.append (button ("Copy", () => duplicate_slide ()));
-        slide_actions.append (button ("Remove", () => remove_slide ()));
-        side.append (slide_actions); main.start_child = side; main.resize_start_child = false;
-        var work = new Gtk.Paned (Gtk.Orientation.HORIZONTAL); work.position = 780;
-        var editor = new Gtk.Paned (Gtk.Orientation.VERTICAL); editor.position = 500;
+        side.append (scroll); main.append (side);
+        var editor = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); editor.hexpand = true;
         canvas.add_css_class ("slides-stage"); canvas.hexpand = true; canvas.vexpand = true; canvas.focusable = true;
         canvas.set_draw_func ((a, c, w, h) => {
-            scale = double.max (0.001, double.min ((w - 32.0) / doc.width, (h - 32.0) / doc.height));
+            scale = double.max (0.001, double.min ((w - 32.0) / doc.width, (h - 32.0) / doc.height)) * double.min (1, zoom / 100.0);
             left = (w - doc.width * scale) / 2; top = (h - doc.height * scale) / 2;
             c.translate (left, top); c.scale (scale, scale); render.draw (c, doc, current (), true, selected);
         });
-        editor.start_child = canvas;
-        var note_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-        var note_toggle = new Gtk.ToggleButton.with_label ("Speaker notes");
-        note_toggle.active = true; note_toggle.add_css_class ("flat"); note_box.append (note_toggle);
+        stage.child = canvas;
+        stage_scroll.child = stage; stage_scroll.vexpand = true; stage_scroll.hexpand = true;
+        stage_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; stage_scroll.vscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
+        editor.append (stage_scroll);
+        stage_scroll.get_hadjustment ().changed.connect (resize_stage);
+        stage_scroll.get_vadjustment ().changed.connect (resize_stage);
+        note_box.add_css_class ("slides-tools");
+        var note_label = new Gtk.Label ("Speaker notes"); note_label.xalign = 0; note_label.add_css_class ("caption"); note_box.append (note_label);
         notes.wrap_mode = Gtk.WrapMode.WORD_CHAR;
-        var note_scroll = new Gtk.ScrolledWindow (); note_scroll.min_content_height = 80; note_scroll.vexpand = true; note_scroll.child = notes;
-        note_box.append (note_scroll); note_toggle.toggled.connect (() => note_scroll.visible = note_toggle.active);
-        editor.end_child = note_box; editor.resize_end_child = false;
-        work.start_child = editor;
-        inspector.add_css_class ("slides-inspector"); inspector.width_request = 250;
-        var tabs = new Gtk.Notebook (); tabs.vexpand = true;
-        var design = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
-        design.append (Crimson.kicker ("Layout for a new slide")); design.append (layouts);
-        design.append (button ("Add with this layout", () => add_slide ()));
-        design.append (Crimson.kicker ("Slide background")); background.placeholder_text = "#FFFFFF"; design.append (background);
-        design.append (Crimson.kicker ("Selected object")); design.append (object_fields);
+        var note_scroll = new Gtk.ScrolledWindow (); note_scroll.min_content_height = 70; note_scroll.child = notes;
+        note_box.append (note_scroll); editor.append (note_box);
+        main.append (editor); root.append (main);
+        // Inline editing is attached to the stage, rather than a permanent inspector.
         words.wrap_mode = Gtk.WrapMode.WORD_CHAR;
-        var text_scroll = new Gtk.ScrolledWindow (); text_scroll.min_content_height = 90; text_scroll.child = words;
-        object_fields.append (text_scroll);
-        object_fields.append (form_row ("Font", font)); font.width_chars = 10;
-        object_fields.append (form_row ("Size", size));
-        object_fields.append (bold); object_fields.append (italic); object_fields.append (underline);
-        object_fields.append (form_row ("Alignment", align)); object_fields.append (form_row ("Text colour", ink)); ink.width_chars = 9;
-        object_fields.append (form_row ("Fill", fill)); fill.width_chars = 9;
-        var anim = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
-        anim.append (Crimson.kicker ("Slide transition")); anim.append (transition);
-        anim.append (new Gtk.Label ("Transition is saved with the slide."));
-        var arrange = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
-        arrange.append (Crimson.kicker ("Position and size")); arrange.append (form_row ("Width", obj_width));
-        arrange.append (form_row ("Height", obj_height)); arrange.append (form_row ("Rotation", rotation));
-        arrange.append (button ("Bring to front", () => reorder_object (true)));
-        arrange.append (button ("Send to back", () => reorder_object (false)));
-        arrange.append (button ("Remove object", () => remove_object ()));
-        tabs.append_page (design, new Gtk.Label ("Design")); tabs.append_page (anim, new Gtk.Label ("Animate"));
-        tabs.append_page (arrange, new Gtk.Label ("Arrange")); inspector.append (tabs);
-        var prop_scroll = new Gtk.ScrolledWindow (); prop_scroll.child = inspector; prop_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
-        work.end_child = prop_scroll; work.resize_end_child = false; main.end_child = work; root.append (main);
-        status.add_css_class ("slides-status"); status.xalign = 0; root.append (status); child = root;
+        var text_scroll = new Gtk.ScrolledWindow (); text_scroll.min_content_height = 100; text_scroll.min_content_width = 300; text_scroll.child = words;
+        text_editor.child = text_scroll; text_editor.set_parent (canvas);
+        var footer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6); footer.add_css_class ("slides-status");
+        status.hexpand = true; status.xalign = 0; status.add_css_class ("caption"); footer.append (status);
+        footer.append (tool ("zoom-out-symbolic", "Zoom out", () => set_zoom (zoom - 10)));
+        footer.append (zoom_label);
+        footer.append (tool ("zoom-in-symbolic", "Zoom in", () => set_zoom (zoom + 10)));
+        footer.append (button ("Fit", () => set_zoom (100)));
+        root.append (footer); child = root;
         thumbnails.row_selected.connect ((row) => { if (!syncing && row != null) { at = row.get_index (); selected = null; refresh (false); } });
         notes.buffer.changed.connect (() => { if (!syncing) { remember (); current ().set_string_member ("Notes", notes.buffer.text); changed (); } });
         words.buffer.changed.connect (() => { if (!syncing && selected != null) { remember (); selected.set_string_member ("Text", words.buffer.text); changed (); } });
+        bullets.toggled.connect (() => set_flag ("Bullets", bullets.active));
+        stroke.activate.connect (() => set_word ("Stroke", stroke.text));
+        stroke_width.value_changed.connect (() => set_number ("StrokeW", stroke_width.value));
+        valign.notify["selected"].connect (() => { string[] values = {"top", "middle", "bottom"}; if (valign.selected < values.length) set_word ("VAlign", values[valign.selected]); });
+        themes.notify["selected"].connect (() => { if (!syncing) apply_theme (); });
         font.activate.connect (() => set_word ("Font", font.text));
         ink.activate.connect (() => set_word ("Color", ink.text)); fill.activate.connect (() => set_word ("Fill", fill.text));
         background.activate.connect (() => { remember (); current ().set_string_member ("Background", background.text); changed (); });
         size.value_changed.connect (() => set_number ("Size", size.value));
         rotation.value_changed.connect (() => set_number ("Rot", rotation.value));
-        obj_width.value_changed.connect (() => set_number ("W", obj_width.value)); obj_height.value_changed.connect (() => set_number ("H", obj_height.value));
         bold.toggled.connect (() => set_flag ("Bold", bold.active)); italic.toggled.connect (() => set_flag ("Italic", italic.active));
         underline.toggled.connect (() => set_flag ("Underline", underline.active));
         align.notify["selected"].connect (() => { string[] values = {"left", "center", "right"}; if (align.selected < values.length) set_word ("Align", values[align.selected]); });
         transition.notify["selected"].connect (() => { string[] values = {"None", "Fade", "Push"}; if (!syncing && transition.selected < values.length) { remember (); current ().set_string_member ("Transition", values[transition.selected]); changed (); } });
         var click = new Gtk.GestureClick (); click.button = Gdk.BUTTON_PRIMARY;
-        click.pressed.connect ((n, x, y) => { select_at (x, y); if (n == 2 && selected != null) words.grab_focus (); else canvas.grab_focus (); });
+        click.pressed.connect ((n, x, y) => { select_at (x, y); if (n == 2 && selected != null) edit_text (x, y); else canvas.grab_focus (); });
         canvas.add_controller (click);
         var drag = new Gtk.GestureDrag (); drag.button = Gdk.BUTTON_PRIMARY;
         drag.drag_begin.connect ((x, y) => { select_at (x, y); dragging = false; if (selected != null) { ox = SlidesDocument.number (selected, "X"); oy = SlidesDocument.number (selected, "Y"); } });
@@ -171,9 +210,16 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             if ((mod & Gdk.ModifierType.CONTROL_MASK) != 0) {
                 if (k == Gdk.Key.s) { save.begin ((mod & Gdk.ModifierType.SHIFT_MASK) != 0); return true; }
                 if (k == Gdk.Key.o) { choose_open.begin (); return true; }
+                if (k == Gdk.Key.n) { new_deck.begin (); return true; }
+                if (k == Gdk.Key.m) { add_slide (); return true; }
+                if (canvas.has_focus && k == Gdk.Key.y) { restore (redo, undo); return true; }
+                if (canvas.has_focus && k == Gdk.Key.c) { copy_object (); return true; }
+                if (canvas.has_focus && k == Gdk.Key.x) { copy_object (); remove_object (); return true; }
+                if (canvas.has_focus && k == Gdk.Key.v) { paste_object (); return true; }
+                if (canvas.has_focus && k == Gdk.Key.d) { duplicate_object (); return true; }
                 if (k == Gdk.Key.z && canvas.has_focus) { restore (undo, redo); return true; }
             }
-            if (k == Gdk.Key.F5) { present_deck (); return true; }
+            if (k == Gdk.Key.F5) { present_deck ((mod & Gdk.ModifierType.SHIFT_MASK) != 0 ? at : 0); return true; }
             return false;
         });
         ((Gtk.Widget) this).add_controller (keys);
@@ -186,6 +232,32 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         }
         refresh (true);
     }
+    private Gtk.Button tool (string icon, string tip, owned SlidesAction action) {
+        var b = new Gtk.Button.from_icon_name (icon); b.add_css_class ("flat"); b.tooltip_text = tip;
+        b.update_property (Gtk.AccessibleProperty.LABEL, tip, -1); b.clicked.connect (() => action ()); return b;
+    }
+    private void separator (Gtk.Box box) { box.append (new Gtk.Separator (Gtk.Orientation.VERTICAL)); }
+    private Gtk.Box menu (Gtk.Box bar, string label) {
+        var b = new Gtk.MenuButton (); b.label = label; b.add_css_class ("flat");
+        var pop = new Gtk.Popover (); var rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 2); pop.child = rows; b.popover = pop; bar.append (b); return rows;
+    }
+    private void menu_action (Gtk.Box rows, string label, owned SlidesAction action) {
+        var b = new Gtk.Button.with_label (label); b.add_css_class ("flat");
+        b.clicked.connect (() => { var pop = rows.get_ancestor (typeof (Gtk.Popover)) as Gtk.Popover; if (pop != null) pop.popdown (); action (); }); rows.append (b);
+    }
+    private void edit_text (double x, double y) {
+        if (selected == null || SlidesDocument.word (selected, "Type") == "image") return;
+        Gdk.Rectangle r = {(int) x, (int) y, 1, 1}; text_editor.set_pointing_to (r); text_editor.popup (); words.grab_focus ();
+    }
+    private void resize_stage () {
+        int w = (int) stage_scroll.get_hadjustment ().get_page_size ();
+        int h = (int) stage_scroll.get_vadjustment ().get_page_size ();
+        int nw = zoom > 100 ? int.max (1, w * zoom / 100) : 1;
+        int nh = zoom > 100 ? int.max (1, h * zoom / 100) : 1;
+        if (stage.width_request != nw || stage.height_request != nh) stage.set_size_request (nw, nh);
+        canvas.queue_draw ();
+    }
+    private void set_zoom (int value) { zoom = int.max (50, int.min (300, value)); zoom_label.label = "%d%%".printf (zoom); resize_stage (); }
     private Gtk.Button button (string label, owned SlidesAction action) {
         var b = new Gtk.Button.with_label (label); b.add_css_class ("flat"); b.clicked.connect (() => action ()); return b;
     }
@@ -198,7 +270,8 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private void changed () { dirty = true; canvas.queue_draw (); for (var w = thumbnails.get_first_child (); w != null; w = w.get_next_sibling ()) w.queue_draw (); update_status (); }
     private void update_status () {
         name_label.label = (path == null ? "Untitled" : Path.get_basename (path)) + (dirty ? " · Edited" : "");
-        status.label = "Slide %d of %u".printf (at + 1, doc.slides.get_length ());
+        status.label = "Slide %d of %u   ·   Theme: %s".printf (at + 1, doc.slides.get_length (), SlidesDocument.word (doc.root, "Theme", "Crimson Banner"));
+        title = name_label.label + " - Slides";
     }
     private void refresh (bool rebuild) {
         syncing = true;
@@ -222,17 +295,22 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         background.text = SlidesDocument.word (current (), "Background", "#FFFFFF");
         string trans = SlidesDocument.word (current (), "Transition");
         transition.selected = trans == "Fade" ? 1 : trans == "Push" ? 2 : 0;
+        string[] names = {"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"};
+        for (uint i = 0; i < names.length; i++) if (names[i] == SlidesDocument.word (doc.root, "Theme")) themes.selected = i;
         syncing = false; sync_object (); canvas.queue_draw (); update_status ();
     }
     private void sync_object () {
-        syncing = true; object_fields.sensitive = selected != null;
+        syncing = true;
+        foreach (var w in new Gtk.Widget[] {font, size, bold, italic, underline, bullets, align, valign, ink, fill, stroke, stroke_width, rotation}) w.sensitive = selected != null;
         if (selected != null) {
             words.buffer.text = SlidesDocument.word (selected, "Text"); font.text = SlidesDocument.word (selected, "Font", "Sans");
             size.value = SlidesDocument.number (selected, "Size", 32); rotation.value = SlidesDocument.number (selected, "Rot");
-            obj_width.value = SlidesDocument.number (selected, "W", 400); obj_height.value = SlidesDocument.number (selected, "H", 100);
             bold.active = SlidesDocument.flag (selected, "Bold"); italic.active = SlidesDocument.flag (selected, "Italic"); underline.active = SlidesDocument.flag (selected, "Underline");
             string a = SlidesDocument.word (selected, "Align"); align.selected = a == "center" ? 1 : a == "right" ? 2 : 0;
             ink.text = SlidesDocument.word (selected, "Color", "#1A1A1A"); fill.text = SlidesDocument.word (selected, "Fill");
+            stroke.text = SlidesDocument.word (selected, "Stroke"); stroke_width.value = SlidesDocument.number (selected, "StrokeW", 2);
+            bullets.active = SlidesDocument.flag (selected, "Bullets");
+            string v = SlidesDocument.word (selected, "VAlign"); valign.selected = v == "middle" ? 1 : v == "bottom" ? 2 : 0;
         } else words.buffer.text = "";
         syncing = false;
     }
@@ -270,9 +348,9 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private void add_object (string kind) {
         remember (); var o = doc.item (kind, doc.width * 0.25, doc.height * 0.25, doc.width * 0.40, doc.height * 0.20);
-        if (kind == "shape") { o.set_string_member ("Shape", "Rectangle"); o.set_string_member ("Fill", "#C8102E"); }
+        if (kind == "shape") { string[] names = {"Rectangle", "Ellipse", "Triangle", "Diamond", "Line"}; o.set_string_member ("Shape", names[shapes.selected < names.length ? shapes.selected : 0]); o.set_string_member ("Fill", "#C8102E"); }
         else o.set_string_member ("Placeholder", "Click to add text");
-        items ().add_object_element (o); selected = o; sync_object (); changed (); if (kind == "text") words.grab_focus ();
+        items ().add_object_element (o); selected = o; sync_object (); changed (); if (kind == "text") edit_text (canvas.get_width () / 2, canvas.get_height () / 2);
     }
     private void remove_object () {
         if (selected == null) return;
@@ -284,6 +362,66 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         if (!front) a.add_object_element (selected);
         foreach (var n in items ().get_elements ()) if (n.get_object () != selected) a.add_object_element (n.get_object ());
         if (front) a.add_object_element (selected); current ().set_array_member ("Items", a); changed ();
+    }
+    private void step_object (int delta) {
+        if (selected == null) return;
+        int index = -1;
+        for (int i = 0; i < items ().get_length (); i++) if (items ().get_object_element ((uint) i) == selected) index = i;
+        int target = index + delta; if (index < 0 || target < 0 || target >= items ().get_length ()) return;
+        remember (); var a = new Json.Array ();
+        for (int i = 0; i < items ().get_length (); i++) a.add_object_element (items ().get_object_element ((uint) (i == index ? target : i == target ? index : i)));
+        current ().set_array_member ("Items", a); changed ();
+    }
+    private void copy_object () {
+        if (selected == null) return;
+        var n = new Json.Node (Json.NodeType.OBJECT); n.set_object (selected); var g = new Json.Generator (); g.set_root (n);
+        clipboard_item = g.to_data (null); clipboard_id = SlidesDocument.word (selected, "ImageId");
+        clipboard_image = SlidesDocument.word (doc.images, clipboard_id);
+    }
+    private void paste_object () {
+        if (clipboard_item == null) return;
+        try {
+            var p = new Json.Parser (); p.load_from_data (clipboard_item); var o = p.get_root ().get_object ();
+            remember ();
+            if (clipboard_id != null && clipboard_image != null && clipboard_image != "") doc.images.set_string_member (clipboard_id, clipboard_image);
+            o.set_double_member ("X", SlidesDocument.number (o, "X") + 20); o.set_double_member ("Y", SlidesDocument.number (o, "Y") + 20);
+            items ().add_object_element (o); selected = o; sync_object (); changed ();
+        } catch (Error e) { Crimson.tell.begin (this, "Couldn't paste object", e.message); }
+    }
+    private void duplicate_object () { if (selected != null) { copy_object (); paste_object (); } }
+    private void apply_theme () {
+        string[] names = {"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"};
+        string[] bgs = {"#FFFFFF", "#1E1E1E", "#E8F1FA", "#F2F7F0", "#FFF4E8", "#0B1D3A", "#F7F3EA"};
+        string[] inks = {"#1A1A1A", "#F2F2F2", "#0B2545", "#1B3A2A", "#3A1F0B", "#FFFFFF", "#2B2B2B"};
+        string[] accents = {"#C8102E", "#4FA3FF", "#1E6FD9", "#2F855A", "#DD6B20", "#FFC90E", "#6B46C1"};
+        if (themes.selected >= names.length) return;
+        uint next = themes.selected, old = 0;
+        for (uint i = 0; i < names.length; i++) if (names[i] == SlidesDocument.word (doc.root, "Theme")) old = i;
+        if (old == next) return;
+        remember (); doc.root.set_string_member ("Theme", names[next]);
+        foreach (var n in doc.slides.get_elements ()) {
+            var s = n.get_object ();
+            if (SlidesDocument.word (s, "Background") == bgs[old]) s.set_string_member ("Background", bgs[next]);
+            foreach (var item in s.get_array_member ("Items").get_elements ()) {
+                var o = item.get_object ();
+                if (SlidesDocument.word (o, "Color") == inks[old]) o.set_string_member ("Color", inks[next]);
+                if (SlidesDocument.word (o, "Fill") == accents[old]) o.set_string_member ("Fill", accents[next]);
+            }
+        }
+        refresh (false); changed ();
+    }
+    private async void export_images () {
+        try {
+            var d = new Gtk.FileDialog (); d.title = "Export slides to…"; var dir = yield d.select_folder (this, null);
+            if (dir.get_path () == null) return;
+            int w = 1920, h = int.max (1, (int) (1920.0 * doc.height / doc.width));
+            for (uint i = 0; i < doc.slides.get_length (); i++) {
+                var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, w, h); var cr = new Cairo.Context (surface);
+                cr.scale ((double) w / doc.width, (double) h / doc.height); render.draw (cr, doc, doc.slides.get_object_element (i));
+                if (surface.write_to_png (Path.build_filename (dir.get_path (), "slide-%02u.png".printf (i + 1))) != Cairo.Status.SUCCESS)
+                    throw new IOError.FAILED ("PNG export failed");
+            }
+        } catch (Error e) { if (!(e is Gtk.DialogError.DISMISSED)) Crimson.tell.begin (this, "Couldn't export images", e.message); }
     }
     private async void insert_image () {
         try {
@@ -338,9 +476,9 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             if (surface.status () != Cairo.Status.SUCCESS) throw new IOError.FAILED ("PDF export failed");
         } catch (Error e) { if (!(e is Gtk.DialogError.DISMISSED)) Crimson.tell.begin (this, "Couldn't export PDF", e.message); }
     }
-    private void present_deck () {
+    private void present_deck (int start) {
         var show = new Gtk.Window (); show.application = application; show.transient_for = this; show.title = "Presentation";
-        var area = new Gtk.DrawingArea (); int index = at;
+        var area = new Gtk.DrawingArea (); int index = start;
         area.set_draw_func ((a, c, w, h) => { c.set_source_rgb (0, 0, 0); c.paint (); double z = double.min ((double) w / doc.width, (double) h / doc.height); c.translate ((w - doc.width * z) / 2, (h - doc.height * z) / 2); c.scale (z, z); render.draw (c, doc, doc.slides.get_object_element ((uint) index)); });
         show.child = area;
         var keys = new Gtk.EventControllerKey (); keys.key_pressed.connect ((k, code, mods) => {
