@@ -30,8 +30,15 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private Json.Object? selected;
     private int at;
     private string? path;
-    private bool syncing, dirty, closing, dragging;
-    private double ox, oy, scale = 1, left, top;
+    private bool syncing;
+    private bool dirty;
+    private bool closing;
+    private bool dragging;
+    private double ox;
+    private double oy;
+    private double scale = 1;
+    private double left;
+    private double top;
     private GenericArray<string> undo = new GenericArray<string> ();
     private GenericArray<string> redo = new GenericArray<string> ();
     private Json.Object current () { return doc.slides.get_object_element ((uint) at); }
@@ -262,7 +269,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         doc.root.set_array_member ("Slides", array); at = target; dirty = true; refresh (true);
     }
     private void add_object (string kind) {
-        remember (); var o = doc.item (kind, doc.width * .25, doc.height * .25, doc.width * .40, doc.height * .20);
+        remember (); var o = doc.item (kind, doc.width * 0.25, doc.height * 0.25, doc.width * 0.40, doc.height * 0.20);
         if (kind == "shape") { o.set_string_member ("Shape", "Rectangle"); o.set_string_member ("Fill", "#C8102E"); }
         else o.set_string_member ("Placeholder", "Click to add text");
         items ().add_object_element (o); selected = o; sync_object (); changed (); if (kind == "text") words.grab_focus ();
@@ -285,7 +292,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             var p = new Gdk.Pixbuf.from_file (f.get_path ());
             uint8[] bytes; p.save_to_buffer (out bytes, "png");
             remember (); string id = Uuid.string_random (); doc.images.set_string_member (id, Base64.encode (bytes));
-            double w = double.min (doc.width * .6, p.width), h = w * p.height / p.width;
+            double w = double.min (doc.width * 0.6, p.width), h = w * p.height / p.width;
             var o = doc.item ("image", (doc.width - w) / 2, (doc.height - h) / 2, w, h);
             o.set_string_member ("ImageId", id); items ().add_object_element (o); selected = o; sync_object (); changed ();
         } catch (Error e) { if (!(e is Gtk.DialogError.DISMISSED)) Crimson.tell.begin (this, "Couldn't insert picture", e.message); }
