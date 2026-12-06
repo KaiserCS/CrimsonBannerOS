@@ -79,6 +79,29 @@ public class TermPane : Object {
         frame.vexpand = true;
         term.allow_hyperlink = true;
         term.pointer_autohide = true;
+        // VTE's GTK4 widget needs an application-side file drop target.
+        // Paste quoted paths, not commands; a drop must never send Enter.
+        var files = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
+        files.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        files.drop.connect ((value, x, y) => {
+            unowned Gdk.FileList? list = (Gdk.FileList?) value.get_boxed ();
+            if (list == null || !term.get_input_enabled ()) return false;
+            var words = new StringBuilder ();
+            foreach (var file in list.get_files ()) {
+                var path = file.get_path ();
+                if (path == null) path = file.get_uri ();
+                // Reject control characters rather than sending terminal keystrokes.
+                for (int i = 0; i < path.length; i++)
+                    if (((uint8) path[i]) < 32 || path[i] == 127) return false;
+                if (words.len > 0) words.append_c (' ');
+                words.append (Shell.quote (path));
+            }
+            if (words.len == 0) return false;
+            term.grab_focus ();
+            term.paste_text (words.str);
+            return true;
+        });
+        term.add_controller (files);
         try {
             var url = new Vte.Regex.for_match (URL_PATTERN, -1, PCRE2_MULTILINE | PCRE2_UTF | PCRE2_CASELESS);
             int tag = term.match_add_regex (url, 0);
