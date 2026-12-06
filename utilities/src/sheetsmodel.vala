@@ -54,6 +54,11 @@ public class SheetDocument : Object {
         if (value.raw == "" && (value.format == null || value.format.is_default ())) return;
         put (key (r,c),value);
     }
+    public bool has_formulas () {
+        bool found = false;
+        cells.foreach ((k,v) => { if (v.raw.has_prefix ("=") && v.raw.length > 1) found = true; });
+        return found;
+    }
     public bool has_formatting () {
         bool found = false;
         cells.foreach ((k,v) => { if (v.format != null && !v.format.is_default ()) found = true; });
