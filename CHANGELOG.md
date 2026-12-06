@@ -2,6 +2,45 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 26.12.2 (not released yet)
+
+- **The shell's own programs move to Vala and GTK 4.** Each is now a program of its own, and the shell starts it.
+  Your files, notes, documents, music and settings carry over.
+  - **Utilities:** Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder,
+    Calendar, Task Manager, Disks and Terminal (now on VTE).
+  - **Games:** Ping Pong, Blocks, Mahjongg and Gems.
+  - **Files:** the same features as before, including archives, the Trash, undo, renaming many files at once and
+    earlier versions. Narrow windows work, and long names and paths end in an ellipsis.
+  - **Software:** redesigned around programs rather than sources. It covers Arch's repositories and the AUR
+    through yay, Flathub and AppImages, and lists free software first. It has an Updates page.
+  - **Studio, Welcome and Wallpapers.** Wallpapers can search online collections.
+- **Messenger is Crimson Banner's own network,** not a Matrix client. It goes computer to computer, sealed end to
+  end, with no servers, over Yggdrasil. It works across the public internet, with invite codes and a directory.
+- **Video and Music are new, on GStreamer.** libVLC has left the system.
+  - **Video:** a playlist, subtitles and full screen.
+  - **Music:** opens on your shelf of albums. An open album shows its disc halfway out of the case, and the deck
+    has the disc turning. There's also a mini deck.
+  - **Podcasts in Music:** subscriptions; new, in-progress and downloaded episodes; downloads; and OPML import and
+    export. You add a podcast by its feed's address or by searching gpodder.net (you can turn the search off).
+  - **Also in Music:** audio CDs, Up next, and media keys.
+- **Writer, rewritten for real pages.**
+  - **The window:** one row of tools, and an outline of the headings beside the page. Drag a heading in the
+    outline to move its section.
+  - **Editing:** find and replace, a strip of tools for a table or a picture while you're in one, and spelling
+    checked as you type, on the computer.
+  - **Starting:** a start page of templates and recent documents.
+  - **Files:** documents save as Writer's own .cbdoc by default. They open and save as OpenDocument (.odt) and
+    Word (.docx) too, and as Markdown, web pages and text. Export as PDF or print, page for page as on screen.
+  - **Safety:** unsaved documents are offered back if Writer stops.
+- **Windows and dialogs:**
+  - Dialogs stay above their windows and can't be maximised. Crimson Banner's own questions replace GTK's alerts.
+  - The Ctrl+Alt+Delete menu is a popup with only a Close button.
+  - Drop-downs keep to one surface, with no GTK or Qt blue in the session.
+- Fixes:
+  - USB drives now open in Files as soon as they're plugged in.
+  - Selecting many files no longer crashes Files.
+  - The password prompt now answers for the signed-in user.
+
 ## 26.12.1 (2026-12-02)
 
 - **Every app of ours is now Vala and GTK 4.** People's Archive 2.0 and Atlas 2.0 join Council and Planner, so
