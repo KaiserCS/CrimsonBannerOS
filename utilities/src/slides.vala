@@ -7,6 +7,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private SlidesRender render = new SlidesRender ();
     private Gtk.DrawingArea canvas = new Gtk.DrawingArea ();
     private Gtk.ListBox thumbnails = new Gtk.ListBox ();
+    private Gtk.Button? tray_remove;
     private Gtk.TextView notes = new Gtk.TextView ();
     private Gtk.TextView words = new Gtk.TextView ();
     private Gtk.Label status = new Gtk.Label ("");
@@ -86,6 +87,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             .office-tabs button.primary { min-height: 26px; padding: 0 12px; margin-bottom: 4px; }
             .slides-side { background-color: @panel; padding: 6px; border-right: 1px solid @border; }
             .slides-side list, .slides-side viewport, .slides-side scrolledwindow { background: none; }
+            .slides-tray-actions { padding-top: 4px; margin-top: 4px; border-top: 1px solid @rule; }
             .slides-stage { background-color: @field; }
             .slides-status { background-color: @panel; padding: 3px 8px 3px 12px; border-top: 1px solid @border; min-height: 30px; }
             .slides-status scale { padding: 0; }
@@ -191,7 +193,18 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); side.add_css_class ("slides-side"); side.width_request = 200;
         thumbnails.add_css_class ("slides-thumbs");
         var scroll = new Gtk.ScrolledWindow (); scroll.vexpand = true; scroll.hscrollbar_policy = Gtk.PolicyType.NEVER; scroll.child = thumbnails;
-        side.append (scroll); main.append (side);
+        side.append (scroll);
+        // Keep slide creation and deletion within reach, even when the toolbar overflows.
+        var tray_actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        tray_actions.add_css_class ("slides-tray-actions");
+        var tray_add = tool ("list-add-symbolic", "Add slide (Ctrl+M)", () => add_slide ());
+        tray_add.hexpand = true;
+        tray_remove = tool ("list-remove-symbolic", "Remove selected slide", () => remove_slide ());
+        tray_remove.hexpand = true;
+        tray_actions.append (tray_add);
+        tray_actions.append (tray_remove);
+        side.append (tray_actions);
+        main.append (side);
         var editor = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); editor.hexpand = true;
         canvas.add_css_class ("slides-stage"); canvas.hexpand = true; canvas.vexpand = true; canvas.focusable = true;
         canvas.set_draw_func ((a, c, w, h) => {
@@ -351,6 +364,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private void changed () { dirty = true; canvas.queue_draw (); for (var w = thumbnails.get_first_child (); w != null; w = w.get_next_sibling ()) w.queue_draw (); update_status (); }
     private void update_status () {
+        if (tray_remove != null) tray_remove.sensitive = doc.slides.get_length () > 1;
         name_label.label = (path == null ? "Untitled" : Path.get_basename (path)) + (dirty ? " · Edited" : "");
         status.label = "Slide %d of %u   ·   Theme: %s".printf (at + 1, doc.slides.get_length (), SlidesDocument.word (doc.root, "Theme", "Crimson Banner"));
         title = name_label.label + " - Slides";
