@@ -110,5 +110,54 @@ int main (string[] args) {
         }catch(Error e){Test.message("%s",e.message);Test.fail();}
         finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"shared.xlsx"));DirUtils.remove(dir);}}
     });
+    Test.add_func ("/sheets/grid-sizes", () => {
+        var d=new SheetDocument();
+        assert(d.column_width(0)==96&&d.row_height(0)==24);
+        d.begin_edit();d.set_size(true,0,150);d.set_size(false,2,48);d.end_edit();
+        assert(d.column_offset(0,2)==246&&d.row_offset(0,3)==96);
+        assert(d.undo());assert(d.column_width(0)==96&&d.row_height(2)==24);
+        assert(d.redo());assert(d.column_width(0)==150&&d.row_height(2)==48);
+        d.reset_sizes();assert(d.column_width(0)==96&&d.row_height(2)==24);
+        assert(d.undo());assert(d.column_width(0)==150&&d.row_height(2)==48);
+    });
+    Test.add_func ("/sheets/fill", () => {
+        var d=new SheetDocument();var f=new SheetFormat();f.bold=true;
+        d.set_raw(0,0,"2");d.set_raw(1,0,"4");d.set_format(0,0,f);
+        assert(d.fill(0,0,1,0,0,0,5,0));
+        assert(d.raw(2,0)=="6"&&d.raw(5,0)=="12"&&d.cell(2,0).format.bold);
+        assert(d.undo());assert(d.raw(2,0)=="");assert(d.redo());
+        d.set_raw(0,1,"=A1+$A$1");assert(d.fill(0,1,0,1,0,1,2,1));
+        assert(d.raw(2,1)=="=A3+$A$1");
+        d.set_raw(0,2,"Item009");assert(d.fill(0,2,0,2,0,2,2,2));
+        assert(d.raw(1,2)=="Item010"&&d.raw(2,2)=="Item011");
+        d.set_raw(5,3,"10");d.set_raw(5,4,"20");assert(d.fill(5,3,5,4,5,1,5,4));
+        assert(d.raw(5,1)=="-10"&&d.raw(5,2)=="0");
+        d.set_raw(7,0,"7");assert(d.fill(7,0,7,0,7,0,9,0,false));assert(d.raw(9,0)=="7");
+    });
+    Test.add_func ("/sheets/clipboard-block", () => {
+        var d=new SheetDocument();var f=new SheetFormat();f.italic=true;
+        d.set_raw(0,0,"=B1+$A$9");d.set_format(0,0,f);d.set_raw(3,3,"old");d.set_raw(3,4,"clear me");
+        var block=new SheetBlock(d,0,0,0,1);
+        assert(block.paste(d,3,3));
+        assert(d.raw(3,3)=="=E4+$A$9"&&d.cell(3,3).format.italic&&d.raw(3,4)=="");
+        assert(d.undo());assert(d.raw(3,3)=="old"&&d.raw(3,4)=="clear me");
+        assert(block.paste(d,5,5,false));assert(d.raw(5,5)=="=B1+$A$9");
+        var other=new SheetDocument();assert(block.paste(other,1,1));assert(other.raw(1,1)=="=C2+$A$9");
+        assert(!block.paste(other,0,701));
+        d.clear_range(0,0,99999,701);assert(d.raw(0,0)==""&&d.cell(0,0).format.italic);
+    });
+    Test.add_func ("/sheets/xlsx-sizes", () => {
+        string? dir=null;
+        try{
+            dir=DirUtils.make_tmp("crimson-sizes-test-XXXXXX");string path=Path.build_filename(dir,"sizes.xlsx");
+            var d=new SheetDocument();d.set_raw(1,1,"value");d.set_size(true,1,180);d.set_size(true,5,71);
+            d.set_size(false,1,42);d.set_size(false,90,66);
+            SheetsXlsx.save(d,path);var loaded=SheetsXlsx.open(path);
+            assert(loaded.column_width(1)==180&&loaded.column_width(5)==71);
+            assert(loaded.row_height(1)==42&&loaded.row_height(90)==66);
+            assert(loaded.raw(1,1)=="value"&&!loaded.requires_save_as&&!loaded.can_undo);
+        }catch(Error e){Test.message("%s",e.message);Test.fail();}
+        finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"sizes.xlsx"));DirUtils.remove(dir);}}
+    });
     return Test.run ();
 }
