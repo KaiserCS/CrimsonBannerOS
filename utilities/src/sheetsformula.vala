@@ -146,7 +146,7 @@ private class SheetParser : Object {
     private double num (SheetValue v) throws SheetFormulaError {
         v = scalar (v); if (v.kind == SheetValueKind.BLANK) return 0;
         if (v.kind == SheetValueKind.NUMBER || v.kind == SheetValueKind.BOOLEAN) return v.number;
-        double n; if (double.try_parse (v.text,out n)) return n;
+        double n=0; string text=v.text.strip(); if(text.has_suffix("%")&&double.try_parse(text.substring(0,text.length-1),out n))return n/100; if (double.try_parse (text,out n)) return n;
         throw new SheetFormulaError.INVALID ("#VALUE!");
     }
     private SheetValue number (double n) throws SheetFormulaError {
@@ -330,6 +330,107 @@ private class SheetParser : Object {
         if(ranked){int k=(int)num(a[1]);if(k<1||k>n)throw new SheetFormulaError.INVALID("#NUM!");return nums[name=="SMALL"?k-1:n-k];}
         return number(n%2==1?nums[n/2].number:(nums[n/2-1].number+nums[n/2].number)/2);
     }
+    private string str(SheetValue v) throws SheetFormulaError { return scalar(v).display(); }
+    private SheetValue text_result(string s) throws SheetFormulaError {
+        if(s.length>1048576)throw new SheetFormulaError.INVALID("#VALUE!");return new SheetValue.string_value(s);
+    }
+    private SheetValue text_function(string name,GenericArray<SheetValue> a) throws SheetFormulaError {
+        if(name=="CONCAT"||name=="CONCATENATE"){
+            var b=new StringBuilder();foreach(var arg in a)foreach(var v in values(arg)){b.append(str(v));if(b.len>1048576)throw new SheetFormulaError.INVALID("#VALUE!");}return text_result(b.str);
+        }
+        if(name=="FIND"||name=="SEARCH"){
+            need(a,2,3);string needle=str(a[0]),hay=str(a[1]);int start=a.length==3?(int)num(a[2]):1;
+            if(start<1||start>hay.char_count()+1)throw new SheetFormulaError.INVALID("#VALUE!");
+            string tail=hay.substring(hay.index_of_nth_char(start-1));
+            if(name=="SEARCH"){needle=needle.down();tail=tail.down();}
+            int index=tail.index_of(needle);
+            if(index<0)throw new SheetFormulaError.INVALID("#VALUE!");
+            return number(start+tail.substring(0,index).char_count());
+        }
+        if(name=="EXACT"){need(a,2,2);return new SheetValue.logical(str(a[0])==str(a[1]));}
+        if(name=="SUBSTITUTE"){
+            need(a,3,4);string s=str(a[0]),old=str(a[1]),replacement=str(a[2]);
+            if(old=="")return text_result(s);
+            if(a.length==3)return text_result(s.replace(old,replacement));
+            int nth=(int)num(a[3]);if(nth<1)throw new SheetFormulaError.INVALID("#VALUE!");
+            int pos=0;for(int i=0;i<nth;i++){pos=s.index_of(old,pos);if(pos<0)return text_result(s);if(i<nth-1)pos+=old.length;}
+            return text_result(s.substring(0,pos)+replacement+s.substring(pos+old.length));
+        }
+        if(name=="REPT"){need(a,2,2);string s=str(a[0]);int n=(int)num(a[1]);if(n<0||n>10000||(int64)s.length*n>1048576)throw new SheetFormulaError.INVALID("#VALUE!");var b=new StringBuilder();for(int i=0;i<n;i++)b.append(s);return text_result(b.str);}
+        if(name=="TRIM"||name=="PROPER"){
+            need(a,1,1);string s=str(a[0]);
+            if(name=="TRIM"){try{var rx=new Regex("\\s+");return text_result(rx.replace(s.strip(),-1,0," "));}catch(RegexError e){throw new SheetFormulaError.INVALID("#VALUE!");}}
+            var b=new StringBuilder();bool initial=true;int at=0;unichar ch;
+            while(s.get_next_char(ref at,out ch)){b.append_unichar(initial?ch.toupper():ch.tolower());initial=!ch.isalnum();}
+            return text_result(b.str);
+        }
+        if(name=="TEXT"){need(a,2,2);return text_result(format_number(num(a[0]),str(a[1])));}
+        need(a,name=="MID"?3:1,name=="MID"?3:2);
+        string s=str(a[0]);int size=(int)s.char_count();
+        int n=a.length>1?(int)num(a[name=="MID"?2:1]):1;
+        if(n<0)throw new SheetFormulaError.INVALID("#VALUE!");
+        int start=name=="MID"?(int)num(a[1])-1:name=="RIGHT"?int.max(0,size-n):0;
+        if(start<0)throw new SheetFormulaError.INVALID("#VALUE!");
+        if(start>=size)return text_result("");
+        return text_result(s.substring(s.index_of_nth_char(start),s.index_of_nth_char(start+int.min(n,size-start))-s.index_of_nth_char(start)));
+    }
+    private DateTime date_from_serial(double n) throws SheetFormulaError {
+        if(n.is_nan()||n.is_infinity()!=0||n< -693593||n>2958465)throw new SheetFormulaError.INVALID("#NUM!");
+        var epoch=new DateTime.utc(1899,12,30,0,0,0);
+        var d=epoch.add_seconds(n*86400);
+        if(d==null)throw new SheetFormulaError.INVALID("#NUM!");return d;
+    }
+    private double serial(DateTime d) {
+        var epoch=new DateTime.utc(1899,12,30,0,0,0);return (double)d.difference(epoch)/86400000000.0;
+    }
+    private string format_number(double n,string code) throws SheetFormulaError {
+        if(code=="")return new SheetValue.numeric(n).display();
+        string lower=code.down();
+        if(!code.contains("0")&&!code.contains("#")&&(lower.contains("yy")||lower.contains("dd")||lower.contains("hh"))){
+            string fmt=lower.replace("yyyy","%Y").replace("yy","%y").replace("dd","%d").replace("hh","%H").replace("ss","%S").replace("mm",lower.contains(":")?"%M":"%m");
+            return date_from_serial(n).format(fmt);
+        }
+        int dot=code.index_of("."),dec=0;if(dot>=0)for(int i=dot+1;i<code.length&&(code[i]=='0'||code[i]=='#');i++)dec++;
+        dec=int.min(dec,10);
+        bool pct=code.contains("%");if(pct)n*=100;
+        string s="%.*f".printf(dec,n);
+        if(code.contains(",")){
+            string[] parts=s.split(".");string whole=parts[0];bool neg=whole.has_prefix("-");if(neg)whole=whole.substring(1);
+            var b=new StringBuilder();for(int i=0;i<whole.length;i++){if(i>0&&(whole.length-i)%3==0)b.append_c(',');b.append_c(whole[i]);}
+            s=(neg?"-":"")+b.str+(parts.length>1?"."+parts[1]:"");
+        }
+        return (code.contains("$")?"$":"")+s+(pct?"%":"");
+    }
+    private SheetValue date_function(string name,GenericArray<SheetValue> a) throws SheetFormulaError {
+        if(name=="TODAY"||name=="NOW"){
+            need(a,0,0);var local=new DateTime.now_local();var d=new DateTime.utc(local.get_year(),local.get_month(),local.get_day_of_month(),local.get_hour(),local.get_minute(),local.get_seconds());
+            double n=serial(d);return number(name=="TODAY"?Math.floor(n):n);
+        }
+        if(name=="DATE"){
+            need(a,3,3);int y=(int)num(a[0]),m=(int)num(a[1]),day=(int)num(a[2]);
+            if(y<1||y>9999||m< -120000||m>120000||day< -3650000||day>3650000)throw new SheetFormulaError.INVALID("#NUM!");
+            var d=new DateTime.utc(y,1,1,0,0,0).add_months(m-1);if(d==null)throw new SheetFormulaError.INVALID("#NUM!");d=d.add_days(day-1);if(d==null)throw new SheetFormulaError.INVALID("#NUM!");return number(serial(d));
+        }
+        need(a,1,name=="WEEKDAY"?2:1);var date=date_from_serial(num(a[0]));
+        if(name=="YEAR")return number(date.get_year());if(name=="MONTH")return number(date.get_month());if(name=="DAY")return number(date.get_day_of_month());
+        int mode=a.length==2?(int)num(a[1]):1,weekday=date.get_day_of_week();
+        if(mode==1)return number(weekday%7+1);if(mode==2)return number(weekday);if(mode==3)return number(weekday-1);throw new SheetFormulaError.INVALID("#NUM!");
+    }
+    private SheetValue math_function(string name,GenericArray<SheetValue> a) throws SheetFormulaError {
+        if(name=="RAND"){need(a,0,0);return number(Random.next_double());}
+        if(name=="RANDBETWEEN"){need(a,2,2);double lo=Math.ceil(num(a[0])),hi=Math.floor(num(a[1]));if(hi<lo||hi-lo>9007199254740991.0)throw new SheetFormulaError.INVALID("#NUM!");return number(lo+Math.floor(Random.next_double()*(hi-lo+1)));}
+        need(a,1,name=="LOG"||name=="TRUNC"||name=="CEILING"||name=="FLOOR"?2:name=="ROUNDUP"||name=="ROUNDDOWN"||name=="ROUND"?2:1);
+        if((name=="ROUNDUP"||name=="ROUNDDOWN"||name=="ROUND")&&a.length!=2)throw new SheetFormulaError.INVALID("#N/A");
+        double n=num(a[0]);
+        if(name=="EXP")return number(Math.exp(n));if(name=="LN")return number(Math.log(n));if(name=="LOG10")return number(Math.log10(n));
+        if(name=="SIGN")return number(n<0?-1:n>0?1:0);
+        if(name=="LOG"){double b=a.length==2?num(a[1]):10;if(b<=0||b==1||n<=0)throw new SheetFormulaError.INVALID("#NUM!");return number(Math.log(n)/Math.log(b));}
+        if(name=="CEILING"||name=="FLOOR"){double step=a.length==2?num(a[1]):1;if(step==0){if(name=="CEILING")return number(0);throw new SheetFormulaError.INVALID("#DIV/0!");}return number((name=="CEILING"?Math.ceil(n/step):Math.floor(n/step))*step);}
+        double digits=a.length==2?num(a[1]):0;if(digits< -308||digits>308)throw new SheetFormulaError.INVALID("#NUM!");
+        double scale=Math.pow(10,(int)digits),x=n*scale;
+        double rounded=name=="ROUND"?Math.round(x):name=="ROUNDUP"?(x<0?Math.floor(x):Math.ceil(x)):Math.trunc(x);
+        return number(rounded/scale);
+    }
     private SheetValue call (string name, GenericArray<SheetValue> a) throws SheetFormulaError {
         switch (name) {
         case "SUM": case "AVERAGE": case "AVG": case "MIN": case "MAX": case "COUNT": case "COUNTA": case "PRODUCT":
@@ -356,17 +457,20 @@ private class SheetParser : Object {
         case "ROWS": case "COLUMNS": need(a,1,1);var rg=range_arg(a[0]);return number(name=="ROWS"?rg.r2-rg.r1+1:rg.c2-rg.c1+1);
         case "TRUE": case "FALSE": need(a,0,0);return new SheetValue.logical(name=="TRUE");
         case "AND": case "OR": bool result=name=="AND";foreach(var arg in a)foreach(var v in values(arg)){if(v.kind==SheetValueKind.BLANK)continue;bool b=truth(v);result=name=="AND"?result&&b:result||b;}return new SheetValue.logical(result);
+        case "EXP": case "LN": case "LOG10": case "LOG": case "TRUNC": case "SIGN": case "RAND": case "RANDBETWEEN": case "ROUNDUP": case "ROUNDDOWN": case "CEILING": case "FLOOR": return math_function(name,a);
+        case "PROPER": case "CONCAT": case "CONCATENATE": case "LEFT": case "RIGHT": case "MID": case "FIND": case "SEARCH": case "SUBSTITUTE": case "REPT": case "EXACT": case "TEXT": return text_function(name,a);
+        case "TODAY": case "NOW": case "DATE": case "YEAR": case "MONTH": case "DAY": case "WEEKDAY": return date_function(name,a);
         case "ABS": need (a,1,1); return number (Math.fabs (num (a[0])));
         case "SQRT": need (a,1,1); return number (Math.sqrt (num (a[0])));
         case "POWER": need (a,2,2); return number (Math.pow (num (a[0]),num (a[1])));
         case "INT": need (a,1,1); return number (Math.floor (num (a[0])));
-        case "ROUND": need (a,2,2); double f = Math.pow (10,num (a[1])); return number (Math.round (num (a[0])*f)/f);
+        case "ROUND": return math_function(name,a);
         case "MOD": need (a,2,2); double d = num (a[1]); if (d == 0) throw new SheetFormulaError.INVALID ("#DIV/0!"); double n = num (a[0]); return number (n - d*Math.floor (n/d));
         case "PI": need (a,0,0); return number (Math.PI);
         case "LEN": need (a,1,1); return number (scalar (a[0]).display ().char_count ());
         case "UPPER": need (a,1,1); return new SheetValue.string_value (scalar (a[0]).display ().up ());
         case "LOWER": need (a,1,1); return new SheetValue.string_value (scalar (a[0]).display ().down ());
-        case "TRIM": need (a,1,1); return new SheetValue.string_value (scalar (a[0]).display ().strip ());
+        case "TRIM": return text_function(name,a);
         case "VALUE": need (a,1,1); return number (num (a[0]));
         case "NOT": need (a,1,1); return new SheetValue.logical (!truth (a[0]));
         default: throw new SheetFormulaError.INVALID ("#NAME?");
