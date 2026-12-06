@@ -51,6 +51,7 @@ public class SheetDocument : Object {
     private SheetEdit? pending;
     private int depth;
     private bool extent_dirty = true;
+    public uint64 revision { get; private set; }
     private int rows;
     private int cols;
     public signal void changed ();
@@ -79,7 +80,7 @@ public class SheetDocument : Object {
     }
     private void put (int k, SheetCell? value) {
         if (value == null) cells.remove (k); else cells.insert (k, value);
-        extent_dirty = true;
+        extent_dirty = true; revision++;
     }
     public void set_cell (int r, int c, SheetCell? value) {
         if (!valid (r, c)) return;
