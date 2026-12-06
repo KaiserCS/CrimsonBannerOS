@@ -13,31 +13,41 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Label name_label = new Gtk.Label ("");
     private Gtk.DropDown layouts = choice ({"Title slide", "Title and content", "Section header", "Two content", "Blank"}, 160);
     private Gtk.DropDown transition = choice ({"None", "Fade", "Push"}, 96);
-    private Gtk.DropDown shapes = choice ({"Rectangle", "Ellipse", "Triangle", "Diamond", "Line"}, 128);
+    private Gtk.DropDown shapes = choice ({"Line", "Oval", "Rectangle", "Triangle", "Diamond"}, 128);
     private Gtk.DropDown themes = choice ({"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"}, 120);
     private Gtk.DropDown valign = choice ({"Top", "Middle", "Bottom"}, 96);
-    private Gtk.ToggleButton bullets = new Gtk.ToggleButton.with_label ("Bullets");
-    private Gtk.Entry stroke = new Gtk.Entry ();
+    private Gtk.ToggleButton bullets = new Gtk.ToggleButton ();
+    private Gtk.ColorDialogButton stroke = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
     private Gtk.SpinButton stroke_width = new Gtk.SpinButton.with_range (0, 12, 1);
     private Gtk.Box note_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.Overlay stage = new Gtk.Overlay ();
     private Gtk.ScrolledWindow stage_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Label zoom_label = new Gtk.Label ("100%");
     private int zoom = 100;
+    private Gtk.Scale zoom_slider = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 50, 300, 1);
+    private Gtk.Box toolbar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
+    private Gtk.Box overflow = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.MenuButton more = new Gtk.MenuButton ();
+    private Gtk.Widget[] toolbar_items = {};
+    private int toolbar_width = -1;
     private Gtk.Popover text_editor = new Gtk.Popover ();
     private string? clipboard_item;
     private string? clipboard_image;
     private string? clipboard_id;
-    private Gtk.SpinButton size = new Gtk.SpinButton.with_range (8, 200, 1);
-    private Gtk.Entry font = new Gtk.Entry ();
+    private Gtk.DropDown size = choice ({"12", "14", "16", "18", "20", "24", "28", "32", "36", "40", "44", "48", "54", "60", "66", "72", "88", "96", "120"}, 68);
+    private int[] font_sizes = {12,14,16,18,20,24,28,32,36,40,44,48,54,60,66,72,88,96,120};
+    private Gtk.DropDown font = new Gtk.DropDown.from_strings ({"DejaVu Sans"});
+    private string[] font_names = {"DejaVu Sans"};
     private Gtk.ToggleButton bold = new Gtk.ToggleButton.with_label ("B");
     private Gtk.ToggleButton italic = new Gtk.ToggleButton.with_label ("I");
     private Gtk.ToggleButton underline = new Gtk.ToggleButton.with_label ("U");
-    private Gtk.DropDown align = choice ({"Left", "Center", "Right"}, 130);
+    private Gtk.ToggleButton align_left = new Gtk.ToggleButton ();
+    private Gtk.ToggleButton align_center = new Gtk.ToggleButton ();
+    private Gtk.ToggleButton align_right = new Gtk.ToggleButton ();
     private Gtk.SpinButton rotation = new Gtk.SpinButton.with_range (-360, 360, 1);
-    private Gtk.Entry ink = new Gtk.Entry ();
-    private Gtk.Entry background = new Gtk.Entry ();
-    private Gtk.Entry fill = new Gtk.Entry ();
+    private Gtk.ColorDialogButton ink = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
+    private Gtk.ColorDialogButton background = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
+    private Gtk.ColorDialogButton fill = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
     private Json.Object? selected;
     private int at;
     private string? path;
@@ -60,28 +70,48 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         set_default_size (1320, 820);
         var css = new Gtk.CssProvider ();
         css.load_from_string ("""
-            .slides-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
-            .slides-side { padding: 10px; border-right: 1px solid @rule; }
+            .office-tabs { background-color: @panel; padding: 6px 8px 0; }
+            .office-tab { background-color: @card; border: 1px solid @panel_border; border-bottom: 2px solid @accent; border-radius: 6px 6px 0 0; padding: 0 4px 0 8px; }
+            .office-tab label { font-weight: 600; }
+            .office-menu { background-color: @panel; padding: 0 4px; }
+            .office-menu menubutton > button { background: none; border: 1px solid transparent; padding: 0 8px; min-height: 23px; }
+            .office-menu menubutton > button:hover { background-color: @hover; }
+            .office-menu menubutton arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
+            .slides-tools { background-color: @panel; padding: 4px 8px; border-bottom: 1px solid @border; }
+            .office-tool, button.office-tool.flat, togglebutton.office-tool.flat, menubutton.office-tool > button { min-height: 26px; min-width: 26px; padding: 0 5px; border-radius: 6px; }
+            .office-tool image { -gtk-icon-size: 18px; }
+            .office-tool:checked { background-color: @accent_soft; border-color: @accent; }
+            .slides-tools dropdown > button, .slides-tools entry, .slides-tools spinbutton { min-height: 26px; padding: 0 6px; border-radius: 6px; }
+            .slides-tools spinbutton button { min-height: 24px; min-width: 18px; padding: 0; }
+            .office-tabs button.primary { min-height: 26px; padding: 0 12px; margin-bottom: 4px; }
+            .slides-side { background-color: @panel; padding: 6px; border-right: 1px solid @border; }
+            .slides-side list, .slides-side viewport, .slides-side scrolledwindow { background: none; }
             .slides-stage { background-color: @field; }
-            .slides-status { padding: 6px 12px; border-top: 1px solid @rule; }
+            .slides-status { background-color: @panel; padding: 3px 8px 3px 12px; border-top: 1px solid @border; min-height: 30px; }
+            .slides-status scale { padding: 0; }
+            .slides-status scale trough { min-height: 3px; background-color: @border; }
+            .slides-status scale slider { background-color: @accent; min-width: 14px; min-height: 14px; box-shadow: none; }
             .slides-thumbs row { padding: 6px; border-radius: 6px; }
-            .slides-thumbs row:selected { background-color: alpha(@accent, 0.23); }
+            .slides-thumbs row:selected { background-color: @accent_soft; }
+            .slides-notes { background-color: @panel; border-top: 1px solid @border; padding: 6px 10px; }
+            .slides-notes textview, .slides-notes textview text { background: transparent; color: @fg; }
+            .slides-notes scrolledwindow { background-color: @field; border: 1px solid @border; border-radius: 8px; padding: 5px; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var tabs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        tabs.add_css_class ("slides-tools");
+        tabs.add_css_class ("office-tabs");
         var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         var icon = new Gtk.Image.from_paintable (picture ("slides")); icon.pixel_size = 18; tab.append (icon);
         name_label.add_css_class ("caption"); name_label.xalign = 0; tab.append (name_label);
-        tab.add_css_class ("card"); tabs.append (tab);
+        tab.add_css_class ("office-tab"); tab.append (tool ("window-close-symbolic", "Close presentation", () => close ())); tabs.append (tab);
         var spacer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0); spacer.hexpand = true; tabs.append (spacer);
         var present = new Gtk.Button.with_label ("Present"); present.add_css_class ("primary");
         present.tooltip_text = "Present from the beginning (F5)";
         present.clicked.connect (() => present_deck (0)); tabs.append (present);
         tabs.append (tool ("list-add-symbolic", "New presentation (Ctrl+N)", () => new_deck.begin ()));
         root.append (tabs);
-        var menus = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2); menus.add_css_class ("slides-tools");
+        var menus = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2); menus.add_css_class ("office-menu");
         var file = menu (menus, "File");
         menu_action (file, "New presentation", () => new_deck.begin ());
         menu_action (file, "Open…", () => choose_open.begin ());
@@ -106,7 +136,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         menu_action (show, "From current slide", () => present_deck (at));
         var view = menu (menus, "View"); menu_action (view, "Speaker notes", () => note_box.visible = !note_box.visible);
         root.append (menus);
-        var tools = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4); tools.add_css_class ("slides-tools");
+        var tools = toolbar; tools.add_css_class ("slides-tools");
         tools.append (button ("New slide", () => add_slide ())); layouts.tooltip_text = "Layout of new slides"; layouts.selected = 1; tools.append (layouts);
         tools.append (tool ("edit-copy-symbolic", "Duplicate slide", () => duplicate_slide ()));
         tools.append (tool ("user-trash-symbolic", "Delete slide", () => remove_slide ()));
@@ -115,20 +145,29 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         separator (tools);
         tools.append (tool ("insert-text-symbolic", "Text box", () => add_object ("text")));
         tools.append (tool ("insert-image-symbolic", "Picture", () => insert_image.begin ()));
-        shapes.tooltip_text = "Shape to add"; tools.append (shapes);
-        tools.append (button ("Add shape", () => add_object ("shape")));
+        shapes.tooltip_text = "Shape to add"; shapes.selected = 1; tools.append (shapes);
+        tools.append (tool ("insert-object-symbolic", "Add shape", () => add_object ("shape")));
         separator (tools);
-        font.width_chars = 12; font.tooltip_text = "Font"; tools.append (font);
+        font_names = {}; foreach (var f in get_pango_context ().list_families ()) font_names += f.get_name ();
+        if (font_names.length == 0) font_names = {"DejaVu Sans"};
+        font.model = new Gtk.StringList (font_names); font.width_request = 150; font.tooltip_text = "Font"; tools.append (font);
+        for (uint i = 0; i < font_names.length; i++) if (font_names[i] == "DejaVu Sans") font.selected = i;
+        size.selected = 7;
         size.tooltip_text = "Font size"; tools.append (size);
         bold.tooltip_text = "Bold"; italic.tooltip_text = "Italic"; underline.tooltip_text = "Underline";
-        foreach (var b in new Gtk.ToggleButton[] {bold, italic, underline, bullets}) b.add_css_class ("flat");
+        foreach (var b in new Gtk.ToggleButton[] {bold, italic, underline, bullets, align_left, align_center, align_right}) { b.add_css_class ("flat"); b.add_css_class ("office-tool"); }
+        bold.child = new Gtk.Image.from_icon_name ("format-text-bold-symbolic"); italic.child = new Gtk.Image.from_icon_name ("format-text-italic-symbolic"); underline.child = new Gtk.Image.from_icon_name ("format-text-underline-symbolic");
+        align_left.child = new Gtk.Image.from_icon_name ("format-justify-left-symbolic"); align_left.tooltip_text = "Align left";
+        align_center.child = new Gtk.Image.from_icon_name ("format-justify-center-symbolic"); align_center.tooltip_text = "Centre";
+        align_right.child = new Gtk.Image.from_icon_name ("format-justify-right-symbolic"); align_right.tooltip_text = "Align right";
+        bullets.child = new Gtk.Image.from_icon_name ("view-list-symbolic"); bullets.tooltip_text = "Bulleted list";
         tools.append (bold); tools.append (italic); tools.append (underline);
-        ink.width_chars = 8; ink.tooltip_text = "Text colour"; tools.append (ink);
-        separator (tools); align.tooltip_text = "Text alignment"; tools.append (align); tools.append (bullets);
+        ink.tooltip_text = "Text colour"; tools.append (ink);
+        separator (tools); tools.append (align_left); tools.append (align_center); tools.append (align_right); tools.append (bullets);
         valign.tooltip_text = "Text position in the box"; tools.append (valign);
         separator (tools);
-        fill.width_chars = 8; fill.tooltip_text = "Fill colour"; tools.append (fill);
-        stroke.width_chars = 8; stroke.tooltip_text = "Outline colour"; tools.append (stroke);
+        fill.tooltip_text = "Fill colour"; tools.append (fill);
+        stroke.tooltip_text = "Outline colour"; tools.append (stroke);
         stroke_width.tooltip_text = "Outline width"; tools.append (stroke_width);
         tools.append (tool ("go-top-symbolic", "Bring to front", () => reorder_object (true)));
         tools.append (tool ("go-up-symbolic", "Bring forward", () => step_object (1)));
@@ -136,11 +175,16 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         tools.append (tool ("go-bottom-symbolic", "Send to back", () => reorder_object (false)));
         rotation.tooltip_text = "Rotation (degrees)"; tools.append (rotation);
         separator (tools); themes.tooltip_text = "Theme"; tools.append (themes);
-        background.width_chars = 8; background.tooltip_text = "Slide background"; tools.append (background);
+        background.tooltip_text = "Slide background"; tools.append (background);
         transition.tooltip_text = "Transition to this slide"; tools.append (transition);
-        var tool_scroll = new Gtk.ScrolledWindow ();
-        tool_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tool_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
-        tool_scroll.child = tools; tool_scroll.propagate_natural_height = true; root.append (tool_scroll);
+        for (var w = tools.get_first_child (); w != null; w = w.get_next_sibling ()) toolbar_items += w;
+        var more_pop = new Gtk.Popover (); more_pop.child = overflow; more.popover = more_pop;
+        more.icon_name = "view-more-symbolic"; more.tooltip_text = "More tools"; more.add_css_class ("office-tool");
+        // Keep the bar's minimum width independent of its children, just as OfficeToolbar does.
+        var toolbar_view = new Gtk.ScrolledWindow ();
+        toolbar_view.hscrollbar_policy = Gtk.PolicyType.EXTERNAL; toolbar_view.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        toolbar_view.propagate_natural_height = true; toolbar_view.child = tools; root.append (toolbar_view);
+        toolbar_view.add_tick_callback (() => { int width = toolbar_view.get_width (); if (width > 0 && width != toolbar_width) { toolbar_width = width; fit_toolbar (width); } return true; });
         var main = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0); main.vexpand = true;
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); side.add_css_class ("slides-side"); side.width_request = 200;
         thumbnails.add_css_class ("slides-thumbs");
@@ -159,7 +203,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         editor.append (stage_scroll);
         stage_scroll.get_hadjustment ().changed.connect (resize_stage);
         stage_scroll.get_vadjustment ().changed.connect (resize_stage);
-        note_box.add_css_class ("slides-tools");
+        note_box.add_css_class ("slides-notes");
         var note_label = new Gtk.Label ("Speaker notes"); note_label.xalign = 0; note_label.add_css_class ("caption"); note_box.append (note_label);
         notes.wrap_mode = Gtk.WrapMode.WORD_CHAR;
         var note_scroll = new Gtk.ScrolledWindow (); note_scroll.min_content_height = 70; note_scroll.child = notes;
@@ -171,27 +215,28 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         text_editor.child = text_scroll; text_editor.set_parent (canvas);
         var footer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6); footer.add_css_class ("slides-status");
         status.hexpand = true; status.xalign = 0; status.add_css_class ("caption"); footer.append (status);
-        footer.append (tool ("zoom-out-symbolic", "Zoom out", () => set_zoom (zoom - 10)));
-        footer.append (zoom_label);
-        footer.append (tool ("zoom-in-symbolic", "Zoom in", () => set_zoom (zoom + 10)));
-        footer.append (button ("Fit", () => set_zoom (100)));
+        footer.append (tool ("list-remove-symbolic", "Zoom out", () => set_zoom (zoom - 10)));
+        zoom_slider.draw_value = false; zoom_slider.width_request = 120; zoom_slider.set_value (100); zoom_slider.tooltip_text = "Zoom"; footer.append (zoom_slider);
+        zoom_slider.value_changed.connect (() => set_zoom ((int) zoom_slider.get_value ()));
+        footer.append (tool ("list-add-symbolic", "Zoom in", () => set_zoom (zoom + 10)));
+        zoom_label.width_chars = 5; zoom_label.xalign = 1; zoom_label.add_css_class ("caption"); footer.append (zoom_label);
         root.append (footer); child = root;
         thumbnails.row_selected.connect ((row) => { if (!syncing && row != null) { at = row.get_index (); selected = null; refresh (false); } });
         notes.buffer.changed.connect (() => { if (!syncing) { remember (); current ().set_string_member ("Notes", notes.buffer.text); changed (); } });
         words.buffer.changed.connect (() => { if (!syncing && selected != null) { remember (); selected.set_string_member ("Text", words.buffer.text); changed (); } });
         bullets.toggled.connect (() => set_flag ("Bullets", bullets.active));
-        stroke.activate.connect (() => set_word ("Stroke", stroke.text));
+        stroke.notify["rgba"].connect (() => set_word ("Stroke", colour_string (stroke.rgba)));
         stroke_width.value_changed.connect (() => set_number ("StrokeW", stroke_width.value));
         valign.notify["selected"].connect (() => { string[] values = {"top", "middle", "bottom"}; if (valign.selected < values.length) set_word ("VAlign", values[valign.selected]); });
         themes.notify["selected"].connect (() => { if (!syncing) apply_theme (); });
-        font.activate.connect (() => set_word ("Font", font.text));
-        ink.activate.connect (() => set_word ("Color", ink.text)); fill.activate.connect (() => set_word ("Fill", fill.text));
-        background.activate.connect (() => { remember (); current ().set_string_member ("Background", background.text); changed (); });
-        size.value_changed.connect (() => set_number ("Size", size.value));
+        font.notify["selected"].connect (() => { if (font.selected < font_names.length) set_word ("Font", font_names[font.selected]); });
+        ink.notify["rgba"].connect (() => set_word ("Color", colour_string (ink.rgba))); fill.notify["rgba"].connect (() => set_word ("Fill", colour_string (fill.rgba)));
+        background.notify["rgba"].connect (() => { if (!syncing) { remember (); current ().set_string_member ("Background", colour_string (background.rgba)); changed (); } });
+        size.notify["selected"].connect (() => { if (size.selected < font_sizes.length) set_number ("Size", font_sizes[size.selected]); });
         rotation.value_changed.connect (() => set_number ("Rot", rotation.value));
         bold.toggled.connect (() => set_flag ("Bold", bold.active)); italic.toggled.connect (() => set_flag ("Italic", italic.active));
         underline.toggled.connect (() => set_flag ("Underline", underline.active));
-        align.notify["selected"].connect (() => { string[] values = {"left", "center", "right"}; if (align.selected < values.length) set_word ("Align", values[align.selected]); });
+        align_left.clicked.connect (() => choose_alignment ("left")); align_center.clicked.connect (() => choose_alignment ("center")); align_right.clicked.connect (() => choose_alignment ("right"));
         transition.notify["selected"].connect (() => { string[] values = {"None", "Fade", "Push"}; if (!syncing && transition.selected < values.length) { remember (); current ().set_string_member ("Transition", values[transition.selected]); changed (); } });
         var click = new Gtk.GestureClick (); click.button = Gdk.BUTTON_PRIMARY;
         click.pressed.connect ((n, x, y) => { select_at (x, y); if (n == 2 && selected != null) edit_text (x, y); else canvas.grab_focus (); });
@@ -232,13 +277,37 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         }
         refresh (true);
     }
+    private void fit_toolbar (int width) {
+        if (more.get_parent () == toolbar) toolbar.remove (more);
+        // Keep each live control intact (including its signal handlers) when moving it into More.
+        foreach (var w in toolbar_items) {
+            if (w.get_parent () == toolbar) toolbar.remove (w);
+            else if (w.get_parent () == overflow) overflow.remove (w);
+        }
+        int used = 16;
+        bool full = false;
+        foreach (var w in toolbar_items) {
+            int min, nat, mb, nb; w.measure (Gtk.Orientation.HORIZONTAL, -1, out min, out nat, out mb, out nb);
+            if (!full && used + nat + 36 <= width) { toolbar.append (w); used += nat + 2; }
+            else { full = true; overflow.append (w); }
+        }
+        if (full) toolbar.append (more);
+    }
+    private static void set_colour (Gtk.ColorDialogButton b, string value) {
+        Gdk.RGBA rgba = Gdk.RGBA (); if (!rgba.parse (value)) rgba.parse ("transparent"); b.rgba = rgba;
+    }
+    private static string colour_string (Gdk.RGBA c) {
+        if (c.alpha == 0) return "";
+        return "#%02X%02X%02X".printf ((int) (c.red * 255 + 0.5), (int) (c.green * 255 + 0.5), (int) (c.blue * 255 + 0.5));
+    }
+    private void choose_alignment (string value) { set_word ("Align", value); sync_object (); }
     private Gtk.Button tool (string icon, string tip, owned SlidesAction action) {
-        var b = new Gtk.Button.from_icon_name (icon); b.add_css_class ("flat"); b.tooltip_text = tip;
+        var b = new Gtk.Button.from_icon_name (icon); b.add_css_class ("flat"); b.add_css_class ("office-tool"); b.tooltip_text = tip;
         b.update_property (Gtk.AccessibleProperty.LABEL, tip, -1); b.clicked.connect (() => action ()); return b;
     }
     private void separator (Gtk.Box box) { box.append (new Gtk.Separator (Gtk.Orientation.VERTICAL)); }
     private Gtk.Box menu (Gtk.Box bar, string label) {
-        var b = new Gtk.MenuButton (); b.label = label; b.add_css_class ("flat");
+        var b = new Gtk.MenuButton (); b.label = label; b.add_css_class ("flat"); b.always_show_arrow = false;
         var pop = new Gtk.Popover (); var rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 2); pop.child = rows; b.popover = pop; bar.append (b); return rows;
     }
     private void menu_action (Gtk.Box rows, string label, owned SlidesAction action) {
@@ -257,9 +326,9 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         if (stage.width_request != nw || stage.height_request != nh) stage.set_size_request (nw, nh);
         canvas.queue_draw ();
     }
-    private void set_zoom (int value) { zoom = int.max (50, int.min (300, value)); zoom_label.label = "%d%%".printf (zoom); resize_stage (); }
+    private void set_zoom (int value) { zoom = int.max (50, int.min (300, value)); if ((int) zoom_slider.get_value () != zoom) zoom_slider.set_value (zoom); zoom_label.label = "%d%%".printf (zoom); resize_stage (); }
     private Gtk.Button button (string label, owned SlidesAction action) {
-        var b = new Gtk.Button.with_label (label); b.add_css_class ("flat"); b.clicked.connect (() => action ()); return b;
+        var b = new Gtk.Button.with_label (label); b.add_css_class ("flat"); b.add_css_class ("office-tool"); b.clicked.connect (() => action ()); return b;
     }
     private void remember () { undo.add (doc.serialize ()); if (undo.length > 40) undo.remove_index (0); redo.remove_range (0, redo.length); }
     private void restore (GenericArray<string> from, GenericArray<string> to) {
@@ -292,7 +361,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         }
         thumbnails.select_row (thumbnails.get_row_at_index (at));
         notes.buffer.text = SlidesDocument.word (current (), "Notes");
-        background.text = SlidesDocument.word (current (), "Background", "#FFFFFF");
+        set_colour (background, SlidesDocument.word (current (), "Background", "#FFFFFF"));
         string trans = SlidesDocument.word (current (), "Transition");
         transition.selected = trans == "Fade" ? 1 : trans == "Push" ? 2 : 0;
         string[] names = {"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"};
@@ -301,14 +370,16 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private void sync_object () {
         syncing = true;
-        foreach (var w in new Gtk.Widget[] {font, size, bold, italic, underline, bullets, align, valign, ink, fill, stroke, stroke_width, rotation}) w.sensitive = selected != null;
+        foreach (var w in new Gtk.Widget[] {font, size, bold, italic, underline, bullets, align_left, align_center, align_right, valign, ink, fill, stroke, stroke_width, rotation}) w.sensitive = selected != null;
         if (selected != null) {
-            words.buffer.text = SlidesDocument.word (selected, "Text"); font.text = SlidesDocument.word (selected, "Font", "Sans");
-            size.value = SlidesDocument.number (selected, "Size", 32); rotation.value = SlidesDocument.number (selected, "Rot");
+            words.buffer.text = SlidesDocument.word (selected, "Text");
+            string family = SlidesDocument.word (selected, "Font", "DejaVu Sans"); for (uint i = 0; i < font_names.length; i++) if (font_names[i] == family) font.selected = i;
+            double fs = SlidesDocument.number (selected, "Size", 32); uint best = 0; for (uint i = 1; i < font_sizes.length; i++) if (Math.fabs (font_sizes[i] - fs) < Math.fabs (font_sizes[best] - fs)) best = i; size.selected = best;
+            rotation.value = SlidesDocument.number (selected, "Rot");
             bold.active = SlidesDocument.flag (selected, "Bold"); italic.active = SlidesDocument.flag (selected, "Italic"); underline.active = SlidesDocument.flag (selected, "Underline");
-            string a = SlidesDocument.word (selected, "Align"); align.selected = a == "center" ? 1 : a == "right" ? 2 : 0;
-            ink.text = SlidesDocument.word (selected, "Color", "#1A1A1A"); fill.text = SlidesDocument.word (selected, "Fill");
-            stroke.text = SlidesDocument.word (selected, "Stroke"); stroke_width.value = SlidesDocument.number (selected, "StrokeW", 2);
+            string a = SlidesDocument.word (selected, "Align"); align_left.active = a == "left" || a == ""; align_center.active = a == "center"; align_right.active = a == "right";
+            set_colour (ink, SlidesDocument.word (selected, "Color", "#1A1A1A")); set_colour (fill, SlidesDocument.word (selected, "Fill"));
+            set_colour (stroke, SlidesDocument.word (selected, "Stroke")); stroke_width.value = SlidesDocument.number (selected, "StrokeW", 2);
             bullets.active = SlidesDocument.flag (selected, "Bullets");
             string v = SlidesDocument.word (selected, "VAlign"); valign.selected = v == "middle" ? 1 : v == "bottom" ? 2 : 0;
         } else words.buffer.text = "";
@@ -348,7 +419,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private void add_object (string kind) {
         remember (); var o = doc.item (kind, doc.width * 0.25, doc.height * 0.25, doc.width * 0.40, doc.height * 0.20);
-        if (kind == "shape") { string[] names = {"Rectangle", "Ellipse", "Triangle", "Diamond", "Line"}; o.set_string_member ("Shape", names[shapes.selected < names.length ? shapes.selected : 0]); o.set_string_member ("Fill", "#C8102E"); }
+        if (kind == "shape") { string[] names = {"Line", "Oval", "Rectangle", "Triangle", "Diamond"}; o.set_string_member ("Shape", names[shapes.selected < names.length ? shapes.selected : 0]); o.set_string_member ("Fill", "#C8102E"); }
         else o.set_string_member ("Placeholder", "Click to add text");
         items ().add_object_element (o); selected = o; sync_object (); changed (); if (kind == "text") edit_text (canvas.get_width () / 2, canvas.get_height () / 2);
     }
