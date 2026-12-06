@@ -26,7 +26,6 @@ public class SheetsGrid : Gtk.DrawingArea {
         set_draw_func ((a,cr,w,h) => draw_sheet (cr,w,h));
         horizontal.value_changed.connect (() => queue_draw ());
         vertical.value_changed.connect (() => queue_draw ());
-        doc.changed.connect (() => queue_draw ());
         var click = new Gtk.GestureClick (); click.button = Gdk.BUTTON_PRIMARY;
         click.pressed.connect ((n,x,y) => {
             grab_focus (); select_point (x,y,false);
@@ -68,6 +67,11 @@ public class SheetsGrid : Gtk.DrawingArea {
             }
             return true;
         }); add_controller (keys);
+    }
+    public void attach_document (SheetDocument doc, int r, int c, int ar, int ac, double sx, double sy, double z) {
+        document = doc; formula = new SheetsFormula (doc);
+        row = r; column = c; anchor_row = ar; anchor_col = ac; zoom = z;
+        horizontal.value = sx; vertical.value = sy; queue_draw ();
     }
     public void select (int r,int c,bool extend=false) {
         row = r.clamp (0,SheetDocument.MAX_ROWS-1); column = c.clamp (0,SheetDocument.MAX_COLS-1);
