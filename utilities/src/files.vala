@@ -556,7 +556,12 @@ public class Pane : Object {
             if (picked != null) l.add (picked);
             return l;
         }
-        for (uint i = 0; i < sorted.get_n_items (); i++) if (selection.is_selected (i)) l.add ((Entry) sorted.get_item (i));
+        // Snapshot owned entries; a model change can leave a selected position without an item.
+        for (uint i = 0; i < sorted.get_n_items (); i++) {
+            if (!selection.is_selected (i)) continue;
+            var entry = sorted.get_item (i) as Entry;
+            if (entry != null) l.add (entry);
+        }
         return l;
     }
 
@@ -1229,7 +1234,10 @@ public class Pane : Object {
                 if (m.sel.selected != li.position) { m.quiet = true; m.sel.selected = li.position; m.quiet = false; }
                 picked = e;
                 changed ();
-            } else if (!selection.is_selected (li.position)) selection.select_item (li.position, true);
+            } else {
+                if (li.item == null || li.position == Gtk.INVALID_LIST_POSITION || li.position >= sorted.get_n_items ()) return;
+                if (!selection.is_selected (li.position)) selection.select_item (li.position, true);
+            }
             popup (w, x, y, false);
         });
         w.add_controller (click);
@@ -1242,10 +1250,11 @@ public class Pane : Object {
             string[] paths;
             if (m != null) paths = { e.path };
             else {
+                if (li.position == Gtk.INVALID_LIST_POSITION || li.position >= sorted.get_n_items ()) return null;
                 if (!selection.is_selected (li.position)) selection.select_item (li.position, true);
                 paths = selected_paths ();
             }
-            return files_content (paths, false);
+            return paths.length > 0 ? files_content (paths, false) : null;
         });
         drag.drag_begin.connect ((d) => {
             var e = li.item as Entry;
@@ -1304,7 +1313,8 @@ public class Pane : Object {
         if ((state & Gdk.ModifierType.SHIFT_MASK) != 0) return Gdk.DragAction.MOVE;
         var v = drop.get_value ();
         if (v == null) return Gdk.DragAction.MOVE;
-        var fl = (Gdk.FileList) v.get_boxed ();
+        unowned Gdk.FileList? fl = (Gdk.FileList?) v.get_boxed ();
+        if (fl == null) return Gdk.DragAction.COPY;
         foreach (var f in fl.get_files ()) {
             if (f.get_path () == null || !same_drive (f.get_path (), dest)) return Gdk.DragAction.COPY;
         }
@@ -1313,7 +1323,8 @@ public class Pane : Object {
 
     private bool dropped (Gtk.DropTarget drop, Value v, string? dest) {
         if (dest == null || !is_folder_place (dest)) return false;
-        var fl = (Gdk.FileList) v.get_boxed ();
+        unowned Gdk.FileList? fl = (Gdk.FileList?) v.get_boxed ();
+        if (fl == null) return false;
         string[] paths = {};
         foreach (var f in fl.get_files ()) if (f.get_path () != null && f.get_path () != dest) paths += f.get_path ();
         if (paths.length == 0) return false;
@@ -1341,15 +1352,21 @@ public Gdk.ContentProvider files_content (string[] paths, bool cut) {
     var uris = new StringBuilder ();
     var gnome = new StringBuilder (cut ? "cut" : "copy");
     var plain = new StringBuilder ();
+    File[] files = {};
     foreach (var p in paths) {
         string uri;
         try { uri = Filename.to_uri (p); } catch (Error e) { continue; }
         uris.append (uri); uris.append ("\r\n");
         gnome.append_c ('\n'); gnome.append (uri);
-        if (plain.len > 0) plain.append_c ('\n');
-        plain.append (p);
+        if (plain.len > 0) plain.append_c (' ');
+        plain.append (Shell.quote (p));
+        files += File.new_for_path (p);
     }
+    var file_list = new Gdk.FileList.from_array (files);
+    Value file_value = Value (typeof (Gdk.FileList));
+    file_value.set_boxed (file_list);
     Gdk.ContentProvider[] parts = {
+        new Gdk.ContentProvider.for_value (file_value),
         new Gdk.ContentProvider.for_bytes ("x-special/gnome-copied-files", new Bytes (gnome.str.data)),
         new Gdk.ContentProvider.for_bytes ("text/uri-list", new Bytes (uris.str.data)),
         new Gdk.ContentProvider.for_bytes ("text/plain;charset=utf-8", new Bytes (plain.str.data))

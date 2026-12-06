@@ -34,6 +34,14 @@ rm -rf /etc/pacman.d/gnupg
 pacman-key --init
 pacman-key --populate
 
+# archiso may leave a commented or empty mirrorlist. Preserve any working selection;
+# otherwise use Arch's official geo redirector, without contacting the network.
+mkdir -p /etc/pacman.d
+if ! grep -Eq '^[[:space:]]*Server[[:space:]]*=' /etc/pacman.d/mirrorlist 2>/dev/null; then
+  printf '%s\n' '# Arch Linux official geo mirror' 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+  chmod 644 /etc/pacman.d/mirrorlist
+fi
+
 # updates: the [crimson-banner] repository (the system's own packages), trusted by the project's key that the shell
 # carries. Only once tools/publish-os.sh has published it (it leaves software/os-repo in the tree): a repository
 # pacman can't fetch would stop every update, Arch's too. [crimson-banner-apps] is turned on by Software when an app

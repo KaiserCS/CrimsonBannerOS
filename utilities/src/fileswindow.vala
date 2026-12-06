@@ -1568,7 +1568,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         bool arch = one && sel[0].kind == FileKind.ARCHIVE;
         var open = new GLib.Menu ();
         open.append (arch ? "Look inside" : "Open", "win.open");
-        if (one && !folder) open.append_submenu ("Open with", open_with_menu (sel[0]));
+        if (one && !folder) {
+            open.append_submenu ("Open with", open_with_menu (sel[0]));
+            if (can_run (sel[0].path)) open.append ("Run", "win.run-file");
+        }
         if (folder) {
             open.append ("Open in a new tab", "win.open-tab");
             open.append ("Open in a new window", "win.open-window");
@@ -1654,6 +1657,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     }
 
     private void actions () {
+        act ("run-file", () => { var s = active.selected (); if (active.location != TRASH && s.length == 1) run_file.begin (s[0].path); });
         act ("open", () => { var s = active.selected (); Entry[] es = {}; foreach (var e in s) es += e; open_entries (es, active); });
         act ("open-with", (p) => {
             var id = p.get_string ();
@@ -1822,6 +1826,30 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             note (null);
             p.go (dir);
         } catch (Error err) { note (null); show_error ("Couldn't look inside “%s”".printf (e.name), err.message); }
+    }
+
+    // Only regular local files, and never auto-execute from the normal Open action.
+    private bool can_run (string path) {
+        return Path.is_absolute (path) && FileUtils.test (path, FileTest.IS_REGULAR) &&
+            (FileUtils.test (path, FileTest.IS_EXECUTABLE) || path.down ().has_suffix (".appimage") || path.down ().has_suffix (".sh"));
+    }
+
+    private async void run_file (string path) {
+        if (!can_run (path)) return;
+        try {
+            var file = File.new_for_path (path);
+            if (!FileUtils.test (path, FileTest.IS_EXECUTABLE)) {
+                int answer = yield Crimson.ask (this, "Make executable and run?", 
+                    "Only run programs you trust. This will allow “%s” to run with your user permissions.".printf (Path.get_basename (path)),
+                    { "Cancel", "Make executable and run" }, 0, 1, false);
+                if (answer != 1 || !can_run (path)) return;
+                var info = file.query_info (FileAttribute.UNIX_MODE, FileQueryInfoFlags.NONE);
+                uint32 mode = info.get_attribute_uint32 (FileAttribute.UNIX_MODE);
+                file.set_attribute_uint32 (FileAttribute.UNIX_MODE, mode | 0100, FileQueryInfoFlags.NONE);
+            }
+            Pid pid;
+            Process.spawn_async (Path.get_dirname (path), { path }, null, (SpawnFlags) 0, null, out pid);
+        } catch (Error e) { show_error ("Couldn't run “%s”".printf (Path.get_basename (path)), e.message); }
     }
 
     private void terminal_at (string dir) {

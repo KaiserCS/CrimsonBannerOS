@@ -4,6 +4,8 @@
 
 # the base system
 base
+pacman-mirrorlist
+archlinux-keyring
 sudo
 mkinitcpio
 mkinitcpio-archiso
