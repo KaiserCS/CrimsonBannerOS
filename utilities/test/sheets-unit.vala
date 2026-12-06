@@ -60,5 +60,55 @@ int main (string[] args) {
         }catch(Error e){Test.message("%s",e.message);Test.fail();}
         finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"roundtrip.xlsx"));DirUtils.remove(dir);}}
     });
+    Test.add_func ("/sheets/lazy-logic", () => {
+        var d=new SheetDocument();var e=new SheetsFormula(d);
+        d.set_raw(0,0,"=IF(TRUE,42,1/0)");assert(e.evaluate(0,0).number==42);
+        d.set_raw(0,0,"=IF(FALSE,A1,7)");assert(e.evaluate(0,0).number==7);
+        d.set_raw(0,0,"=IFERROR(1/0,9)");assert(e.evaluate(0,0).number==9);
+        d.set_raw(0,0,"=IFNA(#N/A,8)");assert(e.evaluate(0,0).number==8);
+        d.set_raw(0,0,"=IFNA(1/0,8)");assert(e.evaluate(0,0).text=="#DIV/0!");
+        d.set_raw(0,0,"=CHOOSE(2,1/0,5)");assert(e.evaluate(0,0).number==5);
+        d.set_raw(0,0,"=AND(ISERROR(1/0),ISNUMBER(5),ISTEXT(\"x\"),ISBLANK(B1),NOT(FALSE()))");assert(e.evaluate(0,0).kind==SheetValueKind.BOOLEAN&&e.evaluate(0,0).number==1);
+        d.set_raw(0,0,"=OR(FALSE(),TRUE())");assert(e.evaluate(0,0).number==1);
+        d.set_raw(0,0,"=IF(TRUE,CONCAT(\"a,b\",\"c\"),0)");assert(e.evaluate(0,0).text=="a,bc");
+    });
+    Test.add_func ("/sheets/statistics-criteria-lookup", () => {
+        var d=new SheetDocument();var e=new SheetsFormula(d);
+        for(int i=0;i<4;i++){d.set_raw(i,0,(i+1).to_string());d.set_raw(i,1,((i+1)*10).to_string());}
+        d.set_raw(0,2,"Apple");d.set_raw(1,2,"Apricot");d.set_raw(2,2,"Banana");d.set_raw(3,2,"Pear");
+        string[] expressions={"MEDIAN(A1:A4)","STDEV(A1:A4)","LARGE(B1:B4,2)","SMALL(B1:B4,2)","SUMPRODUCT(A1:A4,B1:B4)","COUNTBLANK(A1:A6)","COUNTIF(C1:C4,\"A*\")","SUMIF(A1:A4,\">2\",B1:B4)","AVERAGEIF(A1:A4,\">2\",B1:B4)","COUNTIFS(A1:A4,\">1\",B1:B4,\"<=30\")","SUMIFS(B1:B4,A1:A4,\">1\",C1:C4,\"A*\")","VLOOKUP(3,A1:B4,2,FALSE)","INDEX(B1:B4,4)","MATCH(30,B1:B4,0)","ROWS(A1:B4)","COLUMNS(A1:B4)","ROW(B4)","COLUMN(B4)","ROW()","COLUMN()","HLOOKUP(10,A1:B2,2,FALSE)"};
+        double[] expected={2.5,Math.sqrt(5.0/3),30,20,300,2,2,70,35,2,20,30,40,3,4,2,4,2,1,5,20};
+        for(int i=0;i<expressions.length;i++){d.set_raw(0,4,"="+expressions[i]);var v=e.evaluate(0,4);Test.message("%s => %s",expressions[i],v.display());assert(v.kind==SheetValueKind.NUMBER&&Math.fabs(v.number-expected[i])<1e-9);}
+    });
+    Test.add_func ("/sheets/math-text-date", () => {
+        var d=new SheetDocument();var e=new SheetsFormula(d);
+        string[] expressions={"EXP(0)","LN(1)","LOG10(100)","LOG(8,2)","TRUNC(-1.29,1)","SIGN(-5)","ROUNDUP(-1.21,1)","ROUNDDOWN(1.29,1)","CEILING(11,5)","FLOOR(11,5)","RANDBETWEEN(5,5)","YEAR(DATE(2024,2,29))","MONTH(DATE(2024,2,29))","DAY(DATE(2024,2,29))","WEEKDAY(DATE(2024,2,29))","FIND(\"b\",\"abc\")","SEARCH(\"B\",\"abc\")"};
+        double[] expected={1,0,2,3,-1.2,-1,-1.3,1.2,15,10,5,2024,2,29,5,2,2};
+        for(int i=0;i<expressions.length;i++){d.set_raw(0,0,"="+expressions[i]);var v=e.evaluate(0,0);Test.message("%s => %s",expressions[i],v.display());assert(v.kind==SheetValueKind.NUMBER&&Math.fabs(v.number-expected[i])<1e-9);}
+        string[] texts={"LEFT(\"abc\",2)","RIGHT(\"abc\",2)","MID(\"abcde\",2,3)","PROPER(\"hELLO wORLD\")","TRIM(\" a   b \")","SUBSTITUTE(\"a-a-a\",\"a\",\"b\",2)","REPT(\"ab\",3)","TEXT(1234.5,\"$#,##0.00\")","TEXT(DATE(2024,2,29),\"yyyy-mm-dd\")","CONCATENATE(\"a\",\"b\")"};
+        string[] outputs={"ab","bc","bcd","Hello World","a b","a-b-a","ababab","$1,234.50","2024-02-29","ab"};
+        for(int i=0;i<texts.length;i++){d.set_raw(0,0,"="+texts[i]);var v=e.evaluate(0,0);Test.message("%s => %s",texts[i],v.display());assert(v.kind==SheetValueKind.TEXT&&v.text==outputs[i]);}
+        d.set_raw(0,0,"=EXACT(\"a\",\"A\")");assert(e.evaluate(0,0).kind==SheetValueKind.BOOLEAN&&e.evaluate(0,0).number==0);
+    });
+    Test.add_func ("/sheets/shift-formula", () => {
+        assert(SheetsFormula.shift_formula("=A1+$B2+C$3+$D$4+SUM(A1:B2)+LOG10(100)+\"A1\"",2,1)=="=B3+$B4+D$3+$D$4+SUM(B3:C4)+LOG10(100)+\"A1\"");
+        assert(SheetsFormula.shift_formula("=A1",-1,0)=="=#REF!");
+        assert(SheetsFormula.shift_formula("=ZZ100000",1,0)=="=#REF!");
+        assert(SheetsFormula.shift_formula("=1E3+A1",1,0)=="=1E3+A2");
+    });
+    Test.add_func ("/sheets/xlsx-shared", () => {
+        string? dir=null;
+        try{
+            dir=DirUtils.make_tmp("crimson-shared-test-XXXXXX");string path=Path.build_filename(dir,"shared.xlsx");
+            SheetsXlsx.save(new SheetDocument(),path);
+            var entries=wzip_read(path);
+            var sheet="<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\"><v>10</v></c><c r=\"B1\"><f t=\"shared\" si=\"0\" ref=\"B1:B2\">A1*2+$A$1</f><v>30</v></c></row><row r=\"2\"><c r=\"A2\"><v>20</v></c><c r=\"B2\"><f t=\"shared\" si=\"0\"/><v>50</v></c></row></sheetData></worksheet>";
+            var zip=new WZip(path);
+            foreach(string key in entries.get_keys()){if(key=="xl/worksheets/sheet1.xml")zip.add(key,sheet.data);else zip.add(key,entries.lookup(key).get_data());}
+            zip.close();
+            var d=SheetsXlsx.open(path);assert(d.raw(0,1)=="=A1*2+$A$1");assert(d.raw(1,1)=="=A2*2+$A$1");assert(new SheetsFormula(d).evaluate(1,1).number==50);
+        }catch(Error e){Test.message("%s",e.message);Test.fail();}
+        finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"shared.xlsx"));DirUtils.remove(dir);}}
+    });
     return Test.run ();
 }
