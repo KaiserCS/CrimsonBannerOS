@@ -5,6 +5,7 @@ delegate void SheetsAction ();
 delegate void FormatAction (SheetFormat f);
 private class SheetsTab : Object {
     public SheetDocument document = new SheetDocument ();
+    public string? path;
     public bool dirty;
     public int row;
     public int column;
@@ -15,13 +16,14 @@ private class SheetsTab : Object {
     public double zoom = 1;
     public Gtk.Label? label;
 }
-class SheetsWindow : Gtk.ApplicationWindow {
+class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private GenericArray<SheetsTab> documents = new GenericArray<SheetsTab> ();
     private Gtk.Box tab_strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
     private int active_tab;
     private bool tab_busy;
     private ulong doc_handler;
     private SheetDocument doc = new SheetDocument ();
+    private string? path;
     private SheetsGrid grid;
     private Gtk.Overlay host = new Gtk.Overlay ();
     private Gtk.Entry editor = new Gtk.Entry ();
@@ -81,7 +83,13 @@ class SheetsWindow : Gtk.ApplicationWindow {
         var file = new GLib.Menu (); var edit = new GLib.Menu (); var fmt = new GLib.Menu (); var data = new GLib.Menu (); var insert = new GLib.Menu (); var help = new GLib.Menu ();
         menus.append_submenu("File",file); menus.append_submenu("Edit",edit); menus.append_submenu("Format",fmt); menus.append_submenu("Data",data); menus.append_submenu("Insert",insert); menus.append_submenu("Help",help);
         action(file,"New","new","document-new-symbolic",()=>new_sheet());
+        action(file,"Open…","open","document-open-symbolic",()=>choose_open.begin());
+        action(file,"Save","save","document-save-symbolic",()=>save_active.begin(false));
+        action(file,"Save as…","save-as","document-save-as-symbolic",()=>save_active.begin(true));
         action(file,"Close","close","window-close-symbolic",()=>close_tab.begin(active_tab));
+        app.set_accels_for_action("win.open",{"<Control>o"});
+        app.set_accels_for_action("win.save",{"<Control>s"});
+        app.set_accels_for_action("win.save-as",{"<Control><Shift>s"});
         app.set_accels_for_action ("win.new", {"<Control>n"});
         action(edit,"Undo","undo","edit-undo-symbolic",()=>doc.undo());
         action(edit,"Redo","redo","edit-redo-symbolic",()=>doc.redo());
@@ -99,7 +107,7 @@ class SheetsWindow : Gtk.ApplicationWindow {
         action(data,"Sort A to Z (not yet available)","sort-asc","view-sort-ascending-symbolic",()=>{},false);
         action(data,"Filter (not yet available)","filter","view-filter-symbolic",()=>{},false);
         action(insert,"Chart (not yet available)","chart","office-chart-bar-symbolic",()=>{},false);
-        action(help,"About this preview","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Native Sheets preview","This development build supports cell editing, calculations, selection and basic formatting. File import/export, advanced formulas and data tools are pending."));
+        action(help,"About this preview","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Native Sheets preview","This development build supports cell editing, calculations, selection and basic formatting. XLSX, CSV and TSV file support is in testing. Advanced formulas and data tools are pending."));
         var mb=new Gtk.PopoverMenuBar.from_model(menus); mb.add_css_class("sheets-menu"); root.append(mb);
         var tools=new Gtk.Box(Gtk.Orientation.HORIZONTAL,2); tools.add_css_class("sheets-tools");
         tools.append(tool("edit-undo-symbolic","Undo (Ctrl+Z)",()=>doc.undo())); tools.append(tool("edit-redo-symbolic","Redo (Ctrl+Y)",()=>doc.redo())); sep(tools);
@@ -191,21 +199,83 @@ class SheetsWindow : Gtk.ApplicationWindow {
     private async void paste(){
         try{int r0=grid.row,c0=grid.column;var target=doc;string? text=yield get_clipboard().read_text_async(null);if(text==null||target!=doc)return;doc.begin_edit();int r=r0;foreach(string line in text.replace("\r\n","\n").split("\n")){int c=c0;foreach(string value in line.split("\t"))doc.set_raw(r,c++,value);r++;}doc.end_edit();}catch(Error e){status.label=e.message;}
     }
-    private void update_title(){name_label.label=dirty?"• Untitled":"Untitled";title=(dirty?"*":"")+"Untitled - Sheets";if(documents.length>0 && documents[active_tab].label!=null)documents[active_tab].label.label=name_label.label;}
-    private async bool discard(){if(!dirty)return true;return (yield Crimson.ask(this,"Discard changes?","Saving is not available in this preview.",{"Cancel","Discard"}))==1;}
+    private void update_title(){string name=path==null?"Untitled":Path.get_basename(path);name_label.label=(dirty?"• ":"")+name;title=(dirty?"*":"")+name+" - Sheets";if(documents.length>0 && documents[active_tab].label!=null)documents[active_tab].label.label=name_label.label;}
+    private async bool discard(){
+        if(!dirty)return true;
+        int answer=yield Crimson.ask(this,"Save changes?","The spreadsheet has unsaved edits.",{"Cancel","Don't save","Save"},0,2);
+        if(answer==2)return yield save_document(false);
+        return answer==1;
+    }
+    private Gtk.FileFilter format_filter(string name,string[] patterns){
+        var f=new Gtk.FileFilter();f.name=name;foreach(string pattern in patterns)f.add_pattern(pattern);return f;
+    }
+    private async void choose_open(){
+        if(tab_busy)return;tab_busy=true;
+        try{
+            var d=new Gtk.FileDialog();d.title="Open spreadsheet";
+            var filters=new GLib.ListStore(typeof(Gtk.FileFilter));
+            filters.append(format_filter("Spreadsheets",{"*.xlsx","*.csv","*.tsv","*.txt","*.XLSX","*.CSV","*.TSV"}));d.filters=filters;
+            var file=yield d.open(this,null);string? p=file.get_path();if(p!=null)yield load_file(p);
+        }catch(Error e){if(!(e is Gtk.DialogError.DISMISSED))Crimson.tell.begin(this,"Couldn't open spreadsheet",e.message);}
+        tab_busy=false;
+    }
+    public void open_path(string p){open_external.begin(p);}
+    private async void open_external(string p){if(tab_busy)return;tab_busy=true;yield load_file(p);tab_busy=false;}
+    private async void load_file(string p){
+        try{
+            stash_tab();
+            p=Filename.canonicalize(p);
+            for(int i=0;i<documents.length;i++)if(documents[i].path==p){switch_tab(i);return;}
+            string ext=p.down();SheetDocument loaded;
+            if(ext.has_suffix(".xlsx"))loaded=SheetsXlsx.open(p);
+            else if(ext.has_suffix(".csv")||ext.has_suffix(".tsv")||ext.has_suffix(".txt"))loaded=SheetsDelimited.open(p);
+            else throw new SheetsFileError.UNSUPPORTED("Choose an XLSX, CSV or TSV spreadsheet.");
+            var t=new SheetsTab();t.document=loaded;t.path=p;
+            if(documents.length==1&&path==null&&!dirty&&!doc.can_undo&&doc.used_rows==0){documents.remove_index(0);documents.add(t);load_tab(0);}
+            else{documents.add(t);load_tab((int)documents.length-1);}
+            shell_call("AddRecentDocument",new Variant("(s)",p));
+            if(loaded.import_notice!="")yield Crimson.tell(this,"Workbook opened with limitations",loaded.import_notice);
+        }catch(Error e){yield Crimson.tell(this,"Couldn't open spreadsheet",e.message);}
+    }
+    private async void save_active(bool as_new){
+        if(tab_busy)return;tab_busy=true;stash_tab();yield save_document(as_new);tab_busy=false;
+    }
+    private async bool save_document(bool as_new){
+        try{
+            string? dest=as_new||doc.requires_save_as?null:path;
+            if(dest==null){
+                var d=new Gtk.FileDialog();d.title="Save spreadsheet";d.initial_name=path==null?"Spreadsheet.xlsx":Path.get_basename(path);
+                var filters=new GLib.ListStore(typeof(Gtk.FileFilter));
+                filters.append(format_filter("Excel workbook",{"*.xlsx"}));filters.append(format_filter("Comma-separated values",{"*.csv"}));filters.append(format_filter("Tab-separated values",{"*.tsv"}));d.filters=filters;
+                var file=yield d.save(this,null);dest=file.get_path();
+            }
+            if(dest==null)return false;dest=Filename.canonicalize(dest);
+            string ext=dest.down();
+            if(!ext.has_suffix(".xlsx")&&!ext.has_suffix(".csv")&&!ext.has_suffix(".tsv")&&!ext.has_suffix(".txt"))dest+=".xlsx";
+            if(doc.requires_save_as&&dest==path){yield Crimson.tell(this,"Choose a new file","This workbook contains features that the preview cannot preserve. The original has not been changed.");return false;}
+            for(int i=0;i<documents.length;i++)if(i!=active_tab&&documents[i].path==dest){yield Crimson.tell(this,"File already open","Choose a different destination or close the other document first.");return false;}
+            if(!dest.down().has_suffix(".xlsx")&&doc.has_formatting()){
+                int answer=yield Crimson.ask(this,"Save without formatting?","CSV and TSV retain cell contents but cannot store cell formatting.",{"Cancel","Save anyway"});
+                if(answer!=1)return false;
+            }
+            if(dest.down().has_suffix(".xlsx"))SheetsXlsx.save(doc,dest);else SheetsDelimited.save(doc,dest);
+            path=dest;doc.requires_save_as=false;doc.import_notice="";dirty=false;stash_tab();update_title();
+            shell_call("AddRecentDocument",new Variant("(s)",dest));return true;
+        }catch(Error e){if(!(e is Gtk.DialogError.DISMISSED))yield Crimson.tell(this,"Couldn't save spreadsheet",e.message);return false;}
+    }
     private void watch_document(){
         doc_handler=doc.changed.connect(()=>{dirty=true;grid.queue_draw();sync_selection();update_title();});
     }
     private void stash_tab(){
         if(editing)end_edit(true,0,0,false);
         commit_formula();
-        var t=documents[active_tab];t.document=doc;t.dirty=dirty;
+        var t=documents[active_tab];t.document=doc;t.dirty=dirty;t.path=path;
         t.row=grid.row;t.column=grid.column;t.anchor_row=grid.anchor_row;t.anchor_col=grid.anchor_col;
         t.scroll_x=grid.horizontal.value;t.scroll_y=grid.vertical.value;t.zoom=grid.zoom;
     }
     private void load_tab(int index){
         if(doc_handler!=0)doc.disconnect(doc_handler);
-        active_tab=index;var t=documents[index];doc=t.document;dirty=t.dirty;
+        active_tab=index;var t=documents[index];doc=t.document;dirty=t.dirty;path=t.path;
         grid.attach_document(doc,t.row,t.column,t.anchor_row,t.anchor_col,t.scroll_x,t.scroll_y,t.zoom);
         watch_document();zoom_control.set_value(t.zoom*100);rebuild_tabs();sync_selection();update_title();grid.grab_focus();
     }
@@ -217,7 +287,7 @@ class SheetsWindow : Gtk.ApplicationWindow {
             if(i!=active_tab)tab.add_css_class("inactive");
             var select=new Gtk.Button();select.add_css_class("flat");select.add_css_class("tab-select");
             var face=new Gtk.Box(Gtk.Orientation.HORIZONTAL,5);var pic=new Gtk.Image.from_paintable(picture("sheets"));pic.pixel_size=18;face.append(pic);
-            var label=new Gtk.Label(t.dirty?"• Untitled":"Untitled");t.label=label;face.append(label);select.child=face;
+            var label=new Gtk.Label((t.dirty?"• ":"")+(t.path==null?"Untitled":Path.get_basename(t.path)));label.ellipsize=Pango.EllipsizeMode.END;label.max_width_chars=24;t.label=label;face.append(label);select.child=face;
             select.clicked.connect(()=>{if(!tab_busy)switch_tab(index);});tab.append(select);
             tab.append(tool("window-close-symbolic","Close spreadsheet tab",()=>{if(!tab_busy)close_tab.begin(index);}));
             tab_strip.append(tab);
