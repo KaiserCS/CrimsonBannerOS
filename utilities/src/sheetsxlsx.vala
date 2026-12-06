@@ -133,7 +133,7 @@ public class SheetsXlsx : Object {
                 if(attr(node,"hidden")=="1")doc.requires_save_as=true;
                 double width=0;int min=int.parse(attr(node,"min")),max=int.parse(attr(node,"max"));
                 if(min<1||max<min||max>SheetDocument.MAX_COLS){doc.requires_save_as=true;continue;}
-                if(double.try_parse(attr(node,"width"),out width)&&!width.is_nan()&&width.is_infinity()==0){
+                if(attr(node,"width")!=""&&double.try_parse(attr(node,"width"),out width)&&!width.is_nan()&&width.is_infinity()==0){
                     if(width>(1600-5)/7.0+0.001||width<(24-5)/7.0-0.001)doc.requires_save_as=true;
                     for(int col=min-1;col<max;col++)doc.load_size(true,col,(int)Math.round(double.max((24-5)/7.0,double.min((1600-5)/7.0,width))*7+5));
                 }
@@ -156,7 +156,7 @@ public class SheetsXlsx : Object {
                 int r=attr(row,"r")==""?ar:int.parse(attr(row,"r"))-1;ar=r+1;int ac=0;
                 if(attr(row,"hidden")=="1")doc.requires_save_as=true;
                 double height=0;
-                if(double.try_parse(attr(row,"ht"),out height)&&!height.is_nan()&&height.is_infinity()==0){
+                if(attr(row,"ht")!=""&&double.try_parse(attr(row,"ht"),out height)&&!height.is_nan()&&height.is_infinity()==0){
                     if(height<12||height>600)doc.requires_save_as=true;
                     doc.load_size(false,r,(int)Math.round(double.max(12,double.min(600,height))/0.75));
                 }
