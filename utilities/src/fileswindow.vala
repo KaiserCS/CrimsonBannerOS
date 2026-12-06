@@ -57,6 +57,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Cancellable? counting;
     private uint refresh_id;
     private uint details_id;
+    private uint selection_id;
     private uint sidebar_id;
     private uint note_id;
     private bool narrow_details;
@@ -494,6 +495,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
 
     private void hook (FTab t, Pane p) {
         p.changed.connect (() => { if (tab == t) refresh_soon (); t.label.label = t.pane.title; p.update_head (); });
+        p.selection_updated.connect (() => { if (tab == t && t.pane == p) selection_soon (); });
         p.picked_here.connect (() => {
             for (int i = 0; i < t.panes.length; i++) {
                 if (t.panes[i] == p && t.active != i) { t.active = i; mark_active (t); refresh_soon (); }
@@ -572,9 +574,25 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         sidebar_id = Timeout.add (200, () => { sidebar_id = 0; rebuild_sidebar (); return GLib.Source.REMOVE; });
     }
 
+    private void selection_soon () {
+        // Selection is not navigation: don't rebuild breadcrumbs, filters or the shelf on every drag motion.
+        details_soon ();
+        if (selection_id != 0) return;
+        selection_id = Timeout.add (50, () => {
+            selection_id = 0;
+            refresh_status ();
+            return GLib.Source.REMOVE;
+        });
+    }
+
     private void details_soon () {
+        // Invalidate and cancel old work immediately, not after the debounce interval.
+        details_gen++;
+        if (counting != null) counting.cancel ();
         if (details_id != 0) GLib.Source.remove (details_id);
-        details_id = Timeout.add (60, () => { details_id = 0; refresh_details (); return GLib.Source.REMOVE; });
+        details_id = 0;
+        if (!details_scroll.visible) return;
+        details_id = Timeout.add (150, () => { details_id = 0; refresh_details (); return GLib.Source.REMOVE; });
     }
 
     private void refresh () {
@@ -1465,12 +1483,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         int64 bytes = 0;
         int folders = 0;
         foreach (var e in sel) { if (e.is_dir) folders++; else bytes += e.size; }
-        var sub = name_label (items_text (sel.length), folders == 0 ? "%s in all".printf (file_size_text (bytes)) : "Counting…");
-        if (folders > 0) {
-            string[] paths = {};
-            foreach (var e in sel) paths += e.path;
-            total_size.begin (paths, counting, (o, r) => { var t = total_size.end (r); if (gen == details_gen) sub.label = "%s in all".printf (file_size_text (t)); });
-        }
+        // A multi-selection is a summary, not a recursive scan of every selected directory.
+        // Keep the expensive folder-size calculation for single-folder details.
+        name_label (items_text (sel.length), folders == 0 ? "%s in all".printf (file_size_text (bytes)) :
+            "%d folders · %s in selected files".printf (folders, file_size_text (bytes)));
         var acts = action_row ();
         var s = Crimson.pill ("To Shelf", true);
         s.action_name = "win.shelve";
@@ -1757,13 +1773,14 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         act ("show-details", () => {
             if (!hub.store.details) { hub.store.details = true; hub.store.save (); var a = lookup_action ("details") as SimpleAction; a.set_state (new Variant.boolean (true)); }
             details_scroll.visible = true;
+            details_soon ();
         });
         toggle ("show-hidden", hub.store.show_hidden, (p) => {
             hub.store.show_hidden = p.get_boolean ();
             hub.store.save ();
             foreach (var t in tabs) foreach (var pn in t.panes) pn.refilter ();
         });
-        toggle ("details", hub.store.details, (p) => { hub.store.details = p.get_boolean (); hub.store.save (); fit (); });
+        toggle ("details", hub.store.details, (p) => { hub.store.details = p.get_boolean (); hub.store.save (); fit (); details_soon (); });
         toggle ("shelf-shown", hub.store.shelf_shown, (p) => { hub.store.shelf_shown = p.get_boolean (); hub.store.save (); rebuild_shelf (); });
         toggle ("versions", hub.store.versions, (p) => { hub.store.versions = p.get_boolean (); hub.store.save (); details_soon (); });
         toggle ("sort-desc", hub.store.descending, (p) => {
