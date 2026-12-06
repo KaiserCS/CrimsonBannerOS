@@ -254,8 +254,8 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             if(!ext.has_suffix(".xlsx")&&!ext.has_suffix(".csv")&&!ext.has_suffix(".tsv")&&!ext.has_suffix(".txt"))dest+=".xlsx";
             if(doc.requires_save_as&&dest==path){yield Crimson.tell(this,"Choose a new file","This workbook contains features that the preview cannot preserve. The original has not been changed.");return false;}
             for(int i=0;i<documents.length;i++)if(i!=active_tab&&documents[i].path==dest){yield Crimson.tell(this,"File already open","Choose a different destination or close the other document first.");return false;}
-            if(!dest.down().has_suffix(".xlsx")&&doc.has_formatting()){
-                int answer=yield Crimson.ask(this,"Save without formatting?","CSV and TSV retain cell contents but cannot store cell formatting.",{"Cancel","Save anyway"});
+            if(!dest.down().has_suffix(".xlsx")&&(doc.has_formatting()||doc.has_formulas())){
+                int answer=yield Crimson.ask(this,"Save as plain text?","CSV and TSV export calculated values. Formulas and cell formatting will not be preserved; use XLSX to keep them.",{"Cancel","Save anyway"});
                 if(answer!=1)return false;
             }
             if(dest.down().has_suffix(".xlsx"))SheetsXlsx.save(doc,dest);else SheetsDelimited.save(doc,dest);
