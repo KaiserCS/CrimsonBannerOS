@@ -204,6 +204,10 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         tray_actions.append (tray_add);
         tray_actions.append (tray_remove);
         side.append (tray_actions);
+        // Expanding the buttons must not propagate horizontal expansion to the
+        // outer workspace. The tray stays at its original 200-point width.
+        side.hexpand = false;
+        side.halign = Gtk.Align.START;
         main.append (side);
         var editor = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); editor.hexpand = true;
         canvas.add_css_class ("slides-stage"); canvas.hexpand = true; canvas.vexpand = true; canvas.focusable = true;
