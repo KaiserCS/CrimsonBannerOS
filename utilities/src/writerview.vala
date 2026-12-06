@@ -652,6 +652,8 @@ public class WriterView : Gtk.Widget {
         if (end < ls || start > le) return;
         int[] xr;
         line.get_x_ranges (int.max (start, ls), int.min (end, le), out xr);
+        // the array's length is the number of ranges; each is two numbers
+        xr.length = xr.length * 2;
         cr.set_source_rgba (((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0, alpha);
         double align_dx = line_x (l, i);
         for (int k = 0; k + 1 < xr.length; k += 2) {
@@ -672,6 +674,8 @@ public class WriterView : Gtk.Widget {
         if (end <= ls || start >= le) return;
         int[] xr;
         line.get_x_ranges (int.max (start, ls), int.min (end, le), out xr);
+        // the array's length is the number of ranges; each is two numbers
+        xr.length = xr.length * 2;
         double base_y = ly + line_baseline (l, i) + 2.5;
         cr.set_source_rgb (0.85, 0.1, 0.15);
         cr.set_line_width (1);
