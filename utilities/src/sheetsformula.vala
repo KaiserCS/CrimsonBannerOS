@@ -162,10 +162,7 @@ private class SheetParser : Object {
             string op = ""; foreach (string s in new string[] {"<>","<=",">=","=","<",">"}) if (eat (s)) { op = s; break; }
             if (op == "") return v;
             var a = scalar (v); var b = scalar (concat ());
-            int cmp;
-            if ((a.kind == SheetValueKind.NUMBER || a.kind == SheetValueKind.BLANK) && (b.kind == SheetValueKind.NUMBER || b.kind == SheetValueKind.BLANK))
-                cmp = a.number < b.number ? -1 : a.number > b.number ? 1 : 0;
-            else cmp = strcmp (a.display ().down (),b.display ().down ());
+            int cmp = compare_values(a,b);
             v = new SheetValue.logical (op == "=" ? cmp == 0 : op == "<>" ? cmp != 0 : op == "<" ? cmp < 0 : op == ">" ? cmp > 0 : op == "<=" ? cmp <= 0 : cmp >= 0);
         }
     }
@@ -227,6 +224,112 @@ private class SheetParser : Object {
         nesting--; return v;
     }
     private void need (GenericArray<SheetValue> a, int min, int max) throws SheetFormulaError { if (a.length < min || a.length > max) throw new SheetFormulaError.INVALID ("#VALUE!"); }
+    private SheetValue range_arg (SheetValue v) throws SheetFormulaError {
+        check(v); if(v.kind!=SheetValueKind.RANGE)throw new SheetFormulaError.INVALID("#VALUE!");return v;
+    }
+    private void guard_range(SheetValue v) throws SheetFormulaError {
+        if((int64)(v.r2-v.r1+1)*(v.c2-v.c1+1)>1000000)throw new SheetFormulaError.INVALID("#NUM!");
+    }
+    private SheetValue at_offset(SheetValue v,int r,int c) throws SheetFormulaError {
+        return check(engine.evaluate(v.r1+r,v.c1+c));
+    }
+    private GenericArray<SheetValue> values(SheetValue v,bool full=false) throws SheetFormulaError {
+        var result=new GenericArray<SheetValue>();
+        if(v.kind!=SheetValueKind.RANGE){result.add(check(v));return result;}
+        int last_r=full?v.r2:int.min(v.r2,engine.used_rows()-1),last_c=full?v.c2:int.min(v.c2,engine.used_cols()-1);
+        if(last_r<v.r1||last_c<v.c1)return result;
+        if((int64)(last_r-v.r1+1)*(last_c-v.c1+1)>1000000)throw new SheetFormulaError.INVALID("#NUM!");
+        for(int r=v.r1;r<=last_r;r++)for(int c=v.c1;c<=last_c;c++)result.add(check(engine.evaluate(r,c)));
+        return result;
+    }
+    private int compare_values(SheetValue a,SheetValue b) throws SheetFormulaError {
+        a=scalar(a);b=scalar(b);
+        if(a.kind==SheetValueKind.BLANK)a=b.kind==SheetValueKind.TEXT?new SheetValue.string_value(""):b.kind==SheetValueKind.BOOLEAN?new SheetValue.logical(false):new SheetValue.numeric(0);
+        if(b.kind==SheetValueKind.BLANK)b=a.kind==SheetValueKind.TEXT?new SheetValue.string_value(""):a.kind==SheetValueKind.BOOLEAN?new SheetValue.logical(false):new SheetValue.numeric(0);
+        if(a.kind!=b.kind){int ar=a.kind==SheetValueKind.NUMBER?0:a.kind==SheetValueKind.TEXT?1:2;int br=b.kind==SheetValueKind.NUMBER?0:b.kind==SheetValueKind.TEXT?1:2;return ar-br;}
+        if(a.kind==SheetValueKind.TEXT)return strcmp(a.text.casefold(),b.text.casefold());
+        return a.number<b.number?-1:a.number>b.number?1:0;
+    }
+    private bool relation(int cmp,string op){return op=="="?cmp==0:op=="<>"?cmp!=0:op=="<"?cmp<0:op==">"?cmp>0:op=="<="?cmp<=0:cmp>=0;}
+    private bool criteria(SheetValue v,SheetValue crit) throws SheetFormulaError {
+        v=scalar(v);crit=scalar(crit);
+        if(crit.kind==SheetValueKind.NUMBER||crit.kind==SheetValueKind.BOOLEAN)return v.kind==SheetValueKind.NUMBER&&v.number==crit.number;
+        string s=crit.display(),op="=";
+        foreach(string o in new string[]{"<>","<=",">=","<",">","="})if(s.has_prefix(o)){op=o;s=s.substring(o.length);break;}
+        double n=0;if(double.try_parse(s,out n))return v.kind==SheetValueKind.NUMBER?relation(v.number<n?-1:v.number>n?1:0,op):op=="<>";
+        string str=v.display();
+        if(op=="="||op=="<>"){
+            bool matched;
+            if(s.contains("*")||s.contains("?")){
+                try{var rx=new Regex("^"+Regex.escape_string(s).replace("\\*",".*").replace("\\?",".")+"$",RegexCompileFlags.CASELESS|RegexCompileFlags.DOTALL);matched=rx.match(str);}
+                catch(RegexError e){throw new SheetFormulaError.INVALID("#VALUE!");}
+            }else matched=str.casefold()==s.casefold();
+            return op=="="?matched:!matched;
+        }
+        return relation(strcmp(str.casefold(),s.casefold()),op);
+    }
+    private SheetValue conditional(string name,GenericArray<SheetValue> a) throws SheetFormulaError {
+        if(name=="COUNTIFS"||name=="SUMIFS"){
+            bool sum=name=="SUMIFS";int first=sum?1:0;
+            if(a.length<first+2||(a.length-first)%2!=0)throw new SheetFormulaError.INVALID("#N/A");
+            var base_range=range_arg(a[first]);guard_range(base_range);var total_range=sum?range_arg(a[0]):base_range;
+            for(int i=first;i<a.length;i+=2){var rg=range_arg(a[i]);if(rg.r2-rg.r1!=base_range.r2-base_range.r1||rg.c2-rg.c1!=base_range.c2-base_range.c1)throw new SheetFormulaError.INVALID("#VALUE!");}
+            if(sum&&(total_range.r2-total_range.r1!=base_range.r2-base_range.r1||total_range.c2-total_range.c1!=base_range.c2-base_range.c1))throw new SheetFormulaError.INVALID("#VALUE!");
+            double total=0;
+            for(int r=0;r<=base_range.r2-base_range.r1;r++)for(int c=0;c<=base_range.c2-base_range.c1;c++){
+                bool ok=true;for(int i=first;i<a.length;i+=2)if(!criteria(at_offset(a[i],r,c),a[i+1])){ok=false;break;}
+                if(ok){if(sum){var v=at_offset(total_range,r,c);if(v.kind==SheetValueKind.NUMBER)total+=v.number;}else total++;}
+            }return number(total);
+        }
+        need(a,2,name=="COUNTIF"?2:3);var rr=range_arg(a[0]);guard_range(rr);var sr=a.length==3?range_arg(a[2]):rr;
+        double total=0;int count=0;
+        for(int r=0;r<=rr.r2-rr.r1;r++)for(int c=0;c<=rr.c2-rr.c1;c++){
+            if(!criteria(at_offset(rr,r,c),a[1]))continue;
+            if(name=="COUNTIF"){count++;continue;}
+            var v=at_offset(sr,r,c);if(v.kind==SheetValueKind.NUMBER){total+=v.number;count++;}
+        }
+        if(name=="AVERAGEIF"){if(count==0)throw new SheetFormulaError.INVALID("#DIV/0!");return number(total/count);}
+        return number(name=="COUNTIF"?count:total);
+    }
+    private SheetValue lookup(string name,GenericArray<SheetValue> a) throws SheetFormulaError {
+        if(name=="INDEX"){
+            need(a,2,3);var rr=range_arg(a[0]);int r=(int)num(a[1]),c=a.length==3?(int)num(a[2]):1;
+            if(rr.r1==rr.r2&&a.length==2){c=r;r=1;}
+            if(r<1||c<1||r>rr.r2-rr.r1+1||c>rr.c2-rr.c1+1)throw new SheetFormulaError.INVALID("#REF!");
+            return at_offset(rr,r-1,c-1);
+        }
+        if(name=="MATCH"){
+            need(a,2,3);var rr=range_arg(a[1]);if(rr.r1!=rr.r2&&rr.c1!=rr.c2)throw new SheetFormulaError.INVALID("#VALUE!");
+            int mode=a.length==3?(int)num(a[2]):1;bool col=rr.c1==rr.c2;int n=col?rr.r2-rr.r1+1:rr.c2-rr.c1+1,found=-1;
+            for(int i=0;i<n;i++){var v=at_offset(rr,col?i:0,col?0:i);int cmp=compare_values(v,a[0]);if(mode==0){if(cmp==0){found=i;break;}}else if(mode>0){if(cmp>0)break;if(v.kind!=SheetValueKind.BLANK)found=i;}else{if(cmp<0)break;found=i;}}
+            if(found<0)throw new SheetFormulaError.INVALID("#N/A");return number(found+1);
+        }
+        need(a,3,4);bool vertical=name=="VLOOKUP";var rr=range_arg(a[1]);int idx=(int)num(a[2]);bool approx=a.length<4||truth(a[3]);
+        int lines=vertical?rr.r2-rr.r1+1:rr.c2-rr.c1+1, width=vertical?rr.c2-rr.c1+1:rr.r2-rr.r1+1, found=-1;
+        if(idx<1||idx>width)throw new SheetFormulaError.INVALID("#REF!");
+        for(int i=0;i<lines;i++){var v=at_offset(rr,vertical?i:0,vertical?0:i);int cmp=compare_values(v,a[0]);if(!approx){if(cmp==0){found=i;break;}}else{if(cmp>0)break;if(v.kind!=SheetValueKind.BLANK)found=i;}}
+        if(found<0)throw new SheetFormulaError.INVALID("#N/A");return at_offset(rr,vertical?found:idx-1,vertical?idx-1:found);
+    }
+    private SheetValue statistics(string name,GenericArray<SheetValue> a) throws SheetFormulaError {
+        if(name=="COUNTBLANK"){
+            need(a,1,1);var rr=range_arg(a[0]);int64 count=(int64)(rr.r2-rr.r1+1)*(rr.c2-rr.c1+1);
+            foreach(var v in values(rr))if(v.kind!=SheetValueKind.BLANK&&!(v.kind==SheetValueKind.TEXT&&v.text==""))count--;
+            return number(count);
+        }
+        if(name=="SUMPRODUCT"){
+            if(a.length==0)throw new SheetFormulaError.INVALID("#N/A");var rr=range_arg(a[0]);guard_range(rr);
+            foreach(var v in a){range_arg(v);if(v.r2-v.r1!=rr.r2-rr.r1||v.c2-v.c1!=rr.c2-rr.c1)throw new SheetFormulaError.INVALID("#VALUE!");}
+            double total=0;for(int r=0;r<=rr.r2-rr.r1;r++)for(int c=0;c<=rr.c2-rr.c1;c++){double product=1;foreach(var rg in a){var v=at_offset(rg,r,c);product*=v.kind==SheetValueKind.NUMBER?v.number:0;}total+=product;}return number(total);
+        }
+        bool ranked=name=="LARGE"||name=="SMALL";if(ranked)need(a,2,2);
+        var nums=new GenericArray<SheetValue>();double sum=0;
+        for(int i=0;i<(ranked?1:a.length);i++)foreach(var v in values(a[i]))if(v.kind==SheetValueKind.NUMBER){nums.add(v);sum+=v.number;}
+        int n=(int)nums.length;if(n==0)throw new SheetFormulaError.INVALID(name=="STDEV"?"#DIV/0!":"#NUM!");
+        if(name=="STDEV"){if(n<2)throw new SheetFormulaError.INVALID("#DIV/0!");double mean=sum/n,total=0;foreach(var v in nums)total+=(v.number-mean)*(v.number-mean);return number(Math.sqrt(total/(n-1)));}
+        nums.sort((x,y)=>x.number<y.number?-1:x.number>y.number?1:0);
+        if(ranked){int k=(int)num(a[1]);if(k<1||k>n)throw new SheetFormulaError.INVALID("#NUM!");return nums[name=="SMALL"?k-1:n-k];}
+        return number(n%2==1?nums[n/2].number:(nums[n/2-1].number+nums[n/2].number)/2);
+    }
     private SheetValue call (string name, GenericArray<SheetValue> a) throws SheetFormulaError {
         switch (name) {
         case "SUM": case "AVERAGE": case "AVG": case "MIN": case "MAX": case "COUNT": case "COUNTA": case "PRODUCT":
@@ -246,6 +349,13 @@ private class SheetParser : Object {
             if (name == "PRODUCT") return number (product);
             if (name == "AVERAGE" || name == "AVG") { if (count == 0) throw new SheetFormulaError.INVALID ("#DIV/0!"); return number (sum/count); }
             return number (name == "MIN" ? (count == 0 ? 0 : low) : name == "MAX" ? (count == 0 ? 0 : high) : sum);
+        case "COUNTBLANK": case "MEDIAN": case "STDEV": case "LARGE": case "SMALL": case "SUMPRODUCT": return statistics(name,a);
+        case "COUNTIF": case "SUMIF": case "AVERAGEIF": case "COUNTIFS": case "SUMIFS": return conditional(name,a);
+        case "VLOOKUP": case "HLOOKUP": case "INDEX": case "MATCH": return lookup(name,a);
+        case "ROW": case "COLUMN": need(a,0,1); if(a.length==0)return number(name=="ROW"?current_row+1:current_col+1); var rr=range_arg(a[0]);return number(name=="ROW"?rr.r1+1:rr.c1+1);
+        case "ROWS": case "COLUMNS": need(a,1,1);var rg=range_arg(a[0]);return number(name=="ROWS"?rg.r2-rg.r1+1:rg.c2-rg.c1+1);
+        case "TRUE": case "FALSE": need(a,0,0);return new SheetValue.logical(name=="TRUE");
+        case "AND": case "OR": bool result=name=="AND";foreach(var arg in a)foreach(var v in values(arg)){if(v.kind==SheetValueKind.BLANK)continue;bool b=truth(v);result=name=="AND"?result&&b:result||b;}return new SheetValue.logical(result);
         case "ABS": need (a,1,1); return number (Math.fabs (num (a[0])));
         case "SQRT": need (a,1,1); return number (Math.sqrt (num (a[0])));
         case "POWER": need (a,2,2); return number (Math.pow (num (a[0]),num (a[1])));
@@ -258,7 +368,7 @@ private class SheetParser : Object {
         case "LOWER": need (a,1,1); return new SheetValue.string_value (scalar (a[0]).display ().down ());
         case "TRIM": need (a,1,1); return new SheetValue.string_value (scalar (a[0]).display ().strip ());
         case "VALUE": need (a,1,1); return number (num (a[0]));
-        case "NOT": need (a,1,1); return new SheetValue.logical (num (a[0]) == 0);
+        case "NOT": need (a,1,1); return new SheetValue.logical (!truth (a[0]));
         default: throw new SheetFormulaError.INVALID ("#NAME?");
         }
     }
