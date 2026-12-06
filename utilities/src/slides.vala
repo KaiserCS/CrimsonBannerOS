@@ -137,6 +137,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             .office-tab { background-color: @card; border: 1px solid @panel_border; border-bottom: 2px solid @accent; border-radius: 6px 6px 0 0; padding: 0 4px 0 8px; }
             .office-tab label { font-weight: 600; }
             .office-menu { background-color: @panel; padding: 0 4px; }
+            .office-menu > item { padding: 3px 8px; min-height: 20px; }
             .office-menu menubutton > button { background: none; border: 1px solid transparent; padding: 0 8px; min-height: 23px; }
             .office-menu menubutton > button:hover { background-color: @hover; }
             button.slides-menu-item.flat { min-height: 20px; padding: 7px 12px; border-radius: 6px; }
@@ -182,31 +183,47 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         present.clicked.connect (() => present_deck (0)); tabs.append (present);
         tabs.append (tool ("list-add-symbolic", "New presentation (Ctrl+N)", () => new_deck.begin ()));
         root.append (tabs);
-        var menus = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2); menus.add_css_class ("office-menu");
-        var file = menu (menus, "File");
-        menu_action (file, "New presentation", () => new_deck.begin ());
-        menu_action (file, "Open…", () => choose_open.begin ());
-        menu_action (file, "Save", () => save.begin (false));
-        menu_action (file, "Save as…", () => save.begin (true));
-        menu_action (file, "Export as PDF…", () => export_pdf.begin ());
-        menu_action (file, "Export slides as images…", () => export_images.begin ());
-        menu_action (file, "Close", () => close ());
-        var edit = menu (menus, "Edit");
-        menu_action (edit, "Undo", () => restore (undo, redo)); menu_action (edit, "Redo", () => restore (redo, undo));
-        menu_action (edit, "Cut", () => { copy_object (); remove_object (); });
-        menu_action (edit, "Copy", () => copy_object ()); menu_action (edit, "Paste", () => paste_object ());
-        menu_action (edit, "Duplicate", () => duplicate_object ()); menu_action (edit, "Delete", () => remove_object ());
-        var slide = menu (menus, "Slide");
-        menu_action (slide, "New slide", () => add_slide ()); menu_action (slide, "Duplicate slide", () => duplicate_slide ());
-        menu_action (slide, "Delete slide", () => remove_slide ()); menu_action (slide, "Move up", () => move_slide (-1));
-        menu_action (slide, "Move down", () => move_slide (1));
-        var insert = menu (menus, "Insert");
-        menu_action (insert, "Text box", () => add_object ("text")); menu_action (insert, "Picture…", () => insert_image.begin ());
-        menu_action (insert, "Shape", () => add_object ("shape"));
-        var show = menu (menus, "Slide show"); menu_action (show, "From beginning", () => present_deck (0));
-        menu_action (show, "From current slide", () => present_deck (at));
-        var view = menu (menus, "View"); menu_action (view, "Speaker notes", () => note_box.visible = !note_box.visible);
-        root.append (menus);
+        var menus = new GLib.Menu ();
+        var file = new GLib.Menu (); var edit = new GLib.Menu (); var slide = new GLib.Menu ();
+        var insert = new GLib.Menu (); var show = new GLib.Menu (); var view = new GLib.Menu ();
+        menus.append_submenu ("File", file); menus.append_submenu ("Edit", edit); menus.append_submenu ("Slide", slide);
+        menus.append_submenu ("Insert", insert); menus.append_submenu ("Slide show", show); menus.append_submenu ("View", view);
+        var section = new GLib.Menu ();
+        register_menu (section, "New presentation", "new", "document-new-symbolic", () => new_deck.begin ());
+        register_menu (section, "Open…", "open", "document-open-symbolic", () => choose_open.begin ());
+        file.append_section (null, section); section = new GLib.Menu ();
+        register_menu (section, "Save", "save", "document-save-symbolic", () => save.begin (false));
+        register_menu (section, "Save as…", "save-as", "document-save-as-symbolic", () => save.begin (true));
+        file.append_section (null, section); section = new GLib.Menu ();
+        register_menu (section, "Export as PDF…", "pdf", "document-send-symbolic", () => export_pdf.begin ());
+        register_menu (section, "Export slides as images…", "images", "image-x-generic-symbolic", () => export_images.begin ());
+        file.append_section (null, section); section = new GLib.Menu ();
+        register_menu (section, "Close", "close", "window-close-symbolic", () => close ()); file.append_section (null, section);
+        section = new GLib.Menu ();
+        register_menu (section, "Undo", "undo", "edit-undo-symbolic", () => restore (undo, redo));
+        register_menu (section, "Redo", "redo", "edit-redo-symbolic", () => restore (redo, undo)); edit.append_section (null, section);
+        section = new GLib.Menu ();
+        register_menu (section, "Cut", "cut", "edit-cut-symbolic", () => { if (selected != null) { copy_object (); remove_object (); } });
+        register_menu (section, "Copy", "copy", "edit-copy-symbolic", () => copy_object ());
+        register_menu (section, "Paste", "paste", "edit-paste-symbolic", () => paste_object ());
+        register_menu (section, "Duplicate", "duplicate-object", "edit-copy-symbolic", () => duplicate_object ());
+        register_menu (section, "Delete", "delete-object", "user-trash-symbolic", () => remove_object ()); edit.append_section (null, section);
+        section = new GLib.Menu ();
+        register_menu (section, "New slide", "new-slide", "list-add-symbolic", () => add_slide ());
+        register_menu (section, "Duplicate slide", "duplicate-slide", "edit-copy-symbolic", () => duplicate_slide ());
+        register_menu (section, "Delete slide", "delete-slide", "user-trash-symbolic", () => remove_slide ()); slide.append_section (null, section);
+        section = new GLib.Menu ();
+        register_menu (section, "Move up", "slide-up", "go-up-symbolic", () => move_slide (-1));
+        register_menu (section, "Move down", "slide-down", "go-down-symbolic", () => move_slide (1)); slide.append_section (null, section);
+        register_menu (insert, "Text box", "insert-text", "insert-text-symbolic", () => add_object ("text"));
+        register_menu (insert, "Picture…", "insert-picture", "insert-image-symbolic", () => insert_image.begin ());
+        register_menu (insert, "Shape", "insert-shape", "insert-object-symbolic", () => add_object ("shape"));
+        register_menu (show, "From beginning", "present", "media-playback-start-symbolic", () => present_deck (0));
+        register_menu (show, "From current slide", "present-current", "media-playback-start-symbolic", () => present_deck (at));
+        var notes_action = new GLib.SimpleAction.stateful ("speaker-notes", null, new Variant.boolean (true));
+        notes_action.activate.connect (() => { note_box.visible = !note_box.visible; notes_action.set_state (new Variant.boolean (note_box.visible)); });
+        add_action (notes_action); view.append ("Speaker notes", "win.speaker-notes");
+        var menu_bar = new Gtk.PopoverMenuBar.from_model (menus); menu_bar.add_css_class ("office-menu"); root.append (menu_bar);
         var tools = toolbar; tools.add_css_class ("slides-tools");
         tools.append (button ("New slide", () => add_slide ())); layouts.tooltip_text = "Layout of new slides"; layouts.selected = 1; tools.append (layouts);
         tools.append (tool ("edit-copy-symbolic", "Duplicate slide", () => duplicate_slide ()));
@@ -405,48 +422,54 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         b.update_property (Gtk.AccessibleProperty.LABEL, tip, -1); b.clicked.connect (() => action ()); return b;
     }
     private void separator (Gtk.Box box) { box.append (new Gtk.Separator (Gtk.Orientation.VERTICAL)); }
-    private Gtk.Box menu (Gtk.Box bar, string label) {
-        var b = new Gtk.MenuButton (); b.label = label; b.add_css_class ("flat"); b.always_show_arrow = false;
-        var pop = new Gtk.Popover (); pop.has_arrow = false;
-        var rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        rows.margin_start = 4; rows.margin_end = 4; rows.margin_top = 4; rows.margin_bottom = 4;
-        pop.child = rows; b.popover = pop; bar.append (b); return rows;
+    private void register_menu (GLib.Menu menu, string label, string name, string icon, owned SlidesAction action) {
+        var a = new GLib.SimpleAction (name, null);
+        a.activate.connect (() => action ()); add_action (a);
+        var item = new GLib.MenuItem (label, "win." + name);
+        item.set_icon (new ThemedIcon (icon)); menu.append_item (item);
     }
-    private void menu_action (Gtk.Box rows, string label, owned SlidesAction action, string? icon = null, bool enabled = true) {
-        var b = new Gtk.Button (); b.add_css_class ("flat"); b.add_css_class ("slides-menu-item"); b.sensitive = enabled;
-        var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        if (icon != null) line.append (new Gtk.Image.from_icon_name (icon));
-        else { var blank = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0); blank.width_request = 16; line.append (blank); }
-        var text = new Gtk.Label (label); text.xalign = 0; text.hexpand = true; line.append (text); b.child = line;
-        b.clicked.connect (() => { var pop = rows.get_ancestor (typeof (Gtk.Popover)) as Gtk.Popover; if (pop != null) pop.popdown (); action (); }); rows.append (b);
+    private void context_item (GLib.Menu menu, string label, string action, string icon) {
+        var item = new GLib.MenuItem (label, "win." + action);
+        item.set_icon (new ThemedIcon (icon)); menu.append_item (item);
     }
     private void canvas_menu (double x, double y) {
         select_at (x, y);
-        var pop = new Gtk.Popover (); pop.set_parent (canvas); pop.has_arrow = false;
-        Gdk.Rectangle rect = {(int) x, (int) y, 1, 1}; pop.pointing_to = rect;
-        var rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        rows.margin_start = 4; rows.margin_end = 4; rows.margin_top = 4; rows.margin_bottom = 4;
+        var menu = new GLib.Menu (); var section = new GLib.Menu ();
         bool has_item = selected != null;
         if (has_item) {
-            if (SlidesDocument.word (selected, "Type") != "image") menu_action (rows, "Edit text", () => edit_text (x, y), "insert-text-symbolic");
-            menu_action (rows, "Cut", () => { copy_object (); remove_object (); }, "edit-cut-symbolic");
-            menu_action (rows, "Copy", () => copy_object (), "edit-copy-symbolic");
+            if (SlidesDocument.word (selected, "Type") != "image") {
+                // A single reusable window action; the current selection determines its target.
+                if (lookup_action ("edit-text") == null) {
+                    var edit = new GLib.SimpleAction ("edit-text", null);
+                    edit.activate.connect (() => { if (selected != null) edit_text (left + SlidesDocument.number (selected, "X") * scale, top + SlidesDocument.number (selected, "Y") * scale); });
+                    add_action (edit);
+                }
+                context_item (section, "Edit text", "edit-text", "insert-text-symbolic");
+            }
+            context_item (section, "Cut", "cut", "edit-cut-symbolic");
+            context_item (section, "Copy", "copy", "edit-copy-symbolic");
         }
-        menu_action (rows, "Paste", () => paste_object (), "edit-paste-symbolic", clipboard_item != null);
+        context_item (section, "Paste", "paste", "edit-paste-symbolic");
         if (has_item) {
-            menu_action (rows, "Duplicate", () => duplicate_object (), "edit-copy-symbolic");
-            rows.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-            menu_action (rows, "Bring to front", () => reorder_object (true), "go-top-symbolic");
-            menu_action (rows, "Send to back", () => reorder_object (false), "go-bottom-symbolic");
-            rows.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-            menu_action (rows, "Delete", () => remove_object (), "user-trash-symbolic");
+            context_item (section, "Duplicate", "duplicate-object", "edit-copy-symbolic");
+            menu.append_section (null, section); section = new GLib.Menu ();
+            if (lookup_action ("object-front") == null) {
+                var front = new GLib.SimpleAction ("object-front", null); front.activate.connect (() => reorder_object (true)); add_action (front);
+                var back = new GLib.SimpleAction ("object-back", null); back.activate.connect (() => reorder_object (false)); add_action (back);
+            }
+            context_item (section, "Bring to front", "object-front", "go-top-symbolic");
+            context_item (section, "Send to back", "object-back", "go-bottom-symbolic");
+            menu.append_section (null, section); section = new GLib.Menu ();
+            context_item (section, "Delete", "delete-object", "user-trash-symbolic");
         } else {
-            rows.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-            menu_action (rows, "Text box", () => add_object ("text"), "insert-text-symbolic");
-            menu_action (rows, "Picture…", () => insert_image.begin (), "insert-image-symbolic");
-            menu_action (rows, "Shape", () => add_object ("shape"), "insert-object-symbolic");
+            menu.append_section (null, section); section = new GLib.Menu ();
+            context_item (section, "Text box", "insert-text", "insert-text-symbolic");
+            context_item (section, "Picture…", "insert-picture", "insert-image-symbolic");
+            context_item (section, "Shape", "insert-shape", "insert-object-symbolic");
         }
-        pop.child = rows;
+        menu.append_section (null, section);
+        var pop = new Gtk.PopoverMenu.from_model (menu); pop.set_parent (canvas); pop.has_arrow = false;
+        Gdk.Rectangle rect = {(int) x, (int) y, 1, 1}; pop.pointing_to = rect;
         pop.closed.connect (() => { Idle.add (() => { pop.unparent (); return GLib.Source.REMOVE; }); });
         pop.popup ();
     }
@@ -474,6 +497,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private void changed () { dirty = true; canvas.queue_draw (); for (var w = thumbnails.get_first_child (); w != null; w = w.get_next_sibling ()) w.queue_draw (); update_status (); }
     private void update_status () {
+        sync_menu_actions ();
         if (tray_remove != null) tray_remove.sensitive = doc.slides.get_length () > 1;
         name_label.label = (path == null ? "Untitled" : Path.get_basename (path)) + (dirty ? " · Edited" : "");
         status.label = "Slide %d of %u   ·   Theme: %s".printf (at + 1, doc.slides.get_length (), SlidesDocument.word (doc.root, "Theme", "Crimson Banner"));
@@ -505,7 +529,15 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         for (uint i = 0; i < names.length; i++) if (names[i] == SlidesDocument.word (doc.root, "Theme")) themes.selected = i;
         syncing = false; sync_object (); canvas.queue_draw (); update_status ();
     }
+    private void sync_menu_actions () {
+        foreach (string name in new string[] {"cut", "copy", "duplicate-object", "delete-object", "object-front", "object-back", "edit-text"}) {
+            var a = lookup_action (name) as GLib.SimpleAction; if (a != null) a.set_enabled (selected != null);
+        }
+        var paste = lookup_action ("paste") as GLib.SimpleAction; if (paste != null) paste.set_enabled (clipboard_item != null);
+        var remove = lookup_action ("delete-slide") as GLib.SimpleAction; if (remove != null) remove.set_enabled (doc.slides.get_length () > 1);
+    }
     private void sync_object () {
+        sync_menu_actions ();
         syncing = true;
         foreach (var w in new Gtk.Widget[] {font, size, bold, italic, underline, bullets, align_left, align_center, align_right, vertical_align_box, ink, fill, stroke, stroke_width, rotation}) w.sensitive = selected != null;
         if (selected != null) {
@@ -609,7 +641,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         if (selected == null) return;
         var n = new Json.Node (Json.NodeType.OBJECT); n.set_object (selected); var g = new Json.Generator (); g.set_root (n);
         clipboard_item = g.to_data (null); clipboard_id = SlidesDocument.word (selected, "ImageId");
-        clipboard_image = SlidesDocument.word (doc.images, clipboard_id);
+        clipboard_image = SlidesDocument.word (doc.images, clipboard_id); sync_menu_actions ();
     }
     private void paste_object () {
         if (clipboard_item == null) return;
