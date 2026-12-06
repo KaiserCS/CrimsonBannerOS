@@ -885,7 +885,8 @@ public class Pane : Object {
         f.setup.connect ((o) => {
             var li = (Gtk.ListItem) o;
             var w = setup ();
-            wire (w, li);
+            // Only the name cell's icon starts a file drag; other cells remain selection surfaces.
+            wire (w, li, null, title == "NAME" ? w.get_first_child () : null);
             li.child = w;
         });
         f.bind.connect ((o) => {
@@ -1054,7 +1055,8 @@ public class Pane : Object {
             var tags = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
             tags.halign = Gtk.Align.CENTER;
             b.append (tags);
-            wire (b, li);
+            // The picture is a drag handle; the label and tile margins remain selection surfaces.
+            wire (b, li, null, frame);
             li.child = b;
         });
         f.bind.connect ((o) => {
@@ -1166,7 +1168,7 @@ public class Pane : Object {
             more.pixel_size = 12;
             more.add_css_class ("dim");
             row.append (more);
-            wire (row, li, m);
+            wire (row, li, m, row);
             li.child = row;
         });
         f.bind.connect ((o) => {
@@ -1228,7 +1230,7 @@ public class Pane : Object {
     }
 
     /// The right button, dragging out and dropping in, on one file's row or tile.
-    private void wire (Gtk.Widget w, Gtk.ListItem li, Miller? m = null) {
+    private void wire (Gtk.Widget w, Gtk.ListItem li, Miller? m = null, Gtk.Widget? drag_handle = null) {
         var click = new Gtk.GestureClick ();
         click.button = Gdk.BUTTON_SECONDARY;
         click.pressed.connect ((n, x, y) => {
@@ -1247,27 +1249,32 @@ public class Pane : Object {
         });
         w.add_controller (click);
 
-        var drag = new Gtk.DragSource ();
-        drag.actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE;
-        drag.prepare.connect ((x, y) => {
-            var e = li.item as Entry;
-            if (e == null) return null;
-            var state = drag.get_current_event_state ();
-            if ((state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) != 0) return null;
-            string[] paths;
-            if (m != null) paths = { e.path };
-            else {
-                if (li.position == Gtk.INVALID_LIST_POSITION || li.position >= sorted.get_n_items ()) return null;
-                if (!selection.is_selected (li.position)) selection.select_item (li.position, true);
-                paths = selected_paths ();
-            }
-            return paths.length > 0 ? files_content (paths, false) : null;
-        });
-        drag.drag_begin.connect ((d) => {
-            var e = li.item as Entry;
-            if (e != null) drag.set_icon (Gtk.IconTheme.get_for_display (w.get_display ()).lookup_icon (kind_icon (e.kind), null, 32, 1, Gtk.TextDirection.NONE, (Gtk.IconLookupFlags) 0), 0, 0);
-        });
-        w.add_controller (drag);
+        if (drag_handle != null) {
+            // Separate the file drag from GTK's rubber-band gesture spatially.
+            // Capture on the handle only; the rest of the row stays with the native view.
+            var drag = new Gtk.DragSource ();
+            drag.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+            drag.actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE;
+            drag.prepare.connect ((x, y) => {
+                var e = li.item as Entry;
+                if (e == null) return null;
+                var state = drag.get_current_event_state ();
+                if ((state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) != 0) return null;
+                string[] paths;
+                if (m != null) paths = { e.path };
+                else {
+                    if (li.position == Gtk.INVALID_LIST_POSITION || li.position >= sorted.get_n_items ()) return null;
+                    if (!selection.is_selected (li.position)) selection.select_item (li.position, true);
+                    paths = selected_paths ();
+                }
+                return paths.length > 0 ? files_content (paths, false) : null;
+            });
+            drag.drag_begin.connect ((d) => {
+                var e = li.item as Entry;
+                if (e != null) drag.set_icon (Gtk.IconTheme.get_for_display (w.get_display ()).lookup_icon (kind_icon (e.kind), null, 32, 1, Gtk.TextDirection.NONE, (Gtk.IconLookupFlags) 0), 0, 0);
+            });
+            drag_handle.add_controller (drag);
+        }
 
         var drop = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY | Gdk.DragAction.MOVE);
         drop.preload = true;
