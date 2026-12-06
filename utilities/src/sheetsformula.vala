@@ -42,7 +42,7 @@ public class SheetsFormula : Object {
         if (!SheetDocument.valid (r,c)) return new SheetValue.failure ("#REF!");
         int k = (r << 10) | c; var cached = cache.lookup (k); if (cached != null) return cached;
         if (visiting.contains (k)) return new SheetValue.failure ("#CIRC!");
-        if (visiting.size > 128) return new SheetValue.failure ("#DEPTH!");
+        if (visiting.length > 128) return new SheetValue.failure ("#DEPTH!");
         string raw = doc.raw (r,c); SheetValue v;
         if (raw == "") v = new SheetValue.blank ();
         else if (raw.has_prefix ("'")) v = new SheetValue.string_value (raw.substring (1));
@@ -53,7 +53,7 @@ public class SheetsFormula : Object {
             visiting.remove (k);
         } else {
             double n;
-            if (double.try_parse (raw, out n) && !n.is_nan () && !n.is_infinity ()) v = new SheetValue.numeric (n);
+            if (double.try_parse (raw, out n) && !n.is_nan () && n.is_infinity () == 0) v = new SheetValue.numeric (n);
             else v = new SheetValue.string_value (raw);
         }
         if (v.kind != SheetValueKind.BLANK) cache.insert (k,v); return v;
@@ -83,7 +83,7 @@ private class SheetParser : Object {
         throw new SheetFormulaError.INVALID ("#VALUE!");
     }
     private SheetValue number (double n) throws SheetFormulaError {
-        if (n.is_nan () || n.is_infinity ()) throw new SheetFormulaError.INVALID ("#NUM!");
+        if (n.is_nan () || n.is_infinity () != 0) throw new SheetFormulaError.INVALID ("#NUM!");
         return new SheetValue.numeric (n);
     }
     public SheetValue parse () throws SheetFormulaError {
