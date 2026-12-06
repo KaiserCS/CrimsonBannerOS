@@ -1531,17 +1531,18 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
                        "/home/ana/Documents/Association/Notice: general meeting.odt", "/home/ana/Notes/Reading list.md" });
         if (page == "start") { show_start (); return; }
         if (page == "find") {
-            // in the table, with "landlord" found
-            view.go_to (t.rows[2][1]);
+            // in the table, with "landlord" found (once the window has its size, so the page can scroll to it)
             find_entry.text = "landlord";
             replace_entry.text = "owner";
             whole_words.active = true;
             find_bar.reveal_child = true;
-            view.find ("landlord", false, true);
-            view.find_step (1);
-            view.go_to (t.rows[2][1]);
-            update_find_count ();
-            sync_tools ();
+            Timeout.add (500, () => {
+                view.find ("landlord", false, true);
+                view.find_step (1);
+                update_find_count ();
+                sync_tools ();
+                return GLib.Source.REMOVE;
+            });
             return;
         }
         // on the heading of the repairs, the cursor in the word that's spelt wrong
