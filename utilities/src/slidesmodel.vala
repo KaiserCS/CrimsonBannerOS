@@ -84,27 +84,49 @@ public class SlidesDocument : Object {
         o.set_string_member ("VAlign", "top");
         return o;
     }
+    // Layout geometry follows the original 1280×720 Avalonia deck, scaled for custom sizes.
+    private Json.Object layout_text (double x, double y, double w, double h, double size,
+                                    bool bold, string color, string align, string valign, string hint, bool bullets = false) {
+        var o = item ("text", x * width / 1280, y * height / 720, w * width / 1280, h * height / 720);
+        o.set_double_member ("Size", size * height / 720);
+        o.set_boolean_member ("Bold", bold); o.set_boolean_member ("Bullets", bullets);
+        o.set_string_member ("Color", color); o.set_string_member ("Align", align);
+        o.set_string_member ("VAlign", valign); o.set_string_member ("Placeholder", hint);
+        return o;
+    }
+    private Json.Object layout_bar (double x, double y, double w, double h, string color) {
+        var o = item ("shape", x * width / 1280, y * height / 720, w * width / 1280, h * height / 720);
+        o.set_string_member ("Shape", "Rectangle"); o.set_string_member ("Fill", color); return o;
+    }
     public Json.Object make_slide (string layout) {
+        string[] names = {"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"};
+        string[] bgs = {"#FFFFFF", "#1E1E1E", "#E8F1FA", "#F2F7F0", "#FFF4E8", "#0B1D3A", "#F7F3EA"};
+        string[] inks = {"#1A1A1A", "#F2F2F2", "#0B2545", "#1B3A2A", "#3A1F0B", "#FFFFFF", "#2B2B2B"};
+        string[] accents = {"#C8102E", "#4FA3FF", "#1E6FD9", "#2F855A", "#DD6B20", "#FFC90E", "#6B46C1"};
+        int t = 0; for (int i = 0; i < names.length; i++) if (names[i] == word (root, "Theme")) t = i;
         var s = new Json.Object ();
-        s.set_string_member ("Background", "#FFFFFF");
-        s.set_string_member ("Transition", "None");
-        s.set_string_member ("Notes", "");
-        var a = new Json.Array ();
-        s.set_array_member ("Items", a);
-        if (layout != "Blank") {
-            var title = item ("text", width * 0.08, height * 0.08, width * 0.84, height * 0.20);
-            title.set_string_member ("Placeholder", "Click to add title");
-            title.set_double_member ("Size", 56);
-            title.set_boolean_member ("Bold", true);
-            a.add_object_element (title);
-            var text = item ("text", width * 0.08, height * 0.34, width * (layout == "Two content" ? 0.39 : 0.84), height * 0.52);
-            text.set_string_member ("Placeholder", layout == "Title slide" ? "Click to add subtitle" : "Click to add text");
-            a.add_object_element (text);
-            if (layout == "Two content") {
-                var right = item ("text", width * 0.53, height * 0.34, width * 0.39, height * 0.52);
-                right.set_string_member ("Placeholder", "Click to add text");
-                a.add_object_element (right);
-            }
+        s.set_string_member ("Background", bgs[t]); s.set_string_member ("Transition", "None"); s.set_string_member ("Notes", "");
+        var a = new Json.Array (); s.set_array_member ("Items", a);
+        switch (layout.down ()) {
+        case "title slide":
+            a.add_object_element (layout_text (140, 200, 1000, 160, 66, true, inks[t], "center", "bottom", "Click to add title"));
+            a.add_object_element (layout_bar (560, 378, 160, 6, accents[t]));
+            a.add_object_element (layout_text (240, 400, 800, 100, 30, false, inks[t], "center", "top", "Click to add subtitle"));
+            break;
+        case "section header":
+            a.add_object_element (layout_bar (0, 0, 44, 720, accents[t]));
+            a.add_object_element (layout_text (110, 240, 1000, 140, 60, true, inks[t], "left", "bottom", "Section title"));
+            a.add_object_element (layout_text (110, 392, 1000, 90, 28, false, inks[t], "left", "top", "Click to add text"));
+            break;
+        case "title and content":
+        case "two content":
+            a.add_object_element (layout_text (80, 40, 1120, 110, 46, true, inks[t], "left", "middle", "Click to add title"));
+            a.add_object_element (layout_bar (92, 156, 140, 6, accents[t]));
+            if (layout.down () == "two content") {
+                a.add_object_element (layout_text (80, 190, 540, 480, 26, false, inks[t], "left", "top", "Click to add text", true));
+                a.add_object_element (layout_text (660, 190, 540, 480, 26, false, inks[t], "left", "top", "Click to add text", true));
+            } else a.add_object_element (layout_text (80, 190, 1120, 480, 30, false, inks[t], "left", "top", "Click to add text", true));
+            break;
         }
         return s;
     }
