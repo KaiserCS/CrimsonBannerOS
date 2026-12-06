@@ -22,7 +22,8 @@ class SheetsWindow : Gtk.ApplicationWindow {
     private bool editing;
     private bool dirty;
     private bool closing;
-    private int edit_r,edit_c;
+    private int edit_r;
+    private int edit_c;
     public SheetsWindow (Gtk.Application app,bool sample) {
         Object (application:app,title:"Untitled - Sheets");
         set_default_size (1180,720); set_size_request (780,460);
