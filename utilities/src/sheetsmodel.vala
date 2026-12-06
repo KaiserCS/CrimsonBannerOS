@@ -219,7 +219,9 @@ public class SheetDocument : Object {
                 else if(series&&n==1&&!numeric&&!raw.has_prefix("=")){
                     int p=raw.length;while(p>0&&raw[p-1].isdigit())p--;
                     int width=raw.length-p;int64 value=0;
-                    if(width>0&&width<=15&&int64.try_parse(raw.substring(p),out value)){
+                    // Numbered labels use decimal digits even when zero-padded (e.g. Item009).
+                    if(width>0&&width<=15){
+                        for(int i=p;i<raw.length;i++)value=value*10+(raw[i]-'0');
                         string suffix=int64.max(0,value+offset).to_string();
                         if(suffix.length<width)suffix=string.nfill(width-suffix.length,'0')+suffix;
                         raw=raw.substring(0,p)+suffix;
