@@ -2,7 +2,7 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
-## 26.12.2 (not released yet)
+## 26.12.2 (2026-12-05)
 
 - **The shell's own programs move to Vala and GTK 4.** Each is now a program of its own, and the shell starts it.
   Your files, notes, documents, music and settings carry over.
