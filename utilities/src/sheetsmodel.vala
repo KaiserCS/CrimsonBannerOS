@@ -40,7 +40,25 @@ private class SheetEdit : Object {
     public GenericArray<SheetChange> changes = new GenericArray<SheetChange> ();
     public HashTable<int, SheetChange> index = new HashTable<int, SheetChange> (direct_hash, direct_equal);
 }
+public delegate void SheetCellVisitor (int row, int column, SheetCell cell);
 public class SheetDocument : Object {
+    public string sheet_name = "Sheet1";
+    // Imported features outside the preview's model must not be silently overwritten.
+    public bool requires_save_as;
+    public string import_notice = "";
+    public void each_cell (SheetCellVisitor visit) {
+        cells.foreach ((k, v) => visit (k >> 10, k & 1023, v));
+    }
+    public void load_cell (int r, int c, SheetCell value) {
+        if (!valid (r,c)) return;
+        if (value.raw == "" && (value.format == null || value.format.is_default ())) return;
+        put (key (r,c),value);
+    }
+    public bool has_formatting () {
+        bool found = false;
+        cells.foreach ((k,v) => { if (v.format != null && !v.format.is_default ()) found = true; });
+        return found;
+    }
     public const int MAX_ROWS = 100000;
     public const int MAX_COLS = 702;
     public const double DEFAULT_COL_WIDTH = 96;
