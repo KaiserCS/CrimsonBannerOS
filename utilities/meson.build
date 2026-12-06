@@ -102,6 +102,7 @@ if get_option('app')
   install_data('crimson-slides.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-slides.png')
+  install_data('crimson-slides.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Music: albums from the Music folder, podcasts, audio CDs; GStreamer for the sound, libsoup for the feeds
   executable('crimson-music', common, 'src/musicparts.vala', 'src/music.vala',
     dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,
