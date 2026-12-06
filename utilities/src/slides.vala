@@ -15,7 +15,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.DropDown transition = choice ({"None", "Fade", "Push"}, 96);
     private Gtk.DropDown shapes = choice ({"Line", "Oval", "Rectangle", "Triangle", "Diamond"}, 128);
     private Gtk.DropDown themes = choice ({"Crimson Banner", "Dark", "Ocean", "Forest", "Sunset", "Midnight", "Paper"}, 120);
-    private Gtk.DropDown valign = choice ({"Top", "Middle", "Bottom"}, 96);
+    private Gtk.DropDown vertical_align_box = choice ({"Top", "Middle", "Bottom"}, 96);
     private Gtk.ToggleButton bullets = new Gtk.ToggleButton ();
     private Gtk.ColorDialogButton stroke = new Gtk.ColorDialogButton (new Gtk.ColorDialog ());
     private Gtk.SpinButton stroke_width = new Gtk.SpinButton.with_range (0, 12, 1);
@@ -26,7 +26,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private int zoom = 100;
     private Gtk.Scale zoom_slider = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 50, 300, 1);
     private Gtk.Box toolbar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-    private Gtk.Box overflow = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.Box overflow_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.MenuButton more = new Gtk.MenuButton ();
     private Gtk.Widget[] toolbar_items = {};
     private int toolbar_width = -1;
@@ -148,7 +148,9 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         shapes.tooltip_text = "Shape to add"; shapes.selected = 1; tools.append (shapes);
         tools.append (tool ("insert-object-symbolic", "Add shape", () => add_object ("shape")));
         separator (tools);
-        font_names = {}; foreach (var f in get_pango_context ().list_families ()) font_names += f.get_name ();
+        Pango.FontFamily[] families;
+        get_pango_context ().list_families (out families);
+        font_names = {}; foreach (var f in families) font_names += f.get_name ();
         if (font_names.length == 0) font_names = {"DejaVu Sans"};
         font.model = new Gtk.StringList (font_names); font.width_request = 150; font.tooltip_text = "Font"; tools.append (font);
         for (uint i = 0; i < font_names.length; i++) if (font_names[i] == "DejaVu Sans") font.selected = i;
@@ -164,7 +166,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         tools.append (bold); tools.append (italic); tools.append (underline);
         ink.tooltip_text = "Text colour"; tools.append (ink);
         separator (tools); tools.append (align_left); tools.append (align_center); tools.append (align_right); tools.append (bullets);
-        valign.tooltip_text = "Text position in the box"; tools.append (valign);
+        vertical_align_box.tooltip_text = "Text position in the box"; tools.append (vertical_align_box);
         separator (tools);
         fill.tooltip_text = "Fill colour"; tools.append (fill);
         stroke.tooltip_text = "Outline colour"; tools.append (stroke);
@@ -178,7 +180,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         background.tooltip_text = "Slide background"; tools.append (background);
         transition.tooltip_text = "Transition to this slide"; tools.append (transition);
         for (var w = tools.get_first_child (); w != null; w = w.get_next_sibling ()) toolbar_items += w;
-        var more_pop = new Gtk.Popover (); more_pop.child = overflow; more.popover = more_pop;
+        var more_pop = new Gtk.Popover (); more_pop.child = overflow_box; more.popover = more_pop;
         more.icon_name = "view-more-symbolic"; more.tooltip_text = "More tools"; more.add_css_class ("office-tool");
         // Keep the bar's minimum width independent of its children, just as OfficeToolbar does.
         var toolbar_view = new Gtk.ScrolledWindow ();
@@ -227,7 +229,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         bullets.toggled.connect (() => set_flag ("Bullets", bullets.active));
         stroke.notify["rgba"].connect (() => set_word ("Stroke", colour_string (stroke.rgba)));
         stroke_width.value_changed.connect (() => set_number ("StrokeW", stroke_width.value));
-        valign.notify["selected"].connect (() => { string[] values = {"top", "middle", "bottom"}; if (valign.selected < values.length) set_word ("VAlign", values[valign.selected]); });
+        vertical_align_box.notify["selected"].connect (() => { string[] values = {"top", "middle", "bottom"}; if (vertical_align_box.selected < values.length) set_word ("VAlign", values[vertical_align_box.selected]); });
         themes.notify["selected"].connect (() => { if (!syncing) apply_theme (); });
         font.notify["selected"].connect (() => { if (font.selected < font_names.length) set_word ("Font", font_names[font.selected]); });
         ink.notify["rgba"].connect (() => set_word ("Color", colour_string (ink.rgba))); fill.notify["rgba"].connect (() => set_word ("Fill", colour_string (fill.rgba)));
@@ -282,14 +284,14 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         // Keep each live control intact (including its signal handlers) when moving it into More.
         foreach (var w in toolbar_items) {
             if (w.get_parent () == toolbar) toolbar.remove (w);
-            else if (w.get_parent () == overflow) overflow.remove (w);
+            else if (w.get_parent () == overflow_box) overflow_box.remove (w);
         }
         int used = 16;
         bool full = false;
         foreach (var w in toolbar_items) {
             int min, nat, mb, nb; w.measure (Gtk.Orientation.HORIZONTAL, -1, out min, out nat, out mb, out nb);
             if (!full && used + nat + 36 <= width) { toolbar.append (w); used += nat + 2; }
-            else { full = true; overflow.append (w); }
+            else { full = true; overflow_box.append (w); }
         }
         if (full) toolbar.append (more);
     }
@@ -370,7 +372,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private void sync_object () {
         syncing = true;
-        foreach (var w in new Gtk.Widget[] {font, size, bold, italic, underline, bullets, align_left, align_center, align_right, valign, ink, fill, stroke, stroke_width, rotation}) w.sensitive = selected != null;
+        foreach (var w in new Gtk.Widget[] {font, size, bold, italic, underline, bullets, align_left, align_center, align_right, vertical_align_box, ink, fill, stroke, stroke_width, rotation}) w.sensitive = selected != null;
         if (selected != null) {
             words.buffer.text = SlidesDocument.word (selected, "Text");
             string family = SlidesDocument.word (selected, "Font", "DejaVu Sans"); for (uint i = 0; i < font_names.length; i++) if (font_names[i] == family) font.selected = i;
@@ -381,7 +383,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             set_colour (ink, SlidesDocument.word (selected, "Color", "#1A1A1A")); set_colour (fill, SlidesDocument.word (selected, "Fill"));
             set_colour (stroke, SlidesDocument.word (selected, "Stroke")); stroke_width.value = SlidesDocument.number (selected, "StrokeW", 2);
             bullets.active = SlidesDocument.flag (selected, "Bullets");
-            string v = SlidesDocument.word (selected, "VAlign"); valign.selected = v == "middle" ? 1 : v == "bottom" ? 2 : 0;
+            string v = SlidesDocument.word (selected, "VAlign"); vertical_align_box.selected = v == "middle" ? 1 : v == "bottom" ? 2 : 0;
         } else words.buffer.text = "";
         syncing = false;
     }
