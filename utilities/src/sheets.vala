@@ -3,7 +3,24 @@ using Utility;
 namespace Utility {
 delegate void SheetsAction ();
 delegate void FormatAction (SheetFormat f);
+private class SheetsTab : Object {
+    public SheetDocument document = new SheetDocument ();
+    public bool dirty;
+    public int row;
+    public int column;
+    public int anchor_row;
+    public int anchor_col;
+    public double scroll_x;
+    public double scroll_y;
+    public double zoom = 1;
+    public Gtk.Label? label;
+}
 class SheetsWindow : Gtk.ApplicationWindow {
+    private GenericArray<SheetsTab> documents = new GenericArray<SheetsTab> ();
+    private Gtk.Box tab_strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
+    private int active_tab;
+    private bool tab_busy;
+    private ulong doc_handler;
     private SheetDocument doc = new SheetDocument ();
     private SheetsGrid grid;
     private Gtk.Overlay host = new Gtk.Overlay ();
@@ -32,6 +49,8 @@ class SheetsWindow : Gtk.ApplicationWindow {
             .sheets-tabs { background: @panel; padding: 6px 8px 0; }
             .sheets-tab { background: @card; border: 1px solid @panel_border; border-bottom: 2px solid @accent; border-radius: 6px 6px 0 0; padding: 0 4px 0 8px; }
             .sheets-tab label { font-weight: 600; }
+            .sheets-tab.inactive { background: transparent; border-bottom-color: transparent; }
+            .sheets-tab button.tab-select { background: transparent; border: none; padding: 0; }
             .sheets-menu { background: @panel; padding: 0 4px; }
             .sheets-menu > item { padding: 3px 8px; min-height: 20px; }
             .sheets-tools { background: @panel; padding: 4px 8px; border-bottom: 1px solid @rule; }
@@ -51,16 +70,16 @@ class SheetsWindow : Gtk.ApplicationWindow {
         grid = new SheetsGrid (doc);
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL,0);
         var tabs = new Gtk.Box (Gtk.Orientation.HORIZONTAL,6); tabs.add_css_class ("sheets-tabs");
-        var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL,6); tab.add_css_class ("sheets-tab");
-        var pic = new Gtk.Image.from_paintable (picture ("sheets")); pic.pixel_size=18; tab.append(pic); tab.append(name_label);
-        tab.append(tool("window-close-symbolic","Close spreadsheet",()=>close())); tabs.append(tab);
-        var spacer = new Gtk.Box (Gtk.Orientation.HORIZONTAL,0); spacer.hexpand=true; tabs.append(spacer);
-        tabs.append(tool("list-add-symbolic","New spreadsheet",()=>new_sheet.begin())); root.append(tabs);
+        var tab_scroll = new Gtk.ScrolledWindow ();
+        tab_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tab_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tabs.append (tab_scroll);
+        tabs.append(tool("list-add-symbolic","New spreadsheet tab (Ctrl+N)",()=>new_sheet())); root.append(tabs);
         var menus = new GLib.Menu ();
         var file = new GLib.Menu (); var edit = new GLib.Menu (); var fmt = new GLib.Menu (); var data = new GLib.Menu (); var insert = new GLib.Menu (); var help = new GLib.Menu ();
         menus.append_submenu("File",file); menus.append_submenu("Edit",edit); menus.append_submenu("Format",fmt); menus.append_submenu("Data",data); menus.append_submenu("Insert",insert); menus.append_submenu("Help",help);
-        action(file,"New","new","document-new-symbolic",()=>new_sheet.begin());
-        action(file,"Close","close","window-close-symbolic",()=>close());
+        action(file,"New","new","document-new-symbolic",()=>new_sheet());
+        action(file,"Close","close","window-close-symbolic",()=>close_tab.begin(active_tab));
+        app.set_accels_for_action ("win.new", {"<Control>n"});
         action(edit,"Undo","undo","edit-undo-symbolic",()=>doc.undo());
         action(edit,"Redo","redo","edit-redo-symbolic",()=>doc.redo());
         action(edit,"Cut","cut","edit-cut-symbolic",()=>copy(true));
@@ -121,8 +140,8 @@ class SheetsWindow : Gtk.ApplicationWindow {
         grid.selection_changed.connect(sync_selection);
         grid.edit_requested.connect(begin_edit);
         grid.command.connect((name)=>{var a=lookup_action(name);if(a!=null)a.activate(null);});
-        doc.changed.connect(()=>{dirty=true;sync_selection();update_title();});
-        close_request.connect(()=>{if(closing||!dirty)return false;confirm_close.begin();return true;});
+        var initial = new SheetsTab (); initial.document = doc; documents.add(initial); rebuild_tabs(); watch_document();
+        close_request.connect(()=>{if(closing)return false;if(!tab_busy)confirm_close.begin();return true;});
         if(sample)load_sample();
         sync_selection();grid.grab_focus();
     }
@@ -163,12 +182,54 @@ class SheetsWindow : Gtk.ApplicationWindow {
         get_clipboard().set_text(text.str);if(cut)clear_cells();
     }
     private async void paste(){
-        try{int r0=grid.row,c0=grid.column;string? text=yield get_clipboard().read_text_async(null);if(text==null)return;doc.begin_edit();int r=r0;foreach(string line in text.replace("\r\n","\n").split("\n")){int c=c0;foreach(string value in line.split("\t"))doc.set_raw(r,c++,value);r++;}doc.end_edit();}catch(Error e){status.label=e.message;}
+        try{int r0=grid.row,c0=grid.column;var target=doc;string? text=yield get_clipboard().read_text_async(null);if(text==null||target!=doc)return;doc.begin_edit();int r=r0;foreach(string line in text.replace("\r\n","\n").split("\n")){int c=c0;foreach(string value in line.split("\t"))doc.set_raw(r,c++,value);r++;}doc.end_edit();}catch(Error e){status.label=e.message;}
     }
-    private void update_title(){name_label.label=dirty?"• Untitled":"Untitled";title=(dirty?"*":"")+"Untitled - Sheets";}
+    private void update_title(){name_label.label=dirty?"• Untitled":"Untitled";title=(dirty?"*":"")+"Untitled - Sheets";if(documents.length>0 && documents[active_tab].label!=null)documents[active_tab].label.label=name_label.label;}
     private async bool discard(){if(!dirty)return true;return (yield Crimson.ask(this,"Discard changes?","Saving is not available in this preview.",{"Cancel","Discard"}))==1;}
-    private async void confirm_close(){if(yield discard()){closing=true;close();}}
-    private async void new_sheet(){if(!(yield discard()))return;doc.begin_edit();for(int r=0;r<doc.used_rows;r++)for(int c=0;c<doc.used_cols;c++)doc.set_cell(r,c,null);doc.end_edit();doc.clear_history();dirty=false;update_title();grid.select(0,0);}
+    private void watch_document(){
+        doc_handler=doc.changed.connect(()=>{dirty=true;grid.queue_draw();sync_selection();update_title();});
+    }
+    private void stash_tab(){
+        if(editing)end_edit(true,0,0,false);
+        var t=documents[active_tab];t.document=doc;t.dirty=dirty;
+        t.row=grid.row;t.column=grid.column;t.anchor_row=grid.anchor_row;t.anchor_col=grid.anchor_col;
+        t.scroll_x=grid.horizontal.value;t.scroll_y=grid.vertical.value;t.zoom=grid.zoom;
+    }
+    private void load_tab(int index){
+        if(doc_handler!=0)doc.disconnect(doc_handler);
+        active_tab=index;var t=documents[index];doc=t.document;dirty=t.dirty;
+        grid.attach_document(doc,t.row,t.column,t.anchor_row,t.anchor_col,t.scroll_x,t.scroll_y,t.zoom);
+        watch_document();zoom_control.set_value(t.zoom*100);rebuild_tabs();sync_selection();update_title();grid.grab_focus();
+    }
+    private void switch_tab(int index){if(index==active_tab)return;stash_tab();load_tab(index);}
+    private void rebuild_tabs(){
+        while(tab_strip.get_first_child()!=null)tab_strip.remove(tab_strip.get_first_child());
+        for(int i=0;i<documents.length;i++){
+            int index=i;var t=documents[i];var tab=new Gtk.Box(Gtk.Orientation.HORIZONTAL,4);tab.add_css_class("sheets-tab");
+            if(i!=active_tab)tab.add_css_class("inactive");
+            var select=new Gtk.Button();select.add_css_class("flat");select.add_css_class("tab-select");
+            var face=new Gtk.Box(Gtk.Orientation.HORIZONTAL,5);var pic=new Gtk.Image.from_paintable(picture("sheets"));pic.pixel_size=18;face.append(pic);
+            var label=new Gtk.Label(t.dirty?"• Untitled":"Untitled");t.label=label;face.append(label);select.child=face;
+            select.clicked.connect(()=>{if(!tab_busy)switch_tab(index);});tab.append(select);
+            tab.append(tool("window-close-symbolic","Close spreadsheet tab",()=>{if(!tab_busy)close_tab.begin(index);}));
+            tab_strip.append(tab);
+        }
+    }
+    private async void close_tab(int index){
+        if(tab_busy)return;tab_busy=true;stash_tab();int previous=active_tab;switch_tab(index);
+        if(!(yield discard())){switch_tab(previous);tab_busy=false;return;}
+        if(documents.length==1){closing=true;close();return;}
+        documents.remove_index(index);
+        load_tab(previous==index?int.min(index,(int)documents.length-1):previous>index?previous-1:previous);tab_busy=false;
+    }
+    private async void confirm_close(){
+        if(tab_busy)return;tab_busy=true;stash_tab();int previous=active_tab;
+        for(int i=0;i<documents.length;i++){switch_tab(i);if(!(yield discard())){switch_tab(previous);tab_busy=false;return;}}
+        closing=true;close();
+    }
+    private void new_sheet(){
+        if(tab_busy)return;stash_tab();documents.add(new SheetsTab());load_tab((int)documents.length-1);
+    }
     private void load_sample(){
         string[,] values={{"Item","Quantity","Unit price","Total"},{"Paper","10","3.5","=B2*C2"},{"Folders","5","2.25","=B3*C3"},{"Pens","12","1.5","=B4*C4"},{"Total","","","=SUM(D2:D4)"}};
         doc.begin_edit();for(int r=0;r<5;r++)for(int c=0;c<4;c++){doc.set_raw(r,c,values[r,c]);if(r==0||r==4){var f=new SheetFormat();f.bold=true;doc.set_format(r,c,f);}}doc.end_edit();doc.clear_history();dirty=false;update_title();
