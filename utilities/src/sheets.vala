@@ -221,7 +221,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     }
     public void open_path(string p){open_external.begin(p);}
     private async void open_external(string p){if(tab_busy)return;tab_busy=true;yield load_file(p);tab_busy=false;}
-    private async void load_file(string p){
+    private async void load_file(owned string p){
         try{
             stash_tab();
             p=Filename.canonicalize(p);
