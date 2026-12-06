@@ -215,7 +215,9 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           recent documents. Its own format .cbdoc (JSON); OpenDocument and Word open and save (our own code, through
           libarchive and libxml2), Markdown, web pages and text as words; PDF and printing from the same drawing.
           Spelling through libspelling. Recovery of unsaved documents.
-    - [ ] The rest, smallest first: Slides, Settings, Paint and Sheets.
+    - [x] ~~Slides~~ (6 Dec 2026, `utilities/`, crimson-slides): native GTK presentation editor, preserving the
+          .rsslides format and office design; shell and Studio launch the native program.
+    - [ ] The rest: Sheets next, then Paint and Settings.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 
