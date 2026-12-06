@@ -46,6 +46,9 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private bool closing;
     private int edit_r;
     private int edit_c;
+    private SheetBlock? clipboard_block;
+    private Gdk.ContentProvider? clipboard_provider;
+    private bool clipboard_cut;
     public SheetsWindow (Gtk.Application app,bool sample) {
         Object (application:app,title:"Untitled - Sheets");
         set_default_size (1180,720); set_size_request (780,460);
@@ -97,9 +100,14 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         action(edit,"Copy","copy","edit-copy-symbolic",()=>copy(false));
         action(edit,"Paste","paste","edit-paste-symbolic",()=>paste.begin());
         action(edit,"Clear contents","clear","edit-clear-symbolic",()=>clear_cells());
+        action(edit,"Fill down","fill-down","go-down-symbolic",()=>fill_selection(true));
+        action(edit,"Fill right","fill-right","go-next-symbolic",()=>fill_selection(false));
+        action(edit,"Select all","select-all","edit-select-all-symbolic",()=>grid.select_all());
         action(fmt,"Bold","bold","format-text-bold-symbolic",()=>toggle_format("bold"));
         action(fmt,"Italic","italic","format-text-italic-symbolic",()=>toggle_format("italic"));
         action(fmt,"Underline","underline","format-text-underline-symbolic",()=>toggle_format("underline"));
+        action(fmt,"Auto-fit column","auto-fit","zoom-fit-best-symbolic",()=>{doc.begin_edit();for(int c=grid.first_col;c<=grid.last_col;c++)grid.auto_fit(c);doc.end_edit();});
+        action(fmt,"Reset sizes","reset-sizes","edit-clear-symbolic",()=>doc.reset_sizes());
         action(fmt,"Clear formatting","clear-format","edit-clear-symbolic",()=>apply_format(f=>{f.bold=false;f.italic=false;f.underline=false;f.color=0;f.fill=0;f.align=0;f.borders=0;f.number_format=SheetNumberFormat.GENERAL;f.decimals=-1;}));
         var formats=new GLib.Menu (); fmt.append_submenu("Number format",formats);
         string[] names={"General","Number","Thousands","Currency","Percent","Date","Text"};
@@ -172,6 +180,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private void setup_toggle(Gtk.ToggleButton b,string tip,string key){b.add_css_class("flat");b.add_css_class("sheets-tool");b.tooltip_text=tip;b.toggled.connect(()=>{if(!syncing)toggle_format(key);});}
     private SheetFormat current_format(){var cell=doc.cell(grid.row,grid.column);return cell!=null&&cell.format!=null?cell.format.copy():new SheetFormat();}
     private void apply_format(FormatAction cb){
+        if((int64)(grid.last_row-grid.first_row+1)*(grid.last_col-grid.first_col+1)>1000000){status.label="Select a smaller range to format.";sync_selection();status.label="Select a smaller range to format.";return;}
         doc.begin_edit();for(int r=grid.first_row;r<=grid.last_row;r++)for(int c=grid.first_col;c<=grid.last_col;c++){var cell=doc.cell(r,c);var f=cell!=null&&cell.format!=null?cell.format.copy():new SheetFormat();cb(f);doc.set_format(r,c,f);}doc.end_edit();sync_selection();grid.grab_focus();
     }
     private void toggle_format(string key){var f=current_format();bool value=key=="bold"?!f.bold:key=="italic"?!f.italic:!f.underline;apply_format(g=>{if(key=="bold")g.bold=value;else if(key=="italic")g.italic=value;else g.underline=value;});}
@@ -191,13 +200,49 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private void end_edit(bool commit,int dr,int dc,bool refocus=true){
         if(!editing)return;editing=false;if(commit)doc.set_raw(edit_r,edit_c,editor.text);editor.visible=false;grid.select(edit_r+dr,edit_c+dc);if(refocus)grid.grab_focus();
     }
-    private void clear_cells(){doc.begin_edit();for(int r=grid.first_row;r<=grid.last_row;r++)for(int c=grid.first_col;c<=grid.last_col;c++)doc.set_raw(r,c,"");doc.end_edit();}
+    private void clear_cells(){doc.clear_range(grid.first_row,grid.first_col,grid.last_row,grid.last_col);}
+    private void fill_selection(bool down){
+        int r1=grid.first_row,c1=grid.first_col,r2=grid.last_row,c2=grid.last_col;
+        if(down&&r1==r2||!down&&c1==c2)return;
+        if(!doc.fill(r1,c1,down?r1:r2,down?c2:c1,r1,c1,r2,c2,false))status.label="Select a smaller range to fill.";
+    }
     private void copy(bool cut){
-        var text=new StringBuilder();for(int r=grid.first_row;r<=grid.last_row;r++){if(r>grid.first_row)text.append_c('\n');for(int c=grid.first_col;c<=grid.last_col;c++){if(c>grid.first_col)text.append_c('\t');text.append(doc.raw(r,c));}}
-        get_clipboard().set_text(text.str);if(cut)clear_cells();
+        int r1=grid.first_row,c1=grid.first_col,r2=grid.last_row,c2=grid.last_col;
+        // A whole-row/column copy includes the populated rectangle, not millions of empty fields.
+        if(r1==0&&r2==SheetDocument.MAX_ROWS-1)r2=int.max(0,doc.used_rows-1);
+        if(c1==0&&c2==SheetDocument.MAX_COLS-1)c2=int.max(0,doc.used_cols-1);
+        if((int64)(r2-r1+1)*(c2-c1+1)>1000000){status.label="Select a smaller range to copy.";return;}
+        clipboard_block=new SheetBlock(doc,r1,c1,r2,c2);clipboard_cut=cut;
+        var text=new StringBuilder();
+        for(int r=r1;r<=r2;r++){
+            if(r>r1)text.append_c('\n');
+            for(int c=c1;c<=c2;c++){
+                if(c>c1)text.append_c('\t');
+                string raw=doc.raw(r,c);
+                if(raw.contains("\t")||raw.contains("\n")||raw.contains("\r")||raw.contains("\""))raw="\""+raw.replace("\"","\"\"")+"\"";
+                text.append(raw);
+            }
+        }
+        get_clipboard().set_text(text.str);
+        clipboard_provider=get_clipboard().get_content();
+        if(cut)clear_cells();
     }
     private async void paste(){
-        try{int r0=grid.row,c0=grid.column;var target=doc;string? text=yield get_clipboard().read_text_async(null);if(text==null||target!=doc)return;doc.begin_edit();int r=r0;foreach(string line in text.replace("\r\n","\n").split("\n")){int c=c0;foreach(string value in line.split("\t"))doc.set_raw(r,c++,value);r++;}doc.end_edit();}catch(Error e){status.label=e.message;}
+        try{
+            int r0=grid.row,c0=grid.column;var target=doc;var clipboard=get_clipboard();
+            if(clipboard_block!=null&&clipboard_provider!=null&&clipboard.get_content()==clipboard_provider){
+                if(!clipboard_block.paste(doc,r0,c0,!clipboard_cut)){status.label="Clipboard range does not fit.";return;}
+                grid.select_range(r0,c0,r0+clipboard_block.rows-1,c0+clipboard_block.cols-1);
+                if(clipboard_cut){clipboard_cut=false;clipboard_block=null;clipboard_provider=null;}return;
+            }
+            string? text=yield clipboard.read_text_async(null);if(text==null||target!=doc)return;
+            var imported=SheetsDelimited.parse(text,'\t');
+            int rows=int.max(1,imported.used_rows),cols=int.max(1,imported.used_cols);
+            if(!SheetDocument.valid(r0+rows-1,c0+cols-1)){status.label="Clipboard range does not fit.";return;}
+            if((int64)rows*cols>1000000){status.label="Clipboard range is too large.";return;}
+            doc.begin_edit();for(int r=0;r<rows;r++)for(int c=0;c<cols;c++)doc.set_raw(r0+r,c0+c,imported.raw(r,c));doc.end_edit();
+            grid.select_range(r0,c0,r0+rows-1,c0+cols-1);
+        }catch(Error e){status.label=e.message;}
     }
     private void update_title(){string name=path==null?"Untitled":Path.get_basename(path);name_label.label=(dirty?"• ":"")+name;title=(dirty?"*":"")+name+" - Sheets";if(documents.length>0 && documents[active_tab].label!=null)documents[active_tab].label.label=name_label.label;}
     private async bool discard(){
