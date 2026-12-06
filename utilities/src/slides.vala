@@ -62,7 +62,23 @@ class SlidesColour : Gtk.Box {
     }
 }
 
+private class SlidesTab : Object {
+    public SlidesDocument document;
+    public string? path;
+    public bool dirty;
+    public int slide;
+    public int zoom = 100;
+    public Json.Object? selected;
+    public GenericArray<string> undo = new GenericArray<string> ();
+    public GenericArray<string> redo = new GenericArray<string> ();
+    public Gtk.Label? label;
+    public SlidesTab (SlidesDocument document) { this.document = document; }
+}
 class SlidesWindow : Gtk.ApplicationWindow, Opener {
+    private GenericArray<SlidesTab> documents = new GenericArray<SlidesTab> ();
+    private Gtk.Box tab_strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
+    private int active_tab;
+    private bool tab_busy;
     private SlidesDocument doc = new SlidesDocument ();
     private SlidesRender render = new SlidesRender ();
     private Gtk.DrawingArea canvas = new Gtk.DrawingArea ();
@@ -136,6 +152,8 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             .office-tabs { background-color: @panel; padding: 6px 8px 0; }
             .office-tab { background-color: @card; border: 1px solid @panel_border; border-bottom: 2px solid @accent; border-radius: 6px 6px 0 0; padding: 0 4px 0 8px; }
             .office-tab label { font-weight: 600; }
+            .office-tab.inactive { background: transparent; border-bottom-color: transparent; }
+            .office-tab button.tab-select { background: transparent; border: none; padding: 0; }
             .office-menu { background-color: @panel; padding: 0 4px; }
             .office-menu > item { padding: 3px 8px; min-height: 20px; }
             .office-menu menubutton > button { background: none; border: 1px solid transparent; padding: 0 8px; min-height: 23px; }
@@ -173,15 +191,13 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var tabs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         tabs.add_css_class ("office-tabs");
-        var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        var icon = new Gtk.Image.from_paintable (picture ("slides")); icon.pixel_size = 18; tab.append (icon);
-        name_label.add_css_class ("caption"); name_label.xalign = 0; tab.append (name_label);
-        tab.add_css_class ("office-tab"); tab.append (tool ("window-close-symbolic", "Close presentation", () => close ())); tabs.append (tab);
-        var spacer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0); spacer.hexpand = true; tabs.append (spacer);
+        var tab_scroll = new Gtk.ScrolledWindow ();
+        tab_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tab_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tabs.append (tab_scroll);
+        tabs.append (tool ("list-add-symbolic", "New presentation tab (Ctrl+N)", () => new_deck ()));
         var present = new Gtk.Button.with_label ("Present"); present.add_css_class ("primary");
         present.tooltip_text = "Present from the beginning (F5)";
         present.clicked.connect (() => present_deck (0)); tabs.append (present);
-        tabs.append (tool ("list-add-symbolic", "New presentation (Ctrl+N)", () => new_deck.begin ()));
         root.append (tabs);
         var menus = new GLib.Menu ();
         var file = new GLib.Menu (); var edit = new GLib.Menu (); var slide = new GLib.Menu ();
@@ -189,7 +205,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         menus.append_submenu ("File", file); menus.append_submenu ("Edit", edit); menus.append_submenu ("Slide", slide);
         menus.append_submenu ("Insert", insert); menus.append_submenu ("Slide show", show); menus.append_submenu ("View", view);
         var section = new GLib.Menu ();
-        register_menu (section, "New presentation", "new", "document-new-symbolic", () => new_deck.begin ());
+        register_menu (section, "New presentation", "new", "document-new-symbolic", () => new_deck ());
         register_menu (section, "Open…", "open", "document-open-symbolic", () => choose_open.begin ());
         file.append_section (null, section); section = new GLib.Menu ();
         register_menu (section, "Save", "save", "document-save-symbolic", () => save.begin (false));
@@ -198,7 +214,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         register_menu (section, "Export as PDF…", "pdf", "document-send-symbolic", () => export_pdf.begin ());
         register_menu (section, "Export slides as images…", "images", "image-x-generic-symbolic", () => export_images.begin ());
         file.append_section (null, section); section = new GLib.Menu ();
-        register_menu (section, "Close", "close", "window-close-symbolic", () => close ()); file.append_section (null, section);
+        register_menu (section, "Close", "close", "window-close-symbolic", () => close_tab.begin (active_tab)); file.append_section (null, section);
         section = new GLib.Menu ();
         register_menu (section, "Undo", "undo", "edit-undo-symbolic", () => restore (undo, redo));
         register_menu (section, "Redo", "redo", "edit-redo-symbolic", () => restore (redo, undo)); edit.append_section (null, section);
@@ -377,7 +393,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             if ((mod & Gdk.ModifierType.CONTROL_MASK) != 0) {
                 if (k == Gdk.Key.s) { save.begin ((mod & Gdk.ModifierType.SHIFT_MASK) != 0); return true; }
                 if (k == Gdk.Key.o) { choose_open.begin (); return true; }
-                if (k == Gdk.Key.n) { new_deck.begin (); return true; }
+                if (k == Gdk.Key.n) { new_deck (); return true; }
                 if (k == Gdk.Key.m) { add_slide (); return true; }
                 if (canvas.has_focus && k == Gdk.Key.y) { restore (redo, undo); return true; }
                 if (canvas.has_focus && k == Gdk.Key.c) { copy_object (); return true; }
@@ -390,14 +406,14 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             return false;
         });
         ((Gtk.Widget) this).add_controller (keys);
-        close_request.connect (() => { if (closing || !dirty) return false; confirm_close.begin (); return true; });
+        close_request.connect (() => { if (closing) return false; if (!tab_busy) confirm_close.begin (); return true; });
         if (sample) {
             var first = items ().get_object_element (0); first.set_string_member ("Text", "A more refined Linux experience");
             items ().get_object_element (2).set_string_member ("Text", "A modern, open platform for creative work.");
             doc.slides.add_object_element (doc.make_slide ("Two content"));
             current ().set_string_member ("Notes", "Introduce the design principles.");
         }
-        refresh (true);
+        documents.add (new SlidesTab (doc)); rebuild_tabs (); refresh (true);
     }
     private void fit_toolbar (int width) {
         if (more.get_parent () == toolbar) toolbar.remove (more);
@@ -500,6 +516,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         sync_menu_actions ();
         if (tray_remove != null) tray_remove.sensitive = doc.slides.get_length () > 1;
         name_label.label = (path == null ? "Untitled" : Path.get_basename (path)) + (dirty ? " · Edited" : "");
+        if (documents.length > 0 && documents[active_tab].label != null) documents[active_tab].label.label = name_label.label;
         status.label = "Slide %d of %u   ·   Theme: %s".printf (at + 1, doc.slides.get_length (), SlidesDocument.word (doc.root, "Theme", "Crimson Banner"));
         title = name_label.label + " - Slides";
     }
@@ -705,17 +722,73 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         int answer = yield Crimson.ask (this, "Save changes?", "The presentation has unsaved edits.", {"Cancel", "Don't save", "Save"}, 0, 2);
         if (answer == 2) return yield save (false); return answer == 1;
     }
-    private async void confirm_close () { if (yield confirm ()) { closing = true; close (); } }
-    private async void new_deck () {
-        if (!(yield confirm ())) return;
-        doc = new SlidesDocument (); path = null; reset_document ();
+    private void stash_tab () {
+        var t = documents[active_tab]; t.document = doc; t.path = path; t.dirty = dirty;
+        t.slide = at; t.selected = selected; t.undo = undo; t.redo = redo; t.zoom = zoom;
     }
-    private void reset_document () { undo.remove_range (0, undo.length); redo.remove_range (0, redo.length); selected = null; at = 0; dirty = false; render.clear (); refresh (true); }
+    private void load_tab (int index) {
+        active_tab = index; var t = documents[index]; doc = t.document; path = t.path; dirty = t.dirty;
+        at = t.slide; selected = t.selected; undo = t.undo; redo = t.redo;
+        dragging = false; guide_x = -1; guide_y = -1; render.clear ();
+        set_zoom (t.zoom); rebuild_tabs (); refresh (true);
+    }
+    private void switch_tab (int index) {
+        if (index == active_tab) return;
+        text_editor.popdown (); stash_tab (); load_tab (index);
+    }
+    private void rebuild_tabs () {
+        while (tab_strip.get_first_child () != null) tab_strip.remove (tab_strip.get_first_child ());
+        for (int i = 0; i < documents.length; i++) {
+            int index = i; var t = documents[i];
+            var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4); tab.add_css_class ("office-tab");
+            if (i != active_tab) tab.add_css_class ("inactive");
+            var select = new Gtk.Button (); select.add_css_class ("flat"); select.add_css_class ("tab-select");
+            var face = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
+            var icon = new Gtk.Image.from_paintable (picture ("slides")); icon.pixel_size = 18; face.append (icon);
+            var label = new Gtk.Label ((t.path == null ? "Untitled" : Path.get_basename (t.path)) + (t.dirty ? " · Edited" : ""));
+            label.ellipsize = Pango.EllipsizeMode.END; label.max_width_chars = 24; label.add_css_class ("caption");
+            t.label = label; face.append (label); select.child = face;
+            select.clicked.connect (() => { if (!tab_busy) switch_tab (index); }); tab.append (select);
+            tab.append (tool ("window-close-symbolic", "Close presentation tab", () => { if (!tab_busy) close_tab.begin (index); }));
+            tab_strip.append (tab);
+        }
+    }
+    private async void close_tab (int index) {
+        if (tab_busy) return; tab_busy = true;
+        int previous = active_tab; switch_tab (index);
+        if (!(yield confirm ())) { switch_tab (previous); tab_busy = false; return; }
+        if (documents.length == 1) { closing = true; close (); return; }
+        documents.remove_index (index);
+        int next = previous == index ? int.min (index, (int) documents.length - 1) : previous > index ? previous - 1 : previous;
+        load_tab (next); tab_busy = false;
+    }
+    private async void confirm_close () {
+        if (tab_busy) return; tab_busy = true;
+        int previous = active_tab;
+        for (int i = 0; i < documents.length; i++) {
+            switch_tab (i);
+            if (!(yield confirm ())) { switch_tab (previous); tab_busy = false; return; }
+        }
+        closing = true; close ();
+    }
+    private void new_deck () {
+        if (tab_busy) return;
+        text_editor.popdown (); stash_tab ();
+        documents.add (new SlidesTab (new SlidesDocument ())); load_tab ((int) documents.length - 1);
+    }
     public void open_path (string p) { open_document.begin (p); }
     private async void open_document (string p) {
-        if (!(yield confirm ())) return;
-        try { string data; FileUtils.get_contents (p, out data); doc = SlidesDocument.parse (data); path = p; reset_document (); shell_call ("AddRecentDocument", new Variant ("(s)", p)); }
-        catch (Error e) { Crimson.tell.begin (this, "Couldn't open presentation", e.message); }
+        if (tab_busy) return;
+        try {
+            string data; FileUtils.get_contents (p, out data); var loaded = SlidesDocument.parse (data);
+            stash_tab ();
+            for (int i = 0; i < documents.length; i++) if (documents[i].path == p) { switch_tab (i); return; }
+            var t = new SlidesTab (loaded); t.path = p;
+            if (documents.length == 1 && path == null && !dirty && undo.length == 0) {
+                documents.remove_index (0); documents.add (t); load_tab (0);
+            } else { documents.add (t); load_tab ((int) documents.length - 1); }
+            shell_call ("AddRecentDocument", new Variant ("(s)", p));
+        } catch (Error e) { Crimson.tell.begin (this, "Couldn't open presentation", e.message); }
     }
     private async void choose_open () {
         try { var d = new Gtk.FileDialog (); d.title = "Open presentation"; var f = yield d.open (this, null); if (f.get_path () != null) yield open_document (f.get_path ()); }
