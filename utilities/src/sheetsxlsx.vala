@@ -5,6 +5,12 @@ private const string SHEET_NS = "http://schemas.openxmlformats.org/spreadsheetml
 private const string REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 private const string PKG_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
 private const string XML_HEAD = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
+private class XlsxSharedFormula : Object {
+    public int row;
+    public int col;
+    public string raw;
+    public XlsxSharedFormula(int r,int c,string f){row=r;col=c;raw=f;}
+}
 private class XlsxCell : Object {
     public int row;
     public int col;
@@ -119,6 +125,20 @@ public class SheetsXlsx : Object {
             foreach(string feature in new string[]{"cols","mergeCells","drawing","conditionalFormatting","autoFilter","dataValidations","tableParts","hyperlinks","extLst"})
                 if(wchild(root,feature)!=null)doc.requires_save_as=true;
             if(wchild(wchild(wchild(root,"sheetViews"),"sheetView"),"pane")!=null)doc.requires_save_as=true;
+            // First collect masters, including masters appearing after a dependent in the XML.
+            var shared=new HashTable<string,XlsxSharedFormula>(str_hash,str_equal);
+            int master_row=0;
+            for(Xml.Node* row=data->children;row!=null;row=row->next){
+                if(row->type!=Xml.ElementType.ELEMENT_NODE||row->name!="row")continue;
+                int r=attr(row,"r")==""?master_row:int.parse(attr(row,"r"))-1;master_row=r+1;int ac=0;
+                for(Xml.Node* n=row->children;n!=null;n=n->next){
+                    if(n->type!=Xml.ElementType.ELEMENT_NODE||n->name!="c")continue;
+                    int rr=r,cc=ac;string reference=attr(n,"r");
+                    if(reference!=""&&!SheetDocument.parse_address(reference,out rr,out cc))throw new SheetsFileError.TOO_LARGE("Cell outside the supported worksheet: "+reference);
+                    ac=cc+1;Xml.Node* fn=wchild(n,"f");string f=text_of(fn),id=attr(fn,"si");
+                    if(attr(fn,"t")=="shared"&&f!=""&&id!="")shared.insert(id,new XlsxSharedFormula(rr,cc,"="+f));
+                }
+            }
             int ar=0;
             for(Xml.Node* row=data->children;row!=null;row=row->next){
                 if(row->type!=Xml.ElementType.ELEMENT_NODE||row->name!="row")continue;
@@ -132,8 +152,16 @@ public class SheetsXlsx : Object {
                     ac=cc+1;string type=attr(n,"t"),raw=text_of(wchild(n,"v"));Xml.Node* fn=wchild(n,"f");
                     if(fn!=null){
                         string f=text_of(fn);
-                        if(attr(fn,"t")=="shared"||attr(fn,"t")=="array"||f=="")throw new SheetsFileError.UNSUPPORTED("Shared or array formulas are not yet supported; the original workbook has not been changed.");
-                        raw="="+f;
+                        string ft=attr(fn,"t");
+                        if(ft=="array"||ft=="dataTable")throw new SheetsFileError.UNSUPPORTED("Array and data-table formulas are not yet supported; the original workbook has not been changed.");
+                        if(ft=="shared"&&f==""){
+                            var master=shared.lookup(attr(fn,"si"));
+                            if(master==null)throw new SheetsFileError.INVALID("Missing shared formula master at "+reference);
+                            raw=SheetsFormula.shift_formula(master.raw,rr-master.row,cc-master.col);
+                        }else{
+                            if(f=="")throw new SheetsFileError.INVALID("Empty formula at "+reference);
+                            raw="="+f;
+                        }
                     }else if(type=="s"){
                         int i;if(!int.try_parse(raw,out i)||i<0||i>=strings.length)throw new SheetsFileError.INVALID("Invalid shared string index.");
                         raw=as_text(strings[i]);
