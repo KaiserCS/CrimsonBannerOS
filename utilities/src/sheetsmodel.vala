@@ -192,6 +192,45 @@ public class SheetDocument : Object {
         undo_stack.add (g); changed (); return true;
     }
     public void clear_history () { undo_stack.remove_range (0, undo_stack.length); redo_stack.remove_range (0, redo_stack.length); }
+    // Fill a rectangular source outward in one axis, retaining source formatting.
+    public bool fill(int r1,int c1,int r2,int c2,int tr1,int tc1,int tr2,int tc2,bool series=true){
+        if(!valid(r1,c1)||!valid(r2,c2)||!valid(tr1,tc1)||!valid(tr2,tc2)||r1>r2||c1>c2||tr1>r1||tc1>c1||tr2<r2||tc2<c2)return false;
+        bool vertical=c1==tc1&&c2==tc2&&(r1!=tr1||r2!=tr2);
+        bool horizontal=r1==tr1&&r2==tr2&&(c1!=tc1||c2!=tc2);
+        if(!vertical&&!horizontal)return false;
+        if((int64)(tr2-tr1+1)*(tc2-tc1+1)>1000000)return false;
+        begin_edit();
+        int lines=vertical?c2-c1+1:r2-r1+1,n=vertical?r2-r1+1:c2-c1+1;
+        for(int line=0;line<lines;line++){
+            var source=new SheetCell?[n];bool numeric=true;double first=0,last=0;
+            for(int i=0;i<n;i++){
+                var v=cell(vertical?r1+i:r1+line,vertical?c1+line:c1+i);source[i]=v;
+                double value=0;
+                if(v==null||v.raw==""||!double.try_parse(v.raw,out value)||value.is_nan()||value.is_infinity()!=0)numeric=false;
+                if(i==0)first=value;if(i==n-1)last=value;
+            }
+            int start=vertical?r1:c1,from=vertical?tr1:tc1,to=vertical?tr2:tc2;
+            for(int dest=from;dest<=to;dest++){
+                int offset=dest-start;if(offset>=0&&offset<n)continue;
+                int k=((offset%n)+n)%n;var v=source[k];int r=vertical?dest:r1+line,c=vertical?c1+line:dest;
+                if(v==null){set_cell(r,c,null);continue;}
+                string raw=v.raw;
+                if(series&&numeric&&n>=2)raw=new SheetValue.numeric(first+(last-first)*offset/(n-1)).display();
+                else if(series&&n==1&&!numeric&&!raw.has_prefix("=")){
+                    int p=raw.length;while(p>0&&raw[p-1].isdigit())p--;
+                    int width=raw.length-p;int64 value=0;
+                    if(width>0&&width<=15&&int64.try_parse(raw.substring(p),out value)){
+                        string suffix=int64.max(0,value+offset).to_string();
+                        if(suffix.length<width)suffix=string.nfill(width-suffix.length,'0')+suffix;
+                        raw=raw.substring(0,p)+suffix;
+                    }
+                }
+                if(raw.has_prefix("="))raw=SheetsFormula.shift_formula(raw,vertical?offset-k:0,vertical?0:offset-k);
+                set_cell(r,c,new SheetCell(raw,v.format));
+            }
+        }
+        end_edit();return true;
+    }
     public static string column_name (int c) {
         string s = ""; for (int n = c + 1; n > 0; n = (n - 1) / 26) s = "%c".printf ((char) ('A' + (n - 1) % 26)) + s;
         return s;
@@ -208,6 +247,30 @@ public class SheetDocument : Object {
         while (s[i] >= '0' && s[i] <= '9') { row = row * 10 + s[i++] - '0'; if (++count > 7) return false; }
         if (count == 0 || s[i] != 0 || !valid (row - 1, col - 1)) return false;
         r = row - 1; c = col - 1; return true;
+    }
+}
+// Sparse snapshot used for internal clipboard. Empty cells are represented by absence.
+public class SheetBlock : Object {
+    public int source_row;
+    public int source_col;
+    public int rows;
+    public int cols;
+    private HashTable<int,SheetCell> cells=new HashTable<int,SheetCell>(direct_hash,direct_equal);
+    public SheetBlock(SheetDocument doc,int r1,int c1,int r2,int c2){
+        source_row=r1;source_col=c1;rows=r2-r1+1;cols=c2-c1+1;
+        doc.each_cell((r,c,v)=>{if(r>=r1&&r<=r2&&c>=c1&&c<=c2)cells.insert(((r-r1)<<10)|(c-c1),new SheetCell(v.raw,v.format!=null?v.format.copy():null));});
+    }
+    public bool paste(SheetDocument doc,int r,int c,bool translate=true){
+        if(!SheetDocument.valid(r,c)||!SheetDocument.valid(r+rows-1,c+cols-1))return false;
+        int[] targets={};
+        doc.each_cell((rr,cc,v)=>{if(rr>=r&&rr<r+rows&&cc>=c&&cc<c+cols)targets+=(rr<<10)|cc;});
+        doc.begin_edit();
+        foreach(int k in targets)doc.set_cell(k>>10,k&1023,null);
+        cells.foreach((k,v)=>{
+            string raw=translate?SheetsFormula.shift_formula(v.raw,r-source_row,c-source_col):v.raw;
+            doc.set_cell(r+(k>>10),c+(k&1023),new SheetCell(raw,v.format));
+        });
+        doc.end_edit();return true;
     }
 }
 }
