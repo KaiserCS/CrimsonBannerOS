@@ -32,7 +32,7 @@ public static class AppRegistry
         new("studio",      "Studio",             "RSOffice",    null, false, () => Utilities.Launch("studio")),
         new("writer",      "Writer",             "RSOffice",    null, false, () => WriterLauncher.Launch()),
         new("sheets",      "Sheets",             "RSOffice",    () => new SpreadsheetWindow()),
-        new("slides",      "Slides",             "RSOffice",    () => new SlidesWindow()),
+        new("slides",      "Slides",             "RSOffice",    null, false, () => Utilities.Launch("slides")),
         new("pong",        "Ping Pong",          "RSGames",     null, false, () => Utilities.Launch("pong")),
         new("blocks",      "Blocks",             "RSGames",     null, false, () => Utilities.Launch("blocks")),
         new("mahjongg",    "Mahjongg",           "RSGames",     null, false, () => Utilities.Launch("mahjongg")),
