@@ -77,7 +77,7 @@ public class SlidesDocument : Object {
         o.set_double_member ("X", x); o.set_double_member ("Y", y);
         o.set_double_member ("W", w); o.set_double_member ("H", h);
         o.set_string_member ("Text", text);
-        o.set_string_member ("Font", "Sans");
+        o.set_string_member ("Font", "DejaVu Sans");
         o.set_double_member ("Size", 32);
         o.set_string_member ("Color", "#1A1A1A");
         o.set_string_member ("Align", "left");
