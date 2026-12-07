@@ -21,10 +21,10 @@ public static class FileOpener
         var ext = Path.GetExtension(path).ToLowerInvariant();
         if (ext == ".pdf") return "Crimson Online";
         if (FileOps.ImageExtensions.Contains(ext)) return "Image Viewer";
-        if (ext == ".docx" || (FileOps.TextExtensions.Contains(ext) && ext != ".csv")) return "Writer";
+        if (ext is ".csv" or ".tsv" or ".xlsx") return "Sheets";
+        if (ext == ".docx" || (FileOps.TextExtensions.Contains(ext) && ext != ".csv" && ext != ".tsv")) return "Writer";
         if (FileOps.AudioExtensions.Contains(ext)) return "Music";
         if (FileOps.VideoExtensions.Contains(ext)) return "Video";
-        if (ext is ".csv" or ".tsv" or ".xlsx") return "Sheets";
         if (ext == ".rsslides") return "Slides";
         return null;
     }
@@ -42,7 +42,11 @@ public static class FileOpener
         {
             Utilities.Launch("imageviewer", Path.GetFullPath(path));
         }
-        else if (ext == ".docx" || ext == ".odt" || ext == ".cbdoc" || (FileOps.TextExtensions.Contains(ext) && ext != ".csv"))
+        else if (ext is ".csv" or ".tsv" or ".xlsx")
+        {
+            Utilities.Launch("sheets", Path.GetFullPath(path));
+        }
+        else if (ext == ".docx" || ext == ".odt" || ext == ".cbdoc" || FileOps.TextExtensions.Contains(ext))
         {
             WriterLauncher.Launch(path);
         }
@@ -53,12 +57,6 @@ public static class FileOpener
         else if (FileOps.VideoExtensions.Contains(ext))
         {
             VideoLauncher.Launch(path);
-        }
-        else if (ext == ".csv" || ext == ".tsv" || ext == ".xlsx")
-        {
-            var sheet = new SpreadsheetWindow();
-            WindowManager.Open(sheet);
-            sheet.OpenPath(path);
         }
         else if (ext == ".rsslides")
         {
