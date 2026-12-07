@@ -62,7 +62,6 @@ public static class AppRegistry
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["SpreadsheetWindow"] = "sheets", ["SheetChartWindow"] = "sheets",
         ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings"
     };
 
