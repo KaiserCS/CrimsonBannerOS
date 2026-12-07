@@ -28,7 +28,7 @@ public class SheetChartData : Object {
             if(c1>0&&any(doc,ra,c1-1,rb,c1-1)){c1--;grow=true;}
             if(c2<last_col&&any(doc,ra,c2+1,rb,c2+1)){c2++;grow=true;}
             // Avoid an unbounded region scan; extraction has the same row limit.
-            if(r2-r1+1>=MAX_CHART_ROWS)break;
+            if(r2-r1+1>MAX_CHART_ROWS)break;
         }
     }
     private static bool any(SheetDocument doc,int r1,int c1,int r2,int c2){
