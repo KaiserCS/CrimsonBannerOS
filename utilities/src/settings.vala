@@ -3,7 +3,11 @@ namespace Utility {
 
 private class SettingsWindow : Gtk.ApplicationWindow {
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
-    private Gtk.Box preferences = Crimson.panel ();
+    private Gtk.Box preferences = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
+    private Gtk.Label page_title = Crimson.display ("Appearance");
+    private string selected = "Appearance";
+    private string[] accent_entries = {};
+    private Gtk.Box group;
     private Gtk.Box pages = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.Label status = status_line ();
     private Gtk.Button retry = new Gtk.Button.with_label ("Try again");
@@ -14,28 +18,42 @@ private class SettingsWindow : Gtk.ApplicationWindow {
     private HashTable<string, string> values = new HashTable<string, string> (str_hash, str_equal);
 
     public SettingsWindow (Gtk.Application app, bool sample) {
-        Object (application: app, title: "System Settings", default_width: 620, default_height: 660);
+        Object (application: app, title: "System Settings", default_width: 880, default_height: 590);
         this.sample = sample;
-        var root = body ();
-        Gtk.Box actions;
-        root.append (header ("settings", "System settings", out actions));
-        search.placeholder_text = "Find a settings page";
+        var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        var sidebar = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
+        sidebar.add_css_class ("settings-sidebar");
+        sidebar.width_request = 212;
+        sidebar.margin_start = sidebar.margin_end = 12;
+        sidebar.margin_top = 20;
+        sidebar.margin_bottom = 12;
+        sidebar.append (Crimson.kicker ("Crimson Banner OS", true));
+        sidebar.append (Crimson.display ("Settings"));
+        search.placeholder_text = "Find a setting";
         search.search_changed.connect (show_pages);
-        root.append (search);
+        sidebar.append (search);
+        var nav_scroll = new Gtk.ScrolledWindow ();
+        nav_scroll.set_policy (Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
+        nav_scroll.vexpand = true;
+        nav_scroll.child = pages;
+        sidebar.append (nav_scroll);
+        root.append (sidebar);
+        root.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
 
-        var content = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
-        content.margin_top = 14;
+        var content = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
+        content.margin_start = content.margin_end = 24;
+        content.margin_top = content.margin_bottom = 22;
+        content.append (page_title);
         content.append (preferences);
-        content.append (pages);
-        var scroll = new Gtk.ScrolledWindow ();
-        scroll.set_policy (Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
-        scroll.vexpand = true;
-        scroll.child = content;
-        root.append (scroll);
-        root.append (status);
+        content.append (status);
         retry.halign = Gtk.Align.START;
         retry.clicked.connect (() => refresh.begin ());
-        root.append (retry);
+        content.append (retry);
+        var scroll = new Gtk.ScrolledWindow ();
+        scroll.set_policy (Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
+        scroll.hexpand = true;
+        scroll.child = content;
+        root.append (scroll);
         set_child (root);
         notify["is-active"].connect (() => { if (is_active && !busy) refresh.begin (); });
         refresh.begin ();
@@ -58,7 +76,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         retry.visible = false;
         status.label = "Reading settings…";
         try {
-            string[] accent_entries;
+
             if (sample) {
                 accent_entries = { "Crimson\t#C8102E", "Green\t#107C10" };
                 values.insert ("Accent", Crimson.Theme.DEFAULT_ACCENT);
@@ -80,24 +98,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
                 while (iter.next ("{ss}", out key, out value)) values.insert (key, value);
                 directory = entries.get_child_value (0).dup_strv ();
             }
-            clear_box (preferences);
-            preferences.append (Crimson.kicker ("Desktop preferences"));
-            string[] themes = {"Light", "Dark", "System"};
-            add_choice ("Theme", "Theme", themes, themes);
-            string[] names = {};
-            string[] colours = {};
-            foreach (var entry in accent_entries) {
-                var parts = entry.split ("\t", 2);
-                if (parts.length != 2) continue;
-                names += parts[0];
-                colours += parts[1];
-            }
-            add_choice ("Accent", "Accent colour", names, colours);
-            add_choice ("UiScale", "Text and controls", {"100%", "125%", "150%", "175%", "200%"},
-                        {"1", "1.25", "1.5", "1.75", "2"});
-            add_toggle ("HighContrast", "Use high contrast");
-            add_toggle ("ReduceMotion", "Reduce motion on the desktop");
-            add_toggle ("Sounds", "Play system sounds");
+            show_section ();
             preferences.sensitive = pages.sensitive = true;
             apply_accessibility ();
             if (!sample) Crimson.Theme.apply_mode (values.lookup ("Theme") == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK,
@@ -112,6 +113,96 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             directory = {};
         }
         busy = false;
+    }
+
+    private void section (string heading) {
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        box.append (Crimson.kicker (heading));
+        group = Crimson.panel ();
+        box.append (group);
+        preferences.append (box);
+    }
+
+    private void show_section () {
+        page_title.label = selected;
+        preferences.visible = true;
+        clear_box (preferences);
+        switch (selected) {
+        case "Appearance":
+            section ("Desktop theme");
+            var modes = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            modes.homogeneous = true;
+            Gtk.ToggleButton? first = null;
+            foreach (string name in new string[] {"Light", "Dark", "System"}) {
+                string mode = name;
+                var button = new Gtk.ToggleButton ();
+                if (first == null) first = button;
+                else button.set_group (first);
+                var tile = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+                var preview = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+                preview.add_css_class ("settings-preview");
+                preview.add_css_class (mode.down ());
+                var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+                side.add_css_class ("mini-sidebar");
+                preview.append (side);
+                var lines = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+                lines.hexpand = true;
+                lines.valign = Gtk.Align.CENTER;
+                lines.margin_start = lines.margin_end = 6;
+                for (int i = 0; i < 2; i++) {
+                    var line = new Gtk.Separator (Gtk.Orientation.HORIZONTAL);
+                    lines.append (line);
+                }
+                preview.append (lines);
+                tile.append (preview);
+                var caption = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
+                caption.halign = Gtk.Align.CENTER;
+                var tick = new Gtk.Image.from_icon_name ("object-select-symbolic");
+                caption.append (tick);
+                caption.append (new Gtk.Label (mode));
+                tile.append (caption);
+                button.add_css_class ("settings-theme");
+                button.child = tile;
+                button.update_property (Gtk.AccessibleProperty.LABEL, mode, -1);
+                button.active = values.lookup ("Theme") == mode;
+                tick.visible = button.active;
+                button.toggled.connect (() => {
+                    tick.visible = button.active;
+                    if (button.active) change.begin ("Theme", mode);
+                });
+                modes.append (button);
+            }
+            group.append (modes);
+            section ("Colours");
+            string[] names = {};
+            string[] colours = {};
+            foreach (var entry in accent_entries) {
+                var parts = entry.split ("\t", 2);
+                if (parts.length != 2) continue;
+                names += parts[0];
+                colours += parts[1];
+            }
+            add_choice ("Accent", "Accent colour", names, colours);
+            break;
+        case "Accessibility":
+            section ("Text and controls");
+            add_choice ("UiScale", "Desktop scale", {"100%", "125%", "150%", "175%", "200%"},
+                        {"1", "1.25", "1.5", "1.75", "2"});
+            section ("Visibility and motion");
+            add_toggle ("HighContrast", "Use high contrast");
+            add_toggle ("ReduceMotion", "Reduce motion on the desktop");
+            break;
+        case "Sound":
+            section ("Desktop sounds");
+            add_toggle ("Sounds", "Play system sounds");
+            break;
+        }
+        if (!sample) {
+            var detail = new Gtk.Button.with_label ("All %s settings…".printf (selected.down ()));
+            detail.halign = Gtk.Align.START;
+            detail.clicked.connect (() => open_page.begin (selected));
+            preferences.append (detail);
+        }
     }
 
     private void apply_accessibility () {
@@ -130,14 +221,16 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         dropdown.notify["selected"].connect (() => {
             if (dropdown.selected < choices.length) change.begin (key, choices[dropdown.selected]);
         });
-        preferences.append (form_row (label, dropdown));
+        var row = form_row (label, dropdown);
+        row.get_first_child ().hexpand = true;
+        group.append (row);
     }
 
     private void add_toggle (string key, string label) {
         var check = new Gtk.CheckButton.with_label (label);
         check.active = values.lookup (key) == "true";
         check.toggled.connect (() => change.begin (key, check.active ? "true" : "false"));
-        preferences.append (check);
+        group.append (check);
     }
 
     private async void change (string key, string value) {
@@ -165,19 +258,54 @@ private class SettingsWindow : Gtk.ApplicationWindow {
     private void show_pages () {
         clear_box (pages);
         string query = search.text.strip ().casefold ();
-        preferences.visible = query == "" && preferences.sensitive;
         if (directory.length == 0) return;
-        pages.append (Crimson.kicker ("Settings pages"));
         int matches = 0;
         foreach (string entry in directory) {
             if (!entry.casefold ().contains (query)) continue;
             string page = entry.split ("\t", 2)[0];
             var button = Crimson.nav (page);
-            button.clicked.connect (() => open_page.begin (page));
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+            row.append (new Gtk.Image.from_icon_name (icon_for (page)));
+            var label = new Gtk.Label (page);
+            label.xalign = 0;
+            row.append (label);
+            button.child = row;
+            if (page == selected) button.add_css_class ("on");
+            button.clicked.connect (() => {
+                if (page == "Appearance" || page == "Accessibility" || page == "Sound") {
+                    for (var item = pages.get_first_child (); item != null; item = item.get_next_sibling ())
+                        item.remove_css_class ("on");
+                    button.add_css_class ("on");
+                    selected = page;
+                    status.label = "";
+                    show_section ();
+                } else open_page.begin (page);
+            });
             pages.append (button);
             matches++;
         }
         if (matches == 0) pages.append (Crimson.muted ("No settings pages match your search."));
+    }
+
+    private static string icon_for (string page) {
+        switch (page) {
+        case "Appearance": return "applications-graphics-symbolic";
+        case "Desktop & Taskbar": return "user-desktop-symbolic";
+        case "Wallpapers": return "image-x-generic-symbolic";
+        case "Wi-Fi & Network": return "network-wireless-symbolic";
+        case "Sound": return "audio-volume-high-symbolic";
+        case "Bluetooth": return "bluetooth-active-symbolic";
+        case "Displays": return "video-display-symbolic";
+        case "Printers": return "printer-symbolic";
+        case "Accessibility": return "preferences-desktop-accessibility-symbolic";
+        case "Power & battery": return "battery-symbolic";
+        case "Date & time": return "preferences-system-time-symbolic";
+        case "Region & keyboard": return "input-keyboard-symbolic";
+        case "Users": case "Account": return "avatar-default-symbolic";
+        case "Software Updates": return "software-update-available-symbolic";
+        case "Games": return "applications-games-symbolic";
+        default: return "preferences-system-symbolic";
+        }
     }
 
     private async void open_page (string page) {

@@ -192,3 +192,13 @@ window.high-contrast, .high-contrast .panel, .high-contrast button,
 .high-contrast button, .high-contrast entry, .high-contrast check { border: 1px solid white; }
 .high-contrast label { color: white; }
 .high-contrast :focus-visible { outline: 3px solid #ffd700; outline-offset: -3px; }
+
+/* Desktop theme choices in Settings. The miniatures show each mode in both themes. */
+.settings-preview { min-height: 42px; background: #242427; border: 1px solid @border; border-radius: 5px; }
+.settings-preview.light { background: #ededf0; }
+.settings-preview.system { background: linear-gradient(110deg, #ededf0 50%, #242427 50%); }
+.settings-preview .mini-sidebar { min-width: 12px; background: @accent; border-radius: 4px 0 0 4px; }
+.settings-preview separator { min-height: 3px; background: #88888d; border-radius: 2px; }
+button.settings-theme:checked, .settings-sidebar button.nav.on { background-color: @accent_soft; border-color: @accent; }
+.settings-sidebar button.nav { padding: 6px 10px; }
+.high-contrast button.settings-theme:checked, .high-contrast .settings-sidebar button.nav.on { border-color: white; }
