@@ -42,7 +42,7 @@ public class SheetsXlsx : Object {
     private static string as_text(string s) {
         double n; return s.has_prefix("=")||s.has_prefix("'")||double.try_parse(s,out n)?"'"+s:s;
     }
-    private static uint colour_value(string s){
+    private static uint colour_value(owned string s){
         if(s.length==8)s=s.substring(2);uint value=0;
         return SheetDisplay.parse_hex(s,out value)?value:0;
     }
