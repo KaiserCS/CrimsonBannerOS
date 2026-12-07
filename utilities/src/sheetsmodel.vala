@@ -139,8 +139,8 @@ private class SheetEdit : Object {
     public int before_frozen_cols;
     public int after_frozen_rows;
     public int after_frozen_cols;
-    public GenericSet<int>? before_hidden;
-    public GenericSet<int>? after_hidden;
+    public HashTable<int,int>? before_hidden;
+    public HashTable<int,int>? after_hidden;
     public GenericArray<SheetSizeChange> sizes = new GenericArray<SheetSizeChange>();
     public GenericArray<SheetChange> changes = new GenericArray<SheetChange> ();
     public HashTable<int, SheetChange> index = new HashTable<int, SheetChange> (direct_hash, direct_equal);
@@ -151,8 +151,8 @@ public class SheetDocument : Object {
     public string sheet_name = "Sheet1";
     public int frozen_rows { get; private set; }
     public int frozen_cols { get; private set; }
-    private GenericSet<int> hidden_rows=new GenericSet<int>(direct_hash,direct_equal);
-    public int hidden_count { get { return (int)hidden_rows.length; } }
+    private HashTable<int,int> hidden_rows=new HashTable<int,int>(direct_hash,direct_equal);
+    public int hidden_count { get { return (int)hidden_rows.size(); } }
     public bool row_hidden(int r){return hidden_rows.contains(r);}
     public int visible_row_height(int r){return row_hidden(r)?0:row_height(r);}
     public int next_visible_row(int r,int step=1){
@@ -162,11 +162,11 @@ public class SheetDocument : Object {
         for(int i=r-direction;i>=0&&i<MAX_ROWS;i-=direction)if(!row_hidden(i))return i;
         return r;
     }
-    public void each_hidden_row(SheetSizeVisitor cb){hidden_rows.foreach(i=>cb(i,row_height(i)));}
-    public void load_hidden(int r){if(r>=0&&r<MAX_ROWS)hidden_rows.add(r);}
+    public void each_hidden_row(SheetSizeVisitor cb){hidden_rows.foreach((i,v)=>cb(i,row_height(i)));}
+    public void load_hidden(int r){if(r>=0&&r<MAX_ROWS)hidden_rows.insert(r,1);}
     public void load_frozen(int r,int c){frozen_rows=r.clamp(0,MAX_ROWS-1);frozen_cols=c.clamp(0,MAX_COLS-1);}
-    private GenericSet<int> copy_hidden(){
-        var result=new GenericSet<int>(direct_hash,direct_equal);hidden_rows.foreach(i=>result.add(i));return result;
+    private HashTable<int,int> copy_hidden(){
+        var result=new HashTable<int,int>(direct_hash,direct_equal);hidden_rows.foreach((i,v)=>result.insert(i,1));return result;
     }
     private void remember_layout(){
         if(pending==null||pending.layout_changed)return;
@@ -178,8 +178,8 @@ public class SheetDocument : Object {
         frozen_rows=forward?g.after_frozen_rows:g.before_frozen_rows;
         frozen_cols=forward?g.after_frozen_cols:g.before_frozen_cols;
         var snapshot=forward?g.after_hidden:g.before_hidden;
-        hidden_rows=new GenericSet<int>(direct_hash,direct_equal);
-        if(snapshot!=null)snapshot.foreach(i=>hidden_rows.add(i));
+        hidden_rows=new HashTable<int,int>(direct_hash,direct_equal);
+        if(snapshot!=null)snapshot.foreach((i,v)=>hidden_rows.insert(i,1));
     }
     public void freeze(int rows,int cols){
         rows=rows.clamp(0,MAX_ROWS-1);cols=cols.clamp(0,MAX_COLS-1);
@@ -233,7 +233,7 @@ public class SheetDocument : Object {
     }
     public int apply_filter(int col,string op,string value,int first,int last){
         if(col<0||col>=MAX_COLS||first<0||last>=MAX_ROWS)return hidden_count;
-        var e=new SheetsFormula(this);var matches=new GenericSet<int>(direct_hash,direct_equal);
+        var e=new SheetsFormula(this);var matches=new HashTable<int,int>(direct_hash,direct_equal);
         double n=0;bool numeric=value.strip()!=""&&double.try_parse(value.strip(),out n)&&!n.is_nan()&&n.is_infinity()==0;
         string folded=value.casefold();Regex? wildcard=null;
         if((op=="equals"||op=="not equal")&&!numeric&&(value.contains("*")||value.contains("?"))){
@@ -256,7 +256,7 @@ public class SheetDocument : Object {
             case "not blank":keep=!blank_value(v);break;
             default:break;
             }
-            if(!keep)matches.add(r);
+            if(!keep)matches.insert(r,1);
         }
         begin_edit();remember_layout();hidden_rows=matches;end_edit();return hidden_count;
     }
@@ -279,7 +279,7 @@ public class SheetDocument : Object {
     public double visible_row_offset(int from,int to){
         if(to<from)return -visible_row_offset(to,from);
         double y=row_offset(from,to);
-        hidden_rows.foreach(i=>{if(i>=from&&i<to)y-=row_height(i);});return y;
+        hidden_rows.foreach((i,v)=>{if(i>=from&&i<to)y-=row_height(i);});return y;
     }
     private void put_size(bool col,int i,int pixels){
         var sizes=col?column_sizes:row_sizes;int normal=col?(int)DEFAULT_COL_WIDTH:(int)DEFAULT_ROW_HEIGHT;
