@@ -68,11 +68,12 @@ private class SheetsTab : Object {
     public uint filter_op;
     public string filter_value="";
 }
-class SheetsWindow : Gtk.ApplicationWindow, Opener {
+class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
     private GenericArray<SheetsTab> documents = new GenericArray<SheetsTab> ();
     private Gtk.Box tab_strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
     private int active_tab;
     private bool tab_busy;
+    private GenericArray<string> pending_paths=new GenericArray<string>();
     private ulong doc_handler;
     private SheetDocument doc = new SheetDocument ();
     private string? path;
@@ -208,7 +209,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         action(panes,"Unfreeze panes","unfreeze","",()=>freeze("none"));
         data.append_section(null,panes);
         action(insert,"Chart from selection…","chart","office-chart-bar-symbolic",()=>make_chart());
-        action(help,"About this preview","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Native Sheets preview","This development build supports cell editing, calculations, selection and basic formatting. XLSX, CSV and TSV file support is in testing. Sorting, filtering, frozen panes and charts are implemented; production integration is pending."));
+        action(help,"About Sheets","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Sheets","Create spreadsheets with formulas, formatting, sorting, filters, frozen panes and charts. Open and save XLSX, CSV and TSV files. XLSX support is limited to one worksheet per workbook."));
         var mb=new Gtk.PopoverMenuBar.from_model(menus); mb.add_css_class("sheets-menu"); root.append(mb);
         var tools=new Gtk.Box(Gtk.Orientation.HORIZONTAL,2); tools.add_css_class("sheets-tools");
         tools.append(tool("edit-undo-symbolic","Undo (Ctrl+Z)",()=>doc.undo())); tools.append(tool("edit-redo-symbolic","Redo (Ctrl+Y)",()=>doc.redo())); sep(tools);
@@ -399,7 +400,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         if(editing)end_edit(true,0,0,false);commit_formula();
     }
     private void make_chart(){
-        finish_editing();
+        if(tab_busy)return;finish_editing();
         int r1=grid.first_row,c1=grid.first_col;
         int r2=int.min(grid.last_row,int.max(0,doc.used_rows-1));
         int c2=int.min(grid.last_col,int.max(0,doc.used_cols-1));
@@ -411,7 +412,8 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             return;
         }
         var target=doc;
-        var chart=new SheetChartWindow(this,data);chart.modal=true;
+        var chart=new SheetChartWindow(this,data);chart.modal=true;tab_busy=true;
+        chart.close_request.connect(()=>{finish_busy();return false;});
         chart.accepted.connect((kind,title)=>{
             if(doc!=target)return;
             int col=c2+2,row=r1;
@@ -427,11 +429,13 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         chart.present();
     }
     private void edit_chart(){
+        if(tab_busy)return;
         int index=grid.selected_chart;var item=doc.chart_at(index);if(item==null)return;
         var data=item.data_for(doc);
         if(data==null)data=new SheetChartData();
         var target=doc;
-        var chart=new SheetChartWindow(this,data,item);chart.modal=true;
+        var chart=new SheetChartWindow(this,data,item);chart.modal=true;tab_busy=true;
+        chart.close_request.connect(()=>{finish_busy();return false;});
         chart.accepted.connect((kind,title)=>{
             if(doc!=target||doc.chart_at(index)!=item)return;
             doc.update_chart(index,item.with_style(kind,title));
@@ -606,10 +610,27 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             filters.append(format_filter("Spreadsheets",{"*.xlsx","*.csv","*.tsv","*.txt","*.XLSX","*.CSV","*.TSV"}));d.filters=filters;
             var file=yield d.open(this,null);string? p=file.get_path();if(p!=null)yield load_file(p);
         }catch(Error e){if(!(e is Gtk.DialogError.DISMISSED))Crimson.tell.begin(this,"Couldn't open spreadsheet",e.message);}
+        finish_busy();
+    }
+    public void open_path(string p){open_paths({p});}
+    public void open_paths(string[] paths){
+        if(closing)return;
+        foreach(string p in paths)pending_paths.add(p);
+        if(!tab_busy)drain_open_paths.begin();
+    }
+    private async void drain_open_paths(){
+        if(tab_busy||closing||pending_paths.length==0)return;
+        tab_busy=true;
+        while(!closing&&pending_paths.length>0){
+            string p=pending_paths[0];pending_paths.remove_index(0);
+            yield load_file(p);
+        }
         tab_busy=false;
     }
-    public void open_path(string p){open_external.begin(p);}
-    private async void open_external(string p){if(tab_busy)return;tab_busy=true;yield load_file(p);tab_busy=false;}
+    private void finish_busy(){
+        tab_busy=false;
+        if(!closing&&pending_paths.length>0)Idle.add(()=>{drain_open_paths.begin();return Source.REMOVE;});
+    }
     private async void load_file(owned string p){
         try{
             stash_tab();
@@ -627,7 +648,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         }catch(Error e){yield Crimson.tell(this,"Couldn't open spreadsheet",e.message);}
     }
     private async void save_active(bool as_new){
-        if(tab_busy)return;tab_busy=true;stash_tab();yield save_document(as_new);tab_busy=false;
+        if(tab_busy)return;tab_busy=true;stash_tab();yield save_document(as_new);finish_busy();
     }
     private async bool save_document(bool as_new){
         try{
@@ -641,7 +662,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             if(dest==null)return false;dest=Filename.canonicalize(dest);
             string ext=dest.down();
             if(!ext.has_suffix(".xlsx")&&!ext.has_suffix(".csv")&&!ext.has_suffix(".tsv")&&!ext.has_suffix(".txt"))dest+=".xlsx";
-            if(doc.requires_save_as&&dest==path){yield Crimson.tell(this,"Choose a new file","This workbook contains features that the preview cannot preserve. The original has not been changed.");return false;}
+            if(doc.requires_save_as&&dest==path){yield Crimson.tell(this,"Choose a new file","This workbook contains features that Sheets cannot preserve. The original has not been changed.");return false;}
             for(int i=0;i<documents.length;i++)if(i!=active_tab&&documents[i].path==dest){yield Crimson.tell(this,"File already open","Choose a different destination or close the other document first.");return false;}
             if(!dest.down().has_suffix(".xlsx")&&(doc.has_formatting()||doc.has_formulas())){
                 int answer=yield Crimson.ask(this,"Save as plain text?","CSV and TSV export calculated values. Formulas, charts and cell formatting will not be preserved; use XLSX to keep them.",{"Cancel","Save anyway"});
@@ -686,14 +707,14 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     }
     private async void close_tab(int index){
         if(tab_busy)return;tab_busy=true;stash_tab();int previous=active_tab;switch_tab(index);
-        if(!(yield discard())){switch_tab(previous);tab_busy=false;return;}
+        if(!(yield discard())){switch_tab(previous);finish_busy();return;}
         if(documents.length==1){closing=true;close();return;}
         documents.remove_index(index);
-        load_tab(previous==index?int.min(index,(int)documents.length-1):previous>index?previous-1:previous);tab_busy=false;
+        load_tab(previous==index?int.min(index,(int)documents.length-1):previous>index?previous-1:previous);finish_busy();
     }
     private async void confirm_close(){
         if(tab_busy)return;tab_busy=true;stash_tab();int previous=active_tab;
-        for(int i=0;i<documents.length;i++){switch_tab(i);if(!(yield discard())){switch_tab(previous);tab_busy=false;return;}}
+        for(int i=0;i<documents.length;i++){switch_tab(i);if(!(yield discard())){switch_tab(previous);finish_busy();return;}}
         closing=true;close();
     }
     private void new_sheet(){
