@@ -42,6 +42,7 @@ public static class Utilities
         ("messenger", "crimson-messenger", "org.redstaros.Messenger"),
         ("video", "crimson-video", "org.redstaros.Video"),
         ("cdplayer", "crimson-music", "org.redstaros.Music"),
+        ("sheets", "crimson-sheets", "org.redstaros.Sheets"),
         ("slides", "crimson-slides", "org.redstaros.Slides"),
         ("writer", "crimson-writer", "org.redstaros.Writer"),  // and in the background from sign-in  // opened from Settings and the desktop's menu      // not on the Start menu: shown once, and from Settings
     };
