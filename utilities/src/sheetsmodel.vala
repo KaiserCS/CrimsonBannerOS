@@ -135,6 +135,8 @@ private class SheetSortRow : Object {
 }
 private class SheetEdit : Object {
     public bool layout_changed;
+    public GenericArray<SheetEmbeddedChart>? before_charts;
+    public GenericArray<SheetEmbeddedChart>? after_charts;
     public int before_frozen_rows;
     public int before_frozen_cols;
     public int after_frozen_rows;
@@ -149,6 +151,37 @@ public delegate void SheetCellVisitor (int row, int column, SheetCell cell);
 public delegate void SheetSizeVisitor(int index,int pixels);
 public class SheetDocument : Object {
     public string sheet_name = "Sheet1";
+    private GenericArray<SheetEmbeddedChart> charts=new GenericArray<SheetEmbeddedChart>();
+    public const int MAX_CHARTS=32;
+    public int chart_count {get{return (int)charts.length;}}
+    public SheetEmbeddedChart? chart_at(int index){return index>=0&&index<chart_count?charts[index]:null;}
+    private GenericArray<SheetEmbeddedChart> copy_charts(){
+        var copy=new GenericArray<SheetEmbeddedChart>();foreach(var chart in charts)copy.add(chart);return copy;
+    }
+    private void remember_charts(){
+        if(pending!=null&&pending.before_charts==null)pending.before_charts=copy_charts();
+    }
+    private void restore_charts(SheetEdit g,bool forward){
+        var snapshot=forward?g.after_charts:g.before_charts;
+        if(snapshot==null)return;
+        charts=new GenericArray<SheetEmbeddedChart>();foreach(var chart in snapshot)charts.add(chart);
+    }
+    public bool load_chart(SheetEmbeddedChart chart){
+        if(chart_count>=MAX_CHARTS||!chart.valid())return false;
+        charts.add(chart);return true;
+    }
+    public bool add_chart(SheetEmbeddedChart chart){
+        if(chart_count>=MAX_CHARTS||!chart.valid())return false;
+        begin_edit();remember_charts();charts.add(chart);end_edit();return true;
+    }
+    public bool update_chart(int index,SheetEmbeddedChart chart){
+        if(chart_at(index)==null||!chart.valid())return false;
+        begin_edit();remember_charts();charts[index]=chart;end_edit();return true;
+    }
+    public bool remove_chart(int index){
+        if(chart_at(index)==null)return false;
+        begin_edit();remember_charts();charts.remove_index(index);end_edit();return true;
+    }
     public int frozen_rows { get; private set; }
     public int frozen_cols { get; private set; }
     private HashTable<int,int> hidden_rows=new HashTable<int,int>(direct_hash,direct_equal);
@@ -324,7 +357,7 @@ public class SheetDocument : Object {
         return found;
     }
     public bool has_formatting () {
-        bool found = column_sizes.size()>0 || row_sizes.size()>0 || hidden_count>0 || frozen_rows>0 || frozen_cols>0;
+        bool found = column_sizes.size()>0 || row_sizes.size()>0 || hidden_count>0 || frozen_rows>0 || frozen_cols>0 || chart_count>0;
         cells.foreach ((k,v) => { if (v.format != null && !v.format.is_default ()) found = true; });
         return found;
     }
@@ -360,7 +393,8 @@ public class SheetDocument : Object {
     public void end_edit () {
         if (depth == 0 || --depth > 0) return;
         var group = pending; pending = null;
-        if (group == null || (group.changes.length == 0 && group.sizes.length == 0 && !group.layout_changed)) return;
+        if (group == null || (group.changes.length == 0 && group.sizes.length == 0 && !group.layout_changed && group.before_charts==null)) return;
+        if(group.before_charts!=null)group.after_charts=copy_charts();
         if(group.layout_changed){group.after_frozen_rows=frozen_rows;group.after_frozen_cols=frozen_cols;group.after_hidden=copy_hidden();}
         undo_stack.add (group);
         if (undo_stack.length > 200) undo_stack.remove_index (0);
@@ -420,14 +454,14 @@ public class SheetDocument : Object {
         var g = undo_stack[undo_stack.length - 1]; undo_stack.remove_index (undo_stack.length - 1);
         for (int i = (int) g.changes.length - 1; i >= 0; i--) { var e = g.changes[i]; put (e.key, e.before); }
         for(int i=(int)g.sizes.length-1;i>=0;i--){var s=g.sizes[i];put_size(s.column,s.index,s.before);}
-        restore_layout(g,false);redo_stack.add (g); changed (); return true;
+        restore_layout(g,false);restore_charts(g,false);redo_stack.add (g); changed (); return true;
     }
     public bool redo () {
         if (depth != 0 || !can_redo) return false;
         var g = redo_stack[redo_stack.length - 1]; redo_stack.remove_index (redo_stack.length - 1);
         for (uint i = 0; i < g.changes.length; i++) { var e = g.changes[i]; put (e.key, e.after); }
         foreach(var s in g.sizes)put_size(s.column,s.index,s.after);
-        restore_layout(g,true);undo_stack.add (g); changed (); return true;
+        restore_layout(g,true);restore_charts(g,true);undo_stack.add (g); changed (); return true;
     }
     public void clear_history () { undo_stack.remove_range (0, undo_stack.length); redo_stack.remove_range (0, redo_stack.length); }
     // Fill a rectangular source outward in one axis, retaining source formatting.
