@@ -34,6 +34,8 @@ public class SheetsGrid : Gtk.DrawingArea {
     public signal void selection_changed ();
     public signal void edit_requested (string? initial);
     public signal void command (string name);
+    // 0 = cells, 1 = columns, 2 = rows, 3 = worksheet corner.
+    public signal void context_requested (double x, double y, int region);
     public SheetsGrid (SheetDocument doc) {
         document = doc; formula = new SheetsFormula (doc);
         focusable = true; hexpand = true; vexpand = true;
@@ -101,11 +103,39 @@ public class SheetsGrid : Gtk.DrawingArea {
         drag.cancel.connect(()=>{resizing=false;drag_mode=0;moved=false;queue_draw();});
         add_controller (drag);
         click.group(drag);
+        var secondary = new Gtk.GestureClick (); secondary.button = Gdk.BUTTON_SECONDARY;
+        secondary.pressed.connect ((n,x,y) => {
+            grab_focus ();
+            int region = 0;
+            if (x < 54*zoom && y < 26*zoom) { select_all (); region = 3; }
+            else if (y < 26*zoom) {
+                int c = col_at (x);
+                if (first_row != 0 || last_row != SheetDocument.MAX_ROWS-1 || c < first_col || c > last_col) select_column (c,false);
+                region = 1;
+            } else if (x < 54*zoom) {
+                int r = row_at (y);
+                if (first_col != 0 || last_col != SheetDocument.MAX_COLS-1 || r < first_row || r > last_row) select_row (r,false);
+                region = 2;
+            } else {
+                int r = row_at (y), c = col_at (x);
+                if (r < first_row || r > last_row || c < first_col || c > last_col) select (r,c);
+            }
+            context_requested (x,y,region);
+        }); add_controller (secondary);
         var scroll = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.BOTH_AXES);
         scroll.scroll.connect ((dx,dy) => { horizontal.value += dx*3; vertical.value += dy*3; return true; }); add_controller (scroll);
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k,code,mods) => {
             bool shift = (mods & Gdk.ModifierType.SHIFT_MASK) != 0;
+            if (k == Gdk.Key.Menu || (shift && k == Gdk.Key.F10)) {
+                int x,y,w,h; cell_position (out x,out y,out w,out h);
+                bool all_rows = first_row == 0 && last_row == SheetDocument.MAX_ROWS-1;
+                bool all_cols = first_col == 0 && last_col == SheetDocument.MAX_COLS-1;
+                int region = all_rows && all_cols ? 3 : all_rows ? 1 : all_cols ? 2 : 0;
+                context_requested (double.max(1,double.min(get_width()-1,x+w/2)),
+                    double.max(1,double.min(get_height()-1,y+h/2)),region);
+                return true;
+            }
             if ((mods & Gdk.ModifierType.CONTROL_MASK) != 0) {
                 switch (Gdk.keyval_to_lower (k)) {
                 case Gdk.Key.z: command ("undo"); return true;
