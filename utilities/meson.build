@@ -24,6 +24,11 @@ model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
 test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit)
 
+# Sheets' model is tested independently of GTK and the legacy shell.
+sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/sheetsformats.vala', 'src/sheetsxlsx.vala', 'src/sheetschartmodel.vala')
+sheets_unit = executable('sheets-unit', model, sheets_model, 'test/sheets-unit.vala', dependencies: base)
+test('native Sheets model and formulas', sheets_unit)
+
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
   gnome = import('gnome')
@@ -67,7 +72,7 @@ if get_option('app')
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
-  # Studio, the office suite's front door (native Writer and Slides; Sheets remains in the shell)
+  # Studio, the native office suite's front door
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
@@ -103,6 +108,12 @@ if get_option('app')
   install_data('../RedStarOS/Assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-slides.png')
   install_data('crimson-slides.xml', install_dir: get_option('datadir') / 'mime/packages')
+  # Sheets: native GTK spreadsheet editor, supporting XLSX, CSV and TSV.
+  executable('crimson-sheets', common, sheets_model, 'src/sheetsgrid.vala', 'src/sheetschart.vala', 'src/sheets.vala',
+    dependencies: base + [gtk] + pixbuf, install: true)
+  install_data('crimson-sheets.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('../RedStarOS/Assets/apps/sheets.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+    rename: 'crimson-sheets.png')
   # Music: albums from the Music folder, podcasts, audio CDs; GStreamer for the sound, libsoup for the feeds
   executable('crimson-music', common, 'src/musicparts.vala', 'src/music.vala',
     dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,

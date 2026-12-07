@@ -165,7 +165,8 @@ public class ScreenshotTests
         var owner = WindowManager.Desktop;
         WindowManager.Desktop = null;                 // (another test may have left a closed one)
         var calc = WindowManager.Open(new PaintWindow(), "paint");
-        var notes = WindowManager.Open(new SpreadsheetWindow(), "sheets");
+        // Native Sheets runs outside Avalonia; use a representative window for the task-view fixture.
+        var notes = WindowManager.Open(new Window { Title = "Budget.xlsx - Sheets", Width = 800, Height = 500 }, "sheets");
         var names = SettingsStore.Current.DesktopNames;
         var saved = new List<string>(names);
         try

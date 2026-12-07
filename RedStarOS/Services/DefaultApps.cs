@@ -18,7 +18,7 @@ public static class DefaultApps
     {
         new("web", "Web browser", "Crimson Online", Array.Empty<string>(), new[] { "x-scheme-handler/http", "x-scheme-handler/https", "text/html" }),
         new("documents", "Documents", "Writer", new[] { ".docx", ".txt", ".md", ".html", ".htm", ".rtf", ".odt" }, new[] { "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/markdown" }),
-        new("sheets", "Spreadsheets", "Sheets", new[] { ".xlsx", ".csv", ".tsv", ".ods" }, new[] { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv" }),
+        new("sheets", "Spreadsheets", "Sheets", new[] { ".xlsx", ".csv", ".tsv", ".ods" }, new[] { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/tab-separated-values" }),
         new("pdf", "PDF documents", "Crimson Online", new[] { ".pdf" }, new[] { "application/pdf" }),
         new("images", "Pictures", "Image Viewer", new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".tif", ".tiff" }, new[] { "image/png", "image/jpeg", "image/gif", "image/webp" }),
         new("media", "Video", "Video", new[] { ".mp4", ".mkv", ".webm", ".avi", ".mov" }, new[] { "video/mp4", "video/x-matroska", "video/webm" }),

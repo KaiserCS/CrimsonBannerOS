@@ -217,7 +217,10 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           Spelling through libspelling. Recovery of unsaved documents.
     - [x] ~~Slides~~ (6 Dec 2026, `utilities/`, crimson-slides): native GTK presentation editor, preserving the
           .rsslides format and office design; shell and Studio launch the native program.
-    - [ ] The rest: Sheets next, then Paint and Settings.
+    - [x] ~~Sheets~~ (6 Dec 2026, `utilities/`, crimson-sheets): native GTK spreadsheet editor with formulas,
+          XLSX/CSV/TSV, formatting, sorting, filters, frozen panes and live embedded charts. Shell and Studio launch
+          the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
+    - [ ] The rest: Paint next, then Settings.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

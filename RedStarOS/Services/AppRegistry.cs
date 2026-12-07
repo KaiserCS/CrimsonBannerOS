@@ -31,7 +31,7 @@ public static class AppRegistry
     {
         new("studio",      "Studio",             "RSOffice",    null, false, () => Utilities.Launch("studio")),
         new("writer",      "Writer",             "RSOffice",    null, false, () => WriterLauncher.Launch()),
-        new("sheets",      "Sheets",             "RSOffice",    () => new SpreadsheetWindow()),
+        new("sheets",      "Sheets",             "RSOffice",    null, false, () => Utilities.Launch("sheets")),
         new("slides",      "Slides",             "RSOffice",    null, false, () => Utilities.Launch("slides")),
         new("pong",        "Ping Pong",          "RSGames",     null, false, () => Utilities.Launch("pong")),
         new("blocks",      "Blocks",             "RSGames",     null, false, () => Utilities.Launch("blocks")),
@@ -62,7 +62,6 @@ public static class AppRegistry
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["SpreadsheetWindow"] = "sheets", ["SheetChartWindow"] = "sheets",
         ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings"
     };
 

@@ -29,6 +29,7 @@ public class UtilitiesTests
     [InlineData("terminal", "org.redstaros.Terminal")]
     [InlineData("files", "org.redstaros.Files")]
     [InlineData("studio", "org.redstaros.Studio")]
+    [InlineData("sheets", "org.redstaros.Sheets")]
     public void Their_windows_are_the_shells_apps(string id, string windowId)
     {
         Assert.Equal(id, Utilities.AppFor(windowId, windowId));                     // Wayland: the app id
@@ -38,6 +39,17 @@ public class UtilitiesTests
         Assert.NotNull(app);
         Assert.Null(app!.Create);                                                    // started as a program
         Assert.NotNull(app.Run);
+    }
+
+    [Theory]
+    [InlineData("Budget.xlsx")]
+    [InlineData("Budget.CSV")]
+    [InlineData("Budget.tsv")]
+    public void Spreadsheet_files_belong_to_native_Sheets(string path)
+    {
+        Assert.Equal("Sheets", FileOpener.RedStarAppFor(path));
+        Assert.Equal("sheets", DefaultApps.KindFor(path)?.Id);
+        Assert.Equal("crimson-sheets", System.Array.Find(Utilities.All, u => u.Id == "sheets").Program);
     }
 
     [Fact]

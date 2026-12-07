@@ -50,6 +50,8 @@ public int run (string app_id, string[] args, owned Build build) {
     app.activate.connect (() => window ().present ());
     app.open.connect ((files, hint) => {
         var w = window ();
+        // A modal chart or other child may be active; send files to the document window.
+        if (!(w is Opener) && !(w is ManyOpener) && made != null) w = made;
         w.present ();
         if (w is ManyOpener) {
             string[] paths = {};
