@@ -252,15 +252,23 @@ public class SheetsGrid : Gtk.DrawingArea {
         cr.move_to (align==2?x+(w-tw)/2:align==3?x+w-tw-4:x+4,y+(h-th)/2);
         Pango.cairo_show_layout (cr,layout); cr.restore ();
     }
-    private string display (SheetValue v,SheetFormat? f) {
-        if (v.kind != SheetValueKind.NUMBER || f==null) return v.display ();
-        int d = f.decimals<0?2:f.decimals.clamp(0,10);
-        switch (f.number_format) {
-        case SheetNumberFormat.NUMBER: case SheetNumberFormat.THOUSANDS: return "%.*f".printf(d,v.number);
-        case SheetNumberFormat.CURRENCY: return "$%.*f".printf(d,v.number);
-        case SheetNumberFormat.PERCENT: return "%.*f%%".printf(f.decimals<0?0:d,v.number*100);
-        default: return v.display ();
-        }
+    private string display(SheetValue v,SheetFormat? f){return SheetDisplay.formatted(v,f);}
+    private uint cell_ink(SheetFormat? f,uint fallback){
+        if(f==null)return fallback;
+        if(f.color!=0)return f.color;
+        if(f.fill==0)return fallback;
+        // Automatic text and borders remain readable on a custom fill in either theme.
+        double luminance=0.2126*((f.fill>>16)&255)+0.7152*((f.fill>>8)&255)+0.0722*(f.fill&255);
+        return luminance>=140?0x1b1b1f:0xf5f5f5;
+    }
+    private void draw_borders(Cairo.Context cr,SheetFormat? f,double x,double y,double w,double h,uint ink){
+        if(f==null||f.borders==0)return;
+        argb(cr,ink);cr.set_line_width(1.5/zoom);
+        if((f.borders&1)!=0){cr.move_to(x,y);cr.line_to(x,y+h);}
+        if((f.borders&2)!=0){cr.move_to(x,y);cr.line_to(x+w,y);}
+        if((f.borders&4)!=0){cr.move_to(x+w,y);cr.line_to(x+w,y+h);}
+        if((f.borders&8)!=0){cr.move_to(x,y+h);cr.line_to(x+w,y+h);}
+        cr.stroke();
     }
     private void draw_sheet (Cairo.Context cr,int width,int height) {
         Crimson.Mode mode; string accent; Crimson.Theme.from_settings (out mode,out accent);
@@ -284,12 +292,23 @@ public class SheetsGrid : Gtk.DrawingArea {
                 if (f!=null && f.fill!=0) { argb(cr,f.fill); cr.rectangle(x,y,cw,rh); cr.fill (); }
                 if (r>=first_row && r<=last_row && c>=first_col && c<=last_col) { cr.set_source_rgba(a.red,a.green,a.blue,0.12); cr.rectangle(x,y,cw,rh); cr.fill (); }
                 argb(cr,grid); cr.set_line_width(1/zoom); cr.rectangle(x,y,cw,rh); cr.stroke ();
-                if (f!=null && f.borders!=0) { argb(cr,ink); cr.rectangle(x,y,cw,rh); cr.stroke (); }
+
                 if (cell!=null && cell.raw!="") {
                     var v=formula.evaluate(r,c); int align=f!=null?f.align:0;
                     if (align==0) align=v.kind==SheetValueKind.NUMBER?3:v.kind==SheetValueKind.ERROR||v.kind==SheetValueKind.BOOLEAN?2:1;
-                    label(cr,display(v,f),x,y,cw,rh,v.kind==SheetValueKind.ERROR?0xd64545:f!=null&&f.color!=0?f.color:ink,align,f);
+                    label(cr,display(v,f),x,y,cw,rh,v.kind==SheetValueKind.ERROR?0xd64545:cell_ink(f,ink),align,f);
                 }
+                x+=cw;
+            }
+            y+=rh;
+        }
+        // Draw explicit edges after all fills and gridlines, so adjacent cells do not cover them.
+        y=26;
+        for(int r=r0;r<rend;r++){
+            double rh=document.row_height(r),x=54;
+            for(int c=c0;c<cend;c++){
+                double cw=document.column_width(c);var cell=document.cell(r,c);
+                if(cell!=null)draw_borders(cr,cell.format,x,y,cw,rh,cell_ink(cell.format,ink));
                 x+=cw;
             }
             y+=rh;
