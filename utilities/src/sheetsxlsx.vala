@@ -174,6 +174,148 @@ public class SheetsXlsx : Object {
         } finally {delete d;}
         return result;
     }
+    private const string CHART_NS="http://schemas.openxmlformats.org/drawingml/2006/chart";
+    private const string DRAW_NS="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing";
+    private const string ART_NS="http://schemas.openxmlformats.org/drawingml/2006/main";
+    private static string relationship(string id,string type,string target){
+        return "<Relationship Id=\""+id+"\" Type=\""+REL_NS+"/"+type+"\" Target=\""+target+"\"/>";
+    }
+    private static string relationships(string items){return XML_HEAD+"<Relationships xmlns=\""+PKG_NS+"\">"+items+"</Relationships>";}
+    private static string address_range(SheetDocument doc,int col,int r1,int r2){
+        string name=doc.sheet_name==""?"Sheet1":doc.sheet_name;
+        string c=SheetDocument.column_name(col);
+        return "'"+name.replace("'","''")+"'!$"+c+"$"+(r1+1).to_string()+":$"+c+"$"+(r2+1).to_string();
+    }
+    private static string string_points(string[] values){
+        var b=new StringBuilder("<c:ptCount val=\"%d\"/>".printf(values.length));
+        for(int i=0;i<values.length;i++)b.append_printf("<c:pt idx=\"%d\"><c:v>%s</c:v></c:pt>",i,esc(values[i]));
+        return b.str;
+    }
+    private static string number_points(double[] values){
+        var b=new StringBuilder("<c:formatCode>General</c:formatCode><c:ptCount val=\"%d\"/>".printf(values.length));
+        for(int i=0;i<values.length;i++)b.append_printf("<c:pt idx=\"%d\"><c:v>%s</c:v></c:pt>",i,values[i].to_string());
+        return b.str;
+    }
+    private static string chart_xml(SheetDocument doc,SheetEmbeddedChart chart){
+        var b=new StringBuilder(XML_HEAD+"<c:chartSpace xmlns:c=\""+CHART_NS+"\" xmlns:a=\""+ART_NS+"\"><c:chart>");
+        if(chart.title!="")b.append("<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>"+esc(chart.title)+"</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title>");
+        else b.append("<c:autoTitleDeleted val=\"1\"/>");
+        b.append("<c:plotArea><c:layout/>");
+        bool pie=chart.kind==SheetChartKind.PIE,line=chart.kind==SheetChartKind.LINE;
+        string tag=pie?"pieChart":line?"lineChart":"barChart";
+        b.append("<c:"+tag+">");
+        if(!pie&&!line)b.append("<c:barDir val=\""+(chart.kind==SheetChartKind.BAR?"bar":"col")+"\"/><c:grouping val=\"clustered\"/>");
+        if(line)b.append("<c:grouping val=\"standard\"/>");
+        b.append("<c:varyColors val=\""+(pie?"1":"0")+"\"/>");
+        var data=chart.data_for(doc);
+        if(data!=null){
+            int count=pie?1:(int)data.series.length;
+            for(int i=0;i<count;i++){
+                var s=data.series[i];
+                b.append_printf("<c:ser><c:idx val=\"%d\"/><c:order val=\"%d\"/>",i,i);
+                b.append("<c:tx><c:v>"+esc(s.name)+"</c:v></c:tx>");
+                if(line)b.append("<c:marker><c:symbol val=\"circle\"/><c:size val=\"5\"/></c:marker>");
+                string cats=string_points(data.categories);
+                b.append("<c:cat>");
+                if(data.category_col>=0)b.append("<c:strRef><c:f>"+esc(address_range(doc,data.category_col,data.first_data_row,data.last_data_row))+"</c:f><c:strCache>"+cats+"</c:strCache></c:strRef>");
+                else b.append("<c:strLit>"+cats+"</c:strLit>");
+                b.append("</c:cat><c:val><c:numRef><c:f>"+esc(address_range(doc,s.source_col,data.first_data_row,data.last_data_row))+"</c:f><c:numCache>"+number_points(s.values)+"</c:numCache></c:numRef></c:val></c:ser>");
+            }
+        }
+        if(!pie){
+            if(line)b.append("<c:marker val=\"1\"/><c:smooth val=\"0\"/>");
+            else b.append("<c:gapWidth val=\"100\"/><c:overlap val=\"0\"/>");
+            b.append("<c:axId val=\"1\"/><c:axId val=\"2\"/>");
+        }else b.append("<c:firstSliceAng val=\"0\"/>");
+        b.append("</c:"+tag+">");
+        if(!pie){
+            string cat_pos=chart.kind==SheetChartKind.BAR?"l":"b",val_pos=chart.kind==SheetChartKind.BAR?"b":"l";
+            b.append("<c:catAx><c:axId val=\"1\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\""+cat_pos+"\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"2\"/><c:crosses val=\"autoZero\"/><c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/></c:catAx>");
+            b.append("<c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\""+val_pos+"\"/><c:majorGridlines/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"1\"/><c:crosses val=\"autoZero\"/><c:crossBetween val=\"between\"/></c:valAx>");
+        }
+        b.append("</c:plotArea>");
+        if(pie||(data!=null&&data.series.length>1))b.append("<c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend>");
+        b.append("<c:plotVisOnly val=\"0\"/><c:dispBlanksAs val=\"zero\"/></c:chart></c:chartSpace>");
+        return b.str;
+    }
+    private static void write_charts(WZip zip,SheetDocument doc) throws Error {
+        if(doc.chart_count==0)return;
+        var drawing=new StringBuilder(XML_HEAD+"<xdr:wsDr xmlns:xdr=\""+DRAW_NS+"\" xmlns:a=\""+ART_NS+"\" xmlns:c=\""+CHART_NS+"\" xmlns:r=\""+REL_NS+"\">");
+        var rel=new StringBuilder();
+        for(int i=0;i<doc.chart_count;i++){
+            var chart=doc.chart_at(i);if(chart==null)continue;
+            int id=i+1;
+            string description="CrimsonSheets:%d:%d:%d:%d".printf(chart.r1,chart.c1,chart.r2,chart.c2);
+            drawing.append_printf("<xdr:oneCellAnchor><xdr:from><xdr:col>%d</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>%d</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"%lld\" cy=\"%lld\"/>",chart.col,chart.row,(int64)chart.width*9525,(int64)chart.height*9525);
+            drawing.append_printf("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"%d\" name=\"Chart %d\" descr=\"%s\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>",id,id,description);
+            drawing.append("<xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\""+CHART_NS+"\"><c:chart r:id=\"rId"+id.to_string()+"\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>");
+            rel.append(relationship("rId"+id.to_string(),"chart","../charts/chart"+id.to_string()+".xml"));
+            string s=chart_xml(doc,chart);zip.add("xl/charts/chart"+id.to_string()+".xml",s.data);
+        }
+        drawing.append("</xdr:wsDr>");zip.add("xl/drawings/drawing1.xml",drawing.str.data);
+        string dr=relationships(rel.str);zip.add("xl/drawings/_rels/drawing1.xml.rels",dr.data);
+        string sr=relationships(relationship("rId1","drawing","../drawings/drawing1.xml"));zip.add("xl/worksheets/_rels/sheet1.xml.rels",sr.data);
+    }
+    private static bool matches_relationship(HashTable<string,Bytes> files,string path,string id,string type,string target) throws Error {
+        Xml.Doc* d=xml(files,path);
+        try{
+            for(Xml.Node* n=d->get_root_element()->children;n!=null;n=n->next)
+                if(n->type==Xml.ElementType.ELEMENT_NODE&&attr(n,"Id")==id&&attr(n,"Type")==REL_NS+"/"+type&&attr(n,"Target")==target&&attr(n,"TargetMode")!="External")return true;
+            return false;
+        }finally{delete d;}
+    }
+    // Import the native range-backed subset. Unrecognized drawings remain protected.
+    private static bool read_charts(HashTable<string,Bytes> files,SheetDocument doc,string target,string id){
+        if(target!="xl/worksheets/sheet1.xml"||id!="rId1")return false;
+        var loaded=new GenericArray<SheetEmbeddedChart>();
+        try{
+            if(!matches_relationship(files,"xl/worksheets/_rels/sheet1.xml.rels",id,"drawing","../drawings/drawing1.xml"))return false;
+            Xml.Doc* drawing=xml(files,"xl/drawings/drawing1.xml");
+            try{
+                for(Xml.Node* node=drawing->get_root_element()->children;node!=null;node=node->next){
+                    if(node->type!=Xml.ElementType.ELEMENT_NODE)continue;
+                    if(node->name!="oneCellAnchor"||loaded.length>=SheetDocument.MAX_CHARTS)return false;
+                    Xml.Node* from=wchild(node,"from");Xml.Node* ext=wchild(node,"ext");Xml.Node* frame=wchild(node,"graphicFrame");
+                    Xml.Node* props=wchild(wchild(frame,"nvGraphicFramePr"),"cNvPr");
+                    string[] parts=attr(props,"descr").split(":");
+                    if(parts.length!=5||parts[0]!="CrimsonSheets")return false;
+                    int r1=0,c1=0,r2=0,c2=0,row=0,col=0;
+                    if(!int.try_parse(parts[1],out r1)||!int.try_parse(parts[2],out c1)||!int.try_parse(parts[3],out r2)||!int.try_parse(parts[4],out c2))return false;
+                    if(!int.try_parse(text_of(wchild(from,"row")),out row)||!int.try_parse(text_of(wchild(from,"col")),out col)||!SheetDocument.valid(row,col))return false;
+                    if(text_of(wchild(from,"rowOff"))!="0"||text_of(wchild(from,"colOff"))!="0")return false;
+                    int64 cx=0,cy=0;
+                    if(!int64.try_parse(attr(ext,"cx"),out cx)||!int64.try_parse(attr(ext,"cy"),out cy)||cx<240*9525||cx>1600*9525||cy<180*9525||cy>1200*9525)return false;
+                    int index=(int)loaded.length+1;
+                    string cid=attr(wchild(wchild(wchild(frame,"graphic"),"graphicData"),"chart"),"id");
+                    string name="chart"+index.to_string()+".xml";
+                    if(cid!="rId"+index.to_string()||!matches_relationship(files,"xl/drawings/_rels/drawing1.xml.rels",cid,"chart","../charts/"+name))return false;
+                    Xml.Doc* cd=xml(files,"xl/charts/"+name);
+                    try{
+                        Xml.Node* chart=wchild(cd->get_root_element(),"chart"),plot=wchild(chart,"plotArea");
+                        SheetChartKind kind=SheetChartKind.COLUMN;
+                        if(wchild(plot,"pieChart")!=null)kind=SheetChartKind.PIE;
+                        else if(wchild(plot,"lineChart")!=null)kind=SheetChartKind.LINE;
+                        else if(wchild(plot,"barChart")!=null){
+                            string dir=attr(wchild(wchild(plot,"barChart"),"barDir"),"val");
+                            if(dir=="bar")kind=SheetChartKind.BAR;else if(dir!="col")return false;
+                        }else return false;
+                        string title="";
+                        Xml.Node* rich=wchild(wchild(wchild(chart,"title"),"tx"),"rich");
+                        for(Xml.Node* p=rich==null?null:rich->children;p!=null;p=p->next){
+                            if(p->type!=Xml.ElementType.ELEMENT_NODE||p->name!="p")continue;
+                            if(title!="")title+="\n";
+                            for(Xml.Node* run=p->children;run!=null;run=run->next)if(run->type==Xml.ElementType.ELEMENT_NODE&&run->name=="r")title+=text_of(wchild(run,"t"));
+                        }
+                        var item=new SheetEmbeddedChart(r1,c1,r2,c2,row,col,kind,title,(int)(cx/9525),(int)(cy/9525));
+                        if(!item.valid())return false;loaded.add(item);
+                    }finally{delete cd;}
+                }
+            }finally{delete drawing;}
+            if(loaded.length==0)return false;
+            foreach(var chart in loaded)doc.load_chart(chart);
+            return true;
+        }catch(Error e){return false;}
+    }
     public static SheetDocument open(string path) throws Error {
         var files=wzip_read(path);var doc=new SheetDocument();
         string target="xl/worksheets/sheet1.xml";string rid="";
@@ -203,8 +345,10 @@ public class SheetsXlsx : Object {
         try {
             Xml.Node* root=sheet->get_root_element();Xml.Node* data=wchild(root,"sheetData");
             if(data==null)throw new SheetsFileError.INVALID("No worksheet data found.");
-            foreach(string feature in new string[]{"mergeCells","drawing","conditionalFormatting","autoFilter","dataValidations","tableParts","hyperlinks","extLst"})
+            foreach(string feature in new string[]{"mergeCells","conditionalFormatting","autoFilter","dataValidations","tableParts","hyperlinks","extLst"})
                 if(wchild(root,feature)!=null)doc.requires_save_as=true;
+            Xml.Node* drawing=wchild(root,"drawing");
+            if(drawing!=null&&!read_charts(files,doc,target,attr(drawing,"id")))doc.requires_save_as=true;
             Xml.Node* pane=wchild(wchild(wchild(root,"sheetViews"),"sheetView"),"pane");
             if(pane!=null){
                 string state=attr(pane,"state");
@@ -303,7 +447,7 @@ public class SheetsXlsx : Object {
         doc.each_hidden_row((i,v)=>cells.add(new XlsxCell(i,-1,new SheetCell())));
         cells.sort((a,b)=>a.row==b.row?a.col-b.col:a.row-b.row);
         var engine=new SheetsFormula(doc);
-        var sheet=new StringBuilder(XML_HEAD+"<worksheet xmlns=\""+SHEET_NS+"\">");
+        var sheet=new StringBuilder(XML_HEAD+"<worksheet xmlns=\""+SHEET_NS+"\" xmlns:r=\""+REL_NS+"\">");
         if(doc.frozen_rows>0||doc.frozen_cols>0){
             sheet.append("<sheetViews><sheetView workbookViewId=\"0\"><pane");
             if(doc.frozen_cols>0)sheet.append_printf(" xSplit=\"%d\"",doc.frozen_cols);
@@ -369,19 +513,26 @@ public class SheetsXlsx : Object {
             }else if(!raw.has_prefix("'")&&double.try_parse(raw,out n)&&!n.is_nan()&&n.is_infinity()==0)sheet.append("><v>"+n.to_string()+"</v></c>");
             else sheet.append(" t=\"inlineStr\"><is><t xml:space=\"preserve\">"+esc(raw.has_prefix("'")?raw.substring(1):raw)+"</t></is></c>");
         }
-        if(row>=0)sheet.append("</row>");sheet.append("</sheetData></worksheet>");
+        if(row>=0)sheet.append("</row>");sheet.append("</sheetData>");
+        if(doc.chart_count>0)sheet.append("<drawing r:id=\"rId1\"/>");
+        sheet.append("</worksheet>");
         string st=XML_HEAD+"<styleSheet xmlns=\""+SHEET_NS+"\">"+
             "<numFmts count=\"%d\">%s</numFmts><fonts count=\"%d\">%s</fonts><fills count=\"%d\">%s</fills><borders count=\"%d\">%s</borders>".printf(ncount,nums.str,count,fonts.str,count+1,fills.str,count,borders.str)+
             "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"+
             "<cellXfs count=\"%d\">%s</cellXfs>".printf(count,xfs.str)+"<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>";
         string types=XML_HEAD+"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>";
+        if(doc.chart_count>0){
+            var extra=new StringBuilder("<Override PartName=\"/xl/drawings/drawing1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>");
+            for(int i=1;i<=doc.chart_count;i++)extra.append_printf("<Override PartName=\"/xl/charts/chart%d.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>",i);
+            types=types.replace("</Types>",extra.str+"</Types>");
+        }
         string rels=XML_HEAD+"<Relationships xmlns=\""+PKG_NS+"\"><Relationship Id=\"rId1\" Type=\""+REL_NS+"/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>";
         string wb=XML_HEAD+"<workbook xmlns=\""+SHEET_NS+"\" xmlns:r=\""+REL_NS+"\"><bookViews><workbookView/></bookViews><sheets><sheet name=\""+esc(doc.sheet_name==""?"Sheet1":doc.sheet_name)+"\" sheetId=\"1\" r:id=\"rId1\"/></sheets><calcPr fullCalcOnLoad=\"1\"/></workbook>";
         string wr=XML_HEAD+"<Relationships xmlns=\""+PKG_NS+"\"><Relationship Id=\"rId1\" Type=\""+REL_NS+"/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\""+REL_NS+"/styles\" Target=\"styles.xml\"/></Relationships>";
         // Write a temporary sibling and replace only after the ZIP has closed successfully.
         string tmp=Path.build_filename(Path.get_dirname(path),".crimson-sheets-"+Uuid.string_random()+".tmp");
         try{
-            var zip=new WZip(tmp);zip.add("[Content_Types].xml",types.data);zip.add("_rels/.rels",rels.data);zip.add("xl/workbook.xml",wb.data);zip.add("xl/_rels/workbook.xml.rels",wr.data);zip.add("xl/styles.xml",st.data);zip.add("xl/worksheets/sheet1.xml",sheet.str.data);zip.close();
+            var zip=new WZip(tmp);zip.add("[Content_Types].xml",types.data);zip.add("_rels/.rels",rels.data);zip.add("xl/workbook.xml",wb.data);zip.add("xl/_rels/workbook.xml.rels",wr.data);zip.add("xl/styles.xml",st.data);zip.add("xl/worksheets/sheet1.xml",sheet.str.data);write_charts(zip,doc);zip.close();
             if(FileUtils.rename(tmp,path)!=0)throw new IOError.FAILED("Could not replace the workbook.");
         }finally{FileUtils.remove(tmp);}
     }
