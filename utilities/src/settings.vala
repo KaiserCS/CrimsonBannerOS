@@ -10,12 +10,13 @@ int main (string[] args) {
 class SettingsWindow : Gtk.ApplicationWindow {
     private bool sample;
     private bool busy = false;
+    private bool state_known = false;
     private string page = "Appearance";
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Box navigation = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.Label heading = new Gtk.Label ("");
     private string[] sections = {"Appearance", "Accessibility", "Sound"};
-    private string[] keywords = {"theme dark light system color colour", "high contrast reduce motion animation", "system sounds audio"};
+    private string[] keywords = {"theme dark light system color colour", "high contrast reduce motion animation scale size text", "system sounds audio"};
     private Gtk.Box controls = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private Gtk.Label status = new Gtk.Label ("");
     private HashTable<string, string> values = new HashTable<string, string> (str_hash, str_equal);
@@ -64,9 +65,12 @@ class SettingsWindow : Gtk.ApplicationWindow {
         child = root;
         if (sample) {
             values.insert ("Theme", "Dark");
+            values.insert ("Accent", Crimson.Theme.DEFAULT_ACCENT);
+            values.insert ("UiScale", "1");
             values.insert ("HighContrast", "false");
             values.insert ("ReduceMotion", "false");
             values.insert ("Sounds", "true");
+            state_known = true;
             render ();
             status.label = "Preview — changes are not saved.";
         } else reload.begin ();
@@ -112,9 +116,11 @@ class SettingsWindow : Gtk.ApplicationWindow {
     private async void reload () {
         if (busy || sample) return;
         busy = true;
+        state_known = false;
         controls.sensitive = false;
         try {
             yield read_settings ();
+            state_known = true;
             render ();
             status.label = "";
             controls.sensitive = true;
@@ -125,10 +131,10 @@ class SettingsWindow : Gtk.ApplicationWindow {
     }
 
     private async void change (string key, string value) {
-        if (busy) return;
+        if (busy || !state_known) return;
         if (sample) {
             values.insert (key, value);
-            if (key == "Theme") Crimson.Theme.apply_mode (value == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK);
+            if (key == "Theme" || key == "Accent") Crimson.Theme.apply_mode (values.lookup ("Theme") == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK, values.lookup ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT);
             render ();
             return;
         }
@@ -152,6 +158,7 @@ class SettingsWindow : Gtk.ApplicationWindow {
         } catch (Error e) {
             status.label = "Could not confirm the change. Refresh before trying again.";
         }
+        state_known = verified;
         render ();
         controls.sensitive = verified;
         busy = false;
@@ -161,6 +168,7 @@ class SettingsWindow : Gtk.ApplicationWindow {
         Gtk.Widget? child;
         while ((child = controls.get_first_child ()) != null) controls.remove (child);
         heading.label = page;
+        controls.sensitive = state_known && !busy;
         if (page == "Appearance") {
         var theme = values.lookup ("Theme");
         if (theme != null) {
@@ -181,7 +189,10 @@ class SettingsWindow : Gtk.ApplicationWindow {
             row.append (choices);
             controls.append (row);
         }
+            add_choice ("Accent colour", "Accent", {"Crimson", "Blue", "Green", "Orange", "Purple", "Teal", "Gray"},
+                {"#C8102E", "#0078D4", "#107C10", "#D83B01", "#744DA9", "#00828A", "#5D5A58"});
         } else if (page == "Accessibility") {
+            add_choice ("Interface scale", "UiScale", {"100%", "125%", "150%", "175%", "200%"}, {"1", "1.25", "1.5", "1.75", "2"});
             add_toggle ("High contrast", "HighContrast");
             add_toggle ("Reduce motion", "ReduceMotion");
         } else if (page == "Sound") {
@@ -193,6 +204,27 @@ class SettingsWindow : Gtk.ApplicationWindow {
             unavailable.xalign = 0;
             controls.append (unavailable);
         }
+    }
+
+    private void add_choice (string name, string key, string[] labels, string[] options) {
+        var current = values.lookup (key);
+        if (current == null) return;
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        row.add_css_class ("panel");
+        var label = new Gtk.Label (name);
+        label.xalign = 0; label.hexpand = true; label.wrap = true;
+        row.append (label);
+        var choice = new Gtk.DropDown.from_strings (labels);
+        choice.selected = Gtk.INVALID_LIST_POSITION;
+        for (int i = 0; i < options.length; i++) {
+            if (options[i] == current) choice.selected = i;
+        }
+        choice.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+        choice.notify["selected"].connect (() => {
+            if (choice.selected < options.length) change.begin (key, options[choice.selected]);
+        });
+        row.append (choice);
+        controls.append (row);
     }
 
     private void add_toggle (string name, string key) {
