@@ -161,6 +161,20 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         grid.selection_changed.connect(sync_selection);
         grid.edit_requested.connect(begin_edit);
         grid.command.connect((name)=>{var a=lookup_action(name);if(a!=null)a.activate(null);});
+        grid.context_requested.connect(show_context_menu);
+        context_action("edit-cell",()=>begin_edit(null));
+        context_action("align-left",()=>apply_format(f=>f.align=1));
+        context_action("align-centre",()=>apply_format(f=>f.align=2));
+        context_action("align-right",()=>apply_format(f=>f.align=3));
+        context_action("align-auto",()=>apply_format(f=>f.align=0));
+        context_action("borders-all",()=>apply_format(f=>f.borders=15));
+        context_action("borders-none",()=>apply_format(f=>f.borders=0));
+        context_action("reset-columns",()=>{
+            doc.begin_edit();for(int c=grid.first_col;c<=grid.last_col;c++)doc.set_size(true,c,(int)SheetDocument.DEFAULT_COL_WIDTH);doc.end_edit();
+        });
+        context_action("reset-rows",()=>{
+            doc.begin_edit();for(int r=grid.first_row;r<=grid.last_row;r++)doc.set_size(false,r,(int)SheetDocument.DEFAULT_ROW_HEIGHT);doc.end_edit();
+        });
         var initial = new SheetsTab (); initial.document = doc; documents.add(initial); rebuild_tabs(); watch_document();
         close_request.connect(()=>{if(closing)return false;if(!tab_busy)confirm_close.begin();return true;});
         if(sample)load_sample();
@@ -169,6 +183,69 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private void action(GLib.Menu menu,string label,string name,string icon,owned SheetsAction cb,bool enabled=true){
         var a=new SimpleAction(name,null);a.set_enabled(enabled);a.activate.connect(()=>cb());add_action(a);
         var item=new GLib.MenuItem(label,"win."+name);if(icon!="")item.set_icon(new ThemedIcon(icon));menu.append_item(item);
+    }
+    private void context_action(string name,owned SheetsAction cb){
+        var a=new SimpleAction(name,null);a.activate.connect(()=>cb());add_action(a);
+    }
+    private void context_item(GLib.Menu menu,string label,string name,string icon=""){
+        var item=new GLib.MenuItem(label,"win."+name);
+        if(icon!="")item.set_icon(new ThemedIcon(icon));
+        menu.append_item(item);
+    }
+    private void show_context_menu(double x,double y,int region){
+        if(tab_busy)return;
+        commit_formula();
+        var menu=new GLib.Menu();
+        var clipboard=new GLib.Menu();
+        if(region==0&&grid.first_row==grid.last_row&&grid.first_col==grid.last_col)
+            context_item(clipboard,"Edit cell","edit-cell","document-edit-symbolic");
+        context_item(clipboard,"Cut","cut","edit-cut-symbolic");
+        context_item(clipboard,"Copy","copy","edit-copy-symbolic");
+        context_item(clipboard,"Paste","paste","edit-paste-symbolic");
+        context_item(clipboard,"Clear contents","clear","edit-clear-symbolic");
+        menu.append_section(null,clipboard);
+        if(region==0){
+            var fill=new GLib.Menu();
+            if(grid.first_row!=grid.last_row)context_item(fill,"Fill down","fill-down","go-down-symbolic");
+            if(grid.first_col!=grid.last_col)context_item(fill,"Fill right","fill-right","go-next-symbolic");
+            if(fill.get_n_items()>0)menu.append_section(null,fill);
+            var fmt=new GLib.Menu();
+            context_item(fmt,"Bold","bold","format-text-bold-symbolic");
+            context_item(fmt,"Italic","italic","format-text-italic-symbolic");
+            context_item(fmt,"Underline","underline","format-text-underline-symbolic");
+            var alignment=new GLib.Menu();
+            context_item(alignment,"Automatic","align-auto");
+            context_item(alignment,"Left","align-left","format-justify-left-symbolic");
+            context_item(alignment,"Centre","align-centre","format-justify-center-symbolic");
+            context_item(alignment,"Right","align-right","format-justify-right-symbolic");
+            fmt.append_submenu("Alignment",alignment);
+            var borders=new GLib.Menu();
+            context_item(borders,"All borders","borders-all","view-grid-symbolic");
+            context_item(borders,"No borders","borders-none");
+            fmt.append_submenu("Borders",borders);
+            var formats=new GLib.Menu();
+            string[] names={"General","Number","Thousands","Currency","Percent","Date","Text"};
+            for(int i=0;i<names.length;i++)context_item(formats,names[i],"num-"+i.to_string());
+            fmt.append_submenu("Number format",formats);
+            context_item(fmt,"Clear formatting","clear-format");
+            var formatting=new GLib.Menu();formatting.append_submenu("Format cells",fmt);
+            menu.append_section(null,formatting);
+        }else{
+            var sizes=new GLib.Menu();
+            if(region==1){context_item(sizes,"Auto-fit column width","auto-fit","zoom-fit-best-symbolic");context_item(sizes,"Reset column width","reset-columns");}
+            if(region==2)context_item(sizes,"Reset row height","reset-rows");
+            if(region==3)context_item(sizes,"Reset sizes","reset-sizes");
+            menu.append_section(null,sizes);
+        }
+        var history=new GLib.Menu();
+        if(doc.can_undo)context_item(history,"Undo","undo","edit-undo-symbolic");
+        if(doc.can_redo)context_item(history,"Redo","redo","edit-redo-symbolic");
+        if(region!=3)context_item(history,"Select all","select-all","edit-select-all-symbolic");
+        if(history.get_n_items()>0)menu.append_section(null,history);
+        var pop=new Gtk.PopoverMenu.from_model(menu);pop.set_parent(grid);pop.has_arrow=false;
+        Gdk.Rectangle rect={(int)x,(int)y,1,1};pop.pointing_to=rect;
+        pop.closed.connect(()=>{Idle.add(()=>{pop.unparent();return GLib.Source.REMOVE;});});
+        pop.popup();
     }
     private Gtk.Button tool(string icon,string tip,owned SheetsAction cb){
         var b=new Gtk.Button.from_icon_name(icon); b.add_css_class("flat");b.add_css_class("sheets-tool");b.tooltip_text=tip;b.clicked.connect(()=>cb());return b;
