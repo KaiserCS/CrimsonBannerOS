@@ -42,14 +42,74 @@ public class SheetsXlsx : Object {
     private static string as_text(string s) {
         double n; return s.has_prefix("=")||s.has_prefix("'")||double.try_parse(s,out n)?"'"+s:s;
     }
-    private static uint rgb(Xml.Node* node) {
-        string s=attr(node,"rgb");if(s.length!=6&&s.length!=8)return 0;
-        return (uint)uint64.parse(s,16)|0xff000000U;
+    private static uint colour_value(string s){
+        if(s.length==8)s=s.substring(2);uint value=0;
+        return SheetDisplay.parse_hex(s,out value)?value:0;
+    }
+    private static uint[] theme_colours(HashTable<string,Bytes> files) throws Error {
+        // Spreadsheet theme indices: light/dark, then six accents and two hyperlinks.
+        uint[] theme={0xffffffffU,0xff000000U,0xffeeece1U,0xff1f497dU,0xff4f81bdU,0xffc0504dU,0xff9bbb59U,0xff8064a2U,0xff4bacc6U,0xfff79646U,0xff0000ffU,0xff800080U};
+        if(!files.contains("xl/theme/theme1.xml"))return theme;
+        Xml.Doc* d=xml(files,"xl/theme/theme1.xml");
+        try{
+            Xml.Node* scheme=wchild(wchild(d->get_root_element(),"themeElements"),"clrScheme");
+            string[] names={"lt1","dk1","lt2","dk2","accent1","accent2","accent3","accent4","accent5","accent6","hlink","folHlink"};
+            for(int i=0;i<names.length;i++){
+                Xml.Node* entry=wchild(scheme,names[i]);
+                string s=attr(wchild(entry,"srgbClr"),"val");
+                if(s=="")s=attr(wchild(entry,"sysClr"),"lastClr");
+                uint value=colour_value(s);if(value!=0)theme[i]=value;
+            }
+        }finally{delete d;}
+        return theme;
+    }
+    private static uint[] indexed_colours(Xml.Node* root){
+        uint[] colours={
+            0x000000,0xffffff,0xff0000,0x00ff00,0x0000ff,0xffff00,0xff00ff,0x00ffff,
+            0x000000,0xffffff,0xff0000,0x00ff00,0x0000ff,0xffff00,0xff00ff,0x00ffff,
+            0x800000,0x008000,0x000080,0x808000,0x800080,0x008080,0xc0c0c0,0x808080,
+            0x9999ff,0x993366,0xffffcc,0xccffff,0x660066,0xff8080,0x0066cc,0xccccff,
+            0x000080,0xff00ff,0xffff00,0x00ffff,0x800080,0x800000,0x008080,0x0000ff,
+            0x00ccff,0xccffff,0xccffcc,0xffff99,0x99ccff,0xff99cc,0xcc99ff,0xffcc99,
+            0x3366ff,0x33cccc,0x99cc00,0xffcc00,0xff9900,0xff6600,0x666699,0x969696,
+            0x003366,0x339966,0x003300,0x333300,0x993300,0x993366,0x333399,0x333333};
+        for(int i=0;i<colours.length;i++)colours[i]|=0xff000000U;
+        Xml.Node* custom=wchild(wchild(root,"colors"),"indexedColors");
+        if(custom!=null){
+            int i=0;for(Xml.Node* n=custom->children;n!=null&&i<colours.length;n=n->next){
+                if(n->type!=Xml.ElementType.ELEMENT_NODE)continue;
+                uint value=colour_value(attr(n,"rgb"));if(value!=0)colours[i]=value;i++;
+            }
+        }
+        return colours;
+    }
+    private static uint rgb(Xml.Node* node,uint[] theme,uint[] indexed,SheetDocument doc,bool font=false){
+        if(node==null||attr(node,"auto")=="1")return 0;
+        uint value=colour_value(attr(node,"rgb"));
+        string t=attr(node,"theme"),ix=attr(node,"indexed");int index=0;
+        if(value==0&&t!=""&&int.try_parse(t,out index)&&index>=0&&index<theme.length){
+            // Default dark theme text is automatic in Sheets; preserve contrast across UI themes.
+            if(font&&index==1&&attr(node,"tint")=="")return 0;
+            value=theme[index];
+        }
+        if(value==0&&ix!=""&&int.try_parse(ix,out index)&&index>=0&&index<indexed.length)value=indexed[index];
+        if(value==0){if(ix!="64"&&ix!="65")doc.requires_save_as=true;return 0;}
+        string tint=attr(node,"tint");double amount=0;
+        if(tint!=""&&double.try_parse(tint,out amount)&&amount!=0){
+            // Tint is approximated in RGB; protect the original workbook from a lossy overwrite.
+            amount=double.max(-1,double.min(1,amount));doc.requires_save_as=true;
+            uint red=(value>>16)&255,green=(value>>8)&255,blue=value&255;
+            red=(uint)Math.round(amount<0?red*(1+amount):red+(255-red)*amount);
+            green=(uint)Math.round(amount<0?green*(1+amount):green+(255-green)*amount);
+            blue=(uint)Math.round(amount<0?blue*(1+amount):blue+(255-blue)*amount);
+            value=0xff000000U|(red<<16)|(green<<8)|blue;
+        }
+        return value;
     }
     private static bool on(Xml.Node* n,string key) {
         Xml.Node* c=wchild(n,key);return c!=null&&attr(c,"val")!="0"&&attr(c,"val")!="false"&&attr(c,"val")!="none";
     }
-    private static void num_format(SheetFormat f,int id,string code) {
+    private static void num_format(SheetFormat f,int id,string code,SheetDocument doc) {
         string s=code.down();
         if(id==49||s=="@")f.number_format=SheetNumberFormat.TEXT;
         else if(id==9||id==10||s.contains("%"))f.number_format=SheetNumberFormat.PERCENT;
@@ -57,30 +117,48 @@ public class SheetsXlsx : Object {
         else if((id>=5&&id<=8)||(id>=42&&id<=44)||s.contains("$"))f.number_format=SheetNumberFormat.CURRENCY;
         else if(id==3||id==4||s.contains("#,##"))f.number_format=SheetNumberFormat.THOUSANDS;
         else if(id!=0||s!="")f.number_format=SheetNumberFormat.NUMBER;
-        if(id==1||id==3||id==9)f.decimals=0;
-        else if(id==2||id==4||id==10)f.decimals=2;
-        else if(code!="") { int p=code.index_of(".");if(p>=0){int n=0;for(int i=p+1;i<code.length&&code[i]=='0';i++)n++;f.decimals=int.min(n,10);} }
+        if(id==1||id==3||id==5||id==6||id==9||id==37||id==38)f.decimals=0;
+        else if(id==2||id==4||id==7||id==8||id==10||id==39||id==40)f.decimals=2;
+        else if(code!=""){
+            int p=code.index_of(".");
+            if(p>=0&&f.number_format!=SheetNumberFormat.DATE&&f.number_format!=SheetNumberFormat.TEXT){
+                int n=0;for(int i=p+1;i<code.length&&(code[i]=='0'||code[i]=='#');i++)n++;
+                f.decimals=int.min(n,10);
+            }else if(f.number_format!=SheetNumberFormat.DATE&&f.number_format!=SheetNumberFormat.TEXT)f.decimals=0;
+        }
+        if(id>=37&&id<=40)f.number_format=SheetNumberFormat.THOUSANDS;
+        // Preserve overwrite protection for custom formats outside the model's seven formats.
+        if(code!=""){
+            if(s!="general"&&s!="@"&&s!="yyyy-mm-dd"&&!Regex.match_simple("^(\\$)?(0|#,##0)(\\.0{1,10})?%?$",code))doc.requires_save_as=true;
+        }else if(id!=0&&id!=1&&id!=2&&id!=3&&id!=4&&id!=9&&id!=10&&id!=49)doc.requires_save_as=true;
     }
-    private static GenericArray<SheetFormat> read_styles(HashTable<string,Bytes> files) throws Error {
+    private static GenericArray<SheetFormat> read_styles(HashTable<string,Bytes> files,SheetDocument doc) throws Error {
         var result=new GenericArray<SheetFormat>();if(!files.contains("xl/styles.xml"))return result;
         Xml.Doc* d=xml(files,"xl/styles.xml");
         try {
             Xml.Node* root=d->get_root_element();
+            uint[] theme=theme_colours(files),indexed=indexed_colours(root);
             var fonts=new GenericArray<SheetFormat>();var fills=new GenericArray<SheetFormat>();var borders=new GenericArray<SheetFormat>();
             var codes=new HashTable<int,string>(direct_hash,direct_equal);
             Xml.Node* group=wchild(root,"numFmts");
             for(Xml.Node* n=group==null?null:group->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE)codes.insert(int.parse(attr(n,"numFmtId")),attr(n,"formatCode"));
             group=wchild(root,"fonts");
             for(Xml.Node* n=group==null?null:group->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE){
-                var f=new SheetFormat();f.bold=on(n,"b");f.italic=on(n,"i");f.underline=on(n,"u");f.color=rgb(wchild(n,"color"));fonts.add(f);
+                var f=new SheetFormat();f.bold=on(n,"b");f.italic=on(n,"i");f.underline=on(n,"u");f.color=rgb(wchild(n,"color"),theme,indexed,doc,true);
+                string sz=attr(wchild(n,"sz"),"val"),name=attr(wchild(n,"name"),"val");
+                if((sz!=""&&sz!="11")||(name!=""&&name!="Calibri")||on(n,"strike")||wchild(n,"vertAlign")!=null)doc.requires_save_as=true;
+                fonts.add(f);
             }
             group=wchild(root,"fills");
             for(Xml.Node* n=group==null?null:group->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE){
-                var f=new SheetFormat();Xml.Node* p=wchild(n,"patternFill");if(attr(p,"patternType")=="solid")f.fill=rgb(wchild(p,"fgColor"));fills.add(f);
+                var f=new SheetFormat();Xml.Node* p=wchild(n,"patternFill");string pattern=attr(p,"patternType");
+                if(pattern=="solid")f.fill=rgb(wchild(p,"fgColor"),theme,indexed,doc);
+                else if((pattern!=""&&pattern!="none"&&pattern!="gray125")||wchild(n,"gradientFill")!=null)doc.requires_save_as=true;
+                fills.add(f);
             }
             group=wchild(root,"borders");
             for(Xml.Node* n=group==null?null:group->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE){
-                var f=new SheetFormat();string[] edges={"left","top","right","bottom"};for(int i=0;i<4;i++){string s=attr(wchild(n,edges[i]),"style");if(s!=""&&s!="none")f.borders|=(uint8)(1<<i);}borders.add(f);
+                var f=new SheetFormat();string[] edges={"left","top","right","bottom"};for(int i=0;i<4;i++){string s=attr(wchild(n,edges[i]),"style");if(s!=""&&s!="none"){f.borders|=(uint8)(1<<i);if(s!="thin")doc.requires_save_as=true;Xml.Node* edge_colour=wchild(wchild(n,edges[i]),"color");if(edge_colour!=null&&attr(edge_colour,"auto")!="1")doc.requires_save_as=true;}}borders.add(f);
             }
             group=wchild(root,"cellXfs");
             for(Xml.Node* n=group==null?null:group->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE){
@@ -88,7 +166,9 @@ public class SheetsXlsx : Object {
                 var f=fi>=0&&fi<fonts.length?fonts[fi].copy():new SheetFormat();
                 if(fl>=0&&fl<fills.length)f.fill=fills[fl].fill;if(bi>=0&&bi<borders.length)f.borders=borders[bi].borders;
                 string align=attr(wchild(n,"alignment"),"horizontal");f.align=align=="left"?1:align=="center"?2:align=="right"?3:0;
-                num_format(f,ni,codes.lookup(ni)??"");result.add(f);
+                Xml.Node* alignment=wchild(n,"alignment");
+                if((align!=""&&align!="general"&&align!="left"&&align!="center"&&align!="right")||attr(alignment,"wrapText")=="1"||attr(alignment,"textRotation")!=""||attr(alignment,"indent")!="")doc.requires_save_as=true;
+                num_format(f,ni,codes.lookup(ni)??"",doc);result.add(f);
             }
         } finally {delete d;}
         return result;
@@ -117,7 +197,7 @@ public class SheetsXlsx : Object {
             Xml.Doc* ss=xml(files,"xl/sharedStrings.xml");
             try {for(Xml.Node* n=ss->get_root_element()->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE&&n->name=="si")strings.add(rich_text(n));}finally{delete ss;}
         }
-        var styles=read_styles(files);
+        var styles=read_styles(files,doc);
         Xml.Doc* sheet=xml(files,target);
         try {
             Xml.Node* root=sheet->get_root_element();Xml.Node* data=wchild(root,"sheetData");
@@ -266,7 +346,7 @@ public class SheetsXlsx : Object {
                 else if(v.kind==SheetValueKind.BOOLEAN)sheet.append(v.number!=0?"<v>1</v>":"<v>0</v>");
                 else if(v.kind==SheetValueKind.TEXT)sheet.append("<v>"+esc(v.text)+"</v>");
                 sheet.append("</c>");
-            }else if(!raw.has_prefix("'")&&(f==null||f.number_format!=SheetNumberFormat.TEXT)&&double.try_parse(raw,out n)&&!n.is_nan()&&n.is_infinity()==0)sheet.append("><v>"+n.to_string()+"</v></c>");
+            }else if(!raw.has_prefix("'")&&double.try_parse(raw,out n)&&!n.is_nan()&&n.is_infinity()==0)sheet.append("><v>"+n.to_string()+"</v></c>");
             else sheet.append(" t=\"inlineStr\"><is><t xml:space=\"preserve\">"+esc(raw.has_prefix("'")?raw.substring(1):raw)+"</t></is></c>");
         }
         if(row>=0)sheet.append("</row>");sheet.append("</sheetData></worksheet>");
