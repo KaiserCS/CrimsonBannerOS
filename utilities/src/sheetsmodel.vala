@@ -220,7 +220,7 @@ public class SheetDocument : Object {
         var snapshot=new HashTable<int,SheetCell>(direct_hash,direct_equal);
         for(int r=r1;r<=r2;r++)order.add(new SheetSortRow(r,engine.evaluate(r,key_col)));
         each_cell((r,c,v)=>{if(r>=r1&&r<=r2&&c>=c1&&c<=c2)snapshot.insert(key(r,c),v);});
-        order.sort((a,b)=>{int cmp=compare_sort(a.key_value,b.key_value,ascending);return cmp==0?a.row-b.row:cmp;});
+        order.sort_with_data((a,b)=>{int cmp=compare_sort(a.key_value,b.key_value,ascending);return cmp==0?a.row-b.row:cmp;});
         begin_edit();
         // Sorting a filtered range would otherwise leave visibility attached to old positions.
         if(hidden_count>0)clear_filter();
