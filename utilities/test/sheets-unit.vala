@@ -322,5 +322,50 @@ int main (string[] args) {
         }catch(Error err){Test.message("%s",err.message);Test.fail();}
         finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"layout.xlsx"));DirUtils.remove(dir);}}
     });
+    Test.add_func ("/sheets/chart-data", () => {
+        var d=new SheetDocument();
+        d.set_raw(0,0,"Item");d.set_raw(0,1,"Quantity");d.set_raw(0,2,"Total");d.set_raw(0,3,"Notes");
+        d.set_raw(1,0,"Paper");d.set_raw(1,1,"10");d.set_raw(1,2,"=B2*2");d.set_raw(1,3,"Text");
+        d.set_raw(2,0,"Pens");d.set_raw(2,1,"3");d.set_raw(2,2,"=B3*2");
+        d.set_raw(3,0,"Folders");d.set_raw(3,2,"-5");
+        var chart=SheetChartData.from_range(d,0,0,3,3);
+        assert(chart!=null&&chart.categories.length==3&&chart.series.length==2);
+        assert(chart.categories[0]=="Paper"&&chart.categories[2]=="Folders");
+        assert(chart.series[0].name=="Quantity"&&chart.series[1].name=="Total");
+        assert(chart.series[0].values[0]==10&&chart.series[0].values[2]==0);
+        assert(chart.series[1].values[0]==20&&chart.series[1].values[1]==6&&chart.series[1].values[2]==-5);
+        d.set_raw(1,1,"99");assert(chart.series[0].values[0]==10);
+        assert(SheetChartData.from_range(d,0,3,3,3)==null);
+        assert(SheetChartData.from_range(d,2,1,1,1)==null);
+    });
+    Test.add_func ("/sheets/chart-region", () => {
+        var d=new SheetDocument();
+        for(int r=3;r<=5;r++)for(int c=2;c<=4;c++)d.set_raw(r,c,(r+c).to_string());
+        d.set_raw(30,10,"far");
+        int r1,c1,r2,c2;SheetChartData.region(d,4,3,out r1,out c1,out r2,out c2);
+        assert(r1==3&&c1==2&&r2==5&&c2==4);
+        var chart=SheetChartData.from_range(d,r1,c1,r2,c2);
+        assert(chart!=null&&chart.categories[0]=="1"&&chart.series.length==3&&chart.series[0].name=="Series 1");
+        SheetChartData.region(d,0,0,out r1,out c1,out r2,out c2);
+        assert(r1==0&&c1==0&&r2==30&&c2==10);
+        var big=new SheetDocument();big.set_raw(0,0,"1");
+        var limited=SheetChartData.from_range(big,0,0,99999,0);
+        assert(limited!=null&&limited.truncated&&limited.categories.length==2001);
+    });
+    Test.add_func ("/sheets/chart-scale-pie", () => {
+        var d=new SheetDocument();d.set_raw(0,0,"-5");d.set_raw(1,0,"15");d.set_raw(2,0,"5");
+        var data=SheetChartData.from_range(d,0,0,2,0);assert(data!=null);
+        var scale=new SheetChartScale(data);
+        assert(scale.fraction(-5)>=0&&scale.fraction(15)<=1&&scale.fraction(0)>0&&scale.fraction(0)<1);
+        assert(scale.tick_count>1&&scale.tick_count<20);
+        double[] shares=data.pie_fractions();
+        assert(shares[0]==0&&Math.fabs(shares[1]-0.75)<1e-10&&Math.fabs(shares[2]-0.25)<1e-10);
+        d.set_raw(0,0,"0");d.set_raw(1,0,"0");d.set_raw(2,0,"0");
+        data=SheetChartData.from_range(d,0,0,2,0);scale=new SheetChartScale(data);
+        assert(scale.hi>scale.lo&&scale.tick_count>1&&data.pie_fractions()[0]==0);
+        d.set_raw(0,0,"1e308");d.set_raw(1,0,"1e308");d.set_raw(2,0,"-1e308");
+        data=SheetChartData.from_range(d,0,0,2,0);scale=new SheetChartScale(data);shares=data.pie_fractions();
+        assert(!scale.fraction(1e308).is_nan()&&Math.fabs(shares[0]-0.5)<1e-10&&shares[2]==0);
+    });
     return Test.run ();
 }
