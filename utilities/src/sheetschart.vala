@@ -38,7 +38,7 @@ public class SheetChartRenderer : Object {
         var fd=new Pango.FontDescription();fd.set_family("Sans");fd.set_absolute_size(size*Pango.SCALE);
         if(bold)fd.set_weight(Pango.Weight.BOLD);p.set_font_description(fd);
         p.set_text(s,-1);p.set_single_paragraph_mode(true);
-        if(max_width>0){p.set_width((int)(max_width*Pango.SCALE));p.set_ellipsize(Pango.EllipsizeMode.END);}
+        if(max_width>0){int tw,th;p.get_pixel_size(out tw,out th);if(tw>max_width){p.set_width((int)(max_width*Pango.SCALE));p.set_ellipsize(Pango.EllipsizeMode.END);}}
         return p;
     }
     private int measure(Cairo.Context cr,string s,double size){
@@ -105,7 +105,7 @@ public class SheetChartRenderer : Object {
         double slot=(horizontal?ph:pw)/n;
         double zero=horizontal?left+pw*scale.fraction(0):plot_bottom-ph*scale.fraction(0);
         for(int i=0;i<scale.tick_count;i++){
-            double f=(scale.lo+i*scale.step-scale.lo)/(scale.hi-scale.lo);
+            double f=i*scale.step/(scale.hi-scale.lo);
             string s=scale.tick_label(i);
             if(horizontal){
                 double x=left+pw*f;line(cr,GRID,x,plot_top,x,plot_bottom);
