@@ -1,15 +1,57 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Snapshot chart data, independent of GTK and file formats.
 namespace Utility {
+public enum SheetChartKind { COLUMN, BAR, LINE, PIE }
+// A worksheet chart is an anchored object referencing cells, not a raster image.
+public class SheetEmbeddedChart : Object {
+    public int r1 { get; private set; }
+    public int c1 { get; private set; }
+    public int r2 { get; private set; }
+    public int c2 { get; private set; }
+    public int row { get; private set; }
+    public int col { get; private set; }
+    public int width { get; private set; }
+    public int height { get; private set; }
+    public SheetChartKind kind { get; private set; }
+    public string title { get; private set; }
+    public SheetEmbeddedChart(int r1,int c1,int r2,int c2,int row,int col,SheetChartKind kind,string title,int width=480,int height=300){
+        this.r1=r1;this.c1=c1;this.r2=r2;this.c2=c2;
+        this.row=row.clamp(0,SheetDocument.MAX_ROWS-1);this.col=col.clamp(0,SheetDocument.MAX_COLS-1);
+        this.kind=kind;this.title=title;this.width=width.clamp(240,1600);this.height=height.clamp(180,1200);
+    }
+    public bool valid(){return SheetDocument.valid(r1,c1)&&SheetDocument.valid(r2,c2)&&r1<=r2&&c1<=c2&&(int)kind>=0&&(int)kind<4;}
+    public SheetEmbeddedChart with_layout(int row,int col,int width,int height){
+        return new SheetEmbeddedChart(r1,c1,r2,c2,row,col,kind,title,width,height);
+    }
+    public SheetEmbeddedChart with_style(SheetChartKind kind,string title){
+        return new SheetEmbeddedChart(r1,c1,r2,c2,row,col,kind,title,width,height);
+    }
+    private uint64 cached_revision;
+    private weak SheetDocument? cached_doc;
+    private SheetChartData? cached;
+    private bool ready;
+    public SheetChartData? data_for(SheetDocument doc){
+        if(!ready||cached_doc!=doc||cached_revision!=doc.revision){
+            cached=SheetChartData.from_range(doc,r1,c1,r2,c2);cached_doc=doc;cached_revision=doc.revision;ready=true;
+        }
+        return cached;
+    }
+}
+
 public class SheetChartSeries : Object {
     public string name;
     public double[] values;
+    public int source_col;
     public SheetChartSeries(string name,int count){this.name=name;values=new double[count];}
 }
 public class SheetChartData : Object {
     public string[] categories={};
     public GenericArray<SheetChartSeries> series=new GenericArray<SheetChartSeries>();
     public bool truncated;
+    public int header_row=-1;
+    public int category_col=-1;
+    public int first_data_row;
+    public int last_data_row;
     public const int MAX_CHART_ROWS=2001;
     // The legacy single-cell action discovers the adjacent populated block.
     public static void region(SheetDocument doc,int row,int col,out int r1,out int c1,out int r2,out int c2){
@@ -54,12 +96,13 @@ public class SheetChartData : Object {
             var v=e.evaluate(r,c1);
             if(v.kind==SheetValueKind.TEXT&&v.text!=""){cat_col=true;break;}
         }
+        d.header_row=header?r1:-1;d.category_col=cat_col?c1:-1;d.first_data_row=start;d.last_data_row=r2;
         int count=r2-start+1;d.categories=new string[count];
         for(int i=0;i<count;i++)d.categories[i]=cat_col?e.evaluate(start+i,c1).display():(i+1).to_string();
         for(int c=c1+(cat_col?1:0);c<=c2;c++){
             string name=header?e.evaluate(r1,c).display():"";
             if(name=="")name="Series "+(d.series.length+1).to_string();
-            var s=new SheetChartSeries(name,count);bool has_num=false;
+            var s=new SheetChartSeries(name,count);s.source_col=c;bool has_num=false;
             for(int i=0;i<count;i++){
                 var v=e.evaluate(start+i,c);
                 if(number(v)){s.values[i]=v.number;has_num=true;}
