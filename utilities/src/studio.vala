@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Studio: the office suite's front door. Start a new document, spreadsheet or presentation, open a file, or carry on
-// with a recent one. Writer and Slides are native programs; Sheets still belongs to the shell. Studio asks the
+// with a recent one. Writer, Sheets and Slides are native programs. Studio asks the
 // shell to launch them and for recent documents; without the shell it reads that list from its settings.
 using Utility;
 
@@ -122,8 +122,8 @@ class StudioWindow : Gtk.ApplicationWindow {
         b.clicked.connect (() => {
             if (sample) return;
             if (shell_open_app (app)) return;
-            if (app == "slides") {
-                var program = Environment.find_program_in_path ("crimson-slides");
+            if (app == "slides" || app == "sheets") {
+                var program = Environment.find_program_in_path ("crimson-" + app);
                 if (program != null) {
                     try { new Subprocess.newv ({program}, SubprocessFlags.NONE); return; }
                     catch (Error e) { status.label = e.message; return; }
