@@ -3,6 +3,54 @@ using Utility;
 namespace Utility {
 delegate void SheetsAction ();
 delegate void FormatAction (SheetFormat f);
+delegate void SheetColourAction(uint colour);
+// Compact swatch controls match the native Writer and Slides office palette.
+private class SheetsColour : Gtk.Box {
+    private Gtk.MenuButton control=new Gtk.MenuButton();
+    private Gtk.Box line=new Gtk.Box(Gtk.Orientation.HORIZONTAL,0);
+    private Gtk.CssProvider line_style=new Gtk.CssProvider();
+    public signal void picked(uint colour);
+    public SheetsColour(string icon,string tip,string clear){
+        control.add_css_class("flat");control.add_css_class("sheets-tool");control.add_css_class("sheets-colour");
+        control.always_show_arrow=false;control.tooltip_text=tip;
+        control.update_property(Gtk.AccessibleProperty.LABEL,tip,-1);
+        var face=new Gtk.Box(Gtk.Orientation.VERTICAL,1);
+        face.valign=Gtk.Align.CENTER;face.halign=Gtk.Align.CENTER;
+        face.append(new Gtk.Image.from_icon_name(icon));
+        line.add_css_class("sheets-colour-line");line.get_style_context().add_provider(line_style,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3);
+        face.append(line);control.child=face;append(control);
+        var pop=new Gtk.Popover();pop.has_arrow=false;
+        pop.child=palette(clear,value=>{pop.popdown();picked(value);});
+        control.popover=pop;set_colour(0);
+    }
+    public void set_colour(uint value){
+        line_style.load_from_string(value==0?"* { background: transparent; border: 1px solid @border; }":"* { background: #%06X; border: none; }".printf(value&0xffffffU));
+    }
+    public static Gtk.Box palette(string clear,owned SheetColourAction cb){
+        var box=new Gtk.Box(Gtk.Orientation.VERTICAL,6);
+        box.margin_start=6;box.margin_end=6;box.margin_top=6;box.margin_bottom=6;
+        var grid=new Gtk.Grid();grid.column_spacing=4;grid.row_spacing=4;
+        string[] colours={"#000000","#404040","#7F7F7F","#BFBFBF","#FFFFFF","#C8102E","#E8590C","#F2C200","#2F9E44","#0B7285","#1C7ED6","#5F3DC4","#A61E4D","#8B4513","#FFD8A8","#FFF3BF","#D3F9D8","#C5F6FA","#D0EBFF","#E5DBFF"};
+        for(int i=0;i<colours.length;i++){
+            string colour=colours[i];uint value=0;SheetDisplay.parse_hex(colour,out value);
+            var swatch=new Gtk.Button();swatch.add_css_class("sheets-swatch");swatch.tooltip_text=colour;
+            swatch.update_property(Gtk.AccessibleProperty.LABEL,colour,-1);
+            var css=new Gtk.CssProvider();css.load_from_string("* { background-color: %s; background-image: none; }".printf(colour));
+            swatch.get_style_context().add_provider(css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3);
+            swatch.clicked.connect(()=>cb(value));grid.attach(swatch,i%5,i/5);
+        }
+        box.append(grid);
+        var reset=new Gtk.Button.with_label(clear);reset.add_css_class("flat");reset.clicked.connect(()=>cb(0));box.append(reset);
+        var row=new Gtk.Box(Gtk.Orientation.HORIZONTAL,4);
+        var custom=new Gtk.Entry();custom.placeholder_text="#RRGGBB";custom.width_chars=9;custom.max_length=7;
+        custom.tooltip_text="Custom hexadecimal colour";
+        var apply=new Gtk.Button.with_label("Apply");apply.add_css_class("flat");
+        var error=new Gtk.Label("Enter a six-digit hexadecimal colour.");error.add_css_class("error");error.visible=false;error.wrap=true;
+        apply.clicked.connect(()=>{uint value=0;if(SheetDisplay.parse_hex(custom.text,out value)){error.visible=false;cb(value);}else error.visible=true;});
+        custom.activate.connect(()=>apply.activate());custom.changed.connect(()=>error.visible=false);
+        row.append(custom);row.append(apply);box.append(row);box.append(error);return box;
+    }
+}
 private class SheetsTab : Object {
     public SheetDocument document = new SheetDocument ();
     public string? path;
@@ -49,6 +97,9 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private SheetBlock? clipboard_block;
     private Gdk.ContentProvider? clipboard_provider;
     private bool clipboard_cut;
+    private SheetsColour text_colour;
+    private SheetsColour fill_colour;
+    private Gtk.Popover? colour_popup;
     public SheetsWindow (Gtk.Application app,bool sample) {
         Object (application:app,title:"Untitled - Sheets");
         set_default_size (1180,720); set_size_request (780,460);
@@ -64,6 +115,11 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             .sheets-tools { background: @panel; padding: 4px 8px; border-bottom: 1px solid @rule; }
             button.sheets-tool.flat, togglebutton.sheets-tool.flat { min-width: 26px; min-height: 26px; padding: 0 5px; border-radius: 6px; }
             .sheets-tool image { -gtk-icon-size: 18px; }
+            .sheets-colour-line { min-width: 16px; min-height: 3px; border-radius: 1px; }
+            .sheets-swatch { min-width: 24px; min-height: 24px; padding: 0; border-radius: 5px; border: 1px solid @border; }
+            menubutton.sheets-colour > button, menubutton.sheets-border > button { background: none; border-color: transparent; padding: 0 5px; min-width: 26px; min-height: 26px; }
+            menubutton.sheets-colour > button:hover, menubutton.sheets-border > button:hover { background-color: @hover; }
+            .sheets-colour arrow, .sheets-border arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
             .sheets-tool:checked { background: @accent_soft; border-color: @accent; }
             .sheets-tools dropdown > button, .sheets-formula entry { min-height: 26px; padding: 0 6px; border-radius: 6px; }
             .sheets-formula { background: @panel; padding: 5px 8px; border-bottom: 1px solid @rule; }
@@ -106,6 +162,23 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         action(fmt,"Bold","bold","format-text-bold-symbolic",()=>toggle_format("bold"));
         action(fmt,"Italic","italic","format-text-italic-symbolic",()=>toggle_format("italic"));
         action(fmt,"Underline","underline","format-text-underline-symbolic",()=>toggle_format("underline"));
+        action(fmt,"Text colour…","text-colour","format-text-color-symbolic",()=>show_colour_palette(false));
+        action(fmt,"Fill colour…","fill-colour","color-select-symbolic",()=>show_colour_palette(true));
+        var align_menu=new GLib.Menu();
+        action(align_menu,"Automatic","align-auto","",()=>apply_format(f=>f.align=0));
+        action(align_menu,"Left","align-left","format-justify-left-symbolic",()=>apply_format(f=>f.align=1));
+        action(align_menu,"Centre","align-centre","format-justify-center-symbolic",()=>apply_format(f=>f.align=2));
+        action(align_menu,"Right","align-right","format-justify-right-symbolic",()=>apply_format(f=>f.align=3));
+        fmt.append_submenu("Alignment",align_menu);
+        var border_menu=new GLib.Menu();
+        string[] border_modes={"all","outline","left","top","right","bottom","none"};
+        string[] border_labels={"All borders","Outline borders","Left border","Top border","Right border","Bottom border","No borders"};
+        for(int i=0;i<border_modes.length;i++){
+            string mode=border_modes[i];action(border_menu,border_labels[i],"borders-"+mode,"",()=>apply_borders(mode));
+        }
+        fmt.append_submenu("Borders",border_menu);
+        action(fmt,"More decimals","decimals-more","",()=>decimals(1));
+        action(fmt,"Fewer decimals","decimals-fewer","",()=>decimals(-1));
         action(fmt,"Auto-fit column","auto-fit","zoom-fit-best-symbolic",()=>{doc.begin_edit();for(int c=grid.first_col;c<=grid.last_col;c++)grid.auto_fit(c);doc.end_edit();});
         action(fmt,"Reset sizes","reset-sizes","edit-clear-symbolic",()=>doc.reset_sizes());
         action(fmt,"Clear formatting","clear-format","edit-clear-symbolic",()=>apply_format(f=>{f.bold=false;f.italic=false;f.underline=false;f.color=0;f.fill=0;f.align=0;f.borders=0;f.number_format=SheetNumberFormat.GENERAL;f.decimals=-1;}));
@@ -121,9 +194,12 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         tools.append(tool("edit-undo-symbolic","Undo (Ctrl+Z)",()=>doc.undo())); tools.append(tool("edit-redo-symbolic","Redo (Ctrl+Y)",()=>doc.redo())); sep(tools);
         setup_toggle(bold,"Bold","bold"); setup_toggle(italic,"Italic","italic"); setup_toggle(underline,"Underline","underline");
         tools.append(bold); tools.append(italic); tools.append(underline);
-        var color=tool("format-text-color-symbolic","Text colour (pending)",()=>{}); color.sensitive=false; tools.append(color);
-        var fill=tool("color-select-symbolic","Fill colour (pending)",()=>{}); fill.sensitive=false; tools.append(fill);
-        tools.append(tool("view-grid-symbolic","Borders",()=>{bool on=current_format().borders!=0;apply_format(f=>f.borders=on?0:15);}));
+        text_colour=new SheetsColour("format-text-color-symbolic","Text colour","Automatic colour");
+        text_colour.picked.connect(value=>apply_format(f=>f.color=value));tools.append(text_colour);
+        fill_colour=new SheetsColour("color-select-symbolic","Fill colour","No fill");
+        fill_colour.picked.connect(value=>apply_format(f=>f.fill=value));tools.append(fill_colour);
+        var border_button=new Gtk.MenuButton();border_button.add_css_class("sheets-border");border_button.icon_name="view-grid-symbolic";
+        border_button.always_show_arrow=false;border_button.tooltip_text="Borders";border_button.menu_model=border_menu;tools.append(border_button);
         sep(tools);
         tools.append(tool("format-justify-left-symbolic","Align left",()=>apply_format(f=>f.align=1)));
         tools.append(tool("format-justify-center-symbolic","Centre",()=>apply_format(f=>f.align=2)));
@@ -163,12 +239,6 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         grid.command.connect((name)=>{var a=lookup_action(name);if(a!=null)a.activate(null);});
         grid.context_requested.connect(show_context_menu);
         context_action("edit-cell",()=>begin_edit(null));
-        context_action("align-left",()=>apply_format(f=>f.align=1));
-        context_action("align-centre",()=>apply_format(f=>f.align=2));
-        context_action("align-right",()=>apply_format(f=>f.align=3));
-        context_action("align-auto",()=>apply_format(f=>f.align=0));
-        context_action("borders-all",()=>apply_format(f=>f.borders=15));
-        context_action("borders-none",()=>apply_format(f=>f.borders=0));
         context_action("reset-columns",()=>{
             doc.begin_edit();for(int c=grid.first_col;c<=grid.last_col;c++)doc.set_size(true,c,(int)SheetDocument.DEFAULT_COL_WIDTH);doc.end_edit();
         });
@@ -213,6 +283,8 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             context_item(fmt,"Bold","bold","format-text-bold-symbolic");
             context_item(fmt,"Italic","italic","format-text-italic-symbolic");
             context_item(fmt,"Underline","underline","format-text-underline-symbolic");
+            context_item(fmt,"Text colour…","text-colour","format-text-color-symbolic");
+            context_item(fmt,"Fill colour…","fill-colour","color-select-symbolic");
             var alignment=new GLib.Menu();
             context_item(alignment,"Automatic","align-auto");
             context_item(alignment,"Left","align-left","format-justify-left-symbolic");
@@ -221,12 +293,19 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             fmt.append_submenu("Alignment",alignment);
             var borders=new GLib.Menu();
             context_item(borders,"All borders","borders-all","view-grid-symbolic");
+            context_item(borders,"Outline borders","borders-outline");
+            context_item(borders,"Left border","borders-left");
+            context_item(borders,"Top border","borders-top");
+            context_item(borders,"Right border","borders-right");
+            context_item(borders,"Bottom border","borders-bottom");
             context_item(borders,"No borders","borders-none");
             fmt.append_submenu("Borders",borders);
             var formats=new GLib.Menu();
             string[] names={"General","Number","Thousands","Currency","Percent","Date","Text"};
             for(int i=0;i<names.length;i++)context_item(formats,names[i],"num-"+i.to_string());
             fmt.append_submenu("Number format",formats);
+            context_item(fmt,"More decimals","decimals-more");
+            context_item(fmt,"Fewer decimals","decimals-fewer");
             context_item(fmt,"Clear formatting","clear-format");
             var formatting=new GLib.Menu();formatting.append_submenu("Format cells",fmt);
             menu.append_section(null,formatting);
@@ -256,17 +335,39 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private void sep(Gtk.Box box){box.append(new Gtk.Separator(Gtk.Orientation.VERTICAL));}
     private void setup_toggle(Gtk.ToggleButton b,string tip,string key){b.add_css_class("flat");b.add_css_class("sheets-tool");b.tooltip_text=tip;b.toggled.connect(()=>{if(!syncing)toggle_format(key);});}
     private SheetFormat current_format(){var cell=doc.cell(grid.row,grid.column);return cell!=null&&cell.format!=null?cell.format.copy():new SheetFormat();}
+    private void show_colour_palette(bool fill){
+        // Menu actions may activate while their own popover is closing.
+        var target=doc;int r1=grid.first_row,c1=grid.first_col,r2=grid.last_row,c2=grid.last_col;
+        Idle.add(()=>{
+            if(target!=doc||tab_busy||closing)return Source.REMOVE;
+            if(colour_popup!=null)colour_popup.popdown();
+            var pop=new Gtk.Popover();colour_popup=pop;pop.has_arrow=false;pop.set_parent(grid);
+            pop.child=SheetsColour.palette(fill?"No fill":"Automatic colour",value=>{
+                pop.popdown();
+                if(target!=doc)return;
+                grid.select_range(r1,c1,r2,c2);apply_format(f=>{if(fill)f.fill=value;else f.color=value;});
+            });
+            int x,y,w,h;grid.cell_position(out x,out y,out w,out h);
+            Gdk.Rectangle rect={x.clamp(0,int.max(0,grid.get_width()-1)),y.clamp(0,int.max(0,grid.get_height()-1)),1,1};pop.pointing_to=rect;
+            pop.closed.connect(()=>{if(colour_popup==pop)colour_popup=null;Idle.add(()=>{pop.unparent();return Source.REMOVE;});});
+            pop.popup();return Source.REMOVE;
+        });
+    }
+    private void apply_borders(string mode){
+        if(!doc.set_borders(grid.first_row,grid.first_col,grid.last_row,grid.last_col,mode))status.label="Select a smaller range to format.";
+        grid.grab_focus();
+    }
     private void apply_format(FormatAction cb){
         if((int64)(grid.last_row-grid.first_row+1)*(grid.last_col-grid.first_col+1)>1000000){status.label="Select a smaller range to format.";sync_selection();status.label="Select a smaller range to format.";return;}
         doc.begin_edit();for(int r=grid.first_row;r<=grid.last_row;r++)for(int c=grid.first_col;c<=grid.last_col;c++){var cell=doc.cell(r,c);var f=cell!=null&&cell.format!=null?cell.format.copy():new SheetFormat();cb(f);doc.set_format(r,c,f);}doc.end_edit();sync_selection();grid.grab_focus();
     }
     private void toggle_format(string key){var f=current_format();bool value=key=="bold"?!f.bold:key=="italic"?!f.italic:!f.underline;apply_format(g=>{if(key=="bold")g.bold=value;else if(key=="italic")g.italic=value;else g.underline=value;});}
-    private void decimals(int delta){apply_format(f=>{if(f.number_format==SheetNumberFormat.GENERAL)f.number_format=SheetNumberFormat.NUMBER;f.decimals=int.max(0,int.min(10,(f.decimals<0?2:f.decimals)+delta));});}
-    private void commit_formula(){if(!formula_pending)return;formula_pending=false;doc.set_raw(formula_r,formula_c,formula_entry.text);}
+    private void decimals(int delta){apply_format(f=>{if(f.number_format==SheetNumberFormat.DATE||f.number_format==SheetNumberFormat.TEXT)return;if(f.number_format==SheetNumberFormat.GENERAL)f.number_format=SheetNumberFormat.NUMBER;f.decimals=int.max(0,int.min(10,(f.decimals<0?(f.number_format==SheetNumberFormat.PERCENT?0:2):f.decimals)+delta));});}
+    private void commit_formula(){if(!formula_pending)return;formula_pending=false;doc.enter(formula_r,formula_c,formula_entry.text);}
     private void sync_selection(){
         if(formula_pending)commit_formula();
         syncing=true;address.label=SheetDocument.address(grid.row,grid.column);formula_entry.text=doc.raw(grid.row,grid.column);
-        var f=current_format();bold.active=f.bold;italic.active=f.italic;underline.active=f.underline;num_format.selected=(uint)f.number_format;
+        var f=current_format();bold.active=f.bold;italic.active=f.italic;underline.active=f.underline;num_format.selected=(uint)f.number_format;text_colour.set_colour(f.color);fill_colour.set_colour(f.fill);
         status.label=grid.first_row==grid.last_row&&grid.first_col==grid.last_col?"Ready":"%d rows × %d columns".printf(grid.last_row-grid.first_row+1,grid.last_col-grid.first_col+1);syncing=false;
     }
     private void begin_edit(string? initial){
@@ -275,7 +376,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         editor.text=initial??doc.raw(edit_r,edit_c);editing=true;editor.visible=true;editor.grab_focus();editor.set_position(-1);
     }
     private void end_edit(bool commit,int dr,int dc,bool refocus=true){
-        if(!editing)return;editing=false;if(commit)doc.set_raw(edit_r,edit_c,editor.text);editor.visible=false;grid.select(edit_r+dr,edit_c+dc);if(refocus)grid.grab_focus();
+        if(!editing)return;editing=false;if(commit)doc.enter(edit_r,edit_c,editor.text);editor.visible=false;grid.select(edit_r+dr,edit_c+dc);if(refocus)grid.grab_focus();
     }
     private void clear_cells(){doc.clear_range(grid.first_row,grid.first_col,grid.last_row,grid.last_col);}
     private void fill_selection(bool down){
@@ -313,11 +414,11 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
                 if(clipboard_cut){clipboard_cut=false;clipboard_block=null;clipboard_provider=null;}return;
             }
             string? text=yield clipboard.read_text_async(null);if(text==null||target!=doc)return;
-            var imported=SheetsDelimited.parse(text,'\t');
+            var imported=SheetsDelimited.parse(text,'\t',false);
             int rows=int.max(1,imported.used_rows),cols=int.max(1,imported.used_cols);
             if(!SheetDocument.valid(r0+rows-1,c0+cols-1)){status.label="Clipboard range does not fit.";return;}
             if((int64)rows*cols>1000000){status.label="Clipboard range is too large.";return;}
-            doc.begin_edit();for(int r=0;r<rows;r++)for(int c=0;c<cols;c++)doc.set_raw(r0+r,c0+c,imported.raw(r,c));doc.end_edit();
+            doc.begin_edit();for(int r=0;r<rows;r++)for(int c=0;c<cols;c++)doc.enter(r0+r,c0+c,imported.raw(r,c));doc.end_edit();
             grid.select_range(r0,c0,r0+rows-1,c0+cols-1);
         }catch(Error e){status.label=e.message;}
     }
