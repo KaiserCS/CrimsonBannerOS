@@ -12,6 +12,7 @@ namespace SettingsCore {
         private const string NAME = "org.redstaros.Shell";
         private const string PATH = "/org/redstaros/Shell";
         private string? owner;
+        private string? pending_owner;
         private async string resolve (DBusConnection bus) throws Error {
             var reply = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus",
                 "org.freedesktop.DBus", "GetNameOwner", new Variant ("(s)", NAME),
@@ -20,7 +21,11 @@ namespace SettingsCore {
         }
         public override async HashTable<string, string> read () throws Error {
             var bus = yield Bus.get (BusType.SESSION);
+            string? expected = pending_owner;
+            pending_owner = null;
             string target = yield resolve (bus);
+            if (expected != null && target != expected)
+                throw new BackendError.UNAVAILABLE ("Shell changed before verification");
             var reply = yield bus.call (target, PATH, NAME, "GetSettings", null,
                 new VariantType ("(a{ss})"), DBusCallFlags.NO_AUTO_START, 3000);
             if ((yield resolve (bus)) != target)
@@ -40,6 +45,7 @@ namespace SettingsCore {
                 null, DBusCallFlags.NO_AUTO_START, 3000);
             if ((yield resolve (bus)) != target)
                 throw new BackendError.UNAVAILABLE ("Shell changed during write");
+            pending_owner = target;
         }
     }
 
