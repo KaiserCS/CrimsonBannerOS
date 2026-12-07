@@ -207,8 +207,8 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         action(panes,"Freeze panes at selection","freeze-selection","view-pin-symbolic",()=>freeze("selection"));
         action(panes,"Unfreeze panes","unfreeze","",()=>freeze("none"));
         data.append_section(null,panes);
-        action(insert,"Chart (not yet available)","chart","office-chart-bar-symbolic",()=>{},false);
-        action(help,"About this preview","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Native Sheets preview","This development build supports cell editing, calculations, selection and basic formatting. XLSX, CSV and TSV file support is in testing. Sorting, filtering and frozen panes are implemented; charts and production integration are pending."));
+        action(insert,"Chart from selection…","chart","office-chart-bar-symbolic",()=>make_chart());
+        action(help,"About this preview","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Native Sheets preview","This development build supports cell editing, calculations, selection and basic formatting. XLSX, CSV and TSV file support is in testing. Sorting, filtering, frozen panes and charts are implemented; production integration is pending."));
         var mb=new Gtk.PopoverMenuBar.from_model(menus); mb.add_css_class("sheets-menu"); root.append(mb);
         var tools=new Gtk.Box(Gtk.Orientation.HORIZONTAL,2); tools.add_css_class("sheets-tools");
         tools.append(tool("edit-undo-symbolic","Undo (Ctrl+Z)",()=>doc.undo())); tools.append(tool("edit-redo-symbolic","Redo (Ctrl+Y)",()=>doc.redo())); sep(tools);
@@ -236,7 +236,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         filter_button=tool("view-filter-symbolic","Filter rows",()=>show_filter());tools.append(filter_button);
         freeze_button=tool("view-pin-symbolic","Freeze or unfreeze top row",()=>freeze("toggle"));tools.append(freeze_button);
         sep(tools);
-        var chart_button=tool("office-chart-bar-symbolic","Chart (not yet available)",()=>{});chart_button.sensitive=false;tools.append(chart_button);
+        tools.append(tool("office-chart-bar-symbolic","Chart from selection",()=>make_chart()));
         var tool_scroll=new Gtk.ScrolledWindow(); tool_scroll.hscrollbar_policy=Gtk.PolicyType.AUTOMATIC; tool_scroll.vscrollbar_policy=Gtk.PolicyType.NEVER; tool_scroll.propagate_natural_height=true; tool_scroll.child=tools; root.append(tool_scroll);
         var bar=new Gtk.Box(Gtk.Orientation.HORIZONTAL,8); bar.add_css_class("sheets-formula");
         address.width_request=90; address.add_css_class("sheets-name"); bar.append(address);
@@ -357,6 +357,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             context_item(data_menu,"Sort A to Z","sort-asc","view-sort-ascending-symbolic");
             context_item(data_menu,"Sort Z to A","sort-desc","view-sort-descending-symbolic");
             context_item(data_menu,"Filter…","filter","view-filter-symbolic");
+            context_item(data_menu,"Chart from selection…","chart","office-chart-bar-symbolic");
         }
         if(doc.hidden_count>0)context_item(data_menu,"Show all rows","clear-filter");
         var panes=new GLib.Menu();
@@ -386,6 +387,20 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private SheetFormat current_format(){var cell=doc.cell(grid.row,grid.column);return cell!=null&&cell.format!=null?cell.format.copy():new SheetFormat();}
     private void finish_editing(){
         if(editing)end_edit(true,0,0,false);commit_formula();
+    }
+    private void make_chart(){
+        finish_editing();
+        int r1=grid.first_row,c1=grid.first_col;
+        int r2=int.min(grid.last_row,int.max(0,doc.used_rows-1));
+        int c2=int.min(grid.last_col,int.max(0,doc.used_cols-1));
+        if(grid.first_row==grid.last_row&&grid.first_col==grid.last_col)
+            SheetChartData.region(doc,grid.row,grid.column,out r1,out c1,out r2,out c2);
+        var data=SheetChartData.from_range(doc,r1,c1,r2,c2);
+        if(data==null){
+            Crimson.tell.begin(this,"Chart","Select a block of cells that contains numbers (with headings in the first row and labels in the first column if you like), then try again.");
+            return;
+        }
+        var chart=new SheetChartWindow(this,data);chart.present();
     }
     private void sort_selected(bool ascending){
         finish_editing();
