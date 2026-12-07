@@ -246,7 +246,7 @@ public class SheetsXlsx : Object {
             var chart=doc.chart_at(i);if(chart==null)continue;
             int id=i+1;
             string description="CrimsonSheets:%d:%d:%d:%d".printf(chart.r1,chart.c1,chart.r2,chart.c2);
-            drawing.append_printf("<xdr:oneCellAnchor><xdr:from><xdr:col>%d</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>%d</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"%lld\" cy=\"%lld\"/>",chart.col,chart.row,(int64)chart.width*9525,(int64)chart.height*9525);
+            drawing.append_printf("<xdr:oneCellAnchor><xdr:from><xdr:col>%d</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>%d</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"%d\" cy=\"%d\"/>",chart.col,chart.row,chart.width*9525,chart.height*9525);
             drawing.append_printf("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"%d\" name=\"Chart %d\" descr=\"%s\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>",id,id,description);
             drawing.append("<xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\""+CHART_NS+"\"><c:chart r:id=\"rId"+id.to_string()+"\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>");
             rel.append(relationship("rId"+id.to_string(),"chart","../charts/chart"+id.to_string()+".xml"));
