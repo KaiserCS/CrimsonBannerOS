@@ -9,8 +9,7 @@ int main (string[] args) {
 
 class SettingsWindow : Gtk.ApplicationWindow {
     private bool sample;
-    private bool busy = false;
-    private bool state_known = false;
+    private SettingsCore.Backend backend;
     private string page = "Appearance";
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Box navigation = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
@@ -19,11 +18,14 @@ class SettingsWindow : Gtk.ApplicationWindow {
     private string[] keywords = {"theme dark light system color colour", "high contrast reduce motion animation scale size text", "system sounds audio"};
     private Gtk.Box controls = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private Gtk.Label status = new Gtk.Label ("");
-    private HashTable<string, string> values = new HashTable<string, string> (str_hash, str_equal);
 
     public SettingsWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "System Settings");
         this.sample = sample;
+        SettingsCore.Transport transport;
+        if (sample) transport = new SettingsCore.MemoryTransport ();
+        else transport = new SettingsCore.ShellTransport ();
+        backend = new SettingsCore.Backend (transport);
         set_default_size (780, 560);
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         root.margin_start = root.margin_end = root.margin_top = root.margin_bottom = 24;
@@ -63,17 +65,7 @@ class SettingsWindow : Gtk.ApplicationWindow {
         root.append (layout);
         filter_navigation ();
         child = root;
-        if (sample) {
-            values.insert ("Theme", "Dark");
-            values.insert ("Accent", Crimson.Theme.DEFAULT_ACCENT);
-            values.insert ("UiScale", "1");
-            values.insert ("HighContrast", "false");
-            values.insert ("ReduceMotion", "false");
-            values.insert ("Sounds", "true");
-            state_known = true;
-            render ();
-            status.label = "Preview — changes are not saved.";
-        } else reload.begin ();
+        reload.begin ();
     }
 
     private void filter_navigation () {
@@ -101,76 +93,49 @@ class SettingsWindow : Gtk.ApplicationWindow {
         }
     }
 
-    private async void read_settings () throws Error {
-        var bus = yield Bus.get (BusType.SESSION);
-        var reply = yield bus.call ("org.redstaros.Shell", "/org/redstaros/Shell",
-            "org.redstaros.Shell", "GetSettings", null, new VariantType ("(a{ss})"),
-            DBusCallFlags.NO_AUTO_START, 3000);
-        var next = new HashTable<string, string> (str_hash, str_equal);
-        var iter = reply.get_child_value (0).iterator ();
-        string key, value;
-        while (iter.next ("{ss}", out key, out value)) next.insert (key, value);
-        values = next;
+    private void restyle () {
+        if (sample) return;
+        if (backend.known)
+            Crimson.Theme.apply_mode (backend.get_value ("Theme") == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK,
+                backend.get_value ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT);
     }
 
     private async void reload () {
-        if (busy || sample) return;
-        busy = true;
-        state_known = false;
+        if (backend.busy) return;
         controls.sensitive = false;
         try {
-            yield read_settings ();
-            state_known = true;
-            render ();
-            status.label = "";
-            controls.sensitive = true;
+            yield backend.refresh ();
+            restyle ();
+            status.label = sample ? "Preview — changes are not saved." : "";
         } catch (Error e) {
             status.label = "Could not read settings. Refresh to try again.";
         }
-        busy = false;
+        render ();
     }
 
     private async void change (string key, string value) {
-        if (busy || !state_known) return;
-        if (sample) {
-            values.insert (key, value);
-            if (key == "Theme" || key == "Accent") Crimson.Theme.apply_mode (values.lookup ("Theme") == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK, values.lookup ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT);
-            render ();
-            return;
-        }
-        busy = true;
+        if (backend.busy || !backend.known) return;
         controls.sensitive = false;
         status.label = "Applying change…";
-        bool verified = false;
         try {
-            var bus = yield Bus.get (BusType.SESSION);
-            yield bus.call ("org.redstaros.Shell", "/org/redstaros/Shell",
-                "org.redstaros.Shell", "SetSetting", new Variant ("(ss)", key, value),
-                null, DBusCallFlags.NO_AUTO_START, 3000);
-            yield read_settings ();
-            verified = true;
-            if (key == "Theme" || key == "Accent") {
-                Crimson.Theme.apply_mode (values.lookup ("Theme") == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK,
-                    values.lookup ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT);
-            }
-            status.label = values.lookup (key) == value ? "Change confirmed by the shell." :
-                "The shell did not accept the requested value.";
+            yield backend.change (key, value);
+            status.label = sample ? "Preview — changes are not saved." : "Change confirmed by the shell.";
+        } catch (SettingsCore.BackendError.REJECTED e) {
+            status.label = "The shell did not confirm the requested value.";
         } catch (Error e) {
             status.label = "Could not confirm the change. Refresh before trying again.";
         }
-        state_known = verified;
+        restyle ();
         render ();
-        controls.sensitive = verified;
-        busy = false;
     }
 
     private void render () {
         Gtk.Widget? child;
         while ((child = controls.get_first_child ()) != null) controls.remove (child);
         heading.label = page;
-        controls.sensitive = state_known && !busy;
+        controls.sensitive = backend.known && !backend.busy;
         if (page == "Appearance") {
-        var theme = values.lookup ("Theme");
+        var theme = backend.get_value ("Theme");
         if (theme != null) {
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
             row.add_css_class ("panel");
@@ -207,7 +172,7 @@ class SettingsWindow : Gtk.ApplicationWindow {
     }
 
     private void add_choice (string name, string key, string[] labels, string[] options) {
-        var current = values.lookup (key);
+        var current = backend.get_value (key);
         if (current == null) return;
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         row.add_css_class ("panel");
@@ -228,7 +193,7 @@ class SettingsWindow : Gtk.ApplicationWindow {
     }
 
     private void add_toggle (string name, string key) {
-        var value = values.lookup (key);
+        var value = backend.get_value (key);
         if (value != "true" && value != "false") return;
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         row.add_css_class ("panel");
