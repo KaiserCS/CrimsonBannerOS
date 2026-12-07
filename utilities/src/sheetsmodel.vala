@@ -128,7 +128,19 @@ private class SheetSizeChange : Object {
     public int after;
     public SheetSizeChange(bool col,int i,int b,int a){column=col;index=i;before=b;after=a;}
 }
+private class SheetSortRow : Object {
+    public int row;
+    public SheetValue key_value;
+    public SheetSortRow(int row,SheetValue value){this.row=row;key_value=value;}
+}
 private class SheetEdit : Object {
+    public bool layout_changed;
+    public int before_frozen_rows;
+    public int before_frozen_cols;
+    public int after_frozen_rows;
+    public int after_frozen_cols;
+    public GenericSet<int>? before_hidden;
+    public GenericSet<int>? after_hidden;
     public GenericArray<SheetSizeChange> sizes = new GenericArray<SheetSizeChange>();
     public GenericArray<SheetChange> changes = new GenericArray<SheetChange> ();
     public HashTable<int, SheetChange> index = new HashTable<int, SheetChange> (direct_hash, direct_equal);
@@ -137,6 +149,117 @@ public delegate void SheetCellVisitor (int row, int column, SheetCell cell);
 public delegate void SheetSizeVisitor(int index,int pixels);
 public class SheetDocument : Object {
     public string sheet_name = "Sheet1";
+    public int frozen_rows { get; private set; }
+    public int frozen_cols { get; private set; }
+    private GenericSet<int> hidden_rows=new GenericSet<int>(direct_hash,direct_equal);
+    public int hidden_count { get { return (int)hidden_rows.length; } }
+    public bool row_hidden(int r){return hidden_rows.contains(r);}
+    public int visible_row_height(int r){return row_hidden(r)?0:row_height(r);}
+    public int next_visible_row(int r,int step=1){
+        r=r.clamp(0,MAX_ROWS-1);
+        int direction=step<0?-1:1;
+        for(int i=r;i>=0&&i<MAX_ROWS;i+=direction)if(!row_hidden(i))return i;
+        for(int i=r-direction;i>=0&&i<MAX_ROWS;i-=direction)if(!row_hidden(i))return i;
+        return r;
+    }
+    public void each_hidden_row(SheetSizeVisitor cb){hidden_rows.foreach(i=>cb(i,row_height(i)));}
+    public void load_hidden(int r){if(r>=0&&r<MAX_ROWS)hidden_rows.add(r);}
+    public void load_frozen(int r,int c){frozen_rows=r.clamp(0,MAX_ROWS-1);frozen_cols=c.clamp(0,MAX_COLS-1);}
+    private GenericSet<int> copy_hidden(){
+        var result=new GenericSet<int>(direct_hash,direct_equal);hidden_rows.foreach(i=>result.add(i));return result;
+    }
+    private void remember_layout(){
+        if(pending==null||pending.layout_changed)return;
+        pending.layout_changed=true;pending.before_frozen_rows=frozen_rows;pending.before_frozen_cols=frozen_cols;
+        pending.before_hidden=copy_hidden();
+    }
+    private void restore_layout(SheetEdit g,bool forward){
+        if(!g.layout_changed)return;
+        frozen_rows=forward?g.after_frozen_rows:g.before_frozen_rows;
+        frozen_cols=forward?g.after_frozen_cols:g.before_frozen_cols;
+        var snapshot=forward?g.after_hidden:g.before_hidden;
+        hidden_rows=new GenericSet<int>(direct_hash,direct_equal);
+        if(snapshot!=null)snapshot.foreach(i=>hidden_rows.add(i));
+    }
+    public void freeze(int rows,int cols){
+        rows=rows.clamp(0,MAX_ROWS-1);cols=cols.clamp(0,MAX_COLS-1);
+        if(rows==frozen_rows&&cols==frozen_cols)return;
+        begin_edit();remember_layout();load_frozen(rows,cols);end_edit();
+    }
+    public void clear_filter(){
+        if(hidden_count==0)return;
+        begin_edit();remember_layout();hidden_rows.remove_all();end_edit();
+    }
+    private static bool blank_value(SheetValue v){return v.kind==SheetValueKind.BLANK||(v.kind==SheetValueKind.TEXT&&v.text=="");}
+    private static int compare_sort(SheetValue a,SheetValue b,bool ascending){
+        bool ab=blank_value(a),bb=blank_value(b);
+        if(ab||bb)return ab==bb?0:ab?1:-1;
+        bool an=a.kind==SheetValueKind.NUMBER,bn=b.kind==SheetValueKind.NUMBER;
+        int cmp=0;
+        if(an&&bn)cmp=a.number<b.number?-1:a.number>b.number?1:0;
+        else if(an!=bn)cmp=an?-1:1;
+        else cmp=strcmp(a.display().casefold(),b.display().casefold());
+        return ascending?cmp:-cmp;
+    }
+    public bool looks_like_header(int r1,int c1,int c2,int r2){
+        var e=new SheetsFormula(this);bool text=false;
+        for(int c=c1;c<=c2;c++){
+            var v=e.evaluate(r1,c);if(v.kind==SheetValueKind.NUMBER)return false;
+            if(v.kind==SheetValueKind.TEXT&&v.text!="")text=true;
+        }
+        if(!text)return false;
+        for(int r=r1+1;r<=int.min(r2,r1+25);r++)for(int c=c1;c<=c2;c++)
+            if(e.evaluate(r,c).kind==SheetValueKind.NUMBER)return true;
+        return false;
+    }
+    // Match legacy Sheets: stable sort, blanks last, formula references unchanged.
+    public bool sort_rows(int r1,int r2,int c1,int c2,int key_col,bool ascending){
+        if(!valid(r1,c1)||!valid(r2,c2)||r2<=r1||c1>c2||key_col<c1||key_col>c2||
+            (int64)(r2-r1+1)*(c2-c1+1)>1000000)return false;
+        var engine=new SheetsFormula(this);var order=new GenericArray<SheetSortRow>();
+        var snapshot=new HashTable<int,SheetCell>(direct_hash,direct_equal);
+        for(int r=r1;r<=r2;r++)order.add(new SheetSortRow(r,engine.evaluate(r,key_col)));
+        each_cell((r,c,v)=>{if(r>=r1&&r<=r2&&c>=c1&&c<=c2)snapshot.insert(key(r,c),v);});
+        order.sort((a,b)=>{int cmp=compare_sort(a.key_value,b.key_value,ascending);return cmp==0?a.row-b.row:cmp;});
+        begin_edit();
+        // Sorting a filtered range would otherwise leave visibility attached to old positions.
+        if(hidden_count>0)clear_filter();
+        for(int r=r1;r<=r2;r++){
+            int source=order[r-r1].row;
+            if(source==r)continue;
+            for(int c=c1;c<=c2;c++)set_cell(r,c,snapshot.lookup(key(source,c)));
+        }
+        end_edit();return true;
+    }
+    public int apply_filter(int col,string op,string value,int first,int last){
+        if(col<0||col>=MAX_COLS||first<0||last>=MAX_ROWS)return hidden_count;
+        var e=new SheetsFormula(this);var matches=new GenericSet<int>(direct_hash,direct_equal);
+        double n=0;bool numeric=value.strip()!=""&&double.try_parse(value.strip(),out n)&&!n.is_nan()&&n.is_infinity()==0;
+        string folded=value.casefold();Regex? wildcard=null;
+        if((op=="equals"||op=="not equal")&&!numeric&&(value.contains("*")||value.contains("?"))){
+            try{wildcard=new Regex("^"+Regex.escape_string(value).replace("\\*",".*").replace("\\?",".")+"$",RegexCompileFlags.CASELESS|RegexCompileFlags.DOTALL);}
+            catch(RegexError err){}
+        }
+        for(int r=first;r<=last;r++){
+            var v=e.evaluate(r,col);string str=v.display().casefold();bool keep=true;
+            int cmp=strcmp(str,folded);
+            if(numeric&&v.kind==SheetValueKind.NUMBER)cmp=v.number<n?-1:v.number>n?1:0;
+            bool comparable=!numeric||v.kind==SheetValueKind.NUMBER;
+            bool equal=comparable&&(wildcard!=null?wildcard.match(v.display()):cmp==0);
+            switch(op){
+            case "contains":keep=str.contains(folded);break;
+            case "equals":keep=equal;break;
+            case "not equal":keep=!equal;break;
+            case ">":keep=comparable&&cmp>0;break;
+            case "<":keep=comparable&&cmp<0;break;
+            case "blank":keep=blank_value(v);break;
+            case "not blank":keep=!blank_value(v);break;
+            default:break;
+            }
+            if(!keep)matches.add(r);
+        }
+        begin_edit();remember_layout();hidden_rows=matches;end_edit();return hidden_count;
+    }
     private HashTable<int,int> column_sizes = new HashTable<int,int>(direct_hash,direct_equal);
     private HashTable<int,int> row_sizes = new HashTable<int,int>(direct_hash,direct_equal);
     public int column_width(int c){int w=column_sizes.lookup(c);return w==0?(int)DEFAULT_COL_WIDTH:w;}
@@ -152,6 +275,11 @@ public class SheetDocument : Object {
         if(to<from)return -row_offset(to,from);
         double y=(to-from)*DEFAULT_ROW_HEIGHT;
         row_sizes.foreach((i,v)=>{if(i>=from&&i<to)y+=v-DEFAULT_ROW_HEIGHT;});return y;
+    }
+    public double visible_row_offset(int from,int to){
+        if(to<from)return -visible_row_offset(to,from);
+        double y=row_offset(from,to);
+        hidden_rows.foreach(i=>{if(i>=from&&i<to)y-=row_height(i);});return y;
     }
     private void put_size(bool col,int i,int pixels){
         var sizes=col?column_sizes:row_sizes;int normal=col?(int)DEFAULT_COL_WIDTH:(int)DEFAULT_ROW_HEIGHT;
@@ -196,7 +324,7 @@ public class SheetDocument : Object {
         return found;
     }
     public bool has_formatting () {
-        bool found = column_sizes.size()>0 || row_sizes.size()>0;
+        bool found = column_sizes.size()>0 || row_sizes.size()>0 || hidden_count>0 || frozen_rows>0 || frozen_cols>0;
         cells.foreach ((k,v) => { if (v.format != null && !v.format.is_default ()) found = true; });
         return found;
     }
@@ -232,7 +360,8 @@ public class SheetDocument : Object {
     public void end_edit () {
         if (depth == 0 || --depth > 0) return;
         var group = pending; pending = null;
-        if (group == null || (group.changes.length == 0 && group.sizes.length == 0)) return;
+        if (group == null || (group.changes.length == 0 && group.sizes.length == 0 && !group.layout_changed)) return;
+        if(group.layout_changed){group.after_frozen_rows=frozen_rows;group.after_frozen_cols=frozen_cols;group.after_hidden=copy_hidden();}
         undo_stack.add (group);
         if (undo_stack.length > 200) undo_stack.remove_index (0);
         redo_stack.remove_range (0, redo_stack.length); changed ();
@@ -291,14 +420,14 @@ public class SheetDocument : Object {
         var g = undo_stack[undo_stack.length - 1]; undo_stack.remove_index (undo_stack.length - 1);
         for (int i = (int) g.changes.length - 1; i >= 0; i--) { var e = g.changes[i]; put (e.key, e.before); }
         for(int i=(int)g.sizes.length-1;i>=0;i--){var s=g.sizes[i];put_size(s.column,s.index,s.before);}
-        redo_stack.add (g); changed (); return true;
+        restore_layout(g,false);redo_stack.add (g); changed (); return true;
     }
     public bool redo () {
         if (depth != 0 || !can_redo) return false;
         var g = redo_stack[redo_stack.length - 1]; redo_stack.remove_index (redo_stack.length - 1);
         for (uint i = 0; i < g.changes.length; i++) { var e = g.changes[i]; put (e.key, e.after); }
         foreach(var s in g.sizes)put_size(s.column,s.index,s.after);
-        undo_stack.add (g); changed (); return true;
+        restore_layout(g,true);undo_stack.add (g); changed (); return true;
     }
     public void clear_history () { undo_stack.remove_range (0, undo_stack.length); redo_stack.remove_range (0, redo_stack.length); }
     // Fill a rectangular source outward in one axis, retaining source formatting.
