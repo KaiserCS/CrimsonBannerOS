@@ -29,6 +29,12 @@ sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/shee
 sheets_unit = executable('sheets-unit', model, sheets_model, 'test/sheets-unit.vala', dependencies: base)
 test('native Sheets model and formulas', sheets_unit)
 
+# Settings backend tests run without GTK or a live desktop session.
+settings_backend = files('src/settingsbackend.vala')
+settings_unit = executable('settings-unit', settings_backend, 'test/settings-unit.vala',
+  dependencies: [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0')])
+test('Settings backend state and failure handling', settings_unit)
+
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
   gnome = import('gnome')
@@ -80,7 +86,7 @@ if get_option('app')
   install_data('../RedStarOS/Assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-studio.png')
   # Native Settings preview; legacy launcher remains until parity is verified.
-  executable('crimson-settings', common, 'src/settings.vala', dependencies: base + [gtk], install: false)
+  executable('crimson-settings', common, settings_backend, 'src/settings.vala', dependencies: base + [gtk], install: false)
   # Welcome, the first-run tour (its choices are the shell's, made through it)
   executable('crimson-welcome', common, 'src/welcome.vala', dependencies: base + [gtk], install: true)
   # Wallpapers: online (Wallhaven, Openverse, over libsoup) and your own; the wallpaper itself is the shell's
