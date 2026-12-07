@@ -23,6 +23,91 @@ public class SheetFormat : Object {
             borders == 0 && number_format == SheetNumberFormat.GENERAL && decimals == -1;
     }
 }
+// Document number formatting is shared by the grid, clipboard and delimited export.
+public class SheetDisplay : Object {
+    public static string formatted(SheetValue v,SheetFormat? f){
+        if(v.kind!=SheetValueKind.NUMBER||f==null)return v.display();
+        int d=f.decimals<0?2:f.decimals.clamp(0,10);
+        double n=v.number;
+        switch(f.number_format){
+        case SheetNumberFormat.DATE:
+            if(n>=-693593&&n<2958466){
+                var epoch=new DateTime.utc(1899,12,30,0,0,0);
+                var date=epoch.add_days((int)Math.floor(n));
+                if(date!=null)return date.format("%Y-%m-%d");
+            }
+            return v.display();
+        case SheetNumberFormat.PERCENT:
+            if((n*100).is_infinity()!=0)return v.display();
+            return "%.*f%%".printf(f.decimals<0?0:d,n*100);
+        case SheetNumberFormat.NUMBER: return "%.*f".printf(d,n);
+        case SheetNumberFormat.THOUSANDS: return grouped(n,d);
+        case SheetNumberFormat.CURRENCY: return (n<0?"-$":"$")+grouped(Math.fabs(n),d);
+        case SheetNumberFormat.TEXT: return v.display();
+        default: return f.decimals<0?v.display():"%.*f".printf(d,n);
+        }
+    }
+    private static string grouped(double n,int d){
+        string s="%.*f".printf(d,Math.fabs(n));
+        string[] parts=s.split(".");
+        var b=new StringBuilder();string whole=parts[0];
+        if(n<0)b.append_c('-');
+        for(int i=0;i<whole.length;i++){
+            if(i>0&&(whole.length-i)%3==0)b.append_c(',');
+            b.append_c(whole[i]);
+        }
+        if(parts.length>1){b.append_c('.');b.append(parts[1]);}
+        return b.str;
+    }
+    private static bool numeric(string s,out double n){
+        n=0;
+        if(s==""||!double.try_parse(s,out n)||n.is_nan()||n.is_infinity()!=0)return false;
+        return true;
+    }
+    public static bool parse_hex(string value,out uint result){
+        result=0;string s=value.strip();if(s.has_prefix("#"))s=s.substring(1);
+        if(s.length!=6)return false;
+        for(int i=0;i<s.length;i++)if(!s[i].isxdigit())return false;
+        result=(uint)uint64.parse(s,16)|0xff000000U;return true;
+    }
+    // Normalize only recognizable typed input; imports and model copies can retain raw values.
+    public static SheetCell typed(string typed,SheetFormat? existing=null){
+        var f=existing!=null?existing.copy():new SheetFormat();
+        string raw=typed;
+        if(raw==""||raw.has_prefix("'"))return new SheetCell(raw,f);
+        if(f.number_format==SheetNumberFormat.TEXT)return new SheetCell("'"+raw,f);
+        if(raw.has_prefix("="))return new SheetCell(raw,f);
+        string t=raw.strip();double n=0;
+        bool general=f.number_format==SheetNumberFormat.GENERAL;
+        if((general||f.number_format==SheetNumberFormat.PERCENT)&&t.has_suffix("%")&&numeric(t.substring(0,t.length-1),out n)){
+            raw=(n/100).to_string();f.number_format=SheetNumberFormat.PERCENT;
+            if(f.decimals<0){int dot=t.index_of(".");f.decimals=dot<0?0:int.min(10,t.length-dot-2);}
+        }else if((general||f.number_format==SheetNumberFormat.CURRENCY)&&(t.has_prefix("$")||t.has_prefix("-$"))){
+            string amount=t.has_prefix("-$")?"-"+t.substring(2):t.substring(1);
+            if(valid_grouping(amount)&&numeric(amount.replace(",",""),out n)){raw=n.to_string();f.number_format=SheetNumberFormat.CURRENCY;}
+        }else if((general||f.number_format==SheetNumberFormat.NUMBER||f.number_format==SheetNumberFormat.THOUSANDS||f.number_format==SheetNumberFormat.CURRENCY)&&t.contains(",")&&valid_grouping(t)&&numeric(t.replace(",",""),out n)){
+            raw=n.to_string();
+        }else if(general||f.number_format==SheetNumberFormat.DATE){
+            if(parse_date(t,out n)){raw=n.to_string();f.number_format=SheetNumberFormat.DATE;}
+        }
+        return new SheetCell(raw,f);
+    }
+    private static bool valid_grouping(string s){
+        if(!s.contains(","))return true;
+        return Regex.match_simple("^[+-]?[0-9]{1,3}(,[0-9]{3})+(\\.[0-9]+)?$",s);
+    }
+    private static bool parse_date(string s,out double serial){
+        serial=0;
+        if(!Regex.match_simple("^([0-9]{4}-[0-9]{1,2}-[0-9]{1,2}|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}|[0-9]{1,2}-[0-9]{1,2}-[0-9]{4})$",s))return false;
+        string[] p=s.replace("/","-").split("-");
+        int y=0,m=0,d=0;
+        if(p[0].length==4){y=int.parse(p[0]);m=int.parse(p[1]);d=int.parse(p[2]);}
+        else{m=int.parse(p[0]);d=int.parse(p[1]);y=int.parse(p[2]);}
+        if(y<1||y>9999||m<1||m>12||d<1||d>31||!Date.valid_dmy((DateDay)d,(DateMonth)m,(DateYear)y))return false;
+        var date=new DateTime.utc(y,m,d,0,0,0);var epoch=new DateTime.utc(1899,12,30,0,0,0);
+        serial=(double)date.difference(epoch)/86400000000.0;return true;
+    }
+}
 public class SheetCell : Object {
     public string raw;
     public SheetFormat? format;
@@ -173,6 +258,30 @@ public class SheetDocument : Object {
     public void set_raw (int r, int c, string value) {
         var old = cell (r, c); if (raw (r, c) == value) return;
         set_cell (r, c, new SheetCell (value, old != null ? old.format : null));
+    }
+    public void enter(int r,int c,string typed){
+        var old=cell(r,c);if(old!=null&&old.raw==typed)return;
+        set_cell(r,c,SheetDisplay.typed(typed,old!=null?old.format:null));
+    }
+    public bool set_borders(int r1,int c1,int r2,int c2,string mode){
+        if(!valid(r1,c1)||!valid(r2,c2)||r1>r2||c1>c2||(int64)(r2-r1+1)*(c2-c1+1)>1000000)return false;
+        begin_edit();
+        for(int r=r1;r<=r2;r++)for(int c=c1;c<=c2;c++){
+            var v=cell(r,c);var f=v!=null&&v.format!=null?v.format.copy():new SheetFormat();
+            uint8 edges=0;
+            switch(mode){
+            case "all": edges=15;break;
+            case "outline": edges=(uint8)((c==c1?1:0)|(r==r1?2:0)|(c==c2?4:0)|(r==r2?8:0));break;
+            case "left": edges=(uint8)(f.borders|1);break;
+            case "top": edges=(uint8)(f.borders|2);break;
+            case "right": edges=(uint8)(f.borders|4);break;
+            case "bottom": edges=(uint8)(f.borders|8);break;
+            default: edges=0;break;
+            }
+            if(edges==f.borders)continue;
+            f.borders=edges;set_format(r,c,f);
+        }
+        end_edit();return true;
     }
     public void set_format (int r, int c, SheetFormat format) {
         set_cell (r, c, new SheetCell (raw (r, c), format.copy ()));
