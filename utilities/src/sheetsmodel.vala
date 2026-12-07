@@ -176,7 +176,9 @@ public class SheetDocument : Object {
     }
     public bool update_chart(int index,SheetEmbeddedChart chart){
         if(chart_at(index)==null||!chart.valid())return false;
-        begin_edit();remember_charts();charts[index]=chart;end_edit();return true;
+        begin_edit();remember_charts();var updated=new GenericArray<SheetEmbeddedChart>();
+        for(int i=0;i<chart_count;i++)updated.add(i==index?chart:charts[i]);
+        charts=updated;end_edit();return true;
     }
     public bool remove_chart(int index){
         if(chart_at(index)==null)return false;
