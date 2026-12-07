@@ -31,6 +31,17 @@ public class SheetsGrid : Gtk.DrawingArea {
     private int source_c1;
     private int source_r2;
     private int source_c2;
+    // Visible axis slots contain document indices and device-independent positions.
+    private int[] view_rows={};
+    private int[] view_cols={};
+    private double[] row_y={};
+    private double[] col_x={};
+    private int scroll_row;
+    private int scroll_col;
+    private int pinned_rows;
+    private int pinned_cols;
+    private double freeze_y=26;
+    private double freeze_x=54;
     public signal void selection_changed ();
     public signal void edit_requested (string? initial);
     public signal void command (string name);
@@ -123,7 +134,16 @@ public class SheetsGrid : Gtk.DrawingArea {
             context_requested (x,y,region);
         }); add_controller (secondary);
         var scroll = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.BOTH_AXES);
-        scroll.scroll.connect ((dx,dy) => { horizontal.value += dx*3; vertical.value += dy*3; return true; }); add_controller (scroll);
+        scroll.scroll.connect ((dx,dy) => {
+            horizontal.value=double.max(document.frozen_cols,horizontal.value+dx*3);
+            if(dy!=0){
+                int start=int.max(document.frozen_rows,(int)vertical.value);
+                int dir=dy<0?-1:1,steps=int.max(1,(int)Math.ceil(Math.fabs(dy)*3));
+                for(int i=0;i<steps;i++)start=document.next_visible_row(int.max(document.frozen_rows,start+dir),dir);
+                vertical.value=int.max(document.frozen_rows,start);
+            }
+            return true;
+        }); add_controller (scroll);
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k,code,mods) => {
             bool shift = (mods & Gdk.ModifierType.SHIFT_MASK) != 0;
@@ -153,8 +173,8 @@ public class SheetsGrid : Gtk.DrawingArea {
                 }
             }
             switch (k) {
-            case Gdk.Key.Up: select (row-1,column,shift); break;
-            case Gdk.Key.Down: case Gdk.Key.Return: select (row+1,column,shift); break;
+            case Gdk.Key.Up: select (document.next_visible_row(row-1,-1),column,shift); break;
+            case Gdk.Key.Down: case Gdk.Key.Return: select (document.next_visible_row(row+1,1),column,shift); break;
             case Gdk.Key.Left: select (row,column-1,shift); break;
             case Gdk.Key.Right: select (row,column+1,shift); break;
             case Gdk.Key.Tab: select (row,column+(shift?-1:1),false); break;
@@ -171,40 +191,97 @@ public class SheetsGrid : Gtk.DrawingArea {
     public void attach_document (SheetDocument doc, int r, int c, int ar, int ac, double sx, double sy, double z) {
         document = doc; formula = new SheetsFormula (doc);
         row = r; column = c; anchor_row = ar; anchor_col = ac; zoom = z;
-        drag_mode=0;resizing=false;moved=false;horizontal.value = sx; vertical.value = sy; queue_draw ();
+        drag_mode=0;resizing=false;moved=false;horizontal.value = double.max(sx,doc.frozen_cols); vertical.value = double.max(sy,doc.frozen_rows); refresh_layout ();
     }
-    public void select (int r,int c,bool extend=false) {
-        row = r.clamp (0,SheetDocument.MAX_ROWS-1); column = c.clamp (0,SheetDocument.MAX_COLS-1);
-        if (!extend) { anchor_row = row; anchor_col = column; }
-        if (row < vertical.value) vertical.value = row;
-        if (row >= vertical.value+vertical.page_size) vertical.value = row-vertical.page_size+1;
-        if (column < horizontal.value) horizontal.value = column;
-        if (column >= horizontal.value+horizontal.page_size) horizontal.value = column-horizontal.page_size+1;
-        selection_changed (); queue_draw ();
+    // Use visible indices for hit testing, painting, selection, and editor placement.
+    // Very large freezes are visually clipped to leave at least one scrollable cell.
+    private void layout_view(){
+        double w=get_width()/zoom,h=get_height()/zoom;
+        view_rows={};view_cols={};row_y={};col_x={};
+        freeze_y=26;freeze_x=54;pinned_rows=0;pinned_cols=0;
+        int fr=document.frozen_rows,fc=document.frozen_cols;
+        for(int r=0;r<fr;r++){
+            int rh=document.visible_row_height(r);if(rh==0)continue;
+            if(freeze_y+rh>h-16)break;
+            view_rows+=r;row_y+=freeze_y;freeze_y+=rh;pinned_rows++;
+        }
+        for(int col=0;col<fc;col++){
+            int cw=document.column_width(col);if(freeze_x+cw>w-24)break;
+            view_cols+=col;col_x+=freeze_x;freeze_x+=cw;pinned_cols++;
+        }
+        scroll_row=document.next_visible_row(int.max(fr,(int)vertical.value),1);
+        if(scroll_row<fr)scroll_row=fr;
+        scroll_col=int.max(fc,(int)horizontal.value);
+        double y=freeze_y,x=freeze_x;
+        for(int r=scroll_row;r<SheetDocument.MAX_ROWS&&y<h;r++){
+            int rh=document.visible_row_height(r);if(rh==0)continue;
+            view_rows+=r;row_y+=y;y+=rh;
+        }
+        for(int col=scroll_col;col<SheetDocument.MAX_COLS&&x<w;col++){
+            view_cols+=col;col_x+=x;x+=document.column_width(col);
+        }
     }
-    private double view_x(int c){return 54+document.column_offset((int)horizontal.value,c);}
-    private double view_y(int r){return 26+document.row_offset((int)vertical.value,r);}
+    public void refresh_layout(){
+        if(document.row_hidden(row))row=document.next_visible_row(row,1);
+        if(document.row_hidden(anchor_row))anchor_row=document.next_visible_row(anchor_row,1);
+        layout_view();queue_draw();
+    }
+    public void reset_scroll(){
+        horizontal.value=document.frozen_cols;vertical.value=document.frozen_rows;
+        refresh_layout();
+    }
+    public void select(int r,int c,bool extend=false){
+        row=document.next_visible_row(r.clamp(0,SheetDocument.MAX_ROWS-1),r<row?-1:1);
+        column=c.clamp(0,SheetDocument.MAX_COLS-1);
+        if(!extend){anchor_row=row;anchor_col=column;}
+        layout_view();
+        if(row>=document.frozen_rows){
+            bool found=false;foreach(int i in view_rows)if(i==row){found=true;break;}
+            if(!found)vertical.value=row;
+        }
+        if(column>=document.frozen_cols){
+            bool found=false;foreach(int i in view_cols)if(i==column){found=true;break;}
+            if(!found)horizontal.value=column;
+        }
+        selection_changed();queue_draw();
+    }
+    private double view_x(int c){
+        if(c<document.frozen_cols)return 54+document.column_offset(0,c);
+        return freeze_x+document.column_offset(scroll_col,c);
+    }
+    private double view_y(int r){
+        if(r<document.frozen_rows)return 26+document.visible_row_offset(0,r);
+        return freeze_y+document.visible_row_offset(scroll_row,r);
+    }
     private int col_at(double x){
-        int c=(int)horizontal.value;double at=54,p=x/zoom;
-        while(c<SheetDocument.MAX_COLS-1&&p>=at+document.column_width(c)){at+=document.column_width(c);c++;}
-        return c;
+        layout_view();double p=x/zoom;
+        for(int i=0;i<view_cols.length;i++)if(p<col_x[i]+document.column_width(view_cols[i]))return view_cols[i];
+        return view_cols.length>0?view_cols[view_cols.length-1]:scroll_col;
     }
     private int row_at(double y){
-        int r=(int)vertical.value;double at=26,p=y/zoom;
-        while(r<SheetDocument.MAX_ROWS-1&&p>=at+document.row_height(r)){at+=document.row_height(r);r++;}
-        return r;
+        layout_view();double p=y/zoom;
+        for(int i=0;i<view_rows.length;i++)if(p<row_y[i]+document.visible_row_height(view_rows[i]))return view_rows[i];
+        return view_rows.length>0?view_rows[view_rows.length-1]:scroll_row;
     }
     private int boundary_at(double x,double y,bool col){
         if(col?(y>=26*zoom||x<54*zoom):(x>=54*zoom||y<26*zoom))return -1;
-        int i=col?col_at(x):row_at(y);
-        double p=(col?x:y)/zoom,edge=col?view_x(i):view_y(i);
-        if(Math.fabs(p-edge)<=5/zoom&&i>(col?(int)horizontal.value:(int)vertical.value))return i-1;
-        edge+=col?document.column_width(i):document.row_height(i);
-        return Math.fabs(p-edge)<=5/zoom?i:-1;
+        layout_view();double p=(col?x:y)/zoom;
+        if(col){
+            for(int i=0;i<view_cols.length;i++)
+                if(Math.fabs(p-col_x[i]-document.column_width(view_cols[i]))<=5/zoom)return view_cols[i];
+        }else{
+            for(int i=0;i<view_rows.length;i++)
+                if(Math.fabs(p-row_y[i]-document.visible_row_height(view_rows[i]))<=5/zoom)return view_rows[i];
+        }
+        return -1;
     }
     private bool on_handle(double x,double y){
         if(last_row==SheetDocument.MAX_ROWS-1||last_col==SheetDocument.MAX_COLS-1)return false;
-        double hx=view_x(last_col+1)*zoom,hy=view_y(last_row+1)*zoom;
+        layout_view();
+        bool rv=false,cv=false;foreach(int r in view_rows)if(r==last_row)rv=true;foreach(int c in view_cols)if(c==last_col)cv=true;
+        if(!rv||!cv)return false;
+        double hx=(view_x(last_col)+document.column_width(last_col))*zoom;
+        double hy=(view_y(last_row)+document.visible_row_height(last_row))*zoom;
         return x>=54*zoom&&y>=26*zoom&&Math.fabs(x-hx)<=6&&Math.fabs(y-hy)<=6;
     }
     public void select_range(int r1,int c1,int r2,int c2){
@@ -221,8 +298,9 @@ public class SheetsGrid : Gtk.DrawingArea {
     }
     private void select_point (double x,double y,bool extend) {select(row_at(y),col_at(x),extend);}
     public void cell_position (out int x,out int y,out int w,out int h) {
+        layout_view();
         x=(int)(view_x(column)*zoom);y=(int)(view_y(row)*zoom);
-        w=(int)(document.column_width(column)*zoom);h=(int)(document.row_height(row)*zoom);
+        w=(int)(document.column_width(column)*zoom);h=(int)(document.visible_row_height(row)*zoom);
     }
     public void auto_fit(int c){
         int width=24;
@@ -270,68 +348,92 @@ public class SheetsGrid : Gtk.DrawingArea {
         if((f.borders&8)!=0){cr.move_to(x,y+h);cr.line_to(x+w,y+h);}
         cr.stroke();
     }
+    private void selection_outline(Cairo.Context cr,int r1,int c1,int r2,int c2){
+        for(int ri=0;ri<view_rows.length;ri++){
+            int r=view_rows[ri];if(r<r1||r>r2)continue;
+            double y=row_y[ri],rh=document.visible_row_height(r);
+            for(int ci=0;ci<view_cols.length;ci++){
+                int c=view_cols[ci];if(c<c1||c>c2)continue;
+                double x=col_x[ci],cw=document.column_width(c);
+                bool top=ri==0||view_rows[ri-1]<r1||ri==pinned_rows;
+                bool bottom=ri==view_rows.length-1||view_rows[ri+1]>r2||ri+1==pinned_rows;
+                bool left=ci==0||view_cols[ci-1]<c1||ci==pinned_cols;
+                bool right=ci==view_cols.length-1||view_cols[ci+1]>c2||ci+1==pinned_cols;
+                if(top){cr.move_to(x,y);cr.line_to(x+cw,y);}
+                if(bottom){cr.move_to(x,y+rh);cr.line_to(x+cw,y+rh);}
+                if(left){cr.move_to(x,y);cr.line_to(x,y+rh);}
+                if(right){cr.move_to(x+cw,y);cr.line_to(x+cw,y+rh);}
+            }
+        }
+        cr.stroke();
+    }
     private void draw_sheet (Cairo.Context cr,int width,int height) {
         Crimson.Mode mode; string accent; Crimson.Theme.from_settings (out mode,out accent);
         bool dark = get_settings ().gtk_application_prefer_dark_theme;
         uint paper = dark?0x1e1f24:0xffffff, grid = dark?0x35373f:0xdadce2, ink = dark?0xe8e8ec:0x1b1b1f, header = dark?0x292a30:0xf0f1f4;
         Gdk.RGBA a = Gdk.RGBA (); a.parse (accent);
         double w=width/zoom,h=height/zoom;
-        int r0=(int)vertical.value,c0=(int)horizontal.value;
-        int rend=r0,cend=c0;double next_y=26,next_x=54;
-        while(rend<SheetDocument.MAX_ROWS&&next_y<h){next_y+=document.row_height(rend);rend++;}
-        while(cend<SheetDocument.MAX_COLS&&next_x<w){next_x+=document.column_width(cend);cend++;}
-        int nr=int.max(1,rend-r0),nc=int.max(1,cend-c0);
+        layout_view();
+        int nr=int.max(1,view_rows.length-pinned_rows),nc=int.max(1,view_cols.length-pinned_cols);
+        // Adjustment values remain document indices; hidden rows are skipped by the viewport.
         if(vertical.page_size!=nr){vertical.upper=SheetDocument.MAX_ROWS+nr-1;vertical.page_size=nr;}
         if(horizontal.page_size!=nc){horizontal.upper=SheetDocument.MAX_COLS+nc-1;horizontal.page_size=nc;}
-        cr.scale(zoom,zoom); argb(cr,paper); cr.paint ();
-        double y=26;
-        for(int r=r0;r<rend;r++){
-            double rh=document.row_height(r),x=54;
-            for(int c=c0;c<cend;c++){
-                double cw=document.column_width(c);var cell=document.cell(r,c);var f=cell!=null?cell.format:null;
-                if (f!=null && f.fill!=0) { argb(cr,f.fill); cr.rectangle(x,y,cw,rh); cr.fill (); }
-                if (r>=first_row && r<=last_row && c>=first_col && c<=last_col) { cr.set_source_rgba(a.red,a.green,a.blue,0.12); cr.rectangle(x,y,cw,rh); cr.fill (); }
-                argb(cr,grid); cr.set_line_width(1/zoom); cr.rectangle(x,y,cw,rh); cr.stroke ();
-
-                if (cell!=null && cell.raw!="") {
-                    var v=formula.evaluate(r,c); int align=f!=null?f.align:0;
-                    if (align==0) align=v.kind==SheetValueKind.NUMBER?3:v.kind==SheetValueKind.ERROR||v.kind==SheetValueKind.BOOLEAN?2:1;
+        cr.scale(zoom,zoom);argb(cr,paper);cr.paint();
+        for(int ri=0;ri<view_rows.length;ri++){
+            int r=view_rows[ri];double y=row_y[ri],rh=document.visible_row_height(r);
+            for(int ci=0;ci<view_cols.length;ci++){
+                int c=view_cols[ci];double x=col_x[ci],cw=document.column_width(c);
+                var cell=document.cell(r,c);var f=cell!=null?cell.format:null;
+                if(f!=null&&f.fill!=0){argb(cr,f.fill);cr.rectangle(x,y,cw,rh);cr.fill();}
+                if(r>=first_row&&r<=last_row&&c>=first_col&&c<=last_col){cr.set_source_rgba(a.red,a.green,a.blue,0.12);cr.rectangle(x,y,cw,rh);cr.fill();}
+                argb(cr,grid);cr.set_line_width(1/zoom);cr.rectangle(x,y,cw,rh);cr.stroke();
+                if(cell!=null&&cell.raw!=""){
+                    var v=formula.evaluate(r,c);int align=f!=null?f.align:0;
+                    if(align==0)align=v.kind==SheetValueKind.NUMBER?3:v.kind==SheetValueKind.ERROR||v.kind==SheetValueKind.BOOLEAN?2:1;
                     label(cr,display(v,f),x,y,cw,rh,v.kind==SheetValueKind.ERROR?0xd64545:cell_ink(f,ink),align,f);
                 }
-                x+=cw;
             }
-            y+=rh;
         }
-        // Draw explicit edges after all fills and gridlines, so adjacent cells do not cover them.
-        y=26;
-        for(int r=r0;r<rend;r++){
-            double rh=document.row_height(r),x=54;
-            for(int c=c0;c<cend;c++){
-                double cw=document.column_width(c);var cell=document.cell(r,c);
+        // All cell fills precede explicit borders.
+        for(int ri=0;ri<view_rows.length;ri++){
+            int r=view_rows[ri];double y=row_y[ri],rh=document.visible_row_height(r);
+            for(int ci=0;ci<view_cols.length;ci++){
+                int c=view_cols[ci];double x=col_x[ci],cw=document.column_width(c);
+                var cell=document.cell(r,c);
                 if(cell!=null)draw_borders(cr,cell.format,x,y,cw,rh,cell_ink(cell.format,ink));
-                x+=cw;
             }
-            y+=rh;
         }
-        argb(cr,header); cr.rectangle(0,0,w,26); cr.rectangle(0,0,54,h); cr.fill ();
-        double hx=54;
-        for(int c=c0;c<cend;c++){
-            double cw=document.column_width(c);
-            if(c>=first_col&&c<=last_col){cr.set_source_rgba(a.red,a.green,a.blue,0.18);cr.rectangle(hx,0,cw,26);cr.fill();}
-            argb(cr,grid);cr.rectangle(hx,0,cw,26);cr.stroke();label(cr,SheetDocument.column_name(c),hx,0,cw,26,ink,2);hx+=cw;
+        argb(cr,header);cr.rectangle(0,0,w,26);cr.rectangle(0,0,54,h);cr.fill();
+        for(int ci=0;ci<view_cols.length;ci++){
+            int c=view_cols[ci];double x=col_x[ci],cw=document.column_width(c);
+            if(c>=first_col&&c<=last_col){cr.set_source_rgba(a.red,a.green,a.blue,0.18);cr.rectangle(x,0,cw,26);cr.fill();}
+            argb(cr,grid);cr.rectangle(x,0,cw,26);cr.stroke();label(cr,SheetDocument.column_name(c),x,0,cw,26,ink,2);
         }
-        double hy=26;
-        for(int r=r0;r<rend;r++){
-            double rh=document.row_height(r);
-            if(r>=first_row&&r<=last_row){cr.set_source_rgba(a.red,a.green,a.blue,0.18);cr.rectangle(0,hy,54,rh);cr.fill();}
-            argb(cr,grid);cr.rectangle(0,hy,54,rh);cr.stroke();label(cr,(r+1).to_string(),0,hy,54,rh,ink,2);hy+=rh;
+        for(int ri=0;ri<view_rows.length;ri++){
+            int r=view_rows[ri];double y=row_y[ri],rh=document.visible_row_height(r);
+            if(r>=first_row&&r<=last_row){cr.set_source_rgba(a.red,a.green,a.blue,0.18);cr.rectangle(0,y,54,rh);cr.fill();}
+            argb(cr,grid);cr.rectangle(0,y,54,rh);cr.stroke();label(cr,(r+1).to_string(),0,y,54,rh,ink,2);
         }
-        cr.save (); cr.rectangle(54,26,double.max(0,w-54),double.max(0,h-26)); cr.clip ();
-        double sx=view_x(first_col),sy=view_y(first_row),sw=view_x(last_col+1)-sx,sh=view_y(last_row+1)-sy;
-        cr.set_source_rgb(a.red,a.green,a.blue);cr.set_line_width(2/zoom);cr.rectangle(sx,sy,sw,sh);cr.stroke();
-        if(last_row<SheetDocument.MAX_ROWS-1&&last_col<SheetDocument.MAX_COLS-1){cr.rectangle(sx+sw-3,sy+sh-3,6,6);cr.fill();}
-        if(drag_mode==3&&moved){double fx=view_x(fill_c1),fy=view_y(fill_r1);cr.set_source_rgba(a.red,a.green,a.blue,0.8);cr.set_dash({4,3},0);cr.rectangle(fx,fy,view_x(fill_c2+1)-fx,view_y(fill_r2+1)-fy);cr.stroke();cr.set_dash({},0);}
+        // Paint the selection independently in each visible pane, avoiding a rectangle
+        // across the omitted scrolled rows/columns.
+        cr.save();cr.rectangle(54,26,double.max(0,w-54),double.max(0,h-26));cr.clip();
+        cr.set_source_rgb(a.red,a.green,a.blue);cr.set_line_width(2/zoom);
+        selection_outline(cr,first_row,first_col,last_row,last_col);
+        if(last_row<SheetDocument.MAX_ROWS-1&&last_col<SheetDocument.MAX_COLS-1){
+            for(int ri=0;ri<view_rows.length;ri++)if(view_rows[ri]==last_row)
+                for(int ci=0;ci<view_cols.length;ci++)if(view_cols[ci]==last_col){
+                    cr.rectangle(col_x[ci]+document.column_width(last_col)-3,row_y[ri]+document.visible_row_height(last_row)-3,6,6);cr.fill();
+                }
+        }
+        if(drag_mode==3&&moved){
+            cr.set_source_rgba(a.red,a.green,a.blue,0.8);cr.set_dash({4,3},0);
+            selection_outline(cr,fill_r1,fill_c1,fill_r2,fill_c2);cr.set_dash({},0);
+        }
         cr.restore();
+        // Freeze separators sit above both the header and grid layers.
+        argb(cr,ink);cr.set_line_width(2/zoom);
+        if(pinned_cols>0){cr.move_to(freeze_x,0);cr.line_to(freeze_x,h);cr.stroke();}
+        if(pinned_rows>0){cr.move_to(0,freeze_y);cr.line_to(w,freeze_y);cr.stroke();}
         if(resizing){cr.set_source_rgb(a.red,a.green,a.blue);cr.set_line_width(1/zoom);if(drag_mode==1){double edge=view_x(resize_index)+preview_size;cr.move_to(edge,0);cr.line_to(edge,h);}else{double edge=view_y(resize_index)+preview_size;cr.move_to(0,edge);cr.line_to(w,edge);}cr.stroke();}
     }
 }
