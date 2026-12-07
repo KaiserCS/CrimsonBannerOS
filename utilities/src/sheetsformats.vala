@@ -3,7 +3,7 @@
 namespace Utility {
 public errordomain SheetsFileError { INVALID, UNSUPPORTED, TOO_LARGE }
 public class SheetsDelimited : Object {
-    public static SheetDocument parse (owned string text, char delimiter) throws Error {
+    public static SheetDocument parse (owned string text, char delimiter, bool infer = true) throws Error {
         if (text.has_prefix ("﻿")) text = text.substring (3);
         if (!text.validate ()) throw new SheetsFileError.INVALID ("The file is not valid UTF-8.");
         var doc = new SheetDocument ();
@@ -22,7 +22,7 @@ public class SheetsDelimited : Object {
                 continue;
             }
             if (ch == delimiter || ch == '\r' || ch == '\n') {
-                store (doc,r,c,field.str); field.truncate (0); closed = false;
+                store (doc,r,c,field.str,infer); field.truncate (0); closed = false;
                 if (ch == delimiter) c++;
                 else { r++; c = 0; if (ch == '\r' && i+1 < text.length && text[i+1] == '\n') i++; }
                 continue;
@@ -32,12 +32,12 @@ public class SheetsDelimited : Object {
             else field.append_c (ch);
         }
         if (quoted) throw new SheetsFileError.INVALID ("Unclosed quoted field in row %d.",r+1);
-        if (field.len > 0 || closed || c > 0) store (doc,r,c,field.str);
+        if (field.len > 0 || closed || c > 0) store (doc,r,c,field.str,infer);
         return doc;
     }
-    private static void store (SheetDocument doc,int r,int c,string raw) throws Error {
+    private static void store (SheetDocument doc,int r,int c,string raw,bool infer) throws Error {
         if (!SheetDocument.valid (r,c)) throw new SheetsFileError.TOO_LARGE ("The file exceeds Sheets' 100,000 rows or 702 columns.");
-        if (raw != "") doc.load_cell (r,c,new SheetCell (raw));
+        if (raw != "") doc.load_cell (r,c,infer?SheetDisplay.typed(raw):new SheetCell(raw));
     }
     private static string quote (string value,char delimiter) {
         if (value.index_of_char (delimiter) >= 0 || value.contains ("\"") || value.contains ("\r") || value.contains ("\n"))
@@ -53,7 +53,8 @@ public class SheetsDelimited : Object {
         for (int r=0;r<doc.used_rows;r++) {
             for (int c=0;c<doc.used_cols;c++) {
                 if (c>0) b.append_c (delimiter);
-                b.append (quote (engine.evaluate(r,c).display(),delimiter));
+                var cell=doc.cell(r,c);
+                b.append (quote (SheetDisplay.formatted(engine.evaluate(r,c),cell!=null?cell.format:null),delimiter));
             }
             b.append ("\r\n");
         }
