@@ -185,3 +185,10 @@ windowcontrols > button.close:active { background-color: shade(#E81123, 0.9); co
 
 /* dragging out a selection in a list or grid: the accent, not GTK's blue */
 rubberband { background-color: alpha(@accent, 0.14); border: 1px solid alpha(@accent, 0.7); border-radius: 4px; }
+
+/* The shell's high-contrast setting, including its keyboard focus ring. */
+window.high-contrast, .high-contrast .panel, .high-contrast button,
+.high-contrast entry, .high-contrast popover > contents { background: black; color: white; }
+.high-contrast button, .high-contrast entry, .high-contrast check { border: 1px solid white; }
+.high-contrast label { color: white; }
+.high-contrast :focus-visible { outline: 3px solid #ffd700; outline-offset: -3px; }

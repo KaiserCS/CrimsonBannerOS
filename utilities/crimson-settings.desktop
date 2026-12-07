@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=System Settings
+Comment=Change desktop preferences and find system controls
+Exec=crimson-settings
+Icon=crimson-settings
+Terminal=false
+Categories=Settings;System;
+StartupWMClass=org.redstaros.Settings
+X-CrimsonBanner-Builtin=settings

@@ -24,6 +24,7 @@ public class UtilitiesTests
     [InlineData("mahjongg", "org.redstaros.Mahjongg")]
     [InlineData("gems", "org.redstaros.Gems")]
     [InlineData("taskmgr", "org.redstaros.TaskManager")]
+    [InlineData("settings", "org.redstaros.Settings")]
     [InlineData("disks", "org.redstaros.Disks")]
     [InlineData("software", "org.redstaros.Software")]
     [InlineData("terminal", "org.redstaros.Terminal")]
@@ -40,6 +41,14 @@ public class UtilitiesTests
         Assert.NotNull(app);
         Assert.Null(app!.Create);                                                    // started as a program
         Assert.NotNull(app.Run);
+    }
+
+    [Fact]
+    public void Native_settings_can_open_only_known_pages()
+    {
+        Assert.Null(ShellService.Check("OpenSettingsPage", new object[] { "Region & keyboard" }));
+        Assert.NotNull(ShellService.Check("OpenSettingsPage", new object[] { "Unknown" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "WallpaperFolder" }));
     }
 
     [Theory]

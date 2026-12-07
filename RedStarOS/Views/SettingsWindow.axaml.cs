@@ -21,6 +21,12 @@ public partial class SettingsWindow : Window
 
     public static SettingsWindow? Instance { get; private set; }
 
+    public static void Open()
+    {
+        if (Utilities.ProgramPath("crimson-settings") != null) Utilities.Launch("settings");
+        else OpenPage("Appearance");
+    }
+
     /// <summary>Opens Settings at a page (used by Start-menu search and other apps).</summary>
     public static void OpenPage(string name)
     {
@@ -45,6 +51,10 @@ public partial class SettingsWindow : Window
         }
     }
 
+    internal static bool HasPage(string name) => SearchPages.Any(page => page.Name == name);
+
+    internal static string[] PageDirectory() => SearchPages.Select(page => page.Name + "\t" + page.Keywords).ToArray();
+
     private static readonly (string Name, string Keywords, string Icon)[] SearchPages =
     {
         ("Appearance", "theme dark light accent colour color font", "palette"),
@@ -56,6 +66,12 @@ public partial class SettingsWindow : Window
         ("Displays", "screen monitor resolution rotate mirror projector night light warm blue light", "monitor"),
         ("Printers", "print printer cups queue", "printer"),
         ("Default apps", "open with browser default program", "apps"),
+        ("Startup apps", "sign in autostart programs", "power"),
+        ("Power & battery", "idle sleep lock power mode", "battery"),
+        ("Date & time", "timezone clock date", "clock"),
+        ("Users", "accounts login password", "user"),
+        ("Region & keyboard", "language layout locale", "keyboard"),
+        ("Crimson Online", "web browser privacy history bookmarks", "globe"),
         ("Accessibility", "size scale bigger text zoom contrast motion animation cursor pointer sounds keyboard screen reader", "accessibility"),
         ("Account", "password user photo child parental", "user"),
         ("Software Updates", "update upgrade version release", "refresh"),

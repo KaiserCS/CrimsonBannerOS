@@ -7,7 +7,7 @@ using System.Linq;
 namespace RedStarOS.Services;
 
 /// <summary>
-/// The shell's settings that its programs outside it (Welcome and Wallpapers now, Settings later) may read and change over the
+/// The shell's settings that its programs outside it (Settings, Welcome and Wallpapers) may read and change over the
 /// session bus (ShellService: GetSettings, SetSetting). Only the keys listed here, each value checked, and each change
 /// applied as the shell's own Settings applies it.
 /// </summary>
@@ -67,7 +67,7 @@ public static class ShellSettings
     {
         if (Check(key, value) != null) return;
         Keys[key].Set(value);
-        SettingsStore.Save();
+        SettingsStore.SaveOrThrow();
         WindowManager.RaiseChanged();
     }
 }

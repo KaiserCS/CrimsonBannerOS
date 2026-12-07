@@ -66,12 +66,15 @@ public static class ShellService
                 return null;
             case "AddRecentDocument":
                 return First() is { Length: > 0 } p3 && Path.IsPathRooted(p3) ? null : "paths must be absolute";
+            case "OpenSettingsPage":
+                return body.Count == 1 && First() is string page && SettingsWindow.HasPage(page) ? null : "no such settings page";
+            case "SettingsPages":
             case "GetSettings":
             case "Accents":
             case "BrowserSources":
                 return null;
             case "SetSetting":
-                return ShellSettings.Check(First() ?? "", body.Count > 1 ? body[1] as string ?? "" : "");
+                return body.Count == 2 && body[0] is string key && body[1] is string value ? ShellSettings.Check(key, value) : "expected a key and value";
             case "ImportBrowser":
                 return First() is { Length: > 0 } dir && BrowserImport.Detect().Any(s => s.ProfileDir == dir) ? null : "no such browser profile";
         }
@@ -89,7 +92,7 @@ public static class ShellService
         if (m.Member == "Ping" && m.Interface == "org.freedesktop.DBus.Peer") { bus.Reply(m); return true; }
         if (m.Interface is not (Iface or null) || m.Member is not ("OpenApp" or "OpenFile" or "SetWallpaper" or "PlaySound" or "ReloadApps"
                                                                   or "RecentDocuments" or "AddRecentDocument" or "ClearRecentDocuments"
-                                                                  or "GetSettings" or "Accents" or "SetSetting" or "BrowserSources" or "ImportBrowser")) return false;
+                                                                  or "GetSettings" or "SettingsPages" or "OpenSettingsPage" or "Accents" or "SetSetting" or "BrowserSources" or "ImportBrowser")) return false;
         var body = m.Body.ToList();
         if (Check(m.Member, body) is { } why)
         {
@@ -105,6 +108,14 @@ public static class ShellService
         }
         switch (m.Member)                                  // Welcome (and later Settings): the shell's settings
         {
+            case "SettingsPages": bus.Reply(m, "as", (object)SettingsWindow.PageDirectory()); return true;
+            case "SetSetting":
+                Dispatcher.UIThread.Post(() =>
+                {
+                    try { ShellSettings.Set(arg, (string)body[1]); bus.Reply(m); }
+                    catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+                });
+                return true;
             case "GetSettings": bus.Reply(m, "a{ss}", ShellSettings.All()); return true;
             case "Accents": bus.Reply(m, "as", (object)ShellSettings.Accents()); return true;
             case "BrowserSources":
@@ -140,7 +151,7 @@ public static class ShellService
                     case "ReloadApps": DesktopEntries.Reload(); break;     // Software installed or removed a program
                     case "AddRecentDocument": RecentDocs.Add(arg); break;
                     case "ClearRecentDocuments": RecentDocs.Clear(); break;
-                    case "SetSetting": ShellSettings.Set(arg, paths.Count > 0 ? paths[0] : body.Count > 1 ? body[1] as string ?? "" : ""); break;
+                    case "OpenSettingsPage": SettingsWindow.OpenPage(arg); break;
                 }
             }
             catch (Exception ex) { Console.Error.WriteLine($"shell: {m.Member} failed: {ex.Message}"); }
@@ -177,6 +188,8 @@ public static class ShellService
         "    <method name=\"RecentDocuments\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"AddRecentDocument\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"ClearRecentDocuments\"/>\n" +
+        "    <method name=\"SettingsPages\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"OpenSettingsPage\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"GetSettings\"><arg type=\"a{ss}\" direction=\"out\"/></method>\n" +
         "    <method name=\"Accents\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"SetSetting\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/></method>\n" +

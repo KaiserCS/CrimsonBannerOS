@@ -222,7 +222,8 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
     - [x] Paint (crimson-paint): raster drawing and shapes, formatted text, clipboard and selection editing,
           image transforms, and native shell launch including Image Viewer's Edit in Paint action.
-    - [ ] Settings.
+    - [ ] Settings. The native GTK 4 entry point (crimson-settings) offers desktop preferences and searches the
+          shell’s settings directory. Detailed pages still open in the shell while they move across.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

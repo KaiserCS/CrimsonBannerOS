@@ -37,6 +37,7 @@ public static class Utilities
         ("terminal", "crimson-terminal", "org.redstaros.Terminal"),
         ("files", "crimson-files", "org.redstaros.Files"),
         ("studio", "crimson-studio", "org.redstaros.Studio"),
+        ("settings", "crimson-settings", "org.redstaros.Settings"),
         ("welcome", "crimson-welcome", "org.redstaros.Welcome"),
         ("wallpaper", "crimson-wallpaper", "org.redstaros.Wallpaper"),
         ("messenger", "crimson-messenger", "org.redstaros.Messenger"),
