@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Sheets
+Comment=Create and edit spreadsheets
+Exec=crimson-sheets %F
+Icon=crimson-sheets
+Terminal=false
+Categories=Office;Spreadsheet;
+MimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;text/csv;text/tab-separated-values;
+Keywords=spreadsheet;sheets;office;csv;xlsx;tsv;
+StartupWMClass=org.redstaros.Sheets
+X-CrimsonBanner-Builtin=sheets
