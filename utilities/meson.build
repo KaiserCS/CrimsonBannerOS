@@ -79,6 +79,8 @@ if get_option('app')
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-studio.png')
+  # Native Settings preview; legacy launcher remains until parity is verified.
+  executable('crimson-settings', common, 'src/settings.vala', dependencies: base + [gtk], install: false)
   # Welcome, the first-run tour (its choices are the shell's, made through it)
   executable('crimson-welcome', common, 'src/welcome.vala', dependencies: base + [gtk], install: true)
   # Wallpapers: online (Wallhaven, Openverse, over libsoup) and your own; the wallpaper itself is the shell's
