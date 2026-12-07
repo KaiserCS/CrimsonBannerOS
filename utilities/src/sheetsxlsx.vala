@@ -325,7 +325,7 @@ public class SheetsXlsx : Object {
             for(Xml.Node* n=sheets==null?null:sheets->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE&&n->name=="sheet"){
                 if(count++==0){rid=attr(n,"id");doc.sheet_name=attr(n,"name");}
             }
-            if(count!=1)throw new SheetsFileError.UNSUPPORTED("This preview supports one worksheet per workbook. Multi-worksheet files are not opened to avoid losing data.");
+            if(count!=1)throw new SheetsFileError.UNSUPPORTED("Sheets supports one worksheet per workbook. Multi-worksheet files are not opened to avoid losing data.");
             if(wchild(root,"definedNames")!=null||attr(wchild(root,"workbookPr"),"date1904")=="1")doc.requires_save_as=true;
         } finally {delete wb;}
         if(rid!=""){
