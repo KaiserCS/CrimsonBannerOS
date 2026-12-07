@@ -205,7 +205,15 @@ public class SheetsXlsx : Object {
             if(data==null)throw new SheetsFileError.INVALID("No worksheet data found.");
             foreach(string feature in new string[]{"mergeCells","drawing","conditionalFormatting","autoFilter","dataValidations","tableParts","hyperlinks","extLst"})
                 if(wchild(root,feature)!=null)doc.requires_save_as=true;
-            if(wchild(wchild(wchild(root,"sheetViews"),"sheetView"),"pane")!=null)doc.requires_save_as=true;
+            Xml.Node* pane=wchild(wchild(wchild(root,"sheetViews"),"sheetView"),"pane");
+            if(pane!=null){
+                string state=attr(pane,"state");
+                double x=0,y=0;string sx=attr(pane,"xSplit"),sy=attr(pane,"ySplit");
+                bool valid_x=sx==""||double.try_parse(sx,out x),valid_y=sy==""||double.try_parse(sy,out y);
+                if((state=="frozen"||state=="frozenSplit")&&valid_x&&valid_y&&x>=0&&x<SheetDocument.MAX_COLS&&y>=0&&y<SheetDocument.MAX_ROWS&&Math.floor(x)==x&&Math.floor(y)==y)
+                    doc.load_frozen((int)y,(int)x);
+                else doc.requires_save_as=true;
+            }
             // First collect masters, including masters appearing after a dependent in the XML.
             var shared=new HashTable<string,XlsxSharedFormula>(str_hash,str_equal);
             Xml.Node* cols=wchild(root,"cols");
@@ -235,7 +243,7 @@ public class SheetsXlsx : Object {
             for(Xml.Node* row=data->children;row!=null;row=row->next){
                 if(row->type!=Xml.ElementType.ELEMENT_NODE||row->name!="row")continue;
                 int r=attr(row,"r")==""?ar:int.parse(attr(row,"r"))-1;ar=r+1;int ac=0;
-                if(attr(row,"hidden")=="1")doc.requires_save_as=true;
+                if(attr(row,"hidden")=="1"||attr(row,"hidden")=="true")doc.load_hidden(r);
                 double height=0;
                 if(attr(row,"ht")!=""&&double.try_parse(attr(row,"ht"),out height)&&!height.is_nan()&&height.is_infinity()==0){
                     if(height<12||height>600)doc.requires_save_as=true;
@@ -292,9 +300,19 @@ public class SheetsXlsx : Object {
         var cells=new GenericArray<XlsxCell>();doc.each_cell((r,c,v)=>cells.add(new XlsxCell(r,c,v)));
         // Include a marker for rows containing only a custom height; never emit a fake cell.
         doc.each_row_size((i,v)=>cells.add(new XlsxCell(i,-1,new SheetCell())));
+        doc.each_hidden_row((i,v)=>cells.add(new XlsxCell(i,-1,new SheetCell())));
         cells.sort((a,b)=>a.row==b.row?a.col-b.col:a.row-b.row);
         var engine=new SheetsFormula(doc);
-        var sheet=new StringBuilder(XML_HEAD+"<worksheet xmlns=\""+SHEET_NS+"\"><sheetFormatPr defaultRowHeight=\"18\"/>");
+        var sheet=new StringBuilder(XML_HEAD+"<worksheet xmlns=\""+SHEET_NS+"\">");
+        if(doc.frozen_rows>0||doc.frozen_cols>0){
+            sheet.append("<sheetViews><sheetView workbookViewId=\"0\"><pane");
+            if(doc.frozen_cols>0)sheet.append_printf(" xSplit=\"%d\"",doc.frozen_cols);
+            if(doc.frozen_rows>0)sheet.append_printf(" ySplit=\"%d\"",doc.frozen_rows);
+            string active=doc.frozen_rows>0&&doc.frozen_cols>0?"bottomRight":doc.frozen_rows>0?"bottomLeft":"topRight";
+            sheet.append_printf(" topLeftCell=\"%s\" activePane=\"%s\" state=\"frozen\"/>",SheetDocument.address(doc.frozen_rows,doc.frozen_cols),active);
+            sheet.append("</sheetView></sheetViews>");
+        }
+        sheet.append("<sheetFormatPr defaultRowHeight=\"18\"/>");
         int[] columns={};doc.each_column_size((i,v)=>{columns+=i;});
         if(columns.length>0){
             sheet.append("<cols>");
@@ -317,6 +335,7 @@ public class SheetsXlsx : Object {
                 if(row>=0)sheet.append("</row>");row=entry.row;
                 sheet.append_printf("<row r=\"%d\"",row+1);
                 int height=doc.row_height(row);if(height!=(int)SheetDocument.DEFAULT_ROW_HEIGHT)sheet.append_printf(" ht=\"%s\" customHeight=\"1\"",(height*0.75).to_string());
+                if(doc.row_hidden(row))sheet.append(" hidden=\"1\"");
                 sheet.append(">");
             }
             if(entry.col<0)continue;
