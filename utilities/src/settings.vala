@@ -10,6 +10,12 @@ int main (string[] args) {
 class SettingsWindow : Gtk.ApplicationWindow {
     private bool sample;
     private bool busy = false;
+    private string page = "Appearance";
+    private Gtk.SearchEntry search = new Gtk.SearchEntry ();
+    private Gtk.Box navigation = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+    private Gtk.Label heading = new Gtk.Label ("");
+    private string[] sections = {"Appearance", "Accessibility", "Sound"};
+    private string[] keywords = {"theme dark light system color colour", "high contrast reduce motion animation", "system sounds audio"};
     private Gtk.Box controls = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private Gtk.Label status = new Gtk.Label ("");
     private HashTable<string, string> values = new HashTable<string, string> (str_hash, str_equal);
@@ -35,7 +41,26 @@ class SettingsWindow : Gtk.ApplicationWindow {
         scroll.vexpand = true;
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.child = controls;
-        root.append (scroll);
+        var layout = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
+        var sidebar = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        sidebar.width_request = 180;
+        search.placeholder_text = "Search settings";
+        search.search_changed.connect (() => filter_navigation ());
+        sidebar.append (search);
+        sidebar.append (navigation);
+        layout.append (sidebar);
+        layout.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
+        var detail = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        heading.xalign = 0;
+        heading.add_css_class ("title");
+        detail.append (heading);
+        scroll.hexpand = true;
+        detail.append (scroll);
+        detail.hexpand = true;
+        layout.append (detail);
+        layout.vexpand = true;
+        root.append (layout);
+        filter_navigation ();
         child = root;
         if (sample) {
             values.insert ("Theme", "Dark");
@@ -45,6 +70,31 @@ class SettingsWindow : Gtk.ApplicationWindow {
             render ();
             status.label = "Preview — changes are not saved.";
         } else reload.begin ();
+    }
+
+    private void filter_navigation () {
+        Gtk.Widget? old;
+        while ((old = navigation.get_first_child ()) != null) navigation.remove (old);
+        string query = search.text.strip ().casefold ();
+        int matches = 0;
+        for (int i = 0; i < sections.length; i++) {
+            string section = sections[i];
+            if (query != "" && !(section + " " + keywords[i]).casefold ().contains (query)) continue;
+            var button = Crimson.nav (section);
+            if (section == page) button.add_css_class ("on");
+            button.clicked.connect (() => {
+                page = section;
+                filter_navigation ();
+                render ();
+            });
+            navigation.append (button);
+            matches++;
+        }
+        if (matches == 0) {
+            var empty = new Gtk.Label ("No matching settings");
+            empty.wrap = true;
+            navigation.append (empty);
+        }
     }
 
     private async void read_settings () throws Error {
@@ -78,6 +128,7 @@ class SettingsWindow : Gtk.ApplicationWindow {
         if (busy) return;
         if (sample) {
             values.insert (key, value);
+            if (key == "Theme") Crimson.Theme.apply_mode (value == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK);
             render ();
             return;
         }
@@ -92,6 +143,10 @@ class SettingsWindow : Gtk.ApplicationWindow {
                 null, DBusCallFlags.NO_AUTO_START, 3000);
             yield read_settings ();
             verified = true;
+            if (key == "Theme" || key == "Accent") {
+                Crimson.Theme.apply_mode (values.lookup ("Theme") == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK,
+                    values.lookup ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT);
+            }
             status.label = values.lookup (key) == value ? "Change confirmed by the shell." :
                 "The shell did not accept the requested value.";
         } catch (Error e) {
@@ -105,7 +160,8 @@ class SettingsWindow : Gtk.ApplicationWindow {
     private void render () {
         Gtk.Widget? child;
         while ((child = controls.get_first_child ()) != null) controls.remove (child);
-        controls.append (Crimson.kicker ("Appearance"));
+        heading.label = page;
+        if (page == "Appearance") {
         var theme = values.lookup ("Theme");
         if (theme != null) {
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
@@ -125,11 +181,18 @@ class SettingsWindow : Gtk.ApplicationWindow {
             row.append (choices);
             controls.append (row);
         }
-        controls.append (Crimson.kicker ("Accessibility"));
-        add_toggle ("High contrast", "HighContrast");
-        add_toggle ("Reduce motion", "ReduceMotion");
-        controls.append (Crimson.kicker ("Sound"));
-        add_toggle ("System sounds", "Sounds");
+        } else if (page == "Accessibility") {
+            add_toggle ("High contrast", "HighContrast");
+            add_toggle ("Reduce motion", "ReduceMotion");
+        } else if (page == "Sound") {
+            add_toggle ("System sounds", "Sounds");
+        }
+        if (controls.get_first_child () == null) {
+            var unavailable = new Gtk.Label ("No settings available for this section. Refresh to try again.");
+            unavailable.wrap = true;
+            unavailable.xalign = 0;
+            controls.append (unavailable);
+        }
     }
 
     private void add_toggle (string name, string key) {
