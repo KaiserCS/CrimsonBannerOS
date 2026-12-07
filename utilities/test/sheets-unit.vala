@@ -230,5 +230,29 @@ int main (string[] args) {
         }catch(Error err){Test.message("%s",err.message);Test.fail();}
         finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"formats.xlsx"));DirUtils.remove(dir);}}
     });
+    Test.add_func ("/sheets/xlsx-style-import", () => {
+        string? dir=null;
+        try{
+            dir=DirUtils.make_tmp("crimson-style-import-XXXXXX");string path=Path.build_filename(dir,"styles.xlsx");
+            var d=new SheetDocument();var f=new SheetFormat();f.color=0xff112233U;f.fill=0xff445566U;
+            d.set_raw(0,0,"Sample");d.set_format(0,0,f);SheetsXlsx.save(d,path);
+            var entries=wzip_read(path);
+            string styles=wbytes_text(entries.lookup("xl/styles.xml")).replace("rgb=\"FF112233\"","theme=\"4\"").replace("rgb=\"FF445566\"","indexed=\"10\"");
+            string theme="<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:themeElements><a:clrScheme name=\"Test\"><a:accent1><a:srgbClr val=\"123456\"/></a:accent1></a:clrScheme></a:themeElements></a:theme>";
+            for(int pass=0;pass<2;pass++){
+                var zip=new WZip(path);
+                string xml=pass==0?styles:styles.replace("theme=\"4\"","theme=\"4\" tint=\"0.5\"");
+                foreach(string key in entries.get_keys()){
+                    if(key=="xl/styles.xml")zip.add(key,xml.data);else zip.add(key,entries.lookup(key).get_data());
+                }
+                zip.add("xl/theme/theme1.xml",theme.data);zip.close();
+                var loaded=SheetsXlsx.open(path);var fmt=loaded.cell(0,0).format;
+                assert(fmt.fill==0xffff0000U);
+                if(pass==0){assert(fmt.color==0xff123456U&&!loaded.requires_save_as);}
+                else{assert(fmt.color!=0xff123456U&&loaded.requires_save_as);}
+            }
+        }catch(Error err){Test.message("%s",err.message);Test.fail();}
+        finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"styles.xlsx"));DirUtils.remove(dir);}}
+    });
     return Test.run ();
 }
