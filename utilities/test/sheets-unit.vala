@@ -367,5 +367,48 @@ int main (string[] args) {
         data=SheetChartData.from_range(d,0,0,2,0);scale=new SheetChartScale(data);shares=data.pie_fractions();
         assert(!scale.fraction(1e308).is_nan()&&Math.fabs(shares[0]-0.5)<1e-10&&shares[2]==0);
     });
+    Test.add_func ("/sheets/embedded-chart", () => {
+        var d=new SheetDocument();d.set_raw(0,0,"Item");d.set_raw(0,1,"Amount");
+        d.set_raw(1,0,"Paper");d.set_raw(1,1,"10");d.set_raw(2,0,"Pens");d.set_raw(2,1,"20");
+        var chart=new SheetEmbeddedChart(0,0,2,1,0,3,SheetChartKind.COLUMN,"Sales");
+        assert(d.add_chart(chart)&&d.chart_count==1);
+        assert(chart.data_for(d).series[0].values[0]==10);
+        d.set_raw(1,1,"42");assert(chart.data_for(d).series[0].values[0]==42);
+        assert(d.update_chart(0,chart.with_layout(4,5,640,400)));
+        assert(d.chart_at(0).row==4&&d.chart_at(0).col==5&&d.chart_at(0).width==640);
+        assert(d.undo()&&d.chart_at(0).row==0&&d.chart_at(0).width==480);
+        assert(d.redo()&&d.chart_at(0).row==4);
+        assert(d.update_chart(0,d.chart_at(0).with_style(SheetChartKind.PIE,"New title")));
+        assert(d.chart_at(0).kind==SheetChartKind.PIE&&d.chart_at(0).title=="New title");
+        assert(d.remove_chart(0)&&d.chart_count==0);
+        assert(d.undo()&&d.chart_count==1&&d.chart_at(0).title=="New title");
+        assert(d.redo()&&d.chart_count==0);
+    });
+    Test.add_func ("/sheets/xlsx-embedded-chart", () => {
+        string? dir=null;
+        try{
+            dir=DirUtils.make_tmp("crimson-chart-test-XXXXXX");string path=Path.build_filename(dir,"charts.xlsx");
+            var d=new SheetDocument();d.sheet_name="Sales & profit";
+            d.set_raw(0,0,"Name");d.set_raw(0,1,"Amount");d.set_raw(1,0,"Paper");d.set_raw(1,1,"42");d.set_raw(2,0,"Pens");d.set_raw(2,1,"10");
+            for(int i=0;i<4;i++)assert(d.add_chart(new SheetEmbeddedChart(0,0,2,1,i*15,3,(SheetChartKind)i,"Chart & "+i.to_string(),600,360)));
+            SheetsXlsx.save(d,path);
+            var files=wzip_read(path);
+            assert(files.contains("xl/drawings/drawing1.xml")&&files.contains("xl/worksheets/_rels/sheet1.xml.rels")&&files.contains("xl/drawings/_rels/drawing1.xml.rels"));
+            string first=wbytes_text(files.lookup("xl/charts/chart1.xml"));
+            assert(first.contains("<c:barChart>")&&first.contains("<c:numRef>")&&first.contains("$B$2:$B$3"));
+            assert(wbytes_text(files.lookup("xl/charts/chart3.xml")).contains("<c:lineChart>"));
+            assert(wbytes_text(files.lookup("xl/charts/chart4.xml")).contains("<c:pieChart>"));
+            var restored=SheetsXlsx.open(path);
+            assert(!restored.requires_save_as&&!restored.can_undo&&restored.chart_count==4);
+            for(int i=0;i<4;i++){
+                var chart=restored.chart_at(i);
+                assert(chart.kind==(SheetChartKind)i&&chart.title=="Chart & "+i.to_string());
+                assert(chart.row==i*15&&chart.col==3&&chart.width==600&&chart.height==360);
+                assert(chart.data_for(restored).series[0].values[0]==42);
+            }
+            restored.set_raw(1,1,"100");assert(restored.chart_at(0).data_for(restored).series[0].values[0]==100);
+        }catch(Error err){Test.message("%s",err.message);Test.fail();}
+        finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"charts.xlsx"));DirUtils.remove(dir);}}
+    });
     return Test.run ();
 }
