@@ -275,6 +275,8 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         grid.command.connect((name)=>{var a=lookup_action(name);if(a!=null)a.activate(null);});
         grid.context_requested.connect(show_context_menu);
         context_action("edit-cell",()=>begin_edit(null));
+        context_action("chart-edit",()=>edit_chart());
+        context_action("chart-delete",()=>delete_chart());
         context_action("reset-columns",()=>{
             doc.begin_edit();for(int c=grid.first_col;c<=grid.last_col;c++)doc.set_size(true,c,(int)SheetDocument.DEFAULT_COL_WIDTH);doc.end_edit();
         });
@@ -302,6 +304,11 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         if(tab_busy)return;
         commit_formula();
         var menu=new GLib.Menu();
+        if(region==4){
+            context_item(menu,"Edit chart…","chart-edit","document-edit-symbolic");
+            context_item(menu,"Delete chart","chart-delete","edit-delete-symbolic");
+            show_popover(menu,x,y);return;
+        }
         var clipboard=new GLib.Menu();
         if(region==0&&grid.first_row==grid.last_row&&grid.first_col==grid.last_col)
             context_item(clipboard,"Edit cell","edit-cell","document-edit-symbolic");
@@ -371,6 +378,9 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         if(doc.can_redo)context_item(history,"Redo","redo","edit-redo-symbolic");
         if(region!=3)context_item(history,"Select all","select-all","edit-select-all-symbolic");
         if(history.get_n_items()>0)menu.append_section(null,history);
+        show_popover(menu,x,y);
+    }
+    private void show_popover(GLib.Menu menu,double x,double y){
         var pop=new Gtk.PopoverMenu.from_model(menu);pop.set_parent(grid);pop.has_arrow=false;
         Gdk.Rectangle rect={(int)x,(int)y,1,1};pop.pointing_to=rect;
         pop.closed.connect(()=>{Idle.add(()=>{pop.unparent();return GLib.Source.REMOVE;});});
@@ -400,7 +410,39 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             Crimson.tell.begin(this,"Chart","Select a block of cells that contains numbers (with headings in the first row and labels in the first column if you like), then try again.");
             return;
         }
-        var chart=new SheetChartWindow(this,data);chart.present();
+        var target=doc;
+        var chart=new SheetChartWindow(this,data);chart.modal=true;
+        chart.accepted.connect((kind,title)=>{
+            if(doc!=target)return;
+            int col=c2+2,row=r1;
+            if(col>=SheetDocument.MAX_COLS-5){col=c1;row=int.min(SheetDocument.MAX_ROWS-1,r2+2);}
+            // Stagger multiple charts rather than putting each one at the same anchor.
+            for(int i=0;i<doc.chart_count;i++){
+                var item=doc.chart_at(i);if(item!=null&&item.col==col&&item.row==row)row=int.min(SheetDocument.MAX_ROWS-1,row+13);
+            }
+            var item=new SheetEmbeddedChart(r1,c1,r2,c2,row,col,kind,title);
+            if(!doc.add_chart(item)){Crimson.tell.begin(this,"Chart","This worksheet already has the maximum of 32 charts.");return;}
+            grid.focus_chart(doc.chart_count-1);status.label="Chart inserted. Drag to move or resize; double-click to edit.";
+        });
+        chart.present();
+    }
+    private void edit_chart(){
+        int index=grid.selected_chart;var item=doc.chart_at(index);if(item==null)return;
+        var data=item.data_for(doc);
+        if(data==null)data=new SheetChartData();
+        var target=doc;
+        var chart=new SheetChartWindow(this,data,item);chart.modal=true;
+        chart.accepted.connect((kind,title)=>{
+            if(doc!=target||doc.chart_at(index)!=item)return;
+            doc.update_chart(index,item.with_style(kind,title));
+            grid.focus_chart(index);
+        });
+        chart.present();
+    }
+    private void delete_chart(){
+        int index=grid.selected_chart;if(index<0)return;
+        grid.selected_chart=-1;
+        if(doc.remove_chart(index)){grid.queue_draw();status.label="Chart deleted.";}
     }
     private void sort_selected(bool ascending){
         finish_editing();
@@ -602,7 +644,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             if(doc.requires_save_as&&dest==path){yield Crimson.tell(this,"Choose a new file","This workbook contains features that the preview cannot preserve. The original has not been changed.");return false;}
             for(int i=0;i<documents.length;i++)if(i!=active_tab&&documents[i].path==dest){yield Crimson.tell(this,"File already open","Choose a different destination or close the other document first.");return false;}
             if(!dest.down().has_suffix(".xlsx")&&(doc.has_formatting()||doc.has_formulas())){
-                int answer=yield Crimson.ask(this,"Save as plain text?","CSV and TSV export calculated values. Formulas and cell formatting will not be preserved; use XLSX to keep them.",{"Cancel","Save anyway"});
+                int answer=yield Crimson.ask(this,"Save as plain text?","CSV and TSV export calculated values. Formulas, charts and cell formatting will not be preserved; use XLSX to keep them.",{"Cancel","Save anyway"});
                 if(answer!=1)return false;
             }
             if(dest.down().has_suffix(".xlsx"))SheetsXlsx.save(doc,dest);else SheetsDelimited.save(doc,dest);
