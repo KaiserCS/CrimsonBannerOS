@@ -159,5 +159,76 @@ int main (string[] args) {
         }catch(Error e){Test.message("%s",e.message);Test.fail();}
         finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"sizes.xlsx"));DirUtils.remove(dir);}}
     });
+    Test.add_func ("/sheets/typed-entry", () => {
+        var d=new SheetDocument();var e=new SheetsFormula(d);
+        d.enter(0,0,"12.50%");assert(d.cell(0,0).format.number_format==SheetNumberFormat.PERCENT&&d.cell(0,0).format.decimals==2);
+        assert(Math.fabs(e.evaluate(0,0).number-0.125)<1e-12);
+        d.enter(0,1,"-$1,234.50");assert(d.cell(0,1).format.number_format==SheetNumberFormat.CURRENCY&&e.evaluate(0,1).number==-1234.5);
+        d.enter(0,2,"2024-02-29");assert(d.cell(0,2).format.number_format==SheetNumberFormat.DATE&&e.evaluate(0,2).number==45351);
+        d.enter(1,2,"2/29/2024");assert(e.evaluate(1,2).number==45351);
+        d.enter(2,2,"2023-02-29");assert(e.evaluate(2,2).kind==SheetValueKind.TEXT);
+        d.enter(0,3,"1,250");assert(e.evaluate(0,3).number==1250);
+        d.enter(1,3,"1,2");assert(e.evaluate(1,3).kind==SheetValueKind.TEXT);
+        d.enter(0,4,"'00123");assert(e.evaluate(0,4).text=="00123");
+        var f=new SheetFormat();f.number_format=SheetNumberFormat.TEXT;d.set_format(0,5,f);
+        d.enter(0,5,"00123");assert(e.evaluate(0,5).kind==SheetValueKind.TEXT&&e.evaluate(0,5).text=="00123");
+        d.enter(1,5,"=2+3");assert(e.evaluate(1,5).number==5);
+        d.set_format(1,5,f);assert(e.evaluate(1,5).number==5);
+        d.enter(0,5,"=2+3");assert(e.evaluate(0,5).kind==SheetValueKind.TEXT&&e.evaluate(0,5).text=="=2+3");
+        assert(d.undo());assert(e.evaluate(0,5).text=="00123");
+        uint colour=0;assert(SheetDisplay.parse_hex("#000000",out colour)&&colour==0xff000000U);
+        assert(SheetDisplay.parse_hex("a1B2c3",out colour)&&colour==0xffa1b2c3U);
+        assert(!SheetDisplay.parse_hex("#123",out colour)&&!SheetDisplay.parse_hex("zzzzzz",out colour));
+    });
+    Test.add_func ("/sheets/number-display", () => {
+        var d=new SheetDocument();var e=new SheetsFormula(d);var f=new SheetFormat();
+        d.enter(0,0,"-$1,234.50");assert(SheetDisplay.formatted(e.evaluate(0,0),d.cell(0,0).format)=="-$1,234.50");
+        d.enter(0,1,"12.50%");assert(SheetDisplay.formatted(e.evaluate(0,1),d.cell(0,1).format)=="12.50%");
+        d.enter(0,2,"2024-02-29");assert(SheetDisplay.formatted(e.evaluate(0,2),d.cell(0,2).format)=="2024-02-29");
+        f.number_format=SheetNumberFormat.THOUSANDS;f.decimals=0;assert(SheetDisplay.formatted(new SheetValue.numeric(1234567),f)=="1,234,567");
+        f.number_format=SheetNumberFormat.NUMBER;f.decimals=3;assert(SheetDisplay.formatted(new SheetValue.numeric(-12.5),f)=="-12.500");
+        f.number_format=SheetNumberFormat.GENERAL;assert(SheetDisplay.formatted(new SheetValue.numeric(1.5),f)=="1.500");
+        try{
+            string csv=SheetsDelimited.serialize(d,',');assert(csv=="\"-$1,234.50\",12.50%,2024-02-29\r\n");
+            var restored=SheetsDelimited.parse(csv,',');var eval=new SheetsFormula(restored);
+            assert(eval.evaluate(0,0).number==-1234.5&&eval.evaluate(0,1).number==0.125&&eval.evaluate(0,2).number==45351);
+            assert(!restored.can_undo);
+        }catch(Error err){Test.message("%s",err.message);Test.fail();}
+    });
+    Test.add_func ("/sheets/borders", () => {
+        var d=new SheetDocument();var f=new SheetFormat();f.bold=true;d.set_format(0,0,f);
+        assert(d.set_borders(0,0,2,2,"outline"));
+        assert(d.cell(0,0).format.borders==3&&d.cell(0,0).format.bold);
+        assert(d.cell(0,1).format.borders==2&&d.cell(0,2).format.borders==6);
+        assert(d.cell(1,0).format.borders==1&&d.cell(1,1)==null&&d.cell(1,2).format.borders==4);
+        assert(d.cell(2,0).format.borders==9&&d.cell(2,1).format.borders==8&&d.cell(2,2).format.borders==12);
+        assert(d.set_borders(0,0,2,2,"top"));assert(d.cell(2,2).format.borders==14);
+        assert(d.undo());assert(d.cell(2,2).format.borders==12);
+        assert(d.set_borders(0,0,2,2,"none"));assert(d.cell(0,0).format.bold&&d.cell(0,0).format.borders==0&&d.cell(2,2)==null);
+        assert(d.undo());assert(d.cell(2,2).format.borders==12);
+    });
+    Test.add_func ("/sheets/xlsx-formatting", () => {
+        string? dir=null;
+        try{
+            dir=DirUtils.make_tmp("crimson-format-test-XXXXXX");string path=Path.build_filename(dir,"formats.xlsx");
+            var d=new SheetDocument();var f=new SheetFormat();f.color=0xff000000U;f.fill=0xffe5dbffU;f.bold=true;f.italic=true;f.underline=true;f.align=2;f.borders=9;f.number_format=SheetNumberFormat.THOUSANDS;f.decimals=0;
+            d.set_raw(0,0,"1234");d.set_format(0,0,f);
+            d.enter(0,1,"12.50%");d.enter(0,2,"2024-02-29");
+            f.number_format=SheetNumberFormat.TEXT;f.decimals=-1;d.set_format(0,3,f);d.enter(0,3,"00123");
+            d.set_raw(0,4,"42");d.set_format(0,4,f);
+            d.enter(0,5,"$1234");f.number_format=SheetNumberFormat.CURRENCY;f.decimals=0;d.set_format(0,5,f);
+            SheetsXlsx.save(d,path);var loaded=SheetsXlsx.open(path);var e=new SheetsFormula(loaded);
+            var fmt=loaded.cell(0,0).format;
+            assert(fmt.color==0xff000000U&&fmt.fill==0xffe5dbffU&&fmt.bold&&fmt.italic&&fmt.underline&&fmt.align==2&&fmt.borders==9&&fmt.decimals==0);
+            assert(SheetDisplay.formatted(e.evaluate(0,0),fmt)=="1,234");
+            assert(SheetDisplay.formatted(e.evaluate(0,1),loaded.cell(0,1).format)=="12.50%");
+            assert(SheetDisplay.formatted(e.evaluate(0,2),loaded.cell(0,2).format)=="2024-02-29");
+            assert(e.evaluate(0,3).kind==SheetValueKind.TEXT&&e.evaluate(0,3).text=="00123");
+            assert(e.evaluate(0,4).kind==SheetValueKind.NUMBER&&e.evaluate(0,4).number==42);
+            assert(SheetDisplay.formatted(e.evaluate(0,5),loaded.cell(0,5).format)=="$1,234");
+            assert(!loaded.requires_save_as);
+        }catch(Error err){Test.message("%s",err.message);Test.fail();}
+        finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"formats.xlsx"));DirUtils.remove(dir);}}
+    });
     return Test.run ();
 }
