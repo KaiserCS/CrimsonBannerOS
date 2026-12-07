@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Paint
+Comment=Draw and edit images
+Exec=crimson-paint %f
+Icon=crimson-paint
+Terminal=false
+Categories=Graphics;RasterGraphics;
+StartupWMClass=org.redstaros.Paint
+X-CrimsonBanner-Builtin=paint

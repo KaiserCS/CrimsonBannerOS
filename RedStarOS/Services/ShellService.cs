@@ -152,11 +152,7 @@ public static class ShellService
     {
         var path = paths.FirstOrDefault();
         if (id == "paint" && path != null && File.Exists(path))
-        {
-            var paint = new PaintWindow();
-            WindowManager.Open(paint, "paint");
-            _ = paint.OpenPath(path);
-        }
+            Utilities.Launch("paint", path);
         else if (id == "sheets" && path != null)
             Utilities.Launch("sheets", paths.ToArray());
         else if (id == "slides" && path != null)

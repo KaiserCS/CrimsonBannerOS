@@ -220,7 +220,9 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
     - [x] ~~Sheets~~ (6 Dec 2026, `utilities/`, crimson-sheets): native GTK spreadsheet editor with formulas,
           XLSX/CSV/TSV, formatting, sorting, filters, frozen panes and live embedded charts. Shell and Studio launch
           the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
-    - [ ] The rest: Paint next, then Settings.
+    - [x] Paint (crimson-paint): raster drawing and shapes, formatted text, clipboard and selection editing,
+          image transforms, and native shell launch including Image Viewer's Edit in Paint action.
+    - [ ] Settings.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

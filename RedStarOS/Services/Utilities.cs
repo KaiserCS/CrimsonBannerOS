@@ -44,6 +44,7 @@ public static class Utilities
         ("cdplayer", "crimson-music", "org.redstaros.Music"),
         ("sheets", "crimson-sheets", "org.redstaros.Sheets"),
         ("slides", "crimson-slides", "org.redstaros.Slides"),
+        ("paint", "crimson-paint", "org.redstaros.Paint"),
         ("writer", "crimson-writer", "org.redstaros.Writer"),  // and in the background from sign-in  // opened from Settings and the desktop's menu      // not on the Start menu: shown once, and from Settings
     };
 

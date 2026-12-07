@@ -43,12 +43,14 @@ if get_option('app')
   common = [model, theme, theme_resources, pictures, 'src/common.vala']
   # the games' pictures (the ball, Mahjongg's tile sets), only in the games that draw them
   game_pictures = gnome.compile_resources('games-resources', 'data/games.gresource.xml', source_dir: 'data', c_name: 'games')
+  paint_icons = gnome.compile_resources('paint-icons', 'data/paint.gresource.xml', source_dir: 'data', c_name: 'paint_icons')
   game = ['src/play.vala']
   posix = meson.get_compiler('vala').find_library('posix')
   pixbuf = [dependency('gdk-pixbuf-2.0'), dependency('cairo'), dependency('pangocairo')]
   foreach p : [['crimson-calculator', ['src/calculator.vala'], 'calculator'], ['crimson-clock', ['src/clock.vala'], 'clock'],
                ['crimson-notes', ['src/notes.vala'], 'notes'], ['crimson-voice-memos', ['src/voicememos.vala'], 'voicememos'],
-               ['crimson-image-viewer', ['src/imageviewer.vala'], 'imageviewer'], ['crimson-camera', ['src/camera.vala'], 'camera'],
+               ['crimson-image-viewer', ['src/imageviewer.vala'], 'imageviewer'],
+               ['crimson-paint', ['src/paint.vala', paint_icons], 'paint'], ['crimson-camera', ['src/camera.vala'], 'camera'],
                ['crimson-screenshot', ['src/screenshot.vala', 'src/capture.vala'], 'screenshot'],
                ['crimson-screen-recorder', ['src/screenrecorder.vala', 'src/capture.vala'], 'recorder'],
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],

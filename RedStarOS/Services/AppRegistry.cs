@@ -51,7 +51,7 @@ public static class AppRegistry
         new("disks",         "Disks",              "RSUtilities", null, false, () => Utilities.Launch("disks")),
         new("recorder",    "Screen Recorder",    "RSMedia",     null, false, () => Utilities.Launch("recorder")),
         new("voicememos",  "Voice Memos",        "RSMedia",     null, false, () => Utilities.Launch("voicememos")),
-        new("paint",       "Paint",              "RSMedia",     () => new PaintWindow()),
+        new("paint",       "Paint",              "RSMedia",     null, false, () => Utilities.Launch("paint")),
         new("clock",       "Clock",              "RSUtilities", null, false, () => Utilities.Launch("clock")),
         new("software",    "Software",           "System",      null, false, () => Utilities.Launch("software")),
         new("taskmgr",     "Task Manager",       "System",      null, false, () => Utilities.Launch("taskmgr")),

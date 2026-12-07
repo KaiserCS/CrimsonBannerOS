@@ -1,0 +1,17 @@
+<gresources>
+  <gresource prefix="/org/redstaros/paint/icons">
+    <file alias="scalable/actions/crimson-paint-brush-symbolic.svg">paint-icons/crimson-paint-brush-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-eraser-symbolic.svg">paint-icons/crimson-paint-eraser-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-line-symbolic.svg">paint-icons/crimson-paint-line-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-rectangle-symbolic.svg">paint-icons/crimson-paint-rectangle-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-ellipse-symbolic.svg">paint-icons/crimson-paint-ellipse-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-picker-symbolic.svg">paint-icons/crimson-paint-picker-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-select-symbolic.svg">paint-icons/crimson-paint-select-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-fill-symbolic.svg">paint-icons/crimson-paint-fill-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-pencil-symbolic.svg">paint-icons/crimson-paint-pencil-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-free-symbolic.svg">paint-icons/crimson-paint-free-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-text-symbolic.svg">paint-icons/crimson-paint-text-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-zoom-symbolic.svg">paint-icons/crimson-paint-zoom-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-shapes-symbolic.svg">paint-icons/crimson-paint-shapes-symbolic.svg</file>
+  </gresource>
+</gresources>
