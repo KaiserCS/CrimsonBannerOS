@@ -63,6 +63,10 @@ private class SheetsTab : Object {
     public double scroll_y;
     public double zoom = 1;
     public Gtk.Label? label;
+    public bool filter_open;
+    public uint filter_col;
+    public uint filter_op;
+    public string filter_value="";
 }
 class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private GenericArray<SheetsTab> documents = new GenericArray<SheetsTab> ();
@@ -100,6 +104,14 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private SheetsColour text_colour;
     private SheetsColour fill_colour;
     private Gtk.Popover? colour_popup;
+    private Gtk.Box filter_panel=new Gtk.Box(Gtk.Orientation.HORIZONTAL,8);
+    private Gtk.ScrolledWindow filter_scroll=new Gtk.ScrolledWindow();
+    private Gtk.DropDown filter_col=choice({"A"},170);
+    private Gtk.DropDown filter_op=choice({"contains","equals","not equal",">","<","blank","not blank"},120);
+    private Gtk.Entry filter_value=new Gtk.Entry();
+    private Gtk.Button freeze_button;
+    private Gtk.Button filter_button;
+    private string[] filter_ops={"contains","equals","not equal",">","<","blank","not blank"};
     public SheetsWindow (Gtk.Application app,bool sample) {
         Object (application:app,title:"Untitled - Sheets");
         set_default_size (1180,720); set_size_request (780,460);
@@ -185,10 +197,18 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         var formats=new GLib.Menu (); fmt.append_submenu("Number format",formats);
         string[] names={"General","Number","Thousands","Currency","Percent","Date","Text"};
         for(int i=0;i<names.length;i++){ int n=i; action(formats,names[i],"num-"+i.to_string(),"",()=>apply_format(f=>f.number_format=(SheetNumberFormat)n)); }
-        action(data,"Sort A to Z (not yet available)","sort-asc","view-sort-ascending-symbolic",()=>{},false);
-        action(data,"Filter (not yet available)","filter","view-filter-symbolic",()=>{},false);
+        action(data,"Sort A to Z","sort-asc","view-sort-ascending-symbolic",()=>sort_selected(true));
+        action(data,"Sort Z to A","sort-desc","view-sort-descending-symbolic",()=>sort_selected(false));
+        action(data,"Filter…","filter","view-filter-symbolic",()=>show_filter());
+        action(data,"Show all rows","clear-filter","",()=>clear_filter());
+        var panes=new GLib.Menu();
+        action(panes,"Freeze top row","freeze-row","",()=>freeze("row"));
+        action(panes,"Freeze first column","freeze-col","",()=>freeze("col"));
+        action(panes,"Freeze panes at selection","freeze-selection","view-pin-symbolic",()=>freeze("selection"));
+        action(panes,"Unfreeze panes","unfreeze","",()=>freeze("none"));
+        data.append_section(null,panes);
         action(insert,"Chart (not yet available)","chart","office-chart-bar-symbolic",()=>{},false);
-        action(help,"About this preview","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Native Sheets preview","This development build supports cell editing, calculations, selection and basic formatting. XLSX, CSV and TSV file support is in testing. Advanced formulas and data tools are pending."));
+        action(help,"About this preview","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Native Sheets preview","This development build supports cell editing, calculations, selection and basic formatting. XLSX, CSV and TSV file support is in testing. Sorting, filtering and frozen panes are implemented; charts and production integration are pending."));
         var mb=new Gtk.PopoverMenuBar.from_model(menus); mb.add_css_class("sheets-menu"); root.append(mb);
         var tools=new Gtk.Box(Gtk.Orientation.HORIZONTAL,2); tools.add_css_class("sheets-tools");
         tools.append(tool("edit-undo-symbolic","Undo (Ctrl+Z)",()=>doc.undo())); tools.append(tool("edit-redo-symbolic","Redo (Ctrl+Y)",()=>doc.redo())); sep(tools);
@@ -211,13 +231,29 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         tools.append(text_tool(".0−","Fewer decimals",()=>decimals(-1)));
         tools.append(text_tool(".0+","More decimals",()=>decimals(1)));
         sep(tools);
-        foreach(string icon in new string[]{"view-sort-ascending-symbolic","view-sort-descending-symbolic","view-filter-symbolic","view-pin-symbolic","office-chart-bar-symbolic"}){
-            var b=tool(icon,"Not yet available",()=>{}); b.sensitive=false; tools.append(b);
-        }
+        tools.append(tool("view-sort-ascending-symbolic","Sort A to Z by the selected column",()=>sort_selected(true)));
+        tools.append(tool("view-sort-descending-symbolic","Sort Z to A by the selected column",()=>sort_selected(false)));
+        filter_button=tool("view-filter-symbolic","Filter rows",()=>show_filter());tools.append(filter_button);
+        freeze_button=tool("view-pin-symbolic","Freeze or unfreeze top row",()=>freeze("toggle"));tools.append(freeze_button);
+        sep(tools);
+        var chart_button=tool("office-chart-bar-symbolic","Chart (not yet available)",()=>{});chart_button.sensitive=false;tools.append(chart_button);
         var tool_scroll=new Gtk.ScrolledWindow(); tool_scroll.hscrollbar_policy=Gtk.PolicyType.AUTOMATIC; tool_scroll.vscrollbar_policy=Gtk.PolicyType.NEVER; tool_scroll.propagate_natural_height=true; tool_scroll.child=tools; root.append(tool_scroll);
         var bar=new Gtk.Box(Gtk.Orientation.HORIZONTAL,8); bar.add_css_class("sheets-formula");
         address.width_request=90; address.add_css_class("sheets-name"); bar.append(address);
         var fx=new Gtk.Label("fx"); fx.add_css_class("dim-label"); bar.append(fx); formula_entry.hexpand=true; bar.append(formula_entry); root.append(bar);
+        filter_panel.add_css_class("sheets-tools");
+        filter_panel.append(new Gtk.Label("Show rows where column"));
+        filter_panel.append(filter_col);filter_panel.append(filter_op);
+        filter_value.width_request=160;filter_value.width_chars=15;filter_panel.append(filter_value);
+        var apply_filter_button=new Gtk.Button.with_label("Apply");apply_filter_button.add_css_class("suggested-action");
+        apply_filter_button.clicked.connect(apply_filter_now);filter_panel.append(apply_filter_button);
+        var show_all=new Gtk.Button.with_label("Show all");show_all.clicked.connect(clear_filter);filter_panel.append(show_all);
+        filter_panel.append(tool("window-close-symbolic","Close the filter",()=>{filter_scroll.visible=false;grid.grab_focus();}));
+        var hint=new Gtk.Label("(the first row is treated as a heading)");hint.add_css_class("caption");filter_panel.append(hint);
+        filter_scroll.hscrollbar_policy=Gtk.PolicyType.AUTOMATIC;filter_scroll.vscrollbar_policy=Gtk.PolicyType.NEVER;
+        filter_scroll.propagate_natural_height=true;filter_scroll.child=filter_panel;filter_scroll.visible=false;root.append(filter_scroll);
+        filter_op.notify["selected"].connect(()=>filter_value.sensitive=filter_op.selected<5);
+        filter_value.activate.connect(apply_filter_now);
         formula_entry.changed.connect(()=>{if(!syncing){if(!formula_pending){formula_r=grid.row;formula_c=grid.column;}formula_pending=true;}});
         formula_entry.activate.connect(()=>{commit_formula();grid.grab_focus();});
         var formula_focus=new Gtk.EventControllerFocus();formula_focus.leave.connect(()=>commit_formula());formula_entry.add_controller(formula_focus);
@@ -316,6 +352,19 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
             if(region==3)context_item(sizes,"Reset sizes","reset-sizes");
             menu.append_section(null,sizes);
         }
+        var data_menu=new GLib.Menu();
+        if(region==0||region==1){
+            context_item(data_menu,"Sort A to Z","sort-asc","view-sort-ascending-symbolic");
+            context_item(data_menu,"Sort Z to A","sort-desc","view-sort-descending-symbolic");
+            context_item(data_menu,"Filter…","filter","view-filter-symbolic");
+        }
+        if(doc.hidden_count>0)context_item(data_menu,"Show all rows","clear-filter");
+        var panes=new GLib.Menu();
+        context_item(panes,"Freeze top row","freeze-row");
+        context_item(panes,"Freeze first column","freeze-col");
+        if(region==0)context_item(panes,"Freeze panes at selection","freeze-selection","view-pin-symbolic");
+        if(doc.frozen_rows>0||doc.frozen_cols>0)context_item(panes,"Unfreeze panes","unfreeze");
+        data_menu.append_submenu("Freeze panes",panes);menu.append_section(null,data_menu);
         var history=new GLib.Menu();
         if(doc.can_undo)context_item(history,"Undo","undo","edit-undo-symbolic");
         if(doc.can_redo)context_item(history,"Redo","redo","edit-redo-symbolic");
@@ -335,6 +384,64 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
     private void sep(Gtk.Box box){box.append(new Gtk.Separator(Gtk.Orientation.VERTICAL));}
     private void setup_toggle(Gtk.ToggleButton b,string tip,string key){b.add_css_class("flat");b.add_css_class("sheets-tool");b.tooltip_text=tip;b.toggled.connect(()=>{if(!syncing)toggle_format(key);});}
     private SheetFormat current_format(){var cell=doc.cell(grid.row,grid.column);return cell!=null&&cell.format!=null?cell.format.copy():new SheetFormat();}
+    private void finish_editing(){
+        if(editing)end_edit(true,0,0,false);commit_formula();
+    }
+    private void sort_selected(bool ascending){
+        finish_editing();
+        int used=doc.used_rows,used_c=doc.used_cols;
+        if(used<2||used_c<1)return;
+        int key=grid.anchor_col,r1=grid.first_row,r2=int.min(grid.last_row,used-1);
+        int c1=grid.first_col,c2=int.min(grid.last_col,used_c-1);
+        if(c1>=c2){c1=0;c2=used_c-1;}
+        if(key<c1||key>c2)key=c1;
+        if(r2-r1<1){r1=0;r2=used-1;}
+        bool heading=r1==0&&doc.looks_like_header(r1,c1,c2,r2);
+        if(heading)r1++;
+        if(r2<=r1)return;
+        bool had_filter=doc.hidden_count>0;
+        if(!doc.sort_rows(r1,r2,c1,c2,key,ascending)){status.label="Select a smaller range to sort.";return;}
+        grid.refresh_layout();grid.grab_focus();
+        status.label="Sorted by column "+SheetDocument.column_name(key)+(ascending?" A to Z":" Z to A")+(heading?" (heading row kept)":"")+". Formulas keep their original references."+(had_filter?" Filter cleared.":"");
+    }
+    private void populate_filter_columns(uint selected){
+        int cols=int.max(1,doc.used_cols);string[] names={};
+        for(int c=0;c<cols;c++){
+            var cell=doc.cell(0,c);
+            string head=SheetDisplay.formatted(grid.formula.evaluate(0,c),cell!=null?cell.format:null);
+            if(head.char_count()>18)head=head.substring(0,head.index_of_nth_char(18))+"…";
+            names+=SheetDocument.column_name(c)+(head!=""?"  —  "+head:"");
+        }
+        filter_col.model=new Gtk.StringList(names);filter_col.selected=(uint)int.min((int)selected,cols-1);
+    }
+    private void show_filter(){
+        finish_editing();populate_filter_columns((uint)grid.anchor_col);
+        filter_scroll.visible=true;filter_value.grab_focus();
+    }
+    private void apply_filter_now(){
+        finish_editing();
+        int col=filter_col.selected<SheetDocument.MAX_COLS?(int)filter_col.selected:0;
+        int op=filter_op.selected<filter_ops.length?(int)filter_op.selected:0;
+        int count=doc.apply_filter(col,filter_ops[op],filter_value.text,1,doc.used_rows-1);
+        grid.refresh_layout();sync_selection();grid.grab_focus();
+        status.label=count==0?"Every row matches.":"%d row(s) hidden by the filter.".printf(count);
+    }
+    private void clear_filter(){
+        finish_editing();doc.clear_filter();grid.refresh_layout();grid.grab_focus();status.label="All rows are visible.";
+    }
+    private void freeze(string how){
+        finish_editing();
+        int r=doc.frozen_rows,c=doc.frozen_cols;
+        switch(how){
+        case "row":r=1;break;
+        case "col":c=1;break;
+        case "selection":r=grid.anchor_row;c=grid.anchor_col;break;
+        case "toggle":if(r>0||c>0){r=0;c=0;}else r=1;break;
+        default:r=0;c=0;break;
+        }
+        doc.freeze(r,c);grid.reset_scroll();grid.grab_focus();
+        status.label=r==0&&c==0?"Panes unfrozen.":"Frozen: %d row(s), %d column(s).".printf(r,c);
+    }
     private void show_colour_palette(bool fill){
         // Menu actions may activate while their own popover is closing.
         var target=doc;int r1=grid.first_row,c1=grid.first_col,r2=grid.last_row,c2=grid.last_col;
@@ -368,6 +475,8 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         if(formula_pending)commit_formula();
         syncing=true;address.label=SheetDocument.address(grid.row,grid.column);formula_entry.text=doc.raw(grid.row,grid.column);
         var f=current_format();bold.active=f.bold;italic.active=f.italic;underline.active=f.underline;num_format.selected=(uint)f.number_format;text_colour.set_colour(f.color);fill_colour.set_colour(f.fill);
+        if(doc.hidden_count>0)filter_button.add_css_class("accent");else filter_button.remove_css_class("accent");
+        if(doc.frozen_rows>0||doc.frozen_cols>0)freeze_button.add_css_class("accent");else freeze_button.remove_css_class("accent");
         status.label=grid.first_row==grid.last_row&&grid.first_col==grid.last_col?"Ready":"%d rows × %d columns".printf(grid.last_row-grid.first_row+1,grid.last_col-grid.first_col+1);syncing=false;
     }
     private void begin_edit(string? initial){
@@ -487,7 +596,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         }catch(Error e){if(!(e is Gtk.DialogError.DISMISSED))yield Crimson.tell(this,"Couldn't save spreadsheet",e.message);return false;}
     }
     private void watch_document(){
-        doc_handler=doc.changed.connect(()=>{dirty=true;grid.queue_draw();sync_selection();update_title();});
+        doc_handler=doc.changed.connect(()=>{dirty=true;grid.refresh_layout();sync_selection();update_title();});
     }
     private void stash_tab(){
         if(editing)end_edit(true,0,0,false);
@@ -495,12 +604,13 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener {
         var t=documents[active_tab];t.document=doc;t.dirty=dirty;t.path=path;
         t.row=grid.row;t.column=grid.column;t.anchor_row=grid.anchor_row;t.anchor_col=grid.anchor_col;
         t.scroll_x=grid.horizontal.value;t.scroll_y=grid.vertical.value;t.zoom=grid.zoom;
+        t.filter_open=filter_scroll.visible;t.filter_col=filter_col.selected;t.filter_op=filter_op.selected;t.filter_value=filter_value.text;
     }
     private void load_tab(int index){
         if(doc_handler!=0)doc.disconnect(doc_handler);
         active_tab=index;var t=documents[index];doc=t.document;dirty=t.dirty;path=t.path;
         grid.attach_document(doc,t.row,t.column,t.anchor_row,t.anchor_col,t.scroll_x,t.scroll_y,t.zoom);
-        watch_document();zoom_control.set_value(t.zoom*100);rebuild_tabs();sync_selection();update_title();grid.grab_focus();
+        watch_document();zoom_control.set_value(t.zoom*100);populate_filter_columns(t.filter_col);filter_op.selected=t.filter_op;filter_value.text=t.filter_value;filter_scroll.visible=t.filter_open;rebuild_tabs();sync_selection();update_title();grid.grab_focus();
     }
     private void switch_tab(int index){if(index==active_tab)return;stash_tab();load_tab(index);}
     private void rebuild_tabs(){
