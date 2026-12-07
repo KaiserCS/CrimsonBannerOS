@@ -84,12 +84,12 @@ public class SheetsXlsx : Object {
         return colours;
     }
     private static uint rgb(Xml.Node* node,uint[] theme,uint[] indexed,SheetDocument doc,bool font=false){
-        if(node==null||attr(node,"auto")=="1")return 0;
+        if(node==null||(attr(node,"auto")=="1"||attr(node,"auto")=="true"))return 0;
         uint value=colour_value(attr(node,"rgb"));
         string t=attr(node,"theme"),ix=attr(node,"indexed");int index=0;
         if(value==0&&t!=""&&int.try_parse(t,out index)&&index>=0&&index<theme.length){
             // Default dark theme text is automatic in Sheets; preserve contrast across UI themes.
-            if(font&&index==1&&attr(node,"tint")=="")return 0;
+            if(font&&index==1&&theme[index]==0xff000000U&&attr(node,"tint")=="")return 0;
             value=theme[index];
         }
         if(value==0&&ix!=""&&int.try_parse(ix,out index)&&index>=0&&index<indexed.length)value=indexed[index];
@@ -111,6 +111,7 @@ public class SheetsXlsx : Object {
     }
     private static void num_format(SheetFormat f,int id,string code,SheetDocument doc) {
         string s=code.down();
+        if(s=="general")return;
         if(id==49||s=="@")f.number_format=SheetNumberFormat.TEXT;
         else if(id==9||id==10||s.contains("%"))f.number_format=SheetNumberFormat.PERCENT;
         else if((id>=14&&id<=22)||(id>=45&&id<=47)||s.contains("yy")||s.contains("dd"))f.number_format=SheetNumberFormat.DATE;
@@ -137,7 +138,7 @@ public class SheetsXlsx : Object {
         Xml.Doc* d=xml(files,"xl/styles.xml");
         try {
             Xml.Node* root=d->get_root_element();
-            uint[] theme=theme_colours(files),indexed=indexed_colours(root);
+            uint[] theme=theme_colours(files);uint[] indexed=indexed_colours(root);
             var fonts=new GenericArray<SheetFormat>();var fills=new GenericArray<SheetFormat>();var borders=new GenericArray<SheetFormat>();
             var codes=new HashTable<int,string>(direct_hash,direct_equal);
             Xml.Node* group=wchild(root,"numFmts");
@@ -167,7 +168,7 @@ public class SheetsXlsx : Object {
                 if(fl>=0&&fl<fills.length)f.fill=fills[fl].fill;if(bi>=0&&bi<borders.length)f.borders=borders[bi].borders;
                 string align=attr(wchild(n,"alignment"),"horizontal");f.align=align=="left"?1:align=="center"?2:align=="right"?3:0;
                 Xml.Node* alignment=wchild(n,"alignment");
-                if((align!=""&&align!="general"&&align!="left"&&align!="center"&&align!="right")||attr(alignment,"wrapText")=="1"||attr(alignment,"textRotation")!=""||attr(alignment,"indent")!="")doc.requires_save_as=true;
+                if((align!=""&&align!="general"&&align!="left"&&align!="center"&&align!="right")||attr(alignment,"wrapText")=="1"||(attr(alignment,"textRotation")!=""&&attr(alignment,"textRotation")!="0")||(attr(alignment,"indent")!=""&&attr(alignment,"indent")!="0"))doc.requires_save_as=true;
                 num_format(f,ni,codes.lookup(ni)??"",doc);result.add(f);
             }
         } finally {delete d;}
