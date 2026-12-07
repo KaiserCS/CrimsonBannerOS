@@ -19,8 +19,27 @@ public static class ShellSettings
     private static string B(bool b) => b ? "true" : "false";
     private static readonly double[] Scales = { 1.0, 1.25, 1.5, 1.75, 2.0 };
 
+    private static Key Toggle(Func<bool> get, Action<bool> set) =>
+        new(() => B(get()), Bool, value => set(value == "true"));
+
+    private static Key IdleTimeout(Func<int> get, Action<int> set, params int[] choices) =>
+        new(() => get().ToString(CultureInfo.InvariantCulture),
+            value => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) && choices.Contains(minutes),
+            value => { set(int.Parse(value, CultureInfo.InvariantCulture)); IdleManager.Apply(); });
+
     private static readonly Dictionary<string, Key> Keys = new()
     {
+        ["TaskbarLabels"] = Toggle(() => SettingsStore.Current.TaskbarLabels, value => SettingsStore.Current.TaskbarLabels = value),
+        ["TaskbarPreviews"] = Toggle(() => SettingsStore.Current.TaskbarPreviews, value => SettingsStore.Current.TaskbarPreviews = value),
+        ["TaskViewButton"] = Toggle(() => SettingsStore.Current.TaskViewButton, value => SettingsStore.Current.TaskViewButton = value),
+        ["TaskbarAllDesktops"] = Toggle(() => SettingsStore.Current.TaskbarAllDesktops, value => SettingsStore.Current.TaskbarAllDesktops = value),
+        ["SnapAssist"] = Toggle(() => SettingsStore.Current.SnapAssist, value => SettingsStore.Current.SnapAssist = value),
+        ["Clock24h"] = Toggle(() => SettingsStore.Current.Clock24h, value => SettingsStore.Current.Clock24h = value),
+        ["LockOnScreenOff"] = Toggle(() => SettingsStore.Current.LockOnScreenOff, value => SettingsStore.Current.LockOnScreenOff = value),
+        ["ScreenOffMinutes"] = IdleTimeout(() => SettingsStore.Current.ScreenOffMinutes,
+            value => SettingsStore.Current.ScreenOffMinutes = value, 0, 1, 2, 5, 10, 15, 30, 60),
+        ["SleepMinutes"] = IdleTimeout(() => SettingsStore.Current.SleepMinutes,
+            value => SettingsStore.Current.SleepMinutes = value, 0, 10, 15, 30, 60, 120),
         ["Theme"] = new(() => SettingsStore.Current.Theme, v => v is "Light" or "Dark" or "System",
             v => { SettingsStore.Current.Theme = v; ThemeService.Apply(); }),
         ["Accent"] = new(() => SettingsStore.Current.Accent, v => ThemeService.Accents.Any(a => a.Hex.Equals(v, StringComparison.OrdinalIgnoreCase)),
@@ -52,6 +71,8 @@ public static class ShellSettings
         var all = Keys.ToDictionary(k => k.Key, k => k.Value.Get());
         all["WallpaperPath"] = SettingsStore.Current.WallpaperPath ?? "";        // read-only: SetWallpaper changes it
         all["CollectionFolder"] = WallpaperService.CollectionFolder;
+        all["ManagesIdle"] = B(Autostart.IsSession);
+        all["BatteryStatus"] = SystemInfo.Battery() ?? "";
         return all;
     }
 

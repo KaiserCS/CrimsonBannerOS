@@ -223,7 +223,9 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
     - [x] Paint (crimson-paint): raster drawing and shapes, formatted text, clipboard and selection editing,
           image transforms, and native shell launch including Image Viewer's Edit in Paint action.
     - [ ] Settings. The native GTK 4 entry point (crimson-settings) offers desktop preferences and searches the
-          shell’s settings directory. Detailed pages still open in the shell while they move across.
+          shell’s settings directory. Desktop and taskbar behaviour, idle power settings, and a local diagnostics
+          snapshot with copy, save and maintenance tools are native. Detailed pages still open in the shell while
+          they move across.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

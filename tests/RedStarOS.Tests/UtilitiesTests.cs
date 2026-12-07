@@ -150,6 +150,12 @@ public class UtilitiesTests
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "PinnedFolders", "/" }));
         Assert.Contains(ShellSettings.Accents(), a => a == "Crimson\t#C8102E");
         Assert.True(ShellSettings.All().ContainsKey("ReduceMotion"));
+        Assert.Null(ShellSettings.Check("ScreenOffMinutes", "1"));
+        Assert.NotNull(ShellSettings.Check("SleepMinutes", "1"));
+        Assert.Null(ShellSettings.Check("SleepMinutes", "120"));
+        Assert.NotNull(ShellSettings.Check("ScreenOffMinutes", "-1"));
+        Assert.NotNull(ShellSettings.Check("TaskbarLabels", "yes"));
+        Assert.NotNull(ShellSettings.Check("BatteryStatus", "Charging"));
         // Wallpapers': the slideshow and its folder, and "" for the default wallpaper
         Assert.Null(ShellService.Check("SetWallpaper", new object[] { "" }));
         Assert.Null(ShellService.Check("SetSetting", new object[] { "SlideshowMinutes", "30" }));

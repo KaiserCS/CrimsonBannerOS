@@ -75,7 +75,7 @@ public partial class SettingsWindow : Window
         ("Accessibility", "size scale bigger text zoom contrast motion animation cursor pointer sounds keyboard screen reader", "accessibility"),
         ("Account", "password user photo child parental", "user"),
         ("Software Updates", "update upgrade version release", "refresh"),
-        ("Diagnostics", "crash log error bug report system info", "bug"),
+        ("Diagnostics", "crash log error bug report system info toolbox tools memory uptime kernel storage disks processes task manager software", "bug"),
         ("Games", "pong blocks mahjongg gems scores", "game"),
     };
 

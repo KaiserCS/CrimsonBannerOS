@@ -56,7 +56,7 @@ if get_option('app')
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala'], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
+               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala'], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
     executable(p[0], common, p[1], dependencies: base + [gtk, posix] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
     install_data('../RedStarOS/Assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',

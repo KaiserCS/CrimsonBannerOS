@@ -14,6 +14,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
     private DBusConnection? bus;
     private bool sample;
     private bool busy;
+    private bool shell_available;
     private string[] directory = {};
     private HashTable<string, string> values = new HashTable<string, string> (str_hash, str_equal);
 
@@ -84,7 +85,10 @@ private class SettingsWindow : Gtk.ApplicationWindow {
                 values.insert ("Theme", "Dark");
                 values.insert ("Sounds", "true");
                 values.insert ("ReduceMotion", "false");
-                directory = { "Appearance\ttheme accent colour", "Accessibility\ttext motion",
+                values.insert ("ScreenOffMinutes", "10");
+                values.insert ("SleepMinutes", "0");
+                directory = { "Desktop & Taskbar\tclock previews", "Power & battery\tidle sleep lock",
+                              "Diagnostics\ttools kernel memory uptime", "Appearance\ttheme accent colour", "Accessibility\ttext motion",
                               "Displays\tmonitor resolution", "Sound\taudio volume", "Wi-Fi & Network\tinternet" };
             } else {
                 bus = yield Bus.get (BusType.SESSION);
@@ -98,6 +102,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
                 while (iter.next ("{ss}", out key, out value)) values.insert (key, value);
                 directory = entries.get_child_value (0).dup_strv ();
             }
+            shell_available = !sample;
             show_section ();
             preferences.sensitive = pages.sensitive = true;
             apply_accessibility ();
@@ -106,11 +111,14 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             status.label = "";
             show_pages ();
         } catch (Error e) {
-            status.label = "Couldn’t read settings. Check that the Crimson Banner desktop is running.";
+            shell_available = false;
+            selected = "Diagnostics";
+            directory = {"Diagnostics\tsystem snapshot kernel memory uptime"};
+            show_section ();
+            preferences.sensitive = pages.sensitive = true;
+            show_pages ();
+            status.label = "Desktop controls are unavailable. Start the Crimson Banner desktop and try again.";
             retry.visible = true;
-            preferences.visible = false;
-            clear_box (pages);
-            directory = {};
         }
         busy = false;
     }
@@ -192,17 +200,65 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             add_toggle ("HighContrast", "Use high contrast");
             add_toggle ("ReduceMotion", "Reduce motion on the desktop");
             break;
+        case "Desktop & Taskbar":
+            section ("Taskbar");
+            add_toggle ("TaskbarLabels", "Show window titles next to taskbar icons");
+            add_toggle ("TaskbarPreviews", "Show window previews when I point at a taskbar button");
+            add_toggle ("Clock24h", "Use a 24-hour clock");
+            section ("Windows and desktops");
+            add_toggle ("TaskViewButton", "Show Task View next to Start");
+            add_toggle ("TaskbarAllDesktops", "Show windows from every desktop on the taskbar");
+            add_toggle ("SnapAssist", "Suggest another window when I snap a window");
+            break;
+        case "Power & battery":
+            string battery = values.lookup ("BatteryStatus") ?? "";
+            if (battery != "") {
+                section ("Battery");
+                group.append (Crimson.muted (battery));
+            }
+            section ("When I’m away");
+            add_choice ("ScreenOffMinutes", "Turn the screen off", {"Never", "1 minute", "2 minutes", "5 minutes",
+                        "10 minutes", "15 minutes", "30 minutes", "1 hour"}, {"0", "1", "2", "5", "10", "15", "30", "60"});
+            add_choice ("SleepMinutes", "Put the computer to sleep", {"Never", "10 minutes", "15 minutes",
+                        "30 minutes", "1 hour", "2 hours"}, {"0", "10", "15", "30", "60", "120"});
+            add_toggle ("LockOnScreenOff", "Lock when the screen turns off and before sleep");
+            if (values.lookup ("ManagesIdle") == "false")
+                group.append (Crimson.muted ("Your current desktop controls idle time. These choices apply in a Crimson Banner session."));
+            break;
+        case "Diagnostics":
+            var snapshot = new SystemSnapshot ();
+            preferences.append (snapshot);
+            if (shell_available) {
+                section ("System tools");
+                add_tool ("Task Manager", "taskmgr");
+                add_tool ("Disks", "disks");
+                add_tool ("Software", "software");
+            }
+            break;
         case "Sound":
             section ("Desktop sounds");
             add_toggle ("Sounds", "Play system sounds");
             break;
         }
-        if (!sample) {
+        if (shell_available) {
             var detail = new Gtk.Button.with_label ("All %s settings…".printf (selected.down ()));
             detail.halign = Gtk.Align.START;
             detail.clicked.connect (() => open_page.begin (selected));
             preferences.append (detail);
         }
+    }
+
+    private void add_tool (string label, string id) {
+        var button = new Gtk.Button.with_label (label);
+        button.clicked.connect (() => launch_tool.begin (id, label));
+        group.append (button);
+    }
+
+    private async void launch_tool (string id, string label) {
+        try {
+            string[] paths = {};
+            yield request ("OpenApp", new Variant.tuple ({ new Variant.string (id), new Variant.strv (paths) }), "()");
+        } catch (Error e) { status.label = "Couldn’t open %s. Check the desktop connection.".printf (label); }
     }
 
     private void apply_accessibility () {
@@ -272,7 +328,8 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             button.child = row;
             if (page == selected) button.add_css_class ("on");
             button.clicked.connect (() => {
-                if (page == "Appearance" || page == "Accessibility" || page == "Sound") {
+                if (page == "Appearance" || page == "Accessibility" || page == "Sound" ||
+                    page == "Desktop & Taskbar" || page == "Power & battery" || page == "Diagnostics") {
                     for (var item = pages.get_first_child (); item != null; item = item.get_next_sibling ())
                         item.remove_css_class ("on");
                     button.add_css_class ("on");
@@ -303,6 +360,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         case "Region & keyboard": return "input-keyboard-symbolic";
         case "Users": case "Account": return "avatar-default-symbolic";
         case "Software Updates": return "software-update-available-symbolic";
+        case "Diagnostics": return "utilities-system-monitor-symbolic";
         case "Games": return "applications-games-symbolic";
         default: return "preferences-system-symbolic";
         }
