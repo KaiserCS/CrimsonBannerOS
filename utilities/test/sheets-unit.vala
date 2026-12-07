@@ -254,5 +254,73 @@ int main (string[] args) {
         }catch(Error err){Test.message("%s",err.message);Test.fail();}
         finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"styles.xlsx"));DirUtils.remove(dir);}}
     });
+    Test.add_func ("/sheets/sort", () => {
+        var d=new SheetDocument();
+        d.set_raw(0,0,"Name");d.set_raw(0,1,"Amount");d.set_raw(0,2,"Formula");
+        d.set_raw(1,0,"Alpha");d.set_raw(1,1,"20");d.set_raw(1,2,"=B2*2");
+        d.set_raw(2,0,"Beta");d.set_raw(2,1,"3");
+        d.set_raw(3,0,"Gamma");d.set_raw(3,1,"20");
+        d.set_raw(4,0,"Delta");d.set_raw(4,1,"");
+        var f=new SheetFormat();f.bold=true;f.fill=0xffc5f6faU;d.set_format(1,0,f);
+        assert(d.looks_like_header(0,0,2,4));
+        assert(d.sort_rows(1,4,0,2,1,true));
+        assert(d.raw(0,0)=="Name"&&d.raw(1,0)=="Beta"&&d.raw(2,0)=="Alpha"&&d.raw(3,0)=="Gamma"&&d.raw(4,0)=="Delta");
+        assert(d.cell(2,0).format.bold&&d.cell(2,0).format.fill==0xffc5f6faU&&d.raw(2,2)=="=B2*2");
+        assert(d.undo());assert(d.raw(1,0)=="Alpha"&&d.raw(1,2)=="=B2*2");
+        assert(d.redo());assert(d.raw(1,0)=="Beta");
+        assert(d.sort_rows(1,4,0,2,1,false));
+        assert(d.raw(1,0)=="Alpha"&&d.raw(2,0)=="Gamma"&&d.raw(3,0)=="Beta"&&d.raw(4,0)=="Delta");
+        assert(d.sort_rows(1,4,0,2,0,true));
+        assert(d.raw(1,0)=="Alpha"&&d.raw(2,0)=="Beta"&&d.raw(3,0)=="Delta"&&d.raw(4,0)=="Gamma");
+    });
+    Test.add_func ("/sheets/filter", () => {
+        var d=new SheetDocument();d.set_raw(0,0,"Heading");d.set_raw(1,0,"Apple");d.set_raw(2,0,"apricot");d.set_raw(3,0,"Banana");d.set_raw(4,0,"12");d.set_raw(5,0,"3");d.set_raw(6,1,"Other");
+        d.set_size(false,2,48);
+        assert(d.apply_filter(0,"contains","AP",1,6)==4);
+        assert(!d.row_hidden(0)&&!d.row_hidden(1)&&!d.row_hidden(2)&&d.row_hidden(3)&&d.row_hidden(4)&&d.row_hidden(5)&&d.row_hidden(6));
+        assert(d.next_visible_row(3)==7&&d.next_visible_row(6,-1)==2);
+        assert(d.visible_row_offset(1,7)==72);
+        assert(d.apply_filter(0,"equals","a*",1,6)==4);
+        assert(d.apply_filter(0,">","5",1,6)==5&&!d.row_hidden(4)&&d.row_hidden(5));
+        assert(d.apply_filter(0,"<","5",1,6)==5&&!d.row_hidden(5));
+        assert(d.apply_filter(0,"blank","",1,6)==5&&!d.row_hidden(6));
+        assert(d.apply_filter(0,"not blank","",1,6)==1&&d.row_hidden(6));
+        assert(d.apply_filter(0,"not equal","Apple",1,6)==1&&d.row_hidden(1));
+        assert(d.undo()&&d.hidden_count==1&&d.row_hidden(6));
+        assert(d.redo()&&d.row_hidden(1));
+        d.clear_filter();assert(d.hidden_count==0&&d.visible_row_height(2)==48);
+        assert(d.undo()&&d.hidden_count==1);
+        assert(d.sort_rows(1,6,0,1,0,true)&&d.hidden_count==0);
+        assert(d.undo()&&d.hidden_count==1&&d.row_hidden(1));
+    });
+    Test.add_func ("/sheets/freeze", () => {
+        var d=new SheetDocument();d.freeze(1,0);assert(d.frozen_rows==1&&d.frozen_cols==0);
+        d.freeze(1,2);assert(d.frozen_rows==1&&d.frozen_cols==2);
+        d.freeze(0,0);assert(d.frozen_rows==0&&d.frozen_cols==0);
+        assert(d.undo()&&d.frozen_rows==1&&d.frozen_cols==2);
+        assert(d.undo()&&d.frozen_rows==1&&d.frozen_cols==0);
+        assert(d.redo()&&d.frozen_cols==2);
+        d.set_raw(2,0,"20");d.set_raw(3,0,"3");
+        assert(d.apply_filter(0,">","10",2,3)==1);
+        assert(d.frozen_rows==1&&d.frozen_cols==2&&d.row_hidden(3));
+        d.freeze(2,1);assert(d.row_hidden(3));
+        assert(d.undo()&&d.frozen_rows==1&&d.frozen_cols==2&&d.row_hidden(3));
+    });
+    Test.add_func ("/sheets/xlsx-layout", () => {
+        string? dir=null;
+        try{
+            dir=DirUtils.make_tmp("crimson-layout-test-XXXXXX");string path=Path.build_filename(dir,"layout.xlsx");
+            var d=new SheetDocument();d.set_raw(0,0,"Heading");d.set_raw(1,0,"Keep");d.set_raw(2,0,"Hide");d.set_size(false,2,47);
+            d.freeze(1,2);assert(d.apply_filter(0,"equals","Keep",1,5)==4);
+            SheetsXlsx.save(d,path);var loaded=SheetsXlsx.open(path);
+            assert(loaded.frozen_rows==1&&loaded.frozen_cols==2);
+            assert(loaded.hidden_count==4&&!loaded.row_hidden(1)&&loaded.row_hidden(2)&&loaded.row_hidden(5));
+            assert(loaded.row_height(2)==47&&loaded.visible_row_height(2)==0&&loaded.raw(2,0)=="Hide");
+            assert(!loaded.requires_save_as&&!loaded.can_undo);
+            loaded.clear_filter();assert(loaded.visible_row_height(2)==47&&loaded.hidden_count==0);
+            assert(loaded.undo()&&loaded.hidden_count==4);
+        }catch(Error err){Test.message("%s",err.message);Test.fail();}
+        finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"layout.xlsx"));DirUtils.remove(dir);}}
+    });
     return Test.run ();
 }
