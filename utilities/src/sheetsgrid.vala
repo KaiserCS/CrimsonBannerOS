@@ -44,13 +44,21 @@ public class SheetsGrid : Gtk.DrawingArea {
     private int effective_frozen_cols;
     private double freeze_y=26;
     private double freeze_x=54;
+    public int selected_chart=-1;
+    private int chart_drag=-1;
+    private int chart_preview_row;
+    private int chart_preview_col;
+    private int chart_preview_width;
+    private int chart_preview_height;
+    private double chart_grab_x;
+    private double chart_grab_y;
     public signal void selection_changed ();
     public signal void edit_requested (string? initial);
     public signal void command (string name);
-    // 0 = cells, 1 = columns, 2 = rows, 3 = worksheet corner.
+    // 0 = cells, 1 = columns, 2 = rows, 3 = worksheet corner, 4 = chart.
     public signal void context_requested (double x, double y, int region);
     public SheetsGrid (SheetDocument doc) {
-        document = doc; formula = new SheetsFormula (doc);
+        document = doc; formula = new SheetsFormula (doc);selected_chart=-1;chart_drag=-1;
         focusable = true; hexpand = true; vexpand = true;
         set_draw_func ((a,cr,w,h) => draw_sheet (cr,w,h));
         horizontal.value_changed.connect (() => queue_draw ());
@@ -58,6 +66,9 @@ public class SheetsGrid : Gtk.DrawingArea {
         var click = new Gtk.GestureClick (); click.button = Gdk.BUTTON_PRIMARY;
         click.pressed.connect ((n,x,y) => {
             grab_focus ();
+            int chart=chart_at_point(x,y);
+            if(chart>=0){selected_chart=chart;queue_draw();if(n==2)command("chart-edit");return;}
+            selected_chart=-1;
             int boundary=boundary_at(x,y,true);
             if(boundary>=0){if(n==2)auto_fit(boundary);return;}
             boundary=boundary_at(x,y,false);
@@ -72,7 +83,17 @@ public class SheetsGrid : Gtk.DrawingArea {
         }); add_controller (click);
         var drag = new Gtk.GestureDrag (); drag.button = Gdk.BUTTON_PRIMARY;
         drag.drag_begin.connect ((x,y) => {
-            drag_x=x;drag_y=y;moved=false;resizing=false;drag_mode=0;
+            drag_x=x;drag_y=y;moved=false;resizing=false;drag_mode=0;chart_drag=-1;
+            int ci=chart_at_point(x,y);var chart=document.chart_at(ci);
+            if(chart!=null){
+                chart_drag=ci;selected_chart=ci;
+                chart_preview_row=chart.row;chart_preview_col=chart.col;
+                chart_preview_width=chart.width;chart_preview_height=chart.height;
+                double cx=view_x(chart.col),cy=view_y(chart.row);
+                chart_grab_x=x/zoom-cx;chart_grab_y=y/zoom-cy;
+                drag_mode=chart_grab_x>=chart.width-12&&chart_grab_y>=chart.height-12?8:7;
+                queue_draw();return;
+            }
             int c=boundary_at(x,y,true),r=boundary_at(x,y,false);
             if(c>=0||r>=0){drag_mode=c>=0?1:2;resize_index=c>=0?c:r;resize_size=c>=0?document.column_width(c):document.row_height(r);preview_size=resize_size;}
             else if(on_handle(x,y)){
@@ -85,6 +106,18 @@ public class SheetsGrid : Gtk.DrawingArea {
         drag.drag_update.connect ((dx,dy) => {
             if(!moved&&Math.fabs(dx)+Math.fabs(dy)<=4)return;
             moved=true;
+            if(drag_mode==7||drag_mode==8){
+                var chart=document.chart_at(chart_drag);if(chart==null)return;
+                if(drag_mode==7){
+                    double x=drag_x+dx-chart_grab_x*zoom,y=drag_y+dy-chart_grab_y*zoom;
+                    chart_preview_col=col_at(double.max(54*zoom,x));
+                    chart_preview_row=row_at(double.max(26*zoom,y));
+                }else{
+                    chart_preview_width=(chart.width+(int)Math.round(dx/zoom)).clamp(240,1600);
+                    chart_preview_height=(chart.height+(int)Math.round(dy/zoom)).clamp(180,1200);
+                }
+                queue_draw();return;
+            }
             if(drag_mode==1||drag_mode==2){
                 resizing=true;preview_size=(resize_size+(int)Math.round((drag_mode==1?dx:dy)/zoom)).clamp(drag_mode==1?24:16,drag_mode==1?1600:800);queue_draw();return;
             }
@@ -105,20 +138,26 @@ public class SheetsGrid : Gtk.DrawingArea {
             else select_point(x,y,true);
         });
         drag.drag_end.connect (() => {
-            if(resizing){resizing=false;document.set_size(drag_mode==1,resize_index,preview_size);}
+            if((drag_mode==7||drag_mode==8)&&moved){
+                var chart=document.chart_at(chart_drag);
+                if(chart!=null)document.update_chart(chart_drag,chart.with_layout(chart_preview_row,chart_preview_col,chart_preview_width,chart_preview_height));
+            }else if(resizing){resizing=false;document.set_size(drag_mode==1,resize_index,preview_size);}
             else if(drag_mode==3&&moved){
                 if(document.fill(source_r1,source_c1,source_r2,source_c2,fill_r1,fill_c1,fill_r2,fill_c2)){
                     select_range(fill_r1,fill_c1,fill_r2,fill_c2);
                 }
             }
-            drag_mode=0;moved=false;queue_draw();
+            drag_mode=0;chart_drag=-1;moved=false;queue_draw();
         });
-        drag.cancel.connect(()=>{resizing=false;drag_mode=0;moved=false;queue_draw();});
+        drag.cancel.connect(()=>{resizing=false;drag_mode=0;chart_drag=-1;moved=false;queue_draw();});
         add_controller (drag);
         click.group(drag);
         var secondary = new Gtk.GestureClick (); secondary.button = Gdk.BUTTON_SECONDARY;
         secondary.pressed.connect ((n,x,y) => {
             grab_focus ();
+            int ci=chart_at_point(x,y);
+            if(ci>=0){selected_chart=ci;queue_draw();context_requested(x,y,4);return;}
+            selected_chart=-1;
             int region = 0;
             if (x < 54*zoom && y < 26*zoom) { select_all (); region = 3; }
             else if (y < 26*zoom) {
@@ -149,6 +188,16 @@ public class SheetsGrid : Gtk.DrawingArea {
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k,code,mods) => {
             bool shift = (mods & Gdk.ModifierType.SHIFT_MASK) != 0;
+            if(selected_chart>=0){
+                if(k==Gdk.Key.Delete||k==Gdk.Key.BackSpace){command("chart-delete");return true;}
+                if(k==Gdk.Key.Escape){selected_chart=-1;queue_draw();return true;}
+                if(k==Gdk.Key.F2||k==Gdk.Key.Return){command("chart-edit");return true;}
+                if(k==Gdk.Key.Menu||(shift&&k==Gdk.Key.F10)){
+                    var chart=document.chart_at(selected_chart);if(chart!=null){
+                        layout_view();context_requested(double.max(55,double.min(get_width()-1,view_x(chart.col)*zoom+20)),double.max(27,double.min(get_height()-1,view_y(chart.row)*zoom+20)),4);return true;
+                    }
+                }
+            }
             if (k == Gdk.Key.Menu || (shift && k == Gdk.Key.F10)) {
                 int x,y,w,h; cell_position (out x,out y,out w,out h);
                 bool all_rows = first_row == 0 && last_row == SheetDocument.MAX_ROWS-1;
@@ -225,6 +274,7 @@ public class SheetsGrid : Gtk.DrawingArea {
         }
     }
     public void refresh_layout(){
+        if(document.chart_at(selected_chart)==null)selected_chart=-1;
         if(document.row_hidden(row))row=document.next_visible_row(row,1);
         if(document.row_hidden(anchor_row))anchor_row=document.next_visible_row(anchor_row,1);
         layout_view();queue_draw();
@@ -234,6 +284,7 @@ public class SheetsGrid : Gtk.DrawingArea {
         refresh_layout();
     }
     public void select(int r,int c,bool extend=false){
+        selected_chart=-1;
         row=document.next_visible_row(r.clamp(0,SheetDocument.MAX_ROWS-1),r<row?-1:1);
         column=c.clamp(0,SheetDocument.MAX_COLS-1);
         if(!extend){anchor_row=row;anchor_col=column;}
@@ -247,6 +298,50 @@ public class SheetsGrid : Gtk.DrawingArea {
             if(!found)horizontal.value=column;
         }
         selection_changed();queue_draw();
+    }
+    public void focus_chart(int index){
+        var chart=document.chart_at(index);if(chart==null)return;
+        select(chart.row,chart.col);selected_chart=index;queue_draw();grab_focus();
+    }
+    private int chart_at_point(double x,double y){
+        if(x<54*zoom||y<26*zoom)return -1;
+        layout_view();x/=zoom;y/=zoom;
+        for(int i=document.chart_count-1;i>=0;i--){
+            var chart=document.chart_at(i);if(chart==null||document.row_hidden(chart.row))continue;
+            double cx=view_x(chart.col),cy=view_y(chart.row);
+            double min_x=chart.col<effective_frozen_cols?54:freeze_x;
+            double min_y=chart.row<effective_frozen_rows?26:freeze_y;
+            if(x>=double.max(cx,min_x)&&y>=double.max(cy,min_y)&&x<cx+chart.width&&y<cy+chart.height)return i;
+        }
+        return -1;
+    }
+    private void paint_charts(Cairo.Context cr,double w,double h,Gdk.RGBA accent){
+        for(int i=0;i<document.chart_count;i++){
+            var chart=document.chart_at(i);if(chart==null)continue;
+            bool preview=i==chart_drag&&moved&&(drag_mode==7||drag_mode==8);
+            int r=preview?chart_preview_row:chart.row,c=preview?chart_preview_col:chart.col;
+            int cw=preview?chart_preview_width:chart.width,ch=preview?chart_preview_height:chart.height;
+            if(document.row_hidden(r))continue;
+            double x=view_x(c),y=view_y(r);
+            double min_x=c<effective_frozen_cols?54:freeze_x,min_y=r<effective_frozen_rows?26:freeze_y;
+            if(x>=w||y>=h||x+cw<=min_x||y+ch<=min_y)continue;
+            cr.save();cr.rectangle(min_x,min_y,double.max(0,w-min_x),double.max(0,h-min_y));cr.clip();
+            cr.translate(x,y);
+            var data=chart.data_for(document);
+            if(data!=null){
+                var renderer=new SheetChartRenderer(data);renderer.kind=chart.kind;renderer.chart_title=chart.title;renderer.draw(cr,cw,ch);
+            }else{
+                argb(cr,0xffffff);cr.rectangle(0,0,cw,ch);cr.fill();
+                label(cr,"No numerical data in the chart range",0,0,cw,ch,0x26262b,2);
+            }
+            if(i==selected_chart){
+                cr.set_source_rgb(accent.red,accent.green,accent.blue);cr.set_line_width(2/zoom);
+                cr.rectangle(0,0,cw,ch);cr.stroke();cr.rectangle(cw-9,ch-9,9,9);cr.fill();
+            }else{
+                argb(cr,0x9a9ea9);cr.set_line_width(1/zoom);cr.rectangle(0,0,cw,ch);cr.stroke();
+            }
+            cr.restore();
+        }
     }
     private double view_x(int c){
         if(c<effective_frozen_cols)return 54+document.column_offset(0,c);
@@ -288,6 +383,7 @@ public class SheetsGrid : Gtk.DrawingArea {
         return x>=54*zoom&&y>=26*zoom&&Math.fabs(x-hx)<=6&&Math.fabs(y-hy)<=6;
     }
     public void select_range(int r1,int c1,int r2,int c2){
+        selected_chart=-1;
         row=r1;column=c1;anchor_row=r2;anchor_col=c2;selection_changed();queue_draw();
     }
     public void select_all(){select_range(0,0,SheetDocument.MAX_ROWS-1,SheetDocument.MAX_COLS-1);}
@@ -433,6 +529,7 @@ public class SheetsGrid : Gtk.DrawingArea {
             selection_outline(cr,fill_r1,fill_c1,fill_r2,fill_c2);cr.set_dash({},0);
         }
         cr.restore();
+        paint_charts(cr,w,h,a);
         // Freeze separators sit above both the header and grid layers.
         argb(cr,ink);cr.set_line_width(2/zoom);
         if(pinned_cols>0){cr.move_to(freeze_x,0);cr.line_to(freeze_x,h);cr.stroke();}
