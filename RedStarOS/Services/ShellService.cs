@@ -157,6 +157,8 @@ public static class ShellService
             WindowManager.Open(paint, "paint");
             _ = paint.OpenPath(path);
         }
+        else if (id == "sheets" && path != null)
+            Utilities.Launch("sheets", paths.ToArray());
         else if (id == "slides" && path != null)
             Utilities.Launch("slides", path);
         else if (id == "files")
