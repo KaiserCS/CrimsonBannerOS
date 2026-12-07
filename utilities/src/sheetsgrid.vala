@@ -40,6 +40,8 @@ public class SheetsGrid : Gtk.DrawingArea {
     private int scroll_col;
     private int pinned_rows;
     private int pinned_cols;
+    private int effective_frozen_rows;
+    private int effective_frozen_cols;
     private double freeze_y=26;
     private double freeze_x=54;
     public signal void selection_changed ();
@@ -135,12 +137,12 @@ public class SheetsGrid : Gtk.DrawingArea {
         }); add_controller (secondary);
         var scroll = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.BOTH_AXES);
         scroll.scroll.connect ((dx,dy) => {
-            horizontal.value=double.max(document.frozen_cols,horizontal.value+dx*3);
+            layout_view();horizontal.value=double.max(effective_frozen_cols,horizontal.value+dx*3);
             if(dy!=0){
-                int start=int.max(document.frozen_rows,(int)vertical.value);
+                int start=int.max(effective_frozen_rows,(int)vertical.value);
                 int dir=dy<0?-1:1,steps=int.max(1,(int)Math.ceil(Math.fabs(dy)*3));
-                for(int i=0;i<steps;i++)start=document.next_visible_row(int.max(document.frozen_rows,start+dir),dir);
-                vertical.value=int.max(document.frozen_rows,start);
+                for(int i=0;i<steps;i++)start=document.next_visible_row(int.max(effective_frozen_rows,start+dir),dir);
+                vertical.value=int.max(effective_frozen_rows,start);
             }
             return true;
         }); add_controller (scroll);
@@ -191,7 +193,7 @@ public class SheetsGrid : Gtk.DrawingArea {
     public void attach_document (SheetDocument doc, int r, int c, int ar, int ac, double sx, double sy, double z) {
         document = doc; formula = new SheetsFormula (doc);
         row = r; column = c; anchor_row = ar; anchor_col = ac; zoom = z;
-        drag_mode=0;resizing=false;moved=false;horizontal.value = double.max(sx,doc.frozen_cols); vertical.value = double.max(sy,doc.frozen_rows); refresh_layout ();
+        drag_mode=0;resizing=false;moved=false;horizontal.value=sx;vertical.value=sy;refresh_layout ();
     }
     // Use visible indices for hit testing, painting, selection, and editor placement.
     // Very large freezes are visually clipped to leave at least one scrollable cell.
@@ -200,18 +202,19 @@ public class SheetsGrid : Gtk.DrawingArea {
         view_rows={};view_cols={};row_y={};col_x={};
         freeze_y=26;freeze_x=54;pinned_rows=0;pinned_cols=0;
         int fr=document.frozen_rows,fc=document.frozen_cols;
+        effective_frozen_rows=fr;effective_frozen_cols=fc;
         for(int r=0;r<fr;r++){
             int rh=document.visible_row_height(r);if(rh==0)continue;
-            if(freeze_y+rh>h-16)break;
+            if(freeze_y+rh>h-16){effective_frozen_rows=r;break;}
             view_rows+=r;row_y+=freeze_y;freeze_y+=rh;pinned_rows++;
         }
         for(int col=0;col<fc;col++){
-            int cw=document.column_width(col);if(freeze_x+cw>w-24)break;
+            int cw=document.column_width(col);if(freeze_x+cw>w-24){effective_frozen_cols=col;break;}
             view_cols+=col;col_x+=freeze_x;freeze_x+=cw;pinned_cols++;
         }
-        scroll_row=document.next_visible_row(int.max(fr,(int)vertical.value),1);
-        if(scroll_row<fr)scroll_row=fr;
-        scroll_col=int.max(fc,(int)horizontal.value);
+        scroll_row=document.next_visible_row(int.max(effective_frozen_rows,(int)vertical.value),1);
+        if(scroll_row<effective_frozen_rows)scroll_row=effective_frozen_rows;
+        scroll_col=int.max(effective_frozen_cols,(int)horizontal.value);
         double y=freeze_y,x=freeze_x;
         for(int r=scroll_row;r<SheetDocument.MAX_ROWS&&y<h;r++){
             int rh=document.visible_row_height(r);if(rh==0)continue;
@@ -227,7 +230,7 @@ public class SheetsGrid : Gtk.DrawingArea {
         layout_view();queue_draw();
     }
     public void reset_scroll(){
-        horizontal.value=document.frozen_cols;vertical.value=document.frozen_rows;
+        layout_view();horizontal.value=effective_frozen_cols;vertical.value=effective_frozen_rows;
         refresh_layout();
     }
     public void select(int r,int c,bool extend=false){
@@ -235,22 +238,22 @@ public class SheetsGrid : Gtk.DrawingArea {
         column=c.clamp(0,SheetDocument.MAX_COLS-1);
         if(!extend){anchor_row=row;anchor_col=column;}
         layout_view();
-        if(row>=document.frozen_rows){
+        if(row>=effective_frozen_rows){
             bool found=false;foreach(int i in view_rows)if(i==row){found=true;break;}
             if(!found)vertical.value=row;
         }
-        if(column>=document.frozen_cols){
+        if(column>=effective_frozen_cols){
             bool found=false;foreach(int i in view_cols)if(i==column){found=true;break;}
             if(!found)horizontal.value=column;
         }
         selection_changed();queue_draw();
     }
     private double view_x(int c){
-        if(c<document.frozen_cols)return 54+document.column_offset(0,c);
+        if(c<effective_frozen_cols)return 54+document.column_offset(0,c);
         return freeze_x+document.column_offset(scroll_col,c);
     }
     private double view_y(int r){
-        if(r<document.frozen_rows)return 26+document.visible_row_offset(0,r);
+        if(r<effective_frozen_rows)return 26+document.visible_row_offset(0,r);
         return freeze_y+document.visible_row_offset(scroll_row,r);
     }
     private int col_at(double x){
