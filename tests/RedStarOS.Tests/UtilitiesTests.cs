@@ -137,6 +137,18 @@ public class UtilitiesTests
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "Accent", "#123456" }));
         Assert.Null(ShellService.Check("SetSetting", new object[] { "UiScale", "1.25" }));
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "UiScale", "9" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "UiFont", "" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "UiFontSize", "18" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "UiFontSize", "999" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "CursorTheme", "/unknown/theme" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "QtStyle", "off" }));
+        Assert.Null(ShellService.Check("SetDefaultApp", new object[] { "documents", "system", false }));
+        Assert.NotNull(ShellService.Check("SetDefaultApp", new object[] { "documents", "system", "false" }));
+        Assert.Null(ShellService.Check("SetStartupEntry", new object[] { "disable", "notes.desktop" }));
+        Assert.NotNull(ShellService.Check("SetStartupEntry", new object[] { "unknown", "notes.desktop" }));
+        Assert.Null(ShellService.Check("SetKeyboardLayouts", new object[] { new System.Collections.Generic.List<object> { "us", "de:nodeadkeys" } }));
+        Assert.NotNull(ShellService.Check("SetKeyboardLayouts", new object[] { "us" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "KeyboardCompose", "unknown" }));
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "HighContrast", "yes" }));
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "PinnedFolders", "/" }));
         Assert.Null(ShellService.Check("SetSetting", new object[] { "TaskbarPin.files", "true" }));

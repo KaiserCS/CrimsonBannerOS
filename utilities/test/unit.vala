@@ -442,6 +442,11 @@ int main (string[] args) {
             yes (again.number ("GemsBest") == 420 && again.number ("PongAiWins") == 3 && again.number ("BlocksBest") == 15000, "nothing lost");
             FileUtils.set_contents (settings, "{\"PongBest\":99}");
             yes (new Games.Scores (file, settings).number ("PongBest") == 17, "taken over once, not again");
+            again.reset_scores ();
+            yes (again.number ("GemsBest") == 0 && again.number ("BlocksBest") == 0, "scores reset");
+            yes (again.number ("PongLevel") == 2 && again.text ("MahjonggTheme", "Smooth") == "Postmodern", "choices preserved");
+            s.increment ("PongAiWins");
+            yes (s.number ("PongAiWins") == 1 && s.best ("PongBest", 2), "open games honor the reset");
             eq (Games.grouped (1234567), "1,234,567", "thousands grouped");
             eq (Games.grouped (12), "12", "small numbers as they are");
             new Subprocess.newv ({ "rm", "-rf", dir }, SubprocessFlags.NONE).wait ();

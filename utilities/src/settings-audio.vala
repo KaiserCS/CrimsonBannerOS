@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sound device controls for PulseAudio and PipeWire's PulseAudio service.
+// Sound devices through PulseAudio or PipeWire, with ALSA output on systems without them.
 private class AudioDevice : Object {
     public string name;
     public string description;
@@ -16,8 +16,7 @@ private class AudioDevice : Object {
 
 private class AudioControls : Gtk.Box {
     private Gtk.DropDown device = new Gtk.DropDown (null, null);
-    private Gtk.Scale volume = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 150, 1);
-    private Gtk.Label percentage = new Gtk.Label ("");
+    private Gtk.SpinButton volume = new Gtk.SpinButton.with_range (0, 150, 1);
     private Gtk.Switch mute = new Gtk.Switch ();
     private Gtk.Box adjustments = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private Gtk.Label status = Utility.status_line ();
@@ -25,6 +24,8 @@ private class AudioControls : Gtk.Box {
     private AudioDevice? active;
     private string kind;
     private string? pactl;
+    private string? amixer;
+    private bool alsa;
     private bool sample;
     private bool loading = true;
     private uint pending_volume;
@@ -34,20 +35,15 @@ private class AudioControls : Gtk.Box {
         this.sample = sample;
         kind = input ? "source" : "sink";
         pactl = Environment.find_program_in_path ("pactl");
+        if (!input) amixer = Environment.find_program_in_path ("amixer");
 
         device.update_property (Gtk.AccessibleProperty.LABEL, input ? "Input device" : "Output device", -1);
         device.hexpand = true;
         append (row ("Device", device));
-        volume.draw_value = false;
-        volume.hexpand = true;
-        volume.update_property (Gtk.AccessibleProperty.LABEL, input ? "Input volume" : "Output volume", -1);
-        percentage.width_chars = 5;
-        percentage.xalign = 1;
-        var level = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        level.hexpand = true;
-        level.append (volume);
-        level.append (percentage);
-        adjustments.append (row ("Volume", level));
+        volume.numeric = true;
+        volume.update_policy = Gtk.SpinButtonUpdatePolicy.IF_VALID;
+        volume.update_property (Gtk.AccessibleProperty.LABEL, input ? "Input volume in percent" : "Output volume in percent", -1);
+        adjustments.append (row ("Volume (%)", volume));
         mute.update_property (Gtk.AccessibleProperty.LABEL, input ? "Mute microphone" : "Mute output", -1);
         mute.valign = Gtk.Align.CENTER;
         adjustments.append (row (input ? "Mute microphone" : "Mute output", mute));
@@ -65,16 +61,11 @@ private class AudioControls : Gtk.Box {
             change.begin ("set-" + kind + "-mute", active.name, mute.active ? "1" : "0");
         });
         volume.value_changed.connect (() => {
-            percentage.label = "%d%%".printf ((int) volume.get_value ());
             if (loading || active == null) return;
             if (pending_volume != 0) Source.remove (pending_volume);
             pending_volume = Timeout.add (160, () => {
                 pending_volume = 0;
-                var selected = active;
-                if (get_root () != null && selected != null) {
-                    change.begin ("set-" + kind + "-volume", selected.name,
-                        "%d%%".printf ((int) volume.get_value ()));
-                }
+                apply_volume ();
                 return Source.REMOVE;
             });
         });
@@ -82,6 +73,7 @@ private class AudioControls : Gtk.Box {
             if (pending_volume != 0) {
                 Source.remove (pending_volume);
                 pending_volume = 0;
+                apply_volume ();
             }
         });
         if (sample) {
@@ -90,12 +82,17 @@ private class AudioControls : Gtk.Box {
             devices = { example };
             show_devices (example.name);
             loading = false;
-        } else if (pactl == null) {
-            message ("Install pactl to manage audio devices.");
+        } else if (pactl == null && amixer == null) {
+            message (input ? "Install pactl to manage input devices." : "Install pactl or amixer to manage sound output.");
         } else {
             message ("Reading audio devices…");
             load.begin ();
         }
+    }
+
+    private void apply_volume () {
+        if (active != null)
+            change.begin ("set-" + kind + "-volume", active.name, "%d%%".printf (volume.get_value_as_int ()));
     }
 
     private Gtk.Box row (string title, Gtk.Widget control) {
@@ -115,31 +112,16 @@ private class AudioControls : Gtk.Box {
         status.visible = detail != "";
     }
 
-    private async string command (string[] args) throws Error {
-        string[] argv = { pactl };
+    private async string command (string executable, string[] args) throws Error {
+        string[] argv = { executable };
         foreach (string arg in args) argv += arg;
-        var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-        launcher.setenv ("LC_ALL", "C", true);
-        var process = launcher.spawnv (argv);
-        uint timeout = 0;
-        timeout = Timeout.add_seconds (5, () => {
-            timeout = 0;
-            process.force_exit ();
-            return Source.REMOVE;
-        });
-        string? output, errors;
-        try {
-            yield process.communicate_utf8_async (null, null, out output, out errors);
-        } finally {
-            if (timeout != 0) Source.remove (timeout);
-        }
-        if (!process.get_successful ()) throw new IOError.FAILED ("Audio command failed.");
-        return output ?? "";
+        return yield settings_command (argv);
     }
 
     private async void load (string failure = "") {
         try {
-            var listing = yield command ({ "--format=json", "list", kind + "s" });
+            if (pactl == null) throw new IOError.NOT_FOUND ("pactl is unavailable.");
+            var listing = yield command (pactl, { "--format=json", "list", kind + "s" });
             var parser = new Json.Parser ();
             parser.load_from_data (listing);
             var root = parser.get_root ();
@@ -162,16 +144,38 @@ private class AudioControls : Gtk.Box {
                 found += new AudioDevice (name, info.get_string_member_with_default ("description", name),
                     level, info.get_boolean_member_with_default ("mute", false));
             }
-            var current = found.length > 0 ? yield command ({ "get-default-" + kind }) : "";
+            var current = found.length > 0 ? yield command (pactl, { "get-default-" + kind }) : "";
+            alsa = false;
             devices = found;
             show_devices (current.strip ());
             if (failure != "") message (failure);
         } catch (Error error) {
-            devices = {};
-            show_devices ("");
-            message ("Could not read audio devices. Check that the sound service is running, then refresh.");
+            if (!(yield load_alsa (failure))) {
+                devices = {};
+                show_devices ("");
+                message ("Could not read audio devices. Check that the sound service is running, then refresh.");
+            }
         }
         loading = false;
+    }
+
+    private async bool load_alsa (string failure) {
+        if (amixer == null) return false;
+        try {
+            var state = yield command (amixer, { "get", "Master" });
+            var pattern = new Regex ("\\[(\\d+)%\\]");
+            MatchInfo match;
+            if (!pattern.match (state, 0, out match)) return false;
+            var output = new AudioDevice ("Master", "System output (ALSA)", int.parse (match.fetch (1)),
+                state.contains ("[off]") && !state.contains ("[on]"));
+            alsa = true;
+            devices = { output };
+            show_devices (output.name);
+            if (failure != "") message (failure);
+            return true;
+        } catch (Error error) {
+            return false;
+        }
     }
 
     private void show_devices (string current) {
@@ -187,16 +191,15 @@ private class AudioControls : Gtk.Box {
         }
         device.model = names;
         device.selected = selected;
-        device.sensitive = devices.length > 0;
+        device.sensitive = devices.length > 0 && !alsa;
+        volume.set_range (0, alsa ? 100 : 150);
         adjustments.sensitive = active != null;
         if (active != null) {
             volume.set_value (active.volume);
-            percentage.label = "%d%%".printf (active.volume);
             mute.active = active.muted;
             message ("");
         } else {
             volume.set_value (0);
-            percentage.label = "";
             mute.active = false;
             message (devices.length == 0 ? "No devices found." : "Choose a device.");
         }
@@ -218,16 +221,25 @@ private class AudioControls : Gtk.Box {
         }
         device.sensitive = false;
         adjustments.sensitive = false;
-        string[] args = { verb, name };
-        if (value != null) args += value;
         string failure = "";
         try {
-            if (pending.length > 0) yield command (pending);
+            if (pending.length > 0) yield apply (pending[0], pending[1], pending[2]);
         } catch (Error error) {
             failure = "Could not change the volume. Check the device and try again.";
         }
-        try { yield command (args); }
+        try { yield apply (verb, name, value); }
         catch (Error error) { failure = "Could not change the audio setting. Check the device and try again."; }
         yield load (failure);
+    }
+
+    private async void apply (string verb, string name, string? value) throws Error {
+        if (alsa) {
+            var setting = verb.has_suffix ("-mute") ? (value == "1" ? "mute" : "unmute") : value;
+            yield command (amixer, { "set", "Master", setting });
+        } else {
+            string[] args = { verb, name };
+            if (value != null) args += value;
+            yield command (pactl, args);
+        }
     }
 }

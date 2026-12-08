@@ -11,8 +11,9 @@ private class SettingsWindow : Gtk.ApplicationWindow {
     private bool sample;
     private bool ready;
     private bool updating;
-    private enum Page { APPEARANCE, ACCESSIBILITY, DESKTOP, WALLPAPERS, SOUND, POWER }
-    private const string[] PAGES = { "Appearance", "Accessibility", "Desktop & Taskbar", "Wallpapers", "Sound", "Power & battery" };
+    private enum Page { APPEARANCE, ACCESSIBILITY, DESKTOP, WALLPAPERS, SOUND, POWER, DATE_TIME, DEFAULT_APPS, STARTUP, GAMES, DIAGNOSTICS, REGION }
+    private const string[] PAGES = { "Appearance", "Accessibility", "Desktop & Taskbar", "Wallpapers", "Sound",
+        "Power & battery", "Date & time", "Default apps", "Startup apps", "Games", "Diagnostics", "Region & keyboard" };
     private string[] accents = {};
 
     public SettingsWindow (Gtk.Application app, bool sample) {
@@ -104,6 +105,22 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         if (sample) {
             settings.insert ("Theme", "Dark");
             settings.insert ("Accent", "#C8102E");
+            settings.insert ("UiFont", "");
+            settings.insert ("UiFontSize", "14");
+            settings.insert ("CursorTheme", "");
+            settings.insert ("CursorSize", "24");
+            settings.insert ("StyleOtherApps", "true");
+            settings.insert ("GtkTheme", "CrimsonBanner");
+            settings.insert ("IconTheme", "CrimsonBanner");
+            settings.insert ("QtStyle", "gtk");
+            settings.insert ("Qt6ctInstalled", "false");
+            settings.insert ("Fullscreen", "true");
+            settings.insert ("RunAutostart", "true");
+            settings.insert ("Graphics", "auto");
+            settings.insert ("TracePointer", "false");
+            settings.insert ("KeyboardSwitch", "grp:alt_shift_toggle");
+            settings.insert ("KeyboardCompose", "");
+            settings.insert ("KeyboardCapsLock", "");
             settings.insert ("UiScale", "1");
             settings.insert ("HighContrast", "false");
             settings.insert ("ReduceMotion", "false");
@@ -195,6 +212,14 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         case Page.WALLPAPERS: wallpapers_page (); break;
         case Page.SOUND: sound_page (); break;
         case Page.POWER: power_page (); break;
+        case Page.DATE_TIME: date_time_page (); break;
+        case Page.DEFAULT_APPS:
+            section ("Open files and links").append (new DefaultAppControls (bus, sample));
+            break;
+        case Page.STARTUP: startup_page (); break;
+        case Page.GAMES: games_page (); break;
+        case Page.DIAGNOSTICS: diagnostics_page (); break;
+        case Page.REGION: region_page (); break;
         }
     }
 
@@ -212,7 +237,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
     private delegate void SelectionApplied (string value);
 
     private void choice (Gtk.Box box, string label, string key, string[] names, owned string[] values,
-                         owned SelectionApplied? applied = null) {
+                         owned SelectionApplied? applied = null, bool searchable = false) {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         var text = new Gtk.Label (label);
         text.xalign = 0;
@@ -220,13 +245,14 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         text.wrap = true;
         row.append (text);
         var drop = new Gtk.DropDown.from_strings (names);
+        drop.enable_search = searchable;
         drop.set_size_request (160, -1);
         drop.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
         uint selected = Gtk.INVALID_LIST_POSITION;
         for (int i = 0; i < values.length; i++)
             if (settings.lookup (key) == values[i]) selected = (uint) i;
         drop.selected = selected;
-        drop.sensitive = ready && selected != Gtk.INVALID_LIST_POSITION;
+        drop.sensitive = ready && settings.contains (key) && values.length > 0;
         drop.notify["selected"].connect (() => {
             if (updating || drop.selected >= values.length) return;
             uint old = selected;
@@ -247,7 +273,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         box.append (row);
     }
 
-    private void toggle (Gtk.Box box, string label, string key) {
+    private void toggle (Gtk.Box box, string label, string key, owned SelectionApplied? applied = null) {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         var text = new Gtk.Label (label);
         text.xalign = 0;
@@ -261,7 +287,10 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         control.sensitive = ready && settings.contains (key);
         control.notify["active"].connect (() => {
             if (updating) return;
-            if (!set_setting (key, control.active ? "true" : "false")) {
+            var value = control.active ? "true" : "false";
+            if (set_setting (key, value)) {
+                if (applied != null) applied (value);
+            } else {
                 updating = true;
                 control.active = !control.active;
                 updating = false;
@@ -284,6 +313,72 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             }
         }
         choice (theme, "Accent colour", "Accent", names, values);
+
+        var choices = appearance_choices ();
+        var fonts = section ("Fonts");
+        installed_choice (fonts, "Interface font", "UiFont", choices, true);
+        choice (fonts, "Text size", "UiFontSize", { "11 px", "12 px", "13 px", "14 px", "15 px", "16 px", "18 px", "20 px" },
+            { "11", "12", "13", "14", "15", "16", "18", "20" });
+
+        var pointer = section ("Mouse pointer");
+        installed_choice (pointer, "Pointer theme", "CursorTheme", choices);
+        choice (pointer, "Pointer size", "CursorSize", { "24 px", "32 px", "40 px", "48 px", "64 px", "96 px" },
+            { "24", "32", "40", "48", "64", "96" });
+        if (settings.lookup ("LargeCursor") == "true")
+            add_note (pointer, "The larger mouse pointer setting keeps the pointer at 48 px or more.");
+
+        var other = section ("Other programs");
+        var style = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        style.sensitive = settings.lookup ("StyleOtherApps") == "true";
+        toggle (other, "Style other programs to match Crimson Banner", "StyleOtherApps", value => style.sensitive = value == "true");
+        add_note (other, "This changes GTK and Qt settings for this user. Some programs pick up the changes the next time they start.");
+        installed_choice (style, "GTK theme", "GtkTheme", choices);
+        installed_choice (style, "Icon theme", "IconTheme", choices);
+        var qt = settings.lookup ("Qt6ctInstalled") == "true" ? "Use qt6ct" : "Use qt6ct (unavailable)";
+        choice (style, "Qt programs", "QtStyle", { "Follow GTK", qt, "Leave Qt programs alone" }, { "gtk", "qt6ct", "off" });
+        other.append (style);
+
+        toggle (section ("Screen"), "Full-screen desktop", "Fullscreen");
+        shell_action_button (section ("Getting started"), "Show the welcome again", "ShowWelcome",
+            "Could not open Welcome. Check that it is installed and try again.");
+    }
+
+    private string[] appearance_choices () {
+        if (sample) return { "UiFont\tDejaVu Sans", "UiFont\tNoto Sans", "CursorTheme\tAdwaita", "GtkTheme\tCrimsonBanner",
+            "IconTheme\tCrimsonBanner", "IconTheme\tAdwaita" };
+        if (!ready || bus == null) return {};
+        try {
+            var reply = bus.call_sync ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell",
+                "AppearanceChoices", null, new VariantType ("(as)"), DBusCallFlags.NO_AUTO_START, 3000);
+            return reply.get_child_value (0).dup_strv ();
+        } catch (Error error) {
+            status.label = "Could not list installed fonts and themes. Refresh settings and try again.";
+            return {};
+        }
+    }
+
+    private void installed_choice (Gtk.Box box, string label, string key, string[] choices, bool searchable = false) {
+        string[] names = { "Default" };
+        string[] values = { "" };
+        string prefix = key + "\t";
+        foreach (string item in choices) {
+            if (!item.has_prefix (prefix)) continue;
+            var value = item.substring (prefix.length);
+            names += value;
+            values += value;
+        }
+        var current = settings.lookup (key) ?? "";
+        if (!(current in values)) {
+            names += current;
+            values += current;
+        }
+        choice (box, label, key, names, values, null, searchable);
+    }
+
+    private void add_note (Gtk.Box box, string text) {
+        var note = Crimson.muted (text);
+        note.xalign = 0;
+        box.append (note);
     }
 
     private void desktop_page () {
@@ -460,6 +555,82 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         section ("Power mode").append (new PowerProfiles (sample));
     }
 
+    private void date_time_page () {
+        section ("Date and time").append (new DateTimeControls (sample));
+        toggle (section ("Clock"), "Use a 24-hour clock", "Clock24h");
+    }
+
+    private void startup_page () {
+        var section_box = section ("Sign-in");
+        toggle (section_box, "Start these programs when I sign in", "RunAutostart");
+        if (ready && settings.lookup ("SessionManagesIdle") == "false")
+            add_note (section_box, "Your host desktop starts these programs. Changes here also apply there.");
+        section ("Startup programs").append (new StartupControls (bus, sample));
+    }
+
+    private void games_page () {
+        var box = section ("Scores");
+        var table = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        box.append (table);
+        string[] labels = { "Ping Pong best solo rally", "Ping Pong wins against the computer", "Blocks best score",
+            "Gems best score", "Mahjongg boards cleared" };
+        string[] keys = { "PongBest", "PongAiWins", "BlocksBest", "GemsBest", "MahjonggWins" };
+        int[] examples = { 21, 4, 12840, 7350, 3 };
+        var scores = sample ? null : new Games.Scores ();
+        Gtk.Label[] totals = {};
+        for (int i = 0; i < labels.length; i++) {
+            var total = new Gtk.Label (Games.grouped (sample ? examples[i] : scores.number (keys[i])));
+            total.add_css_class ("monospace");
+            totals += total;
+            table.append (settings_labelled_row (labels[i], total));
+        }
+        var reset = new Gtk.Button.with_label ("Reset scores…");
+        reset.halign = Gtk.Align.START;
+        box.append (reset);
+        reset.clicked.connect (() => {
+            var dialog = new Gtk.AlertDialog ("Reset all game scores?");
+            dialog.detail = "This sets the saved scores and win counts to zero.";
+            dialog.buttons = { "Reset scores", "Cancel" };
+            dialog.cancel_button = 1;
+            dialog.default_button = 1;
+            dialog.choose.begin (this, null, (obj, result) => {
+                try {
+                    if (dialog.choose.end (result) != 0) return;
+                    if (!sample) scores.reset_scores ();
+                    foreach (var total in totals) total.label = "0";
+                    status.label = "Scores reset.";
+                } catch (Error error) {
+                    if (error is Gtk.DialogError.DISMISSED || error is Gtk.DialogError.CANCELLED) return;
+                    status.label = "Could not reset the scores. Check that you can save your settings and try again.";
+                }
+            });
+        });
+    }
+
+    private void diagnostics_page () {
+        var graphics = section ("Graphics acceleration");
+        choice (graphics, "Rendering mode", "Graphics", { "Automatic", "Always use the GPU", "Software only" },
+            { "auto", "gpu", "software" });
+        add_note (graphics, "Changes take effect the next time Crimson Banner OS starts.");
+        var pointer = section ("Pointer activity");
+        toggle (pointer, "Record which controls the pointer enters and leaves", "TracePointer");
+        add_note (pointer, "Sign out and back in to start recording. This can help diagnose flickering highlights.");
+        section ("System and logs").append (new DiagnosticsControls (bus, sample));
+    }
+
+    private void region_page () {
+        section ("Keyboard layouts").append (new KeyboardControls (bus, sample));
+        var keys = section ("Keyboard options");
+        choice (keys, "Switch layouts with", "KeyboardSwitch", { "Alt+Shift", "Super+Space", "Ctrl+Shift", "Caps Lock" },
+            { "grp:alt_shift_toggle", "grp:win_space_toggle", "grp:ctrl_shift_toggle", "grp:caps_toggle" });
+        choice (keys, "Compose key", "KeyboardCompose", { "None", "Right Alt", "Menu", "Right Ctrl" },
+            { "", "compose:ralt", "compose:menu", "compose:rctrl" });
+        choice (keys, "Caps Lock", "KeyboardCapsLock", { "Caps Lock", "Escape", "Another Ctrl", "Nothing" },
+            { "", "caps:escape", "ctrl:nocaps", "caps:none" });
+        add_note (keys, "Changes take effect on this display now, and across the session at the next sign-in.");
+        section ("Language").append (new LanguageControls (sample));
+    }
+
     private void shell_action_button (Gtk.Box row, string label, string method, string error_message) {
         var action = new Gtk.Button.with_label (label);
         action.halign = Gtk.Align.START;
@@ -544,6 +715,29 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             reader.append (help);
         }
     }
+}
+
+private async string settings_command (string[] argv, uint seconds = 5) throws Error {
+    var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
+    launcher.setenv ("LC_ALL", "C", true);
+    var process = launcher.spawnv (argv);
+    uint timer = 0;
+    timer = Timeout.add_seconds (seconds, () => {
+        timer = 0;
+        process.force_exit ();
+        return Source.REMOVE;
+    });
+    string? output, errors;
+    try {
+        yield process.communicate_utf8_async (null, null, out output, out errors);
+    } finally {
+        if (timer != 0) Source.remove (timer);
+    }
+    if (!process.get_successful ()) {
+        var message = (errors ?? "").strip ();
+        throw new IOError.FAILED (message == "" ? "The system command failed." : message);
+    }
+    return output ?? "";
 }
 
 int main (string[] args) {

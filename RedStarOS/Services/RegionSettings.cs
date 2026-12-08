@@ -100,6 +100,25 @@ public static class RegionSettings
         return x.Variants.FirstOrDefault(v => v.Variant == l.Variant).Name ?? $"{x.Name} ({l.Variant})";
     }
 
+    /// <summary>Applies the ordered list from Settings, retaining older layouts already saved on this computer.</summary>
+    public static void SetLayouts(IEnumerable<string> values)
+    {
+        var current = SettingsStore.Current.KeyboardLayouts;
+        var layouts = values.Distinct(StringComparer.Ordinal).ToList();
+        var available = Layouts();
+        foreach (var value in layouts)
+        {
+            var layout = Layout.Parse(value);
+            if (!current.Contains(value) && !available.Any(l => l.Code == layout.Code
+                && (layout.Variant == "" || l.Variants.Any(v => v.Variant == layout.Variant))))
+                throw new ArgumentException("The selected keyboard layout is unavailable");
+        }
+        current.Clear();
+        current.AddRange(layouts);
+        SettingsStore.Save();
+        ApplyKeyboard();
+    }
+
     // ── the system's clock and language ──
 
     public sealed record TimeInfo(string Timezone, bool Ntp, bool Synchronized);

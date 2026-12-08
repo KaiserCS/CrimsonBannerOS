@@ -227,7 +227,7 @@ class PongWindow : Gtk.ApplicationWindow {
 
     private void point (bool mine) {
         if (score >= WIN || ai_score >= WIN) {
-            if (score >= WIN) scores.put ("PongAiWins", scores.number ("PongAiWins") + 1);
+            if (score >= WIN) scores.increment ("PongAiWins");
             game_over (score >= WIN ? "You win!" : "The computer wins");
             return;
         }

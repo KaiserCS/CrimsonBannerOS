@@ -40,8 +40,13 @@ public class Scores : Object {
     }
 
     private void save () {
-        try { DirUtils.create_with_parents (Path.get_dirname (file), 0700); kf.save_to_file (file); }
+        try { write (); }
         catch (Error e) { warning ("couldn't save the scores: %s", e.message); }
+    }
+
+    private void write () throws Error {
+        DirUtils.create_with_parents (Path.get_dirname (file), 0700);
+        kf.save_to_file (file);
     }
 
     public int number (string key, int fallback = 0) {
@@ -65,11 +70,26 @@ public class Scores : Object {
         save ();
     }
 
+    public void increment (string key) {
+        reload ();
+        kf.set_integer (G, key, number (key) + 1);
+        save ();
+    }
+
     /// A new best is kept; true when it is one.
     public bool best (string key, int score) {
+        reload ();
         if (score <= number (key)) return false;
-        put (key, score);
+        kf.set_integer (G, key, score);
+        save ();
         return true;
+    }
+
+    public void reset_scores () throws Error {
+        reload ();
+        foreach (string key in new string[] { "PongBest", "PongAiWins", "BlocksBest", "GemsBest", "MahjonggWins" })
+            kf.set_integer (G, key, 0);
+        write ();
     }
 }
 
@@ -183,7 +203,8 @@ public class Blocks : Object {
 
     public Blocks (int seed = -1) {
         build ();
-        rng = seed >= 0 ? new Rand.with_seed ((uint32) seed) : new Rand ();
+        if (seed >= 0) rng = new Rand.with_seed ((uint32) seed);
+        else rng = new Rand ();
         next = draw ();
         spawn ();
     }
@@ -296,7 +317,8 @@ public class Mahjongg : Object {
 
     /// Layer 0 is 12×7 tiles, layer 1 8×5 on top of it, layer 2 4×3 on top of that: 136.
     public Mahjongg (int seed = -1) {
-        rng = seed >= 0 ? new Rand.with_seed ((uint32) seed) : new Rand ();
+        if (seed >= 0) rng = new Rand.with_seed ((uint32) seed);
+        else rng = new Rand ();
         for (int yy = 0; yy < 7; yy++) for (int xx = 0; xx < 12; xx++) add (0, xx * 2, yy * 2);
         for (int yy = 0; yy < 5; yy++) for (int xx = 0; xx < 8; xx++) add (1, 4 + xx * 2, 2 + yy * 2);
         for (int yy = 0; yy < 3; yy++) for (int xx = 0; xx < 4; xx++) add (2, 8 + xx * 2, 4 + yy * 2);
@@ -433,7 +455,8 @@ public class Gems : Object {
     private Rand rng;
 
     public Gems (int seed = -1) {
-        rng = seed >= 0 ? new Rand.with_seed ((uint32) seed) : new Rand ();
+        if (seed >= 0) rng = new Rand.with_seed ((uint32) seed);
+        else rng = new Rand ();
         fill ();
     }
 

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Avalonia.Controls;
 
 namespace RedStarOS.Services;
 
@@ -20,10 +21,31 @@ public static class ShellSettings
     private const string PinPrefix = "TaskbarPin.";
     private static readonly int[] ScreenOffChoices = { 0, 1, 2, 5, 10, 15, 30, 60 };
     private static readonly int[] SleepChoices = { 0, 10, 15, 30, 60, 120 };
+    private static readonly int[] FontSizes = { 11, 12, 13, 14, 15, 16, 18, 20 };
+    private static readonly int[] CursorSizes = { 24, 32, 40, 48, 64, 96 };
 
-    private static int Minutes(string v) => int.Parse(v, NumberStyles.None, CultureInfo.InvariantCulture);
-    private static bool ValidMinutes(string v, int[] choices) =>
+    private static int IntValue(string v) => int.Parse(v, NumberStyles.None, CultureInfo.InvariantCulture);
+    private static bool OneOf(string v, int[] choices) =>
         int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes) && choices.Contains(minutes);
+
+    private static bool InstalledOrDefault(string value, Func<List<string>> installed) =>
+        value == "" || installed().Contains(value, StringComparer.Ordinal);
+
+    private static string? Optional(string value) => value == "" ? null : value;
+
+    private static List<string> GtkThemes() => LookAndFeel.GtkThemes().Where(t => t != "Adwaita").ToList();
+
+    private static void ApplyFont()
+    {
+        LookAndFeel.ApplyShellFont();
+        LookAndFeel.ApplyOtherPrograms();
+    }
+
+    private static void ApplyAppStyle()
+    {
+        LookAndFeel.ApplyEnvironment();
+        LookAndFeel.ApplyOtherPrograms();
+    }
 
     private static bool CanEditPin(AppInfo app) => SettingsStore.Current.AccountType != "Child" || !app.RestrictedForChild;
 
@@ -38,6 +60,35 @@ public static class ShellSettings
             v => { SettingsStore.Current.Theme = v; ThemeService.Apply(); }),
         ["Accent"] = new(() => SettingsStore.Current.Accent, v => ThemeService.Accents.Any(a => a.Hex.Equals(v, StringComparison.OrdinalIgnoreCase)),
             v => { SettingsStore.Current.Accent = v.ToUpperInvariant(); ThemeService.Apply(); }),
+        ["UiFont"] = new(() => SettingsStore.Current.UiFont ?? "", v => InstalledOrDefault(v, LookAndFeel.Fonts),
+            v => { SettingsStore.Current.UiFont = Optional(v); ApplyFont(); }),
+        ["UiFontSize"] = new(() => SettingsStore.Current.UiFontSize.ToString(CultureInfo.InvariantCulture),
+            v => OneOf(v, FontSizes), v => { SettingsStore.Current.UiFontSize = IntValue(v); ApplyFont(); }),
+        ["CursorTheme"] = new(() => SettingsStore.Current.CursorTheme ?? "", v => InstalledOrDefault(v, LookAndFeel.CursorThemes),
+            v => { SettingsStore.Current.CursorTheme = Optional(v); LookAndFeel.ApplyPointer(); }),
+        ["CursorSize"] = new(() => SettingsStore.Current.CursorSize.ToString(CultureInfo.InvariantCulture),
+            v => OneOf(v, CursorSizes), v => { SettingsStore.Current.CursorSize = IntValue(v); LookAndFeel.ApplyPointer(); }),
+        ["StyleOtherApps"] = new(() => B(LookAndFeel.StylesOtherPrograms), Bool,
+            v => { SettingsStore.Current.StyleOtherApps = v == "true"; ApplyAppStyle(); }),
+        ["GtkTheme"] = new(() => LookAndFeel.EffectiveGtkTheme(SettingsStore.Current) ?? "", v => InstalledOrDefault(v, GtkThemes),
+            v => { SettingsStore.Current.GtkTheme = Optional(v); LookAndFeel.ApplyOtherPrograms(); }),
+        ["IconTheme"] = new(() => LookAndFeel.EffectiveIconTheme(SettingsStore.Current) ?? "", v => InstalledOrDefault(v, LookAndFeel.IconThemes),
+            v =>
+            {
+                SettingsStore.Current.IconTheme = Optional(v);
+                LookAndFeel.ApplyOtherPrograms();
+                DesktopEntries.Reload();
+                AdaptiveIcons.RefreshSoon();
+            }),
+        ["QtStyle"] = new(() => SettingsStore.Current.QtStyle, v => v is "gtk" or "qt6ct" or "off",
+            v => { SettingsStore.Current.QtStyle = v; ApplyAppStyle(); }),
+        ["Fullscreen"] = new(() => B(SettingsStore.Current.Fullscreen), Bool,
+            v =>
+            {
+                SettingsStore.Current.Fullscreen = v == "true";
+                if (WindowManager.Desktop is { } desktop)
+                    desktop.WindowState = SettingsStore.Current.Fullscreen ? WindowState.FullScreen : WindowState.Maximized;
+            }),
         ["UiScale"] = new(() => SettingsStore.Current.UiScale.ToString(CultureInfo.InvariantCulture),
             v => double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && Scales.Any(s => Math.Abs(s - d) < 0.001),
             v => SettingsStore.Current.UiScale = double.Parse(v, CultureInfo.InvariantCulture)),
@@ -71,6 +122,19 @@ public static class ShellSettings
             v => SettingsStore.Current.TaskbarLabels = v == "true"),
         ["Clock24h"] = new(() => B(SettingsStore.Current.Clock24h), Bool,
             v => SettingsStore.Current.Clock24h = v == "true"),
+        ["RunAutostart"] = new(() => B(SettingsStore.Current.RunAutostart), Bool,
+            v => SettingsStore.Current.RunAutostart = v == "true"),
+        ["Graphics"] = new(() => SettingsStore.Current.Graphics, v => v is "auto" or "gpu" or "software",
+            v => SettingsStore.Current.Graphics = v),
+        ["TracePointer"] = new(() => B(SettingsStore.Current.TracePointer), Bool,
+            v => SettingsStore.Current.TracePointer = v == "true"),
+        ["KeyboardSwitch"] = new(() => SettingsStore.Current.KeyboardSwitch,
+            v => v is "grp:alt_shift_toggle" or "grp:win_space_toggle" or "grp:ctrl_shift_toggle" or "grp:caps_toggle",
+            v => { SettingsStore.Current.KeyboardSwitch = v; RegionSettings.ApplyKeyboard(); }),
+        ["KeyboardCompose"] = new(() => SettingsStore.Current.KeyboardCompose, v => v is "" or "compose:ralt" or "compose:menu" or "compose:rctrl",
+            v => { SettingsStore.Current.KeyboardCompose = v; RegionSettings.ApplyKeyboard(); }),
+        ["KeyboardCapsLock"] = new(() => SettingsStore.Current.KeyboardCapsLock, v => v is "" or "caps:escape" or "ctrl:nocaps" or "caps:none",
+            v => { SettingsStore.Current.KeyboardCapsLock = v; RegionSettings.ApplyKeyboard(); }),
         ["WaylandCompositor"] = new(() => B(SettingsStore.Current.WaylandCompositor), Bool,
             v => SettingsStore.Current.WaylandCompositor = v == "true"),
         ["WaylandApps"] = new(() => B(SettingsStore.Current.WaylandApps), Bool,
@@ -89,11 +153,11 @@ public static class ShellSettings
                 else _ = ScreenReader.StopAsync();
             }),
         ["ScreenOffMinutes"] = new(() => SettingsStore.Current.ScreenOffMinutes.ToString(CultureInfo.InvariantCulture),
-            v => ValidMinutes(v, ScreenOffChoices),
-            v => { SettingsStore.Current.ScreenOffMinutes = Minutes(v); IdleManager.Apply(); }),
+            v => OneOf(v, ScreenOffChoices),
+            v => { SettingsStore.Current.ScreenOffMinutes = IntValue(v); IdleManager.Apply(); }),
         ["SleepMinutes"] = new(() => SettingsStore.Current.SleepMinutes.ToString(CultureInfo.InvariantCulture),
-            v => ValidMinutes(v, SleepChoices),
-            v => { SettingsStore.Current.SleepMinutes = Minutes(v); IdleManager.Apply(); }),
+            v => OneOf(v, SleepChoices),
+            v => { SettingsStore.Current.SleepMinutes = IntValue(v); IdleManager.Apply(); }),
         ["LockOnScreenOff"] = new(() => B(SettingsStore.Current.LockOnScreenOff), Bool,
             v => SettingsStore.Current.LockOnScreenOff = v == "true"),
         ["WelcomeDone"] = new(() => B(SettingsStore.Current.WelcomeDone), Bool,
@@ -114,6 +178,7 @@ public static class ShellSettings
         var all = Keys.ToDictionary(k => k.Key, k => k.Value.Get());
         all["WallpaperPath"] = SettingsStore.Current.WallpaperPath ?? "";        // read-only: SetWallpaper changes it
         all["CollectionFolder"] = WallpaperService.CollectionFolder;
+        all["Qt6ctInstalled"] = B(LookAndFeel.Qt6ctInstalled);
         if (!ScreenReader.Installed) all.Remove("ScreenReaderOn");
         all["OnScreenKeyboardAvailable"] = B(OnScreenKeyboard.Program != null);
         all["OnScreenKeyboardSupported"] = B(!InputIsolation.InRedStarComp);
@@ -140,6 +205,11 @@ public static class ShellSettings
 
     /// <summary>The accents to choose from, "Name\t#RRGGBB" each.</summary>
     public static string[] Accents() => ThemeService.Accents.Select(a => a.Name + "\t" + a.Hex).ToArray();
+
+    public static string[] AppearanceChoices() => LookAndFeel.Fonts().Select(name => "UiFont\t" + name)
+        .Concat(LookAndFeel.CursorThemes().Select(name => "CursorTheme\t" + name))
+        .Concat(GtkThemes().Select(name => "GtkTheme\t" + name))
+        .Concat(LookAndFeel.IconThemes().Select(name => "IconTheme\t" + name)).ToArray();
 
     /// <summary>Null when the change may be made, else why not (public for the tests).</summary>
     public static string? Check(string key, string value)

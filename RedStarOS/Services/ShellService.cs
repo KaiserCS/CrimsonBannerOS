@@ -59,6 +59,16 @@ public static class ShellService
                 if (body.Count != 0) return "expected no arguments";
                 return OnScreenKeyboard.Program != null ? null : "the on-screen keyboard is unavailable";
             case "ShowTaskView":
+            case "ShowWelcome":
+            case "AppearanceChoices":
+            case "InstalledApps":
+            case "DefaultAppKinds":
+            case "StartupEntries":
+            case "DiagnosticsData":
+            case "OpenLogsFolder":
+            case "ClearDiagnosticLogs":
+            case "KeyboardLayouts":
+            case "SetLoginKeyboard":
             case "LockScreen":
             case "Suspend":
                 return body.Count == 0 ? null : "expected no arguments";
@@ -81,6 +91,18 @@ public static class ShellService
                 return null;
             case "SetSetting":
                 return ShellSettings.Check(First() ?? "", body.Count > 1 ? body[1] as string ?? "" : "");
+            case "SetDefaultApp":
+                return body.Count == 3 && First() is { Length: > 0 } && body[1] is string { Length: > 0 } && body[2] is bool
+                    ? null : "expected a file type, program and preference for other apps";
+            case "SetStartupEntry":
+                return body.Count == 2 && First() is "add" or "remove" or "enable" or "disable" && body[1] is string { Length: > 0 }
+                    ? null : "expected a startup operation and program";
+            case "SetKeyboardLayouts":
+                return body.Count == 1 && body[0] is List<object> layouts && layouts.All(v => v is string { Length: > 0 })
+                    ? null : "expected a list of keyboard layouts";
+            case "ExportDiagnostics":
+                return body.Count == 1 && First() is { } folder && Path.IsPathRooted(folder) && Directory.Exists(folder)
+                    ? null : "expected an existing folder";
             case "ImportBrowser":
                 return First() is { Length: > 0 } dir && BrowserImport.Detect().Any(s => s.ProfileDir == dir) ? null : "no such browser profile";
         }
@@ -99,7 +121,11 @@ public static class ShellService
         if (m.Interface is not (Iface or null) || m.Member is not ("OpenApp" or "OpenFile" or "SetWallpaper" or "PlaySound" or "PreviewSound" or "ReloadApps"
                                                                   or "RecentDocuments" or "AddRecentDocument" or "ClearRecentDocuments"
                                                                   or "GetSettings" or "Accents" or "SetSetting" or "BrowserSources" or "ImportBrowser"
-                                                                  or "LockScreen" or "Suspend" or "ShowOnScreenKeyboard" or "ShowTaskView")) return false;
+                                                                  or "LockScreen" or "Suspend" or "ShowOnScreenKeyboard" or "ShowTaskView"
+                                                                  or "ShowWelcome" or "AppearanceChoices" or "InstalledApps" or "DefaultAppKinds"
+                                                                  or "StartupEntries" or "SetDefaultApp" or "SetStartupEntry"
+                                                                  or "DiagnosticsData" or "ExportDiagnostics" or "OpenLogsFolder" or "ClearDiagnosticLogs"
+                                                                  or "KeyboardLayouts" or "SetKeyboardLayouts" or "SetLoginKeyboard")) return false;
         var body = m.Body.ToList();
         if (Check(m.Member, body) is { } why)
         {
@@ -117,17 +143,66 @@ public static class ShellService
         {
             case "GetSettings": bus.Reply(m, "a{ss}", ShellSettings.All()); return true;
             case "Accents": bus.Reply(m, "as", (object)ShellSettings.Accents()); return true;
-            case "SetSetting":
-                Dispatcher.UIThread.Post(() =>
+            case "AppearanceChoices":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "as", (object)ShellSettings.AppearanceChoices()));
+            case "InstalledApps":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "a(ss)", (object)SettingsApplications.Installed()));
+            case "DefaultAppKinds":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "a(ssss)", (object)SettingsApplications.Defaults()));
+            case "StartupEntries":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "a(sssbbb)", (object)SettingsApplications.Startup()));
+            case "DiagnosticsData":
+                _ = Task.Run(() => ReplyOrError(bus, m, () => bus.Reply(m, "sss",
+                    string.Join('\n', Diagnostics.SystemFacts().Select(f => f.Key + ": " + f.Value)),
+                    Diagnostics.Tail(Diagnostics.CrashLog, 60).Trim(),
+                    Diagnostics.Tail(AppPaths.ConfigFile("browser.log"), 60).Trim())));
+                return true;
+            case "ExportDiagnostics":
+                _ = Task.Run(() => ReplyOrError(bus, m, () => bus.Reply(m, "s", Diagnostics.Export(arg))));
+                return true;
+            case "OpenLogsFolder":
+                return ReplyOnUi(bus, m, () => { FilesLauncher.Open(AppPaths.ConfigDir); bus.Reply(m); });
+            case "ClearDiagnosticLogs":
+                return ReplyOnUi(bus, m, () => { Diagnostics.ClearLogs(); bus.Reply(m); });
+            case "KeyboardLayouts":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "a(ssa(ss))as",
+                    RegionSettings.Layouts().Select(l => new object[] { l.Code, l.Name,
+                        l.Variants.Select(v => new object[] { v.Variant, v.Name }).ToArray() }).ToArray(),
+                    SettingsStore.Current.KeyboardLayouts.ToArray()));
+            case "SetKeyboardLayouts":
+                return ReplyOnUi(bus, m, () => { RegionSettings.SetLayouts(((List<object>)body[0]).Cast<string>()); bus.Reply(m); });
+            case "SetLoginKeyboard":
+                Dispatcher.UIThread.Post(async () =>
                 {
                     try
                     {
-                        ShellSettings.Set(arg, body.Count > 1 ? body[1] as string ?? "" : "");
-                        bus.Reply(m);
+                        var (codes, variants, options) = RegionSettings.Xkb(SettingsStore.Current);
+                        var error = codes.Length == 0 ? "Add a layout first."
+                            : await RegionSettings.RunAsync("localectl", "set-x11-keymap", codes, "", variants, options);
+                        if (error == null) bus.Reply(m);
+                        else bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", error);
                     }
                     catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
                 });
                 return true;
+            case "SetDefaultApp":
+                return ReplyOnUi(bus, m, () =>
+                {
+                    SettingsApplications.SetDefault(arg, (string)body[1], (bool)body[2]);
+                    bus.Reply(m);
+                });
+            case "SetStartupEntry":
+                return ReplyOnUi(bus, m, () =>
+                {
+                    SettingsApplications.SetStartup(arg, (string)body[1]);
+                    bus.Reply(m);
+                });
+            case "SetSetting":
+                return ReplyOnUi(bus, m, () =>
+                {
+                    ShellSettings.Set(arg, body.Count > 1 ? body[1] as string ?? "" : "");
+                    bus.Reply(m);
+                });
             case "PreviewSound":
                 try
                 {
@@ -171,6 +246,7 @@ public static class ShellService
                     case "LockScreen": ShellActions.Lock(); break;
                     case "ShowOnScreenKeyboard": OnScreenKeyboard.Toggle(); break;
                     case "ShowTaskView": TaskViewWindow.Toggle(); break;
+                    case "ShowWelcome": Utilities.Launch("welcome"); break;
                     case "Suspend": ShellActions.Suspend(); break;
                     case "ReloadApps": DesktopEntries.Reload(); break;     // Software installed or removed a program
                     case "AddRecentDocument": RecentDocs.Add(arg); break;
@@ -180,6 +256,18 @@ public static class ShellService
             catch (Exception ex) { Console.Error.WriteLine($"shell: {m.Member} failed: {ex.Message}"); }
         });
         return true;
+    }
+
+    private static bool ReplyOnUi(DBusConnection bus, Message call, Action reply)
+    {
+        Dispatcher.UIThread.Post(() => ReplyOrError(bus, call, reply));
+        return true;
+    }
+
+    private static void ReplyOrError(DBusConnection bus, Message call, Action reply)
+    {
+        try { reply(); }
+        catch (Exception ex) { bus.ReplyError(call, "org.freedesktop.DBus.Error.Failed", ex.Message); }
     }
 
     private static void OpenApp(string id, List<string> paths)
@@ -211,6 +299,7 @@ public static class ShellService
         "    <method name=\"LockScreen\"/>\n" +
         "    <method name=\"ShowOnScreenKeyboard\"/>\n" +
         "    <method name=\"ShowTaskView\"/>\n" +
+        "    <method name=\"ShowWelcome\"/>\n" +
         "    <method name=\"Suspend\"/>\n" +
         "    <method name=\"ReloadApps\"/>\n" +
         "    <method name=\"RecentDocuments\"><arg type=\"as\" direction=\"out\"/></method>\n" +
@@ -218,6 +307,19 @@ public static class ShellService
         "    <method name=\"ClearRecentDocuments\"/>\n" +
         "    <method name=\"GetSettings\"><arg type=\"a{ss}\" direction=\"out\"/></method>\n" +
         "    <method name=\"Accents\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"AppearanceChoices\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"InstalledApps\"><arg type=\"a(ss)\" direction=\"out\"/></method>\n" +
+        "    <method name=\"DefaultAppKinds\"><arg type=\"a(ssss)\" direction=\"out\"/></method>\n" +
+        "    <method name=\"StartupEntries\"><arg type=\"a(sssbbb)\" direction=\"out\"/></method>\n" +
+        "    <method name=\"DiagnosticsData\"><arg type=\"s\" direction=\"out\"/><arg type=\"s\" direction=\"out\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
+        "    <method name=\"ExportDiagnostics\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
+        "    <method name=\"OpenLogsFolder\"/>\n" +
+        "    <method name=\"ClearDiagnosticLogs\"/>\n" +
+        "    <method name=\"KeyboardLayouts\"><arg type=\"a(ssa(ss))\" direction=\"out\"/><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"SetKeyboardLayouts\"><arg type=\"as\" direction=\"in\"/></method>\n" +
+        "    <method name=\"SetLoginKeyboard\"/>\n" +
+        "    <method name=\"SetDefaultApp\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/><arg type=\"b\" direction=\"in\"/></method>\n" +
+        "    <method name=\"SetStartupEntry\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"SetSetting\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"BrowserSources\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"ImportBrowser\"><arg type=\"s\" direction=\"in\"/><arg type=\"b\" direction=\"in\"/><arg type=\"b\" direction=\"in\"/>" +

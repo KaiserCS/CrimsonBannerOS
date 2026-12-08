@@ -98,7 +98,7 @@ class MahjonggWindow : Gtk.ApplicationWindow {
 
     private void changed () {
         if (game.won) {
-            if (!counted) { counted = true; scores.put ("MahjonggWins", scores.number ("MahjonggWins") + 1); }
+            if (!counted) { counted = true; scores.increment ("MahjonggWins"); }
             status.label = "Cleared! Boards won: %d. F2 for a new one.".printf (scores.number ("MahjonggWins"));
         } else status.label = "%d tiles left".printf (game.left) + (game.has_move () ? "" : "  ·  no pairs are free: Shuffle or Undo");
         board.queue_draw ();

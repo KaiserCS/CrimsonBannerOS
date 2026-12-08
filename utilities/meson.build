@@ -75,7 +75,9 @@ if get_option('app')
   install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
   # Settings is being migrated page by page; the shell continues to launch its complete settings window.
-  executable('crimson-settings', common, 'src/settings.vala', 'src/settings-audio.vala', 'src/settings-power.vala', 'src/shortcuts.vala', dependencies: base + [gtk], install: true)
+  executable('crimson-settings', common, 'src/settings.vala', 'src/settings-audio.vala', 'src/settings-power.vala',
+    'src/settings-time.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/shortcuts.vala',
+    dependencies: base + [gtk], install: true)
   # Studio, the native office suite's front door
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
