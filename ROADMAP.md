@@ -10,6 +10,8 @@ Where Crimson Banner OS stands, and what comes next, in order. This is the Digit
   changed because of suggestions (PRINCIPLES.md, 9), and what the next month takes on. A review criticises the work
   plainly, the head's own included, and says what will be done differently.
 
+**Current priority:** section 5 remains the conversion plan; section 8 sets the post-conversion order. Open P0 safety, security and data-loss defects take precedence over feature work throughout.
+
 ## Where it stands (25 Nov 2026, release 26.11.3)
 
 - **Pace:** 148 commits in the first 8 days (about 18 a day) and four releases, about one every two days.
@@ -242,9 +244,210 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
       (put aside 25 Nov 2026; the install test covers installing, and updates are tried by hand for now).
 - [ ] The libre and Intel Mac ISOs (their recipes are in `iso/`).
 
-## Trajectory
+## 8. After Vala and GTK 4: depth before breadth (6 Dec 2026)
 
-Extrapolated from the first eight days; it holds only if the pace does.
+The conversion in section 5 gives us one native desktop stack. It is not the end of the work. The next job is
+to make the system dependable for the people who install it, keep their documents on it and rely on it to do
+their work. A new app is less valuable than an update that can be undone or a document that is not lost.
+
+This is the proposed order of work after the conversion. It consolidates the unfinished work in sections 1–7
+without erasing the history or changing the decisions already recorded there. The phases below govern the
+order of that work; they are milestones, not promises of dates or claims that features are already done.
+Security fixes, regressions and anything that can cause loss of data take precedence even during the conversion.
+No expansion of the supported hardware or application feature set is worth knowingly shipping a serious defect.
+
+**Priority:** P0 = release-blocking safety and reliability; P1 = essential everyday usability;
+P2 = useful depth once the foundations are sound; P3 = later or dependent on demonstrated demand.
+
+### Phase A — Recoverable systems and trustworthy releases (P0)
+
+First finish what sections 1, 6 and 7 already identify. A release must be recoverable without reinstalling.
+
+- [ ] **Update and rollback** (1): use a supported Btrfs subvolume layout, automatic pre-update snapshots
+      and a documented boot-menu recovery path. Keep the package database, kernel, initramfs and boot files
+      consistent with the restored system. Provide a clear recovery path for ext4 installations too. Snapshots
+      are not backups; do not imply that they protect against drive failure.
+- [ ] **Upgrade tests** (7): install the previous supported release from its ISO, update through the real
+      signed repository path, reboot and sign in. Test ext4 and Btrfs, preserve sample user files, settings,
+      app data and launchers, and check that stale or tampered packages are refused. Exercise a failed
+      transaction and a deliberately broken update, then prove rollback restores a usable system.
+      Make these checks mandatory before promoting a build from testing to releases.
+- [ ] **Recovery and backup:** document live-USB repair, broken boot recovery, package transaction recovery
+      and restoring user files from a separate drive. Make recovery understandable without a working desktop.
+      Test low disk space, interrupted downloads and loss of power during updates in disposable test systems.
+- [ ] **Signing-key continuity** (6): an offline backup and revocation certificate, a release-signing subkey,
+      signed tags, a tested key rotation and emergency trust recovery procedure. Keep private signing material
+      out of CI; follow PRINCIPLES.md, 8, for custody and future delegation.
+- [ ] **Release and security process:** publish supported release/update expectations, a private route for
+      reporting vulnerabilities, a procedure for triaging and fixing upstream security issues, and a
+      human-readable release checklist. Keep an inventory of privileged helpers, services, dependencies
+      and their update paths. Review the installer, PAM, polkit, package publishing and repository trust.
+- [ ] **Disk encryption and boot security:** test encrypted installation and recovery where supported;
+      verify that recovery does not weaken encryption. Document the Secure Boot limitation now (6);
+      implement and validate a supported Secure Boot path later, without claiming support before testing.
+- [ ] **Maintenance capacity:** write a clean-machine build guide, release/recovery runbook and contributor
+      guide; make the test and issue-reporting instructions usable by someone other than the head. Set up
+      a restorable repository mirror and backup under the existing dependency and hosting decisions (5).
+      Arrange independent review of security-critical changes when an appointed maintainer is available.
+
+**Gate A:** CI proves installation, N-1 upgrade, rejection of bad signatures and recovery from a failed update;
+a physical or separately booted test system demonstrates recovery; user data survives; key recovery is rehearsed;
+release/recovery instructions are published. Do not call an untested recovery path complete.
+
+### Phase B — A trustworthy desktop on real hardware (P0/P1)
+
+Work on this alongside Phase A where hardware is available. No new desktop features should hide defects in
+the input, display, authentication or session layers.
+
+- [ ] **Lock-screen security (P0):** review the existing lock implementation and add compositor-enforced
+      session locking (ext-session-lock-v1 or an equivalent demonstrably fail-closed boundary). Test
+      unauthorized input and capture while locked, VT switches, output hotplug, suspend/resume and a crashed
+      locker. A shell overlay alone is not a security boundary. Review access to capture, clipboard-control,
+      virtual-input and compositor IPC interfaces; document the intended client trust model and constrain
+      privileged operations.
+- [ ] **Real hardware matrix (P0)** (2): publish tested machines and outcomes for AMD and Intel Mesa graphics,
+      an older low-memory machine, a laptop and a dual-monitor/HiDPI setup. Exercise install, reboot, updates,
+      networking, audio, Bluetooth, removable storage, printing, suspend/resume, brightness and external
+      monitor hotplug; record actual pass/fail/untested results, not inferred compatibility.
+      Keep the existing NVIDIA and firmware policy; do not promise proprietary-driver support.
+- [ ] **Wayland interoperability (P1):** implement and test Layer Shell, fractional scaling, text-input/input
+      method integration, touchpad gestures and touch input as applicable. Audit protocol support against
+      the compositor's existing globals and tests. Keep Xwayland applications working; test clipboard,
+      drag-and-drop, window activation, full screen, snapping and workspace behavior with GTK and Qt clients.
+- [ ] **Portals and permissions (P1):** replace the current picker-less screen-sharing workaround documented
+      in the portal implementation with explicit, consent-based output selection; add window sharing where
+      supported. Validate PipeWire capture, sandbox file choosers, portal permission behavior and Flatpak
+      interoperability. Verify that a locked session cannot leak screen contents.
+- [ ] **Display and input (P1):** independent monitor scaling and placement, remembered docking profiles,
+      confirmation/revert for display changes, safe hotplug, keyboard layouts, input device settings and
+      reliable pointer behavior. Tablet support, VRR, color management and HDR are later work.
+- [ ] **Accessibility (P1)** (4): Orca/AT-SPI across the native stack, accessible names and focus order,
+      keyboard-only use of login, shell, Settings, Software and office apps, high contrast, text scaling,
+      reduced motion, and an accessible way to lock and unlock. Test with actual assistive technology.
+- [ ] **Native migration regression check (P1)** (5): retain existing settings, app IDs, default applications,
+      notification behavior, taskbar pins, virtual desktops, clipboard and user documents when the shell
+      and Settings change. Test native and third-party applications under both supported session types.
+- [ ] **Performance baseline (P1):** record idle RAM, login and app startup times, CPU usage and compositor
+      frame behavior on the hardware matrix. Publish the conditions and before/after measurements; improve
+      regressions rather than claiming a performance advantage without measurements.
+
+**Gate B:** the hardware checklist passes for the supported configurations, lock and portal security tests pass,
+keyboard-only and screen-reader essentials work, and daily desktop workflows survive suspend/resume and
+hotplug. Only then make Wayland the default (2); retain the X11 recovery path while it is supported.
+
+### Phase C — Daily work without loss of data (P1)
+
+Make existing native apps dependable before adding more of them. Use public formats and established free
+software libraries where practical; do not create another format or engine just to own it.
+
+- [ ] **Files:** exercise interrupted and cancelled copies, low space, permission errors, collisions, symlinks,
+      large directories, remote disconnects and undo. Preserve the source until a move is verified. Improve
+      conflict choices, resumable transfers where supported, checksum verification, and backup integration.
+      Validate SMB/SFTP/removable drive behavior and credential handling; never silently overwrite a file.
+- [ ] **Software:** transaction history and actionable failure explanations, dependency conflicts, disk-space
+      checks, signature and integrity verification, recovery guidance and update/rollback integration.
+      Show source, trust, licence and permissions clearly for Arch, AUR, Flatpak and AppImage; treat AUR
+      recipes as untrusted code, avoid privileged builds and review installation scripts. Respect the
+      existing free-software-first decision; do not quietly change it.
+- [ ] **Settings and shared services:** validate the existing pages end to end; complete essential network,
+      VPN, sound routing, power/lid behavior, printing, Bluetooth, disk health and diagnostics workflows.
+      Provide usable error messages and exportable, user-reviewed diagnostic reports; no automatic upload.
+      Use a standard local secret-service provider for credentials after dependency review; do not create
+      a new password vault unnecessarily.
+- [ ] **Writer — format safety first:** the exchange-format implementation presently reduces or omits
+      unsupported features including comments, tracked changes and fields. Warn before a lossy save,
+      retain the original, and add round-trip fixtures for Word/LibreOffice documents, tables, images,
+      styles and page layout. Then deepen comments, tracked changes, fields, footnotes, contents and
+      section formatting. Verify crash recovery and print/PDF output.
+- [ ] **Sheets — workbook model first:** XLSX currently rejects multiple worksheets rather than silently
+      dropping them; preserve that protection until multi-sheet workbooks, sheet management and cross-sheet
+      formulas are implemented. Test references, recalculation, styles, charts, errors and round-trip fidelity.
+      Add ODS, print ranges, named ranges, data validation and conditional formatting next; pivot tables
+      and solver functions come after the workbook model is stable.
+- [ ] **Slides — exchange formats first:** keep existing .rsslides files readable, add ODP and PPTX import/export
+      with explicit handling of unsupported content, and verify rendering, notes and PDF export against
+      reference fixtures. Then add reusable layouts, master slides, alignment tools and dual-screen presenter
+      mode. Avoid lossy overwrite of imported files.
+- [ ] **Crimson Online:** audit private-window isolation, site-permission persistence and revocation, TLS
+      handling, download safety and WebKitGTK update cadence. Improve crash/session recovery, cookie and
+      storage controls, accessible permission prompts and optional keyring-backed autofill. Keep established
+      browsers available; do not build a rendering engine or attempt extension parity.
+- [ ] **Messenger — safety before expansion:** document the threat model, identity verification, trust
+      assumptions, key lifecycle, offline holding and metadata exposure. Review the protocol with someone
+      qualified and independent where possible; test authentication, replay rejection, malformed messages,
+      key revocation, storage protection and delivery after disconnect. Assess forward secrecy explicitly;
+      do not claim it or audited security without evidence. Only then expand attachments, group messaging
+      and encrypted recovery using reviewed primitives, with size limits and safe file handling.
+
+**Gate C:** regression fixtures show that supported documents round-trip without unintended loss; unsupported
+content is refused or warned about before writing; interruption and recovery tests pass; core file and software
+operations are reliable; browser and Messenger limitations are documented. Native applications need not match
+every competing feature to be useful. Keep LibreOffice and other established alternatives easy to install.
+
+### Phase D — Integration and sustained use (P2)
+
+- [ ] **Shared desktop infrastructure:** strengthen existing search, MIME/default apps, notification history,
+      credential access, file-open/share actions and configuration migration. Prefer documented D-Bus and
+      freedesktop interfaces to app-specific private coupling. Index only local, user-selected content;
+      offer exclusion and deletion controls.
+- [ ] **Office integration:** standard copy/paste of tables, text and images, template reuse, links between
+      documents, recent files, consistent printing and shared crash-recovery behavior.
+- [ ] **Existing organizational applications (3b):** finish Council/Planner signed-record interchange and
+      ratification round trips, versioned schemas, import validation, conflict handling and encrypted
+      plan storage; test with synthetic data before real use. Keep these tools advisory and decisions
+      human-controlled. Any later Resources, Production, Accounts or Labor work stays in the previously
+      agreed order, subject to the earlier gates and PRINCIPLES.md, 12.
+- [ ] **Useful application depth:** prioritize Music's CD ripping and playlists, Video's subtitle controls
+      and seek previews, Calendar's ICS interchange and recurrence, Atlas's offline routing, and People's
+      Archive's search and annotations, guided by real use. Validate the existing features first.
+- [ ] **Internationalization (4):** once past beta, introduce translation plumbing and test non-English text,
+      pluralization, locale-aware formats, long labels and right-to-left layouts. Input-method and
+      accessibility work in Phase B need not wait for translated interface strings.
+- [ ] **Documentation and feedback (4):** publish a user guide, tested troubleshooting paths, hardware reports
+      and a simple voluntary feedback process. Record what changed because of feedback in the monthly review.
+
+**Gate D:** a user can complete representative offline work across several apps, move records through documented
+formats, restore their data and reproduce the workflow from the user guide. Record feedback from independent
+testers where available, not only the maintainer's own machines.
+
+### Phase E — Selective expansion (P3)
+
+- [ ] Review the deferred libre and Intel Mac images (7) against hardware access, maintenance capacity and
+      their documented limitations. Do not publish them as supported without install, update and recovery tests.
+- [ ] Consider advanced office, multimedia and compositor features only when there is demonstrated demand and
+      a maintenance plan. Do not start a broad new rewrite or add a new application merely to fill a category.
+- [ ] Revisit dependency and hosting exceptions on their existing review dates; update layer scores and
+      dependency records when the facts change (PRINCIPLES.md). Upstream fixes where appropriate.
+
+### How the next releases are accepted
+
+- Before starting an item, check what is already implemented; some entries are verification or hardening,
+  not claims that the feature is entirely absent. Write an issue or a testable work item with a responsible
+  person, scope, acceptance tests and any dependency decision.
+- Use `./check.sh` and the relevant component tests for every change. A skipped test is not a pass.
+  For release gates, CI must execute all required jobs; record manual hardware and security checks separately.
+  Add regression tests for each reproduced failure, and use synthetic fixtures without personal data.
+- Do not promote a release with a known unresolved P0 defect, failed required check or missing recovery
+  path for its supported configurations. Document P1 limitations in release notes and state what was not tested.
+  An emergency security update needs a narrowly scoped risk assessment and recovery plan, not a silent bypass.
+- Prefer one bounded change with tests to several speculative features. Keep local/offline builds, GPL licensing,
+  no telemetry, dependency accounting and the self-reliance floor in PRINCIPLES.md.
+- Suggested use of development capacity until gates A and B pass: roughly half on reliability/security and
+  hardware, a quarter on existing app correctness, a fifth on interoperability/accessibility, and the remainder
+  on documentation and review. No separate new-app allocation during this period; revisit at the monthly review.
+  These are planning proportions, not measured effort or a commitment to deadlines.
+- At each monthly review, record completed acceptance tests, regressions, remaining P0/P1 issues, known
+  unsupported configurations, user feedback and the next gate. The existing head/committee decision process
+  remains in force. Do not infer approval for an exception, dependency or governance change from this plan.
+
+**First work queue after conversion:** (1) update snapshots and recovery design, (2) N-1 upgrade and rollback
+CI, (3) release-key continuity and security review, (4) fail-closed compositor locking and portal/capture review,
+(5) physical hardware validation, (6) migration regression and accessibility checks. Office interchange and
+other feature work follow unless a data-loss or security fix must interrupt the queue.
+
+## Trajectory (historical estimate from November 2026)
+
+Extrapolated from the first eight days; retained for context, not the current release schedule. The gates in section 8 take precedence.
 
 - **Next two weeks:** the install test and a testing channel (both done), the remaining app passes, a first round of
   hardware: enough for a 26.12.0 to call a beta.
