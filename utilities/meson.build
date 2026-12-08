@@ -74,13 +74,15 @@ if get_option('app')
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
+  # Settings is being migrated page by page; the shell continues to launch its complete settings window.
+  executable('crimson-settings', common, 'src/settings.vala', 'src/settings-audio.vala', 'src/settings-power.vala', 'src/shortcuts.vala', dependencies: base + [gtk], install: true)
   # Studio, the native office suite's front door
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-studio.png')
   # Welcome, the first-run tour (its choices are the shell's, made through it)
-  executable('crimson-welcome', common, 'src/welcome.vala', dependencies: base + [gtk], install: true)
+  executable('crimson-welcome', common, 'src/welcome.vala', 'src/shortcuts.vala', dependencies: base + [gtk], install: true)
   # Wallpapers: online (Wallhaven, Openverse, over libsoup) and your own; the wallpaper itself is the shell's
   executable('crimson-wallpaper', common, 'src/wallpaper.vala', dependencies: base + [gtk, dependency('libsoup-3.0')] + pixbuf,
     install: true)

@@ -139,6 +139,26 @@ public class UtilitiesTests
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "UiScale", "9" }));
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "HighContrast", "yes" }));
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "PinnedFolders", "/" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "TaskbarPin.files", "true" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "TaskbarPin.unknown", "true" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "TaskbarPin.files", "yes" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "TaskbarPinLabel.files", "false" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "ScreenOffMinutes", "15" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "SleepMinutes", "-1" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "SleepMinutes", "90" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "BatteryPercent", "100" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "IdleInhibitors", "" }));
+        Assert.Null(ShellService.Check("LockScreen", System.Array.Empty<object>()));
+        Assert.Null(ShellService.Check("Suspend", System.Array.Empty<object>()));
+        Assert.NotNull(ShellService.Check("Suspend", new object[] { "unexpected" }));
+        Assert.Null(ShellService.Check("ShowTaskView", System.Array.Empty<object>()));
+        Assert.NotNull(ShellService.Check("ShowTaskView", new object[] { "unexpected" }));
+        Assert.NotNull(ShellService.Check("ShowOnScreenKeyboard", new object[] { "/unexpected" }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "OnScreenKeyboardAvailable", "true" }));
+        Assert.Null(ShellService.Check("SetSetting", new object[] { "SoundTheme", SystemSounds.ChimesTheme }));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "SoundTheme", "../unlisted" }));
+        Assert.Null(ShellService.Check("PreviewSound", new object[] { "notify" }));
+        Assert.NotNull(ShellService.Check("PreviewSound", new object[] { "unknown" }));
         Assert.Contains(ShellSettings.Accents(), a => a == "Crimson\t#C8102E");
         Assert.True(ShellSettings.All().ContainsKey("ReduceMotion"));
         // Wallpapers': the slideshow and its folder, and "" for the default wallpaper

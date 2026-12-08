@@ -55,9 +55,18 @@ public static class ShellService
                 var paths = body.Count > 1 ? (body[1] as List<object>)?.OfType<string>().ToList() : null;
                 if (paths != null && paths.Any(p => !Path.IsPathRooted(p))) return "paths must be absolute";
                 return null;
+            case "ShowOnScreenKeyboard":
+                if (body.Count != 0) return "expected no arguments";
+                return OnScreenKeyboard.Program != null ? null : "the on-screen keyboard is unavailable";
+            case "ShowTaskView":
+            case "LockScreen":
+            case "Suspend":
+                return body.Count == 0 ? null : "expected no arguments";
             case "OpenFile":
             case "SetWallpaper":
                 return First() is not { } p2 ? "no path" : p2 == "" || (Path.IsPathRooted(p2) && File.Exists(p2)) ? null : "no such file";   // "": the default
+            case "PreviewSound":
+                return SystemSounds.Events.Any(sound => sound.Event == First()) ? null : "no such system sound";
             case "PlaySound":
                 return First() is { Length: > 0 } ? null : "no sound named";
             case "ReloadApps":
@@ -87,9 +96,10 @@ public static class ShellService
             return true;
         }
         if (m.Member == "Ping" && m.Interface == "org.freedesktop.DBus.Peer") { bus.Reply(m); return true; }
-        if (m.Interface is not (Iface or null) || m.Member is not ("OpenApp" or "OpenFile" or "SetWallpaper" or "PlaySound" or "ReloadApps"
+        if (m.Interface is not (Iface or null) || m.Member is not ("OpenApp" or "OpenFile" or "SetWallpaper" or "PlaySound" or "PreviewSound" or "ReloadApps"
                                                                   or "RecentDocuments" or "AddRecentDocument" or "ClearRecentDocuments"
-                                                                  or "GetSettings" or "Accents" or "SetSetting" or "BrowserSources" or "ImportBrowser")) return false;
+                                                                  or "GetSettings" or "Accents" or "SetSetting" or "BrowserSources" or "ImportBrowser"
+                                                                  or "LockScreen" or "Suspend" or "ShowOnScreenKeyboard" or "ShowTaskView")) return false;
         var body = m.Body.ToList();
         if (Check(m.Member, body) is { } why)
         {
@@ -107,6 +117,27 @@ public static class ShellService
         {
             case "GetSettings": bus.Reply(m, "a{ss}", ShellSettings.All()); return true;
             case "Accents": bus.Reply(m, "as", (object)ShellSettings.Accents()); return true;
+            case "SetSetting":
+                Dispatcher.UIThread.Post(() =>
+                {
+                    try
+                    {
+                        ShellSettings.Set(arg, body.Count > 1 ? body[1] as string ?? "" : "");
+                        bus.Reply(m);
+                    }
+                    catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+                });
+                return true;
+            case "PreviewSound":
+                try
+                {
+                    if (SystemSounds.FileFor(arg, SystemSounds.Theme) is { } file && SystemSounds.PlayFile(file))
+                        bus.Reply(m);
+                    else
+                        bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", "No sound or player is available");
+                }
+                catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+                return true;
             case "BrowserSources":
                 bus.Reply(m, "as", (object)BrowserImport.Detect().Select(s => s.Name + "\t" + s.Kind + "\t" + s.ProfileDir).ToArray());
                 return true;
@@ -137,10 +168,13 @@ public static class ShellService
                     case "OpenFile": FileOpener.Open(arg); break;
                     case "SetWallpaper": WallpaperService.Set(arg == "" ? null : arg); break;
                     case "PlaySound": SystemSounds.Play(arg); break;
+                    case "LockScreen": ShellActions.Lock(); break;
+                    case "ShowOnScreenKeyboard": OnScreenKeyboard.Toggle(); break;
+                    case "ShowTaskView": TaskViewWindow.Toggle(); break;
+                    case "Suspend": ShellActions.Suspend(); break;
                     case "ReloadApps": DesktopEntries.Reload(); break;     // Software installed or removed a program
                     case "AddRecentDocument": RecentDocs.Add(arg); break;
                     case "ClearRecentDocuments": RecentDocs.Clear(); break;
-                    case "SetSetting": ShellSettings.Set(arg, paths.Count > 0 ? paths[0] : body.Count > 1 ? body[1] as string ?? "" : ""); break;
                 }
             }
             catch (Exception ex) { Console.Error.WriteLine($"shell: {m.Member} failed: {ex.Message}"); }
@@ -173,6 +207,11 @@ public static class ShellService
         "    <method name=\"OpenFile\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"SetWallpaper\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"PlaySound\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"PreviewSound\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"LockScreen\"/>\n" +
+        "    <method name=\"ShowOnScreenKeyboard\"/>\n" +
+        "    <method name=\"ShowTaskView\"/>\n" +
+        "    <method name=\"Suspend\"/>\n" +
         "    <method name=\"ReloadApps\"/>\n" +
         "    <method name=\"RecentDocuments\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"AddRecentDocument\"><arg type=\"s\" direction=\"in\"/></method>\n" +

@@ -296,7 +296,7 @@ jobs:
         run: |
           utilities/build.sh
           meson test -C utilities/build --print-errorlogs
-          for p in calculator clock notes voice-memos image-viewer paint camera screenshot screen-recorder calendar task-manager disks studio sheets slides pong blocks mahjongg gems; do
+          for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks studio sheets slides pong blocks mahjongg gems; do
             crimson-gtk/test/headless.sh util-$p.png utilities/build/crimson-$p --sample
             crimson-gtk/test/headless.sh util-$p-light.png utilities/build/crimson-$p --sample --light
             for f in $p $p-light; do

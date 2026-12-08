@@ -453,29 +453,7 @@ class WelcomeWindow : Gtk.ApplicationWindow {
 
     private Gtk.Widget shortcuts () {
         var p = page ("Shortcuts worth knowing", "Press Super (the Windows key) any time to search apps, files, settings and the web.");
-        var g = new Gtk.Grid ();
-        g.column_spacing = 16;
-        g.row_spacing = 8;
-        g.margin_top = 6;
-        string[,] rows = {
-            { "Super", "Start menu and search everything" }, { "Alt + Tab", "Switch between windows" },
-            { "Super + ← / →", "Snap a window to half the screen" }, { "Super + ↑ / ↓", "Maximise / minimise" },
-            { "Super + V", "Clipboard history" }, { "Super + E", "Files" }, { "Ctrl + Alt + T", "Terminal" },
-            { "Super + D", "Show the desktop" }, { "Super + L", "Lock the screen" },
-            { "Ctrl + Alt + Delete", "Lock, log off, restart, shut down or the Task Manager" },
-            { "F1 / Ctrl + ,", "Help and settings inside an app" }
-        };
-        for (int i = 0; i < rows.length[0]; i++) {
-            var key = new Gtk.Label (rows[i, 0]);
-            key.add_css_class ("key-cap");
-            key.halign = Gtk.Align.START;
-            var what = new Gtk.Label (rows[i, 1]);
-            what.xalign = 0;
-            what.wrap = true;
-            g.attach (key, 0, i);
-            g.attach (what, 1, i);
-        }
-        p.append (g);
+        p.append (shortcut_grid ());
         return p;
     }
 }
