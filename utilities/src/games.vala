@@ -65,6 +65,16 @@ public class Scores : Object {
         save ();
     }
 
+    public void reset_scores () throws Error {
+        // Keep game choices and unknown keys. A read error must not overwrite an existing file.
+        if (FileUtils.test (file, FileTest.EXISTS)) kf.load_from_file (file, KeyFileFlags.KEEP_COMMENTS);
+        foreach (var key in new string[] {"PongBest", "PongAiWins", "BlocksBest", "GemsBest", "MahjonggWins"})
+            kf.set_integer (G, key, 0);
+        if (DirUtils.create_with_parents (Path.get_dirname (file), 0700) != 0)
+            throw new FileError.FAILED ("Couldn’t create the game settings folder.");
+        kf.save_to_file (file);
+    }
+
     /// A new best is kept; true when it is one.
     public bool best (string key, int score) {
         if (score <= number (key)) return false;
@@ -183,7 +193,8 @@ public class Blocks : Object {
 
     public Blocks (int seed = -1) {
         build ();
-        rng = seed >= 0 ? new Rand.with_seed ((uint32) seed) : new Rand ();
+        if (seed >= 0) rng = new Rand.with_seed ((uint32) seed);
+        else rng = new Rand ();
         next = draw ();
         spawn ();
     }
@@ -296,7 +307,8 @@ public class Mahjongg : Object {
 
     /// Layer 0 is 12×7 tiles, layer 1 8×5 on top of it, layer 2 4×3 on top of that: 136.
     public Mahjongg (int seed = -1) {
-        rng = seed >= 0 ? new Rand.with_seed ((uint32) seed) : new Rand ();
+        if (seed >= 0) rng = new Rand.with_seed ((uint32) seed);
+        else rng = new Rand ();
         for (int yy = 0; yy < 7; yy++) for (int xx = 0; xx < 12; xx++) add (0, xx * 2, yy * 2);
         for (int yy = 0; yy < 5; yy++) for (int xx = 0; xx < 8; xx++) add (1, 4 + xx * 2, 2 + yy * 2);
         for (int yy = 0; yy < 3; yy++) for (int xx = 0; xx < 4; xx++) add (2, 8 + xx * 2, 4 + yy * 2);
@@ -433,7 +445,8 @@ public class Gems : Object {
     private Rand rng;
 
     public Gems (int seed = -1) {
-        rng = seed >= 0 ? new Rand.with_seed ((uint32) seed) : new Rand ();
+        if (seed >= 0) rng = new Rand.with_seed ((uint32) seed);
+        else rng = new Rand ();
         fill ();
     }
 

@@ -30,6 +30,23 @@ public partial class SettingsWindow : Window
     /// <summary>Opens Settings at a page (used by Start-menu search and other apps).</summary>
     public static void OpenPage(string name)
     {
+        if (name == "Wallpapers" && Utilities.ProgramPath("crimson-wallpaper") != null)
+        {
+            Utilities.Launch("wallpaper");
+            return;
+        }
+        if ((name is "Appearance" or "Desktop & Taskbar" or "Power & battery" or "Accessibility" or "Sound" or "Diagnostics" or "Games" or "Date & time")
+            && Utilities.ProgramPath("crimson-settings") != null)
+        {
+            var id = name.ToLowerInvariant().Replace(" & ", "-");
+            Utilities.Launch("settings", "redstar-settings:///" + id);
+            return;
+        }
+        OpenLegacyPage(name);
+    }
+
+    internal static void OpenLegacyPage(string name)
+    {
         var w = Instance ?? WindowManager.Open(new SettingsWindow(), "settings");
         if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
         w.Activate();

@@ -223,16 +223,17 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
     - [x] Paint (crimson-paint): raster drawing and shapes, formatted text, clipboard and selection editing,
           image transforms, and native shell launch including Image Viewer's Edit in Paint action.
     - [ ] Settings. The native GTK 4 entry point (crimson-settings) offers desktop preferences and searches the
-          shell’s settings directory. Desktop and taskbar behaviour, idle power settings, and a local diagnostics
-          snapshot with copy, save and maintenance tools are native. Detailed pages still open in the shell while
-          they move across.
-      Proposed retirement sequence (8 Dec 2026, evaluated at `7d4c128`):
+          shell’s settings directory. Appearance, Desktop & Taskbar, Accessibility, Sound, Games and Date & time
+          now open as native pages. Wallpapers opens its existing native app. Power & battery and Diagnostics
+          have native controls and still link to their detailed shell pages. Sound, Games, Date & time and
+          the diagnostics snapshot remain accessible when the shell is offline.
+      Remaining work before retirement:
       - [ ] Keep the searchable two-pane GTK window. Give each page a stable ID and route Start search, taskbar,
             desktop menus, Quick Settings and notification actions to that page in the running GTK instance.
             Keep the page directory available locally when the shell is offline.
-      - [ ] Finish Appearance, Desktop & Taskbar, Accessibility, Power & battery and Diagnostics, including
-            fonts and pointers, pinned apps, screen reader and keyboard, power profiles, graphics and log export.
-            Send Wallpapers to its native app. Games must read and reset the native games' scores in `games.ini`.
+      - [ ] Finish Appearance, Desktop & Taskbar, Accessibility, Power & battery and Diagnostics, by
+            verifying fonts, pointers, pinned apps and assistive tools on an installed desktop and porting power
+            profiles, graphics information and log export.
       - [ ] Move Wi-Fi & Network, Sound, Bluetooth, Displays and Printers into GTK. Cover saved connections,
             device selection, pairing, queues and missing services. Preserve the 15-second display rollback on
             X11 and redstar-comp; verify keeping, reverting and timing out on both.

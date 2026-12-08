@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Utility {
 
-private class SettingsWindow : Gtk.ApplicationWindow {
+private class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Box preferences = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
     private Gtk.Label page_title = Crimson.display ("Appearance");
+    private const string[] NATIVE_PAGES = {"Appearance", "Desktop & Taskbar", "Sound", "Accessibility",
+                                            "Power & battery", "Date & time", "Games", "Diagnostics"};
+    private const string[] LOCAL_PAGES = {"Sound", "Date & time", "Games", "Diagnostics"};
     private string selected = "Appearance";
     private string[] accent_entries = {};
+    private string[] look_options = {};
     private Gtk.Box group;
+    private Gtk.ScrolledWindow detail_scroll = new Gtk.ScrolledWindow ();
+    private Gtk.Widget? other_controls;
     private Gtk.Box pages = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.Label status = status_line ();
     private Gtk.Button retry = new Gtk.Button.with_label ("Try again");
@@ -21,6 +27,9 @@ private class SettingsWindow : Gtk.ApplicationWindow {
     public SettingsWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "System Settings", default_width: 880, default_height: 590);
         this.sample = sample;
+        var styles = new Gtk.CssProvider ();
+        styles.load_from_resource ("/org/redstaros/settings/settings.css");
+        Gtk.StyleContext.add_provider_for_display (get_display (), styles, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         var sidebar = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
         sidebar.add_css_class ("settings-sidebar");
@@ -50,7 +59,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         retry.halign = Gtk.Align.START;
         retry.clicked.connect (() => refresh.begin ());
         content.append (retry);
-        var scroll = new Gtk.ScrolledWindow ();
+        var scroll = detail_scroll;
         scroll.set_policy (Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
         scroll.hexpand = true;
         scroll.child = content;
@@ -58,6 +67,21 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         set_child (root);
         notify["is-active"].connect (() => { if (is_active && !busy) refresh.begin (); });
         refresh.begin ();
+    }
+
+    public void open_location (File location) {
+        string uri = location.get_uri ();
+        foreach (var page in NATIVE_PAGES) {
+            if (uri != "redstar-settings:///" + page.down ().replace (" & ", "-")) continue;
+            if (!shell_available && directory.length > 0 && !sample && !(page in LOCAL_PAGES)) return;
+            selected = page;
+            search.text = "";
+            if (directory.length > 0) {
+                show_section ();
+                show_pages ();
+            }
+            break;
+        }
     }
 
     private async Variant request (string method, Variant? args, string result_type) throws Error {
@@ -101,6 +125,10 @@ private class SettingsWindow : Gtk.ApplicationWindow {
                 values.remove_all ();
                 while (iter.next ("{ss}", out key, out value)) values.insert (key, value);
                 directory = entries.get_child_value (0).dup_strv ();
+                if (values.contains ("UiFontSize") && look_options.length == 0) {
+                    var options = yield request ("AppearanceOptions", null, "(as)");
+                    look_options = options.get_child_value (0).dup_strv ();
+                }
             }
             shell_available = !sample;
             show_section ();
@@ -112,8 +140,9 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             show_pages ();
         } catch (Error e) {
             shell_available = false;
-            selected = "Diagnostics";
-            directory = {"Diagnostics\tsystem snapshot kernel memory uptime"};
+            if (!(selected in LOCAL_PAGES)) selected = "Diagnostics";
+            directory = {"Sound\taudio microphone volume", "Games\tscores", "Date & time\ttimezone network clock",
+                         "Diagnostics\tsystem snapshot kernel memory uptime"};
             show_section ();
             preferences.sensitive = pages.sensitive = true;
             show_pages ();
@@ -132,6 +161,8 @@ private class SettingsWindow : Gtk.ApplicationWindow {
     }
 
     private void show_section () {
+        other_controls = null;
+        if (page_title.label != selected) detail_scroll.vadjustment.value = 0;
         page_title.label = selected;
         preferences.visible = true;
         clear_box (preferences);
@@ -162,7 +193,10 @@ private class SettingsWindow : Gtk.ApplicationWindow {
                     lines.append (line);
                 }
                 preview.append (lines);
-                tile.append (preview);
+                var stage = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+                stage.add_css_class ("settings-desktop");
+                stage.append (preview);
+                tile.append (stage);
                 var caption = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
                 caption.halign = Gtk.Align.CENTER;
                 var tick = new Gtk.Image.from_icon_name ("object-select-symbolic");
@@ -181,16 +215,73 @@ private class SettingsWindow : Gtk.ApplicationWindow {
                 modes.append (button);
             }
             group.append (modes);
-            section ("Colours");
-            string[] names = {};
-            string[] colours = {};
+            section ("Accent colour");
+            var palette = new Gtk.FlowBox ();
+            palette.selection_mode = Gtk.SelectionMode.NONE;
+            palette.homogeneous = false;
+            palette.max_children_per_line = 8;
+            palette.column_spacing = 4;
+            Gtk.ToggleButton? first_colour = null;
             foreach (var entry in accent_entries) {
                 var parts = entry.split ("\t", 2);
                 if (parts.length != 2) continue;
-                names += parts[0];
-                colours += parts[1];
+                var rgba = Gdk.RGBA ();
+                if (!rgba.parse (parts[1])) continue;
+                string name = parts[0];
+                string hex = parts[1];
+                var swatch = new Gtk.ToggleButton ();
+                if (first_colour == null) first_colour = swatch;
+                else swatch.set_group (first_colour);
+                var icon = new Gtk.DrawingArea ();
+                icon.set_size_request (26, 26);
+                icon.set_draw_func ((area, cr, width, height) => {
+                    cr.arc (width / 2.0, height / 2.0, 11, 0, 2 * Math.PI);
+                    Gdk.cairo_set_source_rgba (cr, rgba);
+                    cr.fill ();
+                    if (swatch.active) {
+                        cr.set_source_rgb (1, 1, 1);
+                        cr.set_line_width (2);
+                        cr.move_to (width / 2.0 - 5, height / 2.0);
+                        cr.rel_line_to (3, 3);
+                        cr.rel_line_to (7, -7);
+                        cr.stroke ();
+                    }
+                });
+                swatch.child = icon;
+                swatch.tooltip_text = name;
+                swatch.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+                swatch.active = hex.ascii_casecmp (values.lookup ("Accent") ?? "") == 0;
+                swatch.toggled.connect (() => {
+                    icon.queue_draw ();
+                    if (swatch.active) change.begin ("Accent", hex);
+                });
+                palette.insert (swatch, -1);
             }
-            add_choice ("Accent", "Accent colour", names, colours);
+            group.append (palette);
+            if (sample || values.contains ("UiFontSize")) {
+                section ("Fonts");
+                installed_choice ("UiFont", "Interface font");
+                add_choice ("UiFontSize", "Text size", {"11 px", "12 px", "13 px", "14 px", "15 px", "16 px", "18 px", "20 px"},
+                            {"11", "12", "13", "14", "15", "16", "18", "20"});
+                section ("Mouse pointer");
+                installed_choice ("CursorTheme", "Pointer theme");
+                add_choice ("CursorSize", "Pointer size", {"24 px", "32 px", "40 px", "48 px", "64 px", "96 px"},
+                            {"24", "32", "40", "48", "64", "96"});
+                section ("Other programs");
+                add_toggle ("StyleOtherApps", "Apply Crimson Banner styling to GTK and Qt programs");
+                var parent_box = group;
+                group = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+                parent_box.append (group);
+                other_controls = group;
+                group.sensitive = values.lookup ("StyleOtherApps") == "true";
+                installed_choice ("GtkTheme", "GTK theme");
+                installed_choice ("IconTheme", "Icon theme");
+                add_choice ("QtStyle", "Qt programs", {"Follow GTK", "Use qt6ct", "Leave unchanged"}, {"gtk", "qt6ct", "off"});
+                section ("Desktop");
+                add_toggle ("Fullscreen", "Use the full screen for the desktop");
+                settings_utility ("Choose a wallpaper…", "wallpaper");
+                settings_utility ("Show the welcome tour", "welcome");
+            }
             break;
         case "Accessibility":
             section ("Text and controls");
@@ -199,6 +290,22 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             section ("Visibility and motion");
             add_toggle ("HighContrast", "Use high contrast");
             add_toggle ("ReduceMotion", "Reduce motion on the desktop");
+            if (values.contains ("LargeCursor")) {
+                add_toggle ("LargeCursor", "Use a large mouse pointer");
+                section ("Hearing");
+                add_toggle ("Sounds", "Play system sounds");
+                var test = new Gtk.Button.with_label ("Preview notification sound");
+                test.clicked.connect (() => preview_sound.begin ("notify"));
+                group.append (test);
+                section ("Keyboard and screen reader");
+                if (values.lookup ("ScreenReaderInstalled") == "true")
+                    add_toggle ("ScreenReaderOn", "Read the screen aloud with Orca");
+                else group.append (Crimson.muted ("Install Orca to enable the screen reader."));
+                string unavailable = values.lookup ("KeyboardUnavailable") ?? "";
+                if (unavailable == "") settings_utility ("Show the on-screen keyboard", "keyboard");
+                else group.append (Crimson.muted (unavailable));
+                settings_utility ("Show keyboard shortcuts", "shortcuts");
+            }
             break;
         case "Desktop & Taskbar":
             section ("Taskbar");
@@ -209,6 +316,32 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             add_toggle ("TaskViewButton", "Show Task View next to Start");
             add_toggle ("TaskbarAllDesktops", "Show windows from every desktop on the taskbar");
             add_toggle ("SnapAssist", "Suggest another window when I snap a window");
+            if (values.contains ("StartBanner")) {
+                add_toggle ("AltTabAllDesktops", "Include windows from all desktops in Alt+Tab");
+                add_toggle ("StartBanner", "Show the banner on the Start button");
+                add_toggle ("PeekDesktop", "Peek at the desktop when I point at Show desktop");
+                add_toggle ("WindowShadows", "Draw shadows under windows after the next sign-in");
+                settings_utility ("Open Task View", "task-view");
+                section ("Notifications");
+                add_toggle ("DoNotDisturb", "Keep notifications in the centre without showing pop-ups");
+                section ("Pinned apps");
+                var pins = new GLib.List<string> ();
+                values.foreach ((key, value) => { if (key.has_prefix ("Pin.")) pins.append (key); });
+                pins.sort_with_data ((a, b) => strcmp (values.lookup ("PinName." + a.substring (4)),
+                                            values.lookup ("PinName." + b.substring (4))));
+                var expander = new Gtk.Expander ("Choose pinned apps");
+                var pin_list = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+                expander.child = pin_list;
+                group.append (expander);
+                group = pin_list;
+                foreach (var key in pins) add_toggle (key, values.lookup ("PinName." + key.substring (4)));
+                section ("Session options");
+                group.append (Crimson.muted ("Changes apply when Crimson Banner next starts. Ctrl+Shift releases or captures input in an isolated desktop."));
+                add_toggle ("IsolateInput", "Keep keyboard and mouse input inside the desktop");
+                add_toggle ("WaylandCompositor", "Use the Crimson Banner Wayland compositor");
+                add_toggle ("WaylandApps", "Run other programs natively on Wayland");
+                add_toggle ("NativeWaylandShell", "Use native Wayland for the shell (experimental)");
+            }
             break;
         case "Power & battery":
             string battery = values.lookup ("BatteryStatus") ?? "";
@@ -225,6 +358,35 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             if (values.lookup ("ManagesIdle") == "false")
                 group.append (Crimson.muted ("Your current desktop controls idle time. These choices apply in a Crimson Banner session."));
             break;
+        case "Date & time":
+            section ("Time zone and synchronization");
+            group.append (new TimeControls ());
+            if (shell_available || sample) {
+                section ("Clock");
+                add_toggle ("Clock24h", "Use a 24-hour clock");
+            }
+            break;
+        case "Games":
+            section ("Scores on this computer");
+            var scores = sample ? null : new Games.Scores ();
+            string[] keys = {"PongBest", "PongAiWins", "BlocksBest", "GemsBest", "MahjonggWins"};
+            string[] labels = {"Ping Pong · Best solo rally", "Ping Pong · Wins against the computer",
+                               "Blocks · Best score", "Gems · Best score", "Mahjongg · Boards cleared"};
+            for (int i = 0; i < keys.length; i++) {
+                var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+                var label = new Gtk.Label (labels[i]);
+                label.xalign = 0;
+                label.hexpand = true;
+                row.append (label);
+                row.append (new Gtk.Label (Games.grouped (scores == null ? 0 : scores.number (keys[i]))));
+                group.append (row);
+            }
+            var reset = new Gtk.Button.with_label ("Reset scores…");
+            reset.halign = Gtk.Align.START;
+            reset.sensitive = !sample;
+            reset.clicked.connect (() => reset_scores.begin ());
+            group.append (reset);
+            break;
         case "Diagnostics":
             var snapshot = new SystemSnapshot ();
             preferences.append (snapshot);
@@ -236,16 +398,95 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             }
             break;
         case "Sound":
-            section ("Desktop sounds");
-            add_toggle ("Sounds", "Play system sounds");
+            section ("Output");
+            group.append (new AudioControls (true));
+            section ("Microphone");
+            group.append (new AudioControls (false));
+            if (shell_available || sample) {
+                section ("Desktop sounds");
+                add_toggle ("Sounds", "Play system sounds");
+                if (values.contains ("SoundTheme")) build_sound_themes ();
+            }
             break;
         }
-        if (shell_available) {
+        bool complete = selected == "Games" || selected == "Date & time" ||
+            (selected == "Appearance" && values.contains ("UiFontSize")) ||
+            (selected == "Sound" && values.contains ("SoundTheme")) ||
+            (selected == "Desktop & Taskbar" && values.contains ("StartBanner")) ||
+            (selected == "Accessibility" && values.contains ("LargeCursor"));
+        if (shell_available && !complete) {
             var detail = new Gtk.Button.with_label ("All %s settings…".printf (selected.down ()));
             detail.halign = Gtk.Align.START;
             detail.clicked.connect (() => open_page.begin (selected));
             preferences.append (detail);
         }
+    }
+
+    private async void reset_scores () {
+        if ((yield Crimson.ask (this, "Reset game scores?", "Clear the five scores on this computer?",
+                                {"Cancel", "Reset scores"}, 0, 1, true)) != 1) return;
+        try {
+            new Games.Scores ().reset_scores ();
+            show_section ();
+            status.label = "Scores reset.";
+        } catch (Error e) { status.label = "Couldn’t reset scores. " + e.message; }
+    }
+
+    private void build_sound_themes () {
+        string[] labels = {};
+        string[] options = {};
+        foreach (string row in look_options) {
+            var fields = row.split ("\t", 3);
+            if (fields.length != 3 || fields[0] != "SoundTheme") continue;
+            options += fields[1];
+            labels += fields[2];
+        }
+        add_choice ("SoundTheme", "Sound theme", labels, options);
+        section ("Preview sounds");
+        var buttons = new Gtk.FlowBox ();
+        buttons.selection_mode = Gtk.SelectionMode.NONE;
+        string[] events = {"startup", "login", "notify", "error", "camera"};
+        string[] names = {"Start-up", "Sign-in", "Notification", "Error", "Screenshot"};
+        for (int i = 0; i < events.length; i++) {
+            string id = events[i];
+            var button = new Gtk.Button.with_label (names[i]);
+            button.clicked.connect (() => preview_sound.begin (id));
+            buttons.insert (button, -1);
+        }
+        group.append (buttons);
+        group.append (Crimson.muted (values.lookup ("SoundCredit") ?? ""));
+    }
+
+    private async void preview_sound (string id) {
+        try { yield request ("PreviewSound", new Variant ("(s)", id), "()"); }
+        catch (Error e) { status.label = "Couldn’t play this sound. " + e.message; }
+    }
+
+    private void installed_choice (string key, string label) {
+        string[] names = {"System default"};
+        string[] options = {""};
+        string current = values.lookup (key) ?? "";
+        foreach (var item in look_options) {
+            var pair = item.split ("\t", 2);
+            if (pair.length == 2 && pair[0] == key) {
+                names += pair[1];
+                options += pair[1];
+            }
+        }
+        if (!(current in options)) { names += current; options += current; }
+        add_choice (key, label, names, options);
+    }
+
+    private void settings_utility (string label, string id) {
+        var button = new Gtk.Button.with_label (label);
+        button.sensitive = !sample;
+        button.clicked.connect (() => open_utility.begin (id));
+        group.append (button);
+    }
+
+    private async void open_utility (string id) {
+        try { yield request ("OpenSettingsUtility", new Variant ("(s)", id), "()"); }
+        catch (Error e) { status.label = "Couldn’t open the program. " + e.message; }
     }
 
     private void add_tool (string label, string id) {
@@ -269,6 +510,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
 
     private void add_choice (string key, string label, string[] names, string[] options) {
         var dropdown = choice (names, 150);
+        dropdown.enable_search = options.length > 12;
         dropdown.selected = Gtk.INVALID_LIST_POSITION;
         for (int i = 0; i < options.length; i++)
             if (options[i].ascii_casecmp (values.lookup (key) ?? "") == 0) dropdown.selected = i;
@@ -296,9 +538,15 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         try {
             if (!sample) yield request ("SetSetting", new Variant ("(ss)", key, value), "()");
             values.insert (key, value);
+            if (key == "SoundTheme") {
+                busy = false;
+                yield refresh ();
+                return;
+            }
             if (key == "Theme" || key == "Accent")
                 Crimson.Theme.apply_mode (values.lookup ("Theme") == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK,
                                           values.lookup ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT);
+            if (key == "StyleOtherApps" && other_controls != null) other_controls.sensitive = value == "true";
             apply_accessibility ();
             status.label = key == "UiScale" ? "The new size takes effect the next time you sign in." : "";
             preferences.sensitive = true;
@@ -316,32 +564,54 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         string query = search.text.strip ().casefold ();
         if (directory.length == 0) return;
         int matches = 0;
-        foreach (string entry in directory) {
-            if (!entry.casefold ().contains (query)) continue;
-            string page = entry.split ("\t", 2)[0];
-            var button = Crimson.nav (page);
-            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-            row.append (new Gtk.Image.from_icon_name (icon_for (page)));
-            var label = new Gtk.Label (page);
-            label.xalign = 0;
-            row.append (label);
-            button.child = row;
-            if (page == selected) button.add_css_class ("on");
-            button.clicked.connect (() => {
-                if (page == "Appearance" || page == "Accessibility" || page == "Sound" ||
-                    page == "Desktop & Taskbar" || page == "Power & battery" || page == "Diagnostics") {
-                    for (var item = pages.get_first_child (); item != null; item = item.get_next_sibling ())
-                        item.remove_css_class ("on");
-                    button.add_css_class ("on");
-                    selected = page;
-                    status.label = "";
-                    show_section ();
-                } else open_page.begin (page);
-            });
-            pages.append (button);
-            matches++;
+        foreach (string category in new string[] {"Personalization", "Devices", "System", "Applications"}) {
+            bool first = true;
+            foreach (string entry in directory) {
+                if (!entry.casefold ().contains (query)) continue;
+                string page = entry.split ("\t", 2)[0];
+                if (category_for (page) != category) continue;
+                if (first && query == "" && directory.length > 1) pages.append (Crimson.kicker (category));
+                first = false;
+                add_page_button (page);
+                matches++;
+            }
         }
         if (matches == 0) pages.append (Crimson.muted ("No settings pages match your search."));
+    }
+
+    private static string category_for (string page) {
+        switch (page) {
+        case "Appearance": case "Wallpapers": case "Desktop & Taskbar": case "Accessibility":
+            return "Personalization";
+        case "Wi-Fi & Network": case "Sound": case "Bluetooth": case "Displays": case "Printers":
+            return "Devices";
+        case "Games": case "Default apps": case "Startup apps": case "Crimson Online":
+            return "Applications";
+        default: return "System";
+        }
+    }
+
+    private void add_page_button (string page) {
+        var button = Crimson.nav (page);
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        row.append (new Gtk.Image.from_icon_name (icon_for (page)));
+        var label = new Gtk.Label (page);
+        label.xalign = 0;
+        row.append (label);
+        button.child = row;
+        if (page == selected) button.add_css_class ("on");
+        button.clicked.connect (() => {
+            if (page in NATIVE_PAGES) {
+                for (var item = pages.get_first_child (); item != null; item = item.get_next_sibling ())
+                    item.remove_css_class ("on");
+                button.add_css_class ("on");
+                selected = page;
+                status.label = "";
+                show_section ();
+            } else if (page == "Wallpapers" && values.contains ("UiFontSize")) open_utility.begin ("wallpaper");
+            else open_page.begin (page);
+        });
+        pages.append (button);
     }
 
     private static string icon_for (string page) {
@@ -368,7 +638,7 @@ private class SettingsWindow : Gtk.ApplicationWindow {
 
     private async void open_page (string page) {
         if (sample) return;
-        try { yield request ("OpenSettingsPage", new Variant ("(s)", page), "()"); }
+        try { yield request (values.contains ("UiFontSize") ? "OpenSettingsDetails" : "OpenSettingsPage", new Variant ("(s)", page), "()"); }
         catch (Error e) { status.label = "Couldn’t open %s. Check the desktop connection and try again.".printf (page); }
     }
 }

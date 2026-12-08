@@ -48,6 +48,14 @@ public class UtilitiesTests
     {
         Assert.Null(ShellService.Check("OpenSettingsPage", new object[] { "Region & keyboard" }));
         Assert.NotNull(ShellService.Check("OpenSettingsPage", new object[] { "Unknown" }));
+        Assert.Null(ShellService.Check("OpenSettingsDetails", new object[] { "Diagnostics" }));
+        Assert.NotNull(ShellService.Check("OpenSettingsUtility", new object[] { "unknown" }));
+        Assert.Null(ShellService.Check("PreviewSound", new object[] { "notify" }));
+        Assert.NotNull(ShellService.Check("PreviewSound", new object[] { "/tmp/test.wav" }));
+        Assert.NotNull(ShellSettings.Check("CursorTheme", "/tmp/unknown-theme"));
+        Assert.Null(ShellSettings.Check("CursorSize", "48"));
+        Assert.NotNull(ShellSettings.Check("CursorSize", "500"));
+        Assert.NotNull(ShellSettings.Check("Pin.missing-app", "true"));
         Assert.NotNull(ShellService.Check("SetSetting", new object[] { "WallpaperFolder" }));
     }
 

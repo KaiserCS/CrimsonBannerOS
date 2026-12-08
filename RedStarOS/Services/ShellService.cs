@@ -58,6 +58,8 @@ public static class ShellService
             case "OpenFile":
             case "SetWallpaper":
                 return First() is not { } p2 ? "no path" : p2 == "" || (Path.IsPathRooted(p2) && File.Exists(p2)) ? null : "no such file";   // "": the default
+            case "PreviewSound":
+                return body.Count == 1 && SystemSounds.Names.Contains(First()) ? null : "unknown sound";
             case "PlaySound":
                 return First() is { Length: > 0 } ? null : "no sound named";
             case "ReloadApps":
@@ -66,8 +68,12 @@ public static class ShellService
                 return null;
             case "AddRecentDocument":
                 return First() is { Length: > 0 } p3 && Path.IsPathRooted(p3) ? null : "paths must be absolute";
+            case "OpenSettingsDetails":
             case "OpenSettingsPage":
                 return body.Count == 1 && First() is string page && SettingsWindow.HasPage(page) ? null : "no such settings page";
+            case "OpenSettingsUtility":
+                return body.Count == 1 && First() is "welcome" or "wallpaper" or "shortcuts" or "keyboard" or "task-view" ? null : "unknown settings utility";
+            case "AppearanceOptions":
             case "SettingsPages":
             case "GetSettings":
             case "Accents":
@@ -92,7 +98,7 @@ public static class ShellService
         if (m.Member == "Ping" && m.Interface == "org.freedesktop.DBus.Peer") { bus.Reply(m); return true; }
         if (m.Interface is not (Iface or null) || m.Member is not ("OpenApp" or "OpenFile" or "SetWallpaper" or "PlaySound" or "ReloadApps"
                                                                   or "RecentDocuments" or "AddRecentDocument" or "ClearRecentDocuments"
-                                                                  or "GetSettings" or "SettingsPages" or "OpenSettingsPage" or "Accents" or "SetSetting" or "BrowserSources" or "ImportBrowser")) return false;
+                                                                  or "PreviewSound" or "OpenSettingsUtility" or "AppearanceOptions" or "GetSettings" or "SettingsPages" or "OpenSettingsPage" or "OpenSettingsDetails" or "Accents" or "SetSetting" or "BrowserSources" or "ImportBrowser")) return false;
         var body = m.Body.ToList();
         if (Check(m.Member, body) is { } why)
         {
@@ -108,6 +114,20 @@ public static class ShellService
         }
         switch (m.Member)                                  // Welcome (and later Settings): the shell's settings
         {
+            case "PreviewSound":
+                if (SystemSounds.FileFor(arg, SystemSounds.Theme) is not { } sound)
+                    bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", "No sound for this event in the selected theme.");
+                else if (!SystemSounds.PlayFile(sound))
+                    bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", "Install a compatible audio player.");
+                else bus.Reply(m);
+                return true;
+            case "AppearanceOptions":
+                Dispatcher.UIThread.Post(() =>
+                {
+                    try { bus.Reply(m, "as", (object)ShellSettings.AppearanceOptions()); }
+                    catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+                });
+                return true;
             case "SettingsPages": bus.Reply(m, "as", (object)SettingsWindow.PageDirectory()); return true;
             case "SetSetting":
                 Dispatcher.UIThread.Post(() =>
@@ -144,6 +164,12 @@ public static class ShellService
             {
                 switch (m.Member)
                 {
+                    case "OpenSettingsUtility":
+                        if (arg == "shortcuts") Utilities.Launch("welcome", "--shortcuts");
+                        else if (arg == "keyboard") OnScreenKeyboard.Toggle();
+                        else if (arg == "task-view") TaskViewWindow.Toggle();
+                        else Utilities.Launch(arg);
+                        break;
                     case "OpenApp": OpenApp(arg, paths); break;
                     case "OpenFile": FileOpener.Open(arg); break;
                     case "SetWallpaper": WallpaperService.Set(arg == "" ? null : arg); break;
@@ -152,6 +178,7 @@ public static class ShellService
                     case "AddRecentDocument": RecentDocs.Add(arg); break;
                     case "ClearRecentDocuments": RecentDocs.Clear(); break;
                     case "OpenSettingsPage": SettingsWindow.OpenPage(arg); break;
+                    case "OpenSettingsDetails": SettingsWindow.OpenLegacyPage(arg); break;
                 }
             }
             catch (Exception ex) { Console.Error.WriteLine($"shell: {m.Member} failed: {ex.Message}"); }
@@ -188,7 +215,11 @@ public static class ShellService
         "    <method name=\"RecentDocuments\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"AddRecentDocument\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"ClearRecentDocuments\"/>\n" +
+        "    <method name=\"OpenSettingsUtility\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"PreviewSound\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"AppearanceOptions\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"SettingsPages\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"OpenSettingsDetails\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"OpenSettingsPage\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"GetSettings\"><arg type=\"a{ss}\" direction=\"out\"/></method>\n" +
         "    <method name=\"Accents\"><arg type=\"as\" direction=\"out\"/></method>\n" +

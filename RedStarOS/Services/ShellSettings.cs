@@ -27,8 +27,68 @@ public static class ShellSettings
             value => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) && choices.Contains(minutes),
             value => { set(int.Parse(value, CultureInfo.InvariantCulture)); IdleManager.Apply(); });
 
+    private static readonly Dictionary<string, Func<List<string>>> AppearanceLists = new()
+    {
+        ["UiFont"] = LookAndFeel.Fonts, ["CursorTheme"] = LookAndFeel.CursorThemes,
+        ["GtkTheme"] = LookAndFeel.GtkThemes, ["IconTheme"] = LookAndFeel.IconThemes,
+    };
+
+    internal static string[] AppearanceOptions() => AppearanceLists.SelectMany(pair =>
+        pair.Value().Select(name => pair.Key + "\t" + name)).Concat(SystemSounds.Themes().Select(t => "SoundTheme\t" + t.Id + "\t" + t.Name)).ToArray();
+
+    private static Key InstalledName(string key, Func<string?> get, Action<string?> set) =>
+        new(() => get() ?? "", v => v == "" || v == get() || AppearanceLists[key]().Contains(v),
+            v => set(v == "" ? null : v));
+
+    private static void ApplyFont()
+    {
+        LookAndFeel.ApplyShellFont();
+        LookAndFeel.ApplyOtherPrograms();
+    }
+
     private static readonly Dictionary<string, Key> Keys = new()
     {
+        ["UiFont"] = InstalledName("UiFont", () => SettingsStore.Current.UiFont, v => { SettingsStore.Current.UiFont = v; ApplyFont(); }),
+        ["UiFontSize"] = new(() => SettingsStore.Current.UiFontSize.ToString(CultureInfo.InvariantCulture),
+            v => v is "11" or "12" or "13" or "14" or "15" or "16" or "18" or "20",
+            v => { SettingsStore.Current.UiFontSize = int.Parse(v, CultureInfo.InvariantCulture); ApplyFont(); }),
+        ["CursorTheme"] = InstalledName("CursorTheme", () => SettingsStore.Current.CursorTheme,
+            v => { SettingsStore.Current.CursorTheme = v; LookAndFeel.ApplyPointer(); }),
+        ["CursorSize"] = new(() => SettingsStore.Current.CursorSize.ToString(CultureInfo.InvariantCulture),
+            v => v is "24" or "32" or "40" or "48" or "64" or "96",
+            v => { SettingsStore.Current.CursorSize = int.Parse(v, CultureInfo.InvariantCulture); LookAndFeel.ApplyPointer(); }),
+        ["StyleOtherApps"] = Toggle(() => LookAndFeel.StylesOtherPrograms,
+            v => { SettingsStore.Current.StyleOtherApps = v; LookAndFeel.ApplyEnvironment(); LookAndFeel.ApplyOtherPrograms(); }),
+        ["GtkTheme"] = InstalledName("GtkTheme", () => SettingsStore.Current.GtkTheme,
+            v => { SettingsStore.Current.GtkTheme = v; LookAndFeel.ApplyOtherPrograms(); }),
+        ["IconTheme"] = InstalledName("IconTheme", () => SettingsStore.Current.IconTheme, v =>
+        {
+            SettingsStore.Current.IconTheme = v;
+            LookAndFeel.ApplyOtherPrograms();
+            DesktopEntries.Reload();
+            AdaptiveIcons.RefreshSoon();
+        }),
+        ["QtStyle"] = new(() => SettingsStore.Current.QtStyle, v => v is "gtk" or "qt6ct" or "off",
+            v => { SettingsStore.Current.QtStyle = v; LookAndFeel.ApplyEnvironment(); LookAndFeel.ApplyOtherPrograms(); }),
+        ["Fullscreen"] = Toggle(() => SettingsStore.Current.Fullscreen, v =>
+        {
+            SettingsStore.Current.Fullscreen = v;
+            if (WindowManager.Desktop != null)
+                WindowManager.Desktop.WindowState = v ? Avalonia.Controls.WindowState.FullScreen : Avalonia.Controls.WindowState.Maximized;
+        }),
+        ["DoNotDisturb"] = Toggle(() => Notifier.DoNotDisturb, Notifier.SetDoNotDisturb),
+        ["LargeCursor"] = Toggle(() => SettingsStore.Current.LargeCursor, v =>
+            { SettingsStore.Current.LargeCursor = v; AccessibleNames.ApplyPointerSize(); }),
+        ["ScreenReaderOn"] = new(() => B(SettingsStore.Current.ScreenReaderOn), v => Bool(v) && (v == "false" || ScreenReader.Installed),
+            v => { SettingsStore.Current.ScreenReaderOn = v == "true"; if (v == "true") ScreenReader.Start(); else _ = ScreenReader.StopAsync(); }),
+        ["StartBanner"] = Toggle(() => SettingsStore.Current.StartBanner, v => SettingsStore.Current.StartBanner = v),
+        ["AltTabAllDesktops"] = Toggle(() => SettingsStore.Current.AltTabAllDesktops, v => SettingsStore.Current.AltTabAllDesktops = v),
+        ["PeekDesktop"] = Toggle(() => SettingsStore.Current.PeekDesktop, v => SettingsStore.Current.PeekDesktop = v),
+        ["WindowShadows"] = Toggle(() => SettingsStore.Current.WindowShadows, v => SettingsStore.Current.WindowShadows = v),
+        ["IsolateInput"] = Toggle(() => SettingsStore.Current.IsolateInput, v => SettingsStore.Current.IsolateInput = v),
+        ["WaylandCompositor"] = Toggle(() => SettingsStore.Current.WaylandCompositor, v => SettingsStore.Current.WaylandCompositor = v),
+        ["WaylandApps"] = Toggle(() => SettingsStore.Current.WaylandApps, v => SettingsStore.Current.WaylandApps = v),
+        ["NativeWaylandShell"] = Toggle(() => SettingsStore.Current.NativeWaylandShell, v => SettingsStore.Current.NativeWaylandShell = v),
         ["TaskbarLabels"] = Toggle(() => SettingsStore.Current.TaskbarLabels, value => SettingsStore.Current.TaskbarLabels = value),
         ["TaskbarPreviews"] = Toggle(() => SettingsStore.Current.TaskbarPreviews, value => SettingsStore.Current.TaskbarPreviews = value),
         ["TaskViewButton"] = Toggle(() => SettingsStore.Current.TaskViewButton, value => SettingsStore.Current.TaskViewButton = value),
@@ -51,6 +111,7 @@ public static class ShellSettings
             v => { SettingsStore.Current.HighContrast = v == "true"; ThemeService.Apply(); }),
         ["ReduceMotion"] = new(() => B(SettingsStore.Current.ReduceMotion), Bool,
             v => { SettingsStore.Current.ReduceMotion = v == "true"; ThemeService.Apply(); }),
+        ["SoundTheme"] = new(() => SystemSounds.Theme, v => SystemSounds.Themes().Any(t => t.Id == v), v => SystemSounds.Theme = v),
         ["Sounds"] = new(() => B(SystemSounds.Enabled), Bool,
             v => { SystemSounds.Enabled = v == "true"; if (v == "true") SystemSounds.Play("notify"); }),
         ["WelcomeDone"] = new(() => B(SettingsStore.Current.WelcomeDone), Bool,
@@ -73,20 +134,39 @@ public static class ShellSettings
         all["CollectionFolder"] = WallpaperService.CollectionFolder;
         all["ManagesIdle"] = B(Autostart.IsSession);
         all["BatteryStatus"] = SystemInfo.Battery() ?? "";
+        all["SoundCredit"] = SystemSounds.Credit(SystemSounds.Theme) ?? "";
+        all["ScreenReaderInstalled"] = B(ScreenReader.Installed);
+        all["KeyboardUnavailable"] = OnScreenKeyboard.Program == null ? OnScreenKeyboard.WhyNot : "";
+        foreach (var app in AppRegistry.Apps.Where(CanShowPin))
+        {
+            all["Pin." + app.Id] = B(WindowManager.IsPinned(app.Id));
+            all["PinName." + app.Id] = app.Name;
+        }
         return all;
     }
 
     /// <summary>The accents to choose from, "Name\t#RRGGBB" each.</summary>
     public static string[] Accents() => ThemeService.Accents.Select(a => a.Name + "\t" + a.Hex).ToArray();
 
+    private static bool CanShowPin(AppInfo app) =>
+        SettingsStore.Current.AccountType != "Child" || !app.RestrictedForChild;
+
     /// <summary>Null when the change may be made, else why not (public for the tests).</summary>
     public static string? Check(string key, string value) =>
+        key.StartsWith("Pin.", StringComparison.Ordinal) ?
+            (AppRegistry.Find(key[4..]) is { } app && CanShowPin(app) && Bool(value) ? null : "invalid pin") :
         !Keys.TryGetValue(key, out var k) ? "no such setting" : k.Valid(value) ? null : "not a value " + key + " takes";
 
     /// <summary>Makes a checked change (on the UI thread), saves, and tells the shell's windows.</summary>
     public static void Set(string key, string value)
     {
         if (Check(key, value) != null) return;
+        if (key.StartsWith("Pin.", StringComparison.Ordinal))
+        {
+            string id = key[4..];
+            if (WindowManager.IsPinned(id) != (value == "true")) WindowManager.TogglePin(id);
+            return;
+        }
         Keys[key].Set(value);
         SettingsStore.SaveOrThrow();
         WindowManager.RaiseChanged();
