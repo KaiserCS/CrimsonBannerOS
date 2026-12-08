@@ -226,6 +226,24 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           shell’s settings directory. Desktop and taskbar behaviour, idle power settings, and a local diagnostics
           snapshot with copy, save and maintenance tools are native. Detailed pages still open in the shell while
           they move across.
+      Proposed retirement sequence (8 Dec 2026, evaluated at `7d4c128`):
+      - [ ] Keep the searchable two-pane GTK window. Give each page a stable ID and route Start search, taskbar,
+            desktop menus, Quick Settings and notification actions to that page in the running GTK instance.
+            Keep the page directory available locally when the shell is offline.
+      - [ ] Finish Appearance, Desktop & Taskbar, Accessibility, Power & battery and Diagnostics, including
+            fonts and pointers, pinned apps, screen reader and keyboard, power profiles, graphics and log export.
+            Send Wallpapers to its native app. Games must read and reset the native games' scores in `games.ini`.
+      - [ ] Move Wi-Fi & Network, Sound, Bluetooth, Displays and Printers into GTK. Cover saved connections,
+            device selection, pairing, queues and missing services. Preserve the 15-second display rollback on
+            X11 and redstar-comp; verify keeping, reverting and timing out on both.
+      - [ ] Move Default apps, Startup apps, Date & time, Region & keyboard, Account, Users and Crimson Online.
+            Preserve existing profiles, per-user overrides, authorisation and child-account restrictions.
+            Software Updates must cover package channels and the AppImage update path, with Software handling
+            the package transaction.
+      - [ ] Verify all 20 destinations with existing user data and with the legacy window excluded from the
+            build. Exercise keyboard navigation, high contrast, offline use, absent hardware and denied actions.
+            Replace legacy window tests with GTK interaction and shell routing tests, then remove SettingsWindow,
+            its Avalonia pages and the legacy OpenSettingsPage handler. Keep the shell services shared by other apps.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 
