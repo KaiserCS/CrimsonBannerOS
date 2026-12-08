@@ -122,6 +122,26 @@ public static class ShellSettings
             v => SettingsStore.Current.TaskbarLabels = v == "true"),
         ["Clock24h"] = new(() => B(SettingsStore.Current.Clock24h), Bool,
             v => SettingsStore.Current.Clock24h = v == "true"),
+        ["NightLight"] = new(() => B(NightLight.On), Bool, v => NightLight.Set(v == "true")),
+        ["NightLightKelvin"] = new(() => SettingsStore.Current.NightLightKelvin.ToString(CultureInfo.InvariantCulture),
+            v => int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var k) && k is >= NightLight.Warmest and <= NightLight.Coolest,
+            v => NightLight.SetKelvin(IntValue(v))),
+        ["NightLightSchedule"] = new(() => SettingsStore.Current.NightLightSchedule, v => v is "off" or "sunset" or "hours",
+            v => { SettingsStore.Current.NightLightSchedule = v; NightLight.Evaluate(); }),
+        ["AutoUpdateCheck"] = new(() => B(SettingsStore.Current.AutoUpdateCheck), Bool,
+            v => SettingsStore.Current.AutoUpdateCheck = v == "true"),
+        ["BrowserSearchEngine"] = new(() => BrowserData.Settings.SearchEngine, v => BrowserData.Engines.Any(e => e.Name == v),
+            v => BrowserData.Settings.SearchEngine = v),
+        ["BrowserShowBookmarksBar"] = new(() => B(BrowserData.Settings.ShowBookmarksBar), Bool,
+            v => BrowserData.Settings.ShowBookmarksBar = v == "true"),
+        ["BrowserRestoreSession"] = new(() => B(BrowserData.Settings.RestoreSession), Bool,
+            v => BrowserData.Settings.RestoreSession = v == "true"),
+        ["BrowserSaveHistory"] = new(() => B(BrowserData.Settings.SaveHistory), Bool,
+            v => BrowserData.Settings.SaveHistory = v == "true"),
+        ["BrowserBlockTrackers"] = new(() => B(BrowserData.Settings.BlockTrackers), Bool,
+            v => BrowserData.Settings.BlockTrackers = v == "true"),
+        ["BrowserBlockedSites"] = new(() => BrowserData.Settings.BlockedSites, _ => true,
+            v => BrowserData.Settings.BlockedSites = v),
         ["RunAutostart"] = new(() => B(SettingsStore.Current.RunAutostart), Bool,
             v => SettingsStore.Current.RunAutostart = v == "true"),
         ["Graphics"] = new(() => SettingsStore.Current.Graphics, v => v is "auto" or "gpu" or "software",
@@ -175,9 +195,10 @@ public static class ShellSettings
     /// <summary>Every key and its value now.</summary>
     public static Dictionary<string, string> All()
     {
-        var all = Keys.ToDictionary(k => k.Key, k => k.Value.Get());
+        var all = Keys.Where(k => !k.Key.StartsWith("Browser", StringComparison.Ordinal)).ToDictionary(k => k.Key, k => k.Value.Get());
         all["WallpaperPath"] = SettingsStore.Current.WallpaperPath ?? "";        // read-only: SetWallpaper changes it
         all["CollectionFolder"] = WallpaperService.CollectionFolder;
+        all["SettingsHandoffs"] = "true";
         all["Qt6ctInstalled"] = B(LookAndFeel.Qt6ctInstalled);
         if (!ScreenReader.Installed) all.Remove("ScreenReaderOn");
         all["OnScreenKeyboardAvailable"] = B(OnScreenKeyboard.Program != null);
@@ -201,6 +222,28 @@ public static class ShellSettings
             all["TaskbarPinLabel." + app.Id] = app.Name;
         }
         return all;
+    }
+
+    /// <summary>Additional data shown by the GTK Settings panels.</summary>
+    public static Dictionary<string, string> Overview()
+    {
+        var data = Keys.Where(k => k.Key.StartsWith("Browser", StringComparison.Ordinal)).ToDictionary(k => k.Key, k => k.Value.Get());
+        var current = SettingsStore.Current;
+        data["NightLightFrom"] = current.NightLightFrom;
+        data["NightLightTo"] = current.NightLightTo;
+        data["NightLightSupported"] = B(NightLight.Supported != false);
+        data["CanScheduleSunset"] = B(NightLight.NextNight(DateTime.Now) != null);
+        data["BrowserSearchEngines"] = string.Join('\n', BrowserData.Engines.Select(e => e.Name));
+        data["AccountName"] = Environment.UserName;
+        data["ComputerName"] = Environment.MachineName;
+        data["AccountType"] = current.AccountType;
+        data["AvatarPath"] = current.AvatarPath ?? "";
+        data["InstalledVersion"] = AppVersion.Current.Display;
+        data["InstallKind"] = AppVersion.KindName(AppVersion.Kind);
+        data["SelfUpdating"] = B(UpdateChecker.SelfUpdating);
+        data["HasUpdateFeed"] = B(UpdateChecker.SelfUpdating && UpdateChecker.FeedUrl() != null);
+        data["LastUpdateCheck"] = current.LastUpdateCheck?.ToString("g", CultureInfo.CurrentCulture) ?? "";
+        return data;
     }
 
     /// <summary>The accents to choose from, "Name\t#RRGGBB" each.</summary>
@@ -235,6 +278,12 @@ public static class ShellSettings
             return;
         }
         Keys[key].Set(value);
+        if (key.StartsWith("Browser", StringComparison.Ordinal))
+        {
+            BrowserData.Save();
+            BrowserData.FlushNow();
+            return;
+        }
         SettingsStore.Save();
         WindowManager.RaiseChanged();
     }

@@ -26,7 +26,7 @@
         </ListBox>
       </DockPanel>
     </Border>
-    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="PageScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
       <ContentControl x:Name="Page" Margin="28,22" />
     </ScrollViewer>
   </Grid>

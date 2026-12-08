@@ -303,6 +303,12 @@ jobs:
               echo "---- screen.png (Utility-$f) ----"; base64 -w 0 util-$f.png; echo; echo "---- end screen.png ----"
             done
           done
+          # GTK Settings routes accept encoded page names, including on a fresh start.
+          crimson-gtk/test/headless.sh settings-network.png utilities/build/crimson-settings --sample 'crimson-settings:Wi-Fi%20%26%20Network'
+          crimson-gtk/test/headless.sh settings-updates.png utilities/build/crimson-settings --sample 'crimson-settings:Software%20Updates'
+          for f in settings-network settings-updates; do
+            echo "---- screen.png (Utility-$f) ----"; base64 -w 0 "$f.png"; echo; echo "---- end screen.png ----"
+          done
           # Terminal: tabs and a split, the find bar, the profiles window, and light
           for s in window find profiles; do
             crimson-gtk/test/headless.sh term-$s.png utilities/build/crimson-terminal --sample $s

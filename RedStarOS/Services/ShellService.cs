@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -22,7 +23,13 @@ public static class ShellService
 {
     public const string Name = "org.redstaros.Shell", ObjectPath = "/org/redstaros/Shell", Iface = "org.redstaros.Shell";
 
+    private static readonly HashSet<string> LegacySettingsPages = new(StringComparer.Ordinal)
+    {
+        "Wi-Fi & Network", "Bluetooth", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates"
+    };
+
     private static DBusConnection? _bus;
+    internal static bool SettingsAvailable { get; private set; }
 
     public static async void Start()
     {
@@ -31,9 +38,10 @@ public static class ShellService
         {
             var bus = await DBusConnection.ConnectAsync();
             bus.MethodCall = m => OnCall(bus, m);
-            bus.Closed += () => _bus = null;
+            bus.Closed += () => { _bus = null; SettingsAvailable = false; };
             _bus = bus;
             uint got = await bus.RequestNameAsync(Name);
+            SettingsAvailable = got is 1 or 4;
             Console.Error.WriteLine(got is 1 or 4 ? "shell: the utilities can reach the shell (org.redstaros.Shell)"
                                                   : "shell: another Crimson Banner shell answers org.redstaros.Shell");
         }
@@ -69,6 +77,10 @@ public static class ShellService
             case "ClearDiagnosticLogs":
             case "KeyboardLayouts":
             case "SetLoginKeyboard":
+            case "NetworkInterfaces":
+            case "UserAccounts":
+            case "CheckShellUpdate":
+            case "SettingsOverview":
             case "LockScreen":
             case "Suspend":
                 return body.Count == 0 ? null : "expected no arguments";
@@ -103,6 +115,15 @@ public static class ShellService
             case "ExportDiagnostics":
                 return body.Count == 1 && First() is { } folder && Path.IsPathRooted(folder) && Directory.Exists(folder)
                     ? null : "expected an existing folder";
+            case "OpenLegacySettingsPage":
+                return body.Count == 1 && First() is { } page && LegacySettingsPages.Contains(page)
+                    ? null : "no such settings panel";
+            case "SetNightLightHours":
+                return body.Count == 2 && First() is { } from && body[1] is string to && ValidClock(from) && ValidClock(to)
+                    ? null : "expected two times in HH:mm format";
+            case "SetProfilePhoto":
+                return body.Count == 1 && First() is { } photo && Path.IsPathFullyQualified(photo) && File.Exists(photo)
+                    ? null : "expected a local profile photo";
             case "ImportBrowser":
                 return First() is { Length: > 0 } dir && BrowserImport.Detect().Any(s => s.ProfileDir == dir) ? null : "no such browser profile";
         }
@@ -125,7 +146,9 @@ public static class ShellService
                                                                   or "ShowWelcome" or "AppearanceChoices" or "InstalledApps" or "DefaultAppKinds"
                                                                   or "StartupEntries" or "SetDefaultApp" or "SetStartupEntry"
                                                                   or "DiagnosticsData" or "ExportDiagnostics" or "OpenLogsFolder" or "ClearDiagnosticLogs"
-                                                                  or "KeyboardLayouts" or "SetKeyboardLayouts" or "SetLoginKeyboard")) return false;
+                                                                  or "KeyboardLayouts" or "SetKeyboardLayouts" or "SetLoginKeyboard"
+                                                                  or "OpenLegacySettingsPage" or "SetNightLightHours" or "SetProfilePhoto"
+                                                                  or "NetworkInterfaces" or "UserAccounts" or "CheckShellUpdate" or "SettingsOverview")) return false;
         var body = m.Body.ToList();
         if (Check(m.Member, body) is { } why)
         {
@@ -142,6 +165,7 @@ public static class ShellService
         switch (m.Member)                                  // Welcome (and later Settings): the shell's settings
         {
             case "GetSettings": bus.Reply(m, "a{ss}", ShellSettings.All()); return true;
+            case "SettingsOverview": return ReplyOnUi(bus, m, () => bus.Reply(m, "a{ss}", ShellSettings.Overview()));
             case "Accents": bus.Reply(m, "as", (object)ShellSettings.Accents()); return true;
             case "AppearanceChoices":
                 return ReplyOnUi(bus, m, () => bus.Reply(m, "as", (object)ShellSettings.AppearanceChoices()));
@@ -162,6 +186,50 @@ public static class ShellService
                 return true;
             case "OpenLogsFolder":
                 return ReplyOnUi(bus, m, () => { FilesLauncher.Open(AppPaths.ConfigDir); bus.Reply(m); });
+            case "OpenLegacySettingsPage":
+                return ReplyOnUi(bus, m, () => { SettingsWindow.OpenLegacyPage(arg); bus.Reply(m); });
+            case "SetNightLightHours":
+                return ReplyOnUi(bus, m, () =>
+                {
+                    SettingsStore.Current.NightLightFrom = arg;
+                    SettingsStore.Current.NightLightTo = (string)body[1];
+                    SettingsStore.Save();
+                    NightLight.Evaluate();
+                    bus.Reply(m);
+                });
+            case "SetProfilePhoto":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "s", SaveProfilePhoto(arg)));
+            case "NetworkInterfaces":
+                _ = Task.Run(() => ReplyOrError(bus, m, () => bus.Reply(m, "a(ssssb)",
+                    (object)SystemInfo.NetworkInterfaces().Select(n => new object[] { n.Name, n.Type, n.Ipv4, n.Mac, n.Up }).ToArray())));
+                return true;
+            case "UserAccounts":
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        if (!await UserAccounts.AvailableAsync()) throw new InvalidOperationException("AccountsService is unavailable.");
+                        var accounts = await UserAccounts.ListAsync();
+                        bus.Reply(m, "a(ssbb)", (object)accounts.Select(a => new object[] { a.UserName, a.RealName, a.Admin, a.IsMe }).ToArray());
+                    }
+                    catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+                });
+                return true;
+            case "CheckShellUpdate":
+                Dispatcher.UIThread.Post(async () =>
+                {
+                    try
+                    {
+                        if (!UpdateChecker.SelfUpdating) throw new InvalidOperationException("Crimson Banner OS updates with the system packages.");
+                        var result = await UpdateChecker.CheckAsync();
+                        if (result.Error is { } error) throw new InvalidOperationException(error);
+                        SettingsStore.Current.LastUpdateCheck = DateTime.Now;
+                        SettingsStore.Save();
+                        bus.Reply(m, "s", result.Newer ? $"Crimson Banner OS {result.Latest} is available." : UpdateChecker.UpToDateText(result.Latest));
+                    }
+                    catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+                });
+                return true;
             case "ClearDiagnosticLogs":
                 return ReplyOnUi(bus, m, () => { Diagnostics.ClearLogs(); bus.Reply(m); });
             case "KeyboardLayouts":
@@ -270,6 +338,26 @@ public static class ShellService
         catch (Exception ex) { bus.ReplyError(call, "org.freedesktop.DBus.Error.Failed", ex.Message); }
     }
 
+    private static bool ValidClock(string value) => TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+
+    private static string SaveProfilePhoto(string path)
+    {
+        using var source = File.OpenRead(path);
+        using var photo = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(source, 256);
+        var target = AppPaths.ConfigFile("avatar.png");
+        var temp = target + ".tmp";
+        try
+        {
+            using (var output = File.Create(temp)) photo.Save(output, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            File.Move(temp, target, overwrite: true);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+        SettingsStore.Current.AvatarPath = target;
+        SettingsStore.Save();
+        WindowManager.RaiseChanged();
+        return target;
+    }
+
     private static void OpenApp(string id, List<string> paths)
     {
         var path = paths.FirstOrDefault();
@@ -306,6 +394,7 @@ public static class ShellService
         "    <method name=\"AddRecentDocument\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"ClearRecentDocuments\"/>\n" +
         "    <method name=\"GetSettings\"><arg type=\"a{ss}\" direction=\"out\"/></method>\n" +
+        "    <method name=\"SettingsOverview\"><arg type=\"a{ss}\" direction=\"out\"/></method>\n" +
         "    <method name=\"Accents\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"AppearanceChoices\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"InstalledApps\"><arg type=\"a(ss)\" direction=\"out\"/></method>\n" +
@@ -315,6 +404,12 @@ public static class ShellService
         "    <method name=\"ExportDiagnostics\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
         "    <method name=\"OpenLogsFolder\"/>\n" +
         "    <method name=\"ClearDiagnosticLogs\"/>\n" +
+        "    <method name=\"OpenLegacySettingsPage\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"SetNightLightHours\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"SetProfilePhoto\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
+        "    <method name=\"NetworkInterfaces\"><arg type=\"a(ssssb)\" direction=\"out\"/></method>\n" +
+        "    <method name=\"UserAccounts\"><arg type=\"a(ssbb)\" direction=\"out\"/></method>\n" +
+        "    <method name=\"CheckShellUpdate\"><arg type=\"s\" direction=\"out\"/></method>\n" +
         "    <method name=\"KeyboardLayouts\"><arg type=\"a(ssa(ss))\" direction=\"out\"/><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"SetKeyboardLayouts\"><arg type=\"as\" direction=\"in\"/></method>\n" +
         "    <method name=\"SetLoginKeyboard\"/>\n" +

@@ -26,6 +26,7 @@ public class UtilitiesTests
     [InlineData("taskmgr", "org.redstaros.TaskManager")]
     [InlineData("disks", "org.redstaros.Disks")]
     [InlineData("software", "org.redstaros.Software")]
+    [InlineData("settings", "org.redstaros.Settings")]
     [InlineData("terminal", "org.redstaros.Terminal")]
     [InlineData("files", "org.redstaros.Files")]
     [InlineData("studio", "org.redstaros.Studio")]
@@ -51,6 +52,30 @@ public class UtilitiesTests
         Assert.Equal("Sheets", FileOpener.RedStarAppFor(path));
         Assert.Equal("sheets", DefaultApps.KindFor(path)?.Id);
         Assert.Equal("crimson-sheets", System.Array.Find(Utilities.All, u => u.Id == "sheets").Program);
+    }
+
+    [Theory]
+    [InlineData("Wi-Fi & Network")]
+    [InlineData("Bluetooth")]
+    [InlineData("Displays")]
+    [InlineData("Printers")]
+    [InlineData("Users")]
+    [InlineData("Crimson Online")]
+    [InlineData("Account")]
+    [InlineData("Software Updates")]
+    public void Gtk_settings_can_open_the_corresponding_in_shell_panel(string panel)
+    {
+        Assert.Null(ShellService.Check("OpenLegacySettingsPage", new object[] { panel }));
+        Assert.NotNull(ShellService.Check("OpenLegacySettingsPage", new object[] { panel, "unexpected" }));
+        Assert.NotNull(ShellService.Check("OpenLegacySettingsPage", new object[] { "unknown" }));
+    }
+
+    [Fact]
+    public void Night_light_updates_the_two_hours_together()
+    {
+        Assert.Null(ShellService.Check("SetNightLightHours", new object[] { "21:00", "07:00" }));
+        Assert.NotNull(ShellService.Check("SetNightLightHours", new object[] { "21:00", "24:00" }));
+        Assert.NotNull(ShellService.Check("SetNightLightHours", new object[] { "21:00" }));
     }
 
     [Fact]

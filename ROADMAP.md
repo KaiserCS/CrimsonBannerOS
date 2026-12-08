@@ -222,9 +222,10 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
     - [x] Paint (crimson-paint): raster drawing and shapes, formatted text, clipboard and selection editing,
           image transforms, and native shell launch including Image Viewer's Edit in Paint action.
-    - [ ] Settings. The GTK app has twelve of the twenty panels. It covers Appearance, Accessibility, Desktop & Taskbar,
-          the Wallpapers launcher, Sound (PulseAudio, PipeWire and ALSA output), Power & battery, Date & time,
-          Default apps, Startup apps, Games, Diagnostics, and Region & keyboard. The desktop opens the full Settings window during migration.
+    - [ ] Settings. The desktop and Start search open the GTK app with all twenty panels. Wi-Fi, Bluetooth, Displays,
+          Printers, Users, Crimson Online, Account, and Software Updates have native controls and link to the in-shell
+          panels for actions still being migrated. The desktop opens the in-shell window if GTK Settings or its session
+          service is unavailable.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

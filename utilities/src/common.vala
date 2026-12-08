@@ -16,6 +16,11 @@ public interface Opener : Object {
     public abstract void open_path (string path);
 }
 
+/// A utility with its own routes, passed as file arguments to the running application.
+public interface RouteOpener : Object {
+    public abstract void open_route (File request);
+}
+
 /// A window that takes every file it's opened with (Video: a playlist), not only the first.
 public interface ManyOpener : Object {
     public abstract void open_paths (string[] paths);
@@ -51,9 +56,10 @@ public int run (string app_id, string[] args, owned Build build) {
     app.open.connect ((files, hint) => {
         var w = window ();
         // A modal chart or other child may be active; send files to the document window.
-        if (!(w is Opener) && !(w is ManyOpener) && made != null) w = made;
+        if (!(w is Opener) && !(w is ManyOpener) && !(w is RouteOpener) && made != null) w = made;
         w.present ();
-        if (w is ManyOpener) {
+        if (w is RouteOpener && files.length > 0) ((RouteOpener) w).open_route (files[0]);
+        else if (w is ManyOpener) {
             string[] paths = {};
             foreach (var f in files) if (f.get_path () != null) paths += f.get_path ();
             if (paths.length > 0) ((ManyOpener) w).open_paths (paths);

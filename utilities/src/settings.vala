@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The first Settings pages use the running shell's checked settings API.
+// Native Settings and direct access to the remaining actions in the shell's Settings window.
 using Utility;
 
-private class SettingsWindow : Gtk.ApplicationWindow {
+private class SettingsWindow : Gtk.ApplicationWindow, Utility.RouteOpener {
     private HashTable<string, string> settings = new HashTable<string, string> (str_hash, str_equal);
     private Gtk.Box page = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
     private Gtk.Label status = new Gtk.Label ("");
@@ -11,9 +11,12 @@ private class SettingsWindow : Gtk.ApplicationWindow {
     private bool sample;
     private bool ready;
     private bool updating;
-    private enum Page { APPEARANCE, ACCESSIBILITY, DESKTOP, WALLPAPERS, SOUND, POWER, DATE_TIME, DEFAULT_APPS, STARTUP, GAMES, DIAGNOSTICS, REGION }
+    private bool advanced_opened;
+    private enum Page { APPEARANCE, ACCESSIBILITY, DESKTOP, WALLPAPERS, SOUND, POWER, DATE_TIME, DEFAULT_APPS, STARTUP,
+        GAMES, DIAGNOSTICS, REGION, NETWORK, BLUETOOTH, DISPLAYS, PRINTERS, USERS, ONLINE, ACCOUNT, UPDATES }
     private const string[] PAGES = { "Appearance", "Accessibility", "Desktop & Taskbar", "Wallpapers", "Sound",
-        "Power & battery", "Date & time", "Default apps", "Startup apps", "Games", "Diagnostics", "Region & keyboard" };
+        "Power & battery", "Date & time", "Default apps", "Startup apps", "Games", "Diagnostics", "Region & keyboard",
+        "Wi-Fi & Network", "Bluetooth", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates" };
     private string[] accents = {};
 
     public SettingsWindow (Gtk.Application app, bool sample) {
@@ -72,7 +75,11 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         page.hexpand = true;
         scroll.child = page;
         navigation.row_selected.connect (row => {
-            if (!sample && row != null && (Page) row.get_index () == Page.POWER) load_settings ();
+            if (!sample && row != null) {
+                var selected = (Page) row.get_index ();
+                if (selected == Page.POWER || selected == Page.ACCOUNT || selected == Page.DISPLAYS || selected == Page.UPDATES)
+                    load_settings ();
+            }
             show_page ();
             scroll.vadjustment.value = scroll.vadjustment.lower;
         });
@@ -91,11 +98,38 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         navigation.select_row (navigation.get_row_at_index (0));
         notify["is-active"].connect (() => {
             var selected = navigation.get_selected_row ();
-            if (!sample && is_active && selected != null && (Page) selected.get_index () == Page.WALLPAPERS) {
+            if (!sample && is_active && selected != null && ((Page) selected.get_index () == Page.WALLPAPERS || advanced_opened)) {
+                advanced_opened = false;
                 load_settings ();
                 show_page ();
             }
         });
+    }
+
+    public void open_route (File request) {
+        const string PREFIX = "crimson-settings:";
+        var uri = request.get_uri ();
+        if (!uri.has_prefix (PREFIX)) return;
+        var name = Uri.unescape_string (uri.substring (PREFIX.length));
+        for (int i = 0; i < PAGES.length; i++) {
+            if (PAGES[i] != name) continue;
+            var row = navigation.get_row_at_index (i);
+            navigation.select_row (row);
+            row.grab_focus ();
+            navigation.add_tick_callback (() => {
+                if (navigation.get_selected_row () != row) return Source.REMOVE;
+                var viewport = navigation.get_parent () as Gtk.Viewport;
+                if (viewport == null) return Source.REMOVE;
+                var adjustment = viewport.vadjustment;
+                Graphene.Rect bounds;
+                if (!row.compute_bounds (navigation, out bounds) || adjustment.page_size == 0 || bounds.size.height <= 0)
+                    return Source.CONTINUE;
+                if (bounds.origin.y < adjustment.value || bounds.origin.y + bounds.size.height > adjustment.value + adjustment.page_size)
+                    adjustment.value = bounds.origin.y;
+                return Source.REMOVE;
+            });
+            return;
+        }
     }
 
     private void load_settings () {
@@ -105,6 +139,26 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         if (sample) {
             settings.insert ("Theme", "Dark");
             settings.insert ("Accent", "#C8102E");
+            settings.insert ("NightLight", "true");
+            settings.insert ("NightLightKelvin", "4200");
+            settings.insert ("NightLightSchedule", "hours");
+            settings.insert ("NightLightFrom", "21:00");
+            settings.insert ("NightLightTo", "07:00");
+            settings.insert ("NightLightSupported", "true");
+            settings.insert ("CanScheduleSunset", "true");
+            settings.insert ("AccountName", "Casey");
+            settings.insert ("ComputerName", "crimson-desktop");
+            settings.insert ("AccountType", "Admin");
+            settings.insert ("InstalledVersion", "26.12");
+            settings.insert ("InstallKind", "pacman package");
+            settings.insert ("SelfUpdating", "false");
+            settings.insert ("BrowserSearchEngine", "DuckDuckGo");
+            settings.insert ("BrowserSearchEngines", "DuckDuckGo\nBing\nBrave");
+            settings.insert ("BrowserShowBookmarksBar", "true");
+            settings.insert ("BrowserRestoreSession", "true");
+            settings.insert ("BrowserSaveHistory", "true");
+            settings.insert ("BrowserBlockTrackers", "true");
+            settings.insert ("BrowserBlockedSites", "");
             settings.insert ("UiFont", "");
             settings.insert ("UiFontSize", "14");
             settings.insert ("CursorTheme", "");
@@ -172,9 +226,22 @@ private class SettingsWindow : Gtk.ApplicationWindow {
             accents = reply.get_child_value (0).dup_strv ();
             ready = true;
             status.label = "";
+            if (settings.lookup ("SettingsHandoffs") == "true") load_overview ();
         } catch (Error error) {
             bus = null;
             status.label = "Could not connect to the desktop. Open Settings in a Crimson Banner session, then refresh.";
+        }
+    }
+
+    private void load_overview () {
+        try {
+            var reply = bus.call_sync ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell",
+                "SettingsOverview", null, new VariantType ("(a{ss})"), DBusCallFlags.NO_AUTO_START, 3000);
+            var iter = reply.get_child_value (0).iterator ();
+            string key, value;
+            while (iter.next ("{ss}", out key, out value)) settings.insert (key, value);
+        } catch (Error error) {
+            status.label = "Could not read the system overview. Refresh settings to try again.";
         }
     }
 
@@ -220,7 +287,155 @@ private class SettingsWindow : Gtk.ApplicationWindow {
         case Page.GAMES: games_page (); break;
         case Page.DIAGNOSTICS: diagnostics_page (); break;
         case Page.REGION: region_page (); break;
+        case Page.NETWORK: network_page (); break;
+        case Page.BLUETOOTH: bluetooth_page (); break;
+        case Page.DISPLAYS: displays_page (); break;
+        case Page.PRINTERS: printers_page (); break;
+        case Page.USERS: users_page (); break;
+        case Page.ONLINE: online_page (); break;
+        case Page.ACCOUNT: account_page (); break;
+        case Page.UPDATES: updates_page (); break;
         }
+    }
+
+    private void open_advanced (Gtk.Box box, Page target, string label) {
+        var button = new Gtk.Button.with_label (label);
+        button.halign = Gtk.Align.START;
+        button.sensitive = ready && (sample || settings.lookup ("SettingsHandoffs") == "true");
+        button.clicked.connect (() => {
+            if (sample) return;
+            advanced_opened = shell_call ("OpenLegacySettingsPage", new Variant ("(s)", PAGES[(int) target]));
+            status.label = advanced_opened ? "" : "Could not open these settings. Refresh settings and try again.";
+        });
+        box.append (button);
+    }
+
+    private void network_page () {
+        var box = section ("Connections");
+        open_advanced (box, Page.NETWORK, "Connect to Wi-Fi or manage saved connections…");
+        box.append (new NetworkControls (bus, sample));
+    }
+
+    private void bluetooth_page () {
+        var box = section ("Devices");
+        open_advanced (box, Page.BLUETOOTH, "Pair or manage devices…");
+        box.append (new BluetoothControls (sample));
+    }
+
+    private void printers_page () {
+        var box = section ("Printers and jobs");
+        open_advanced (box, Page.PRINTERS, "Add printers, print a test page or cancel jobs…");
+        box.append (new PrinterControls (sample));
+    }
+
+    private void displays_page () {
+        var monitors = section ("Screens");
+        add_note (monitors, "Set the resolution, rotation and position of each screen.");
+        open_advanced (monitors, Page.DISPLAYS, "Configure screens…");
+        var night = section ("Night light");
+        toggle (night, "Use warmer screen colours", "NightLight");
+        if (settings.lookup ("NightLightSupported") == "false")
+            add_note (night, "This session’s display does not support night light.");
+        string[] levels = {};
+        string[] values = {};
+        for (int k = 2000; k <= 5500; k += 100) {
+            levels += "%d K".printf (k);
+            values += k.to_string ();
+        }
+        choice (night, "Colour temperature", "NightLightKelvin", levels, values);
+        var hours = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        hours.visible = settings.lookup ("NightLightSchedule") == "hours";
+        bool sunset = settings.lookup ("CanScheduleSunset") == "true";
+        string[] schedules = sunset ? new string[] { "Manual", "Sunset to sunrise", "Set hours" } : new string[] { "Manual", "Set hours" };
+        string[] modes = sunset ? new string[] { "off", "sunset", "hours" } : new string[] { "off", "hours" };
+        choice (night, "Schedule", "NightLightSchedule", schedules, modes, value => hours.visible = value == "hours");
+        if (!sunset) add_note (night, "Sunset and sunrise times are unavailable for your time zone.");
+        var from = new Gtk.Entry ();
+        var to = new Gtk.Entry ();
+        from.text = settings.lookup ("NightLightFrom") ?? "21:00";
+        to.text = settings.lookup ("NightLightTo") ?? "07:00";
+        from.update_property (Gtk.AccessibleProperty.LABEL, "Night light start time", -1);
+        to.update_property (Gtk.AccessibleProperty.LABEL, "Night light end time", -1);
+        hours.append (settings_labelled_row ("Turn on at", from));
+        hours.append (settings_labelled_row ("Turn off at", to));
+        var save = new Gtk.Button.with_label ("Save hours");
+        save.halign = Gtk.Align.START;
+        save.sensitive = ready;
+        save.clicked.connect (() => {
+            if (sample) return;
+            if (shell_call ("SetNightLightHours", new Variant ("(ss)", from.text.strip (), to.text.strip ()))) {
+                settings.insert ("NightLightFrom", from.text.strip ());
+                settings.insert ("NightLightTo", to.text.strip ());
+                status.label = "Night light hours saved.";
+            } else status.label = "Enter valid times as HH:mm, for example 21:00 and 07:00.";
+        });
+        hours.append (save);
+        night.append (hours);
+        var size = section ("Text and app size");
+        var open_size = new Gtk.Button.with_label ("Open Accessibility");
+        open_size.halign = Gtk.Align.START;
+        open_size.clicked.connect (() => navigation.select_row (navigation.get_row_at_index ((int) Page.ACCESSIBILITY)));
+        size.append (open_size);
+    }
+
+    private void users_page () {
+        var box = section ("People who can sign in");
+        open_advanced (box, Page.USERS, "Add a user or manage accounts…");
+        box.append (new UsersOverview (bus, sample));
+    }
+
+    private void online_page () {
+        var search = section ("Search and tabs");
+        var engines = (settings.lookup ("BrowserSearchEngines") ?? "").split ("\n");
+        choice (search, "Search engine", "BrowserSearchEngine", engines, engines);
+        toggle (search, "Show the bookmarks bar", "BrowserShowBookmarksBar");
+        toggle (search, "Reopen the previous tabs when Crimson Online starts", "BrowserRestoreSession");
+        var privacy = section ("Privacy and safety");
+        toggle (privacy, "Remember browsing history", "BrowserSaveHistory");
+        toggle (privacy, "Block ads and trackers", "BrowserBlockTrackers");
+        add_note (privacy, "Enter one blocked site per line. Its subdomains are blocked too.");
+        var blocked = new Gtk.TextView ();
+        blocked.buffer.text = settings.lookup ("BrowserBlockedSites") ?? "";
+        blocked.editable = settings.contains ("BrowserBlockedSites");
+        blocked.update_property (Gtk.AccessibleProperty.LABEL, "Blocked sites", -1);
+        var scroll = new Gtk.ScrolledWindow ();
+        scroll.min_content_height = 100;
+        scroll.child = blocked;
+        privacy.append (scroll);
+        var save = new Gtk.Button.with_label ("Save blocked sites");
+        save.halign = Gtk.Align.START;
+        save.sensitive = ready && blocked.editable;
+        save.clicked.connect (() => {
+            if (set_setting ("BrowserBlockedSites", blocked.buffer.text)) status.label = "Blocked sites saved.";
+        });
+        privacy.append (save);
+        var data = section ("Browser data and site permissions");
+        add_note (data, "Clear data, manage tracker exceptions, permissions and zoom, or import bookmarks and history.");
+        open_advanced (data, Page.ONLINE, "Manage browser data and site settings…");
+    }
+
+    private void account_page () {
+        var profile = section ("Profile");
+        profile.append (new AccountOverview (bus, sample, settings.lookup ("AccountName") ?? "",
+            settings.lookup ("ComputerName") ?? "", settings.lookup ("AccountType") ?? "", settings.lookup ("AvatarPath") ?? ""));
+        var access = section ("Lock screen and account type");
+        open_advanced (access, Page.ACCOUNT, "Manage passwords or change the account type…");
+    }
+
+    private void updates_page () {
+        var installed = section ("Installed system");
+        if (ready) {
+            add_note (installed, "%s  ·  %s".printf (settings.lookup ("InstalledVersion") ?? "", settings.lookup ("InstallKind") ?? ""));
+            if (settings.lookup ("SelfUpdating") == "true") {
+                toggle (installed, "Check for Crimson Banner OS updates automatically", "AutoUpdateCheck");
+                var last = settings.lookup ("LastUpdateCheck") ?? "";
+                if (last != "") add_note (installed, "Last checked " + last);
+                if (settings.lookup ("HasUpdateFeed") == "true") installed.append (new ReleaseCheck (bus));
+            }
+        }
+        var packages = section ("Available updates");
+        add_note (packages, "Check and install package updates, change the release channel or manage the update source.");
+        open_advanced (packages, Page.UPDATES, "Manage software updates…");
     }
 
     private Gtk.Box section (string title) {

@@ -34,6 +34,7 @@ public static class Utilities
         ("taskmgr", "crimson-task-manager", "org.redstaros.TaskManager"),
         ("disks", "crimson-disks", "org.redstaros.Disks"),
         ("software", "crimson-software", "org.redstaros.Software"),
+        ("settings", "crimson-settings", "org.redstaros.Settings"),
         ("terminal", "crimson-terminal", "org.redstaros.Terminal"),
         ("files", "crimson-files", "org.redstaros.Files"),
         ("studio", "crimson-studio", "org.redstaros.Studio"),
