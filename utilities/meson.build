@@ -80,7 +80,7 @@ if get_option('app')
     rename: 'crimson-files.png')
   # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history and
   # Ctrl+Alt+Delete's menu (the shell starts them; redstar-comp and redstar-wm put them above the taskbar)
-  executable('crimson-panels', common, 'src/panels.vala', dependencies: base + [gtk, dependency('gtk4-x11'), posix] + pixbuf,
+  executable('crimson-panels', common, 'src/panels.vala', dependencies: base + [gtk, dependency('gtk4-x11'), dependency('gio-unix-2.0'), posix] + pixbuf,
     install: true)
   # the administrator password prompt: the session's polkit authentication agent (libpolkit-agent-1, polkit's own)
   executable('crimson-polkit-agent', common, 'src/polkitagent.vala',

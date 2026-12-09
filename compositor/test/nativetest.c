@@ -55,6 +55,14 @@ static void top_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h,
 }
 static void top_close(void *d, struct xdg_toplevel *t) { (void)d; (void)t; closed = true; }
 static const struct xdg_toplevel_listener top_listener = { .configure = top_configure, .close = top_close };
+/* the panel's own sizes: the other windows' configures (losing focus to it) mustn't be mistaken for its */
+static int panel_w = -1, panel_h = -1;
+static void panel_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h, struct wl_array *states)
+{
+	(void)d; (void)t; (void)states;
+	panel_w = w; panel_h = h;
+}
+static const struct xdg_toplevel_listener panel_listener = { .configure = panel_configure, .close = top_close };
 
 static void deco_configure(void *d, struct zxdg_toplevel_decoration_v1 *z, uint32_t mode)
 {
@@ -525,17 +533,18 @@ int main(void)
 			configured = false;
 			xdg_surface_add_listener(x8, &surf_listener, NULL);
 			struct xdg_toplevel *t8 = xdg_surface_get_toplevel(x8);
-			xdg_toplevel_add_listener(t8, &top_listener, NULL);
+			xdg_toplevel_add_listener(t8, &panel_listener, NULL);
 			xdg_toplevel_set_app_id(t8, "comptest-panel");
 			xdg_toplevel_set_title(t8, "comptest-panel");
 			wl_surface_commit(s8);
 			for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
-			conf_w = conf_h = -1;
+			panel_w = panel_h = -1;
 			struct wl_buffer *b8 = make_buffer(360, 480);
 			wl_surface_attach(s8, b8, 0, 0);
 			wl_surface_commit(s8);
 			check(!wait_line("comptest-panel", NULL, 0, 600), "a panel isn't put on the taskbar");
-			check(conf_w <= 0 || (conf_w == 360 && conf_h == 480), "a panel keeps the size it chose");
+			if (!(panel_w <= 0 || (panel_w == 360 && panel_h == 480))) fprintf(stderr, "panel configured to %dx%d\n", panel_w, panel_h);
+			check(panel_w <= 0 || (panel_w == 360 && panel_h == 480), "a panel keeps the size it chose");
 			xdg_toplevel_destroy(t8); xdg_surface_destroy(x8); wl_surface_destroy(s8); wl_buffer_destroy(b8);
 			wl_display_roundtrip(dpy);
 		}

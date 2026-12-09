@@ -304,6 +304,15 @@ public partial class Taskbar : UserControl
     /// screen's right, above the taskbar (redstar-comp and redstar-wm put it there).</summary>
     private void ShowPanel(string panel) => Panels.Open(panel, PanelAnchor());
 
+    // the hidden tray icons: still a flyout of the taskbar's own
+    private void ShowFlyout(Control anchor, Control content)
+    {
+        var flyout = new Flyout { Content = content, Placement = PlacementMode.TopEdgeAlignedRight };
+        flyout.FlyoutPresenterClasses.Add("shell");
+        PlaceAbove(flyout, anchor, alignLeft: false);
+        flyout.ShowAt(anchor);
+    }
+
     /// <summary>The screen x of the taskbar's right edge, less the gap: where a panel's right edge goes.</summary>
     public int PanelAnchor()
     {
@@ -714,7 +723,7 @@ public partial class Taskbar : UserControl
         {
             var wrap = new WrapPanel { Margin = new Thickness(8), MaxWidth = 220 };
             foreach (var e in hidden) wrap.Children.Add(MakeTrayButton(e, onTaskbar: false));
-            ShowPanel(btn, wrap);
+            ShowFlyout(btn, wrap);
         };
         return btn;
     }

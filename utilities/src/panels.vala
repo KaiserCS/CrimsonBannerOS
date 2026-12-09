@@ -143,12 +143,12 @@ class PanelWindow : Gtk.ApplicationWindow {
             if (val == Gdk.Key.Escape) { close (); return true; }
             return false;
         });
-        add_controller (keys);
+        ((Gtk.Widget) this).add_controller (keys);
         notify["is-active"].connect (() => {
             if (is_active) was_active = true;
             else if (was_active && !sample) close ();
         });
-        destroy.connect (() => {
+        ((Gtk.Widget) this).destroy.connect (() => {
             if (ticking != 0) Source.remove (ticking);
             if (bus != null && changed_id != 0) bus.signal_unsubscribe (changed_id);
         });
@@ -174,7 +174,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             } catch (Error e) { warning ("redstar-comp: %s", e.message); }
             return;
         }
-        realize.connect (() => {
+        ((Gtk.Widget) this).realize.connect (() => {
             var surface = get_surface () as Gdk.X11.Surface;
             if (surface == null) return;
             surface.set_utf8_property ("_REDSTAR_PANEL", at.to_string ());

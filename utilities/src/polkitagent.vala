@@ -208,9 +208,9 @@ class AuthDialog : Gtk.ApplicationWindow {
             if (val == Gdk.Key.Escape) { end (false); return true; }
             return false;
         });
-        add_controller (keys);
+        ((Gtk.Widget) this).add_controller (keys);
         close_request.connect (() => { end (false); return false; });
-        map.connect (() => password.grab_focus ());
+        ((Gtk.Widget) this).map.connect (() => password.grab_focus ());
 
         var css = new Gtk.CssProvider ();
         css.load_from_string (".auth-lock { background-color: #C8102E; color: #FFFFFF; border-radius: 999px; padding: 10px; }");
