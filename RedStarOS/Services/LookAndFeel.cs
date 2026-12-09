@@ -212,12 +212,12 @@ public static class LookAndFeel
         if (_fontStyle != null) app.Styles.Remove(_fontStyle);
         _fontStyle = null;
         var size = s.UiFontSize is >= 9 and <= 28 ? s.UiFontSize : DefaultFontSize;
-        if (string.IsNullOrEmpty(s.UiFont)) app.Resources.Remove("ContentControlThemeFontFamily");
-        else app.Resources["ContentControlThemeFontFamily"] = new FontFamily(s.UiFont);
+        // The OS ships Noto and DejaVu. Fluent's optional embedded Inter collection is not in the shell.
+        var family = new FontFamily(string.IsNullOrEmpty(s.UiFont) ? "Noto Sans, DejaVu Sans, sans-serif" : s.UiFont);
+        app.Resources["ContentControlThemeFontFamily"] = family;
         app.Resources["ControlContentThemeFontSize"] = size;
-        if (string.IsNullOrEmpty(s.UiFont) && Math.Abs(size - DefaultFontSize) < 0.01) return;
         var style = new Style(x => x.Is<TopLevel>());
-        if (!string.IsNullOrEmpty(s.UiFont)) style.Setters.Add(new Setter(TemplatedControl.FontFamilyProperty, new FontFamily(s.UiFont)));
+        style.Setters.Add(new Setter(TemplatedControl.FontFamilyProperty, family));
         style.Setters.Add(new Setter(TemplatedControl.FontSizeProperty, size));
         _fontStyle = style;
         app.Styles.Add(style);

@@ -198,6 +198,9 @@ public static class ShellSettings
         var all = Keys.Where(k => !k.Key.StartsWith("Browser", StringComparison.Ordinal)).ToDictionary(k => k.Key, k => k.Value.Get());
         all["WallpaperPath"] = SettingsStore.Current.WallpaperPath ?? "";        // read-only: SetWallpaper changes it
         all["CollectionFolder"] = WallpaperService.CollectionFolder;
+        all["BatteryStatus"] = SystemInfo.Battery() ?? "";
+        all["ScreenReaderInstalled"] = B(ScreenReader.Installed);
+        all["KeyboardUnavailable"] = OnScreenKeyboard.Program == null ? OnScreenKeyboard.WhyNot : "";
         all["SettingsHandoffs"] = "true";
         all["Qt6ctInstalled"] = B(LookAndFeel.Qt6ctInstalled);
         if (!ScreenReader.Installed) all.Remove("ScreenReaderOn");

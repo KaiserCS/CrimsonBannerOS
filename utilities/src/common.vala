@@ -8,17 +8,16 @@
 //   FILE               for the ones that open files (Image Viewer): open it, in the running window if there is one
 namespace Utility {
 
+public interface LocationOpener : Object {
+    public abstract void open_location (File location);
+}
+
 public delegate Gtk.Window Build (Gtk.Application app, bool sample);
 private delegate Gtk.Window Made ();
 
 /// A window that opens files given on the command line, or passed on from a second start.
 public interface Opener : Object {
     public abstract void open_path (string path);
-}
-
-/// A utility with its own routes, passed as file arguments to the running application.
-public interface RouteOpener : Object {
-    public abstract void open_route (File request);
 }
 
 /// A window that takes every file it's opened with (Video: a playlist), not only the first.
@@ -56,9 +55,9 @@ public int run (string app_id, string[] args, owned Build build) {
     app.open.connect ((files, hint) => {
         var w = window ();
         // A modal chart or other child may be active; send files to the document window.
-        if (!(w is Opener) && !(w is ManyOpener) && !(w is RouteOpener) && made != null) w = made;
+        if (!(w is Opener) && !(w is ManyOpener) && !(w is LocationOpener) && made != null) w = made;
         w.present ();
-        if (w is RouteOpener && files.length > 0) ((RouteOpener) w).open_route (files[0]);
+        if (w is LocationOpener && files.length > 0) ((LocationOpener) w).open_location (files[0]);
         else if (w is ManyOpener) {
             string[] paths = {};
             foreach (var f in files) if (f.get_path () != null) paths += f.get_path ();

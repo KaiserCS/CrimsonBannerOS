@@ -56,7 +56,7 @@ public static class AppRegistry
         new("software",    "Software",           "System",      null, false, () => Utilities.Launch("software")),
         new("taskmgr",     "Task Manager",       "System",      null, false, () => Utilities.Launch("taskmgr")),
         new("calendar",    "Calendar",           "RSUtilities", null, false, () => Utilities.Launch("calendar")),
-        new("settings",    "System Settings",    "System",      null, false, () => SettingsWindow.OpenPage("Appearance")),
+        new("settings",    "System Settings",    "System",      null, false, SettingsWindow.Open),
     };
 
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.

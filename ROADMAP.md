@@ -224,10 +224,30 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
     - [x] Paint (crimson-paint): raster drawing and shapes, formatted text, clipboard and selection editing,
           image transforms, and native shell launch including Image Viewer's Edit in Paint action.
-    - [ ] Settings. The desktop and Start search open the GTK app with all twenty panels. Wi-Fi, Bluetooth, Displays,
-          Printers, Users, Crimson Online, Account, and Software Updates have native controls and link to the in-shell
-          panels for actions still being migrated. The desktop opens the in-shell window if GTK Settings or its session
-          service is unavailable.
+    - [ ] Settings. The native GTK 4 entry point (crimson-settings) offers desktop preferences and searches the
+          shell’s settings directory. Appearance, Desktop & Taskbar, Accessibility, Sound, Games and Date & time
+          now open as native pages. Wallpapers opens its existing native app. Power & battery and Diagnostics
+          have native controls and still link to their detailed shell pages. Sound, Games, Date & time and
+          the diagnostics snapshot remain accessible when the shell is offline.
+      The other destinations retain their GTK panels and links to advanced shell actions.
+      Remaining work before retirement:
+      - [ ] Keep the searchable two-pane GTK window. Give each page a stable ID and route Start search, taskbar,
+            desktop menus, Quick Settings and notification actions to that page in the running GTK instance.
+            Keep the page directory available locally when the shell is offline.
+      - [ ] Finish Appearance, Desktop & Taskbar, Accessibility, Power & battery and Diagnostics, by
+            verifying fonts, pointers, pinned apps and assistive tools on an installed desktop and porting power
+            profiles, graphics information and log export.
+      - [ ] Move Wi-Fi & Network, Sound, Bluetooth, Displays and Printers into GTK. Cover saved connections,
+            device selection, pairing, queues and missing services. Preserve the 15-second display rollback on
+            X11 and redstar-comp; verify keeping, reverting and timing out on both.
+      - [ ] Move Default apps, Startup apps, Date & time, Region & keyboard, Account, Users and Crimson Online.
+            Preserve existing profiles, per-user overrides, authorisation and child-account restrictions.
+            Software Updates must cover package channels and the AppImage update path, with Software handling
+            the package transaction.
+      - [ ] Verify all 20 destinations with existing user data and with the legacy window excluded from the
+            build. Exercise keyboard navigation, high contrast, offline use, absent hardware and denied actions.
+            Replace legacy window tests with GTK interaction and shell routing tests, then remove SettingsWindow,
+            its Avalonia pages and the legacy OpenSettingsPage handler. Keep the shell services shared by other apps.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

@@ -97,12 +97,21 @@ public static class ShellService
                 return null;
             case "AddRecentDocument":
                 return First() is { Length: > 0 } p3 && Path.IsPathRooted(p3) ? null : "paths must be absolute";
+            case "SettingsPages":
+            case "AppearanceOptions":
+                return body.Count == 0 ? null : "expected no arguments";
+            case "OpenSettingsDetails":
+            case "OpenSettingsPage":
+                return body.Count == 1 && First() is { } destination && SettingsWindow.HasPage(destination) ? null : "no such settings page";
+            case "OpenSettingsUtility":
+                return body.Count == 1 && First() is "welcome" or "wallpaper" or "shortcuts" or "keyboard" or "task-view" ? null : "unknown settings utility";
             case "GetSettings":
             case "Accents":
             case "BrowserSources":
                 return null;
             case "SetSetting":
-                return ShellSettings.Check(First() ?? "", body.Count > 1 ? body[1] as string ?? "" : "");
+                return body.Count == 2 && body[0] is string key && body[1] is string value
+                    ? ShellSettings.Check(key, value) : "expected a key and value";
             case "SetDefaultApp":
                 return body.Count == 3 && First() is { Length: > 0 } && body[1] is string { Length: > 0 } && body[2] is bool
                     ? null : "expected a file type, program and preference for other apps";
@@ -147,6 +156,7 @@ public static class ShellService
                                                                   or "StartupEntries" or "SetDefaultApp" or "SetStartupEntry"
                                                                   or "DiagnosticsData" or "ExportDiagnostics" or "OpenLogsFolder" or "ClearDiagnosticLogs"
                                                                   or "KeyboardLayouts" or "SetKeyboardLayouts" or "SetLoginKeyboard"
+                                                                  or "SettingsPages" or "AppearanceOptions" or "OpenSettingsPage" or "OpenSettingsDetails" or "OpenSettingsUtility"
                                                                   or "OpenLegacySettingsPage" or "SetNightLightHours" or "SetProfilePhoto"
                                                                   or "NetworkInterfaces" or "UserAccounts" or "CheckShellUpdate" or "SettingsOverview")) return false;
         var body = m.Body.ToList();
@@ -167,6 +177,12 @@ public static class ShellService
             case "GetSettings": bus.Reply(m, "a{ss}", ShellSettings.All()); return true;
             case "SettingsOverview": return ReplyOnUi(bus, m, () => bus.Reply(m, "a{ss}", ShellSettings.Overview()));
             case "Accents": bus.Reply(m, "as", (object)ShellSettings.Accents()); return true;
+            case "SettingsPages":
+                bus.Reply(m, "as", (object)SettingsWindow.PageDirectory());
+                return true;
+            case "AppearanceOptions":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "as", (object)ShellSettings.AppearanceChoices().Concat(
+                    SystemSounds.Themes().Select(t => "SoundTheme\t" + t.Id + "\t" + t.Name)).ToArray()));
             case "AppearanceChoices":
                 return ReplyOnUi(bus, m, () => bus.Reply(m, "as", (object)ShellSettings.AppearanceChoices()));
             case "InstalledApps":
@@ -307,6 +323,14 @@ public static class ShellService
             {
                 switch (m.Member)
                 {
+                    case "OpenSettingsUtility":
+                        if (arg == "shortcuts") Utilities.Launch("welcome", "--shortcuts");
+                        else if (arg == "keyboard") OnScreenKeyboard.Toggle();
+                        else if (arg == "task-view") TaskViewWindow.Toggle();
+                        else Utilities.Launch(arg);
+                        break;
+                    case "OpenSettingsPage": SettingsWindow.OpenPage(arg); break;
+                    case "OpenSettingsDetails": SettingsWindow.OpenLegacyPage(arg); break;
                     case "OpenApp": OpenApp(arg, paths); break;
                     case "OpenFile": FileOpener.Open(arg); break;
                     case "SetWallpaper": WallpaperService.Set(arg == "" ? null : arg); break;
@@ -396,6 +420,11 @@ public static class ShellService
         "    <method name=\"GetSettings\"><arg type=\"a{ss}\" direction=\"out\"/></method>\n" +
         "    <method name=\"SettingsOverview\"><arg type=\"a{ss}\" direction=\"out\"/></method>\n" +
         "    <method name=\"Accents\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"SettingsPages\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"AppearanceOptions\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"OpenSettingsUtility\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"OpenSettingsPage\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"OpenSettingsDetails\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"AppearanceChoices\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"InstalledApps\"><arg type=\"a(ss)\" direction=\"out\"/></method>\n" +
         "    <method name=\"DefaultAppKinds\"><arg type=\"a(ssss)\" direction=\"out\"/></method>\n" +

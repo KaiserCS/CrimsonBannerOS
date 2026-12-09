@@ -43,6 +43,22 @@ public class UtilitiesTests
         Assert.NotNull(app.Run);
     }
 
+    [Fact]
+    public void Native_settings_can_open_only_known_pages()
+    {
+        Assert.Null(ShellService.Check("OpenSettingsPage", new object[] { "Region & keyboard" }));
+        Assert.NotNull(ShellService.Check("OpenSettingsPage", new object[] { "Unknown" }));
+        Assert.Null(ShellService.Check("OpenSettingsDetails", new object[] { "Diagnostics" }));
+        Assert.NotNull(ShellService.Check("OpenSettingsUtility", new object[] { "unknown" }));
+        Assert.Null(ShellService.Check("PreviewSound", new object[] { "notify" }));
+        Assert.NotNull(ShellService.Check("PreviewSound", new object[] { "/tmp/test.wav" }));
+        Assert.NotNull(ShellSettings.Check("CursorTheme", "/tmp/unknown-theme"));
+        Assert.Null(ShellSettings.Check("CursorSize", "48"));
+        Assert.NotNull(ShellSettings.Check("CursorSize", "500"));
+        Assert.NotNull(ShellSettings.Check("Pin.missing-app", "true"));
+        Assert.NotNull(ShellService.Check("SetSetting", new object[] { "WallpaperFolder" }));
+    }
+
     [Theory]
     [InlineData("Budget.xlsx")]
     [InlineData("Budget.CSV")]
@@ -198,6 +214,12 @@ public class UtilitiesTests
         Assert.NotNull(ShellService.Check("PreviewSound", new object[] { "unknown" }));
         Assert.Contains(ShellSettings.Accents(), a => a == "Crimson\t#C8102E");
         Assert.True(ShellSettings.All().ContainsKey("ReduceMotion"));
+        Assert.Null(ShellSettings.Check("ScreenOffMinutes", "1"));
+        Assert.NotNull(ShellSettings.Check("SleepMinutes", "1"));
+        Assert.Null(ShellSettings.Check("SleepMinutes", "120"));
+        Assert.NotNull(ShellSettings.Check("ScreenOffMinutes", "-1"));
+        Assert.NotNull(ShellSettings.Check("TaskbarLabels", "yes"));
+        Assert.NotNull(ShellSettings.Check("BatteryStatus", "Charging"));
         // Wallpapers': the slideshow and its folder, and "" for the default wallpaper
         Assert.Null(ShellService.Check("SetWallpaper", new object[] { "" }));
         Assert.Null(ShellService.Check("SetSetting", new object[] { "SlideshowMinutes", "30" }));

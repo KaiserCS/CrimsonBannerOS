@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+.settings-desktop {
+    background-image: url("resource:///org/redstaros/settings/settings-desktop.jpg");
+    background-size: cover;
+    background-position: center;
+    border-radius: 5px;
+    padding: 12px 18px 10px 25px;
+}
+.settings-desktop .settings-preview { min-height: 44px; }
+.settings-sidebar .kicker { margin-top: 8px; margin-bottom: 2px; }

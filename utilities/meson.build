@@ -44,6 +44,7 @@ if get_option('app')
   # the games' pictures (the ball, Mahjongg's tile sets), only in the games that draw them
   game_pictures = gnome.compile_resources('games-resources', 'data/games.gresource.xml', source_dir: 'data', c_name: 'games')
   paint_icons = gnome.compile_resources('paint-icons', 'data/paint.gresource.xml', source_dir: 'data', c_name: 'paint_icons')
+  settings_picture = gnome.compile_resources('settings-picture', 'data/settings.gresource.xml', source_dir: 'data', c_name: 'settings_picture')
   game = ['src/play.vala']
   posix = meson.get_compiler('vala').find_library('posix')
   pixbuf = [dependency('gdk-pixbuf-2.0'), dependency('cairo'), dependency('pangocairo')]
@@ -56,7 +57,7 @@ if get_option('app')
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
+               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
     executable(p[0], common, p[1], dependencies: base + [gtk, posix] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
     install_data('../RedStarOS/Assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
@@ -74,11 +75,6 @@ if get_option('app')
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
-  # GTK Settings hands in-shell actions to the shell while the remaining controls are migrated.
-  executable('crimson-settings', common, 'src/settings.vala', 'src/settings-audio.vala', 'src/settings-power.vala',
-    'src/settings-time.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala',
-    'src/settings-devices.vala', 'src/settings-system.vala', 'src/shortcuts.vala',
-    dependencies: base + [gtk], install: true)
   # Studio, the native office suite's front door
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')

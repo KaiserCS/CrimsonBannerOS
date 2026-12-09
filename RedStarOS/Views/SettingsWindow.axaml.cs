@@ -21,15 +21,25 @@ public partial class SettingsWindow : Window
 
     public static SettingsWindow? Instance { get; private set; }
 
+    public static void Open()
+    {
+        if (Utilities.ProgramPath("crimson-settings") != null) Utilities.Launch("settings");
+        else OpenPage("Appearance");
+    }
+
     /// <summary>Opens Settings at a page (used by Start-menu search and other apps).</summary>
     public static void OpenPage(string name)
     {
-        if (ShellService.SettingsAvailable && Utilities.ProgramPath("crimson-settings") is { } path
+        if (name == "Wallpapers" && Utilities.ProgramPath("crimson-wallpaper") != null)
+        {
+            Utilities.Launch("wallpaper");
+            return;
+        }
+        if (ShellService.SettingsAvailable && HasPage(name) && Utilities.ProgramPath("crimson-settings") is { } path
             && ProcessUtil.StartDetached(path, new[] { "crimson-settings:" + Uri.EscapeDataString(name) })) return;
         OpenLegacyPage(name);
     }
 
-    /// <summary>Opens the in-shell page directly, including when called back from GTK Settings.</summary>
     internal static void OpenLegacyPage(string name)
     {
         var w = Instance ?? WindowManager.Open(new SettingsWindow(), "settings");
@@ -38,12 +48,7 @@ public partial class SettingsWindow : Window
         if (w.Nav.ItemsSource is IEnumerable<NavItem> items)
         {
             var it = items.FirstOrDefault(i => i.Name == name);
-            if (it != null)
-            {
-                w.Nav.SelectedItem = it;
-                w.Nav.ScrollIntoView(it);
-                w.PageScroll.Offset = default;
-            }
+            if (it != null) w.Nav.SelectedItem = it;
         }
     }
 
@@ -58,6 +63,10 @@ public partial class SettingsWindow : Window
         }
     }
 
+    internal static bool HasPage(string name) => SearchPages.Any(page => page.Name == name);
+
+    internal static string[] PageDirectory() => SearchPages.Select(page => page.Name + "\t" + page.Keywords).ToArray();
+
     private static readonly (string Name, string Keywords, string Icon)[] SearchPages =
     {
         ("Appearance", "theme dark light accent colour color font", "palette"),
@@ -69,16 +78,16 @@ public partial class SettingsWindow : Window
         ("Displays", "screen monitor resolution rotate mirror projector night light warm blue light", "monitor"),
         ("Printers", "print printer cups queue", "printer"),
         ("Default apps", "open with browser default program", "apps"),
-        ("Startup apps", "autostart applications sign in", "power"),
-        ("Power & battery", "sleep suspend idle screen power saver", "battery"),
-        ("Date & time", "clock timezone network time", "clock"),
-        ("Users", "accounts administrator password", "user"),
-        ("Region & keyboard", "language locale compose layout keyboard", "keyboard"),
-        ("Crimson Online", "browser search bookmarks privacy", "globe"),
+        ("Startup apps", "sign in autostart programs", "power"),
+        ("Power & battery", "idle sleep lock power mode", "battery"),
+        ("Date & time", "timezone clock date", "clock"),
+        ("Users", "accounts login password", "user"),
+        ("Region & keyboard", "language layout locale", "keyboard"),
+        ("Crimson Online", "web browser privacy history bookmarks", "globe"),
         ("Accessibility", "size scale bigger text zoom contrast motion animation cursor pointer sounds keyboard screen reader", "accessibility"),
         ("Account", "password user photo child parental", "user"),
         ("Software Updates", "update upgrade version release", "refresh"),
-        ("Diagnostics", "crash log error bug report system info", "bug"),
+        ("Diagnostics", "crash log error bug report system info toolbox tools memory uptime kernel storage disks processes task manager software", "bug"),
         ("Games", "pong blocks mahjongg gems scores", "game"),
     };
 
@@ -114,9 +123,7 @@ public partial class SettingsWindow : Window
         Nav.ItemsSource = items;
         Nav.SelectionChanged += (_, _) =>
         {
-            if (Nav.SelectedItem is not NavItem n) return;
-            Page.Content = n.Build();
-            PageScroll.Offset = default;
+            if (Nav.SelectedItem is NavItem n) Page.Content = n.Build();
         };
         Nav.SelectedIndex = 0;
     }

@@ -169,15 +169,17 @@ public static class SettingsStore
 
     public static void Save()
     {
-        try
-        {
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(Current, Json));
-            File.Move(tmp, FilePath, true);
-        }
+        try { SaveOrThrow(); }
         catch (Exception ex)
         {
             Console.Error.WriteLine("Could not save settings: " + ex.Message);
         }
     }
+    internal static void SaveOrThrow()
+    {
+        var tmp = FilePath + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(Current, Json));
+        File.Move(tmp, FilePath, true);
+    }
+
 }

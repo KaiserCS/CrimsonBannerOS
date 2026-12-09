@@ -1,0 +1,6 @@
+<gresources>
+  <gresource prefix="/org/redstaros/settings">
+    <file>settings.css</file>
+    <file>settings-desktop.jpg</file>
+  </gresource>
+</gresources>
