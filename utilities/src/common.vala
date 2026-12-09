@@ -69,8 +69,14 @@ public int run (string app_id, string[] args, owned Build build) {
 
 /// The app's picture, built in (the shell's own app pictures).
 public Gdk.Paintable? picture (string id) {
-    try { return Gdk.Texture.from_resource ("/org/redstaros/utilities/%s.png".printf (id)); }
-    catch (Error e) { return null; }
+    // GDK ends the program over a missing resource rather than throwing, so look first (an app without a picture)
+    var path = "/org/redstaros/utilities/%s.png".printf (id);
+    try {
+        size_t size;
+        uint32 flags;
+        if (!resources_get_info (path, ResourceLookupFlags.NONE, out size, out flags)) return null;
+        return Gdk.Texture.from_resource (path);
+    } catch (Error e) { return null; }
 }
 
 /// The header at the top: picture, name, and the app's own actions on the right.
