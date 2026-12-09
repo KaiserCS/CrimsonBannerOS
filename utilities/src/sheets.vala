@@ -225,10 +225,10 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         tools.append(Office.sep());
         tools.append(tool("view-sort-ascending-symbolic","Sort A to Z by the selected column",()=>sort_selected(true)));
         tools.append(tool("view-sort-descending-symbolic","Sort Z to A by the selected column",()=>sort_selected(false)));
-        filter_button=tool("view-filter-symbolic","Filter rows",()=>show_filter());tools.append(filter_button);
+        filter_button=text_tool("Filter","Filter rows",()=>show_filter());tools.append(filter_button);
         freeze_button=tool("view-pin-symbolic","Freeze or unfreeze top row",()=>freeze("toggle"));tools.append(freeze_button);
         tools.append(Office.sep());
-        tools.append(tool("office-chart-bar-symbolic","Chart from selection",()=>make_chart()));
+        tools.append(text_tool("Chart","Chart from selection",()=>make_chart()));
         var tool_scroll=new Gtk.ScrolledWindow(); tool_scroll.hscrollbar_policy=Gtk.PolicyType.EXTERNAL; tool_scroll.vscrollbar_policy=Gtk.PolicyType.NEVER; tool_scroll.propagate_natural_height=true; tool_scroll.child=tools; root.append(tool_scroll);
         // The cell's address and contents, as a strip under the tools.
         var bar=new Gtk.Box(Gtk.Orientation.HORIZONTAL,8); bar.add_css_class("office-strip"); bar.add_css_class("sheets-formula");

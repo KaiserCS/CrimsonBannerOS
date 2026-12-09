@@ -14,7 +14,7 @@ namespace Utility.Office {
             .office-strip { background-color: alpha(@fg, 0.02); border-bottom: 1px solid @rule; padding: 4px 14px; }
             .office-tools button.tool, .office-strip button.tool, .office-tools menubutton.tool > button, .office-strip menubutton.tool > button { min-width: 30px; min-height: 30px; padding: 0 4px; border-radius: 7px; }
             .office-tools togglebutton.tool, .office-strip togglebutton.tool { min-width: 30px; min-height: 30px; padding: 0; border-radius: 7px; border: 1px solid transparent; background: none; }
-            .office-tools togglebutton.tool:checked, .office-strip togglebutton.tool:checked { border-color: @accent; background: none; }
+            .office-tools togglebutton.tool:checked, .office-strip togglebutton.tool:checked, .office-tools button.toggle.tool:checked, .office-strip button.toggle.tool:checked { border-color: @accent; background: none; box-shadow: none; }
             .office-tools menubutton.tool arrow, .office-strip menubutton.tool arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
             .office-tools dropdown > button, .office-strip dropdown > button, .office-strip entry, .office-strip spinbutton { min-height: 30px; border-radius: 7px; }
             .office-strip spinbutton button { min-height: 26px; min-width: 20px; padding: 0; }
