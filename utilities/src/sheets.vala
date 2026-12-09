@@ -10,14 +10,14 @@ private class SheetsColour : Gtk.Box {
     private Gtk.Box line=new Gtk.Box(Gtk.Orientation.HORIZONTAL,0);
     private Gtk.CssProvider line_style=new Gtk.CssProvider();
     public signal void picked(uint colour);
-    public SheetsColour(string icon,string tip,string clear){
-        control.add_css_class("flat");control.add_css_class("sheets-tool");control.add_css_class("sheets-colour");
+    public SheetsColour(string? icon,string? label,string tip,string clear){
+        control.add_css_class("flat");control.add_css_class("tool");control.add_css_class("sheets-colour");
         control.always_show_arrow=false;control.tooltip_text=tip;
         control.update_property(Gtk.AccessibleProperty.LABEL,tip,-1);
         var face=new Gtk.Box(Gtk.Orientation.VERTICAL,1);
         face.valign=Gtk.Align.CENTER;face.halign=Gtk.Align.CENTER;
-        face.append(new Gtk.Image.from_icon_name(icon));
-        line.add_css_class("sheets-colour-line");line.get_style_context().add_provider(line_style,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3);
+        if(label!=null)face.append(new Gtk.Label(label));else if(icon!=null)face.append(new Gtk.Image.from_icon_name(icon));
+        line.add_css_class("office-colour-line");line.get_style_context().add_provider(line_style,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3);
         face.append(line);control.child=face;append(control);
         var pop=new Gtk.Popover();pop.has_arrow=false;
         pop.child=palette(clear,value=>{pop.popdown();picked(value);});
@@ -33,7 +33,7 @@ private class SheetsColour : Gtk.Box {
         string[] colours={"#000000","#404040","#7F7F7F","#BFBFBF","#FFFFFF","#C8102E","#E8590C","#F2C200","#2F9E44","#0B7285","#1C7ED6","#5F3DC4","#A61E4D","#8B4513","#FFD8A8","#FFF3BF","#D3F9D8","#C5F6FA","#D0EBFF","#E5DBFF"};
         for(int i=0;i<colours.length;i++){
             string colour=colours[i];uint value=0;SheetDisplay.parse_hex(colour,out value);
-            var swatch=new Gtk.Button();swatch.add_css_class("sheets-swatch");swatch.tooltip_text=colour;
+            var swatch=new Gtk.Button();swatch.add_css_class("office-swatch");swatch.tooltip_text=colour;
             swatch.update_property(Gtk.AccessibleProperty.LABEL,colour,-1);
             var css=new Gtk.CssProvider();css.load_from_string("* { background-color: %s; background-image: none; }".printf(colour));
             swatch.get_style_context().add_provider(css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3);
@@ -85,7 +85,8 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
     private Gtk.Label status = new Gtk.Label ("Ready");
     private Gtk.Label name_label = new Gtk.Label ("Untitled");
     private Gtk.Label zoom_label = new Gtk.Label ("100%");
-    private Gtk.Scale zoom_control = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL,50,200,1);
+    private Gtk.Label state_label = new Gtk.Label ("");
+    private Gtk.Box tab_bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.DropDown num_format = choice ({"General","Number","Thousands","Currency","Percent","Date","Text"},124);
     private Gtk.ToggleButton bold = new Gtk.ToggleButton.with_label ("B");
     private Gtk.ToggleButton italic = new Gtk.ToggleButton.with_label ("I");
@@ -116,49 +117,33 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
     public SheetsWindow (Gtk.Application app,bool sample) {
         Object (application:app,title:"Untitled - Sheets");
         set_default_size (1180,720); set_size_request (780,460);
+        Office.install_css();
         var css = new Gtk.CssProvider ();
         css.load_from_string ("""
-            .sheets-tabs { background: @panel; padding: 6px 8px 0; }
-            .sheets-tab { background: @card; border: 1px solid @panel_border; border-bottom: 2px solid @accent; border-radius: 6px 6px 0 0; padding: 0 4px 0 8px; }
-            .sheets-tab label { font-weight: 600; }
-            .sheets-tab.inactive { background: transparent; border-bottom-color: transparent; }
-            .sheets-tab button.tab-select { background: transparent; border: none; padding: 0; }
-            .sheets-menu { background: @panel; padding: 0 4px; }
-            .sheets-menu > item { padding: 3px 8px; min-height: 20px; }
-            .sheets-tools { background: @panel; padding: 4px 8px; border-bottom: 1px solid @rule; }
-            button.sheets-tool.flat, togglebutton.sheets-tool.flat { min-width: 26px; min-height: 26px; padding: 0 5px; border-radius: 6px; }
-            .sheets-tool image { -gtk-icon-size: 18px; }
-            .sheets-colour-line { min-width: 16px; min-height: 3px; border-radius: 1px; }
-            .sheets-swatch { min-width: 24px; min-height: 24px; padding: 0; border-radius: 5px; border: 1px solid @border; }
-            menubutton.sheets-colour > button, menubutton.sheets-border > button { background: none; border-color: transparent; padding: 0 5px; min-width: 26px; min-height: 26px; }
-            menubutton.sheets-colour > button:hover, menubutton.sheets-border > button:hover { background-color: @hover; }
             .sheets-colour arrow, .sheets-border arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
-            .sheets-tool:checked { background: @accent_soft; border-color: @accent; }
-            .sheets-tools dropdown > button, .sheets-formula entry { min-height: 26px; padding: 0 6px; border-radius: 6px; }
-            .sheets-formula { background: @panel; padding: 5px 8px; border-bottom: 1px solid @rule; }
-            .sheets-name { background: @field; border: 1px solid @rule; border-radius: 6px; font-weight: 600; }
+            .sheets-formula { padding: 5px 14px; }
+            .sheets-formula entry { min-height: 30px; border-radius: 7px; }
+            .sheets-name { min-height: 28px; padding: 0 8px; border: 1px solid @rule; border-radius: 7px; font-weight: 600; font-feature-settings: "tnum"; }
+            .sheets-fx { font-style: italic; margin: 0 2px; }
             .sheets-editor { border: 2px solid @accent; border-radius: 0; min-height: 0; padding: 0 3px; }
-            .sheets-status { background: @panel; padding: 3px 8px 3px 12px; border-top: 1px solid @rule; min-height: 30px; }
-            .sheets-status scale { padding: 0; }
-            .sheets-status scale trough { min-height: 3px; background: @rule; }
-            .sheets-status scale slider { background: @accent; min-width: 14px; min-height: 14px; box-shadow: none; }
         """);
-        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+2);
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3);
         grid = new SheetsGrid (doc);
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL,0);
-        var tabs = new Gtk.Box (Gtk.Orientation.HORIZONTAL,6); tabs.add_css_class ("sheets-tabs");
+        // Open spreadsheets, shown only once there are two or more; the header names the one in front.
+        tab_bar.add_css_class ("office-tabs");
         var tab_scroll = new Gtk.ScrolledWindow ();
         tab_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tab_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
-        tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tabs.append (tab_scroll);
-        root.append(tabs);
-        var menus = new GLib.Menu ();
-        var file = new GLib.Menu (); var edit = new GLib.Menu (); var fmt = new GLib.Menu (); var data = new GLib.Menu (); var insert = new GLib.Menu (); var help = new GLib.Menu ();
-        menus.append_submenu("File",file); menus.append_submenu("Edit",edit); menus.append_submenu("Format",fmt); menus.append_submenu("Data",data); menus.append_submenu("Insert",insert); menus.append_submenu("Help",help);
-        action(file,"New","new","document-new-symbolic",()=>new_sheet());
+        tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tab_bar.append (tab_scroll);
+        root.append(tab_bar);
+        // Everything done with the whole spreadsheet lives in ⋯, as in Writer; the cell's tools are in the row below.
+        var menu = new GLib.Menu ();
+        var file = new GLib.Menu (); var edit = new GLib.Menu (); var fmt = new GLib.Menu (); var data = new GLib.Menu (); var insert = new GLib.Menu (); var help = new GLib.Menu (); var shut = new GLib.Menu ();
+        action(file,"New spreadsheet","new","document-new-symbolic",()=>new_sheet());
         action(file,"Open…","open","document-open-symbolic",()=>choose_open.begin());
         action(file,"Save","save","document-save-symbolic",()=>save_active.begin(false));
         action(file,"Save as…","save-as","document-save-as-symbolic",()=>save_active.begin(true));
-        action(file,"Close","close","window-close-symbolic",()=>close_tab.begin(active_tab));
+        action(shut,"Close spreadsheet","close","window-close-symbolic",()=>close_tab.begin(active_tab));
         app.set_accels_for_action("win.open",{"<Control>o"});
         app.set_accels_for_action("win.save",{"<Control>s"});
         app.set_accels_for_action("win.save-as",{"<Control><Shift>s"});
@@ -210,48 +195,58 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         data.append_section(null,panes);
         action(insert,"Chart from selection…","chart","office-chart-bar-symbolic",()=>make_chart());
         action(help,"About Sheets","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Sheets","Create spreadsheets with formulas, formatting, sorting, filters, frozen panes and charts. Open and save XLSX, CSV and TSV files. XLSX support is limited to one worksheet per workbook."));
-        var mb=new Gtk.PopoverMenuBar.from_model(menus); mb.add_css_class("sheets-menu"); root.append(mb);
-        var tools=new Gtk.Box(Gtk.Orientation.HORIZONTAL,2); tools.add_css_class("sheets-tools");
-        tools.append(tool("edit-undo-symbolic","Undo (Ctrl+Z)",()=>doc.undo())); tools.append(tool("edit-redo-symbolic","Redo (Ctrl+Y)",()=>doc.redo())); sep(tools);
-        setup_toggle(bold,"Bold","bold"); setup_toggle(italic,"Italic","italic"); setup_toggle(underline,"Underline","underline");
+        var parts=new GLib.Menu(); parts.append_submenu("Edit",edit); parts.append_submenu("Format",fmt); parts.append_submenu("Data",data); parts.append_submenu("Insert",insert);
+        menu.append_section(null,file); menu.append_section(null,parts); menu.append_section(null,help); menu.append_section(null,shut);
+        var open_pill=Crimson.pill("Open");open_pill.tooltip_text="Open a spreadsheet (Ctrl+O)";open_pill.clicked.connect(()=>choose_open.begin());
+        var save_pill=Crimson.pill("Save as…",true);save_pill.tooltip_text="Save with a name, in a format (Ctrl+Shift+S)";save_pill.clicked.connect(()=>save_active.begin(true));
+        root.append(Office.header(name_label,state_label,new Gtk.Widget[]{open_pill,save_pill},menu,"New, save, edit, format, data, close"));
+        // One row of tools, as in Writer.
+        var tools=Office.tools_row();
+        tools.append(tool("edit-undo-symbolic","Undo (Ctrl+Z)",()=>doc.undo())); tools.append(tool("edit-redo-symbolic","Redo (Ctrl+Y)",()=>doc.redo())); tools.append(Office.sep());
+        setup_toggle(bold,"Bold (Ctrl+B)","bold"); setup_toggle(italic,"Italic (Ctrl+I)","italic"); setup_toggle(underline,"Underline (Ctrl+U)","underline");
+        Office.toggle_face(bold,"<b>B</b>",null,"Bold (Ctrl+B)");Office.toggle_face(italic,"<i>I</i>",null,"Italic (Ctrl+I)");Office.toggle_face(underline,"<u>U</u>",null,"Underline (Ctrl+U)");
         tools.append(bold); tools.append(italic); tools.append(underline);
-        text_colour=new SheetsColour("format-text-color-symbolic","Text colour","Automatic colour");
+        text_colour=new SheetsColour(null,"A","Text colour","Automatic colour");
         text_colour.picked.connect(value=>apply_format(f=>f.color=value));tools.append(text_colour);
-        fill_colour=new SheetsColour("color-select-symbolic","Fill colour","No fill");
+        fill_colour=new SheetsColour("color-select-symbolic",null,"Fill colour","No fill");
         fill_colour.picked.connect(value=>apply_format(f=>f.fill=value));tools.append(fill_colour);
-        var border_button=new Gtk.MenuButton();border_button.add_css_class("sheets-border");border_button.icon_name="view-grid-symbolic";
+        var border_button=new Gtk.MenuButton();border_button.add_css_class("flat");border_button.add_css_class("tool");border_button.add_css_class("sheets-border");border_button.icon_name="view-grid-symbolic";
         border_button.always_show_arrow=false;border_button.tooltip_text="Borders";border_button.menu_model=border_menu;tools.append(border_button);
-        sep(tools);
+        tools.append(Office.sep());
         tools.append(tool("format-justify-left-symbolic","Align left",()=>apply_format(f=>f.align=1)));
         tools.append(tool("format-justify-center-symbolic","Centre",()=>apply_format(f=>f.align=2)));
         tools.append(tool("format-justify-right-symbolic","Align right",()=>apply_format(f=>f.align=3)));
-        sep(tools); tools.append(num_format);
+        tools.append(Office.sep()); num_format.tooltip_text="Number format"; tools.append(num_format);
         num_format.notify["selected"].connect(()=>{if(!syncing && num_format.selected<7)apply_format(f=>f.number_format=(SheetNumberFormat)num_format.selected);});
         tools.append(text_tool("$","Currency",()=>apply_format(f=>f.number_format=SheetNumberFormat.CURRENCY)));
         tools.append(text_tool("%","Percent",()=>apply_format(f=>f.number_format=SheetNumberFormat.PERCENT)));
         tools.append(text_tool(".0−","Fewer decimals",()=>decimals(-1)));
         tools.append(text_tool(".0+","More decimals",()=>decimals(1)));
-        sep(tools);
+        tools.append(Office.sep());
         tools.append(tool("view-sort-ascending-symbolic","Sort A to Z by the selected column",()=>sort_selected(true)));
         tools.append(tool("view-sort-descending-symbolic","Sort Z to A by the selected column",()=>sort_selected(false)));
         filter_button=tool("view-filter-symbolic","Filter rows",()=>show_filter());tools.append(filter_button);
         freeze_button=tool("view-pin-symbolic","Freeze or unfreeze top row",()=>freeze("toggle"));tools.append(freeze_button);
-        sep(tools);
+        tools.append(Office.sep());
         tools.append(tool("office-chart-bar-symbolic","Chart from selection",()=>make_chart()));
-        var tool_scroll=new Gtk.ScrolledWindow(); tool_scroll.hscrollbar_policy=Gtk.PolicyType.AUTOMATIC; tool_scroll.vscrollbar_policy=Gtk.PolicyType.NEVER; tool_scroll.propagate_natural_height=true; tool_scroll.child=tools; root.append(tool_scroll);
-        var bar=new Gtk.Box(Gtk.Orientation.HORIZONTAL,8); bar.add_css_class("sheets-formula");
-        address.width_request=90; address.add_css_class("sheets-name"); bar.append(address);
-        var fx=new Gtk.Label("fx"); fx.add_css_class("dim-label"); bar.append(fx); formula_entry.hexpand=true; bar.append(formula_entry); root.append(bar);
-        filter_panel.add_css_class("sheets-tools");
-        filter_panel.append(new Gtk.Label("Show rows where column"));
+        var tool_scroll=new Gtk.ScrolledWindow(); tool_scroll.hscrollbar_policy=Gtk.PolicyType.EXTERNAL; tool_scroll.vscrollbar_policy=Gtk.PolicyType.NEVER; tool_scroll.propagate_natural_height=true; tool_scroll.child=tools; root.append(tool_scroll);
+        // The cell's address and contents, as a strip under the tools.
+        var bar=new Gtk.Box(Gtk.Orientation.HORIZONTAL,8); bar.add_css_class("office-strip"); bar.add_css_class("sheets-formula");
+        address.width_request=80; address.add_css_class("sheets-name"); address.tooltip_text="The selected cell"; bar.append(address);
+        var fx=new Gtk.Label("fx"); fx.add_css_class("dim-label"); fx.add_css_class("sheets-fx"); bar.append(fx);
+        formula_entry.hexpand=true; formula_entry.placeholder_text="A value, or a formula starting with ="; bar.append(formula_entry); root.append(bar);
+        filter_panel.add_css_class("office-strip");
+        var fk=Office.kicker("FILTER"); fk.valign=Gtk.Align.CENTER; fk.margin_end=8; filter_panel.append(fk);
+        filter_panel.append(Office.dim("Show rows where column"));
         filter_panel.append(filter_col);filter_panel.append(filter_op);
         filter_value.width_request=160;filter_value.width_chars=15;filter_panel.append(filter_value);
-        var apply_filter_button=new Gtk.Button.with_label("Apply");apply_filter_button.add_css_class("suggested-action");
+        var apply_filter_button=Crimson.pill("Apply");
         apply_filter_button.clicked.connect(apply_filter_now);filter_panel.append(apply_filter_button);
-        var show_all=new Gtk.Button.with_label("Show all");show_all.clicked.connect(clear_filter);filter_panel.append(show_all);
+        var show_all=Crimson.pill("Show all");show_all.clicked.connect(clear_filter);filter_panel.append(show_all);
+        filter_panel.append(Office.gap());
+        filter_panel.append(Office.dim("The first row is kept as a heading"));
         filter_panel.append(tool("window-close-symbolic","Close the filter",()=>{filter_scroll.visible=false;grid.grab_focus();}));
-        var hint=new Gtk.Label("(the first row is treated as a heading)");hint.add_css_class("caption");filter_panel.append(hint);
-        filter_scroll.hscrollbar_policy=Gtk.PolicyType.AUTOMATIC;filter_scroll.vscrollbar_policy=Gtk.PolicyType.NEVER;
+        filter_scroll.hscrollbar_policy=Gtk.PolicyType.EXTERNAL;filter_scroll.vscrollbar_policy=Gtk.PolicyType.NEVER;
         filter_scroll.propagate_natural_height=true;filter_scroll.child=filter_panel;filter_scroll.visible=false;root.append(filter_scroll);
         filter_op.notify["selected"].connect(()=>filter_value.sensitive=filter_op.selected<5);
         filter_value.activate.connect(apply_filter_now);
@@ -266,10 +261,11 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         var body=new Gtk.Grid(); body.hexpand=true; body.vexpand=true;
         body.attach(host,0,0); body.attach(new Gtk.Scrollbar(Gtk.Orientation.VERTICAL,grid.vertical),1,0);
         body.attach(new Gtk.Scrollbar(Gtk.Orientation.HORIZONTAL,grid.horizontal),0,1); root.append(body);
-        var foot=new Gtk.Box(Gtk.Orientation.HORIZONTAL,6); foot.add_css_class("sheets-status"); status.xalign=0; status.hexpand=true; status.add_css_class("caption"); foot.append(status);
-        zoom_control.width_request=120; zoom_control.draw_value=false; zoom_control.set_value(100);
-        zoom_control.value_changed.connect(()=>{grid.zoom=zoom_control.get_value()/100;zoom_label.label="%d%%".printf((int)zoom_control.get_value());grid.queue_draw();});
-        foot.append(tool("list-remove-symbolic","Zoom out",()=>zoom_control.set_value(zoom_control.get_value()-10)));foot.append(zoom_control);foot.append(tool("list-add-symbolic","Zoom in",()=>zoom_control.set_value(zoom_control.get_value()+10)));foot.append(zoom_label); root.append(foot);
+        // The status line, with zoom as − % + like Writer's.
+        var foot=Office.status_row(); status.xalign=0; status.add_css_class("caption"); status.add_css_class("dim-label"); foot.append(status);
+        foot.append(Office.gap());
+        Office.zoom_controls(foot,zoom_label,(d)=>set_zoom(grid.zoom+d*0.1));
+        root.append(foot);
         child=root;
         grid.selection_changed.connect(sync_selection);
         grid.edit_requested.connect(begin_edit);
@@ -286,7 +282,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         });
         var initial = new SheetsTab (); initial.document = doc; documents.add(initial); rebuild_tabs(); watch_document();
         close_request.connect(()=>{if(closing)return false;if(!tab_busy)confirm_close.begin();return true;});
-        if(sample)load_sample();
+        if(sample)load_sample();update_title();
         sync_selection();grid.grab_focus();
     }
     private void action(GLib.Menu menu,string label,string name,string icon,owned SheetsAction cb,bool enabled=true){
@@ -388,13 +384,15 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         pop.popup();
     }
     private Gtk.Button tool(string icon,string tip,owned SheetsAction cb){
-        var b=new Gtk.Button.from_icon_name(icon); b.add_css_class("flat");b.add_css_class("sheets-tool");b.tooltip_text=tip;b.clicked.connect(()=>cb());return b;
+        var b=new Gtk.Button.from_icon_name(icon); b.add_css_class("flat");b.add_css_class("tool");b.tooltip_text=tip;b.clicked.connect(()=>cb());return b;
     }
     private Gtk.Button text_tool(string label,string tip,owned SheetsAction cb){
-        var b=new Gtk.Button.with_label(label);b.add_css_class("flat");b.add_css_class("sheets-tool");b.tooltip_text=tip;b.clicked.connect(()=>cb());return b;
+        var b=new Gtk.Button.with_label(label);b.add_css_class("flat");b.add_css_class("tool");b.tooltip_text=tip;b.clicked.connect(()=>cb());return b;
     }
-    private void sep(Gtk.Box box){box.append(new Gtk.Separator(Gtk.Orientation.VERTICAL));}
-    private void setup_toggle(Gtk.ToggleButton b,string tip,string key){b.add_css_class("flat");b.add_css_class("sheets-tool");b.tooltip_text=tip;b.toggled.connect(()=>{if(!syncing)toggle_format(key);});}
+    private void setup_toggle(Gtk.ToggleButton b,string tip,string key){b.tooltip_text=tip;b.toggled.connect(()=>{if(!syncing)toggle_format(key);});}
+    private void set_zoom(double z){
+        z=double.max(0.5,double.min(2.0,z));grid.zoom=z;zoom_label.label="%d%%".printf((int)Math.round(z*100));grid.queue_draw();
+    }
     private SheetFormat current_format(){var cell=doc.cell(grid.row,grid.column);return cell!=null&&cell.format!=null?cell.format.copy():new SheetFormat();}
     private void finish_editing(){
         if(editing)end_edit(true,0,0,false);commit_formula();
@@ -592,7 +590,15 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
             grid.select_range(r0,c0,r0+rows-1,c0+cols-1);
         }catch(Error e){status.label=e.message;}
     }
-    private void update_title(){string name=path==null?"Untitled":Path.get_basename(path);name_label.label=(dirty?"• ":"")+name;title=(dirty?"*":"")+name+" - Sheets";if(documents.length>0 && documents[active_tab].label!=null)documents[active_tab].label.label=name_label.label;}
+    private void update_title(){
+        string file=path==null?"Untitled":Path.get_basename(path);string name=file;
+        int dot=name.last_index_of_char('.');if(path!=null&&dot>0)name=name.substring(0,dot);
+        name_label.label=name;title=(dirty?"● ":"")+name+" — Sheets";
+        string[] bits={};bits+=dirty?"Edited":(path==null?"Not saved yet":"Saved");
+        if(path!=null){string ext=file.substring(file.last_index_of_char('.')+1).up();if(dot>0)bits+=ext;bits+=Path.get_dirname(path).replace(Environment.get_home_dir(),"~");}
+        state_label.label=string.joinv(" · ",bits);
+        if(documents.length>0 && documents[active_tab].label!=null)documents[active_tab].label.label=(dirty?"• ":"")+file;
+    }
     private async bool discard(){
         if(!dirty)return true;
         int answer=yield Crimson.ask(this,"Save changes?","The spreadsheet has unsaved edits.",{"Cancel","Don't save","Save"},0,2);
@@ -688,22 +694,22 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         if(doc_handler!=0)doc.disconnect(doc_handler);
         active_tab=index;var t=documents[index];doc=t.document;dirty=t.dirty;path=t.path;
         grid.attach_document(doc,t.row,t.column,t.anchor_row,t.anchor_col,t.scroll_x,t.scroll_y,t.zoom);
-        watch_document();zoom_control.set_value(t.zoom*100);populate_filter_columns(t.filter_col);filter_op.selected=t.filter_op;filter_value.text=t.filter_value;filter_scroll.visible=t.filter_open;rebuild_tabs();sync_selection();update_title();grid.grab_focus();
+        watch_document();set_zoom(t.zoom);populate_filter_columns(t.filter_col);filter_op.selected=t.filter_op;filter_value.text=t.filter_value;filter_scroll.visible=t.filter_open;rebuild_tabs();sync_selection();update_title();grid.grab_focus();
     }
     private void switch_tab(int index){if(index==active_tab)return;stash_tab();load_tab(index);}
     private void rebuild_tabs(){
         while(tab_strip.get_first_child()!=null)tab_strip.remove(tab_strip.get_first_child());
         for(int i=0;i<documents.length;i++){
-            int index=i;var t=documents[i];var tab=new Gtk.Box(Gtk.Orientation.HORIZONTAL,4);tab.add_css_class("sheets-tab");
-            if(i!=active_tab)tab.add_css_class("inactive");
+            int index=i;var t=documents[i];var tab=new Gtk.Box(Gtk.Orientation.HORIZONTAL,2);tab.add_css_class("office-tab");
+            if(i==active_tab)tab.add_css_class("active");
             var select=new Gtk.Button();select.add_css_class("flat");select.add_css_class("tab-select");
             var face=new Gtk.Box(Gtk.Orientation.HORIZONTAL,5);var pic=new Gtk.Image.from_paintable(picture("sheets"));pic.pixel_size=18;face.append(pic);
-            var label=new Gtk.Label((t.dirty?"• ":"")+(t.path==null?"Untitled":Path.get_basename(t.path)));label.ellipsize=Pango.EllipsizeMode.END;label.max_width_chars=24;t.label=label;face.append(label);select.child=face;
+            var label=new Gtk.Label((t.dirty?"• ":"")+(t.path==null?"Untitled":Path.get_basename(t.path)));label.ellipsize=Pango.EllipsizeMode.END;label.max_width_chars=24;label.add_css_class("caption");t.label=label;face.append(label);select.child=face;
             select.clicked.connect(()=>{if(!tab_busy)switch_tab(index);});tab.append(select);
-            tab.append(tool("window-close-symbolic","Close spreadsheet tab",()=>{if(!tab_busy)close_tab.begin(index);}));
+            var shut=tool("window-close-symbolic","Close spreadsheet tab",()=>{if(!tab_busy)close_tab.begin(index);});shut.add_css_class("tab-close");tab.append(shut);
             tab_strip.append(tab);
         }
-        tab_strip.append(tool("list-add-symbolic","New spreadsheet tab (Ctrl+N)",()=>new_sheet()));
+        tab_strip.append(tool("list-add-symbolic","New spreadsheet tab (Ctrl+N)",()=>new_sheet()));tab_bar.visible=documents.length>1;
     }
     private async void close_tab(int index){
         if(tab_busy)return;tab_busy=true;stash_tab();int previous=active_tab;switch_tab(index);
