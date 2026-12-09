@@ -366,7 +366,11 @@ jobs:
           crimson-gtk/test/headless.sh settings-updates.png utilities/build/crimson-settings --sample 'crimson-settings:Software%20Updates'
           crimson-gtk/test/headless.sh settings-about.png utilities/build/crimson-settings --sample 'crimson-settings:About'
           crimson-gtk/test/headless.sh settings-desktop.png utilities/build/crimson-settings --sample 'crimson-settings:Desktop%20%26%20Taskbar'
-          for f in settings-network settings-updates settings-about settings-desktop; do
+          for p in Displays Users Account Printers Bluetooth 'Crimson%20Online'; do
+            crimson-gtk/test/headless.sh "settings-$p.png" utilities/build/crimson-settings --sample "crimson-settings:$p"
+          done
+          for f in settings-network settings-updates settings-about settings-desktop settings-Displays settings-Users settings-Account \
+                   settings-Printers settings-Bluetooth 'settings-Crimson%20Online'; do
             echo "---- screen.png (Utility-$f) ----"; base64 -w 0 "$f.png"; echo; echo "---- end screen.png ----"
           done
           # Terminal: tabs and a split, the find bar, the profiles window, and light
