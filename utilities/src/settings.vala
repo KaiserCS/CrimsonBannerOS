@@ -607,6 +607,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     private void settings_utility (string label, string id) {
         var button = new Gtk.Button.with_label (label);
+        button.halign = Gtk.Align.START;
         button.sensitive = !sample;
         button.clicked.connect (() => open_utility.begin (id));
         group.append (button);
@@ -619,6 +620,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     private void add_tool (string label, string id) {
         var button = new Gtk.Button.with_label (label);
+        button.halign = Gtk.Align.START;
         button.clicked.connect (() => launch_tool.begin (id, label));
         group.append (button);
     }
@@ -778,7 +780,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Diagnostics": return "utilities-system-monitor-symbolic";
         case "Games": return "applications-games-symbolic";
         case "About": return "help-about-symbolic";
-        case "Default apps": return "emblem-default-symbolic";
+        case "Default apps": return "view-app-grid-symbolic";
         case "Startup apps": return "system-run-symbolic";
         case "Crimson Online": return "web-browser-symbolic";
         default: return "preferences-system-symbolic";
