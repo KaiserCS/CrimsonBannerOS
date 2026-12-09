@@ -8,3 +8,11 @@
 }
 .settings-desktop .settings-preview { min-height: 44px; }
 .settings-sidebar .kicker { margin-top: 8px; margin-bottom: 2px; }
+/* the accent colours: round swatches, not buttons */
+button.settings-swatch { background: none; border: none; box-shadow: none; padding: 0; min-width: 36px; min-height: 36px; border-radius: 999px; }
+button.settings-swatch:hover { background-color: alpha(@fg, 0.06); }
+button.settings-swatch:checked { background: none; }
+.settings-suggestion { border: 1px solid @rule; border-radius: 8px; }
+.settings-suggestion textview, .settings-suggestion textview text { background: transparent; }
+.settings-network { padding: 4px 0; }
+.settings-network image { -gtk-icon-size: 16px; }

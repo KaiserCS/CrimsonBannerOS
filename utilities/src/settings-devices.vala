@@ -44,29 +44,38 @@ private class NetworkControls : Gtk.Box {
     private Gtk.Switch airplane = new Gtk.Switch ();
     private Gtk.Button scan = new Gtk.Button.with_label ("Scan for networks");
     private bool busy = true;
+    private bool sample;
     private DBusConnection? bus;
     private string? nmcli;
+    private GenericSet<string> saved = new GenericSet<string> (str_hash, str_equal);
 
     public NetworkControls (DBusConnection? bus, bool sample) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 12);
         this.bus = bus;
+        this.sample = sample;
         nmcli = Environment.find_program_in_path ("nmcli");
         append (device_switch ("Wi-Fi", wifi));
         append (device_switch ("Airplane mode", airplane));
         scan.halign = Gtk.Align.START;
         append (scan);
         append (status);
+        networks.add_css_class ("settings-networks");
         append (networks);
         append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        var adapters = Crimson.kicker ("This computer");
+        adapters.xalign = 0;
+        append (adapters);
         append (interfaces);
         wifi.sensitive = false;
         airplane.sensitive = false;
         scan.sensitive = false;
         if (sample) {
             wifi.active = true;
-            device_note (networks, "Office Wi-Fi  ·  Connected  ·  Signal 80%  ·  WPA2");
-            device_note (networks, "Guest Wi-Fi  ·  Signal 60%  ·  Open");
-            device_note (interfaces, "wlan0 (Wireless)  ·  Connected");
+            saved.add ("Office Wi-Fi");
+            networks.append (network_row ("Office Wi-Fi", true, 80, "WPA2"));
+            networks.append (network_row ("Library", false, 64, "WPA2 WPA3"));
+            networks.append (network_row ("Guest Wi-Fi", false, 41, ""));
+            device_note (interfaces, "wlan0 (Wireless)  ·  Connected\nIPv4 192.168.1.24  ·  MAC 3c:52:82:0a:11:7e");
             return;
         }
         wifi.notify["active"].connect (() => {
@@ -118,13 +127,22 @@ private class NetworkControls : Gtk.Box {
                 status.label = rescan ? "Scanning for Wi-Fi networks…" : "Reading nearby networks…";
                 var found = yield settings_command ({ nmcli, "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list",
                     "--rescan", rescan ? "yes" : "auto" }, 30);
+                saved.remove_all ();
+                try {
+                    var known = yield settings_command ({ nmcli, "-t", "-f", "NAME,TYPE", "connection", "show" });
+                    foreach (string line in known.split ("\n")) {
+                        var pair = nmcli_fields (line);
+                        if (pair.length == 2 && pair[1] == "802-11-wireless") saved.add (pair[0]);
+                    }
+                } catch (Error error) { }
                 clear_rows (networks);
                 var seen = new GenericSet<string> (str_hash, str_equal);
                 foreach (string line in found.split ("\n")) {
                     var fields = nmcli_fields (line);
-                    if (fields.length != 4 || fields[1] == "" || !seen.add (fields[1])) continue;
-                    device_note (networks, "%s%s  ·  Signal %s%%  ·  %s".printf (fields[1], fields[0] == "*" ? "  ·  Connected" : "",
-                        fields[2], fields[3] == "--" || fields[3] == "" ? "Open" : fields[3]));
+                    if (fields.length != 4 || fields[1] == "" || seen.contains (fields[1])) continue;
+                    seen.add (fields[1]);
+                    networks.append (network_row (fields[1], fields[0] == "*", int.parse (fields[2]),
+                                                  fields[3] == "--" ? "" : fields[3]));
                 }
                 status.label = networks.get_first_child () == null ? "No nearby Wi-Fi networks found." : "";
             } else {
@@ -137,6 +155,138 @@ private class NetworkControls : Gtk.Box {
         airplane.sensitive = have_radio;
         scan.sensitive = have_radio && wifi.active;
         busy = false;
+    }
+
+    // One network: its strength, its name, whether it's locked or known, and the one thing to do with it.
+    private Gtk.Widget network_row (string ssid, bool connected, int level, string security) {
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        row.add_css_class ("settings-network");
+        string strength = level >= 75 ? "excellent" : level >= 50 ? "good" : level >= 25 ? "ok" : "weak";
+        var bars = new Gtk.Image.from_icon_name ("network-wireless-signal-%s-symbolic".printf (strength));
+        bars.tooltip_text = "Signal %d%%".printf (level);
+        row.append (bars);
+        var names = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        names.hexpand = true;
+        var title = new Gtk.Label (ssid);
+        title.xalign = 0;
+        title.ellipsize = Pango.EllipsizeMode.END;
+        names.append (title);
+        string[] facts = {};
+        if (connected) facts += "Connected";
+        else if (saved.contains (ssid)) facts += "Saved";
+        facts += security == "" ? "Open" : security.replace (" ", ", ");
+        var detail = Crimson.muted (string.joinv (" · ", facts));
+        detail.xalign = 0;
+        detail.add_css_class ("caption");
+        names.append (detail);
+        row.append (names);
+        if (security != "") {
+            var padlock = new Gtk.Image.from_icon_name ("changes-prevent-symbolic");
+            padlock.tooltip_text = "Needs a password";
+            row.append (padlock);
+        }
+        if (saved.contains (ssid) && !connected) {
+            var forget = new Gtk.Button.from_icon_name ("user-trash-symbolic");
+            forget.add_css_class ("flat");
+            forget.valign = Gtk.Align.CENTER;
+            forget.tooltip_text = "Forget this network";
+            forget.update_property (Gtk.AccessibleProperty.LABEL, "Forget " + ssid, -1);
+            forget.clicked.connect (() => run_wifi.begin ({ "connection", "delete", "id", ssid }, "Forgot " + ssid + "."));
+            row.append (forget);
+        }
+        if (connected) {
+            var off = new Gtk.Button.with_label ("Disconnect");
+            off.valign = Gtk.Align.CENTER;
+            off.clicked.connect (() => run_wifi.begin ({ "connection", "down", "id", ssid }, "Disconnected from " + ssid + "."));
+            row.append (off);
+        } else if (saved.contains (ssid) || security == "") {
+            var on = new Gtk.Button.with_label ("Connect");
+            on.valign = Gtk.Align.CENTER;
+            if (saved.contains (ssid)) on.clicked.connect (() => run_wifi.begin ({ "connection", "up", "id", ssid }, "Connected to " + ssid + ".", 45));
+            else on.clicked.connect (() => run_wifi.begin ({ "device", "wifi", "connect", ssid }, "Connected to " + ssid + ".", 45));
+            row.append (on);
+        } else {
+            var on = new Gtk.MenuButton ();
+            on.label = "Connect";
+            on.valign = Gtk.Align.CENTER;
+            on.always_show_arrow = false;
+            var pop = new Gtk.Popover ();
+            var ask = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+            ask.margin_start = 10;
+            ask.margin_end = 10;
+            ask.margin_top = 10;
+            ask.margin_bottom = 10;
+            var what = new Gtk.Label ("Password for “%s”".printf (ssid));
+            what.xalign = 0;
+            ask.append (what);
+            var password = new Gtk.PasswordEntry ();
+            password.show_peek_icon = true;
+            password.width_chars = 24;
+            password.update_property (Gtk.AccessibleProperty.LABEL, "Wi-Fi password", -1);
+            ask.append (password);
+            var go = new Gtk.Button.with_label ("Connect");
+            go.add_css_class ("suggested-action");
+            go.halign = Gtk.Align.END;
+            ask.append (go);
+            pop.child = ask;
+            on.popover = pop;
+            go.clicked.connect (() => submit_password (pop, password, ssid, security));
+            password.activate.connect (() => submit_password (pop, password, ssid, security));
+            row.append (on);
+        }
+        return row;
+    }
+
+    private void submit_password (Gtk.Popover pop, Gtk.PasswordEntry password, string ssid, string security) {
+        pop.popdown ();
+        if (security.contains ("802.1X")) {
+            status.label = ssid + " needs a user name too. Connect to it from the desktop's Settings.";
+            return;
+        }
+        connect_secured.begin (ssid, password.text, security.contains ("WPA3") && !security.contains ("WPA2"));
+        password.text = "";
+    }
+
+    private async void run_wifi (string[] args, string done, uint seconds = 15) {
+        if (sample || nmcli == null || busy) return;
+        busy = true;
+        string[] argv = { nmcli };
+        foreach (string a in args) argv += a;
+        status.label = "Working…";
+        string failure = "";
+        try { yield settings_command (argv, seconds); }
+        catch (Error error) { failure = "That didn’t work: " + error.message; }
+        yield load (false, failure == "" ? done : failure);
+    }
+
+    // A new network with a password: the password goes to NetworkManager in a file only this user can read, never
+    // on a command line other programs can see, and the file is removed straight after.
+    private async void connect_secured (string ssid, string password, bool sae) {
+        if (sample || nmcli == null || busy) return;
+        if (password.length < 8) { status.label = "A Wi-Fi password has at least 8 characters."; return; }
+        busy = true;
+        status.label = "Connecting to %s…".printf (ssid);
+        string failure = "";
+        string secrets = "";
+        bool added = false;
+        try {
+            yield settings_command ({ nmcli, "connection", "add", "type", "wifi", "ifname", "*", "con-name", ssid,
+                                      "ssid", ssid, "wifi-sec.key-mgmt", sae ? "sae" : "wpa-psk" });
+            added = true;
+            string made;
+            int fd = FileUtils.open_tmp ("crimson-wifi-XXXXXX", out made);
+            secrets = made;
+            Posix.close (fd);
+            FileUtils.set_contents (secrets, "802-11-wireless-security.psk:" + password + "\n");
+            yield settings_command ({ nmcli, "connection", "up", "id", ssid, "passwd-file", secrets }, 45);
+        } catch (Error error) {
+            failure = "Couldn’t connect to %s. Check the password and try again.".printf (ssid);
+        }
+        if (secrets != "") FileUtils.remove (secrets);
+        if (failure != "" && added) {
+            try { yield settings_command ({ nmcli, "connection", "delete", "id", ssid }); } catch (Error e) { }
+        }
+        yield load (false, failure == "" ? "Connected to %s.".printf (ssid) : failure);
     }
 
     private async void change_radio (string kind, bool on) {

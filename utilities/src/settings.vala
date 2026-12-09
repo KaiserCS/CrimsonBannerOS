@@ -1,14 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Utility {
 
+internal delegate void SettingsHandoff ();
+
 internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Box preferences = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
     private Gtk.Label page_title = Crimson.display ("Appearance");
+    private Gtk.Label page_blurb = Crimson.muted ("");
+    private Gtk.Box? handoff_group;
+    private Gtk.Widget? handoff_card;
     private const string[] NATIVE_PAGES = {"Appearance", "Desktop & Taskbar", "Sound", "Accessibility",
                                             "Power & battery", "Date & time", "Games", "Diagnostics",
-                                            "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates"};
-    private const string[] LOCAL_PAGES = {"Sound", "Date & time", "Games", "Diagnostics"};
+                                            "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
+    private const string[] LOCAL_PAGES = {"Sound", "Date & time", "Games", "Diagnostics", "About"};
+    // The sidebar's order, by kind, whatever order the desktop lists its pages in.
+    private const string[] PAGE_ORDER = {"Appearance", "Wallpapers", "Desktop & Taskbar", "Accessibility",
+                                         "Wi-Fi & Network", "Bluetooth", "Displays", "Sound", "Printers",
+                                         "Default apps", "Startup apps", "Crimson Online", "Games",
+                                         "Account", "Users", "Region & keyboard", "Date & time", "Power & battery",
+                                         "Software Updates", "Diagnostics", "About"};
+    private const string ABOUT_ENTRY = "About\tversion licence source code suggestion feedback committee";
     private string selected = "Appearance";
     private string[] accent_entries = {};
     private string[] look_options = {};
@@ -26,7 +38,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private HashTable<string, string> values = new HashTable<string, string> (str_hash, str_equal);
 
     public SettingsWindow (Gtk.Application app, bool sample) {
-        Object (application: app, title: "System Settings", default_width: 880, default_height: 590);
+        Object (application: app, title: "System Settings", default_width: 1040, default_height: 700);
         this.sample = sample;
         var styles = new Gtk.CssProvider ();
         styles.load_from_resource ("/org/redstaros/settings/settings.css");
@@ -52,9 +64,15 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         root.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
 
         var content = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
-        content.margin_start = content.margin_end = 24;
-        content.margin_top = content.margin_bottom = 22;
-        content.append (page_title);
+        content.margin_start = content.margin_end = 32;
+        content.margin_top = content.margin_bottom = 24;
+        content.width_request = 520;
+        var heading = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        heading.append (page_title);
+        page_blurb.xalign = 0;
+        page_blurb.wrap = true;
+        heading.append (page_blurb);
+        content.append (heading);
         content.append (preferences);
         content.append (status);
         retry.halign = Gtk.Align.START;
@@ -66,6 +84,14 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         scroll.child = content;
         root.append (scroll);
         set_child (root);
+        // Ctrl+F finds a setting, as in every other program; Esc in the search clears it.
+        var keys = new Gtk.EventControllerKey ();
+        keys.key_pressed.connect ((k, code, mods) => {
+            if ((mods & Gdk.ModifierType.CONTROL_MASK) != 0 && (k == Gdk.Key.f || k == Gdk.Key.F)) { search.grab_focus (); return true; }
+            return false;
+        });
+        ((Gtk.Widget) this).add_controller (keys);
+        search.stop_search.connect (() => { search.text = ""; });
         notify["is-active"].connect (() => { if (is_active && !busy) refresh.begin (); });
         refresh.begin ();
     }
@@ -105,7 +131,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         try {
 
             if (sample) {
-                accent_entries = { "Crimson\t#C8102E", "Green\t#107C10" };
+                accent_entries = { "Crimson\t#C8102E", "Orange\t#E8590C", "Gold\t#D4A017", "Green\t#2F9E44",
+                                   "Teal\t#0B7285", "Blue\t#1C7ED6", "Violet\t#5F3DC4", "Graphite\t#6B7280" };
                 values.insert ("Accent", Crimson.Theme.DEFAULT_ACCENT);
                 values.insert ("UiScale", "1");
                 values.insert ("Theme", "Dark");
@@ -113,9 +140,29 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("ReduceMotion", "false");
                 values.insert ("ScreenOffMinutes", "10");
                 values.insert ("SleepMinutes", "0");
-                directory = { "Desktop & Taskbar\tclock previews", "Power & battery\tidle sleep lock",
-                              "Diagnostics\ttools kernel memory uptime", "Appearance\ttheme accent colour", "Accessibility\ttext motion",
-                              "Displays\tmonitor resolution", "Sound\taudio volume", "Wi-Fi & Network\tinternet" };
+                foreach (string key in new string[] {"TaskbarLabels", "TaskbarPreviews", "TaskViewButton", "SnapAssist",
+                                                       "StartBanner", "PeekDesktop", "WindowShadows", "AutoUpdateCheck",
+                                                       "RunAutostart", "BrowserShowBookmarksBar", "BrowserRestoreSession",
+                                                       "BrowserSaveHistory", "BrowserBlockTrackers", "LockOnScreenOff"})
+                    values.insert (key, "true");
+                foreach (string key in new string[] {"Clock24h", "TaskbarAllDesktops", "AltTabAllDesktops", "DoNotDisturb",
+                                                       "HighContrast", "LargeCursor", "NightLight", "StyleOtherApps"})
+                    values.insert (key, "false");
+                values.insert ("InstalledVersion", "Crimson Banner OS 26.12.2");
+                values.insert ("InstallKind", "Installed from the ISO");
+                values.insert ("SelfUpdating", "true");
+                values.insert ("LastUpdateCheck", "today at 09:12");
+                values.insert ("NightLightKelvin", "4000");
+                values.insert ("NightLightSchedule", "off");
+                directory = { "Appearance\ttheme accent colour fonts pointer", "Wallpapers\tbackground picture",
+                              "Desktop & Taskbar\tclock previews pins notifications", "Accessibility\ttext motion contrast",
+                              "Wi-Fi & Network\tinternet wireless airplane", "Bluetooth\tdevices pairing",
+                              "Displays\tmonitor resolution night light", "Sound\taudio volume microphone",
+                              "Printers\tprint queue", "Default apps\tbrowser mail open with", "Startup apps\tsign-in autostart",
+                              "Crimson Online\tbrowser search privacy", "Games\tscores", "Account\tprofile picture password",
+                              "Users\tpeople accounts", "Region & keyboard\tlanguage layout", "Date & time\ttimezone clock",
+                              "Power & battery\tidle sleep lock", "Software Updates\tupgrade channel",
+                              "Diagnostics\ttools kernel memory uptime logs", ABOUT_ENTRY };
             } else {
                 bus = yield Bus.get (BusType.SESSION);
                 var settings = yield request ("GetSettings", null, "(a{ss})");
@@ -132,6 +179,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                     while (details.next ("{ss}", out key, out value)) values.insert (key, value);
                 }
                 directory = entries.get_child_value (0).dup_strv ();
+                bool has_about = false;
+                foreach (string entry in directory) if (entry.has_prefix ("About\t") || entry == "About") has_about = true;
+                if (!has_about) directory += ABOUT_ENTRY;
                 if (values.contains ("UiFontSize") && look_options.length == 0) {
                     var options = yield request ("AppearanceOptions", null, "(as)");
                     look_options = options.get_child_value (0).dup_strv ();
@@ -149,7 +199,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             shell_available = false;
             if (!(selected in LOCAL_PAGES)) selected = "Diagnostics";
             directory = {"Sound\taudio microphone volume", "Games\tscores", "Date & time\ttimezone network clock",
-                         "Diagnostics\tsystem snapshot kernel memory uptime"};
+                         "Diagnostics\tsystem snapshot kernel memory uptime", ABOUT_ENTRY};
             show_section ();
             preferences.sensitive = pages.sensitive = true;
             show_pages ();
@@ -167,10 +217,69 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         preferences.append (box);
     }
 
+    private static string blurb_for (string page) {
+        switch (page) {
+        case "Appearance": return "Light or dark, the accent colour, fonts and the pointer.";
+        case "Desktop & Taskbar": return "What the taskbar shows, how windows snap, notifications and pinned apps.";
+        case "Accessibility": return "Larger text, high contrast, less motion, the screen reader and the on-screen keyboard.";
+        case "Wi-Fi & Network": return "Wireless networks nearby, airplane mode and this computer's connections.";
+        case "Bluetooth": return "Turn Bluetooth on and see the devices around you.";
+        case "Displays": return "Screens, and night light's warmer colours in the evening.";
+        case "Sound": return "Where sound plays and records, how loud, and the desktop's own sounds.";
+        case "Printers": return "Printers this computer knows and what they're printing.";
+        case "Default apps": return "Which program opens each kind of file and link.";
+        case "Startup apps": return "Programs that start when you sign in.";
+        case "Crimson Online": return "The browser's search, tabs and privacy.";
+        case "Games": return "The scores the games keep on this computer.";
+        case "Account": return "Your name, picture and sign-in.";
+        case "Users": return "The people who can sign in to this computer.";
+        case "Region & keyboard": return "Language, keyboard layouts and the keys that switch them.";
+        case "Date & time": return "The time zone, setting the clock from the network, and the clock's format.";
+        case "Power & battery": return "The battery, the screen and sleep when you're away, and the power mode.";
+        case "Software Updates": return "The installed system and its updates.";
+        case "Diagnostics": return "What the system is doing, its logs, and tools for when something's wrong.";
+        case "About": return "This system, its licence, and a way to tell the committee what you think.";
+        default: return "";
+        }
+    }
+
+    // Settings not yet moved here open in the desktop's own window; they're gathered in one card at the foot of
+    // the page, so the page itself shows only what works here.
+    private void handoff (string label, owned SettingsHandoff open, bool enabled) {
+        if (handoff_group == null) {
+            var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+            box.append (Crimson.kicker ("In the desktop's own Settings"));
+            handoff_group = Crimson.panel ();
+            var note = Crimson.muted ("These haven't moved here yet. They open in the desktop's Settings window.");
+            note.xalign = 0;
+            note.wrap = true;
+            handoff_group.append (note);
+            box.append (handoff_group);
+            handoff_card = box;
+        }
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        var text = new Gtk.Label (label.has_suffix ("…") ? label.substring (0, label.length - "…".length) : label);
+        text.xalign = 0;
+        text.hexpand = true;
+        text.wrap = true;
+        row.append (text);
+        var go = new Gtk.Button.with_label ("Open…");
+        go.valign = Gtk.Align.CENTER;
+        go.sensitive = enabled;
+        go.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
+        go.clicked.connect (() => open ());
+        row.append (go);
+        handoff_group.append (row);
+    }
+
     private void show_section () {
         other_controls = null;
+        handoff_group = null;
+        handoff_card = null;
         if (page_title.label != selected) detail_scroll.vadjustment.value = 0;
         page_title.label = selected;
+        page_blurb.label = blurb_for (selected);
+        page_blurb.visible = page_blurb.label != "";
         preferences.visible = true;
         clear_box (preferences);
         switch (selected) {
@@ -188,6 +297,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Crimson Online": online_page (); break;
         case "Account": account_page (); break;
         case "Software Updates": updates_page (); break;
+        case "About": about_page (); break;
         case "Appearance":
             section ("Desktop theme");
             var modes = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
@@ -240,8 +350,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             var palette = new Gtk.FlowBox ();
             palette.selection_mode = Gtk.SelectionMode.NONE;
             palette.homogeneous = false;
-            palette.max_children_per_line = 8;
-            palette.column_spacing = 4;
+            palette.max_children_per_line = 12;
+            palette.column_spacing = 2;
             Gtk.ToggleButton? first_colour = null;
             foreach (var entry in accent_entries) {
                 var parts = entry.split ("\t", 2);
@@ -251,12 +361,20 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 string name = parts[0];
                 string hex = parts[1];
                 var swatch = new Gtk.ToggleButton ();
+                swatch.add_css_class ("settings-swatch");
                 if (first_colour == null) first_colour = swatch;
                 else swatch.set_group (first_colour);
                 var icon = new Gtk.DrawingArea ();
-                icon.set_size_request (26, 26);
+                icon.set_size_request (34, 34);
                 icon.set_draw_func ((area, cr, width, height) => {
-                    cr.arc (width / 2.0, height / 2.0, 11, 0, 2 * Math.PI);
+                    // the chosen colour wears a ring of itself, a little apart
+                    if (swatch.active) {
+                        Gdk.cairo_set_source_rgba (cr, rgba);
+                        cr.set_line_width (2);
+                        cr.arc (width / 2.0, height / 2.0, 16, 0, 2 * Math.PI);
+                        cr.stroke ();
+                    }
+                    cr.arc (width / 2.0, height / 2.0, 12, 0, 2 * Math.PI);
                     Gdk.cairo_set_source_rgba (cr, rgba);
                     cr.fill ();
                     if (swatch.active) {
@@ -424,12 +542,12 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             (selected == "Sound" && values.contains ("SoundTheme")) ||
             (selected == "Desktop & Taskbar" && values.contains ("StartBanner")) ||
             (selected == "Accessibility" && values.contains ("LargeCursor"));
-        if (shell_available && !complete && (selected == "Power & battery" || selected == "Diagnostics" || !values.contains ("SettingsHandoffs"))) {
-            var detail = new Gtk.Button.with_label ("All %s settings…".printf (selected.down ()));
-            detail.halign = Gtk.Align.START;
-            detail.clicked.connect (() => open_page.begin (selected));
-            preferences.append (detail);
+        if (shell_available && !complete && selected != "About" &&
+            (selected == "Power & battery" || selected == "Diagnostics" || !values.contains ("SettingsHandoffs"))) {
+            string page = selected;
+            handoff ("All %s settings".printf (selected.down ()), () => open_page.begin (page), true);
         }
+        if (handoff_card != null) preferences.append (handoff_card);
     }
 
     private async void reset_scores () {
@@ -534,11 +652,21 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         group.append (row);
     }
 
+    // A setting that's on or off: its words, and a switch at the end of the row, as on every other page.
     private void add_toggle (string key, string label) {
-        var check = new Gtk.CheckButton.with_label (label);
-        check.active = values.lookup (key) == "true";
-        check.toggled.connect (() => change.begin (key, check.active ? "true" : "false"));
-        group.append (check);
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        var text = new Gtk.Label (label);
+        text.xalign = 0;
+        text.hexpand = true;
+        text.wrap = true;
+        row.append (text);
+        var control = new Gtk.Switch ();
+        control.valign = Gtk.Align.CENTER;
+        control.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
+        control.active = values.lookup (key) == "true";
+        control.notify["active"].connect (() => change.begin (key, control.active ? "true" : "false"));
+        row.append (control);
+        group.append (row);
     }
 
     private async void change (string key, string value) {
@@ -574,9 +702,16 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         string query = search.text.strip ().casefold ();
         if (directory.length == 0) return;
         int matches = 0;
-        foreach (string category in new string[] {"Personalization", "Devices", "System", "Applications"}) {
+        // The desktop's pages in the sidebar's own order; any it adds that the order doesn't know go last.
+        string[] ordered = {};
+        foreach (string name in PAGE_ORDER)
+            foreach (string entry in directory)
+                if (entry.split ("\t", 2)[0] == name) ordered += entry;
+        foreach (string entry in directory)
+            if (!(entry.split ("\t", 2)[0] in PAGE_ORDER)) ordered += entry;
+        foreach (string category in new string[] {"Personalization", "Devices", "Applications", "System"}) {
             bool first = true;
-            foreach (string entry in directory) {
+            foreach (string entry in ordered) {
                 if (!entry.casefold ().contains (query)) continue;
                 string page = entry.split ("\t", 2)[0];
                 if (category_for (page) != category) continue;
@@ -642,6 +777,10 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Software Updates": return "software-update-available-symbolic";
         case "Diagnostics": return "utilities-system-monitor-symbolic";
         case "Games": return "applications-games-symbolic";
+        case "About": return "help-about-symbolic";
+        case "Default apps": return "emblem-default-symbolic";
+        case "Startup apps": return "system-run-symbolic";
+        case "Crimson Online": return "web-browser-symbolic";
         default: return "preferences-system-symbolic";
         }
     }

@@ -1,10 +1,10 @@
 name: Build AppImage
 
+# Built for a release tag, and by hand (Actions → Build AppImage → Run workflow) when a test build is wanted; Check
+# already builds and tests the same shell on every push.
 on:
   push:
-    branches: [ main, master ]
     tags: [ 'v*' ]
-  pull_request:
   workflow_dispatch:
 
 permissions:

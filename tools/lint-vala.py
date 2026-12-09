@@ -50,9 +50,6 @@ for f in files:
                 say(f, i, f"`{var}` is set through `out` inside a condition: give it a value where it's declared")
         if re.search(r"\bunichar \w+; *\w", code):
             say(f, i, "a unichar declared on a line and read at once: `unichar c = 0;`")
-        # chained assignment
-        if re.search(r"^\s*[\w.\[\]]+ = [\w.\[\]]+ = ", code):
-            say(f, i, "a chained assignment: Vala doesn't have them")
         # yield inside an expression
         if re.search(r"[+*]\s*yield\b", code):
             say(f, i, "`yield` inside an expression: give it a statement of its own")

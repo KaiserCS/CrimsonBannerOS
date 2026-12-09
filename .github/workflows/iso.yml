@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Crimson Banner OS's installer ISOs (tools/iso.sh, iso/), each started in QEMU to check the live session comes up.
-# The Linux ISO is built on every change; the libre and Mac ones (and the two kernels Arch doesn't ship) are put
+# The Linux ISO is built for a release tag and when asked for by hand (Actions → Installer ISOs → Run workflow); it took
+# about an hour of CI for every change to main, which was then cancelled. The libre and Mac ones (and the two kernels Arch doesn't ship) are put
 # aside for now and only built when asked for by hand ("libre_and_mac"). On a v* tag they are attached to its release; run by
 # hand with "publish", they go to the "iso-testing" pre-release. Everything here is also tools/iso.sh on any Arch
 # machine: CI only repeats it.
@@ -9,8 +10,6 @@ name: Installer ISOs
 on:
   push:
     tags: ['v*']
-    branches: [main]
-    paths: ['iso/**', 'greeter/**', 'crimson-gtk/**', 'tools/iso.sh', '.github/workflows/iso.yml', '.github/scripts/iso-*.sh', 'packaging/**', 'RedStarOS/**', 'compositor/**']
   workflow_dispatch:
     inputs:
       publish:

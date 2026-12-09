@@ -135,8 +135,9 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
 
 - [ ] **Translations**, once the system is past beta (decided 27 Nov 2026, PRINCIPLES.md, 10). Every string is in
       English in the code until then.
-- [ ] **"Tell the committee"**: a suggestion the person writes and sends themselves, from Settings, by Messenger or
-      as an issue; nothing is sent unless they send it (PRINCIPLES.md, 9).
+- [x] ~~**"Tell the committee"**: a suggestion the person writes and sends themselves, from Settings, by Messenger or
+      as an issue; nothing is sent unless they send it (PRINCIPLES.md, 9)~~ (9 Dec 2026: Settings → About, copied for
+      Messenger or opened as a filled-in issue).
 - [ ] **Accessibility:** what works with Orca (screen-reader support for Avalonia on Linux is limited), and
       everything reachable from the keyboard.
 - [ ] **Docs:** a user guide; a contributor guide (CONTRIBUTING, issue templates). One person carries the project
@@ -232,6 +233,10 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           Printers, Users, Crimson Online, Account, and Software Updates have native controls and link to the in-shell
           panels for actions still being migrated. The desktop opens the in-shell window if GTK Settings or its session
           service is unavailable. Verify advanced hardware and account actions before retiring the C# window.
+          9 Dec 2026: one layout for every page (a line saying what the page is for, cards of rows with switches), what
+          hasn't moved yet gathered in one card at the foot of each page, Wi-Fi networks joined, left and forgotten
+          here (the password passed to NetworkManager in a private file, not on a command line), and an About page
+          with the system's version, licence and source, and "Tell the committee" (section 4).
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

@@ -57,7 +57,7 @@ if get_option('app')
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
+               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
     executable(p[0], common, p[1], dependencies: base + [gtk, posix] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
     install_data('../RedStarOS/Assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',

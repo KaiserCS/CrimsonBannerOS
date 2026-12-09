@@ -17,10 +17,16 @@ name: Check
 #   • arch-packages  ./install-arch.sh with nuget.org cut off: the Arch packages (packaging/arch) built from our own
 #                    feed, signed into our own pacman repository (tools/repo.sh) and installed from it with pacman
 # The same checks run locally with ./check.sh.
+#
+# Only what a push touches is run (.github/scripts/changes.sh): a change to Settings builds and draws the Vala
+# programs, not the Arch packages; a change to the roadmap runs only the quick checks. Everything runs for a release
+# tag, a manual run (Actions → Check → Run workflow), the weekly run, and any change to these checks.
 on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'   # Mondays: everything, so nothing goes untested for long (Arch moves under us)
 
 concurrency:
   group: check-${{ github.ref }}
@@ -31,8 +37,50 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      dotnet: ${{ steps.paths.outputs.dotnet }}
+      wm: ${{ steps.paths.outputs.wm }}
+      compositor: ${{ steps.paths.outputs.compositor }}
+      browser: ${{ steps.paths.outputs.browser }}
+      gtk: ${{ steps.paths.outputs.gtk }}
+      packaging: ${{ steps.paths.outputs.packaging }}
+      full: ${{ steps.paths.outputs.full }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: .github/scripts/changes.sh
+
+  quick:
+    name: Quick checks (principles, Vala lint, scripts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: PRINCIPLES.md matches its tables
+        run: tools/test-principles.sh
+      - name: Vala's compile-time mistakes (tools/lint-vala.py)
+        run: python3 tools/lint-vala.py
+      - name: Every shell script parses
+        run: |
+          git ls-files '*.sh' | while read -r f; do bash -n "$f" || exit 1; done
+          for f in packaging/arch/PKGBUILD apps/*/PKGBUILD iso/pkgs/*/PKGBUILD; do [ -f "$f" ] && { bash -n "$f" || exit 1; }; done
+
   app:
     name: Build and C# tests
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
@@ -131,6 +179,8 @@ jobs:
 
   window-manager:
     name: Window manager (Xvfb)
+    needs: changes
+    if: needs.changes.outputs.wm == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -165,6 +215,8 @@ jobs:
 
   packages:
     name: Own package feed (offline build)
+    needs: changes
+    if: needs.changes.outputs.packaging == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -217,6 +269,8 @@ jobs:
 
   compositor:
     name: Wayland compositor (wlroots 0.20)
+    needs: changes
+    if: needs.changes.outputs.compositor == 'true'
     runs-on: ubuntu-latest
     container: archlinux:latest
     timeout-minutes: 20
@@ -240,6 +294,8 @@ jobs:
 
   browser:
     name: Crimson Online (GTK 4 + WebKitGTK)
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
     container: archlinux:latest
     timeout-minutes: 30
@@ -269,6 +325,8 @@ jobs:
 
   login:
     name: Login screen (Vala + GTK 4)
+    needs: changes
+    if: needs.changes.outputs.gtk == 'true'
     runs-on: ubuntu-latest
     container: archlinux:latest
     timeout-minutes: 20
@@ -306,7 +364,9 @@ jobs:
           # GTK Settings routes accept encoded page names, including on a fresh start.
           crimson-gtk/test/headless.sh settings-network.png utilities/build/crimson-settings --sample 'crimson-settings:Wi-Fi%20%26%20Network'
           crimson-gtk/test/headless.sh settings-updates.png utilities/build/crimson-settings --sample 'crimson-settings:Software%20Updates'
-          for f in settings-network settings-updates; do
+          crimson-gtk/test/headless.sh settings-about.png utilities/build/crimson-settings --sample 'crimson-settings:About'
+          crimson-gtk/test/headless.sh settings-desktop.png utilities/build/crimson-settings --sample 'crimson-settings:Desktop%20%26%20Taskbar'
+          for f in settings-network settings-updates settings-about settings-desktop; do
             echo "---- screen.png (Utility-$f) ----"; base64 -w 0 "$f.png"; echo; echo "---- end screen.png ----"
           done
           # Terminal: tabs and a split, the find bar, the profiles window, and light
@@ -480,6 +540,8 @@ jobs:
 
   arch-packages:
     name: Arch packages and our pacman repository
+    needs: changes
+    if: needs.changes.outputs.packaging == 'true'
     runs-on: ubuntu-latest
     container: archlinux:latest
     timeout-minutes: 60
@@ -597,6 +659,8 @@ jobs:
         run: sudo -u builder -H --preserve-env=REDSTAR_REPO tools/repo.sh check
 
       - name: Running it again (nothing to build) and with --rebuild (same version, built again)
+        # six minutes for something that seldom breaks: on tags, manual and weekly runs
+        if: needs.changes.outputs.full == 'true'
         run: |
           sudo -u builder -H --preserve-env=REDSTAR_REPO ./install-arch.sh --yes | tee /tmp/again.log
           grep -q "is already built" /tmp/again.log

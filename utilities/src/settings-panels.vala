@@ -23,20 +23,16 @@ internal partial class SettingsWindow {
     }
 
     private void open_advanced (Gtk.Box box, string target, string label) {
-        var button = new Gtk.Button.with_label (label);
-        button.halign = Gtk.Align.START;
-        button.sensitive = ready && (sample || this.values.lookup ("SettingsHandoffs") == "true");
-        button.clicked.connect (() => {
+        handoff (label, () => {
             if (sample) return;
             bool opened = shell_call ("OpenLegacySettingsPage", new Variant ("(s)", target));
             status.label = opened ? "" : "Could not open these settings. Refresh settings and try again.";
-        });
-        box.append (button);
+        }, ready && (sample || this.values.lookup ("SettingsHandoffs") == "true"));
     }
 
     private void network_page () {
         var box = panel ("Connections");
-        open_advanced (box, "Wi-Fi & Network", "Connect to Wi-Fi or manage saved connections…");
+        open_advanced (box, "Wi-Fi & Network", "Hidden networks, VPN and connection details…");
         box.append (new NetworkControls (bus, sample));
     }
 
@@ -162,14 +158,11 @@ internal partial class SettingsWindow {
         open_advanced (packages, "Software Updates", "Manage software updates…");
     }
 
+    // The same card as section (): a heading above it, the rows inside.
     private Gtk.Box panel (string title) {
-        var box = Crimson.panel ();
-        box.set_spacing (12);
-        var label = Crimson.kicker (title);
-        label.xalign = 0;
-        box.append (label);
-        preferences.append (box);
-        return box;
+        section (title);
+        group.set_spacing (12);
+        return group;
     }
 
     private delegate void SelectionApplied (string value);
