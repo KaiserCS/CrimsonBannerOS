@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Utility {
 
-internal delegate void SettingsHandoff ();
-
 internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Box preferences = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
     private Gtk.Label page_title = Crimson.display ("Appearance");
     private Gtk.Label page_blurb = Crimson.muted ("");
-    private Gtk.Box? handoff_group;
-    private Gtk.Widget? handoff_card;
     private const string[] NATIVE_PAGES = {"Appearance", "Desktop & Taskbar", "Sound", "Accessibility",
                                             "Power & battery", "Date & time", "Games", "Diagnostics",
                                             "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
@@ -36,6 +32,10 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private bool shell_available;
     private string[] directory = {};
     private HashTable<string, string> values = new HashTable<string, string> (str_hash, str_equal);
+    // What the page was last built from, and when the desktop was last asked: coming back to the window doesn't
+    // rebuild a page that hasn't changed (rebuilding closed any open menu on it).
+    private string built_from = "";
+    private int64 last_refresh = 0;
 
     public SettingsWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "System Settings", default_width: 1040, default_height: 700);
@@ -92,7 +92,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         });
         ((Gtk.Widget) this).add_controller (keys);
         search.stop_search.connect (() => { search.text = ""; });
-        notify["is-active"].connect (() => { if (is_active && !busy) refresh.begin (); });
+        notify["is-active"].connect (() => {
+            if (is_active && !busy && GLib.get_monotonic_time () - last_refresh > 20 * TimeSpan.SECOND) refresh.begin ();
+        });
         refresh.begin ();
     }
 
@@ -125,9 +127,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private async void refresh () {
         if (busy) return;
         busy = true;
-        preferences.sensitive = pages.sensitive = false;
+        last_refresh = GLib.get_monotonic_time ();
         retry.visible = false;
-        status.label = "Reading settings…";
         try {
 
             if (sample) {
@@ -154,6 +155,13 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("LastUpdateCheck", "today at 09:12");
                 values.insert ("NightLightKelvin", "4000");
                 values.insert ("NightLightSchedule", "off");
+                values.insert ("LockWithSystemPassword", "true");
+                values.insert ("SystemAuthAvailable", "true");
+                values.insert ("HasLockPassword", "false");
+                values.insert ("AccountType", "Admin");
+                values.insert ("AccountName", "casey");
+                values.insert ("ComputerName", "crimson-laptop");
+                values.insert ("InRedStarComp", "true");
                 directory = { "Appearance\ttheme accent colour fonts pointer", "Wallpapers\tbackground picture",
                               "Desktop & Taskbar\tclock previews pins notifications", "Accessibility\ttext motion contrast",
                               "Wi-Fi & Network\tinternet wireless airplane", "Bluetooth\tdevices pairing",
@@ -173,11 +181,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 string key, value;
                 values.remove_all ();
                 while (iter.next ("{ss}", out key, out value)) values.insert (key, value);
-                if (values.contains ("SettingsHandoffs")) {
-                    var overview = yield request ("SettingsOverview", null, "(a{ss})");
-                    var details = overview.get_child_value (0).iterator ();
-                    while (details.next ("{ss}", out key, out value)) values.insert (key, value);
-                }
+                var overview = yield request ("SettingsOverview", null, "(a{ss})");
+                var details = overview.get_child_value (0).iterator ();
+                while (details.next ("{ss}", out key, out value)) values.insert (key, value);
                 directory = entries.get_child_value (0).dup_strv ();
                 bool has_about = false;
                 foreach (string entry in directory) if (entry.has_prefix ("About\t") || entry == "About") has_about = true;
@@ -188,15 +194,20 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 }
             }
             shell_available = !sample;
-            show_section ();
+            string print = fingerprint ();
+            if (print != built_from) {
+                built_from = print;
+                show_section ();
+                show_pages ();
+            }
             preferences.sensitive = pages.sensitive = true;
             apply_accessibility ();
             if (!sample) Crimson.Theme.apply_mode (values.lookup ("Theme") == "Light" ? Crimson.Mode.LIGHT : Crimson.Mode.DARK,
                                                    values.lookup ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT);
             status.label = "";
-            show_pages ();
         } catch (Error e) {
             shell_available = false;
+            built_from = "";
             if (!(selected in LOCAL_PAGES)) selected = "Diagnostics";
             directory = {"Sound\taudio microphone volume", "Games\tscores", "Date & time\ttimezone network clock",
                          "Diagnostics\tsystem snapshot kernel memory uptime", ABOUT_ENTRY};
@@ -207,6 +218,15 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             retry.visible = true;
         }
         busy = false;
+    }
+
+    // Every value and page the window was built from, in one string.
+    private string fingerprint () {
+        var keys = values.get_keys ();
+        keys.sort (strcmp);
+        var all = new StringBuilder (string.joinv ("\n", directory));
+        foreach (unowned string key in keys) all.append_printf ("\n%s=%s", key, values.lookup (key));
+        return all.str;
     }
 
     private void section (string heading) {
@@ -243,39 +263,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         }
     }
 
-    // Settings not yet moved here open in the desktop's own window; they're gathered in one card at the foot of
-    // the page, so the page itself shows only what works here.
-    private void handoff (string label, owned SettingsHandoff open, bool enabled) {
-        if (handoff_group == null) {
-            var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
-            box.append (Crimson.kicker ("In the desktop's own Settings"));
-            handoff_group = Crimson.panel ();
-            var note = Crimson.muted ("These haven't moved here yet. They open in the desktop's Settings window.");
-            note.xalign = 0;
-            note.wrap = true;
-            handoff_group.append (note);
-            box.append (handoff_group);
-            handoff_card = box;
-        }
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        var text = new Gtk.Label (label.has_suffix ("…") ? label.substring (0, label.length - "…".length) : label);
-        text.xalign = 0;
-        text.hexpand = true;
-        text.wrap = true;
-        row.append (text);
-        var go = new Gtk.Button.with_label ("Open…");
-        go.valign = Gtk.Align.CENTER;
-        go.sensitive = enabled;
-        go.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
-        go.clicked.connect (() => open ());
-        row.append (go);
-        handoff_group.append (row);
-    }
-
     private void show_section () {
         other_controls = null;
-        handoff_group = null;
-        handoff_card = null;
         if (page_title.label != selected) detail_scroll.vadjustment.value = 0;
         page_title.label = selected;
         page_blurb.label = blurb_for (selected);
@@ -470,6 +459,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                                             values.lookup ("TaskbarPinLabel." + b.substring ("TaskbarPin.".length))));
                 var expander = new Gtk.Expander ("Choose pinned apps");
                 var pin_list = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+                pin_list.margin_start = 22;
+                pin_list.margin_top = 8;
                 expander.child = pin_list;
                 group.append (expander);
                 group = pin_list;
@@ -537,17 +528,6 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             }
             break;
         }
-        bool complete = selected == "Games" || selected == "Date & time" ||
-            (selected == "Appearance" && values.contains ("UiFontSize")) ||
-            (selected == "Sound" && values.contains ("SoundTheme")) ||
-            (selected == "Desktop & Taskbar" && values.contains ("StartBanner")) ||
-            (selected == "Accessibility" && values.contains ("LargeCursor"));
-        if (shell_available && !complete && selected != "About" &&
-            (selected == "Power & battery" || selected == "Diagnostics" || !values.contains ("SettingsHandoffs"))) {
-            string page = selected;
-            handoff ("All %s settings".printf (selected.down ()), () => open_page.begin (page), true);
-        }
-        if (handoff_card != null) preferences.append (handoff_card);
     }
 
     private async void reset_scores () {
@@ -755,8 +735,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 selected = page;
                 status.label = "";
                 show_section ();
-            } else if (page == "Wallpapers" && values.contains ("UiFontSize")) open_utility.begin ("wallpaper");
-            else open_page.begin (page);
+            } else if (page == "Wallpapers" && !sample) open_utility.begin ("wallpaper");
         });
         pages.append (button);
     }
@@ -785,12 +764,6 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Crimson Online": return "web-browser-symbolic";
         default: return "preferences-system-symbolic";
         }
-    }
-
-    private async void open_page (string page) {
-        if (sample) return;
-        try { yield request (values.contains ("UiFontSize") ? "OpenSettingsDetails" : "OpenSettingsPage", new Variant ("(s)", page), "()"); }
-        catch (Error e) { status.label = "Couldn’t open %s. Check the desktop connection and try again.".printf (page); }
     }
 }
 }

@@ -47,6 +47,8 @@ if get_option('app')
   settings_picture = gnome.compile_resources('settings-picture', 'data/settings.gresource.xml', source_dir: 'data', c_name: 'settings_picture')
   game = ['src/play.vala']
   posix = meson.get_compiler('vala').find_library('posix')
+  # libxcrypt: Settings hashes a new password before AccountsService sees it
+  crypt = meson.get_compiler('c').find_library('crypt')
   pixbuf = [dependency('gdk-pixbuf-2.0'), dependency('cairo'), dependency('pangocairo')]
   foreach p : [['crimson-calculator', ['src/calculator.vala'], 'calculator'], ['crimson-clock', ['src/clock.vala'], 'clock'],
                ['crimson-notes', ['src/notes.vala'], 'notes'], ['crimson-voice-memos', ['src/voicememos.vala'], 'voicememos'],
@@ -57,8 +59,8 @@ if get_option('app')
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
-    executable(p[0], common, p[1], dependencies: base + [gtk, posix] + pixbuf, install: true)
+               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
+    executable(p[0], common, p[1], dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
     install_data('../RedStarOS/Assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
       rename: p[0] + '.png')

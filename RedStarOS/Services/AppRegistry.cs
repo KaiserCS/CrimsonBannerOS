@@ -56,13 +56,13 @@ public static class AppRegistry
         new("software",    "Software",           "System",      null, false, () => Utilities.Launch("software")),
         new("taskmgr",     "Task Manager",       "System",      null, false, () => Utilities.Launch("taskmgr")),
         new("calendar",    "Calendar",           "RSUtilities", null, false, () => Utilities.Launch("calendar")),
-        new("settings",    "System Settings",    "System",      null, false, SettingsWindow.Open),
+        new("settings",    "System Settings",    "System",      null, false, SettingsLauncher.Open),
     };
 
     // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
     private static readonly Dictionary<string, string> WindowApps = new()
     {
-        ["PaintWindow"] = "paint", ["SettingsWindow"] = "settings"
+        ["PaintWindow"] = "paint"
     };
 
     public static string? IdForWindow(Window w) =>

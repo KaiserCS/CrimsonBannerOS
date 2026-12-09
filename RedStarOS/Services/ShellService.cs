@@ -23,11 +23,6 @@ public static class ShellService
 {
     public const string Name = "org.redstaros.Shell", ObjectPath = "/org/redstaros/Shell", Iface = "org.redstaros.Shell";
 
-    private static readonly HashSet<string> LegacySettingsPages = new(StringComparer.Ordinal)
-    {
-        "Wi-Fi & Network", "Bluetooth", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates"
-    };
-
     private static DBusConnection? _bus;
     internal static bool SettingsAvailable { get; private set; }
 
@@ -100,9 +95,6 @@ public static class ShellService
             case "SettingsPages":
             case "AppearanceOptions":
                 return body.Count == 0 ? null : "expected no arguments";
-            case "OpenSettingsDetails":
-            case "OpenSettingsPage":
-                return body.Count == 1 && First() is { } destination && SettingsWindow.HasPage(destination) ? null : "no such settings page";
             case "OpenSettingsUtility":
                 return body.Count == 1 && First() is "welcome" or "wallpaper" or "shortcuts" or "keyboard" or "task-view" ? null : "unknown settings utility";
             case "GetSettings":
@@ -124,9 +116,21 @@ public static class ShellService
             case "ExportDiagnostics":
                 return body.Count == 1 && First() is { } folder && Path.IsPathRooted(folder) && Directory.Exists(folder)
                     ? null : "expected an existing folder";
-            case "OpenLegacySettingsPage":
-                return body.Count == 1 && First() is { } page && LegacySettingsPages.Contains(page)
-                    ? null : "no such settings panel";
+            case "BrowserSiteData":
+            case "DisplayOutputs":
+            case "SaveDisplayOutputs":
+                return body.Count == 0 ? null : "expected no arguments";
+            case "ClearBrowserData":
+                return body.Count == 2 && body[0] is List<object> kinds && kinds.All(k => k is "history" or "cookies" or "cache" or "sites")
+                       && body[1] is int range && range is >= 0 and <= 3 ? null : "expected what to clear and a time range 0–3";
+            case "ForgetBrowserSite":
+                return body.Count == 2 && First() is "permission" or "zoom" && body[1] is string { Length: > 0 } ? null : "expected permission or zoom, and a site";
+            case "SetLockPassword":
+                return body.Count == 2 && body[0] is string && body[1] is string ? null : "expected the current and the new lock password";
+            case "SetDisplayOutput":
+                return body.Count == 9 && First() is { Length: > 0 } && body[1] is bool && body[2] is int w && body[3] is int h && w > 0 && h > 0
+                       && body[4] is int && body[5] is int && body[6] is int && body[7] is double sc && sc is >= 0.5 and <= 4
+                       && body[8] is int tr && tr is >= 0 and <= 7 ? null : "expected a screen's name, on, size, refresh, place, scale and rotation";
             case "SetNightLightHours":
                 return body.Count == 2 && First() is { } from && body[1] is string to && ValidClock(from) && ValidClock(to)
                     ? null : "expected two times in HH:mm format";
@@ -156,8 +160,10 @@ public static class ShellService
                                                                   or "StartupEntries" or "SetDefaultApp" or "SetStartupEntry"
                                                                   or "DiagnosticsData" or "ExportDiagnostics" or "OpenLogsFolder" or "ClearDiagnosticLogs"
                                                                   or "KeyboardLayouts" or "SetKeyboardLayouts" or "SetLoginKeyboard"
-                                                                  or "SettingsPages" or "AppearanceOptions" or "OpenSettingsPage" or "OpenSettingsDetails" or "OpenSettingsUtility"
-                                                                  or "OpenLegacySettingsPage" or "SetNightLightHours" or "SetProfilePhoto"
+                                                                  or "SettingsPages" or "AppearanceOptions" or "OpenSettingsUtility"
+                                                                  or "SetNightLightHours" or "SetProfilePhoto"
+                                                                  or "BrowserSiteData" or "ClearBrowserData" or "ForgetBrowserSite" or "SetLockPassword"
+                                                                  or "DisplayOutputs" or "SetDisplayOutput" or "SaveDisplayOutputs"
                                                                   or "NetworkInterfaces" or "UserAccounts" or "CheckShellUpdate" or "SettingsOverview")) return false;
         var body = m.Body.ToList();
         if (Check(m.Member, body) is { } why)
@@ -178,7 +184,7 @@ public static class ShellService
             case "SettingsOverview": return ReplyOnUi(bus, m, () => bus.Reply(m, "a{ss}", ShellSettings.Overview()));
             case "Accents": bus.Reply(m, "as", (object)ShellSettings.Accents()); return true;
             case "SettingsPages":
-                bus.Reply(m, "as", (object)SettingsWindow.PageDirectory());
+                bus.Reply(m, "as", (object)SettingsLauncher.PageDirectory());
                 return true;
             case "AppearanceOptions":
                 return ReplyOnUi(bus, m, () => bus.Reply(m, "as", (object)ShellSettings.AppearanceChoices().Concat(
@@ -202,8 +208,57 @@ public static class ShellService
                 return true;
             case "OpenLogsFolder":
                 return ReplyOnUi(bus, m, () => { FilesLauncher.Open(AppPaths.ConfigDir); bus.Reply(m); });
-            case "OpenLegacySettingsPage":
-                return ReplyOnUi(bus, m, () => { SettingsWindow.OpenLegacyPage(arg); bus.Reply(m); });
+            case "BrowserSiteData":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "as", (object)BrowserSiteData()));
+            case "ClearBrowserData":
+                return ReplyOnUi(bus, m, () => bus.Reply(m, "s",
+                    ClearBrowserData(((List<object>)body[0]).Cast<string>().ToList(), (int)body[1])));
+            case "ForgetBrowserSite":
+                return ReplyOnUi(bus, m, () =>
+                {
+                    var site = (string)body[1];
+                    if (arg == "permission") BrowserData.Settings.SitePermissions.Remove(site);
+                    else BrowserData.Settings.SiteZoom.Remove(site);
+                    BrowserData.Save();
+                    BrowserData.FlushNow();
+                    bus.Reply(m);
+                });
+            case "SetLockPassword":
+                return ReplyOnUi(bus, m, () =>
+                {
+                    if (!PasswordUtil.Verify(arg)) { bus.ReplyError(m, "org.freedesktop.DBus.Error.AccessDenied", "The current lock password isn't right."); return; }
+                    PasswordUtil.Set((string)body[1]);
+                    bus.Reply(m, "s", PasswordUtil.HasPassword ? "Lock password changed." : "Lock password removed: the lock screen opens without one.");
+                });
+            case "DisplayOutputs":
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        if (!InputIsolation.InRedStarComp) throw new InvalidOperationException("Screens are set through redstar-comp only in its session.");
+                        var lines = await CompIpc.Query("outputs", l => l.StartsWith("output\t", StringComparison.Ordinal) || l == "outputs-end", l => l == "outputs-end")
+                                    ?? throw new InvalidOperationException("redstar-comp didn't answer.");
+                        bus.Reply(m, "as", (object)lines.Where(l => l.StartsWith("output\t", StringComparison.Ordinal)).ToArray());
+                    }
+                    catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+                });
+                return true;
+            case "SetDisplayOutput":
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var why = await CompIpc.SetOutput(arg, (bool)body[1], (int)body[2], (int)body[3], (int)body[4], (int)body[5], (int)body[6],
+                                                          (double)body[7], (int)body[8]);
+                        bus.Reply(m, "s", why ?? "");
+                    }
+                    catch (Exception ex) { bus.ReplyError(m, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+                });
+                return true;
+            case "SaveDisplayOutputs":
+                CompIpc.SaveOutputs();
+                bus.Reply(m);
+                return true;
             case "SetNightLightHours":
                 return ReplyOnUi(bus, m, () =>
                 {
@@ -329,8 +384,6 @@ public static class ShellService
                         else if (arg == "task-view") TaskViewWindow.Toggle();
                         else Utilities.Launch(arg);
                         break;
-                    case "OpenSettingsPage": SettingsWindow.OpenPage(arg); break;
-                    case "OpenSettingsDetails": SettingsWindow.OpenLegacyPage(arg); break;
                     case "OpenApp": OpenApp(arg, paths); break;
                     case "OpenFile": FileOpener.Open(arg); break;
                     case "SetWallpaper": WallpaperService.Set(arg == "" ? null : arg); break;
@@ -360,6 +413,44 @@ public static class ShellService
     {
         try { reply(); }
         catch (Exception ex) { bus.ReplyError(call, "org.freedesktop.DBus.Error.Failed", ex.Message); }
+    }
+
+    /// <summary>Crimson Online's saved choices per site: "permission\tsite|kind\tallowed" and "zoom\tsite\tpercent".</summary>
+    private static string[] BrowserSiteData()
+    {
+        var s = BrowserData.Settings;
+        return s.SitePermissions.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => "permission\t" + k.Key + "\t" + (k.Value ? "true" : "false"))
+            .Concat(s.SiteZoom.OrderBy(k => k.Key, StringComparer.Ordinal)
+                .Select(k => "zoom\t" + k.Key + "\t" + ((int)Math.Round(k.Value * 100)).ToString(CultureInfo.InvariantCulture)))
+            .ToArray();
+    }
+
+    /// <summary>Clears what Settings → Crimson Online asks for; history only within the range (0 the last hour, 1 a
+    /// day, 2 a week, 3 all time). Says what was cleared.</summary>
+    private static string ClearBrowserData(List<string> kinds, int range)
+    {
+        var done = new List<string>();
+        if (kinds.Contains("history"))
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long cutoff = range switch { 0 => now - 3600, 1 => now - 86400, 2 => now - 7 * 86400, _ => 0 };
+            BrowserData.Store.History.RemoveAll(h => h.Time >= cutoff);
+            done.Add("history");
+        }
+        if (kinds.Contains("sites"))
+        {
+            BrowserData.Settings.SitePermissions.Clear();
+            BrowserData.Settings.SiteZoom.Clear();
+            done.Add("site permissions and zoom");
+        }
+        if (done.Count > 0) { BrowserData.Save(); BrowserData.FlushNow(); }
+        var data = kinds.Where(k => k is "cookies" or "cache").ToArray();
+        if (data.Length > 0)
+        {
+            if (RedStarOnline.ClearData(data)) done.AddRange(data.Select(w => w == "cookies" ? "cookies and site data" : "the cache"));
+            else done.Add("(cookies and the cache need Crimson Online installed)");
+        }
+        return done.Count > 0 ? "Cleared " + string.Join(", ", done) + "." : "Nothing was cleared.";
     }
 
     private static bool ValidClock(string value) => TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
@@ -423,8 +514,6 @@ public static class ShellService
         "    <method name=\"SettingsPages\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"AppearanceOptions\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"OpenSettingsUtility\"><arg type=\"s\" direction=\"in\"/></method>\n" +
-        "    <method name=\"OpenSettingsPage\"><arg type=\"s\" direction=\"in\"/></method>\n" +
-        "    <method name=\"OpenSettingsDetails\"><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"AppearanceChoices\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"InstalledApps\"><arg type=\"a(ss)\" direction=\"out\"/></method>\n" +
         "    <method name=\"DefaultAppKinds\"><arg type=\"a(ssss)\" direction=\"out\"/></method>\n" +
@@ -433,7 +522,15 @@ public static class ShellService
         "    <method name=\"ExportDiagnostics\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
         "    <method name=\"OpenLogsFolder\"/>\n" +
         "    <method name=\"ClearDiagnosticLogs\"/>\n" +
-        "    <method name=\"OpenLegacySettingsPage\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"BrowserSiteData\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"ClearBrowserData\"><arg type=\"as\" direction=\"in\"/><arg type=\"i\" direction=\"in\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
+        "    <method name=\"ForgetBrowserSite\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"SetLockPassword\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
+        "    <method name=\"DisplayOutputs\"><arg type=\"as\" direction=\"out\"/></method>\n" +
+        "    <method name=\"SetDisplayOutput\"><arg type=\"s\" direction=\"in\"/><arg type=\"b\" direction=\"in\"/><arg type=\"i\" direction=\"in\"/>" +
+        "<arg type=\"i\" direction=\"in\"/><arg type=\"i\" direction=\"in\"/><arg type=\"i\" direction=\"in\"/><arg type=\"i\" direction=\"in\"/>" +
+        "<arg type=\"d\" direction=\"in\"/><arg type=\"i\" direction=\"in\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
+        "    <method name=\"SaveDisplayOutputs\"/>\n" +
         "    <method name=\"SetNightLightHours\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/></method>\n" +
         "    <method name=\"SetProfilePhoto\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
         "    <method name=\"NetworkInterfaces\"><arg type=\"a(ssssb)\" direction=\"out\"/></method>\n" +

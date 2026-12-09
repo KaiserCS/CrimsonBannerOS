@@ -37,14 +37,6 @@ public class FirstRunTests
         Directory.Delete(dir, true);
     }
 
-    [AvaloniaFact]
-    public void Settings_pages_build()
-    {
-        Assert.NotNull(SettingsPages.Updates());
-        Assert.NotNull(SettingsPages.DiagnosticsPage());
-        Assert.NotNull(SettingsPages.Accessibility());
-    }
-
     [Fact]
     public void Wallpapers_found_online_are_saved_under_Pictures_Wallpapers()
         => Assert.EndsWith(Path.Combine("Pictures", "Wallpapers"), WallpaperService.SaveFolder);

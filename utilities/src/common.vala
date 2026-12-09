@@ -112,6 +112,9 @@ public Gtk.Label status_line () {
     l.add_css_class ("caption");
     l.xalign = 0;
     l.wrap = true;
+    // it takes no room while it has nothing to say
+    l.visible = false;
+    l.notify["label"].connect ((obj, spec) => { var me = (Gtk.Label) obj; me.visible = me.label != ""; });
     return l;
 }
 

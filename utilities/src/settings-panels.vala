@@ -22,36 +22,24 @@ internal partial class SettingsWindow {
         }
     }
 
-    private void open_advanced (Gtk.Box box, string target, string label) {
-        handoff (label, () => {
-            if (sample) return;
-            bool opened = shell_call ("OpenLegacySettingsPage", new Variant ("(s)", target));
-            status.label = opened ? "" : "Could not open these settings. Refresh settings and try again.";
-        }, ready && (sample || this.values.lookup ("SettingsHandoffs") == "true"));
-    }
-
     private void network_page () {
-        var box = panel ("Connections");
-        open_advanced (box, "Wi-Fi & Network", "Hidden networks, VPN and connection details…");
-        box.append (new NetworkControls (bus, sample));
+        panel ("Wi-Fi").append (new NetworkControls (bus, sample));
+        panel ("Saved connections and VPN").append (new SavedConnections (sample));
     }
 
     private void bluetooth_page () {
-        var box = panel ("Devices");
-        open_advanced (box, "Bluetooth", "Pair or manage devices…");
-        box.append (new BluetoothControls (sample));
+        panel ("Devices").append (new BluetoothControls (sample));
     }
 
     private void printers_page () {
-        var box = panel ("Printers and jobs");
-        open_advanced (box, "Printers", "Add printers, print a test page or cancel jobs…");
-        box.append (new PrinterControls (sample));
+        var printers = panel ("Printers");
+        var queue = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        printers.append (new PrinterControls (sample, queue));
+        panel ("Print queue").append (queue);
     }
 
     private void displays_page () {
-        var monitors = panel ("Screens");
-        add_note (monitors, "Set the resolution, rotation and position of each screen.");
-        open_advanced (monitors, "Displays", "Configure screens…");
+        panel ("Screens").append (new DisplayControls (bus, sample, this.values.lookup ("InRedStarComp") == "true"));
         var night = panel ("Night light");
         toggle (night, "Use warmer screen colours", "NightLight");
         if (this.values.lookup ("NightLightSupported") == "false")
@@ -99,9 +87,7 @@ internal partial class SettingsWindow {
     }
 
     private void users_page () {
-        var box = panel ("People who can sign in");
-        open_advanced (box, "Users", "Add a user or manage accounts…");
-        box.append (new UsersOverview (bus, sample));
+        panel ("People who can sign in").append (new UsersControls (sample));
     }
 
     private void online_page () {
@@ -129,33 +115,127 @@ internal partial class SettingsWindow {
             if (set_setting ("BrowserBlockedSites", blocked.buffer.text)) status.label = "Blocked sites saved.";
         });
         privacy.append (save);
-        var data = panel ("Browser data and site permissions");
-        add_note (data, "Clear data, manage tracker exceptions, permissions and zoom, or import bookmarks and history.");
-        open_advanced (data, "Crimson Online", "Manage browser data and site settings…");
+        var clear = panel ("Clear browsing data");
+        var sites = panel ("Permissions and zoom for sites");
+        var import_card = panel ("Bookmarks and history from another browser");
+        preferences.append (new BrowserDataControls (bus, sample, clear, sites, import_card));
     }
 
     private void account_page () {
         var profile = panel ("Profile");
         profile.append (new AccountOverview (bus, sample, this.values.lookup ("AccountName") ?? "",
             this.values.lookup ("ComputerName") ?? "", this.values.lookup ("AccountType") ?? "", this.values.lookup ("AvatarPath") ?? ""));
-        var access = panel ("Lock screen and account type");
-        open_advanced (access, "Account", "Manage passwords or change the account type…");
+        // the lock screen: the Linux password through PAM, or a password of its own
+        var lock_card = panel ("Lock screen");
+        bool pam = this.values.lookup ("SystemAuthAvailable") == "true";
+        var own = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        toggle (lock_card, "The lock screen asks for my Linux password", "LockWithSystemPassword",
+                (value) => { own.visible = !(value == "true" && pam); });
+        if (!pam) add_note (lock_card, "The system's sign-in checks (PAM) aren't available here, so the lock screen has a password of its own.");
+        own.visible = !(this.values.lookup ("LockWithSystemPassword") == "true" && pam);
+        var current = new Gtk.PasswordEntry ();
+        current.placeholder_text = this.values.lookup ("HasLockPassword") == "false" ? "Current lock password (there isn't one)" : "Current lock password";
+        current.update_property (Gtk.AccessibleProperty.LABEL, "Current lock password", -1);
+        var fresh = new Gtk.PasswordEntry ();
+        fresh.show_peek_icon = true;
+        fresh.placeholder_text = "New lock password (empty: none)";
+        fresh.update_property (Gtk.AccessibleProperty.LABEL, "New lock password", -1);
+        var again = new Gtk.PasswordEntry ();
+        again.placeholder_text = "The new lock password again";
+        again.update_property (Gtk.AccessibleProperty.LABEL, "New lock password again", -1);
+        var change_lock = new Gtk.Button.with_label ("Change the lock password");
+        change_lock.halign = Gtk.Align.START;
+        change_lock.sensitive = ready;
+        change_lock.clicked.connect (() => {
+            if (fresh.text != again.text) { status.label = "The two new lock passwords aren't the same."; return; }
+            set_lock_password.begin (current.text, fresh.text);
+            current.text = "";
+            fresh.text = "";
+            again.text = "";
+        });
+        foreach (var w in new Gtk.Widget[] { current, fresh, again, change_lock }) own.append (w);
+        lock_card.append (own);
+        panel ("Linux password").append (new OwnPassword (sample));
+        // what kind of account this is
+        var kind = panel ("Account type");
+        string[] ids = { "Admin", "Developer", "Child" };
+        string[] names = { "Administrator", "Developer", "Child" };
+        string[] what = { "Can install software and change the system.", "The same as an administrator account, for now.",
+                          "Online apps and installed Linux apps are hidden from the Start menu." };
+        Gtk.CheckButton? first = null;
+        for (int i = 0; i < ids.length; i++) {
+            string id = ids[i];
+            var option = new Gtk.CheckButton ();
+            var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+            var name = new Gtk.Label (names[i]);
+            name.xalign = 0;
+            text.append (name);
+            var line = Crimson.muted (what[i]);
+            line.xalign = 0;
+            line.wrap = true;
+            line.add_css_class ("caption");
+            text.append (line);
+            option.child = text;
+            if (first == null) first = option; else option.group = first;
+            option.active = (this.values.lookup ("AccountType") ?? "Admin") == id;
+            option.sensitive = ready;
+            option.toggled.connect (() => {
+                if (updating || !option.active || this.values.lookup ("AccountType") == id) return;
+                if (set_setting ("AccountType", id)) status.label = "This is now %s account.".printf (id == "Admin" ? "an administrator" : id == "Child" ? "a child's" : "a developer");
+            });
+            kind.append (option);
+        }
+    }
+
+    private async void set_lock_password (string current, string fresh) {
+        if (sample) { status.label = "Example settings"; return; }
+        try {
+            var reply = yield bus.call ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell", "SetLockPassword",
+                                        new Variant ("(ss)", current, fresh), new VariantType ("(s)"), DBusCallFlags.NO_AUTO_START, 5000);
+            status.label = reply.get_child_value (0).get_string ();
+            this.values.insert ("HasLockPassword", fresh != "" ? "true" : "false");
+        } catch (Error error) {
+            DBusError.strip_remote_error (error);
+            status.label = error.message;
+        }
     }
 
     private void updates_page () {
+        bool self_updating = this.values.lookup ("SelfUpdating") == "true";
         var installed = panel ("Installed system");
         if (ready) {
             add_note (installed, "%s  ·  %s".printf (this.values.lookup ("InstalledVersion") ?? "", this.values.lookup ("InstallKind") ?? ""));
-            if (this.values.lookup ("SelfUpdating") == "true") {
+            if (self_updating) {
                 toggle (installed, "Check for Crimson Banner OS updates automatically", "AutoUpdateCheck");
                 var last = this.values.lookup ("LastUpdateCheck") ?? "";
                 if (last != "") add_note (installed, "Last checked " + last);
-                if (this.values.lookup ("HasUpdateFeed") == "true") installed.append (new ReleaseCheck (bus));
+                if (this.values.lookup ("HasUpdateFeed") == "true" || sample) installed.append (new ReleaseCheck (bus));
+                // where releases are announced: a GitHub "releases/latest" address; empty is the build's own
+                var source = new Gtk.Entry ();
+                source.text = this.values.lookup ("UpdateUrl") ?? "";
+                source.placeholder_text = "The build's own (https://api.github.com/repos/…/releases/latest)";
+                source.hexpand = true;
+                source.update_property (Gtk.AccessibleProperty.LABEL, "Update source", -1);
+                var keep = new Gtk.Button.with_label ("Save");
+                keep.clicked.connect (() => {
+                    if (set_setting ("UpdateUrl", source.text.strip ())) status.label = "Update source saved.";
+                    else status.label = "Write an https:// address, or leave it empty for the build's own.";
+                });
+                source.activate.connect (() => keep.clicked ());
+                var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+                row.append (source);
+                row.append (keep);
+                installed.append (settings_labelled_row ("Update source", row));
+                string skipped = this.values.lookup ("SkippedVersion") ?? "";
+                if (skipped != "") {
+                    var unskip = new Gtk.Button.with_label ("Don't skip it");
+                    unskip.clicked.connect (() => { if (set_setting ("SkippedVersion", "")) unskip.sensitive = false; });
+                    installed.append (settings_labelled_row ("Skipped version " + skipped, unskip));
+                }
             }
         }
-        var packages = panel ("Available updates");
-        add_note (packages, "Check and install package updates, change the release channel or manage the update source.");
-        open_advanced (packages, "Software Updates", "Manage software updates…");
+        if (!self_updating) panel ("Update channel").append (new ChannelControls (sample));
+        panel ("System packages").append (new PackageUpdates (sample));
     }
 
     // The same card as section (): a heading above it, the rows inside.

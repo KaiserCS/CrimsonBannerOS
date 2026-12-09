@@ -517,7 +517,7 @@ public partial class StartMenu : UserControl
 
     // ------------------------------------------------------------ footer
 
-    private void OnAccount(object? s, RoutedEventArgs e) { CloseRequested?.Invoke(); SettingsWindow.OpenPage("Account"); }
+    private void OnAccount(object? s, RoutedEventArgs e) { CloseRequested?.Invoke(); SettingsLauncher.OpenPage("Account"); }
     private void OnSettings(object? s, RoutedEventArgs e) { CloseRequested?.Invoke(); PowerRequested?.Invoke("settings"); }
     private void OnLock(object? s, RoutedEventArgs e) { CloseRequested?.Invoke(); PowerRequested?.Invoke("lock"); }
     private void OnLogOff(object? s, RoutedEventArgs e) { CloseRequested?.Invoke(); PowerRequested?.Invoke("logoff"); }

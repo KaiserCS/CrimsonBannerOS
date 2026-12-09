@@ -170,7 +170,7 @@ public partial class Taskbar : UserControl
                 new Separator(),
                 Item(ShowDesktop.Showing ? "Show open windows" : "Show desktop", "monitor", ShowDesktop.Toggle),
                 new Separator(),
-                Item("Taskbar settings", "settings", () => SettingsWindow.OpenPage("Desktop & Taskbar")),
+                Item("Taskbar settings", "settings", () => SettingsLauncher.OpenPage("Desktop & Taskbar")),
             },
         };
     }

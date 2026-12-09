@@ -89,7 +89,7 @@ public static class UpdateChecker
             SettingsStore.Save();
             if (!r.Newer || r.Latest == s.SkippedVersion) return;
             Notifier.Show("Update available", $"Crimson Banner OS {r.Latest} is ready to install (you have {AppVersion.Current.Short}).", "settings",
-                new NotificationAction("Update…", () => Views.SettingsWindow.OpenPage("Software Updates")),
+                new NotificationAction("Update…", () => SettingsLauncher.OpenPage("Software Updates")),
                 new NotificationAction("Skip this version", () => { SettingsStore.Current.SkippedVersion = r.Latest; SettingsStore.Save(); }));
         };
         timer.Start();

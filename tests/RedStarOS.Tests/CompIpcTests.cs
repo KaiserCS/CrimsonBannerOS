@@ -161,16 +161,6 @@ public class CompDisplayTests
     }
 
     [Fact]
-    public void Screens_are_placed_next_to_the_main_one()
-    {
-        var main = CompIpc.ParseOutput("output\teDP-1\tlaptop\t1\t2880x1800@60000\t2.000\t0\t0\t0\t0\t")!;
-        Assert.Equal((1440, 0), Views.SettingsPages.PlaceNextTo(main, (1920, 1080), "right"));
-        Assert.Equal((-1920, 0), Views.SettingsPages.PlaceNextTo(main, (1920, 1080), "left"));
-        Assert.Equal((0, -1080), Views.SettingsPages.PlaceNextTo(main, (1920, 1080), "above"));
-        Assert.Equal((0, 900), Views.SettingsPages.PlaceNextTo(main, (1920, 1080), "below"));
-    }
-
-    [Fact]
     public void Screenshot_tools()
     {
         string? Has(string name, params string[] installed) => installed.Contains(name) ? "/usr/bin/" + name : null;

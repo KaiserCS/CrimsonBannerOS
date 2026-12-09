@@ -130,6 +130,17 @@ public static class ShellSettings
             v => { SettingsStore.Current.NightLightSchedule = v; NightLight.Evaluate(); }),
         ["AutoUpdateCheck"] = new(() => B(SettingsStore.Current.AutoUpdateCheck), Bool,
             v => SettingsStore.Current.AutoUpdateCheck = v == "true"),
+        // where an AppImage looks for releases: empty goes back to the build's own
+        ["UpdateUrl"] = new(() => SettingsStore.Current.UpdateUrl ?? "",
+            v => v == "" || (Uri.TryCreate(v, UriKind.Absolute, out var u) && u.Scheme == "https"),
+            v => SettingsStore.Current.UpdateUrl = v == "" ? null : v),
+        // a version skipped from the update notice: it can only be cleared
+        ["SkippedVersion"] = new(() => SettingsStore.Current.SkippedVersion ?? "", v => v == "",
+            _ => SettingsStore.Current.SkippedVersion = null),
+        ["AccountType"] = new(() => SettingsStore.Current.AccountType, v => v is "Admin" or "Developer" or "Child",
+            v => SettingsStore.Current.AccountType = v),
+        ["LockWithSystemPassword"] = new(() => B(SettingsStore.Current.LockWithSystemPassword), Bool,
+            v => SettingsStore.Current.LockWithSystemPassword = v == "true"),
         ["BrowserSearchEngine"] = new(() => BrowserData.Settings.SearchEngine, v => BrowserData.Engines.Any(e => e.Name == v),
             v => BrowserData.Settings.SearchEngine = v),
         ["BrowserShowBookmarksBar"] = new(() => B(BrowserData.Settings.ShowBookmarksBar), Bool,
@@ -201,7 +212,9 @@ public static class ShellSettings
         all["BatteryStatus"] = SystemInfo.Battery() ?? "";
         all["ScreenReaderInstalled"] = B(ScreenReader.Installed);
         all["KeyboardUnavailable"] = OnScreenKeyboard.Program == null ? OnScreenKeyboard.WhyNot : "";
-        all["SettingsHandoffs"] = "true";
+        all["SystemAuthAvailable"] = B(SystemAuth.Available);
+        all["HasLockPassword"] = B(PasswordUtil.HasPassword);
+        all["InRedStarComp"] = B(InputIsolation.InRedStarComp);
         all["Qt6ctInstalled"] = B(LookAndFeel.Qt6ctInstalled);
         if (!ScreenReader.Installed) all.Remove("ScreenReaderOn");
         all["OnScreenKeyboardAvailable"] = B(OnScreenKeyboard.Program != null);

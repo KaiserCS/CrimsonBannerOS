@@ -46,9 +46,10 @@ public class UtilitiesTests
     [Fact]
     public void Native_settings_can_open_only_known_pages()
     {
-        Assert.Null(ShellService.Check("OpenSettingsPage", new object[] { "Region & keyboard" }));
-        Assert.NotNull(ShellService.Check("OpenSettingsPage", new object[] { "Unknown" }));
-        Assert.Null(ShellService.Check("OpenSettingsDetails", new object[] { "Diagnostics" }));
+        Assert.True(SettingsLauncher.HasPage("Region & keyboard"));
+        Assert.True(SettingsLauncher.HasPage("About"));
+        Assert.False(SettingsLauncher.HasPage("Unknown"));
+        Assert.Contains(SettingsLauncher.PageDirectory(), p => p.StartsWith("Software Updates\t"));
         Assert.NotNull(ShellService.Check("OpenSettingsUtility", new object[] { "unknown" }));
         Assert.Null(ShellService.Check("PreviewSound", new object[] { "notify" }));
         Assert.NotNull(ShellService.Check("PreviewSound", new object[] { "/tmp/test.wav" }));
@@ -70,20 +71,26 @@ public class UtilitiesTests
         Assert.Equal("crimson-sheets", System.Array.Find(Utilities.All, u => u.Id == "sheets").Program);
     }
 
-    [Theory]
-    [InlineData("Wi-Fi & Network")]
-    [InlineData("Bluetooth")]
-    [InlineData("Displays")]
-    [InlineData("Printers")]
-    [InlineData("Users")]
-    [InlineData("Crimson Online")]
-    [InlineData("Account")]
-    [InlineData("Software Updates")]
-    public void Gtk_settings_can_open_the_corresponding_in_shell_panel(string panel)
+    [Fact]
+    public void Settings_reaches_what_its_panels_need_and_nothing_else()
     {
-        Assert.Null(ShellService.Check("OpenLegacySettingsPage", new object[] { panel }));
-        Assert.NotNull(ShellService.Check("OpenLegacySettingsPage", new object[] { panel, "unexpected" }));
-        Assert.NotNull(ShellService.Check("OpenLegacySettingsPage", new object[] { "unknown" }));
+        Assert.NotNull(ShellService.Check("OpenLegacySettingsPage", new object[] { "Bluetooth" }));     // the old window is gone
+        Assert.Null(ShellService.Check("ClearBrowserData", new object[] { new List<object> { "history", "cache" }, 3 }));
+        Assert.NotNull(ShellService.Check("ClearBrowserData", new object[] { new List<object> { "everything" }, 3 }));
+        Assert.NotNull(ShellService.Check("ClearBrowserData", new object[] { new List<object> { "history" }, 9 }));
+        Assert.Null(ShellService.Check("ForgetBrowserSite", new object[] { "zoom", "example.org" }));
+        Assert.NotNull(ShellService.Check("ForgetBrowserSite", new object[] { "cookies", "example.org" }));
+        Assert.Null(ShellService.Check("SetLockPassword", new object[] { "old", "new" }));
+        Assert.Null(ShellService.Check("SetDisplayOutput", new object[] { "HDMI-A-1", true, 1920, 1080, 60000, 0, 0, 1.0, 0 }));
+        Assert.NotNull(ShellService.Check("SetDisplayOutput", new object[] { "HDMI-A-1", true, 1920, 1080, 60000, 0, 0, 9.0, 0 }));
+        Assert.NotNull(ShellService.Check("SetDisplayOutput", new object[] { "HDMI-A-1", true }));
+        Assert.Null(ShellSettings.Check("AccountType", "Child"));
+        Assert.NotNull(ShellSettings.Check("AccountType", "Root"));
+        Assert.Null(ShellSettings.Check("UpdateUrl", ""));
+        Assert.Null(ShellSettings.Check("UpdateUrl", "https://api.github.com/repos/KaiserCS/CrimsonBannerOS/releases/latest"));
+        Assert.NotNull(ShellSettings.Check("UpdateUrl", "http://example.org/feed"));
+        Assert.Null(ShellSettings.Check("SkippedVersion", ""));
+        Assert.NotNull(ShellSettings.Check("SkippedVersion", "26.12.2"));
     }
 
     [Fact]

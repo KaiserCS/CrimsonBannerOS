@@ -146,7 +146,7 @@ public partial class DesktopWindow : Window
             else if (InputIsolation.Missing != null)
                 Notifier.Show("Keyboard and mouse can't be kept in Crimson Banner OS",
                     "Your other desktop may react to Super and Alt+Tab. Install Xephyr (or Xwayland 23.1+ on Wayland) — see Settings → Desktop & Taskbar.", "settings",
-                    new NotificationAction("Details", () => SettingsWindow.OpenPage("Desktop & Taskbar")));
+                    new NotificationAction("Details", () => SettingsLauncher.OpenPage("Desktop & Taskbar")));
             LookAndFeel.ApplyPointer();
             SystemSounds.ApplyToOtherPrograms();
             SystemSounds.Play("startup");
@@ -586,7 +586,7 @@ public partial class DesktopWindow : Window
             Item("Find wallpapers online…", "globe", () => Utilities.Launch("wallpaper", "--online")),
             Item("Default wallpaper", "restore", () => WallpaperService.Set(null)),
             new Separator(),
-            Item("Appearance settings", "palette", () => SettingsWindow.OpenPage("Appearance")),
+            Item("Appearance settings", "palette", () => SettingsLauncher.OpenPage("Appearance")),
         };
         return new ContextMenu
         {
@@ -600,7 +600,7 @@ public partial class DesktopWindow : Window
                 @new,
                 new Separator(),
                 Item("Open in Terminal", "terminal", () => TerminalLauncher.Launch(DesktopFolder)),
-                Item("Display settings", "monitor", () => SettingsWindow.OpenPage("Displays")),
+                Item("Display settings", "monitor", () => SettingsLauncher.OpenPage("Displays")),
                 look,
             },
         };

@@ -32,7 +32,7 @@ public static class Diagnostics
             {
                 SystemSounds.Play("error");
                 Notifier.Show("Something went wrong", "An error was caught and saved. Details: Settings → Diagnostics.", "settings",
-                    new NotificationAction("Details", () => Views.SettingsWindow.OpenPage("Diagnostics")));
+                    new NotificationAction("Details", () => SettingsLauncher.OpenPage("Diagnostics")));
             }
         };
     }

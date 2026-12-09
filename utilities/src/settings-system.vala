@@ -1,34 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-private class UsersOverview : Gtk.Box {
-    public UsersOverview (DBusConnection? bus, bool sample) {
-        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 10);
-        if (sample) {
-            device_note (this, "Casey (you)  ·  Administrator");
-            device_note (this, "Robin  ·  Standard user");
-        } else if (bus != null) load.begin (bus);
-    }
-
-    private async void load (DBusConnection bus) {
-        var state = Utility.status_line ();
-        state.label = "Reading user accounts…";
-        append (state);
-        try {
-            var result = yield bus.call ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell", "UserAccounts",
-                null, new VariantType ("(a(ssbb))"), DBusCallFlags.NO_AUTO_START, 12000);
-            var rows = result.get_child_value (0).iterator ();
-            string login, name;
-            bool admin, me;
-            state.label = rows.n_children () == 0 ? "No user accounts were returned." : "";
-            while (rows.next ("(ssbb)", out login, out name, out admin, out me))
-                device_note (this, "%s%s  ·  %s\n%s".printf (name == "" ? login : name, me ? " (you)" : "",
-                    admin ? "Administrator" : "Standard user", login));
-        } catch (Error error) {
-            state.label = "Could not list users. Check that AccountsService is running.";
-        }
-    }
-}
-
 private class AccountOverview : Gtk.Box {
     private Gtk.Stack avatar = new Gtk.Stack ();
     private Gtk.Picture photo = new Gtk.Picture ();

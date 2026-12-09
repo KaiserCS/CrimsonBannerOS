@@ -18,8 +18,8 @@ hole, lost data or a regression comes before any feature. After the conversion, 
 
 - **Pace:** 607 commits in 21 days (about 29 a day) and twelve releases, 26.11.0 to 26.12.2.
 - **Size:** about 37,000 lines of Vala in the GTK 4 programs (`utilities/`), 4,700 in Software, 12,200 in our own
-  apps, 1,000 in the login screen; 25,000 lines of C# left in the shell (115 files, the desktop and Settings' last
-  panels); 4,800 of C in redstar-comp, 1,550 in redstar-wm and 3,350 in Crimson Online.
+  apps, 1,000 in the login screen; 21,200 lines of C# left in the shell (113 files on 9 Dec: the
+  desktop and its services); 4,800 of C in redstar-comp, 1,550 in redstar-wm and 3,350 in Crimson Online.
 - **A distribution:** an installer ISO, signed updates (`[crimson-banner]`, with `os-testing` for builds from main),
   its own login screen, branding and one look in light and dark.
 - **Self-reliance:** 15 of 18 layers ours or community commons (83%), against a floor of 75%; weighted by what
@@ -229,14 +229,15 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
     - [x] ~~Paint~~ (7 Dec 2026, crimson-paint): drawing and shapes, formatted text, selections and the clipboard,
           turning and resizing pictures; the shell and Image Viewer's "Edit in Paint" start it.
-    - [ ] Settings. The desktop and Start search open the searchable, two-pane GTK app with all twenty destinations. Wi-Fi, Bluetooth, Displays,
-          Printers, Users, Crimson Online, Account, and Software Updates have native controls and link to the in-shell
-          panels for actions still being migrated. The desktop opens the in-shell window if GTK Settings or its session
-          service is unavailable. Verify advanced hardware and account actions before retiring the C# window.
-          9 Dec 2026: one layout for every page (a line saying what the page is for, cards of rows with switches), what
-          hasn't moved yet gathered in one card at the foot of each page, Wi-Fi networks joined, left and forgotten
-          here (the password passed to NetworkManager in a private file, not on a command line), and an About page
-          with the system's version, licence and source, and "Tell the committee" (section 4).
+    - [x] ~~Settings~~ (9 Dec 2026, `utilities/`, crimson-settings; ChatGPT's port of 8 Dec, finished): all twenty-one
+          pages native, each with a line saying what it's for and cards of rows with switches. Wi-Fi joined, left and
+          forgotten, hidden networks, saved connections and VPNs from a file; Bluetooth pairing; printers' default, test
+          page, queue and adding one; each screen's resolution, scale, rotation and place (redstar-comp through the
+          desktop, xrandr on X11), undone after 15 seconds unless kept; users added, removed and made administrators,
+          passwords (hashed here by libxcrypt) and the lock screen's; Crimson Online's data, sites and imports; the
+          update channel and the system's waiting packages; About with "Tell the committee" (section 4). The shell's
+          own Settings window and its pages (about 2,400 lines of C#) are gone; the shell keeps the services Settings
+          reaches over the session bus. Still to try on real hardware: pairing, printing, screens and users.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

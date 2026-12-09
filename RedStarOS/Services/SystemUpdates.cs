@@ -39,7 +39,7 @@ public static class SystemUpdates
     public static void OpenUpdates()
     {
         if (UsePacman) Utilities.Launch("software", "--updates");
-        else Views.SettingsWindow.OpenPage("Software Updates");
+        else SettingsLauncher.OpenPage("Software Updates");
     }
 
     public const string Name = "org.freedesktop.PackageKit", Root = "/org/freedesktop/PackageKit", TxIface = "org.freedesktop.PackageKit.Transaction";

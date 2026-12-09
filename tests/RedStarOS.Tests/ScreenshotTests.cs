@@ -196,29 +196,6 @@ public class ScreenshotTests
         finally { VirtualDesktops.Reset(); }
     }
 
-    [AvaloniaTheory]
-    [InlineData("Account")]
-    [InlineData("Updates")]
-    [InlineData("Network")]
-    [InlineData("Sound")]
-    public void Settings_pages_folded_in(string page)
-    {
-        Control content = page switch { "Account" => SettingsPages.Account(), "Updates" => SettingsPages.Updates(), "Sound" => SettingsPages.Sound(), _ => SettingsPages.Network() };
-        var w = new Window { Width = 760, Height = 720, Content = new ScrollViewer { Content = new Border { Padding = new Avalonia.Thickness(28, 24), Child = content } } };
-        w.Bind(Window.BackgroundProperty, w.GetResourceObservable("ShellBackdropBrush"));
-        ShowAndCapture(w, "Shell-Settings-" + page);
-    }
-
-    [AvaloniaFact]
-    public void Settings_night_light()
-    {
-        var p = new StackPanel { Spacing = 10, Margin = new Avalonia.Thickness(24) };
-        SettingsPages.NightLightSection(p);
-        var w = new Window { Width = 720, Height = 360, Content = p };
-        w.Bind(Window.BackgroundProperty, w.GetResourceObservable("ShellBackdropBrush"));
-        ShowAndCapture(w, "Shell-NightLight");
-    }
-
     [AvaloniaFact]
     public void Shell_taskbar_start_open()
     {
