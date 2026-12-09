@@ -59,15 +59,6 @@ public static class AppRegistry
         new("settings",    "System Settings",    "System",      null, false, SettingsLauncher.Open),
     };
 
-    // Which app a window belongs to (icon + taskbar pinning). Settings sub-dialogs count as Settings.
-    private static readonly Dictionary<string, string> WindowApps = new()
-    {
-        ["PaintWindow"] = "paint"
-    };
-
-    public static string? IdForWindow(Window w) =>
-        WindowApps.TryGetValue(w.GetType().Name, out var id) ? id : null;
-
     public static AppInfo? Find(string id) => Apps.FirstOrDefault(a => a.Id == id);
 
     public static void Launch(string id) => Find(id)?.Start();

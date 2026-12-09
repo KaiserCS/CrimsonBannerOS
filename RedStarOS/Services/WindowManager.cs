@@ -36,7 +36,7 @@ public static class WindowManager
 
     public static T Open<T>(T window, string? appId = null) where T : Window
     {
-        Register(window, appId ?? AppRegistry.IdForWindow(window));
+        Register(window, appId);
         if (Desktop != null) window.Show(Desktop);
         else window.Show();
         return window;

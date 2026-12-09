@@ -164,8 +164,8 @@ public class ScreenshotTests
     {
         var owner = WindowManager.Desktop;
         WindowManager.Desktop = null;                 // (another test may have left a closed one)
-        var calc = WindowManager.Open(new PaintWindow(), "paint");
-        // Native Sheets runs outside Avalonia; use a representative window for the task-view fixture.
+        var calc = WindowManager.Open(new Window { Title = "Untitled - Paint", Width = 800, Height = 500 }, "paint");
+        // Paint and Sheets are GTK programs; stand-in windows take their places in Task View.
         var notes = WindowManager.Open(new Window { Title = "Budget.xlsx - Sheets", Width = 800, Height = 500 }, "sheets");
         var names = SettingsStore.Current.DesktopNames;
         var saved = new List<string>(names);
@@ -214,7 +214,7 @@ public class ScreenshotTests
     [AvaloniaFact]
     public void Shell_taskbar_preview()
     {
-        var calc = new PaintWindow();
+        var calc = new Window { Title = "Untitled - Paint", Width = 800, Height = 500 };
         calc.Show();
         try
         {
