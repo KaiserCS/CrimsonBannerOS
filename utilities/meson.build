@@ -84,7 +84,8 @@ if get_option('app')
     install: true)
   # the administrator password prompt: the session's polkit authentication agent (libpolkit-agent-1, polkit's own)
   executable('crimson-polkit-agent', common, 'src/polkitagent.vala',
-    dependencies: base + [gtk, posix, dependency('polkit-gobject-1'), dependency('polkit-agent-1')], install: true)
+    dependencies: base + [gtk, posix, dependency('polkit-gobject-1'), dependency('polkit-agent-1')],
+    c_args: ['-DPOLKIT_AGENT_I_KNOW_API_IS_SUBJECT_TO_CHANGE'], install: true)
   # Studio, the native office suite's front door
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
