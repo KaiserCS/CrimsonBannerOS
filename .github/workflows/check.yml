@@ -333,7 +333,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim
 
@@ -412,6 +412,16 @@ jobs:
           done
           crimson-gtk/test/headless.sh wall-light.png utilities/build/crimson-wallpaper --sample online --light
           echo "---- screen.png (Wallpaper-light) ----"; base64 -w 0 wall-light.png; echo; echo "---- end screen.png ----"
+          # The shell's panels (quick settings, notifications, calendar, clipboard, power) and the password prompt (sample data)
+          for p in quick notifications calendar clipboard power; do
+            crimson-gtk/test/headless.sh panels-$p.png utilities/build/crimson-panels $p --sample
+            echo "---- screen.png (Panels-$p) ----"; base64 -w 0 panels-$p.png; echo; echo "---- end screen.png ----"
+          done
+          crimson-gtk/test/headless.sh panels-light.png utilities/build/crimson-panels quick --sample --light
+          crimson-gtk/test/headless.sh polkit.png utilities/build/crimson-polkit-agent --sample
+          for f in panels-light polkit; do
+            echo "---- screen.png (Panels-$f) ----"; base64 -w 0 $f.png; echo; echo "---- end screen.png ----"
+          done
           # Welcome: each of its pages
           for s in hello look comfort browser shortcuts; do
             crimson-gtk/test/headless.sh welcome-$s.png utilities/build/crimson-welcome --sample $s

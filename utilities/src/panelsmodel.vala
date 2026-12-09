@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the shell's panels (crimson-panels) work out without GTK, for the unit tests: Ctrl+Alt+Delete's choices, the
+// month the clock's panel shows, how a notification's time and a copied text are written, and pactl's volume.
+namespace Panels {
+
+/// The panels the program draws, and the title of each one's window (redstar-comp knows a panel by its title).
+public const string[] NAMES = { "quick", "notifications", "calendar", "clipboard", "power" };
+
+public string title_of (string panel) {
+    switch (panel) {
+    case "quick": return "Quick settings";
+    case "notifications": return "Notifications";
+    case "calendar": return "Calendar and clock";
+    case "clipboard": return "Clipboard history";
+    default: return "Lock, log off or shut down";
+    }
+}
+
+public bool known (string panel) {
+    foreach (var n in NAMES) if (n == panel) return true;
+    return false;
+}
+
+/// Ctrl+Alt+Delete's menu, in order: what each choice says, and what it asks the shell to do. On another desktop
+/// (not the session) Shut down only closes Crimson Banner OS, and the menu says so.
+public string[] power_labels (bool session) {
+    return { "Lock", session ? "Log off" : "Log off (lock screen)", session ? "Restart" : "Restart Crimson Banner OS",
+             session ? "Shut down" : "Close Crimson Banner OS", "Task Manager" };
+}
+
+public const string[] POWER_ACTIONS = { "lock", "logoff", "restart", "shutdown", "taskmgr" };
+
+/// The first day of the week where the person lives (1 Monday … 7 Sunday, as GLib counts): Sunday in the countries
+/// that start the week on it, Monday elsewhere. From LC_TIME (else LC_ALL, LANG), like "en_US.UTF-8".
+public int first_weekday (string? locale) {
+    if (locale == null) return 1;
+    string l = locale;
+    int dot = l.index_of_char ('.');
+    if (dot >= 0) l = l.substring (0, dot);
+    int at = l.index_of_char ('@');
+    if (at >= 0) l = l.substring (0, at);
+    int u = l.index_of_char ('_');
+    string region = u >= 0 ? l.substring (u + 1) : "";
+    foreach (var r in new string[] { "US", "CA", "MX", "BR", "JP", "KR", "TW", "HK", "IL", "PH", "SA", "ZA", "IN", "AU" })
+        if (region == r) return 7;
+    return 1;
+}
+
+public string? time_locale () {
+    foreach (var name in new string[] { "LC_ALL", "LC_TIME", "LANG" }) {
+        var v = Environment.get_variable (name);
+        if (v != null && v != "") return v;
+    }
+    return null;
+}
+
+/// The 42 days a month's page shows: six weeks from the week's first day on or before the 1st.
+public DateTime[] page_days (int year, int month, int first) {
+    var one = new DateTime.local (year, month, 1, 12, 0, 0);
+    int back = (one.get_day_of_week () - first + 7) % 7;
+    var start = one.add_days (-back);
+    DateTime[] days = {};
+    for (int i = 0; i < 42; i++) days += start.add_days (i);
+    return days;
+}
+
+/// The week's days in the order the page shows them, from its first.
+public int[] week_order (int first) {
+    int[] order = {};
+    for (int i = 0; i < 7; i++) order += (first - 1 + i) % 7 + 1;
+    return order;
+}
+
+public bool same_day (DateTime a, DateTime b) {
+    return a.get_year () == b.get_year () && a.get_day_of_year () == b.get_day_of_year ();
+}
+
+/// When a notification came: its time today, else its day ("Tue 8 Dec").
+public string when (int64 unix, DateTime now, bool clock24) {
+    var t = new DateTime.from_unix_local (unix);
+    if (same_day (t, now)) return t.format (clock24 ? "%H:%M" : "%l:%M %p").strip ();
+    return t.format ("%a %e %b").replace ("  ", " ");
+}
+
+/// A copied text as the clipboard's list shows it: no carriage returns, trimmed, at most 220 characters.
+public string preview (string text) {
+    var t = text.replace ("\r", "").strip ();
+    if (t.char_count () > 220) t = t.substring (0, t.index_of_nth_char (220)) + "…";
+    return t;
+}
+
+/// The volume pactl reports ("Volume: front-left: 42598 /  65% / …"): the first percentage, or -1.
+public int volume_of (string pactl) {
+    int pc = pactl.index_of_char ('%');
+    if (pc < 0) return -1;
+    int i = pc;
+    while (i > 0 && pactl[i - 1].isdigit ()) i--;
+    if (i == pc) return -1;
+    return int.parse (pactl.substring (i, pc - i));
+}
+
+/// pactl's mute ("Mute: yes").
+public bool muted_of (string pactl) { return pactl.strip ().down ().has_suffix ("yes"); }
+
+/// "On" or "Off" under a tile.
+public string on_off (bool on) { return on ? "On" : "Off"; }
+
+}

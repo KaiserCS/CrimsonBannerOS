@@ -150,6 +150,8 @@ struct view {
 	bool announced;                     /* the shell was told about it */
 	bool fading;                        /* fading in after it appeared */
 	bool bare;                          /* the shell asked for no frame (its switcher, splash…) */
+	bool panel;                         /* one of the shell's panels (crimson-panels): above the taskbar, on top */
+	int anchor;                         /* a panel's right edge (layout x); 0: centred */
 	int desk;                           /* the virtual desktop it's on, from 0; -1: on every desktop */
 	struct timespec fade_start;
 
@@ -645,6 +647,7 @@ static struct wlr_scene_tree *layer_for(struct view *v)
 	struct server *s = v->server;
 	if (v->unmanaged) return s->l_unmanaged;
 	if (v->fullscreen && s->focused == v) return s->l_full;
+	if (v->panel) return s->l_top;
 	switch (v->kind) {
 	case K_DESKTOP: return s->l_desktop;
 	case K_DOCK:
@@ -696,7 +699,8 @@ static void view_apply_geometry(struct view *v)
 		if (v->xs) wlr_xwayland_surface_configure(v->xs, v->x, v->y, v->w > 0 ? v->w : 1, v->h > 0 ? v->h : 1);
 		x11_set_frame_extents(v);
 	} else if (v->xdg && v->xdg->base->initialized) {
-		wlr_xdg_toplevel_set_size(v->xdg, v->w, v->h);
+		/* a panel sizes itself to what it shows (0×0: the client chooses) */
+		wlr_xdg_toplevel_set_size(v->xdg, v->panel ? 0 : v->w, v->panel ? 0 : v->h);
 	}
 	view_update_decorations(v);
 }
@@ -877,7 +881,7 @@ static void new_constraint(struct wl_listener *l, void *data)
  * the shown desktop's windows are drawn; the shell lists them all (stack) with the desktop each is on (on-desktop). */
 static bool view_sticky(struct view *v)
 {
-	return v->unmanaged || v->desk < 0 || v->kind == K_DESKTOP || v->kind == K_DOCK || v->kind == K_NOTIFY || v->kind == K_SPLASH;
+	return v->unmanaged || v->desk < 0 || v->panel || v->kind == K_DESKTOP || v->kind == K_DOCK || v->kind == K_NOTIFY || v->kind == K_SPLASH;
 }
 
 static bool view_on_desk(struct view *v) { return view_sticky(v) || v->desk == v->server->curdesk; }
@@ -1124,6 +1128,17 @@ static void view_place(struct view *v, bool has_position)
 	}
 	struct wlr_box wa = s->workarea;
 	if (wa.width <= 0) wlr_output_layout_get_box(s->layout, NULL, &wa);
+	if (v->panel) {
+		/* a panel: its right edge at the taskbar button it belongs to (centred without one), just above the taskbar */
+		int gap = S(8);
+		if (v->w > wa.width - 2 * gap) v->w = wa.width - 2 * gap;
+		if (v->h > wa.height - 2 * gap) v->h = wa.height - 2 * gap;
+		v->x = v->anchor > 0 ? v->anchor - v->w : wa.x + (wa.width - v->w) / 2;
+		if (v->x + v->w > wa.x + wa.width - gap) v->x = wa.x + wa.width - gap - v->w;
+		if (v->x < wa.x + gap) v->x = wa.x + gap;
+		v->y = v->anchor > 0 ? wa.y + wa.height - gap - v->h : wa.y + (wa.height - v->h) / 2;
+		return;
+	}
 	int top = deco_top(v);
 	if (v->w > wa.width) v->w = wa.width;
 	if (v->h + top > wa.height) v->h = wa.height - top;
@@ -1398,6 +1413,7 @@ static void xdg_commit(struct wl_listener *l, void *data)
 			v->y += v->h - g.height;
 		v->w = g.width;
 		v->h = g.height;
+		if (v->panel) view_place(v, false);     /* a panel grows upwards from the taskbar */
 		wlr_scene_node_set_position(&v->tree->node, v->x - deco_side(v), v->y - deco_top(v));
 		popups_follow(v);
 	}
@@ -2638,9 +2654,11 @@ static int ipc_readable(int fd, uint32_t mask, void *data)
 {
 	struct ipc_client *c = data;
 	if (c->dead) return 0;
-	if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) { ipc_kill(c); return 0; }
+	if (mask & WL_EVENT_ERROR) { ipc_kill(c); return 0; }
+	/* a client may write a line and hang up at once (crimson-panels saying where its panel goes): what it wrote
+	 * is read before the hang-up ends it */
 	ssize_t n = read(fd, c->buf + c->len, sizeof c->buf - 1 - c->len);
-	if (n <= 0) { if (n < 0 && (errno == EAGAIN || errno == EINTR)) return 0; ipc_kill(c); return 0; }
+	if (n <= 0) { if (n < 0 && (errno == EAGAIN || errno == EINTR) && !(mask & WL_EVENT_HANGUP)) return 0; ipc_kill(c); return 0; }
 	c->len += (size_t)n;
 	c->buf[c->len] = 0;
 	char *start = c->buf, *nl;
@@ -2653,6 +2671,7 @@ static int ipc_readable(int fd, uint32_t mask, void *data)
 	c->len = strlen(start);
 	memmove(c->buf, start, c->len + 1);
 	if (c->len >= sizeof c->buf - 1) c->len = 0;        /* an overlong line: forget it */
+	/* hung up: the rest comes on the next call (more to read), or the read finds the end and ends it */
 	return 0;
 }
 
@@ -2724,9 +2743,13 @@ static bool token_take(struct view *v, const char *title)
 }
 
 /* ── roles: the shell's own windows when it runs natively on Wayland (no X11 window types there) ──
- *   role <desktop|dock|notification|normal> <pid> <title> <strut left> <right> <top> <bottom>
+ *   role <desktop|dock|notification|dialog|bare|normal> <pid> <title> <strut left> <right> <top> <bottom>
+ *   role panel <pid> <title> <right edge> 0 0 0     one of the shell's panels (crimson-panels sends its own): no
+ *                                                   frame, not on the taskbar, above windows, its right edge at
+ *                                                   the taskbar button it belongs to and just above the taskbar
+ *                                                   (0: centred on the screen)
  * The first native window of that process with that title gets the role (before or after it appears). */
-struct shell_role { bool used, bare; enum kind kind; int pid; char title[256]; uint32_t strut[4]; };
+struct shell_role { bool used, bare, panel; enum kind kind; int pid; char title[256]; uint32_t strut[4]; int anchor; };
 #define MAX_ROLES 8
 static struct shell_role roles[MAX_ROLES];
 
@@ -2747,6 +2770,16 @@ static void role_apply(struct view *v, struct shell_role *r)
 	bool keeps_state = r->kind == K_NORMAL || r->kind == K_UTILITY;
 	bool wants_full = keeps_state && (v->fullscreen || (!v->x11 && v->xdg && v->xdg->requested.fullscreen));
 	memcpy(v->strut, r->strut, sizeof v->strut);
+	if (r->panel && !v->panel) {
+		v->panel = true;
+		v->anchor = r->anchor;
+		v->decorated = false;
+		if (v->mapped && v->tree) {
+			wlr_scene_node_reparent(&v->tree->node, layer_for(v));
+			view_place(v, false);
+			view_apply_geometry(v);
+		}
+	} else if (r->panel) v->anchor = r->anchor;
 	if (r->bare && !v->bare) {
 		/* no frame and not on the taskbar: the shell's switcher and other chrome of its own */
 		v->bare = true;
@@ -2805,7 +2838,8 @@ static void role_command(struct server *s, char *arg)
 		if (t) *t++ = 0;
 	}
 	if (n < 3) return;
-	bool bare = strcmp(f[0], "bare") == 0;
+	bool panel = strcmp(f[0], "panel") == 0;
+	bool bare = panel || strcmp(f[0], "bare") == 0;
 	/* "dialog": one of the shell's own prompts (Ctrl+Alt+Delete's menu), framed like a popup, with only Close */
 	enum kind k = strcmp(f[0], "desktop") == 0 ? K_DESKTOP : strcmp(f[0], "dock") == 0 ? K_DOCK
 		: strcmp(f[0], "notification") == 0 ? K_NOTIFY : strcmp(f[0], "dialog") == 0 ? K_DIALOG : bare ? K_UTILITY : K_NORMAL;
@@ -2817,10 +2851,14 @@ static void role_command(struct server *s, char *arg)
 	if (!r) return;
 	r->used = true;
 	r->bare = bare;
+	r->panel = panel;
 	r->kind = k;
 	r->pid = pid;
 	snprintf(r->title, sizeof r->title, "%s", f[2]);
 	for (int i = 0; i < 4; i++) r->strut[i] = f[3 + i] ? (uint32_t)strtoul(f[3 + i], NULL, 10) : 0;
+	/* a panel reserves no space: its first number is where it goes */
+	r->anchor = panel ? (int)r->strut[0] : 0;
+	if (panel) memset(r->strut, 0, sizeof r->strut);
 	struct view *v;
 	wl_list_for_each(v, &s->views, link) if (v->mapped && !v->x11) roles_check(v);
 }

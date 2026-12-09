@@ -1167,5 +1167,30 @@ int main (string[] args) {
         Posix.system ("rm -rf '%s'".printf (tmp));
     });
 
+    // the shell's panels (crimson-panels): Ctrl+Alt+Delete's choices, the clock's month, times, copies and volume
+    Test.add_func ("/panels/model", () => {
+        eq (string.joinv (",", Panels.power_labels (true)), "Lock,Log off,Restart,Shut down,Task Manager", "the session's menu");
+        eq (Panels.power_labels (false)[3], "Close Crimson Banner OS", "on another desktop, Shut down only closes it");
+        eq (string.joinv (",", Panels.POWER_ACTIONS), "lock,logoff,restart,shutdown,taskmgr", "what each choice does");
+        yes (Panels.known ("calendar") && !Panels.known ("terminal"), "only its own panels");
+        // November 2026 begins on a Sunday: six weeks, from the 1st (Sunday first) or Monday 26 October
+        var sun = Panels.page_days (2026, 11, 7);
+        eq ("%d %s %s".printf (sun.length, date_key (sun[0]), date_key (sun[41])), "42 2026-11-01 2026-12-12", "a week from Sunday");
+        var mon = Panels.page_days (2026, 11, 1);
+        eq (date_key (mon[0]), "2026-10-26", "the week before, from its Monday");
+        for (int i = 0; i < 42; i += 7) yes (mon[i].get_day_of_week () == 1, "every row starts on Monday");
+        eq ("%d %d".printf (Panels.week_order (7)[0], Panels.week_order (7)[6]), "7 6", "Sunday to Saturday");
+        eq ("%d %d %d".printf (Panels.first_weekday ("en_US.UTF-8"), Panels.first_weekday ("de_DE.UTF-8"), Panels.first_weekday (null)), "7 1 1",
+            "the week starts where the person lives");
+        var now = new DateTime.local (2026, 12, 9, 15, 0, 0);
+        eq (Panels.when (new DateTime.local (2026, 12, 9, 9, 5, 0).to_unix (), now, true), "09:05", "today: its time");
+        eq (Panels.when (new DateTime.local (2026, 12, 8, 9, 5, 0).to_unix (), now, true).has_suffix ("8 Dec").to_string (), "true", "before: its day");
+        eq (Panels.preview ("  a\r\nb  "), "a\nb", "trimmed, no carriage returns");
+        yes (Panels.preview (string.nfill (300, 'x')).char_count () == 221, "long copies end in an ellipsis");
+        eq (Panels.volume_of ("Volume: front-left: 42598 /  65% / -11.23 dB,   front-right: 42598 /  65% / -11.23 dB").to_string (), "65", "pactl's volume");
+        eq (Panels.volume_of ("nothing").to_string (), "-1", "no volume");
+        yes (Panels.muted_of ("Mute: yes\n") && !Panels.muted_of ("Mute: no"), "pactl's mute");
+    });
+
     return Test.run ();
 }

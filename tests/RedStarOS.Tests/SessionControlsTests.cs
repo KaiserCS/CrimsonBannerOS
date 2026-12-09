@@ -31,16 +31,6 @@ public class SessionControlsTests
     }
 
     [Fact]
-    public void Power_menu_says_what_each_choice_does()
-    {
-        var session = PowerMenu.Choices(session: true);
-        Assert.Equal(new[] { "lock", "logoff", "restart", "shutdown", "taskmgr" }, session.Select(c => c.Action));
-        Assert.Equal(new[] { "Lock", "Log off", "Restart", "Shut down", "Task Manager" }, session.Select(c => c.Label));
-        // as an app on another desktop, Shut down only closes Red Star OS: the menu says so
-        Assert.Contains(PowerMenu.Choices(session: false), c => c.Label == "Close Crimson Banner OS" && c.Action == "shutdown");
-    }
-
-    [Fact]
     public void Programs_run_on_Wayland_inside_redstar_comp_unless_turned_off()
     {
         var wayland = InputIsolation.AppDisplayEnv(true);

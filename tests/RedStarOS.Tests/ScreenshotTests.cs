@@ -62,46 +62,6 @@ public class ScreenshotTests
         catch (Exception e) when (Environmental(e)) { }
     }
 
-    // ─────────── windows that take arguments ───────────
-    private static readonly List<FileChooserWindow.Filter> DocFilters = new()
-    {
-        new("Documents", new[] { "*.docx", "*.txt", "*.md" }),
-        new("All files", new[] { "*" }),
-    };
-
-    private static string Sandbox()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "redstar-shots-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(Path.Combine(dir, "Projects"));
-        Directory.CreateDirectory(Path.Combine(dir, "Photos"));
-        File.WriteAllText(Path.Combine(dir, "Report.docx"), "x");
-        File.WriteAllText(Path.Combine(dir, "Notes.txt"), "notes");
-        File.WriteAllText(Path.Combine(dir, "Budget.csv"), "a,b\n1,2");
-        File.WriteAllText(Path.Combine(dir, "IMG_0001.jpg"), "not really a picture");
-        return dir;
-    }
-
-    [AvaloniaFact]
-    public void Open_dialog()
-    {
-        var dir = Sandbox();
-        ShowAndCapture(new FileChooserWindow(FileChooserWindow.Mode.Open, "Open document", dir, DocFilters) { AllowMultiple = true }, "FileChooser-Open");
-    }
-
-    [AvaloniaFact]
-    public void Save_dialog()
-    {
-        var dir = Sandbox();
-        ShowAndCapture(new FileChooserWindow(FileChooserWindow.Mode.Save, "Save document", dir, DocFilters) { SuggestedName = "Report", DefaultExtension = "docx" }, "FileChooser-Save");
-    }
-
-    [AvaloniaFact]
-    public void Folder_dialog()
-    {
-        var dir = Sandbox();
-        ShowAndCapture(new FileChooserWindow(FileChooserWindow.Mode.Folder, "Choose a folder", dir, new List<FileChooserWindow.Filter>()), "FileChooser-Folder");
-    }
-
     private static Window OnWallpaper(Control content, int width, int height)
     {
         var w = new Window { Width = width, Height = height, Content = content };
@@ -228,9 +188,6 @@ public class ScreenshotTests
     [AvaloniaTheory]
     [InlineData("Taskbar", 1280, 56)]
     [InlineData("StartMenu", 790, 640)]
-    [InlineData("QuickSettingsPanel", 380, 560)]
-    [InlineData("NotificationPanel", 380, 560)]
-    [InlineData("CalendarPanel", 380, 600)]
     public void Shell_parts(string typeName, int width, int height)
     {
         var type = typeof(App).Assembly.GetTypes().First(t => t.Name == typeName);

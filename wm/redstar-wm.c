@@ -57,6 +57,7 @@ typedef struct Client {
     int min_w, min_h, max_w, max_h;
     int ignore_unmap;
     int desk_full;                  /* the desktop asked for full screen: keep reporting it */
+    int panel, anchor;              /* one of the shell's panels (_REDSTAR_PANEL): its right edge, 0 = centred */
     Window transient_for;
     char title[512];
     struct Client *next;            /* management order */
@@ -108,7 +109,7 @@ enum {
     NET_WM_STRUT, NET_WM_STRUT_PARTIAL, NET_WM_ALLOWED_ACTIONS, NET_WM_ACTION_MOVE, NET_WM_ACTION_RESIZE,
     NET_WM_ACTION_MINIMIZE, NET_WM_ACTION_MAXIMIZE_HORZ, NET_WM_ACTION_MAXIMIZE_VERT, NET_WM_ACTION_FULLSCREEN,
     NET_WM_ACTION_CLOSE, NET_WM_ACTION_CHANGE_DESKTOP, NET_WM_PID, MOTIF_WM_HINTS, NET_SHOWING_DESKTOP, NET_WM_USER_TIME, REDSTAR_SHADOW,
-    REDSTAR_ACCENT, REDSTAR_SNAPPED, NET_WM_WINDOW_OPACITY, NET_WM_CM_S0, ATOM_COUNT
+    REDSTAR_ACCENT, REDSTAR_SNAPPED, NET_WM_WINDOW_OPACITY, NET_WM_CM_S0, REDSTAR_PANEL, ATOM_COUNT
 };
 static const char *atom_names[ATOM_COUNT] = {
     "WM_PROTOCOLS", "WM_DELETE_WINDOW", "WM_TAKE_FOCUS", "WM_STATE", "WM_CHANGE_STATE",
@@ -125,7 +126,7 @@ static const char *atom_names[ATOM_COUNT] = {
     "_NET_WM_STRUT", "_NET_WM_STRUT_PARTIAL", "_NET_WM_ALLOWED_ACTIONS", "_NET_WM_ACTION_MOVE", "_NET_WM_ACTION_RESIZE",
     "_NET_WM_ACTION_MINIMIZE", "_NET_WM_ACTION_MAXIMIZE_HORZ", "_NET_WM_ACTION_MAXIMIZE_VERT", "_NET_WM_ACTION_FULLSCREEN",
     "_NET_WM_ACTION_CLOSE", "_NET_WM_ACTION_CHANGE_DESKTOP", "_NET_WM_PID", "_MOTIF_WM_HINTS", "_NET_SHOWING_DESKTOP", "_NET_WM_USER_TIME", "_REDSTAR_SHADOW",
-    "_REDSTAR_ACCENT", "_REDSTAR_SNAPPED", "_NET_WM_WINDOW_OPACITY", "_NET_WM_CM_S0"
+    "_REDSTAR_ACCENT", "_REDSTAR_SNAPPED", "_NET_WM_WINDOW_OPACITY", "_NET_WM_CM_S0", "_REDSTAR_PANEL"
 };
 static Atom A[ATOM_COUNT];
 
@@ -224,6 +225,35 @@ static void read_type(Client *c)
         if (a == A[NET_WM_WINDOW_TYPE_NORMAL]) { c->type = c->transient_for ? T_DIALOG : T_NORMAL; break; }
     }
     if (t) XFree(t);
+}
+
+/* One of the shell's panels (crimson-panels: quick settings, notifications, the calendar…) says so with
+   _REDSTAR_PANEL (UTF8_STRING): the x of its right edge, at the taskbar button it belongs to, or 0 to be centred.
+   It has no frame, isn't on the taskbar, stays above windows and sits just above the taskbar. */
+static int read_panel(Client *c)
+{
+    Atom rt; int rf; unsigned long n, after; unsigned char *data = NULL;
+    int found = 0;
+    if (XGetWindowProperty(dpy, c->win, A[REDSTAR_PANEL], 0, 32, False, AnyPropertyType, &rt, &rf, &n, &after, &data) == Success
+        && data && n && rf == 8) {
+        char text[40];
+        snprintf(text, sizeof text, "%.*s", (int)(n < 39 ? n : 39), (char *)data);
+        found = 1;
+        c->anchor = atoi(text);
+    }
+    if (data) XFree(data);
+    return found;
+}
+
+static void place_panel(Client *c)
+{
+    int gap = S(8);
+    if (c->w > wa_w - 2 * gap) c->w = wa_w - 2 * gap;
+    if (c->h > wa_h - 2 * gap) c->h = wa_h - 2 * gap;
+    c->x = c->anchor > 0 ? c->anchor - c->w : wa_x + (wa_w - c->w) / 2;
+    if (c->x + c->w > wa_x + wa_w - gap) c->x = wa_x + wa_w - gap - c->w;
+    if (c->x < wa_x + gap) c->x = wa_x + gap;
+    c->y = c->anchor > 0 ? wa_y + wa_h - gap - c->h : wa_y + (wa_h - c->h) / 2;
 }
 
 static int motif_no_decor(Window w)
@@ -799,6 +829,7 @@ static void manage(Window w, XWindowAttributes *wa, int already_mapped)
     Window tf = None;
     if (XGetTransientForHint(dpy, w, &tf) && tf != None && tf != root) c->transient_for = tf;
     read_type(c);
+    if (read_panel(c)) { c->panel = 1; c->type = T_MENU; }
     read_title(c);
     read_size_hints(c);
     c->del_proto = has_proto(w, A[WM_DELETE_WINDOW]);
@@ -808,7 +839,7 @@ static void manage(Window w, XWindowAttributes *wa, int already_mapped)
     if (hints) { if (hints->flags & InputHint) c->input_hint = hints->input; XFree(hints); }
     c->decorated = (c->type == T_NORMAL || c->type == T_DIALOG || c->type == T_UTILITY) && !motif_no_decor(w);
     c->desktop = curdesk;
-    if (c->type == T_DESKTOP || c->type == T_DOCK || c->type == T_NOTIFY) { c->desktop = -1; c->sticky = 1; c->skip_taskbar = 1; }
+    if (c->type == T_DESKTOP || c->type == T_DOCK || c->type == T_NOTIFY || c->panel) { c->desktop = -1; c->sticky = 1; c->skip_taskbar = 1; }
 
     unsigned long n; long *d = get_cardinals(w, A[NET_WM_DESKTOP], XA_CARDINAL, &n);
     if (d && n && d[0] == (long)0xFFFFFFFF) { c->desktop = -1; c->sticky = 1; }
@@ -832,6 +863,7 @@ static void manage(Window w, XWindowAttributes *wa, int already_mapped)
 
     /* placement */
     if (c->type == T_DESKTOP) place_desktop(c);
+    else if (c->panel) place_panel(c);
     else {
         XSizeHints sh; long sup; int user_pos = 0;
         if (XGetWMNormalHints(dpy, w, &sh, &sup) && (sh.flags & (USPosition | PPosition))) user_pos = 1;
@@ -1199,6 +1231,7 @@ static void on_configure_request(XConfigureRequestEvent *e)
     if (e->value_mask & CWWidth) c->w = e->width;
     if (e->value_mask & CWHeight) c->h = e->height;
     clamp_size(c);
+    if (c->panel) place_panel(c);           /* a panel stays at its button, growing upwards from the taskbar */
     apply_geometry(c);
     if (e->value_mask & CWStackMode) {
         if (e->detail == Above) raise_client(c);
@@ -1233,6 +1266,7 @@ static void on_property(XPropertyEvent *e)
     else if (e->atom == A[NET_WM_WINDOW_TYPE]) {
         int old = c->type;
         read_type(c);
+        if (c->panel) c->type = T_MENU;
         if (old != c->type) {
             c->decorated = (c->type == T_NORMAL || c->type == T_DIALOG || c->type == T_UTILITY) && !motif_no_decor(c->win);
             if (c->type == T_DESKTOP || c->type == T_DOCK || c->type == T_NOTIFY) { c->desktop = -1; c->sticky = 1; c->skip_taskbar = 1; }

@@ -24,6 +24,7 @@ public static class ShellService
     public const string Name = "org.redstaros.Shell", ObjectPath = "/org/redstaros/Shell", Iface = "org.redstaros.Shell";
 
     private static DBusConnection? _bus;
+    private static bool _watching;
     internal static bool SettingsAvailable { get; private set; }
 
     public static async void Start()
@@ -36,6 +37,13 @@ public static class ShellService
             bus.Closed += () => { _bus = null; SettingsAvailable = false; };
             _bus = bus;
             uint got = await bus.RequestNameAsync(Name);
+            if (!_watching)
+            {
+                _watching = true;
+                Panels.Watch();
+                // the panels (crimson-panels) hear when their list changes
+                Panels.Changed += what => { try { _bus?.EmitSignal(ObjectPath, Iface, "PanelsChanged", "s", what); } catch { } };
+            }
             SettingsAvailable = got is 1 or 4;
             Console.Error.WriteLine(got is 1 or 4 ? "shell: the utilities can reach the shell (org.redstaros.Shell)"
                                                   : "shell: another Crimson Banner shell answers org.redstaros.Shell");
@@ -137,6 +145,14 @@ public static class ShellService
             case "SetProfilePhoto":
                 return body.Count == 1 && First() is { } photo && Path.IsPathFullyQualified(photo) && File.Exists(photo)
                     ? null : "expected a local profile photo";
+            case "PanelState":
+            case "Notifications":
+            case "ClipboardItems":
+                return body.Count == 0 ? null : "expected no arguments";
+            case "PanelAction":
+                return body.Count == 1 && First() is { } act && Panels.Actions.Contains(act) ? null : "no such panel action";
+            case "ClipboardAction":
+                return body.Count == 2 && First() is { } op && Panels.ClipboardOps.Contains(op) && body[1] is string ? null : "expected a clipboard operation and its text";
             case "ImportBrowser":
                 return First() is { Length: > 0 } dir && BrowserImport.Detect().Any(s => s.ProfileDir == dir) ? null : "no such browser profile";
         }
@@ -164,7 +180,8 @@ public static class ShellService
                                                                   or "SetNightLightHours" or "SetProfilePhoto"
                                                                   or "BrowserSiteData" or "ClearBrowserData" or "ForgetBrowserSite" or "SetLockPassword"
                                                                   or "DisplayOutputs" or "SetDisplayOutput" or "SaveDisplayOutputs"
-                                                                  or "NetworkInterfaces" or "UserAccounts" or "CheckShellUpdate" or "SettingsOverview")) return false;
+                                                                  or "NetworkInterfaces" or "UserAccounts" or "CheckShellUpdate" or "SettingsOverview"
+                                                                  or "PanelState" or "PanelAction" or "Notifications" or "ClipboardItems" or "ClipboardAction")) return false;
         var body = m.Body.ToList();
         if (Check(m.Member, body) is { } why)
         {
@@ -181,6 +198,12 @@ public static class ShellService
         switch (m.Member)                                  // Welcome (and later Settings): the shell's settings
         {
             case "GetSettings": bus.Reply(m, "a{ss}", ShellSettings.All()); return true;
+            // the panels (crimson-panels): what they show, and what they do
+            case "PanelState": return ReplyOnUi(bus, m, () => bus.Reply(m, "a{ss}", Panels.State(DateTime.Now)));
+            case "Notifications": return ReplyOnUi(bus, m, () => bus.Reply(m, "a(xsss)", (object)Panels.NotificationRows()));
+            case "ClipboardItems": return ReplyOnUi(bus, m, () => bus.Reply(m, "ba(sb)", ClipboardHistory.Paused, Panels.ClipboardRows()));
+            case "PanelAction": return ReplyOnUi(bus, m, () => { Panels.Perform(arg); bus.Reply(m); });
+            case "ClipboardAction": return ReplyOnUi(bus, m, () => { Panels.Clipboard(arg, (string)body[1]); bus.Reply(m); });
             case "SettingsOverview": return ReplyOnUi(bus, m, () => bus.Reply(m, "a{ss}", ShellSettings.Overview()));
             case "Accents": bus.Reply(m, "as", (object)ShellSettings.Accents()); return true;
             case "SettingsPages":
@@ -545,6 +568,12 @@ public static class ShellService
         "    <method name=\"BrowserSources\"><arg type=\"as\" direction=\"out\"/></method>\n" +
         "    <method name=\"ImportBrowser\"><arg type=\"s\" direction=\"in\"/><arg type=\"b\" direction=\"in\"/><arg type=\"b\" direction=\"in\"/>" +
         "<arg type=\"i\" direction=\"out\"/><arg type=\"i\" direction=\"out\"/><arg type=\"s\" direction=\"out\"/></method>\n" +
+        "    <method name=\"PanelState\"><arg type=\"a{ss}\" direction=\"out\"/></method>\n" +
+        "    <method name=\"PanelAction\"><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <method name=\"Notifications\"><arg type=\"a(xsss)\" direction=\"out\"/></method>\n" +
+        "    <method name=\"ClipboardItems\"><arg type=\"b\" direction=\"out\"/><arg type=\"a(sb)\" direction=\"out\"/></method>\n" +
+        "    <method name=\"ClipboardAction\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/></method>\n" +
+        "    <signal name=\"PanelsChanged\"><arg type=\"s\"/></signal>\n" +
         "  </interface>\n" +
         "  <interface name=\"org.freedesktop.DBus.Introspectable\"><method name=\"Introspect\"><arg type=\"s\" direction=\"out\"/></method></interface>\n" +
         "</node>\n";

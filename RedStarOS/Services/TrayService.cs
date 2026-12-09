@@ -42,8 +42,8 @@ public sealed class TrayEntry
     /// <summary>Mouse wheel over the icon: positive up.</summary>
     public Action<int>? Scroll { get; set; }
 
-    /// <summary>Builds a panel shown in a flyout on click (used by the notification centre).</summary>
-    public Func<Control>? PanelFactory { get; set; }
+    /// <summary>One of the shell's panels (crimson-panels) opened on click: the notification centre.</summary>
+    public string? Panel { get; set; }
 }
 
 /// <summary>

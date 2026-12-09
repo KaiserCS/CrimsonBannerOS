@@ -14,12 +14,6 @@ using RedStarOS.Services;
 
 namespace RedStarOS.Views;
 
-/// <summary>Implemented by flyout panels so they can close their own flyout.</summary>
-public interface IShellPanel
-{
-    event Action? CloseRequested;
-}
-
 /// <summary>
 /// The taskbar: Start button, pinned + running apps, the app tray
 /// (notification centre, app icons such as media controls) and the system tray (quick settings, clock).
@@ -69,7 +63,7 @@ public partial class Taskbar : UserControl
         InitializeComponent();
         BuildStartMenu();
 
-        SystemTrayButton.Click += (_, _) => ShowPanel(SystemTrayButton, new QuickSettingsPanel());
+        SystemTrayButton.Click += (_, _) => ShowPanel("quick");
         // scrolling over the network / volume / battery button turns the volume up and down, 5% a notch
         SystemTrayButton.PointerWheelChanged += (_, e) =>
         {
@@ -77,7 +71,7 @@ public partial class Taskbar : UserControl
             e.Handled = true;
             StepVolume(e.Delta.Y > 0 ? VolumeStep : -VolumeStep);
         };
-        ClockButton.Click += (_, _) => ShowPanel(ClockButton, new CalendarPanel());
+        ClockButton.Click += (_, _) => ShowPanel("calendar");
         TaskViewButton.Content = Icons.Create("task-view", 20);
         TaskViewButton.Click += (_, _) => TaskViewWindow.Toggle();
         Avalonia.Automation.AutomationProperties.SetName(TaskViewButton, "Task View");
@@ -99,7 +93,7 @@ public partial class Taskbar : UserControl
         };
 
         // The notification centre: its own button beside the clock (clipboard history is in Quick Settings and Super+V).
-        _bell.PanelFactory = () => new NotificationPanel();
+        _bell.Panel = "notifications";
         UpdateBell();
 
         // A click on a taskbar button moves focus to the desktop on press, which changes the task list. Rebuilding
@@ -247,7 +241,7 @@ public partial class Taskbar : UserControl
     }
 
     /// <summary>Super+V.</summary>
-    public void ShowClipboard() => ShowPanel(SystemTrayButton, new ClipboardPanel());
+    public void ShowClipboard() => ShowPanel("clipboard");
 
     // ------------------------------------------------------------ volume (scroll wheel, volume keys)
 
@@ -306,13 +300,21 @@ public partial class Taskbar : UserControl
 
     // ------------------------------------------------------------ panels
 
-    private void ShowPanel(Control anchor, Control content)
+    /// <summary>One of the shell's panels (crimson-panels, GTK): its right edge <see cref="PanelGap"/> from the
+    /// screen's right, above the taskbar (redstar-comp and redstar-wm put it there).</summary>
+    private void ShowPanel(string panel) => Panels.Open(panel, PanelAnchor());
+
+    /// <summary>The screen x of the taskbar's right edge, less the gap: where a panel's right edge goes.</summary>
+    public int PanelAnchor()
     {
-        var flyout = new Flyout { Content = content, Placement = PlacementMode.TopEdgeAlignedRight };
-        flyout.FlyoutPresenterClasses.Add("shell");
-        if (content is IShellPanel panel) panel.CloseRequested += () => flyout.Hide();
-        PlaceAbove(flyout, anchor, alignLeft: false);
-        flyout.ShowAt(anchor);
+        try
+        {
+            var right = this.PointToScreen(new Point(Bounds.Width - PanelGap, 0)).X;
+            // natively on Wayland the compositor counts in logical pixels; X11 (and Xwayland) in the screen's own
+            if (WaylandShell.Active && TopLevel.GetTopLevel(this) is { } top && top.RenderScaling > 0) right = (int)(right / top.RenderScaling);
+            return Math.Max(1, right);
+        }
+        catch { return 0; }
     }
 
     // ------------------------------------------------------------ tasks (pinned + running)
@@ -683,7 +685,7 @@ public partial class Taskbar : UserControl
         var entries = TrayService.Entries.ToList();
         // apps re-announce their tray icons often; rebuilding unchanged icons would empty an open tooltip
         var sig = string.Join(";", entries.Select(e =>
-            $"{e.Key}|{e.Tooltip}|{e.Glyph}|{(e.Icon == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(e.Icon))}|{e.Badge}|{e.Menu.Count}|{e.PanelFactory != null}|{e.MenuProvider != null}|{e.MenuOnClick}"));
+            $"{e.Key}|{e.Tooltip}|{e.Glyph}|{(e.Icon == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(e.Icon))}|{e.Badge}|{e.Menu.Count}|{e.Panel}|{e.MenuProvider != null}|{e.MenuOnClick}"));
         if (sig == _traySignature && AppTray.Children.Count > 0) return;
         _traySignature = sig;
         AppTray.Children.Clear();
@@ -750,7 +752,7 @@ public partial class Taskbar : UserControl
         btn.Classes.Add(onTaskbar ? "task" : "flat");
         ToolTip.SetTip(btn, entry.Tooltip);
 
-        if (entry.PanelFactory == null && entry.MenuProvider == null && entry.Menu.Count > 0) btn.ContextFlyout = BuildTrayMenu(entry, entry.Menu);
+        if (entry.Panel == null && entry.MenuProvider == null && entry.Menu.Count > 0) btn.ContextFlyout = BuildTrayMenu(entry, entry.Menu);
         if (entry.MenuProvider != null || entry.ContextClick != null)
             btn.ContextRequested += (_, e) =>
             {
@@ -764,11 +766,7 @@ public partial class Taskbar : UserControl
             btn.PointerWheelChanged += (_, e) => { if (e.Delta.Y != 0) { e.Handled = true; entry.Scroll?.Invoke(e.Delta.Y > 0 ? 1 : -1); } };
         btn.Click += (_, _) =>
         {
-            if (entry.PanelFactory != null)
-            {
-                if (entry.Key == _bell.Key) Notifier.MarkAllRead();
-                ShowPanel(btn, entry.PanelFactory());
-            }
+            if (entry.Panel != null) ShowPanel(entry.Panel);
             else if (entry.MenuOnClick && entry.MenuProvider != null) ShowProvidedMenu(btn, entry);
             else if (entry.MenuProvider == null && entry.Menu.Count > 0) BuildTrayMenu(entry, entry.Menu).ShowAt(btn);
             else entry.Click?.Invoke();

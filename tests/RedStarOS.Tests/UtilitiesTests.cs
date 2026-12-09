@@ -72,6 +72,23 @@ public class UtilitiesTests
     }
 
     [Fact]
+    public void The_GTK_panels_reach_only_their_own_actions()
+    {
+        Assert.Null(ShellService.Check("PanelState", new object[0]));
+        Assert.Null(ShellService.Check("Notifications", new object[0]));
+        Assert.Null(ShellService.Check("PanelAction", new object[] { "dnd" }));
+        Assert.Null(ShellService.Check("PanelAction", new object[] { "shutdown" }));
+        Assert.NotNull(ShellService.Check("PanelAction", new object[] { "rm -rf" }));
+        Assert.NotNull(ShellService.Check("PanelAction", new object[0]));
+        Assert.Null(ShellService.Check("ClipboardAction", new object[] { "pin", "some text" }));
+        Assert.NotNull(ShellService.Check("ClipboardAction", new object[] { "upload", "some text" }));
+        Assert.NotNull(ShellService.Check("ClipboardAction", new object[] { "pin" }));
+        // the program is started with the panel and where its right edge goes; only known panels
+        Assert.Equal(new[] { "calendar", "--at", "1912" }, Panels.Arguments("calendar", 1912));
+        Assert.Contains("power", Panels.Names);
+    }
+
+    [Fact]
     public void Settings_reaches_what_its_panels_need_and_nothing_else()
     {
         Assert.NotNull(ShellService.Check("OpenLegacySettingsPage", new object[] { "Bluetooth" }));     // the old window is gone

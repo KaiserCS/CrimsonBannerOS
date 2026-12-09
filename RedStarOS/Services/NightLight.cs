@@ -185,6 +185,18 @@ public static class NightLight
 
     public static void Toggle() => Set(!On);
 
+    /// <summary>Quick Settings' night light line: on or off, and when the schedule changes that.</summary>
+    public static string Status(DateTime now)
+    {
+        var s = SettingsStore.Current;
+        string clock(DateTime t) => t.ToString(s.Clock24h ? "HH:mm" : "h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+        if (s.NightLightSchedule == "hours" && TimeOnly.TryParse(s.NightLight ? s.NightLightTo : s.NightLightFrom, System.Globalization.CultureInfo.InvariantCulture, out var at))
+            return (s.NightLight ? "On until " : "Off until ") + clock(DateTime.Today.Add(at.ToTimeSpan()));
+        if (s.NightLightSchedule == "sunset" && NextNight(now) is { } night)
+            return s.NightLight ? "On until " + clock(night.Sunrise) : "Off until " + clock(night.Sunset);
+        return s.NightLight ? "On" : "Off";
+    }
+
     /// <summary>A new warmth (the settings slider): shown at once while it's on.</summary>
     public static void SetKelvin(int kelvin)
     {

@@ -68,33 +68,4 @@ public class FileManagerExtrasTests : IDisposable
         Assert.Null(FileOpener.RedStarAppFor("/x/unknown.qqq"));
         Assert.Equal("Image Viewer", FileOpener.RedStarAppFor("/x/a.png"));
     }
-
-    [Fact]
-    public void Dialog_filters_match_and_name_the_extension()
-    {
-        var docs = new RedStarOS.Views.FileChooserWindow.Filter("Documents", new[] { "*.docx", "*.txt" });
-        Assert.True(docs.Matches("Report.DOCX"));
-        Assert.False(docs.Matches("photo.png"));
-        Assert.Equal(".docx", docs.Extension);
-        var all = new RedStarOS.Views.FileChooserWindow.Filter("All files", new[] { "*" });
-        Assert.True(all.All);
-        Assert.True(all.Matches("anything"));
-        Assert.Null(all.Extension);
-    }
-
-    [Fact]
-    public void Dialogs_start_in_the_suggested_folder_or_the_one_last_open_in_Files()
-    {
-        Assert.Equal(_root, RedStarOS.Views.FileDialogs.StartFolder(_root));
-        var file = Path.Combine(_root, "x.txt");
-        File.WriteAllText(file, "x");
-        Assert.Equal(_root, RedStarOS.Views.FileDialogs.StartFolder(file));
-        var before = SettingsStore.Current.LastFolder;
-        try
-        {
-            SettingsStore.Current.LastFolder = _root;
-            Assert.Equal(_root, RedStarOS.Views.FileDialogs.StartFolder(null));
-        }
-        finally { SettingsStore.Current.LastFolder = before; }
-    }
 }

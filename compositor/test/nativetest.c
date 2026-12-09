@@ -513,6 +513,32 @@ int main(void)
 			xdg_toplevel_destroy(t6); xdg_surface_destroy(x6); wl_surface_destroy(s6); wl_buffer_destroy(b6);
 			wl_display_roundtrip(dpy);
 		}
+		/* one of the shell's panels (crimson-panels: quick settings, the calendar): no frame, not on the taskbar,
+		 * and its own size kept (it's placed above the taskbar, at the button it belongs to) */
+		{
+			char pan[256];
+			int pn = snprintf(pan, sizeof pan, "role\tpanel\t%d\tcomptest-panel\t1200\t0\t0\t0\n", (int)getpid());
+			if (write(ipc, pan, (size_t)pn) < 0) return 1;
+			wait_line("\x01never", NULL, 0, 200);
+			struct wl_surface *s8 = wl_compositor_create_surface(compositor);
+			struct xdg_surface *x8 = xdg_wm_base_get_xdg_surface(wm, s8);
+			configured = false;
+			xdg_surface_add_listener(x8, &surf_listener, NULL);
+			struct xdg_toplevel *t8 = xdg_surface_get_toplevel(x8);
+			xdg_toplevel_add_listener(t8, &top_listener, NULL);
+			xdg_toplevel_set_app_id(t8, "comptest-panel");
+			xdg_toplevel_set_title(t8, "comptest-panel");
+			wl_surface_commit(s8);
+			for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+			conf_w = conf_h = -1;
+			struct wl_buffer *b8 = make_buffer(360, 480);
+			wl_surface_attach(s8, b8, 0, 0);
+			wl_surface_commit(s8);
+			check(!wait_line("comptest-panel", NULL, 0, 600), "a panel isn't put on the taskbar");
+			check(conf_w <= 0 || (conf_w == 360 && conf_h == 480), "a panel keeps the size it chose");
+			xdg_toplevel_destroy(t8); xdg_surface_destroy(x8); wl_surface_destroy(s8); wl_buffer_destroy(b8);
+			wl_display_roundtrip(dpy);
+		}
 		/* the shell's lock screen: frameless and full-screen. Its role is known when it appears (A), or arrives
 		 * after it appeared (B: Red Star names its windows with a token title first); neither may lose the full screen */
 		for (int round = 0; round < 2; round++) {

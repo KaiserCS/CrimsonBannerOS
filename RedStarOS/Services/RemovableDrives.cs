@@ -18,7 +18,7 @@ public sealed record DriveVolume(string ObjectPath, string Device, string Label,
 /// filesystems there are, mounted or not, and a notification when a removable one is plugged in, with "Open" (mount
 /// it and show it in Files). Another desktop's automounter does this itself; in a Crimson Banner session nothing else
 /// would, so drives would otherwise never appear. Mounting a removable drive is allowed for the active session by
-/// polkit's default rules; anything else asks for the administrator password (PolkitAgent).
+/// polkit's default rules; anything else asks for the administrator password (crimson-polkit-agent).
 /// </summary>
 public static class RemovableDrives
 {

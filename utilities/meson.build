@@ -19,7 +19,8 @@ add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language
 model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
               'src/messengermodel.vala', 'src/videomodel.vala',
-              'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala')
+              'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala',
+              'src/panelsmodel.vala')
 
 unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
 test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit)
@@ -77,6 +78,13 @@ if get_option('app')
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
+  # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history and
+  # Ctrl+Alt+Delete's menu (the shell starts them; redstar-comp and redstar-wm put them above the taskbar)
+  executable('crimson-panels', common, 'src/panels.vala', dependencies: base + [gtk, dependency('gtk4-x11'), posix] + pixbuf,
+    install: true)
+  # the administrator password prompt: the session's polkit authentication agent (libpolkit-agent-1, polkit's own)
+  executable('crimson-polkit-agent', common, 'src/polkitagent.vala',
+    dependencies: base + [gtk, posix, dependency('polkit-gobject-1'), dependency('polkit-agent-1')], install: true)
   # Studio, the native office suite's front door
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')

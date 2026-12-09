@@ -189,11 +189,11 @@ public class VirtualDesktopTests
         {
             s.NightLightSchedule = "hours"; s.NightLightFrom = "21:00"; s.NightLightTo = "07:00"; s.Clock24h = true;
             s.NightLight = true;
-            Assert.Equal("On until 07:00", QuickSettingsPanel.NightLightStatus(DateTime.Now));
+            Assert.Equal("On until 07:00", NightLight.Status(DateTime.Now));
             s.NightLight = false;
-            Assert.Equal("Off until 21:00", QuickSettingsPanel.NightLightStatus(DateTime.Now));
+            Assert.Equal("Off until 21:00", NightLight.Status(DateTime.Now));
             s.NightLightSchedule = "off";
-            Assert.Equal("Off", QuickSettingsPanel.NightLightStatus(DateTime.Now));
+            Assert.Equal("Off", NightLight.Status(DateTime.Now));
         }
         finally { (s.NightLight, s.NightLightSchedule, s.NightLightFrom, s.NightLightTo, s.Clock24h) = (on, sched, from, to, h24); }
     }

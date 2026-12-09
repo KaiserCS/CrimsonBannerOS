@@ -125,8 +125,9 @@ public partial class DesktopWindow : Window
             if (Autostart.IsSession) IdleManager.Start();
             // the system's package updates, once a day (PackageKit)
             if (Autostart.IsSession && SettingsStore.Current.AutoUpdateCheck) SystemUpdates.CheckInBackground();
-            // the administrator password prompt for polkit, when Crimson Banner is the session
-            if (Autostart.IsSession) PolkitAgent.Start(PolkitDialog.Ask);
+            // the administrator password prompt for polkit (crimson-polkit-agent), when Crimson Banner is the session
+            if (Autostart.IsSession && Utilities.ProgramPath("crimson-polkit-agent") is { } agent)
+                ProcessUtil.StartDetached(agent, Array.Empty<string>());
             // programs that start at sign-in, once the tray and notifications are there for them (only as the session)
             if (Autostart.IsSession && SettingsStore.Current.RunAutostart && !_autostarted)
             {
@@ -200,7 +201,7 @@ public partial class DesktopWindow : Window
             case "terminal": TerminalLauncher.Launch(); break;
             case "lock": ShellActions.Lock(); break;
             case "screen-reader": ScreenReader.Toggle(); break;
-            case "power-menu": PowerMenu.Show(); break;
+            case "power-menu": Panels.Open("power"); break;
             case "volume-up": Bar.StepVolume(Taskbar.VolumeStep); break;
             case "volume-down": Bar.StepVolume(-Taskbar.VolumeStep); break;
             case "volume-mute": Bar.StepVolume(0); break;
@@ -495,18 +496,8 @@ public partial class DesktopWindow : Window
     private void OnNextWallpaper(object? s, RoutedEventArgs e) => WallpaperService.Next();
     private void OnDefaultWallpaper(object? s, RoutedEventArgs e) => WallpaperService.Set(null);
 
-    private async void OnChangeWallpaper(object? s, RoutedEventArgs e)
-    {
-        var files = await FileDialogs.Open(this, new FilePickerOpenOptions
-        {
-            Title = "Change Wallpaper",
-            AllowMultiple = false,
-            FileTypeFilter = new[] { FilePickerFileTypes.ImageAll }
-        });
-        if (files.Count == 0) return;
-        var local = files[0].TryGetLocalPath();
-        if (!string.IsNullOrEmpty(local)) WallpaperService.Set(local);
-    }
+    // a picture of your own: Wallpapers asks for it (GTK's file dialog) and sets it through the shell
+    private void OnChangeWallpaper(object? s, RoutedEventArgs e) => Utilities.Launch("wallpaper", "--choose");
 
     // ------------------------------------------------------------ Desktop icons
 

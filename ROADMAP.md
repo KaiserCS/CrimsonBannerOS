@@ -238,6 +238,12 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           update channel and the system's waiting packages; About with "Tell the committee" (section 4). The shell's
           own Settings window and its pages (about 2,400 lines of C#) are gone; the shell keeps the services Settings
           reaches over the session bus. Still to try on real hardware: pairing, printing, screens and users.
+    - [x] ~~The small system windows~~ (9 Dec 2026, crimson-panels and crimson-polkit-agent): Quick Settings,
+          notifications, the calendar, the clipboard and the power menu are one GTK program that asks the shell for
+          their state over the session bus (PanelState, Notifications, ClipboardItems; PanelAction and ClipboardAction
+          from fixed lists) and is placed by redstar-comp's new "panel" role or redstar-wm's _REDSTAR_PANEL property.
+          The administrator password prompt is a polkit agent on polkit's own libpolkit-agent-1. The shell's file
+          chooser went with its one caller: "Change wallpaper" opens Wallpapers to choose a picture.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 

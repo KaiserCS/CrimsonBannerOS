@@ -74,40 +74,6 @@ public class SystemAuthTests
     }
 }
 
-public class PolkitAgentTests
-{
-    [Fact]
-    public void The_agent_names_this_process_for_polkit()
-    {
-        var s = PolkitAgent.Subject();
-        Assert.Equal("unix-process", s[0]);
-        var d = (System.Collections.Generic.Dictionary<object, object>)s[1];
-        Assert.Equal((uint)Environment.ProcessId, ((RedStarOS.Services.DBus.Variant)d["pid"]).Value);
-        Assert.True((ulong)((RedStarOS.Services.DBus.Variant)d["start-time"]).Value > 0);
-    }
-
-    [Fact]
-    public void The_agent_registers_for_logind_s_session_when_there_is_one()
-    {
-        var s = PolkitAgent.SessionSubject("7")!;
-        Assert.Equal("unix-session", s[0]);
-        var d = (System.Collections.Generic.Dictionary<object, object>)s[1];
-        Assert.Equal("7", ((RedStarOS.Services.DBus.Variant)d["session-id"]).Value);
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("XDG_SESSION_ID"))) Assert.Null(PolkitAgent.SessionSubject());
-    }
-
-    [Fact]
-    public void Identities_become_user_names_with_the_signed_in_user_first()
-    {
-        var ids = new System.Collections.Generic.List<object>
-        {
-            new object[] { "unix-user", new System.Collections.Generic.Dictionary<object, object> { ["uid"] = new RedStarOS.Services.DBus.Variant("u", 0u) } },
-            new object[] { "unix-group", new System.Collections.Generic.Dictionary<object, object> { ["gid"] = new RedStarOS.Services.DBus.Variant("u", 10u) } },
-        };
-        Assert.Equal(new[] { "root" }, PolkitAgent.Users(ids));
-    }
-}
-
 public class IdleManagerTests
 {
     [Theory]
@@ -194,28 +160,6 @@ public class UserAccountsTests
         Assert.StartsWith("$", a);
         Assert.NotEqual(a, b);
         Assert.DoesNotContain("secret", a);
-    }
-}
-
-public class PolkitHelperTests
-{
-    [Fact]
-    public async Task The_password_answers_the_helpers_question_and_success_is_read()
-    {
-        var reader = new System.IO.StringReader("PAM_TEXT_INFO hello\nPAM_PROMPT_ECHO_OFF Password: \nSUCCESS\n");
-        var writer = new System.IO.StringWriter { NewLine = "\n" };
-        var (ok, _) = await PolkitAgent.Converse(reader, writer, "pw", default);
-        Assert.True(ok);
-        Assert.Equal("pw\n", writer.ToString());
-    }
-
-    [Fact]
-    public async Task A_refused_password_says_what_pam_said()
-    {
-        var reader = new System.IO.StringReader("PAM_PROMPT_ECHO_OFF Password: \nPAM_ERROR_MSG Authentication failure\nFAILURE\n");
-        var (ok, why) = await PolkitAgent.Converse(reader, new System.IO.StringWriter(), "bad", default);
-        Assert.False(ok);
-        Assert.Equal("Authentication failure", why);
     }
 }
 

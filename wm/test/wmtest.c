@@ -373,6 +373,28 @@ int main(void)
         CHECK(card(root, "_NET_NUMBER_OF_DESKTOPS", XA_CARDINAL, 0) == 1, "back to one desktop");
     }
 
+    printf("One of the shell's panels (_REDSTAR_PANEL: quick settings, the calendar)\n");
+    {
+        Window pan = make("Quick settings", 0, 0, 340, 420);
+        const char *anchor = "1500";
+        XChangeProperty(d, pan, at("_REDSTAR_PANEL"), at("UTF8_STRING"), 8, PropModeReplace, (const unsigned char *)anchor, 4);
+        XMapWindow(d, pan); settle();
+        int px, py, pw, ph;
+        root_geom(pan, &px, &py, &pw, &ph);
+        long *wa = cards(root, "_NET_WORKAREA", XA_CARDINAL, &(unsigned long){0});
+        int wa_bottom = wa ? (int)(wa[1] + wa[3]) : SH;
+        if (wa) XFree(wa);
+        CHECK(parent_of(pan) != root && pw == 340 && ph == 420, "it keeps its size, without a frame");
+        CHECK(px + pw == 1500, "its right edge is at the taskbar button it belongs to");
+        CHECK(py + ph <= wa_bottom && py + ph >= wa_bottom - 16, "it sits just above the taskbar");
+        CHECK(has_atom(pan, "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR"), "it isn't on the taskbar");
+        CHECK((Window)card(root, "_NET_ACTIVE_WINDOW", XA_WINDOW, 0) == pan, "it has the keyboard (Escape closes it)");
+        XResizeWindow(d, pan, 340, 300); settle();
+        root_geom(pan, &px, &py, &pw, &ph);
+        CHECK(ph == 300 && py + ph <= wa_bottom && py + ph >= wa_bottom - 16 && px + pw == 1500, "when it shrinks it stays above the taskbar at its button");
+        XDestroyWindow(d, pan); settle();
+    }
+
     printf("Withdrawing a window\n");
     XUnmapWindow(d, dlg); settle();
     CHECK(!in_list("_NET_CLIENT_LIST", dlg) && parent_of(dlg) == root, "unmapped window is released");

@@ -3,7 +3,8 @@
 // size, as chosen), with previews; "Set as wallpaper" downloads the original to ~/Pictures/Wallpapers. "My
 // wallpapers" shows the collection, saved ones or any folder, and the slideshow. The wallpaper itself is the shell's:
 // it's set, and the slideshow chosen, through it on the session bus.
-//   crimson-wallpaper [--online|--local] [--sample [online|local]] [--screenshot FILE] [--light]
+//   crimson-wallpaper [--online|--local|--choose] [--sample [online|local]] [--screenshot FILE] [--light]
+//   --choose   My wallpapers, asking at once for a picture of your own (the desktop's "Change wallpaper…")
 using Utility;
 
 delegate void Act ();
@@ -14,6 +15,7 @@ int main (string[] args) {
     for (int i = 0; i < args.length; i++) {
         if (args[i] == "--online") { start = "online"; continue; }
         if (args[i] == "--local") { start = "local"; continue; }
+        if (args[i] == "--choose") { start = "choose"; continue; }
         if (args[i] == "--sample" && i + 1 < args.length && !args[i + 1].has_prefix ("-")) { start = args[i + 1]; rest += args[i]; i++; continue; }
         rest += args[i];
     }
@@ -154,8 +156,9 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         keys.key_pressed.connect ((k, c, m) => { if (k == Gdk.Key.Escape) { close (); return true; } return false; });
         ((Gtk.Widget) b).add_controller (keys);
         close_request.connect (() => { if (searching != null) searching.cancel (); return false; });
-        show_tab (start == "local" ? "local" : "online");
-        if (start != "local") search.begin (true);
+        show_tab (start == "local" || start == "choose" ? "local" : "online");
+        if (start == "choose" && !sample) map.connect (() => { if (!asked) { asked = true; choose_picture.begin (); } });
+        if (start == "online") search.begin (true);
     }
 
     private static bool css_added;
@@ -698,6 +701,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         bar.append (button ("Crimson Banner collection (4K)", () => load_folder (prefs.lookup ("CollectionFolder") ?? wall_save_folder (), true)));
         bar.append (button ("Saved wallpapers", () => load_folder (wall_save_folder (), true)));
         bar.append (button ("Pictures", () => load_folder (Environment.get_user_special_dir (UserDirectory.PICTURES) ?? Path.build_filename (Environment.get_home_dir (), "Pictures"), true)));
+        bar.append (button ("Choose a picture…", () => choose_picture.begin ()));
         bar.append (button ("Choose a folder…", () => choose_folder.begin ()));
         bar.append (button ("Use the default wallpaper", () => { set_wallpaper (null); mark_current (); }));
         bar.append (button ("Show in Files", () => { if (!sample) show_folder (this, folder ?? wall_save_folder ()); }));
@@ -734,6 +738,25 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         var b = new Gtk.Button.with_label (text);
         b.clicked.connect (() => act ());
         return b;
+    }
+
+    private bool asked;
+
+    /// A picture of your own, from anywhere, as the wallpaper.
+    private async void choose_picture () {
+        var d = new Gtk.FileDialog ();
+        d.title = "Change wallpaper";
+        var images = new Gtk.FileFilter ();
+        images.name = "Pictures";
+        images.add_pixbuf_formats ();
+        var filters = new ListStore (typeof (Gtk.FileFilter));
+        filters.append (images);
+        d.filters = filters;
+        d.default_filter = images;
+        try {
+            var f = yield d.open (this, null);
+            if (f != null && f.get_path () != null && set_wallpaper (f.get_path ())) mark_current ();
+        } catch (Error e) { }
     }
 
     private async void choose_folder () {
