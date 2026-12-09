@@ -10,18 +10,22 @@ Where Crimson Banner OS stands, and what comes next, in order. This is the Digit
   changed because of suggestions (PRINCIPLES.md, 9), and what the next month takes on. A review criticises the work
   plainly, the head's own included, and says what will be done differently.
 
-**Current priority:** section 5 remains the conversion plan; section 8 sets the post-conversion order. Open P0 safety, security and data-loss defects take precedence over feature work throughout.
+**Current priority:** finishing the conversion (section 5): Settings, then the desktop itself. A fix for a security
+hole, lost data or a regression comes before any feature. After the conversion, the order of work is section 8
+(adopted 8 Dec 2026).
 
-## Where it stands (25 Nov 2026, release 26.11.3)
+## Where it stands (8 Dec 2026, release 26.12.2)
 
-- **Pace:** 148 commits in the first 8 days (about 18 a day) and four releases, about one every two days.
-- **Size:** about 48,000 lines of C# in the shell (47 windows), 4,100 lines of C in redstar-comp, 1,350 in
-  redstar-wm and 3,600 in Crimson Online; 186 automated tests.
-- **A distribution now:** an installer ISO, signed updates for installed systems (`[crimson-banner]`), its own
-  login screen, its own branding, and one look across the shell, in light and dark.
-- **Self-reliance:** 14 of 17 layers ours or community commons (82%), against a floor of 75%; weighted by what
-  rests on each layer, 24 of 32 (75%), with no margin (corrected 27 Nov 2026: this said 13 of 17).
-- **Tested on:** a VMware virtual machine and CI's emulated machines (QEMU). Not yet on real hardware.
+- **Pace:** 607 commits in 21 days (about 29 a day) and twelve releases, 26.11.0 to 26.12.2.
+- **Size:** about 37,000 lines of Vala in the GTK 4 programs (`utilities/`), 4,700 in Software, 12,200 in our own
+  apps, 1,000 in the login screen; 25,000 lines of C# left in the shell (115 files, the desktop and Settings' last
+  panels); 4,800 of C in redstar-comp, 1,550 in redstar-wm and 3,350 in Crimson Online.
+- **A distribution:** an installer ISO, signed updates (`[crimson-banner]`, with `os-testing` for builds from main),
+  its own login screen, branding and one look in light and dark.
+- **Self-reliance:** 15 of 18 layers ours or community commons (83%), against a floor of 75%; weighted by what
+  rests on each layer, 25 of 33 (76%).
+- **Tested on:** the head's own AMD machine in daily use (Wayland included), a VMware virtual machine and CI's
+  emulated machines (QEMU). Intel graphics, a laptop and two monitors not yet.
 
 ## 1. Trustworthy to install and update
 
@@ -222,32 +226,12 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
     - [x] ~~Sheets~~ (6 Dec 2026, `utilities/`, crimson-sheets): native GTK spreadsheet editor with formulas,
           XLSX/CSV/TSV, formatting, sorting, filters, frozen panes and live embedded charts. Shell and Studio launch
           the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
-    - [x] Paint (crimson-paint): raster drawing and shapes, formatted text, clipboard and selection editing,
-          image transforms, and native shell launch including Image Viewer's Edit in Paint action.
-    - [ ] Settings. The native GTK 4 entry point (crimson-settings) offers desktop preferences and searches the
-          shell’s settings directory. Appearance, Desktop & Taskbar, Accessibility, Sound, Games and Date & time
-          now open as native pages. Wallpapers opens its existing native app. Power & battery and Diagnostics
-          have native controls and still link to their detailed shell pages. Sound, Games, Date & time and
-          the diagnostics snapshot remain accessible when the shell is offline.
-      The other destinations retain their GTK panels and links to advanced shell actions.
-      Remaining work before retirement:
-      - [ ] Keep the searchable two-pane GTK window. Give each page a stable ID and route Start search, taskbar,
-            desktop menus, Quick Settings and notification actions to that page in the running GTK instance.
-            Keep the page directory available locally when the shell is offline.
-      - [ ] Finish Appearance, Desktop & Taskbar, Accessibility, Power & battery and Diagnostics, by
-            verifying fonts, pointers, pinned apps and assistive tools on an installed desktop and porting power
-            profiles, graphics information and log export.
-      - [ ] Move Wi-Fi & Network, Sound, Bluetooth, Displays and Printers into GTK. Cover saved connections,
-            device selection, pairing, queues and missing services. Preserve the 15-second display rollback on
-            X11 and redstar-comp; verify keeping, reverting and timing out on both.
-      - [ ] Move Default apps, Startup apps, Date & time, Region & keyboard, Account, Users and Crimson Online.
-            Preserve existing profiles, per-user overrides, authorisation and child-account restrictions.
-            Software Updates must cover package channels and the AppImage update path, with Software handling
-            the package transaction.
-      - [ ] Verify all 20 destinations with existing user data and with the legacy window excluded from the
-            build. Exercise keyboard navigation, high contrast, offline use, absent hardware and denied actions.
-            Replace legacy window tests with GTK interaction and shell routing tests, then remove SettingsWindow,
-            its Avalonia pages and the legacy OpenSettingsPage handler. Keep the shell services shared by other apps.
+    - [x] ~~Paint~~ (7 Dec 2026, crimson-paint): drawing and shapes, formatted text, selections and the clipboard,
+          turning and resizing pictures; the shell and Image Viewer's "Edit in Paint" start it.
+    - [ ] Settings. The desktop and Start search open the searchable, two-pane GTK app with all twenty destinations. Wi-Fi, Bluetooth, Displays,
+          Printers, Users, Crimson Online, Account, and Software Updates have native controls and link to the in-shell
+          panels for actions still being migrated. The desktop opens the in-shell window if GTK Settings or its session
+          service is unavailable. Verify advanced hardware and account actions before retiring the C# window.
     - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 
@@ -264,210 +248,57 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
       (put aside 25 Nov 2026; the install test covers installing, and updates are tried by hand for now).
 - [ ] The libre and Intel Mac ISOs (their recipes are in `iso/`).
 
-## 8. After Vala and GTK 4: depth before breadth (6 Dec 2026)
+## 8. After the conversion: depth before breadth
 
-The conversion in section 5 gives us one native desktop stack. It is not the end of the work. The next job is
-to make the system dependable for the people who install it, keep their documents on it and rely on it to do
-their work. A new app is less valuable than an update that can be undone or a document that is not lost.
+**Adopted by the head, 8 Dec 2026.** Once section 5 is done, the system is one native stack, and the work turns from
+building to making sure. The people it is for (PRINCIPLES.md, 10) trust it with their organisation's minutes, plans
+and messages, often on old computers, so an update that can be undone or a document that isn't lost is worth more
+than another app. Until gates A and B are passed, no new apps are started.
 
-This is the proposed order of work after the conversion. It consolidates the unfinished work in sections 1–7
-without erasing the history or changing the decisions already recorded there. The phases below govern the
-order of that work; they are milestones, not promises of dates or claims that features are already done.
-Security fixes, regressions and anything that can cause loss of data take precedence even during the conversion.
-No expansion of the supported hardware or application feature set is worth knowingly shipping a serious defect.
+A fix for a security hole, lost data or a regression always comes first, during the conversion too. Each gate is
+passed when the head says so, from the tests and the record of trying it, and is dated here.
 
-**Priority:** P0 = release-blocking safety and reliability; P1 = essential everyday usability;
-P2 = useful depth once the foundations are sound; P3 = later or dependent on demonstrated demand.
+### A. Every release can be undone
 
-### Phase A — Recoverable systems and trustworthy releases (P0)
+- [ ] Rollback: Btrfs snapshots before each update, startable from the boot menu (1), and a way back for ext4.
+- [ ] The upgrade test in CI: the previous release updated to the new one, a tampered package refused, a broken
+      update rolled back (7). A build leaves `os-testing` only when it passes.
+- [ ] Recovery from the live ISO, written so it can be followed without a working desktop.
+- [ ] The signing key: offline backup, revocation certificate, a release subkey, signed tags (6). It stays on the
+      head's computer (PRINCIPLES.md, 8).
+- [ ] A private way to report a security hole, and a release checklist.
 
-First finish what sections 1, 6 and 7 already identify. A release must be recoverable without reinstalling.
+**Gate A:** install, upgrade, a refused signature and a recovered failed update pass in CI and on a real machine.
 
-- [ ] **Update and rollback** (1): use a supported Btrfs subvolume layout, automatic pre-update snapshots
-      and a documented boot-menu recovery path. Keep the package database, kernel, initramfs and boot files
-      consistent with the restored system. Provide a clear recovery path for ext4 installations too. Snapshots
-      are not backups; do not imply that they protect against drive failure.
-- [ ] **Upgrade tests** (7): install the previous supported release from its ISO, update through the real
-      signed repository path, reboot and sign in. Test ext4 and Btrfs, preserve sample user files, settings,
-      app data and launchers, and check that stale or tampered packages are refused. Exercise a failed
-      transaction and a deliberately broken update, then prove rollback restores a usable system.
-      Make these checks mandatory before promoting a build from testing to releases.
-- [ ] **Recovery and backup:** document live-USB repair, broken boot recovery, package transaction recovery
-      and restoring user files from a separate drive. Make recovery understandable without a working desktop.
-      Test low disk space, interrupted downloads and loss of power during updates in disposable test systems.
-- [ ] **Signing-key continuity** (6): an offline backup and revocation certificate, a release-signing subkey,
-      signed tags, a tested key rotation and emergency trust recovery procedure. Keep private signing material
-      out of CI; follow PRINCIPLES.md, 8, for custody and future delegation.
-- [ ] **Release and security process:** publish supported release/update expectations, a private route for
-      reporting vulnerabilities, a procedure for triaging and fixing upstream security issues, and a
-      human-readable release checklist. Keep an inventory of privileged helpers, services, dependencies
-      and their update paths. Review the installer, PAM, polkit, package publishing and repository trust.
-- [ ] **Disk encryption and boot security:** test encrypted installation and recovery where supported;
-      verify that recovery does not weaken encryption. Document the Secure Boot limitation now (6);
-      implement and validate a supported Secure Boot path later, without claiming support before testing.
-- [ ] **Maintenance capacity:** write a clean-machine build guide, release/recovery runbook and contributor
-      guide; make the test and issue-reporting instructions usable by someone other than the head. Set up
-      a restorable repository mirror and backup under the existing dependency and hosting decisions (5).
-      Arrange independent review of security-critical changes when an appointed maintainer is available.
+### B. A desktop that holds on real computers
 
-**Gate A:** CI proves installation, N-1 upgrade, rejection of bad signatures and recovery from a failed update;
-a physical or separately booted test system demonstrates recovery; user data survives; key recovery is rehearsed;
-release/recovery instructions are published. Do not call an untested recovery path complete.
+- [ ] The compositor locks the session itself (ext-session-lock-v1), so a crashed locker leaves the screen locked.
+- [ ] Screen sharing asks which screen or window first, and shares nothing while locked.
+- [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
+- [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
+      apps (4).
+- [ ] Nothing lost as the shell's parts move out: settings, pins, default apps, documents (5).
 
-### Phase B — A trustworthy desktop on real hardware (P0/P1)
+**Gate B:** the checklist passes on the machines we call supported, and the lock and sharing tests pass. Then Wayland
+becomes the default (2).
 
-Work on this alongside Phase A where hardware is available. No new desktop features should hide defects in
-the input, display, authentication or session layers.
+### C. Everyday work without losing anything
 
-- [ ] **Lock-screen security (P0):** review the existing lock implementation and add compositor-enforced
-      session locking (ext-session-lock-v1 or an equivalent demonstrably fail-closed boundary). Test
-      unauthorized input and capture while locked, VT switches, output hotplug, suspend/resume and a crashed
-      locker. A shell overlay alone is not a security boundary. Review access to capture, clipboard-control,
-      virtual-input and compositor IPC interfaces; document the intended client trust model and constrain
-      privileged operations.
-- [ ] **Real hardware matrix (P0)** (2): publish tested machines and outcomes for AMD and Intel Mesa graphics,
-      an older low-memory machine, a laptop and a dual-monitor/HiDPI setup. Exercise install, reboot, updates,
-      networking, audio, Bluetooth, removable storage, printing, suspend/resume, brightness and external
-      monitor hotplug; record actual pass/fail/untested results, not inferred compatibility.
-      Keep the existing NVIDIA and firmware policy; do not promise proprietary-driver support.
-- [ ] **Wayland interoperability (P1):** implement and test Layer Shell, fractional scaling, text-input/input
-      method integration, touchpad gestures and touch input as applicable. Audit protocol support against
-      the compositor's existing globals and tests. Keep Xwayland applications working; test clipboard,
-      drag-and-drop, window activation, full screen, snapping and workspace behavior with GTK and Qt clients.
-- [ ] **Portals and permissions (P1):** replace the current picker-less screen-sharing workaround documented
-      in the portal implementation with explicit, consent-based output selection; add window sharing where
-      supported. Validate PipeWire capture, sandbox file choosers, portal permission behavior and Flatpak
-      interoperability. Verify that a locked session cannot leak screen contents.
-- [ ] **Display and input (P1):** independent monitor scaling and placement, remembered docking profiles,
-      confirmation/revert for display changes, safe hotplug, keyboard layouts, input device settings and
-      reliable pointer behavior. Tablet support, VRR, color management and HDR are later work.
-- [ ] **Accessibility (P1)** (4): Orca/AT-SPI across the native stack, accessible names and focus order,
-      keyboard-only use of login, shell, Settings, Software and office apps, high contrast, text scaling,
-      reduced motion, and an accessible way to lock and unlock. Test with actual assistive technology.
-- [ ] **Native migration regression check (P1)** (5): retain existing settings, app IDs, default applications,
-      notification behavior, taskbar pins, virtual desktops, clipboard and user documents when the shell
-      and Settings change. Test native and third-party applications under both supported session types.
-- [ ] **Performance baseline (P1):** record idle RAM, login and app startup times, CPU usage and compositor
-      frame behavior on the hardware matrix. Publish the conditions and before/after measurements; improve
-      regressions rather than claiming a performance advantage without measurements.
+- [ ] Writer warns before a save that would drop comments, tracked changes or fields, and keeps the original.
+- [ ] Sheets keeps refusing workbooks with several sheets until it has them; Slides gets unit tests, then ODP.
+- [ ] Files never overwrites without asking and keeps the source until a move is checked; Software explains its
+      failures in words a person can act on.
+- [ ] Messenger's protections and limits written down, and reviewed from outside the project where possible.
 
-**Gate B:** the hardware checklist passes for the supported configurations, lock and portal security tests pass,
-keyboard-only and screen-reader essentials work, and daily desktop workflows survive suspend/resume and
-hotplug. Only then make Wayland the default (2); retain the X11 recovery path while it is supported.
+**Gate C:** supported documents round-trip in the tests without loss, and anything else is warned about before it's
+written.
 
-### Phase C — Daily work without loss of data (P1)
-
-Make existing native apps dependable before adding more of them. Use public formats and established free
-software libraries where practical; do not create another format or engine just to own it.
-
-- [ ] **Files:** exercise interrupted and cancelled copies, low space, permission errors, collisions, symlinks,
-      large directories, remote disconnects and undo. Preserve the source until a move is verified. Improve
-      conflict choices, resumable transfers where supported, checksum verification, and backup integration.
-      Validate SMB/SFTP/removable drive behavior and credential handling; never silently overwrite a file.
-- [ ] **Software:** transaction history and actionable failure explanations, dependency conflicts, disk-space
-      checks, signature and integrity verification, recovery guidance and update/rollback integration.
-      Show source, trust, licence and permissions clearly for Arch, AUR, Flatpak and AppImage; treat AUR
-      recipes as untrusted code, avoid privileged builds and review installation scripts. Respect the
-      existing free-software-first decision; do not quietly change it.
-- [ ] **Settings and shared services:** validate the existing pages end to end; complete essential network,
-      VPN, sound routing, power/lid behavior, printing, Bluetooth, disk health and diagnostics workflows.
-      Provide usable error messages and exportable, user-reviewed diagnostic reports; no automatic upload.
-      Use a standard local secret-service provider for credentials after dependency review; do not create
-      a new password vault unnecessarily.
-- [ ] **Writer — format safety first:** the exchange-format implementation presently reduces or omits
-      unsupported features including comments, tracked changes and fields. Warn before a lossy save,
-      retain the original, and add round-trip fixtures for Word/LibreOffice documents, tables, images,
-      styles and page layout. Then deepen comments, tracked changes, fields, footnotes, contents and
-      section formatting. Verify crash recovery and print/PDF output.
-- [ ] **Sheets — workbook model first:** XLSX currently rejects multiple worksheets rather than silently
-      dropping them; preserve that protection until multi-sheet workbooks, sheet management and cross-sheet
-      formulas are implemented. Test references, recalculation, styles, charts, errors and round-trip fidelity.
-      Add ODS, print ranges, named ranges, data validation and conditional formatting next; pivot tables
-      and solver functions come after the workbook model is stable.
-- [ ] **Slides — exchange formats first:** keep existing .rsslides files readable, add ODP and PPTX import/export
-      with explicit handling of unsupported content, and verify rendering, notes and PDF export against
-      reference fixtures. Then add reusable layouts, master slides, alignment tools and dual-screen presenter
-      mode. Avoid lossy overwrite of imported files.
-- [ ] **Crimson Online:** audit private-window isolation, site-permission persistence and revocation, TLS
-      handling, download safety and WebKitGTK update cadence. Improve crash/session recovery, cookie and
-      storage controls, accessible permission prompts and optional keyring-backed autofill. Keep established
-      browsers available; do not build a rendering engine or attempt extension parity.
-- [ ] **Messenger — safety before expansion:** document the threat model, identity verification, trust
-      assumptions, key lifecycle, offline holding and metadata exposure. Review the protocol with someone
-      qualified and independent where possible; test authentication, replay rejection, malformed messages,
-      key revocation, storage protection and delivery after disconnect. Assess forward secrecy explicitly;
-      do not claim it or audited security without evidence. Only then expand attachments, group messaging
-      and encrypted recovery using reviewed primitives, with size limits and safe file handling.
-
-**Gate C:** regression fixtures show that supported documents round-trip without unintended loss; unsupported
-content is refused or warned about before writing; interruption and recovery tests pass; core file and software
-operations are reliable; browser and Messenger limitations are documented. Native applications need not match
-every competing feature to be useful. Keep LibreOffice and other established alternatives easy to install.
-
-### Phase D — Integration and sustained use (P2)
-
-- [ ] **Shared desktop infrastructure:** strengthen existing search, MIME/default apps, notification history,
-      credential access, file-open/share actions and configuration migration. Prefer documented D-Bus and
-      freedesktop interfaces to app-specific private coupling. Index only local, user-selected content;
-      offer exclusion and deletion controls.
-- [ ] **Office integration:** standard copy/paste of tables, text and images, template reuse, links between
-      documents, recent files, consistent printing and shared crash-recovery behavior.
-- [ ] **Existing organizational applications (3b):** finish Council/Planner signed-record interchange and
-      ratification round trips, versioned schemas, import validation, conflict handling and encrypted
-      plan storage; test with synthetic data before real use. Keep these tools advisory and decisions
-      human-controlled. Any later Resources, Production, Accounts or Labor work stays in the previously
-      agreed order, subject to the earlier gates and PRINCIPLES.md, 12.
-- [ ] **Useful application depth:** prioritize Music's CD ripping and playlists, Video's subtitle controls
-      and seek previews, Calendar's ICS interchange and recurrence, Atlas's offline routing, and People's
-      Archive's search and annotations, guided by real use. Validate the existing features first.
-- [ ] **Internationalization (4):** once past beta, introduce translation plumbing and test non-English text,
-      pluralization, locale-aware formats, long labels and right-to-left layouts. Input-method and
-      accessibility work in Phase B need not wait for translated interface strings.
-- [ ] **Documentation and feedback (4):** publish a user guide, tested troubleshooting paths, hardware reports
-      and a simple voluntary feedback process. Record what changed because of feedback in the monthly review.
-
-**Gate D:** a user can complete representative offline work across several apps, move records through documented
-formats, restore their data and reproduce the workflow from the user guide. Record feedback from independent
-testers where available, not only the maintainer's own machines.
-
-### Phase E — Selective expansion (P3)
-
-- [ ] Review the deferred libre and Intel Mac images (7) against hardware access, maintenance capacity and
-      their documented limitations. Do not publish them as supported without install, update and recovery tests.
-- [ ] Consider advanced office, multimedia and compositor features only when there is demonstrated demand and
-      a maintenance plan. Do not start a broad new rewrite or add a new application merely to fill a category.
-- [ ] Revisit dependency and hosting exceptions on their existing review dates; update layer scores and
-      dependency records when the facts change (PRINCIPLES.md). Upstream fixes where appropriate.
-
-### How the next releases are accepted
-
-- Before starting an item, check what is already implemented; some entries are verification or hardening,
-  not claims that the feature is entirely absent. Write an issue or a testable work item with a responsible
-  person, scope, acceptance tests and any dependency decision.
-- Use `./check.sh` and the relevant component tests for every change. A skipped test is not a pass.
-  For release gates, CI must execute all required jobs; record manual hardware and security checks separately.
-  Add regression tests for each reproduced failure, and use synthetic fixtures without personal data.
-- Do not promote a release with a known unresolved P0 defect, failed required check or missing recovery
-  path for its supported configurations. Document P1 limitations in release notes and state what was not tested.
-  An emergency security update needs a narrowly scoped risk assessment and recovery plan, not a silent bypass.
-- Prefer one bounded change with tests to several speculative features. Keep local/offline builds, GPL licensing,
-  no telemetry, dependency accounting and the self-reliance floor in PRINCIPLES.md.
-- Suggested use of development capacity until gates A and B pass: roughly half on reliability/security and
-  hardware, a quarter on existing app correctness, a fifth on interoperability/accessibility, and the remainder
-  on documentation and review. No separate new-app allocation during this period; revisit at the monthly review.
-  These are planning proportions, not measured effort or a commitment to deadlines.
-- At each monthly review, record completed acceptance tests, regressions, remaining P0/P1 issues, known
-  unsupported configurations, user feedback and the next gate. The existing head/committee decision process
-  remains in force. Do not infer approval for an exception, dependency or governance change from this plan.
-
-**First work queue after conversion:** (1) update snapshots and recovery design, (2) N-1 upgrade and rollback
-CI, (3) release-key continuity and security review, (4) fail-closed compositor locking and portal/capture review,
-(5) physical hardware validation, (6) migration regression and accessibility checks. Office interchange and
-other feature work follow unless a data-loss or security fix must interrupt the queue.
+After gate C, depth where people ask for it (9): Planner and Council exchanging signed records (3b), then the apps'
+own next steps. New dependencies still go through PRINCIPLES.md (3), and fixes go upstream (11).
 
 ## Trajectory (historical estimate from November 2026)
 
-Extrapolated from the first eight days; retained for context, not the current release schedule. The gates in section 8 take precedence.
+Extrapolated from the first eight days and kept for the record; it is not the release schedule.
 
 - **Next two weeks:** the install test and a testing channel (both done), the remaining app passes, a first round of
   hardware: enough for a 26.12.0 to call a beta.

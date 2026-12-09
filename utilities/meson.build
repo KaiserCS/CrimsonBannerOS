@@ -105,14 +105,14 @@ if get_option('app')
     rename: 'crimson-writer.png')
   install_data('crimson-writer.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Slides: native GTK editor, retaining the legacy .rsslides document format.
-  executable('crimson-slides', common, 'src/slidesmodel.vala', 'src/slidesrender.vala', 'src/slides.vala',
+  executable('crimson-slides', common, 'src/office.vala', 'src/slidesmodel.vala', 'src/slidesrender.vala', 'src/slides.vala',
     dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-slides.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-slides.png')
   install_data('crimson-slides.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Sheets: native GTK spreadsheet editor, supporting XLSX, CSV and TSV.
-  executable('crimson-sheets', common, sheets_model, 'src/sheetsgrid.vala', 'src/sheetschart.vala', 'src/sheets.vala',
+  executable('crimson-sheets', common, sheets_model, 'src/office.vala', 'src/sheetsgrid.vala', 'src/sheetschart.vala', 'src/sheets.vala',
     dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-sheets.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../RedStarOS/Assets/apps/sheets.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',

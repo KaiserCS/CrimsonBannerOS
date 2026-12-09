@@ -132,7 +132,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             .writer-strip { background-color: alpha(@fg, 0.02); border-bottom: 1px solid @rule; padding: 4px 14px; }
             .writer-tools button.tool, .writer-strip button.tool, .writer-tools menubutton.tool > button { min-width: 30px; min-height: 30px; padding: 0 4px; border-radius: 7px; }
             .writer-tools togglebutton.tool { min-width: 30px; min-height: 30px; padding: 0; border-radius: 7px; border: 1px solid transparent; background: none; }
-            .writer-tools togglebutton.tool:checked { border-color: @accent; background: none; }
+            .writer-tools togglebutton.tool:checked, .writer-tools button.toggle.tool:checked { border-color: @accent; background: none; box-shadow: none; }
             .writer-sep { min-width: 1px; min-height: 20px; background-color: @rule; margin: 0 6px; }
             .writer-outline { border-right: 1px solid @rule; }
             .writer-outline row { border-radius: 6px; padding: 5px 8px; margin: 0 6px; }

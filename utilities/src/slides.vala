@@ -10,7 +10,7 @@ class SlidesColour : Gtk.Box {
     private string current_colour = "";
     public signal void picked (string value);
     public void configure (string? label, string? icon, string tip, string? none, Gtk.Window owner) {
-        control.add_css_class ("flat"); control.add_css_class ("office-tool"); control.add_css_class ("slides-colour");
+        control.add_css_class ("flat"); control.add_css_class ("tool"); control.add_css_class ("slides-colour");
         tooltip_text = tip; control.tooltip_text = tip; control.always_show_arrow = false;
         control.update_property (Gtk.AccessibleProperty.LABEL, tip, -1);
         append (control);
@@ -18,7 +18,7 @@ class SlidesColour : Gtk.Box {
         face.valign = Gtk.Align.CENTER; face.halign = Gtk.Align.CENTER;
         if (label != null) face.append (new Gtk.Label (label));
         else if (icon != null) face.append (new Gtk.Image.from_icon_name (icon));
-        line.add_css_class ("slides-colour-line"); line.get_style_context ().add_provider (line_style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+        line.add_css_class ("office-colour-line"); line.get_style_context ().add_provider (line_style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
         face.append (line); control.child = face;
         var pop = new Gtk.Popover (); pop.has_arrow = false;
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
@@ -27,7 +27,7 @@ class SlidesColour : Gtk.Box {
         string[] palette = {"#000000","#404040","#7F7F7F","#BFBFBF","#FFFFFF","#C8102E","#E8590C","#F2C200","#2F9E44","#0B7285","#1C7ED6","#5F3DC4","#A61E4D","#8B4513","#FFD8A8","#FFF3BF","#D3F9D8","#C5F6FA","#D0EBFF","#E5DBFF"};
         for (int i = 0; i < palette.length; i++) {
             string colour = palette[i];
-            var swatch = new Gtk.Button (); swatch.add_css_class ("slides-swatch"); swatch.tooltip_text = colour;
+            var swatch = new Gtk.Button (); swatch.add_css_class ("office-swatch"); swatch.tooltip_text = colour;
             swatch.update_property (Gtk.AccessibleProperty.LABEL, colour, -1);
             var css = new Gtk.CssProvider (); css.load_from_string ("* { background-color: %s; background-image: none; }".printf (colour));
             swatch.get_style_context ().add_provider (css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
@@ -101,12 +101,12 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.ScrolledWindow stage_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Label zoom_label = new Gtk.Label ("100%");
     private int zoom = 100;
-    private Gtk.Scale zoom_slider = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 50, 300, 1);
-    private Gtk.Box toolbar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-    private Gtk.Box overflow_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-    private Gtk.MenuButton more = new Gtk.MenuButton ();
-    private Gtk.Widget[] toolbar_items = {};
-    private int toolbar_width = -1;
+    private Gtk.Label state_label = new Gtk.Label ("");
+    private Gtk.Box tab_bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private Gtk.Revealer object_strip = new Gtk.Revealer ();
+    private Gtk.Label object_kicker;
+    private Gtk.Label valign_label;
+    private Gtk.Widget valign_sep;
     private Gtk.Popover text_editor = new Gtk.Popover ();
     private string? clipboard_item;
     private string? clipboard_image;
@@ -147,174 +147,198 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     public SlidesWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Slides");
         set_default_size (1320, 820);
+        Office.install_css ();
         var css = new Gtk.CssProvider ();
         css.load_from_string ("""
-            .office-tabs { background-color: @panel; padding: 6px 8px 0; }
-            .office-tab { background-color: @card; border: 1px solid @panel_border; border-bottom: 2px solid @accent; border-radius: 6px 6px 0 0; padding: 0 4px 0 8px; }
-            .office-tab label { font-weight: 600; }
-            .office-tab.inactive { background: transparent; border-bottom-color: transparent; }
-            .office-tab button.tab-select { background: transparent; border: none; padding: 0; }
-            .office-menu { background-color: @panel; padding: 0 4px; }
-            .office-menu > item { padding: 3px 8px; min-height: 20px; }
-            .office-menu menubutton > button { background: none; border: 1px solid transparent; padding: 0 8px; min-height: 23px; }
-            .office-menu menubutton > button:hover { background-color: @hover; }
-            button.slides-menu-item.flat { min-height: 20px; padding: 7px 12px; border-radius: 6px; }
-            .slides-menu-item image { -gtk-icon-size: 16px; }
-            .office-menu menubutton arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
-            .slides-tools { background-color: @panel; padding: 4px 8px; border-bottom: 1px solid @border; }
-            .office-tool, button.office-tool.flat, togglebutton.office-tool.flat, menubutton.office-tool > button { min-height: 26px; min-width: 26px; padding: 0 5px; border-radius: 6px; }
-            .office-tool image { -gtk-icon-size: 18px; }
-            .slides-colour-line { min-width: 16px; min-height: 3px; border-radius: 1px; }
-            .slides-swatch { min-width: 24px; min-height: 24px; padding: 0; border-radius: 5px; border: 1px solid @border; }
-            menubutton.slides-colour > button { background: none; border-color: transparent; padding: 0 5px; min-width: 26px; min-height: 26px; }
-            menubutton.slides-colour > button:hover { background-color: @hover; }
-            .slides-colour arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
-            .office-tool:checked { background-color: @accent_soft; border-color: @accent; }
-            .slides-tools dropdown > button, .slides-tools entry, .slides-tools spinbutton { min-height: 26px; padding: 0 6px; border-radius: 6px; }
-            .slides-tools spinbutton button { min-height: 24px; min-width: 18px; padding: 0; }
-            .office-tabs button.primary { min-height: 26px; padding: 0 12px; margin-bottom: 4px; }
-            .slides-side { background-color: @panel; padding: 6px; border-right: 1px solid @border; }
-            .slides-side list, .slides-side viewport, .slides-side scrolledwindow { background: none; }
-            .slides-tray-actions { padding-top: 4px; margin-top: 4px; border-top: 1px solid @rule; }
-            .slides-stage { background-color: @field; }
-            .slides-status { background-color: @panel; padding: 3px 8px 3px 12px; border-top: 1px solid @border; min-height: 30px; }
-            .slides-status scale { padding: 0; }
-            .slides-status scale trough { min-height: 3px; background-color: @border; }
-            .slides-status scale slider { background-color: @accent; min-width: 14px; min-height: 14px; box-shadow: none; }
-            .slides-thumbs row { padding: 6px; border-radius: 6px; }
-            .slides-thumbs row:selected { background-color: @accent_soft; }
-            .slides-notes { background-color: @panel; border-top: 1px solid @border; padding: 6px 10px; }
+            .slides-thumbs row { padding: 6px 8px 6px 6px; }
+            .slides-num { min-width: 16px; }
+            .slides-tray { padding: 6px 6px 8px; }
+            .slides-notes { border-top: 1px solid @rule; padding: 8px 14px 10px; background-color: alpha(@fg, 0.02); }
             .slides-notes textview, .slides-notes textview text { background: transparent; color: @fg; }
-            .slides-notes scrolledwindow { background-color: @field; border: 1px solid @border; border-radius: 8px; padding: 5px; }
+            .slides-notes scrolledwindow { border: 1px solid @rule; border-radius: 7px; padding: 4px 6px; }
+            .slides-colour arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
+            .slides-row-label { min-width: 82px; }
         """);
-        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        var tabs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        tabs.add_css_class ("office-tabs");
+
+        // Open presentations, shown only once there are two or more; the header names the one in front.
+        tab_bar.add_css_class ("office-tabs");
         var tab_scroll = new Gtk.ScrolledWindow ();
         tab_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tab_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
-        tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tabs.append (tab_scroll);
-        var present = new Gtk.Button.with_label ("Present"); present.add_css_class ("primary");
-        present.tooltip_text = "Present from the beginning (F5)";
-        present.clicked.connect (() => present_deck (0)); tabs.append (present);
-        root.append (tabs);
-        var menus = new GLib.Menu ();
-        var file = new GLib.Menu (); var edit = new GLib.Menu (); var slide = new GLib.Menu ();
-        var insert = new GLib.Menu (); var show = new GLib.Menu (); var view = new GLib.Menu ();
-        menus.append_submenu ("File", file); menus.append_submenu ("Edit", edit); menus.append_submenu ("Slide", slide);
-        menus.append_submenu ("Insert", insert); menus.append_submenu ("Slide show", show); menus.append_submenu ("View", view);
+        tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tab_bar.append (tab_scroll);
+        root.append (tab_bar);
+
+        // Everything done with the whole presentation lives in ⋯, as in Writer.
+        var menu = new GLib.Menu ();
         var section = new GLib.Menu ();
         register_menu (section, "New presentation", "new", "document-new-symbolic", () => new_deck ());
         register_menu (section, "Open…", "open", "document-open-symbolic", () => choose_open.begin ());
-        file.append_section (null, section); section = new GLib.Menu ();
         register_menu (section, "Save", "save", "document-save-symbolic", () => save.begin (false));
         register_menu (section, "Save as…", "save-as", "document-save-as-symbolic", () => save.begin (true));
-        file.append_section (null, section); section = new GLib.Menu ();
+        menu.append_section (null, section); section = new GLib.Menu ();
         register_menu (section, "Export as PDF…", "pdf", "document-send-symbolic", () => export_pdf.begin ());
         register_menu (section, "Export slides as images…", "images", "image-x-generic-symbolic", () => export_images.begin ());
-        file.append_section (null, section); section = new GLib.Menu ();
-        register_menu (section, "Close", "close", "window-close-symbolic", () => close_tab.begin (active_tab)); file.append_section (null, section);
-        section = new GLib.Menu ();
-        register_menu (section, "Undo", "undo", "edit-undo-symbolic", () => restore (undo, redo));
-        register_menu (section, "Redo", "redo", "edit-redo-symbolic", () => restore (redo, undo)); edit.append_section (null, section);
-        section = new GLib.Menu ();
-        register_menu (section, "Cut", "cut", "edit-cut-symbolic", () => { if (selected != null) { copy_object (); remove_object (); } });
-        register_menu (section, "Copy", "copy", "edit-copy-symbolic", () => copy_object ());
-        register_menu (section, "Paste", "paste", "edit-paste-symbolic", () => paste_object ());
-        register_menu (section, "Duplicate", "duplicate-object", "edit-copy-symbolic", () => duplicate_object ());
-        register_menu (section, "Delete", "delete-object", "user-trash-symbolic", () => remove_object ()); edit.append_section (null, section);
-        section = new GLib.Menu ();
-        register_menu (section, "New slide", "new-slide", "list-add-symbolic", () => add_slide ());
-        register_menu (section, "Duplicate slide", "duplicate-slide", "edit-copy-symbolic", () => duplicate_slide ());
-        register_menu (section, "Delete slide", "delete-slide", "user-trash-symbolic", () => remove_slide ()); slide.append_section (null, section);
-        section = new GLib.Menu ();
-        register_menu (section, "Move up", "slide-up", "go-up-symbolic", () => move_slide (-1));
-        register_menu (section, "Move down", "slide-down", "go-down-symbolic", () => move_slide (1)); slide.append_section (null, section);
+        menu.append_section (null, section); section = new GLib.Menu ();
+        var edit = new GLib.Menu (); var slide = new GLib.Menu (); var insert = new GLib.Menu ();
+        var sub = new GLib.Menu ();
+        register_menu (sub, "Undo", "undo", "edit-undo-symbolic", () => restore (undo, redo));
+        register_menu (sub, "Redo", "redo", "edit-redo-symbolic", () => restore (redo, undo)); edit.append_section (null, sub);
+        sub = new GLib.Menu ();
+        register_menu (sub, "Cut", "cut", "edit-cut-symbolic", () => { if (selected != null) { copy_object (); remove_object (); } });
+        register_menu (sub, "Copy", "copy", "edit-copy-symbolic", () => copy_object ());
+        register_menu (sub, "Paste", "paste", "edit-paste-symbolic", () => paste_object ());
+        register_menu (sub, "Duplicate", "duplicate-object", "edit-copy-symbolic", () => duplicate_object ());
+        register_menu (sub, "Delete", "delete-object", "user-trash-symbolic", () => remove_object ()); edit.append_section (null, sub);
+        sub = new GLib.Menu ();
+        register_menu (sub, "New slide", "new-slide", "list-add-symbolic", () => add_slide ());
+        register_menu (sub, "Duplicate slide", "duplicate-slide", "edit-copy-symbolic", () => duplicate_slide ());
+        register_menu (sub, "Delete slide", "delete-slide", "user-trash-symbolic", () => remove_slide ()); slide.append_section (null, sub);
+        sub = new GLib.Menu ();
+        register_menu (sub, "Move up", "slide-up", "go-up-symbolic", () => move_slide (-1));
+        register_menu (sub, "Move down", "slide-down", "go-down-symbolic", () => move_slide (1)); slide.append_section (null, sub);
         register_menu (insert, "Text box", "insert-text", "insert-text-symbolic", () => add_object ("text"));
         register_menu (insert, "Picture…", "insert-picture", "insert-image-symbolic", () => insert_image.begin ());
         register_menu (insert, "Shape", "insert-shape", "insert-object-symbolic", () => add_object ("shape"));
-        register_menu (show, "From beginning", "present", "media-playback-start-symbolic", () => present_deck (0));
-        register_menu (show, "From current slide", "present-current", "media-playback-start-symbolic", () => present_deck (at));
+        section.append_submenu ("Edit", edit); section.append_submenu ("Slide", slide); section.append_submenu ("Insert", insert);
+        menu.append_section (null, section); section = new GLib.Menu ();
+        register_menu (section, "Present from the beginning (F5)", "present", "media-playback-start-symbolic", () => present_deck (0));
+        register_menu (section, "Present from this slide (Shift+F5)", "present-current", "media-playback-start-symbolic", () => present_deck (at));
         var notes_action = new GLib.SimpleAction.stateful ("speaker-notes", null, new Variant.boolean (true));
         notes_action.activate.connect (() => { note_box.visible = !note_box.visible; notes_action.set_state (new Variant.boolean (note_box.visible)); });
-        add_action (notes_action); view.append ("Speaker notes", "win.speaker-notes");
-        var menu_bar = new Gtk.PopoverMenuBar.from_model (menus); menu_bar.add_css_class ("office-menu"); root.append (menu_bar);
-        var tools = toolbar; tools.add_css_class ("slides-tools");
-        tools.append (button ("New slide", () => add_slide ())); layouts.tooltip_text = "Layout of new slides"; layouts.selected = 1; tools.append (layouts);
-        tools.append (tool ("edit-copy-symbolic", "Duplicate slide", () => duplicate_slide ()));
-        tools.append (tool ("user-trash-symbolic", "Delete slide", () => remove_slide ()));
-        tools.append (tool ("go-up-symbolic", "Move slide up", () => move_slide (-1)));
-        tools.append (tool ("go-down-symbolic", "Move slide down", () => move_slide (1)));
-        separator (tools);
-        tools.append (tool ("insert-text-symbolic", "Text box", () => add_object ("text")));
-        tools.append (tool ("insert-image-symbolic", "Picture", () => insert_image.begin ()));
-        shapes.tooltip_text = "Shape to add"; shapes.selected = 1; tools.append (shapes);
-        tools.append (tool ("insert-object-symbolic", "Add shape", () => add_object ("shape")));
-        separator (tools);
+        add_action (notes_action); section.append ("Speaker notes", "win.speaker-notes");
+        menu.append_section (null, section); section = new GLib.Menu ();
+        register_menu (section, "Close presentation", "close", "window-close-symbolic", () => close_tab.begin (active_tab));
+        menu.append_section (null, section);
+
+        var save_as = Crimson.pill ("Save as…");
+        save_as.tooltip_text = "Save with a name (Ctrl+Shift+S)";
+        save_as.clicked.connect (() => save.begin (true));
+        var present = Crimson.pill ("Present", true);
+        present.tooltip_text = "Present from the beginning (F5)";
+        present.clicked.connect (() => present_deck (0));
+        root.append (Office.header (name_label, state_label, new Gtk.Widget[] { save_as, present }, menu, "Open, export, edit, slide show, close"));
+
+        // One row of tools: history, slides, text, insert; the slide's own look sits at the end.
+        var t = Office.tools_row ();
+        t.append (tool ("edit-undo-symbolic", "Undo (Ctrl+Z)", () => restore (undo, redo)));
+        t.append (tool ("edit-redo-symbolic", "Redo (Ctrl+Y)", () => restore (redo, undo)));
+        t.append (Office.sep ());
+        Gtk.Box layout_list;
+        var add_btn = menu_tool ("New slide", "New slide, with a layout (Ctrl+M)", out layout_list);
+        string[] layout_names = {"Title slide", "Title and content", "Section header", "Two content", "Blank"};
+        for (uint i = 0; i < layout_names.length; i++) {
+            uint li = i;
+            layout_list.append (menu_item (layout_names[i], () => { layouts.selected = li; add_slide (); }, add_btn.popover));
+        }
+        layouts.selected = 1;
+        t.append (add_btn);
+        t.append (Office.sep ());
         Pango.FontFamily[] families;
         get_pango_context ().list_families (out families);
         font_names = {}; foreach (var f in families) font_names += f.get_name ();
         if (font_names.length == 0) font_names = {"DejaVu Sans"};
-        font.model = new Gtk.StringList (font_names); font.width_request = 150; font.tooltip_text = "Font"; tools.append (font);
+        font.model = new Gtk.StringList (font_names); font.width_request = 150; font.tooltip_text = "Font"; t.append (font);
         for (uint i = 0; i < font_names.length; i++) if (font_names[i] == "DejaVu Sans") font.selected = i;
-        size.selected = 7;
-        size.tooltip_text = "Font size"; tools.append (size);
-        bold.tooltip_text = "Bold"; italic.tooltip_text = "Italic"; underline.tooltip_text = "Underline";
-        foreach (var b in new Gtk.ToggleButton[] {bold, italic, underline, bullets, align_left, align_center, align_right}) { b.add_css_class ("flat"); b.add_css_class ("office-tool"); }
-        bold.child = new Gtk.Image.from_icon_name ("format-text-bold-symbolic"); italic.child = new Gtk.Image.from_icon_name ("format-text-italic-symbolic"); underline.child = new Gtk.Image.from_icon_name ("format-text-underline-symbolic");
-        align_left.child = new Gtk.Image.from_icon_name ("format-justify-left-symbolic"); align_left.tooltip_text = "Align left";
-        align_center.child = new Gtk.Image.from_icon_name ("format-justify-center-symbolic"); align_center.tooltip_text = "Centre";
-        align_right.child = new Gtk.Image.from_icon_name ("format-justify-right-symbolic"); align_right.tooltip_text = "Align right";
-        bullets.child = new Gtk.Image.from_icon_name ("view-list-symbolic"); bullets.tooltip_text = "Bulleted list";
-        tools.append (bold); tools.append (italic); tools.append (underline);
-        ink.configure ("A", null, "Text colour", null, this); tools.append (ink);
-        separator (tools); tools.append (align_left); tools.append (align_center); tools.append (align_right); tools.append (bullets);
-        vertical_align_box.tooltip_text = "Text position in the box"; tools.append (vertical_align_box);
-        separator (tools);
-        fill.configure (null, "color-select-symbolic", "Fill colour", "No colour", this); tools.append (fill);
-        stroke.configure (null, "draw-freehand-symbolic", "Outline colour", "No outline", this); tools.append (stroke);
-        stroke_width.tooltip_text = "Outline width"; tools.append (stroke_width);
-        tools.append (tool ("go-top-symbolic", "Bring to front", () => reorder_object (true)));
-        tools.append (tool ("go-up-symbolic", "Bring forward", () => step_object (1)));
-        tools.append (tool ("go-down-symbolic", "Send backward", () => step_object (-1)));
-        tools.append (tool ("go-bottom-symbolic", "Send to back", () => reorder_object (false)));
-        rotation.tooltip_text = "Rotation (degrees)"; tools.append (rotation);
-        separator (tools); themes.tooltip_text = "Theme"; tools.append (themes);
-        background.configure (null, "preferences-desktop-wallpaper-symbolic", "Slide background", null, this); tools.append (background);
-        transition.tooltip_text = "Transition to this slide"; tools.append (transition);
-        for (var w = tools.get_first_child (); w != null; w = w.get_next_sibling ()) toolbar_items += w;
-        var more_pop = new Gtk.Popover (); more_pop.has_arrow = false; more_pop.child = overflow_box; more.popover = more_pop;
-        more.icon_name = "view-more-symbolic"; more.tooltip_text = "More tools"; more.add_css_class ("office-tool");
-        // Keep the bar's minimum width independent of its children, just as OfficeToolbar does.
-        var toolbar_view = new Gtk.ScrolledWindow ();
-        toolbar_view.hscrollbar_policy = Gtk.PolicyType.EXTERNAL; toolbar_view.vscrollbar_policy = Gtk.PolicyType.NEVER;
-        toolbar_view.propagate_natural_height = true; toolbar_view.child = tools; root.append (toolbar_view);
-        toolbar_view.add_tick_callback (() => { int width = toolbar_view.get_width (); if (width > 0 && width != toolbar_width) { toolbar_width = width; fit_toolbar (width); } return true; });
-        var main = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0); main.vexpand = true;
-        var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); side.add_css_class ("slides-side"); side.width_request = 200;
-        thumbnails.add_css_class ("slides-thumbs");
+        size.selected = 7; size.width_request = 72;
+        size.tooltip_text = "Size, in points"; t.append (size);
+        t.append (Office.sep ());
+        Office.toggle_face (bold, "<b>B</b>", null, "Bold");
+        Office.toggle_face (italic, "<i>I</i>", null, "Italic");
+        Office.toggle_face (underline, "<u>U</u>", null, "Underline");
+        Office.toggle_face (align_left, null, "format-justify-left-symbolic", "Align left");
+        Office.toggle_face (align_center, null, "format-justify-center-symbolic", "Centre");
+        Office.toggle_face (align_right, null, "format-justify-right-symbolic", "Align right");
+        Office.toggle_face (bullets, null, "view-list-bullet-symbolic", "Bulleted list");
+        t.append (bold); t.append (italic); t.append (underline);
+        ink.configure ("A", null, "Text colour", null, this); t.append (ink);
+        t.append (Office.sep ());
+        t.append (align_left); t.append (align_center); t.append (align_right); t.append (bullets);
+        t.append (Office.sep ());
+        Gtk.Box ins;
+        var im = menu_tool ("Insert", "Insert a text box, picture or shape", out ins);
+        ins.append (menu_item ("Text box", () => add_object ("text"), im.popover));
+        ins.append (menu_item ("Picture…", () => insert_image.begin (), im.popover));
+        ins.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        string[] shape_names = {"Line", "Oval", "Rectangle", "Triangle", "Diamond"};
+        for (uint i = 0; i < shape_names.length; i++) {
+            uint si = i;
+            ins.append (menu_item (shape_names[i], () => { shapes.selected = si; add_object ("shape"); }, im.popover));
+        }
+        shapes.selected = 1;
+        t.append (im);
+        t.append (Office.gap ());
+        Gtk.Box look;
+        var sm = menu_tool ("Slide", "This slide: theme, background, transition, order", out look);
+        themes.tooltip_text = "Theme of the whole presentation";
+        look.append (labelled ("Theme", themes));
+        background.configure (null, "preferences-desktop-wallpaper-symbolic", "Slide background", null, this);
+        look.append (labelled ("Background", background));
+        transition.tooltip_text = "Transition to this slide";
+        look.append (labelled ("Transition", transition));
+        look.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        look.append (menu_item ("Duplicate slide", () => duplicate_slide (), sm.popover));
+        look.append (menu_item ("Move up", () => move_slide (-1), sm.popover));
+        look.append (menu_item ("Move down", () => move_slide (1), sm.popover));
+        look.append (menu_item ("Delete slide", () => remove_slide (), sm.popover));
+        t.append (sm);
+        root.append (t);
+
+        // The selected object's own tools, while one is picked.
+        var strip = Office.strip ("SHAPE");
+        object_kicker = (Gtk.Label) strip.get_first_child ();
+        strip.append (Office.dim ("Fill"));
+        fill.configure (null, "color-select-symbolic", "Fill colour", "No colour", this); strip.append (fill);
+        strip.append (Office.dim ("Outline"));
+        stroke.configure (null, "draw-freehand-symbolic", "Outline colour", "No outline", this); strip.append (stroke);
+        stroke_width.tooltip_text = "Outline width"; strip.append (stroke_width);
+        strip.append (Office.sep ());
+        valign_label = Office.dim ("Text");
+        strip.append (valign_label);
+        vertical_align_box.tooltip_text = "Where the text sits in its box"; strip.append (vertical_align_box);
+        valign_sep = Office.sep (); strip.append (valign_sep);
+        strip.append (tool ("go-top-symbolic", "Bring to front", () => reorder_object (true)));
+        strip.append (tool ("go-up-symbolic", "Bring forward", () => step_object (1)));
+        strip.append (tool ("go-down-symbolic", "Send backward", () => step_object (-1)));
+        strip.append (tool ("go-bottom-symbolic", "Send to back", () => reorder_object (false)));
+        strip.append (Office.sep ());
+        strip.append (Office.dim ("Rotation"));
+        rotation.tooltip_text = "Rotation, in degrees"; strip.append (rotation);
+        strip.append (Office.gap ());
+        strip.append (Office.dim ("Double-click to edit text; drag to move"));
+        strip.append (tool ("user-trash-symbolic", "Delete (Del)", () => remove_object ()));
+        object_strip.child = strip;
+        object_strip.transition_type = Gtk.RevealerTransitionType.SLIDE_DOWN;
+        root.append (object_strip);
+
+        // The slides beside the stage, as Writer's outline sits beside its pages.
+        var body = new Gtk.Paned (Gtk.Orientation.HORIZONTAL); body.vexpand = true;
+        var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 4); side.add_css_class ("office-side"); side.width_request = 210;
+        var sk = Office.kicker ("SLIDES");
+        sk.margin_start = 16; sk.margin_top = 14; sk.margin_bottom = 4;
+        side.append (sk);
+        thumbnails.add_css_class ("office-side"); thumbnails.add_css_class ("navigation-sidebar"); thumbnails.add_css_class ("slides-thumbs");
         var scroll = new Gtk.ScrolledWindow (); scroll.vexpand = true; scroll.hscrollbar_policy = Gtk.PolicyType.NEVER; scroll.child = thumbnails;
         side.append (scroll);
-        // Keep slide creation and deletion within reach, even when the toolbar overflows.
         var tray_actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
-        tray_actions.add_css_class ("slides-tray-actions");
+        tray_actions.add_css_class ("slides-tray");
         var tray_add = tool ("list-add-symbolic", "Add slide (Ctrl+M)", () => add_slide ());
-        tray_add.hexpand = true;
         tray_remove = tool ("list-remove-symbolic", "Remove selected slide", () => remove_slide ());
-        tray_remove.hexpand = true;
         tray_actions.append (tray_add);
         tray_actions.append (tray_remove);
+        tray_actions.append (Office.gap ());
+        tray_actions.append (tool ("go-up-symbolic", "Move slide up", () => move_slide (-1)));
+        tray_actions.append (tool ("go-down-symbolic", "Move slide down", () => move_slide (1)));
         side.append (tray_actions);
-        // Expanding the buttons must not propagate horizontal expansion to the
-        // outer workspace. The tray stays at its original 200-point width.
-        side.hexpand = false;
-        side.halign = Gtk.Align.START;
-        main.append (side);
+        body.start_child = side; body.resize_start_child = false; body.shrink_start_child = false;
         var editor = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); editor.hexpand = true;
-        canvas.add_css_class ("slides-stage"); canvas.hexpand = true; canvas.vexpand = true; canvas.focusable = true;
+        canvas.hexpand = true; canvas.vexpand = true; canvas.focusable = true;
         canvas.set_draw_func ((a, c, w, h) => {
-            scale = double.max (0.001, double.min ((w - 32.0) / doc.width, (h - 32.0) / doc.height)) * double.min (1, zoom / 100.0);
+            scale = double.max (0.001, double.min ((w - 64.0) / doc.width, (h - 64.0) / doc.height)) * double.min (1, zoom / 100.0);
             left = (w - doc.width * scale) / 2; top = (h - doc.height * scale) / 2;
+            // Writer's desk: the slide sits on it like a page, with the same soft shadow.
+            c.set_source_rgb (0.165, 0.165, 0.18); c.paint ();
+            c.set_source_rgba (0, 0, 0, 0.35); c.rectangle (left + 2, top + 3, doc.width * scale, doc.height * scale); c.fill ();
             c.translate (left, top); c.scale (scale, scale); render.draw (c, doc, current (), true, selected);
             // Smart guides are editor overlays, not document content.
             if (guide_x >= 0 || guide_y >= 0) {
@@ -334,22 +358,22 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         stage_scroll.get_hadjustment ().changed.connect (resize_stage);
         stage_scroll.get_vadjustment ().changed.connect (resize_stage);
         note_box.add_css_class ("slides-notes");
-        var note_label = new Gtk.Label ("Speaker notes"); note_label.xalign = 0; note_label.add_css_class ("caption"); note_box.append (note_label);
+        note_box.append (Office.kicker ("SPEAKER NOTES"));
         notes.wrap_mode = Gtk.WrapMode.WORD_CHAR;
-        var note_scroll = new Gtk.ScrolledWindow (); note_scroll.min_content_height = 70; note_scroll.child = notes;
+        var note_scroll = new Gtk.ScrolledWindow (); note_scroll.min_content_height = 64; note_scroll.child = notes;
         note_box.append (note_scroll); editor.append (note_box);
-        main.append (editor); root.append (main);
+        body.end_child = editor; body.position = 210;
+        root.append (body);
         // Inline editing is attached to the stage, rather than a permanent inspector.
         words.wrap_mode = Gtk.WrapMode.WORD_CHAR;
         var text_scroll = new Gtk.ScrolledWindow (); text_scroll.min_content_height = 100; text_scroll.min_content_width = 300; text_scroll.child = words;
         text_editor.child = text_scroll; text_editor.set_parent (canvas);
-        var footer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6); footer.add_css_class ("slides-status");
-        status.hexpand = true; status.xalign = 0; status.add_css_class ("caption"); footer.append (status);
-        footer.append (tool ("list-remove-symbolic", "Zoom out", () => set_zoom (zoom - 10)));
-        zoom_slider.draw_value = false; zoom_slider.width_request = 120; zoom_slider.set_value (100); zoom_slider.tooltip_text = "Zoom"; footer.append (zoom_slider);
-        zoom_slider.value_changed.connect (() => set_zoom ((int) zoom_slider.get_value ()));
-        footer.append (tool ("list-add-symbolic", "Zoom in", () => set_zoom (zoom + 10)));
-        zoom_label.width_chars = 5; zoom_label.xalign = 1; zoom_label.add_css_class ("caption"); footer.append (zoom_label);
+
+        // The status line.
+        var footer = Office.status_row ();
+        status.xalign = 0; status.add_css_class ("caption"); status.add_css_class ("dim-label"); footer.append (status);
+        footer.append (Office.gap ());
+        Office.zoom_controls (footer, zoom_label, (d) => set_zoom (zoom + d * 10));
         root.append (footer); child = root;
         thumbnails.row_selected.connect ((row) => { if (!syncing && row != null) { at = row.get_index (); selected = null; refresh (false); } });
         notes.buffer.changed.connect (() => { if (!syncing) { remember (); current ().set_string_member ("Notes", notes.buffer.text); changed (); } });
@@ -414,26 +438,10 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         }
         documents.add (new SlidesTab (doc)); rebuild_tabs (); refresh (true);
     }
-    private void fit_toolbar (int width) {
-        if (more.get_parent () == toolbar) toolbar.remove (more);
-        // Keep each live control intact (including its signal handlers) when moving it into More.
-        foreach (var w in toolbar_items) {
-            if (w.get_parent () == toolbar) toolbar.remove (w);
-            else if (w.get_parent () == overflow_box) overflow_box.remove (w);
-        }
-        int used = 16;
-        bool full = false;
-        foreach (var w in toolbar_items) {
-            int min, nat, mb, nb; w.measure (Gtk.Orientation.HORIZONTAL, -1, out min, out nat, out mb, out nb);
-            if (!full && used + nat + 36 <= width) { toolbar.append (w); used += nat + 2; }
-            else { full = true; overflow_box.append (w); }
-        }
-        if (full) toolbar.append (more);
-    }
     private static void set_colour (SlidesColour b, string value) { b.set_colour (value); }
     private void choose_alignment (string value) { set_word ("Align", value); sync_object (); }
     private Gtk.Button tool (string icon, string tip, owned SlidesAction action) {
-        var b = new Gtk.Button.from_icon_name (icon); b.add_css_class ("flat"); b.add_css_class ("office-tool"); b.tooltip_text = tip;
+        var b = new Gtk.Button.from_icon_name (icon); b.add_css_class ("flat"); b.add_css_class ("tool"); b.tooltip_text = tip;
         b.update_property (Gtk.AccessibleProperty.LABEL, tip, -1); b.clicked.connect (() => action ()); return b;
     }
     private void separator (Gtk.Box box) { box.append (new Gtk.Separator (Gtk.Orientation.VERTICAL)); }
@@ -500,9 +508,33 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         if (stage.width_request != nw || stage.height_request != nh) stage.set_size_request (nw, nh);
         canvas.queue_draw ();
     }
-    private void set_zoom (int value) { zoom = int.max (50, int.min (300, value)); if ((int) zoom_slider.get_value () != zoom) zoom_slider.set_value (zoom); zoom_label.label = "%d%%".printf (zoom); resize_stage (); }
-    private Gtk.Button button (string label, owned SlidesAction action) {
-        var b = new Gtk.Button.with_label (label); b.add_css_class ("flat"); b.add_css_class ("office-tool"); b.clicked.connect (() => action ()); return b;
+    private void set_zoom (int value) { zoom = int.max (50, int.min (300, value)); zoom_label.label = "%d%%".printf (zoom); resize_stage (); }
+    private Gtk.MenuButton menu_tool (string label, string tip, out Gtk.Box inside) {
+        var m = new Gtk.MenuButton ();
+        var face = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        face.append (new Gtk.Label (label));
+        face.append (new Gtk.Image.from_icon_name ("pan-down-symbolic"));
+        m.child = face;
+        m.add_css_class ("flat"); m.add_css_class ("tool"); m.tooltip_text = tip;
+        m.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
+        var pop = new Gtk.Popover ();
+        inside = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        inside.margin_start = 6; inside.margin_end = 6; inside.margin_top = 6; inside.margin_bottom = 6;
+        pop.child = inside; m.popover = pop;
+        return m;
+    }
+    private Gtk.Button menu_item (string label, owned SlidesAction action, Gtk.Popover? pop) {
+        var b = new Gtk.Button.with_label (label); b.add_css_class ("flat");
+        ((Gtk.Label) b.child).xalign = 0;
+        b.clicked.connect (() => { if (pop != null) pop.popdown (); action (); });
+        return b;
+    }
+    private static Gtk.Widget labelled (string label, Gtk.Widget control) {
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        row.margin_start = 6; row.margin_end = 2; row.margin_top = 2; row.margin_bottom = 2;
+        var l = Office.dim (label); l.add_css_class ("slides-row-label"); row.append (l);
+        control.hexpand = true; row.append (control);
+        return row;
     }
     private void remember () { undo.add (doc.serialize ()); if (undo.length > 40) undo.remove_index (0); redo.remove_range (0, redo.length); }
     private void restore (GenericArray<string> from, GenericArray<string> to) {
@@ -514,10 +546,20 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private void update_status () {
         sync_menu_actions ();
         if (tray_remove != null) tray_remove.sensitive = doc.slides.get_length () > 1;
-        name_label.label = (path == null ? "Untitled" : Path.get_basename (path)) + (dirty ? " · Edited" : "");
-        if (documents.length > 0 && documents[active_tab].label != null) documents[active_tab].label.label = name_label.label;
-        status.label = "Slide %d of %u   ·   Theme: %s".printf (at + 1, doc.slides.get_length (), SlidesDocument.word (doc.root, "Theme", "Crimson Banner"));
-        title = name_label.label + " - Slides";
+        string file = path == null ? "Untitled" : Path.get_basename (path);
+        string name = file;
+        int dot = name.last_index_of_char ('.');
+        if (path != null && dot > 0) name = name.substring (0, dot);
+        name_label.label = name;
+        uint count = doc.slides.get_length ();
+        string[] bits = {};
+        bits += dirty ? "Edited" : (path == null ? "Not saved yet" : "Saved");
+        bits += count == 1 ? "1 slide" : "%u slides".printf (count);
+        if (path != null) bits += Path.get_dirname (path).replace (Environment.get_home_dir (), "~");
+        state_label.label = string.joinv (" · ", bits);
+        if (documents.length > 0 && documents[active_tab].label != null) documents[active_tab].label.label = (dirty ? "• " : "") + file;
+        status.label = "Slide %d of %u · %s theme".printf (at + 1, doc.slides.get_length (), SlidesDocument.word (doc.root, "Theme", "Crimson Banner"));
+        title = (dirty ? "● " : "") + name + " — Slides";
     }
     private void refresh (bool rebuild) {
         syncing = true;
@@ -525,13 +567,18 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             var child = thumbnails.get_first_child (); while (child != null) { var next = child.get_next_sibling (); thumbnails.remove (child); child = next; }
             for (uint i = 0; i < doc.slides.get_length (); i++) {
                 uint index = i;
-                var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-                box.append (new Gtk.Label ("%u".printf (i + 1)));
+                var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+                var number = new Gtk.Label ("%u".printf (i + 1)); number.valign = Gtk.Align.START; number.xalign = 1;
+                number.add_css_class ("caption"); number.add_css_class ("dim-label"); number.add_css_class ("slides-num");
+                box.append (number);
                 var a = new Gtk.DrawingArea (); a.content_width = 150; a.content_height = 85;
                 a.set_draw_func ((area, c, w, h) => {
                     if (index >= doc.slides.get_length ()) return;
                     double z = double.min ((double) w / doc.width, (double) h / doc.height);
-                    c.scale (z, z); render.draw (c, doc, doc.slides.get_object_element (index));
+                    c.save (); c.scale (z, z); render.draw (c, doc, doc.slides.get_object_element (index)); c.restore ();
+                    // a hairline edge, so a white slide still reads as a sheet on a light panel
+                    c.set_source_rgba (0, 0, 0, 0.22); c.set_line_width (1);
+                    c.rectangle (0.5, 0.5, doc.width * z - 1, doc.height * z - 1); c.stroke ();
                 });
                 box.append (a); thumbnails.append (box);
             }
@@ -556,6 +603,12 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         sync_menu_actions ();
         syncing = true;
         foreach (var w in new Gtk.Widget[] {font, size, bold, italic, underline, bullets, align_left, align_center, align_right, vertical_align_box, ink, fill, stroke, stroke_width, rotation}) w.sensitive = selected != null;
+        object_strip.reveal_child = selected != null;
+        if (selected != null) {
+            string kind = SlidesDocument.word (selected, "Type", "text");
+            object_kicker.label = kind == "image" ? "PICTURE" : kind == "shape" ? "SHAPE" : "TEXT BOX";
+            valign_label.visible = kind == "text"; vertical_align_box.visible = kind == "text"; valign_sep.visible = kind == "text";
+        }
         if (selected != null) {
             words.buffer.text = SlidesDocument.word (selected, "Text");
             string family = SlidesDocument.word (selected, "Font", "DejaVu Sans"); for (uint i = 0; i < font_names.length; i++) if (font_names[i] == family) font.selected = i;
@@ -739,19 +792,21 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         while (tab_strip.get_first_child () != null) tab_strip.remove (tab_strip.get_first_child ());
         for (int i = 0; i < documents.length; i++) {
             int index = i; var t = documents[i];
-            var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4); tab.add_css_class ("office-tab");
-            if (i != active_tab) tab.add_css_class ("inactive");
+            var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2); tab.add_css_class ("office-tab");
+            if (i == active_tab) tab.add_css_class ("active");
             var select = new Gtk.Button (); select.add_css_class ("flat"); select.add_css_class ("tab-select");
             var face = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
             var icon = new Gtk.Image.from_paintable (picture ("slides")); icon.pixel_size = 18; face.append (icon);
-            var label = new Gtk.Label ((t.path == null ? "Untitled" : Path.get_basename (t.path)) + (t.dirty ? " · Edited" : ""));
+            var label = new Gtk.Label ((t.dirty ? "• " : "") + (t.path == null ? "Untitled" : Path.get_basename (t.path)));
             label.ellipsize = Pango.EllipsizeMode.END; label.max_width_chars = 24; label.add_css_class ("caption");
             t.label = label; face.append (label); select.child = face;
             select.clicked.connect (() => { if (!tab_busy) switch_tab (index); }); tab.append (select);
-            tab.append (tool ("window-close-symbolic", "Close presentation tab", () => { if (!tab_busy) close_tab.begin (index); }));
+            var shut = tool ("window-close-symbolic", "Close presentation tab", () => { if (!tab_busy) close_tab.begin (index); });
+            shut.add_css_class ("tab-close"); tab.append (shut);
             tab_strip.append (tab);
         }
         tab_strip.append (tool ("list-add-symbolic", "New presentation tab (Ctrl+N)", () => new_deck ()));
+        tab_bar.visible = documents.length > 1;
     }
     private async void close_tab (int index) {
         if (tab_busy) return; tab_busy = true;
