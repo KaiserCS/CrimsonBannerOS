@@ -76,8 +76,8 @@ public bool same_day (DateTime a, DateTime b) {
 }
 
 /// When a notification came: its time today, else its day ("Tue 8 Dec").
-public string when (int64 unix, DateTime now, bool clock24) {
-    var t = new DateTime.from_unix_local (unix);
+public string when (int64 seconds, DateTime now, bool clock24) {
+    var t = new DateTime.from_unix_local (seconds);
     if (same_day (t, now)) return t.format (clock24 ? "%H:%M" : "%l:%M %p").strip ();
     return t.format ("%a %e %b").replace ("  ", " ");
 }
