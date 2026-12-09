@@ -81,7 +81,10 @@ private class DisplayControls : Gtk.Box {
         }
         ScreenInfo main = found[0];
         foreach (var s in found) if (comp ? (s.on && s.x == 0 && s.y == 0) : s.primary) { main = s; break; }
-        foreach (var s in found) screens.append (screen_card (s, main, found.length > 1));
+        foreach (var s in found) {
+            if (screens.get_first_child () != null) screens.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+            screens.append (screen_card (s, main, found.length > 1));
+        }
         status.label = message;
     }
 
@@ -260,9 +263,7 @@ private class DisplayControls : Gtk.Box {
             apply_screen.begin (screen, main, on.active, mode, sc, turn, where, primary != null && primary.active);
         });
         card.append (apply);
-        var frame = Crimson.panel ();
-        frame.append (card);
-        return frame;
+        return card;
     }
 
     private async void apply_screen (ScreenInfo screen, ScreenInfo main, bool on, string mode, double sc, int turn, string where,
