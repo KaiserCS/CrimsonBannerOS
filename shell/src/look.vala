@@ -166,8 +166,12 @@ namespace Look {
                                                                 background-color: rgba(28, 28, 32, 0.96); }
             .start-menu-inline { background-color: @menu; border: 1px solid @panel_border; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
             .start-search { min-height: 40px; font-size: 14px; border-radius: 10px; padding: 0 12px; }
-            .start-tabs { background-color: alpha(@fg, 0.06); border-radius: 10px; padding: 4px; }
-            .start-tabs button.section { background: none; border: none; box-shadow: none; border-radius: 6px; padding: 6px 4px; font-size: 13px; }
+            .start-head { font-size: 13px; font-weight: 600; color: alpha(@fg, 0.72); margin-left: 4px; }
+            .start-title { font-size: 15px; font-weight: 600; }
+            button.start-more { padding: 4px 10px; border-radius: 8px; font-size: 13px; min-height: 0; }
+            .start-tabs { background-color: alpha(@fg, 0.06); border-radius: 9px; padding: 3px; }
+            .start-tabs button.section { background: none; border: none; box-shadow: none; border-radius: 6px; padding: 4px 12px;
+                                         font-size: 13px; min-height: 0; }
             .start-tabs button.section:hover { background-color: alpha(@fg, 0.08); }
             .start-tabs button.section:checked { background-color: @accent; color: #FFFFFF; }
             .start-rail { background: transparent; }
@@ -178,16 +182,18 @@ namespace Look {
             .start-list { background: transparent; }
             .start-list row { border-radius: 10px; padding: 0 8px 0 6px; margin: 2px 8px 2px 0; }
             .start-list row.head-row, .start-list row.head-row:hover { background: none; padding: 0; }
-            .start-list .list-head { margin: 12px 0 4px 6px; }
+            .start-list .list-head { margin: 12px 0 4px 6px; font-size: 13px; font-weight: 600; color: alpha(@fg, 0.6); }
             .start-list row:selected { background-color: alpha(@fg, 0.08); color: inherit; }
             .start-list row:selected label { color: inherit; }
             .start-list row.tophit, .start-list row.tophit:selected { background-color: alpha(@accent, 0.18); }
             .start-row { min-height: 48px; }
             .start-row .row-title { font-size: 14px; }
+            .start-row.small { min-height: 42px; }
+            .start-row.small .row-title { font-size: 13px; }
             .keycap { border: 1px solid @rule; border-radius: 5px; padding: 1px 6px; font-size: 11px; margin-left: 10px; }
             .glyph-plate { border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12);
                            background-image: linear-gradient(to bottom, #2A2A2F, #0C0C0E); color: #FFFFFF; }
-            button.pintile { min-width: 88px; min-height: 86px; padding: 8px 4px 4px 4px; border-radius: 10px; }
+            button.pintile { min-width: 0; min-height: 0; padding: 7px 4px 5px 4px; border-radius: 10px; }
             button.pintile .tile-name { font-size: 12px; }
             .start-foot { border-top: 1px solid @rule; padding-top: 16px; margin-top: 16px; }
             .start-foot button.account { padding: 4px 12px 4px 4px; border-radius: 22px; }

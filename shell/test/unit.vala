@@ -525,6 +525,35 @@ void notification_tests () {
          == "The minutes are ready & waiting.\nBring <leaflets>", "a body without markup");
 }
 
+void recent_tests () {
+    var keys = Session.Recent.without ({ "rs:files", "rs:notes", "linux:/a", "rs:notes", "linux:/b", "linux:/c", "linux:/d" },
+                                       { "rs:files" }, 4);
+    yes (keys.length == 4 && keys[0] == "rs:notes" && keys[1] == "linux:/a" && keys[3] == "linux:/c",
+         "recent programs: the pinned ones left out, each once, four at most");
+    var files = Session.Recent.newest ({ new Session.RecentFile ("/h/a.odt", "", 100),
+                                         new Session.RecentFile ("/h/b.txt", "b.txt", 300),
+                                         new Session.RecentFile ("/h/a.odt", "a.odt", 200),
+                                         new Session.RecentFile ("/h/Projects", "Projects", 50, true) });
+    yes (files.length == 3 && files[0].name == "b.txt" && files[1].path == "/h/a.odt" && files[1].when == 200
+         && files[2].folder, "recent files: newest first, each once");
+    yes (files[1].name == "a.odt" && new Session.RecentFile ("/h/x/report.ods", "", 1).name == "report.ods",
+         "a file without a name is called by its file's");
+    yes (Session.Recent.tile_columns (710) == 6 && Session.Recent.tile_columns (500) == 4
+         && Session.Recent.tile_columns (320) == 3, "Start's tiles: six to a row, fewer on a narrow screen");
+    yes (Session.Recent.letter_of ("vim") == "V" && Session.Recent.letter_of ("Émile") == "É"
+         && Session.Recent.letter_of ("7-Zip") == "#" && Session.Recent.letter_of ("") == "#", "All apps' letters");
+    var now = new DateTime.local (2026, 12, 10, 18, 0, 0).to_unix ();
+    yes (Session.Recent.ago (now - 20, now) == "just now" && Session.Recent.ago (now - 300, now) == "5 min ago"
+         && Session.Recent.ago (now - 3 * 3600, now) == "3 h ago", "how long ago, today");
+    yes (Session.Recent.ago (new DateTime.local (2026, 12, 9, 23, 0, 0).to_unix (), now) == "yesterday"
+         && Session.Recent.ago (new DateTime.local (2026, 12, 7, 9, 0, 0).to_unix (), now)
+            == new DateTime.local (2026, 12, 7, 9, 0, 0).format ("%A")
+         && Session.Recent.ago (new DateTime.local (2026, 11, 3, 9, 0, 0).to_unix (), now)
+            == new DateTime.local (2026, 11, 3, 9, 0, 0).format ("%-d %b")
+         && Session.Recent.ago (new DateTime.local (2025, 11, 3, 9, 0, 0).to_unix (), now).has_suffix ("2025"),
+         "yesterday, a weekday, a date");
+}
+
 void displays_and_idle_tests () {
     yes (Session.Comp.output_line ("DP-1", true, 2560, 1440, 144000, 0, 0, 1.25, 0) == "output-set\tDP-1\t1\t2560x1440@144000\t0\t0\t1.25\t0"
          && Session.Comp.output_line ("HDMI-A-1", false, 1920, 1080, 60000, 2560, 0, 1, 1).has_suffix ("\t2560\t0\t1\t1"), "output-set lines");
@@ -561,6 +590,7 @@ int main (string[] args) {
     night_light_tests ();
     displays_and_idle_tests ();
     notification_tests ();
+    recent_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();

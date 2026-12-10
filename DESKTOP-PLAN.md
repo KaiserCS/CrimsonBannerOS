@@ -86,6 +86,15 @@ playing, the volume and three switches (dark mode, night light, the network), an
 power button, which shows Lock, Log off, Restart and Shut down. The big clock and the Wallpaper, Task View, Clipboard
 and Screenshot tiles went (each has its key or button); the panel is as tall as what it shows.
 
+**Start's Home (10 Dec 2026).** Start in the new desktop (`src/start.vala`) opens on Home, built for what people
+open it for: the search box, then the pinned apps as a grid (six to a row, at most two rows), then Recent, the
+programs used lately that aren't pinned beside the files and folders opened lately (GTK's recently-used list,
+`session/recent.vala`). The rail of kinds and the switch between our apps, Linux apps or both moved into "All apps",
+listed A to Z under letters. Home scrolls rather than growing: the pins were in a flow box that asked for a row per
+tile and pushed Start off the screen. The keyboard: Down from the search box into the tiles, the arrows across them
+and on into Recent; Esc clears the search, then goes back to Home, then closes Start. The C# shell's Start is
+unchanged (it reads StartSection "both" as its own apps).
+
 Not in the testing session yet (steps 4 and 5): the clipboard history (the sidebar's Super+V panel shows it
 empty), Snap Assist, taskbar previews, other
 programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), a taskbar on each screen (D1),

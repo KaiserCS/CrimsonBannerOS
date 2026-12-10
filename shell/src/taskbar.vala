@@ -170,6 +170,7 @@ public class Taskbar : Gtk.ApplicationWindow {
             inline_start.valign = Gtk.Align.END;
             inline_start.margin_start = GAP;
             inline_start.margin_bottom = HEIGHT + GAP;
+            inline_start.fit (1280 - 2 * GAP, 600);
             inline_start.opened ();
             banner.open = true;
             stage.add_overlay (inline_start);

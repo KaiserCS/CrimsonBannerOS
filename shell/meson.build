@@ -14,7 +14,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 session = files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
                 'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
                 'session/status.vala', 'session/tasks.vala', 'session/switching.vala', 'session/autostart.vala',
-                'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala')
+                'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
+                'session/recent.vala')
 
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
 test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,
