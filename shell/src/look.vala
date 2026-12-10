@@ -140,6 +140,7 @@ namespace Look {
             .taskbar menubutton.start > button { padding: 0; margin: 0; background: none; box-shadow: none; border-radius: 0; }
             .taskbar menubutton.start > button:hover, .taskbar menubutton.start > button:checked { background: none; }
             .taskbar button.task { padding: 5px 9px 2px 9px; min-width: 30px; }
+            .taskbar button.task-view { padding: 0; min-width: 0; border-radius: 6px; }
             .taskbar .runbar { min-height: 3px; min-width: 0; border-radius: 2px; background-color: transparent; }
             .taskbar button.running .runbar { min-width: 6px; background-color: rgba(255, 255, 255, 0.55); }
             .taskbar button.running.many .runbar { min-width: 12px; }

@@ -62,20 +62,26 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_button.popover = start_popover;
         bar.append (start_button);
 
-        // Task View: the open windows and the virtual desktops (Super+Tab)
+        // Task View: the open windows and the virtual desktops (Super+Tab); as the C# shell had it, a 44 px square
+        // beside Start with the glyph at 20 px in its middle
         var view = new Gtk.Button ();
-        view.add_css_class ("task");
         view.add_css_class ("task-view");
         view.tooltip_text = "Task View (Super+Tab)";
         view.update_property (Gtk.AccessibleProperty.LABEL, "Task View", -1);
+        view.set_size_request (44, 44);
+        view.valign = Gtk.Align.CENTER;
         var glyph = new Gtk.DrawingArea ();
-        glyph.set_content_width (24);
-        glyph.set_content_height (24);
+        glyph.set_content_width (20);
+        glyph.set_content_height (20);
+        glyph.halign = Gtk.Align.CENTER;
+        glyph.valign = Gtk.Align.CENTER;
+        glyph.margin_bottom = 3;    // level with the program icons, which sit a little high above their run bars
         glyph.set_draw_func ((a, cr, w, h) => {
-            // two windows, one behind the other (the C# shell's "task-view" line icon)
+            // two windows, one behind the other (the C# shell's "task-view" line icon, drawn on 24 and scaled)
             var fg = a.get_color ();
+            cr.scale (w / 24.0, h / 24.0);
             cr.set_source_rgba (fg.red, fg.green, fg.blue, fg.alpha);
-            cr.set_line_width (1.6);
+            cr.set_line_width (1.8);
             cr.set_line_join (Cairo.LineJoin.ROUND);
             cr.set_line_cap (Cairo.LineCap.ROUND);
             Icons.rounded (cr, 3, 8, 14, 13, 2);
@@ -86,14 +92,7 @@ public class Taskbar : Gtk.ApplicationWindow {
             cr.line_to (21, 16.5);
             cr.stroke ();
         });
-        // built like a task button (the icon over an empty run bar, centred), so the icons line up
-        var stack = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        stack.append (glyph);
-        var no_bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        no_bar.add_css_class ("runbar");
-        stack.append (no_bar);
-        view.child = stack;
-        view.valign = Gtk.Align.CENTER;
+        view.child = glyph;
         view.clicked.connect (() => desk.toggle_task_view ());
         bar.append (view);
 
