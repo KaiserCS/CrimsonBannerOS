@@ -1,0 +1,60 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node>
+  <interface name="org.redstaros.Shell">
+    <method name="OpenApp"><arg type="s" direction="in"/><arg type="as" direction="in"/></method>
+    <method name="OpenFile"><arg type="s" direction="in"/></method>
+    <method name="SetWallpaper"><arg type="s" direction="in"/></method>
+    <method name="PlaySound"><arg type="s" direction="in"/></method>
+    <method name="PreviewSound"><arg type="s" direction="in"/></method>
+    <method name="LockScreen"/>
+    <method name="ShowOnScreenKeyboard"/>
+    <method name="ShowTaskView"/>
+    <method name="ShowWelcome"/>
+    <method name="Suspend"/>
+    <method name="ReloadApps"/>
+    <method name="RecentDocuments"><arg type="as" direction="out"/></method>
+    <method name="AddRecentDocument"><arg type="s" direction="in"/></method>
+    <method name="ClearRecentDocuments"/>
+    <method name="GetSettings"><arg type="a{ss}" direction="out"/></method>
+    <method name="SettingsOverview"><arg type="a{ss}" direction="out"/></method>
+    <method name="Accents"><arg type="as" direction="out"/></method>
+    <method name="SettingsPages"><arg type="as" direction="out"/></method>
+    <method name="AppearanceOptions"><arg type="as" direction="out"/></method>
+    <method name="OpenSettingsUtility"><arg type="s" direction="in"/></method>
+    <method name="AppearanceChoices"><arg type="as" direction="out"/></method>
+    <method name="InstalledApps"><arg type="a(ss)" direction="out"/></method>
+    <method name="DefaultAppKinds"><arg type="a(ssss)" direction="out"/></method>
+    <method name="StartupEntries"><arg type="a(sssbbb)" direction="out"/></method>
+    <method name="DiagnosticsData"><arg type="s" direction="out"/><arg type="s" direction="out"/><arg type="s" direction="out"/></method>
+    <method name="ExportDiagnostics"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="OpenLogsFolder"/>
+    <method name="ClearDiagnosticLogs"/>
+    <method name="BrowserSiteData"><arg type="as" direction="out"/></method>
+    <method name="ClearBrowserData"><arg type="as" direction="in"/><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="ForgetBrowserSite"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+    <method name="SetLockPassword"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="DisplayOutputs"><arg type="as" direction="out"/></method>
+    <method name="SetDisplayOutput"><arg type="s" direction="in"/><arg type="b" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="d" direction="in"/><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="SaveDisplayOutputs"/>
+    <method name="SetNightLightHours"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+    <method name="SetProfilePhoto"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="NetworkInterfaces"><arg type="a(ssssb)" direction="out"/></method>
+    <method name="UserAccounts"><arg type="a(ssbb)" direction="out"/></method>
+    <method name="CheckShellUpdate"><arg type="s" direction="out"/></method>
+    <method name="KeyboardLayouts"><arg type="a(ssa(ss))" direction="out"/><arg type="as" direction="out"/></method>
+    <method name="SetKeyboardLayouts"><arg type="as" direction="in"/></method>
+    <method name="SetLoginKeyboard"/>
+    <method name="SetDefaultApp"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
+    <method name="SetStartupEntry"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+    <method name="SetSetting"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+    <method name="BrowserSources"><arg type="as" direction="out"/></method>
+    <method name="ImportBrowser"><arg type="s" direction="in"/><arg type="b" direction="in"/><arg type="b" direction="in"/><arg type="i" direction="out"/><arg type="i" direction="out"/><arg type="s" direction="out"/></method>
+    <method name="PanelState"><arg type="a{ss}" direction="out"/></method>
+    <method name="PanelAction"><arg type="s" direction="in"/></method>
+    <method name="Notifications"><arg type="a(xsss)" direction="out"/></method>
+    <method name="ClipboardItems"><arg type="b" direction="out"/><arg type="a(sb)" direction="out"/></method>
+    <method name="ClipboardAction"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+    <signal name="PanelsChanged"><arg type="s"/></signal>
+  </interface>
+  <interface name="org.freedesktop.DBus.Introspectable"><method name="Introspect"><arg type="s" direction="out"/></method></interface>
+</node>

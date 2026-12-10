@@ -513,7 +513,8 @@ public static class ShellService
             AppRegistry.Launch(id);
     }
 
-    private const string Introspection =
+    /// <summary>The bus interface, the same as shell/data/org.redstaros.Shell.xml (the new desktop's; a test keeps them alike).</summary>
+    public const string Introspection =
         "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\" \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">\n" +
         "<node>\n" +
         "  <interface name=\"org.redstaros.Shell\">\n" +

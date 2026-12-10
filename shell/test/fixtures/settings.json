@@ -1,0 +1,44 @@
+{
+  "WallpaperPath": "/home/comrade/Pictures/Wallpapers/harbour.jpg",
+  "SlideshowEnabled": true,
+  "SlideshowMinutes": 15,
+  "DesktopCount": 3,
+  "DesktopNames": [
+    "Work",
+    "",
+    "Meetings"
+  ],
+  "NightLight": false,
+  "NightLightKelvin": 3000,
+  "NightLightSchedule": "hours",
+  "Theme": "Light",
+  "Accent": "#2E7D32",
+  "StartPins": [
+    "rs:files",
+    "rs:studio",
+    "linux:/usr/share/applications/org.inkscape.Inkscape.desktop"
+  ],
+  "Clock24h": false,
+  "TaskbarLabels": false,
+  "PinnedApps": [
+    "files",
+    "online",
+    "music",
+    "linux:/usr/share/applications/steam.desktop"
+  ],
+  "Windows": {
+    "notes": {
+      "X": 120,
+      "Y": 80,
+      "W": 640.5,
+      "H": 480
+    }
+  },
+  "UiScale": 1.25,
+  "ReduceMotion": true,
+  "LastUpdateCheck": "2026-12-01T09:30:00+01:00",
+  "SkippedVersion": null,
+  "SomethingANewerShellAdded": {
+    "kept": true
+  }
+}

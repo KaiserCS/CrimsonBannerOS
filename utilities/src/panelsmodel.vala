@@ -44,6 +44,15 @@ public string group_key (string app, string title) {
     return app != "" ? app : app_of (title);
 }
 
+/// The seven days of the week <day> is in, from the first weekday (1 Monday … 7 Sunday): the sidebar's folded calendar.
+public DateTime[] week_days (DateTime day, int first) {
+    int back = (day.get_day_of_week () - first + 7) % 7;
+    var start = new DateTime.local (day.get_year (), day.get_month (), day.get_day_of_month (), 12, 0, 0).add_days (-back);
+    DateTime[] days = {};
+    for (int i = 0; i < 7; i++) days += start.add_days (i);
+    return days;
+}
+
 /// The groups, in the order their newest notification came (the list arrives newest first).
 public string[] group_order (string[] apps, string[] titles) {
     string[] keys = {};

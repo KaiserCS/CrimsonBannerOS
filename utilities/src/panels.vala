@@ -421,10 +421,37 @@ class PanelWindow : Gtk.ApplicationWindow {
     private Gtk.Box notes_box;
     private EventStore? events;
     private GenericSet<string> opened_groups = new GenericSet<string> (str_hash, str_equal);
+    private bool month_open;          // the whole month, or (the default) the chosen day's week
+
+    /// The sidebar's one remembered choice, in ~/.config/redstaros/panels.ini: the month open or only the week.
+    private static string choices_file () {
+        return Path.build_filename (Environment.get_user_config_dir (), "redstaros", "panels.ini");
+    }
+
+    private static bool remembered_month_open () {
+        var k = new KeyFile ();
+        try { k.load_from_file (choices_file (), KeyFileFlags.NONE); return k.get_boolean ("sidebar", "month"); }
+        catch (Error e) { return false; }
+    }
+
+    private void remember_month_open () {
+        if (sample) return;
+        var k = new KeyFile ();
+        try { k.load_from_file (choices_file (), KeyFileFlags.KEEP_COMMENTS); } catch (Error e) { }
+        k.set_boolean ("sidebar", "month", month_open);
+        try {
+            DirUtils.create_with_parents (Path.get_dirname (choices_file ()), 0700);
+            k.save_to_file (choices_file ());
+        } catch (Error e) { warning ("panels.ini: %s", e.message); }
+    }
 
     private void sidebar () {
         var now = new DateTime.now_local ();
-        if (month == null) { month = new DateTime.local (now.get_year (), now.get_month (), 1, 12, 0, 0); chosen = now; }
+        if (month == null) {
+            month = new DateTime.local (now.get_year (), now.get_month (), 1, 12, 0, 0);
+            chosen = now;
+            month_open = !sample && remembered_month_open ();
+        }
         if (events == null) {
             if (sample) {
                 string dir = Environment.get_tmp_dir ();
@@ -470,7 +497,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         month_box = Crimson.panel (Gtk.Orientation.VERTICAL, 6);
         var wheel = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE);
         wheel.scroll.connect ((dx, dy) => {
-            if (dy != 0) show_month (month.add_months (dy > 0 ? 1 : -1));
+            if (dy != 0) step (dy > 0 ? 1 : -1);
             return true;
         });
         month_box.add_controller (wheel);
@@ -504,6 +531,13 @@ class PanelWindow : Gtk.ApplicationWindow {
         while ((c = box.get_first_child ()) != null) box.remove (c);
     }
 
+    /// A month on (or back) with the month open; a week with only the week shown.
+    private void step (int by) {
+        if (month_open) { show_month (month.add_months (by)); return; }
+        chosen = chosen.add_days (7 * by);
+        show_month (chosen);
+    }
+
     private void show_month (DateTime m) {
         month = new DateTime.local (m.get_year (), m.get_month (), 1, 12, 0, 0);
         empty_box (month_box);
@@ -525,21 +559,31 @@ class PanelWindow : Gtk.ApplicationWindow {
         }
         var prev = new Gtk.Button.from_icon_name ("go-previous-symbolic");
         prev.add_css_class ("flat");
-        prev.tooltip_text = "Previous month";
-        prev.clicked.connect (() => show_month (month.add_months (-1)));
+        prev.tooltip_text = month_open ? "Previous month" : "Previous week";
+        prev.clicked.connect (() => step (-1));
         bar.append (prev);
         var next = new Gtk.Button.from_icon_name ("go-next-symbolic");
         next.add_css_class ("flat");
-        next.tooltip_text = "Next month";
-        next.clicked.connect (() => show_month (month.add_months (1)));
+        next.tooltip_text = month_open ? "Next month" : "Next week";
+        next.clicked.connect (() => step (1));
         bar.append (next);
+        var fold = new Gtk.Button.from_icon_name (month_open ? "pan-up-symbolic" : "pan-down-symbolic");
+        fold.add_css_class ("flat");
+        fold.tooltip_text = month_open ? "Show only the week" : "Show the whole month";
+        fold.clicked.connect (() => {
+            month_open = !month_open;
+            remember_month_open ();
+            show_month (chosen);
+        });
+        bar.append (fold);
         month_box.append (bar);
 
         var grid = new Gtk.Grid ();
         grid.column_homogeneous = true;
         grid.row_spacing = 2;
         int first = Panels.first_weekday (Panels.time_locale ());
-        var days = Panels.page_days (month.get_year (), month.get_month (), first);
+        var days = month_open ? Panels.page_days (month.get_year (), month.get_month (), first)
+                              : Panels.week_days (chosen, first);
         for (int i = 0; i < 7; i++) {
             // the weekday's short name (two letters), from a day that is one
             string day_name = days[i].format ("%a");
@@ -553,7 +597,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             var d = days[i];
             var b = new Gtk.Button ();
             b.add_css_class ("day");
-            bool in_month = d.get_month () == month.get_month ();
+            bool in_month = !month_open || d.get_month () == month.get_month ();
             if (!in_month) b.add_css_class ("other");
             if (Panels.same_day (d, today)) b.add_css_class ("today");
             else if (Panels.same_day (d, chosen)) b.add_css_class ("chosen");
@@ -566,7 +610,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             b.child = cell;
             b.tooltip_text = d.format ("%A %e %B").replace ("  ", " ");
             b.halign = Gtk.Align.CENTER;
-            b.clicked.connect (() => { chosen = d; show_month (in_month ? (!) month : d); });
+            b.clicked.connect (() => { chosen = d; show_month (month_open && in_month ? (!) month : d); });
             grid.attach (b, i % 7, 1 + i / 7);
         }
         month_box.append (grid);
@@ -716,6 +760,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         next.clicked.connect (() => player_call ("Next"));
         foreach (var b in new Gtk.Button[] { prev, play, next }) {
             b.add_css_class ("flat");
+            b.add_css_class ("media");
             b.valign = Gtk.Align.CENTER;
             card.append (b);
         }
@@ -1016,6 +1061,7 @@ void add_panel_css () {
         window.crimson-panel .count { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px;
                                       background-color: @accent; color: #FFFFFF; }
         window.crimson-panel .cover { border-radius: 8px; background-color: alpha(@fg, 0.08); }
+        window.crimson-panel button.media { min-width: 28px; min-height: 28px; padding: 4px; }
         window.crimson-panel button.quiet { border-radius: 999px; min-width: 36px; min-height: 36px; }
         window.crimson-panel button.quiet.on { background-color: @accent; color: #FFFFFF; }
     """);

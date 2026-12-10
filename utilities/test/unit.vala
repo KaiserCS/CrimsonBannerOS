@@ -1180,6 +1180,13 @@ int main (string[] args) {
              "a title is split into its program and its subject");
         yes (Panels.app_of ("Software Updates") == "Software Updates" && Panels.subject_of ("Software Updates") == "",
              "a title that's only the program");
+        // Thursday 10 December 2026: its week from Monday 7th, or from Sunday 6th
+        var wk = Panels.week_days (new DateTime.local (2026, 12, 10, 9, 0, 0), 1);
+        yes (wk.length == 7 && wk[0].get_day_of_month () == 7 && wk[6].get_day_of_month () == 13, "the week, Monday first");
+        var wk7 = Panels.week_days (new DateTime.local (2026, 12, 10, 9, 0, 0), 7);
+        yes (wk7[0].get_day_of_month () == 6 && wk7[0].get_day_of_week () == 7, "the week, Sunday first");
+        var edge = Panels.week_days (new DateTime.local (2027, 1, 1, 9, 0, 0), 1);
+        yes (edge[0].get_month () == 12 && edge[0].get_day_of_month () == 28 && edge[6].get_day_of_month () == 3, "a week across the new year");
         var order = Panels.group_order ({ "messenger", "", "messenger", "calendar", "" },
                                         { "Messenger · Ana", "Steam · Sale", "Messenger · Ben", "Calendar · Meeting", "Steam · Update" });
         yes (order.length == 3 && order[0] == "messenger" && order[1] == "Steam" && order[2] == "calendar",
