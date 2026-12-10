@@ -70,7 +70,6 @@ public partial class Taskbar : UserControl
             e.Handled = true;
             StepVolume(e.Delta.Y > 0 ? VolumeStep : -VolumeStep);
         };
-        ClockButton.Click += (_, _) => ShowSidebar();
         TaskViewButton.Content = Icons.Create("task-view", 20);
         TaskViewButton.Click += (_, _) => TaskViewWindow.Toggle();
         Avalonia.Automation.AutomationProperties.SetName(TaskViewButton, "Task View");
@@ -296,8 +295,7 @@ public partial class Taskbar : UserControl
             PlaceAbove(_volumePopup, SystemTrayButton, alignLeft: false);
             _volumePopup.ShowAt(SystemTrayButton);
         }
-        _volumeHide.Stop(); _volumeHide.Start();
-        ToolTip.SetTip(SystemTrayButton, muted ? "Volume: muted" : $"Volume: {volume}%");
+        _volumeHide.Stop(); _volumeHide.Start();   // the tooltip catches up on the next status tick
     }
 
     // ------------------------------------------------------------ panels
@@ -847,8 +845,15 @@ public partial class Taskbar : UserControl
             tip += "\nNext: " + (next.When.Date == DateTime.Today ? "" : next.When.ToString("ddd d MMM ", CultureInfo.CurrentCulture)) + next.ToString().Trim();
         if (Notifier.DoNotDisturb) tip += "\nDo not disturb is on";
         else if (Notifier.Unread > 0) tip += Notifier.Unread == 1 ? "\n1 new notification" : $"\n{Notifier.Unread} new notifications";
-        ToolTip.SetTip(ClockButton, tip);
+        _clockTip = tip;
+        SetStatusTip();
     }
+
+    private string _clockTip = "", _statusTip = "";
+
+    // one tooltip for the one button: the date (and what's next, unread, Do not disturb), then network, volume, battery
+    private void SetStatusTip() =>
+        ToolTip.SetTip(SystemTrayButton, _statusTip.Length == 0 ? _clockTip : _clockTip + "\n\n" + _statusTip);
 
     private async void RefreshStatus()
     {
@@ -868,6 +873,7 @@ public partial class Taskbar : UserControl
         var parts = new List<string> { kind == "offline" ? "Offline" : "Network: " + SystemInfo.NetworkSummary() };
         if (volume != null) parts.Add(muted == true ? "Volume: muted" : $"Volume: {volume}%");
         if (battery != null) parts.Add($"Battery: {battery.Percent}%" + (battery.Charging ? " (charging)" : ""));
-        ToolTip.SetTip(SystemTrayButton, string.Join("\n", parts));
+        _statusTip = string.Join("\n", parts);
+        SetStatusTip();
     }
 }
