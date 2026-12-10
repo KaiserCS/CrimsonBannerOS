@@ -1,0 +1,123 @@
+# The desktop in Vala: plan (draft, 10 Dec 2026)
+
+The last part of ROADMAP 5, "Off .NET and Avalonia": the desktop itself. This is a plan for the owner to decide on,
+not a decision. Questions for the owner are marked **Decide**, each with a recommendation.
+
+## Where it stands
+
+Everything but the desktop has left the C# shell (`RedStarOS/`). The apps, Settings, the login screen, the panels
+and the password prompt are all Vala and GTK 4 now. What's left is about 17,900 lines:
+
+| Part | Lines | What it is |
+|---|---|---|
+| Windows (`Views/`) | 4,200 | the desktop window (wallpaper, icons, toasts), the taskbar, Start, Alt+Tab, Task View, Snap Assist, taskbar previews, the lock screen |
+| Styles (`Styles/`) | 800 | Shell.axaml and the high-contrast and no-compositor variants |
+| Services (`Services/`) | 12,600 | about 90 files, a fifth of them touching Avalonia (list below) |
+| Tests (`tests/RedStarOS.Tests`) | 2,900 | xUnit, 31 files |
+
+When it's done, .NET and Avalonia leave the system. The "UI toolkit" and "Runtime" layers (weight 3 each) become
+commons: 17 of 18 layers, weighted 31 of 33 (94%). The exception ".NET and Avalonia under the shell" (review
+2027-05-27) ends, and with it the local NuGet feed (`tools/packages.sh`), the lock files and the .NET parts of CI and
+the AppImage.
+
+No new dependency is needed. Everything below is GLib, GIO (GDBus), GTK 4, libX11, the polkit library already
+added, and our own compositor and window manager. **FSF check:** all of them are already in the dependency table,
+under GPL-compatible licences. I considered gtk4-layer-shell (MIT, one maintainer) for placing the taskbar on
+Wayland and left it out: redstar-comp's own roles already do this, and the panels now prove the approach on both
+Wayland and X11.
+
+## What the services become
+
+| Today (C#) | In Vala | Why |
+|---|---|---|
+| `DBus.cs` (our own D-Bus client, 607 lines), `ShellService`, `ShellSettings` | GDBus, with `[DBus]` interfaces | GLib's own; the hand-written message code goes |
+| `NotificationServer`, `StatusNotifier`, `SystemTray` (tray icons, DBusMenu) | GDBus | the same protocols, much less code |
+| `X11Desktop` (window list, EWMH, key grabs), XRandR gamma for night light | a small C file with a vapi (`shell/src/x11.c`) | Xlib calls are plainer in C than through Vala's partial x11.vapi; the project already writes C |
+| `CompIpc` | GIO's socket and data stream | the same line protocol |
+| `SettingsStore`, `DesktopEntries`, `DesktopLayout`, `SearchIndex`, `RecentDocs`, `DefaultApps`, `Places`, `RegionSettings`, `VirtualDesktops`, `NightLight` (the sunset arithmetic), `CalendarStore`, `ClipboardHistory`, `UpdateChecker`, `RemovableDrives`, `IdleManager`, `Autostart`, `SystemSounds`… | nearly line for line, in a GLib-only library with unit tests | the services are most of the code, and the least risky part |
+| `NativeIsolation`, `Graphics`, `WaylandShell`, `SkiaDraw`, `AccessibleNames`, `PointerTrace`, `Icons`, `AdaptiveIcons`, `Brand`, `Dialogs`, `AppHeader`, `ResponsiveGrid`, the launchers, `Styles/` | **gone** | they work around Avalonia, or GTK and `crimson-gtk/` already do the job |
+| `Program.ApplyEarlyAccessibility` (scale, pointer and keyboard before the compositor starts) | `redstaros-session`, through a small `crimson-session-env` helper | it must run before redstar-comp, not inside the shell |
+| `InputIsolation` (running on top of another desktop inside Xephyr, 591 lines) | **Decide** (Q3) | |
+
+Files stay where they are: `~/.config/redstaros/settings.json`, the pins, where the desktop icons sit, saved window
+positions, events, the clipboard history. So do the app ids and the `org.redstaros.Shell` bus name and methods, so
+nothing anyone has set up is lost (ROADMAP 8B, "Nothing lost as the shell's parts move out") and the utilities don't
+change.
+
+## The programs
+
+1. **`crimson-shell`**, new, in `shell/`: the desktop (wallpaper and icons), the taskbar, Start, Alt+Tab, Task View,
+   Snap Assist, the toasts, and the on-screen volume and brightness indicators. It owns `org.redstaros.Shell`. It is
+   placed by redstar-comp's roles (`desktop`, `dock`, `panel`) on Wayland, and by redstar-wm's window types and
+   `_REDSTAR_PANEL` on X11, the same way `crimson-panels` is placed now.
+2. **`libcrimson-session`** (inside `shell/`): the services above, with no GTK, so the unit tests need no display.
+3. **`crimson-lock`**, new: the lock screen, with the login screen's look. On Wayland the compositor holds the lock
+   (ext-session-lock-v1, already ROADMAP 8B), so a crashed lock screen leaves the screen locked, not open. On X11 it
+   is a full-screen window with the keyboard grabbed, as now.
+4. Already separate and unchanged: `crimson-panels`, `crimson-polkit-agent`, `crimson-settings` and the apps.
+
+**Decide (Q1): one process or two.**
+- *A. Recommended.* The services live inside `crimson-shell`, but as a separate library, so they could be split off
+  later.
+- *B.* The services run as a daemon of their own (`crimson-session`). If the desktop crashes, notifications and tray
+  icons survive, but every view has to ask over D-Bus for what it now reads directly.
+
+A is less work and as robust as today. B can follow without rewriting anything.
+
+## Order of work
+
+Each step ends with something that runs and is tested. The C# shell stays the default until the new one has
+caught up.
+
+1. **Freeze what's shared.** Write `org.redstaros.Shell` down as one introspection XML file, used by both shells.
+   Add fixture files (a settings.json, pins, a desktop layout) that the C# tests and the Vala tests both read, so
+   both shells are shown to understand the same files.
+2. **The services** in `libcrimson-session`, with unit tests (the `/panels/model` style in `utilities/test`).
+3. **Desktop and taskbar**: the wallpaper and slideshow, the icons, pinned and running apps, the clock, the tray, a
+   taskbar on each screen, on Wayland and X11. A second entry at the login screen, "Crimson Banner OS (new desktop,
+   testing)", lets the owner use it daily with the old one a sign-out away.
+4. **The rest of the desktop**: Start and search, Alt+Tab, Task View and virtual desktops, Snap Assist, taskbar
+   previews, the toasts and the notification server, every shortcut.
+5. **The lock screen and idle handling**, drives as they're plugged in, the update checker, and the rest of
+   `org.redstaros.Shell`.
+6. **Switch over**, once the checklist below passes on the owner's computer: the new desktop becomes the default
+   session. Then `RedStarOS/`, the C# tests, .NET in CI, the NuGet feed and the lock files are deleted, and
+   PRINCIPLES.md is updated (the layer table, the dependency rows, the exception).
+
+**The checklist for step 6:** pins, desktop icons in the same places, the wallpaper and slideshow, virtual
+desktops, every shortcut (Super, Super+V/D/E/L/T/S, Alt+Tab, Super+Tab, Super+arrows, Print), other programs'
+tray icons (Steam, Discord), notifications with buttons (`notify-send`, Crimson Online), several screens, scaling,
+dark, light and high contrast, reduced motion, the keyboard alone, Orca reading the taskbar and Start, the X11 and
+Wayland sessions, and the mode running on top of another desktop.
+
+## Design changes worth making now
+
+Moving to GTK is a chance to fix what Avalonia made hard. Each change is a proposal for the owner. All of them
+follow DESIGN.md: graphite with one crimson signal, quiet until needed, plain words.
+
+| | Change | Recommendation |
+|---|---|---|
+| D1 | **A taskbar on every screen.** Each shows the windows on its own screen (a setting shows them all everywhere). Today there is one taskbar. | yes |
+| D2 | **Start as one list, search first.** Drop the split into "Crimson Banner apps" and "Linux programs": every program sits under the job it does (Office, Media, Internet, Games, System…), with ours known by their icons. Pinned apps at the top, recent documents beside them. Typing searches at once (apps, Settings pages, documents, files), which `SearchIndex` already supports. | yes |
+| D3 | **The clock and notifications merged.** One panel: the calendar above, notifications below. The bell leaves the taskbar, and unread notifications show as a crimson dot on the clock. One button fewer, and the panel shows what's waiting next to the date. | yes |
+| D4 | **Live window pictures in Alt+Tab and Task View** on Wayland. redstar-comp hands the shell a small picture of each window (a new IPC command). On X11 they stay icons and titles, because pictures there need XComposite. | yes, Wayland first |
+| D5 | **Task View and Snap Assist share one surface:** the same thumbnails, the same keyboard handling, less code. | yes |
+| D6 | **The lock screen looks like the login screen** and is held by the compositor (above). | yes |
+| D7 | **Calmer notifications:** a toast groups repeats from one app ("3 new from Messenger"). Do not disturb can run on a schedule (quiet hours), and critical notifications always show. | yes |
+| D8 | **Keyboard everywhere**, as on Windows: Super+1…9 opens or switches to the pinned app in that place, Super+T moves into the taskbar, Super+B into the tray, and arrow keys move within each. GTK passes all of it to Orca, which Avalonia on Linux could not do well (ROADMAP 4). | yes |
+| D9 | **Scaling from the compositor.** GTK follows each screen's scale, including fractional scales, so the global `AVALONIA_GLOBAL_SCALE_FACTOR` setting goes, along with the blurry text on mixed screens. | yes (technical) |
+| D10 | **Desktop icons** stay as they are (on, Windows-style). Changing them would surprise people coming from Windows, who are who the desktop is shaped for. | keep |
+| D11 | **"Red Star" leaves the visible text** of each part as it moves (ROADMAP 5, asked 1 Dec 2026). | as agreed |
+
+## Questions for the owner
+
+- **Q1.** One process, or the services as their own daemon (above)? *Recommended: one process, services in a
+  library.*
+- **Q2.** Which of D1–D10 to take? *Recommended: all but D10, which is "keep as is".*
+- **Q3.** Running on top of another desktop: keep the Xephyr approach in C, or run redstar-comp nested in a window
+  of the other desktop (wlroots can do this with its Wayland and X11 backends)? *Recommended: nested
+  redstar-comp.* It's the compositor we already ship, and it removes most of `InputIsolation`.
+- **Q4.** The new code in a new `shell/` directory (`crimson-shell`, `crimson-lock`)? Internal names stay
+  `redstar-*`/`redstaros` where files and settings depend on them. *Recommended: yes.*
+- **Q5.** Keep the X11 session for the new desktop until Wayland becomes the default (ROADMAP 2)? *Recommended:
+  yes. redstar-wm and the X11 placement already work, and the hardware checklist hasn't passed on Wayland.*

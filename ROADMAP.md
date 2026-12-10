@@ -244,7 +244,8 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           from fixed lists) and is placed by redstar-comp's new "panel" role or redstar-wm's _REDSTAR_PANEL property.
           The administrator password prompt is a polkit agent on polkit's own libpolkit-agent-1. The shell's file
           chooser went with its one caller: "Change wallpaper" opens Wallpapers to choose a picture.
-    - [ ] Last, the desktop itself: the taskbar, the Start menu and the panels.
+    - [ ] Last, the desktop itself: the taskbar, Start, Alt+Tab, Task View and the lock screen. Planned in
+          DESKTOP-PLAN.md (10 Dec 2026), with design changes and questions for the head to decide.
 - [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
 
 ## 6. Security housekeeping
