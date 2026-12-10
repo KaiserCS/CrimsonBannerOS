@@ -67,10 +67,19 @@ defaults, each value checked, saved with the type the C# shell writes, so both d
 what pages fetch for themselves (default and startup apps, diagnostics, network interfaces, users, screens, keyboard
 layouts, Crimson Online's data), which say they're unavailable, and applying fonts, pointers and night light.
 
+**Apps, displays, night light and power (10 Dec 2026).** Next, the pages that read for themselves: the default apps
+(`session/defaultapps.vala`, the same `default-apps.json`, and opening a file honours it), the programs that start at
+sign-in (`session/autostart.vala`, XDG autostart as the C# shell read it; the desktop starts them when it is the session),
+Displays (`DisplayOutputs`, `SetDisplayOutput` and `SaveDisplayOutputs`, asked of redstar-comp, which `Comp.query` now
+waits on), night light (`session/nightlight.vala`: the tint, set hours or sunset from the time zone's place, and whether
+the screens take it), and the screen-off and sleep timers (`session/idle.vala`). The taskbar's tooltips now sit a gap
+above it, as the C# shell's did, and the clock's date is in the regular weight. Not yet: the clock's unread dot (no
+notifications here yet), night light's two-second fade, and answering org.freedesktop.ScreenSaver for X11 programs.
+
 Not in the testing session yet (steps 4 and 5): notifications and the clipboard history (the sidebar shows them
-empty), Alt+Tab's window (Alt+Tab switches, without the picture), Task View, Snap Assist, taskbar previews, other
-programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), night light, the programs
-that start at sign-in, a taskbar on each screen (D1), the Settings methods of `org.redstaros.Shell`, and the X11
+empty), Snap Assist, taskbar previews, other
+programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), a taskbar on each screen (D1),
+the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts), and the X11
 session (the testing session is Wayland only).
 
 ## Where it stands

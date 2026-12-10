@@ -50,7 +50,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         hover.enter.connect (() => banner.hovered = true);
         hover.leave.connect (() => banner.hovered = false);
         start_button.add_controller (hover);
-        start_button.tooltip_text = "Start";
+        set_tip (start_button, "Start");
         start_button.direction = Gtk.ArrowType.UP;
         start = new StartMenu (desk, () => start_popover.popdown ());
         start_popover.child = start;
@@ -67,7 +67,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         // beside Start with the glyph at 20 px in its middle
         var view = new Gtk.Button ();
         view.add_css_class ("task-view");
-        view.tooltip_text = "Task View (Super+Tab)";
+        set_tip (view, "Task View (Super+Tab)");
         view.update_property (Gtk.AccessibleProperty.LABEL, "Task View", -1);
         view.set_size_request (44, 44);
         view.valign = Gtk.Align.CENTER;
@@ -136,7 +136,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         // Show desktop: a sliver at the right end
         var show = new Gtk.Button ();
         show.add_css_class ("show-desktop");
-        show.tooltip_text = "Show desktop";
+        set_tip (show, "Show desktop");
         show.clicked.connect (() => desk.show_desktop_toggle ());
         bar.append (show);
 
@@ -204,7 +204,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     /// Settings changed: the pins, and the banner or the badge.
     public void settings_changed () {
         rebuild ();
-        start_button.set_tooltip_text ("Start");
+        set_tip (start_button, "Start");
         banner.queue_draw ();
     }
 
@@ -262,8 +262,8 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (t.running) b.add_css_class ("running");
         if (active) b.add_css_class ("active");
         if (t.windows.length > 1) b.add_css_class ("many");
-        b.tooltip_text = t.windows.length == 1 && t.windows[0].title != "" && t.app != null
-            ? "%s\n%s".printf (t.app.name, t.windows[0].title) : t.name;
+        set_tip (b, t.windows.length == 1 && t.windows[0].title != "" && t.app != null
+            ? "%s\n%s".printf (t.app.name, t.windows[0].title) : t.name);
         b.update_property (Gtk.AccessibleProperty.LABEL, t.name + (t.running ? (t.windows.length > 1 ? ", %d windows".printf (t.windows.length) : ", open") : ""), -1);
         b.clicked.connect (() => press (t, b));
 
@@ -384,7 +384,71 @@ public class Taskbar : Gtk.ApplicationWindow {
         }
     }
 
-    private void tip () { status.tooltip_text = status_tip == "" ? clock_tip : clock_tip + "\n\n" + status_tip; }
+    private void tip () { set_tip (status, status_tip == "" ? clock_tip : clock_tip + "\n\n" + status_tip); }
+
+    // ── tooltips: GAP clear of the taskbar, as the C# shell placed them (GTK's own would cover the button) ──
+
+    private Gtk.Popover? tip_pop = null;
+    private Gtk.Label tip_label = new Gtk.Label ("");
+    private unowned Gtk.Widget? tip_owner = null;
+    private uint tip_timer = 0;
+
+    /// Gives a taskbar widget its tooltip (shown half a second after the pointer comes, gone when it leaves or clicks).
+    public void set_tip (Gtk.Widget w, string text) {
+        bool first = w.get_data<string> ("crimson-tip") == null;
+        w.set_data<string> ("crimson-tip", text);
+        w.update_property (Gtk.AccessibleProperty.DESCRIPTION, text, -1);
+        if (tip_owner == w && tip_pop != null && tip_pop.visible) tip_label.label = text;
+        if (!first) return;
+        var motion = new Gtk.EventControllerMotion ();
+        motion.enter.connect (() => {
+            tip_hide ();
+            tip_timer = Timeout.add (500, () => { tip_timer = 0; tip_show (w); return Source.REMOVE; });
+        });
+        motion.leave.connect (tip_hide);
+        w.add_controller (motion);
+        var click = new Gtk.GestureClick ();
+        click.button = 0;
+        click.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        click.pressed.connect (() => tip_hide ());
+        w.add_controller (click);
+        w.unrealize.connect (() => { if (tip_owner == w) tip_hide (); });
+    }
+
+    private void tip_show (Gtk.Widget w) {
+        var text = w.get_data<string> ("crimson-tip");
+        if (text == null || text == "" || !w.get_mapped ()) return;
+        if (tip_pop == null) {
+            tip_pop = new Gtk.Popover ();
+            tip_pop.has_arrow = false;
+            tip_pop.autohide = false;
+            tip_pop.can_focus = false;
+            tip_pop.can_target = false;
+            tip_pop.add_css_class ("taskbar-tip");
+            tip_pop.position = Gtk.PositionType.TOP;
+            tip_label.xalign = 0;
+            tip_label.max_width_chars = 60;
+            tip_label.wrap = true;
+            tip_pop.child = tip_label;
+        }
+        tip_label.label = text;
+        if (tip_pop.get_parent () != w) {
+            if (tip_pop.get_parent () != null) tip_pop.unparent ();
+            tip_pop.set_parent (w);
+        }
+        // its foot GAP above the taskbar's top, however far down the taskbar the widget sits
+        Graphene.Rect r;
+        int y = w.compute_bounds (this, out r) ? (int) r.origin.y : 0;
+        tip_pop.set_offset (0, -(GAP + y));
+        tip_owner = w;
+        tip_pop.popup ();
+    }
+
+    private void tip_hide () {
+        if (tip_timer != 0) { Source.remove (tip_timer); tip_timer = 0; }
+        if (tip_pop != null && tip_pop.visible) tip_pop.popdown ();
+        tip_owner = null;
+    }
 
     public void refresh_status () {
         var kind = Session.Status.network_kind ();

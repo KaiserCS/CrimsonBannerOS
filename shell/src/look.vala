@@ -148,8 +148,11 @@ namespace Look {
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
             .taskbar button.status { padding: 0 10px; min-height: 40px; }
-            .taskbar .time { font-size: 13px; font-weight: 600; font-feature-settings: "tnum"; }
-            .taskbar .date, .taskbar .small { font-size: 11px; opacity: 0.75; }
+            .taskbar .time { font-size: 14px; font-weight: 600; font-feature-settings: "tnum"; }
+            .taskbar .date, .taskbar .small { font-size: 11px; font-weight: 400; opacity: 0.75; }
+            popover.taskbar-tip > contents { background-color: rgba(28, 28, 32, 0.96); padding: 6px 10px; border-radius: 6px;
+                                             border: 1px solid rgba(255, 255, 255, 0.12); }
+            popover.taskbar-tip label { font-size: 12px; font-weight: 400; color: #ffffff; }
             .taskbar button.show-desktop { min-width: 14px; padding: 0; margin-left: 6px; margin-right: -8px; border-radius: 0;
                                            border-left: 1px solid rgba(255, 255, 255, 0.18); }
 

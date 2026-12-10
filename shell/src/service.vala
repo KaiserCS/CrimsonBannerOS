@@ -62,6 +62,7 @@ public class Api : Object {
     }
 
     public HashTable<string, string> settings_overview () throws DBusError, IOError {
+        shared.night_light_supported = desk.night.supported;
         return shared.overview (Shell.VERSION);
     }
 
@@ -78,9 +79,94 @@ public class Api : Object {
         try { ok = shared.set_night_hours (from, to); }
         catch (Error e) { throw new DBusError.FAILED ("couldn't save the settings: %s", e.message); }
         if (!ok) throw new DBusError.INVALID_ARGS ("night light's hours are HH:MM");
+        desk.night.evaluate ();
     }
 
     public signal void panels_changed (string what);
+
+    // ── Settings → Apps: installed programs, default apps, the programs that start at sign-in ──
+
+    public void installed_apps ([DBus (signature = "a(ss)")] out Variant list) throws DBusError, IOError {
+        var b = new VariantBuilder (new VariantType ("a(ss)"));
+        foreach (var a in linux_apps ()) b.add ("(ss)", a.path, a.name);
+        list = b.end ();
+    }
+
+    // the programs Settings may choose from: those with a .desktop file
+    private Session.App[] linux_apps () {
+        Session.App[] list = {};
+        foreach (var a in desk.apps.all ()) if (a.path.has_suffix (".desktop")) list += a;
+        return list;
+    }
+
+    public void default_app_kinds ([DBus (signature = "a(ssss)")] out Variant list) throws DBusError, IOError {
+        var b = new VariantBuilder (new VariantType ("a(ssss)"));
+        var k = Session.DefaultApps.KINDS;
+        for (int i = 0; i < k.length[0]; i++) b.add ("(ssss)", k[i, 0], k[i, 1], k[i, 2], desk.defaults.choice (k[i, 0]));
+        list = b.end ();
+    }
+
+    public void set_default_app (string kind, string choice, bool other_programs) throws DBusError, IOError {
+        if (Session.DefaultApps.index_of (kind) < 0) throw new DBusError.INVALID_ARGS ("No such file type");
+        bool installed = choice == "redstar" || choice == "system";
+        foreach (var a in linux_apps ()) if (a.path == choice) installed = true;
+        if (!installed) throw new DBusError.INVALID_ARGS ("The selected program is no longer installed");
+        try { desk.defaults.choose (kind, choice, other_programs); }
+        catch (Error e) { throw new DBusError.FAILED ("couldn't save the choice: %s", e.message); }
+    }
+
+    public void startup_entries ([DBus (signature = "a(sssbbb)")] out Variant list) throws DBusError, IOError {
+        var b = new VariantBuilder (new VariantType ("a(sssbbb)"));
+        var here = Session.Autostart.desktops ();
+        foreach (var e in desk.autostart.all ())
+            b.add ("(sssbbb)", e.file_name, e.name, e.comment == "" ? e.exec : e.comment + "\n" + e.exec,
+                   !e.hidden, e.hidden || e.runs_here (here), e.user_file && !e.has_system_file);
+        list = b.end ();
+    }
+
+    public void set_startup_entry (string operation, string id) throws DBusError, IOError {
+        try {
+            if (operation == "add") {
+                foreach (var a in linux_apps ()) if (a.path == id) { desk.autostart.add (a.path); return; }
+                throw new DBusError.INVALID_ARGS ("The selected program is no longer installed");
+            }
+            Session.StartupEntry? entry = null;
+            foreach (var e in desk.autostart.all ()) if (e.file_name == id) entry = e;
+            if (entry == null) throw new DBusError.INVALID_ARGS ("No such startup entry");
+            switch (operation) {
+                case "remove":
+                    if (!entry.user_file || entry.has_system_file) throw new DBusError.INVALID_ARGS ("This startup entry belongs to the system");
+                    desk.autostart.remove (entry);
+                    break;
+                case "enable":
+                case "disable":
+                    if (!entry.hidden && !entry.runs_here (Session.Autostart.desktops ()))
+                        throw new DBusError.INVALID_ARGS ("This program starts only on other desktops");
+                    desk.autostart.set_enabled (entry, operation == "enable");
+                    break;
+                default: throw new DBusError.INVALID_ARGS ("expected add, remove, enable or disable");
+            }
+        } catch (DBusError e) { throw e; }
+        catch (Error e) { throw new DBusError.FAILED ("%s", e.message); }
+    }
+
+    // ── Settings → Displays: through redstar-comp ──
+
+    public async string[] display_outputs () throws DBusError, IOError {
+        if (!desk.comp.connected) throw new DBusError.FAILED ("Screens are set through redstar-comp only in its session.");
+        var lines = yield desk.comp.outputs ();
+        if (lines == null) throw new DBusError.FAILED ("redstar-comp didn't answer.");
+        return lines;
+    }
+
+    public async string set_display_output (string name, bool on, int width, int height, int refresh_mhz, int x, int y,
+                                            double scale, int transform) throws DBusError, IOError {
+        if (name == "" || width <= 0 || height <= 0 || scale < 0.5 || scale > 4 || transform < 0 || transform > 7)
+            throw new DBusError.INVALID_ARGS ("expected a screen's name, on, size, refresh, place, scale and rotation");
+        return yield desk.comp.set_output (name, on, width, height, refresh_mhz, x, y, scale, transform);
+    }
+
+    public void save_display_outputs () throws DBusError, IOError { desk.comp.save_outputs (); }
 
     public HashTable<string, string> panel_state () throws DBusError, IOError {
         var t = new HashTable<string, string> (str_hash, str_equal);
@@ -143,8 +229,9 @@ public class Api : Object {
         b.add ("{ss}", "avatar", "");
         b.add ("{ss}", "dark", desk.settings.theme != "Light" ? "true" : "false");
         b.add ("{ss}", "dnd", dnd ? "true" : "false");
-        b.add ("{ss}", "nightlight", "false");
-        b.add ("{ss}", "nightlight-status", "");
+        bool night = desk.settings.get_bool ("NightLight", false);
+        b.add ("{ss}", "nightlight", night ? "true" : "false");
+        b.add ("{ss}", "nightlight-status", desk.night.status (new DateTime.now_local (), desk.settings.clock_24h));
         b.add ("{ss}", "desktops", desk.comp.desktops.count.to_string ());
         b.add ("{ss}", "network-kind", kind);
         b.add ("{ss}", "network", kind == "offline" ? "Not connected" : kind == "wifi" ? "Wi-Fi" : "Wired");
@@ -165,6 +252,13 @@ public class Api : Object {
                 try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
                 break;
             case "dnd": dnd = !dnd; break;
+            case "nightlight":
+                desk.settings.set_bool ("NightLight", !desk.settings.get_bool ("NightLight", false));
+                try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
+                desk.night.evaluate ();
+                panels_changed ("state");
+                break;
+            case "task-view": desk.toggle_task_view (); break;
             case "settings": desk.open_app ("settings"); break;
             case "network-settings": desk.start_program ({ "crimson-settings", "crimson-settings:Network" }); break;
             case "clipboard": desk.panel ("clipboard"); break;

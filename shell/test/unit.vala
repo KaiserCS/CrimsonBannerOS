@@ -397,6 +397,105 @@ void shell_settings_tests () {
     FileUtils.remove (tmp);
 }
 
+void put_file (string path, string text) {
+    try { FileUtils.set_contents (path, text); } catch (Error e) { yes (false, "writing " + path); }
+}
+
+void autostart_tests () {
+    // the person's folder and a system folder, the person's file of a name winning
+    var dir = Path.build_filename (Environment.get_tmp_dir (), "shell-autostart-%d".printf ((int) Posix.getpid ()));
+    var user = Path.build_filename (dir, "user"), sys = Path.build_filename (dir, "system");
+    DirUtils.create_with_parents (user, 0700);
+    DirUtils.create_with_parents (sys, 0700);
+    put_file (Path.build_filename (sys, "agent.desktop"), "[Desktop Entry]\nType=Application\nName=Agent\nExec=agent --start\n");
+    put_file (Path.build_filename (sys, "gnomeonly.desktop"), "[Desktop Entry]\nName=Only GNOME\nExec=g\nOnlyShowIn=GNOME;\n");
+    put_file (Path.build_filename (sys, "ours.desktop"), "[Desktop Entry]\nName=Old shell\nExec=redstar-shell\n");
+    put_file (Path.build_filename (user, "mine.desktop"), "[Desktop Entry]\nName=Mine\nComment=My own\nExec=sh -c true\n");
+    put_file (Path.build_filename (user, "off.desktop"), "[Desktop Entry]\nName=Off\nExec=off\nX-GNOME-Autostart-enabled=false\n");
+    var a = new Session.Autostart (user, { sys });
+    var all = a.all ();
+    yes (all.length == 5 && all[0].name == "Agent" && all[2].name == "Off", "the sign-in programs, by name");
+    Session.StartupEntry? agent = null, mine = null, gnome = null;
+    foreach (var e in all) {
+        if (e.file_name == "agent.desktop") agent = e;
+        if (e.file_name == "mine.desktop") mine = e;
+        if (e.file_name == "gnomeonly.desktop") gnome = e;
+    }
+    yes (mine.user_file && !mine.has_system_file && mine.comment == "My own", "the person's own entry");
+    yes (!gnome.runs_here ({ "CrimsonBanner" }) && gnome.runs_here ({ "GNOME" }), "OnlyShowIn");
+    var run = a.to_run ();
+    string names = "";
+    foreach (var e in run.data) names += e.file_name + " ";
+    yes (names == "agent.desktop mine.desktop ", "what starts here: not switched off, not another desktop's, not the old shell");
+    try {
+        a.set_enabled (agent, false);
+        yes (FileUtils.test (Path.build_filename (user, "agent.desktop"), FileTest.EXISTS), "switching a system entry off writes the person's copy");
+        all = a.all ();
+        foreach (var e in all) if (e.file_name == "agent.desktop") agent = e;
+        yes (agent.hidden && agent.user_file && agent.has_system_file && agent.exec == "agent --start", "which hides it");
+        a.set_enabled (agent, true);
+        yes (!FileUtils.test (Path.build_filename (user, "agent.desktop"), FileTest.EXISTS), "and back on removes the copy");
+        a.remove (mine);
+        yes (!FileUtils.test (Path.build_filename (user, "mine.desktop"), FileTest.EXISTS), "removing the person's own entry");
+    } catch (Error e) { yes (false, "autostart: " + e.message); }
+    foreach (var d in new string[] { user, sys }) {
+        try {
+            var it = Dir.open (d);
+            string? n;
+            while ((n = it.read_name ()) != null) FileUtils.remove (Path.build_filename (d, n));
+        } catch (Error e) { }
+        DirUtils.remove (d);
+    }
+    DirUtils.remove (dir);
+}
+
+void default_apps_tests () {
+    var tmp = Path.build_filename (Environment.get_tmp_dir (), "shell-defaults-%d.json".printf ((int) Posix.getpid ()));
+    var d = new Session.DefaultApps (tmp);
+    yes (d.choice ("documents") == "redstar" && d.choice ("pdf") == "system", "the C# shell's defaults");
+    yes (Session.DefaultApps.kind_for ("/a/Report.DOCX") == "documents" && Session.DefaultApps.kind_for ("x.flac") == "music"
+         && Session.DefaultApps.kind_for ("x.zip") == null && Session.DefaultApps.kind_for ("README") == null, "file kinds by extension");
+    try { d.choose ("images", "/usr/share/applications/viewer.desktop", false); } catch (Error e) { yes (false, e.message); }
+    var again = new Session.DefaultApps (tmp);
+    yes (again.choice ("images") == "/usr/share/applications/viewer.desktop", "a choice kept in default-apps.json");
+    FileUtils.remove (tmp);
+}
+
+void night_light_tests () {
+    double r, g, b;
+    Session.NightLight.multipliers (6500, out r, out g, out b);
+    yes (r == 1 && g == 1 && b == 1, "daylight changes nothing");
+    Session.NightLight.multipliers (3400, out r, out g, out b);
+    yes (r == 1 && g > 0.7 && g < 0.85 && b > 0.4 && b < 0.6 && b < g, "warmer: less blue than green");
+    yes (Session.NightLight.line (1, 0.5, 0.25) == "nightlight\t1\t0.5\t0.25", "the line for redstar-comp");
+    var evening = new DateTime.local (2026, 12, 10, 22, 30, 0), morning = new DateTime.local (2026, 12, 10, 6, 0, 0),
+        noon = new DateTime.local (2026, 12, 10, 12, 0, 0);
+    yes (Session.NightLight.scheduled (evening, "hours", "21:00", "07:00") == 1 && Session.NightLight.scheduled (morning, "hours", "21:00", "07:00") == 1
+         && Session.NightLight.scheduled (noon, "hours", "21:00", "07:00") == 0, "set hours across midnight");
+    yes (Session.NightLight.scheduled (noon, "hours", "09:00", "17:00") == 1 && Session.NightLight.scheduled (noon, "off", "", "") == -1
+         && Session.NightLight.scheduled (noon, "hours", "9", "17:00") == -1, "set hours in a day, and none");
+    double lat, lon;
+    yes (Session.NightLight.parse_coordinates ("+5130-00008", out lat, out lon) && (lat - 51.5).abs () < 0.01 && (lon + 0.1333).abs () < 0.01,
+         "zone.tab's coordinates");
+    yes (Session.NightLight.place_of ("Europe/London", out lat, out lon, "#x\nGB\t+513030-0000731\tEurope/London\n")
+         && (lat - 51.508).abs () < 0.01, "a time zone's place");
+    // London in midsummer: light at noon, dark at midnight (UTC)
+    var june_noon = new DateTime.utc (2026, 6, 21, 12, 0, 0), june_night = new DateTime.utc (2026, 6, 21, 23, 30, 0);
+    yes (Session.NightLight.scheduled (june_noon, "sunset", "", "", true, 51.5, -0.13) == 0
+         && Session.NightLight.scheduled (june_night, "sunset", "", "", true, 51.5, -0.13) == 1, "sunset to sunrise");
+    double rise, set;
+    bool dark;
+    yes (!Session.NightLight.sun_times (new DateTime.utc (2026, 12, 21, 0, 0, 0).to_unix () / 86400, 78.2, 15.6, out rise, out set, out dark) && dark,
+         "polar night");
+}
+
+void displays_and_idle_tests () {
+    yes (Session.Comp.output_line ("DP-1", true, 2560, 1440, 144000, 0, 0, 1.25, 0) == "output-set\tDP-1\t1\t2560x1440@144000\t0\t0\t1.25\t0"
+         && Session.Comp.output_line ("HDMI-A-1", false, 1920, 1080, 60000, 2560, 0, 1, 1).has_suffix ("\t2560\t0\t1\t1"), "output-set lines");
+    yes (Session.IdleTimer.first_step_seconds (10, 0) == 600 && Session.IdleTimer.first_step_seconds (10, 5) == 300
+         && Session.IdleTimer.first_step_seconds (0, 0) == 0, "the first idle step");
+}
+
 void dbus_description_tests () {
     // the shell's bus interface, one description for both shells (the C# tests check theirs is the same)
     try {
@@ -409,7 +508,9 @@ void dbus_description_tests () {
              && shell.lookup_signal ("PanelsChanged") != null, "with what the panels and the apps ask");
         yes (shell.lookup_method ("OpenApp").in_args[1].signature == "as", "and the arguments' types");
         foreach (var m in new string[] { "GetSettings", "SettingsOverview", "Accents", "SettingsPages", "AppearanceOptions",
-                                         "AppearanceChoices", "SetSetting", "SetNightLightHours" })
+                                         "AppearanceChoices", "SetSetting", "SetNightLightHours", "InstalledApps",
+                                         "DefaultAppKinds", "SetDefaultApp", "StartupEntries", "SetStartupEntry",
+                                         "DisplayOutputs", "SetDisplayOutput", "SaveDisplayOutputs" })
             yes (shell.lookup_method (m) != null, m + ", which Settings asks this desktop");
     } catch (Error e) {
         yes (false, "the D-Bus description: " + e.message);
@@ -419,6 +520,10 @@ void dbus_description_tests () {
 int main (string[] args) {
     settings_tests ();
     shell_settings_tests ();
+    autostart_tests ();
+    default_apps_tests ();
+    night_light_tests ();
+    displays_and_idle_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();

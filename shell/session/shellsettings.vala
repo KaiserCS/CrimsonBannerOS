@@ -118,6 +118,11 @@ public class ShellSettings : Object {
     public string[] data_dirs;
     public bool do_not_disturb = false;
     public bool screen_reader_installed = false;
+    /// Whether the screens took night light's tint: -1 not known yet (NightLight.supported).
+    public int night_light_supported = -1;
+    /// Whether the desktop is the session (redstaros-session sets REDSTAR_SESSION): it then starts the sign-in
+    /// programs and minds the idle time, rather than a host desktop.
+    public static bool is_session () { return Environment.get_variable ("REDSTAR_SESSION") == "1"; }
 
     /// Raised after a change Settings made, with the key (the desktop applies what it can).
     public signal void changed (string key);
@@ -258,7 +263,7 @@ public class ShellSettings : Object {
         t.insert ("HasLockPassword", "false");
         t.insert ("InRedStarComp", in_redstar_comp ? "true" : "false");
         t.insert ("Qt6ctInstalled", Environment.find_program_in_path ("qt6ct") != null ? "true" : "false");
-        t.insert ("SessionManagesIdle", "false");
+        t.insert ("SessionManagesIdle", is_session () ? "true" : "false");
         t.insert ("IdleInhibitors", "");
         bool charging;
         int battery = Status.battery (out charging);
@@ -287,8 +292,8 @@ public class ShellSettings : Object {
         var t = new HashTable<string, string> (str_hash, str_equal);
         t.insert ("NightLightFrom", settings.get_string ("NightLightFrom", "21:00"));
         t.insert ("NightLightTo", settings.get_string ("NightLightTo", "07:00"));
-        t.insert ("NightLightSupported", "false");
-        t.insert ("CanScheduleSunset", "false");
+        t.insert ("NightLightSupported", night_light_supported != 0 ? "true" : "false");
+        t.insert ("CanScheduleSunset", NightLight.can_schedule_sunset () ? "true" : "false");
         t.insert ("BrowserSearchEngines", "");
         t.insert ("AccountName", Environment.get_user_name ());
         t.insert ("ComputerName", Environment.get_host_name ());

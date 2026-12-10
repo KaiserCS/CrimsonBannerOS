@@ -6,7 +6,10 @@
  *
  *   keys STEP...      +NAME holds a key, -NAME lets it go, NAME taps it, ~MS waits; a key held at the end is let go
  *                     NAME: alt, super, shift, ctrl, tab, esc, enter, left, right, up, down
+ *                     @X,Y moves the pointer there (a virtual pointer, zwlr_virtual_pointer_v1), in the layout's
+ *                     pixels on a screen of @@W,H (default 1280,720, set before the first @X,Y)
  *   keys +alt tab ~800 tab ~800 -alt
+ *   keys @1200,700 ~1500
  *
  * It keeps its keyboard until it ends, so what it pressed isn't cut short by the keyboard going away.
  */
@@ -33,6 +36,21 @@ static const struct wl_message vk_requests[] = {
 const struct wl_interface zwp_virtual_keyboard_v1_interface = { "zwp_virtual_keyboard_v1", 1, 4, vk_requests, 0, NULL };
 static const struct wl_interface vk_manager_interface = { "zwp_virtual_keyboard_manager_v1", 1, 1, vk_manager_requests, 0, NULL };
 
+/* the virtual pointer (wlr-virtual-pointer-unstable-v1), by hand too: create_virtual_pointer, then motion_absolute
+ * (opcode 1) and frame (4) */
+extern const struct wl_interface zwlr_virtual_pointer_v1_interface;
+static const struct wl_interface *vp_create_types[] = { &wl_seat_interface, &zwlr_virtual_pointer_v1_interface };
+static const struct wl_message vp_manager_requests[] = { { "create_virtual_pointer", "?on", vp_create_types }, { "destroy", "", no_types } };
+static const struct wl_message vp_requests[] = {
+	{ "motion", "uff", no_types }, { "motion_absolute", "uuuuu", no_types }, { "button", "uuu", no_types },
+	{ "axis", "uuf", no_types }, { "frame", "", no_types }, { "axis_source", "u", no_types }, { "axis_stop", "uu", no_types },
+	{ "axis_discrete", "uufi", no_types }, { "destroy", "", no_types },
+};
+const struct wl_interface zwlr_virtual_pointer_v1_interface = { "zwlr_virtual_pointer_v1", 1, 9, vp_requests, 0, NULL };
+static const struct wl_interface vp_manager_interface = { "zwlr_virtual_pointer_manager_v1", 1, 2, vp_manager_requests, 0, NULL };
+static struct wl_proxy *vp_mgr, *vp;
+static uint32_t screen_w = 1280, screen_h = 720;
+
 static struct wl_display *dpy;
 static struct wl_seat *seat;
 static struct wl_proxy *vk_mgr, *vk;
@@ -45,6 +63,7 @@ static void global(void *d, struct wl_registry *r, uint32_t name, const char *if
 	(void)d; (void)v;
 	if (!strcmp(iface, wl_seat_interface.name) && !seat) seat = wl_registry_bind(r, name, &wl_seat_interface, 1);
 	else if (!strcmp(iface, vk_manager_interface.name)) vk_mgr = wl_registry_bind(r, name, &vk_manager_interface, 1);
+	else if (!strcmp(iface, vp_manager_interface.name)) vp_mgr = wl_registry_bind(r, name, &vp_manager_interface, 1);
 }
 static void global_remove(void *d, struct wl_registry *r, uint32_t n) { (void)d; (void)r; (void)n; }
 static const struct wl_registry_listener reg_listener = { .global = global, .global_remove = global_remove };
@@ -115,6 +134,17 @@ int main(int argc, char **argv)
 	for (int i = 1; i < argc; i++) {
 		const char *a = argv[i];
 		if (a[0] == '~') { wait_ms(atoi(a + 1)); continue; }
+		if (a[0] == '@' && a[1] == '@') { sscanf(a + 2, "%u,%u", &screen_w, &screen_h); continue; }
+		if (a[0] == '@') {
+			unsigned x = 0, y = 0;
+			if (!vp_mgr) { fprintf(stderr, "keys: the compositor offers no virtual pointer\n"); return 1; }
+			if (!vp) vp = wl_proxy_marshal_flags(vp_mgr, 0, &zwlr_virtual_pointer_v1_interface, 1, 0, seat, NULL);
+			sscanf(a + 1, "%u,%u", &x, &y);
+			wl_proxy_marshal_flags(vp, 1, NULL, 1, 0, now_ms(), x, y, screen_w, screen_h);
+			wl_proxy_marshal_flags(vp, 4, NULL, 1, 0);
+			wait_ms(40);
+			continue;
+		}
 		bool hold = a[0] == '+', let_go = a[0] == '-';
 		uint32_t code = code_of(hold || let_go ? a + 1 : a);
 		if (!code) { fprintf(stderr, "keys: no key called %s\n", a); return 2; }

@@ -14,6 +14,10 @@ public class Desk : Gtk.Application {
     public Session.Comp comp { get; private set; }
     public Session.Apps apps { get; private set; }
     public Session.FileIndex files { get; private set; }
+    public Session.DefaultApps defaults { get; private set; }
+    public Session.Autostart autostart { get; private set; }
+    public Session.NightLight night { get; private set; }
+    public Session.IdleTimer idle { get; private set; }
     public Desktop? desktop;
     public Taskbar? taskbar;
     private Service? service;
@@ -33,6 +37,10 @@ public class Desk : Gtk.Application {
         comp = new Session.Comp (settings);
         apps = new Session.Apps ();
         files = new Session.FileIndex ();
+        defaults = new Session.DefaultApps ();
+        autostart = new Session.Autostart ();
+        night = new Session.NightLight (settings);
+        idle = new Session.IdleTimer (settings);
         Crimson.Theme.apply ();
         Look.add ();
         hold ();
@@ -50,6 +58,17 @@ public class Desk : Gtk.Application {
             comp.accent (settings.accent);
             comp.key.connect (on_key);
             comp.lost.connect (() => { message ("redstar-comp went away"); quit (); });
+            start_night_light ();
+            if (Session.ShellSettings.is_session ()) {
+                idle.send.connect ((l) => comp.send (l));
+                idle.lock_screen.connect (() => session_action ("lock"));
+                idle.suspend.connect (() => {
+                    if (settings.get_bool ("LockOnScreenOff", true)) session_action ("lock");
+                    start_program ({ "systemctl", "suspend" });
+                });
+                comp.idle.connect ((on) => idle.changed (on));
+                idle.apply ();
+            }
         }
         if (desktop != null) desktop.show_desktop ();
         taskbar.show_taskbar ();
@@ -75,6 +94,9 @@ public class Desk : Gtk.Application {
                     settings.reload ();
                     Crimson.Theme.apply ();
                     comp.accent (settings.accent);
+                    defaults.load ();
+                    if (comp.connected) night.evaluate ();
+                    if (comp.connected && Session.ShellSettings.is_session ()) idle.apply ();
                     if (desktop != null) desktop.settings_changed ();
                     if (taskbar != null) taskbar.settings_changed ();
                     return Source.REMOVE;
@@ -83,10 +105,32 @@ public class Desk : Gtk.Application {
         } catch (Error e) { warning ("settings: %s", e.message); }
     }
 
-    /// What the C# shell started beside itself: the password prompt for administrators, and the programs that
-    /// start at sign-in (XDG autostart) are left to step 4 (DESKTOP-PLAN.md).
+    /// What the C# shell started beside itself: the password prompt for administrators, and, when this desktop is the
+    /// session, the programs that start at sign-in (Settings → Apps → Startup; XDG autostart).
     private void start_helpers () {
         start_program ({ "crimson-polkit-agent" });
+        if (!Session.ShellSettings.is_session () || !settings.get_bool ("RunAutostart", true)) return;
+        var run = autostart.to_run ();
+        foreach (var e in run.data) {
+            var app = new Session.App (e.name, e.exec, e.path);
+            app.terminal = e.terminal;
+            if (!Session.Apps.launch (app)) warning ("autostart: could not start %s", e.file_name);
+        }
+    }
+
+    /// Night light: the tint sent to redstar-comp, and the schedule looked at every 30 seconds.
+    private void start_night_light () {
+        night.send.connect ((r, g, b) => {
+            comp.night_light.begin (r, g, b, (o, res) => {
+                int ok, failed;
+                if (comp.night_light.end (res, out ok, out failed)) night.report (ok, failed);
+            });
+        });
+        night.changed.connect (() => { if (service != null) service.panels_changed ("state"); });
+        night.evaluate ();
+        // redstar-comp keeps the tint until told otherwise: from neutral, the first answer says whether screens take it
+        if (night.applied == Session.NightLight.NEUTRAL) night.show (Session.NightLight.NEUTRAL, true);
+        Timeout.add_seconds (30, () => { night.evaluate (); return Source.CONTINUE; });
     }
 
     // ── doing things ──
@@ -117,6 +161,18 @@ public class Desk : Gtk.Application {
             if (app != null) { Session.Apps.launch (app); return; }
         }
         if (FileUtils.test (path, FileTest.IS_DIR)) { if (!open_app ("files", { path })) start_program ({ "xdg-open", path }); return; }
+        // Settings → Apps → Default apps: ours, the program chosen, or the system's choice
+        var kind = Session.DefaultApps.kind_for (path);
+        if (kind != null) {
+            var choice = defaults.choice (kind);
+            if (choice == "redstar") {
+                var ours = Session.DefaultApps.KINDS[Session.DefaultApps.index_of (kind), 3];
+                if (apps.find (ours) != null && open_app (ours, { path })) return;
+            } else if (choice.has_suffix (".desktop")) {
+                var app = Session.Apps.parse (choice);
+                if (app != null && Session.Apps.launch (app, { path })) return;
+            }
+        }
         try { AppInfo.launch_default_for_uri (File.new_for_path (path).get_uri (), null); }
         catch (Error e) { start_program ({ "xdg-open", path }); }
     }

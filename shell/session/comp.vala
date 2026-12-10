@@ -70,11 +70,122 @@ public class Comp : Object {
         }
         conn = null;
         windows.clear ();
+        if (pending != null) timer_done (pending);
         lost ();
+    }
+
+    // a question asked of redstar-comp, waiting for its answer lines (one at a time, as the C# shell's Query)
+    private class Pending {
+        public string[] accept;                       // the answer's lines start with one of these
+        public string[] end;                          // and the last one with one of these
+        public GenericArray<string> lines = new GenericArray<string> ();
+        public bool done;
+        public SourceFunc? resume;
+    }
+    private Pending? pending = null;
+    private GenericArray<Pending> waiting = new GenericArray<Pending> ();
+
+    private static bool starts (string line, string[] prefixes) {
+        foreach (var p in prefixes) if (line == p || line.has_prefix (p + "\t")) return true;
+        return false;
+    }
+
+    /// Sends a command and collects its answer: lines starting with accept, up to one starting with end (null without
+    /// a connection, or with no answer in 5 s).
+    public async string[]? query (string command, string[] accept, string[] end) {
+        if (conn == null) return null;
+        var p = new Pending ();
+        p.accept = accept;
+        p.end = end;
+        // one question at a time: the answers carry no number to tell them apart
+        if (pending != null) {
+            p.resume = query.callback;
+            waiting.add (p);
+            yield;
+            if (conn == null) { next_question (); return null; }
+        }
+        pending = p;
+        p.resume = query.callback;
+        uint timer = Timeout.add (5000, () => { timer_done (p); return Source.REMOVE; });
+        send (command);
+        yield;
+        if (p.done) Source.remove (timer);
+        pending = null;
+        next_question ();
+        return p.done ? p.lines.data : null;
+    }
+
+    private void timer_done (Pending p) {
+        if (p.done || pending != p) return;
+        SourceFunc? r = (owned) p.resume;
+        if (r != null) r ();
+    }
+
+    private void next_question () {
+        if (waiting.length == 0) return;
+        var n = waiting[0];
+        waiting.remove_index (0);
+        SourceFunc? r = (owned) n.resume;
+        if (r != null) Idle.add ((owned) r);
+    }
+
+    private bool answer (string line) {
+        var p = pending;
+        if (p == null || p.done || !starts (line, p.accept)) return false;
+        p.lines.add (line);
+        if (starts (line, p.end)) {
+            p.done = true;
+            SourceFunc? r = (owned) p.resume;
+            if (r != null) Idle.add ((owned) r);
+        }
+        return true;
+    }
+
+    /// Every screen, as redstar-comp's "output" lines (null: no answer).
+    public async string[]? outputs () {
+        var lines = yield query ("outputs", { "output", "outputs-end" }, { "outputs-end" });
+        if (lines == null) return null;
+        string[] list = {};
+        foreach (var l in lines) if (l.has_prefix ("output\t")) list += l;
+        return list;
+    }
+
+    /// The line that sets one screen (public for the tests).
+    public static string output_line (string name, bool on, int w, int h, int mhz, int x, int y, double scale, int transform) {
+        var sc = "%.3f".printf (scale).replace (",", ".");
+        while (sc.has_suffix ("0")) sc = sc[0:sc.length - 1];
+        if (sc.has_suffix (".")) sc = sc[0:sc.length - 1];
+        return string.joinv ("\t", { "output-set", name, on ? "1" : "0", "%dx%d@%d".printf (w, h, mhz),
+                                       x.to_string (), y.to_string (), sc, transform.to_string () });
+    }
+
+    /// Sets one screen: "" when it worked, else why not.
+    public async string set_output (string name, bool on, int w, int h, int mhz, int x, int y, double scale, int transform) {
+        var lines = yield query (output_line (name, on, w, h, mhz, x, y, scale, transform),
+                                 { "output-ok", "output-failed" }, { "output-ok", "output-failed" });
+        if (lines == null || lines.length == 0) return "redstar-comp didn't answer";
+        var f = lines[lines.length - 1].split ("\t");
+        return f[0] == "output-ok" ? "" : (f.length > 2 ? f[2] : "the screen refused it");
+    }
+
+    public void save_outputs () { send ("outputs-save"); }
+
+    /// Tints every screen (multipliers; all 1: off); ok and failed are how many screens took it and couldn't
+    /// (false: no answer).
+    public async bool night_light (double r, double g, double b, out int ok, out int failed) {
+        ok = failed = 0;
+        var lines = yield query (NightLight.line (r, g, b), { "nightlight" }, { "nightlight" });
+        if (lines == null || lines.length == 0) return false;
+        var f = lines[lines.length - 1].split ("\t");
+        if (f.length < 3) return false;
+        ok = int.parse (f[1]);
+        failed = int.parse (f[2]);
+        return true;
     }
 
     /// One message from redstar-comp (public for the tests).
     public void handle (string line) {
+        if (answer (line)) return;
         if (windows.handle (line) || desktops.handle (line)) return;
         var f = line.split ("\t");
         switch (f[0]) {
