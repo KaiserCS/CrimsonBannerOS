@@ -294,9 +294,10 @@ public class StartMenu : Gtk.Widget {
     /// The screen it opens on (logical pixels, the taskbar left out): at most 750 × 600, and without the rail when
     /// it would leave the list too narrow.
     public void fit (int width, int height) {
+        // the C# shell's 750 × 600 is the whole menu, its padding (20, 20, 20, 16) inside it
         int w = int.min (750, int.max (360, width)), h = int.min (600, int.max (380, height));
-        set_size_request (w, h);
-        bool with_rail = w >= 640;
+        set_size_request (w - 40, h - 36);
+        bool with_rail = w >= 640;            // as the C# shell: the rail from 640 wide
         rail.visible = rule.visible = with_rail;
         column.margin_start = with_rail ? 16 : 0;
     }

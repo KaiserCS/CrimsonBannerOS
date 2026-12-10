@@ -127,32 +127,34 @@ namespace Look {
         css.load_from_string ("""
             window.crimson-desktop, .crimson-desktop { background-color: #1B0A0D; }
             .crimson-desktop.plain, window.crimson-desktop.plain { background-image: radial-gradient(ellipse at 30% 20%, #6E0F1E, #2A0B11 60%, #120709); }
-            .desktop-icon { border-radius: 8px; padding: 6px 2px; color: #FFFFFF; }
-            .desktop-icon label { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); font-size: 12px; }
-            .desktop-icon:hover { background-color: rgba(255, 255, 255, 0.10); }
-            .desktop-icon:focus-within, .desktop-icon:focus { background-color: alpha(@accent, 0.35); outline: 1px solid alpha(@accent, 0.8); }
+            .desktop-icon { border-radius: 6px; padding: 6px 2px 2px 2px; border: 1px solid transparent; color: #FFFFFF; }
+            .desktop-icon label { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); font-size: 12.5px; }
+            .desktop-icon.small label { font-size: 11.5px; }
+            .desktop-icon:hover { background-color: rgba(255, 255, 255, 0.15); }
+            .desktop-icon:focus-within, .desktop-icon:focus { background-color: alpha(@accent, 0.33); border-color: alpha(@accent, 0.69); }
 
             window.crimson-taskbar { background-color: transparent; }
-            .taskbar { background-color: rgba(22, 22, 24, 0.94); border-top: 1px solid rgba(255, 255, 255, 0.07); padding: 0 4px; color: #F2F2F2; }
-            .taskbar button { background-color: transparent; border: none; box-shadow: none; color: inherit; border-radius: 6px; min-height: 0; }
-            .taskbar button:hover { background-color: rgba(255, 255, 255, 0.08); }
-            .taskbar button:active, .taskbar button:checked { background-color: rgba(255, 255, 255, 0.13); }
+            .taskbar { background-color: rgba(22, 22, 26, 0.92); border-top: 1px solid rgba(255, 255, 255, 0.18); padding: 0 8px; color: #FFFFFF; }
+            .taskbar button { background-color: transparent; border: none; box-shadow: none; color: inherit; border-radius: 8px; min-height: 0; }
+            .taskbar button:hover { background-color: rgba(255, 255, 255, 0.15); }
+            .taskbar button:active, .taskbar button:checked { background-color: rgba(255, 255, 255, 0.086); }
             .taskbar menubutton.start > button { padding: 0; margin: 0; background: none; box-shadow: none; border-radius: 0; }
             .taskbar menubutton.start > button:hover, .taskbar menubutton.start > button:checked { background: none; }
-            .taskbar button.task { padding: 5px 9px 2px 9px; min-width: 30px; }
-            .taskbar button.task-view { padding: 0; min-width: 0; border-radius: 6px; }
+            .taskbar button.task { padding: 0 9px; min-height: 44px; min-width: 26px; }
+            .taskbar button.task-view { padding: 0; min-width: 0; }
             .taskbar .runbar { min-height: 3px; min-width: 0; border-radius: 2px; background-color: transparent; }
-            .taskbar button.running .runbar { min-width: 6px; background-color: rgba(255, 255, 255, 0.55); }
+            .taskbar button.running .runbar { min-width: 6px; background-color: rgba(255, 255, 255, 0.6); }
             .taskbar button.running.many .runbar { min-width: 12px; }
-            .taskbar button.active { background-color: rgba(255, 255, 255, 0.10); }
-            .taskbar button.active .runbar { min-width: 18px; background-color: @accent; }
-            .taskbar button.status { padding: 2px 10px; }
+            .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
+            .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
+            .taskbar button.status { padding: 0 10px; min-height: 40px; }
             .taskbar .time { font-size: 13px; font-weight: 600; font-feature-settings: "tnum"; }
             .taskbar .date, .taskbar .small { font-size: 11px; opacity: 0.75; }
-            .taskbar button.show-desktop { min-width: 6px; padding: 0; margin-left: 4px; border-radius: 0;
-                                           border-left: 1px solid rgba(255, 255, 255, 0.12); }
+            .taskbar button.show-desktop { min-width: 14px; padding: 0; margin-left: 6px; margin-right: -8px; border-radius: 0;
+                                           border-left: 1px solid rgba(255, 255, 255, 0.18); }
 
-            popover.start-menu > contents, .start-menu-inline { padding: 20px 20px 16px 20px; border-radius: 14px; }
+            popover.start-menu > contents, .start-menu-inline { padding: 20px 20px 16px 20px; border-radius: 14px;
+                                                                background-color: rgba(28, 28, 32, 0.96); }
             .start-menu-inline { background-color: @menu; border: 1px solid @panel_border; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
             .start-search { min-height: 40px; font-size: 14px; border-radius: 10px; padding: 0 12px; }
             .start-tabs { background-color: alpha(@fg, 0.06); border-radius: 10px; padding: 4px; }

@@ -6,6 +6,8 @@ namespace Shell {
 
 public class Desktop : Gtk.ApplicationWindow {
     public const string TITLE = "Crimson Banner desktop";
+    /// the icons' grid from the screen's edge, as the C# shell's (DesktopIconsView.Pad)
+    private const int PAD = 10;
     private unowned Desk desk;
     private Gtk.Picture wallpaper = new Gtk.Picture ();
     private Gtk.Fixed icons = new Gtk.Fixed ();
@@ -33,7 +35,7 @@ public class Desktop : Gtk.ApplicationWindow {
         wallpaper.can_shrink = true;
         var overlay = new Gtk.Overlay ();
         overlay.child = wallpaper;
-        icons.margin_start = icons.margin_top = 8;
+        icons.margin_start = icons.margin_top = PAD;
         overlay.add_overlay (icons);
         child = overlay;
 
@@ -161,7 +163,7 @@ public class Desktop : Gtk.ApplicationWindow {
         if (w <= 0 || h <= 0) return;
         int cw, ch, ic;
         layout.cell_size (out cw, out ch, out ic);
-        int rows = int.max (1, (h - 16 - Taskbar.HEIGHT) / ch), cols = int.max (1, (w - 16) / cw);
+        int rows = int.max (1, (h - 2 * PAD - Taskbar.HEIGHT) / ch), cols = int.max (1, (w - 2 * PAD) / cw);
         if (rows == last_rows && cols == last_cols) return;
         last_rows = rows; last_cols = cols;
         Gtk.Widget? c;
@@ -179,9 +181,10 @@ public class Desktop : Gtk.ApplicationWindow {
     }
 
     private Gtk.Widget icon_for (Item item, int cw, int ch, int ic, int rows, int cols) {
-        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 5);
         box.add_css_class ("desktop-icon");
-        box.set_size_request (cw - 6, ch - 6);
+        if (layout.size == 0) box.add_css_class ("small");
+        box.set_size_request (cw - 4, ch - 4);
         box.focusable = true;
         Gtk.Image image;
         var app = item.name.has_suffix (".desktop") ? Session.Apps.parse (item.path) : null;

@@ -5,14 +5,14 @@
 namespace Shell {
 
 public class Taskbar : Gtk.ApplicationWindow {
-    public const int HEIGHT = 48;
+    public const int HEIGHT = 56;            // the C# shell's taskbar (Taskbar.axaml), and its sizes below
     public const string TITLE = "Crimson Banner taskbar";
     private const string TOKEN = "crimson-taskbar";
     private const int GAP = 8;
 
     private unowned Desk desk;
     private bool sample;
-    private Gtk.Box tasks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
+    private Gtk.Box tasks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
     private Gtk.MenuButton start_button = new Gtk.MenuButton ();
     private StartMenu start;
     private Banner banner;
@@ -57,6 +57,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_popover.has_arrow = false;
         start_popover.add_css_class ("start-menu");
         start_popover.halign = Gtk.Align.START;
+        start_popover.set_offset (0, -GAP);       // GAP clear of the taskbar, as from the screen's left edge
         start_popover.show.connect (() => { fit_start (); start.opened (); banner.open = true; });
         start_popover.closed.connect (() => banner.open = false);
         start_button.popover = start_popover;
@@ -75,7 +76,6 @@ public class Taskbar : Gtk.ApplicationWindow {
         glyph.set_content_height (20);
         glyph.halign = Gtk.Align.CENTER;
         glyph.valign = Gtk.Align.CENTER;
-        glyph.margin_bottom = 3;    // level with the program icons, which sit a little high above their run bars
         glyph.set_draw_func ((a, cr, w, h) => {
             // two windows, one behind the other (the C# shell's "task-view" line icon, drawn on 24 and scaled)
             var fg = a.get_color ();
@@ -126,6 +126,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         row.append (clock);
         status.child = row;
         status.add_css_class ("status");
+        status.valign = Gtk.Align.CENTER;
         status.clicked.connect (() => desk.panel ("sidebar"));
         var scrollwheel = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL);
         scrollwheel.scroll.connect ((dx, dy) => { if (dy != 0) desk.step_volume (dy < 0 ? 5 : -5); return true; });
@@ -241,15 +242,20 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     private Gtk.Widget button_for (Session.TaskItem t) {
+        // as the C# shell's: 44 px high, the 26 px icon in its middle, the run bar laid over its foot
         var b = new Gtk.Button ();
         b.add_css_class ("task");
-        var stack = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        var icon = Icons.app (t.app, 24, t.windows.length > 0 ? t.windows[0].app_id : null, t.name);
-        stack.append (icon);
+        b.valign = Gtk.Align.CENTER;
+        var stack = new Gtk.Overlay ();
+        var icon = Icons.app (t.app, 26, t.windows.length > 0 ? t.windows[0].app_id : null, t.name);
+        icon.halign = icon.valign = Gtk.Align.CENTER;
+        stack.child = icon;
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         bar.add_css_class ("runbar");
         bar.halign = Gtk.Align.CENTER;
-        stack.append (bar);
+        bar.valign = Gtk.Align.END;
+        bar.margin_bottom = 2;
+        stack.add_overlay (bar);
         b.child = stack;
         bool active = false;
         foreach (var w in t.windows) if (w.id == desk.comp.windows.active) active = true;
@@ -512,11 +518,9 @@ public class Banner : Gtk.DrawingArea {
 
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
         if (!settings.start_banner) { badge (cr, w, h); return; }
-        // drawn in the C# shell's units (a 56 px taskbar), at 90 %: open, it still ends above our 48 px bar's foot
+        // drawn in the C# shell's units, on a taskbar as tall as its (56 px)
         double x0 = 0;
-        cr.translate (w / 2.0, 0);
-        cr.scale (0.9, 0.9);
-        cr.translate (-22, 0);
+        cr.translate (w / 2.0 - 22, 0);
 
         // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it
         if (has_visible_focus ()) {
