@@ -23,8 +23,12 @@
 
 ## How the owner works
 
-- Builds and tests on CachyOS (wlroots 0.20, gcc 16, .NET 8): `./check.sh`. The sandbox here usually lacks wlroots,
-  Wayland headers and dotnet, so say plainly what couldn't be compiled or run.
+- Builds and tests on CachyOS (wlroots 0.20, gcc 16, .NET 8): `./check.sh`. The cloud sandbox (the "CrimsonBannerOS"
+  environment, Ubuntu 24.04, gcc 13) has valac and GTK 4, and its setup script builds wlroots 0.20 from source, so
+  redstar-comp, `compositor/test/run-tests.sh`, the shell (`shell/`, its unit tests) and `shell/test/in-session.sh`
+  inside redstar-comp run there; run them before pushing. It has no dotnet (the C# shell is being retired, so that's
+  left out), no nettle 4 (so `utilities/` doesn't build there) and no WebKitGTK: say plainly what couldn't be compiled
+  or run.
 - Run the fast, deterministic checks before pushing, so CI's minutes go on what only CI can find: `tools/lint-vala.py`
   (Vala's compile-time mistakes, without valac), `tools/test-principles.sh`, `bash -n` on changed scripts, and any
   compiler, linter or unit test the sandbox does have. Push fixes together, not one CI run per error.
