@@ -16,7 +16,9 @@
 # Run it as yourself, not with sudo: it asks for your password when it needs it. The first run makes the project's
 # signing key and the repository (/srv/crimson-banner), trusts the key in pacman, adds [crimson-banner] to
 # /etc/pacman.conf (a copy of the old file is kept as pacman.conf.crimson-banner.bak) and replaces an earlier
-# install-session.sh install. Afterwards, sign out and pick "Crimson Banner OS" on the login screen.
+# install-session.sh install. Afterwards, sign out and pick "Crimson Banner OS" on the login screen, or "Crimson
+# Banner OS (new desktop, testing)" for the desktop rewritten in Vala and GTK 4 (shell/; the C# one stays the default
+# until the switch-over in DESKTOP-PLAN.md).
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
@@ -186,5 +188,7 @@ fi
 echo
 printf '\033[1;32mCrimson Banner OS %s is installed.\033[0m\n' "$VERSION"
 echo "Sign out and choose \"Crimson Banner OS\" (or \"Crimson Banner OS (Wayland)\") on the login screen."
+echo "The new desktop (Vala and GTK 4) is its own entry there: \"Crimson Banner OS (new desktop, testing)\"."
+echo "  The login screen starts the one you used last, so pick it once from the list of desktops."
 echo "To update later: ./install-arch.sh --pull"
 [ "$EXTRAS" = 1 ] || echo "Optional programs (drives, users, video, screen reader…): ./install-arch.sh --extras"
