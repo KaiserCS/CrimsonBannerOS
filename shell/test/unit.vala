@@ -465,8 +465,11 @@ void night_light_tests () {
     double r, g, b;
     Session.NightLight.multipliers (6500, out r, out g, out b);
     yes (r == 1 && g == 1 && b == 1, "daylight changes nothing");
+    Session.NightLight.multipliers (6499, out r, out g, out b);
+    yes ((r - 1).abs () < 0.01 && (g - 1).abs () < 0.01 && (b - 1).abs () < 0.01 && r <= 1 && g <= 1 && b <= 1,
+         "just under daylight: next to nothing");
     Session.NightLight.multipliers (3400, out r, out g, out b);
-    yes (r == 1 && g > 0.7 && g < 0.85 && b > 0.4 && b < 0.6 && b < g, "warmer: less blue than green");
+    yes (r > 0.999 && g > 0.7 && g < 0.85 && b > 0.4 && b < 0.6 && b < g, "warmer: less blue than green");
     yes (Session.NightLight.line (1, 0.5, 0.25) == "nightlight\t1\t0.5\t0.25", "the line for redstar-comp");
     var evening = new DateTime.local (2026, 12, 10, 22, 30, 0), morning = new DateTime.local (2026, 12, 10, 6, 0, 0),
         noon = new DateTime.local (2026, 12, 10, 12, 0, 0);

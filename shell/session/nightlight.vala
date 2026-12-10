@@ -25,6 +25,8 @@ public class NightLight : Object {
     /// Red, green and blue multipliers for a colour temperature (1000–6500 K), daylight (6500 K) giving 1, 1, 1:
     /// Tanner Helland's fit to the black-body colours.
     public static void multipliers (int kelvin, out double r, out double g, out double b) {
+        // daylight and above: exactly no tint (not a ratio that rounding can leave a hair under 1)
+        if (kelvin >= NEUTRAL) { r = g = b = 1; return; }
         double r1, g1, b1, r0, g0, b0;
         blackbody (int.max (1000, int.min (NEUTRAL, kelvin)), out r1, out g1, out b1);
         blackbody (NEUTRAL, out r0, out g0, out b0);
