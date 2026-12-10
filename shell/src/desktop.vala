@@ -184,7 +184,7 @@ public class Desktop : Gtk.ApplicationWindow {
         var app = item.name.has_suffix (".desktop") ? Session.Apps.parse (item.path) : null;
         string label = item.name;
         if (app != null) {
-            image = Icons.image (app.icon, ic);
+            image = Icons.app (app, ic);
             label = app.name;
         } else {
             image = new Gtk.Image.from_gicon (item.dir ? new ThemedIcon ("folder") : ContentType.get_icon (item.type));

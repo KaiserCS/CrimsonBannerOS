@@ -15,6 +15,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     private Gtk.Box tasks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
     private Gtk.MenuButton start_button = new Gtk.MenuButton ();
     private StartMenu start;
+    private Banner banner;
     private Gtk.Popover start_popover = new Gtk.Popover ();
     private Gtk.Button status = new Gtk.Button ();
     private Gtk.Image net_icon = new Gtk.Image ();
@@ -42,7 +43,13 @@ public class Taskbar : Gtk.ApplicationWindow {
 
         // Start: the banner
         start_button.add_css_class ("start");
-        start_button.child = banner ();
+        banner = new Banner (desk.settings);
+        start_button.child = banner;
+        start_button.valign = Gtk.Align.FILL;
+        var hover = new Gtk.EventControllerMotion ();
+        hover.enter.connect (() => banner.hovered = true);
+        hover.leave.connect (() => banner.hovered = false);
+        start_button.add_controller (hover);
         start_button.tooltip_text = "Start";
         start_button.direction = Gtk.ArrowType.UP;
         start = new StartMenu (desk, () => start_popover.popdown ());
@@ -50,7 +57,8 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_popover.has_arrow = false;
         start_popover.add_css_class ("start-menu");
         start_popover.halign = Gtk.Align.START;
-        start_popover.show.connect (() => start.opened ());
+        start_popover.show.connect (() => { fit_start (); start.opened (); banner.open = true; });
+        start_popover.closed.connect (() => banner.open = false);
         start_button.popover = start_popover;
         bar.append (start_button);
 
@@ -115,6 +123,8 @@ public class Taskbar : Gtk.ApplicationWindow {
             inline_start.valign = Gtk.Align.END;
             inline_start.margin_start = GAP;
             inline_start.margin_bottom = HEIGHT + GAP;
+            inline_start.opened ();
+            banner.open = true;
             stage.add_overlay (inline_start);
             child = stage;
             sample_windows ();
@@ -154,30 +164,25 @@ public class Taskbar : Gtk.ApplicationWindow {
         Timeout.add (2000, () => { if (title != TITLE) title = TITLE; return Source.REMOVE; });
     }
 
-    private Gtk.Widget banner () {
-        var d = new Gtk.DrawingArea ();
-        d.set_content_width (22);
-        d.set_content_height (22);
-        d.set_draw_func ((area, cr, w, h) => {
-            // a banner on its rod: the rod across the top, the cloth hanging with a swallowtail
-            Gdk.RGBA red = Gdk.RGBA ();
-            red.parse (desk.settings.accent);
-            cr.set_source_rgba (0.85, 0.85, 0.85, 1);
-            cr.rectangle (2, 2, w - 4, 2.2);
-            cr.fill ();
-            cr.set_source_rgba (red.red, red.green, red.blue, 1);
-            cr.move_to (5, 5);
-            cr.line_to (w - 5, 5);
-            cr.line_to (w - 5, h - 2);
-            cr.line_to (w / 2.0, h - 7);
-            cr.line_to (5, h - 2);
-            cr.close_path ();
-            cr.fill ();
-        });
-        return d;
+    // ── Start ──
+
+    /// Settings changed: the pins, and the banner or the badge.
+    public void settings_changed () {
+        rebuild ();
+        start_button.set_tooltip_text ("Start");
+        banner.queue_draw ();
     }
 
-    // ── Start ──
+    /// Start at most 750 × 600, smaller on a small screen (the gaps and the taskbar left clear).
+    private void fit_start () {
+        int anchor, height;
+        panel_place (out anchor, out height);
+        var surface = get_surface ();
+        var display = get_display ();
+        Gdk.Monitor? m = surface != null ? display.get_monitor_at_surface (surface) : null;
+        int width = m != null ? m.geometry.width - 2 * GAP : 750;
+        start.fit (width, height > 0 ? height : 600);
+    }
 
     public void toggle_start () {
         if (start_popover.visible) { start_popover.popdown (); return; }
@@ -205,7 +210,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         var b = new Gtk.Button ();
         b.add_css_class ("task");
         var stack = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        var icon = Icons.image (t.app != null ? t.app.icon : null, 24, t.windows.length > 0 ? t.windows[0].app_id : null);
+        var icon = Icons.app (t.app, 24, t.windows.length > 0 ? t.windows[0].app_id : null, t.name);
         stack.append (icon);
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         bar.add_css_class ("runbar");
@@ -313,8 +318,8 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (t.app != null) {
             menu_item (box, pop, t.running ? "Open another window" : "Open", "list-add-symbolic", () => launch (t));
             var id = t.app.id;
-            bool pinned = id in desk.settings.pinned_apps;
-            menu_item (box, pop, pinned ? "Unpin from taskbar" : "Pin to taskbar", pinned ? "view-pin-symbolic" : "view-pin-symbolic", () => toggle_pin (id));
+            bool pinned = desk.is_taskbar_pinned (id);
+            menu_item (box, pop, pinned ? "Unpin from taskbar" : "Pin to taskbar", pinned ? "view-pin-symbolic" : "view-pin-symbolic", () => desk.toggle_taskbar_pin (id));
         }
         if (t.windows.length > 0) {
             var ws = t.windows;
@@ -324,16 +329,6 @@ public class Taskbar : Gtk.ApplicationWindow {
         }
         pop.child = box;
         pop.popup ();
-    }
-
-    private void toggle_pin (string id) {
-        string[] pins = {};
-        bool was = false;
-        foreach (var p in desk.settings.pinned_apps) { if (p == id) was = true; else pins += p; }
-        if (!was) pins += id;
-        desk.settings.set_strv ("PinnedApps", pins);
-        try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
-        rebuild ();
     }
 
     // ── the status and the clock ──
@@ -420,6 +415,136 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     public void save_screenshot (string file) {
         Crimson.save_screenshot (this, file);
+    }
+}
+
+/// Start as the banner: the desktop's banner, small, hanging from the taskbar's top edge on a short rod, a white
+/// star on the crimson cloth. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
+/// 150 ms (at once with Reduce motion). Settings → Desktop & Taskbar can make it the round badge instead.
+public class Banner : Gtk.DrawingArea {
+    private unowned Session.Settings settings;
+    private double hang = 1.0;          // the cloth's length: 1 at rest, 1.08 pointed at, 1.21 open
+    private double shine = 0.0;
+    private double from_hang = 1.0;
+    private double from_shine = 0.0;
+    private int64 started = 0;
+    private uint ticking = 0;
+    private bool _hovered = false;
+    private bool _open = false;
+
+    public bool hovered { get { return _hovered; } set { _hovered = value; ease (); } }
+    public bool open { get { return _open; } set { _open = value; ease (); } }
+
+    public Banner (Session.Settings settings) {
+        this.settings = settings;
+        set_content_width (44);
+        set_content_height (Taskbar.HEIGHT);
+        valign = Gtk.Align.FILL;
+        set_draw_func (draw);
+    }
+
+    private void target (out double h, out double s) {
+        h = _open ? 1.21 : _hovered ? 1.08 : 1.0;
+        s = _open ? 0.14 : _hovered ? 0.08 : 0.0;
+    }
+
+    private void ease () {
+        double h, s;
+        target (out h, out s);
+        if (settings.reduce_motion || get_frame_clock () == null) {
+            hang = h;
+            shine = s;
+            queue_draw ();
+            return;
+        }
+        from_hang = hang;
+        from_shine = shine;
+        started = 0;
+        if (ticking != 0) return;
+        ticking = add_tick_callback ((w, clock) => {
+            var now = clock.get_frame_time ();
+            if (started == 0) started = now;
+            double t = double.min (1, (now - started) / 150000.0);
+            double e = 1 - Math.pow (1 - t, 3);          // cubic ease-out
+            double th, ts;
+            target (out th, out ts);
+            hang = from_hang + (th - from_hang) * e;
+            shine = from_shine + (ts - from_shine) * e;
+            queue_draw ();
+            if (t >= 1) { ticking = 0; return Source.REMOVE; }
+            return Source.CONTINUE;
+        });
+    }
+
+    private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
+        if (!settings.start_banner) { badge (cr, w, h); return; }
+        // drawn in the C# shell's units (a 56 px taskbar), at 90 %: open, it still ends above our 48 px bar's foot
+        double x0 = 0;
+        cr.translate (w / 2.0, 0);
+        cr.scale (0.9, 0.9);
+        cr.translate (-22, 0);
+
+        // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it
+        if (has_visible_focus ()) {
+            var a = Gdk.RGBA ();
+            a.parse (settings.accent);
+            cr.set_source_rgba (a.red, a.green, a.blue, 1);
+        } else if (_open) cr.set_source_rgb (0x6E / 255.0, 0x6E / 255.0, 0x78 / 255.0);
+        else cr.set_source_rgb (0x55 / 255.0, 0x55 / 255.0, 0x5E / 255.0);
+        Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
+        cr.fill ();
+
+        // the cloth, a swallowtail at the foot, hanging from the rod (only its length eases)
+        cr.save ();
+        cr.translate (x0 + 9, 2);
+        cr.scale (1, hang);
+        cloth (cr);
+        var g = new Cairo.Pattern.linear (0, 0, 26, 0);
+        g.add_color_stop_rgb (0, 0xA0 / 255.0, 0x0B / 255.0, 0x1F / 255.0);
+        g.add_color_stop_rgb (0.45, 0xD8 / 255.0, 0x24 / 255.0, 0x3C / 255.0);
+        g.add_color_stop_rgb (1, 0xA8 / 255.0, 0x0C / 255.0, 0x22 / 255.0);
+        cr.set_source (g);
+        cr.fill_preserve ();
+        if (shine > 0.001) { cr.set_source_rgba (1, 1, 1, shine); cr.fill_preserve (); }
+        cr.new_path ();
+        cr.restore ();
+
+        // the star rides down with the cloth (it isn't stretched with it)
+        cr.set_source_rgb (1, 1, 1);
+        Icons.star (cr, x0 + 14.5, 9.5 + (hang - 1) * 15.24, 15);
+        cr.fill ();
+    }
+
+    private static void cloth (Cairo.Context cr) {
+        cr.move_to (0, 0);
+        cr.line_to (26, 0);
+        cr.line_to (26, 38);
+        cr.line_to (13, 31);
+        cr.line_to (0, 38);
+        cr.close_path ();
+    }
+
+    /// The round badge: a white star on a crimson disc.
+    private void badge (Cairo.Context cr, int w, int h) {
+        double size = 28, x = (w - size) / 2.0, y = (h - size) / 2.0, k = size / 24.0;
+        var g = new Cairo.Pattern.linear (0, y, 0, y + size);
+        g.add_color_stop_rgb (0, 0xE8 / 255.0, 0x34 / 255.0, 0x4B / 255.0);
+        g.add_color_stop_rgb (1, 0xA0 / 255.0, 0x0B / 255.0, 0x1F / 255.0);
+        cr.arc (x + 12 * k, y + 12 * k, 11 * k, 0, 2 * Math.PI);
+        cr.set_source (g);
+        cr.fill ();
+        cr.arc (x + 12 * k, y + 12 * k, 10.4 * k, 0, 2 * Math.PI);
+        cr.set_source_rgba (1, 1, 1, 0x47 / 255.0);
+        cr.set_line_width (0.8 * k);
+        cr.stroke ();
+        if (shine > 0.001) {
+            cr.arc (x + 12 * k, y + 12 * k, 11 * k, 0, 2 * Math.PI);
+            cr.set_source_rgba (1, 1, 1, shine);
+            cr.fill ();
+        }
+        cr.set_source_rgb (1, 1, 1);
+        Icons.star (cr, x + 3.72 * k, y + 3.78 * k, 16.56 * k);
+        cr.fill ();
     }
 }
 

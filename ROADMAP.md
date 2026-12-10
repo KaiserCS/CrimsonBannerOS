@@ -247,7 +247,8 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
     - [ ] Last, the desktop itself: the taskbar, Start, Alt+Tab, Task View and the lock screen. Planned in
           DESKTOP-PLAN.md (10 Dec 2026, decided the same day): `shell/`, one process, nested redstar-comp, X11 kept.
           The services (programs, search, windows, virtual desktops) and the desktop and taskbar, as a second
-          login-screen session, "Crimson Banner OS (new desktop, testing)", the same day.
+          login-screen session, "Crimson Banner OS (new desktop, testing)", the same day; then the C# shell's Start
+          (rail, tabs, tiles, recent, grouped search with Settings and the web) and its banner, ported as they were.
     - [x] ~~The sidebar~~ (10 Dec 2026, crimson-panels): the clock's calendar, what's playing and the notifications
           (grouped by program) in one, the height of the screen; Super+N. The bell left the taskbar for a dot on the clock.
           Quick Settings joined it the same day: one panel, and the tray icons and the clock one button.

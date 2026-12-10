@@ -76,7 +76,7 @@ public class Desk : Gtk.Application {
                     Crimson.Theme.apply ();
                     comp.accent (settings.accent);
                     if (desktop != null) desktop.settings_changed ();
-                    if (taskbar != null) taskbar.rebuild ();
+                    if (taskbar != null) taskbar.settings_changed ();
                     return Source.REMOVE;
                 });
             });
@@ -119,6 +119,52 @@ public class Desk : Gtk.Application {
         if (FileUtils.test (path, FileTest.IS_DIR)) { if (!open_app ("files", { path })) start_program ({ "xdg-open", path }); return; }
         try { AppInfo.launch_default_for_uri (File.new_for_path (path).get_uri (), null); }
         catch (Error e) { start_program ({ "xdg-open", path }); }
+    }
+
+    /// Settings at a page (Start's search, the account in Start's foot).
+    public void open_settings (string page) {
+        if (page == "Wallpapers" && start_program ({ "crimson-wallpaper" })) return;
+        if (!start_program ({ "crimson-settings", "crimson-settings:" + Uri.escape_string (page, null, true) })) open_app ("settings");
+    }
+
+    /// Lock, log off, restart, shut down (Start's Power), and the panels' other buttons (service.vala).
+    public void session_action (string what) {
+        if (service != null) service.action (what);
+        else if (what == "logoff") quit ();
+    }
+
+    private void save_settings () {
+        try { settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
+    }
+
+    /// The taskbar's pins hold app ids ("files", "linux:<.desktop file>").
+    public bool is_taskbar_pinned (string id) { return id in settings.pinned_apps; }
+
+    public void toggle_taskbar_pin (string id) {
+        string[] pins = {};
+        bool was = false;
+        foreach (var p in settings.pinned_apps) { if (p == id) was = true; else pins += p; }
+        if (!was) pins += id;
+        settings.set_strv ("PinnedApps", pins);
+        save_settings ();
+        if (taskbar != null) taskbar.rebuild ();
+    }
+
+    /// Start's pins and recent list hold Start's keys (Session.Apps.start_key).
+    public bool is_start_pinned (string key) { return key in settings.start_pins; }
+
+    public void toggle_start_pin (string key) {
+        string[] pins = {};
+        bool was = false;
+        foreach (var p in settings.start_pins) { if (p == key) was = true; else pins += p; }
+        if (!was) pins += key;
+        settings.set_strv ("StartPins", pins);
+        save_settings ();
+    }
+
+    public void note_recent (string key) {
+        settings.set_strv ("RecentApps", Session.Apps.push_front (settings.recent_apps, key, 8));
+        save_settings ();
     }
 
     /// One of the panels (crimson-panels): its right edge by the screen's right, above the taskbar.

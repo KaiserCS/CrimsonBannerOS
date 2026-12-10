@@ -151,8 +151,19 @@ public class Apps : Object {
         var want = id.has_prefix ("rs:") ? id.substring (3) : id;
         if (want.has_prefix ("linux:")) {
             var file = want.substring (6);
+            if (!file.has_suffix (".desktop")) {
+                // the C# shell's Start kept a Linux program by its name ("linux:Inkscape")
+                foreach (var a in all ()) if (a.name == file) return a;
+                return null;
+            }
             foreach (var a in all ()) if (a.path == file) return a;
             return FileUtils.test (file, FileTest.EXISTS) ? parse (file) : null;
+        }
+        if (want.has_prefix ("app:")) {
+            // one of ours from Software, by its file name ("rs:app:crimson-atlas")
+            var fid = want.substring (4);
+            foreach (var a in all ()) if (a.file_id == fid) return a;
+            return null;
         }
         foreach (var a in all ()) if (a.builtin == want) return a;
         return null;
@@ -193,6 +204,37 @@ public class Apps : Object {
     }
 
     /// Start's group for a program, from its Categories: Office, Media, Internet, Games, System or Utilities (D2).
+    /// Crimson Banner's own: built in, or one of ours installed from Software.
+    public static bool is_ours (App a) { return a.builtin != "" || a.ours; }
+
+    /// How Start keeps a program in its pins and its recent list (the C# shell's keys): "rs:files" for a built-in
+    /// app, "rs:app:<file name>" for one of ours from Software, "linux:<.desktop file>" for any other.
+    public static string start_key (App a) {
+        if (a.builtin != "") return "rs:" + a.builtin;
+        if (a.ours) return "rs:app:" + a.file_id;
+        return "linux:" + a.path;
+    }
+
+    /// <key> first in a recent list, once, keeping at most <max>.
+    public static string[] push_front (string[] list, string key, int max) {
+        string[] r = { key };
+        foreach (var k in list) if (k != key && r.length < max) r += k;
+        return r;
+    }
+
+    /// The kind of program a Linux program is, for Start's Linux tab (finer than our own apps' groups).
+    public static string linux_group (string categories) {
+        var c = new HashTable<string, bool> (str_hash, str_equal);
+        foreach (var x in categories.split (";")) if (x.strip () != "") c.insert (x.strip (), true);
+        const string[] MAP = { "Network", "Internet", "WebBrowser", "Internet", "AudioVideo", "Multimedia", "Audio", "Multimedia",
+                               "Video", "Multimedia", "Graphics", "Graphics", "Office", "Office", "Development", "Development",
+                               "Game", "Games", "Education", "Education", "Science", "Education", "Settings", "Settings",
+                               "System", "System Tools", "Utility", "Utilities" };
+        for (int i = 0; i < MAP.length; i += 2) if (c.contains (MAP[i])) return MAP[i + 1];
+        return "Other";
+    }
+
+    /// Our own apps' group (Office, Media, Games, Online, Utilities, System).
     public static string group_of (string categories) {
         var c = new HashTable<string, bool> (str_hash, str_equal);
         foreach (var x in categories.split (";")) if (x.strip () != "") c.insert (x.strip ().down (), true);
@@ -202,7 +244,7 @@ public class Apps : Object {
         foreach (var x in new string[] { "audiovideo", "audio", "video", "graphics", "photography" })
             if (c.contains (x)) return "Media";
         foreach (var x in new string[] { "network", "webbrowser", "email", "chat" })
-            if (c.contains (x)) return "Internet";
+            if (c.contains (x)) return "Online";
         foreach (var x in new string[] { "system", "settings" })
             if (c.contains (x)) return "System";
         return "Utilities";

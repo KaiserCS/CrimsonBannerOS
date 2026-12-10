@@ -4,15 +4,114 @@
 namespace Shell {
 
 namespace Icons {
-    /// A program's icon (its Icon= name, or a file), else one for the window's app id, else a generic one.
-    public Gtk.Image image (string? icon, int size, string? app_id = null) {
+    /// A program's icon: ours as their own pictures (compiled in, as in the C# shell), else its Icon= name or file,
+    /// else one for the window's app id, else its initial on the graphite plate our pictures are drawn on.
+    public Gtk.Image app (Session.App? app, int size, string? app_id = null, string? name = null) {
+        if (app != null && app.builtin != "") {
+            var res = "/org/redstaros/shell/apps/" + app.builtin + ".png";
+            if (has_resource (res)) {
+                var img = new Gtk.Image.from_resource (res);
+                img.pixel_size = size;
+                return img;
+            }
+        }
+        return image (app != null ? app.icon : null, size, app_id, app != null ? app.name : name);
+    }
+
+    /// An icon by its name or file, else one for the window's app id, else the plate with <name>'s initial.
+    public Gtk.Image image (string? icon, int size, string? app_id = null, string? name = null) {
         Gtk.Image img;
         var theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
         if (icon != null && icon.has_prefix ("/") && FileUtils.test (icon, FileTest.EXISTS)) img = new Gtk.Image.from_file (icon);
         else if (icon != null && icon != "" && theme.has_icon (icon)) img = new Gtk.Image.from_icon_name (icon);
         else if (app_id != null && app_id != "" && theme.has_icon (app_id)) img = new Gtk.Image.from_icon_name (app_id);
         else if (app_id != null && app_id != "" && theme.has_icon (app_id.down ())) img = new Gtk.Image.from_icon_name (app_id.down ());
-        else img = new Gtk.Image.from_icon_name ("application-x-executable");
+        else img = new Gtk.Image.from_paintable (plate (initial (name ?? app_id ?? ""), size * 2));
+        img.pixel_size = size;
+        return img;
+    }
+
+    public bool has_resource (string path) {
+        size_t n;
+        uint32 flags;
+        try { return resources_get_info (path, ResourceLookupFlags.NONE, out n, out flags); }
+        catch (Error e) { return false; }
+    }
+
+    private string initial (string name) {
+        var t = name.strip ();
+        if (t == "") return "•";
+        return t.get_char (0).to_string ().up ();
+    }
+
+    /// A letter, white, on the plate: rounded graphite, lighter at the top, with a fine light rim (a 240/256 tile).
+    public Gdk.Texture plate (string letter, int px) {
+        var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, px, px);
+        var cr = new Cairo.Context (surface);
+        double inner = px * 240.0 / 256, o = (px - inner) / 2, r = inner * 0.225;
+        rounded (cr, o + 0.5, o + 0.5, inner - 1, inner - 1, r);
+        var g = new Cairo.Pattern.linear (0, o, 0, o + inner);
+        g.add_color_stop_rgb (0, 0x2A / 255.0, 0x2A / 255.0, 0x2F / 255.0);
+        g.add_color_stop_rgb (1, 0x0C / 255.0, 0x0C / 255.0, 0x0E / 255.0);
+        cr.set_source (g);
+        cr.fill_preserve ();
+        cr.set_source_rgba (1, 1, 1, 0x1F / 255.0);
+        cr.set_line_width (double.max (1, px / 48.0));
+        cr.stroke ();
+        var layout = Pango.cairo_create_layout (cr);
+        var font = Pango.FontDescription.from_string ("Sans Bold");
+        font.set_absolute_size (px * 0.42 * Pango.SCALE);
+        layout.set_font_description (font);
+        layout.set_text (letter, -1);
+        int w, h;
+        layout.get_pixel_size (out w, out h);
+        cr.move_to ((px - w) / 2.0, (px - h) / 2.0);
+        cr.set_source_rgb (1, 1, 1);
+        Pango.cairo_show_layout (cr, layout);
+        return texture (surface, px, px);
+    }
+
+    public void rounded (Cairo.Context cr, double x, double y, double w, double h, double r) {
+        cr.new_sub_path ();
+        cr.arc (x + w - r, y + r, r, -Math.PI / 2, 0);
+        cr.arc (x + w - r, y + h - r, r, 0, Math.PI / 2);
+        cr.arc (x + r, y + h - r, r, Math.PI / 2, Math.PI);
+        cr.arc (x + r, y + r, r, Math.PI, 3 * Math.PI / 2);
+        cr.close_path ();
+    }
+
+    /// A drawn surface as a texture (Cairo's ARGB32 is premultiplied BGRA in memory on little-endian machines).
+    public Gdk.Texture texture (Cairo.ImageSurface surface, int w, int h) {
+        surface.flush ();
+        int stride = surface.get_stride ();
+        var buf = new uint8[stride * h];
+        Memory.copy (buf, surface.get_data (), buf.length);
+        return new Gdk.MemoryTexture (w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, new Bytes (buf), stride);
+    }
+
+    /// The five-pointed star (24 × 24 units), as the banner and the Start tab draw it.
+    public void star (Cairo.Context cr, double x, double y, double size) {
+        const double[] P = { 12, 2.2, 14.6, 9.3, 22.2, 9.5, 16.2, 14.1, 18.3, 21.4, 12, 17.1, 5.7, 21.4, 7.8, 14.1, 1.8, 9.5, 9.4, 9.3 };
+        double k = size / 24.0;
+        cr.move_to (x + P[0] * k, y + P[1] * k);
+        for (int i = 2; i < P.length; i += 2) cr.line_to (x + P[i] * k, y + P[i + 1] * k);
+        cr.close_path ();
+    }
+
+    /// The distribution's logo (os-release's LOGO=), for Start's Linux tab; a terminal when it has none.
+    public Gtk.Image distro_logo (int size) {
+        var theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
+        string[] names = {};
+        foreach (var f in new string[] { "/etc/os-release", "/usr/lib/os-release" }) {
+            string text;
+            try { if (!FileUtils.get_contents (f, out text)) continue; } catch (Error e) { continue; }
+            foreach (var line in text.split ("\n"))
+                if (line.has_prefix ("LOGO=")) names += line.substring (5).strip ().replace ("\"", "").replace ("'", "");
+            break;
+        }
+        names += "distributor-logo";
+        Gtk.Image img = new Gtk.Image.from_icon_name ("utilities-terminal-symbolic");
+        foreach (var n in names) if (n != "" && theme.has_icon (n)) { img = new Gtk.Image.from_icon_name (n); break; }
         img.pixel_size = size;
         return img;
     }
@@ -38,7 +137,8 @@ namespace Look {
             .taskbar button { background-color: transparent; border: none; box-shadow: none; color: inherit; border-radius: 6px; min-height: 0; }
             .taskbar button:hover { background-color: rgba(255, 255, 255, 0.08); }
             .taskbar button:active, .taskbar button:checked { background-color: rgba(255, 255, 255, 0.13); }
-            .taskbar .start > button { padding: 6px 9px; }
+            .taskbar menubutton.start > button { padding: 0; margin: 0; background: none; box-shadow: none; border-radius: 0; }
+            .taskbar menubutton.start > button:hover, .taskbar menubutton.start > button:checked { background: none; }
             .taskbar button.task { padding: 5px 9px 2px 9px; min-width: 30px; }
             .taskbar .runbar { min-height: 3px; min-width: 0; border-radius: 2px; background-color: transparent; }
             .taskbar button.running .runbar { min-width: 6px; background-color: rgba(255, 255, 255, 0.55); }
@@ -51,13 +151,38 @@ namespace Look {
             .taskbar button.show-desktop { min-width: 6px; padding: 0; margin-left: 4px; border-radius: 0;
                                            border-left: 1px solid rgba(255, 255, 255, 0.12); }
 
-            popover.start-menu > contents, .start-menu-inline { padding: 16px; border-radius: 12px; }
+            popover.start-menu > contents, .start-menu-inline { padding: 20px 20px 16px 20px; border-radius: 14px; }
             .start-menu-inline { background-color: @menu; border: 1px solid @panel_border; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
-            .start-body button.pin { padding: 8px 2px; border-radius: 8px; }
-            .start-list { background-color: transparent; }
-            .start-list row { border-radius: 6px; padding: 5px 8px; }
-            .start-list .group-head { font-size: 12px; font-weight: 700; color: @accent_text; margin: 10px 8px 2px 8px; }
-            .start-foot { border-top: 1px solid @rule; padding-top: 8px; }
+            .start-search { min-height: 40px; font-size: 14px; border-radius: 10px; padding: 0 12px; }
+            .start-tabs { background-color: alpha(@fg, 0.06); border-radius: 10px; padding: 4px; }
+            .start-tabs button.section { background: none; border: none; box-shadow: none; border-radius: 6px; padding: 6px 4px; font-size: 13px; }
+            .start-tabs button.section:hover { background-color: alpha(@fg, 0.08); }
+            .start-tabs button.section:checked { background-color: @accent; color: #FFFFFF; }
+            .start-rail { background: transparent; }
+            .start-rail row { border-radius: 8px; padding: 8px 12px; margin: 2px 0; min-height: 20px; font-size: 14px; }
+            .start-rail row:selected { background-color: alpha(@accent, 0.22); color: inherit; }
+            .start-rail row:selected label { color: inherit; }
+            .start-rule { background-color: @rule; margin: 4px 0; min-width: 1px; }
+            .start-list { background: transparent; }
+            .start-list row { border-radius: 10px; padding: 0 8px 0 6px; margin: 2px 8px 2px 0; }
+            .start-list row.head-row, .start-list row.head-row:hover { background: none; padding: 0; }
+            .start-list .list-head { margin: 12px 0 4px 6px; }
+            .start-list row:selected { background-color: alpha(@fg, 0.08); color: inherit; }
+            .start-list row:selected label { color: inherit; }
+            .start-list row.tophit, .start-list row.tophit:selected { background-color: alpha(@accent, 0.18); }
+            .start-row { min-height: 48px; }
+            .start-row .row-title { font-size: 14px; }
+            .keycap { border: 1px solid @rule; border-radius: 5px; padding: 1px 6px; font-size: 11px; margin-left: 10px; }
+            .glyph-plate { border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12);
+                           background-image: linear-gradient(to bottom, #2A2A2F, #0C0C0E); color: #FFFFFF; }
+            button.pintile { min-width: 88px; min-height: 86px; padding: 8px 4px 4px 4px; border-radius: 10px; }
+            button.pintile .tile-name { font-size: 12px; }
+            .start-foot { border-top: 1px solid @rule; padding-top: 16px; margin-top: 16px; }
+            .start-foot button.account { padding: 4px 12px 4px 4px; border-radius: 22px; }
+            .start-foot .avatar { border-radius: 18px; background-color: alpha(@fg, 0.1); }
+            .start-foot button.footer, .start-foot menubutton.footer > button { padding: 6px 12px; background: none; border: none; box-shadow: none; }
+            .start-foot button.footer:hover, .start-foot menubutton.footer > button:hover,
+            .start-foot menubutton.footer > button:checked { background-color: alpha(@fg, 0.08); }
             .dim { opacity: 0.7; }
             .small { font-size: 11px; }
             popover.menu > contents { padding: 4px; }

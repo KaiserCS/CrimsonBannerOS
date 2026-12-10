@@ -37,6 +37,18 @@ part of `org.redstaros.Shell` the panels ask for. It is offered at the login scr
 desktop, testing)"** (`redstaros-session --testing`: `redstar-comp -- crimson-shell`). redstar-comp now tells a
 client that says `hello all` about X11 windows too, so the new desktop reads no X11 itself.
 
+**After the owner's first look (10 Dec 2026): the C# shell's Start and banner back.** The one-list Start (D2) was too
+plain and the banner too simple beside the old ones, so both are ported as they were: Start has the search box across
+the top, a rail with the two tabs (our apps, Linux apps, the distribution's logo on it) each with Home, All and its
+kinds and how many in each, Home's pinned tiles (up to twelve) and recent programs, search grouped (a sum, our apps,
+Linux apps, then Settings' pages, files and folders and the web, or "Find … in Software" when nothing is installed by
+that name) with the best match a card that Enter opens, a right click to pin to Start or the taskbar, and the foot
+with your picture and name, Settings and Power (lock, log off, restart, shut down). Pins and recent programs keep the
+C# shell's keys. The banner is drawn to the C# shape (the rod on the taskbar's top edge, the graded cloth with its
+swallowtail, the white star), easing lower and lighter when pointed at and open; the round badge too
+(`StartBanner`). Our apps show their own pictures, compiled into the shell, whatever the icon theme; a program
+without an icon gets its initial on the same graphite plate.
+
 Not in the testing session yet (steps 4 and 5): notifications and the clipboard history (the sidebar shows them
 empty), Alt+Tab's window (Alt+Tab switches, without the picture), Task View, Snap Assist, taskbar previews, other
 programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), night light, the programs
@@ -138,7 +150,7 @@ follow DESIGN.md: graphite with one crimson signal, quiet until needed, plain wo
 | | Change | Recommendation |
 |---|---|---|
 | D1 | **A taskbar on every screen.** Each shows the windows on its own screen (a setting shows them all everywhere). Today there is one taskbar. | yes |
-| D2 | **Start as one list, search first.** Drop the split into "Crimson Banner apps" and "Linux programs": every program sits under the job it does (Office, Media, Internet, Games, System…), with ours known by their icons. Pinned apps at the top, recent documents beside them. Typing searches at once (apps, Settings pages, documents, files), which `SearchIndex` already supports. | yes |
+| D2 | **Start as one list, search first.** *(Reversed 10 Dec 2026: the C# Start's rail and tabs are back, with search over everything.)* Drop the split into "Crimson Banner apps" and "Linux programs": every program sits under the job it does (Office, Media, Internet, Games, System…), with ours known by their icons. Pinned apps at the top, recent documents beside them. Typing searches at once (apps, Settings pages, documents, files), which `SearchIndex` already supports. | yes |
 | D3 | **The clock and notifications merged into a sidebar.** The time, the month and the day's events, what's playing, and the notifications grouped by program, the height of the screen. The bell leaves the taskbar, and unread notifications show as a crimson dot on the clock. Super+N opens it. | **done** (10 Dec 2026) |
 | D4 | **Live window pictures in Alt+Tab and Task View** on Wayland. redstar-comp hands the shell a small picture of each window (a new IPC command). On X11 they stay icons and titles, because pictures there need XComposite. | yes, Wayland first |
 | D5 | **Task View and Snap Assist share one surface:** the same thumbnails, the same keyboard handling, less code. | yes |

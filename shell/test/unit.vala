@@ -43,6 +43,8 @@ void settings_tests () {
     yes (string.joinv (",", missing.pinned_apps) == "files,online,video" && missing.clock_24h && missing.taskbar_labels
          && missing.theme == "Dark" && missing.accent == "#C8102E" && missing.wallpaper == null && missing.desktop_count == 1,
          "no file: the C# shell's defaults");
+    yes (missing.start_banner && missing.start_section == "redstar" && missing.recent_apps.length == 0 && missing.account_type == "Admin",
+         "Start's defaults");
 
     // a round trip keeps what this desktop doesn't know about
     var path = copy_to_tmp ("settings.json");
@@ -87,6 +89,18 @@ void apps_tests () {
     yes (apps.for_window ("unknown.App") == null, "and none for a stranger");
     yes (Session.Apps.group_of ("Graphics;VectorGraphics;") == "Media" && Session.Apps.group_of ("Network;Game;") == "Games"
          && Session.Apps.group_of ("System;FileTools;") == "System" && Session.Apps.group_of ("") == "Utilities", "Start's groups");
+    yes (Session.Apps.group_of ("Network;WebBrowser;") == "Online", "the browser is Online");
+    yes (Session.Apps.linux_group ("Graphics;VectorGraphics;") == "Graphics" && Session.Apps.linux_group ("Network;Game;") == "Internet"
+         && Session.Apps.linux_group ("System;Monitor;") == "System Tools" && Session.Apps.linux_group ("Foo;") == "Other",
+         "a Linux program's kind");
+    yes (Session.Apps.is_ours (files) && !Session.Apps.is_ours (ink), "ours, and not");
+    yes (Session.Apps.start_key (files) == "rs:files" && Session.Apps.start_key (ink) == "linux:" + ink.path, "Start's keys");
+    yes (apps.find ("linux:Inkscape") == ink, "a Linux program the C# shell kept by name");
+    yes (apps.find ("rs:app:crimson-files") == files, "one of ours by its file name");
+    var r = Session.Apps.push_front ({ "rs:a", "rs:b", "rs:c" }, "rs:c", 3);
+    yes (string.joinv (",", r) == "rs:c,rs:a,rs:b", "recent: again to the front");
+    r = Session.Apps.push_front ({ "rs:a", "rs:b", "rs:c" }, "rs:d", 3);
+    yes (string.joinv (",", r) == "rs:d,rs:a,rs:b", "recent: the oldest drops off");
 
     var t = Session.Apps.tokenize ("\"/opt/My App/run\" --name \"a \\\"b\\\"\" %U");
     yes (t.length == 4 && t[0] == "/opt/My App/run" && t[2] == "a \"b\"" && t[3] == "%U", "an Exec line, quoted");
@@ -118,6 +132,12 @@ void search_tests () {
 
     string a;
     yes (Session.Search.calculate ("12*7", out a) && a == "84", "a sum");
+    var st = Session.Search.settings ("wifi");
+    yes (st.length == 1 && st[0].title == "Wi-Fi & Network" && st[0].kind == "setting", "a Settings page by a word");
+    yes (Session.Search.settings ("volume").length >= 1 && Session.Search.settings ("x").length == 0, "pages, not for one letter");
+    yes (Session.Search.web ("gnu.org").title == "Open gnu.org", "a site");
+    yes (Session.Search.web ("red flags").title.has_prefix ("Search the web") && Session.Search.web ("3.5").title.has_prefix ("Search"),
+         "anything else is a search");
     yes (Session.Search.calculate ("(3+4)/2", out a) && a == "3.5", "brackets and a half");
     yes (Session.Search.calculate ("1,5 + 1", out a) && a == "2.5", "a decimal comma");
     yes (Session.Search.calculate ("10 % 4", out a) && a == "2", "a remainder");

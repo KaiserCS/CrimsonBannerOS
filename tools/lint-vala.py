@@ -41,6 +41,11 @@ for f in files:
     prefix = snake(ns.group(1)) + "_" if ns else ""
     for i, line in enumerate(lines, 1):
         code = line.split("//")[0]
+        # names gcc predefines as macros (linux = 1): a field, variable or parameter called so won't compile
+        bare = re.sub(r'"(?:[^"\\]|\\.)*"', '""', code)
+        m = re.search(r"(?<![\w.\"])(linux|unix|i386)\b(?!\s*\()", bare)
+        if m and not re.match(r"\s*(namespace|using)\b", bare):
+            say(f, i, f"'{m.group(1)}' is a C macro (gcc predefines it): name it otherwise")
         # out-variables read in the same condition before Vala believes they're set
         m = re.match(r"\s*(unichar|MatchInfo|Gst\.MapInfo|string|int|uint|int64|double|bool)\??\s+(\w+);\s*$", code)
         if m:

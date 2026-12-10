@@ -139,6 +139,15 @@ public class Settings : Object {
     public bool reduce_motion { get { return get_bool ("ReduceMotion", false); } }
     public bool high_contrast { get { return get_bool ("HighContrast", false); } }
     public double ui_scale { get { return get_double ("UiScale", 1.0); } }
+    /// Start: the banner hanging from the taskbar, or (off) the round badge.
+    public bool start_banner { get { return get_bool ("StartBanner", true); } }
+    /// Start's tab: "redstar" (our apps) or "linux".
+    public string start_section { owned get { return get_string ("StartSection", "redstar"); } }
+    /// Start's recent programs, newest first (Start's keys, as the pins).
+    public string[] recent_apps { owned get { return get_strv ("RecentApps"); } }
+    public string? avatar_path { owned get { return get_optional ("AvatarPath"); } }
+    /// "Admin", "Standard" or "Child" (a child sees only our own apps).
+    public string account_type { owned get { return get_string ("AccountType", "Admin"); } }
 
     /// A virtual desktop's name: the one given, or "Desktop n" (n from 1).
     public string desktop_name (int index) {

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- our apps' pictures (RedStarOS/Assets/apps, drawn from branding/src/apps) and the default avatar: Start and the
+     taskbar show ours as themselves, whatever icon theme is installed -->
+<gresources>
+  <gresource prefix="/org/redstaros/shell/apps">
+    <file>blocks.png</file>
+    <file>calculator.png</file>
+    <file>calendar.png</file>
+    <file>camera.png</file>
+    <file>cdplayer.png</file>
+    <file>clock.png</file>
+    <file>disks.png</file>
+    <file>files.png</file>
+    <file>gems.png</file>
+    <file>imageviewer.png</file>
+    <file>mahjongg.png</file>
+    <file>messenger.png</file>
+    <file>notes.png</file>
+    <file>online.png</file>
+    <file>paint.png</file>
+    <file>pong.png</file>
+    <file>recorder.png</file>
+    <file>screenshot.png</file>
+    <file>settings.png</file>
+    <file>sheets.png</file>
+    <file>slides.png</file>
+    <file>software.png</file>
+    <file>studio.png</file>
+    <file>taskmgr.png</file>
+    <file>terminal.png</file>
+    <file>video.png</file>
+    <file>voicememos.png</file>
+    <file>writer.png</file>
+  </gresource>
+  <gresource prefix="/org/redstaros/shell">
+    <file>avatar.png</file>
+  </gresource>
+</gresources>

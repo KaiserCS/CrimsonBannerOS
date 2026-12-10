@@ -21,6 +21,9 @@ public class Service : Object {
 
     /// Tells the panels a list changed ("notifications", "clipboard").
     public void panels_changed (string what) { api.panels_changed (what); }
+
+    /// What a panel's button or Start's Power asks for ("lock", "logoff", "theme", …).
+    public void action (string what) { api.action (what); }
 }
 
 [DBus (name = "org.redstaros.Shell")]
@@ -104,7 +107,8 @@ public class Api : Object {
         return b.end ();
     }
 
-    private void action (string what) {
+    [DBus (visible = false)]
+    public void action (string what) {
         switch (what) {
             case "theme":
                 desk.settings.set_string ("Theme", desk.settings.theme == "Light" ? "Dark" : "Light");

@@ -27,8 +27,11 @@ if get_option('app')
   theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', '../crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
+  # our apps' pictures and the default avatar (data/shell.gresource.xml)
+  pictures = gnome.compile_resources('shell-resources', 'data/shell.gresource.xml',
+    source_dir: ['../RedStarOS/Assets/apps', '../RedStarOS/Assets'], c_name: 'shell')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
-  executable('crimson-shell', session, theme, theme_resources, built,
+  executable('crimson-shell', session, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/start.vala', 'src/service.vala',
     dependencies: base + [gtk], install: true)
   install_data('data/redstaros-testing.desktop', install_dir: get_option('datadir') / 'wayland-sessions')
