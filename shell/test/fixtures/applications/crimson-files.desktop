@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[de]=Dateien
+GenericName=File Manager
+Exec=crimson-files %U
+Icon=crimson-files
+Categories=System;FileTools;FileManager;
+Keywords=folder;manager;explore;
+StartupWMClass=org.redstaros.Files
+X-CrimsonBanner-Builtin=files

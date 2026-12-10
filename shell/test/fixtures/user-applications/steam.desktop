@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Steam (mine)
+Exec=/usr/bin/steam -silent %U
+Icon=steam
+Categories=Game;

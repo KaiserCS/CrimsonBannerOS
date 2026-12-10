@@ -17,6 +17,8 @@ fi
 FILES=(
   /usr/share/xsessions/redstaros.desktop                 # "Red Star OS" (X11)
   /usr/share/wayland-sessions/redstaros-wayland.desktop  # "Red Star OS (Wayland)"
+  /usr/share/wayland-sessions/redstaros-testing.desktop  # "Crimson Banner OS (new desktop, testing)"
+  /usr/local/bin/crimson-shell                           # the new desktop
   /usr/local/bin/redstaros-session                       # what both sessions start
   /usr/local/bin/redstar-comp                            # the compositor copy install-session.sh put there
   /usr/local/bin/redstar-online                          # Red Star Online (GTK + WebKitGTK)

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Crimson Online
+GenericName=Web Browser
+Exec=redstar-online %U
+Icon=crimson-online
+Categories=Network;WebBrowser;
+StartupWMClass=org.redstaros.Online
+
+[Desktop Action new-window]
+Name=New window
+Exec=redstar-online --new-window

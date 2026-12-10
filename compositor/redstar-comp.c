@@ -2270,7 +2270,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  * fields separated by tabs. The shell sees X11 windows itself (EWMH); this adds what it can't see:
  *
  *   compositor → shell
- *     window <id> <flags> <pid> <app_id> <title>   a native Wayland window appeared or changed
+ *     window <id> <flags> <pid> <app_id> <title>   a native Wayland window appeared or changed (an X11 one too,
+ *                                                    its class for the app id, for a client that said "hello all")
  *                                                    (flags: "-" or any of m minimised, M maximised, f full screen)
  *     gone <id>                                      it closed
  *     active <id>                                    the active window (a native id, an X11 window id, or 0)
@@ -2289,7 +2290,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *                                                    right, top-left, top-right, bottom-left, bottom-right): the
  *                                                    shell offers the other windows for the space left
  *   shell → compositor
- *     hello                                          answered with every window, then active and stack
+ *     hello [all]                                    answered with every window, then active and stack; with
+ *                                                    "all", X11 windows are told too (crimson-shell reads no X11)
  *     shortcuts on|off                               take Super / Alt+Tab / Ctrl+Alt+T for the shell (whatever has
  *                                                    the keyboard, X11 or Wayland)
  *     activate|close|minimize|maximize|restore|left|right|top-left|top-right|bottom-left|bottom-right <id>
@@ -2314,6 +2316,7 @@ struct ipc_client {
 	char buf[4096];
 	size_t len;
 	bool dead;                          /* a write failed: freed when the loop is idle */
+	bool all;                           /* "hello\tall": told of X11 windows too (crimson-shell reads no X11) */
 };
 
 static void ipc_client_free(struct ipc_client *c)
@@ -2376,10 +2379,16 @@ static void clean(char *dst, size_t size, const char *src)
 	dst[i] = 0;
 }
 
-/* a window the taskbar lists: a native Wayland top-level window (X11 ones the shell reads itself) */
+/* a window the taskbar lists: a native Wayland top-level window (X11 ones the C# shell reads itself) */
 static bool native_listed(struct view *v)
 {
 	return !v->x11 && v->xdg && v->mapped && v->kind == K_NORMAL && (!v->xdg->parent || child_of_desktop(v));
+}
+
+/* an X11 window the taskbar lists, for the clients that asked for them ("hello\tall") */
+static bool x11_listed(struct view *v)
+{
+	return v->x11 && v->xs && v->mapped && !v->unmanaged && v->kind == K_NORMAL;
 }
 
 static uint64_t view_shell_id(struct view *v)
@@ -2397,17 +2406,27 @@ static void shell_window_line(struct view *v, struct ipc_client *only)
 	if (v->fullscreen) flags[f++] = 'f';
 	if (f) flags[f] = 0;
 	pid_t pid = 0;
-	if (v->xdg->base->resource) wl_client_get_credentials(wl_resource_get_client(v->xdg->base->resource), &pid, NULL, NULL);
-	clean(app, sizeof app, v->xdg->app_id);
+	if (v->x11) {
+		pid = v->xs->pid;
+		clean(app, sizeof app, v->xs->class ? v->xs->class : v->xs->instance);
+	} else {
+		if (v->xdg->base->resource) wl_client_get_credentials(wl_resource_get_client(v->xdg->base->resource), &pid, NULL, NULL);
+		clean(app, sizeof app, v->xdg->app_id);
+	}
 	clean(title, sizeof title, v->title);
 	ipc_send(v->server, only, "window\t%llu\t%s\t%d\t%s\t%s", (unsigned long long)view_shell_id(v), flags, (int)pid, app, title);
 }
 
 static void shell_changed(struct view *v)
 {
-	if (!native_listed(v)) return;
-	v->announced = true;
-	shell_window_line(v, NULL);
+	if (native_listed(v)) {
+		v->announced = true;
+		shell_window_line(v, NULL);
+	} else if (x11_listed(v)) {
+		struct ipc_client *c, *tmp;
+		v->announced = true;
+		wl_list_for_each_safe(c, tmp, &v->server->ipc_clients, link) if (c->all && !c->dead) shell_window_line(v, c);
+	}
 }
 
 static void shell_gone(struct view *v)
@@ -2562,8 +2581,9 @@ static void ipc_command(struct ipc_client *c, char *line)
 	if (arg) *arg++ = 0;
 	if (strcmp(line, "hello") == 0) {
 		struct view *v;
+		c->all = arg && strcmp(arg, "all") == 0;
 		wl_list_for_each_reverse(v, &s->views, link) {
-			if (native_listed(v)) { v->announced = true; shell_window_line(v, c); }
+			if (native_listed(v) || (c->all && x11_listed(v))) { v->announced = true; shell_window_line(v, c); }
 			if (v->mapped && v->token[0]) shell_token_line(v, c);
 			shell_desk_line(v, c);
 		}

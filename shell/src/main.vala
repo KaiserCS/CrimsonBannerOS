@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// crimson-shell: the Crimson Banner desktop in GTK 4 (DESKTOP-PLAN.md, step 3), for now offered at the login screen as
+// "Crimson Banner OS (new desktop, testing)": it runs inside redstar-comp, which reports the windows and the virtual
+// desktops and places the desktop's own windows by their roles. The wallpaper and the icons (desktop.vala), the
+// taskbar (taskbar.vala) with Start (start.vala), the global shortcuts (below), and the part of org.redstaros.Shell
+// the panels ask for (service.vala). The services are the session library's (session/), shared with the tests.
+//
+//   crimson-shell                     the desktop (inside redstar-comp; elsewhere its windows are ordinary ones)
+//   crimson-shell --screenshot FILE   draws the taskbar and Start into FILE and quits (CI's picture)
+namespace Shell {
+
+public class Desk : Gtk.Application {
+    public Session.Settings settings { get; private set; }
+    public Session.Comp comp { get; private set; }
+    public Session.Apps apps { get; private set; }
+    public Session.FileIndex files { get; private set; }
+    public Desktop? desktop;
+    public Taskbar? taskbar;
+    private Service? service;
+    private string? screenshot = null;
+    private FileMonitor? settings_monitor;
+    private uint settings_later = 0;
+
+    public Desk (string? screenshot) {
+        Object (application_id: "org.redstaros.CrimsonShell",
+                flags: screenshot != null ? ApplicationFlags.NON_UNIQUE : ApplicationFlags.DEFAULT_FLAGS);
+        this.screenshot = screenshot;
+    }
+
+    protected override void startup () {
+        base.startup ();
+        settings = new Session.Settings ();
+        comp = new Session.Comp (settings);
+        apps = new Session.Apps ();
+        files = new Session.FileIndex ();
+        Crimson.Theme.apply ();
+        Look.add ();
+        hold ();
+    }
+
+    protected override void activate () {
+        if (taskbar != null) { taskbar.present (); return; }
+        bool inside = screenshot == null && comp.start ();
+        if (screenshot == null && !inside)
+            message ("not inside redstar-comp ($REDSTAR_COMP_SOCKET): the desktop's windows are ordinary windows");
+        if (screenshot == null) desktop = new Desktop (this);
+        taskbar = new Taskbar (this, screenshot != null);
+        if (inside) {
+            comp.take_shortcuts (true);
+            comp.accent (settings.accent);
+            comp.key.connect (on_key);
+            comp.lost.connect (() => { message ("redstar-comp went away"); quit (); });
+        }
+        if (desktop != null) desktop.show_desktop ();
+        taskbar.show_taskbar ();
+        if (screenshot != null) {
+            Timeout.add (2000, () => { taskbar.save_screenshot (screenshot); quit (); return Source.REMOVE; });
+            return;
+        }
+        service = new Service (this);
+        watch_settings ();
+        files.warm ();
+        start_helpers ();
+    }
+
+    /// Settings changed in the file (by Settings, the panels, or another desktop): read again, a moment later.
+    private void watch_settings () {
+        try {
+            settings_monitor = File.new_for_path (settings.path).get_parent ().monitor_directory (FileMonitorFlags.NONE);
+            settings_monitor.changed.connect ((f, other, ev) => {
+                if (f.get_basename () != "settings.json") return;
+                if (settings_later != 0) Source.remove (settings_later);
+                settings_later = Timeout.add (300, () => {
+                    settings_later = 0;
+                    settings.reload ();
+                    Crimson.Theme.apply ();
+                    comp.accent (settings.accent);
+                    if (desktop != null) desktop.settings_changed ();
+                    if (taskbar != null) taskbar.rebuild ();
+                    return Source.REMOVE;
+                });
+            });
+        } catch (Error e) { warning ("settings: %s", e.message); }
+    }
+
+    /// What the C# shell started beside itself: the password prompt for administrators, and the programs that
+    /// start at sign-in (XDG autostart) are left to step 4 (DESKTOP-PLAN.md).
+    private void start_helpers () {
+        start_program ({ "crimson-polkit-agent" });
+    }
+
+    // ── doing things ──
+
+    /// Starts a program (argv), detached; false when it couldn't.
+    public bool start_program (string[] argv) {
+        try {
+            Process.spawn_async (Environment.get_home_dir (), argv, null, SpawnFlags.SEARCH_PATH, null, null);
+            return true;
+        } catch (SpawnError e) {
+            warning ("could not start %s: %s", argv[0], e.message);
+            return false;
+        }
+    }
+
+    /// Opens an app by its pin ("files", "rs:files", "linux:…"), with files for it to open.
+    public bool open_app (string id, string[] files = {}) {
+        var app = apps.find (id);
+        if (app != null) return Session.Apps.launch (app, files);
+        warning ("no program for %s", id);
+        return false;
+    }
+
+    /// Opens a file or a folder in what it's for (a folder in Files, a program's .desktop file runs it).
+    public void open_path (string path) {
+        if (path.has_suffix (".desktop")) {
+            var app = Session.Apps.parse (path);
+            if (app != null) { Session.Apps.launch (app); return; }
+        }
+        if (FileUtils.test (path, FileTest.IS_DIR)) { if (!open_app ("files", { path })) start_program ({ "xdg-open", path }); return; }
+        try { AppInfo.launch_default_for_uri (File.new_for_path (path).get_uri (), null); }
+        catch (Error e) { start_program ({ "xdg-open", path }); }
+    }
+
+    /// One of the panels (crimson-panels): its right edge by the screen's right, above the taskbar.
+    public void panel (string name) {
+        int anchor, height;
+        taskbar.panel_place (out anchor, out height);
+        if (name == "sidebar") start_program ({ "crimson-panels", name, "--at", anchor.to_string (), "--height", height.to_string () });
+        else if (name == "power") start_program ({ "crimson-panels", name, "--at", "0" });
+        else start_program ({ "crimson-panels", name, "--at", anchor.to_string () });
+    }
+
+    /// Volume up (positive), down, or 0 to mute or unmute.
+    public void step_volume (int delta) {
+        if (delta == 0) start_program ({ "pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle" });
+        else start_program ({ "pactl", "set-sink-volume", "@DEFAULT_SINK@", "%s%d%%".printf (delta > 0 ? "+" : "-", delta.abs ()) });
+        Timeout.add (150, () => { taskbar.refresh_status (); return Source.REMOVE; });
+    }
+
+    /// Every window on this desktop minimised, or (again) back.
+    private uint64[] hidden_by_show_desktop = {};
+    public void show_desktop_toggle () {
+        if (hidden_by_show_desktop.length > 0) {
+            foreach (var id in hidden_by_show_desktop) comp.activate (id);
+            hidden_by_show_desktop = {};
+            return;
+        }
+        uint64[] hid = {};
+        foreach (var w in comp.windows.by_use ())
+            if (!w.minimized && comp.desktops.on_current (w.id)) { comp.snap (w.id, "minimize"); hid += w.id; }
+        // the one used last comes back last, on top
+        uint64[] back = {};
+        for (int i = hid.length - 1; i >= 0; i--) back += hid[i];
+        hidden_by_show_desktop = back;
+    }
+
+    /// Print (the whole screen) and Shift+Print (the active window, by the frame redstar-comp gave: "x,y wxh"):
+    /// a picture in Pictures/Screenshots, with grim (Wayland's screen copy, which sees X11 windows too).
+    private void screenshot_now (string? geometry) {
+        var pictures = Environment.get_user_special_dir (UserDirectory.PICTURES) ?? Path.build_filename (Environment.get_home_dir (), "Pictures");
+        var dir = Path.build_filename (pictures, "Screenshots");
+        DirUtils.create_with_parents (dir, 0755);
+        var file = Path.build_filename (dir, new DateTime.now_local ().format ("Screenshot %Y-%m-%d %H-%M-%S.png"));
+        string[] argv = { "grim" };
+        if (geometry != null) { argv += "-g"; argv += geometry; }
+        argv += file;
+        if (!start_program (argv)) start_program ({ "crimson-screenshot" });
+    }
+
+    // ── the global shortcuts (redstar-comp's "key" lines; the names are Services/X11Desktop.cs's) ──
+
+    private int switcher_at = 0;
+
+    private void on_key (string name, string detail) {
+        var active = comp.windows.active;
+        switch (name) {
+            case "start": case "search": taskbar.toggle_start (); break;
+            case "sidebar": panel ("sidebar"); break;
+            case "clipboard": panel ("clipboard"); break;
+            case "power-menu": panel ("power"); break;
+            case "desktop": show_desktop_toggle (); break;
+            case "files": open_app ("files"); break;
+            case "terminal": open_app ("terminal"); break;
+            case "screenshot": screenshot_now (null); break;
+            case "screenshot-window": screenshot_now (detail != "" ? detail : null); break;
+            case "volume-up": step_volume (5); break;
+            case "volume-down": step_volume (-5); break;
+            case "volume-mute": step_volume (0); break;
+            case "snap-left": if (active != 0) comp.snap (active, "left"); break;
+            case "snap-right": if (active != 0) comp.snap (active, "right"); break;
+            case "maximize": if (active != 0) comp.snap (active, "maximize"); break;
+            case "minimize": if (active != 0) comp.snap (active, "minimize"); break;
+            case "desktop-next": comp.desktops.next (); break;
+            case "desktop-prev": comp.desktops.previous (); break;
+            case "desktop-new": var d = comp.desktops.add (); if (d >= 0) comp.desktops.switch_to (d); break;
+            case "desktop-close": comp.desktops.close (comp.desktops.current); break;
+            case "desktop-move-next": case "desktop-move-prev":
+                int to = comp.desktops.current + (name == "desktop-move-next" ? 1 : -1);
+                if (active != 0 && to >= 0 && to < comp.desktops.count) { comp.desktops.move (active, to); comp.desktops.switch_to (to); comp.activate (active); }
+                break;
+            // Alt+Tab, for now without its window (step 4): each Tab moves one further back in the order of use,
+            // letting go of Alt switches
+            case "switcher-open": switcher_at = 1; break;
+            case "switcher-open-prev": switcher_at = -1; break;
+            case "switcher-next": switcher_at++; break;
+            case "switcher-prev": switcher_at--; break;
+            case "switcher-commit":
+                var list = switchable ();
+                if (list.length > 1) {
+                    int i = ((switcher_at % list.length) + list.length) % list.length;
+                    comp.activate (list[i].id);
+                }
+                switcher_at = 0;
+                break;
+            case "switcher-cancel": switcher_at = 0; break;
+            case "lock": start_program ({ "loginctl", "lock-session" }); break;
+            case "super-down": case "super-up": break;
+            default:
+                if (name.has_prefix ("taskbar-")) taskbar.press_number (int.parse (name.substring (8)));
+                else if (name == "task-view") message ("Task View is step 4 of the plan");
+                break;
+        }
+    }
+
+    private Session.Win[] switchable () {
+        Session.Win[] r = {};
+        foreach (var w in comp.windows.by_use ()) if (comp.desktops.on_current (w.id)) r += w;
+        return r;
+    }
+}
+
+}
+
+int main (string[] args) {
+    string? shot = null;
+    string[] pass = { args[0] };
+    for (int i = 1; i < args.length; i++) {
+        if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
+        else if (args[i] == "--version") { print ("crimson-shell %s\n", Shell.VERSION); return 0; }
+        else pass += args[i];
+    }
+    Environment.set_variable ("XDG_CURRENT_DESKTOP", Environment.get_variable ("XDG_CURRENT_DESKTOP") ?? "RedStar", false);
+    return new Shell.Desk (shot).run (pass);
+}

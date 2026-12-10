@@ -1,17 +1,35 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The Crimson Banner desktop in Vala and GTK 4 (DESKTOP-PLAN.md): it takes over from the C# shell (RedStarOS/) a
-# part at a time. Now: the session's services (session/), the desktop's own code without GTK, tested against the
-# files the C# shell writes (test/fixtures/), and the shell's D-Bus description (data/), shared with the C# shell.
-# Arch / CachyOS: sudo pacman -S --needed vala glib2 json-glib meson ninja
+# part at a time. The session's services (session/), the desktop's own code without GTK, tested against the files the
+# C# shell writes and redstar-comp's lines (test/); the shell's D-Bus description (data/), shared with the C# shell;
+# and crimson-shell (src/), the desktop and the taskbar, offered at the login screen as a second, testing session.
+# Arch / CachyOS: sudo pacman -S --needed vala glib2 json-glib gtk4 meson ninja
 project('crimson-shell', ['vala', 'c'], version: files('../VERSION'), license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 1.1')
 
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
-        dependency('json-glib-1.0', version: '>= 1.6')]
+        dependency('gio-unix-2.0'), dependency('json-glib-1.0', version: '>= 1.6'),
+        meson.get_compiler('vala').find_library('posix'), meson.get_compiler('c').find_library('m', required: false)]
 
-session = files('session/paths.vala', 'session/settings.vala')
+session = files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
+                'session/windows.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
+                'session/status.vala', 'session/tasks.vala')
 
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
-test('the session: settings, and the shell\'s D-Bus description', unit,
+test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,
   env: ['SHELL_FIXTURES=' + meson.current_source_dir() / 'test' / 'fixtures',
         'SHELL_DATA=' + meson.current_source_dir() / 'data'])
+
+if get_option('app')
+  gtk = dependency('gtk4', version: '>= 4.12')
+  gnome = import('gnome')
+  # Crimson Banner's GTK theme, compiled in (copied: Meson's Vala won't compile a source from outside the project)
+  theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  theme_resources = gnome.compile_resources('crimson-gtk-resources', '../crimson-gtk/data/crimson-gtk.gresource.xml',
+    source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
+  built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
+  executable('crimson-shell', session, theme, theme_resources, built,
+    'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/start.vala', 'src/service.vala',
+    dependencies: base + [gtk], install: true)
+  install_data('data/redstaros-testing.desktop', install_dir: get_option('datadir') / 'wayland-sessions')
+endif

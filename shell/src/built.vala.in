@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Made by meson from built.vala.in: the version.
+namespace Shell {
+    public const string VERSION = "@VERSION@";
+}

@@ -70,6 +70,9 @@ build() {
   # Software, the software centre (software/): our catalogue, Flatpaks, AppImages and the system's updates
   arch-meson software "$srcdir/software"
   meson compile -C "$srcdir/software"
+  # the new desktop in Vala and GTK 4 (shell/), a second login-screen session for testing it
+  arch-meson shell "$srcdir/newshell"
+  meson compile -C "$srcdir/newshell"
 
   # shellcheck disable=SC2086 # makepkg's flags are word lists
   gcc $CPPFLAGS $CFLAGS -Wall -DREDSTAR_VERSION="\"$(tools/version.sh)\"" -o "$srcdir/redstar-wm" wm/redstar-wm.c $LDFLAGS -lX11 -ldl -lm
@@ -82,6 +85,7 @@ check() {
   meson test -C "$srcdir/gtk" --print-errorlogs
   meson test -C "$srcdir/utilities" --print-errorlogs
   meson test -C "$srcdir/software" --print-errorlogs
+  meson test -C "$srcdir/newshell" --print-errorlogs
 }
 
 package_crimson-banner() {
@@ -147,6 +151,8 @@ package_crimson-banner-shell() {
   meson install -C "$srcdir/utilities" --destdir "$pkgdir" --no-rebuild
   # Software (software/): the shell starts it, and Settings and the update notice open its Updates page
   meson install -C "$srcdir/software" --destdir "$pkgdir" --no-rebuild
+  # the new desktop (crimson-shell) and its session, "Crimson Banner OS (new desktop, testing)"
+  meson install -C "$srcdir/newshell" --destdir "$pkgdir" --no-rebuild
   # the sound themes: Modern Minimal UI (cadecomposer, CC BY-SA 4.0), the default, as it comes with its licence;
   # and Crimson Banner's own chimes (tools/make-sounds.py) as "crimson-banner", under freedesktop's names
   local mm="$pkgdir/usr/share/sounds/modern-minimal-ui"

@@ -25,6 +25,24 @@ and the clock are one taskbar button that opens it (they were two buttons openin
 shell's copy identical to, and a settings fixture both shells' tests read) and the first service of step 2: the
 settings file, read and written key by key, keeping keys it doesn't know. Built and tested by `check.sh` and CI.
 
+**Then, the same day: the rest of step 2's first half, and step 3 as a testing session.** In `shell/session/`, with
+unit tests (`shell/test/unit.vala`, fixtures in `shell/test/fixtures/`): the programs (.desktop files; our own apps
+are .desktop files too, so one list holds everything and the C# shell's pin ids keep working), Start's search
+(programs ranked, sums, files in the home folder), the window list and the virtual desktops from redstar-comp's
+lines, the connection to redstar-comp, where the desktop's icons sit (desktop.json), the taskbar's buttons, and the
+network, battery and volume. `crimson-shell` (`shell/src/`) is the desktop (wallpaper and slideshow, the Desktop
+folder's icons, kept where they're dragged), the taskbar (Start, pinned and running programs, the status-and-clock
+button opening the sidebar), Start (search first, one list by what programs do: D2), the global shortcuts, and the
+part of `org.redstaros.Shell` the panels ask for. It is offered at the login screen as **"Crimson Banner OS (new
+desktop, testing)"** (`redstaros-session --testing`: `redstar-comp -- crimson-shell`). redstar-comp now tells a
+client that says `hello all` about X11 windows too, so the new desktop reads no X11 itself.
+
+Not in the testing session yet (steps 4 and 5): notifications and the clipboard history (the sidebar shows them
+empty), Alt+Tab's window (Alt+Tab switches, without the picture), Task View, Snap Assist, taskbar previews, other
+programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), night light, the programs
+that start at sign-in, a taskbar on each screen (D1), the Settings methods of `org.redstaros.Shell`, and the X11
+session (the testing session is Wayland only).
+
 ## Where it stands
 
 Everything but the desktop has left the C# shell (`RedStarOS/`). The apps, Settings, the login screen, the panels

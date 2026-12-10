@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The desktop's own services (shell/session/), without a display: each reads the files the C# shell wrote the way
-// it wrote them (test/fixtures/, which the C# tests read too).
+// it wrote them (test/fixtures/, which the C# tests read too), and redstar-comp's lines the way it sends them.
 int failures = 0;
 
 void yes (bool ok, string what) {
@@ -65,6 +65,245 @@ void settings_tests () {
     yes (string.joinv (",", new Session.Settings (path).pinned_apps) == "files,online,video", "a broken file: the defaults");
 }
 
+void apps_tests () {
+    // the user's own folder first: its Steam wins over the system's, by file name
+    var apps = new Session.Apps ({ fixture ("user-applications"), fixture ("applications") });
+    var all = apps.all ();
+    string[] names = {};
+    foreach (var a in all) names += a.name;
+    yes (string.joinv (",", names) == "Crimson Online,Files,Htop,Inkscape,Steam (mine)",
+         "the programs by name; hidden ones, links and the system's copy of an overridden one left out");
+    var files = apps.find ("files");
+    yes (files != null && files.builtin == "files" && files.ours && files.id == "files", "a built-in app by its pin");
+    yes (apps.find ("rs:files") == files, "and by Start's pin");
+    yes (apps.find ("online") != null && apps.find ("online").name == "Crimson Online", "the browser, by its file name");
+    var ink = apps.find ("linux:" + fixture ("applications/org.inkscape.Inkscape.desktop"));
+    yes (ink != null && ink.name == "Inkscape" && !ink.ours && ink.id.has_prefix ("linux:"), "another program by its file");
+    yes (apps.find ("nothing") == null && apps.find ("linux:/nonexistent.desktop") == null, "a pin for something gone");
+    yes (apps.for_window ("org.redstaros.Files") == files, "a window by StartupWMClass");
+    yes (apps.for_window ("org.inkscape.Inkscape") == ink, "by the file's name");
+    yes (apps.for_window ("", "Inkscape") == ink, "by its last part");
+    yes (apps.for_window ("htop") != null && apps.for_window ("htop").name == "Htop", "by the program");
+    yes (apps.for_window ("unknown.App") == null, "and none for a stranger");
+    yes (Session.Apps.group_of ("Graphics;VectorGraphics;") == "Media" && Session.Apps.group_of ("Network;Game;") == "Games"
+         && Session.Apps.group_of ("System;FileTools;") == "System" && Session.Apps.group_of ("") == "Utilities", "Start's groups");
+
+    var t = Session.Apps.tokenize ("\"/opt/My App/run\" --name \"a \\\"b\\\"\" %U");
+    yes (t.length == 4 && t[0] == "/opt/My App/run" && t[2] == "a \"b\"" && t[3] == "%U", "an Exec line, quoted");
+    var c = Session.Apps.command (ink, { "/tmp/a.svg", "/tmp/b.svg" });
+    yes (string.joinv (" ", c) == "inkscape /tmp/a.svg /tmp/b.svg", "%F takes every file");
+    c = Session.Apps.command (files);
+    yes (string.joinv (" ", c) == "crimson-files", "no files: the field code goes");
+    var htop = apps.for_window ("htop");
+    c = Session.Apps.command (htop);
+    yes (c.length == 6 && c[0] == "crimson-terminal" && c[3] == "--" && c[4] == "/usr/bin/htop" && c[5] == "--tree",
+         "a terminal program runs in Terminal");
+    var steam = apps.find ("linux:" + fixture ("user-applications/steam.desktop"));
+    yes (steam != null && string.joinv (" ", Session.Apps.command (steam, { "steam://run/1" })) == "/usr/bin/steam -silent steam://run/1",
+         "%U with one address");
+}
+
+void search_tests () {
+    var apps = new Session.Apps ({ fixture ("applications") }).all ();
+    var h = Session.Search.apps (apps, "ink");
+    yes (h.length == 1 && h[0].title == "Inkscape" && h[0].kind == "app", "a name's start");
+    h = Session.Search.apps (apps, "browser");
+    yes (h.length == 1 && h[0].title == "Crimson Online", "what it is (GenericName)");
+    h = Session.Search.apps (apps, "folder");
+    yes (h.length == 1 && h[0].title == "Files", "a keyword");
+    h = Session.Search.apps (apps, "online");
+    yes (h.length >= 1 && h[0].title == "Crimson Online", "a word in the name");
+    yes (Session.Search.apps (apps, "zzz").length == 0 && Session.Search.apps (apps, "  ").length == 0, "nothing for nothing");
+    yes (Session.Search.score (apps[0], "crimson online") == 100, "the whole name counts most");
+
+    string a;
+    yes (Session.Search.calculate ("12*7", out a) && a == "84", "a sum");
+    yes (Session.Search.calculate ("(3+4)/2", out a) && a == "3.5", "brackets and a half");
+    yes (Session.Search.calculate ("1,5 + 1", out a) && a == "2.5", "a decimal comma");
+    yes (Session.Search.calculate ("10 % 4", out a) && a == "2", "a remainder");
+    yes (Session.Search.calculate ("-2*3", out a) && a == "-6", "a minus sign");
+    yes (Session.Search.calculate ("6÷4", out a) && a == "1.5", "a division sign");
+    yes (!Session.Search.calculate ("42", out a) && !Session.Search.calculate ("1/0", out a)
+         && !Session.Search.calculate ("firefox", out a) && !Session.Search.calculate ("2+", out a), "not sums");
+    yes (Session.Search.format (1.0 / 3) == "0.3333333333", "ten decimals at most");
+
+    // files: a little home folder
+    string home;
+    try { home = DirUtils.make_tmp ("shell-home-XXXXXX"); } catch (Error e) { error ("tmp: %s", e.message); }
+    foreach (var d in new string[] { "Documents/Reports", "node_modules/report-lib", ".hidden" })
+        DirUtils.create_with_parents (Path.build_filename (home, d), 0700);
+    try {
+        FileUtils.set_contents (Path.build_filename (home, "Documents/Reports/annual report.odt"), "x");
+        FileUtils.set_contents (Path.build_filename (home, "Documents/report.txt"), "x");
+        FileUtils.set_contents (Path.build_filename (home, ".hidden/report-secret.txt"), "x");
+    } catch (Error e) { }
+    var idx = new Session.FileIndex (home);
+    idx.build_now ();
+    var f = idx.find ("report");
+    string[] got = {};
+    foreach (var x in f) got += x.kind + ":" + x.title;
+    yes (string.joinv (",", got) == "folder:Reports,file:report.txt,file:annual report.odt",
+         "names that start with it first, the shortest first (" + string.joinv (",", got) + ")");
+    bool skipped = true;
+    foreach (var x in f) if (x.title == "report-lib" || x.title == "report-secret.txt") skipped = false;
+    yes (skipped, "and nothing from inside a build or hidden folder");
+    yes (f.length > 0 && f[0].subtitle == "Folder · " + Path.build_filename (home, "Documents"), "it says where");
+    yes (idx.find ("r").length == 0, "one letter is too little");
+}
+
+void windows_tests () {
+    var comp = new Session.Comp (null);
+    int changes = 0;
+    comp.windows.changed.connect (() => changes++);
+    comp.handle ("window\t4294967297\t-\t120\torg.redstaros.Files\tHome — Files");
+    comp.handle ("window\t6291459\tM\t340\tfirefox\tNews\twith a tab");
+    comp.handle ("window\t4294967298\tm\t121\torg.inkscape.Inkscape\tDrawing");
+    var all = comp.windows.all ();
+    yes (all.length == 3 && all[0].native && !all[1].native && all[1].title == "News\twith a tab", "windows, native and X11");
+    yes (all[1].maximized && all[2].minimized && !all[0].minimized && all[0].pid == 120, "their states");
+    comp.handle ("window\t4294967297\t-\t120\torg.redstaros.Files\tDocuments — Files");
+    yes (comp.windows.all ().length == 3 && comp.windows.all ()[0].title == "Documents — Files", "a new title, same place");
+    comp.handle ("active\t6291459");
+    comp.handle ("stack\t6291459\t4294967298");
+    yes (comp.windows.active == 6291459, "the active one");
+    var used = comp.windows.by_use ();
+    yes (used.length == 3 && used[0].id == 6291459 && used[1].id == 4294967298 && used[2].id == 4294967297, "most recently used first");
+    comp.handle ("gone\t6291459");
+    yes (comp.windows.all ().length == 2 && comp.windows.get_by_id (6291459) == null, "a window gone");
+    yes (changes == 7, "each change announced");
+    string heard = "";
+    comp.key.connect ((n, d) => heard = n + "|" + d);
+    comp.handle ("key\tscreenshot-window\t10,20 300x200");
+    yes (heard == "screenshot-window|10,20 300x200", "a shortcut, with its detail");
+    comp.handle ("token\ttaskbar\t4294967300");
+    yes (comp.id_of_token ("taskbar") == 4294967300 && comp.id_of_token ("start") == 0, "the desktop's own windows by token");
+    yes (Session.Comp.TOKEN_MARK.length == 6 && Session.Comp.TOKEN_MARK.has_suffix ("rs:"), "the token mark is redstar-comp's");
+    yes (Session.Comp.role_line ("dock", 42, "Taskbar\tx", 0, 0, 0, 48) == "role\tdock\t42\tTaskbar x\t0\t0\t0\t48", "a role");
+}
+
+void desktops_tests () {
+    var path = copy_to_tmp ("settings.json");
+    var s = new Session.Settings (path);
+    var d = new Session.Desktops (s);
+    string[] sent = {};
+    d.request.connect ((l) => sent += l);
+    int switched = -1;
+    d.switched.connect ((n) => switched = n);
+    // the compositor starts with one: the desktop asks for the three there were last time
+    d.handle ("desktops\t1\t0");
+    yes (sent.length == 1 && sent[0] == "desktops\t3" && d.count == 3, "as many desktops as last time");
+    yes (d.name (0) == "Work" && d.name (1) == "Desktop 2", "with their names");
+    d.handle ("on-desktop\t11\t0");
+    d.handle ("on-desktop\t12\t1");
+    d.handle ("on-desktop\t13\t2");
+    d.handle ("on-desktop\t14\t-1");
+    yes (d.desk_of (12) == 1 && d.is_on (14, 2) && !d.is_on (12, 0) && d.desk_of (99) == 0, "where each window is");
+    d.switch_to (2);
+    yes (sent[sent.length - 1] == "desktop\t2" && d.current == 2 && switched == 2, "switching");
+    d.switch_to (7);
+    yes (d.current == 2, "not to one that isn't there");
+
+    var plan = Session.Desktops.close_plan (d.table (), 1);
+    yes (plan.size () == 2 && plan.lookup ("12") == 0 && plan.lookup ("13") == 1 && !plan.contains ("14") && !plan.contains ("11"),
+         "closing the middle one: its windows go left, the next ones down one");
+    plan = Session.Desktops.close_plan (d.table (), 0);
+    yes (plan.size () == 2 && !plan.contains ("11") && plan.lookup ("12") == 0, "closing the first: its windows stay first");
+    yes (Session.Desktops.current_after_close (2, 1) == 1 && Session.Desktops.current_after_close (0, 1) == 0
+         && Session.Desktops.current_after_close (0, 0) == 0, "which is shown after");
+
+    d.close (0);
+    yes (d.count == 2 && d.current == 1 && d.desk_of (13) == 1 && d.desk_of (12) == 0, "closed");
+    var again = new Session.Settings (path);
+    yes (again.desktop_count == 2 && again.desktop_name (0) == "Desktop 1" && again.desktop_name (1) == "Meetings",
+         "the count and the names that are left are kept");
+    d.rename (0, "Games");
+    yes (new Session.Settings (path).desktop_name (0) == "Games", "a new name kept");
+    d.rename (0, "Desktop 1");
+    yes (new Session.Settings (path).get_strv ("DesktopNames")[0] == "", "its own number is no name");
+    yes (d.add () == 2 && d.count == 3, "one more");
+}
+
+void tasks_tests () {
+    var apps = new Session.Apps ({ fixture ("applications") });
+    var comp = new Session.Comp (null);
+    comp.handle ("window\t4294967297\t-\t1\torg.inkscape.Inkscape\tPoster.svg");
+    comp.handle ("window\t4294967298\tm\t2\torg.redstaros.Files\tDocuments");
+    comp.handle ("window\t4294967299\t-\t3\torg.inkscape.Inkscape\tLeaflet.svg");
+    comp.handle ("window\t6291459\t-\t4\tstrange-app\tSomething");
+    comp.handle ("on-desktop\t4294967299\t1");
+    var pins = new string[] { "files", "online", "gone-app", "files" };
+    var t = Session.Tasks.build (pins, comp.windows.all (), apps, comp.desktops);
+    string[] keys = {};
+    foreach (var x in t) keys += "%s:%u".printf (x.key, x.windows.length);
+    yes (string.joinv (",", keys) == "files:1,online:0,linux:%s:1,window:strange-app:1".printf (fixture ("applications/org.inkscape.Inkscape.desktop")),
+         "pins first (once each, a gone one left out), then running programs; only this desktop's windows (" + string.joinv (",", keys) + ")");
+    yes (t[0].pinned && !t[2].pinned && t[3].app == null && t[3].name == "Something", "an unknown program's button says its window's title");
+    yes (Session.Tasks.click_action (t[1], 0) == "launch", "nothing open: a click opens it");
+    yes (Session.Tasks.click_action (t[0], 0) == "activate", "a minimised window comes back");
+    yes (Session.Tasks.click_action (t[2], 4294967297) == "minimize", "the active one goes down");
+    comp.handle ("on-desktop\t4294967299\t0");
+    t = Session.Tasks.build (pins, comp.windows.all (), apps, comp.desktops);
+    yes (t[2].windows.length == 2 && Session.Tasks.click_action (t[2], 4294967297) == "choose", "several windows: a list to choose from");
+}
+
+void status_tests () {
+    string root;
+    try { root = DirUtils.make_tmp ("shell-sys-XXXXXX"); } catch (Error e) { error ("tmp: %s", e.message); }
+    var net = Path.build_filename (root, "net");
+    var power = Path.build_filename (root, "power");
+    try {
+        foreach (var d in new string[] { "net/lo", "net/enp3s0", "net/wlan0/wireless", "net/virbr0/bridge", "power/AC", "power/BAT0", "power/hidpp_battery_0" })
+            DirUtils.create_with_parents (Path.build_filename (root, d), 0700);
+        FileUtils.set_contents (Path.build_filename (net, "lo/operstate"), "unknown\n");
+        FileUtils.set_contents (Path.build_filename (net, "enp3s0/operstate"), "down\n");
+        FileUtils.set_contents (Path.build_filename (net, "wlan0/operstate"), "down\n");
+        FileUtils.set_contents (Path.build_filename (net, "virbr0/operstate"), "up\n");
+        yes (Session.Status.network_kind (net) == "offline", "a virtual bridge alone isn't a connection");
+        FileUtils.set_contents (Path.build_filename (net, "enp3s0/operstate"), "up\n");
+        yes (Session.Status.network_kind (net) == "wired", "a cable");
+        FileUtils.set_contents (Path.build_filename (net, "wlan0/operstate"), "up\n");
+        yes (Session.Status.network_kind (net) == "wifi", "Wi-Fi wins");
+        yes (Session.Status.network_kind ("/nonexistent") == "offline", "no folder: offline");
+
+        FileUtils.set_contents (Path.build_filename (power, "AC/type"), "Mains\n");
+        FileUtils.set_contents (Path.build_filename (power, "hidpp_battery_0/type"), "Battery\n");
+        FileUtils.set_contents (Path.build_filename (power, "hidpp_battery_0/scope"), "Device\n");
+        FileUtils.set_contents (Path.build_filename (power, "hidpp_battery_0/capacity"), "12\n");
+        bool charging;
+        yes (Session.Status.battery (out charging, power) == -1, "a mouse's battery isn't the computer's");
+        FileUtils.set_contents (Path.build_filename (power, "BAT0/type"), "Battery\n");
+        FileUtils.set_contents (Path.build_filename (power, "BAT0/capacity"), "87\n");
+        FileUtils.set_contents (Path.build_filename (power, "BAT0/status"), "Charging\n");
+        yes (Session.Status.battery (out charging, power) == 87 && charging, "the battery, charging");
+    } catch (Error e) { yes (false, "status: " + e.message); }
+    yes (Session.Status.parse_volume ("Volume: front-left: 32768 /  50% / -18.06 dB,   front-right: 32768 /  50% / -18.06 dB") == 50,
+         "pactl's volume");
+    yes (Session.Status.parse_volume ("Connection failure") == -1, "no sound server");
+    yes (Session.Status.parse_mute ("Mute: yes\n") && !Session.Status.parse_mute ("Mute: no"), "muted or not");
+    yes (Session.Status.volume_icon (50, false) == "audio-volume-medium-symbolic" && Session.Status.volume_icon (80, true) == "audio-volume-muted-symbolic",
+         "the volume's icon");
+    yes (Session.Status.battery_icon (87, true) == "battery-level-90-charging-symbolic", "the battery's icon");
+}
+
+void layout_tests () {
+    var l = new Session.Layout (copy_to_tmp ("desktop.json"));
+    int w, h, icon;
+    l.cell_size (out w, out h, out icon);
+    yes (l.size == 2 && w == 116 && icon == 80 && !l.auto_arrange, "the icons' size, as the C# shell wrote it");
+    var at = l.place ({ "Projects", "Notes.txt", "New.pdf", "Off the grid.png" }, 4, 6);
+    yes (at.lookup ("Projects") == 0 && at.lookup ("Notes.txt") == 4, "each where it was kept (column 1 is 4 down)");
+    yes (at.lookup ("New.pdf") == 1 && at.lookup ("Off the grid.png") == 2, "new ones, and one off the grid, in the first free places");
+    l.keep ("New.pdf", 3, 2);
+    try { l.save (); } catch (Error e) { yes (false, "save: " + e.message); }
+    var again = new Session.Layout (l.path);
+    yes (again.place ({ "New.pdf" }, 4, 6).lookup ("New.pdf") == 3 * 4 + 2, "a dropped icon stays");
+    string text = "";
+    try { FileUtils.get_contents (l.path, out text); } catch (Error e) { }
+    yes (text.contains ("\"SomethingNewer\":42"), "what it doesn't know is kept");
+    again.auto_arrange = true;
+    yes (again.place ({ "B", "New.pdf" }, 4, 6).lookup ("New.pdf") == 1, "auto arrange: in order, no gaps");
+}
+
 void dbus_description_tests () {
     // the shell's bus interface, one description for both shells (the C# tests check theirs is the same)
     try {
@@ -84,6 +323,13 @@ void dbus_description_tests () {
 int main (string[] args) {
     settings_tests ();
     dbus_description_tests ();
+    apps_tests ();
+    search_tests ();
+    windows_tests ();
+    desktops_tests ();
+    layout_tests ();
+    status_tests ();
+    tasks_tests ();
     if (failures > 0) printerr ("%d failed\n", failures);
     return failures > 0 ? 1 : 0;
 }

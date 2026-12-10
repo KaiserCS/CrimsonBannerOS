@@ -2,6 +2,8 @@
 # Adds Red Star OS to your login screen's session list (SDDM on KDE, GDM, LightDM…):
 #   "Red Star OS"            the X11 session (redstar-wm + picom)
 #   "Red Star OS (Wayland)"  Red Star inside its own compositor, redstar-comp (only when redstar-comp is built)
+#   "Crimson Banner OS (new desktop, testing)"  the desktop rewritten in Vala and GTK 4 (shell/), inside redstar-comp
+#                            (only when both are built: shell/build.sh, compositor/build.sh)
 #
 #   sudo ./install-session.sh                   uses what you built here: the newest AppImage in dist/, else the
 #                                               dotnet build (RedStarOS/bin/Release or Debug/net8.0/RedStarOS)
@@ -67,6 +69,24 @@ if [ -n "$COMP" ]; then
 else
   rm -f "$WS"
   echo "  not added: \"Crimson Banner OS (Wayland)\" — build redstar-comp first (compositor/build.sh), then run this again"
+fi
+
+# ── the new desktop (shell/, testing): needs redstar-comp too ──
+TS=/usr/share/wayland-sessions/redstaros-testing.desktop
+SHELLBIN=""
+for c in "$HERE/shell/build/crimson-shell" "$(dirname "$APP")/crimson-shell"; do
+  [ -z "$SHELLBIN" ] && [ -x "$c" ] && SHELLBIN="$c"
+done
+if [ -n "$SHELLBIN" ] && [ -n "$COMP" ]; then
+  install -Dm755 "$SHELLBIN" "$BIN/crimson-shell"
+  sed -e "s#^Exec=redstaros-session#Exec=$BIN/redstaros-session#" -e "s#^TryExec=crimson-shell#TryExec=$BIN/crimson-shell#" \
+    "$HERE/shell/data/redstaros-testing.desktop" > "$TS"
+  chmod 644 "$TS"
+  echo "  added \"Crimson Banner OS (new desktop, testing)\" ($TS): $BIN/crimson-shell; its panels and apps are the"
+  echo "    installed ones (the crimson-banner-shell package, or utilities/ installed with meson)"
+else
+  rm -f "$TS"
+  echo "  not added: \"Crimson Banner OS (new desktop, testing)\" — build shell/ (shell/build.sh) and redstar-comp first"
 fi
 
 # ── Red Star Online, the GTK + WebKitGTK browser (the previous one is used without it) ──

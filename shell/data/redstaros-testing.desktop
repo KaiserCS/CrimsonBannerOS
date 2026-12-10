@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Crimson Banner OS (new desktop, testing)
+Comment=The desktop rewritten in Vala and GTK 4, inside redstar-comp: for trying it out, with the usual session a sign-out away
+Exec=redstaros-session --testing
+TryExec=crimson-shell
+Type=Application
+DesktopNames=RedStarOS

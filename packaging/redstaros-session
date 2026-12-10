@@ -9,6 +9,28 @@ mkdir -p "$CFG"
 export REDSTAR_SESSION=1
 export XDG_CURRENT_DESKTOP=RedStar
 
+# "Crimson Banner OS (new desktop, testing)" at the login screen (redstaros-session --testing): the desktop
+# rewritten in Vala and GTK 4 (crimson-shell, shell/ in the source; DESKTOP-PLAN.md), inside redstar-comp. When it
+# ends (Log off), redstar-comp ends and the login screen comes back.
+if [ "$1" = "--testing" ]; then
+    export PATH="/usr/local/bin:$(dirname "$APP"):$PATH"
+    for p in redstar-comp crimson-shell; do
+        if ! command -v "$p" >/dev/null 2>&1; then
+            echo "$(date '+%F %T') Crimson Banner OS (new desktop): $p is not installed — build it (compositor/build.sh, shell/build.sh) and run install-session.sh again" >> "$CFG/session.log"
+            exit 1
+        fi
+    done
+    has_kms=no
+    for c in /dev/dri/card*; do [ -e "$c" ] && has_kms=yes && break; done
+    if [ "$has_kms" = no ] && [ -z "$DISPLAY$WAYLAND_DISPLAY" ]; then
+        echo "$(date '+%F %T') Crimson Banner OS (new desktop): no display device for redstar-comp (/dev/dri/card*)" >> "$CFG/session.log"
+        exit 1
+    fi
+    unset DISPLAY WAYLAND_DISPLAY
+    echo "$(date '+%F %T') Crimson Banner OS (new desktop, testing) starting: $(command -v crimson-shell)" >> "$CFG/session.log"
+    exec redstar-comp -- crimson-shell >> "$CFG/session-testing.log" 2>&1
+fi
+
 # "Red Star OS (Wayland)" at the login screen (redstaros-session --wayland): Red Star runs inside redstar-comp, its
 # own Wayland compositor, which also replaces the window manager and picom. Falls back to X11 if it isn't built.
 if [ "$1" = "--wayland" ]; then

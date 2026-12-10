@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+option('app', type: 'boolean', value: true, description: 'Build crimson-shell (needs GTK 4); off: the services and their tests only')

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Htop
+Comment=Show system processes
+Exec="/usr/bin/htop" --tree
+Terminal=true
+Categories=System;Monitor;

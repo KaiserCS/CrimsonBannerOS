@@ -180,7 +180,8 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
       rm -f "$shot"
     done
   fi
-  # The new desktop (shell/, DESKTOP-PLAN.md): its services tested against the files the C# shell writes
+  # The new desktop (shell/, DESKTOP-PLAN.md): its services tested against the files the C# shell writes and
+  # redstar-comp's lines; then crimson-shell itself, run inside redstar-comp with a window open
   if ! build_out="$(shell/build.sh 2>&1)"; then
     printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
     echo "The new desktop (shell/) didn't build"
@@ -189,6 +190,14 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
   if ! out="$(meson test -C shell/build --print-errorlogs 2>&1)"; then
     printf '%s\n' "$out" | tail -n 40
     exit 1
+  fi
+  if [ -x compositor/build/redstar-comp ] && command -v grim >/dev/null 2>&1; then
+    shot="$(mktemp --suffix=.png)"
+    crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$shot" "$PWD/shell/build/crimson-shell" \
+      "$PWD/utilities/build/crimson-files" >/dev/null || {
+      crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$shot" "$PWD/shell/build/crimson-shell" \
+        "$PWD/utilities/build/crimson-files"; rm -f "$shot"; exit 1; }
+    rm -f "$shot"
   fi
   # Council (apps/council): its rules, votes and minutes tested, and the window built
   if ! build_out="$(apps/council/build.sh 2>&1)"; then
