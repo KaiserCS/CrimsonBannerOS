@@ -226,4 +226,61 @@ namespace Look {
     }
 }
 
+
+/// A picture drawn at a size of its own, cropped to fill it (a wallpaper, someone's photo): Gtk.Picture asks for the
+/// picture's own size, so a large one made the Start menu's avatar and Task View's desktops as big as the file.
+public class Cover : Gtk.Widget {
+    private Gdk.Paintable? picture;
+    private int width;
+    private int height;
+    private float radius;
+
+    public Cover (int width, int height, float radius = 0) {
+        this.width = width;
+        this.height = height;
+        this.radius = radius;
+        overflow = Gtk.Overflow.HIDDEN;
+    }
+
+    public Gdk.Paintable? paintable {
+        get { return picture; }
+        set {
+            if (picture != null) SignalHandler.disconnect_by_data (picture, this);
+            picture = value;
+            if (picture != null) picture.invalidate_contents.connect (queue_draw);
+            queue_draw ();
+        }
+    }
+
+    public void set_file (string path) {
+        try { paintable = Gdk.Texture.from_filename (path); } catch (Error e) { paintable = null; }
+    }
+
+    public void set_resource (string path) { paintable = Gdk.Texture.from_resource (path); }
+
+    public override Gtk.SizeRequestMode get_request_mode () { return Gtk.SizeRequestMode.CONSTANT_SIZE; }
+
+    public override void measure (Gtk.Orientation o, int for_size, out int min, out int nat, out int min_base, out int nat_base) {
+        min = nat = o == Gtk.Orientation.HORIZONTAL ? width : height;
+        min_base = nat_base = -1;
+    }
+
+    public override void snapshot (Gtk.Snapshot s) {
+        if (picture == null) return;
+        float w = get_width (), h = get_height ();
+        double pw = picture.get_intrinsic_width (), ph = picture.get_intrinsic_height ();
+        if (pw <= 0 || ph <= 0) { pw = w; ph = h; }
+        double scale = double.max (w / pw, h / ph);
+        float dw = (float) (pw * scale), dh = (float) (ph * scale);
+        var box = Graphene.Rect ().init (0, 0, w, h);
+        var corner = Graphene.Size ().init (radius, radius);
+        var round = Gsk.RoundedRect ().init (box, corner, corner, corner, corner);
+        s.push_rounded_clip (round);
+        s.save ();
+        s.translate (Graphene.Point ().init ((w - dw) / 2, (h - dh) / 2));
+        picture.snapshot (s, dw, dh);
+        s.restore ();
+        s.pop ();
+    }
+}
 }

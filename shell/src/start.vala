@@ -46,7 +46,7 @@ public class StartMenu : Gtk.Widget {
     private Gtk.Stack shown = new Gtk.Stack ();
     private Gtk.ListBox list = new Gtk.ListBox ();
     private Gtk.Label empty = new Gtk.Label ("");
-    private Gtk.Picture avatar = new Gtk.Picture ();
+    private Cover avatar = new Cover (36, 36, 18);
     private Gtk.Label user = new Gtk.Label ("");
 
     private Gtk.Box frame = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -202,9 +202,6 @@ public class StartMenu : Gtk.Widget {
         face.overflow = Gtk.Overflow.HIDDEN;
         face.set_size_request (36, 36);
         face.valign = Gtk.Align.CENTER;
-        avatar.content_fit = Gtk.ContentFit.COVER;
-        avatar.set_size_request (36, 36);
-        avatar.can_shrink = true;
         face.append (avatar);
         me.append (face);
         user.ellipsize = Pango.EllipsizeMode.END;
@@ -337,7 +334,7 @@ public class StartMenu : Gtk.Widget {
         if (!has_linux ()) on_linux = false;
 
         var face = desk.settings.avatar_path;
-        if (face != null && FileUtils.test (face, FileTest.EXISTS)) avatar.set_filename (face);
+        if (face != null && FileUtils.test (face, FileTest.EXISTS)) avatar.set_file (face);
         else avatar.set_resource ("/org/redstaros/shell/avatar.png");
         var name = Environment.get_real_name ();
         user.label = name != null && name != "" && name != "Unknown" ? name : Environment.get_user_name ();

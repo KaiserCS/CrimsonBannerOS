@@ -59,6 +59,14 @@ rename (double click), close or add, and drag a card onto. Cards show the progra
 until redstar-comp can hand one over (D4). `shell/test/keys.c`, a virtual keyboard of our own, holds Alt+Tab and
 presses Super+Tab in the in-session test, which takes a picture of each.
 
+**Settings in the new desktop (10 Dec 2026, the start of step 5).** Settings (crimson-settings) lists its pages only
+when the desktop answers it on the session bus, so in the testing session it showed five. The new desktop now answers
+what it asks first, and every change it makes (`session/shellsettings.vala`: GetSettings, SetSetting, SettingsOverview,
+Accents, SettingsPages, AppearanceOptions and AppearanceChoices, SetNightLightHours): the C# shell's keys with its
+defaults, each value checked, saved with the type the C# shell writes, so both desktops read the same file. Not yet:
+what pages fetch for themselves (default and startup apps, diagnostics, network interfaces, users, screens, keyboard
+layouts, Crimson Online's data), which say they're unavailable, and applying fonts, pointers and night light.
+
 Not in the testing session yet (steps 4 and 5): notifications and the clipboard history (the sidebar shows them
 empty), Alt+Tab's window (Alt+Tab switches, without the picture), Task View, Snap Assist, taskbar previews, other
 programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), night light, the programs

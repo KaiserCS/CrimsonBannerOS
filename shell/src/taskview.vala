@@ -282,9 +282,7 @@ public class TaskView : Gtk.Window {
         mini.add_css_class ("tv-mini");
         mini.set_size_request (176, 99);
         mini.overflow = Gtk.Overflow.HIDDEN;
-        var wall = new Gtk.Picture ();
-        wall.content_fit = Gtk.ContentFit.COVER;
-        wall.can_shrink = true;
+        var wall = new Cover (176, 99, 6);
         if (desk.desktop != null && desk.desktop.picture != null) wall.paintable = desk.desktop.picture;
         else mini.add_css_class ("plain");
         wall.opacity = 0.9;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // org.redstaros.Shell, as far as the new desktop has come (DESKTOP-PLAN.md, step 5 does the rest): what the sidebar
-// and the other panels ask (PanelState, PanelAction; no notifications or clipboard history yet), and what the apps
+// and the other panels ask (PanelState, PanelAction; no notifications or clipboard history yet), Settings's own settings
+// (GetSettings, SetSetting and the rest of Session.ShellSettings), and what the apps
 // ask most (open an app or a file, set the wallpaper, read the programs again). Each method has the name and the
 // types of the description both shells share (data/org.redstaros.Shell.xml, checked by the tests); one this desktop
 // doesn't have yet is answered as unknown by D-Bus itself.
@@ -29,9 +30,55 @@ public class Service : Object {
 [DBus (name = "org.redstaros.Shell")]
 public class Api : Object {
     private unowned Desk desk;
-    private bool dnd = false;
+    private Session.ShellSettings shared;
+    private bool dnd {
+        get { return shared.do_not_disturb; }
+        set { shared.do_not_disturb = value; }
+    }
 
-    public Api (Desk desk) { this.desk = desk; }
+    public Api (Desk desk) {
+        this.desk = desk;
+        shared = new Session.ShellSettings (desk.settings, desk.apps);
+        shared.find_themes ();
+        string[] fonts = {};
+        Pango.FontFamily[] families;
+        new Gtk.Label ("").get_pango_context ().list_families (out families);
+        foreach (var f in families) fonts += f.get_name ();
+        qsort_strings (ref fonts);
+        shared.fonts = fonts;
+    }
+
+    private static void qsort_strings (ref string[] list) {
+        var a = new GenericArray<string> ();
+        foreach (var s in list) a.add (s);
+        a.sort ((x, y) => x.collate (y));
+        list = a.data;
+    }
+
+    // ── Settings (crimson-settings), Welcome and Wallpapers: the desktop's settings (Session.ShellSettings) ──
+
+    public HashTable<string, string> get_settings () throws DBusError, IOError {
+        return shared.all (desk.comp.connected);
+    }
+
+    public HashTable<string, string> settings_overview () throws DBusError, IOError {
+        return shared.overview (Shell.VERSION);
+    }
+
+    public string[] accents () throws DBusError, IOError { return Session.ShellSettings.ACCENTS; }
+
+    public string[] settings_pages () throws DBusError, IOError { return Session.ShellSettings.PAGES; }
+
+    public string[] appearance_options () throws DBusError, IOError { return shared.appearance (true); }
+
+    public string[] appearance_choices () throws DBusError, IOError { return shared.appearance (false); }
+
+    public void set_night_light_hours (string from, string to) throws DBusError, IOError {
+        bool ok;
+        try { ok = shared.set_night_hours (from, to); }
+        catch (Error e) { throw new DBusError.FAILED ("couldn't save the settings: %s", e.message); }
+        if (!ok) throw new DBusError.INVALID_ARGS ("night light's hours are HH:MM");
+    }
 
     public signal void panels_changed (string what);
 
@@ -77,10 +124,13 @@ public class Api : Object {
 
     public void add_recent_document (string path) throws DBusError, IOError { }
 
-    /// What Settings changes that the desktop reads itself (the file); the rest waits for step 5.
+    /// A change from Settings: only the keys Session.ShellSettings lists, each value checked, stored with its type.
     public void set_setting (string key, string value) throws DBusError, IOError {
-        desk.settings.set_string (key, value);
-        try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
+        var why = shared.check (key, value);
+        if (why != null) throw new DBusError.INVALID_ARGS ("%s: %s", key, why);
+        try { shared.set (key, value); }
+        catch (Error e) { throw new DBusError.FAILED ("couldn't save the settings: %s", e.message); }
+        if (key == "DoNotDisturb") panels_changed ("state");
     }
 
     private Variant state () {

@@ -12,7 +12,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         meson.get_compiler('vala').find_library('posix'), meson.get_compiler('c').find_library('m', required: false)]
 
 session = files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
-                'session/windows.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
+                'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
                 'session/status.vala', 'session/tasks.vala', 'session/switching.vala')
 
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)

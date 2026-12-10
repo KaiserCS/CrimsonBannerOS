@@ -348,6 +348,55 @@ void layout_tests () {
     yes (again.place ({ "B", "New.pdf" }, 4, 6).lookup ("New.pdf") == 1, "auto arrange: in order, no gaps");
 }
 
+void shell_settings_tests () {
+    // what Settings reads and changes over the bus, on a copy of the C# shell's file
+    var tmp = Path.build_filename (Environment.get_tmp_dir (), "shell-settings-%d.json".printf ((int) Posix.getpid ()));
+    try {
+        string text;
+        FileUtils.get_contents (fixture ("settings.json"), out text);
+        FileUtils.set_contents (tmp, text);
+    } catch (Error e) { yes (false, "a copy of the settings: " + e.message); return; }
+    var file = new Session.Settings (tmp);
+    var apps = new Session.Apps ({ fixture ("applications") });
+    var shared = new Session.ShellSettings (file, apps);
+    shared.fonts = { "Inter", "Noto Sans" };
+    shared.sound_themes = { "modern-minimal-ui\tModern Minimal UI", "crimson-banner\tCrimson Banner" };
+    var all = shared.all ();
+    yes (all.lookup ("Theme") == "Light" && all.lookup ("Accent") == "#2E7D32" && all.lookup ("Clock24h") == "false",
+         "GetSettings: the file's values, as Settings reads them");
+    yes (all.lookup ("UiScale") == "1.25" && all.lookup ("NightLightKelvin") == "3000" && all.lookup ("UiFontSize") == "14",
+         "numbers as the C# shell wrote them, and a missing key as its default");
+    yes (all.lookup ("TaskbarPin.files") == "true" && all.lookup ("TaskbarPinLabel.files") != null,
+         "our apps' taskbar pins");
+    yes (all.lookup ("SoundThemeLabel.crimson-banner") == "Crimson Banner", "the sound themes' names");
+    yes (shared.check ("Theme", "Purple") != null && shared.check ("Nonsense", "1") != null && shared.check ("Clock24h", "yes") != null,
+         "SetSetting: a value a key doesn't take, a key there isn't, refused");
+    yes (shared.check ("Accent", "#107c10") == null && shared.check ("Accent", "#123456") != null, "accents from the list only");
+    yes (shared.check ("UiFont", "Inter") == null && shared.check ("UiFont", "Comic Sans") != null && shared.check ("UiFont", "") == null,
+         "a font that's installed, or the theme's");
+    yes (shared.check ("NightLightKelvin", "1000") != null && shared.check ("NightLightKelvin", "4000") == null, "night light's range");
+    try {
+        yes (shared.set ("Clock24h", "true") && shared.set ("UiFontSize", "16") && shared.set ("UiScale", "1.5")
+             && shared.set ("Accent", "#107c10") && shared.set ("UiFont", "") && shared.set ("TaskbarPin.files", "false"),
+             "changes made");
+        yes (!shared.set ("Theme", "Purple"), "a refused one changes nothing");
+        var again = new Session.Settings (tmp);
+        yes (again.clock_24h && again.get_int ("UiFontSize") == 16 && again.ui_scale == 1.5 && again.accent == "#107C10",
+             "and saved with the types the C# shell uses (true, 16, 1.5; the accent in capitals)");
+        yes (again.get_optional ("UiFont") == null && !("files" in again.pinned_apps) && "online" in again.pinned_apps,
+             "an emptied choice as unset, and the pin taken off");
+        yes (shared.set_night_hours ("22:30", "06:15") && !shared.set_night_hours ("25:00", "06:00")
+             && new Session.Settings (tmp).get_string ("NightLightFrom") == "22:30", "night light's hours");
+    } catch (Error e) { yes (false, "saving: " + e.message); }
+    var view = shared.overview ("26.12.0");
+    yes (view.lookup ("InstalledVersion") == "26.12.0" && view.lookup ("AccountName") == Environment.get_user_name (),
+         "SettingsOverview: this desktop's version (not the system's name)");
+    yes (Session.ShellSettings.PAGES.length == 21 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
+    yes ("UiFont\tInter" in shared.appearance (false) && "SoundTheme\tcrimson-banner\tCrimson Banner" in shared.appearance (true)
+         && !("SoundTheme\tcrimson-banner\tCrimson Banner" in shared.appearance (false)), "the appearance choices");
+    FileUtils.remove (tmp);
+}
+
 void dbus_description_tests () {
     // the shell's bus interface, one description for both shells (the C# tests check theirs is the same)
     try {
@@ -359,6 +408,9 @@ void dbus_description_tests () {
         yes (shell.lookup_method ("PanelState") != null && shell.lookup_method ("OpenApp") != null
              && shell.lookup_signal ("PanelsChanged") != null, "with what the panels and the apps ask");
         yes (shell.lookup_method ("OpenApp").in_args[1].signature == "as", "and the arguments' types");
+        foreach (var m in new string[] { "GetSettings", "SettingsOverview", "Accents", "SettingsPages", "AppearanceOptions",
+                                         "AppearanceChoices", "SetSetting", "SetNightLightHours" })
+            yes (shell.lookup_method (m) != null, m + ", which Settings asks this desktop");
     } catch (Error e) {
         yes (false, "the D-Bus description: " + e.message);
     }
@@ -366,6 +418,7 @@ void dbus_description_tests () {
 
 int main (string[] args) {
     settings_tests ();
+    shell_settings_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();
