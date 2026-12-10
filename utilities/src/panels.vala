@@ -146,7 +146,8 @@ class PanelWindow : Gtk.ApplicationWindow {
             // a set height (the sidebar, top to taskbar): what doesn't fit scrolls
             var scroller = new Gtk.ScrolledWindow ();
             scroller.hscrollbar_policy = Gtk.PolicyType.NEVER;
-            scroller.set_size_request (-1, height);
+            scroller.propagate_natural_height = true;
+            scroller.max_content_height = height;
             scroller.child = content;
             child = scroller;
         } else child = content;
@@ -233,110 +234,112 @@ class PanelWindow : Gtk.ApplicationWindow {
         }
     }
 
-    // ── the sidebar's quick settings: who, the tiles, the volume ──
+    // ── the sidebar's switches, the volume and its foot ──
 
-    /// A square tile: its icon over its name, filled with the accent when it's on; what it is now in its tooltip.
-    private Gtk.Button tile (string icon, string title, string sub, bool on, owned Press press) {
+    /// A switch as a small pill, its icon and its name: on, it has the accent's outline and tint. The accent's full
+    /// fill is kept for what needs the person (today, the unread count). opens: it opens something (a chevron).
+    private Gtk.Button pill (string icon, string name, string about, bool on, bool opens, owned Press press) {
         var b = new Gtk.Button ();
-        b.add_css_class ("tile");
+        b.add_css_class ("pill");
         if (on) b.add_css_class ("on");
-        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-        box.valign = Gtk.Align.CENTER;
-        var img = new Gtk.Image.from_icon_name (icon);
-        img.pixel_size = 18;
-        box.append (img);
-        var t = new Gtk.Label (title);
-        t.add_css_class ("tile-name");
-        t.justify = Gtk.Justification.CENTER;
-        t.wrap = true;
-        t.lines = 2;
-        t.ellipsize = Pango.EllipsizeMode.END;
-        t.max_width_chars = 1;
-        t.hexpand = true;
-        box.append (t);
-        b.child = box;
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        row.halign = Gtk.Align.CENTER;
+        row.append (new Gtk.Image.from_icon_name (icon));
+        var l = new Gtk.Label (name);
+        l.ellipsize = Pango.EllipsizeMode.END;
+        row.append (l);
+        if (opens) {
+            var more = new Gtk.Image.from_icon_name ("go-next-symbolic");
+            more.add_css_class ("chevron");
+            row.append (more);
+        }
+        b.child = row;
         b.hexpand = true;
-        b.tooltip_text = sub != "" ? "%s: %s".printf (title, sub) : title;
+        b.tooltip_text = about;
+        b.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+        if (!opens) b.update_property (Gtk.AccessibleProperty.DESCRIPTION, on ? "on" : "off", -1);
         b.clicked.connect (() => press ());
         return b;
     }
 
-    private void quick () {
-        // who (with the battery), and Settings
-        var who = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        var face = new Gtk.Image ();
-        face.pixel_size = 36;
-        face.add_css_class ("avatar");
-        var avatar = get_or (state, "avatar");
-        if (avatar != "" && FileUtils.test (avatar, FileTest.EXISTS)) face.set_from_file (avatar);
-        else face.icon_name = "avatar-default-symbolic";
-        who.append (face);
-        var names = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        names.valign = Gtk.Align.CENTER;
-        names.hexpand = true;
-        var user = new Gtk.Label (get_or (state, "user", Environment.get_user_name ()));
-        user.add_css_class ("tile-title");
-        user.xalign = 0;
-        names.append (user);
-        string about = get_or (state, "host", Environment.get_host_name ());
-        var battery = get_or (state, "battery");
-        if (battery != "") about += "  ·  " + battery + "%" + (get_or (state, "charging") == "true" ? ", charging" : "");
-        var host = new Gtk.Label (about);
-        host.add_css_class ("caption");
-        host.xalign = 0;
-        host.ellipsize = Pango.EllipsizeMode.END;
-        names.append (host);
-        who.append (names);
-        var settings = new Gtk.Button.from_icon_name ("emblem-system-symbolic");
-        settings.add_css_class ("flat");
-        settings.tooltip_text = "Settings";
-        settings.valign = Gtk.Align.CENTER;
-        settings.clicked.connect (() => act ("settings"));
-        who.append (settings);
-        content.append (who);
-
-        // the tiles, four to a row
-        var grid = new Gtk.Grid ();
-        grid.column_spacing = 8;
-        grid.row_spacing = 8;
-        grid.column_homogeneous = true;
-        string kind = get_or (state, "network-kind", "offline");
-        bool dark = get_or (state, "dark") == "true", dnd = get_or (state, "dnd") == "true", night = get_or (state, "nightlight") == "true";
-        int desks = int.parse (get_or (state, "desktops", "1"));
-        grid.attach (tile (kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic",
-                           kind == "wifi" ? "Wi-Fi" : kind == "wired" ? "Wired" : "Offline", get_or (state, "network", "Not connected"),
-                           kind != "offline", () => act ("network-settings")), 0, 0);
-        grid.attach (tile ("weather-clear-night-symbolic", "Dark mode", Panels.on_off (dark), dark, () => toggle ("theme")), 1, 0);
-        grid.attach (tile ("notifications-disabled-symbolic", "Do not disturb", Panels.on_off (dnd), dnd, () => toggle ("dnd")), 2, 0);
-        grid.attach (tile ("night-light-symbolic", "Night light", get_or (state, "nightlight-status", Panels.on_off (night)), night,
-                           () => toggle ("nightlight")), 3, 0);
-        grid.attach (tile ("image-x-generic-symbolic", "Wallpaper", "the next picture", false, () => act ("wallpaper-next", false)), 0, 1);
-        grid.attach (tile ("view-grid-symbolic", "Task View", desks == 1 ? "1 desktop" : "%d desktops".printf (desks), false,
-                           () => act ("task-view")), 1, 1);
-        grid.attach (tile ("edit-paste-symbolic", "Clipboard", "the history (Super+V)", false, () => act ("clipboard")), 2, 1);
-        grid.attach (tile ("camera-photo-symbolic", "Screenshot", "the screen (Print)", false, () => act ("screenshot")), 3, 1);
-        content.append (grid);
-
-        // the volume
-        var vol = Crimson.panel (Gtk.Orientation.HORIZONTAL, 6);
+    /// The volume on a line of its own, and the switches: dark mode, night light, the network (its settings).
+    private void controls () {
+        var vol = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        vol.add_css_class ("volume");
         var mute = new Gtk.Button.from_icon_name ("audio-volume-high-symbolic");
         mute.add_css_class ("flat");
         mute.tooltip_text = "Mute or unmute";
         var scale = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 100, 1);
         scale.hexpand = true;
         scale.draw_value = false;
+        scale.update_property (Gtk.AccessibleProperty.LABEL, "Volume", -1);
         var level = new Gtk.Label ("--");
         level.width_chars = 4;
         level.xalign = 1;
+        level.add_css_class ("caption");
         vol.append (mute);
         vol.append (scale);
         vol.append (level);
         content.append (vol);
         volume_controls.begin (mute, scale, level);
+
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        row.homogeneous = true;
+        bool dark = get_or (state, "dark") == "true", night = get_or (state, "nightlight") == "true";
+        row.append (pill ("weather-clear-night-symbolic", "Dark mode", dark ? "Dark mode is on" : "Dark mode is off", dark, false,
+                          () => toggle ("theme")));
+        row.append (pill ("night-light-symbolic", "Night light", "Night light: " + get_or (state, "nightlight-status", Panels.on_off (night)),
+                          night, false, () => toggle ("nightlight")));
+        string kind = get_or (state, "network-kind", "offline");
+        row.append (pill (kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic",
+                          kind == "wifi" ? "Wi-Fi" : kind == "wired" ? "Wired" : "Offline",
+                          get_or (state, "network", "Not connected") + ": open the network settings", false, true,
+                          () => act ("network-settings")));
+        content.append (row);
     }
 
-    /// Lock, Log off, Restart, Shut down: the sidebar's foot.
-    private void session_row () {
+    /// Who is signed in (with the battery), Settings, and the power button, which shows Lock, Log off, Restart and
+    /// Shut down under it (Start has them too: here they're one click further, not always in the way).
+    private void footer () {
+        var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        var face = new Gtk.Image ();
+        face.pixel_size = 28;
+        face.add_css_class ("avatar");
+        var avatar = get_or (state, "avatar");
+        if (avatar != "" && FileUtils.test (avatar, FileTest.EXISTS)) face.set_from_file (avatar);
+        else face.icon_name = "avatar-default-symbolic";
+        foot.append (face);
+        var names = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        names.valign = Gtk.Align.CENTER;
+        names.hexpand = true;
+        var user = new Gtk.Label (get_or (state, "user", Environment.get_user_name ()));
+        user.add_css_class ("tile-title");
+        user.xalign = 0;
+        user.ellipsize = Pango.EllipsizeMode.END;
+        names.append (user);
+        string about = get_or (state, "host", Environment.get_host_name ());
+        var battery = get_or (state, "battery");
+        if (battery != "") about += ", battery " + battery + "%" + (get_or (state, "charging") == "true" ? ", charging" : "");
+        var host = new Gtk.Label (about);
+        host.add_css_class ("caption");
+        host.xalign = 0;
+        host.ellipsize = Pango.EllipsizeMode.END;
+        names.append (host);
+        foot.append (names);
+        var settings = new Gtk.Button.from_icon_name ("emblem-system-symbolic");
+        settings.add_css_class ("flat");
+        settings.tooltip_text = "Settings";
+        settings.valign = Gtk.Align.CENTER;
+        settings.clicked.connect (() => act ("settings"));
+        foot.append (settings);
+        var power = new Gtk.ToggleButton ();
+        power.icon_name = "system-shutdown-symbolic";
+        power.add_css_class ("flat");
+        power.tooltip_text = "Lock, log off, restart or shut down";
+        power.valign = Gtk.Align.CENTER;
+        foot.append (power);
+        content.append (foot);
+
         var session = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
         session.homogeneous = true;
         foreach (var item in new string[] { "Lock\tlock\tsystem-lock-screen-symbolic", "Log off\tlogoff\tsystem-log-out-symbolic",
@@ -355,7 +358,11 @@ class PanelWindow : Gtk.ApplicationWindow {
             b.clicked.connect (() => act (action));
             session.append (b);
         }
-        content.append (session);
+        var reveal = new Gtk.Revealer ();
+        reveal.transition_type = Gtk.RevealerTransitionType.SLIDE_DOWN;
+        reveal.child = session;
+        power.toggled.connect (() => reveal.reveal_child = power.active);
+        content.append (reveal);
     }
 
     /// A tile that turns something on or off: the shell does it, and the panel shows what it is now.
@@ -416,9 +423,8 @@ class PanelWindow : Gtk.ApplicationWindow {
 
     private DateTime? month = null;
     private DateTime chosen = new DateTime.now_local ();
-    private Gtk.Label hm;
-    private Gtk.Label sec;
     private Gtk.Label date_line;
+    private Gtk.Label next_line;
     private Gtk.Box month_box;
     private Gtk.Box agenda;
     private Gtk.Box player_box;
@@ -467,28 +473,35 @@ class PanelWindow : Gtk.ApplicationWindow {
             } else events = new EventStore ();
         }
 
-        quick ();
-        content.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-
-        // the time and the date
-        var time = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        hm = new Gtk.Label ("");
-        hm.add_css_class ("panel-time");
-        sec = new Gtk.Label ("");
-        sec.add_css_class ("panel-seconds");
-        sec.valign = Gtk.Align.END;
-        time.append (hm);
-        time.append (sec);
-        content.append (time);
+        // the date and what's next (the taskbar's clock, just clicked, already says the time)
         date_line = new Gtk.Label ("");
-        date_line.add_css_class ("caption");
+        date_line.add_css_class ("panel-date");
         date_line.xalign = 0;
-        date_line.margin_top = -8;
         content.append (date_line);
+        var next = new Gtk.Button ();
+        next.add_css_class ("flat");
+        next.add_css_class ("next");
+        next_line = new Gtk.Label ("");
+        next_line.xalign = 0;
+        next_line.ellipsize = Pango.EllipsizeMode.END;
+        next_line.max_width_chars = 1;
+        next_line.hexpand = true;
+        next.child = next_line;
+        next.tooltip_text = "Open Calendar";
+        next.clicked.connect (() => act ("calendar"));
+        content.append (next);
         tick ();
-        if (ticking == 0) ticking = Timeout.add_seconds (1, () => { tick (); return Source.CONTINUE; });
+        if (ticking == 0) ticking = Timeout.add_seconds (30, () => { tick (); return Source.CONTINUE; });
 
-        month_box = Crimson.panel (Gtk.Orientation.VERTICAL, 6);
+        // what needs the person: the notifications
+        content.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        notes_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        content.append (notes_box);
+        show_notifications.begin ();
+
+        // the week (or the month) and the chosen day's events
+        content.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        month_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         var wheel = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE);
         wheel.scroll.connect ((dx, dy) => {
             if (dy != 0) step (dy > 0 ? 1 : -1);
@@ -500,27 +513,44 @@ class PanelWindow : Gtk.ApplicationWindow {
         content.append (agenda);
         show_month ((!) month);
 
+        // what's playing (only while something does), the volume and the switches
+        content.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         player_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         player_box.visible = false;
         content.append (player_box);
         show_player.begin ();
+        controls ();
 
         content.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-        notes_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
-        notes_box.vexpand = true;
-        content.append (notes_box);
-        show_notifications.begin ();
-
-        content.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-        session_row ();
+        footer ();
     }
 
     private void tick () {
         var now = new DateTime.now_local ();
+        date_line.label = now.format ("%A %e %B").replace ("  ", " ");
+        next_line.label = next_event (now);
+    }
+
+    /// The next thing planned in the coming week: "Next: Committee meeting at 09:30", "Today: Pay the rent" (all
+    /// day), "Tomorrow: Choir rehearsal at 18:00", "Monday: …".
+    private string next_event (DateTime now) {
         bool clock24 = get_or (state, "clock24h", "true") == "true";
-        hm.label = now.format (clock24 ? "%H:%M" : "%l:%M").strip ();
-        sec.label = now.format (":%S") + (clock24 ? "" : " " + now.format ("%p"));
-        date_line.label = now.format ("%A %e %B %Y").replace ("  ", " ");
+        var at_now = now.format ("%H:%M");
+        for (int d = 0; d < 7; d++) {
+            var day = now.add_days (d);
+            foreach (var e in events.on (date_key (day))) {
+                if (d == 0 && e.time != "" && e.time < at_now) continue;
+                string at = e.time == "" ? "" : " at " + (clock24 ? e.time : twelve_hour (e.time));
+                string day_name = d == 0 ? (e.time == "" ? "Today" : "Next") : d == 1 ? "Tomorrow" : day.format ("%A");
+                return "%s: %s%s".printf (day_name, e.title, at);
+            }
+        }
+        return "Nothing planned this week";
+    }
+
+    private static string twelve_hour (string hhmm) {
+        int h = int.parse (hhmm[0:2]), m = int.parse (hhmm[3:5]);
+        return "%d:%02d %s".printf (h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM");
     }
 
     private static void empty_box (Gtk.Box box) {
@@ -639,8 +669,9 @@ class PanelWindow : Gtk.ApplicationWindow {
             nothing.add_css_class ("caption");
             nothing.xalign = 0;
             agenda.append (nothing);
-            return;
         }
+        agenda_add_field ();
+        if (on.length == 0) return;
         foreach (var e in on) {
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
             var mark = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -657,8 +688,33 @@ class PanelWindow : Gtk.ApplicationWindow {
             what.hexpand = true;
             row.append (what);
             row.tooltip_text = e.text ();
-            agenda.append (row);
+            agenda.insert_child_after (row, agenda.get_last_child ().get_prev_sibling ());
         }
+    }
+
+    /// "Add an event": a time first if it has one ("18:00 Choir rehearsal"), saved in the calendar's own file.
+    private void agenda_add_field () {
+        var add = new Gtk.Entry ();
+        add.add_css_class ("add-event");
+        add.placeholder_text = "Add an event, like 18:00 Choir rehearsal";
+        add.update_property (Gtk.AccessibleProperty.LABEL, "Add an event to " + chosen.format ("%A %e %B").replace ("  ", " "), -1);
+        add.primary_icon_name = "list-add-symbolic";
+        add.width_chars = 1;              // as wide as the sidebar, not as its hint
+        add.activate.connect (() => {
+            var text = add.text.strip ();
+            if (text == "") return;
+            string time = "", title = text;
+            int space = text.index_of (" ");
+            if (space > 0) {
+                var t = parse_time (text[0:space]);
+                if (t != null && t != "") { time = t; title = text.substring (space + 1).strip (); }
+            }
+            if (title == "") return;
+            events.add (date_key (chosen), time, title);
+            show_month (month_open ? (!) month : chosen);
+            tick ();
+        });
+        agenda.append (add);
     }
 
     // what's playing: any program that speaks MPRIS (Music, Video, Crimson Online's pages, other players)
@@ -812,25 +868,31 @@ class PanelWindow : Gtk.ApplicationWindow {
         heading.xalign = 0;
         heading.hexpand = true;
         head.append (heading);
-        if (whens.length > 0) {
-            var clear_all = new Gtk.Button.with_label ("Clear all");
-            clear_all.add_css_class ("flat");
-            clear_all.add_css_class ("link-button");
-            clear_all.clicked.connect (() => act ("clear-notifications", false));
-            head.append (clear_all);
-        }
+        // Do not disturb beside what it quiets
+        bool dnd = get_or (state, "dnd") == "true";
+        var dnd_label = new Gtk.Label ("Do not disturb");
+        dnd_label.add_css_class ("caption");
+        head.append (dnd_label);
+        var dnd_switch = new Gtk.Switch ();
+        dnd_switch.active = dnd;
+        dnd_switch.valign = Gtk.Align.CENTER;
+        dnd_switch.tooltip_text = "New notifications wait here without popping up";
+        dnd_switch.update_property (Gtk.AccessibleProperty.LABEL, "Do not disturb", -1);
+        dnd_switch.notify["active"].connect (() => { if (dnd_switch.active != dnd) toggle ("dnd"); });
+        head.append (dnd_switch);
         notes_box.append (head);
-        if (get_or (state, "dnd") == "true") {
-            var quiet = new Gtk.Label ("Do not disturb is on: they wait here, without pop-ups.");
+        if (dnd) {
+            var quiet = new Gtk.Label ("New notifications wait here without popping up.");
             quiet.add_css_class ("caption");
             quiet.xalign = 0;
             quiet.wrap = true;
             notes_box.append (quiet);
         }
         if (whens.length == 0) {
-            var empty = Crimson.empty_state ("preferences-system-notifications-symbolic", "You're all caught up",
-                                             "Notifications from your programs are kept here.");
-            empty.margin_top = empty.margin_bottom = 16;
+            // one line, not a picture: the sidebar stays short when there's nothing to do
+            var empty = new Gtk.Label ("You're all caught up.");
+            empty.add_css_class ("caption");
+            empty.xalign = 0;
             notes_box.append (empty);
             return;
         }
@@ -881,7 +943,7 @@ class PanelWindow : Gtk.ApplicationWindow {
                     t.wrap_mode = Pango.WrapMode.WORD_CHAR;
                     t.lines = 3;
                     t.ellipsize = Pango.EllipsizeMode.END;
-                    t.max_width_chars = 34;
+                    t.max_width_chars = 28;
                 }
                 line.append (t);
                 var w = new Gtk.Label (Panels.when (whens[i], now, clock24));
@@ -896,10 +958,28 @@ class PanelWindow : Gtk.ApplicationWindow {
                     m.wrap_mode = Pango.WrapMode.WORD_CHAR;
                     m.lines = 3;
                     m.ellipsize = Pango.EllipsizeMode.END;
-                    m.max_width_chars = 40;
+                    m.max_width_chars = 28;
                     row.append (m);
                 }
-                card.append (row);
+                string row_key = "%s\t%s".printf (whens[i].to_string (), titles[i]);
+                var open = new Gtk.Button ();
+                open.add_css_class ("flat");
+                open.add_css_class ("note");
+                open.child = row;
+                open.hexpand = true;
+                open.clicked.connect (() => act ("notification-open\t" + row_key));
+                var gone = new Gtk.Button.from_icon_name ("window-close-symbolic");
+                gone.add_css_class ("flat");
+                gone.add_css_class ("dismiss");
+                gone.valign = Gtk.Align.START;
+                gone.tooltip_text = "Dismiss";
+                gone.clicked.connect (() => {
+                    if (!sample) shell_ask.begin ("PanelAction", new Variant ("(s)", "notification-dismiss\t" + row_key));
+                });
+                var with_x = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
+                with_x.append (open);
+                with_x.append (gone);
+                card.append (with_x);
             }
             if (mine.length > shown) {
                 var more = new Gtk.Button.with_label (mine.length - shown == 1 ? "1 more" : "%d more".printf (mine.length - shown));
@@ -914,6 +994,12 @@ class PanelWindow : Gtk.ApplicationWindow {
         // the whole sidebar scrolls when the shell gives it a height (and a sample is drawn whole)
         if (height > 0 || sample) notes_box.append (list);
         else notes_box.append (scrolled (list, 360));
+        var clear_all = new Gtk.Button.with_label ("Clear all");
+        clear_all.add_css_class ("flat");
+        clear_all.add_css_class ("link-button");
+        clear_all.halign = Gtk.Align.END;
+        clear_all.clicked.connect (() => act ("clear-notifications", false));
+        notes_box.append (clear_all);
     }
 
     private Gtk.ScrolledWindow scrolled (Gtk.Widget inside, int most) {
@@ -1060,16 +1146,24 @@ void add_panel_css () {
     css.load_from_string ("""
         window.crimson-panel { background-color: @menu; background-image: none; border: 1px solid @border; border-radius: 14px; }
         window.crimson-panel .tile { padding: 10px 12px; border-radius: 12px; background-color: @panel; border: 1px solid @panel_border; }
-        window.crimson-panel .tile:hover { background-color: @hover; }
-        window.crimson-panel .tile.on { background-color: @accent; border-color: @accent; color: #FFFFFF; }
-        window.crimson-panel .tile.on .caption { color: rgba(255, 255, 255, 0.8); }
-        window.crimson-panel .tile-name { font-size: 12px; }
-        window.crimson-panel .tile { min-height: 58px; padding: 8px 4px; }
+        window.crimson-panel .panel-date { font-size: 20px; font-weight: 600; }
+        window.crimson-panel button.next { padding: 2px 0; margin-top: -6px; min-height: 0; background: none; box-shadow: none;
+                                           color: alpha(@fg, 0.7); }
+        window.crimson-panel button.next:hover { color: @fg; }
+        window.crimson-panel button.pill { padding: 6px 10px; min-height: 0; border-radius: 999px; font-size: 12px;
+                                           background-color: @panel; border: 1px solid @panel_border; }
+        window.crimson-panel button.pill:hover { background-color: @hover; }
+        window.crimson-panel button.pill.on { background-color: alpha(@accent, 0.16); border-color: @accent; }
+        window.crimson-panel button.pill.on image { color: @accent_text; }
+        window.crimson-panel button.pill .chevron { -gtk-icon-size: 12px; opacity: 0.6; }
+        window.crimson-panel button.note { padding: 4px 6px; border-radius: 8px; background: none; border: none; box-shadow: none;
+                                           min-height: 0; font-weight: normal; }
+        window.crimson-panel button.note:hover { background-color: @hover; }
+        window.crimson-panel button.dismiss { min-width: 24px; min-height: 24px; padding: 2px; opacity: 0.55; }
+        window.crimson-panel button.dismiss:hover { opacity: 1; }
         window.crimson-panel button.session { padding: 6px 0; }
         window.crimson-panel .tile-title { font-weight: 600; }
         window.crimson-panel .avatar { border-radius: 999px; }
-        window.crimson-panel .panel-time { font-size: 40px; font-weight: 300; font-feature-settings: "tnum"; }
-        window.crimson-panel .panel-seconds { font-size: 20px; font-weight: 300; opacity: 0.45; margin: 0 0 6px 4px; font-feature-settings: "tnum"; }
         window.crimson-panel button.day { min-width: 34px; min-height: 0; padding: 2px 0 0 0; border-radius: 8px;
                                           background-color: transparent; border: none; box-shadow: none; }
         window.crimson-panel button.day .num { min-width: 26px; min-height: 26px; border-radius: 999px; }

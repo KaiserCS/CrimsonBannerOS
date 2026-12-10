@@ -18,6 +18,9 @@ public class Desk : Gtk.Application {
     public Session.Autostart autostart { get; private set; }
     public Session.NightLight night { get; private set; }
     public Session.IdleTimer idle { get; private set; }
+    public Session.Notes notes { get; private set; }
+    public NotifyServer? notifier;
+    private Toast? toast_window;
     public Desktop? desktop;
     public Taskbar? taskbar;
     private Service? service;
@@ -41,6 +44,7 @@ public class Desk : Gtk.Application {
         autostart = new Session.Autostart ();
         night = new Session.NightLight (settings);
         idle = new Session.IdleTimer (settings);
+        notes = new Session.Notes ();
         Crimson.Theme.apply ();
         Look.add ();
         hold ();
@@ -77,6 +81,11 @@ public class Desk : Gtk.Application {
             return;
         }
         service = new Service (this);
+        notifier = new NotifyServer (this);
+        notes.changed.connect (() => {
+            service.panels_changed ("notifications");
+            if (taskbar != null) taskbar.refresh_status ();
+        });
         watch_settings ();
         files.warm ();
         start_helpers ();
@@ -177,6 +186,31 @@ public class Desk : Gtk.Application {
         catch (Error e) { start_program ({ "xdg-open", path }); }
     }
 
+    // ── notifications (notify.vala) ──
+
+    /// Pops a new one up, unless Do not disturb is on (it waits in the sidebar).
+    public void toast (Session.Note n) {
+        if (service != null && service.quiet ()) return;
+        if (toast_window == null) toast_window = new Toast (this);
+        toast_window.show_note (n);
+    }
+
+    /// It went (opened, dismissed, closed by its program): the pop-up goes if it's the one shown.
+    public void toast_gone (uint id) {
+        if (toast_window != null && toast_window.showing == id) toast_window.hide_toast ();
+    }
+
+    /// Clicking a notification: the program's own "default" action, or else the program; then it goes.
+    public void open_note (Session.Note n) {
+        if (notifier == null) return;
+        if (n.has_default ()) { notifier.invoke (n, "default"); return; }
+        Session.App? app = null;
+        if (n.entry != "") app = apps.find ("app:" + n.entry);
+        if (app == null && n.app != "") foreach (var a in apps.all ()) if (a.name.down () == n.app.down ()) { app = a; break; }
+        if (app != null) Session.Apps.launch (app);
+        notifier.gone (n, NotifyServer.DISMISSED);
+    }
+
     /// Settings at a page (Start's search, the account in Start's foot).
     public void open_settings (string page) {
         if (page == "Wallpapers" && start_program ({ "crimson-wallpaper" })) return;
@@ -227,6 +261,8 @@ public class Desk : Gtk.Application {
     public void panel (string name) {
         int anchor, height;
         taskbar.panel_place (out anchor, out height);
+        // the sidebar lists what the pop-up shows: it goes
+        if (name == "sidebar" && toast_window != null) toast_window.hide_toast ();
         if (name == "sidebar") start_program ({ "crimson-panels", name, "--at", anchor.to_string (), "--height", height.to_string () });
         else if (name == "power") start_program ({ "crimson-panels", name, "--at", "0" });
         else start_program ({ "crimson-panels", name, "--at", anchor.to_string () });

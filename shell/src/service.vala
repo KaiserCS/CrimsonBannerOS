@@ -23,6 +23,9 @@ public class Service : Object {
     /// Tells the panels a list changed ("notifications", "clipboard").
     public void panels_changed (string what) { api.panels_changed (what); }
 
+    /// Do not disturb: notifications wait in the sidebar without popping up.
+    public bool quiet () { return api.quiet (); }
+
     /// What a panel's button or Start's Power asks for ("lock", "logoff", "theme", …).
     public void action (string what) { api.action (what); }
 }
@@ -179,8 +182,19 @@ public class Api : Object {
 
     public void panel_action (string what) throws DBusError, IOError { action (what); }
 
+    [DBus (visible = false)]
+    public bool quiet () { return dnd; }
+
+    /// The sidebar's list, newest first: (when, "Program · Summary", text, program); asking for it marks them read.
     public void notifications ([DBus (signature = "a(xsss)")] out Variant list) throws DBusError, IOError {
-        list = new Variant.array (new VariantType ("(xsss)"), {});
+        var b = new VariantBuilder (new VariantType ("a(xsss)"));
+        foreach (var n in desk.notes.all ())
+            b.add ("(xsss)", n.when, Session.Notes.row_title_of (n), n.text, n.entry != "" ? n.entry : n.app.down ());
+        list = b.end ();
+        if (desk.notes.unread > 0) {
+            desk.notes.mark_read ();
+            if (desk.taskbar != null) desk.taskbar.refresh_status ();
+        }
     }
 
     public void clipboard_items (out bool paused, [DBus (signature = "a(sb)")] out Variant items) throws DBusError, IOError {
@@ -240,7 +254,7 @@ public class Api : Object {
         b.add ("{ss}", "session", "true");
         b.add ("{ss}", "clock24h", desk.settings.clock_24h ? "true" : "false");
         b.add ("{ss}", "accent", desk.settings.accent);
-        b.add ("{ss}", "unread", "0");
+        b.add ("{ss}", "unread", desk.notes.unread.to_string ());
         return b.end ();
     }
 
@@ -259,6 +273,20 @@ public class Api : Object {
                 panels_changed ("state");
                 break;
             case "task-view": desk.toggle_task_view (); break;
+            case "clear-notifications":
+                foreach (var n in desk.notes.all ()) if (desk.notifier != null) desk.notifier.gone (n, NotifyServer.DISMISSED);
+                desk.notes.clear ();
+                break;
+            default:
+                // "notification-open\t<when>\t<title>", "notification-dismiss\t…": one of the sidebar's rows
+                var f = what.split ("\t");
+                if (f.length == 3 && (f[0] == "notification-open" || f[0] == "notification-dismiss")) {
+                    var n = desk.notes.find_shown (int64.parse (f[1]), f[2]);
+                    if (n == null || desk.notifier == null) break;
+                    if (f[0] == "notification-open") desk.open_note (n);
+                    else desk.notifier.gone (n, NotifyServer.DISMISSED);
+                }
+                break;
             case "settings": desk.open_app ("settings"); break;
             case "network-settings": desk.start_program ({ "crimson-settings", "crimson-settings:Network" }); break;
             case "clipboard": desk.panel ("clipboard"); break;

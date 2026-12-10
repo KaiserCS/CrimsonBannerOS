@@ -23,6 +23,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     private Gtk.Image battery_icon = new Gtk.Image ();
     private Gtk.Label battery_text = new Gtk.Label ("");
     private Gtk.Label time = new Gtk.Label ("");
+    private Gtk.Box unread_dot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.Label date = new Gtk.Label ("");
     private Session.TaskItem[] items = {};
     private string status_tip = "";
@@ -122,8 +123,19 @@ public class Taskbar : Gtk.ApplicationWindow {
         date.add_css_class ("date");
         clock.append (time);
         clock.append (date);
-        clock.margin_start = 4;
-        row.append (clock);
+        // the unread dot: notifications came since the sidebar was last opened (7 px, the accent, by the clock's
+        // top left, as the C# shell's UnreadDot); its place is kept, so the clock doesn't move when it comes
+        unread_dot.add_css_class ("unread-dot");
+        unread_dot.halign = Gtk.Align.START;
+        unread_dot.valign = Gtk.Align.START;
+        unread_dot.margin_top = 5;
+        unread_dot.opacity = 0;
+        unread_dot.can_target = false;
+        clock.margin_start = 2;
+        var clock_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        clock_row.append (unread_dot);
+        clock_row.append (clock);
+        row.append (clock_row);
         status.child = row;
         status.add_css_class ("status");
         status.valign = Gtk.Align.CENTER;
@@ -451,6 +463,10 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     public void refresh_status () {
+        int unread = desk.notes.unread;
+        unread_dot.opacity = unread > 0 ? 1 : 0;
+        status.update_property (Gtk.AccessibleProperty.DESCRIPTION,
+                                unread > 0 ? (unread == 1 ? "1 new notification" : "%d new notifications".printf (unread)) : "", -1);
         var kind = Session.Status.network_kind ();
         net_icon.icon_name = kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic";
         bool charging;

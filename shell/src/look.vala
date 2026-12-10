@@ -150,6 +150,12 @@ namespace Look {
             .taskbar button.status { padding: 0 10px; min-height: 40px; }
             .taskbar .time { font-size: 14px; font-weight: 600; font-feature-settings: "tnum"; }
             .taskbar .date, .taskbar .small { font-size: 11px; font-weight: 400; opacity: 0.75; }
+            .taskbar .unread-dot { background-color: @accent; border-radius: 4px; min-width: 7px; min-height: 7px; margin: 0; padding: 0; }
+            window.crimson-toast { background: none; }
+            window.crimson-toast .toast { background-color: rgba(28, 28, 32, 0.96); border: 1px solid rgba(255, 255, 255, 0.12);
+                                          border-radius: 10px; padding: 10px 12px 12px 14px; color: #FFFFFF; }
+            window.crimson-toast .toast-app { font-size: 12px; opacity: 0.7; }
+            window.crimson-toast .toast-title { font-weight: 600; }
             popover.taskbar-tip > contents { background-color: rgba(28, 28, 32, 0.96); padding: 6px 10px; border-radius: 6px;
                                              border: 1px solid rgba(255, 255, 255, 0.12); }
             popover.taskbar-tip label { font-size: 12px; font-weight: 400; color: #ffffff; }

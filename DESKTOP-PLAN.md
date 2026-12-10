@@ -76,7 +76,17 @@ the screens take it), and the screen-off and sleep timers (`session/idle.vala`).
 above it, as the C# shell's did, and the clock's date is in the regular weight. Not yet: the clock's unread dot (no
 notifications here yet), night light's two-second fade, and answering org.freedesktop.ScreenSaver for X11 programs.
 
-Not in the testing session yet (steps 4 and 5): notifications and the clipboard history (the sidebar shows them
+**Notifications and the sidebar's order (10 Dec 2026).** The new desktop serves org.freedesktop.Notifications
+(`src/notify.vala`, kept in `session/notifications.vala`): a pop-up in the bottom right corner (redstar-comp puts a
+"notification" window there, above the taskbar), unless Do not disturb is on; the clock's unread dot; and in the
+sidebar each one opens its program when clicked (or the program's own default action) or goes with its ×. The
+sidebar (crimson-panels) was reordered for what people come to it for: the date and the next event first, then the
+notifications with Do not disturb beside them, the week and the day's events (with a field to add one), what's
+playing, the volume and three switches (dark mode, night light, the network), and the person with Settings and the
+power button, which shows Lock, Log off, Restart and Shut down. The big clock and the Wallpaper, Task View, Clipboard
+and Screenshot tiles went (each has its key or button); the panel is as tall as what it shows.
+
+Not in the testing session yet (steps 4 and 5): the clipboard history (the sidebar's Super+V panel shows it
 empty), Snap Assist, taskbar previews, other
 programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), a taskbar on each screen (D1),
 the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts), and the X11

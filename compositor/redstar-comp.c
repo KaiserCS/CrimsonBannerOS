@@ -1128,6 +1128,13 @@ static void view_place(struct view *v, bool has_position)
 	}
 	struct wlr_box wa = s->workarea;
 	if (wa.width <= 0) wlr_output_layout_get_box(s->layout, NULL, &wa);
+	if (v->kind == K_NOTIFY && !v->x11) {
+		/* the shell's notification: in the bottom right corner, just above the taskbar (it grows upwards) */
+		int gap = S(8);
+		v->x = wa.x + wa.width - gap - v->w;
+		v->y = wa.y + wa.height - gap - v->h;
+		return;
+	}
 	if (v->panel) {
 		/* a panel: its right edge at the taskbar button it belongs to (centred without one), just above the taskbar */
 		int gap = S(8);
@@ -1413,7 +1420,8 @@ static void xdg_commit(struct wl_listener *l, void *data)
 			v->y += v->h - g.height;
 		v->w = g.width;
 		v->h = g.height;
-		if (v->panel) view_place(v, false);     /* a panel grows upwards from the taskbar */
+		/* a panel (and the shell's notification) grows upwards from the taskbar */
+		if (v->panel || (v->kind == K_NOTIFY && !v->x11)) view_place(v, false);
 		wlr_scene_node_set_position(&v->tree->node, v->x - deco_side(v), v->y - deco_top(v));
 		popups_follow(v);
 	}
@@ -2819,6 +2827,7 @@ static void role_apply(struct view *v, struct shell_role *r)
 		if (v->mapped && v->tree) {
 			wlr_scene_node_reparent(&v->tree->node, layer_for(v));
 			if (v->kind == K_DESKTOP) { view_place(v, false); wlr_scene_node_lower_to_bottom(&v->tree->node); }
+			if (v->kind == K_NOTIFY) view_place(v, false);
 			view_apply_geometry(v);
 		}
 	}

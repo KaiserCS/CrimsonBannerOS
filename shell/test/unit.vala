@@ -492,6 +492,39 @@ void night_light_tests () {
          "polar night");
 }
 
+void notification_tests () {
+    var notes = new Session.Notes ();
+    int changes = 0;
+    notes.changed.connect (() => changes++);
+    var a = new Session.Note ();
+    a.id = notes.take_id (0); a.when = 100; a.app = "Messenger"; a.title = "Comrade Ana"; a.text = "Hello";
+    a.actions = { "default", "Open", "reply", "Reply" };
+    notes.add (a);
+    var b = new Session.Note ();
+    b.id = notes.take_id (0); b.when = 200; b.app = "Updates"; b.title = "Updates"; b.text = "12 updates";
+    notes.add (b);
+    yes (notes.count == 2 && notes.all ()[0] == b && notes.unread == 2 && changes == 2, "newest first, counted unread");
+    yes (a.has_default () && a.buttons ().length == 2 && a.buttons ()[0] == "Reply" && a.buttons ()[1] == "reply",
+         "the default action is the notification itself; the rest are buttons");
+    yes (Session.Notes.row_title_of (a) == "Messenger · Comrade Ana" && Session.Notes.row_title_of (b) == "Updates",
+         "the sidebar's titles: the program, then the summary");
+    yes (notes.find_shown (100, "Messenger · Comrade Ana") == a && notes.find_shown (100, "Updates") == null, "a row found again");
+    var a2 = new Session.Note ();
+    a2.id = notes.take_id (a.id); a2.when = 300; a2.app = "Messenger"; a2.title = "Comrade Ana"; a2.text = "Again";
+    notes.add (a2);
+    yes (notes.count == 2 && notes.all ()[0].text == "Again" && a2.id == a.id, "a replacement takes the old one's place");
+    var t = new Session.Note ();
+    t.id = notes.take_id (0); t.transient = true; t.title = "Volume";
+    notes.add (t);
+    yes (notes.count == 2 && notes.unread == 4, "a transient one pops up but isn't kept");
+    notes.mark_read ();
+    yes (notes.unread == 0 && notes.remove (b.id) && !notes.remove (b.id) && notes.count == 1, "read, and one dismissed");
+    notes.clear ();
+    yes (notes.count == 0, "cleared");
+    yes (Session.Notes.plain ("The minutes are <b>ready</b> &amp; waiting.<br/>Bring &lt;leaflets&gt;")
+         == "The minutes are ready & waiting.\nBring <leaflets>", "a body without markup");
+}
+
 void displays_and_idle_tests () {
     yes (Session.Comp.output_line ("DP-1", true, 2560, 1440, 144000, 0, 0, 1.25, 0) == "output-set\tDP-1\t1\t2560x1440@144000\t0\t0\t1.25\t0"
          && Session.Comp.output_line ("HDMI-A-1", false, 1920, 1080, 60000, 2560, 0, 1, 1).has_suffix ("\t2560\t0\t1\t1"), "output-set lines");
@@ -527,6 +560,7 @@ int main (string[] args) {
     default_apps_tests ();
     night_light_tests ();
     displays_and_idle_tests ();
+    notification_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();
