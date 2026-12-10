@@ -62,6 +62,34 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_button.popover = start_popover;
         bar.append (start_button);
 
+        // Task View: the open windows and the virtual desktops (Super+Tab)
+        var view = new Gtk.Button ();
+        view.add_css_class ("task");
+        view.add_css_class ("task-view");
+        view.tooltip_text = "Task View (Super+Tab)";
+        view.update_property (Gtk.AccessibleProperty.LABEL, "Task View", -1);
+        var glyph = new Gtk.DrawingArea ();
+        glyph.set_content_width (24);
+        glyph.set_content_height (24);
+        glyph.set_draw_func ((a, cr, w, h) => {
+            // two windows, one behind the other (the C# shell's "task-view" line icon)
+            var fg = a.get_color ();
+            cr.set_source_rgba (fg.red, fg.green, fg.blue, fg.alpha);
+            cr.set_line_width (1.6);
+            cr.set_line_join (Cairo.LineJoin.ROUND);
+            cr.set_line_cap (Cairo.LineCap.ROUND);
+            Icons.rounded (cr, 3, 8, 14, 13, 2);
+            cr.stroke ();
+            cr.move_to (7.5, 4);
+            cr.line_to (19, 4);
+            cr.arc (19, 6, 2, -Math.PI / 2, 0);
+            cr.line_to (21, 16.5);
+            cr.stroke ();
+        });
+        view.child = glyph;
+        view.clicked.connect (() => desk.toggle_task_view ());
+        bar.append (view);
+
         var scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
         scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;

@@ -19,6 +19,9 @@ public class Desktop : Gtk.ApplicationWindow {
     private int last_rows = 0;
     private int last_cols = 0;
 
+    /// The wallpaper shown now (Task View's little desktops show it).
+    public Gdk.Paintable? picture { get { return wallpaper.paintable; } }
+
     public Desktop (Desk desk) {
         Object (application: desk, title: TITLE, decorated: false);
         this.desk = desk;

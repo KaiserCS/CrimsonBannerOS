@@ -355,12 +355,13 @@ jobs:
           utilities/build.sh
           meson test -C utilities/build --print-errorlogs
           # the new desktop (shell/): its services against the C# shell's files and redstar-comp's lines; Start and
-          # the taskbar drawn; then crimson-shell for real inside redstar-comp, with Files open
+          # the taskbar drawn; then crimson-shell for real inside redstar-comp, with Files and Calculator open, Alt+Tab
+          # held and Task View
           shell/build.sh
           meson test -C shell/build --print-errorlogs
           XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" crimson-gtk/test/headless.sh shell-start.png shell/build/crimson-shell
-          crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$PWD/shell-session.png" "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files"
-          for f in shell-start shell-session; do
+          crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$PWD/shell-session.png" "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
+          for f in shell-start shell-session shell-session-switcher shell-session-taskview; do
             echo "---- screen.png (Shell-$f) ----"; base64 -w 0 $f.png; echo; echo "---- end screen.png ----"
           done
           for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks studio sheets slides pong blocks mahjongg gems; do

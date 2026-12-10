@@ -201,6 +201,30 @@ void windows_tests () {
     yes (Session.Comp.role_line ("dock", 42, "Taskbar\tx", 0, 0, 0, 48) == "role\tdock\t42\tTaskbar x\t0\t0\t0\t48", "a role");
 }
 
+void switching_tests () {
+    var comp = new Session.Comp (null);
+    comp.handle ("desktops\t2\t0");
+    comp.handle ("window\t4294967297\t-\t1\tfiles\tFiles");
+    comp.handle ("window\t4294967298\t-\t2\tnotes\tNotes");
+    comp.handle ("window\t4294967299\t-\t3\tclock\tClock");
+    comp.handle ("window\t4294967300\t-\t4\tmusic\tMusic");
+    comp.handle ("on-desktop\t4294967299\t1");
+    comp.handle ("on-desktop\t4294967300\t-1");
+    comp.handle ("stack\t4294967298\t4294967299\t4294967300\t4294967297");
+    var at = Session.Switching.alt_tab (comp.windows, comp.desktops);
+    yes (at.length == 3 && at[0].title == "Notes" && at[1].title == "Music" && at[2].title == "Files",
+         "Alt+Tab: this desktop's windows (and those on every one), last used first");
+    yes (Session.Switching.alt_tab (comp.windows, comp.desktops, true).length == 4, "or every desktop's");
+    yes (Session.Switching.start (3, false) == 1 && Session.Switching.start (3, true) == 2 && Session.Switching.start (1, false) == 0,
+         "it starts on the one used before, or (Shift) the oldest");
+    yes (Session.Switching.step (2, 1, 3) == 0 && Session.Switching.step (0, -1, 3) == 2 && Session.Switching.step (0, 1, 0) == 0,
+         "and steps round the end");
+    var tv = Session.Switching.on_desktop (comp.windows, comp.desktops, 1);
+    yes (tv.length == 2 && tv[0].title == "Clock" && tv[1].title == "Music", "Task View: a desktop's windows, in the taskbar's order");
+    var own = Session.Switching.only_on (comp.windows, comp.desktops, 1);
+    yes (own.length == 1 && own[0].title == "Clock", "its own, for its picture");
+}
+
 void desktops_tests () {
     var path = copy_to_tmp ("settings.json");
     var s = new Session.Settings (path);
@@ -346,6 +370,7 @@ int main (string[] args) {
     apps_tests ();
     search_tests ();
     windows_tests ();
+    switching_tests ();
     desktops_tests ();
     layout_tests ();
     status_tests ();

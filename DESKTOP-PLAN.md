@@ -49,6 +49,16 @@ swallowtail, the white star), easing lower and lighter when pointed at and open;
 (`StartBanner`). Our apps show their own pictures, compiled into the shell, whatever the icon theme; a program
 without an icon gets its initial on the same graphite plate.
 
+**Alt+Tab and Task View (10 Dec 2026).** Alt+Tab shows a centred row of window tiles (icon and title, the next one
+chosen) after a moment, so a quick Alt+Tab just switches; Tab and Shift+Tab or the arrows move, letting go of Alt goes
+there, Esc cancels, and a click picks. It lists this desktop's windows, most recent first, or every desktop's with the
+"Alt+Tab shows windows from all desktops" setting. Task View (Super+Tab, or the taskbar's new button beside Start) fills
+the screen: the windows as cards (a close button each; a right click moves one to another or a new desktop, or shows
+it on every desktop), and along the foot the desktops with their wallpaper and their windows' icons, which you can
+rename (double click), close or add, and drag a card onto. Cards show the program's icon, not a picture of the window,
+until redstar-comp can hand one over (D4). `shell/test/keys.c`, a virtual keyboard of our own, holds Alt+Tab and
+presses Super+Tab in the in-session test, which takes a picture of each.
+
 Not in the testing session yet (steps 4 and 5): notifications and the clipboard history (the sidebar shows them
 empty), Alt+Tab's window (Alt+Tab switches, without the picture), Task View, Snap Assist, taskbar previews, other
 programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), night light, the programs
@@ -128,7 +138,7 @@ caught up.
 3. **Desktop and taskbar**: the wallpaper and slideshow, the icons, pinned and running apps, the clock, the tray, a
    taskbar on each screen, on Wayland and X11. A second entry at the login screen, "Crimson Banner OS (new desktop,
    testing)", lets the owner use it daily with the old one a sign-out away.
-4. **The rest of the desktop**: Start and search, Alt+Tab, Task View and virtual desktops, Snap Assist, taskbar
+4. **The rest of the desktop**: Start and search, Alt+Tab, Task View and virtual desktops (these four done), Snap Assist, taskbar
    previews, the toasts and the notification server, every shortcut.
 5. **The lock screen and idle handling**, drives as they're plugged in, the update checker, and the rest of
    `org.redstaros.Shell`.

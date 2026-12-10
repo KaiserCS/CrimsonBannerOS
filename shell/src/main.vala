@@ -215,7 +215,6 @@ public class Desk : Gtk.Application {
 
     // ── the global shortcuts (redstar-comp's "key" lines; the names are Services/X11Desktop.cs's) ──
 
-    private int switcher_at = 0;
 
     private void on_key (string name, string detail) {
         var active = comp.windows.active;
@@ -244,34 +243,55 @@ public class Desk : Gtk.Application {
                 int to = comp.desktops.current + (name == "desktop-move-next" ? 1 : -1);
                 if (active != 0 && to >= 0 && to < comp.desktops.count) { comp.desktops.move (active, to); comp.desktops.switch_to (to); comp.activate (active); }
                 break;
-            // Alt+Tab, for now without its window (step 4): each Tab moves one further back in the order of use,
-            // letting go of Alt switches
-            case "switcher-open": switcher_at = 1; break;
-            case "switcher-open-prev": switcher_at = -1; break;
-            case "switcher-next": switcher_at++; break;
-            case "switcher-prev": switcher_at--; break;
-            case "switcher-commit":
-                var list = switchable ();
-                if (list.length > 1) {
-                    int i = ((switcher_at % list.length) + list.length) % list.length;
-                    comp.activate (list[i].id);
-                }
-                switcher_at = 0;
-                break;
-            case "switcher-cancel": switcher_at = 0; break;
+            // Alt+Tab: the switcher (switcher.vala); redstar-comp sends every key while it's open
+            case "switcher-open": case "switcher-open-prev": open_switcher (name == "switcher-open-prev"); break;
+            case "switcher-next": if (switcher != null) switcher.move (1); break;
+            case "switcher-prev": if (switcher != null) switcher.move (-1); break;
+            case "switcher-commit": end_switcher (true); break;
+            case "switcher-cancel": end_switcher (false); break;
+            case "task-view": toggle_task_view (); break;
             case "lock": start_program ({ "loginctl", "lock-session" }); break;
             case "super-down": case "super-up": break;
             default:
                 if (name.has_prefix ("taskbar-")) taskbar.press_number (int.parse (name.substring (8)));
-                else if (name == "task-view") message ("Task View is step 4 of the plan");
                 break;
         }
     }
 
-    private Session.Win[] switchable () {
-        Session.Win[] r = {};
-        foreach (var w in comp.windows.by_use ()) if (comp.desktops.on_current (w.id)) r += w;
-        return r;
+    private Switcher? switcher = null;
+    private TaskView? task_view = null;
+
+    private void open_switcher (bool backwards) {
+        end_switcher (false);
+        var list = Session.Switching.alt_tab (comp.windows, comp.desktops, settings.get_bool ("AltTabAllDesktops"));
+        if (list.length == 0) { comp.switcher_end (); return; }
+        if (task_view != null) task_view.finish ();
+        switcher = new Switcher (this, list, Session.Switching.start (list.length, backwards));
+        switcher.picked.connect ((w) => { comp.switcher_end (); end_switcher (true); });
+        switcher.open ();
+    }
+
+    /// Alt let go (or a tile clicked): to the window chosen; Esc: nowhere.
+    private void end_switcher (bool go) {
+        if (switcher == null) return;
+        var w = go ? switcher.chosen () : null;
+        switcher.finish ();
+        switcher = null;
+        if (w != null) comp.activate (w.id);
+    }
+
+    /// Super+Tab, the taskbar's button and ShowTaskView: opens Task View, or closes it when it's open.
+    public void toggle_task_view () {
+        if (task_view != null) { task_view.finish (); return; }
+        task_view = new TaskView (this);
+        task_view.closed.connect (() => task_view = null);
+        task_view.open ();
+    }
+
+    /// A window's icon: its program's (found by its app id or class), else its initial.
+    public Gtk.Image window_icon (Session.Win w, int size) {
+        var app = apps.for_window (w.app_id);
+        return Icons.app (app, size, w.app_id, w.title != "" ? w.title : w.app_id);
     }
 }
 

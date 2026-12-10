@@ -71,7 +71,7 @@ public class Api : Object {
 
     public void lock_screen () throws DBusError, IOError { desk.start_program ({ "loginctl", "lock-session" }); }
 
-    public void show_task_view () throws DBusError, IOError { }
+    public void show_task_view () throws DBusError, IOError { desk.toggle_task_view (); }
 
     public string[] recent_documents () throws DBusError, IOError { return {}; }
 

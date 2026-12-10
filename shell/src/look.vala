@@ -183,6 +183,39 @@ namespace Look {
             .start-foot button.footer, .start-foot menubutton.footer > button { padding: 6px 12px; background: none; border: none; box-shadow: none; }
             .start-foot button.footer:hover, .start-foot menubutton.footer > button:hover,
             .start-foot menubutton.footer > button:checked { background-color: alpha(@fg, 0.08); }
+            window.crimson-switcher { background-color: transparent; }
+            .switch-frame { background-color: rgba(24, 24, 28, 0.88); border-radius: 14px; padding: 14px; color: #FFFFFF;
+                            border: 1px solid rgba(255, 255, 255, 0.08); }
+            .switch-tile { margin: 6px; border-radius: 10px; padding: 8px; background-color: rgba(255, 255, 255, 0.157);
+                           border: 2px solid transparent; font-size: 12px; }
+            .switch-tile.chosen { border-color: @accent; background-color: rgba(255, 255, 255, 0.22); }
+            .switch-tile.minimized image { opacity: 0.6; }
+
+            window.crimson-taskview { background-color: rgba(20, 20, 23, 0.90); color: #FFFFFF; }
+            .tv-heading { font-size: 20px; font-weight: 600; }
+            .tv-empty { font-size: 14px; color: #969AA0; }
+            button.viewcard { margin: 10px; padding: 8px 10px 10px 10px; border-radius: 10px; background: none; border: none;
+                              box-shadow: none; color: #FFFFFF; }
+            button.viewcard:hover, button.viewcard:focus-visible { background-color: rgba(255, 255, 255, 0.10); }
+            button.viewcard:focus-visible { outline: 2px solid @accent; }
+            .tv-picture { border-radius: 6px; background-color: rgba(255, 255, 255, 0.133); }
+            button.cardclose { min-width: 28px; min-height: 28px; padding: 0; border-radius: 6px; background: none;
+                               border: none; box-shadow: none; color: #FFFFFF; opacity: 0.75; }
+            button.cardclose:hover { background-color: @accent; opacity: 1; }
+            button.cardclose.ondesk { min-width: 24px; min-height: 24px; background-color: rgba(0, 0, 0, 0.55); }
+            .tv-strip { background-color: rgba(0, 0, 0, 0.20); border-top: 1px solid rgba(255, 255, 255, 0.10);
+                        padding: 16px 24px 20px 24px; }
+            button.deskcard { padding: 6px 6px 8px 6px; border-radius: 10px; background: none; border: 2px solid transparent;
+                              box-shadow: none; color: #FFFFFF; font-size: 12.5px; }
+            button.deskcard:hover { background-color: rgba(255, 255, 255, 0.08); }
+            button.deskcard.current { border-color: alpha(@accent, 0.75); }
+            button.deskcard.shown { background-color: rgba(255, 255, 255, 0.10); }
+            button.deskcard.drop { border-color: @accent; background-color: alpha(@accent, 0.25); }
+            .tv-mini { border-radius: 6px; background-color: #2A2A2F; }
+            .tv-mini.plain { background-image: radial-gradient(ellipse at 30% 20%, #6E0F1E, #2A0B11 60%, #120709); }
+            .tv-more { font-weight: 600; }
+            .tv-new { border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.25); }
+            .taskbar button.task-view { padding: 4px 9px; }
             .dim { opacity: 0.7; }
             .small { font-size: 11px; }
             popover.menu > contents { padding: 4px; }

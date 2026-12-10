@@ -13,7 +13,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 session = files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
                 'session/windows.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
-                'session/status.vala', 'session/tasks.vala')
+                'session/status.vala', 'session/tasks.vala', 'session/switching.vala')
 
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
 test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,
@@ -33,6 +33,9 @@ if get_option('app')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
   executable('crimson-shell', session, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/start.vala', 'src/service.vala',
+    'src/switcher.vala', 'src/taskview.vala',
     dependencies: base + [gtk], install: true)
+  # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
+  executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])
   install_data('data/redstaros-testing.desktop', install_dir: get_option('datadir') / 'wayland-sessions')
 endif
