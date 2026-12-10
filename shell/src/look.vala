@@ -133,7 +133,7 @@ namespace Look {
             .desktop-icon:hover { background-color: rgba(255, 255, 255, 0.15); }
             .desktop-icon:focus-within, .desktop-icon:focus { background-color: alpha(@accent, 0.33); border-color: alpha(@accent, 0.69); }
 
-            window.crimson-taskbar { background-color: transparent; }
+            window.crimson-taskbar { background-color: transparent; background-image: none; }
             .taskbar { background-color: rgba(22, 22, 26, 0.92); border-top: 1px solid rgba(255, 255, 255, 0.18); padding: 0 8px; color: #FFFFFF; }
             .taskbar button { background-color: transparent; border: none; box-shadow: none; color: inherit; border-radius: 8px; min-height: 0; }
             .taskbar button:hover { background-color: rgba(255, 255, 255, 0.15); }
@@ -189,7 +189,7 @@ namespace Look {
             .start-foot button.footer, .start-foot menubutton.footer > button { padding: 6px 12px; background: none; border: none; box-shadow: none; }
             .start-foot button.footer:hover, .start-foot menubutton.footer > button:hover,
             .start-foot menubutton.footer > button:checked { background-color: alpha(@fg, 0.08); }
-            window.crimson-switcher { background-color: transparent; }
+            window.crimson-switcher { background-color: transparent; background-image: none; }
             .switch-frame { background-color: rgba(24, 24, 28, 0.88); border-radius: 14px; padding: 14px; color: #FFFFFF;
                             border: 1px solid rgba(255, 255, 255, 0.08); }
             .switch-tile { margin: 6px; border-radius: 10px; padding: 8px; background-color: rgba(255, 255, 255, 0.157);
@@ -197,7 +197,7 @@ namespace Look {
             .switch-tile.chosen { border-color: @accent; background-color: rgba(255, 255, 255, 0.22); }
             .switch-tile.minimized image { opacity: 0.6; }
 
-            window.crimson-taskview { background-color: rgba(20, 20, 23, 0.90); color: #FFFFFF; }
+            window.crimson-taskview { background-color: rgba(20, 20, 23, 0.90); background-image: none; color: #FFFFFF; }
             .tv-heading { font-size: 20px; font-weight: 600; }
             .tv-empty { font-size: 14px; color: #969AA0; }
             button.viewcard { margin: 10px; padding: 8px 10px 10px 10px; border-radius: 10px; background: none; border: none;

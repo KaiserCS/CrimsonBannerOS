@@ -1058,7 +1058,7 @@ void add_panel_css () {
     panel_css_added = true;
     var css = new Gtk.CssProvider ();
     css.load_from_string ("""
-        window.crimson-panel { background-color: @menu; border: 1px solid @border; border-radius: 14px; }
+        window.crimson-panel { background-color: @menu; background-image: none; border: 1px solid @border; border-radius: 14px; }
         window.crimson-panel .tile { padding: 10px 12px; border-radius: 12px; background-color: @panel; border: 1px solid @panel_border; }
         window.crimson-panel .tile:hover { background-color: @hover; }
         window.crimson-panel .tile.on { background-color: @accent; border-color: @accent; color: #FFFFFF; }
