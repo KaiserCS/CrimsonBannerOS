@@ -89,7 +89,7 @@ public static class X11Desktop
     public static bool Available { get; private set; }
 
     /// <summary>Raised (on the UI thread) for global shortcuts: "start", "switcher-next", "switcher-prev",
-    /// "switcher-commit", "switcher-cancel", "super-down", "super-up", "taskbar-1"…"taskbar-9", "clipboard", "desktop", "files", "terminal", "lock", "snap-left",
+    /// "switcher-commit", "switcher-cancel", "super-down", "super-up", "taskbar-1"…"taskbar-9", "clipboard", "sidebar", "desktop", "files", "terminal", "lock", "snap-left",
     /// "snap-right", "maximize", "minimize", "search", "task-view", "desktop-next", "desktop-prev", "desktop-move-next",
     /// "desktop-move-prev", "desktop-new", "desktop-close", "screenshot", "screenshot-window" (inside redstar-comp followed by
     /// a tab and the window's geometry), "power-menu" (Ctrl+Alt+Delete), "volume-up", "volume-down", "volume-mute".</summary>
@@ -195,7 +195,7 @@ public static class X11Desktop
         _kcSuperL = Kc("Super_L"); _kcSuperR = Kc("Super_R");
         _kcAltL = Kc("Alt_L"); _kcAltR = Kc("Alt_R");
         _kcTab = Kc("Tab"); _kcEsc = Kc("Escape");
-        foreach (var name in new[] { "Left", "Right", "Up", "Down", "v", "d", "e", "l", "t", "space", "s", "F4", "1", "2", "3", "4", "5", "6", "7", "8", "9" })
+        foreach (var name in new[] { "Left", "Right", "Up", "Down", "v", "n", "d", "e", "l", "t", "space", "s", "F4", "1", "2", "3", "4", "5", "6", "7", "8", "9" })
         {
             int kc = Kc(name);
             if (kc != 0) _keyNames[kc] = name;
@@ -279,6 +279,7 @@ public static class X11Desktop
                 case "Up": Raise("maximize"); return;
                 case "Down": Raise("minimize"); return;
                 case "v": Raise("clipboard"); return;
+                case "n": Raise("sidebar"); return;
                 case "d": Raise("desktop"); return;
                 case "e": Raise("files"); return;
                 case "l": Raise("lock"); return;

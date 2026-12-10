@@ -1173,6 +1173,17 @@ int main (string[] args) {
         eq (Panels.power_labels (false)[3], "Close Crimson Banner OS", "on another desktop, Shut down only closes it");
         eq (string.joinv (",", Panels.POWER_ACTIONS), "lock,logoff,restart,shutdown,taskmgr", "what each choice does");
         yes (Panels.known ("calendar") && !Panels.known ("terminal"), "only its own panels");
+        yes (Panels.canonical ("notifications") == "sidebar" && Panels.canonical ("calendar") == "sidebar"
+             && Panels.canonical ("quick") == "quick", "the clock's and the bell's old panels open the sidebar");
+        yes (Panels.title_of ("calendar") == Panels.title_of ("sidebar"), "one window, one title");
+        yes (Panels.app_of ("Messenger · Comrade Ana") == "Messenger" && Panels.subject_of ("Messenger · Comrade Ana") == "Comrade Ana",
+             "a title is split into its program and its subject");
+        yes (Panels.app_of ("Software Updates") == "Software Updates" && Panels.subject_of ("Software Updates") == "",
+             "a title that's only the program");
+        var order = Panels.group_order ({ "messenger", "", "messenger", "calendar", "" },
+                                        { "Messenger · Ana", "Steam · Sale", "Messenger · Ben", "Calendar · Meeting", "Steam · Update" });
+        yes (order.length == 3 && order[0] == "messenger" && order[1] == "Steam" && order[2] == "calendar",
+             "grouped by program, newest group first: %s".printf (string.joinv (",", order)));
         // November 2026 begins on a Sunday: six weeks, from the 1st (Sunday first) or Monday 26 October
         var sun = Panels.page_days (2026, 11, 7);
         eq ("%d %s %s".printf (sun.length, date_key (sun[0]), date_key (sun[41])), "42 2026-11-01 2026-12-12", "a week from Sunday");

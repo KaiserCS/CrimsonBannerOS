@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The shell's panels, in GTK: Quick Settings, the notification centre, the clock's calendar, the clipboard history
-// and Ctrl+Alt+Delete's menu. The shell starts this program with the panel and where it goes:
-//   crimson-panels quick|notifications|calendar|clipboard|power [--at X] [--sample] [--light] [--screenshot FILE]
-//   --at X   the x of the panel's right edge, at the taskbar (0, or none: centred on the screen)
+// The shell's panels, in GTK: Quick Settings, the sidebar (the clock's calendar, what's playing and the
+// notifications, in one), the clipboard history and Ctrl+Alt+Delete's menu. The shell starts this program with the
+// panel and where it goes:
+//   crimson-panels quick|sidebar|clipboard|power [--at X] [--height H] [--sample] [--light] [--screenshot FILE]
+//   --at X       the x of the panel's right edge, at the taskbar (0, or none: centred on the screen)
+//   --height H   how tall it is (the sidebar: the screen above the taskbar); it scrolls inside
+// The old names "calendar" and "notifications" open the sidebar.
 // One program answers them all, and stays a few minutes after the last panel closes, so the next opens at once.
 // Asking for the panel that's open closes it, as a second click on its taskbar button does. A panel closes when
 // something else is clicked, and with Escape.
@@ -32,27 +35,29 @@ class PanelsApp : Gtk.Application {
     public override int command_line (ApplicationCommandLine cl) {
         var argv = cl.get_arguments ();
         string panel = "quick";
-        int at = 0;
+        int at = 0, height = 0;
         bool sample = false, light = false;
         string? shot = null;
         for (int i = 1; i < argv.length; i++) {
             if (argv[i] == "--at" && i + 1 < argv.length) at = int.parse (argv[++i]);
+            else if (argv[i] == "--height" && i + 1 < argv.length) height = int.parse (argv[++i]);
             else if (argv[i] == "--sample") sample = true;
             else if (argv[i] == "--light") light = true;
             else if (argv[i] == "--screenshot" && i + 1 < argv.length) shot = argv[++i];
             else if (!argv[i].has_prefix ("--")) panel = argv[i];
         }
+        panel = Panels.canonical (panel);
         if (!Panels.known (panel)) {
             cl.printerr ("crimson-panels: no panel called %s (%s)\n", panel, string.joinv (", ", Panels.NAMES));
             return 2;
         }
         if (!looked || sample) { prepare_look (light); looked = true; }
         else Crimson.Theme.apply ();         // the person may have changed it since the last panel
-        open (panel, at, sample, shot);
+        open (panel, at, height, sample, shot);
         return 0;
     }
 
-    private void open (string panel, int at, bool sample, string? shot) {
+    private void open (string panel, int at, int height, bool sample, string? shot) {
         if (open_panel != null) {
             bool same = open_panel.panel == panel;
             open_panel.close ();
@@ -60,7 +65,7 @@ class PanelsApp : Gtk.Application {
         } else if (panel == last_closed && get_monotonic_time () - closed_at < 400000) {
             return;   // the click on its button took the focus, which closed it: that click meant "close"
         }
-        var w = new PanelWindow (this, panel, at, sample);
+        var w = new PanelWindow (this, panel, at, height, sample);
         open_panel = w;
         w.close_request.connect (() => {
             if (open_panel == w) { open_panel = null; last_closed = panel; closed_at = get_monotonic_time (); }
@@ -115,6 +120,7 @@ delegate void Press ();
 class PanelWindow : Gtk.ApplicationWindow {
     public string panel;
     private int at;
+    private int height;
     private bool sample;
     private bool was_active;
     private uint changed_id;
@@ -123,10 +129,11 @@ class PanelWindow : Gtk.ApplicationWindow {
     private HashTable<string, string> state = new HashTable<string, string> (str_hash, str_equal);
     private uint ticking;
 
-    public PanelWindow (Gtk.Application app, string panel, int at, bool sample) {
+    public PanelWindow (Gtk.Application app, string panel, int at, int height, bool sample) {
         Object (application: app, title: Panels.title_of (panel));
         this.panel = panel;
         this.at = at;
+        this.height = height;
         this.sample = sample;
         decorated = false;
         resizable = false;
@@ -134,8 +141,15 @@ class PanelWindow : Gtk.ApplicationWindow {
         add_panel_css ();
         content.margin_start = content.margin_end = 16;
         content.margin_top = content.margin_bottom = 16;
-        content.width_request = panel == "power" ? 300 : panel == "calendar" ? 340 : panel == "quick" ? 352 : 372;
-        child = content;
+        content.width_request = panel == "power" ? 300 : panel == "sidebar" ? 360 : panel == "quick" ? 352 : 372;
+        if (height > 0) {
+            // a set height (the sidebar, top to taskbar): what doesn't fit scrolls
+            var scroller = new Gtk.ScrolledWindow ();
+            scroller.hscrollbar_policy = Gtk.PolicyType.NEVER;
+            scroller.set_size_request (-1, height);
+            scroller.child = content;
+            child = scroller;
+        } else child = content;
 
         // Escape closes it, and so does a click anywhere else (the focus leaving it)
         var keys = new Gtk.EventControllerKey ();
@@ -186,7 +200,7 @@ class PanelWindow : Gtk.ApplicationWindow {
     private async void load () {
         state = state_of (yield shell_ask ("PanelState"));
         build ();
-        if (panel == "notifications" || panel == "clipboard") {
+        if (panel == "sidebar" || panel == "clipboard") {
             try {
                 bus = yield Bus.get (BusType.SESSION);
                 changed_id = bus.signal_subscribe (null, "org.redstaros.Shell", "PanelsChanged", "/org/redstaros/Shell", null,
@@ -194,6 +208,7 @@ class PanelWindow : Gtk.ApplicationWindow {
                         string what;
                         args.get ("(s)", out what);
                         if (what == panel) build ();
+                        else if (what == "notifications" && panel == "sidebar") show_notifications.begin ();
                     });
             } catch (Error e) { }
         }
@@ -213,8 +228,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         clear ();
         switch (panel) {
         case "quick": quick (); break;
-        case "notifications": notifications.begin (); break;
-        case "calendar": calendar (); break;
+        case "sidebar": sidebar (); break;
         case "clipboard": clipboard.begin (); break;
         default: power (); break;
         }
@@ -394,105 +408,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         });
     }
 
-    // ── the notification centre ──
-
-    private async void notifications () {
-        bool dnd = get_or (state, "dnd") == "true";
-        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        var title = new Gtk.Label ("Notifications");
-        title.add_css_class ("h2");
-        title.xalign = 0;
-        title.hexpand = true;
-        head.append (title);
-        var dnd_button = new Gtk.Button ();
-        dnd_button.add_css_class ("flat");
-        var dnd_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        dnd_box.append (new Gtk.Image.from_icon_name (dnd ? "notifications-disabled-symbolic" : "preferences-system-notifications-symbolic"));
-        dnd_box.append (new Gtk.Label (dnd ? "Do not disturb" : "Alerts on"));
-        dnd_button.child = dnd_box;
-        dnd_button.tooltip_text = "Do not disturb";
-        dnd_button.clicked.connect (() => toggle ("dnd"));
-        head.append (dnd_button);
-        var clear_all = new Gtk.Button.with_label ("Clear all");
-        clear_all.add_css_class ("flat");
-        clear_all.clicked.connect (() => act ("clear-notifications", false));
-        head.append (clear_all);
-        content.append (head);
-        if (dnd) {
-            var note = Crimson.muted ("Do not disturb is on: new notifications are kept here without pop-ups.");
-            note.add_css_class ("caption");
-            content.append (note);
-        }
-
-        // (when, title, text, app)
-        int64[] whens = {};
-        string[] titles = {}, texts = {}, apps = {};
-        if (sample) {
-            var at_sample = new DateTime.now_local ();
-            whens = { at_sample.add_minutes (-4).to_unix (), at_sample.add_minutes (-38).to_unix (), at_sample.add_days (-1).to_unix () };
-            titles = { "Messenger · Comrade Ana", "Software Updates", "Calendar · Committee meeting" };
-            texts = { "The minutes are ready: shall I read them out on Thursday?", "12 updates are ready to install.", "Starts at 09:30 in the hall." };
-            apps = { "messenger", "software", "calendar" };
-        } else {
-            var v = yield shell_ask ("Notifications");
-            if (v != null) {
-                var it = v.get_child_value (0).iterator ();
-                int64 when;
-                string t, m, a;
-                while (it.next ("(xsss)", out when, out t, out m, out a)) { whens += when; titles += t; texts += m; apps += a; }
-            }
-        }
-        if (whens.length == 0) {
-            var empty = Crimson.empty_state ("preferences-system-notifications-symbolic", "You're all caught up",
-                                             "Notifications from your programs are kept here.");
-            empty.margin_top = empty.margin_bottom = 30;
-            content.append (empty);
-            return;
-        }
-        var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
-        var now = new DateTime.now_local ();
-        bool clock24 = get_or (state, "clock24h", "true") == "true";
-        for (int i = 0; i < whens.length; i++) {
-            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-            var pic = apps[i] != "" ? Utility.picture (apps[i]) : null;
-            var icon = pic != null ? new Gtk.Image.from_paintable (pic) : new Gtk.Image.from_icon_name ("preferences-system-notifications-symbolic");
-            icon.pixel_size = 32;
-            icon.valign = Gtk.Align.START;
-            row.append (icon);
-            var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-            words.hexpand = true;
-            var t = new Gtk.Label (titles[i]);
-            t.add_css_class ("tile-title");
-            t.xalign = 0;
-            t.ellipsize = Pango.EllipsizeMode.END;
-            words.append (t);
-            var m = new Gtk.Label (texts[i]);
-            m.xalign = 0;
-            m.wrap = true;
-            m.lines = 3;
-            m.ellipsize = Pango.EllipsizeMode.END;
-            m.max_width_chars = 36;
-            words.append (m);
-            row.append (words);
-            var w = new Gtk.Label (Panels.when (whens[i], now, clock24));
-            w.add_css_class ("caption");
-            w.valign = Gtk.Align.START;
-            row.append (w);
-            list.append (row);
-        }
-        content.append (scrolled (list, 440));
-    }
-
-    private Gtk.ScrolledWindow scrolled (Gtk.Widget inside, int most) {
-        var s = new Gtk.ScrolledWindow ();
-        s.hscrollbar_policy = Gtk.PolicyType.NEVER;
-        s.propagate_natural_height = true;
-        s.max_content_height = most;
-        s.child = inside;
-        return s;
-    }
-
-    // ── the clock's calendar ──
+    // ── the sidebar: the clock, the month and the day's events, what's playing, and the notifications ──
 
     private DateTime? month = null;
     private DateTime chosen = new DateTime.now_local ();
@@ -501,9 +417,12 @@ class PanelWindow : Gtk.ApplicationWindow {
     private Gtk.Label date_line;
     private Gtk.Box month_box;
     private Gtk.Box agenda;
+    private Gtk.Box player_box;
+    private Gtk.Box notes_box;
     private EventStore? events;
+    private GenericSet<string> opened_groups = new GenericSet<string> (str_hash, str_equal);
 
-    private void calendar () {
+    private void sidebar () {
         var now = new DateTime.now_local ();
         if (month == null) { month = new DateTime.local (now.get_year (), now.get_month (), 1, 12, 0, 0); chosen = now; }
         if (events == null) {
@@ -517,7 +436,10 @@ class PanelWindow : Gtk.ApplicationWindow {
             } else events = new EventStore ();
         }
 
+        // the time, with Do not disturb beside it
+        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var time = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        time.hexpand = true;
         hm = new Gtk.Label ("");
         hm.add_css_class ("panel-time");
         sec = new Gtk.Label ("");
@@ -525,10 +447,22 @@ class PanelWindow : Gtk.ApplicationWindow {
         sec.valign = Gtk.Align.END;
         time.append (hm);
         time.append (sec);
-        content.append (time);
+        top.append (time);
+        bool dnd = get_or (state, "dnd") == "true";
+        var quiet = new Gtk.Button.from_icon_name (dnd ? "notifications-disabled-symbolic" : "preferences-system-notifications-symbolic");
+        quiet.add_css_class ("flat");
+        quiet.add_css_class ("quiet");
+        if (dnd) quiet.add_css_class ("on");
+        quiet.valign = Gtk.Align.CENTER;
+        quiet.tooltip_text = dnd ? "Do not disturb is on: notifications wait here, without pop-ups. Turn it off"
+                                 : "Do not disturb: keep notifications here, without pop-ups";
+        quiet.clicked.connect (() => toggle ("dnd"));
+        top.append (quiet);
+        content.append (top);
         date_line = new Gtk.Label ("");
         date_line.add_css_class ("caption");
         date_line.xalign = 0;
+        date_line.margin_top = -8;
         content.append (date_line);
         tick ();
         if (ticking == 0) ticking = Timeout.add_seconds (1, () => { tick (); return Source.CONTINUE; });
@@ -543,17 +477,18 @@ class PanelWindow : Gtk.ApplicationWindow {
         content.append (month_box);
         agenda = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         content.append (agenda);
+        show_month ((!) month);
+
+        player_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        player_box.visible = false;
+        content.append (player_box);
+        show_player.begin ();
 
         content.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-        var open = new Gtk.Button ();
-        open.add_css_class ("flat");
-        var open_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        open_box.append (new Gtk.Image.from_icon_name ("x-office-calendar-symbolic"));
-        open_box.append (new Gtk.Label ("Open Calendar"));
-        open.child = open_box;
-        open.clicked.connect (() => act ("calendar"));
-        content.append (open);
-        show_month ((!) month);
+        notes_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        notes_box.vexpand = true;
+        content.append (notes_box);
+        show_notifications.begin ();
     }
 
     private void tick () {
@@ -564,10 +499,14 @@ class PanelWindow : Gtk.ApplicationWindow {
         date_line.label = now.format ("%A %e %B %Y").replace ("  ", " ");
     }
 
+    private static void empty_box (Gtk.Box box) {
+        Gtk.Widget? c;
+        while ((c = box.get_first_child ()) != null) box.remove (c);
+    }
+
     private void show_month (DateTime m) {
         month = new DateTime.local (m.get_year (), m.get_month (), 1, 12, 0, 0);
-        Gtk.Widget? c;
-        while ((c = month_box.get_first_child ()) != null) month_box.remove (c);
+        empty_box (month_box);
         var today = new DateTime.now_local ();
 
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
@@ -635,26 +574,27 @@ class PanelWindow : Gtk.ApplicationWindow {
     }
 
     private void show_agenda () {
-        Gtk.Widget? c;
-        while ((c = agenda.get_first_child ()) != null) agenda.remove (c);
+        empty_box (agenda);
         var today = new DateTime.now_local ();
+        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         var heading = new Gtk.Label (Panels.same_day (chosen, today) ? "Today"
             : Panels.same_day (chosen, today.add_days (1)) ? "Tomorrow" : chosen.format ("%A %e %B").replace ("  ", " "));
         heading.add_css_class ("tile-title");
         heading.xalign = 0;
-        agenda.append (heading);
+        heading.hexpand = true;
+        head.append (heading);
+        var open = new Gtk.Button.with_label ("Open Calendar");
+        open.add_css_class ("flat");
+        open.add_css_class ("link-button");
+        open.clicked.connect (() => act ("calendar"));
+        head.append (open);
+        agenda.append (head);
         var on = events.on (date_key (chosen));
         if (on.length == 0) {
-            var none = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
             var nothing = new Gtk.Label ("Nothing planned.");
             nothing.add_css_class ("caption");
-            none.append (nothing);
-            var add = new Gtk.Button.with_label ("Add an event");
-            add.add_css_class ("flat");
-            add.add_css_class ("link-button");
-            add.clicked.connect (() => act ("calendar"));
-            none.append (add);
-            agenda.append (none);
+            nothing.xalign = 0;
+            agenda.append (nothing);
             return;
         }
         foreach (var e in on) {
@@ -675,6 +615,249 @@ class PanelWindow : Gtk.ApplicationWindow {
             row.tooltip_text = e.text ();
             agenda.append (row);
         }
+    }
+
+    // what's playing: any program that speaks MPRIS (Music, Video, Crimson Online's pages, other players)
+    private string player_name = "";
+
+    private async void show_player () {
+        string title = "", artist = "", who = "", status = "", art = "";
+        if (sample) {
+            who = "Music"; title = "The Internationale"; artist = "Choir of the Workers' Hall"; status = "Playing";
+        } else {
+            DBusConnection bus;
+            try { bus = yield Bus.get (BusType.SESSION); } catch (Error e) { return; }
+            string[] names = {};
+            try {
+                var listed = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames",
+                                             null, new VariantType ("(as)"), DBusCallFlags.NONE, 2000, null);
+                names = listed.get_child_value (0).get_strv ();
+            } catch (Error e) { return; }
+            string found = "";
+            foreach (var n in names) {
+                if (!n.has_prefix ("org.mpris.MediaPlayer2.")) continue;
+                try {
+                    var all = yield bus.call (n, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "GetAll",
+                                              new Variant ("(s)", "org.mpris.MediaPlayer2.Player"), new VariantType ("(a{sv})"),
+                                              DBusCallFlags.NONE, 1000, null);
+                    var props = all.get_child_value (0);
+                    var st = props.lookup_value ("PlaybackStatus", VariantType.STRING);
+                    string s = st != null ? st.get_string () : "Stopped";
+                    if (found != "" && (status == "Playing" || s == "Stopped")) continue;   // the one playing wins
+                    var md = props.lookup_value ("Metadata", new VariantType ("a{sv}"));
+                    string t = "", a = "", u = "";
+                    if (md != null) {
+                        var tv = md.lookup_value ("xesam:title", VariantType.STRING);
+                        if (tv != null) t = tv.get_string ();
+                        var av = md.lookup_value ("xesam:artist", VariantType.STRING_ARRAY);
+                        if (av != null) a = string.joinv (", ", av.get_strv ());
+                        var uv = md.lookup_value ("mpris:artUrl", VariantType.STRING);
+                        if (uv != null) u = uv.get_string ();
+                    }
+                    if (t == "") continue;
+                    found = n; status = s; title = t; artist = a; art = u;
+                } catch (Error e) { }
+            }
+            if (found == "") { player_name = ""; player_box.visible = false; return; }
+            player_name = found;
+            who = found.substring ("org.mpris.MediaPlayer2.".length);
+            try {
+                var id = yield bus.call (found, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "Get",
+                                         new Variant ("(ss)", "org.mpris.MediaPlayer2", "Identity"), new VariantType ("(v)"),
+                                         DBusCallFlags.NONE, 1000, null);
+                var v = id.get_child_value (0).get_variant ();
+                if (v.is_of_type (VariantType.STRING)) who = v.get_string ();
+            } catch (Error e) { }
+        }
+
+        empty_box (player_box);
+        var card = Crimson.panel (Gtk.Orientation.HORIZONTAL, 10);
+        Gtk.Widget cover;
+        if (art.has_prefix ("file://")) {
+            var pic = new Gtk.Picture.for_filename (art.substring ("file://".length));
+            pic.content_fit = Gtk.ContentFit.COVER;
+            pic.set_size_request (44, 44);
+            pic.add_css_class ("cover");
+            cover = pic;
+        } else {
+            var icon = new Gtk.Image.from_icon_name ("audio-x-generic-symbolic");
+            icon.pixel_size = 22;
+            icon.set_size_request (44, 44);
+            icon.add_css_class ("cover");
+            cover = icon;
+        }
+        cover.valign = Gtk.Align.CENTER;
+        card.append (cover);
+        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        words.hexpand = true;
+        words.valign = Gtk.Align.CENTER;
+        var t = new Gtk.Label (title);
+        t.add_css_class ("tile-title");
+        t.xalign = 0;
+        t.ellipsize = Pango.EllipsizeMode.END;
+        t.max_width_chars = 1;
+        t.hexpand = true;
+        words.append (t);
+        var by = new Gtk.Label (artist != "" ? artist + " · " + who : who);
+        by.add_css_class ("caption");
+        by.xalign = 0;
+        by.ellipsize = Pango.EllipsizeMode.END;
+        by.max_width_chars = 1;
+        words.append (by);
+        card.append (words);
+        var prev = new Gtk.Button.from_icon_name ("media-skip-backward-symbolic");
+        prev.tooltip_text = "Previous";
+        prev.clicked.connect (() => player_call ("Previous"));
+        var play = new Gtk.Button.from_icon_name (status == "Playing" ? "media-playback-pause-symbolic" : "media-playback-start-symbolic");
+        play.tooltip_text = status == "Playing" ? "Pause" : "Play";
+        play.clicked.connect (() => player_call ("PlayPause"));
+        var next = new Gtk.Button.from_icon_name ("media-skip-forward-symbolic");
+        next.tooltip_text = "Next";
+        next.clicked.connect (() => player_call ("Next"));
+        foreach (var b in new Gtk.Button[] { prev, play, next }) {
+            b.add_css_class ("flat");
+            b.valign = Gtk.Align.CENTER;
+            card.append (b);
+        }
+        player_box.append (card);
+        player_box.visible = true;
+    }
+
+    private void player_call (string method) {
+        if (sample || player_name == "") return;
+        string to = player_name;
+        Bus.get.begin (BusType.SESSION, null, (o, r) => {
+            try {
+                var bus = Bus.get.end (r);
+                bus.call.begin (to, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", method, null, null,
+                                DBusCallFlags.NONE, 2000, null, (o2, r2) => {
+                    try { bus.call.end (r2); } catch (Error e) { }
+                    Timeout.add (300, () => { show_player.begin (); return Source.REMOVE; });
+                });
+            } catch (Error e) { }
+        });
+    }
+
+    // the notifications, grouped by the program that sent them, the newest group first
+    private async void show_notifications () {
+        // (when, title, text, app)
+        int64[] whens = {};
+        string[] titles = {}, texts = {}, apps = {};
+        if (sample) {
+            var at_sample = new DateTime.now_local ();
+            whens = { at_sample.add_minutes (-4).to_unix (), at_sample.add_minutes (-38).to_unix (),
+                      at_sample.add_minutes (-52).to_unix (), at_sample.add_days (-1).to_unix () };
+            titles = { "Messenger · Comrade Ana", "Software Updates", "Messenger · Comrade Ben", "Calendar · Committee meeting" };
+            texts = { "The minutes are ready: shall I read them out on Thursday?", "12 updates are ready to install.",
+                      "I'll bring the leaflets.", "Starts at 09:30 in the hall." };
+            apps = { "messenger", "software", "messenger", "calendar" };
+        } else {
+            var v = yield shell_ask ("Notifications");
+            if (v != null) {
+                var it = v.get_child_value (0).iterator ();
+                int64 when;
+                string t, m, a;
+                while (it.next ("(xsss)", out when, out t, out m, out a)) { whens += when; titles += t; texts += m; apps += a; }
+            }
+        }
+        empty_box (notes_box);
+        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        var heading = new Gtk.Label ("Notifications");
+        heading.add_css_class ("tile-title");
+        heading.xalign = 0;
+        heading.hexpand = true;
+        head.append (heading);
+        if (whens.length > 0) {
+            var clear_all = new Gtk.Button.with_label ("Clear all");
+            clear_all.add_css_class ("flat");
+            clear_all.add_css_class ("link-button");
+            clear_all.clicked.connect (() => act ("clear-notifications", false));
+            head.append (clear_all);
+        }
+        notes_box.append (head);
+        if (whens.length == 0) {
+            var empty = Crimson.empty_state ("preferences-system-notifications-symbolic", "You're all caught up",
+                                             "Notifications from your programs are kept here.");
+            empty.margin_top = empty.margin_bottom = 16;
+            notes_box.append (empty);
+            return;
+        }
+
+        var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        var now = new DateTime.now_local ();
+        bool clock24 = get_or (state, "clock24h", "true") == "true";
+        foreach (var key in Panels.group_order (apps, titles)) {
+            int[] mine = {};
+            for (int i = 0; i < whens.length; i++) if (Panels.group_key (apps[i], titles[i]) == key) mine += i;
+            var card = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+            var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+            var pic = apps[mine[0]] != "" ? Utility.picture (apps[mine[0]]) : null;
+            var icon = pic != null ? new Gtk.Image.from_paintable (pic) : new Gtk.Image.from_icon_name ("preferences-system-notifications-symbolic");
+            icon.pixel_size = 18;
+            top.append (icon);
+            var app_name = new Gtk.Label (Panels.app_of (titles[mine[0]]));
+            app_name.add_css_class ("caption");
+            app_name.xalign = 0;
+            app_name.hexpand = true;
+            app_name.ellipsize = Pango.EllipsizeMode.END;
+            top.append (app_name);
+            if (mine.length > 1) {
+                var count = new Gtk.Label (mine.length.to_string ());
+                count.add_css_class ("count");
+                top.append (count);
+            }
+            card.append (top);
+            bool all = opened_groups.contains (key);
+            int shown = all ? mine.length : int.min (mine.length, 2);
+            for (int j = 0; j < shown; j++) {
+                int i = mine[j];
+                var row = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+                var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+                var subject = Panels.subject_of (titles[i]);
+                var t = new Gtk.Label (subject != "" ? subject : titles[i]);
+                t.add_css_class ("tile-title");
+                t.xalign = 0;
+                t.hexpand = true;
+                t.ellipsize = Pango.EllipsizeMode.END;
+                t.max_width_chars = 1;
+                line.append (t);
+                var w = new Gtk.Label (Panels.when (whens[i], now, clock24));
+                w.add_css_class ("caption");
+                line.append (w);
+                row.append (line);
+                if (texts[i] != "") {
+                    var m = new Gtk.Label (texts[i]);
+                    m.xalign = 0;
+                    m.wrap = true;
+                    m.wrap_mode = Pango.WrapMode.WORD_CHAR;
+                    m.lines = 3;
+                    m.ellipsize = Pango.EllipsizeMode.END;
+                    m.max_width_chars = 40;
+                    row.append (m);
+                }
+                card.append (row);
+            }
+            if (mine.length > shown) {
+                var more = new Gtk.Button.with_label (mine.length - shown == 1 ? "1 more" : "%d more".printf (mine.length - shown));
+                more.add_css_class ("flat");
+                more.add_css_class ("link-button");
+                more.halign = Gtk.Align.START;
+                more.clicked.connect (() => { opened_groups.add (key); show_notifications.begin (); });
+                card.append (more);
+            }
+            list.append (card);
+        }
+        if (height > 0) notes_box.append (list);          // the whole sidebar scrolls
+        else notes_box.append (scrolled (list, 360));
+    }
+
+    private Gtk.ScrolledWindow scrolled (Gtk.Widget inside, int most) {
+        var s = new Gtk.ScrolledWindow ();
+        s.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        s.propagate_natural_height = true;
+        s.max_content_height = most;
+        s.child = inside;
+        return s;
     }
 
     // ── the clipboard history ──
@@ -830,6 +1013,11 @@ void add_panel_css () {
         window.crimson-panel .event-mark { min-width: 3px; border-radius: 2px; background-color: @accent; }
         window.crimson-panel .clip { border-radius: 8px; background-color: alpha(@fg, 0.06); }
         window.crimson-panel .link-button { color: @accent_text; padding: 0 4px; }
+        window.crimson-panel .count { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px;
+                                      background-color: @accent; color: #FFFFFF; }
+        window.crimson-panel .cover { border-radius: 8px; background-color: alpha(@fg, 0.08); }
+        window.crimson-panel button.quiet { border-radius: 999px; min-width: 36px; min-height: 36px; }
+        window.crimson-panel button.quiet.on { background-color: @accent; color: #FFFFFF; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 }

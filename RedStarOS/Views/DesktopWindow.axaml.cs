@@ -197,6 +197,7 @@ public partial class DesktopWindow : Window
         {
             case "start": case "search": Bar.ToggleStart(); break;
             case "clipboard": Bar.ShowClipboard(); break;
+            case "sidebar": Bar.ShowSidebar(); break;
             case "files": FilesLauncher.Open(AppPaths.Home); break;
             case "terminal": TerminalLauncher.Launch(); break;
             case "lock": ShellActions.Lock(); break;

@@ -10,7 +10,7 @@ namespace RedStarOS.Services;
 
 /// <summary>
 /// The shell's small panels, moved to Vala and GTK 4 (utilities/src/panels.vala, the program crimson-panels): Quick
-/// Settings, the notification centre, the clock's calendar, the clipboard history and Ctrl+Alt+Delete's menu. The
+/// Settings, the sidebar (the clock's calendar with the notifications), the clipboard history and Ctrl+Alt+Delete's menu. The
 /// shell starts the program with the panel and where it goes; the panel asks the shell, over org.redstaros.Shell, for
 /// what it shows (<see cref="State"/>, <see cref="NotificationRows"/>, <see cref="ClipboardRows"/>) and to do the
 /// things on it (<see cref="Perform"/>, <see cref="Clipboard"/>), and hears PanelsChanged when its list changes.
@@ -20,7 +20,7 @@ public static class Panels
     public const string Program = "crimson-panels";
 
     /// <summary>The panels crimson-panels draws.</summary>
-    public static readonly string[] Names = { "quick", "notifications", "calendar", "clipboard", "power" };
+    public static readonly string[] Names = { "quick", "sidebar", "clipboard", "power" };
 
     /// <summary>What a panel may ask the shell to do: nothing else is done.</summary>
     public static readonly string[] Actions =
@@ -33,18 +33,21 @@ public static class Panels
     public static readonly string[] ClipboardOps = { "use", "pin", "remove", "clear", "pause", "resume" };
 
     /// <summary>Opens a panel: its right edge at <paramref name="anchor"/> (screen x, just above the taskbar), or
-    /// centred on the screen when 0 (Ctrl+Alt+Delete's menu). Opening the one that's open closes it.</summary>
-    public static void Open(string panel, int anchor = 0)
+    /// centred on the screen when 0 (Ctrl+Alt+Delete's menu); <paramref name="height"/>, when not 0, the height it
+    /// fills (the sidebar). Opening the one that's open closes it.</summary>
+    public static void Open(string panel, int anchor = 0, int height = 0)
     {
         if (!Names.Contains(panel)) return;
         var path = Utilities.ProgramPath(Program);
-        if (path != null && ProcessUtil.StartDetached(path, Arguments(panel, anchor))) return;
+        if (path != null && ProcessUtil.StartDetached(path, Arguments(panel, anchor, height))) return;
         Dispatcher.UIThread.Post(() => Notifier.Show("Crimson Banner OS",
             $"The shell's panels aren't installed ({Program}). They come with the crimson-banner-shell package; from the source tree, build them with utilities/build.sh."));
     }
 
     /// <summary>The arguments the shell starts the program with (public for the tests).</summary>
-    public static string[] Arguments(string panel, int anchor) => new[] { panel, "--at", anchor.ToString(CultureInfo.InvariantCulture) };
+    public static string[] Arguments(string panel, int anchor, int height = 0) => height > 0
+        ? new[] { panel, "--at", anchor.ToString(CultureInfo.InvariantCulture), "--height", height.ToString(CultureInfo.InvariantCulture) }
+        : new[] { panel, "--at", anchor.ToString(CultureInfo.InvariantCulture) };
 
     /// <summary>Everything Quick Settings shows, as text (the UI thread's).</summary>
     public static Dictionary<string, string> State(DateTime now)

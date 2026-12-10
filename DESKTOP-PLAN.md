@@ -1,7 +1,19 @@
-# The desktop in Vala: plan (draft, 10 Dec 2026)
+# The desktop in Vala: plan (10 Dec 2026, decided the same day)
 
-The last part of ROADMAP 5, "Off .NET and Avalonia": the desktop itself. This is a plan for the owner to decide on,
-not a decision. Questions for the owner are marked **Decide**, each with a recommendation.
+The last part of ROADMAP 5, "Off .NET and Avalonia": the desktop itself.
+
+**Decided by the owner, 10 Dec 2026:**
+- Q1: the services inside the desktop program, kept as a separate library.
+- Q2: the redesign is left to the work ("full free rein"), to be adjusted once it's done. The one direction given:
+  the clock and the notifications merge into one, more useful sidebar.
+- Q3: nested redstar-comp, in place of Xephyr.
+- Q4: a new `shell/` directory.
+- Q5: the X11 session stays.
+
+**Done first, 10 Dec 2026:** the sidebar (D3), in `crimson-panels`, so it works with today's desktop. It holds the
+time, the month with the chosen day's events, what's playing (any MPRIS player), and the notifications grouped by
+program. It is the height of the screen above the taskbar, at the right, opened by the clock or Super+N. The bell
+left the taskbar; a crimson dot on the clock says something is unread.
 
 ## Where it stands
 
@@ -37,7 +49,7 @@ Wayland and X11.
 | `SettingsStore`, `DesktopEntries`, `DesktopLayout`, `SearchIndex`, `RecentDocs`, `DefaultApps`, `Places`, `RegionSettings`, `VirtualDesktops`, `NightLight` (the sunset arithmetic), `CalendarStore`, `ClipboardHistory`, `UpdateChecker`, `RemovableDrives`, `IdleManager`, `Autostart`, `SystemSounds`… | nearly line for line, in a GLib-only library with unit tests | the services are most of the code, and the least risky part |
 | `NativeIsolation`, `Graphics`, `WaylandShell`, `SkiaDraw`, `AccessibleNames`, `PointerTrace`, `Icons`, `AdaptiveIcons`, `Brand`, `Dialogs`, `AppHeader`, `ResponsiveGrid`, the launchers, `Styles/` | **gone** | they work around Avalonia, or GTK and `crimson-gtk/` already do the job |
 | `Program.ApplyEarlyAccessibility` (scale, pointer and keyboard before the compositor starts) | `redstaros-session`, through a small `crimson-session-env` helper | it must run before redstar-comp, not inside the shell |
-| `InputIsolation` (running on top of another desktop inside Xephyr, 591 lines) | **Decide** (Q3) | |
+| `InputIsolation` (running on top of another desktop inside Xephyr, 591 lines) | redstar-comp nested in a window of the other desktop (Q3) | the compositor we ship; most of the C# goes |
 
 Files stay where they are: `~/.config/redstaros/settings.json`, the pins, where the desktop icons sit, saved window
 positions, events, the clipboard history. So do the app ids and the `org.redstaros.Shell` bus name and methods, so
@@ -56,7 +68,7 @@ change.
    is a full-screen window with the keyboard grabbed, as now.
 4. Already separate and unchanged: `crimson-panels`, `crimson-polkit-agent`, `crimson-settings` and the apps.
 
-**Decide (Q1): one process or two.**
+**Q1 (decided: A): one process or two.**
 - *A. Recommended.* The services live inside `crimson-shell`, but as a separate library, so they could be split off
   later.
 - *B.* The services run as a daemon of their own (`crimson-session`). If the desktop crashes, notifications and tray
@@ -99,7 +111,7 @@ follow DESIGN.md: graphite with one crimson signal, quiet until needed, plain wo
 |---|---|---|
 | D1 | **A taskbar on every screen.** Each shows the windows on its own screen (a setting shows them all everywhere). Today there is one taskbar. | yes |
 | D2 | **Start as one list, search first.** Drop the split into "Crimson Banner apps" and "Linux programs": every program sits under the job it does (Office, Media, Internet, Games, System…), with ours known by their icons. Pinned apps at the top, recent documents beside them. Typing searches at once (apps, Settings pages, documents, files), which `SearchIndex` already supports. | yes |
-| D3 | **The clock and notifications merged.** One panel: the calendar above, notifications below. The bell leaves the taskbar, and unread notifications show as a crimson dot on the clock. One button fewer, and the panel shows what's waiting next to the date. | yes |
+| D3 | **The clock and notifications merged into a sidebar.** The time, the month and the day's events, what's playing, and the notifications grouped by program, the height of the screen. The bell leaves the taskbar, and unread notifications show as a crimson dot on the clock. Super+N opens it. | **done** (10 Dec 2026) |
 | D4 | **Live window pictures in Alt+Tab and Task View** on Wayland. redstar-comp hands the shell a small picture of each window (a new IPC command). On X11 they stay icons and titles, because pictures there need XComposite. | yes, Wayland first |
 | D5 | **Task View and Snap Assist share one surface:** the same thumbnails, the same keyboard handling, less code. | yes |
 | D6 | **The lock screen looks like the login screen** and is held by the compositor (above). | yes |
@@ -109,7 +121,7 @@ follow DESIGN.md: graphite with one crimson signal, quiet until needed, plain wo
 | D10 | **Desktop icons** stay as they are (on, Windows-style). Changing them would surprise people coming from Windows, who are who the desktop is shaped for. | keep |
 | D11 | **"Red Star" leaves the visible text** of each part as it moves (ROADMAP 5, asked 1 Dec 2026). | as agreed |
 
-## Questions for the owner
+## Questions for the owner (answered 10 Dec 2026, above)
 
 - **Q1.** One process, or the services as their own daemon (above)? *Recommended: one process, services in a
   library.*

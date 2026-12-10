@@ -1,24 +1,59 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the shell's panels (crimson-panels) work out without GTK, for the unit tests: Ctrl+Alt+Delete's choices, the
-// month the clock's panel shows, how a notification's time and a copied text are written, and pactl's volume.
+// month the sidebar shows, notifications grouped by program, how a notification's time and a copied text are
+// written, and pactl's volume.
 namespace Panels {
 
 /// The panels the program draws, and the title of each one's window (redstar-comp knows a panel by its title).
-public const string[] NAMES = { "quick", "notifications", "calendar", "clipboard", "power" };
+public const string[] NAMES = { "quick", "sidebar", "clipboard", "power" };
+
+/// The clock's calendar and the notification centre became one sidebar (10 Dec 2026): their old names open it.
+public string canonical (string panel) {
+    return panel == "notifications" || panel == "calendar" ? "sidebar" : panel;
+}
 
 public string title_of (string panel) {
-    switch (panel) {
+    switch (canonical (panel)) {
     case "quick": return "Quick settings";
-    case "notifications": return "Notifications";
-    case "calendar": return "Calendar and clock";
+    case "sidebar": return "Calendar and notifications";
     case "clipboard": return "Clipboard history";
     default: return "Lock, log off or shut down";
     }
 }
 
 public bool known (string panel) {
-    foreach (var n in NAMES) if (n == panel) return true;
+    var p = canonical (panel);
+    foreach (var n in NAMES) if (n == p) return true;
     return false;
+}
+
+/// A notification's title as the shell sends it, "Messenger · Comrade Ana": the program's name, and what it's about
+/// ("" when the title is only the program's name).
+public string app_of (string title) {
+    int dot = title.index_of (" · ");
+    return dot >= 0 ? title.substring (0, dot) : title;
+}
+
+public string subject_of (string title) {
+    int dot = title.index_of (" · ");
+    return dot >= 0 ? title.substring (dot + " · ".length) : "";
+}
+
+/// Which group a notification goes in: its program's id, else its program's name.
+public string group_key (string app, string title) {
+    return app != "" ? app : app_of (title);
+}
+
+/// The groups, in the order their newest notification came (the list arrives newest first).
+public string[] group_order (string[] apps, string[] titles) {
+    string[] keys = {};
+    for (int i = 0; i < apps.length && i < titles.length; i++) {
+        var k = group_key (apps[i], titles[i]);
+        bool seen = false;
+        foreach (var o in keys) if (o == k) seen = true;
+        if (!seen) keys += k;
+    }
+    return keys;
 }
 
 /// Ctrl+Alt+Delete's menu, in order: what each choice says, and what it asks the shell to do. On another desktop

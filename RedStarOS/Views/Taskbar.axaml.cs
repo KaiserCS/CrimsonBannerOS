@@ -38,7 +38,6 @@ public partial class Taskbar : UserControl
 
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _status = new() { Interval = TimeSpan.FromSeconds(8) };
-    private readonly TrayEntry _bell = new() { Key = "shell:notifications", Glyph = "bell", Tooltip = "Notifications" };
 
     private Flyout _startFlyout = null!;
     private StartMenu _startMenu = null!;
@@ -71,7 +70,7 @@ public partial class Taskbar : UserControl
             e.Handled = true;
             StepVolume(e.Delta.Y > 0 ? VolumeStep : -VolumeStep);
         };
-        ClockButton.Click += (_, _) => ShowPanel("calendar");
+        ClockButton.Click += (_, _) => ShowSidebar();
         TaskViewButton.Content = Icons.Create("task-view", 20);
         TaskViewButton.Click += (_, _) => TaskViewWindow.Toggle();
         Avalonia.Automation.AutomationProperties.SetName(TaskViewButton, "Task View");
@@ -93,8 +92,7 @@ public partial class Taskbar : UserControl
         };
 
         // The notification centre: its own button beside the clock (clipboard history is in Quick Settings and Super+V).
-        _bell.Panel = "notifications";
-        UpdateBell();
+        UpdateUnread();
 
         // A click on a taskbar button moves focus to the desktop on press, which changes the task list. Rebuilding
         // the buttons between press and release would throw away the pressed button and its click, so while a
@@ -108,7 +106,7 @@ public partial class Taskbar : UserControl
         WindowManager.Changed += RebuildTasks;
         VirtualDesktops.Changed += RebuildTasks;
         TrayService.Changed += RebuildAppTray;
-        Notifier.Changed += UpdateBell;
+        Notifier.Changed += UpdateUnread;
 
         _clock.Tick += (_, _) => UpdateClock();
         _clock.Start();
@@ -177,7 +175,7 @@ public partial class Taskbar : UserControl
         WindowManager.Changed -= RebuildTasks;
         VirtualDesktops.Changed -= RebuildTasks;
         TrayService.Changed -= RebuildAppTray;
-        Notifier.Changed -= UpdateBell;
+        Notifier.Changed -= UpdateUnread;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -242,6 +240,9 @@ public partial class Taskbar : UserControl
 
     /// <summary>Super+V.</summary>
     public void ShowClipboard() => ShowPanel("clipboard");
+
+    /// <summary>The sidebar: the clock's calendar and the notifications, the height of the screen above the taskbar.</summary>
+    public void ShowSidebar() => Panels.Open("sidebar", PanelAnchor(), SidebarHeight());
 
     // ------------------------------------------------------------ volume (scroll wheel, volume keys)
 
@@ -311,6 +312,21 @@ public partial class Taskbar : UserControl
         flyout.FlyoutPresenterClasses.Add("shell");
         PlaceAbove(flyout, anchor, alignLeft: false);
         flyout.ShowAt(anchor);
+    }
+
+    /// <summary>How tall the sidebar is: from the gap below the screen's top to the gap above the taskbar, in the
+    /// compositor's units as <see cref="PanelAnchor"/> counts them (0 when it can't be worked out: the panel's own height).</summary>
+    public int SidebarHeight()
+    {
+        try
+        {
+            var screen = TopLevel.GetTopLevel(this)?.Screens?.ScreenFromVisual(this);
+            if (screen == null) return 0;
+            double top = this.PointToScreen(new Point(0, 0)).Y - screen.Bounds.Y;   // the taskbar's top, from the screen's
+            if (WaylandShell.Active && TopLevel.GetTopLevel(this) is { } t && t.RenderScaling > 0) top /= t.RenderScaling;
+            return Math.Max(0, (int)(top - 2 * PanelGap));
+        }
+        catch { return 0; }
     }
 
     /// <summary>The screen x of the taskbar's right edge, less the gap: where a panel's right edge goes.</summary>
@@ -677,15 +693,12 @@ public partial class Taskbar : UserControl
 
     // ------------------------------------------------------------ app tray
 
-    private void UpdateBell()
+    /// <summary>Unread notifications: a dot on the clock (none while Do not disturb is on), and a line in its tooltip.</summary>
+    private void UpdateUnread()
     {
-        _bell.Badge = Notifier.Unread;
-        _bell.Glyph = Notifier.DoNotDisturb ? "bell-off" : "bell";
-        _bell.Tooltip = Notifier.DoNotDisturb
-            ? "Notifications (Do not disturb)"
-            : Notifier.Unread > 0 ? $"Notifications ({Notifier.Unread} new)" : "Notifications";
-        BellHost.Children.Clear();
-        BellHost.Children.Add(MakeTrayButton(_bell, onTaskbar: true));
+        UnreadDot.IsVisible = Notifier.Unread > 0 && !Notifier.DoNotDisturb;
+        _lastClock = "";
+        UpdateClock();
     }
 
     private void RebuildAppTray()
@@ -828,10 +841,12 @@ public partial class Taskbar : UserControl
         DateLabel.Text = now.ToString("ddd d MMM", CultureInfo.CurrentCulture);
 
         var next = CalendarStore.Next(now);
-        ToolTip.SetTip(ClockButton, next == null
-            ? now.ToString("dddd, d MMMM yyyy", CultureInfo.CurrentCulture)
-            : now.ToString("dddd, d MMMM yyyy", CultureInfo.CurrentCulture) + "\nNext: " +
-              (next.When.Date == DateTime.Today ? "" : next.When.ToString("ddd d MMM ", CultureInfo.CurrentCulture)) + next.ToString().Trim());
+        var tip = now.ToString("dddd, d MMMM yyyy", CultureInfo.CurrentCulture);
+        if (next != null)
+            tip += "\nNext: " + (next.When.Date == DateTime.Today ? "" : next.When.ToString("ddd d MMM ", CultureInfo.CurrentCulture)) + next.ToString().Trim();
+        if (Notifier.DoNotDisturb) tip += "\nDo not disturb is on";
+        else if (Notifier.Unread > 0) tip += Notifier.Unread == 1 ? "\n1 new notification" : $"\n{Notifier.Unread} new notifications";
+        ToolTip.SetTip(ClockButton, tip);
     }
 
     private async void RefreshStatus()

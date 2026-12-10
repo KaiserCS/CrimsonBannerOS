@@ -2935,6 +2935,7 @@ static bool shell_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uin
 		case XKB_KEY_Up: name = "maximize"; break;
 		case XKB_KEY_Down: name = "minimize"; break;
 		case XKB_KEY_v: name = "clipboard"; break;
+		case XKB_KEY_n: name = "sidebar"; break;           /* the clock and notifications, as Windows' Super+N */
 		case XKB_KEY_d: name = "desktop"; break;
 		case XKB_KEY_e: name = "files"; break;
 		case XKB_KEY_l: name = "lock"; break;
