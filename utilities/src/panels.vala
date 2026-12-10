@@ -911,7 +911,8 @@ class PanelWindow : Gtk.ApplicationWindow {
             }
             list.append (card);
         }
-        if (height > 0) notes_box.append (list);          // the whole sidebar scrolls
+        // the whole sidebar scrolls when the shell gives it a height (and a sample is drawn whole)
+        if (height > 0 || sample) notes_box.append (list);
         else notes_box.append (scrolled (list, 360));
     }
 
