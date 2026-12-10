@@ -46,6 +46,9 @@ for f in files:
         m = re.search(r"(?<![\w.\"])(linux|unix|i386)\b(?!\s*\()", bare)
         if m and not re.match(r"\s*(namespace|using)\b", bare):
             say(f, i, f"'{m.group(1)}' is a C macro (gcc predefines it): name it otherwise")
+        # GTK's vapi changed: valac 0.56.19 (Arch) takes DragIcon.get_for_drag for a constructor, 0.56.16 doesn't
+        if "DragIcon.get_for_drag" in code:
+            say(f, i, "Gtk.DragIcon.get_for_drag won't compile with newer valac: use DragSource.set_icon")
         # out-variables read in the same condition before Vala believes they're set
         m = re.match(r"\s*(unichar|MatchInfo|Gst\.MapInfo|string|int|uint|int64|double|bool)\??\s+(\w+);\s*$", code)
         if m:

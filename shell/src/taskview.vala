@@ -207,11 +207,15 @@ public class TaskView : Gtk.Window {
         // dragged onto a desktop in the strip: moved there
         var drag = new Gtk.DragSource ();
         drag.actions = Gdk.DragAction.MOVE;
-        drag.prepare.connect ((x, y) => new Gdk.ContentProvider.for_value (id.to_string ()));
+        double hold_x = 0, hold_y = 0;
+        drag.prepare.connect ((x, y) => { hold_x = x; hold_y = y; return new Gdk.ContentProvider.for_value (id.to_string ()); });
         drag.drag_begin.connect ((d) => {
             busy = true;
+            // the card as it looks, held where it was picked up (DragSource.set_icon: newer valac reads
+            // DragIcon.get_for_drag as a constructor, so that isn't used)
+            var snap = new Gtk.WidgetPaintable (card).get_current_image ();
+            drag.set_icon (snap, (int) hold_x, (int) hold_y);
             card.opacity = 0.5;
-            ((Gtk.DragIcon) Gtk.DragIcon.get_for_drag (d)).child = desk.window_icon (w, 48);
         });
         drag.drag_end.connect ((d, del) => { card.opacity = 1; done_busy (); });
         card.add_controller (drag);
