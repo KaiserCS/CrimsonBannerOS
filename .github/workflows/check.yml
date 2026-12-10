@@ -415,12 +415,12 @@ jobs:
           done
           crimson-gtk/test/headless.sh wall-light.png utilities/build/crimson-wallpaper --sample online --light
           echo "---- screen.png (Wallpaper-light) ----"; base64 -w 0 wall-light.png; echo; echo "---- end screen.png ----"
-          # The shell's panels (quick settings, the sidebar, clipboard, power) and the password prompt (sample data)
-          for p in quick sidebar clipboard power; do
+          # The shell's panels (the sidebar, clipboard, power) and the password prompt (sample data)
+          for p in sidebar clipboard power; do
             crimson-gtk/test/headless.sh panels-$p.png utilities/build/crimson-panels $p --sample
             echo "---- screen.png (Panels-$p) ----"; base64 -w 0 panels-$p.png; echo; echo "---- end screen.png ----"
           done
-          crimson-gtk/test/headless.sh panels-light.png utilities/build/crimson-panels quick --sample --light
+          crimson-gtk/test/headless.sh panels-light.png utilities/build/crimson-panels sidebar --sample --light
           crimson-gtk/test/headless.sh polkit.png utilities/build/crimson-polkit-agent --sample
           for f in panels-light polkit; do
             echo "---- screen.png (Panels-$f) ----"; base64 -w 0 $f.png; echo; echo "---- end screen.png ----"

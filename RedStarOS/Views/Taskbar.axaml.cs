@@ -62,7 +62,7 @@ public partial class Taskbar : UserControl
         InitializeComponent();
         BuildStartMenu();
 
-        SystemTrayButton.Click += (_, _) => ShowPanel("quick");
+        SystemTrayButton.Click += (_, _) => ShowSidebar();
         // scrolling over the network / volume / battery button turns the volume up and down, 5% a notch
         SystemTrayButton.PointerWheelChanged += (_, e) =>
         {
@@ -241,7 +241,8 @@ public partial class Taskbar : UserControl
     /// <summary>Super+V.</summary>
     public void ShowClipboard() => ShowPanel("clipboard");
 
-    /// <summary>The sidebar: the clock's calendar and the notifications, the height of the screen above the taskbar.</summary>
+    /// <summary>The sidebar: Quick Settings, the clock's calendar and the notifications, the height of the screen above
+    /// the taskbar. The network and volume icons and the clock all open it.</summary>
     public void ShowSidebar() => Panels.Open("sidebar", PanelAnchor(), SidebarHeight());
 
     // ------------------------------------------------------------ volume (scroll wheel, volume keys)

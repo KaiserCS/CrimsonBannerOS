@@ -10,7 +10,8 @@ namespace RedStarOS.Services;
 
 /// <summary>
 /// The shell's small panels, moved to Vala and GTK 4 (utilities/src/panels.vala, the program crimson-panels): Quick
-/// Settings, the sidebar (the clock's calendar with the notifications), the clipboard history and Ctrl+Alt+Delete's menu. The
+/// the sidebar (Quick Settings, the clock's calendar and the notifications in one), the clipboard history and
+/// Ctrl+Alt+Delete's menu. The
 /// shell starts the program with the panel and where it goes; the panel asks the shell, over org.redstaros.Shell, for
 /// what it shows (<see cref="State"/>, <see cref="NotificationRows"/>, <see cref="ClipboardRows"/>) and to do the
 /// things on it (<see cref="Perform"/>, <see cref="Clipboard"/>), and hears PanelsChanged when its list changes.
@@ -20,7 +21,7 @@ public static class Panels
     public const string Program = "crimson-panels";
 
     /// <summary>The panels crimson-panels draws.</summary>
-    public static readonly string[] Names = { "quick", "sidebar", "clipboard", "power" };
+    public static readonly string[] Names = { "sidebar", "clipboard", "power" };
 
     /// <summary>What a panel may ask the shell to do: nothing else is done.</summary>
     public static readonly string[] Actions =

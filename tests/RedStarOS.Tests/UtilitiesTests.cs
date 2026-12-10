@@ -84,7 +84,7 @@ public class UtilitiesTests
         Assert.NotNull(ShellService.Check("ClipboardAction", new object[] { "upload", "some text" }));
         Assert.NotNull(ShellService.Check("ClipboardAction", new object[] { "pin" }));
         // the program is started with the panel and where its right edge goes; only known panels
-        Assert.Equal(new[] { "quick", "--at", "1912" }, Panels.Arguments("quick", 1912));
+        Assert.Equal(new[] { "clipboard", "--at", "1912" }, Panels.Arguments("clipboard", 1912));
         Assert.Equal(new[] { "sidebar", "--at", "1912", "--height", "1000" }, Panels.Arguments("sidebar", 1912, 1000));
         Assert.Contains("power", Panels.Names);
     }

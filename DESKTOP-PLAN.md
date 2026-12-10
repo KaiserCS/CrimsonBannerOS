@@ -16,6 +16,11 @@ program. It is the height of the screen above the taskbar, at the right, opened 
 left the taskbar; a crimson dot on the clock says something is unread. The calendar shows the week, and opens to
 the month with a button (remembered), so the notifications keep their room on small screens.
 
+**Then, as the owner asked (10 Dec 2026):** Quick Settings joined the sidebar, so there is one panel at the right:
+who you are (with the battery), eight tiles four to a row, the volume, the time and calendar, the day's events,
+what's playing, the notifications, and Lock, Log off, Restart and Shut down at the foot. The network and volume icons
+and the clock all open it. Today's day is a small circle centred on its number, with the event dot below it.
+
 **Begun, 10 Dec 2026:** `shell/`, with step 1 (the D-Bus description in `shell/data/`, which a C# test keeps the C#
 shell's copy identical to, and a settings fixture both shells' tests read) and the first service of step 2: the
 settings file, read and written key by key, keeping keys it doesn't know. Built and tested by `check.sh` and CI.

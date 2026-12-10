@@ -1174,7 +1174,8 @@ int main (string[] args) {
         eq (string.joinv (",", Panels.POWER_ACTIONS), "lock,logoff,restart,shutdown,taskmgr", "what each choice does");
         yes (Panels.known ("calendar") && !Panels.known ("terminal"), "only its own panels");
         yes (Panels.canonical ("notifications") == "sidebar" && Panels.canonical ("calendar") == "sidebar"
-             && Panels.canonical ("quick") == "quick", "the clock's and the bell's old panels open the sidebar");
+             && Panels.canonical ("quick") == "sidebar" && Panels.canonical ("power") == "power",
+             "Quick Settings', the clock's and the bell's old panels open the sidebar");
         yes (Panels.title_of ("calendar") == Panels.title_of ("sidebar"), "one window, one title");
         yes (Panels.app_of ("Messenger · Comrade Ana") == "Messenger" && Panels.subject_of ("Messenger · Comrade Ana") == "Comrade Ana",
              "a title is split into its program and its subject");
