@@ -13,7 +13,12 @@ The last part of ROADMAP 5, "Off .NET and Avalonia": the desktop itself.
 **Done first, 10 Dec 2026:** the sidebar (D3), in `crimson-panels`, so it works with today's desktop. It holds the
 time, the month with the chosen day's events, what's playing (any MPRIS player), and the notifications grouped by
 program. It is the height of the screen above the taskbar, at the right, opened by the clock or Super+N. The bell
-left the taskbar; a crimson dot on the clock says something is unread.
+left the taskbar; a crimson dot on the clock says something is unread. The calendar shows the week, and opens to
+the month with a button (remembered), so the notifications keep their room on small screens.
+
+**Begun, 10 Dec 2026:** `shell/`, with step 1 (the D-Bus description in `shell/data/`, which a C# test keeps the C#
+shell's copy identical to, and a settings fixture both shells' tests read) and the first service of step 2: the
+settings file, read and written key by key, keeping keys it doesn't know. Built and tested by `check.sh` and CI.
 
 ## Where it stands
 

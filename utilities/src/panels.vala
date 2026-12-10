@@ -858,19 +858,31 @@ class PanelWindow : Gtk.ApplicationWindow {
                 int i = mine[j];
                 var row = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
                 var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+                // "Messenger · Comrade Ana": the subject over the text; "Software Updates": only the text (the
+                // program's name is already the group's)
                 var subject = Panels.subject_of (titles[i]);
-                var t = new Gtk.Label (subject != "" ? subject : titles[i]);
-                t.add_css_class ("tile-title");
+                bool own_line = subject != "" || texts[i] == "";
+                var t = new Gtk.Label (own_line ? (subject != "" ? subject : titles[i]) : texts[i]);
                 t.xalign = 0;
                 t.hexpand = true;
-                t.ellipsize = Pango.EllipsizeMode.END;
-                t.max_width_chars = 1;
+                if (own_line) {
+                    t.add_css_class ("tile-title");
+                    t.ellipsize = Pango.EllipsizeMode.END;
+                    t.max_width_chars = 1;
+                } else {
+                    t.wrap = true;
+                    t.wrap_mode = Pango.WrapMode.WORD_CHAR;
+                    t.lines = 3;
+                    t.ellipsize = Pango.EllipsizeMode.END;
+                    t.max_width_chars = 34;
+                }
                 line.append (t);
                 var w = new Gtk.Label (Panels.when (whens[i], now, clock24));
                 w.add_css_class ("caption");
+                w.valign = Gtk.Align.START;
                 line.append (w);
                 row.append (line);
-                if (texts[i] != "") {
+                if (own_line && texts[i] != "") {
                     var m = new Gtk.Label (texts[i]);
                     m.xalign = 0;
                     m.wrap = true;
