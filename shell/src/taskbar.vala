@@ -86,7 +86,14 @@ public class Taskbar : Gtk.ApplicationWindow {
             cr.line_to (21, 16.5);
             cr.stroke ();
         });
-        view.child = glyph;
+        // built like a task button (the icon over an empty run bar, centred), so the icons line up
+        var stack = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        stack.append (glyph);
+        var no_bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        no_bar.add_css_class ("runbar");
+        stack.append (no_bar);
+        view.child = stack;
+        view.valign = Gtk.Align.CENTER;
         view.clicked.connect (() => desk.toggle_task_view ());
         bar.append (view);
 

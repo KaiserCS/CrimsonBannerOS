@@ -215,7 +215,6 @@ namespace Look {
             .tv-mini.plain { background-image: radial-gradient(ellipse at 30% 20%, #6E0F1E, #2A0B11 60%, #120709); }
             .tv-more { font-weight: 600; }
             .tv-new { border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.25); }
-            .taskbar button.task-view { padding: 4px 9px; }
             .dim { opacity: 0.7; }
             .small { font-size: 11px; }
             popover.menu > contents { padding: 4px; }
