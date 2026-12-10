@@ -95,6 +95,18 @@ tile and pushed Start off the screen. The keyboard: Down from the search box int
 and on into Recent; Esc clears the search, then goes back to Home, then closes Start. The C# shell's Start is
 unchanged (it reads StartSection "both" as its own apps).
 
+**Start's tiles (10 Dec 2026).** The pinned apps are tiles now (`src/tiles.vala`, kept in `session/tiles.vala`), as
+Windows 10 had them: graphite, small, medium, wide or large, in named groups packed six cells wide, the groups in as
+many columns as Start is wide, Recent in a column on the left. Live tiles say what's new from what's already on the
+computer: Calendar the next events (events.json, crimson-red), Files the last file opened, Notes the newest note, CD
+Player what's playing (MPRIS), and any tile its app's notifications as a count. Drag a tile to move it (before another,
+to a group's end by its heading, or to "Drop here for a new group"); its right button resizes it, turns it live or not,
+moves it to a new group or unpins it; a group's heading renames it. Start is as big as you drag it (its top and right
+edges; StartWidth, StartHeight), 884 × 600 at first on a screen 1200 wide or more, and the button beside the search
+box fills the screen above the taskbar (StartFullScreen). The tiles are kept in StartTiles, with StartPins rewritten
+beside them; pins the C# shell adds or removes are taken in, and if it drops StartTiles when it saves, the tiles come
+back from StartPins in default sizes.
+
 Not in the testing session yet (steps 4 and 5): the clipboard history (the sidebar's Super+V panel shows it
 empty), Snap Assist, taskbar previews, other
 programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), a taskbar on each screen (D1),

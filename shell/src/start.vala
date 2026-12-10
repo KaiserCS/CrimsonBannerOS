@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Start: the search box across the top, and under it Home: the apps pinned to Start, as a grid of tiles, then Recent,
-// the programs used lately that aren't pinned beside the files and folders opened lately. "All apps" swaps Home for
-// every program: a rail of kinds with how many in each, the list from A to Z, and a switch between Crimson Banner's own
-// apps, the Linux programs installed on this computer, or both. Typing searches everything at once: sums, our apps,
-// Linux programs, Settings' pages, files and folders, and the web, in groups, the best match drawn as a card that
-// Enter opens. A right click pins to Start or to the taskbar. At the foot: you (your account in Settings), Settings,
-// and Power. The keyboard: Down from the search box into the tiles, the arrows across them and on into Recent; Esc
-// clears the search, then goes back to Home, then closes Start.
+// Start: the search box across the top; on the left Recent, the programs used lately that aren't pinned and the files
+// and folders opened lately, and "All apps"; on the right the pinned apps as tiles in named groups (src/tiles.vala),
+// live ones saying what's new. Start is as big as you make it: drag its top or right edge, or the full-screen button
+// beside the search box fills the screen above the taskbar, the tiles in as many columns as fit. "All apps" swaps
+// Recent and the tiles for every program: a rail of kinds with how many in each, the list from A to Z, and a switch
+// between Crimson Banner's own apps, the Linux programs installed on this computer, or both. Typing searches
+// everything at once: sums, our apps, Linux programs, Settings' pages, files and folders, and the web, in groups, the
+// best match drawn as a card that Enter opens. A right click pins to Start or to the taskbar. At the foot: you (your
+// account in Settings), Settings, and Power. The keyboard: Down from the search box into the tiles, the arrows across
+// them (Left past the first column into Recent); Esc clears the search, then goes back, then closes Start.
 namespace Shell {
 
 /// One line in Start's lists: a program, a search result or a recent file, or a group's heading.
@@ -26,8 +28,9 @@ public class StartItem : Object {
 public class StartMenu : Gtk.Widget {
     private const string HOME = "__home";
     private const string ALL = "__all";
-    private const int MAX_PINS = 12;            // two rows of six
     private const int MAX_RECENT = 4;           // apps, and as many files
+    private const int SIDE = 198;               // Recent's column
+    private const int EDGE = 8;                 // how near Start's top or right edge a drag resizes it
     /// Our own apps' kinds, in the rail's order.
     public const string[] GROUPS = { "Office", "Media", "Games", "Online", "Utilities", "System" };
 
@@ -37,14 +40,25 @@ public class StartMenu : Gtk.Widget {
     private Gtk.Stack pages = new Gtk.Stack ();
 
     // Home
-    private Gtk.Grid pins = new Gtk.Grid ();
-    private Gtk.Button[] tiles = {};
-    private int pin_cols = 6;
-    private Gtk.Label pin_hint = new Gtk.Label ("Right-click any app and choose Pin to Start to keep it here.");
+    private Gtk.Box side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    private Gtk.Separator side_rule = new Gtk.Separator (Gtk.Orientation.VERTICAL);
     private Gtk.Label recent_head = new Gtk.Label ("Recent");
-    private Gtk.Box recent = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 16);
+    private Gtk.Label recent_none = new Gtk.Label ("Apps and files you open will be here.");
     private Gtk.ListBox recent_apps = new Gtk.ListBox ();
     private Gtk.ListBox recent_files = new Gtk.ListBox ();
+    private Gtk.Box board_head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private TileBoard board;
+    private Gtk.ToggleButton full = new Gtk.ToggleButton ();
+
+    // Start's size: what you dragged it to (or full screen), within the screen it opened on
+    private int screen_w = 1280;
+    private int screen_h = 600;
+    private int cur_w = 0;
+    private int cur_h = 0;
+    private int grab_x = 0;                     // while resizing: how far in from the right edge, down from the top
+    private int grab_y = 0;
+    private bool grab_top = false;
+    private bool grab_right = false;
 
     // All apps, and search's results
     private Gtk.Box list_head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -78,7 +92,18 @@ public class StartMenu : Gtk.Widget {
         frame.set_parent (this);
         this.close = (owned) close;
         add_css_class ("start-body");
-        set_size_request (710, 564);
+        frame.margin_top = 20;
+        frame.margin_bottom = 16;
+        frame.margin_start = 20;
+        frame.margin_end = 20;
+        board = new TileBoard (desk);
+        board.app_of = (k) => { var it = by_key (k); return it != null ? it.app : null; };
+        board.open.connect ((k) => { var it = by_key (k); if (it != null) launch (it); });
+        board.edge.connect ((dir) => {
+            if (dir == Gtk.DirectionType.UP) search.grab_focus ();
+            else if (dir == Gtk.DirectionType.LEFT && side.visible) focus_recent (recent_apps, 0);
+        });
+        set_size_request (750, 600);
 
         // ── the search box ──
         search.placeholder_text = "Search apps, files, settings and the web";
@@ -96,7 +121,25 @@ public class StartMenu : Gtk.Widget {
             return false;
         });
         search.add_controller (keys);
-        frame.append (search);
+        search.hexpand = true;
+        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        top.append (search);
+        full.add_css_class ("flat");
+        full.add_css_class ("start-full");
+        full.valign = Gtk.Align.CENTER;
+        full.icon_name = "view-fullscreen-symbolic";
+        full.tooltip_text = "Fill the screen";
+        full.toggled.connect (() => {
+            full.icon_name = full.active ? "view-restore-symbolic" : "view-fullscreen-symbolic";
+            full.tooltip_text = full.active ? "Back to a menu" : "Fill the screen";
+            if (syncing) return;
+            desk.settings.set_bool ("StartFullScreen", full.active);
+            try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
+            fit (screen_w, screen_h);
+        });
+        top.append (full);
+        frame.append (top);
+        resizing ();
         // Esc wherever the keyboard is: back a step
         var esc = new Gtk.EventControllerKey ();
         esc.key_pressed.connect ((val, code, mods) => {
@@ -108,11 +151,7 @@ public class StartMenu : Gtk.Widget {
 
         pages.vexpand = true;
         pages.margin_top = 18;
-        // Home scrolls rather than growing: Start is never taller than fit () allows, whatever is pinned
-        var home_scroll = new Gtk.ScrolledWindow ();
-        home_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
-        home_scroll.child = build_home ();
-        pages.add_named (home_scroll, "home");
+        pages.add_named (build_home (), "home");
         pages.add_named (build_list (), "list");
         frame.append (pages);
         frame.append (build_foot ());
@@ -122,67 +161,118 @@ public class StartMenu : Gtk.Widget {
         desk.apps.changed.connect (() => { if (get_mapped ()) { build (); refilter (); } });
     }
 
-    // ── Home: the pinned tiles, then Recent ──
+    // ── Home: Recent on the left, the tiles ──
 
     private Gtk.Widget build_home () {
-        var home = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        var pinned = new Gtk.Label ("Pinned");
-        pinned.xalign = 0;
-        pinned.hexpand = true;
-        pinned.add_css_class ("start-head");
-        head.append (pinned);
-        var all = new Gtk.Button ();
-        all.add_css_class ("flat");
-        all.add_css_class ("start-more");
-        var all_face = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
-        all_face.append (new Gtk.Label ("All apps"));
-        var chevron = new Gtk.Image.from_icon_name ("go-next-symbolic");
-        chevron.pixel_size = 12;
-        all_face.append (chevron);
-        all.child = all_face;
-        all.tooltip_text = "Every app on this computer, by kind";
-        all.clicked.connect (() => go (ALL));
-        head.append (all);
-        head.margin_bottom = 4;
-        home.append (head);
-
-        pins.column_homogeneous = true;
-        pins.row_spacing = 2;
-        pins.column_spacing = 2;
-        var pin_keys = new Gtk.EventControllerKey ();
-        pin_keys.key_pressed.connect ((val, code, mods) => pins_key (val));
-        pins.add_controller (pin_keys);
-        home.append (pins);
-        pin_hint.add_css_class ("caption");
-        pin_hint.wrap = true;
-        pin_hint.xalign = 0;
-        pin_hint.margin_start = 4;
-        pin_hint.margin_top = 2;
-        pin_hint.margin_bottom = 8;
-        home.append (pin_hint);
-
+        var home = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        side.set_size_request (SIDE, -1);
+        side.margin_end = 24;
         recent_head.xalign = 0;
         recent_head.add_css_class ("start-head");
-        recent_head.margin_top = 12;
         recent_head.margin_bottom = 6;
-        home.append (recent_head);
-        recent.homogeneous = true;
+        side.append (recent_head);
+        recent_none.add_css_class ("caption");
+        recent_none.wrap = true;
+        recent_none.xalign = 0;
+        recent_none.margin_start = 4;
+        side.append (recent_none);
+        // the lists scroll, so Start can be made short
+        var lists = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         foreach (var lb in new Gtk.ListBox[] { recent_apps, recent_files }) {
             lb.add_css_class ("start-list");
             lb.selection_mode = Gtk.SelectionMode.BROWSE;
             lb.valign = Gtk.Align.START;
             wire (lb);
-            recent.append (lb);
+            lists.append (lb);
         }
+        var lists_scroll = new Gtk.ScrolledWindow ();
+        lists_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        lists_scroll.vexpand = true;
+        lists_scroll.child = lists;
+        side.append (lists_scroll);
+        recent_files.margin_top = 10;
         var apps_keys = new Gtk.EventControllerKey ();
-        apps_keys.key_pressed.connect ((val, code, mods) => recent_key (recent_apps, recent_files, val, Gdk.Key.Right));
+        apps_keys.key_pressed.connect ((val, code, mods) => recent_key (recent_apps, val));
         recent_apps.add_controller (apps_keys);
         var files_keys = new Gtk.EventControllerKey ();
-        files_keys.key_pressed.connect ((val, code, mods) => recent_key (recent_files, recent_apps, val, Gdk.Key.Left));
+        files_keys.key_pressed.connect ((val, code, mods) => recent_key (recent_files, val));
         recent_files.add_controller (files_keys);
-        home.append (recent);
+        var all = all_button ();
+        all.margin_top = 6;
+        all.halign = Gtk.Align.START;
+        side.append (all);
+        home.append (side);
+        side_rule.add_css_class ("start-rule");
+        side_rule.margin_end = 24;
+        home.append (side_rule);
+
+        var right = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        right.hexpand = true;
+        // without room for Recent: "All apps" above the tiles
+        var pinned = new Gtk.Label ("Pinned");
+        pinned.xalign = 0;
+        pinned.hexpand = true;
+        pinned.add_css_class ("start-head");
+        board_head.append (pinned);
+        board_head.append (all_button ());
+        board_head.margin_bottom = 6;
+        right.append (board_head);
+        right.append (board);
+        home.append (right);
         return home;
+    }
+
+    private Gtk.Button all_button () {
+        var all = new Gtk.Button ();
+        all.add_css_class ("flat");
+        all.add_css_class ("start-more");
+        var face = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        face.append (new Gtk.Label ("All apps"));
+        var chevron = new Gtk.Image.from_icon_name ("go-next-symbolic");
+        chevron.pixel_size = 12;
+        face.append (chevron);
+        all.child = face;
+        all.tooltip_text = "Every app on this computer, by kind";
+        all.clicked.connect (() => go (ALL));
+        return all;
+    }
+
+    // ── resizing: drag the top or the right edge ──
+
+    private void resizing () {
+        var hover = new Gtk.EventControllerMotion ();
+        hover.motion.connect ((x, y) => {
+            bool t = !full.active && y < EDGE, r = !full.active && x > get_width () - EDGE;
+            set_cursor_from_name (t && r ? "ne-resize" : t ? "n-resize" : r ? "e-resize" : null);
+        });
+        hover.leave.connect (() => set_cursor_from_name (null));
+        add_controller (hover);
+        var drag = new Gtk.GestureDrag ();
+        drag.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        drag.drag_begin.connect ((x, y) => {
+            grab_top = !full.active && y < EDGE;
+            grab_right = !full.active && x > get_width () - EDGE;
+            if (!grab_top && !grab_right) { drag.set_state (Gtk.EventSequenceState.DENIED); return; }
+            drag.set_state (Gtk.EventSequenceState.CLAIMED);
+            grab_x = get_width () - (int) x;
+            grab_y = (int) y;
+        });
+        drag.drag_update.connect ((dx, dy) => {
+            double sx, sy;
+            drag.get_start_point (out sx, out sy);
+            // the bottom left corner stays put, so where the pointer is now says the new size outright
+            int w = grab_right ? (int) (sx + dx) + grab_x : cur_w;
+            int h = grab_top ? get_height () - (int) (sy + dy) + grab_y : cur_h;
+            size_to (w, h);
+        });
+        drag.drag_end.connect (() => {
+            if (!grab_top && !grab_right) return;
+            desk.settings.set_int ("StartWidth", cur_w);
+            desk.settings.set_int ("StartHeight", cur_h);
+            try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
+            grab_top = grab_right = false;
+        });
+        add_controller (drag);
     }
 
     // ── All apps (the rail, the switch, the list), and search's results in the same list ──
@@ -414,15 +504,36 @@ public class StartMenu : Gtk.Widget {
         return b;
     }
 
-    /// The screen it opens on (logical pixels, the taskbar left out): at most 750 × 600; the rail only when it leaves
-    /// the list room, and as many tiles to a row as fit, three to six.
+    /// The screen it opens on (logical pixels, the taskbar left out): Start fills it in full screen, else it's the size
+    /// you last dragged it to (884 × 600 at first on a screen 1200 wide or more, 750 × 600 below), within the screen.
     public void fit (int width, int height) {
-        // the C# shell's 750 × 600 is the whole menu, its padding (20, 20, 20, 16) inside it
-        int w = int.min (750, int.max (360, width)), h = int.min (600, int.max (380, height));
-        set_size_request (w - 40, h - 36);
-        wide = w >= 640;                      // as the C# shell: the rail from 640 wide
-        pin_cols = Session.Recent.tile_columns (w - 40);
+        screen_w = int.max (360, width);
+        screen_h = int.max (380, height);
+        syncing = true;
+        full.active = desk.settings.get_bool ("StartFullScreen", false);
+        syncing = false;
+        if (full.active) { size_to (screen_w, screen_h); return; }
+        size_to (desk.settings.get_int ("StartWidth", screen_w >= 1200 ? 884 : 750), desk.settings.get_int ("StartHeight", 600));
+    }
+
+    private void size_to (int w, int h) {
+        cur_w = int.min (screen_w, int.max (360, w));
+        cur_h = int.min (screen_h, int.max (380, h));
+        set_size_request (cur_w, cur_h);
+        wide = cur_w >= 640;                  // as the C# shell: the rail from 640 wide
+        bool with_side = cur_w >= 600;
+        side.visible = side_rule.visible = with_side;
+        board_head.visible = !with_side;
+        board.unit = full.active && cur_w >= 1400 ? 52 : 44;
+        board.relayout (board_width ());
         show_rail ();
+    }
+
+    /// The room the tiles have: Start less its margins and Recent's column.
+    private int board_width () {
+        int w = cur_w - 40;
+        if (side.visible) w -= SIDE + 24 + 1 + 24;
+        return w;
     }
 
     /// Start was opened: everything read again (programs may have been installed), Home, the keyboard in the search.
@@ -433,6 +544,7 @@ public class StartMenu : Gtk.Widget {
         refilter ();
         desk.files.warm ();
         search.grab_focus ();
+        board.refresh (board_width ());
     }
 
     /// Esc, or the back button: out of the search, then back to Home, then Start closes.
@@ -668,30 +780,30 @@ public class StartMenu : Gtk.Widget {
         pages.visible_child_name = "list";
     }
 
-    /// Home: the pinned tiles, the programs used lately that aren't pinned, the files opened lately.
+    /// Home: the programs used lately that aren't pinned, the files opened lately (the tiles fill themselves).
     private void fill_home () {
-        StartItem[] pinned = build_pins ();
+        var tiles = desk.start_tiles ();
         StartItem[] apps = {};
         foreach (var k in desk.settings.recent_apps) {
             if (apps.length >= MAX_RECENT) break;
             var it = by_key (k);
-            if (it != null && !(it in pinned) && !(it in apps)) apps += it;
+            if (it != null && !tiles.has (it.key) && !tiles.has (k) && !(it in apps)) apps += it;
         }
         StartItem[] files = {};
-        foreach (var f in recent_files_now ()) {
+        foreach (var f in recent_files_list (MAX_RECENT)) {
             var it = from_hit (new Session.Hit (f.folder ? "folder" : "file", f.name,
                                                 Session.Recent.ago (f.when, new DateTime.now_utc ().to_unix ()), f.path));
             files += it;
         }
         fill_small (recent_apps, apps);
         fill_small (recent_files, files);
-        recent_apps.visible = apps.length > 0 || files.length > 0;
-        recent_files.visible = recent_apps.visible;
-        recent_head.visible = recent_apps.visible;
+        recent_apps.visible = apps.length > 0;
+        recent_files.visible = files.length > 0;
+        recent_none.visible = apps.length == 0 && files.length == 0;
     }
 
     /// GTK's list of files opened lately (every program adds to it): the newest that are still there.
-    private Session.RecentFile[] recent_files_now () {
+    public static Session.RecentFile[] recent_files_list (int max) {
         Session.RecentFile[] all = {};
         foreach (var info in Gtk.RecentManager.get_default ().get_items ()) {
             var uri = info.get_uri ();
@@ -705,7 +817,7 @@ public class StartMenu : Gtk.Widget {
         }
         Session.RecentFile[] r = {};
         foreach (var f in Session.Recent.newest (all)) {
-            if (r.length >= MAX_RECENT) break;
+            if (r.length >= max) break;
             if (!FileUtils.test (f.path, FileTest.EXISTS)) continue;
             f.folder = FileUtils.test (f.path, FileTest.IS_DIR);
             r += f;
@@ -742,11 +854,10 @@ public class StartMenu : Gtk.Widget {
 
     // ── the keyboard ──
 
-    /// Down from the search box: the first tile on Home (or Recent, without pins), else the list.
+    /// Down from the search box: the first tile on Home (or Recent, without tiles), else the list.
     private void focus_first () {
         if (pages.visible_child_name == "home") {
-            if (tiles.length > 0) tiles[0].grab_focus ();
-            else focus_recent (recent_apps, 0);
+            if (!board.focus_first ()) focus_recent (recent_apps, 0);
             return;
         }
         int i = first_index ();
@@ -758,8 +869,8 @@ public class StartMenu : Gtk.Widget {
 
     private bool focus_recent (Gtk.ListBox lb, int index) {
         var other = lb == recent_apps ? recent_files : recent_apps;
-        if (lb.get_row_at_index (0) == null) lb = other;
-        if (lb.get_row_at_index (0) == null) return false;
+        if (!lb.visible || lb.get_row_at_index (0) == null) lb = other;
+        if (!lb.visible || lb.get_row_at_index (0) == null) return false;
         var row = lb.get_row_at_index (index) ?? lb.get_last_child () as Gtk.ListBoxRow;
         if (row == null) return false;
         lb.select_row (row);
@@ -767,45 +878,25 @@ public class StartMenu : Gtk.Widget {
         return true;
     }
 
-    /// The arrows across the tiles: up from the top row to the search box, down from the last into Recent.
-    private bool pins_key (uint val) {
-        int i = -1;
-        for (int k = 0; k < tiles.length; k++) if (tiles[k].has_focus) { i = k; break; }
-        if (i < 0) return false;
-        int c = pin_cols, n = tiles.length;
-        switch (val) {
-            case Gdk.Key.Left:
-                if (i % c > 0) tiles[i - 1].grab_focus ();
-                return true;
-            case Gdk.Key.Right:
-                if (i + 1 < n && (i + 1) % c != 0) tiles[i + 1].grab_focus ();
-                return true;
-            case Gdk.Key.Up:
-                if (i - c >= 0) tiles[i - c].grab_focus ();
-                else search.grab_focus ();
-                return true;
-            case Gdk.Key.Down:
-                if (i + c < n) tiles[i + c].grab_focus ();
-                else if (i / c < (n - 1) / c) tiles[n - 1].grab_focus ();
-                else focus_recent (i % c < c / 2 ? recent_apps : recent_files, 0);
-                return true;
-        }
-        return false;
-    }
-
-    /// In Recent: up from the top to the tiles, across to the other column.
-    private bool recent_key (Gtk.ListBox lb, Gtk.ListBox other, uint val, uint across) {
+    /// In Recent: from the apps down into the files and back up, up from the top to the search box, right to the tiles.
+    private bool recent_key (Gtk.ListBox lb, uint val) {
         var row = lb.get_focus_child () as Gtk.ListBoxRow;
         int i = row != null ? row.get_index () : 0;
+        int last = 0;
+        while (lb.get_row_at_index (last + 1) != null) last++;
         if (val == Gdk.Key.Up && i == 0) {
-            if (tiles.length > 0) tiles[int.min (tiles.length - 1, ((tiles.length - 1) / pin_cols) * pin_cols)].grab_focus ();
-            else search.grab_focus ();
+            if (lb == recent_files && recent_apps.visible && recent_apps.get_row_at_index (0) != null) {
+                int n = 0;
+                while (recent_apps.get_row_at_index (n + 1) != null) n++;
+                focus_recent (recent_apps, n);
+            } else search.grab_focus ();
             return true;
         }
-        if (val == across && other.visible && other.get_row_at_index (0) != null) {
-            focus_recent (other, i);
+        if (val == Gdk.Key.Down && i == last && lb == recent_apps && recent_files.visible) {
+            focus_recent (recent_files, 0);
             return true;
         }
+        if (val == Gdk.Key.Right) { board.focus_first (); return true; }
         return false;
     }
 
@@ -889,58 +980,6 @@ public class StartMenu : Gtk.Widget {
         return plate;
     }
 
-    /// Home's tiles: each pinned app as its picture over its name, pin_cols to a row, at most two rows. A grid, so
-    /// Start is as tall as the rows it shows (a flow box asked for a row per tile, and pushed Start off the screen).
-    private StartItem[] build_pins () {
-        Gtk.Widget? c;
-        while ((c = pins.get_first_child ()) != null) pins.remove (c);
-        tiles = {};
-        StartItem[] pinned = {};
-        int max = int.min (MAX_PINS, pin_cols * 2);
-        foreach (var k in desk.settings.start_pins) {
-            if (pinned.length >= max) break;
-            var it = by_key (k);
-            if (it == null || it in pinned) continue;
-            var tile = new Gtk.Button ();
-            tile.add_css_class ("flat");
-            tile.add_css_class ("pintile");
-            var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 7);
-            var pic = Icons.app (it.app, 36);
-            pic.halign = Gtk.Align.CENTER;
-            box.append (pic);
-            var l = new Gtk.Label (it.title);
-            l.wrap = true;
-            l.wrap_mode = Pango.WrapMode.WORD_CHAR;
-            l.lines = 2;
-            l.ellipsize = Pango.EllipsizeMode.END;
-            l.justify = Gtk.Justification.CENTER;
-            l.max_width_chars = 11;
-            l.width_chars = 1;
-            l.add_css_class ("tile-name");
-            box.append (l);
-            tile.child = box;
-            tile.tooltip_text = it.title;
-            var item = it;
-            tile.clicked.connect (() => launch (item));
-            var click = new Gtk.GestureClick ();
-            click.button = Gdk.BUTTON_SECONDARY;
-            click.pressed.connect (() => { click.set_state (Gtk.EventSequenceState.CLAIMED); app_menu (item, tile); });
-            tile.add_controller (click);
-            int n = pinned.length;
-            pins.attach (tile, n % pin_cols, n / pin_cols, 1, 1);
-            tiles += tile;
-            pinned += it;
-        }
-        // empty cells keep the columns the same width when the last row is short
-        for (int n = pinned.length; n > 0 && n < pin_cols; n++) {
-            var gap = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-            pins.attach (gap, n, 0, 1, 1);
-        }
-        pins.visible = pinned.length > 0;
-        pin_hint.visible = pinned.length == 0;
-        return pinned;
-    }
-
     // ── doing ──
 
     private void launch (StartItem it) {
@@ -985,7 +1024,7 @@ public class StartMenu : Gtk.Widget {
         start_pin.clicked.connect (() => {
             pop.popdown ();
             desk.toggle_start_pin (it.key);
-            if (category == HOME && search.text == "") refilter ();
+            if (category == HOME && search.text == "") { refilter (); board.refresh (board_width ()); }
         });
         bar_pin.clicked.connect (() => { pop.popdown (); desk.toggle_taskbar_pin (it.app.id); });
         pop.child = box;

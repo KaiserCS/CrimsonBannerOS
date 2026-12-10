@@ -554,6 +554,71 @@ void recent_tests () {
          "yesterday, a weekday, a date");
 }
 
+void tiles_tests () {
+    var S = Session.TileSize.SMALL, M = Session.TileSize.MEDIUM, W = Session.TileSize.WIDE, L = Session.TileSize.LARGE;
+    var at = Session.Tiles.pack ({ W, M, W, M, M, M, M });
+    yes (at[0] == 0 && at[1] == 0 && at[2] == 4 && at[3] == 0 && at[4] == 0 && at[5] == 2 && at[6] == 4 && at[7] == 2
+         && at[8] == 0 && at[9] == 4 && at[10] == 2 && at[11] == 4 && at[12] == 4 && at[13] == 4,
+         "tiles packed in order, six cells wide");
+    at = Session.Tiles.pack ({ M, M, S, S, S, S, W });
+    yes (at[4] == 4 && at[5] == 0 && at[6] == 5 && at[7] == 0 && at[8] == 4 && at[9] == 1 && at[10] == 5 && at[11] == 1
+         && at[12] == 0 && at[13] == 2, "four small tiles fill one medium place; a wide one starts the next row");
+    at = Session.Tiles.pack ({ W, S, M });
+    yes (at[2] == 4 && at[3] == 0 && at[4] == 0 && at[5] == 2, "a medium tile starts on an even row");
+    yes (Session.Tiles.height_of ({ L, M, M }, Session.Tiles.pack ({ L, M, M })) == 4, "a large tile is four cells tall");
+    var cols = Session.Tiles.columns ({ 6, 2, 2, 4 }, 2);
+    yes (cols[0] == 0 && cols[1] == 1 && cols[2] == 1 && cols[3] == 1, "groups to the shortest column");
+    yes (Session.Tiles.fit_columns (592, 284, 24) == 2 && Session.Tiles.fit_columns (100, 284, 24) == 1, "how many columns fit");
+
+    var first = Session.Tiles.load ({}, null);
+    yes (first.groups.length == 2 && first.tile ("rs:calendar").size == W && first.groups[1].name == "Tools and media",
+         "the first start: two groups of tiles");
+    var from_pins = Session.Tiles.load ({}, { "rs:files", "linux:/x.desktop", "rs:terminal" });
+    yes (from_pins.groups.length == 1 && from_pins.tile ("rs:files").size == W && from_pins.tile ("linux:/x.desktop").size == M
+         && from_pins.tile ("rs:terminal").size == S, "pins become tiles, the known ones in their default sizes");
+    var t = Session.Tiles.load ({ "g\tWork", "t\ta\twide\t1", "t\tb\tsmall\t0", "g\tPlay", "t\tc\tlarge\t1" }, null);
+    yes (t.groups.length == 2 && t.tile ("b").size == S && !t.tile ("b").live && t.group_of ("c") == 1, "read from StartTiles");
+    yes (string.joinv ("|", t.to_lines ()) == "g\tWork|t\ta\twide\t1|t\tb\tsmall\t0|g\tPlay|t\tc\tlarge\t1"
+         && string.joinv (",", t.keys ()) == "a,b,c", "written back the same; StartPins beside it");
+    t.sync ({ "a", "c", "d" });
+    yes (!t.has ("b") && t.group_of ("d") == 1 && t.tile ("d").size == M, "pins changed elsewhere: taken in");
+    t.move ("d", 0, 0);
+    yes (string.joinv (",", t.keys ()) == "d,a,c", "a tile moved to another group, to the front");
+    t.move ("d", 0, 2);
+    yes (string.joinv (",", t.keys ()) == "a,d,c", "and along its own group");
+    t.resize ("a", L);
+    t.move_to_new_group ("c", "Later");
+    yes (t.tile ("a").size == L && t.groups.length == 3 && t.groups[2].name == "Later" && t.groups[1].tiles.length == 0,
+         "resized; moved to a new group");
+    t.groups[1].name = "";
+    t.tidy ();
+    yes (t.groups.length == 2, "an empty group without a name goes");
+    t.unpin ("a");
+    t.pin ("e");
+    yes (t.group_of ("e") == 1 && !t.has ("a"), "pinned at the end, unpinned");
+}
+
+void live_tests () {
+    var now = new DateTime.local (2026, 12, 10, 12, 0, 0);
+    var json = """[{"Date":"2026-12-10","Time":"09:00","Title":"Gone"},{"Date":"2026-12-10","Time":"18:00","Title":"Branch meeting"},
+                   {"Date":"2026-12-11","Time":"10:00","Title":"Leaflet drop"},{"Date":"2026-12-20","Time":"","Title":"Party"}]""";
+    var a = Session.Live.agenda (json, now);
+    yes (a[0] == "Today" && a[1] == "18:00 Branch meeting" && a[2] == "Tomorrow 10:00 Leaflet drop", "the calendar tile: what's next");
+    a = Session.Live.agenda ("[]", now);
+    yes (a[2] == "Nothing planned" && a[0] == now.format ("%A"), "and with nothing planned, the day");
+    yes (Session.Live.day_word ("2026-12-13", now) == new DateTime.local (2026, 12, 13, 0, 0, 0).format ("%A")
+         && Session.Live.day_word ("2026-12-30", now) == "30 Dec", "a weekday this week, else the date");
+    try {
+        var dir = DirUtils.make_tmp ("live-XXXXXX");
+        FileUtils.set_contents (Path.build_filename (dir, "old.txt"), "Old note");
+        File.new_for_path (Path.build_filename (dir, "old.txt")).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 100, FileQueryInfoFlags.NONE);
+        FileUtils.set_contents (Path.build_filename (dir, "new.txt"), "Print shop\n\nask about 500 more leaflets\n");
+        yes (Session.Live.latest_note (dir) == "Print shop ask about 500 more leaflets", "the notes tile: the newest note");
+        yes (Session.Live.latest_note (dir, 8) == "Print s…" && Session.Live.latest_note ("/nonexistent") == null,
+             "cut short; none without notes");
+    } catch (Error e) { yes (false, "notes: " + e.message); }
+}
+
 void displays_and_idle_tests () {
     yes (Session.Comp.output_line ("DP-1", true, 2560, 1440, 144000, 0, 0, 1.25, 0) == "output-set\tDP-1\t1\t2560x1440@144000\t0\t0\t1.25\t0"
          && Session.Comp.output_line ("HDMI-A-1", false, 1920, 1080, 60000, 2560, 0, 1, 1).has_suffix ("\t2560\t0\t1\t1"), "output-set lines");
@@ -591,6 +656,8 @@ int main (string[] args) {
     displays_and_idle_tests ();
     notification_tests ();
     recent_tests ();
+    tiles_tests ();
+    live_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();

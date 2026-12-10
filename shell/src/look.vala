@@ -162,7 +162,7 @@ namespace Look {
             .taskbar button.show-desktop { min-width: 14px; padding: 0; margin-left: 6px; margin-right: -8px; border-radius: 0;
                                            border-left: 1px solid rgba(255, 255, 255, 0.18); }
 
-            popover.start-menu > contents, .start-menu-inline { padding: 20px 20px 16px 20px; border-radius: 14px;
+            popover.start-menu > contents, .start-menu-inline { padding: 0; border-radius: 14px;
                                                                 background-color: rgba(28, 28, 32, 0.96); }
             .start-menu-inline { background-color: @menu; border: 1px solid @panel_border; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
             .start-search { min-height: 40px; font-size: 14px; border-radius: 10px; padding: 0 12px; }
@@ -193,8 +193,29 @@ namespace Look {
             .keycap { border: 1px solid @rule; border-radius: 5px; padding: 1px 6px; font-size: 11px; margin-left: 10px; }
             .glyph-plate { border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12);
                            background-image: linear-gradient(to bottom, #2A2A2F, #0C0C0E); color: #FFFFFF; }
-            button.pintile { min-width: 0; min-height: 0; padding: 7px 4px 5px 4px; border-radius: 10px; }
-            button.pintile .tile-name { font-size: 12px; }
+            button.start-full { padding: 6px; min-width: 0; min-height: 0; border-radius: 8px; }
+            button.tile { padding: 0; min-width: 0; min-height: 0; border-radius: 6px; box-shadow: none;
+                          background-image: linear-gradient(160deg, #2E2E34, #18181C); border: 1px solid alpha(#FFFFFF, 0.06); }
+            button.tile:hover { background-image: linear-gradient(160deg, #3A3A41, #202025); border-color: alpha(#FFFFFF, 0.14); }
+            button.tile:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -2px; }
+            button.tile.accent { background-image: linear-gradient(160deg, #D0163A, #9A0B22); border-color: alpha(#FFFFFF, 0.10); }
+            button.tile.accent:hover { background-image: linear-gradient(160deg, #DE2148, #A80E27); }
+            button.tile > overlay { padding: 8px 9px 6px 9px; }
+            button.tile.small > overlay { padding: 0; }
+            button.tile .tile-name { font-size: 11.5px; font-weight: 500; color: #FFFFFF; }
+            button.tile .live-kicker { font-size: 11px; font-weight: 500; color: alpha(#FFFFFF, 0.72); }
+            button.tile .live-big { font-size: 14px; font-weight: 600; color: #FFFFFF; }
+            button.tile.large .live-big { font-size: 18px; }
+            button.tile .live-small { font-size: 11.5px; color: alpha(#FFFFFF, 0.82); }
+            button.tile .tile-badge { background-color: @accent; color: #FFFFFF; border-radius: 9px; min-width: 18px; min-height: 18px;
+                                      font-size: 11px; font-weight: 600; padding: 0 5px; }
+            button.tile.accent .tile-badge { background-color: #FFFFFF; color: #9A0B22; }
+            button.tile .tile-badge.dot { min-width: 8px; min-height: 8px; padding: 0; border-radius: 4px; margin: 4px; }
+            progressbar.live-progress > trough { min-height: 3px; background-color: alpha(#FFFFFF, 0.14); border-radius: 2px; }
+            progressbar.live-progress > trough > progress { min-height: 3px; background-color: #E8264A; border-radius: 2px; }
+            button.group-name { padding: 2px 4px; min-height: 0; font-size: 13px; font-weight: 600; color: alpha(@fg, 0.8); }
+            entry.group-entry { min-height: 26px; font-size: 13px; }
+            .new-group { border: 1px dashed alpha(@fg, 0.3); border-radius: 6px; color: alpha(@fg, 0.6); font-size: 12px; }
             .start-foot { border-top: 1px solid @rule; padding-top: 16px; margin-top: 16px; }
             .start-foot button.account { padding: 4px 12px 4px 4px; border-radius: 22px; }
             .start-foot .avatar { border-radius: 18px; background-color: alpha(@fg, 0.1); }

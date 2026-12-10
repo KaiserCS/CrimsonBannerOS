@@ -7,7 +7,9 @@
  *   keys STEP...      +NAME holds a key, -NAME lets it go, NAME taps it, ~MS waits; a key held at the end is let go
  *                     NAME: alt, super, shift, ctrl, tab, esc, enter, left, right, up, down
  *                     @X,Y moves the pointer there (a virtual pointer, zwlr_virtual_pointer_v1), in the layout's
- *                     pixels on a screen of @@W,H (default 1280,720, set before the first @X,Y)
+ *                     pixels on a screen of @@W,H (default 1280,720, set before the first @X,Y); click and
+ *                     rclick press and let go of the left or right button there, +button and -button hold and let
+ *                     go of the left one (a drag: +button @X,Y ~100 @X2,Y2 -button)
  *   keys +alt tab ~800 tab ~800 -alt
  *   keys @1200,700 ~1500
  *
@@ -143,6 +145,16 @@ int main(int argc, char **argv)
 			wl_proxy_marshal_flags(vp, 1, NULL, 1, 0, now_ms(), x, y, screen_w, screen_h);
 			wl_proxy_marshal_flags(vp, 4, NULL, 1, 0);
 			wait_ms(40);
+			continue;
+		}
+		if (!strcmp(a, "click") || !strcmp(a, "rclick") || !strcmp(a, "+button") || !strcmp(a, "-button")) {
+			if (!vp_mgr) { fprintf(stderr, "keys: the compositor offers no virtual pointer\n"); return 1; }
+			if (!vp) vp = wl_proxy_marshal_flags(vp_mgr, 0, &zwlr_virtual_pointer_v1_interface, 1, 0, seat, NULL);
+			uint32_t b = a[0] == 'r' ? BTN_RIGHT : BTN_LEFT;
+			bool down = a[0] != '-', up = a[0] != '+';
+			/* button (opcode 2): time, button, state (1 pressed, 0 released) */
+			if (down) { wl_proxy_marshal_flags(vp, 2, NULL, 1, 0, now_ms(), b, 1u); wl_proxy_marshal_flags(vp, 4, NULL, 1, 0); wait_ms(40); }
+			if (up) { wl_proxy_marshal_flags(vp, 2, NULL, 1, 0, now_ms(), b, 0u); wl_proxy_marshal_flags(vp, 4, NULL, 1, 0); wait_ms(40); }
 			continue;
 		}
 		bool hold = a[0] == '+', let_go = a[0] == '-';

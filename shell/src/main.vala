@@ -240,16 +240,24 @@ public class Desk : Gtk.Application {
         if (taskbar != null) taskbar.rebuild ();
     }
 
-    /// Start's pins and recent list hold Start's keys (Session.Apps.start_key).
-    public bool is_start_pinned (string key) { return key in settings.start_pins; }
+    /// Start's tiles (and StartPins beside them, for the C# shell) hold Start's keys (Session.Apps.start_key).
+    public Session.Tiles start_tiles () {
+        return Session.Tiles.load (settings.get_strv ("StartTiles"), settings.has ("StartPins") ? settings.start_pins : null);
+    }
+
+    public void save_tiles (Session.Tiles tiles) {
+        tiles.tidy ();
+        settings.set_strv ("StartTiles", tiles.to_lines ());
+        settings.set_strv ("StartPins", tiles.keys ());
+        save_settings ();
+    }
+
+    public bool is_start_pinned (string key) { return start_tiles ().has (key); }
 
     public void toggle_start_pin (string key) {
-        string[] pins = {};
-        bool was = false;
-        foreach (var p in settings.start_pins) { if (p == key) was = true; else pins += p; }
-        if (!was) pins += key;
-        settings.set_strv ("StartPins", pins);
-        save_settings ();
+        var tiles = start_tiles ();
+        if (!tiles.unpin (key)) tiles.pin (key);
+        save_tiles (tiles);
     }
 
     public void note_recent (string key) {
