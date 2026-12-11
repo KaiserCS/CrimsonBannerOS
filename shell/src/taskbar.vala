@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The taskbar: Start, the pinned and running programs (session/tasks.vala), and one button for the network, the
 // volume, the battery and the clock that opens the sidebar (crimson-panels). redstar-comp gives it the "dock" role:
-// along the bottom of the screen, keeping its height free of windows.
+// along the bottom of the screen, keeping its height free of windows. Each screen has its own (Desk.sync_taskbars):
+// the first has the tray, and each shows the windows on its own screen (TaskbarAllScreens: every window).
 namespace Shell {
 
 public class Taskbar : Gtk.ApplicationWindow {
@@ -12,6 +13,12 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     private unowned Desk desk;
     private bool sample;
+    /// The screen it's on (a Gdk.Monitor's connector, redstar-comp's output name; "" for wherever it is).
+    public string screen { get; private set; }
+    /// The first screen's: it has the tray, and takes windows on screens without a taskbar.
+    public bool first { get; construct; }
+    private string token;
+    private string bar_title;
     private Gtk.Box tasks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
     private Gtk.MenuButton start_button = new Gtk.MenuButton ();
     private StartMenu start;
@@ -32,10 +39,16 @@ public class Taskbar : Gtk.ApplicationWindow {
     private int64 active_changed = 0;
     private uint rebuild_later = 0;
 
-    public Taskbar (Desk desk, bool sample) {
-        Object (application: desk, title: sample ? TITLE : Session.Comp.TOKEN_MARK + TOKEN, decorated: false);
+    private static string token_for (string screen, bool first) { return first ? TOKEN : TOKEN + "-" + screen; }
+
+    public Taskbar (Desk desk, bool sample, string screen = "", bool first = true) {
+        Object (application: desk, title: sample ? TITLE : Session.Comp.TOKEN_MARK + token_for (screen, first),
+                decorated: false, first: first);
         this.desk = desk;
         this.sample = sample;
+        this.screen = screen;
+        token = token_for (screen, first);
+        bar_title = first ? TITLE : TITLE + " (" + screen + ")";
         add_css_class ("crimson-taskbar");
 
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
@@ -114,7 +127,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar.append (scroll);
 
         // other programs' icons (Discord, Steam…), left of the status
-        if (!sample) bar.append (new TrayIcons ());
+        if (!sample && first) bar.append (new TrayIcons ());
 
         // the network, volume and battery and the clock: one button, opening the sidebar
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
@@ -149,7 +162,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         status.child = row;
         status.add_css_class ("status");
         status.valign = Gtk.Align.CENTER;
-        status.clicked.connect (() => desk.panel ("sidebar"));
+        status.clicked.connect (() => desk.panel ("sidebar", this));
         var scrollwheel = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL);
         scrollwheel.scroll.connect ((dx, dy) => { if (dy != 0) desk.step_volume (dy < 0 ? 5 : -5); return true; });
         status.add_controller (scrollwheel);
@@ -203,7 +216,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         });
         desk.comp.desktops.changed.connect (rebuild_soon);
         desk.apps.changed.connect (rebuild_soon);
-        desk.comp.token.connect ((name, id) => { if (name == TOKEN) title = TITLE; });
+        desk.comp.token.connect ((name, id) => { if (name == token) title = bar_title; });
 
         Timeout.add_seconds (1, () => { tick (); return Source.CONTINUE; });
         Timeout.add_seconds (8, () => { refresh_status (); return Source.CONTINUE; });
@@ -212,14 +225,22 @@ public class Taskbar : Gtk.ApplicationWindow {
     /// Placed by redstar-comp (the role), then shown. Its title names it to redstar-comp first (a token), so the
     /// desktop can give it the keyboard (Start from the Super key); the real title follows, which the role matches.
     public void show_taskbar () {
-        if (desk.comp.connected) desk.comp.role ("dock", TITLE, 0, 0, 0, HEIGHT);
-        else if (!sample) title = TITLE;
+        if (desk.comp.connected) desk.comp.role ("dock", bar_title, 0, 0, 0, HEIGHT, screen);
+        else if (!sample) title = bar_title;
         rebuild ();
         tick ();
         refresh_status ();
         present ();
         // should the token not come back (an older redstar-comp), the real title anyway
-        Timeout.add (2000, () => { if (title != TITLE) title = TITLE; return Source.REMOVE; });
+        Timeout.add (2000, () => { if (title != bar_title) title = bar_title; return Source.REMOVE; });
+    }
+
+    /// The first taskbar's screen went: it moves to the one that's first now.
+    public void move_to (string screen) {
+        if (this.screen == screen) return;
+        this.screen = screen;
+        if (desk.comp.connected) desk.comp.role ("dock", bar_title, 0, 0, 0, HEIGHT, screen);
+        rebuild ();
     }
 
     // ── Start ──
@@ -245,7 +266,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     public void toggle_start () {
         if (start_popover.visible) { start_popover.popdown (); return; }
         // the keyboard to the taskbar, so Start's search takes the typing
-        var id = desk.comp.id_of_token (TOKEN);
+        var id = desk.comp.id_of_token (token);
         if (id != 0) desk.comp.activate (id);
         start_button.popup ();
     }
@@ -258,7 +279,9 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     public void rebuild () {
-        items = Session.Tasks.build (desk.settings.pinned_apps, desk.comp.windows.all (), desk.apps, desk.comp.desktops);
+        var windows = sample ? desk.comp.windows.all ()
+            : Session.Tasks.on_screen (desk.comp.windows.all (), screen, first, desk.taskbar_screens (), desk.settings.taskbar_all_screens);
+        items = Session.Tasks.build (desk.settings.pinned_apps, windows, desk.apps, desk.comp.desktops);
         Gtk.Widget? c;
         while ((c = tasks.get_first_child ()) != null) tasks.remove (c);
         foreach (var t in items) tasks.append (button_for (t));

@@ -667,6 +667,26 @@ string hex (uint8[] b) {
     return s.str;
 }
 
+void screen_tests () {
+    var ws = new Session.Windows ();
+    ws.handle ("screen\t4294967301\tHDMI-A-1");          // told before the window itself
+    ws.handle ("window\t4294967301\t-\t10\tfiles\tDocuments");
+    ws.handle ("window\t4294967302\t-\t11\tterm\tShell");
+    ws.handle ("window\t4294967303\t-\t12\tedit\tNotes");
+    ws.handle ("screen\t4294967302\teDP-1");
+    ws.handle ("screen\t4294967303\tDP-9");              // a screen with no taskbar
+    yes (ws.get_by_id (4294967301).screen == "HDMI-A-1" && ws.get_by_id (4294967302).screen == "eDP-1", "windows know their screen");
+    string[] bars = { "eDP-1", "HDMI-A-1" };
+    var first = Session.Tasks.on_screen (ws.all (), "eDP-1", true, bars, false);
+    var second = Session.Tasks.on_screen (ws.all (), "HDMI-A-1", false, bars, false);
+    yes (first.length == 2 && first[0].id == 4294967302 && first[1].id == 4294967303,
+         "the first taskbar: its screen's windows and those on screens without a taskbar");
+    yes (second.length == 1 && second[0].id == 4294967301, "another taskbar: only its screen's windows");
+    yes (Session.Tasks.on_screen (ws.all (), "HDMI-A-1", false, bars, true).length == 3, "or every window everywhere");
+    yes (Session.Comp.role_line ("dock", 42, "Taskbar", 0, 0, 0, 56, "HDMI-A-1") == "role\tdock\t42\tTaskbar\t0\t0\t0\t56\tHDMI-A-1",
+         "a dock's role names its screen");
+}
+
 void clip_tests () {
     var h = new Session.ClipHistory ();
     int changes = 0;
@@ -812,6 +832,7 @@ int main (string[] args) {
     tray_tests ();
     lock_password_tests ();
     clip_tests ();
+    screen_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();

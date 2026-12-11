@@ -23,7 +23,9 @@ public class Desk : Gtk.Application {
     public NotifyServer? notifier;
     private Toast? toast_window;
     public Desktop? desktop;
+    /// The first screen's taskbar (with the tray); the other screens' are in more_taskbars.
     public Taskbar? taskbar;
+    private Taskbar[] more_taskbars = {};
     private Service? service;
     private string? screenshot = null;
     private FileMonitor? settings_monitor;
@@ -84,6 +86,10 @@ public class Desk : Gtk.Application {
         }
         if (desktop != null) desktop.show_desktop ();
         taskbar.show_taskbar ();
+        if (inside) {
+            sync_taskbars ();
+            Gdk.Display.get_default ().get_monitors ().items_changed.connect (() => sync_taskbars ());
+        }
         if (screenshot != null) {
             Timeout.add (2000, () => { taskbar.save_screenshot (screenshot); quit (); return Source.REMOVE; });
             return;
@@ -93,7 +99,7 @@ public class Desk : Gtk.Application {
         clips.changed.connect (() => service.panels_changed ("clipboard"));
         notes.changed.connect (() => {
             service.panels_changed ("notifications");
-            if (taskbar != null) taskbar.refresh_status ();
+            foreach (var t in taskbars ()) t.refresh_status ();
         });
         watch_settings ();
         files.warm ();
@@ -116,7 +122,7 @@ public class Desk : Gtk.Application {
                     if (comp.connected) night.evaluate ();
                     if (comp.connected && Session.ShellSettings.is_session ()) idle.apply ();
                     if (desktop != null) desktop.settings_changed ();
-                    if (taskbar != null) taskbar.settings_changed ();
+                    foreach (var t in taskbars ()) t.settings_changed ();
                     return Source.REMOVE;
                 });
             });
@@ -276,7 +282,7 @@ public class Desk : Gtk.Application {
         if (!was) pins += id;
         settings.set_strv ("PinnedApps", pins);
         save_settings ();
-        if (taskbar != null) taskbar.rebuild ();
+        foreach (var t in taskbars ()) t.rebuild ();
     }
 
     /// Start's tiles (and StartPins beside them, for the C# shell) hold Start's keys (Session.Apps.start_key).
@@ -304,10 +310,11 @@ public class Desk : Gtk.Application {
         save_settings ();
     }
 
-    /// One of the panels (crimson-panels): its right edge by the screen's right, above the taskbar.
-    public void panel (string name) {
+    /// One of the panels (crimson-panels): its right edge by the screen's right, above the taskbar (the one it was
+    /// opened from, else the one on the active window's screen).
+    public void panel (string name, Taskbar? from = null) {
         int anchor, height;
-        taskbar.panel_place (out anchor, out height);
+        (from ?? here ()).panel_place (out anchor, out height);
         // the sidebar lists what the pop-up shows: it goes
         if (name == "sidebar" && toast_window != null) toast_window.hide_toast ();
         if (name == "sidebar") start_program ({ "crimson-panels", name, "--at", anchor.to_string (), "--height", height.to_string () });
@@ -319,7 +326,7 @@ public class Desk : Gtk.Application {
     public void step_volume (int delta) {
         if (delta == 0) start_program ({ "pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle" });
         else start_program ({ "pactl", "set-sink-volume", "@DEFAULT_SINK@", "%s%d%%".printf (delta > 0 ? "+" : "-", delta.abs ()) });
-        Timeout.add (150, () => { taskbar.refresh_status (); return Source.REMOVE; });
+        Timeout.add (150, () => { foreach (var t in taskbars ()) t.refresh_status (); return Source.REMOVE; });
     }
 
     /// Every window on this desktop minimised, or (again) back.
@@ -358,7 +365,7 @@ public class Desk : Gtk.Application {
     private void on_key (string name, string detail) {
         var active = comp.windows.active;
         switch (name) {
-            case "start": case "search": taskbar.toggle_start (); break;
+            case "start": case "search": here ().toggle_start (); break;
             case "sidebar": panel ("sidebar"); break;
             case "clipboard": panel ("clipboard"); break;
             case "power-menu": panel ("power"); break;
@@ -392,9 +399,63 @@ public class Desk : Gtk.Application {
             case "lock": lock_now (); break;
             case "super-down": case "super-up": break;
             default:
-                if (name.has_prefix ("taskbar-")) taskbar.press_number (int.parse (name.substring (8)));
+                if (name.has_prefix ("taskbar-")) here ().press_number (int.parse (name.substring (8)));
                 break;
         }
+    }
+
+    // ── a taskbar on each screen ──
+
+    /// Every screen's taskbar, the first screen's first.
+    public Taskbar[] taskbars () {
+        Taskbar[] all = {};
+        if (taskbar != null) all += taskbar;
+        foreach (var t in more_taskbars) all += t;
+        return all;
+    }
+
+    /// The screens with a taskbar.
+    public string[] taskbar_screens () {
+        string[] list = {};
+        foreach (var t in taskbars ()) if (t.screen != "") list += t.screen;
+        return list;
+    }
+
+    /// The taskbar on the active window's screen (Super opens its Start), else the first.
+    public Taskbar here () {
+        var w = comp.windows.get_by_id (comp.windows.active);
+        if (w != null && w.screen != "") foreach (var t in more_taskbars) if (t.screen == w.screen) return t;
+        return taskbar;
+    }
+
+    /// One taskbar on each screen: the first stays (it moves if its screen went), the others come and go with theirs.
+    private void sync_taskbars () {
+        string[] screens = {};
+        var monitors = Gdk.Display.get_default ().get_monitors ();
+        for (uint i = 0; i < monitors.get_n_items (); i++) {
+            var m = (Gdk.Monitor) monitors.get_item (i);
+            var c = m.connector;
+            if (c != null && c != "" && !(c in screens)) screens += c;
+        }
+        if (screens.length == 0 || taskbar == null) return;
+        taskbar.move_to (screens[0]);
+        var others = screens[1:screens.length];
+        Taskbar[] keep = {};
+        foreach (var t in more_taskbars) {
+            if (t.screen in others) keep += t;
+            else t.destroy ();
+        }
+        foreach (var c in others) {
+            bool has = false;
+            foreach (var t in keep) if (t.screen == c) has = true;
+            if (has) continue;
+            var bar = new Taskbar (this, false, c, false);
+            bar.show_taskbar ();
+            keep += bar;
+        }
+        more_taskbars = keep;
+        // which windows each shows depends on which screens have one
+        foreach (var t in taskbars ()) t.rebuild ();
     }
 
     private Switcher? switcher = null;

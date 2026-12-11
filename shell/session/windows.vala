@@ -14,6 +14,8 @@ public class Win : Object {
     public bool minimized { get; set; }
     public bool maximized { get; set; }
     public bool fullscreen { get; set; }
+    /// The screen it's on (its output's name, a Gdk.Monitor's connector); "" until redstar-comp says.
+    public string screen { get; set; default = ""; }
     /// When it was first seen (the taskbar's order).
     public int order { get; set; }
 
@@ -26,6 +28,8 @@ public class Win : Object {
 public class Windows : Object {
     private GenericArray<Win> list = new GenericArray<Win> ();
     private int next_order = 0;
+    // screens told before the window itself
+    private HashTable<string, string> early_screens = new HashTable<string, string> (str_hash, str_equal);
 
     /// The active window's id, or 0.
     public uint64 active { get; private set; }
@@ -68,6 +72,8 @@ public class Windows : Object {
                 if (w == null) {
                     w = new Win (id);
                     w.order = next_order++;
+                    string? early = early_screens.lookup (f[1]);
+                    if (early != null) { w.screen = early; early_screens.remove (f[1]); }
                     list.add (w);
                 }
                 w.minimized = f[2].contains ("m");
@@ -78,8 +84,16 @@ public class Windows : Object {
                 w.title = string.joinv ("\t", f[5:f.length]);
                 changed ();
                 return true;
+            case "screen":
+                // screen ID NAME: the screen a window is on
+                if (f.length < 3) return true;
+                var on = get_by_id (uint64.parse (f[1]));
+                if (on == null) { early_screens.insert (f[1], f[2]); return true; }
+                if (on.screen != f[2]) { on.screen = f[2]; changed (); }
+                return true;
             case "gone":
                 if (f.length < 2) return true;
+                early_screens.remove (f[1]);
                 var gone = get_by_id (uint64.parse (f[1]));
                 if (gone != null) { list.remove (gone); changed (); }
                 return true;
@@ -101,6 +115,7 @@ public class Windows : Object {
     /// The connection ended: no windows are known.
     public void clear () {
         list = new GenericArray<Win> ();
+        early_screens.remove_all ();
         active = 0;
         stack = {};
         changed ();

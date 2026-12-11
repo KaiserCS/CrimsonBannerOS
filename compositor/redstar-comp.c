@@ -153,6 +153,8 @@ struct view {
 	bool panel;                         /* one of the shell's panels (crimson-panels): above the taskbar, on top */
 	int anchor;                         /* a panel's right edge (layout x); 0: centred */
 	int desk;                           /* the virtual desktop it's on, from 0; -1: on every desktop */
+	char screen[64];                    /* the screen the shell was last told it's on */
+	char dock_output[64];               /* a shell's taskbar: the screen it was given (none: where it is) */
 	struct timespec fade_start;
 
 	struct wl_listener map, unmap, commit, destroy;
@@ -267,7 +269,8 @@ struct server {
 	uint32_t last_click_time;
 	struct view *hover_view;            /* the window whose title-bar buttons are lit */
 
-	struct wlr_box workarea;            /* the screen minus struts (taskbar) */
+	struct wlr_box workarea;            /* every screen together minus struts (taskbars), for X11's _NET_WORKAREA */
+	uint64_t workarea_sig;              /* each screen's own work area, summed up: refit when it changes */
 	int ndesk, curdesk;                 /* virtual desktops: how many, and the one shown */
 	float night[3];                     /* night light: red, green, blue multipliers (all 1: off) */
 	bool night_on;
@@ -357,6 +360,11 @@ static bool token_take(struct view *v, const char *title);
 static void shell_token_line(struct view *v, struct ipc_client *only);
 static void role_command(struct server *s, char *arg);
 static void lock_set(struct server *s, bool on);
+static void dock_place(struct view *v);
+static void shell_screen_line(struct view *v, struct ipc_client *only);
+static bool stack_listed(struct view *v);
+static bool native_listed(struct view *v);
+static uint64_t view_shell_id(struct view *v);
 static void clip_read_end(struct server *s);
 static void clip_selection_read(struct server *s);
 static void clip_in_part(struct server *s, const char *b64);
@@ -691,12 +699,53 @@ static struct wlr_box output_box_for(struct view *v)
 	return box;
 }
 
-/* The work area on the view's screen: the screen minus the taskbar. */
+static struct wlr_output *output_named(struct server *s, const char *name)
+{
+	struct wlr_output_layout_output *lo;
+	if (!name || !*name) return NULL;
+	wl_list_for_each(lo, &s->layout->outputs, link) if (strcmp(lo->output->name, name) == 0) return lo->output;
+	return NULL;
+}
+
+/* the first screen: the shell's notifications go there */
+static struct wlr_output *output_first(struct server *s)
+{
+	if (wl_list_empty(&s->layout->outputs)) return NULL;
+	struct wlr_output_layout_output *lo = wl_container_of(s->layout->outputs.next, lo, link);
+	return lo->output;
+}
+
+static struct wlr_output *output_at_cursor(struct server *s)
+{
+	struct wlr_output *o = wlr_output_layout_output_at(s->layout, s->cursor->x, s->cursor->y);
+	return o ? o : wlr_output_layout_get_center_output(s->layout);
+}
+
+/* The work area of one screen: the screen minus the taskbars on it (each screen has its own taskbar, which keeps
+ * its space on its own screen only). */
+static struct wlr_box workarea_on(struct server *s, struct wlr_output *o)
+{
+	struct wlr_box box = {0};
+	if (o) wlr_output_layout_get_box(s->layout, o, &box);
+	if (box.width <= 0) { wlr_output_layout_get_box(s->layout, NULL, &box); return box; }
+	int l = 0, r = 0, t = 0, b = 0;
+	struct view *v;
+	wl_list_for_each(v, &s->views, link) {
+		if (!v->mapped || !(v->strut[0] || v->strut[1] || v->strut[2] || v->strut[3])) continue;
+		if (output_for_view(v) != o) continue;
+		if ((int)v->strut[0] > l) l = v->strut[0];
+		if ((int)v->strut[1] > r) r = v->strut[1];
+		if ((int)v->strut[2] > t) t = v->strut[2];
+		if ((int)v->strut[3] > b) b = v->strut[3];
+	}
+	struct wlr_box wa = { box.x + l, box.y + t, box.width - l - r, box.height - t - b };
+	return wa.width < 100 || wa.height < 100 ? box : wa;
+}
+
+/* The work area on the view's screen: the screen minus its taskbar. */
 static struct wlr_box workarea_for(struct view *v)
 {
-	struct wlr_box out = output_box_for(v), wa = v->server->workarea, r;
-	if (wlr_box_intersection(&r, &out, &wa)) return r;
-	return out;
+	return workarea_on(v->server, output_for_view(v));
 }
 
 static void set_cursor(struct server *s, const char *name)
@@ -713,6 +762,7 @@ static void view_apply_geometry(struct view *v)
 	int side = deco_side(v), top = deco_top(v);
 	wlr_scene_node_set_position(&v->tree->node, v->x - side, v->y - top);
 	popups_follow(v);
+	shell_screen_line(v, NULL);
 	if (v->x11) {
 		if (v->xs) wlr_xwayland_surface_configure(v->xs, v->x, v->y, v->w > 0 ? v->w : 1, v->h > 0 ? v->h : 1);
 		x11_set_frame_extents(v);
@@ -1147,8 +1197,22 @@ static void view_place(struct view *v, bool has_position)
 		v->x = ob.x; v->y = ob.y; v->w = ob.width; v->h = ob.height;
 		return;
 	}
-	struct wlr_box wa = s->workarea;
-	if (wa.width <= 0) wlr_output_layout_get_box(s->layout, NULL, &wa);
+	/* a new window opens on the screen with the pointer; one that has its place stays on its screen */
+	struct wlr_box wa = workarea_on(s, has_position ? output_for_view(v) : output_at_cursor(s));
+	if (v->kind == K_NOTIFY && !v->x11) wa = workarea_on(s, output_first(s));
+	if (v->panel) {
+		/* a panel: on the screen of the taskbar button it belongs to (its anchor), else the pointer's */
+		struct wlr_output *o = v->anchor > 0 ? wlr_output_layout_output_at(s->layout, v->anchor - 1, s->cursor->y) : NULL;
+		if (!o && v->anchor > 0) {
+			struct wlr_output_layout_output *lo;
+			wl_list_for_each(lo, &s->layout->outputs, link) {
+				struct wlr_box ob;
+				wlr_output_layout_get_box(s->layout, lo->output, &ob);
+				if (v->anchor - 1 >= ob.x && v->anchor - 1 < ob.x + ob.width) { o = lo->output; break; }
+			}
+		}
+		wa = workarea_on(s, o ? o : output_at_cursor(s));
+	}
 	if (v->kind == K_NOTIFY && !v->x11) {
 		/* the shell's notification: in the bottom right corner, just above the taskbar (it grows upwards) */
 		int gap = S(8);
@@ -1355,6 +1419,7 @@ static void end_grab(struct server *s)
 		int zone = zone_at(workarea_for(v), s->cursor->x, s->cursor->y);
 		snap_preview_hide(s);
 		if (zone != ZONE_NONE) view_snap_zone(v, zone, zone != ZONE_TOP);
+		shell_screen_line(v, NULL);
 	}
 	if (v && s->grab == G_RESIZE && !v->x11 && v->xdg) wlr_xdg_toplevel_set_resizing(v->xdg, false);
 	snap_preview_hide(s);
@@ -1917,8 +1982,16 @@ static void update_workarea(struct server *s)
 	}
 	struct wlr_box wa = { all.x + l, all.y + t, all.width - l - r, all.height - t - b };
 	if (wa.width < 100 || wa.height < 100) wa = all;
-	bool changed = memcmp(&wa, &s->workarea, sizeof wa) != 0;
+	uint64_t sig = 1469598103934665603ULL;
+	struct wlr_output_layout_output *lo;
+	wl_list_for_each(lo, &s->layout->outputs, link) {
+		struct wlr_box one = workarea_on(s, lo->output);
+		int parts[4] = { one.x, one.y, one.width, one.height };
+		for (int i = 0; i < 4; i++) sig = (sig ^ (uint64_t)(uint32_t)parts[i]) * 1099511628211ULL;
+	}
+	bool changed = memcmp(&wa, &s->workarea, sizeof wa) != 0 || sig != s->workarea_sig;
 	s->workarea = wa;
+	s->workarea_sig = sig;
 	if (s->xcb && s->xroot) {
 		uint32_t w[4] = { (uint32_t)wa.x, (uint32_t)wa.y, (uint32_t)wa.width, (uint32_t)wa.height };
 		xcb_change_property(s->xcb, XCB_PROP_MODE_REPLACE, s->xroot, atoms[A_NET_WORKAREA], XCB_ATOM_CARDINAL, 32, 4, w);
@@ -2314,6 +2387,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *                                                    desktop-new, desktop-close
  *     desktops <count> <shown>                       the virtual desktops: how many, and the one shown (from 0)
  *     on-desktop <id> <n>                            the desktop a taskbar window is on (-1: every desktop)
+ *     screen <id> <name>                             the screen a taskbar window is on (its output's name), when
+ *                                                    it changes and on hello
  *     nightlight <applied> <failed>                  the answer to nightlight: screens tinted, and screens without a
  *                                                    gamma ramp (nested, headless)
  *     locked 1|0                                     the session was locked (Super+L, or the shell asked) or
@@ -2466,12 +2541,25 @@ static void shell_changed(struct view *v)
 		v->announced = true;
 		wl_list_for_each_safe(c, tmp, &v->server->ipc_clients, link) if (c->all && !c->dead) shell_window_line(v, c);
 	}
+	shell_screen_line(v, NULL);
+}
+
+/* "screen <id> <name>": the screen a taskbar window is on, when it changes (each screen's taskbar shows its own) */
+static void shell_screen_line(struct view *v, struct ipc_client *only)
+{
+	if (!stack_listed(v)) return;
+	struct wlr_output *o = output_for_view(v);
+	const char *name = o ? o->name : "";
+	if (!only && strcmp(v->screen, name) == 0) return;
+	snprintf(v->screen, sizeof v->screen, "%s", name);
+	ipc_send(v->server, only, "screen\t%llu\t%s", (unsigned long long)view_shell_id(v), name);
 }
 
 static void shell_gone(struct view *v)
 {
 	if (!v->announced) return;
 	v->announced = false;
+	v->screen[0] = 0;
 	ipc_send(v->server, NULL, "gone\t%llu", (unsigned long long)view_shell_id(v));
 }
 
@@ -2625,6 +2713,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 			if (native_listed(v) || (c->all && x11_listed(v))) { v->announced = true; shell_window_line(v, c); }
 			if (v->mapped && v->token[0]) shell_token_line(v, c);
 			shell_desk_line(v, c);
+			if (native_listed(v) || (c->all && x11_listed(v))) shell_screen_line(v, c);
 		}
 		shell_desks_line(s, c);
 		uint64_t active = s->focused && stack_listed(s->focused) ? view_shell_id(s->focused) : 0;
@@ -2813,14 +2902,15 @@ static bool token_take(struct view *v, const char *title)
 }
 
 /* ── roles: the shell's own windows when it runs natively on Wayland (no X11 window types there) ──
- *   role <desktop|dock|notification|dialog|bare|normal|lock> <pid> <title> <strut left> <right> <top> <bottom>
+ *   role <desktop|dock|notification|dialog|bare|normal|lock> <pid> <title> <strut left> <right> <top> <bottom> [screen]
+ *                                                   (a dock with a screen, its output's name: along that screen's foot)
  *   role panel <pid> <title> <right edge> 0 0 0     one of the shell's panels (crimson-panels sends its own): no
  *                                                   frame, not on the taskbar, above windows, its right edge at
  *                                                   the taskbar button it belongs to and just above the taskbar
  *                                                   (0: centred on the screen)
  * The first native window of that process with that title gets the role (before or after it appears). */
-struct shell_role { bool used, bare, panel; enum kind kind; int pid; char title[256]; uint32_t strut[4]; int anchor; };
-#define MAX_ROLES 8
+struct shell_role { bool used, bare, panel; enum kind kind; int pid; char title[256]; uint32_t strut[4]; int anchor; char output[64]; };
+#define MAX_ROLES 24
 static struct shell_role roles[MAX_ROLES];
 
 static int view_pid(struct view *v)
@@ -2829,6 +2919,19 @@ static int view_pid(struct view *v)
 	if (!v->x11 && v->xdg && v->xdg->base->resource)
 		wl_client_get_credentials(wl_resource_get_client(v->xdg->base->resource), &pid, NULL, NULL);
 	return (int)pid;
+}
+
+/* a shell's taskbar: along the bottom of the screen it was given (or the one it's on) */
+static void dock_place(struct view *v)
+{
+	if (v->x11 || v->kind != K_DOCK || !v->strut[3]) return;
+	struct wlr_box ob = {0};
+	struct wlr_output *o = output_named(v->server, v->dock_output);
+	if (o) wlr_output_layout_get_box(v->server->layout, o, &ob);
+	else ob = output_box_for(v);
+	if (ob.width <= 0) return;
+	v->x = ob.x; v->w = ob.width; v->h = (int)v->strut[3]; v->y = ob.y + ob.height - v->h;
+	if (v->mapped && v->tree) view_apply_geometry(v);
 }
 
 static void role_apply(struct view *v, struct shell_role *r)
@@ -2862,16 +2965,16 @@ static void role_apply(struct view *v, struct shell_role *r)
 		v->decorated = r->kind == K_NORMAL || r->kind == K_DIALOG ? v->decorated : false;
 		v->title_w = -1;
 		if (!keeps_state) v->maximized = v->fullscreen = false;
-		if (r->kind == K_DOCK && r->strut[3]) {      /* a bottom panel: along the bottom of the screen */
-			struct wlr_box ob = output_box_for(v);
-			v->x = ob.x; v->w = ob.width; v->h = (int)r->strut[3]; v->y = ob.y + ob.height - v->h;
-		}
 		if (v->mapped && v->tree) {
 			wlr_scene_node_reparent(&v->tree->node, layer_for(v));
 			if (v->kind == K_DESKTOP) { view_place(v, false); wlr_scene_node_lower_to_bottom(&v->tree->node); }
 			if (v->kind == K_NOTIFY) view_place(v, false);
 			view_apply_geometry(v);
 		}
+	}
+	if (r->kind == K_DOCK) {
+		snprintf(v->dock_output, sizeof v->dock_output, "%s", r->output);
+		dock_place(v);
 	}
 	if ((wants_full || r->kind == K_LOCK) && v->mapped && !v->fullscreen) view_set_fullscreen(v, true);
 	if (r->kind == K_LOCK && v->mapped) focus_view(v);
@@ -2902,9 +3005,9 @@ static bool roles_check(struct view *v)
 
 static void role_command(struct server *s, char *arg)
 {
-	char *f[8] = {0};
+	char *f[9] = {0};
 	int n = 0;
-	for (char *t = arg; t && n < 8; n++) {
+	for (char *t = arg; t && n < 9; n++) {
 		f[n] = t;
 		t = strchr(t, '\t');
 		if (t) *t++ = 0;
@@ -2928,6 +3031,7 @@ static void role_command(struct server *s, char *arg)
 	r->pid = pid;
 	snprintf(r->title, sizeof r->title, "%s", f[2]);
 	for (int i = 0; i < 4; i++) r->strut[i] = f[3 + i] ? (uint32_t)strtoul(f[3 + i], NULL, 10) : 0;
+	snprintf(r->output, sizeof r->output, "%s", f[7] ? f[7] : "");
 	/* a panel reserves no space: its first number is where it goes */
 	r->anchor = panel ? (int)r->strut[0] : 0;
 	if (panel) memset(r->strut, 0, sizeof r->strut);
@@ -4503,9 +4607,10 @@ static void layout_change(struct wl_listener *l, void *data)
 		wlr_scene_node_set_position(&s->background->node, all.x, all.y);
 		wlr_scene_rect_set_size(s->background, all.width, all.height);
 	}
+	struct view *v;
+	wl_list_for_each(v, &s->views, link) if (v->mapped && v->kind == K_DOCK) dock_place(v);
 	memset(&s->workarea, 0, sizeof s->workarea);      /* force a refit */
 	update_workarea(s);
-	struct view *v;
 	wl_list_for_each(v, &s->views, link) {
 		if (!v->mapped || v->unmanaged) continue;
 		if (v->fullscreen) {
@@ -4513,6 +4618,7 @@ static void layout_change(struct wl_listener *l, void *data)
 			v->x = ob.x; v->y = ob.y; v->w = ob.width; v->h = ob.height;
 			view_apply_geometry(v);
 		}
+		shell_screen_line(v, NULL);
 	}
 }
 

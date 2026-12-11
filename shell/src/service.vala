@@ -193,7 +193,7 @@ public class Api : Object {
         list = b.end ();
         if (desk.notes.unread > 0) {
             desk.notes.mark_read ();
-            if (desk.taskbar != null) desk.taskbar.refresh_status ();
+            foreach (var t in desk.taskbars ()) t.refresh_status ();
         }
     }
 

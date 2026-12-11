@@ -39,6 +39,7 @@ public class ShellSettings : Object {
         { "TaskbarPreviews", Kind.BOOL, "true", "" },
         { "TaskViewButton", Kind.BOOL, "true", "" },
         { "TaskbarAllDesktops", Kind.BOOL, "false", "" },
+        { "TaskbarAllScreens", Kind.BOOL, "false", "" },
         { "AltTabAllDesktops", Kind.BOOL, "false", "" },
         { "StartBanner", Kind.BOOL, "true", "" },
         { "TaskbarLabels", Kind.BOOL, "true", "" },

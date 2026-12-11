@@ -146,7 +146,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                                                        "RunAutostart", "BrowserShowBookmarksBar", "BrowserRestoreSession",
                                                        "BrowserSaveHistory", "BrowserBlockTrackers", "LockOnScreenOff"})
                     values.insert (key, "true");
-                foreach (string key in new string[] {"Clock24h", "TaskbarAllDesktops", "AltTabAllDesktops", "DoNotDisturb",
+                foreach (string key in new string[] {"Clock24h", "TaskbarAllDesktops", "TaskbarAllScreens", "AltTabAllDesktops", "DoNotDisturb",
                                                        "HighContrast", "LargeCursor", "NightLight", "StyleOtherApps"})
                     values.insert (key, "false");
                 values.insert ("InstalledVersion", "Crimson Banner OS 26.12.2");
@@ -443,6 +443,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             section ("Windows and desktops");
             add_toggle ("TaskViewButton", "Show Task View next to Start");
             add_toggle ("TaskbarAllDesktops", "Show windows from every desktop on the taskbar");
+            if (values.contains ("TaskbarAllScreens")) add_toggle ("TaskbarAllScreens", "Show windows from every screen on each screen's taskbar");
             add_toggle ("SnapAssist", "Suggest another window when I snap a window");
             if (values.contains ("StartBanner")) {
                 add_toggle ("AltTabAllDesktops", "Include windows from all desktops in Alt+Tab");

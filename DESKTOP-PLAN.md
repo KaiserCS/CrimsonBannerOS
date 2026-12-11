@@ -126,7 +126,16 @@ secret (`x-kde-passwordManagerHint`) and texts over 64 KiB are left out. `sessio
 30 in memory, pinned first, as the C# shell's ClipboardHistory, for the Super+V panel. Copying one again sends it back
 to redstar-comp, which offers it as the clipboard itself, so the shell needs no window with the keyboard.
 
-Not in the testing session yet (steps 4 and 5): Snap Assist, taskbar previews, a taskbar on each screen (D1),
+A taskbar on each screen (D1, 11 Dec 2026): the shell makes one per monitor and follows them as they come and go;
+the first has the tray. A dock's role names its screen, and redstar-comp keeps each screen's own work area (the
+screen minus its own taskbar), so maximising and snapping fill the screen the window is on. redstar-comp tells the
+shell which screen each window is on (`screen`); each taskbar shows its screen's windows, and the first also those on
+a screen without a taskbar (TaskbarAllScreens shows every window on each). New windows open on the screen with the
+pointer; Super opens Start, and Super+N the sidebar, on the active window's screen; the sidebar opens on the screen
+whose clock was clicked. The desktop (wallpaper and icons) is still only on the first screen.
+
+Not in the testing session yet (steps 4 and 5): Snap Assist, taskbar previews, the wallpaper and icons on screens
+but the first,
 the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts), and the X11
 session (the testing session is Wayland only).
 
@@ -224,7 +233,7 @@ follow DESIGN.md: graphite with one crimson signal, quiet until needed, plain wo
 
 | | Change | Recommendation |
 |---|---|---|
-| D1 | **A taskbar on every screen.** Each shows the windows on its own screen (a setting shows them all everywhere). Today there is one taskbar. | yes |
+| D1 | **A taskbar on every screen.** Each shows the windows on its own screen (a setting shows them all everywhere). | **done** (11 Dec 2026) |
 | D2 | **Start as one list, search first.** *(Reversed 10 Dec 2026: the C# Start's rail and tabs are back, with search over everything.)* Drop the split into "Crimson Banner apps" and "Linux programs": every program sits under the job it does (Office, Media, Internet, Games, System…), with ours known by their icons. Pinned apps at the top, recent documents beside them. Typing searches at once (apps, Settings pages, documents, files), which `SearchIndex` already supports. | yes |
 | D3 | **The clock and notifications merged into a sidebar.** The time, the month and the day's events, what's playing, and the notifications grouped by program, the height of the screen. The bell leaves the taskbar, and unread notifications show as a crimson dot on the clock. Super+N opens it. | **done** (10 Dec 2026) |
 | D4 | **Live window pictures in Alt+Tab and Task View** on Wayland. redstar-comp hands the shell a small picture of each window (a new IPC command). On X11 they stay icons and titles, because pictures there need XComposite. | yes, Wayland first |

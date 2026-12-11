@@ -236,14 +236,18 @@ public class Comp : Object {
     }
 
     /// The line that gives one of this desktop's windows a role, by this process and the window's title: "desktop",
-    /// "dock" (with the space it keeps: left, right, top, bottom), "panel", "bare", "notification".
-    public static string role_line (string role, int pid, string title, int left = 0, int right = 0, int top = 0, int bottom = 0) {
-        return string.joinv ("\t", { "role", role, pid.to_string (), title.replace ("\t", " ").replace ("\n", " "),
-                                      left.to_string (), right.to_string (), top.to_string (), bottom.to_string () });
+    /// "dock" (with the space it keeps: left, right, top, bottom, and the screen it goes on), "panel", "bare",
+    /// "notification".
+    public static string role_line (string role, int pid, string title, int left = 0, int right = 0, int top = 0, int bottom = 0,
+                                    string screen = "") {
+        string[] f = { "role", role, pid.to_string (), title.replace ("\t", " ").replace ("\n", " "),
+                       left.to_string (), right.to_string (), top.to_string (), bottom.to_string () };
+        if (screen != "") f += screen.replace ("\t", " ").replace ("\n", " ");
+        return string.joinv ("\t", f);
     }
 
-    public void role (string role, string title, int left = 0, int right = 0, int top = 0, int bottom = 0) {
-        send (role_line (role, (int) Posix.getpid (), title, left, right, top, bottom));
+    public void role (string role, string title, int left = 0, int right = 0, int top = 0, int bottom = 0, string screen = "") {
+        send (role_line (role, (int) Posix.getpid (), title, left, right, top, bottom, screen));
     }
 
     public void activate (uint64 id) { send ("activate\t" + id.to_string ()); }

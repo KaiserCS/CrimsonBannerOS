@@ -19,6 +19,17 @@ public class TaskItem : Object {
 }
 
 namespace Tasks {
+    /// The windows one taskbar shows: those on its own screen. The first screen's taskbar also takes the windows on
+    /// no screen with a taskbar (not told yet, or on a screen it has none on); all: every window on every taskbar.
+    public Win[] on_screen (Win[] windows, string screen, bool first, string[] taskbar_screens, bool all) {
+        if (all) return windows;
+        Win[] mine = {};
+        foreach (var w in windows) {
+            if (w.screen == screen || (first && !(w.screen in taskbar_screens))) mine += w;
+        }
+        return mine;
+    }
+
     public TaskItem[] build (string[] pins, Win[] windows, Apps apps, Desktops? desktops) {
         var list = new GenericArray<TaskItem> ();
         foreach (var p in pins) {
