@@ -81,6 +81,11 @@ public class Desk : Gtk.Application {
             comp.clip_watch (true);
             start_night_light ();
             apply_look (true);
+            comp.desktops.switched.connect ((d) => {
+                if (task_view != null) return;          // Task View shows it already
+                if (desk_sign == null) desk_sign = new DesktopSign (this);
+                desk_sign.show_for (d);
+            });
             if (Session.ShellSettings.is_session ()) {
                 Session.Sounds.play (settings, "startup");
                 idle.send.connect ((l) => comp.send (l));
@@ -102,6 +107,11 @@ public class Desk : Gtk.Application {
         }
         service = new Service (this);
         notifier = new NotifyServer (this);
+        // Calendar's reminders (the notifications have somewhere to go now)
+        if (inside) {
+            Timeout.add_seconds (30, () => { remind (); return Source.CONTINUE; });
+            remind ();
+        }
         clips.changed.connect (() => service.panels_changed ("clipboard"));
         notes.changed.connect (() => {
             service.panels_changed ("notifications");
@@ -559,6 +569,17 @@ public class Desk : Gtk.Application {
 
     private Switcher? switcher = null;
     private TaskView? task_view = null;
+    private DesktopSign? desk_sign = null;
+
+    /// Calendar's reminders: an event with a time, when it comes (within ten minutes), once.
+    private void remind () {
+        if (notifier == null) return;           // not taken until they can be told
+        foreach (var text in Session.Live.take_due (Session.Paths.config_file ("events.json"), new DateTime.now_local (), settings.clock_24h)) {
+            if (notifier == null) continue;
+            try { notifier.notify ("Calendar", 0, "", "Reminder", text, {}, new HashTable<string, Variant> (str_hash, str_equal), -1); }
+            catch (Error e) { }
+        }
+    }
 
     private void open_switcher (bool backwards) {
         end_switcher (false);

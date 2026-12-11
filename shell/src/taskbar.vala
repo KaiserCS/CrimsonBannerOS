@@ -35,6 +35,12 @@ public class Taskbar : Gtk.ApplicationWindow {
     private Session.TaskItem[] items = {};
     private Gtk.Button view_button = new Gtk.Button ();
     private uint peek_later = 0;
+    // taskbar previews (the C# shell's TaskPreview): the popover, the button it's for, its timers
+    private Gtk.Popover? preview = null;
+    private Gtk.Widget? preview_for = null;
+    private string preview_key = "";
+    private uint preview_show = 0;
+    private uint preview_hide = 0;
     private string status_tip = "";
     private string clock_tip = "";
     private uint64 was_active = 0;
@@ -310,9 +316,130 @@ public class Taskbar : Gtk.ApplicationWindow {
         // the desktop in use's windows (Settings → Desktop & Taskbar can list every desktop's)
         var desktops = desk.settings.get_bool ("TaskbarAllDesktops", false) ? null : desk.comp.desktops;
         items = Session.Tasks.build (desk.settings.pinned_apps, windows, desk.apps, desktops);
+        // a preview up stays up, on the new button for the same program
+        var showing = preview != null && preview.visible ? preview_key : "";
+        close_preview ();
         Gtk.Widget? c;
         while ((c = tasks.get_first_child ()) != null) tasks.remove (c);
-        foreach (var t in items) tasks.append (button_for (t));
+        foreach (var t in items) {
+            var b = button_for (t);
+            tasks.append (b);
+            if (showing != "" && t.key == showing && t.running) Idle.add (() => { open_preview (t, b); return Source.REMOVE; });
+        }
+    }
+
+    // ── previews: rest the pointer on a running program's button and its windows appear above it ──
+
+    private bool previews_on () { return desk.settings.get_bool ("TaskbarPreviews", true) && !sample; }
+
+    private void attach_preview (Session.TaskItem t, Gtk.Widget b) {
+        var motion = new Gtk.EventControllerMotion ();
+        motion.enter.connect (() => {
+            cancel_preview_hide ();
+            if (!previews_on () || !t.running) return;
+            if (preview != null && preview.visible) { if (preview_for != b) open_preview (t, b); return; }   // move at once
+            if (preview_show != 0) Source.remove (preview_show);
+            preview_show = Timeout.add (450, () => { preview_show = 0; open_preview (t, b); return Source.REMOVE; });
+        });
+        motion.leave.connect (() => {
+            if (preview_show != 0) { Source.remove (preview_show); preview_show = 0; }
+            if (preview != null && preview.visible) hide_preview_soon ();
+        });
+        b.add_controller (motion);
+        var press = new Gtk.GestureClick ();
+        press.button = 0;
+        press.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        press.pressed.connect (() => {
+            if (preview_show != 0) { Source.remove (preview_show); preview_show = 0; }
+            close_preview ();
+        });
+        b.add_controller (press);
+    }
+
+    private void cancel_preview_hide () {
+        if (preview_hide != 0) { Source.remove (preview_hide); preview_hide = 0; }
+    }
+
+    private void hide_preview_soon () {
+        cancel_preview_hide ();
+        preview_hide = Timeout.add (280, () => { preview_hide = 0; close_preview (); return Source.REMOVE; });
+    }
+
+    private void close_preview () {
+        cancel_preview_hide ();
+        if (preview != null) {
+            preview.popdown ();
+            preview.unparent ();
+            preview = null;
+        }
+        preview_for = null;
+        preview_key = "";
+    }
+
+    private void open_preview (Session.TaskItem t, Gtk.Widget b) {
+        close_preview ();
+        if (!b.get_mapped () || t.windows.length == 0) return;
+        tip_hide ();
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        foreach (var w in t.windows) row.append (preview_card (t, w));
+        var pop = new Gtk.Popover ();
+        pop.has_arrow = false;
+        pop.autohide = false;
+        pop.can_focus = false;
+        pop.add_css_class ("task-preview");
+        pop.position = Gtk.PositionType.TOP;
+        pop.child = row;
+        var keep = new Gtk.EventControllerMotion ();
+        keep.enter.connect (() => cancel_preview_hide ());
+        keep.leave.connect (() => hide_preview_soon ());
+        row.add_controller (keep);
+        pop.set_parent (b);
+        Graphene.Rect r;
+        int y = b.compute_bounds (this, out r) ? (int) r.origin.y : 0;
+        pop.set_offset (0, -(GAP + y));
+        preview = pop;
+        preview_for = b;
+        preview_key = t.key;
+        pop.popup ();
+    }
+
+    /// One window: its icon, title and a close button above a picture of it (its program's icon: redstar-comp
+    /// doesn't give the shell pictures of windows yet, and the C# shell showed other programs' windows so too).
+    private Gtk.Widget preview_card (Session.TaskItem t, Session.Win w) {
+        var id = w.id;
+        var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        head.append (Icons.app (t.app, 16, w.app_id, t.name));
+        var title = new Gtk.Label (w.title != "" ? w.title : t.name);
+        title.xalign = 0;
+        title.hexpand = true;
+        title.ellipsize = Pango.EllipsizeMode.END;
+        title.max_width_chars = 22;
+        title.width_chars = 22;
+        title.add_css_class ("preview-title");
+        head.append (title);
+        var close = new Gtk.Button.from_icon_name ("window-close-symbolic");
+        close.add_css_class ("cardclose");
+        close.tooltip_text = "Close window";
+        close.clicked.connect (() => { close_preview (); desk.comp.close_window (id); });
+        head.append (close);
+        card.append (head);
+        var picture = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        picture.add_css_class ("tv-picture");
+        picture.set_size_request (220, 132);
+        var big = Icons.app (t.app, 56, w.app_id, t.name);
+        big.halign = big.valign = Gtk.Align.CENTER;
+        big.vexpand = true;
+        picture.append (big);
+        if (w.minimized) picture.opacity = 0.55;
+        card.append (picture);
+        var body = new Gtk.Button ();
+        body.add_css_class ("preview-card");
+        if (w.id == desk.comp.windows.active) body.add_css_class ("active");
+        body.child = card;
+        body.update_property (Gtk.AccessibleProperty.LABEL, w.title != "" ? w.title : t.name, -1);
+        body.clicked.connect (() => { close_preview (); desk.comp.activate (id); });
+        return body;
     }
 
     private Gtk.Widget button_for (Session.TaskItem t) {
@@ -336,8 +463,10 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (t.running) b.add_css_class ("running");
         if (active) b.add_css_class ("active");
         if (t.windows.length > 1) b.add_css_class ("many");
-        set_tip (b, t.windows.length == 1 && t.windows[0].title != "" && t.app != null
+        // a running program's button shows its preview instead of a tooltip
+        set_tip (b, t.running && previews_on () ? "" : t.windows.length == 1 && t.windows[0].title != "" && t.app != null
             ? "%s\n%s".printf (t.app.name, t.windows[0].title) : t.name);
+        attach_preview (t, b);
         b.update_property (Gtk.AccessibleProperty.LABEL, t.name + (t.running ? (t.windows.length > 1 ? ", %d windows".printf (t.windows.length) : ", open") : ""), -1);
         b.clicked.connect (() => press (t, b));
 

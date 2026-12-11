@@ -51,6 +51,36 @@ namespace Live {
         }
     }
 
+    /// Calendar's reminders that are due (the C# shell's CalendarStore.TakeDueReminders): events with a time, not yet
+    /// told, that came within the last ten minutes. They are marked told in the file; what to say for each.
+    public string[] take_due (string path, DateTime now, bool clock_24h) {
+        string[] due = {};
+        Json.Parser p = new Json.Parser ();
+        try { p.load_from_file (path); } catch (Error e) { return due; }
+        var root = p.get_root ();
+        if (root == null || root.get_node_type () != Json.NodeType.ARRAY) return due;
+        foreach (var n in root.get_array ().get_elements ()) {
+            if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+            var e = n.get_object ();
+            var date = e.get_string_member_with_default ("Date", "");
+            var time = e.get_string_member_with_default ("Time", "");
+            if (time == "" || e.get_boolean_member_with_default ("Notified", false) || date.length != 10 || time.length != 5) continue;
+            var when = new DateTime.local (int.parse (date[0:4]), int.parse (date[5:7]), int.parse (date[8:10]),
+                                           int.parse (time[0:2]), int.parse (time[3:5]), 0);
+            if (when == null) continue;
+            var since = now.difference (when);
+            if (since < 0 || since >= 10 * TimeSpan.MINUTE) continue;
+            e.set_boolean_member ("Notified", true);
+            due += (clock_24h ? time : twelve_hour (time)) + "  " + e.get_string_member_with_default ("Title", "");
+        }
+        if (due.length > 0) {
+            var g = new Json.Generator ();
+            g.set_root (root);
+            try { g.to_file (path); } catch (Error e) { }
+        }
+        return due;
+    }
+
     /// "18:00" → "6:00 PM" (as the sidebar's calendar shows it); anything else as it is.
     public string twelve_hour (string hhmm) {
         if (hhmm.length != 5 || hhmm[2] != ':') return hhmm;

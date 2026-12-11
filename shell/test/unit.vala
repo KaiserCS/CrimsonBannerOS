@@ -1014,6 +1014,25 @@ void live_tests () {
         yes (Session.Live.latest_note (dir) == "Print shop ask about 500 more leaflets", "the notes tile: the newest note");
         yes (Session.Live.latest_note (dir, 8) == "Print s…" && Session.Live.latest_note ("/nonexistent") == null,
              "cut short; none without notes");
+        // Calendar's reminders: due within the last ten minutes, told once, and marked in the file
+        var ev = Path.build_filename (dir, "events.json");
+        FileUtils.set_contents (ev, """[
+          {"Id":"a","Date":"2026-12-11","Time":"15:58","Title":"Branch meeting","Notified":false},
+          {"Id":"b","Date":"2026-12-11","Time":"15:40","Title":"Too long ago","Notified":false},
+          {"Id":"c","Date":"2026-12-11","Time":"16:30","Title":"Later","Notified":false},
+          {"Id":"d","Date":"2026-12-11","Time":"","Title":"All day","Notified":false},
+          {"Id":"e","Date":"2026-12-11","Time":"15:55","Title":"Told","Notified":true}]""");
+        var at = new DateTime.local (2026, 12, 11, 16, 0, 0);
+        var due = Session.Live.take_due (ev, at, false);
+        yes (due.length == 1 && due[0] == "3:58 PM  Branch meeting", "a reminder that is due, in 12-hour time");
+        yes (Session.Live.take_due (ev, at, true).length == 0, "told only once");
+        string saved;
+        FileUtils.get_contents (ev, out saved);
+        yes (saved.contains ("Too long ago") && saved.contains ("\"Later\""), "the other events kept");
+        FileUtils.set_contents (ev, """[{"Date":"2026-12-11","Time":"15:58","Title":"Twice","Notified":false}]""");
+        due = Session.Live.take_due (ev, at, true);
+        yes (due.length == 1 && due[0] == "15:58  Twice" && Session.Live.take_due ("/nonexistent", at, true).length == 0,
+             "24-hour time; nothing without the file");
     } catch (Error e) { yes (false, "notes: " + e.message); }
 }
 

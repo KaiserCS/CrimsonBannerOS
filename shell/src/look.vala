@@ -255,6 +255,18 @@ namespace Look {
             button.viewcard:hover, button.viewcard:focus-visible { background-color: rgba(255, 255, 255, 0.10); }
             button.viewcard:focus-visible { outline: 2px solid @accent; }
             .tv-picture { border-radius: 6px; background-color: rgba(255, 255, 255, 0.133); }
+            popover.task-preview > contents { padding: 6px; border-radius: 10px; background-color: #1E1E23;
+                                              border: 1px solid rgba(255, 255, 255, 0.20); color: #FFFFFF; }
+            button.preview-card { padding: 8px 10px 10px 10px; border-radius: 8px; background: none; border: none;
+                                  box-shadow: none; color: #FFFFFF; }
+            button.preview-card:hover, button.preview-card.active { background-color: rgba(255, 255, 255, 0.10); }
+            .preview-title { font-size: 12.5px; }
+            window.desk-sign-window { background: none; }
+            .desk-sign { padding: 18px 28px; border-radius: 12px; background-color: rgba(30, 30, 35, 0.92);
+                         border: 1px solid rgba(255, 255, 255, 0.20); color: #FFFFFF; }
+            .desk-sign-name { font-size: 18px; font-weight: 600; }
+            .desk-dot { border-radius: 4px; background-color: rgba(255, 255, 255, 0.40); }
+            .desk-dot-on { border-radius: 4px; background-color: @accent; }
             button.cardclose { min-width: 28px; min-height: 28px; padding: 0; border-radius: 6px; background: none;
                                border: none; box-shadow: none; color: #FFFFFF; opacity: 0.75; }
             button.cardclose:hover { background-color: @accent; opacity: 1; }

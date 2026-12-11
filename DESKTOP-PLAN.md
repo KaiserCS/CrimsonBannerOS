@@ -162,9 +162,15 @@ The taskbar's settings (11 Dec 2026): the Task View button can be hidden (TaskVi
 listed (TaskbarAllDesktops), and resting the pointer on Show desktop for half a second peeks at the desktop
 (PeekDesktop), as in the C# shell.
 
-Not in the testing session yet (steps 4 and 5): taskbar previews, the wallpaper and icons on screens
-but the first,
-and the on-screen keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
+Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
+windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the
+desktop's name for a moment (a new `sign` role in redstar-comp: centred, and it never takes the keyboard); and
+Calendar's events remind with a notification when they come (`Live.take_due`, as the C# shell's CalendarStore).
+The compositor also re-places the shell's notification when the taskbar first reserves its strip, so one shown at
+start-up isn't left under it.
+
+Not in the testing session yet (steps 4 and 5): the wallpaper and icons on screens but the first, and the on-screen
+keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands
 

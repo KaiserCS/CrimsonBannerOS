@@ -1200,7 +1200,7 @@ static void view_place(struct view *v, bool has_position)
 	}
 	/* a new window opens on the screen with the pointer; one that has its place stays on its screen */
 	struct wlr_box wa = workarea_on(s, has_position ? output_for_view(v) : output_at_cursor(s));
-	if (v->kind == K_NOTIFY && !v->x11) wa = workarea_on(s, output_first(s));
+	if (v->kind == K_NOTIFY && !v->x11 && !v->panel) wa = workarea_on(s, output_first(s));
 	if (v->panel && v->centre > 0) {
 		struct wlr_output *o = wlr_output_layout_output_at(s->layout, v->centre, s->cursor->y);
 		struct wlr_output_layout_output *lo;
@@ -1232,7 +1232,7 @@ static void view_place(struct view *v, bool has_position)
 		}
 		wa = workarea_on(s, o ? o : output_at_cursor(s));
 	}
-	if (v->kind == K_NOTIFY && !v->x11) {
+	if (v->kind == K_NOTIFY && !v->x11 && !v->panel) {
 		/* the shell's notification: in the bottom right corner, just above the taskbar (it grows upwards) */
 		int gap = S(8);
 		v->x = wa.x + wa.width - gap - v->w;
@@ -2017,11 +2017,11 @@ static void update_workarea(struct server *s)
 		xcb_flush(s->xcb);
 	}
 	if (!changed) return;
-	/* refit maximised windows and the desktop */
+	/* refit maximised windows, the desktop and the shell's notification (one shown before the taskbar was there) */
 	wl_list_for_each(v, &s->views, link) {
 		if (!v->mapped || v->unmanaged) continue;
 		if (v->maximized) { v->maximized = false; view_set_maximized(v, true); }
-		else if (v->kind == K_DESKTOP) { view_place(v, false); view_apply_geometry(v); }
+		else if (v->kind == K_DESKTOP || (v->kind == K_NOTIFY && !v->x11 && !v->panel)) { view_place(v, false); view_apply_geometry(v); }
 	}
 }
 
@@ -2929,6 +2929,8 @@ static bool token_take(struct view *v, const char *title)
  *                                                   taskbar (0: centred on the screen); or with a centre, centred
  *                                                   on that x and in the middle of its screen's height (Snap Assist
  *                                                   in the half left over)
+ *   role sign <pid> <title> 0 0 0 0                 like a centred panel, but it doesn't take the keyboard (the
+ *                                                   desktop's name for a moment after switching)
  * The first native window of that process with that title gets the role (before or after it appears). */
 struct shell_role { bool used, bare, panel; enum kind kind; int pid; char title[256]; uint32_t strut[4]; int anchor, centre; char output[64]; };
 #define MAX_ROLES 24
@@ -3035,11 +3037,13 @@ static void role_command(struct server *s, char *arg)
 		if (t) *t++ = 0;
 	}
 	if (n < 3) return;
-	bool panel = strcmp(f[0], "panel") == 0;
+	/* "sign": a panel that doesn't take the keyboard (the desktop's name for a moment after switching) */
+	bool sign = strcmp(f[0], "sign") == 0;
+	bool panel = sign || strcmp(f[0], "panel") == 0;
 	bool bare = panel || strcmp(f[0], "bare") == 0;
 	/* "dialog": one of the shell's own prompts (Ctrl+Alt+Delete's menu), framed like a popup, with only Close */
 	enum kind k = strcmp(f[0], "desktop") == 0 ? K_DESKTOP : strcmp(f[0], "dock") == 0 ? K_DOCK
-		: strcmp(f[0], "notification") == 0 ? K_NOTIFY : strcmp(f[0], "dialog") == 0 ? K_DIALOG : strcmp(f[0], "lock") == 0 ? K_LOCK : bare ? K_UTILITY : K_NORMAL;
+		: strcmp(f[0], "notification") == 0 || sign ? K_NOTIFY : strcmp(f[0], "dialog") == 0 ? K_DIALOG : strcmp(f[0], "lock") == 0 ? K_LOCK : bare ? K_UTILITY : K_NORMAL;
 	int pid = atoi(f[1]);
 	struct shell_role *r = NULL;
 	for (int i = 0; i < MAX_ROLES && !r; i++)
