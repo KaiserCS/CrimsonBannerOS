@@ -801,6 +801,11 @@ void session_env_tests () {
         var plain = Session.SessionEnv.build (new Session.Settings ("/nonexistent/settings.json"));
         yes (!plain.contains ("REDSTAR_UI_SCALE") && !plain.contains ("XKB_DEFAULT_LAYOUT") && plain.contains ("GDK_BACKEND")
              && plain.lookup ("GDK_BACKEND") == null && plain.lookup ("XDG_SESSION_TYPE") == "wayland", "the defaults");
+        Session.SessionEnv.nest (plain, null, "wayland-1");
+        yes (plain.contains ("REDSTAR_SESSION") && plain.lookup ("REDSTAR_SESSION") == null && !plain.contains ("XDG_SESSION_DESKTOP")
+             && plain.lookup ("REDSTAR_NESTED") == "1" && plain.lookup ("REDSTAR_HOST_WAYLAND_DISPLAY") == "wayland-1"
+             && plain.lookup ("REDSTAR_HOST_DISPLAY") == null && plain.lookup ("XDG_SESSION_TYPE") == "wayland",
+             "nested on another desktop: not the session, and that desktop's display kept");
         var lst = Path.build_filename (dir, "evdev.lst");
         FileUtils.set_contents (lst, "! model\n  pc105 Generic\n\n! layout\n  us   English (US)\n  de   German\n\n! variant\n  nodeadkeys   de: German (no dead keys)\n  intl   us: English (US, intl.)\n\n! option\n  grp  Switching\n");
         var all = Session.Keyboard.layouts (lst);

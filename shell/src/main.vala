@@ -5,7 +5,10 @@
 // taskbar (taskbar.vala) with Start (start.vala), the global shortcuts (below), and the part of org.redstaros.Shell
 // the panels ask for (service.vala). The services are the session library's (session/), shared with the tests.
 //
-//   crimson-shell                     the desktop (inside redstar-comp; elsewhere its windows are ordinary ones)
+//   crimson-shell                     the desktop: inside redstar-comp; started on another desktop, it starts
+//                                     redstar-comp as a window there (nested) with itself inside
+//   crimson-shell --session           the login screen's entry: the session's settings, then redstar-comp
+//   crimson-shell --windows           on another desktop, its windows as ordinary ones (for development)
 //   crimson-shell --screenshot FILE   draws the taskbar and Start into FILE and quits (CI's picture)
 namespace Shell {
 
@@ -125,6 +128,9 @@ public class Desk : Gtk.Application {
         watch_settings ();
         files.warm ();
         start_helpers ();
+        if (inside && Environment.get_variable ("REDSTAR_NESTED") == "1")
+            say ("Crimson Banner OS", "Crimson Banner OS is in a window",
+                 "Its keys and shortcuts reach it while it's in front. Shut down from Start to return to your desktop.");
         if (inside) {
             background = new Background (this);
             background.start (Session.ShellSettings.is_session ());
@@ -499,6 +505,26 @@ public class Desk : Gtk.Application {
         return list;
     }
 
+    /// Restart, on another desktop: this desktop starts again (a moment after this one has gone, on the same desktop).
+    public void relaunch () {
+        var me = Environment.find_program_in_path ("crimson-shell") ?? "crimson-shell";
+        string[] env = Environ.get ();
+        var host_display = Environment.get_variable ("REDSTAR_HOST_DISPLAY");
+        var host_wayland = Environment.get_variable ("REDSTAR_HOST_WAYLAND_DISPLAY");
+        if (Environment.get_variable ("REDSTAR_NESTED") == "1") {
+            // back on the other desktop: its display, not redstar-comp's
+            foreach (var name in new string[] { "REDSTAR_COMP_SOCKET", "REDSTAR_COMPOSITOR_RUNNING", "REDSTAR_NESTED", "REDSTAR_NESTED_MODE",
+                                                "DISPLAY", "WAYLAND_DISPLAY" })
+                env = Environ.unset_variable (env, name);
+            if (host_display != null && host_display != "") env = Environ.set_variable (env, "DISPLAY", host_display);
+            if (host_wayland != null && host_wayland != "") env = Environ.set_variable (env, "WAYLAND_DISPLAY", host_wayland);
+        }
+        try {
+            Process.spawn_async (Environment.get_home_dir (), { "sh", "-c", "sleep 1; exec \"$0\"", me }, env, SpawnFlags.SEARCH_PATH, null, null);
+        } catch (SpawnError e) { warning ("restart: %s", e.message); return; }
+        quit ();
+    }
+
     /// One of the shell's own notifications (when it shows them), else the log.
     public void say (string app, string title, string body, string? button = null, owned NotifyServer.Act? act = null) {
         if (notifier != null) notifier.say (app, title, body, button, (owned) act);
@@ -655,10 +681,13 @@ public class Desk : Gtk.Application {
 }
 
 /// `crimson-shell --session` (the login screen's entry): the settings that must be there before redstar-comp starts,
-/// then redstar-comp with this desktop inside it.
-int start_session (string self) {
+/// then redstar-comp with this desktop inside it. Nested (on another desktop): the same in a window there, as the
+/// C# shell's InputIsolation did, without being the session (no autostart, no idle sleep, Shut down closes it).
+int start_session (string self, bool nested = false) {
     var settings = new Session.Settings ();
-    Session.SessionEnv.apply (Session.SessionEnv.build (settings));
+    var env = Session.SessionEnv.build (settings);
+    if (nested) Session.SessionEnv.nest (env, Environment.get_variable ("DISPLAY"), Environment.get_variable ("WAYLAND_DISPLAY"));
+    Session.SessionEnv.apply (env);
     var me = self.contains ("/") ? self : (Environment.find_program_in_path (self) ?? self);
     string[] argv = { "redstar-comp", "--", me, null };
     Posix.execvp ("redstar-comp", argv);
@@ -668,13 +697,17 @@ int start_session (string self) {
 
 int main (string[] args) {
     string? shot = null;
+    bool windows = false;
     string[] pass = { args[0] };
     for (int i = 1; i < args.length; i++) {
         if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--version") { print ("crimson-shell %s\n", Shell.VERSION); return 0; }
         else if (args[i] == "--session") return start_session (args[0]);
+        else if (args[i] == "--windows") windows = true;
         else pass += args[i];
     }
+    // started on another desktop: inside redstar-comp, in a window there
+    if (shot == null && !windows && Session.SessionEnv.should_nest ()) return start_session (args[0], true);
     Environment.set_variable ("XDG_CURRENT_DESKTOP", Environment.get_variable ("XDG_CURRENT_DESKTOP") ?? "RedStar", false);
     return new Shell.Desk (shot).run (pass);
 }

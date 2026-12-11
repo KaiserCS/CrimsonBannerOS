@@ -279,6 +279,15 @@ public class Api : Object {
     }
 
     /// Runs a program and waits; null when it worked, else what it said.
+    /// Turns the computer off or restarts it through systemd-logind (no password for the person at the computer),
+    /// and says so when it refuses.
+    private async void power (string action) {
+        var verb = action == "shutdown" ? "poweroff" : "reboot";
+        var tool = Environment.find_program_in_path ("systemctl") != null ? "systemctl" : "loginctl";
+        var why = yield run_tool ({ tool, verb });
+        if (why != null) desk.say ("Settings", action == "shutdown" ? "Shut down" : "Restart", "The computer refused: " + why);
+    }
+
     private async string? run_tool (string[] argv) {
         if (Environment.find_program_in_path (argv[0]) == null) return argv[0] + " isn't installed.";
         try {
@@ -531,10 +540,11 @@ public class Api : Object {
             case "screenshot": desk.open_app ("screenshot"); break;
             case "wallpaper-next": desk.start_program ({ "crimson-wallpaper" }); break;
             case "lock": desk.lock_now (); break;
-            // the session is redstar-comp running this desktop: when the desktop ends, so does the session
-            case "logoff": desk.quit (); break;
-            case "restart": desk.start_program ({ "systemctl", "reboot" }); break;
-            case "shutdown": desk.start_program ({ "systemctl", "poweroff" }); break;
+            // as the login session (redstar-comp running this desktop, which ends with it): the session and the
+            // computer; on another desktop (nested), only Crimson Banner, as the C# shell's ShellActions
+            case "logoff": if (Session.ShellSettings.is_session ()) desk.quit (); else desk.lock_now (); break;
+            case "restart": if (Session.ShellSettings.is_session ()) power.begin ("restart"); else desk.relaunch (); break;
+            case "shutdown": if (Session.ShellSettings.is_session ()) power.begin ("shutdown"); else desk.quit (); break;
         }
     }
 }

@@ -165,6 +165,24 @@ namespace SessionEnv {
         return env;
     }
 
+    /// Running on another desktop (nested): not the session (no autostart, no idle sleep, Shut down closes only it),
+    /// and what that desktop's display was, for redstar-comp's window and for Restart.
+    public void nest (HashTable<string, string?> env, string? host_display, string? host_wayland) {
+        env.insert ("REDSTAR_SESSION", null);
+        env.remove ("XDG_SESSION_DESKTOP");
+        env.insert ("REDSTAR_NESTED", "1");
+        env.insert ("REDSTAR_NESTED_MODE", "redstar-comp");
+        env.insert ("REDSTAR_HOST_DISPLAY", host_display);
+        env.insert ("REDSTAR_HOST_WAYLAND_DISPLAY", host_wayland);
+    }
+
+    /// Started on another desktop (a display, but not redstar-comp's), with redstar-comp installed: run nested.
+    public bool should_nest () {
+        if (Environment.get_variable ("REDSTAR_COMP_SOCKET") != null) return false;
+        if (Environment.get_variable ("DISPLAY") == null && Environment.get_variable ("WAYLAND_DISPLAY") == null) return false;
+        return Environment.find_program_in_path ("redstar-comp") != null;
+    }
+
     private string number (double d) {
         var t = "%.2f".printf (d).replace (",", ".");
         while (t.has_suffix ("0")) t = t[0:t.length - 1];

@@ -180,6 +180,12 @@ if it was on, and Super+Alt+S or Settings' switch turns it on and off; once a da
 for screenshots and screen sharing, and in the session the portal is restarted with this display; and Welcome opens
 on the first start. The shell's own notifications can carry a button that does something in the shell.
 
+Running on another desktop (Q3, 11 Dec 2026): `crimson-shell` started on another desktop starts redstar-comp as a
+full-screen window there, with itself inside (`--windows` keeps the old ordinary windows, for development). It isn't
+the session then, as the C# shell wasn't: no autostart, no idle sleep or system updates; Shut down closes Crimson
+Banner, Restart starts it again and Log off locks it. As the session, Shut down and Restart go to systemd-logind and
+say so when it refuses. Before this, the new desktop's Shut down turned the computer off wherever it ran.
+
 Not in the testing session yet (steps 4 and 5): the on-screen keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands
