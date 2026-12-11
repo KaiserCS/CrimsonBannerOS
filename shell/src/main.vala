@@ -541,12 +541,25 @@ public class Desk : Gtk.Application {
 
 }
 
+/// `crimson-shell --session` (the login screen's entry): the settings that must be there before redstar-comp starts,
+/// then redstar-comp with this desktop inside it.
+int start_session (string self) {
+    var settings = new Session.Settings ();
+    Session.SessionEnv.apply (Session.SessionEnv.build (settings));
+    var me = self.contains ("/") ? self : (Environment.find_program_in_path (self) ?? self);
+    string[] argv = { "redstar-comp", "--", me, null };
+    Posix.execvp ("redstar-comp", argv);
+    printerr ("crimson-shell: could not start redstar-comp: %s\n", Posix.strerror (Posix.errno));
+    return 1;
+}
+
 int main (string[] args) {
     string? shot = null;
     string[] pass = { args[0] };
     for (int i = 1; i < args.length; i++) {
         if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--version") { print ("crimson-shell %s\n", Shell.VERSION); return 0; }
+        else if (args[i] == "--session") return start_session (args[0]);
         else pass += args[i];
     }
     Environment.set_variable ("XDG_CURRENT_DESKTOP", Environment.get_variable ("XDG_CURRENT_DESKTOP") ?? "RedStar", false);

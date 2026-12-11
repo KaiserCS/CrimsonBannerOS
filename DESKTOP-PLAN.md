@@ -35,7 +35,7 @@ network, battery and volume. `crimson-shell` (`shell/src/`) is the desktop (wall
 folder's icons, kept where they're dragged), the taskbar (Start, pinned and running programs, the status-and-clock
 button opening the sidebar), Start (search first, one list by what programs do: D2), the global shortcuts, and the
 part of `org.redstaros.Shell` the panels ask for. It is offered at the login screen as **"Crimson Banner OS (new
-desktop, testing)"** (`redstaros-session --testing`: `redstar-comp -- crimson-shell`). redstar-comp now tells a
+desktop, testing)"** (`redstaros-session --testing`: `crimson-shell --session`, which becomes `redstar-comp -- crimson-shell`). redstar-comp now tells a
 client that says `hello all` about X11 windows too, so the new desktop reads no X11 itself.
 
 **After the owner's first look (10 Dec 2026): the C# shell's Start and banner back.** The one-list Start (D2) was too
@@ -139,6 +139,11 @@ Snap Assist (11 Dec 2026): when a window is dropped at a side or a corner, redst
 `src/snapassist.vala` offers the desktop's other windows, as the C# shell's SnapAssist, in the middle of the half left
 over (a panel role with a centre). A click, or Tab and Enter, snaps one there; Esc, or a click on a window, the
 desktop or a taskbar, declines. Settings' "Suggest another window when I snap a window" (SnapAssist) turns it off.
+
+Settings before redstar-comp (11 Dec 2026): `crimson-shell --session` sets what the C# shell set before starting
+redstar-comp (`session/sessionenv.vala`): the scale, the pointer's size and theme (at least 48 with the large
+pointer), the keyboard's layouts and options for XKB, window shadows and fades, pointer tracing, and whether programs
+use Wayland or Xwayland; then it becomes `redstar-comp -- crimson-shell`.
 
 Not in the testing session yet (steps 4 and 5): taskbar previews, the wallpaper and icons on screens
 but the first,

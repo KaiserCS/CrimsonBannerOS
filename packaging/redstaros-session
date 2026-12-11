@@ -28,7 +28,9 @@ if [ "$1" = "--testing" ]; then
     fi
     unset DISPLAY WAYLAND_DISPLAY
     echo "$(date '+%F %T') Crimson Banner OS (new desktop, testing) starting: $(command -v crimson-shell)" >> "$CFG/session.log"
-    exec redstar-comp -- crimson-shell >> "$CFG/session-testing.log" 2>&1
+    # crimson-shell sets what redstar-comp needs from the settings (scale, pointer, keyboard, shadows), then
+    # becomes redstar-comp with itself inside
+    exec crimson-shell --session >> "$CFG/session-testing.log" 2>&1
 fi
 
 # "Red Star OS (Wayland)" at the login screen (redstaros-session --wayland): Red Star runs inside redstar-comp, its

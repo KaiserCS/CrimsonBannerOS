@@ -778,6 +778,39 @@ void lock_password_tests () {
     } catch (Error e) { yes (false, "settings file: " + e.message); }
 }
 
+void session_env_tests () {
+    try {
+        var dir = DirUtils.make_tmp ("sessenv-XXXXXX");
+        var path = Path.build_filename (dir, "settings.json");
+        FileUtils.set_contents (path, """{"KeyboardLayouts": ["us", "de:nodeadkeys"], "KeyboardSwitch": "grp:alt_shift_toggle",
+            "KeyboardCompose": "compose:ralt", "UiScale": 1.5, "CursorSize": 24, "LargeCursor": true, "WaylandApps": false,
+            "WindowShadows": false}""");
+        var s = new Session.Settings (path);
+        string l, v, o;
+        Session.Keyboard.xkb (s, out l, out v, out o);
+        yes (l == "us,de" && v == ",nodeadkeys" && o == "grp:alt_shift_toggle,compose:ralt", "the keyboard's XKB names");
+        yes (Session.Keyboard.comp_line (s) == "keymap\tus,de\t,nodeadkeys\tgrp:alt_shift_toggle,compose:ralt", "redstar-comp's keymap line");
+        var env = Session.SessionEnv.build (s);
+        yes (env.lookup ("REDSTAR_UI_SCALE") == "1.5" && env.lookup ("XCURSOR_SIZE") == "48", "scale, and a large pointer");
+        yes (env.lookup ("GDK_BACKEND") == "x11" && env.lookup ("REDSTAR_SHADOWS") == "0" && env.lookup ("XKB_DEFAULT_LAYOUT") == "us,de",
+             "programs through Xwayland, no shadows, the layouts");
+        FileUtils.set_contents (path, """{"KeyboardLayouts": ["fr"], "KeyboardSwitch": "grp:alt_shift_toggle"}""");
+        var one = new Session.Settings (path);
+        Session.Keyboard.xkb (one, out l, out v, out o);
+        yes (l == "fr" && v == "" && o == "", "one layout: no switching");
+        var plain = Session.SessionEnv.build (new Session.Settings ("/nonexistent/settings.json"));
+        yes (!plain.contains ("REDSTAR_UI_SCALE") && !plain.contains ("XKB_DEFAULT_LAYOUT") && plain.contains ("GDK_BACKEND")
+             && plain.lookup ("GDK_BACKEND") == null && plain.lookup ("XDG_SESSION_TYPE") == "wayland", "the defaults");
+        var lst = Path.build_filename (dir, "evdev.lst");
+        FileUtils.set_contents (lst, "! model\n  pc105 Generic\n\n! layout\n  us   English (US)\n  de   German\n\n! variant\n  nodeadkeys   de: German (no dead keys)\n  intl   us: English (US, intl.)\n\n! option\n  grp  Switching\n");
+        var all = Session.Keyboard.layouts (lst);
+        yes (all.length == 2 && all[0].code == "us" && all[1].name == "German" && all[1].variants[0] == "nodeadkeys"
+             && all[1].variant_names[0] == "German (no dead keys)", "XKB's list of layouts");
+        yes (Session.Keyboard.offered (all, "de:nodeadkeys") && Session.Keyboard.offered (all, "us") && !Session.Keyboard.offered (all, "de:intl"),
+             "an offered layout");
+    } catch (Error e) { yes (false, "settings file: " + e.message); }
+}
+
 void live_tests () {
     var now = new DateTime.local (2026, 12, 10, 12, 0, 0);
     var json = """[{"Date":"2026-12-10","Time":"09:00","Title":"Gone"},{"Date":"2026-12-10","Time":"18:00","Title":"Branch meeting"},
@@ -849,6 +882,7 @@ int main (string[] args) {
     live_tests ();
     tray_tests ();
     lock_password_tests ();
+    session_env_tests ();
     clip_tests ();
     screen_tests ();
     snap_assist_tests ();
