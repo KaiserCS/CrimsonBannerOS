@@ -7,7 +7,7 @@ namespace Shell {
 public class DesktopSign : Gtk.Window {
     public const string TITLE = "Crimson Banner desktop sign";
     private unowned Desk desk;
-    private Gtk.Label name = new Gtk.Label ("");
+    private Gtk.Label title_label = new Gtk.Label ("");
     private Gtk.Box dots = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private uint later = 0;
 
@@ -19,8 +19,8 @@ public class DesktopSign : Gtk.Window {
         can_focus = false;
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
         box.add_css_class ("desk-sign");
-        name.add_css_class ("desk-sign-name");
-        box.append (name);
+        title_label.add_css_class ("desk-sign-name");
+        box.append (title_label);
         dots.halign = Gtk.Align.CENTER;
         box.append (dots);
         child = box;
@@ -30,7 +30,7 @@ public class DesktopSign : Gtk.Window {
 
     public void show_for (int desktop) {
         var d = desk.comp.desktops;
-        name.label = d.name (desktop);
+        title_label.label = d.name (desktop);
         Gtk.Widget? c;
         while ((c = dots.get_first_child ()) != null) dots.remove (c);
         if (d.count <= 12) for (int i = 0; i < d.count; i++) {

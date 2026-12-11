@@ -1036,6 +1036,79 @@ void live_tests () {
     } catch (Error e) { yes (false, "notes: " + e.message); }
 }
 
+Variant udisks_props (string[] pairs_kv, Variant[] values) {
+    var b = new VariantBuilder (new VariantType ("a{sv}"));
+    for (int i = 0; i < pairs_kv.length; i++) b.add ("{sv}", pairs_kv[i], values[i]);
+    return b.end ();
+}
+
+Variant ay (string s) { return new Variant.bytestring (s); }
+
+void drives_and_background_tests () {
+    // UDisks2's GetManagedObjects: a USB stick (mounted), an SD card (not), the computer's own disk, an ignored one
+    var objs = new VariantBuilder (new VariantType ("a{oa{sa{sv}}}"));
+    void add (VariantBuilder objs, string path, string[] ifaces, Variant[] props) {
+        var i = new VariantBuilder (new VariantType ("a{sa{sv}}"));
+        for (int k = 0; k < ifaces.length; k++) i.add ("{s@a{sv}}", ifaces[k], props[k]);
+        objs.add ("{o@a{sa{sv}}}", path, i.end ());
+    }
+    string D = "/org/freedesktop/UDisks2/drives/", B = "/org/freedesktop/UDisks2/block_devices/";
+    var mounts = new Variant.array (new VariantType ("ay"), { ay ("/run/media/me/STICK") });
+    var none = new Variant.array (new VariantType ("ay"), {});
+    add (objs, D + "stick", { Session.Drives.DRIVE }, { udisks_props ({ "ConnectionBus", "Vendor", "Model", "CanPowerOff" },
+         { new Variant.string ("usb"), new Variant.string ("SanDisk"), new Variant.string ("Cruzer"), new Variant.boolean (true) }) });
+    add (objs, B + "sdb1", { Session.Drives.BLOCK, Session.Drives.FILESYSTEM },
+         { udisks_props ({ "Drive", "IdLabel", "Size", "PreferredDevice", "HintAuto" },
+                         { new Variant.object_path (D + "stick"), new Variant.string ("STICK"), new Variant.uint64 (8000000000),
+                           ay ("/dev/sdb1"), new Variant.boolean (true) }),
+           udisks_props ({ "MountPoints" }, { mounts }) });
+    add (objs, D + "card", { Session.Drives.DRIVE }, { udisks_props ({ "MediaRemovable", "Vendor", "Model" },
+         { new Variant.boolean (true), new Variant.string (""), new Variant.string ("SD Reader") }) });
+    add (objs, B + "mmc1", { Session.Drives.BLOCK, Session.Drives.FILESYSTEM },
+         { udisks_props ({ "Drive", "Size", "Device", "HintAuto" },
+                         { new Variant.object_path (D + "card"), new Variant.uint64 (32 * 1024 * 1024 * 1024LL), ay ("/dev/mmcblk0p1"),
+                           new Variant.boolean (false) }),
+           udisks_props ({ "MountPoints" }, { none }) });
+    add (objs, D + "ssd", { Session.Drives.DRIVE }, { udisks_props ({ "Removable" }, { new Variant.boolean (false) }) });
+    add (objs, B + "nvme", { Session.Drives.BLOCK, Session.Drives.FILESYSTEM },
+         { udisks_props ({ "Drive", "HintSystem" }, { new Variant.object_path (D + "ssd"), new Variant.boolean (true) }),
+           udisks_props ({ "MountPoints" }, { none }) });
+    add (objs, B + "ignored", { Session.Drives.BLOCK, Session.Drives.FILESYSTEM },
+         { udisks_props ({ "HintIgnore" }, { new Variant.boolean (true) }), udisks_props ({ "MountPoints" }, { none }) });
+    add (objs, B + "swap", { Session.Drives.BLOCK }, { udisks_props ({ "Size" }, { new Variant.uint64 (1) }) });
+    var v = Session.Drives.parse (objs.end ());
+    yes (v.length == 2 && v[0].label == "32 GB SD Reader" && v[1].label == "STICK", "drives: removable filesystems, by label");
+    yes (v[1].mount_point == "/run/media/me/STICK" && v[1].device == "/dev/sdb1" && v[1].removable && v[1].can_power_off
+         && v[1].auto_mount && v[1].drive_path == D + "stick", "a mounted USB stick");
+    yes (v[0].mount_point == null && v[0].device == "/dev/mmcblk0p1" && !v[0].auto_mount, "an SD card, not mounted, not by itself");
+    yes (Session.Drives.arrived ({ v[1] }, v).length == 1 && Session.Drives.arrived (v, v).length == 0, "just plugged in");
+    yes (Session.Drives.size_text (512) == "512 B" && Session.Drives.size_text (1536) == "1.5 KB"
+         && Session.Drives.size_text (8000000000) == "7.5 GB", "sizes as Files shows them");
+
+    // the system's updates
+    var u = Session.Updates.parse_check_updates ("zlib 1.3-1 -> 1.3.1-1\nlinux 6.17.1-1 -> 6.17.2-1\n\nnot a line\n");
+    yes (u.length == 2 && u[0].name == "linux" && u[0].version == "6.17.2-1" && u[0].summary == "6.17.1-1 → 6.17.2-1",
+         "checkupdates' lines, by name");
+    var pk = Session.Updates.from_packagekit (Session.Updates.INFO_SECURITY, "openssl;3.0.15-1;x86_64;updates", "TLS");
+    yes (pk.name == "openssl" && pk.version == "3.0.15-1" && pk.security, "a PackageKit package id");
+    yes (Session.Updates.ready_text (u) == "2 updates are ready." && Session.Updates.ready_text ({ pk }) == "1 update is ready, 1 for security.",
+         "what the notification says");
+    var at = new DateTime.local (2026, 12, 11, 9, 0, 0);
+    yes (Session.Updates.due (null, at) && !Session.Updates.due ("2026-12-10T22:00:00", at)
+         && Session.Updates.due ("2026-12-10T12:59:59.1234567", at) && Session.Updates.stamp (at) == "2026-12-11T09:00:00",
+         "once a day (20 hours), in .NET's local format");
+
+    // the portal's settings: written once, never over the person's own
+    try {
+        var dir = DirUtils.make_tmp ("portal-XXXXXX");
+        yes (Session.Portal.write_configs (dir) == 3, "the portal's settings written");
+        string got;
+        FileUtils.get_contents (Path.build_filename (dir, "xdg-desktop-portal", "redstar-portals.conf"), out got);
+        FileUtils.set_contents (Path.build_filename (dir, "xdg-desktop-portal-wlr", "config"), "mine");
+        yes (got.contains ("ScreenCast=wlr") && Session.Portal.write_configs (dir) == 0, "and not again");
+    } catch (Error e) { yes (false, "portal: " + e.message); }
+}
+
 void displays_and_idle_tests () {
     yes (Session.Comp.output_line ("DP-1", true, 2560, 1440, 144000, 0, 0, 1.25, 0) == "output-set\tDP-1\t1\t2560x1440@144000\t0\t0\t1.25\t0"
          && Session.Comp.output_line ("HDMI-A-1", false, 1920, 1080, 60000, 2560, 0, 1, 1).has_suffix ("\t2560\t0\t1\t1"), "output-set lines");
@@ -1082,6 +1155,7 @@ int main (string[] args) {
     sounds_tests ();
     settings_methods_tests ();
     browser_and_diagnostics_tests ();
+    drives_and_background_tests ();
     clip_tests ();
     screen_tests ();
     snap_assist_tests ();

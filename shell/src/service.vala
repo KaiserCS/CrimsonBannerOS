@@ -462,6 +462,11 @@ public class Api : Object {
         try { shared.set (key, value); }
         catch (Error e) { throw new DBusError.FAILED ("couldn't save the settings: %s", e.message); }
         if (key == "DoNotDisturb") panels_changed ("state");
+        // Settings → Accessibility's switch: Orca starts or stops with it
+        if (key == "ScreenReaderOn" && desk.background != null) {
+            if (value == "true") desk.background.start_reader ();
+            else desk.background.stop_reader.begin ();
+        }
     }
 
     private Variant state () {

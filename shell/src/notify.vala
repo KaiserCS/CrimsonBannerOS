@@ -15,6 +15,23 @@ public class NotifyServer : Object {
     public signal void notification_closed (uint id, uint reason);
     public signal void action_invoked (uint id, string action_key);
 
+    /// The shell's own notifications' buttons (a drive's Open): what each does.
+    public delegate void Act ();
+    private class Reply { public Act act; public Reply (owned Act a) { act = (owned) a; } }
+    private HashTable<uint, Reply> replies = new HashTable<uint, Reply> (direct_hash, direct_equal);
+
+    /// One of the shell's own notifications, with a button that does something here.
+    [DBus (visible = false)]
+    public void say (string app, string title, string body, string? button = null, owned Act? act = null) {
+        string[] actions = {};
+        // clicking it (the toast, or its row in the sidebar) does what its button does
+        if (button != null && act != null) { actions = { "default", "", "act", button }; }
+        try {
+            var id = notify (app, 0, "", title, body, actions, new HashTable<string, Variant> (str_hash, str_equal), -1);
+            if (button != null && act != null) replies.insert (id, new Reply ((owned) act));
+        } catch (Error e) { }
+    }
+
     public NotifyServer (Desk desk) {
         this.desk = desk;
         Bus.own_name (BusType.SESSION, "org.freedesktop.Notifications", BusNameOwnerFlags.NONE, (c) => {
@@ -67,11 +84,14 @@ public class NotifyServer : Object {
     [DBus (visible = false)]
     public void invoke (Session.Note n, string key) {
         action_invoked (n.id, key);
+        var r = replies.lookup (n.id);
+        if (r != null) r.act ();
         gone (n, DISMISSED);
     }
 
     [DBus (visible = false)]
     public void gone (Session.Note n, uint reason) {
+        replies.remove (n.id);
         desk.notes.remove (n.id);
         desk.toast_gone (n.id);
         notification_closed (n.id, reason);

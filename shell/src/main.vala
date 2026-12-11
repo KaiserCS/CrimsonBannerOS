@@ -29,6 +29,9 @@ public class Desk : Gtk.Application {
     /// the other screens' desktops (the first's wallpaper, no icons)
     private Desktop[] more_desktops = {};
     private Service? service;
+    /// drives plugged in, and what else runs in the background (background.vala)
+    private Drives? drives;
+    public Background? background;
     private string? screenshot = null;
     private FileMonitor? settings_monitor;
     private uint settings_later = 0;
@@ -122,6 +125,12 @@ public class Desk : Gtk.Application {
         watch_settings ();
         files.warm ();
         start_helpers ();
+        if (inside) {
+            background = new Background (this);
+            background.start (Session.ShellSettings.is_session ());
+            drives = new Drives (this);
+            drives.start.begin ();
+        }
     }
 
     /// Settings changed in the file (by Settings, the panels, or another desktop): read again, a moment later.
@@ -465,6 +474,7 @@ public class Desk : Gtk.Application {
             case "switcher-cancel": end_switcher (false); break;
             case "task-view": toggle_task_view (); break;
             case "lock": lock_now (); break;
+            case "screen-reader": if (background != null) background.toggle_reader.begin (); break;
             case "super-down": case "super-up": break;
             default:
                 if (name.has_prefix ("taskbar-")) here ().press_number (int.parse (name.substring (8)));
@@ -487,6 +497,12 @@ public class Desk : Gtk.Application {
         string[] list = {};
         foreach (var t in taskbars ()) if (t.screen != "") list += t.screen;
         return list;
+    }
+
+    /// One of the shell's own notifications (when it shows them), else the log.
+    public void say (string app, string title, string body, string? button = null, owned NotifyServer.Act? act = null) {
+        if (notifier != null) notifier.say (app, title, body, button, (owned) act);
+        else message ("%s: %s", title, body);
     }
 
     /// The taskbar on the active window's screen (Super opens its Start), else the first.
@@ -598,9 +614,7 @@ public class Desk : Gtk.Application {
     private void remind () {
         if (notifier == null) return;           // not taken until they can be told
         foreach (var text in Session.Live.take_due (Session.Paths.config_file ("events.json"), new DateTime.now_local (), settings.clock_24h)) {
-            if (notifier == null) continue;
-            try { notifier.notify ("Calendar", 0, "", "Reminder", text, {}, new HashTable<string, Variant> (str_hash, str_equal), -1); }
-            catch (Error e) { }
+            say ("Calendar", "Reminder", text);
         }
     }
 

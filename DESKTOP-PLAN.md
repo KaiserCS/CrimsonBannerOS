@@ -173,6 +173,13 @@ The wallpaper on every screen (11 Dec 2026): each other screen gets a desktop wi
 wallpaper and following its slideshow; the icons stay on the first screen, as in the C# shell. A desktop's role can
 name its screen, and redstar-comp keeps one desktop for each title rather than one in all.
 
+The background services (11 Dec 2026), as the C# shell's desktop started them: a removable drive plugged in is
+mounted (UDisks2, on the system bus) and a notification offers to open it in Files; the screen reader (Orca) starts
+if it was on, and Super+Alt+S or Settings' switch turns it on and off; once a day the system's updates are looked for
+(pacman's checkupdates on Arch, else PackageKit) and a notification opens Updates; the portal's settings are written
+for screenshots and screen sharing, and in the session the portal is restarted with this display; and Welcome opens
+on the first start. The shell's own notifications can carry a button that does something in the shell.
+
 Not in the testing session yet (steps 4 and 5): the on-screen keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands
