@@ -598,6 +598,69 @@ void tiles_tests () {
     yes (t.group_of ("e") == 1 && !t.has ("a"), "pinned at the end, unpinned");
 }
 
+void tray_tests () {
+    string service, path;
+    Session.Tray.split ("org.kde.StatusNotifierItem-12-1", null, out service, out path);
+    yes (service == "org.kde.StatusNotifierItem-12-1" && path == "/StatusNotifierItem", "a bus name: the usual path");
+    Session.Tray.split (":1.42/org/ayatana/NotificationItem/steam", null, out service, out path);
+    yes (service == ":1.42" && path == "/org/ayatana/NotificationItem/steam", "a name with a path");
+    Session.Tray.split ("/org/ayatana/NotificationItem/steam", ":1.7", out service, out path);
+    yes (service == ":1.7" && path == "/org/ayatana/NotificationItem/steam", "only a path: the sender's");
+    yes (Session.Tray.plain_text ("<b>Discord</b><br>2 &amp; 3 unread") == "Discord\n2 & 3 unread", "a tooltip's HTML as text");
+    yes (Session.Tray.mnemonic ("_Quit Save__As") == "Quit Save_As", "mnemonics");
+
+    // pixmaps: the smallest at least 22 wide, else the biggest
+    var b = new VariantBuilder (new VariantType ("a(iiay)"));
+    foreach (int w in new int[] { 16, 32, 24 }) {
+        var data = new uint8[w * w * 4];
+        b.add ("(ii@ay)", w, w, new Variant.from_bytes (new VariantType ("ay"), new Bytes (data), true));
+    }
+    var best = Session.Tray.best_pixmap (b.end ());
+    yes (best != null && best.width == 24, "the pixmap nearest tray size");
+    var small = new VariantBuilder (new VariantType ("a(iiay)"));
+    small.add ("(ii@ay)", 16, 16, new Variant.from_bytes (new VariantType ("ay"), new Bytes (new uint8[16 * 16 * 4]), true));
+    small.add ("(ii@ay)", 8, 8, new Variant.from_bytes (new VariantType ("ay"), new Bytes (new uint8[3]), true));
+    var only = Session.Tray.best_pixmap (small.end ());
+    yes (only != null && only.width == 16, "too small: the biggest, and short data is skipped");
+
+    // properties
+    var p = new VariantBuilder (new VariantType ("a{sv}"));
+    p.add ("{sv}", "Id", new Variant.string ("discord"));
+    p.add ("{sv}", "Status", new Variant.string ("NeedsAttention"));
+    p.add ("{sv}", "IconName", new Variant.string ("discord-tray"));
+    p.add ("{sv}", "Menu", new Variant.object_path ("/MenuBar"));
+    p.add ("{sv}", "ItemIsMenu", new Variant.boolean (true));
+    p.add ("{sv}", "ToolTip", new Variant ("(sa(iiay)ss)", "", new VariantBuilder (new VariantType ("a(iiay)")), "Discord", "<i>3</i> mentions"));
+    var item = new Session.TrayItem ();
+    Session.Tray.apply (item, p.end ());
+    yes (item.id == "discord" && item.needs_attention && item.icon_name == "discord-tray", "id, status, icon");
+    yes (item.menu_path == "/MenuBar" && item.item_is_menu, "the menu");
+    yes (item.tooltip () == "Discord\n3 mentions", "the tooltip");
+    var q = new VariantBuilder (new VariantType ("a{sv}"));
+    q.add ("{sv}", "Title", new Variant.string ("Steam"));
+    q.add ("{sv}", "Menu", new Variant.object_path ("/NO_DBUSMENU"));
+    var plain = new Session.TrayItem ();
+    Session.Tray.apply (plain, q.end ());
+    yes (plain.status == "Active" && plain.menu_path == "" && plain.tooltip () == "Steam", "defaults; no menu");
+
+    // a DBusMenu layout: hidden entries and empty ones go
+    var json = """(0, {'children-display': <'submenu'>}, [
+        <(1, {'label': <'_Open Discord'>}, @av [])>,
+        <(2, {'type': <'separator'>}, @av [])>,
+        <(3, {'label': <'Mute'>, 'toggle-type': <'checkmark'>, 'toggle-state': <1>}, @av [])>,
+        <(4, {'label': <'Hidden'>, 'visible': <false>}, @av [])>,
+        <(5, {'label': <'More'>}, [<(6, {'label': <'Quit'>, 'enabled': <false>}, @av [])>])>])""";
+    try {
+        var root = Variant.parse (new VariantType ("(ia{sv}av)"), json);
+        var m = Session.Tray.parse_layout (root);
+        yes (m.children.length == 4, "four entries (the hidden one goes)");
+        yes (m.children[0].id == 1 && m.children[0].label == "_Open Discord", "a label keeps its mnemonic");
+        yes (m.children[1].separator, "a separator");
+        yes (m.children[2].toggle == "checkmark" && m.children[2].checked, "a check item");
+        yes (m.children[3].children.length == 1 && !m.children[3].children[0].enabled, "a submenu, a disabled entry");
+    } catch (VariantParseError e) { yes (false, "the layout parses: " + e.message); }
+}
+
 void live_tests () {
     var now = new DateTime.local (2026, 12, 10, 12, 0, 0);
     var json = """[{"Date":"2026-12-10","Time":"09:00","Title":"Gone"},{"Date":"2026-12-10","Time":"18:00","Title":"Branch meeting"},
@@ -658,6 +721,7 @@ int main (string[] args) {
     recent_tests ();
     tiles_tests ();
     live_tests ();
+    tray_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();

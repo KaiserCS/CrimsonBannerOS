@@ -107,9 +107,12 @@ box fills the screen above the taskbar (StartFullScreen). The tiles are kept in 
 beside them; pins the C# shell adds or removes are taken in, and if it drops StartTiles when it saves, the tiles come
 back from StartPins in default sizes.
 
+Other programs' tray icons (11 Dec 2026): `session/tray.vala` is the StatusNotifierItem watcher (or a host on
+KDE's) with DBusMenu, as the C# shell's StatusNotifier.cs, and `src/tray.vala` shows the icons left of the status
+button: a left click activates, a right click opens the program's menu, a middle click is its second action.
+
 Not in the testing session yet (steps 4 and 5): the clipboard history (the sidebar's Super+V panel shows it
-empty), Snap Assist, taskbar previews, other
-programs' tray icons, the lock screen (Super+L asks logind, which nothing answers yet), a taskbar on each screen (D1),
+empty), Snap Assist, taskbar previews, the lock screen (Super+L asks logind, which nothing answers yet), a taskbar on each screen (D1),
 the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts), and the X11
 session (the testing session is Wayland only).
 

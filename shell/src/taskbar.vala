@@ -113,6 +113,9 @@ public class Taskbar : Gtk.ApplicationWindow {
         tasks.margin_start = 6;
         bar.append (scroll);
 
+        // other programs' icons (Discord, Steam…), left of the status
+        if (!sample) bar.append (new TrayIcons ());
+
         // the network, volume and battery and the clock: one button, opening the sidebar
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         row.append (net_icon);

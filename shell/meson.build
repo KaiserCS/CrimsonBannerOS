@@ -15,7 +15,7 @@ session = files('session/paths.vala', 'session/settings.vala', 'session/apps.val
                 'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
                 'session/status.vala', 'session/tasks.vala', 'session/switching.vala', 'session/autostart.vala',
                 'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
-                'session/recent.vala', 'session/tiles.vala', 'session/live.vala')
+                'session/recent.vala', 'session/tiles.vala', 'session/live.vala', 'session/tray.vala')
 
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
 test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,
@@ -35,7 +35,7 @@ if get_option('app')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
   executable('crimson-shell', session, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/start.vala', 'src/service.vala',
-    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala',
+    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/tray.vala',
     dependencies: base + [gtk], install: true)
   # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
   executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])

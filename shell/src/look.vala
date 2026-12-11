@@ -148,6 +148,8 @@ namespace Look {
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
             .taskbar button.status { padding: 0 10px; min-height: 40px; }
+            .taskbar button.tray-icon { padding: 0; min-width: 30px; min-height: 30px; border-radius: 6px; }
+            .taskbar button.tray-icon.attention { box-shadow: inset 0 -2px @accent; }
             .taskbar .time { font-size: 14px; font-weight: 600; font-feature-settings: "tnum"; }
             .taskbar .date, .taskbar .small { font-size: 11px; font-weight: 400; opacity: 0.75; }
             .taskbar .unread-dot { background-color: @accent; border-radius: 4px; min-width: 7px; min-height: 7px; margin: 0; padding: 0; }
