@@ -7,7 +7,7 @@ namespace Shell {
 
 public class SnapAssist : Gtk.Window {
     public const string TITLE = "Crimson Banner Snap Assist";
-    private const int PER_LINE = 4;
+    private const int PER_LINE = 3;        // pictures three to a line fit in half a screen 1280 wide
 
     private unowned Desk desk;
     private string fill;
@@ -44,21 +44,21 @@ public class SnapAssist : Gtk.Window {
             var card = new Gtk.Button ();
             card.add_css_class ("switch-tile");
             card.add_css_class ("snap-card");
-            card.set_size_request (150, 120);
-            var inside = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+            var inside = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
             inside.valign = Gtk.Align.CENTER;
-            var icon = desk.window_icon (w, 48);
-            icon.halign = Gtk.Align.CENTER;
-            inside.append (icon);
+            // its title with its icon, over a picture of it (WindowPicture: the icon until redstar-comp's picture
+            // comes, then kept up to date)
+            var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            head.append (desk.window_icon (w, 16));
             var l = new Gtk.Label (w.title);
-            l.wrap = true;
-            l.wrap_mode = Pango.WrapMode.WORD_CHAR;
-            l.lines = 2;
+            l.xalign = 0;
+            l.hexpand = true;
             l.ellipsize = Pango.EllipsizeMode.END;
-            l.justify = Gtk.Justification.CENTER;
-            l.max_width_chars = 16;
-            l.width_chars = 16;
-            inside.append (l);
+            l.max_width_chars = 18;
+            l.width_chars = 18;
+            head.append (l);
+            inside.append (head);
+            inside.append (new WindowPicture (desk, w, 176, 110, desk.window_icon (w, 48)));
             if (w.minimized) card.add_css_class ("minimized");
             card.child = inside;
             card.tooltip_text = "Snap “%s” to the %s".printf (w.title, fill);

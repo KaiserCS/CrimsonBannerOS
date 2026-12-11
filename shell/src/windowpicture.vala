@@ -6,6 +6,7 @@
 namespace Shell {
 
 public class WindowPicture : Gtk.Box {
+    private Gtk.Overlay layers = new Gtk.Overlay ();
     private unowned Desk desk;
     private uint64 id;
     private Gtk.Widget icon;
@@ -26,11 +27,16 @@ public class WindowPicture : Gtk.Box {
         this.icon = icon;
         this.every = every;
         add_css_class ("tv-picture");
-        set_size_request (width, height);
         overflow = Gtk.Overflow.HIDDEN;
+        // the size is this box's, whatever the picture's shape: the picture is laid over it, so a window taller than
+        // the card is fitted into it rather than making the card taller
+        var base_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        base_box.set_size_request (width, height);
         icon.halign = icon.valign = Gtk.Align.CENTER;
         icon.vexpand = true;
-        append (icon);
+        base_box.append (icon);
+        layers.child = base_box;
+        append (layers);
         if (w.minimized) opacity = 0.55;
         // asked for once on a screen (so its scale is known), and again and again while it stays there
         map.connect (() => {
@@ -62,9 +68,8 @@ public class WindowPicture : Gtk.Box {
             picture = new Gtk.Picture ();
             picture.content_fit = Gtk.ContentFit.CONTAIN;
             picture.can_shrink = true;
-            picture.hexpand = picture.vexpand = true;
-            remove (icon);
-            append (picture);
+            icon.opacity = 0;
+            layers.add_overlay (picture);
         }
         picture.paintable = texture;
     }
