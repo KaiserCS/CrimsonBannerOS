@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alt+Tab (RedStarOS/Views/WindowSwitcher.cs): the windows of the desktop in use, most recently used first, as tiles
-// in the middle of the screen. Hold Alt and press Tab (Shift+Tab, or the arrows) to move, let go of Alt to switch, Esc
-// to cancel; a click on a tile switches too. redstar-comp gives the shell every key while it's open ("key switcher-…")
-// and places it as a panel without an anchor: in the middle, above the windows. A quick Alt+Tab switches without
-// showing it at all, so it doesn't flash.
+// in the middle of the screen, each a picture of its window under its title. Hold Alt and press Tab (Shift+Tab, or
+// the arrows) to move, let go of Alt to switch, Esc to cancel; a click on a tile switches too. redstar-comp gives the
+// shell every key while it's open ("key switcher-…") and places it as a panel without an anchor: in the middle, above
+// the windows. A quick Alt+Tab switches without showing it at all, so it doesn't flash.
 namespace Shell {
 
 public class Switcher : Gtk.Window {
@@ -37,23 +37,22 @@ public class Switcher : Gtk.Window {
         flow.can_focus = false;
         for (int i = 0; i < wins.length; i++) {
             var w = wins[i];
-            var tile = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+            // its title with its icon, over a picture of it (WindowPicture: the icon until redstar-comp's picture
+            // comes, then kept up to date), as Task View and Snap Assist show them
+            var tile = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
             tile.add_css_class ("switch-tile");
-            tile.set_size_request (150, 120);
             tile.valign = Gtk.Align.CENTER;
-            var icon = desk.window_icon (w, 52);
-            icon.halign = Gtk.Align.CENTER;
-            icon.margin_top = 10;
-            tile.append (icon);
+            var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            head.append (desk.window_icon (w, 16));
             var l = new Gtk.Label (w.title != "" ? w.title : w.app_id);
-            l.wrap = true;
-            l.wrap_mode = Pango.WrapMode.WORD_CHAR;
-            l.lines = 2;
+            l.xalign = 0;
+            l.hexpand = true;
             l.ellipsize = Pango.EllipsizeMode.END;
-            l.justify = Gtk.Justification.CENTER;
-            l.max_width_chars = 16;
-            l.width_chars = 16;
-            tile.append (l);
+            l.max_width_chars = 18;
+            l.width_chars = 18;
+            head.append (l);
+            tile.append (head);
+            tile.append (new WindowPicture (desk, w, 176, 110, desk.window_icon (w, 52)));
             if (w.minimized) tile.add_css_class ("minimized");
             int n = i;
             var click = new Gtk.GestureClick ();

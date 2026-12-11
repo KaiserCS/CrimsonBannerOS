@@ -340,8 +340,8 @@ buffer format of its own; native and X11 windows alike, a minimised one or one o
 showed. The picture is taken when the card or preview opens, at the screen's pixel density, and kept up to date
 while it's open (every second in Task View, every half second in a preview): the shell says which frame it has, and
 redstar-comp answers "=" without reading anything when the window hasn't drawn since (a window drawn in more than one
-surface, such as video in a sub-surface, is always read again). The program's icon shows until the first comes. Snap Assist shows them too (its cards each a picture under the
-window's title, three to a line so they fit in half a screen). A picture is fitted inside its card: a window taller
+surface, such as video in a sub-surface, is always read again). The program's icon shows until the first comes. Snap Assist and Alt+Tab show them too (each card a picture
+under the window's title; Snap Assist's three to a line so they fit in half a screen, Alt+Tab's five). A picture is fitted inside its card: a window taller
 than the card's shape had made the card taller (Task View's cards came out uneven). Asking for several pictures at once showed a race in the shell's questions to
 redstar-comp (a new question could take the turn of one about to be woken, whose answer then timed out); the turn
 now passes straight to the next question waiting.
