@@ -217,6 +217,9 @@ copy of them on the left keeps the digits themselves in the middle of the screen
 "PM"). Start against the C# shell's (11 Dec 2026): search, the rail and its tabs, the tiles, Recent, Pin to Start and
 to the taskbar, and the foot with your picture, Settings and Power all match; Power has Sleep too, as on Windows, when
 the desktop is the session (in a window on another desktop the computer isn't ours to put to sleep).
+The status button's spacing (11 Dec 2026): without a battery its empty box kept a gap of its own, and the unread dot
+added another, so the clock stood about three gaps from the icons; now every gap is 10 px and the dot sits inside
+the last one.
 
 Every part of the testing session is in now (steps 4 and 5). The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 

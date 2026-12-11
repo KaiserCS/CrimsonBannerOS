@@ -33,6 +33,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     private Gtk.Image volume_icon = new Gtk.Image ();
     private Gtk.Image battery_icon = new Gtk.Image ();
     private Gtk.Label battery_text = new Gtk.Label ("");
+    private Gtk.Box bat = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 3);
     private Gtk.Label time = new Gtk.Label ("");
     private Gtk.Box unread_dot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.Label date = new Gtk.Label ("");
@@ -143,10 +144,14 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (!sample && first) bar.append (new TrayIcons ());
 
         // the network, volume and battery and the clock: one button, opening the sidebar
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        // the gaps are each widget's start margin, not the box's spacing: an empty battery box (no battery) kept a
+        // gap of its own, and the unread dot sits inside the last gap, so the icons and the clock are evenly spaced
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         row.append (net_icon);
+        volume_icon.margin_start = 10;
         row.append (volume_icon);
-        var bat = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 3);
+        bat.margin_start = 10;
+        bat.visible = false;
         bat.append (battery_icon);
         bat.append (battery_text);
         battery_text.add_css_class ("small");
@@ -167,6 +172,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         unread_dot.margin_top = 5;
         unread_dot.opacity = 0;
         unread_dot.can_target = false;
+        unread_dot.margin_start = 1;
         clock.margin_start = 2;
         var clock_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         clock_row.append (unread_dot);
@@ -832,7 +838,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         net_icon.icon_name = kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic";
         bool charging;
         int battery = Session.Status.battery (out charging);
-        battery_icon.visible = battery_text.visible = battery >= 0;
+        bat.visible = battery >= 0;
         if (battery >= 0) {
             battery_icon.icon_name = Session.Status.battery_icon (battery, charging);
             battery_text.label = "%d%%".printf (battery);
