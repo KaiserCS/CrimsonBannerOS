@@ -215,7 +215,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
 
     private void update_clock () {
         var now = new DateTime.now_local ();
-        clock.label = now.format ("%H:%M");
+        clock.label = now.format ("%l:%M %p").strip ();
         date.label = now.format ("%A, %-d %B");
     }
 

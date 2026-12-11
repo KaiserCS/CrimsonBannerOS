@@ -5,8 +5,8 @@ namespace Session {
 
 namespace Live {
     /// The calendar tile: { a heading (Today, Tomorrow, a weekday or a date), the next event, the one after }. With
-    /// nothing coming, the day and the date, and "Nothing planned".
-    public string[] agenda (string events_json, DateTime now) {
+    /// nothing coming, the day and the date, and "Nothing planned". Times on a 12-hour clock unless clock_24h.
+    public string[] agenda (string events_json, DateTime now, bool clock_24h = false) {
         var upcoming = new GenericArray<Event> ();
         var today = now.format ("%Y-%m-%d");
         var clock = now.format ("%H:%M");
@@ -32,10 +32,10 @@ namespace Live {
         string next = "";
         if (upcoming.length > 1) {
             var second = upcoming[1];
-            next = second.line ();
+            next = second.line (clock_24h);
             if (second.date != first.date) next = day_word (second.date, now) + " " + next;
         }
-        return { day_word (first.date, now), first.line (), next };
+        return { day_word (first.date, now), first.line (clock_24h), next };
     }
 
     private class Event {
@@ -45,7 +45,17 @@ namespace Live {
 
         public Event (string date, string time, string title) { this.date = date; this.time = time; this.title = title; }
 
-        public string line () { return time != "" ? time + " " + title : title; }
+        public string line (bool clock_24h) {
+            if (time == "") return title;
+            return (clock_24h ? time : twelve_hour (time)) + " " + title;
+        }
+    }
+
+    /// "18:00" → "6:00 PM" (as the sidebar's calendar shows it); anything else as it is.
+    public string twelve_hour (string hhmm) {
+        if (hhmm.length != 5 || hhmm[2] != ':') return hhmm;
+        int h = int.parse (hhmm.substring (0, 2)), m = int.parse (hhmm.substring (3, 2));
+        return "%d:%02d %s".printf (h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM");
     }
 
     /// "Today", "Tomorrow", a weekday within the week, else the date.

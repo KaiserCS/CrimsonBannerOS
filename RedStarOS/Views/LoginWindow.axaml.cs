@@ -46,7 +46,7 @@ public partial class LoginWindow : Window
     private void UpdateClock()
     {
         var now = DateTime.Now;
-        ClockLabel.Text = now.ToString("HH:mm", CultureInfo.CurrentCulture);
+        ClockLabel.Text = now.ToString("h:mm tt", CultureInfo.InvariantCulture);
         DateLabel.Text = now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
     }
 

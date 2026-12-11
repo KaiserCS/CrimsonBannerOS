@@ -155,7 +155,7 @@ public class TileBoard : Gtk.Box {
         tiles = desk.start_tiles ();
         string json = "";
         try { FileUtils.get_contents (Session.Paths.config_file ("events.json"), out json); } catch (FileError e) { }
-        agenda = Session.Live.agenda (json, new DateTime.now_local ());
+        agenda = Session.Live.agenda (json, new DateTime.now_local (), desk.settings.clock_24h);
         note = Session.Live.latest_note (Path.build_filename (Session.Paths.config_dir (), "notes"));
         var files = StartMenu.recent_files_list (1);
         last_file = files.length > 0 ? files[0] : null;

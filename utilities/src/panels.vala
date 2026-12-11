@@ -109,7 +109,7 @@ HashTable<string, string> sample_state () {
     t["user"] = "comrade"; t["host"] = "crimson-desk"; t["avatar"] = "";
     t["dark"] = "true"; t["dnd"] = "false"; t["nightlight"] = "true"; t["nightlight-status"] = "On until 07:00";
     t["desktops"] = "2"; t["network-kind"] = "wifi"; t["network"] = "192.168.1.24";
-    t["battery"] = "76"; t["charging"] = "true"; t["session"] = "true"; t["clock24h"] = "true";
+    t["battery"] = "76"; t["charging"] = "true"; t["session"] = "true"; t["clock24h"] = "false";
     return t;
 }
 
@@ -534,7 +534,7 @@ class PanelWindow : Gtk.ApplicationWindow {
     /// The next thing planned in the coming week: "Next: Committee meeting at 09:30", "Today: Pay the rent" (all
     /// day), "Tomorrow: Choir rehearsal at 18:00", "Monday: …".
     private string next_event (DateTime now) {
-        bool clock24 = get_or (state, "clock24h", "true") == "true";
+        bool clock24 = get_or (state, "clock24h", "false") == "true";
         var at_now = now.format ("%H:%M");
         for (int d = 0; d < 7; d++) {
             var day = now.add_days (d);
@@ -899,7 +899,7 @@ class PanelWindow : Gtk.ApplicationWindow {
 
         var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         var now = new DateTime.now_local ();
-        bool clock24 = get_or (state, "clock24h", "true") == "true";
+        bool clock24 = get_or (state, "clock24h", "false") == "true";
         foreach (var key in Panels.group_order (apps, titles)) {
             int[] mine = {};
             for (int i = 0; i < whens.length; i++) if (Panels.group_key (apps[i], titles[i]) == key) mine += i;

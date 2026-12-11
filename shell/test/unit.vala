@@ -40,7 +40,7 @@ void settings_tests () {
     yes (s.get_int ("NightLightKelvin", 6500) == 3000 && s.get_string ("NightLightSchedule") == "hours", "night light");
 
     var missing = new Session.Settings ("/nonexistent/settings.json");
-    yes (string.joinv (",", missing.pinned_apps) == "files,online,video" && missing.clock_24h && missing.taskbar_labels
+    yes (string.joinv (",", missing.pinned_apps) == "files,online,video" && !missing.clock_24h && missing.taskbar_labels
          && missing.theme == "Dark" && missing.accent == "#C8102E" && missing.wallpaper == null && missing.desktop_count == 1,
          "no file: the C# shell's defaults");
     yes (missing.start_banner && missing.start_section == "redstar" && missing.recent_apps.length == 0 && missing.account_type == "Admin",
@@ -666,7 +666,10 @@ void live_tests () {
     var json = """[{"Date":"2026-12-10","Time":"09:00","Title":"Gone"},{"Date":"2026-12-10","Time":"18:00","Title":"Branch meeting"},
                    {"Date":"2026-12-11","Time":"10:00","Title":"Leaflet drop"},{"Date":"2026-12-20","Time":"","Title":"Party"}]""";
     var a = Session.Live.agenda (json, now);
-    yes (a[0] == "Today" && a[1] == "18:00 Branch meeting" && a[2] == "Tomorrow 10:00 Leaflet drop", "the calendar tile: what's next");
+    yes (a[0] == "Today" && a[1] == "6:00 PM Branch meeting" && a[2] == "Tomorrow 10:00 AM Leaflet drop", "the calendar tile: what's next");
+    a = Session.Live.agenda (json, now, true);
+    yes (a[1] == "18:00 Branch meeting" && a[2] == "Tomorrow 10:00 Leaflet drop", "on a 24-hour clock");
+    yes (Session.Live.twelve_hour ("00:05") == "12:05 AM" && Session.Live.twelve_hour ("12:30") == "12:30 PM", "midnight, noon");
     a = Session.Live.agenda ("[]", now);
     yes (a[2] == "Nothing planned" && a[0] == now.format ("%A"), "and with nothing planned, the day");
     yes (Session.Live.day_word ("2026-12-13", now) == new DateTime.local (2026, 12, 13, 0, 0, 0).format ("%A")

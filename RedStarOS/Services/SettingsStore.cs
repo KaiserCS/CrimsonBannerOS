@@ -81,7 +81,7 @@ public sealed class Settings
     public int GemsBest { get; set; }                          // Gems: best score
     public string MahjonggTheme { get; set; } = "Smooth";      // Mahjongg: tile set (GNOME Mahjongg's, or "Classic")
     public int MahjonggWins { get; set; }                      // Mahjongg: boards cleared
-    public bool Clock24h { get; set; } = true;
+    public bool Clock24h { get; set; } = false;
     public bool TaskbarLabels { get; set; } = true;
     public List<string> PinnedApps { get; set; } = new() { "files", "online", "video" };   // taskbar launchers
 

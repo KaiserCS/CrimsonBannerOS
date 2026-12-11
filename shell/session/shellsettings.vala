@@ -42,7 +42,7 @@ public class ShellSettings : Object {
         { "AltTabAllDesktops", Kind.BOOL, "false", "" },
         { "StartBanner", Kind.BOOL, "true", "" },
         { "TaskbarLabels", Kind.BOOL, "true", "" },
-        { "Clock24h", Kind.BOOL, "true", "" },
+        { "Clock24h", Kind.BOOL, "false", "" },
         { "NightLight", Kind.BOOL, "false", "" },
         { "NightLightKelvin", Kind.INT, "3400", "" },
         { "NightLightSchedule", Kind.TEXT, "off", "off|sunset|hours" },
