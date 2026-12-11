@@ -20,6 +20,7 @@ public class TaskView : Gtk.Window {
     private Gtk.Label empty = new Gtk.Label ("");
     private Gtk.Box strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
     private Gtk.Widget[] desk_cards = {};
+    private Gtk.Widget? new_card = null;
     private int shown;
     private int renaming = -1;
     private bool busy = false;                 // a menu or a drag is open: changes wait, and it stays open
@@ -85,8 +86,12 @@ public class TaskView : Gtk.Window {
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((val, code, mods) => {
             if (val == Gdk.Key.Escape && renaming < 0) { finish (); return true; }
+            if ((val == Gdk.Key.Left || val == Gdk.Key.Right) && renaming < 0
+                && (mods & Gdk.MODIFIER_MASK) == 0) return step (val == Gdk.Key.Right ? 1 : -1);
             return false;
         });
+        // before the cards' own arrow keys, which stop at the end of a line
+        keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
         ((Gtk.Widget) this).add_controller (keys);
         // a click on another window (or the taskbar) closes it
         notify["is-active"].connect (() => {
@@ -121,6 +126,26 @@ public class TaskView : Gtk.Window {
         if (on_desktops != 0) { desk.comp.desktops.disconnect (on_desktops); on_desktops = 0; }
         closed ();
         destroy ();
+    }
+
+    /// Left and Right, as in the C# shell: through the windows, then on into the desktops and "New desktop".
+    private bool step (int by) {
+        Gtk.Widget[] order = {};
+        for (var c = cards.get_first_child (); c != null; c = c.get_next_sibling ()) {
+            var b = ((Gtk.FlowBoxChild) c).child;
+            if (b != null) order += b;
+        }
+        foreach (var w in desk_cards) order += ((Gtk.Overlay) w).child;
+        if (new_card != null) order += new_card;
+        if (order.length == 0) return false;
+        var f = get_focus ();
+        int i = -1;
+        for (int k = 0; k < order.length && f != null; k++)
+            if (f == order[k] || f.is_ancestor (order[k])) { i = k; break; }
+        int next = i < 0 ? 0 : (i + by).clamp (0, order.length - 1);
+        order[next].grab_focus ();
+        focus_visible = true;          // moved by code, so GTK wouldn't show where it went
+        return true;
     }
 
     private void changed () {
@@ -384,6 +409,7 @@ public class TaskView : Gtk.Window {
         card.valign = Gtk.Align.START;
         card.child = box;
         card.tooltip_text = "New desktop (Super+Ctrl+D)";
+        new_card = card;
         card.clicked.connect (() => desk.comp.desktops.add ());
         accept_drops (card, -1);
         return card;

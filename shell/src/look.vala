@@ -281,6 +281,7 @@ namespace Look {
             button.deskcard:hover { background-color: rgba(255, 255, 255, 0.08); }
             button.deskcard.current { border-color: alpha(@accent, 0.75); }
             button.deskcard.shown { background-color: rgba(255, 255, 255, 0.10); }
+            button.deskcard:focus-visible { border-color: #ffffff; }
             button.deskcard.drop { border-color: @accent; background-color: alpha(@accent, 0.25); }
             .tv-mini { border-radius: 6px; background-color: #2A2A2F; }
             .tv-mini.plain { background-image: radial-gradient(ellipse at 30% 20%, #6E0F1E, #2A0B11 60%, #120709); }

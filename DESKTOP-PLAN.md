@@ -220,6 +220,10 @@ the desktop is the session (in a window on another desktop the computer isn't ou
 The status button's spacing (11 Dec 2026): without a battery its empty box kept a gap of its own, and the unread dot
 added another, so the clock stood about three gaps from the icons; now every gap is 10 px and the dot sits inside
 the last one.
+Alt+Tab and Task View against the C# shell's (11 Dec 2026): Alt+Tab matches (the desktop in use's windows or every
+desktop's, most recent first, Tab and Shift+Tab and the arrows, Esc, a click, a quick Alt+Tab switching without
+showing it). Task View matched but for the keyboard: Left and Right now go on from the windows into the desktops and
+"New desktop", and a desktop card shows where the keyboard is.
 
 Every part of the testing session is in now (steps 4 and 5). The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
@@ -306,6 +310,28 @@ Discord, many games) keep running in the Wayland session through Xwayland, as th
 
 What it saves: the GTK desktop's X11 port (a C rewrite of `X11Desktop.cs`), the largest piece left; and every
 later feature is built and tested once, on Wayland only.
+
+## What's left before the C# shell retires (11 Dec 2026)
+
+The new desktop now does everything the C# shell does: the desktop and its icons, the taskbar and its menus, Start,
+Alt+Tab, Task View, Snap Assist, the lock screen, notifications, other programs' tray icons, the on-screen keyboard,
+the background services, every `org.redstaros.Shell` method and running on top of another desktop. What's left:
+
+1. **The owner's checklist (step 6), on the owner's computer.** Only real hardware can answer it: the hardware
+   checklist on Wayland (ROADMAP 2), several screens and scaling, Steam's and Discord's tray icons, Orca reading the
+   taskbar and Start, suspend, and a few days of daily use of "Crimson Banner OS (new desktop, testing)". The cloud
+   sandbox has no system bus, sound, Orca, UDisks2 or PackageKit.
+2. **A plain message where redstar-comp can't start** (no /dev/dri: an old frame buffer, some virtual machines). The
+   login screen says so instead of failing quietly, since there's no X11 session to fall back to.
+3. **The switch-over, in one change:** the new desktop becomes the session (`redstaros-session`, the login entries,
+   the live ISO's session); `RedStarOS/`, `tests/`, .NET in CI and the AppImage, the NuGet feed and lock files go;
+   so do `wm/`, the X11 session and its packages (picom, scrot, maim, xclip, libX11, libXrandr); check.sh, the
+   PKGBUILD and install-session.sh lose their C# and X11 parts; PRINCIPLES.md's layer table, dependency rows and the
+   .NET exception are updated (16 of 17 layers, 94% weighted).
+
+Not needed to retire it: pictures of windows in the taskbar's previews, Task View and Snap Assist. The C# shell drew
+them only for its own windows (which, with the apps now GTK, are none), and the new desktop shows program icons
+where it did. They come later from redstar-comp copying a window (wlroots 0.20's image-copy-capture), as on Windows.
 
 ## Order of work
 
