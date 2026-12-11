@@ -527,7 +527,7 @@ class PanelWindow : Gtk.ApplicationWindow {
 
     private void tick () {
         var now = new DateTime.now_local ();
-        date_line.label = now.format ("%A %e %B").replace ("  ", " ");
+        date_line.label = Panels.long_date (now);
         next_line.label = next_event (now);
     }
 
@@ -638,7 +638,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             dot.opacity = marked.contains (date_key (d)) ? 1 : 0;
             cell.append (dot);
             b.child = cell;
-            b.tooltip_text = d.format ("%A %e %B").replace ("  ", " ");
+            b.tooltip_text = Panels.long_date (d);
             b.halign = Gtk.Align.CENTER;
             b.clicked.connect (() => { chosen = d; show_month (month_open && in_month ? (!) month : d); });
             grid.attach (b, i % 7, 1 + i / 7);
@@ -652,7 +652,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         var today = new DateTime.now_local ();
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         var heading = new Gtk.Label (Panels.same_day (chosen, today) ? "Today"
-            : Panels.same_day (chosen, today.add_days (1)) ? "Tomorrow" : chosen.format ("%A %e %B").replace ("  ", " "));
+            : Panels.same_day (chosen, today.add_days (1)) ? "Tomorrow" : Panels.long_date (chosen));
         heading.add_css_class ("tile-title");
         heading.xalign = 0;
         heading.hexpand = true;
@@ -697,7 +697,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         var add = new Gtk.Entry ();
         add.add_css_class ("add-event");
         add.placeholder_text = "Add an event, like 18:00 Choir rehearsal";
-        add.update_property (Gtk.AccessibleProperty.LABEL, "Add an event to " + chosen.format ("%A %e %B").replace ("  ", " "), -1);
+        add.update_property (Gtk.AccessibleProperty.LABEL, "Add an event to " + Panels.long_date (chosen), -1);
         add.primary_icon_name = "list-add-symbolic";
         add.width_chars = 1;              // as wide as the sidebar, not as its hint
         add.activate.connect (() => {

@@ -213,10 +213,17 @@ public class LoginWindow : Gtk.ApplicationWindow {
         ((Gtk.Widget) this).add_controller (keys);
     }
 
+    /// "Thursday, the 10th of December".
+    private static string long_date (DateTime d) {
+        int n = d.get_day_of_month ();
+        string th = n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th";
+        return "%s, the %d%s of %s".printf (d.format ("%A"), n, th, d.format ("%B"));
+    }
+
     private void update_clock () {
         var now = new DateTime.now_local ();
         clock.label = now.format ("%l:%M %p").strip ();
-        date.label = now.format ("%A, %-d %B");
+        date.label = long_date (now);
     }
 
     // ── people ──

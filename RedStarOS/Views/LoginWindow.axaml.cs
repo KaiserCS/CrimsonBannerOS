@@ -47,7 +47,7 @@ public partial class LoginWindow : Window
     {
         var now = DateTime.Now;
         ClockLabel.Text = now.ToString("h:mm tt", CultureInfo.InvariantCulture);
-        DateLabel.Text = now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
+        DateLabel.Text = LongDate.Of(now);
     }
 
     private void OnLogin(object? sender, RoutedEventArgs e) => TryLogin();

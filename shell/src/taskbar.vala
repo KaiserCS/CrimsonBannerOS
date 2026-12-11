@@ -402,7 +402,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (time.label != t) {
             time.label = t;
             date.label = now.format ("%a %e %b").replace ("  ", " ");
-            clock_tip = now.format ("%A, %e %B %Y").replace ("  ", " ");
+            clock_tip = Session.Live.long_date (now, true);
             tip ();
         }
     }

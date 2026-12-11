@@ -53,7 +53,7 @@ internal class TimeControls : Gtk.Box {
             automatic.sensitive = can_sync;
             automatic.toggled.connect (() => apply_change.begin ("SetNTP", new Variant ("(bb)", automatic.active, true)));
             fields.append (automatic);
-            note.label = new DateTime.now_local ().format ("%A %e %B, %H:%M") + " · " + zone;
+            note.label = Panels.long_date (new DateTime.now_local ()) + ", " + new DateTime.now_local ().format ("%l:%M %p").strip () + " · " + zone;
             if (ntp) note.label += synced ? " · Synchronized" : " · Waiting for network time";
         } catch (Error e) {
             note.label = "Time zone and network time require the system time service. " + e.message;

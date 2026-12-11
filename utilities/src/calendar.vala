@@ -124,7 +124,7 @@ class CalendarWindow : Gtk.ApplicationWindow {
 
     private void refresh () {
         var d = selected ();
-        date_label.label = d.format ("%A, %-d %B %Y");
+        date_label.label = Panels.long_date (d, true);
         shown = store.on (date_key (d));
         Gtk.Widget? c;
         while ((c = list.get_first_child ()) != null) list.remove (c);

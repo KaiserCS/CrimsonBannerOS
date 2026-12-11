@@ -669,6 +669,12 @@ void live_tests () {
     yes (a[0] == "Today" && a[1] == "6:00 PM Branch meeting" && a[2] == "Tomorrow 10:00 AM Leaflet drop", "the calendar tile: what's next");
     a = Session.Live.agenda (json, now, true);
     yes (a[1] == "18:00 Branch meeting" && a[2] == "Tomorrow 10:00 Leaflet drop", "on a 24-hour clock");
+    var dates = new string[] {};
+    foreach (int day in new int[] { 1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31 })
+        dates += Session.Live.long_date (new DateTime.local (2026, 12, day, 9, 0, 0)).split (" ")[2];
+    yes (string.joinv (",", dates) == "1st,2nd,3rd,4th,11th,12th,13th,21st,22nd,23rd,31st", "ordinals");
+    yes (Session.Live.long_date (new DateTime.local (2026, 12, 10, 9, 0, 0), true) == "Thursday, the 10th of December 2026",
+         "a day written out");
     yes (Session.Live.twelve_hour ("00:05") == "12:05 AM" && Session.Live.twelve_hour ("12:30") == "12:30 PM", "midnight, noon");
     a = Session.Live.agenda ("[]", now);
     yes (a[2] == "Nothing planned" && a[0] == now.format ("%A"), "and with nothing planned, the day");

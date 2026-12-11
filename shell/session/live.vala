@@ -27,7 +27,7 @@ namespace Live {
                 });
         } catch (Error e) { }
         upcoming.sort ((a, b) => a.date != b.date ? strcmp (a.date, b.date) : strcmp (a.time, b.time));
-        if (upcoming.length == 0) return { now.format ("%A"), now.format ("%-d %B"), "Nothing planned" };
+        if (upcoming.length == 0) return { now.format ("%A"), Session.Live.long_date (now).split (", ", 2)[1], "Nothing planned" };
         var first = upcoming[0];
         string next = "";
         if (upcoming.length > 1) {
@@ -56,6 +56,13 @@ namespace Live {
         if (hhmm.length != 5 || hhmm[2] != ':') return hhmm;
         int h = int.parse (hhmm.substring (0, 2)), m = int.parse (hhmm.substring (3, 2));
         return "%d:%02d %s".printf (h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM");
+    }
+
+    /// A day written out: "Thursday, the 10th of December" (with the year: "… December 2026").
+    public string long_date (DateTime d, bool year = false) {
+        int n = d.get_day_of_month ();
+        string th = n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th";
+        return "%s, the %d%s of %s%s".printf (d.format ("%A"), n, th, d.format ("%B"), year ? d.format (" %Y") : "");
     }
 
     /// "Today", "Tomorrow", a weekday within the week, else the date.

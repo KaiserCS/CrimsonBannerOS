@@ -119,6 +119,13 @@ public bool same_day (DateTime a, DateTime b) {
     return a.get_year () == b.get_year () && a.get_day_of_year () == b.get_day_of_year ();
 }
 
+/// A day written out: "Thursday, the 10th of December" (with the year: "… December 2026").
+public string long_date (DateTime d, bool year = false) {
+    int n = d.get_day_of_month ();
+    string th = n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th";
+    return "%s, the %d%s of %s%s".printf (d.format ("%A"), n, th, d.format ("%B"), year ? d.format (" %Y") : "");
+}
+
 /// When a notification came: its time today, else its day ("Tue 8 Dec").
 public string when (int64 seconds, DateTime now, bool clock24) {
     var t = new DateTime.from_unix_local (seconds);

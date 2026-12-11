@@ -840,7 +840,7 @@ public partial class Taskbar : UserControl
         DateLabel.Text = now.ToString("ddd d MMM", CultureInfo.CurrentCulture);
 
         var next = CalendarStore.Next(now);
-        var tip = now.ToString("dddd, d MMMM yyyy", CultureInfo.CurrentCulture);
+        var tip = LongDate.Of(now, true);
         if (next != null)
             tip += "\nNext: " + (next.When.Date == DateTime.Today ? "" : next.When.ToString("ddd d MMM ", CultureInfo.CurrentCulture)) + next.ToString().Trim();
         if (Notifier.DoNotDisturb) tip += "\nDo not disturb is on";
