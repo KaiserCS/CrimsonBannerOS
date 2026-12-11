@@ -55,7 +55,8 @@ Now that people can install it, a bad release reaches every installed system at 
   - [ ] A laptop's Wi-Fi, suspend and brightness; two monitors; a HiDPI screen.
 - NVIDIA isn't a focus (decided 29 Nov 2026): its driver is proprietary, against PRINCIPLES.md, and wlroots
   supports it least. Nouveau (free) works as far as Mesa does; nothing is done for the proprietary driver.
-- [ ] **Wayland by default**, once the hardware checklist passes on it with no fallbacks to X11.
+- [ ] **Wayland only**, once the hardware checklist passes on it: the X11 session retires with the C# shell
+      (decided 11 Dec 2026, DESKTOP-PLAN.md "Retiring the X11 session"). X11 programs keep running through Xwayland.
 
 ## 3. Finish the new look
 

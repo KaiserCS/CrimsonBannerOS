@@ -8,7 +8,8 @@ The last part of ROADMAP 5, "Off .NET and Avalonia": the desktop itself.
   the clock and the notifications merge into one, more useful sidebar.
 - Q3: nested redstar-comp, in place of Xephyr.
 - Q4: a new `shell/` directory.
-- Q5: the X11 session stays.
+- Q5: the X11 session stays. *Changed 11 Dec 2026:* the X11 session retires together with the C# shell (below,
+  "Retiring the X11 session"). X11 programs keep running, through Xwayland.
 
 **Done first, 10 Dec 2026:** the sidebar (D3), in `crimson-panels`, so it works with today's desktop. It holds the
 time, the month with the chosen day's events, what's playing (any MPRIS player), and the notifications grouped by
@@ -141,8 +142,8 @@ desktop or a taskbar, declines. Settings' "Suggest another window when I snap a 
 
 Not in the testing session yet (steps 4 and 5): taskbar previews, the wallpaper and icons on screens
 but the first,
-the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts), and the X11
-session (the testing session is Wayland only).
+and the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts). The
+new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands
 
@@ -173,7 +174,7 @@ Wayland and X11.
 |---|---|---|
 | `DBus.cs` (our own D-Bus client, 607 lines), `ShellService`, `ShellSettings` | GDBus, with `[DBus]` interfaces | GLib's own; the hand-written message code goes |
 | `NotificationServer`, `StatusNotifier`, `SystemTray` (tray icons, DBusMenu) | GDBus | the same protocols, much less code |
-| `X11Desktop` (window list, EWMH, key grabs), XRandR gamma for night light | a small C file with a vapi (`shell/src/x11.c`) | Xlib calls are plainer in C than through Vala's partial x11.vapi; the project already writes C |
+| `X11Desktop` (window list, EWMH, key grabs), XRandR gamma for night light | **gone** (11 Dec 2026) | the X11 session retires with the C# shell; redstar-comp already tells the shell about X11 programs' windows |
 | `CompIpc` | GIO's socket and data stream | the same line protocol |
 | `SettingsStore`, `DesktopEntries`, `DesktopLayout`, `SearchIndex`, `RecentDocs`, `DefaultApps`, `Places`, `RegionSettings`, `VirtualDesktops`, `NightLight` (the sunset arithmetic), `CalendarStore`, `ClipboardHistory`, `UpdateChecker`, `RemovableDrives`, `IdleManager`, `Autostart`, `SystemSounds`… | nearly line for line, in a GLib-only library with unit tests | the services are most of the code, and the least risky part |
 | `NativeIsolation`, `Graphics`, `WaylandShell`, `SkiaDraw`, `AccessibleNames`, `PointerTrace`, `Icons`, `AdaptiveIcons`, `Brand`, `Dialogs`, `AppHeader`, `ResponsiveGrid`, the launchers, `Styles/` | **gone** | they work around Avalonia, or GTK and `crimson-gtk/` already do the job |
@@ -205,6 +206,30 @@ change.
 
 A is less work and as robust as today. B can follow without rewriting anything.
 
+## Retiring the X11 session (decided 11 Dec 2026)
+
+The X11 session (redstar-wm, picom, the C# shell's X11 side) retires together with the C# shell, at the switch-over
+(step 6), not before: until then it is the default session. Only the session goes. Programs written for X11 (Steam,
+Discord, many games) keep running in the Wayland session through Xwayland, as they do now.
+
+**What goes:** `wm/` (redstar-wm and its tests), the X11 half of `packaging/redstaros-session` and its login entry
+(`redstaros-xsession.desktop`, today's plain "Crimson Banner OS"), the WaylandCompositor and NativeWaylandShell settings, the X11 screens path in Settings
+(xrandr), libX11 and libXrandr, picom, and scrot, maim and xclip as screenshot and clipboard fallbacks.
+
+**What it costs, and what has to be ready first:**
+- **The hardware checklist on Wayland** (ROADMAP 2): Intel graphics, a laptop's Wi-Fi, suspend and brightness, two
+  monitors and a HiDPI screen. With no X11 session there is nothing to fall back to.
+- **Computers with no KMS display device** (an old frame buffer only, some virtual machines) lose their fallback:
+  redstar-comp needs /dev/dri. The login screen should then say so plainly instead of failing quietly.
+- **An on-screen keyboard.** Onboard is X11 only. The Wayland ones (Squeekboard, wvkbd) need the layer-shell
+  protocol, which redstar-comp doesn't offer yet: redstar-comp gains layer-shell (wlroots has it), and one of them
+  is chosen with the FSF check (a new row in PRINCIPLES.md). An open question for the owner.
+- **The layer table:** "Window manager (X11), redstar-wm, ours, weight 1" leaves with it. Together with .NET and
+  Avalonia leaving, that makes 16 of 17 layers and 30 of 32 weighted (94%), above the 75% floor.
+
+What it saves: the GTK desktop's X11 port (a C rewrite of `X11Desktop.cs`), the largest piece left; and every
+later feature is built and tested once, on Wayland only.
+
 ## Order of work
 
 Each step ends with something that runs and is tested. The C# shell stays the default until the new one has
@@ -215,7 +240,7 @@ caught up.
    both shells are shown to understand the same files.
 2. **The services** in `libcrimson-session`, with unit tests (the `/panels/model` style in `utilities/test`).
 3. **Desktop and taskbar**: the wallpaper and slideshow, the icons, pinned and running apps, the clock, the tray, a
-   taskbar on each screen, on Wayland and X11. A second entry at the login screen, "Crimson Banner OS (new desktop,
+   taskbar on each screen (Wayland only since 11 Dec 2026). A second entry at the login screen, "Crimson Banner OS (new desktop,
    testing)", lets the owner use it daily with the old one a sign-out away.
 4. **The rest of the desktop**: Start and search, Alt+Tab, Task View and virtual desktops (these four done), Snap Assist, taskbar
    previews, the toasts and the notification server, every shortcut.
@@ -223,13 +248,14 @@ caught up.
    `org.redstaros.Shell`.
 6. **Switch over**, once the checklist below passes on the owner's computer: the new desktop becomes the default
    session. Then `RedStarOS/`, the C# tests, .NET in CI, the NuGet feed and the lock files are deleted, and
-   PRINCIPLES.md is updated (the layer table, the dependency rows, the exception).
+   PRINCIPLES.md is updated (the layer table, the dependency rows, the exception). The X11 session goes in the same
+   change (above).
 
 **The checklist for step 6:** pins, desktop icons in the same places, the wallpaper and slideshow, virtual
 desktops, every shortcut (Super, Super+V/D/E/L/T/S, Alt+Tab, Super+Tab, Super+arrows, Print), other programs'
 tray icons (Steam, Discord), notifications with buttons (`notify-send`, Crimson Online), several screens, scaling,
-dark, light and high contrast, reduced motion, the keyboard alone, Orca reading the taskbar and Start, the X11 and
-Wayland sessions, and the mode running on top of another desktop.
+dark, light and high contrast, reduced motion, the keyboard alone, Orca reading the taskbar and Start, the hardware checklist on
+Wayland (ROADMAP 2), an on-screen keyboard, and the mode running on top of another desktop.
 
 ## Design changes worth making now
 
