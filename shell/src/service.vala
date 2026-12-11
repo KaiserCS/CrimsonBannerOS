@@ -198,11 +198,13 @@ public class Api : Object {
     }
 
     public void clipboard_items (out bool paused, [DBus (signature = "a(sb)")] out Variant items) throws DBusError, IOError {
-        paused = false;
-        items = new Variant.array (new VariantType ("(sb)"), {});
+        paused = desk.clips.paused;
+        Variant[] rows = {};
+        foreach (var t in desk.clips.rows ()) rows += new Variant ("(sb)", t, desk.clips.is_pinned (t));
+        items = new Variant.array (new VariantType ("(sb)"), rows);
     }
 
-    public void clipboard_action (string op, string arg) throws DBusError, IOError { }
+    public void clipboard_action (string op, string arg) throws DBusError, IOError { desk.clips.act (op, arg); }
 
     public void open_app (string id, string[] files) throws DBusError, IOError { desk.open_app (id, files); }
 

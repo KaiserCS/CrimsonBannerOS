@@ -667,6 +667,57 @@ string hex (uint8[] b) {
     return s.str;
 }
 
+void clip_tests () {
+    var h = new Session.ClipHistory ();
+    int changes = 0;
+    h.changed.connect (() => changes++);
+    h.copied ("one");
+    h.copied ("two");
+    h.copied ("two");
+    h.copied ("   ");
+    yes (h.texts.length == 2 && h.texts[0] == "two", "newest first, no repeat at the top, no blank texts");
+    h.copied ("one");
+    yes (h.texts.length == 2 && h.texts[0] == "one" && h.texts[1] == "two", "copied again: back to the top, once");
+    h.act ("pin", "two");
+    yes (h.is_pinned ("two") && h.rows ()[0] == "two", "pinned texts first");
+    for (int i = 0; i < 40; i++) h.copied ("n%d".printf (i));
+    yes (h.texts.length == Session.ClipHistory.MAX && h.is_pinned ("two") && "two" in h.texts, "at most 30, pins kept");
+    h.act ("clear", "");
+    yes (h.texts.length == 1 && h.texts[0] == "two", "clear keeps the pinned");
+    h.act ("pause", "");
+    h.copied ("secret");
+    yes (h.paused && !("secret" in h.texts), "nothing kept while paused");
+    h.act ("resume", "");
+    h.copied ("three");
+    string? back = null;
+    h.put_back.connect ((t) => back = t);
+    h.act ("use", "two");
+    yes (back == "two" && h.texts[0] == "two", "use puts it back and on top");
+    h.act ("use", "never copied");
+    yes (back == "two", "use only takes what's in the list");
+    h.act ("remove", "two");
+    yes (!("two" in h.texts) && !h.is_pinned ("two"), "remove");
+    yes (changes > 0, "changes are told");
+
+    // the compositor link: parts of base64, put together
+    var comp = new Session.Comp (null);
+    string? got = null;
+    comp.copied.connect ((t) => got = t);
+    var big = new StringBuilder ();
+    for (int i = 0; i < 1000; i++) big.append ("Line %d: ünïcode ☭\tand a tab\n".printf (i));
+    var lines = Session.Comp.clip_lines (big.str);
+    yes (lines.length > 2 && lines[lines.length - 1] == "clip-end", "a long text goes in parts");
+    bool short_lines = true;
+    foreach (var l in lines) if (l.length > 4000) short_lines = false;
+    yes (short_lines, "every part fits redstar-comp's lines");
+    foreach (var l in lines) comp.handle (l);
+    yes (got == big.str, "the parts make the text again");
+    got = null;
+    comp.handle ("clip\t" + Base64.encode ("a\0b".data[0:3]));
+    comp.handle ("clip-end");
+    yes (got == null, "a text with a NUL isn't taken");
+}
+
 void lock_password_tests () {
     // RFC 7914's PBKDF2-HMAC-SHA256 test vectors
     yes (hex (Session.LockPassword.pbkdf2_sha256 ("passwd".data, "salt".data, 1, 64)) ==
@@ -760,6 +811,7 @@ int main (string[] args) {
     live_tests ();
     tray_tests ();
     lock_password_tests ();
+    clip_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();

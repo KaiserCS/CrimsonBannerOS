@@ -214,6 +214,12 @@ struct server {
 	struct wlr_scene_tree *l_lock;
 	struct wlr_scene_rect *lock_cover;
 	bool locked;
+	/* the clipboard history: while the shell watches, text copied anywhere is read and handed to it, and it can
+	 * put an earlier text back as the clipboard (an offer of our own, so it needs no window of the shell's) */
+	bool clip_watch;
+	struct clip_read *clip_read;
+	char *clip_in;                          /* a text the shell is sending in parts */
+	size_t clip_in_len;
 
 	struct wlr_xdg_shell *xdg_shell;
 	struct wlr_xdg_decoration_manager_v1 *deco_mgr;
@@ -294,6 +300,7 @@ struct server {
 		request_cursor, request_selection, request_primary, request_drag, start_drag, cursor_motion,
 		cursor_motion_abs, cursor_button, cursor_axis, cursor_frame, xwayland_ready, new_xsurface;
 	struct wl_listener request_shape;    /* cursor-shape-v1: a program names its cursor, we draw it */
+	struct wl_listener set_selection;
 };
 
 /* ───────────────────────── look (matches redstar-wm) ───────────────────────── */
@@ -350,6 +357,10 @@ static bool token_take(struct view *v, const char *title);
 static void shell_token_line(struct view *v, struct ipc_client *only);
 static void role_command(struct server *s, char *arg);
 static void lock_set(struct server *s, bool on);
+static void clip_read_end(struct server *s);
+static void clip_selection_read(struct server *s);
+static void clip_in_part(struct server *s, const char *b64);
+static void clip_in_end(struct server *s);
 static void outputs_describe(struct server *s, struct ipc_client *c);
 static void output_set_from_ipc(struct server *s, struct ipc_client *c, char *args);
 static void outputs_save(struct server *s);
@@ -2307,6 +2318,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *                                                    gamma ramp (nested, headless)
  *     locked 1|0                                     the session was locked (Super+L, or the shell asked) or
  *                                                    unlocked; sent on hello too while locked
+ *     clip <base64>                                  part of a text copied anywhere (while the shell watches; not
+ *     clip-end                                       a password manager's), then the end of it
  *     snapped <id> <zone>                            a window was dropped at an edge or corner and snapped (left,
  *                                                    right, top-left, top-right, bottom-left, bottom-right): the
  *                                                    shell offers the other windows for the space left
@@ -2327,6 +2340,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     lock                                           cover every screen and take input from every window; only the
  *                                                    shell's windows with the "lock" role show and get the keyboard
  *     unlock                                         after the lock screen checked the password
+ *     clip-watch on|off                              hand the shell what's copied (clip lines) or stop
+ *     clip <base64>, clip-end                        make this text the clipboard (sent in parts, up to 64 KiB)
  *
  * Native ids are (1 << 32) + n, so they never collide with X11 window ids.
  */
@@ -2626,6 +2641,14 @@ static void ipc_command(struct ipc_client *c, char *line)
 		return;
 	}
 	if (strcmp(line, "switcher-end") == 0) { s->switching = false; return; }
+	if (strcmp(line, "clip-watch") == 0) {
+		s->clip_watch = arg && strcmp(arg, "on") == 0;
+		if (!s->clip_watch) clip_read_end(s);
+		else clip_selection_read(s);
+		return;
+	}
+	if (strcmp(line, "clip") == 0) { clip_in_part(s, arg ? arg : ""); return; }
+	if (strcmp(line, "clip-end") == 0) { clip_in_end(s); return; }
 	if (strcmp(line, "keymap") == 0) {               /* "keymap\tLAYOUTS\tVARIANTS\tOPTIONS" */
 		char *layout = arg ? arg : (char *)"", *variant = strchr(layout, '\t'), *options = NULL;
 		if (variant) { *variant++ = 0; options = strchr(variant, '\t'); if (options) *options++ = 0; }
@@ -3759,6 +3782,248 @@ static void new_inhibitor(struct wl_listener *l, void *data)
 	wlr_idle_notifier_v1_set_inhibited(s->idle_notifier, true);
 }
 
+/* ───────────────────────── the clipboard history ───────────────────────── */
+
+#define CLIP_MAX (64 * 1024)
+
+static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/* base64 of len bytes into out (4 * ceil(len / 3) + 1 bytes), with the closing NUL */
+static void b64_encode(const unsigned char *in, size_t len, char *out)
+{
+	size_t i = 0;
+	for (; i + 2 < len; i += 3) {
+		*out++ = B64[in[i] >> 2];
+		*out++ = B64[((in[i] & 3) << 4) | (in[i + 1] >> 4)];
+		*out++ = B64[((in[i + 1] & 15) << 2) | (in[i + 2] >> 6)];
+		*out++ = B64[in[i + 2] & 63];
+	}
+	if (i < len) {
+		*out++ = B64[in[i] >> 2];
+		if (i + 1 < len) {
+			*out++ = B64[((in[i] & 3) << 4) | (in[i + 1] >> 4)];
+			*out++ = B64[(in[i + 1] & 15) << 2];
+		} else {
+			*out++ = B64[(in[i] & 3) << 4];
+			*out++ = '=';
+		}
+		*out++ = '=';
+	}
+	*out = 0;
+}
+
+/* decodes base64 into out (at least 3 * strlen(in) / 4 bytes); the length, or -1 for anything that isn't base64 */
+static long b64_decode(const char *in, unsigned char *out)
+{
+	long n = 0;
+	unsigned v = 0;
+	int bits = 0;
+	for (; *in && *in != '='; in++) {
+		const char *p = strchr(B64, *in);
+		if (!p) return -1;
+		v = (v << 6) | (unsigned)(p - B64);
+		bits += 6;
+		if (bits >= 8) { bits -= 8; out[n++] = (unsigned char)(v >> bits); }
+	}
+	return n;
+}
+
+struct clip_read {
+	struct server *server;
+	int fd;
+	struct wl_event_source *source;
+	char *data;
+	size_t len;
+};
+
+static void clip_read_end(struct server *s)
+{
+	struct clip_read *r = s->clip_read;
+	if (!r) return;
+	wl_event_source_remove(r->source);
+	close(r->fd);
+	free(r->data);
+	free(r);
+	s->clip_read = NULL;
+}
+
+static void clip_send_text(struct server *s, const char *text, size_t len)
+{
+	/* lines are at most 4096 bytes: 3000 bytes of base64 a line */
+	char part[4004];
+	for (size_t at = 0; at < len; at += 2250) {
+		size_t n = len - at < 2250 ? len - at : 2250;
+		b64_encode((const unsigned char *)text + at, n, part);
+		ipc_send(s, NULL, "clip\t%s", part);
+	}
+	ipc_send(s, NULL, "clip-end");
+}
+
+static int clip_readable(int fd, uint32_t mask, void *data)
+{
+	struct clip_read *r = data;
+	struct server *s = r->server;
+	char buf[4096];
+	ssize_t n = read(fd, buf, sizeof buf);
+	if (n < 0 && (errno == EAGAIN || errno == EINTR) && !(mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR))) return 0;
+	if (n > 0) {
+		if (r->len + (size_t)n > CLIP_MAX) { clip_read_end(s); return 0; }  /* too long to keep: left out */
+		char *grown = realloc(r->data, r->len + (size_t)n);
+		if (!grown) { clip_read_end(s); return 0; }
+		r->data = grown;
+		memcpy(r->data + r->len, buf, (size_t)n);
+		r->len += (size_t)n;
+		return 0;
+	}
+	if (n == 0 && r->len > 0) clip_send_text(s, r->data, r->len);
+	clip_read_end(s);
+	return 0;
+}
+
+static bool clip_has_type(struct wlr_data_source *src, const char *type)
+{
+	char **t;
+	wl_array_for_each(t, &src->mime_types) if (strcmp(*t, type) == 0) return true;
+	return false;
+}
+
+static const struct wlr_data_source_impl clip_offer_impl;
+
+/* reads the clipboard's text, if the shell watches and it has text (and isn't a password manager's secret) */
+static void clip_selection_read(struct server *s)
+{
+	clip_read_end(s);
+	struct wlr_data_source *src = s->seat->selection_source;
+	if (!s->clip_watch || !src || src->impl == &clip_offer_impl) return;
+	/* KDE's convention, which KeePassXC and others follow: a password copied from a password manager */
+	if (clip_has_type(src, "x-kde-passwordManagerHint")) return;
+	static const char *const types[] = { "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING" };
+	const char *type = NULL;
+	for (size_t i = 0; i < sizeof types / sizeof *types && !type; i++) if (clip_has_type(src, types[i])) type = types[i];
+	if (!type) return;
+	int p[2];
+	if (pipe(p) < 0) return;
+	fcntl(p[0], F_SETFD, FD_CLOEXEC);
+	fcntl(p[1], F_SETFD, FD_CLOEXEC);
+	fcntl(p[0], F_SETFL, O_NONBLOCK);                  /* ours only: the write end is the copying program's */
+	struct clip_read *r = calloc(1, sizeof *r);
+	if (!r) { close(p[0]); close(p[1]); return; }
+	r->server = s;
+	r->fd = p[0];
+	r->source = wl_event_loop_add_fd(s->loop, p[0], WL_EVENT_READABLE, clip_readable, r);
+	s->clip_read = r;
+	wlr_data_source_send(src, type, p[1]);              /* it closes p[1] */
+}
+
+static void set_selection(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct server *s = wl_container_of(l, s, set_selection);
+	clip_selection_read(s);
+}
+
+/* our own offer: a text the shell put back from the history */
+struct clip_offer {
+	struct wlr_data_source base;
+	struct server *server;
+	char *text;
+	size_t len;
+};
+
+struct clip_write {
+	struct wl_event_source *source;
+	int fd;
+	char *text;
+	size_t len, at;
+};
+
+static void clip_write_end(struct clip_write *w)
+{
+	wl_event_source_remove(w->source);
+	close(w->fd);
+	free(w->text);
+	free(w);
+}
+
+static int clip_writable(int fd, uint32_t mask, void *data)
+{
+	struct clip_write *w = data;
+	if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) { clip_write_end(w); return 0; }
+	ssize_t n = write(fd, w->text + w->at, w->len - w->at);
+	if (n < 0 && (errno == EAGAIN || errno == EINTR)) return 0;
+	if (n <= 0) { clip_write_end(w); return 0; }
+	w->at += (size_t)n;
+	if (w->at >= w->len) clip_write_end(w);
+	return 0;
+}
+
+static void clip_offer_send(struct wlr_data_source *base, const char *type, int32_t fd)
+{
+	(void)type;
+	struct clip_offer *o = wl_container_of(base, o, base);
+	struct clip_write *w = calloc(1, sizeof *w);
+	char *copy = w ? malloc(o->len ? o->len : 1) : NULL;
+	if (!copy) { free(w); close(fd); return; }
+	memcpy(copy, o->text, o->len);
+	fcntl(fd, F_SETFL, O_NONBLOCK);
+	w->fd = fd;
+	w->text = copy;
+	w->len = o->len;
+	/* written as the reader takes it, so a program that's slow to read never holds us up */
+	w->source = wl_event_loop_add_fd(o->server->loop, fd, WL_EVENT_WRITABLE, clip_writable, w);
+}
+
+static void clip_offer_destroy(struct wlr_data_source *base)
+{
+	struct clip_offer *o = wl_container_of(base, o, base);
+	free(o->text);
+	free(o);
+}
+
+static const struct wlr_data_source_impl clip_offer_impl = {
+	.send = clip_offer_send,
+	.destroy = clip_offer_destroy,
+};
+
+static void clip_offer_set(struct server *s, char *text, size_t len)
+{
+	struct clip_offer *o = calloc(1, sizeof *o);
+	if (!o) { free(text); return; }
+	wlr_data_source_init(&o->base, &clip_offer_impl);
+	o->server = s;
+	o->text = text;
+	o->len = len;
+	static const char *const types[] = { "text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "STRING" };
+	for (size_t i = 0; i < sizeof types / sizeof *types; i++) {
+		char **slot = wl_array_add(&o->base.mime_types, sizeof *slot);
+		if (slot) *slot = strdup(types[i]);
+		if (!slot || !*slot) { wlr_data_source_destroy(&o->base); return; }
+	}
+	wlr_seat_set_selection(s->seat, &o->base, wl_display_next_serial(s->display));
+}
+
+static void clip_in_part(struct server *s, const char *b64)
+{
+	size_t room = strlen(b64) / 4 * 3 + 3;
+	if (s->clip_in_len + room > CLIP_MAX + 3) { free(s->clip_in); s->clip_in = NULL; s->clip_in_len = SIZE_MAX / 2; return; }
+	char *grown = realloc(s->clip_in, s->clip_in_len + room);
+	if (!grown) return;
+	s->clip_in = grown;
+	long n = b64_decode(b64, (unsigned char *)s->clip_in + s->clip_in_len);
+	if (n < 0) { s->clip_in_len = SIZE_MAX / 2; return; }   /* spoilt: this text is dropped at clip-end */
+	s->clip_in_len += (size_t)n;
+}
+
+static void clip_in_end(struct server *s)
+{
+	char *text = s->clip_in;
+	size_t len = s->clip_in_len;
+	s->clip_in = NULL;
+	s->clip_in_len = 0;
+	if (!text || len > CLIP_MAX) { free(text); return; }
+	clip_offer_set(s, text, len);
+}
+
 static void request_selection(struct wl_listener *l, void *data)
 {
 	struct server *s = wl_container_of(l, s, request_selection);
@@ -4517,6 +4782,8 @@ int main(int argc, char **argv)
 	wl_signal_add(&shapes->events.request_set_shape, &s->request_shape);
 	s->request_selection.notify = request_selection;
 	wl_signal_add(&s->seat->events.request_set_selection, &s->request_selection);
+	s->set_selection.notify = set_selection;
+	wl_signal_add(&s->seat->events.set_selection, &s->set_selection);
 	s->request_primary.notify = request_primary;
 	wl_signal_add(&s->seat->events.request_set_primary_selection, &s->request_primary);
 	s->request_drag.notify = request_drag;
@@ -4591,6 +4858,9 @@ int main(int argc, char **argv)
 	wl_list_remove(&s->new_inhibitor.link);
 	if (s->idle_timer) wl_event_source_remove(s->idle_timer);
 	wl_list_remove(&s->request_selection.link);
+	wl_list_remove(&s->set_selection.link);
+	clip_read_end(s);
+	free(s->clip_in);
 	wl_list_remove(&s->request_primary.link);
 	wl_list_remove(&s->request_drag.link);
 	wl_list_remove(&s->start_drag.link);

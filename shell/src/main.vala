@@ -19,6 +19,7 @@ public class Desk : Gtk.Application {
     public Session.NightLight night { get; private set; }
     public Session.IdleTimer idle { get; private set; }
     public Session.Notes notes { get; private set; }
+    public Session.ClipHistory clips { get; private set; default = new Session.ClipHistory (); }
     public NotifyServer? notifier;
     private Toast? toast_window;
     public Desktop? desktop;
@@ -66,6 +67,9 @@ public class Desk : Gtk.Application {
             lock_watch.lock_asked.connect (lock_now);
             lock_watch.unlock_asked.connect (() => comp.unlock ());
             lock_watch.start.begin ();
+            comp.copied.connect ((text) => clips.copied (text));
+            clips.put_back.connect ((text) => comp.set_clipboard (text));
+            comp.clip_watch (true);
             start_night_light ();
             if (Session.ShellSettings.is_session ()) {
                 idle.send.connect ((l) => comp.send (l));
@@ -86,6 +90,7 @@ public class Desk : Gtk.Application {
         }
         service = new Service (this);
         notifier = new NotifyServer (this);
+        clips.changed.connect (() => service.panels_changed ("clipboard"));
         notes.changed.connect (() => {
             service.panels_changed ("notifications");
             if (taskbar != null) taskbar.refresh_status ();
@@ -253,6 +258,7 @@ public class Desk : Gtk.Application {
     /// Lock, log off, restart, shut down (Start's Power), and the panels' other buttons (service.vala).
     public void session_action (string what) {
         if (service != null) service.action (what);
+        else if (what == "lock") lock_now ();
         else if (what == "logoff") quit ();
     }
 

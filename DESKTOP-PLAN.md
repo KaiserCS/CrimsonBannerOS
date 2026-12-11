@@ -117,11 +117,16 @@ stays locked if the shell crashes, until the shell asks it to unlock. The window
 wallpaper darkened, the time, the long date, the person's picture and name, the password, and Restart and Shut down.
 The password is checked through PAM (`crimson-banner`, else `login`), loaded when needed so nothing links to it,
 when LockWithSystemPassword is on; otherwise, or if PAM isn't there, against the lock password the C# shell keeps
-(PBKDF2-SHA256, `session/lockpassword.vala`). logind's LockedHint is kept in step. Not yet: locking after being
-idle, and ext-session-lock-v1 for other lock screens.
+(PBKDF2-SHA256, `session/lockpassword.vala`). logind's LockedHint is kept in step. Being idle locks too (IdleTimer, as
+before). Not yet: ext-session-lock-v1 for other lock screens.
 
-Not in the testing session yet (steps 4 and 5): the clipboard history (the sidebar's Super+V panel shows it
-empty), Snap Assist, taskbar previews, locking when idle, a taskbar on each screen (D1),
+The clipboard history (11 Dec 2026): redstar-comp reads the text of whatever is copied, by any program (Wayland or
+X11), while the shell watches (`clip-watch`), and hands it over in base64 parts; texts a password manager marks as
+secret (`x-kde-passwordManagerHint`) and texts over 64 KiB are left out. `session/cliphistory.vala` keeps the last
+30 in memory, pinned first, as the C# shell's ClipboardHistory, for the Super+V panel. Copying one again sends it back
+to redstar-comp, which offers it as the clipboard itself, so the shell needs no window with the keyboard.
+
+Not in the testing session yet (steps 4 and 5): Snap Assist, taskbar previews, a taskbar on each screen (D1),
 the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts), and the X11
 session (the testing session is Wayland only).
 

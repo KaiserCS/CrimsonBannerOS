@@ -22,6 +22,8 @@ public class Comp : Object {
     public signal void idle (bool on);
     /// The session was locked (Super+L, or the desktop asked) or unlocked: show or hide the lock screen.
     public signal void locked (bool on);
+    /// Text was copied somewhere (while watched: clip_watch).
+    public signal void copied (string text);
     /// The connection ended (the compositor went away).
     public signal void lost ();
     /// One of this desktop's own windows, named by a token in its title, has this id (to activate it).
@@ -203,6 +205,21 @@ public class Comp : Object {
             case "locked":
                 if (f.length >= 2) locked (f[1] == "1");
                 break;
+            case "clip":
+                // base64 in parts of 3000 characters (2250 bytes, so only the last part is padded)
+                if (f.length >= 2 && clip_in.len < 90 * 1024) clip_in.append (f[1]);
+                break;
+            case "clip-end":
+                var b64 = clip_in.str;
+                clip_in.truncate ();
+                if (b64 == "") break;
+                var bytes = Base64.decode (b64);
+                int len = bytes.length;
+                bytes += 0;
+                unowned string text = (string) bytes;
+                // read to its first NUL: a text with one in it isn't plain text
+                if (len > 0 && text.length == len) copied (text.dup ());
+                break;
             case "idle-start": idle (true); break;
             case "idle-end": idle (false); break;
         }
@@ -242,6 +259,28 @@ public class Comp : Object {
     /// Cover every screen and keep input for the lock screen's windows (role "lock"), until unlock.
     public void lock () { send ("lock"); }
     public void unlock () { send ("unlock"); }
+
+    private StringBuilder clip_in = new StringBuilder ();
+
+    /// Hand over what's copied anywhere (the "copied" signal), or stop.
+    public void clip_watch (bool on) { send ("clip-watch\t" + (on ? "on" : "off")); }
+
+    /// The lines that make a text the clipboard (public for the tests).
+    public static string[] clip_lines (string text) {
+        string[] lines = {};
+        unowned uint8[] data = text.data;
+        for (int at = 0; at < data.length; at += 2250) {
+            int n = int.min (2250, data.length - at);
+            lines += "clip\t" + Base64.encode (data[at:at + n]);
+        }
+        lines += "clip-end";
+        return lines;
+    }
+
+    /// Makes a text the clipboard (redstar-comp offers it, so the shell needs no window with the keyboard).
+    public void set_clipboard (string text) {
+        foreach (var l in clip_lines (text)) send (l);
+    }
 }
 
 }
