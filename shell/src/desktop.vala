@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The desktop: the wallpaper (and its slideshow) under everything, and the icons of the Desktop folder on a grid,
 // each where it was dragged (session/layout.vala, the C# shell's desktop.json). redstar-comp gives it the "desktop"
-// role: full screen, at the bottom, never on the taskbar.
+// role: full screen, at the bottom, never on the taskbar. Each other screen has one too, showing the first's
+// wallpaper (and following its slideshow) without the icons, as the C# shell and Windows keep them on one screen.
 namespace Shell {
 
 public class Desktop : Gtk.ApplicationWindow {
@@ -20,13 +21,18 @@ public class Desktop : Gtk.ApplicationWindow {
     private int slide = 0;
     private int last_rows = 0;
     private int last_cols = 0;
+    /// the screen it covers ("": where redstar-comp puts it), and for another screen's, the first screen's desktop
+    public string screen { get; private set; default = ""; }
+    private Desktop? mirror = null;
 
     /// The wallpaper shown now (Task View's little desktops show it).
     public Gdk.Paintable? picture { get { return wallpaper.paintable; } }
 
-    public Desktop (Desk desk) {
-        Object (application: desk, title: TITLE, decorated: false);
+    public Desktop (Desk desk, Desktop? mirror = null, string screen = "") {
+        Object (application: desk, title: mirror == null ? TITLE : TITLE + " on " + screen, decorated: false);
         this.desk = desk;
+        this.mirror = mirror;
+        this.screen = screen;
         add_css_class ("crimson-desktop");
         folder = Environment.get_user_special_dir (UserDirectory.DESKTOP) ?? Path.build_filename (Environment.get_home_dir (), "Desktop");
         layout = new Session.Layout ();
@@ -56,7 +62,7 @@ public class Desktop : Gtk.ApplicationWindow {
 
     /// Placed by redstar-comp (the role), then shown.
     public void show_desktop () {
-        if (desk.comp.connected) desk.comp.role ("desktop", TITLE);
+        if (desk.comp.connected) desk.comp.role ("desktop", title, 0, 0, 0, 0, screen);
         else {
             // not inside redstar-comp: the first screen's size, full screen if a window manager allows it
             var monitors = get_display ().get_monitors ();
@@ -66,9 +72,34 @@ public class Desktop : Gtk.ApplicationWindow {
             }
             fullscreen ();
         }
-        settings_changed ();
-        watch_folder ();
+        if (mirror != null) {
+            // another screen's: the first's wallpaper, whatever it shows
+            mirror.wallpaper.bind_property ("paintable", wallpaper, "paintable", BindingFlags.SYNC_CREATE);
+            wallpaper.notify["paintable"].connect (() => plain (wallpaper.paintable == null));
+            plain (wallpaper.paintable == null);
+        } else {
+            settings_changed ();
+            watch_folder ();
+        }
         present ();
+    }
+
+    /// To another screen (the first screen's desktop, when screens come and go).
+    public void move_to (string screen) {
+        if (this.screen == screen) return;
+        this.screen = screen;
+        if (desk.comp.connected) desk.comp.role ("desktop", title, 0, 0, 0, 0, screen);
+    }
+
+    private void plain (bool on) {
+        if (on) add_css_class ("plain"); else remove_css_class ("plain");
+    }
+
+    /// The menu's Next wallpaper: the slideshow's next picture, else the Wallpapers program.
+    public void next_wallpaper () {
+        if (mirror != null) { mirror.next_wallpaper (); return; }
+        if (slides.length > 1) { slide = (slide + 1) % slides.length; show_wallpaper (slides[slide]); }
+        else desk.start_program ({ "crimson-wallpaper" });
     }
 
     /// The grid depends on the size the compositor gives the window.
@@ -81,6 +112,7 @@ public class Desktop : Gtk.ApplicationWindow {
     // ── the wallpaper ──
 
     public void settings_changed () {
+        if (mirror != null) return;
         var path = desk.settings.wallpaper;
         if (slideshow != 0) { Source.remove (slideshow); slideshow = 0; }
         slides = {};
@@ -113,11 +145,11 @@ public class Desktop : Gtk.ApplicationWindow {
     private void show_wallpaper (string? path) {
         if (path != null && FileUtils.test (path, FileTest.EXISTS)) {
             wallpaper.set_filename (path);
-            remove_css_class ("plain");
+            plain (false);
         } else {
             // none chosen (or gone): the theme's own deep red, drawn by the style sheet
             wallpaper.paintable = null;
-            add_css_class ("plain");
+            plain (true);
         }
     }
 
@@ -166,7 +198,7 @@ public class Desktop : Gtk.ApplicationWindow {
 
     private void fill () {
         int w = get_width (), h = get_height ();
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0 || mirror != null) return;
         int cw, ch, ic;
         layout.cell_size (out cw, out ch, out ic);
         int rows = int.max (1, (h - 2 * PAD - Taskbar.HEIGHT) / ch), cols = int.max (1, (w - 2 * PAD) / cw);
@@ -250,12 +282,9 @@ public class Desktop : Gtk.ApplicationWindow {
         var pop = new Gtk.Popover ();
         pop.has_arrow = false;
         pop.add_css_class ("menu");
-        menu_item (box, pop, "Refresh", () => { layout = new Session.Layout (); last_rows = -1; fill (); });
+        if (mirror == null) menu_item (box, pop, "Refresh", () => { layout = new Session.Layout (); last_rows = -1; fill (); });
         menu_item (box, pop, "Open the Desktop folder", () => desk.open_path (folder));
-        menu_item (box, pop, "Next wallpaper", () => {
-            if (slides.length > 1) { slide = (slide + 1) % slides.length; show_wallpaper (slides[slide]); }
-            else desk.start_program ({ "crimson-wallpaper" });
-        });
+        menu_item (box, pop, "Next wallpaper", () => next_wallpaper ());
         menu_item (box, pop, "Wallpapers", () => desk.start_program ({ "crimson-wallpaper" }));
         menu_item (box, pop, "Display settings", () => desk.start_program ({ "crimson-settings", "crimson-settings:Displays" }));
         menu_item (box, pop, "Appearance", () => desk.start_program ({ "crimson-settings", "crimson-settings:Appearance" }));

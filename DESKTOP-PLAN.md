@@ -169,8 +169,11 @@ Calendar's events remind with a notification when they come (`Live.take_due`, as
 The compositor also re-places the shell's notification when the taskbar first reserves its strip, so one shown at
 start-up isn't left under it.
 
-Not in the testing session yet (steps 4 and 5): the wallpaper and icons on screens but the first, and the on-screen
-keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
+The wallpaper on every screen (11 Dec 2026): each other screen gets a desktop window of its own showing the first's
+wallpaper and following its slideshow; the icons stay on the first screen, as in the C# shell. A desktop's role can
+name its screen, and redstar-comp keeps one desktop for each title rather than one in all.
+
+Not in the testing session yet (steps 4 and 5): the on-screen keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands
 

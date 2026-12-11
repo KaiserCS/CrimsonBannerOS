@@ -155,7 +155,7 @@ struct view {
 	int centre;                         /* or the x it's centred on, in the middle of that screen's height */
 	int desk;                           /* the virtual desktop it's on, from 0; -1: on every desktop */
 	char screen[64];                    /* the screen the shell was last told it's on */
-	char dock_output[64];               /* a shell's taskbar: the screen it was given (none: where it is) */
+	char dock_output[64];               /* a shell's taskbar or desktop: the screen it was given (none: where it is) */
 	struct timespec fade_start;
 
 	struct wl_listener map, unmap, commit, destroy;
@@ -1193,7 +1193,11 @@ static void view_place(struct view *v, bool has_position)
 {
 	struct server *s = v->server;
 	if (v->kind == K_DESKTOP) {
-		struct wlr_box ob = output_box_for(v);
+		/* on the screen its role names (the shell's desktop for each screen), else its own */
+		struct wlr_box ob = {0};
+		struct wlr_output *named = output_named(s, v->dock_output);
+		if (named) wlr_output_layout_get_box(s->layout, named, &ob);
+		else ob = output_box_for(v);
 		if (ob.width <= 0) wlr_output_layout_get_box(s->layout, NULL, &ob);
 		v->x = ob.x; v->y = ob.y; v->w = ob.width; v->h = ob.height;
 		return;
@@ -2922,7 +2926,8 @@ static bool token_take(struct view *v, const char *title)
 
 /* ── roles: the shell's own windows when it runs natively on Wayland (no X11 window types there) ──
  *   role <desktop|dock|notification|dialog|bare|normal|lock> <pid> <title> <strut left> <right> <top> <bottom> [screen]
- *                                                   (a dock with a screen, its output's name: along that screen's foot)
+ *                                                   (a dock with a screen, its output's name: along that screen's foot;
+ *                                                   a desktop with one: covering that screen)
  *   role panel <pid> <title> <right edge> <centre> 0 0   one of the shell's panels (crimson-panels sends its
  *                                                   own): no frame, not on the taskbar, above windows, its right
  *                                                   edge at the taskbar button it belongs to and just above the
@@ -2983,6 +2988,8 @@ static void role_apply(struct view *v, struct shell_role *r)
 		v->decorated = false;
 		if (v->mapped && v->tree) { view_apply_geometry(v); view_update_decorations(v); }
 	}
+	/* a taskbar's or a desktop's screen (none: where it is) */
+	if (r->kind == K_DOCK || r->kind == K_DESKTOP) snprintf(v->dock_output, sizeof v->dock_output, "%s", r->output);
 	if (changed) {
 		shell_gone(v);
 		v->kind = r->kind;
@@ -2996,10 +3003,8 @@ static void role_apply(struct view *v, struct shell_role *r)
 			view_apply_geometry(v);
 		}
 	}
-	if (r->kind == K_DOCK) {
-		snprintf(v->dock_output, sizeof v->dock_output, "%s", r->output);
-		dock_place(v);
-	}
+	if (r->kind == K_DOCK) dock_place(v);
+	else if (r->kind == K_DESKTOP && !changed && v->mapped && v->tree) { view_place(v, false); view_apply_geometry(v); }
 	if ((wants_full || r->kind == K_LOCK) && v->mapped && !v->fullscreen) view_set_fullscreen(v, true);
 	if (r->kind == K_LOCK && v->mapped) focus_view(v);
 	if (v->mapped) update_workarea(s);
@@ -3013,12 +3018,13 @@ static bool roles_check(struct view *v)
 	for (int i = 0; i < MAX_ROLES; i++) {
 		struct shell_role *r = &roles[i];
 		if (!r->used || r->pid != pid || strcmp(r->title, v->xdg->title) != 0) continue;
-		/* one desktop: another of the shell's windows that happens to share its title (a dialog called
-		 * "Crimson Banner OS") stays an ordinary window, not a second desktop under everything */
+		/* one desktop for each title (each screen's has its own): another of the shell's windows that happens to
+		 * share its title (a dialog called "Crimson Banner OS") stays an ordinary window, not a second desktop */
 		if (r->kind == K_DESKTOP && v->kind != K_DESKTOP) {
 			struct view *o;
 			bool taken = false;
-			wl_list_for_each(o, &v->server->views, link) if (o != v && o->kind == K_DESKTOP) taken = true;
+			wl_list_for_each(o, &v->server->views, link)
+				if (o != v && o->kind == K_DESKTOP && o->xdg && o->xdg->title && strcmp(o->xdg->title, r->title) == 0) taken = true;
 			if (taken) return false;
 		}
 		role_apply(v, r);

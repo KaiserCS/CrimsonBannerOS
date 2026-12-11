@@ -55,6 +55,15 @@ static void top_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h,
 }
 static void top_close(void *d, struct xdg_toplevel *t) { (void)d; (void)t; closed = true; }
 static const struct xdg_toplevel_listener top_listener = { .configure = top_configure, .close = top_close };
+/* the second desktop's own size (the first's configures mustn't be mistaken for its) */
+static int desk2_w = -1, desk2_h = -1;
+static void desk2_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h, struct wl_array *states)
+{
+	(void)t; (void)states;
+	desk2_w = w; desk2_h = h;
+	top_configure(d, t, w, h, states);
+}
+static const struct xdg_toplevel_listener desk2_listener = { .configure = desk2_configure, .close = top_close };
 /* the panel's own sizes: the other windows' configures (losing focus to it) mustn't be mistaken for its */
 static int panel_w = -1, panel_h = -1;
 static void panel_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h, struct wl_array *states)
@@ -393,6 +402,36 @@ int main(void)
 		double end = now_ms() + 2000;
 		while (now_ms() < end && !(conf_w == 1280 && conf_h == 720)) wait_line("\x01never", NULL, 0, 50);
 		check(conf_w == 1280 && conf_h == 720, "it's sized to fill the screen");
+
+		/* another screen's desktop: its own title, and the screen it covers named in its role; it's a desktop
+		 * too (not on the taskbar), filling that screen */
+		{
+			char screen[64] = "HEADLESS-1";
+			sscanf(line + 7, "%63[^\t]", screen);
+			rn = snprintf(role, sizeof role, "role\tdesktop\t%d\tcomptest-desktop-2\t0\t0\t0\t0\t%s\n", (int)getpid(), screen);
+			if (write(ipc, role, (size_t)rn) < 0) return 1;
+			struct wl_surface *s5 = wl_compositor_create_surface(compositor);
+			struct xdg_surface *x5 = xdg_wm_base_get_xdg_surface(wm, s5);
+			configured = false;
+			xdg_surface_add_listener(x5, &surf_listener, NULL);
+			struct xdg_toplevel *t5 = xdg_surface_get_toplevel(x5);
+			xdg_toplevel_add_listener(t5, &desk2_listener, NULL);
+			xdg_toplevel_set_title(t5, "comptest-desktop-2");
+			wl_surface_commit(s5);
+			for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+			struct wl_buffer *b5 = make_buffer(320, 200);
+			wl_surface_attach(s5, b5, 0, 0);
+			wl_surface_commit(s5);
+			check(!wait_line("comptest-desktop-2", NULL, 0, 600), "a second desktop (another screen's) isn't on the taskbar either");
+			end = now_ms() + 2000;
+			while (now_ms() < end && !(desk2_w == 1280 && desk2_h == 720)) wait_line("\x01never", NULL, 0, 50);
+			check(desk2_w == 1280 && desk2_h == 720, "it fills the screen its role names");
+			xdg_toplevel_destroy(t5);
+			xdg_surface_destroy(x5);
+			wl_surface_destroy(s5);
+			wl_buffer_destroy(b5);
+			wl_display_roundtrip(dpy);
+		}
 
 		/* with the desktop's taskbar space reserved (sent before it appeared), a maximised window stops above it */
 		if (deco_mgr) {

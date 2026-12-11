@@ -26,6 +26,8 @@ public class Desk : Gtk.Application {
     /// The first screen's taskbar (with the tray); the other screens' are in more_taskbars.
     public Taskbar? taskbar;
     private Taskbar[] more_taskbars = {};
+    /// the other screens' desktops (the first's wallpaper, no icons)
+    private Desktop[] more_desktops = {};
     private Service? service;
     private string? screenshot = null;
     private FileMonitor? settings_monitor;
@@ -506,6 +508,7 @@ public class Desk : Gtk.Application {
         if (screens.length == 0 || taskbar == null) return;
         taskbar.move_to (screens[0]);
         var others = screens[1:screens.length];
+        sync_desktops (screens[0], others);
         Taskbar[] keep = {};
         foreach (var t in more_taskbars) {
             if (t.screen in others) keep += t;
@@ -522,6 +525,26 @@ public class Desk : Gtk.Application {
         more_taskbars = keep;
         // which windows each shows depends on which screens have one
         foreach (var t in taskbars ()) t.rebuild ();
+    }
+
+    /// The wallpaper on every screen: the first desktop follows the first screen, the others mirror it.
+    private void sync_desktops (string first, string[] others) {
+        if (desktop == null) return;
+        desktop.move_to (first);
+        Desktop[] keep = {};
+        foreach (var d in more_desktops) {
+            if (d.screen in others) keep += d;
+            else d.destroy ();
+        }
+        foreach (var c in others) {
+            bool has = false;
+            foreach (var d in keep) if (d.screen == c) has = true;
+            if (has) continue;
+            var d = new Desktop (this, desktop, c);
+            d.show_desktop ();
+            keep += d;
+        }
+        more_desktops = keep;
     }
 
     // ── Snap Assist ──
