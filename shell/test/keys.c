@@ -5,7 +5,7 @@
  * uses the usual US key map, so Alt is Alt to the compositor (wtype makes a map of its own for the keys it types).
  *
  *   keys STEP...      +NAME holds a key, -NAME lets it go, NAME taps it, ~MS waits; a key held at the end is let go
- *                     NAME: alt, super, shift, ctrl, tab, esc, enter, left, right, up, down
+ *                     NAME: alt, super, shift, ctrl, tab, esc, enter, left, right, up, down, a letter or a digit
  *                     @X,Y moves the pointer there (a virtual pointer, zwlr_virtual_pointer_v1), in the layout's
  *                     pixels on a screen of @@W,H (default 1280,720, set before the first @X,Y); click and
  *                     rclick press and let go of the left or right button there, +button and -button hold and let
@@ -91,6 +91,12 @@ static uint32_t code_of(const char *name)
 		{ "up", KEY_UP }, { "down", KEY_DOWN },
 	};
 	for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) if (!strcmp(keys[i].name, name)) return keys[i].code;
+	/* one letter or digit: its key on a US keyboard (typing a password into the lock screen) */
+	static const uint32_t letters[26] = { KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I, KEY_J, KEY_K,
+		KEY_L, KEY_M, KEY_N, KEY_O, KEY_P, KEY_Q, KEY_R, KEY_S, KEY_T, KEY_U, KEY_V, KEY_W, KEY_X, KEY_Y, KEY_Z };
+	static const uint32_t digits[10] = { KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9 };
+	if (name[0] >= 'a' && name[0] <= 'z' && !name[1]) return letters[name[0] - 'a'];
+	if (name[0] >= '0' && name[0] <= '9' && !name[1]) return digits[name[0] - '0'];
 	return 0;
 }
 

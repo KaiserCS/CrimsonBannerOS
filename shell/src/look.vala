@@ -148,6 +148,17 @@ namespace Look {
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
             .taskbar button.status { padding: 0 10px; min-height: 40px; }
+            .lock-scrim { background-color: rgba(8, 8, 10, 0.62); }
+            .lock-clock { font-size: 88px; font-weight: 300; color: #ffffff; font-feature-settings: "tnum"; }
+            .lock-date { font-size: 22px; font-weight: 500; color: rgba(255, 255, 255, 0.86); }
+            .lock-name { font-size: 20px; font-weight: 600; color: #ffffff; margin-top: 12px; }
+            .lock-entry { min-height: 40px; border-radius: 10px; background-color: rgba(20, 20, 24, 0.78);
+                          border: 1px solid rgba(255, 255, 255, 0.16); color: #ffffff; padding: 0 12px; }
+            button.lock-go { min-width: 40px; min-height: 40px; border-radius: 10px; background-color: @accent; color: #ffffff; }
+            .lock-error { color: #ff9aa9; font-weight: 600; }
+            .lock-caps { color: rgba(255, 255, 255, 0.72); font-size: 13px; }
+            button.lock-power { min-width: 40px; min-height: 40px; border-radius: 20px; background-color: rgba(20, 20, 24, 0.6);
+                                color: #ffffff; }
             .taskbar button.tray-icon { padding: 0; min-width: 30px; min-height: 30px; border-radius: 6px; }
             .taskbar button.tray-icon.attention { box-shadow: inset 0 -2px @accent; }
             .taskbar .time { font-size: 14px; font-weight: 600; font-feature-settings: "tnum"; }

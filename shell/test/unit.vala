@@ -661,6 +661,34 @@ void tray_tests () {
     } catch (VariantParseError e) { yes (false, "the layout parses: " + e.message); }
 }
 
+string hex (uint8[] b) {
+    var s = new StringBuilder ();
+    foreach (var x in b) s.append_printf ("%02x", x);
+    return s.str;
+}
+
+void lock_password_tests () {
+    // RFC 7914's PBKDF2-HMAC-SHA256 test vectors
+    yes (hex (Session.LockPassword.pbkdf2_sha256 ("passwd".data, "salt".data, 1, 64)) ==
+         "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783",
+         "PBKDF2-SHA256, one round, two blocks");
+    yes (hex (Session.LockPassword.pbkdf2_sha256 ("Password".data, "NaCl".data, 80000, 64)) ==
+         "4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d",
+         "PBKDF2-SHA256, 80,000 rounds");
+    try {
+        var dir = DirUtils.make_tmp ("lockpw-XXXXXX");
+        var path = Path.build_filename (dir, "settings.json");
+        // saved as the C# shell's PasswordUtil saves it (the password "comrade")
+        FileUtils.set_contents (path, """{"PasswordSalt": "AAECAwQFBgcICQoLDA0ODw==", "PasswordHash": "oWWfUBC/rqel5hOv5s2qSPIOp101VSndLYuPmY4WNMw="}""");
+        var s = new Session.Settings (path);
+        yes (Session.LockPassword.is_set (s) && Session.LockPassword.verify (s, "comrade") && !Session.LockPassword.verify (s, "Comrade"),
+             "the C# shell's lock password");
+        FileUtils.set_contents (path, "{}");
+        var none = new Session.Settings (path);
+        yes (!Session.LockPassword.is_set (none) && Session.LockPassword.verify (none, "anything"), "no lock password: it opens");
+    } catch (Error e) { yes (false, "settings file: " + e.message); }
+}
+
 void live_tests () {
     var now = new DateTime.local (2026, 12, 10, 12, 0, 0);
     var json = """[{"Date":"2026-12-10","Time":"09:00","Title":"Gone"},{"Date":"2026-12-10","Time":"18:00","Title":"Branch meeting"},
@@ -731,6 +759,7 @@ int main (string[] args) {
     tiles_tests ();
     live_tests ();
     tray_tests ();
+    lock_password_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();

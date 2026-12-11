@@ -116,7 +116,7 @@
 
 /* ───────────────────────── types ───────────────────────── */
 
-enum kind { K_NORMAL, K_DIALOG, K_DESKTOP, K_DOCK, K_NOTIFY, K_SPLASH, K_UTILITY };
+enum kind { K_NORMAL, K_DIALOG, K_DESKTOP, K_DOCK, K_NOTIFY, K_SPLASH, K_UTILITY, K_LOCK };
 enum part { P_NONE, P_CLIENT, P_TITLE, P_MIN, P_MAX, P_CLOSE, P_EDGE };
 enum grab { G_NONE, G_MOVE, G_RESIZE, G_BUTTON };
 
@@ -209,6 +209,11 @@ struct server {
 
 	struct wlr_scene_rect *background;
 	struct wlr_scene_tree *l_desktop, *l_normal, *l_top, *l_full, *l_unmanaged, *l_drag;
+	/* the lock: while locked, an opaque cover over everything, and only the shell's lock windows above it (l_lock)
+	 * are drawn or get input; only the shell's "unlock" ends it, so a lock screen that crashes leaves it locked */
+	struct wlr_scene_tree *l_lock;
+	struct wlr_scene_rect *lock_cover;
+	bool locked;
 
 	struct wlr_xdg_shell *xdg_shell;
 	struct wlr_xdg_decoration_manager_v1 *deco_mgr;
@@ -344,6 +349,7 @@ static void night_set(struct server *s, struct ipc_client *c, char *arg);
 static bool token_take(struct view *v, const char *title);
 static void shell_token_line(struct view *v, struct ipc_client *only);
 static void role_command(struct server *s, char *arg);
+static void lock_set(struct server *s, bool on);
 static void outputs_describe(struct server *s, struct ipc_client *c);
 static void output_set_from_ipc(struct server *s, struct ipc_client *c, char *args);
 static void outputs_save(struct server *s);
@@ -645,6 +651,7 @@ static struct wlr_surface *view_surface(struct view *v)
 static struct wlr_scene_tree *layer_for(struct view *v)
 {
 	struct server *s = v->server;
+	if (v->kind == K_LOCK) return s->l_lock;
 	if (v->unmanaged) return s->l_unmanaged;
 	if (v->fullscreen && s->focused == v) return s->l_full;
 	if (v->panel) return s->l_top;
@@ -881,7 +888,8 @@ static void new_constraint(struct wl_listener *l, void *data)
  * the shown desktop's windows are drawn; the shell lists them all (stack) with the desktop each is on (on-desktop). */
 static bool view_sticky(struct view *v)
 {
-	return v->unmanaged || v->desk < 0 || v->panel || v->kind == K_DESKTOP || v->kind == K_DOCK || v->kind == K_NOTIFY || v->kind == K_SPLASH;
+	return v->unmanaged || v->desk < 0 || v->panel || v->kind == K_DESKTOP || v->kind == K_DOCK || v->kind == K_NOTIFY || v->kind == K_SPLASH
+		|| v->kind == K_LOCK;
 }
 
 static bool view_on_desk(struct view *v) { return view_sticky(v) || v->desk == v->server->curdesk; }
@@ -898,6 +906,7 @@ static void focus_view(struct view *v)
 {
 	struct server *s = v ? v->server : NULL;
 	if (!v || !v->mapped || v->minimized) return;
+	if (s->locked && v->kind != K_LOCK) return;          /* locked: only the lock screen gets the keyboard */
 	if (!v->unmanaged && !view_on_desk(v)) desk_switch(s, v->desk, v);     /* on another desktop: go there */
 	if (v->unmanaged) {
 		/* menus and popups that ask for the keyboard get it without changing the active window */
@@ -929,6 +938,7 @@ static void focus_next(struct server *s, struct view *except)
 	struct view *v, *desktop = NULL;
 	wl_list_for_each(v, &s->views, link) {
 		if (v == except || !v->mapped || v->minimized || v->unmanaged || !view_on_desk(v)) continue;
+		if (s->locked != (v->kind == K_LOCK)) continue;
 		if (v->kind == K_DESKTOP) { if (!desktop) desktop = v; continue; }
 		if (v->kind == K_DOCK || v->kind == K_NOTIFY) continue;
 		focus_view(v);
@@ -1445,6 +1455,7 @@ static void xdg_map(struct wl_listener *l, void *data)
 		view_map(v, v->xdg->base->surface);
 		if (v->kind == K_UTILITY && v->xdg->requested.maximized) view_set_maximized(v, true);
 		if (v->kind == K_UTILITY && v->xdg->requested.fullscreen) view_set_fullscreen(v, true);
+		if (v->kind == K_LOCK) { view_set_fullscreen(v, true); focus_view(v); }
 		return;
 	}
 	if (v->kind == K_DIALOG) {
@@ -2294,6 +2305,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     on-desktop <id> <n>                            the desktop a taskbar window is on (-1: every desktop)
  *     nightlight <applied> <failed>                  the answer to nightlight: screens tinted, and screens without a
  *                                                    gamma ramp (nested, headless)
+ *     locked 1|0                                     the session was locked (Super+L, or the shell asked) or
+ *                                                    unlocked; sent on hello too while locked
  *     snapped <id> <zone>                            a window was dropped at an edge or corner and snapped (left,
  *                                                    right, top-left, top-right, bottom-left, bottom-right): the
  *                                                    shell offers the other windows for the space left
@@ -2311,6 +2324,9 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     desktop <n>                                    show desktop n (from 0)
  *     to-desktop <n> <id>                            move a window to desktop n (-1: every desktop)
  *     nightlight <red> <green> <blue>                tint every screen (multipliers 0.1–1, all 1: off)
+ *     lock                                           cover every screen and take input from every window; only the
+ *                                                    shell's windows with the "lock" role show and get the keyboard
+ *     unlock                                         after the lock screen checked the password
  *
  * Native ids are (1 << 32) + n, so they never collide with X11 window ids.
  */
@@ -2600,6 +2616,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 		ipc_send(s, c, "active\t%llu", (unsigned long long)active);
 		s->last_active = active;
 		s->last_stack[0] = 0;
+		if (s->locked) ipc_send(s, c, "locked\t1");    /* a shell that started again shows its lock screen */
 		shell_stack(s);
 		return;
 	}
@@ -2663,6 +2680,8 @@ static void ipc_command(struct ipc_client *c, char *line)
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-unplug") == 0) { test_unplug(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-plug") == 0) { test_plug(s, c); return; }
 	if (strcmp(line, "role") == 0) { if (arg) role_command(s, arg); return; }
+	if (strcmp(line, "lock") == 0) { lock_set(s, true); return; }
+	if (strcmp(line, "unlock") == 0) { lock_set(s, false); return; }
 	if (strcmp(line, "outputs-save") == 0) { outputs_save(s); return; }
 	if (strcmp(line, "output-set") == 0) { output_set_from_ipc(s, c, arg ? arg : (char *)""); return; }
 	if (!arg) return;
@@ -2771,7 +2790,7 @@ static bool token_take(struct view *v, const char *title)
 }
 
 /* ── roles: the shell's own windows when it runs natively on Wayland (no X11 window types there) ──
- *   role <desktop|dock|notification|dialog|bare|normal> <pid> <title> <strut left> <right> <top> <bottom>
+ *   role <desktop|dock|notification|dialog|bare|normal|lock> <pid> <title> <strut left> <right> <top> <bottom>
  *   role panel <pid> <title> <right edge> 0 0 0     one of the shell's panels (crimson-panels sends its own): no
  *                                                   frame, not on the taskbar, above windows, its right edge at
  *                                                   the taskbar button it belongs to and just above the taskbar
@@ -2795,7 +2814,7 @@ static void role_apply(struct view *v, struct shell_role *r)
 	bool changed = v->kind != r->kind;
 	/* the desktop, the taskbar and notifications are never full-screen or maximised; the shell's other frameless
 	 * windows keep what they asked for (its lock screen is full-screen: the role can arrive after it mapped) */
-	bool keeps_state = r->kind == K_NORMAL || r->kind == K_UTILITY;
+	bool keeps_state = r->kind == K_NORMAL || r->kind == K_UTILITY || r->kind == K_LOCK;
 	bool wants_full = keeps_state && (v->fullscreen || (!v->x11 && v->xdg && v->xdg->requested.fullscreen));
 	memcpy(v->strut, r->strut, sizeof v->strut);
 	if (r->panel && !v->panel) {
@@ -2831,7 +2850,8 @@ static void role_apply(struct view *v, struct shell_role *r)
 			view_apply_geometry(v);
 		}
 	}
-	if (wants_full && v->mapped && !v->fullscreen) view_set_fullscreen(v, true);
+	if ((wants_full || r->kind == K_LOCK) && v->mapped && !v->fullscreen) view_set_fullscreen(v, true);
+	if (r->kind == K_LOCK && v->mapped) focus_view(v);
 	if (v->mapped) update_workarea(s);
 }
 
@@ -2871,7 +2891,7 @@ static void role_command(struct server *s, char *arg)
 	bool bare = panel || strcmp(f[0], "bare") == 0;
 	/* "dialog": one of the shell's own prompts (Ctrl+Alt+Delete's menu), framed like a popup, with only Close */
 	enum kind k = strcmp(f[0], "desktop") == 0 ? K_DESKTOP : strcmp(f[0], "dock") == 0 ? K_DOCK
-		: strcmp(f[0], "notification") == 0 ? K_NOTIFY : strcmp(f[0], "dialog") == 0 ? K_DIALOG : bare ? K_UTILITY : K_NORMAL;
+		: strcmp(f[0], "notification") == 0 ? K_NOTIFY : strcmp(f[0], "dialog") == 0 ? K_DIALOG : strcmp(f[0], "lock") == 0 ? K_LOCK : bare ? K_UTILITY : K_NORMAL;
 	int pid = atoi(f[1]);
 	struct shell_role *r = NULL;
 	for (int i = 0; i < MAX_ROLES && !r; i++)
@@ -2904,8 +2924,49 @@ static void set_swallowed(struct server *s, uint32_t kc, bool on)
 static void shell_key(struct server *s, const char *name) { ipc_send(s, NULL, "key\t%s", name); }
 
 /* true when the key belongs to the shell (clients don't see it) */
+/* Locks or unlocks the session. Locking covers every screen at once, takes the keyboard and pointer from every
+ * window, and stops the shell's shortcuts; the shell's lock windows (role "lock") then show above the cover. */
+static void lock_set(struct server *s, bool on)
+{
+	if (s->locked == on) return;
+	s->locked = on;
+	wlr_scene_node_set_enabled(&s->lock_cover->node, on);
+	wlr_log(WLR_INFO, "%s", on ? "locked" : "unlocked");
+	if (on) {
+		if (s->grab != G_NONE) { s->grab = G_NONE; s->grab_view = NULL; snap_preview_hide(s); }
+		s->press_surface = NULL;
+		wlr_seat_pointer_notify_clear_focus(s->seat);
+		struct view *v, *lock = NULL;
+		wl_list_for_each(v, &s->views, link) if (v->mapped && v->kind == K_LOCK && !lock) lock = v;
+		if (lock) focus_view(lock);
+		else {
+			if (s->focused) { view_set_activated(s->focused, false); view_update_decorations(s->focused); }
+			s->focused = NULL;
+			wlr_seat_keyboard_notify_clear_focus(s->seat);
+		}
+	} else {
+		s->focused = NULL;
+		focus_next(s, NULL);
+	}
+	ipc_send(s, NULL, "locked\t%d", on ? 1 : 0);
+}
+
+/* while locked, the only keys the compositor keeps: the volume keys (still the shell's) */
+static bool lock_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uint32_t mods)
+{
+	(void)mods;
+	if (sym == XKB_KEY_XF86AudioRaiseVolume || sym == XKB_KEY_XF86AudioLowerVolume || sym == XKB_KEY_XF86AudioMute) {
+		if (pressed) shell_key(s, sym == XKB_KEY_XF86AudioRaiseVolume ? "volume-up"
+			: sym == XKB_KEY_XF86AudioLowerVolume ? "volume-down" : "volume-mute");
+		return true;
+	}
+	/* Super and its combinations stay away from the lock screen, as from every window */
+	return sym == XKB_KEY_Super_L || sym == XKB_KEY_Super_R || (mods & WLR_MODIFIER_LOGO);
+}
+
 static bool shell_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uint32_t mods)
 {
+	if (s->locked) return lock_shortcut(s, sym, pressed, mods);
 	if (!s->shell_shortcuts || wl_list_empty(&s->ipc_clients)) return false;
 	bool alt = mods & WLR_MODIFIER_ALT, ctrl = mods & WLR_MODIFIER_CTRL, shift = mods & WLR_MODIFIER_SHIFT;
 	xkb_keysym_t lower = xkb_keysym_to_lower(sym);
@@ -2967,7 +3028,7 @@ static bool shell_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uin
 		case XKB_KEY_n: name = "sidebar"; break;           /* the clock and notifications, as Windows' Super+N */
 		case XKB_KEY_d: name = "desktop"; break;
 		case XKB_KEY_e: name = "files"; break;
-		case XKB_KEY_l: name = "lock"; break;
+		case XKB_KEY_l: name = "lock"; lock_set(s, true); break;      /* at once, even if the shell is busy */
 		case XKB_KEY_t: name = "terminal"; break;
 		case XKB_KEY_s: name = alt ? "screen-reader" : "search"; break;        /* Super+Alt+S: Orca, as on GNOME */
 		case XKB_KEY_space: name = "search"; break;
@@ -3140,6 +3201,7 @@ static bool handle_keybinding(struct server *s, xkb_keysym_t sym, uint32_t mods)
 		return true;
 	}
 	if ((mods & WLR_MODIFIER_ALT) && !(mods & (WLR_MODIFIER_CTRL | WLR_MODIFIER_LOGO)) && sym == XKB_KEY_F4) {
+		if (s->locked) return true;                      /* the lock screen can't be closed */
 		if (s->focused && s->focused->kind != K_DESKTOP) view_close(s->focused);
 		return true;
 	}
@@ -4398,6 +4460,11 @@ int main(int argc, char **argv)
 	s->l_full = wlr_scene_tree_create(&s->scene->tree);
 	s->l_unmanaged = wlr_scene_tree_create(&s->scene->tree);
 	s->l_drag = wlr_scene_tree_create(&s->scene->tree);
+	s->l_lock = wlr_scene_tree_create(&s->scene->tree);
+	/* far bigger than any set of screens, so screens plugged in while locked are covered too */
+	s->lock_cover = wlr_scene_rect_create(s->l_lock, 1 << 16, 1 << 16, (float[4]){ 0.063f, 0.063f, 0.071f, 1.0f });
+	wlr_scene_node_set_position(&s->lock_cover->node, -(1 << 15), -(1 << 15));
+	wlr_scene_node_set_enabled(&s->lock_cover->node, false);
 	const char *shadows = getenv("REDSTAR_SHADOWS");
 	if (!shadows || strcmp(shadows, "0") != 0) make_shadow_image();   /* Settings → Desktop & Taskbar → shadows */
 

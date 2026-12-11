@@ -216,7 +216,7 @@ public class Api : Object {
 
     public void reload_apps () throws DBusError, IOError { desk.apps.reload (); desk.apps.all (); }
 
-    public void lock_screen () throws DBusError, IOError { desk.start_program ({ "loginctl", "lock-session" }); }
+    public void lock_screen () throws DBusError, IOError { desk.lock_now (); }
 
     public void show_task_view () throws DBusError, IOError { desk.toggle_task_view (); }
 
@@ -294,7 +294,7 @@ public class Api : Object {
             case "calendar": desk.open_app ("calendar"); break;
             case "screenshot": desk.open_app ("screenshot"); break;
             case "wallpaper-next": desk.start_program ({ "crimson-wallpaper" }); break;
-            case "lock": desk.start_program ({ "loginctl", "lock-session" }); break;
+            case "lock": desk.lock_now (); break;
             // the session is redstar-comp running this desktop: when the desktop ends, so does the session
             case "logoff": desk.quit (); break;
             case "restart": desk.start_program ({ "systemctl", "reboot" }); break;

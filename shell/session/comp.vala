@@ -20,6 +20,8 @@ public class Comp : Object {
     public signal void snapped (uint64 id, string zone);
     /// No input for the time Settings → Power set (true), and back (false).
     public signal void idle (bool on);
+    /// The session was locked (Super+L, or the desktop asked) or unlocked: show or hide the lock screen.
+    public signal void locked (bool on);
     /// The connection ended (the compositor went away).
     public signal void lost ();
     /// One of this desktop's own windows, named by a token in its title, has this id (to activate it).
@@ -198,6 +200,9 @@ public class Comp : Object {
             case "token":
                 if (f.length >= 3) { tokens.insert (f[1], f[2]); token (f[1], uint64.parse (f[2])); }
                 break;
+            case "locked":
+                if (f.length >= 2) locked (f[1] == "1");
+                break;
             case "idle-start": idle (true); break;
             case "idle-end": idle (false); break;
         }
@@ -234,6 +239,9 @@ public class Comp : Object {
     /// Every window nearly see-through (Show desktop's peek).
     public void peek (bool on) { send ("peek\t" + (on ? "on" : "off")); }
     public void switcher_end () { send ("switcher-end"); }
+    /// Cover every screen and keep input for the lock screen's windows (role "lock"), until unlock.
+    public void lock () { send ("lock"); }
+    public void unlock () { send ("unlock"); }
 }
 
 }

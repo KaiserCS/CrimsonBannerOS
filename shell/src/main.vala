@@ -62,6 +62,10 @@ public class Desk : Gtk.Application {
             comp.accent (settings.accent);
             comp.key.connect (on_key);
             comp.lost.connect (() => { message ("redstar-comp went away"); quit (); });
+            comp.locked.connect ((on) => { if (on) show_lock (); else hide_lock (); });
+            lock_watch.lock_asked.connect (lock_now);
+            lock_watch.unlock_asked.connect (() => comp.unlock ());
+            lock_watch.start.begin ();
             start_night_light ();
             if (Session.ShellSettings.is_session ()) {
                 idle.send.connect ((l) => comp.send (l));
@@ -217,6 +221,35 @@ public class Desk : Gtk.Application {
         if (!start_program ({ "crimson-settings", "crimson-settings:" + Uri.escape_string (page, null, true) })) open_app ("settings");
     }
 
+    // ── the lock screen (lock.vala) ──
+
+    private LockScreen? lock_screen = null;
+    private LockWatch lock_watch = new LockWatch ();
+
+    /// Locks the session: redstar-comp covers the screens at once, then says "locked", and the lock screen shows.
+    /// Outside redstar-comp nothing could keep other windows off a lock screen, so logind is asked instead.
+    public void lock_now () {
+        if (comp.connected) comp.lock ();
+        else start_program ({ "loginctl", "lock-session" });
+    }
+
+    private void show_lock () {
+        if (lock_screen != null) return;
+        if (task_view != null) task_view.finish ();
+        end_switcher (false);
+        lock_screen = new LockScreen (this);
+        lock_screen.unlocked.connect (() => comp.unlock ());
+        lock_screen.present ();
+        lock_watch.hint (true);
+    }
+
+    private void hide_lock () {
+        if (lock_screen == null) return;
+        lock_screen.finish ();
+        lock_screen = null;
+        lock_watch.hint (false);
+    }
+
     /// Lock, log off, restart, shut down (Start's Power), and the panels' other buttons (service.vala).
     public void session_action (string what) {
         if (service != null) service.action (what);
@@ -350,7 +383,7 @@ public class Desk : Gtk.Application {
             case "switcher-commit": end_switcher (true); break;
             case "switcher-cancel": end_switcher (false); break;
             case "task-view": toggle_task_view (); break;
-            case "lock": start_program ({ "loginctl", "lock-session" }); break;
+            case "lock": lock_now (); break;
             case "super-down": case "super-up": break;
             default:
                 if (name.has_prefix ("taskbar-")) taskbar.press_number (int.parse (name.substring (8)));

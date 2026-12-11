@@ -111,8 +111,17 @@ Other programs' tray icons (11 Dec 2026): `session/tray.vala` is the StatusNotif
 KDE's) with DBusMenu, as the C# shell's StatusNotifier.cs, and `src/tray.vala` shows the icons left of the status
 button: a left click activates, a right click opens the program's menu, a middle click is its second action.
 
+The lock screen (11 Dec 2026): Super+L, Start's Lock, the sidebar's Lock and logind's Lock (and going to sleep) lock.
+redstar-comp holds the lock: it covers the screen, gives input only to the shell's lock window (role `lock`), and
+stays locked if the shell crashes, until the shell asks it to unlock. The window (`src/lock.vala`) shows the
+wallpaper darkened, the time, the long date, the person's picture and name, the password, and Restart and Shut down.
+The password is checked through PAM (`crimson-banner`, else `login`), loaded when needed so nothing links to it,
+when LockWithSystemPassword is on; otherwise, or if PAM isn't there, against the lock password the C# shell keeps
+(PBKDF2-SHA256, `session/lockpassword.vala`). logind's LockedHint is kept in step. Not yet: locking after being
+idle, and ext-session-lock-v1 for other lock screens.
+
 Not in the testing session yet (steps 4 and 5): the clipboard history (the sidebar's Super+V panel shows it
-empty), Snap Assist, taskbar previews, the lock screen (Super+L asks logind, which nothing answers yet), a taskbar on each screen (D1),
+empty), Snap Assist, taskbar previews, locking when idle, a taskbar on each screen (D1),
 the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts), and the X11
 session (the testing session is Wayland only).
 
