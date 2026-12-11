@@ -212,6 +212,12 @@ Task View button and Taskbar settings. While a menu is up the buttons aren't reb
 the taskbar active, and the rebuild took the menu's button away: the first right-click did nothing), and no tooltip
 or preview covers it. A button's tooltip could show a freed string, a box with "0001" in it; fixed.
 
+The lock and sign-in clocks with 12-hour time (11 Dec 2026): AM and PM sit after the digits, smaller, and an invisible
+copy of them on the left keeps the digits themselves in the middle of the screen (they had moved left by the width of
+"PM"). Start against the C# shell's (11 Dec 2026): search, the rail and its tabs, the tiles, Recent, Pin to Start and
+to the taskbar, and the foot with your picture, Settings and Power all match; Power has Sleep too, as on Windows, when
+the desktop is the session (in a window on another desktop the computer isn't ours to put to sleep).
+
 Every part of the testing session is in now (steps 4 and 5). The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands

@@ -457,13 +457,20 @@ public class StartMenu : Gtk.Widget {
         power_pop.add_css_class ("menu");
         power_pop.has_arrow = false;
         var power_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        string[] acts = { "Lock", "lock", "Log off", "logoff", "Restart", "restart", "Shut down", "shutdown" };
+        // Sleep as on Windows, only as the session: in a window on another desktop the computer isn't ours to stop
+        string[] acts = Session.ShellSettings.is_session ()
+            ? new string[] { "Lock", "lock", "Log off", "logoff", "Sleep", "sleep", "Restart", "restart", "Shut down", "shutdown" }
+            : new string[] { "Lock", "lock", "Log off", "logoff", "Restart", "restart", "Shut down", "shutdown" };
         for (int i = 0; i < acts.length; i += 2) {
             var b = new Gtk.Button.with_label (acts[i]);
             b.add_css_class ("flat");
             ((Gtk.Label) b.child).xalign = 0;
             var what = acts[i + 1];
-            b.clicked.connect (() => { power_pop.popdown (); this.close (); desk.session_action (what); });
+            b.clicked.connect (() => {
+                power_pop.popdown ();
+                this.close ();
+                if (what == "sleep") desk.suspend (); else desk.session_action (what);
+            });
             power_box.append (b);
         }
         power_pop.child = power_box;
