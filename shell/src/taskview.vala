@@ -5,8 +5,7 @@
 // desktop") to move it there. A right click offers more: move a window, show it on every desktop, close it; rename or
 // close a desktop (a double click renames too). Esc, Super+Tab again, or a click elsewhere closes it.
 //
-// The cards show each program's icon, not a picture of the window: redstar-comp can't yet give the shell a copy of one
-// window (DESKTOP-PLAN.md, step 4).
+// The cards show a picture of each window (WindowPicture, from redstar-comp), its program's icon until it comes.
 namespace Shell {
 
 public class TaskView : Gtk.Window {
@@ -210,16 +209,7 @@ public class TaskView : Gtk.Window {
         close.clicked.connect (() => desk.comp.close_window (id));
         head.append (close);
         box.append (head);
-        var picture = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        picture.add_css_class ("tv-picture");
-        picture.set_size_request (CARD_W, CARD_H);
-        var big = desk.window_icon (w, 64);
-        big.vexpand = true;
-        big.valign = Gtk.Align.CENTER;
-        big.halign = Gtk.Align.CENTER;
-        picture.append (big);
-        if (w.minimized) picture.opacity = 0.55;
-        box.append (picture);
+        box.append (new WindowPicture (desk, w, CARD_W, CARD_H, desk.window_icon (w, 64)));
         card.child = box;
         card.update_property (Gtk.AccessibleProperty.LABEL, w.title, -1);
         card.clicked.connect (() => { finish (); desk.comp.activate (id); });

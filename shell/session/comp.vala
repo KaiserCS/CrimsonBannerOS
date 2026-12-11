@@ -106,7 +106,8 @@ public class Comp : Object {
             p.resume = query.callback;
             waiting.add (p);
             yield;
-            if (conn == null) { next_question (); return null; }
+            // next_question gave the turn to this one (pending is already p), so a question asked meanwhile waits
+            if (conn == null) { pending = null; next_question (); return null; }
         }
         pending = p;
         p.resume = query.callback;
@@ -129,6 +130,7 @@ public class Comp : Object {
         if (waiting.length == 0) return;
         var n = waiting[0];
         waiting.remove_index (0);
+        pending = n;                                  // its turn from now: none can slip in before it resumes
         SourceFunc? r = (owned) n.resume;
         if (r != null) Idle.add ((owned) r);
     }
@@ -143,6 +145,35 @@ public class Comp : Object {
             if (r != null) Idle.add ((owned) r);
         }
         return true;
+    }
+
+    /// A picture of a window, fitting in width × height: premultiplied BGRA rows (w × 4 bytes each), or null (no
+    /// answer, no such window, nothing drawn yet). redstar-comp writes it to a file; it is read and removed here.
+    public async Bytes? thumbnail (uint64 id, int width, int height, out int w, out int h) {
+        w = h = 0;
+        var want = "thumb\t" + id.to_string ();
+        var lines = yield query ("%s\t%d\t%d".printf (want, width, height), { want }, { want });
+        if (lines == null || lines.length == 0) return null;
+        var f = lines[lines.length - 1].split ("\t");
+        if (f.length < 5) return null;
+        var data = read_thumb (f[4], out w, out h);
+        FileUtils.unlink (f[4]);
+        return data;
+    }
+
+    /// redstar-comp's picture file: "RSTHUMB1", the width and height (little-endian 32 bits), then the pixels (public
+    /// for the tests). Null when it isn't one, or is cut short.
+    public static Bytes? read_thumb (string path, out int w, out int h) {
+        w = h = 0;
+        uint8[] all;
+        try { FileUtils.get_data (path, out all); } catch (Error e) { return null; }
+        if (all.length < 16 || Memory.cmp (all, "RSTHUMB1".data, 8) != 0) return null;
+        uint32 ww = all[8] | (all[9] << 8) | (all[10] << 16) | ((uint32) all[11] << 24);
+        uint32 hh = all[12] | (all[13] << 8) | (all[14] << 16) | ((uint32) all[15] << 24);
+        if (ww == 0 || hh == 0 || ww > 4096 || hh > 4096 || all.length != 16 + (size_t) ww * hh * 4) return null;
+        w = (int) ww;
+        h = (int) hh;
+        return new Bytes (all[16:all.length]);
     }
 
     /// Every screen, as redstar-comp's "output" lines (null: no answer).

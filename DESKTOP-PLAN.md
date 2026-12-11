@@ -332,9 +332,15 @@ the background services, every `org.redstaros.Shell` method and running on top o
    PKGBUILD and install-session.sh lose their C# and X11 parts; PRINCIPLES.md's layer table, dependency rows and the
    .NET exception are updated (16 of 17 layers, 94% weighted).
 
-Not needed to retire it: pictures of windows in the taskbar's previews, Task View and Snap Assist. The C# shell drew
-them only for its own windows (which, with the apps now GTK, are none), and the new desktop shows program icons
-where it did. They come later from redstar-comp copying a window (wlroots 0.20's image-copy-capture), as on Windows.
+Window pictures (11 Dec 2026), beyond the C# shell, which drew them only for its own windows: Task View's cards and
+the taskbar's previews show what each window shows, as on Windows (`src/windowpicture.vala`). redstar-comp makes
+them ("thumb", its socket's comment): it reads each of the window's surfaces back from its texture, scales them down
+on the CPU and lays them over one another, so it works the same drawing with the GPU or with pixman and needs no
+buffer format of its own; native and X11 windows alike, a minimised one or one on another desktop with what it last
+showed. The picture is taken when the card or preview opens, at the screen's pixel density; the program's icon shows
+until it comes. Snap Assist keeps its small icon tiles. Asking for several pictures at once showed a race in the shell's questions to
+redstar-comp (a new question could take the turn of one about to be woken, whose answer then timed out); the turn
+now passes straight to the next question waiting.
 
 ## Order of work
 

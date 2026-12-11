@@ -299,6 +299,29 @@ int main(void)
 	check(wait_line(want, NULL, 0, 2000), "going back to one desktop brings its window along");
 	check(wait_line("desktops\t1\t0", NULL, 0, 2000), "one desktop left");
 
+	/* a picture of the window (Task View, taskbar previews): 400 × 300 of one green, fitted into 100 × 100 */
+	{
+		char req[96], pre[64];
+		snprintf(pre, sizeof pre, "thumb\t%llu\t", id);
+		int n = snprintf(req, sizeof req, "thumb\t%llu\t100\t100\n", id);
+		if (write(ipc, req, (size_t)n) < 0) return 1;
+		bool got = wait_line(pre, line, sizeof line, 2000);
+		int tw = 0, th = 0;
+		char path[512] = "";
+		if (got) sscanf(line + strlen(pre), "%d\t%d\t%511[^\n]", &tw, &th, path);
+		check(got && tw == 100 && th == 75, "a window's picture keeps its shape (400 × 300 into 100 × 75)");
+		FILE *f = path[0] ? fopen(path, "rb") : NULL;
+		unsigned char head[16], px[4] = { 0 };
+		bool ok = f && fread(head, 1, 16, f) == 16 && memcmp(head, "RSTHUMB1", 8) == 0 && head[8] == 100 && head[12] == 75
+			&& fseek(f, 16 + (37 * 100 + 50) * 4, SEEK_SET) == 0 && fread(px, 1, 4, f) == 4;
+		if (f) fclose(f);
+		if (path[0]) unlink(path);
+		check(ok && px[0] == 0x32 && px[1] == 0x7d && px[2] == 0x2e && px[3] == 0xff,
+		      "and shows what the window drew (its green, as premultiplied BGRA)");
+		if (write(ipc, "thumb\t12345\t100\t100\n", 21) < 0) return 1;
+		check(wait_line("thumb\t12345\t-", NULL, 0, 2000), "no such window: no picture");
+	}
+
 	/* night light: the virtual test screen has no gamma ramp, which must be said rather than ignored */
 	if (write(ipc, "nightlight\t1\t0.8\t0.6\n", 21) < 0) return 1;
 	bool night = wait_line("nightlight\t", line, sizeof line, 2000);

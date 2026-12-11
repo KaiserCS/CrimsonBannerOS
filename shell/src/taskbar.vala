@@ -424,8 +424,8 @@ public class Taskbar : Gtk.ApplicationWindow {
         pop.popup ();
     }
 
-    /// One window: its icon, title and a close button above a picture of it (its program's icon: redstar-comp
-    /// doesn't give the shell pictures of windows yet, and the C# shell showed other programs' windows so too).
+    /// One window: its icon, title and a close button above a picture of it (WindowPicture: its program's icon until
+    /// redstar-comp's picture comes).
     private Gtk.Widget preview_card (Session.TaskItem t, Session.Win w) {
         var id = w.id;
         var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
@@ -445,15 +445,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         close.clicked.connect (() => { close_preview (); desk.comp.close_window (id); });
         head.append (close);
         card.append (head);
-        var picture = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        picture.add_css_class ("tv-picture");
-        picture.set_size_request (220, 132);
-        var big = Icons.app (t.app, 56, w.app_id, t.name);
-        big.halign = big.valign = Gtk.Align.CENTER;
-        big.vexpand = true;
-        picture.append (big);
-        if (w.minimized) picture.opacity = 0.55;
-        card.append (picture);
+        card.append (new WindowPicture (desk, w, 220, 132, Icons.app (t.app, 56, w.app_id, t.name)));
         var body = new Gtk.Button ();
         body.add_css_class ("preview-card");
         if (w.id == desk.comp.windows.active) body.add_css_class ("active");

@@ -68,6 +68,7 @@
 #include <wlr/render/allocator.h>
 #include <wlr/render/pixman.h>
 #include <wlr/render/wlr_renderer.h>
+#include <wlr/render/wlr_texture.h>
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_cursor.h>
@@ -2474,6 +2475,9 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     unlock                                         after the lock screen checked the password
  *     clip-watch on|off                              hand the shell what's copied (clip lines) or stop
  *     clip <base64>, clip-end                        make this text the clipboard (sent in parts, up to 64 KiB)
+ *     thumb <id> <width> <height>                    a picture of a window, fitting in width × height: answered
+ *                                                    "thumb <id> <w> <h> <file>" (premultiplied BGRA after a
+ *                                                    16-byte header; the shell removes it), or "thumb <id> -"
  *
  * Native ids are (1 << 32) + n, so they never collide with X11 window ids.
  */
@@ -2656,6 +2660,155 @@ static struct view *view_by_shell_id(struct server *s, uint64_t id)
 	wl_list_for_each(v, &s->views, link)
 		if (v->mapped && !v->unmanaged && view_shell_id(v) == id) return v;
 	return NULL;
+}
+
+/* ───────────────────────── window pictures ("thumb") ─────────────────────────
+ *
+ * A small picture of one window for the shell's Task View, taskbar previews and Snap Assist: its surfaces (the
+ * client area, no frame or shadow) read back from their textures, scaled down on the CPU and laid over one another.
+ * Reading the textures, rather than drawing into a buffer of our own, works the same with the GPU renderer and with
+ * pixman, and needs no buffer format the allocator might refuse. A minimised window, or one on another desktop,
+ * gives the picture it last showed. The picture goes to a file beside the socket (premultiplied BGRA, the header
+ * "RSTHUMB1", then the width and height as little-endian 32-bit numbers) and the shell reads it, then removes it.
+ */
+struct thumb {
+	uint8_t *px;                        /* premultiplied B, G, R, A */
+	int w, h;
+	double scale;                       /* picture pixels per layout pixel */
+	int gx, gy;                         /* where the client area starts, in the content tree */
+	struct wlr_renderer *renderer;
+};
+
+static bool thumb_read(struct wlr_texture *tex, uint8_t *data, bool *swap)
+{
+	uint32_t stride = tex->width * 4;
+	*swap = false;
+	if (wlr_texture_read_pixels(tex, &(struct wlr_texture_read_pixels_options){
+			.data = data, .format = DRM_FORMAT_ARGB8888, .stride = stride }))
+		return true;
+	*swap = true;                       /* GLES without BGRA reads: R and B the other way round */
+	return wlr_texture_read_pixels(tex, &(struct wlr_texture_read_pixels_options){
+			.data = data, .format = DRM_FORMAT_ABGR8888, .stride = stride });
+}
+
+static void thumb_buffer(struct wlr_scene_buffer *sb, int bx, int by, struct thumb *t)
+{
+	if (!sb->buffer) return;
+	struct wlr_client_buffer *cb = wlr_client_buffer_get(sb->buffer);
+	struct wlr_texture *tex = cb ? cb->texture : NULL, *own = NULL;
+	if (!tex) tex = own = wlr_texture_from_buffer(t->renderer, sb->buffer);
+	if (!tex || tex->width == 0 || tex->height == 0) { if (own) wlr_texture_destroy(own); return; }
+	int tw = (int)tex->width, th = (int)tex->height;
+	uint8_t *src = malloc((size_t)tw * th * 4);
+	bool swap = false;
+	if (!src || !thumb_read(tex, src, &swap)) {
+		wlr_log(WLR_DEBUG, "thumb: a surface's pixels couldn't be read");
+		free(src);
+		if (own) wlr_texture_destroy(own);
+		return;
+	}
+	if (own) wlr_texture_destroy(own);
+
+	/* where it sits (layout pixels, in the content tree) and which part of the texture it shows */
+	int dw = sb->dst_width > 0 ? sb->dst_width : tw, dh = sb->dst_height > 0 ? sb->dst_height : th;
+	double sx0 = 0, sy0 = 0, sw = tw, sh = th;
+	if (!wlr_fbox_empty(&sb->src_box)) { sx0 = sb->src_box.x; sy0 = sb->src_box.y; sw = sb->src_box.width; sh = sb->src_box.height; }
+	bool all_opaque = pixman_region32_contains_rectangle(&sb->opaque_region,
+		&(pixman_box32_t){ 0, 0, dw, dh }) == PIXMAN_REGION_IN;
+
+	/* each picture pixel the surface covers: the average of the texture pixels under it (up to 4 × 4 samples) */
+	int x0 = (int)floor((bx - t->gx) * t->scale), y0 = (int)floor((by - t->gy) * t->scale);
+	int x1 = (int)ceil((bx - t->gx + dw) * t->scale), y1 = (int)ceil((by - t->gy + dh) * t->scale);
+	if (x0 < 0) x0 = 0;
+	if (y0 < 0) y0 = 0;
+	if (x1 > t->w) x1 = t->w;
+	if (y1 > t->h) y1 = t->h;
+	double per_x = sw / dw / t->scale, per_y = sh / dh / t->scale;    /* texture pixels per picture pixel */
+	int nx = per_x > 4 ? 4 : per_x < 1 ? 1 : (int)per_x, ny = per_y > 4 ? 4 : per_y < 1 ? 1 : (int)per_y;
+	for (int py = y0; py < y1; py++) {
+		double ly = t->gy + (py + 0.5) / t->scale - by;                 /* layout pixels into the surface */
+		if (ly < 0 || ly >= dh) continue;
+		for (int px = x0; px < x1; px++) {
+			double lx = t->gx + (px + 0.5) / t->scale - bx;
+			if (lx < 0 || lx >= dw) continue;
+			unsigned sum[4] = { 0, 0, 0, 0 }, n = 0;
+			for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
+				int ux = (int)(sx0 + (lx - 0.5 / t->scale + (i + 0.5) / (nx * t->scale)) * sw / dw);
+				int uy = (int)(sy0 + (ly - 0.5 / t->scale + (j + 0.5) / (ny * t->scale)) * sh / dh);
+				if (ux < 0) ux = 0;
+				if (uy < 0) uy = 0;
+				if (ux >= tw) ux = tw - 1;
+				if (uy >= th) uy = th - 1;
+				const uint8_t *q = src + ((size_t)uy * tw + ux) * 4;
+				for (int k = 0; k < 4; k++) sum[k] += q[k];
+				n++;
+			}
+			uint8_t c[4];
+			for (int k = 0; k < 4; k++) c[k] = (uint8_t)(sum[k] / n);
+			if (swap) { uint8_t r = c[0]; c[0] = c[2]; c[2] = r; }
+			/* a format without alpha (or a region the client called opaque) reads with any alpha at all */
+			if (all_opaque || pixman_region32_contains_point(&sb->opaque_region, (int)lx, (int)ly, NULL)) c[3] = 255;
+			uint8_t *d = t->px + ((size_t)py * t->w + px) * 4;
+			unsigned inv = 255 - c[3];                                  /* over what's already there */
+			for (int k = 0; k < 4; k++) d[k] = (uint8_t)(c[k] + (d[k] * inv + 127) / 255);
+		}
+	}
+	free(src);
+}
+
+/* the content tree, its hidden parts left out (the tree itself may be hidden: minimised, another desktop) */
+static void thumb_walk(struct wlr_scene_node *node, int x, int y, struct thumb *t)
+{
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_tree *tree = wlr_scene_tree_from_node(node);
+		struct wlr_scene_node *child;
+		wl_list_for_each(child, &tree->children, link)
+			if (child->enabled) thumb_walk(child, x + child->x, y + child->y, t);
+	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+		thumb_buffer(wlr_scene_buffer_from_node(node), x, y, t);
+	}
+}
+
+/* "thumb <id> <width> <height>": answered "thumb <id> <w> <h> <file>" (the picture fits in width × height and
+ * keeps the window's shape), or "thumb <id> -" when there's none */
+static void thumb_command(struct server *s, struct ipc_client *c, char *arg)
+{
+	char *f2 = arg ? strchr(arg, '\t') : NULL, *f3 = f2 ? strchr(f2 + 1, '\t') : NULL;
+	uint64_t id = arg ? strtoull(arg, NULL, 10) : 0;
+	int maxw = f2 ? atoi(f2 + 1) : 0, maxh = f3 ? atoi(f3 + 1) : 0;
+	struct view *v = view_by_shell_id(s, id);
+	if (!v || !v->content || v->w <= 0 || v->h <= 0 || maxw <= 0 || maxh <= 0 || maxw > 4096 || maxh > 4096) {
+		ipc_send(s, c, "thumb\t%llu\t-", (unsigned long long)id);
+		return;
+	}
+	double scale = fmin((double)maxw / v->w, (double)maxh / v->h);
+	if (scale > 1) scale = 1;
+	struct thumb t = {
+		.w = (int)lround(v->w * scale), .h = (int)lround(v->h * scale), .scale = scale, .renderer = s->renderer,
+	};
+	if (t.w < 1) t.w = 1;
+	if (t.h < 1) t.h = 1;
+	if (!v->x11 && v->xdg) { t.gx = v->xdg->base->geometry.x; t.gy = v->xdg->base->geometry.y; }
+	t.px = calloc((size_t)t.w * t.h, 4);
+	if (!t.px) { ipc_send(s, c, "thumb\t%llu\t-", (unsigned long long)id); return; }
+	thumb_walk(&v->content->node, 0, 0, &t);
+
+	char path[sizeof s->ipc_path + 48], tmp[sizeof path + 8];
+	snprintf(path, sizeof path, "%s.thumb-%llu", s->ipc_path, (unsigned long long)id);
+	snprintf(tmp, sizeof tmp, "%s.part", path);
+	bool ok = false;
+	int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+	if (fd >= 0) {
+		uint8_t head[16] = { 'R', 'S', 'T', 'H', 'U', 'M', 'B', '1' };
+		for (int k = 0; k < 4; k++) { head[8 + k] = (uint8_t)(t.w >> (8 * k)); head[12 + k] = (uint8_t)(t.h >> (8 * k)); }
+		size_t len = (size_t)t.w * t.h * 4;
+		ok = write(fd, head, sizeof head) == (ssize_t)sizeof head && write(fd, t.px, len) == (ssize_t)len;
+		ok = close(fd) == 0 && ok && rename(tmp, path) == 0;
+		if (!ok) unlink(tmp);
+	}
+	free(t.px);
+	if (ok) ipc_send(s, c, "thumb\t%llu\t%d\t%d\t%s", (unsigned long long)id, t.w, t.h, path);
+	else ipc_send(s, c, "thumb\t%llu\t-", (unsigned long long)id);
 }
 
 /* "on-desktop <id> <n>" for a window the taskbar lists (-1: on every desktop) */
@@ -2845,6 +2998,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 		return;
 	}
 	if (strcmp(line, "nightlight") == 0) { night_set(s, c, arg); return; }
+	if (strcmp(line, "thumb") == 0) { thumb_command(s, c, arg); return; }
 	if (strcmp(line, "outputs") == 0) { outputs_describe(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-unplug") == 0) { test_unplug(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-plug") == 0) { test_plug(s, c); return; }

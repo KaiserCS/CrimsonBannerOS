@@ -756,6 +756,29 @@ void clip_tests () {
     yes (got == null, "a text with a NUL isn't taken");
 }
 
+void thumb_tests () {
+    // redstar-comp's window pictures: "RSTHUMB1", width and height little-endian, then the pixels
+    try {
+        var dir = DirUtils.make_tmp ("thumb-XXXXXX");
+        var path = Path.build_filename (dir, "t");
+        uint8[] good = new uint8[16 + 3 * 2 * 4];
+        Memory.copy (good, "RSTHUMB1".data, 8);
+        good[8] = 3; good[12] = 2;
+        good[16] = 0x11; good[good.length - 1] = 0xEE;
+        FileUtils.set_data (path, good);
+        int w, h;
+        var px = Session.Comp.read_thumb (path, out w, out h);
+        yes (px != null && w == 3 && h == 2 && px.length == 24, "a picture's size and pixels");
+        yes (px != null && px.get (0) == 0x11 && px.get (23) == 0xEE, "the pixels in order");
+        FileUtils.set_data (path, good[0:good.length - 1]);
+        yes (Session.Comp.read_thumb (path, out w, out h) == null && w == 0, "cut short: none");
+        good[0] = 'X';
+        FileUtils.set_data (path, good);
+        yes (Session.Comp.read_thumb (path, out w, out h) == null, "not a picture: none");
+        yes (Session.Comp.read_thumb (Path.build_filename (dir, "gone"), out w, out h) == null, "no file: none");
+    } catch (Error e) { yes (false, e.message); }
+}
+
 void lock_password_tests () {
     // RFC 7914's PBKDF2-HMAC-SHA256 test vectors
     yes (hex (Session.LockPassword.pbkdf2_sha256 ("passwd".data, "salt".data, 1, 64)) ==
@@ -1244,6 +1267,7 @@ int main (string[] args) {
     desktop_files_tests ();
     jump_list_tests ();
     clip_tests ();
+    thumb_tests ();
     screen_tests ();
     snap_assist_tests ();
     dbus_description_tests ();
