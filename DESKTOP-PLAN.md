@@ -134,7 +134,12 @@ a screen without a taskbar (TaskbarAllScreens shows every window on each). New w
 pointer; Super opens Start, and Super+N the sidebar, on the active window's screen; the sidebar opens on the screen
 whose clock was clicked. The desktop (wallpaper and icons) is still only on the first screen.
 
-Not in the testing session yet (steps 4 and 5): Snap Assist, taskbar previews, the wallpaper and icons on screens
+Snap Assist (11 Dec 2026): when a window is dropped at a side or a corner, redstar-comp says `snapped`, and
+`src/snapassist.vala` offers the desktop's other windows, as the C# shell's SnapAssist, in the middle of the half left
+over (a panel role with a centre). A click, or Tab and Enter, snaps one there; Esc, or a click on a window, the
+desktop or a taskbar, declines. Settings' "Suggest another window when I snap a window" (SnapAssist) turns it off.
+
+Not in the testing session yet (steps 4 and 5): taskbar previews, the wallpaper and icons on screens
 but the first,
 the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts), and the X11
 session (the testing session is Wayland only).

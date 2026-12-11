@@ -687,6 +687,24 @@ void screen_tests () {
          "a dock's role names its screen");
 }
 
+void snap_assist_tests () {
+    yes (Session.Switching.snap_remaining ("left") == "right" && Session.Switching.snap_remaining ("bottom-left") == "right", "left or a left corner: the right half is left over");
+    yes (Session.Switching.snap_remaining ("top-right") == "left", "a right corner: the left half");
+    yes (Session.Switching.snap_remaining ("top") == null, "maximised: nothing left over");
+    var ws = new Session.Windows ();
+    var ds = new Session.Desktops ();
+    ds.handle ("desktops\t2\t0");
+    ws.handle ("window\t4294967301\t-\t10\tfiles\tDocuments");
+    ws.handle ("window\t4294967302\t-\t11\tterm\tShell");
+    ws.handle ("window\t4294967303\t-\t12\tedit\tNotes");
+    ws.handle ("window\t4294967304\t-\t13\tblank\t ");
+    ws.handle ("on-desktop\t4294967303\t1");
+    ds.handle ("on-desktop\t4294967303\t1");
+    ws.handle ("stack\t4294967302\t4294967301\t4294967303");
+    var offers = Session.Switching.snap_offers (ws, ds, 4294967302);
+    yes (offers.length == 1 && offers[0].id == 4294967301, "the other windows of this desktop, with a title, not the snapped one");
+}
+
 void clip_tests () {
     var h = new Session.ClipHistory ();
     int changes = 0;
@@ -833,6 +851,7 @@ int main (string[] args) {
     lock_password_tests ();
     clip_tests ();
     screen_tests ();
+    snap_assist_tests ();
     dbus_description_tests ();
     apps_tests ();
     search_tests ();

@@ -152,6 +152,7 @@ struct view {
 	bool bare;                          /* the shell asked for no frame (its switcher, splash…) */
 	bool panel;                         /* one of the shell's panels (crimson-panels): above the taskbar, on top */
 	int anchor;                         /* a panel's right edge (layout x); 0: centred */
+	int centre;                         /* or the x it's centred on, in the middle of that screen's height */
 	int desk;                           /* the virtual desktop it's on, from 0; -1: on every desktop */
 	char screen[64];                    /* the screen the shell was last told it's on */
 	char dock_output[64];               /* a shell's taskbar: the screen it was given (none: where it is) */
@@ -1200,6 +1201,24 @@ static void view_place(struct view *v, bool has_position)
 	/* a new window opens on the screen with the pointer; one that has its place stays on its screen */
 	struct wlr_box wa = workarea_on(s, has_position ? output_for_view(v) : output_at_cursor(s));
 	if (v->kind == K_NOTIFY && !v->x11) wa = workarea_on(s, output_first(s));
+	if (v->panel && v->centre > 0) {
+		struct wlr_output *o = wlr_output_layout_output_at(s->layout, v->centre, s->cursor->y);
+		struct wlr_output_layout_output *lo;
+		if (!o) wl_list_for_each(lo, &s->layout->outputs, link) {
+			struct wlr_box ob;
+			wlr_output_layout_get_box(s->layout, lo->output, &ob);
+			if (v->centre >= ob.x && v->centre < ob.x + ob.width) { o = lo->output; break; }
+		}
+		wa = workarea_on(s, o ? o : output_at_cursor(s));
+		int gap = S(8);
+		if (v->w > wa.width - 2 * gap) v->w = wa.width - 2 * gap;
+		if (v->h > wa.height - 2 * gap) v->h = wa.height - 2 * gap;
+		v->x = v->centre - v->w / 2;
+		if (v->x + v->w > wa.x + wa.width - gap) v->x = wa.x + wa.width - gap - v->w;
+		if (v->x < wa.x + gap) v->x = wa.x + gap;
+		v->y = wa.y + (wa.height - v->h) / 2;
+		return;
+	}
 	if (v->panel) {
 		/* a panel: on the screen of the taskbar button it belongs to (its anchor), else the pointer's */
 		struct wlr_output *o = v->anchor > 0 ? wlr_output_layout_output_at(s->layout, v->anchor - 1, s->cursor->y) : NULL;
@@ -2904,12 +2923,14 @@ static bool token_take(struct view *v, const char *title)
 /* ── roles: the shell's own windows when it runs natively on Wayland (no X11 window types there) ──
  *   role <desktop|dock|notification|dialog|bare|normal|lock> <pid> <title> <strut left> <right> <top> <bottom> [screen]
  *                                                   (a dock with a screen, its output's name: along that screen's foot)
- *   role panel <pid> <title> <right edge> 0 0 0     one of the shell's panels (crimson-panels sends its own): no
- *                                                   frame, not on the taskbar, above windows, its right edge at
- *                                                   the taskbar button it belongs to and just above the taskbar
- *                                                   (0: centred on the screen)
+ *   role panel <pid> <title> <right edge> <centre> 0 0   one of the shell's panels (crimson-panels sends its
+ *                                                   own): no frame, not on the taskbar, above windows, its right
+ *                                                   edge at the taskbar button it belongs to and just above the
+ *                                                   taskbar (0: centred on the screen); or with a centre, centred
+ *                                                   on that x and in the middle of its screen's height (Snap Assist
+ *                                                   in the half left over)
  * The first native window of that process with that title gets the role (before or after it appears). */
-struct shell_role { bool used, bare, panel; enum kind kind; int pid; char title[256]; uint32_t strut[4]; int anchor; char output[64]; };
+struct shell_role { bool used, bare, panel; enum kind kind; int pid; char title[256]; uint32_t strut[4]; int anchor, centre; char output[64]; };
 #define MAX_ROLES 24
 static struct shell_role roles[MAX_ROLES];
 
@@ -2946,13 +2967,14 @@ static void role_apply(struct view *v, struct shell_role *r)
 	if (r->panel && !v->panel) {
 		v->panel = true;
 		v->anchor = r->anchor;
+		v->centre = r->centre;
 		v->decorated = false;
 		if (v->mapped && v->tree) {
 			wlr_scene_node_reparent(&v->tree->node, layer_for(v));
 			view_place(v, false);
 			view_apply_geometry(v);
 		}
-	} else if (r->panel) v->anchor = r->anchor;
+	} else if (r->panel) { v->anchor = r->anchor; v->centre = r->centre; }
 	if (r->bare && !v->bare) {
 		/* no frame and not on the taskbar: the shell's switcher and other chrome of its own */
 		v->bare = true;
@@ -3034,6 +3056,7 @@ static void role_command(struct server *s, char *arg)
 	snprintf(r->output, sizeof r->output, "%s", f[7] ? f[7] : "");
 	/* a panel reserves no space: its first number is where it goes */
 	r->anchor = panel ? (int)r->strut[0] : 0;
+	r->centre = panel ? (int)r->strut[1] : 0;
 	if (panel) memset(r->strut, 0, sizeof r->strut);
 	struct view *v;
 	wl_list_for_each(v, &s->views, link) if (v->mapped && !v->x11) roles_check(v);

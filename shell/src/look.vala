@@ -243,6 +243,9 @@ namespace Look {
                            border: 2px solid transparent; font-size: 12px; }
             .switch-tile.chosen { border-color: @accent; background-color: rgba(255, 255, 255, 0.22); }
             .switch-tile.minimized image { opacity: 0.6; }
+            .snap-heading { font-size: 15px; font-weight: 600; }
+            .switch-frame button.snap-card { background-image: none; box-shadow: none; color: inherit; min-height: 0; }
+            .switch-frame button.snap-card:hover, .switch-frame button.snap-card:focus-visible { border-color: @accent; background-color: rgba(255, 255, 255, 0.22); }
 
             window.crimson-taskview { background-color: rgba(20, 20, 23, 0.90); background-image: none; color: #FFFFFF; }
             .tv-heading { font-size: 20px; font-weight: 600; }

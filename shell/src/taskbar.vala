@@ -215,6 +215,12 @@ public class Taskbar : Gtk.ApplicationWindow {
             rebuild_soon ();
         });
         desk.comp.desktops.changed.connect (rebuild_soon);
+        // a click on the taskbar declines Snap Assist, as one on a window does
+        var decline = new Gtk.GestureClick ();
+        decline.button = 0;
+        decline.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        decline.pressed.connect (() => desk.decline_snap ());
+        ((Gtk.Widget) this).add_controller (decline);
         desk.apps.changed.connect (rebuild_soon);
         desk.comp.token.connect ((name, id) => { if (name == token) title = bar_title; });
 

@@ -66,6 +66,7 @@ public class Desk : Gtk.Application {
             comp.key.connect (on_key);
             comp.lost.connect (() => { message ("redstar-comp went away"); quit (); });
             comp.locked.connect ((on) => { if (on) show_lock (); else hide_lock (); });
+            comp.snapped.connect (offer_snap);
             lock_watch.lock_asked.connect (lock_now);
             lock_watch.unlock_asked.connect (() => comp.unlock ());
             lock_watch.start.begin ();
@@ -456,6 +457,49 @@ public class Desk : Gtk.Application {
         more_taskbars = keep;
         // which windows each shows depends on which screens have one
         foreach (var t in taskbars ()) t.rebuild ();
+    }
+
+    // ── Snap Assist ──
+
+    private SnapAssist? snap_assist = null;
+
+    /// A window was dropped at a side or a corner: the others for the half left over.
+    private void offer_snap (uint64 id, string zone) {
+        if (snap_assist != null) { snap_assist.finish (); snap_assist = null; }
+        var fill = Session.Switching.snap_remaining (zone);
+        if (fill == null || !settings.get_bool ("SnapAssist", true)) return;
+        // after the rest of what redstar-comp said with it (the window's screen, if it moved to another)
+        Idle.add (() => {
+            var offers = Session.Switching.snap_offers (comp.windows, comp.desktops, id);
+            var w = comp.windows.get_by_id (id);
+            Gdk.Rectangle g = Gdk.Rectangle ();
+            if (offers.length == 0 || !screen_area (w != null ? w.screen : "", out g)) return Source.REMOVE;
+            var assist = new SnapAssist (this, offers, fill);
+            assist.ended.connect ((a) => { if (snap_assist == a) snap_assist = null; });
+            snap_assist = assist;
+            assist.open (fill == "left" ? g.x + g.width / 4 : g.x + g.width * 3 / 4);
+            return Source.REMOVE;
+        });
+    }
+
+    /// A click on the desktop or a taskbar: Snap Assist goes.
+    public void decline_snap () {
+        if (snap_assist != null) snap_assist.finish ();
+    }
+
+    /// A screen's place in the layout, by its connector (else the first screen's).
+    private bool screen_area (string connector, out Gdk.Rectangle area) {
+        area = Gdk.Rectangle ();
+        var monitors = Gdk.Display.get_default ().get_monitors ();
+        Gdk.Monitor? found = null;
+        for (uint i = 0; i < monitors.get_n_items () && found == null; i++) {
+            var m = (Gdk.Monitor) monitors.get_item (i);
+            if (m.connector == connector) found = m;
+        }
+        if (found == null && monitors.get_n_items () > 0) found = (Gdk.Monitor) monitors.get_item (0);
+        if (found == null) return false;
+        area = found.geometry;
+        return true;
     }
 
     private Switcher? switcher = null;

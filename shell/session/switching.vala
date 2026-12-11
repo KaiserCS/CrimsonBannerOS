@@ -12,6 +12,24 @@ namespace Switching {
         return r;
     }
 
+    /// Snap Assist: the half left over when a window took this zone ("left", "right" or a corner), or null
+    /// (maximised: nothing is left over).
+    public string? snap_remaining (string zone) {
+        switch (zone) {
+            case "left": case "top-left": case "bottom-left": return "right";
+            case "right": case "top-right": case "bottom-right": return "left";
+            default: return null;
+        }
+    }
+
+    /// The windows Snap Assist offers: the others on the desktop in use, most recently used first.
+    public Win[] snap_offers (Windows windows, Desktops desktops, uint64 snapped) {
+        Win[] r = {};
+        foreach (var w in windows.by_use ())
+            if (w.id != snapped && desktops.on_current (w.id) && w.title.strip () != "") r += w;
+        return r;
+    }
+
     /// Where the switcher starts: the window used before this one (Alt+Tab), or the one used longest ago
     /// (Alt+Shift+Tab); with one window, that one.
     public int start (int count, bool backwards) {

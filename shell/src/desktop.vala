@@ -46,6 +46,12 @@ public class Desktop : Gtk.ApplicationWindow {
             if (click.get_current_button () == Gdk.BUTTON_SECONDARY) menu (x, y);
         });
         overlay.add_controller (click);
+        // any click on the desktop declines Snap Assist (no window becomes the active one, so it can't tell)
+        var decline = new Gtk.GestureClick ();
+        decline.button = 0;
+        decline.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        decline.pressed.connect (() => desk.decline_snap ());
+        ((Gtk.Widget) this).add_controller (decline);
     }
 
     /// Placed by redstar-comp (the role), then shown.
