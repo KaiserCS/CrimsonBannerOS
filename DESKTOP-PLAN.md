@@ -145,6 +145,12 @@ redstar-comp (`session/sessionenv.vala`): the scale, the pointer's size and them
 pointer), the keyboard's layouts and options for XKB, window shadows and fades, pointer tracing, and whether programs
 use Wayland or Xwayland; then it becomes `redstar-comp -- crimson-shell`.
 
+Settings as they change (11 Dec 2026), as the C# shell applied them: the pointer and the keyboard's layouts reach
+redstar-comp at once (`cursor`, `keymap`); with "Style other programs" (on in a Crimson Banner session) GTK's
+settings.ini, GNOME's settings and qt6ct follow light or dark, the accent, the themes, the pointer and the font
+(`session/lookandfeel.vala`); and the sounds (`session/sounds.vala`, freedesktop sound themes) play at start-up, for
+notifications (not with Do not disturb, or a program's suppress-sound), and through PlaySound and PreviewSound.
+
 Not in the testing session yet (steps 4 and 5): taskbar previews, the wallpaper and icons on screens
 but the first,
 and the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts). The

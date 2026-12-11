@@ -811,6 +811,73 @@ void session_env_tests () {
     } catch (Error e) { yes (false, "settings file: " + e.message); }
 }
 
+void look_tests () {
+    // as the C# shell's LookAndFeelTests
+    var ini = Session.LookAndFeel.merge_ini ("# mine\n[Settings]\ngtk-theme-name=Old\ngtk-enable-animations=0\n\n[Other]\nx=1\n", "Settings",
+                                             { "gtk-theme-name=Adwaita", "gtk-cursor-theme-size=48" });
+    yes (ini == "# mine\n[Settings]\ngtk-theme-name=Adwaita\ngtk-enable-animations=0\ngtk-cursor-theme-size=48\n\n[Other]\nx=1\n",
+         "settings.ini: keys set, everything else kept");
+    yes (Session.LookAndFeel.merge_ini (null, "Appearance", { "style=Fusion" }) == "[Appearance]\nstyle=Fusion\n", "a new file gets its section");
+    try {
+        var dir = DirUtils.make_tmp ("look-XXXXXX");
+        var path = Path.build_filename (dir, "settings.json");
+        FileUtils.set_contents (path, """{"UiFont": "Noto Sans", "UiFontSize": 14, "GtkTheme": "Arc", "IconTheme": "Papirus",
+                                         "CursorTheme": "Bibata", "CursorSize": 32, "LargeCursor": true}""");
+        var s = new Session.Settings (path);
+        yes (Session.LookAndFeel.gtk_font (s) == "Noto Sans 10.5", "GTK's fonts are in points");
+        s.set_double ("UiFontSize", 16);
+        yes (Session.LookAndFeel.gtk_font (s) == "Noto Sans 12", "16 px is 12 pt");
+        s.set_double ("UiFontSize", 15);
+        yes (Session.LookAndFeel.gtk_font (s) == "Noto Sans 11", "half to even, as the C# shell");
+        yes (Session.LookAndFeel.cursor_line (s) == "cursor\tBibata\t48", "the pointer: a large one is at least 48");
+        var keys = string.joinv ("\n", Session.LookAndFeel.gtk_keys (s, true, "Arc", "Papirus"));
+        yes ("gtk-application-prefer-dark-theme=1" in keys && "gtk-interface-color-scheme=dark" in keys && "gtk-theme-name=Arc" in keys
+             && "gtk-icon-theme-name=Papirus" in keys && "gtk-cursor-theme-name=Bibata" in keys && "gtk-font-name=Noto Sans" in keys,
+             "dark and the chosen themes reach GTK");
+    } catch (Error e) { yes (false, "settings file: " + e.message); }
+    var ours = "[X-GNOME-Metatheme]\nGtkTheme=CrimsonBanner\n# accent: #0078D4\n";
+    bool want, mine, current;
+    Session.LookAndFeel.user_theme_plan ("#C8102E", ours, out want, out mine, out current);
+    yes (!want && mine && !current, "crimson: no copy of the theme of their own");
+    Session.LookAndFeel.user_theme_plan ("#0078d4", ours, out want, out mine, out current);
+    yes (want && mine && current, "the copy's accent: nothing to do");
+    Session.LookAndFeel.user_theme_plan ("#107C10", "[Desktop Entry]\nName=Mine\n", out want, out mine, out current);
+    yes (want && !mine && !current, "a folder of the person's own: never touched");
+    yes (Session.LookAndFeel.gnome_accent ("#C8102E") == "red" && Session.LookAndFeel.gnome_accent ("#0078D4") == "blue"
+         && Session.LookAndFeel.gnome_accent ("#107C10") == "green" && Session.LookAndFeel.gnome_accent ("#D83B01") == "orange"
+         && Session.LookAndFeel.gnome_accent ("#808080") == "slate", "GNOME's accent nearest ours");
+    var qt = Session.LookAndFeel.qt_palette ("#C8102E", true).split ("\n");
+    var active = qt[1].substring (qt[1].index_of ("=") + 1).split (", ");
+    yes (qt[0] == "[ColorScheme]" && active.length == 22 && active[12] == "#ffc8102e" && active[13] == "#ffffffff"
+         && !("#ff308cc6" in qt[1]), "Qt programs highlight in the accent");
+}
+
+void sounds_tests () {
+    try {
+        var dir = DirUtils.make_tmp ("sounds-XXXXXX");
+        string[] files = { "a/stereo/desktop-login.wav", "a/stereo/desktop-login.oga", "b/stereo/dialog-error.wav", "freedesktop/stereo/bell.oga" };
+        string[] indexes = { "a", "[Sound Theme]\nName=A\nInherits=b\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n",
+                             "b", "[Sound Theme]\nName=B\nDirectories=stereo\n",
+                             "freedesktop", "[Sound Theme]\nName=Default\nDirectories=stereo\n" };
+        for (int i = 0; i < indexes.length; i += 2) {
+            DirUtils.create_with_parents (Path.build_filename (dir, indexes[i], "stereo"), 0755);
+            FileUtils.set_contents (Path.build_filename (dir, indexes[i], "index.theme"), indexes[i + 1]);
+        }
+        foreach (var f in files) FileUtils.set_contents (Path.build_filename (dir, f), "x");
+        string[] dirs = { dir };
+        yes (Session.Sounds.file_for ("startup", "a", dirs) == Path.build_filename (dir, "a/stereo/desktop-login.oga"), "a theme's sound, .oga first");
+        yes (Session.Sounds.file_for ("error", "a", dirs) == Path.build_filename (dir, "b/stereo/dialog-error.wav"), "one it inherits");
+        yes (Session.Sounds.file_for ("notify", "a", dirs) == Path.build_filename (dir, "freedesktop/stereo/bell.oga"), "freedesktop's last");
+        yes (Session.Sounds.file_for ("camera", "a", dirs) == null && Session.Sounds.file_for ("startup", "../a", dirs) == null, "none, and no climbing out");
+    } catch (Error e) { yes (false, "sound themes: " + e.message); }
+    // Modern Minimal UI as the package installs it
+    string[] packaged = { Path.build_filename (Environment.get_variable ("SHELL_DATA") ?? "data", "..", "..", "packaging", "sounds") };
+    foreach (var e in new string[] { "startup", "login", "notify", "error", "camera" }) {
+        var f = Session.Sounds.file_for (e, Session.Sounds.DEFAULT_THEME, packaged);
+        yes (f != null && "modern-minimal-ui" in f, "Modern Minimal UI has " + e);
+    }
+}
+
 void live_tests () {
     var now = new DateTime.local (2026, 12, 10, 12, 0, 0);
     var json = """[{"Date":"2026-12-10","Time":"09:00","Title":"Gone"},{"Date":"2026-12-10","Time":"18:00","Title":"Branch meeting"},
@@ -883,6 +950,8 @@ int main (string[] args) {
     tray_tests ();
     lock_password_tests ();
     session_env_tests ();
+    look_tests ();
+    sounds_tests ();
     clip_tests ();
     screen_tests ();
     snap_assist_tests ();

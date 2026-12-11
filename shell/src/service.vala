@@ -220,6 +220,15 @@ public class Api : Object {
 
     public void lock_screen () throws DBusError, IOError { desk.lock_now (); }
 
+    /// One of the system's sounds (start-up, sign-in, notify, error, camera), when sounds are on.
+    public void play_sound (string name) throws DBusError, IOError { Session.Sounds.play (desk.settings, name); }
+
+    /// Settings → Sound plays one in the chosen theme, on or off.
+    public void preview_sound (string name) throws DBusError, IOError {
+        var file = Session.Sounds.file_for (name, Session.Sounds.theme (desk.settings));
+        if (file == null || !Session.Sounds.play_file (file)) throw new DBusError.FAILED ("No sound or player is available");
+    }
+
     public void show_task_view () throws DBusError, IOError { desk.toggle_task_view (); }
 
     public string[] recent_documents () throws DBusError, IOError { return {}; }

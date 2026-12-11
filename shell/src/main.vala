@@ -30,6 +30,12 @@ public class Desk : Gtk.Application {
     private string? screenshot = null;
     private FileMonitor? settings_monitor;
     private uint settings_later = 0;
+    // what was last given to redstar-comp and other programs (look.vala's apply_look)
+    private string pointer_sig = "";
+    private string keymap_sig = "";
+    private string look_sig = "";
+    private string sound_sig = "";
+    private int64 last_note_sound = 0;
 
     public Desk (string? screenshot) {
         Object (application_id: "org.redstaros.CrimsonShell",
@@ -74,7 +80,9 @@ public class Desk : Gtk.Application {
             clips.put_back.connect ((text) => comp.set_clipboard (text));
             comp.clip_watch (true);
             start_night_light ();
+            apply_look (true);
             if (Session.ShellSettings.is_session ()) {
+                Session.Sounds.play (settings, "startup");
                 idle.send.connect ((l) => comp.send (l));
                 idle.lock_screen.connect (() => session_action ("lock"));
                 idle.suspend.connect (() => {
@@ -112,7 +120,7 @@ public class Desk : Gtk.Application {
         try {
             settings_monitor = File.new_for_path (settings.path).get_parent ().monitor_directory (FileMonitorFlags.NONE);
             settings_monitor.changed.connect ((f, other, ev) => {
-                if (f.get_basename () != "settings.json") return;
+                if (f.get_basename () != "settings.json" && f.get_basename () != "sounds-on") return;
                 if (settings_later != 0) Source.remove (settings_later);
                 settings_later = Timeout.add (300, () => {
                     settings_later = 0;
@@ -121,6 +129,7 @@ public class Desk : Gtk.Application {
                     comp.accent (settings.accent);
                     defaults.load ();
                     if (comp.connected) night.evaluate ();
+                    if (comp.connected) apply_look (false);
                     if (comp.connected && Session.ShellSettings.is_session ()) idle.apply ();
                     if (desktop != null) desktop.settings_changed ();
                     foreach (var t in taskbars ()) t.settings_changed ();
@@ -128,6 +137,45 @@ public class Desk : Gtk.Application {
                 });
             });
         } catch (Error e) { warning ("settings: %s", e.message); }
+    }
+
+    /// The pointer and the keyboard to redstar-comp, the look and the sounds to other programs, and the environment
+    /// of what starts from now on: at first all, then what changed (the C# shell's LookAndFeel, SystemSounds and
+    /// RegionSettings, applied as Settings set them).
+    private void apply_look (bool first) {
+        Crimson.Mode mode;
+        string accent;
+        Crimson.Theme.from_settings (out mode, out accent);
+        bool dark = mode == Crimson.Mode.DARK;
+        var pointer = Session.LookAndFeel.cursor_line (settings);
+        var keymap = Session.Keyboard.comp_line (settings) ?? "";
+        var look = string.joinv ("\n", Session.LookAndFeel.gtk_keys (settings, dark, settings.get_optional ("GtkTheme"),
+                                                                     settings.get_optional ("IconTheme")))
+                   + accent + settings.get_string ("QtStyle", "gtk") + (Session.LookAndFeel.styles_other_programs (settings) ? "1" : "0");
+        bool sounds_on = Session.Sounds.enabled ();
+        var sound = Session.Sounds.theme (settings) + (sounds_on ? "1" : "0");
+        if (!first) {
+            // at sign-in redstar-comp started with them (crimson-shell --session)
+            if (pointer != pointer_sig) comp.send (pointer);
+            if (keymap != keymap_sig && keymap != "") comp.send (keymap);
+            if (sounds_on && !sound_sig.has_suffix ("1")) Session.Sounds.play (settings, "notify");
+        }
+        Session.LookAndFeel.apply_environment (settings);
+        if (first || look != look_sig) Session.LookAndFeel.apply_other_programs (settings, dark, accent);
+        if (first || sound != sound_sig) Session.Sounds.apply_to_other_programs (settings);
+        pointer_sig = pointer;
+        keymap_sig = keymap;
+        look_sig = look;
+        sound_sig = sound;
+    }
+
+    /// A notification's sound: not with Do not disturb, nor more than one in two seconds.
+    public void note_sound () {
+        if (service != null && service.quiet ()) return;
+        var now = get_monotonic_time ();
+        if (now - last_note_sound < 2 * TimeSpan.SECOND) return;
+        last_note_sound = now;
+        Session.Sounds.play (settings, "notify");
     }
 
     /// What the C# shell started beside itself: the password prompt for administrators, and, when this desktop is the

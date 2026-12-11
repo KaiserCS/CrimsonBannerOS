@@ -41,6 +41,8 @@ public class NotifyServer : Object {
         if (e != null && e.is_of_type (VariantType.STRING)) n.entry = e.get_string ();
         desk.notes.add (n);
         desk.toast (n);
+        var quiet = hints.lookup ("suppress-sound");
+        if (quiet == null || !quiet.is_of_type (VariantType.BOOLEAN) || !quiet.get_boolean ()) desk.note_sound ();
         return n.id;
     }
 
