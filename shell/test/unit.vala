@@ -1114,6 +1114,32 @@ void drives_and_background_tests () {
     } catch (Error e) { yes (false, "portal: " + e.message); }
 }
 
+void jump_list_tests () {
+    // kinds of file: the same, a subtype, a family
+    yes (Session.JumpList.handles ("text/plain;", "text/x-csrc"), "jump list: a C file is text");
+    yes (Session.JumpList.handles ("image/*;", "image/png"), "jump list: image/* takes PNG");
+    yes (!Session.JumpList.handles ("image/png;", "text/plain"), "jump list: a picture program doesn't take text");
+    yes (!Session.JumpList.handles ("application/octet-stream;", "application/octet-stream"), "jump list: unknown kinds belong to no one");
+    // the name the list records
+    yes (Session.JumpList.named ("Text Editor", "Text Editor", "gnome-text-editor %U", "org.gnome.TextEditor"), "jump list: by name");
+    yes (Session.JumpList.named ("gnome-text-editor", "Text Editor", "gnome-text-editor %U", "org.gnome.TextEditor"), "jump list: by command");
+    yes (Session.JumpList.named ("texteditor", "Text Editor", "x", "org.gnome.TextEditor"), "jump list: by the id's last part");
+    yes (!Session.JumpList.named ("Files", "Text Editor", "gnome-text-editor", "org.gnome.TextEditor"), "jump list: another program");
+    Session.RecentUse[] uses = {
+        new Session.RecentUse ("/a/old.txt", "text/plain", 100),
+        new Session.RecentUse ("/a/new.txt", "text/plain", 300),
+        new Session.RecentUse ("/a/pic.png", "image/png", 400),
+        new Session.RecentUse ("/a/gone.txt", "text/plain", 500),
+        new Session.RecentUse ("/a/notes.md", "application/x-unknown", 200, { "Text Editor" }),
+        new Session.RecentUse ("/a/new.txt", "text/plain", 250),
+    };
+    var got = Session.JumpList.recent (uses, "Text Editor", "gnome-text-editor %U", "org.gnome.TextEditor", "text/plain;", 7,
+                                       (p) => p != "/a/gone.txt");
+    yes (string.joinv (",", got) == "/a/new.txt,/a/notes.md,/a/old.txt", "jump list: newest first, once, its own, still there: " + string.joinv (",", got));
+    got = Session.JumpList.recent (uses, "Text Editor", "", "", "text/plain;", 1, (p) => true);
+    yes (got.length == 1 && got[0] == "/a/gone.txt", "jump list: at most max");
+}
+
 void desktop_files_tests () {
     try {
         var dir = DirUtils.make_tmp ("deskfiles-XXXXXX");
@@ -1216,6 +1242,7 @@ int main (string[] args) {
     browser_and_diagnostics_tests ();
     drives_and_background_tests ();
     desktop_files_tests ();
+    jump_list_tests ();
     clip_tests ();
     screen_tests ();
     snap_assist_tests ();

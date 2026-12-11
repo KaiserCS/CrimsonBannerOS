@@ -414,6 +414,16 @@ public class Desk : Gtk.Application {
 
     /// Every window on this desktop minimised, or (again) back.
     private uint64[] hidden_by_show_desktop = {};
+    /// Whether Show desktop has the windows hidden (the taskbar's menu then offers them back).
+    public bool desktop_shown { get { return hidden_by_show_desktop.length > 0; } }
+
+    /// A switch of the desktop's own (the taskbar's menu): saved, and the settings watcher applies it.
+    public void set_shell_setting (string key, string value) {
+        if (value == "true" || value == "false") settings.set_bool (key, value == "true");
+        else settings.set_string (key, value);
+        try { settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
+        foreach (var t in taskbars ()) t.settings_changed ();
+    }
     public void show_desktop_toggle () {
         if (hidden_by_show_desktop.length > 0) {
             foreach (var id in hidden_by_show_desktop) comp.activate (id);

@@ -203,6 +203,15 @@ and hide it (it's started the first time); "Show the on-screen keyboard when I c
 accessibility setting that Squeekboard follows. Tested in the sandbox with Squeekboard 1.43.1 from Ubuntu's archive:
 tapping its keys typed "hello" into a GTK 4 search box.
 
+The taskbar's menus (11 Dec 2026), as the C# shell's: a program's button lists its recent files (its jump list:
+the files GTK's recently-used list says it opened, or of a kind its desktop entry says it opens, newest first, seven
+at most, `session/jumplist.vala`); for one window, Restore or Minimise, Snap left and right, Fill the screen, and Move
+to another desktop or a new one; Open another window; Pin or Unpin; and Close window or "Close all 3 windows". The
+taskbar's own menu (the right button on its empty part) has Task Manager, Show desktop (or Show open windows), the
+Task View button and Taskbar settings. While a menu is up the buttons aren't rebuilt (the click that opened it made
+the taskbar active, and the rebuild took the menu's button away: the first right-click did nothing), and no tooltip
+or preview covers it. A button's tooltip could show a freed string, a box with "0001" in it; fixed.
+
 Every part of the testing session is in now (steps 4 and 5). The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands

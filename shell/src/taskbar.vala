@@ -197,6 +197,14 @@ public class Taskbar : Gtk.ApplicationWindow {
         show.add_controller (resting);
         bar.append (show);
 
+        // the right button on the taskbar itself (not on a button that has a menu of its own): the taskbar's menu
+        if (!sample) {
+            var right = new Gtk.GestureClick ();
+            right.button = Gdk.BUTTON_SECONDARY;
+            right.pressed.connect ((n, x, y) => { right.set_state (Gtk.EventSequenceState.CLAIMED); bar_menu (bar, x); });
+            bar.add_controller (right);
+        }
+
         if (sample) {
             // CI's picture: a screen's worth, with Start open above the bar
             set_default_size (1280, 720);
@@ -315,6 +323,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     public void rebuild () {
+        if (menu_up != null) { rebuild_waiting = true; return; }
         var windows = sample ? desk.comp.windows.all ()
             : Session.Tasks.on_screen (desk.comp.windows.all (), screen, first, desk.taskbar_screens (), desk.settings.taskbar_all_screens);
         // the desktop in use's windows (Settings → Desktop & Taskbar can list every desktop's)
@@ -382,6 +391,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     private void open_preview (Session.TaskItem t, Gtk.Widget b) {
+        if (menu_up != null) return;               // not over a menu
         close_preview ();
         if (!b.get_mapped () || t.windows.length == 0) return;
         tip_hide ();
@@ -481,8 +491,12 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (active) b.add_css_class ("active");
         if (t.windows.length > 1) b.add_css_class ("many");
         // a running program's button shows its preview instead of a tooltip
-        set_tip (b, t.running && previews_on () ? "" : t.windows.length == 1 && t.windows[0].title != "" && t.app != null
-            ? "%s\n%s".printf (t.app.name, t.windows[0].title) : t.name);
+        // (if and else, not nested ?: — Vala can free the printf's string before set_tip copies it)
+        string tip_text = t.name;
+        if (t.running && previews_on ()) tip_text = "";
+        else if (t.windows.length == 1 && t.windows[0].title != "" && t.app != null)
+            tip_text = "%s\n%s".printf (t.app.name, t.windows[0].title);
+        set_tip (b, tip_text);
         attach_preview (t, b);
         b.update_property (Gtk.AccessibleProperty.LABEL, t.name + (t.running ? (t.windows.length > 1 ? ", %d windows".printf (t.windows.length) : ", open") : ""), -1);
         b.clicked.connect (() => press (t, b));
@@ -543,8 +557,22 @@ public class Taskbar : Gtk.ApplicationWindow {
         }
     }
 
+    // A menu up holds the buttons as they are: a rebuild (the click that opened it made the taskbar the active
+    // window, which changes the list) would take its button, and the menu with it, away as it opened.
+    private Gtk.Popover? menu_up = null;
+    private bool rebuild_waiting = false;
+
     private Gtk.Popover popover_at (Gtk.Widget b) {
+        tip_hide ();
+        cancel_preview_hide ();
+        close_preview ();
         var pop = new Gtk.Popover ();
+        menu_up = pop;
+        pop.closed.connect (() => {
+            if (menu_up != pop) return;
+            menu_up = null;
+            if (rebuild_waiting) { rebuild_waiting = false; rebuild_soon (); }
+        });
         pop.has_arrow = false;
         pop.add_css_class ("menu");
         pop.set_parent (b);
@@ -553,11 +581,13 @@ public class Taskbar : Gtk.ApplicationWindow {
         return pop;
     }
 
-    private Gtk.Button menu_item (Gtk.Box box, Gtk.Popover pop, string text, string? icon, owned Desktop.Callback act) {
+    private Gtk.Button menu_item (Gtk.Box box, Gtk.Popover pop, string text, string? icon, owned Desktop.Callback act,
+                                  GLib.Icon? gicon = null) {
         var b = new Gtk.Button ();
         b.add_css_class ("flat");
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        if (icon != null) row.append (new Gtk.Image.from_icon_name (icon));
+        if (gicon != null) row.append (new Gtk.Image.from_gicon (gicon));
+        else if (icon != null) row.append (new Gtk.Image.from_icon_name (icon));
         var l = new Gtk.Label (text);
         l.xalign = 0;
         l.ellipsize = Pango.EllipsizeMode.END;
@@ -581,7 +611,42 @@ public class Taskbar : Gtk.ApplicationWindow {
         pop.popup ();
     }
 
-    /// The right button: open another, pin or unpin, close.
+    private static void rule (Gtk.Box box) {
+        var sep = new Gtk.Separator (Gtk.Orientation.HORIZONTAL);
+        sep.margin_top = sep.margin_bottom = 4;
+        box.append (sep);
+    }
+
+    private static void subhead (Gtk.Box box, string text) {
+        var l = new Gtk.Label (text);
+        l.add_css_class ("dim-label");
+        l.add_css_class ("small");
+        l.xalign = 0;
+        l.margin_start = l.margin_end = 10;
+        l.margin_top = 4;
+        l.margin_bottom = 2;
+        box.append (l);
+    }
+
+    /// The program's recent files (its jump list): from GTK's recently-used list, read as the menu opens.
+    private static string[] jump_list (Session.App app) {
+        Session.RecentUse[] uses = {};
+        foreach (var info in Gtk.RecentManager.get_default ().get_items ()) {
+            var uri = info.get_uri ();
+            if (!uri.has_prefix ("file://")) continue;
+            string path;
+            try { path = Filename.from_uri (uri); } catch (Error e) { continue; }
+            var when = info.get_modified ();
+            var visited = info.get_visited ();
+            if (visited != null && (when == null || visited.compare (when) > 0)) when = visited;
+            uses += new Session.RecentUse (path, info.get_mime_type () ?? "", when != null ? when.to_unix () : 0,
+                                           info.get_applications ());
+        }
+        return Session.JumpList.recent (uses, app.name, app.exec, app.file_id, app.mime_types);
+    }
+
+    /// The right button, as Windows' and the C# shell's: the program's recent files; for one window, restore or
+    /// minimise it, snap it, fill the screen, move it to another desktop; open another; pin or unpin; close.
     private void task_menu (Session.TaskItem t, Gtk.Widget b) {
         var pop = popover_at (b);
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -591,18 +656,90 @@ public class Taskbar : Gtk.ApplicationWindow {
         head.margin_start = head.margin_end = 10;
         head.margin_top = head.margin_bottom = 6;
         box.append (head);
-        if (t.app != null) {
+        var app = t.app;
+        if (app != null) {
+            var recent = jump_list (app);
+            if (recent.length > 0) {
+                subhead (box, "Recent");
+                foreach (var path in recent) {
+                    var file = path;
+                    // the kind's icon, as Start's Recent (its theme's fallbacks included); a folder's for a folder
+                    GLib.Icon gicon;
+                    if (FileUtils.test (path, FileTest.IS_DIR)) gicon = new ThemedIcon ("folder");
+                    else {
+                        bool uncertain;
+                        gicon = ContentType.get_icon (ContentType.guess (path, null, out uncertain));
+                    }
+                    var item = menu_item (box, pop, Path.get_basename (path), null,
+                                          () => Session.Apps.launch (app, { file }), gicon);
+                    item.tooltip_text = path;
+                }
+                rule (box);
+            }
+        }
+        if (t.windows.length == 1) {
+            var w = t.windows[0];
+            var id = w.id;
+            if (w.minimized || w.maximized)
+                menu_item (box, pop, "Restore", "window-restore-symbolic", () => {
+                    if (w.minimized) desk.comp.activate (id); else desk.comp.snap (id, "restore");
+                });
+            if (!w.minimized) menu_item (box, pop, "Minimise", "window-minimize-symbolic", () => desk.comp.snap (id, "minimize"));
+            menu_item (box, pop, "Snap left", "go-previous-symbolic", () => { desk.comp.activate (id); desk.comp.snap (id, "left"); });
+            menu_item (box, pop, "Snap right", "go-next-symbolic", () => { desk.comp.activate (id); desk.comp.snap (id, "right"); });
+            if (!w.maximized)
+                menu_item (box, pop, "Fill the screen", "window-maximize-symbolic", () => { desk.comp.activate (id); desk.comp.snap (id, "maximize"); });
+            // the other desktops, as Task View's menu
+            var ds = desk.comp.desktops;
+            int on = ds.desk_of (id);
+            if (ds.count > 1 || ds.count < Session.Desktops.MAX) rule (box);
+            for (int i = 0; i < ds.count; i++) {
+                if (i == on) continue;
+                int d = i;
+                menu_item (box, pop, "Move to %s".printf (ds.name (d)), null, () => ds.move (id, d));
+            }
+            if (ds.count < Session.Desktops.MAX)
+                menu_item (box, pop, "Move to a new desktop", "list-add-symbolic", () => { int d = ds.add (); if (d >= 0) ds.move (id, d); });
+            rule (box);
+        }
+        if (app != null) {
             menu_item (box, pop, t.running ? "Open another window" : "Open", "list-add-symbolic", () => launch (t));
-            var id = t.app.id;
+            var id = app.id;
             bool pinned = desk.is_taskbar_pinned (id);
-            menu_item (box, pop, pinned ? "Unpin from taskbar" : "Pin to taskbar", pinned ? "view-pin-symbolic" : "view-pin-symbolic", () => desk.toggle_taskbar_pin (id));
+            menu_item (box, pop, pinned ? "Unpin from taskbar" : "Pin to taskbar", "view-pin-symbolic", () => desk.toggle_taskbar_pin (id));
         }
         if (t.windows.length > 0) {
+            rule (box);
             var ws = t.windows;
-            menu_item (box, pop, t.windows.length > 1 ? "Close all windows" : "Close window", "window-close-symbolic", () => {
-                foreach (var w in ws) desk.comp.close_window (w.id);
-            });
+            if (ws.length == 1)
+                menu_item (box, pop, "Close window", "window-close-symbolic", () => desk.comp.close_window (ws[0].id));
+            else
+                menu_item (box, pop, "Close all %d windows".printf (ws.length), "window-close-symbolic", () => {
+                    foreach (var w in ws) desk.comp.close_window (w.id);
+                });
         }
+        pop.child = box;
+        pop.popup ();
+    }
+
+    /// The taskbar's own menu (the right button on its empty part), as Windows' and the C# shell's: Task Manager,
+    /// Show desktop (or the windows again), and the taskbar's settings.
+    private void bar_menu (Gtk.Widget at, double x) {
+        var pop = popover_at (at);
+        pop.set_pointing_to ({ (int) x, 0, 1, 1 });
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        menu_item (box, pop, "Task Manager", null, () => desk.open_app ("taskmgr"),
+                   new ThemedIcon.from_names ({ "utilities-system-monitor-symbolic", "org.gnome.SystemMonitor-symbolic",
+                                                "system-run-symbolic", "computer-symbolic" }));
+        rule (box);
+        menu_item (box, pop, desk.desktop_shown ? "Show open windows" : "Show desktop", "user-desktop-symbolic",
+                   () => desk.show_desktop_toggle ());
+        if (desk.settings.get_bool ("TaskViewButton", true))
+            menu_item (box, pop, "Hide the Task View button", "view-grid-symbolic", () => desk.set_shell_setting ("TaskViewButton", "false"));
+        else
+            menu_item (box, pop, "Show the Task View button", "view-grid-symbolic", () => desk.set_shell_setting ("TaskViewButton", "true"));
+        rule (box);
+        menu_item (box, pop, "Taskbar settings", "emblem-system-symbolic", () => desk.open_settings ("Desktop & Taskbar"));
         pop.child = box;
         pop.popup ();
     }
@@ -653,7 +790,7 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     private void tip_show (Gtk.Widget w) {
         var text = w.get_data<string> ("crimson-tip");
-        if (text == null || text == "" || !w.get_mapped ()) return;
+        if (text == null || text == "" || !w.get_mapped () || menu_up != null) return;
         if (tip_pop == null) {
             tip_pop = new Gtk.Popover ();
             tip_pop.has_arrow = false;
