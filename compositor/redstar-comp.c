@@ -161,6 +161,9 @@ struct view {
 	char screen[64];                    /* the screen the shell was last told it's on */
 	char dock_output[64];               /* a shell's taskbar or desktop: the screen it was given (none: where it is) */
 	struct timespec fade_start;
+	uint32_t drawn;                     /* commits of its surface: a picture of it is out of date when this moved */
+	bool thumb_layers;                  /* its last picture had more than one surface (video in a sub-surface…):
+	                                       those commit unseen here, so it's always taken again */
 
 	struct wl_listener map, unmap, commit, destroy;
 	struct wl_listener request_move, request_resize, request_maximize, request_minimize, request_fullscreen;
@@ -1539,6 +1542,7 @@ static void xdg_commit(struct wl_listener *l, void *data)
 	(void)data;
 	struct view *v = wl_container_of(l, v, commit);
 	struct wlr_xdg_toplevel *t = v->xdg;
+	v->drawn++;
 	if (t->base->initial_commit) {
 		/* first commit: answer with a configure (size 0×0 = the client chooses) */
 		wlr_xdg_toplevel_set_wm_capabilities(t, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE |
@@ -2117,6 +2121,7 @@ static void x_commit(struct wl_listener *l, void *data)
 {
 	(void)data;
 	struct view *v = wl_container_of(l, v, commit);
+	v->drawn++;
 	if (!v->mapped || v->unmanaged || !v->xs->surface) return;
 	int w = v->xs->surface->current.width, h = v->xs->surface->current.height;
 	if (w > 0 && h > 0 && (w != v->w || h != v->h) && !v->maximized && !v->fullscreen && v->server->grab_view != v) {
@@ -2475,9 +2480,10 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     unlock                                         after the lock screen checked the password
  *     clip-watch on|off                              hand the shell what's copied (clip lines) or stop
  *     clip <base64>, clip-end                        make this text the clipboard (sent in parts, up to 64 KiB)
- *     thumb <id> <width> <height>                    a picture of a window, fitting in width × height: answered
- *                                                    "thumb <id> <w> <h> <file>" (premultiplied BGRA after a
- *                                                    16-byte header; the shell removes it), or "thumb <id> -"
+ *     thumb <id> <width> <height> [<drawn>]          a picture of a window, fitting in width × height: answered
+ *                                                    "thumb <id> <w> <h> <file> <drawn>" (premultiplied BGRA after
+ *                                                    a 16-byte header; the shell removes it), "thumb <id> =" when it
+ *                                                    hasn't drawn since frame <drawn>, or "thumb <id> -"
  *
  * Native ids are (1 << 32) + n, so they never collide with X11 window ids.
  */
@@ -2677,6 +2683,7 @@ struct thumb {
 	double scale;                       /* picture pixels per layout pixel */
 	int gx, gy;                         /* where the client area starts, in the content tree */
 	struct wlr_renderer *renderer;
+	int surfaces;                       /* how many were drawn */
 };
 
 static bool thumb_read(struct wlr_texture *tex, uint8_t *data, bool *swap)
@@ -2694,6 +2701,7 @@ static bool thumb_read(struct wlr_texture *tex, uint8_t *data, bool *swap)
 static void thumb_buffer(struct wlr_scene_buffer *sb, int bx, int by, struct thumb *t)
 {
 	if (!sb->buffer) return;
+	t->surfaces++;
 	struct wlr_client_buffer *cb = wlr_client_buffer_get(sb->buffer);
 	struct wlr_texture *tex = cb ? cb->texture : NULL, *own = NULL;
 	if (!tex) tex = own = wlr_texture_from_buffer(t->renderer, sb->buffer);
@@ -2769,16 +2777,21 @@ static void thumb_walk(struct wlr_scene_node *node, int x, int y, struct thumb *
 	}
 }
 
-/* "thumb <id> <width> <height>": answered "thumb <id> <w> <h> <file>" (the picture fits in width × height and
- * keeps the window's shape), or "thumb <id> -" when there's none */
+/* "thumb <id> <width> <height> [<drawn>]": answered "thumb <id> <w> <h> <file> <drawn>" (the picture fits in
+ * width × height and keeps the window's shape; drawn says which of its frames it shows), "thumb <id> =" when the
+ * window hasn't drawn since the picture of frame <drawn> (nothing is read), or "thumb <id> -" when there's none */
 static void thumb_command(struct server *s, struct ipc_client *c, char *arg)
 {
-	char *f2 = arg ? strchr(arg, '\t') : NULL, *f3 = f2 ? strchr(f2 + 1, '\t') : NULL;
+	char *f2 = arg ? strchr(arg, '\t') : NULL, *f3 = f2 ? strchr(f2 + 1, '\t') : NULL, *f4 = f3 ? strchr(f3 + 1, '\t') : NULL;
 	uint64_t id = arg ? strtoull(arg, NULL, 10) : 0;
 	int maxw = f2 ? atoi(f2 + 1) : 0, maxh = f3 ? atoi(f3 + 1) : 0;
 	struct view *v = view_by_shell_id(s, id);
 	if (!v || !v->content || v->w <= 0 || v->h <= 0 || maxw <= 0 || maxh <= 0 || maxw > 4096 || maxh > 4096) {
 		ipc_send(s, c, "thumb\t%llu\t-", (unsigned long long)id);
+		return;
+	}
+	if (f4 && !v->thumb_layers && (uint32_t)strtoul(f4 + 1, NULL, 10) == v->drawn) {
+		ipc_send(s, c, "thumb\t%llu\t=", (unsigned long long)id);
 		return;
 	}
 	double scale = fmin((double)maxw / v->w, (double)maxh / v->h);
@@ -2792,6 +2805,7 @@ static void thumb_command(struct server *s, struct ipc_client *c, char *arg)
 	t.px = calloc((size_t)t.w * t.h, 4);
 	if (!t.px) { ipc_send(s, c, "thumb\t%llu\t-", (unsigned long long)id); return; }
 	thumb_walk(&v->content->node, 0, 0, &t);
+	v->thumb_layers = t.surfaces > 1;
 
 	char path[sizeof s->ipc_path + 48], tmp[sizeof path + 8];
 	snprintf(path, sizeof path, "%s.thumb-%llu", s->ipc_path, (unsigned long long)id);
@@ -2807,7 +2821,7 @@ static void thumb_command(struct server *s, struct ipc_client *c, char *arg)
 		if (!ok) unlink(tmp);
 	}
 	free(t.px);
-	if (ok) ipc_send(s, c, "thumb\t%llu\t%d\t%d\t%s", (unsigned long long)id, t.w, t.h, path);
+	if (ok) ipc_send(s, c, "thumb\t%llu\t%d\t%d\t%s\t%u", (unsigned long long)id, t.w, t.h, path, v->drawn);
 	else ipc_send(s, c, "thumb\t%llu\t-", (unsigned long long)id);
 }
 

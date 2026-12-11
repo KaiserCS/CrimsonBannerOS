@@ -307,8 +307,9 @@ int main(void)
 		if (write(ipc, req, (size_t)n) < 0) return 1;
 		bool got = wait_line(pre, line, sizeof line, 2000);
 		int tw = 0, th = 0;
+		unsigned drawn = 0;
 		char path[512] = "";
-		if (got) sscanf(line + strlen(pre), "%d\t%d\t%511[^\n]", &tw, &th, path);
+		if (got) sscanf(line + strlen(pre), "%d\t%d\t%511[^\t\n]\t%u", &tw, &th, path, &drawn);
 		check(got && tw == 100 && th == 75, "a window's picture keeps its shape (400 × 300 into 100 × 75)");
 		FILE *f = path[0] ? fopen(path, "rb") : NULL;
 		unsigned char head[16], px[4] = { 0 };
@@ -318,6 +319,11 @@ int main(void)
 		if (path[0]) unlink(path);
 		check(ok && px[0] == 0x32 && px[1] == 0x7d && px[2] == 0x2e && px[3] == 0xff,
 		      "and shows what the window drew (its green, as premultiplied BGRA)");
+		/* asked again with the frame it showed: the window hasn't drawn since, so nothing is read */
+		n = snprintf(req, sizeof req, "thumb\t%llu\t100\t100\t%u\n", id, drawn);
+		if (write(ipc, req, (size_t)n) < 0) return 1;
+		snprintf(req, sizeof req, "thumb\t%llu\t=", id);
+		check(drawn > 0 && wait_line(req, NULL, 0, 2000), "unchanged since: answered \"=\" (live previews cost nothing then)");
 		if (write(ipc, "thumb\t12345\t100\t100\n", 21) < 0) return 1;
 		check(wait_line("thumb\t12345\t-", NULL, 0, 2000), "no such window: no picture");
 	}

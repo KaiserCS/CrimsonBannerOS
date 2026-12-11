@@ -445,7 +445,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         close.clicked.connect (() => { close_preview (); desk.comp.close_window (id); });
         head.append (close);
         card.append (head);
-        card.append (new WindowPicture (desk, w, 220, 132, Icons.app (t.app, 56, w.app_id, t.name)));
+        card.append (new WindowPicture (desk, w, 220, 132, Icons.app (t.app, 56, w.app_id, t.name), 500));
         var body = new Gtk.Button ();
         body.add_css_class ("preview-card");
         if (w.id == desk.comp.windows.active) body.add_css_class ("active");

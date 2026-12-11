@@ -1,19 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A picture of one window, for Task View's cards and the taskbar's previews: the program's icon at first, then what
-// the window shows, from redstar-comp ("thumb", Session.Comp.thumbnail) at the screen's own pixel density. Without
+// the window shows, from redstar-comp ("thumb", Session.Comp.thumbnail) at the screen's own pixel density, kept up to
+// date while it's on screen (every `every` ms; a window that hasn't drawn since costs redstar-comp nothing). Without
 // redstar-comp (or for a window that hasn't drawn anything yet) the icon stays.
 namespace Shell {
 
 public class WindowPicture : Gtk.Box {
+    private unowned Desk desk;
+    private uint64 id;
     private Gtk.Widget icon;
+    private Gtk.Picture? picture = null;
     private int width;
     private int height;
+    private uint every;
+    private uint drawn = 0;
+    private bool asking = false;
+    private uint timer = 0;
 
-    public WindowPicture (Desk desk, Session.Win w, int width, int height, Gtk.Widget icon) {
+    public WindowPicture (Desk desk, Session.Win w, int width, int height, Gtk.Widget icon, uint every = 1000) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
+        this.desk = desk;
+        this.id = w.id;
         this.width = width;
         this.height = height;
         this.icon = icon;
+        this.every = every;
         add_css_class ("tv-picture");
         set_size_request (width, height);
         overflow = Gtk.Overflow.HIDDEN;
@@ -21,27 +32,41 @@ public class WindowPicture : Gtk.Box {
         icon.vexpand = true;
         append (icon);
         if (w.minimized) opacity = 0.55;
-        if (desk.comp.connected) fetch.begin (desk, w.id);
+        // asked for once on a screen (so its scale is known), and again and again while it stays there
+        map.connect (() => {
+            if (!desk.comp.connected) return;
+            fetch.begin ();
+            if (timer == 0 && every > 0)
+                timer = Timeout.add (every, () => { fetch.begin (); return Source.CONTINUE; });
+        });
+        unmap.connect (stop);
+        destroy.connect (stop);
     }
 
-    private async void fetch (Desk desk, uint64 id) {
-        // asked once it's on a screen, so the screen's scale is known
-        if (!get_realized ()) {
-            ulong h = 0;
-            h = realize.connect (() => { disconnect (h); fetch.callback (); });
-            yield;
-        }
+    private void stop () {
+        if (timer != 0) { Source.remove (timer); timer = 0; }
+    }
+
+    private async void fetch () {
+        if (asking) return;                    // the last question is still out
+        asking = true;
         int scale = int.max (1, scale_factor);
         int pw, ph;
-        var px = yield desk.comp.thumbnail (id, width * scale, height * scale, out pw, out ph);
-        if (px == null || get_root () == null) return;
+        uint now;
+        var px = yield desk.comp.thumbnail (id, width * scale, height * scale, drawn, picture != null, out pw, out ph, out now);
+        asking = false;
+        if (px == null || get_root () == null) return;     // none, unchanged, or the card has gone
+        drawn = now;
         var texture = new Gdk.MemoryTexture (pw, ph, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, px, (size_t) pw * 4);
-        var picture = new Gtk.Picture.for_paintable (texture);
-        picture.content_fit = Gtk.ContentFit.CONTAIN;
-        picture.can_shrink = true;
-        picture.hexpand = picture.vexpand = true;
-        remove (icon);
-        append (picture);
+        if (picture == null) {
+            picture = new Gtk.Picture ();
+            picture.content_fit = Gtk.ContentFit.CONTAIN;
+            picture.can_shrink = true;
+            picture.hexpand = picture.vexpand = true;
+            remove (icon);
+            append (picture);
+        }
+        picture.paintable = texture;
     }
 }
 

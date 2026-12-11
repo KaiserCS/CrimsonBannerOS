@@ -148,14 +148,21 @@ public class Comp : Object {
     }
 
     /// A picture of a window, fitting in width × height: premultiplied BGRA rows (w × 4 bytes each), or null (no
-    /// answer, no such window, nothing drawn yet). redstar-comp writes it to a file; it is read and removed here.
-    public async Bytes? thumbnail (uint64 id, int width, int height, out int w, out int h) {
+    /// answer, no such window, nothing drawn yet, or, given since, the window hasn't drawn since the picture of that
+    /// frame). drawn is the frame it shows, to pass as since next time (0: none yet). redstar-comp writes the picture
+    /// to a file; it is read and removed here.
+    public async Bytes? thumbnail (uint64 id, int width, int height, uint since, bool have_one, out int w, out int h,
+                                   out uint drawn) {
         w = h = 0;
+        drawn = since;
         var want = "thumb\t" + id.to_string ();
-        var lines = yield query ("%s\t%d\t%d".printf (want, width, height), { want }, { want });
+        var ask = "%s\t%d\t%d".printf (want, width, height);
+        if (have_one) ask += "\t" + since.to_string ();
+        var lines = yield query (ask, { want }, { want });
         if (lines == null || lines.length == 0) return null;
         var f = lines[lines.length - 1].split ("\t");
         if (f.length < 5) return null;
+        if (f.length > 5) drawn = (uint) uint64.parse (f[5]);
         var data = read_thumb (f[4], out w, out h);
         FileUtils.unlink (f[4]);
         return data;
