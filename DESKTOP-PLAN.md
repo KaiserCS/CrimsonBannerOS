@@ -158,6 +158,10 @@ the logs, and a zip of them, written by `session/diagnostics.vala` itself), Crim
 importing from Firefox and the Chromium family (`session/browserimport.vala`), recent documents for Studio, sleep, and
 opening Welcome. The on-screen keyboard answers that it isn't there yet.
 
+The taskbar's settings (11 Dec 2026): the Task View button can be hidden (TaskViewButton), every desktop's windows
+listed (TaskbarAllDesktops), and resting the pointer on Show desktop for half a second peeks at the desktop
+(PeekDesktop), as in the C# shell.
+
 Not in the testing session yet (steps 4 and 5): taskbar previews, the wallpaper and icons on screens
 but the first,
 and the on-screen keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).

@@ -177,14 +177,14 @@ public class Taskbar : Gtk.ApplicationWindow {
         set_tip (show, "Show desktop");
         show.clicked.connect (() => { stop_peek (); desk.show_desktop_toggle (); });
         // resting on it for half a second: every window nearly see-through, to peek at the desktop (PeekDesktop)
-        var hover = new Gtk.EventControllerMotion ();
-        hover.enter.connect (() => {
+        var resting = new Gtk.EventControllerMotion ();
+        resting.enter.connect (() => {
             stop_peek ();
             if (!desk.settings.get_bool ("PeekDesktop", true) || !desk.comp.connected) return;
             peek_later = Timeout.add (500, () => { peek_later = 0; desk.comp.peek (true); peeking = true; return Source.REMOVE; });
         });
-        hover.leave.connect (() => stop_peek ());
-        show.add_controller (hover);
+        resting.leave.connect (() => stop_peek ());
+        show.add_controller (resting);
         bar.append (show);
 
         if (sample) {
