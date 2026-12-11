@@ -186,6 +186,15 @@ the session then, as the C# shell wasn't: no autostart, no idle sleep or system 
 Banner, Restart starts it again and Log off locks it. As the session, Shut down and Restart go to systemd-logind and
 say so when it refuses. Before this, the new desktop's Shut down turned the computer off wherever it ran.
 
+The desktop's icons and menus (11 Dec 2026), as the C# shell's DesktopIconsView: icons are chosen with a click,
+Ctrl+click and Ctrl+A, and opened with a double click or Enter; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste with
+Files (the same clipboard formats, a pasted copy named "note (copy).txt"); Delete sends to the Trash; F2 renames in
+place, the extension left out of the selection; F5 refreshes. The right button opens the icon's menu (Open, Open with
+Files, Cut, Copy, Rename, Delete, Show in Files) or the desktop's (View: icon size, auto-arrange, show icons; Sort by;
+Refresh; Paste; New folder or text file; Open in Terminal; Display settings; Personalise: wallpapers, the next one, a
+picture of your own, online, the default, Appearance). Holding Super shows the numbers 1 to 9 on the taskbar's buttons,
+for Super+1…9. Calendar's agenda no longer complains when there are no events yet.
+
 Not in the testing session yet (steps 4 and 5): the on-screen keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands

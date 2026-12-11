@@ -20,6 +20,10 @@ public class Taskbar : Gtk.ApplicationWindow {
     private string token;
     private string bar_title;
     private Gtk.Box tasks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+    /// Super held a moment: the first nine buttons show the number that opens them (Super+1…9), as in the C# shell
+    private Gtk.Label[] badges = {};
+    private bool numbers_on = false;
+    private uint numbers_after = 0;
     private Gtk.MenuButton start_button = new Gtk.MenuButton ();
     private StartMenu start;
     private Banner banner;
@@ -321,6 +325,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         close_preview ();
         Gtk.Widget? c;
         while ((c = tasks.get_first_child ()) != null) tasks.remove (c);
+        badges = {};
         foreach (var t in items) {
             var b = button_for (t);
             tasks.append (b);
@@ -457,6 +462,18 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar.valign = Gtk.Align.END;
         bar.margin_bottom = 2;
         stack.add_overlay (bar);
+        if (badges.length < 9) {
+            var badge = new Gtk.Label ((badges.length + 1).to_string ());
+            badge.add_css_class ("task-number");
+            badge.halign = Gtk.Align.CENTER;
+            badge.valign = Gtk.Align.END;
+            badge.can_target = false;
+            badge.visible = numbers_on;
+            stack.add_overlay (badge);
+            var all = badges;
+            all += badge;
+            badges = all;
+        }
         b.child = stack;
         bool active = false;
         foreach (var w in t.windows) if (w.id == desk.comp.windows.active) active = true;
@@ -502,7 +519,23 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     /// Super+1…9: the n-th button.
+    /// Super went down (the numbers after 600 ms) or up (they go).
+    public void super_held (bool down) {
+        if (numbers_after != 0) { Source.remove (numbers_after); numbers_after = 0; }
+        if (down) {
+            numbers_after = Timeout.add (600, () => { numbers_after = 0; show_numbers (true); return Source.REMOVE; });
+            return;
+        }
+        show_numbers (false);
+    }
+
+    private void show_numbers (bool on) {
+        numbers_on = on;
+        foreach (var l in badges) l.visible = on;
+    }
+
     public void press_number (int n) {
+        super_held (false);
         if (n >= 1 && n <= items.length) {
             var b = tasks.get_first_child ();
             for (int i = 1; i < n && b != null; i++) b = b.get_next_sibling ();

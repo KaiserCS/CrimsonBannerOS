@@ -1114,6 +1114,60 @@ void drives_and_background_tests () {
     } catch (Error e) { yes (false, "portal: " + e.message); }
 }
 
+void desktop_files_tests () {
+    try {
+        var dir = DirUtils.make_tmp ("deskfiles-XXXXXX");
+        var desktop = Path.build_filename (dir, "Desktop");
+        var other = Path.build_filename (dir, "Other");
+        DirUtils.create_with_parents (desktop, 0755);
+        DirUtils.create_with_parents (Path.build_filename (other, "Folder", "inner"), 0755);
+        FileUtils.set_contents (Path.build_filename (other, "Folder", "inner", "deep.txt"), "deep");
+        FileUtils.set_contents (Path.build_filename (other, "note.txt"), "hello");
+        // free names, as the C# shell's FileOps.UniquePath
+        yes (Session.FileOps.unique_path (desktop, "note.txt") == Path.build_filename (desktop, "note.txt"), "a free name as it is");
+        var copied = Session.FileOps.copy_into (Path.build_filename (other, "note.txt"), desktop);
+        var again = Session.FileOps.copy_into (Path.build_filename (other, "note.txt"), desktop);
+        var third = Session.FileOps.copy_into (Path.build_filename (other, "note.txt"), desktop);
+        yes (Path.get_basename (copied) == "note.txt" && Path.get_basename (again) == "note (copy).txt"
+             && Path.get_basename (third) == "note (copy 2).txt", "copies under free names");
+        var tree = Session.FileOps.copy_into (Path.build_filename (other, "Folder"), desktop);
+        string deep;
+        FileUtils.get_contents (Path.build_filename (tree, "inner", "deep.txt"), out deep);
+        yes (deep == "deep" && Path.get_basename (Session.FileOps.copy_into (Path.build_filename (other, "Folder"), desktop)) == "Folder (copy)",
+             "a whole folder copied; a folder keeps its whole name");
+        var moved = Session.FileOps.move_into (Path.build_filename (other, "note.txt"), desktop);
+        yes (Path.get_basename (moved) == "note (copy 3).txt" && !FileUtils.test (Path.build_filename (other, "note.txt"), FileTest.EXISTS),
+             "moved in, under a free name");
+        yes (Session.FileOps.move_into (moved, desktop) == moved, "moving into its own folder: nothing to do");
+
+        // the clipboard as Files and GNOME's file managers put it
+        string[] paths = { "/home/me/a b.txt", "/home/me/Folder" };
+        var text = Session.FileClip.to_text (paths, true);
+        yes (text == "cut\nfile:///home/me/a%20b.txt\nfile:///home/me/Folder", "GNOME's copied-files list");
+        bool cut;
+        var back = Session.FileClip.parse (text, out cut);
+        yes (cut && back.length == 2 && back[0] == "/home/me/a b.txt", "and read back");
+        back = Session.FileClip.parse (Session.FileClip.to_uri_list (paths), out cut);
+        yes (!cut && back.length == 2 && back[1] == "/home/me/Folder", "a URI list: copied");
+
+        // the layout: a renamed icon keeps its place; sorting or auto arrange lays them out afresh
+        var lpath = Path.build_filename (dir, "desktop.json");
+        var l = new Session.Layout (lpath);
+        l.keep ("a.txt", 2, 3);
+        l.rename ("a.txt", "b.txt");
+        var at = l.place ({ "b.txt" }, 5, 5);
+        yes (at.lookup ("b.txt") == 2 * 5 + 3, "renamed, it keeps its place");
+        l.sort_by (3);
+        at = l.place ({ "b.txt" }, 5, 5);
+        yes (l.sort == 3 && at.lookup ("b.txt") == 0, "sorting lays them out afresh");
+        l.keep ("b.txt", 1, 1);
+        l.arrange (true);
+        l.save ();
+        var read = new Session.Layout (lpath);
+        yes (read.auto_arrange && read.sort == 3 && read.place ({ "b.txt" }, 5, 5).lookup ("b.txt") == 0, "auto arrange, saved");
+    } catch (Error e) { yes (false, "desktop files: " + e.message); }
+}
+
 void displays_and_idle_tests () {
     yes (Session.Comp.output_line ("DP-1", true, 2560, 1440, 144000, 0, 0, 1.25, 0) == "output-set\tDP-1\t1\t2560x1440@144000\t0\t0\t1.25\t0"
          && Session.Comp.output_line ("HDMI-A-1", false, 1920, 1080, 60000, 2560, 0, 1, 1).has_suffix ("\t2560\t0\t1\t1"), "output-set lines");
@@ -1161,6 +1215,7 @@ int main (string[] args) {
     settings_methods_tests ();
     browser_and_diagnostics_tests ();
     drives_and_background_tests ();
+    desktop_files_tests ();
     clip_tests ();
     screen_tests ();
     snap_assist_tests ();

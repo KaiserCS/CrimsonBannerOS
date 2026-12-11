@@ -131,7 +131,8 @@ namespace Look {
             .desktop-icon label { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); font-size: 12.5px; }
             .desktop-icon.small label { font-size: 11.5px; }
             .desktop-icon:hover { background-color: rgba(255, 255, 255, 0.15); }
-            .desktop-icon:focus-within, .desktop-icon:focus { background-color: alpha(@accent, 0.33); border-color: alpha(@accent, 0.69); }
+            .desktop-icon:focus-within, .desktop-icon:focus, .desktop-icon.selected { background-color: alpha(@accent, 0.33); border-color: alpha(@accent, 0.69); }
+            .desktop-icon entry.desktop-rename { min-height: 0; padding: 1px 3px; font-size: 12px; }
 
             window.crimson-taskbar { background-color: transparent; background-image: none; }
             .taskbar { background-color: rgba(22, 22, 26, 0.92); border-top: 1px solid rgba(255, 255, 255, 0.18); padding: 0 8px; color: #FFFFFF; }
@@ -255,6 +256,7 @@ namespace Look {
             button.viewcard:hover, button.viewcard:focus-visible { background-color: rgba(255, 255, 255, 0.10); }
             button.viewcard:focus-visible { outline: 2px solid @accent; }
             .tv-picture { border-radius: 6px; background-color: rgba(255, 255, 255, 0.133); }
+            .task-number { min-width: 8px; min-height: 16px; padding: 0 4px; margin-bottom: -2px; border-radius: 4px; background: rgba(244,244,246,0.95); color: #16161A; font-size: 10.5px; font-weight: bold; }
             popover.task-preview > contents { padding: 6px; border-radius: 10px; background-color: #1E1E23;
                                               border: 1px solid rgba(255, 255, 255, 0.20); color: #FFFFFF; }
             button.preview-card { padding: 8px 10px 10px 10px; border-radius: 8px; background: none; border: none;

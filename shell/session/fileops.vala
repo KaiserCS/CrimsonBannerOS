@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The desktop's own file work, as the C# shell's FileOps and FileClipboard: a free name for something new or
+// pasted, copying and moving into a folder, and files on the clipboard as other file managers put them (GNOME's
+// copied-files list, which Files reads and writes too). Without GTK, for the tests.
+namespace Session {
+
+namespace FileOps {
+    /// <dir>/<name>, or the first free "name (copy).ext", "name (copy 2).ext"… (a folder keeps its whole name).
+    public string unique_path (string dir, string name) {
+        var target = Path.build_filename (dir, name);
+        if (!FileUtils.test (target, FileTest.EXISTS)) return target;
+        string stem = name, ext = "";
+        int dot = name.last_index_of (".");
+        if (!FileUtils.test (target, FileTest.IS_DIR) && dot > 0) { stem = name[0:dot]; ext = name[dot:name.length]; }
+        for (int i = 1; ; i++) {
+            var candidate = Path.build_filename (dir, "%s (copy%s)%s".printf (stem, i > 1 ? " %d".printf (i) : "", ext));
+            if (!FileUtils.test (candidate, FileTest.EXISTS)) return candidate;
+        }
+    }
+
+    /// A copy of a file or a whole folder at dst.
+    public void copy_tree (File src, File dst) throws Error {
+        var type = src.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+        if (type != FileType.DIRECTORY) {
+            src.copy (dst, FileCopyFlags.NOFOLLOW_SYMLINKS | FileCopyFlags.ALL_METADATA);
+            return;
+        }
+        dst.make_directory ();
+        var en = src.enumerate_children ("standard::name", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+        FileInfo? info;
+        while ((info = en.next_file ()) != null)
+            copy_tree (src.get_child (info.get_name ()), dst.get_child (info.get_name ()));
+    }
+
+    /// Copies it into dir (under a free name when the name is taken); where it went.
+    public string copy_into (string path, string dir) throws Error {
+        var to = unique_path (dir, Path.get_basename (path));
+        copy_tree (File.new_for_path (path), File.new_for_path (to));
+        return to;
+    }
+
+    /// Moves it into dir (copy, then delete, across drives); where it went. Already there: nothing to do.
+    public string move_into (string path, string dir) throws Error {
+        if (Path.get_dirname (path) == dir) return path;
+        var to = unique_path (dir, Path.get_basename (path));
+        var src = File.new_for_path (path);
+        try {
+            src.move (File.new_for_path (to), FileCopyFlags.NOFOLLOW_SYMLINKS | FileCopyFlags.ALL_METADATA);
+        } catch (IOError.WOULD_RECURSE e) {
+            copy_tree (src, File.new_for_path (to));
+            remove_tree (src);
+        }
+        return to;
+    }
+
+    private void remove_tree (File f) throws Error {
+        if (f.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS) == FileType.DIRECTORY) {
+            var en = f.enumerate_children ("standard::name", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+            FileInfo? info;
+            while ((info = en.next_file ()) != null) remove_tree (f.get_child (info.get_name ()));
+        }
+        f.delete ();
+    }
+}
+
+namespace FileClip {
+    /// GNOME's copied-files list: "cut" or "copy", then a URI on each line.
+    public string to_text (string[] paths, bool cut) {
+        var b = new StringBuilder (cut ? "cut" : "copy");
+        foreach (var p in paths) {
+            try { var uri = Filename.to_uri (p); b.append_c ('\n'); b.append (uri); } catch (ConvertError e) { }
+        }
+        return b.str;
+    }
+
+    /// The same as a URI list (one per line, CRLF).
+    public string to_uri_list (string[] paths) {
+        var b = new StringBuilder ();
+        foreach (var p in paths) {
+            try { b.append (Filename.to_uri (p)); b.append ("\r\n"); } catch (ConvertError e) { }
+        }
+        return b.str;
+    }
+
+    /// What was put on the clipboard: the paths, and whether they were cut. A copied-files list or a URI list.
+    public string[] parse (string text, out bool cut) {
+        cut = false;
+        string[] paths = {};
+        var lines = text.split ("\n");
+        int start = 0;
+        if (lines.length > 0 && (lines[0].strip () == "cut" || lines[0].strip () == "copy")) { cut = lines[0].strip () == "cut"; start = 1; }
+        for (int i = start; i < lines.length; i++) {
+            var l = lines[i].strip ();
+            if (l == "" || l.has_prefix ("#")) continue;
+            try { paths += Filename.from_uri (l); } catch (ConvertError e) { }
+        }
+        return paths;
+    }
+}
+
+}

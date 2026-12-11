@@ -481,7 +481,7 @@ public class Desk : Gtk.Application {
             case "task-view": toggle_task_view (); break;
             case "lock": lock_now (); break;
             case "screen-reader": if (background != null) background.toggle_reader.begin (); break;
-            case "super-down": case "super-up": break;
+            case "super-down": case "super-up": here ().super_held (name == "super-down"); break;
             default:
                 if (name.has_prefix ("taskbar-")) here ().press_number (int.parse (name.substring (8)));
                 break;

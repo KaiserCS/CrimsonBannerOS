@@ -88,6 +88,26 @@ public class Layout : Object {
         cells.insert (name, "%d,%d".printf (col, row));
     }
 
+    /// Renamed: it keeps its place under its new name.
+    public void rename (string from, string to) {
+        var c = cells.lookup (from);
+        if (c == null) return;
+        cells.remove (from);
+        cells.insert (to, c);
+    }
+
+    /// Auto arrange on: the kept places go, as in the C# shell (SetAutoArrange).
+    public void arrange (bool on) {
+        auto_arrange = on;
+        if (on) cells.remove_all ();
+    }
+
+    /// Sorting lays them out afresh in the new order (the C# shell's SetSort).
+    public void sort_by (int s) {
+        sort = s.clamp (0, 3);
+        cells.remove_all ();
+    }
+
     /// Writes the file, keeping what this desktop doesn't know about.
     public void save () throws Error {
         root.set_int_member ("Size", size);
