@@ -170,7 +170,7 @@ Words are part of the design: short, plain, and from the person's side of the sc
 - **Errors say what went wrong and what to do,** in the interface's voice, with the server's code in brackets when there is one: "The Mapsforge server is busy (503). Try again in a while." No apologies, no "Oops", no exclamation marks.
 - **Empty states invite the next step:** "Nothing planned." with an "Add an event" link; "You're all caught up."
 - **Specifics over adjectives:** "3.3 GB", "made 2 November 2026", "5 places", not "large" or "recent".
-- **Dates and times** follow the person's region; written out, a date reads "Thursday 26 November 2026".
+- **Dates and times** follow the person's region; written out, a date reads "Thursday, the 26th of November" (with the year: "… November 2026"; owner, 11 Dec 2026). Times are on a 12-hour clock ("2:00 PM") unless the person turns on the 24-hour clock.
 - **Credit what we use** where it is used: maps say "Map data © OpenStreetMap contributors (ODbL)".
 - **Settings describe the effect,** as a sentence the person would say: "Peek at the desktop when I point at Show desktop".
 
