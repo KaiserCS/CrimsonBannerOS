@@ -162,8 +162,9 @@ namespace Look {
             .taskbar button.show-desktop { min-width: 14px; padding: 0; margin-left: 6px; margin-right: -8px; border-radius: 0;
                                            border-left: 1px solid rgba(255, 255, 255, 0.18); }
 
-            popover.start-menu > contents, .start-menu-inline { padding: 0; border-radius: 14px;
-                                                                background-color: rgba(28, 28, 32, 0.96); }
+            popover.start-menu > contents { padding: 0; background: none; border: none; box-shadow: none; }
+            .start-panel, .start-menu-inline { border-radius: 14px; background-color: rgba(28, 28, 32, 0.96); }
+            .start-panel { border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
             .start-menu-inline { background-color: @menu; border: 1px solid @panel_border; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
             .start-search { min-height: 40px; font-size: 14px; border-radius: 10px; padding: 0 12px; }
             .start-head { font-size: 13px; font-weight: 600; color: alpha(@fg, 0.72); margin-left: 4px; }

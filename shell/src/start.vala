@@ -59,6 +59,13 @@ public class StartMenu : Gtk.Widget {
     private int grab_y = 0;
     private bool grab_top = false;
     private bool grab_right = false;
+    private double bottom_x = 0;                // while resizing: Start's bottom-left corner on its holder (whose
+                                                // bottom it is, once the holder has grown)
+    private double bottom_y = 0;
+    private Gtk.Widget? holder = null;
+    private int want_w = 0;                     // the size the pointer asks for, applied once a frame
+    private int want_h = 0;
+    private uint resize_tick = 0;
 
     // All apps, and search's results
     private Gtk.Box list_head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -256,23 +263,49 @@ public class StartMenu : Gtk.Widget {
             drag.set_state (Gtk.EventSequenceState.CLAIMED);
             grab_x = get_width () - (int) x;
             grab_y = (int) y;
+            // hold the popup at its tallest while the top moves (see the taskbar's holder)
+            holder = (grab_top && (get_native () is Gtk.Popover)) ? get_parent () : null;
+            if (holder != null) holder.set_size_request (-1, screen_h);
+            on_holder (0, get_height (), out bottom_x, out bottom_y);
         });
         drag.drag_update.connect ((dx, dy) => {
-            double sx, sy;
+            double sx, sy, hx, hy;
             drag.get_start_point (out sx, out sy);
-            // the bottom left corner stays put, so where the pointer is now says the new size outright
-            int w = grab_right ? (int) (sx + dx) + grab_x : cur_w;
-            int h = grab_top ? get_height () - (int) (sy + dy) + grab_y : cur_h;
-            size_to (w, h);
+            // Measured on the holder, which doesn't move: Start's own top does as it grows, and the pointer's place
+            // on it lags the size by a frame or two, so measured there each step undid the last (Start jumped up
+            // and down under a still pointer).
+            on_holder (sx + dx, sy + dy, out hx, out hy);
+            want_w = grab_right ? (int) (hx - bottom_x) + grab_x : cur_w;
+            want_h = grab_top ? (holder != null ? holder.get_height () : (int) bottom_y) - (int) hy + grab_y : cur_h;
+            // at most once a frame
+            if (resize_tick == 0) resize_tick = add_tick_callback (() => {
+                resize_tick = 0;
+                size_to (want_w, want_h);
+                return Source.REMOVE;
+            });
         });
         drag.drag_end.connect (() => {
             if (!grab_top && !grab_right) return;
+            if (resize_tick != 0) { remove_tick_callback (resize_tick); resize_tick = 0; size_to (want_w, want_h); }
             desk.settings.set_int ("StartWidth", cur_w);
             desk.settings.set_int ("StartHeight", cur_h);
             try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
             grab_top = grab_right = false;
+            if (holder != null) { holder.set_size_request (-1, -1); holder = null; }
         });
         add_controller (drag);
+    }
+
+    /// A point of Start's on the widget that holds it (itself where none does, as in the screenshot).
+    private void on_holder (double x, double y, out double hx, out double hy) {
+        hx = x;
+        hy = y;
+        var top = holder ?? get_native () as Gtk.Widget;
+        Graphene.Point p = Graphene.Point ();
+        if (top != null && compute_point (top, Graphene.Point () { x = (float) x, y = (float) y }, out p)) {
+            hx = p.x;
+            hy = p.y;
+        }
     }
 
     // ── All apps (the rail, the switch, the list), and search's results in the same list ──

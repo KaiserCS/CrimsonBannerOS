@@ -3324,6 +3324,16 @@ static void trace_focus(struct server *s, struct wlr_surface *before, struct vie
 		what ? what : "?", part);
 }
 
+/* where a surface is drawn now, in layout coordinates */
+struct surface_find { struct wlr_surface *surface; int x, y; bool found; };
+
+static void surface_find_iter(struct wlr_scene_buffer *b, int x, int y, void *data)
+{
+	struct surface_find *f = data;
+	struct wlr_scene_surface *ss = f->found ? NULL : wlr_scene_surface_try_from_buffer(b);
+	if (ss && ss->surface == f->surface) { f->x = x; f->y = y; f->found = true; }
+}
+
 static void process_motion(struct server *s, uint32_t time)
 {
 	if (s->grab == G_MOVE || s->grab == G_RESIZE) {
@@ -3331,6 +3341,11 @@ static void process_motion(struct server *s, uint32_t time)
 		return;
 	}
 	if (s->press_surface && s->buttons_down > 0 && s->seat->pointer_state.focused_surface == s->press_surface) {
+		/* measured from where the surface is now: one that moves while held (Start growing upwards from its
+		 * top edge) got points from where it was at the press, so each step of a resize undid the last */
+		struct surface_find f = { s->press_surface, 0, 0, false };
+		wlr_scene_node_for_each_buffer(&s->scene->tree.node, surface_find_iter, &f);
+		if (f.found) { s->press_ox = f.x; s->press_oy = f.y; }
 		wlr_seat_pointer_notify_motion(s->seat, time, s->cursor->x - s->press_ox, s->cursor->y - s->press_oy);
 		return;
 	}

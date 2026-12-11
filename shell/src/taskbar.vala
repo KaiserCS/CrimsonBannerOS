@@ -54,7 +54,14 @@ public class Taskbar : Gtk.ApplicationWindow {
         set_tip (start_button, "Start");
         start_button.direction = Gtk.ArrowType.UP;
         start = new StartMenu (desk, () => start_popover.popdown ());
-        start_popover.child = start;
+        // Start sits at the bottom of a holder that it stretches to its tallest while its top edge is dragged, so
+        // the popup surface keeps still under the pointer and only the panel drawn in it changes
+        var start_holder = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        start.valign = Gtk.Align.END;
+        start.vexpand = true;
+        start.add_css_class ("start-panel");
+        start_holder.append (start);
+        start_popover.child = start_holder;
         start_popover.has_arrow = false;
         start_popover.add_css_class ("start-menu");
         start_popover.halign = Gtk.Align.START;
