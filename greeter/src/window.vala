@@ -64,6 +64,9 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private bool question_open;
 
     private Gtk.Label clock = new Gtk.Label ("");
+    // AM or PM beside the time, smaller, with a see-through copy on the other side, so the digits stay in the middle
+    private Gtk.Label ampm = new Gtk.Label ("");
+    private Gtk.Label ampm_ghost = new Gtk.Label ("");
     private Gtk.Label date = new Gtk.Label ("");
     private Gtk.Box people = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
     private Gtk.Box avatar = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -152,7 +155,18 @@ public class LoginWindow : Gtk.ApplicationWindow {
         date.add_css_class ("date");
         people.halign = Gtk.Align.CENTER;
         var time = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        time.append (clock);
+        var clock_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        clock_row.halign = Gtk.Align.CENTER;
+        foreach (var l in new Gtk.Label[] { ampm_ghost, clock, ampm }) {
+            l.valign = Gtk.Align.BASELINE_FILL;
+            clock_row.append (l);
+        }
+        ampm.add_css_class ("ampm");
+        ampm_ghost.add_css_class ("ampm");
+        ampm_ghost.opacity = 0;
+        ampm_ghost.can_target = false;
+        ampm_ghost.update_state (Gtk.AccessibleState.HIDDEN, true, -1);
+        time.append (clock_row);
         time.append (date);
         var middle = new Gtk.Box (Gtk.Orientation.VERTICAL, 26);
         middle.halign = Gtk.Align.CENTER;
@@ -222,7 +236,8 @@ public class LoginWindow : Gtk.ApplicationWindow {
 
     private void update_clock () {
         var now = new DateTime.now_local ();
-        clock.label = now.format ("%l:%M %p").strip ();
+        clock.label = now.format ("%l:%M").strip ();
+        ampm.label = ampm_ghost.label = now.format ("%p");
         date.label = long_date (now);
     }
 
@@ -434,6 +449,7 @@ window.login { background-image: none; background-color: #1A0A0C; color: #FFFFFF
 .scrim { background-color: alpha(black, 0.44); }
 .host { opacity: 0.75; font-size: 13px; }
 .clock { font-size: 88px; font-weight: 300; }
+.ampm { font-size: 34px; font-weight: 400; }
 .date { opacity: 0.85; font-size: 18px; }
 .login-card { background-color: rgba(20, 20, 24, 0.78); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 20px; padding: 26px 28px; }
 .login-card .name { font-size: 20px; font-weight: 600; }

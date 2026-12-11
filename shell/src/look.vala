@@ -151,6 +151,7 @@ namespace Look {
             .taskbar button.status { padding: 0 10px; min-height: 40px; }
             .lock-scrim { background-color: rgba(8, 8, 10, 0.62); }
             .lock-clock { font-size: 88px; font-weight: 300; color: #ffffff; font-feature-settings: "tnum"; }
+            .lock-ampm { font-size: 34px; font-weight: 400; color: #ffffff; }
             .lock-date { font-size: 22px; font-weight: 500; color: rgba(255, 255, 255, 0.86); }
             .lock-name { font-size: 20px; font-weight: 600; color: #ffffff; margin-top: 12px; }
             .lock-entry { min-height: 40px; border-radius: 10px; background-color: rgba(20, 20, 24, 0.78);

@@ -13,6 +13,9 @@ public class LockScreen : Gtk.ApplicationWindow {
     public const string TOKEN = "lock";
     private unowned Desk desk;
     private Gtk.Label clock = new Gtk.Label ("");
+    // AM or PM beside the time, smaller, with a see-through copy on the other side, so the digits stay in the middle
+    private Gtk.Label ampm = new Gtk.Label ("");
+    private Gtk.Label ampm_ghost = new Gtk.Label ("");
     private Gtk.Label date = new Gtk.Label ("");
     private Gtk.PasswordEntry entry = new Gtk.PasswordEntry ();
     private Gtk.Label error = new Gtk.Label ("");
@@ -49,7 +52,7 @@ public class LockScreen : Gtk.ApplicationWindow {
         column.valign = Gtk.Align.CENTER;
         clock.add_css_class ("lock-clock");
         date.add_css_class ("lock-date");
-        column.append (clock);
+        column.append (clock_row (clock, ampm, ampm_ghost, "lock-ampm"));
         column.append (date);
 
         var face = new Cover (96, 96, 48);
@@ -126,9 +129,28 @@ public class LockScreen : Gtk.ApplicationWindow {
         return b;
     }
 
+    /// The time with AM or PM after it on its baseline, centred on the digits alone (the login screen does the same).
+    public static Gtk.Widget clock_row (Gtk.Label digits, Gtk.Label ampm, Gtk.Label ghost, string ampm_class) {
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        row.halign = Gtk.Align.CENTER;
+        foreach (var l in new Gtk.Label[] { ghost, digits, ampm }) {
+            l.valign = Gtk.Align.BASELINE_FILL;
+            row.append (l);
+        }
+        ampm.add_css_class (ampm_class);
+        ghost.add_css_class (ampm_class);
+        ghost.opacity = 0;
+        ghost.can_target = false;
+        ghost.update_state (Gtk.AccessibleState.HIDDEN, true, -1);
+        return row;
+    }
+
     private void tick () {
         var now = new DateTime.now_local ();
-        clock.label = now.format (desk.settings.clock_24h ? "%H:%M" : "%l:%M %p").strip ();
+        bool h24 = desk.settings.clock_24h;
+        clock.label = now.format (h24 ? "%H:%M" : "%l:%M").strip ();
+        ampm.label = ampm_ghost.label = h24 ? "" : now.format ("%p");
+        ampm.visible = ampm_ghost.visible = !h24;
         date.label = Session.Live.long_date (now);
     }
 
