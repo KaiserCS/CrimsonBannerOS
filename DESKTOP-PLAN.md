@@ -156,7 +156,7 @@ desktop too, as the C# shell did it: keyboard layouts (and the sign-in screen's,
 interfaces, the computer's accounts (AccountsService), the profile photo and the lock password, Diagnostics (its facts,
 the logs, and a zip of them, written by `session/diagnostics.vala` itself), Crimson Online's site data and history,
 importing from Firefox and the Chromium family (`session/browserimport.vala`), recent documents for Studio, sleep, and
-opening Welcome. The on-screen keyboard answers that it isn't there yet.
+opening Welcome. The on-screen keyboard is Squeekboard (below).
 
 The taskbar's settings (11 Dec 2026): the Task View button can be hidden (TaskViewButton), every desktop's windows
 listed (TaskbarAllDesktops), and resting the pointer on Show desktop for half a second peeks at the desktop
@@ -195,7 +195,15 @@ Refresh; Paste; New folder or text file; Open in Terminal; Display settings; Per
 picture of your own, online, the default, Appearance). Holding Super shows the numbers 1 to 9 on the taskbar's buttons,
 for Super+1…9. Calendar's agenda no longer complains when there are no events yet.
 
-Not in the testing session yet (steps 4 and 5): the on-screen keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
+The on-screen keyboard (11 Dec 2026; the owner chose Squeekboard): redstar-comp now speaks layer-shell, which places
+it along the foot of the screen above the taskbar (the room it takes comes off the work area, so maximised windows
+shrink to stay clear of it), and input-method v2 with text-input v3, which carry what it types into the chosen text box
+and tell it when a text box is chosen. Super+Ctrl+O and Settings → Accessibility's "Show the on-screen keyboard" show
+and hide it (it's started the first time); "Show the on-screen keyboard when I choose a text box" sets GNOME's
+accessibility setting that Squeekboard follows. Tested in the sandbox with Squeekboard 1.43.1 from Ubuntu's archive:
+tapping its keys typed "hello" into a GTK 4 search box.
+
+Every part of the testing session is in now (steps 4 and 5). The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands
 
@@ -273,9 +281,8 @@ Discord, many games) keep running in the Wayland session through Xwayland, as th
   monitors and a HiDPI screen. With no X11 session there is nothing to fall back to.
 - **Computers with no KMS display device** (an old frame buffer only, some virtual machines) lose their fallback:
   redstar-comp needs /dev/dri. The login screen should then say so plainly instead of failing quietly.
-- **An on-screen keyboard.** Onboard is X11 only. The Wayland ones (Squeekboard, wvkbd) need the layer-shell
-  protocol, which redstar-comp doesn't offer yet: redstar-comp gains layer-shell (wlroots has it), and one of them
-  is chosen with the FSF check (a new row in PRINCIPLES.md). An open question for the owner.
+- **An on-screen keyboard.** Onboard is X11 only. Done (11 Dec 2026): redstar-comp gained layer-shell and the input
+  method protocols, and Squeekboard (the owner's choice; GPL-3.0-or-later, a row in PRINCIPLES.md) is the keyboard.
 - **The layer table:** "Window manager (X11), redstar-wm, ours, weight 1" leaves with it. Together with .NET and
   Avalonia leaving, that makes 16 of 17 layers and 30 of 32 weighted (94%), above the 75% floor.
 

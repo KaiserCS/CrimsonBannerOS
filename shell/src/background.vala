@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the C# shell's desktop started in the background, now in the new desktop: the portal's set-up (screenshots
 // and screen sharing for other apps), the screen reader (Orca) if it was on at sign-out and Super+Alt+S, the system's
-// updates once a day (pacman's checkupdates on Arch, else PackageKit), and Welcome on the first start.
+// updates once a day (pacman's checkupdates on Arch, else PackageKit), Welcome on the first start, and the on-screen
+// keyboard (Squeekboard).
 namespace Shell {
 
 public class Background : Object {
@@ -13,6 +14,7 @@ public class Background : Object {
     public void start (bool session) {
         portal (session);
         if (desk.settings.get_bool ("ScreenReaderOn", false)) start_reader ();
+        if (desk.settings.get_bool ("OnScreenKeyboardAuto", false)) keyboard_auto (true);
         if (session && desk.settings.get_bool ("AutoUpdateCheck", true))
             Timeout.add_seconds (180, () => { check_updates.begin (); return Source.REMOVE; });
         if (!desk.settings.get_bool ("WelcomeDone", false))
@@ -82,6 +84,71 @@ public class Background : Object {
         try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
         if (on) { start_reader (); Session.Sounds.play (desk.settings, "notify"); }
         else yield stop_reader ();
+    }
+
+    // ── the on-screen keyboard: Squeekboard (GPL-3.0-or-later), which redstar-comp places along the screen's foot
+    // (layer-shell) and which types through it into the chosen text box (input-method v2, text-input v3) ──
+
+    private const string OSK = "sm.puri.OSK0";
+
+    public static bool keyboard_installed () { return Environment.find_program_in_path ("squeekboard") != null; }
+
+    private bool keyboard_said = false;
+
+    /// It's started once and stays: it shows and hides itself, as asked or when a text box is chosen.
+    private async DBusConnection? keyboard_bus () {
+        if (!keyboard_installed ()) {
+            if (!keyboard_said)
+                desk.say ("Settings", "On-screen keyboard",
+                          "Install Squeekboard for an on-screen keyboard (Arch/CachyOS: pacman -S squeekboard · Debian/Ubuntu: apt install squeekboard).");
+            keyboard_said = true;
+            return null;
+        }
+        try {
+            var bus = yield Bus.get (BusType.SESSION);
+            if (yield has_owner (bus)) return bus;
+            desk.start_program ({ "squeekboard" });
+            // it takes its name once it's connected to the screen: a few seconds at most
+            for (int i = 0; i < 50; i++) {
+                var wait = new TimeoutSource (100);
+                wait.set_callback (keyboard_bus.callback);
+                wait.attach (MainContext.get_thread_default ());
+                yield;
+                if (yield has_owner (bus)) return bus;
+            }
+            message ("on-screen keyboard: squeekboard didn't start");
+        } catch (Error e) { message ("on-screen keyboard: %s", e.message); }
+        return null;
+    }
+
+    private async bool has_owner (DBusConnection bus) throws Error {
+        var r = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                                new Variant ("(s)", OSK), new VariantType ("(b)"), DBusCallFlags.NONE, 1000, null);
+        return r.get_child_value (0).get_boolean ();
+    }
+
+    /// Settings → Accessibility's "Show the on-screen keyboard", the taskbar's and Super+Ctrl+O: shown, or hidden.
+    public async void toggle_keyboard () {
+        var bus = yield keyboard_bus ();
+        if (bus == null) return;
+        try {
+            var r = yield bus.call (OSK, "/sm/puri/OSK0", "org.freedesktop.DBus.Properties", "Get",
+                                    new Variant ("(ss)", OSK, "Visible"), new VariantType ("(v)"), DBusCallFlags.NONE, 1000, null);
+            bool visible = r.get_child_value (0).get_variant ().get_boolean ();
+            yield bus.call (OSK, "/sm/puri/OSK0", OSK, "SetVisible", new Variant ("(b)", !visible), null,
+                            DBusCallFlags.NONE, 1000, null);
+        } catch (Error e) { message ("on-screen keyboard: %s", e.message); }
+    }
+
+    /// Settings → Accessibility's "Show the on-screen keyboard when I choose a text box": Squeekboard reads it from
+    /// GNOME's accessibility setting, which is set to match.
+    public void keyboard_auto (bool on) {
+        var source = SettingsSchemaSource.get_default ();
+        var schema = source != null ? source.lookup ("org.gnome.desktop.a11y.applications", true) : null;
+        if (schema != null && schema.has_key ("screen-keyboard-enabled"))
+            new GLib.Settings.full (schema, null, null).set_boolean ("screen-keyboard-enabled", on);
+        else message ("on-screen keyboard: GNOME's accessibility settings aren't installed, so it shows only when asked");
+        if (on) keyboard_bus.begin ();
     }
 
     // ── the system's updates ──

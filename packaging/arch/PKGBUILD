@@ -103,6 +103,7 @@ package_crimson-banner() {
               'gst-plugins-bad: sound and video in web pages'
               'gst-libav: sound and video in web pages'
               'orca: screen reader'
+              'squeekboard: on-screen keyboard (Wayland)'
               'onboard: on-screen keyboard (X11)'
               'grim: screenshots (Wayland)'
               'wf-recorder: Screen Recorder (Wayland)'

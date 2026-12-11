@@ -107,6 +107,9 @@
 #include <wlr/types/wlr_data_control_v1.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
+#include <wlr/types/wlr_layer_shell_v1.h>
+#include <wlr/types/wlr_input_method_v2.h>
+#include <wlr/types/wlr_text_input_v3.h>
 #include <wlr/types/wlr_virtual_pointer_v1.h>
 #include <wlr/types/wlr_relative_pointer_v1.h>
 #include <wlr/types/wlr_pointer_constraints_v1.h>
@@ -186,6 +189,10 @@ struct output {
 	struct wlr_scene_output *scene_output;
 	bool in_layout;
 	struct wl_listener frame, request_state, destroy, scene_destroy;
+	/* layer-shell surfaces (the on-screen keyboard): the room they keep (left, right, top, bottom) and the area
+	 * they were last fitted into, so they're configured again only when it changes */
+	int ls_excl[4];
+	struct wlr_box ls_base;
 };
 
 struct keyboard {
@@ -212,6 +219,18 @@ struct server {
 
 	struct wlr_scene_rect *background;
 	struct wlr_scene_tree *l_desktop, *l_normal, *l_top, *l_full, *l_unmanaged, *l_drag;
+	/* layer-shell's four layers: background, bottom (both under the windows), top (over them, under a full-screen
+	 * one) and overlay (over everything but the lock) */
+	struct wlr_scene_tree *l_ls[4];
+	struct wlr_layer_shell_v1 *layer_shell;
+	struct wl_list layers;                  /* struct layer_surf */
+	struct wl_listener new_layer_surface;
+	/* an input method (the on-screen keyboard) and the programs' text boxes (text-input v3), joined here */
+	struct wlr_input_method_manager_v2 *im_manager;
+	struct wlr_text_input_manager_v3 *ti_manager;
+	struct wlr_input_method_v2 *im;
+	struct wl_list text_inputs;             /* struct text_input */
+	struct wl_listener new_input_method, new_text_input, im_commit, im_destroy, kb_focus_change;
 	/* the lock: while locked, an opaque cover over everything, and only the shell's lock windows above it (l_lock)
 	 * are drawn or get input; only the shell's "unlock" ends it, so a lock screen that crashes leaves it locked */
 	struct wlr_scene_tree *l_lock;
@@ -724,7 +743,8 @@ static struct wlr_output *output_at_cursor(struct server *s)
 
 /* The work area of one screen: the screen minus the taskbars on it (each screen has its own taskbar, which keeps
  * its space on its own screen only). */
-static struct wlr_box workarea_on(struct server *s, struct wlr_output *o)
+/* The screen minus the windows' struts (taskbars), without the layer surfaces' room. */
+static struct wlr_box workarea_views_on(struct server *s, struct wlr_output *o)
 {
 	struct wlr_box box = {0};
 	if (o) wlr_output_layout_get_box(s->layout, o, &box);
@@ -741,6 +761,17 @@ static struct wlr_box workarea_on(struct server *s, struct wlr_output *o)
 	}
 	struct wlr_box wa = { box.x + l, box.y + t, box.width - l - r, box.height - t - b };
 	return wa.width < 100 || wa.height < 100 ? box : wa;
+}
+
+/* The work area: the screen minus its taskbar and the room layer surfaces keep (the on-screen keyboard). */
+static struct wlr_box workarea_on(struct server *s, struct wlr_output *o)
+{
+	struct wlr_box wa = workarea_views_on(s, o);
+	struct output *out = o ? o->data : NULL;
+	if (!out) return wa;
+	const int *e = out->ls_excl;
+	struct wlr_box less = { wa.x + e[0], wa.y + e[2], wa.width - e[0] - e[1], wa.height - e[2] - e[3] };
+	return less.width < 100 || less.height < 100 ? wa : less;
 }
 
 /* The work area on the view's screen: the screen minus its taskbar. */
@@ -1990,8 +2021,11 @@ static void x11_read_strut(struct view *v)
 }
 
 /* The usable area: the whole layout minus every mapped window's strut (Red Star's taskbar). */
+static void layers_arrange_all(struct server *s, bool force);
+
 static void update_workarea(struct server *s)
 {
+	layers_arrange_all(s, false);
 	struct wlr_box all;
 	wlr_output_layout_get_box(s->layout, NULL, &all);
 	int l = 0, r = 0, t = 0, b = 0;
@@ -3171,6 +3205,7 @@ static bool shell_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uin
 		}
 		if (ctrl && lower == XKB_KEY_d) { shell_key(s, "desktop-new"); return true; }
 		if (ctrl && sym == XKB_KEY_F4) { shell_key(s, "desktop-close"); return true; }
+		if (ctrl && lower == XKB_KEY_o) { shell_key(s, "keyboard"); return true; }   /* the on-screen keyboard */
 		if (sym == XKB_KEY_Tab || sym == XKB_KEY_ISO_Left_Tab) { shell_key(s, "task-view"); return true; }
 		/* Super+1…9: the taskbar's n-th app (opens it, or brings its window forward), as on Windows */
 		if (!ctrl && !alt && lower >= XKB_KEY_1 && lower <= XKB_KEY_9) {
@@ -4627,6 +4662,314 @@ static void host_closed(void *data)
 	wl_display_terminate(s->display);
 }
 
+/* ───────────────────────── layer-shell (the on-screen keyboard's place) ───────────────────────── */
+
+struct layer_surf {
+	struct wl_list link;
+	struct server *server;
+	struct wlr_layer_surface_v1 *ls;
+	struct wlr_scene_layer_surface_v1 *scene;
+	struct wl_listener map, unmap, commit, destroy, output_destroy;
+	int layer;
+};
+
+/* Fit one screen's layer surfaces: those keeping room first (in the area the taskbar leaves), from the top layer
+ * down, then the rest; the room they keep comes off the work area. */
+static void layers_arrange(struct server *s, struct output *o, bool force)
+{
+	struct wlr_box full = {0};
+	wlr_output_layout_get_box(s->layout, o->wlr, &full);
+	if (full.width <= 0) return;
+	struct wlr_box base = workarea_views_on(s, o->wlr);
+	if (!force && memcmp(&base, &o->ls_base, sizeof base) == 0) return;
+	o->ls_base = base;
+	struct wlr_box usable = base;
+	for (int pass = 0; pass < 2; pass++)
+		for (int layer = ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY; layer >= 0; layer--) {
+			struct layer_surf *l;
+			wl_list_for_each(l, &s->layers, link) {
+				if (l->ls->output != o->wlr || !l->ls->initialized || (int)l->ls->current.layer != layer) continue;
+				bool keeps = l->ls->current.exclusive_zone > 0;
+				if (keeps != (pass == 0)) continue;
+				wlr_scene_layer_surface_v1_configure(l->scene, &full, &usable);
+			}
+		}
+	o->ls_excl[0] = usable.x - base.x;
+	o->ls_excl[2] = usable.y - base.y;
+	o->ls_excl[1] = (base.x + base.width) - (usable.x + usable.width);
+	o->ls_excl[3] = (base.y + base.height) - (usable.y + usable.height);
+}
+
+static void layers_arrange_all(struct server *s, bool force)
+{
+	struct output *o;
+	wl_list_for_each(o, &s->outputs, link) if (o->wlr->enabled) layers_arrange(s, o, force);
+}
+
+static void layer_changed(struct server *s, struct wlr_output *wo)
+{
+	struct output *o = wo ? wo->data : NULL;
+	if (o) layers_arrange(s, o, true);
+	s->workarea_sig = 0;                     /* refit maximised windows to what's left */
+	memset(&s->workarea, 0, sizeof s->workarea);
+	update_workarea(s);
+}
+
+static void layer_map(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct layer_surf *ls = wl_container_of(l, ls, map);
+	struct server *s = ls->server;
+	layer_changed(s, ls->ls->output);
+	/* a surface that asks for the keyboard outright (a launcher, a lock of its own) gets it, unless locked */
+	if (ls->ls->current.keyboard_interactive == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE &&
+		ls->layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP && !s->locked)
+		keyboard_enter(s, ls->ls->surface);
+}
+
+static void layer_unmap(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct layer_surf *ls = wl_container_of(l, ls, unmap);
+	struct server *s = ls->server;
+	if (s->seat->keyboard_state.focused_surface == ls->ls->surface) {
+		if (s->focused) { struct view *v = s->focused; s->focused = NULL; focus_view(v); }
+		else wlr_seat_keyboard_notify_clear_focus(s->seat);
+	}
+	layer_changed(s, ls->ls->output);
+}
+
+static void layer_commit(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct layer_surf *ls = wl_container_of(l, ls, commit);
+	struct server *s = ls->server;
+	struct wlr_layer_surface_v1 *w = ls->ls;
+	if (!w->initialized) return;
+	if (w->current.layer != (uint32_t)ls->layer) {
+		ls->layer = w->current.layer;
+		wlr_scene_node_reparent(&ls->scene->tree->node, s->l_ls[ls->layer]);
+	}
+	/* configured again only when it asked for something new: each configure brings another commit */
+	if (w->initial_commit || w->current.committed) layer_changed(s, w->output);
+}
+
+static void layer_destroy(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct layer_surf *ls = wl_container_of(l, ls, destroy);
+	wl_list_remove(&ls->map.link);
+	wl_list_remove(&ls->unmap.link);
+	wl_list_remove(&ls->commit.link);
+	wl_list_remove(&ls->destroy.link);
+	wl_list_remove(&ls->output_destroy.link);
+	wl_list_remove(&ls->link);
+	free(ls);
+}
+
+/* its screen went: the surface is closed (as the protocol asks), and its client can ask again */
+static void layer_output_destroy(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct layer_surf *ls = wl_container_of(l, ls, output_destroy);
+	wl_list_remove(&ls->output_destroy.link);
+	wl_list_init(&ls->output_destroy.link);
+	ls->ls->output = NULL;
+	wlr_layer_surface_v1_destroy(ls->ls);
+}
+
+static void new_layer_surface(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, new_layer_surface);
+	struct wlr_layer_surface_v1 *w = data;
+	/* no screen named: the one with the pointer */
+	if (!w->output) w->output = output_at_cursor(s);
+	if (!w->output) { wlr_layer_surface_v1_destroy(w); return; }
+	struct layer_surf *ls = calloc(1, sizeof *ls);
+	ls->server = s;
+	ls->ls = w;
+	ls->layer = w->pending.layer <= ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY ? (int)w->pending.layer : ZWLR_LAYER_SHELL_V1_LAYER_TOP;
+	ls->scene = wlr_scene_layer_surface_v1_create(s->l_ls[ls->layer], w);
+	w->data = ls;
+	ls->map.notify = layer_map;
+	wl_signal_add(&w->surface->events.map, &ls->map);
+	ls->unmap.notify = layer_unmap;
+	wl_signal_add(&w->surface->events.unmap, &ls->unmap);
+	ls->commit.notify = layer_commit;
+	wl_signal_add(&w->surface->events.commit, &ls->commit);
+	ls->destroy.notify = layer_destroy;
+	wl_signal_add(&w->events.destroy, &ls->destroy);
+	ls->output_destroy.notify = layer_output_destroy;
+	wl_signal_add(&w->output->events.destroy, &ls->output_destroy);
+	wl_list_insert(&s->layers, &ls->link);
+}
+
+/* ───────────────────────── input method and text boxes (text-input v3) ───────────────────────── */
+
+struct text_input {
+	struct wl_list link;
+	struct server *server;
+	struct wlr_text_input_v3 *ti;
+	struct wl_listener enable, commit, disable, destroy;
+};
+
+/* the text box the input method types into: enabled, in the surface with the keyboard */
+static struct text_input *text_input_active(struct server *s)
+{
+	struct text_input *t;
+	wl_list_for_each(t, &s->text_inputs, link)
+		if (t->ti->current_enabled && t->ti->focused_surface &&
+			t->ti->focused_surface == s->seat->keyboard_state.focused_surface) return t;
+	return NULL;
+}
+
+static void im_send_state(struct server *s, struct text_input *t)
+{
+	struct wlr_input_method_v2 *im = s->im;
+	if (!im) return;
+	struct wlr_text_input_v3 *ti = t->ti;
+	if (ti->active_features & WLR_TEXT_INPUT_V3_FEATURE_SURROUNDING_TEXT)
+		wlr_input_method_v2_send_surrounding_text(im, ti->current.surrounding.text ? ti->current.surrounding.text : "",
+			ti->current.surrounding.cursor, ti->current.surrounding.anchor);
+	wlr_input_method_v2_send_text_change_cause(im, ti->current.text_change_cause);
+	if (ti->active_features & WLR_TEXT_INPUT_V3_FEATURE_CONTENT_TYPE)
+		wlr_input_method_v2_send_content_type(im, ti->current.content_type.hint, ti->current.content_type.purpose);
+	wlr_input_method_v2_send_done(im);
+}
+
+static void ti_enable(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct text_input *t = wl_container_of(l, t, enable);
+	struct server *s = t->server;
+	if (!s->im || text_input_active(s) != t) return;
+	wlr_input_method_v2_send_activate(s->im);
+	im_send_state(s, t);
+}
+
+static void ti_commit(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct text_input *t = wl_container_of(l, t, commit);
+	if (t->server->im && text_input_active(t->server) == t) im_send_state(t->server, t);
+}
+
+static void ti_disable(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct text_input *t = wl_container_of(l, t, disable);
+	struct server *s = t->server;
+	if (!s->im || !t->ti->focused_surface || t->ti->focused_surface != s->seat->keyboard_state.focused_surface) return;
+	wlr_input_method_v2_send_deactivate(s->im);
+	wlr_input_method_v2_send_done(s->im);
+}
+
+static void ti_destroy(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct text_input *t = wl_container_of(l, t, destroy);
+	struct server *s = t->server;
+	if (s->im && t->ti->current_enabled && t->ti->focused_surface &&
+		t->ti->focused_surface == s->seat->keyboard_state.focused_surface) {
+		wlr_input_method_v2_send_deactivate(s->im);
+		wlr_input_method_v2_send_done(s->im);
+	}
+	wl_list_remove(&t->enable.link);
+	wl_list_remove(&t->commit.link);
+	wl_list_remove(&t->disable.link);
+	wl_list_remove(&t->destroy.link);
+	wl_list_remove(&t->link);
+	free(t);
+}
+
+/* text boxes follow the keyboard: the one in the surface it went to hears enter, the one it left hears leave */
+static void text_inputs_focus(struct server *s, struct wlr_surface *surface)
+{
+	struct text_input *t;
+	wl_list_for_each(t, &s->text_inputs, link) {
+		struct wlr_text_input_v3 *ti = t->ti;
+		if (ti->focused_surface == surface) continue;
+		if (ti->focused_surface) {
+			if (ti->current_enabled && s->im) {
+				wlr_input_method_v2_send_deactivate(s->im);
+				wlr_input_method_v2_send_done(s->im);
+			}
+			wlr_text_input_v3_send_leave(ti);
+		}
+		if (surface && wl_resource_get_client(ti->resource) == wl_resource_get_client(surface->resource))
+			wlr_text_input_v3_send_enter(ti, surface);
+	}
+}
+
+static void kb_focus_change(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, kb_focus_change);
+	struct wlr_seat_keyboard_focus_change_event *e = data;
+	text_inputs_focus(s, e->new_surface);
+}
+
+static void new_text_input(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, new_text_input);
+	struct wlr_text_input_v3 *ti = data;
+	struct text_input *t = calloc(1, sizeof *t);
+	t->server = s;
+	t->ti = ti;
+	t->enable.notify = ti_enable;
+	wl_signal_add(&ti->events.enable, &t->enable);
+	t->commit.notify = ti_commit;
+	wl_signal_add(&ti->events.commit, &t->commit);
+	t->disable.notify = ti_disable;
+	wl_signal_add(&ti->events.disable, &t->disable);
+	t->destroy.notify = ti_destroy;
+	wl_signal_add(&ti->events.destroy, &t->destroy);
+	wl_list_insert(&s->text_inputs, &t->link);
+	struct wlr_surface *focus = s->seat->keyboard_state.focused_surface;
+	if (focus && wl_resource_get_client(ti->resource) == wl_resource_get_client(focus->resource))
+		wlr_text_input_v3_send_enter(ti, focus);
+}
+
+/* what the input method typed goes to the text box */
+static void im_commit(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct server *s = wl_container_of(l, s, im_commit);
+	struct text_input *t = text_input_active(s);
+	if (!t || !s->im) return;
+	struct wlr_input_method_v2_state *st = &s->im->current;
+	if (st->preedit.text)
+		wlr_text_input_v3_send_preedit_string(t->ti, st->preedit.text, st->preedit.cursor_begin, st->preedit.cursor_end);
+	if (st->commit_text) wlr_text_input_v3_send_commit_string(t->ti, st->commit_text);
+	if (st->delete.before_length || st->delete.after_length)
+		wlr_text_input_v3_send_delete_surrounding_text(t->ti, st->delete.before_length, st->delete.after_length);
+	wlr_text_input_v3_send_done(t->ti);
+}
+
+static void im_destroy(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct server *s = wl_container_of(l, s, im_destroy);
+	wl_list_remove(&s->im_commit.link);
+	wl_list_remove(&s->im_destroy.link);
+	wl_list_init(&s->im_commit.link);
+	wl_list_init(&s->im_destroy.link);
+	s->im = NULL;
+}
+
+static void new_input_method(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, new_input_method);
+	struct wlr_input_method_v2 *im = data;
+	if (s->im) { wlr_input_method_v2_send_unavailable(im); return; }   /* one at a time */
+	s->im = im;
+	s->im_commit.notify = im_commit;
+	wl_signal_add(&im->events.commit, &s->im_commit);
+	s->im_destroy.notify = im_destroy;
+	wl_signal_add(&im->events.destroy, &s->im_destroy);
+	struct text_input *t = text_input_active(s);
+	if (t) { wlr_input_method_v2_send_activate(im); im_send_state(s, t); }
+}
+
 static void layout_change(struct wl_listener *l, void *data)
 {
 	(void)data;
@@ -4780,6 +5123,8 @@ int main(int argc, char **argv)
 	wl_list_init(&s->views);
 	wl_list_init(&s->keyboards);
 	wl_list_init(&s->popups);
+	wl_list_init(&s->layers);
+	wl_list_init(&s->text_inputs);
 	wl_list_init(&s->ipc_clients);
 	s->ipc_fd = -1;
 	s->ndesk = 1;
@@ -4858,11 +5203,15 @@ int main(int argc, char **argv)
 	s->scene = wlr_scene_create();
 	s->scene_layout = wlr_scene_attach_output_layout(s->scene, s->layout);
 	s->background = wlr_scene_rect_create(&s->scene->tree, 0, 0, C_BG);
+	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND] = wlr_scene_tree_create(&s->scene->tree);
 	s->l_desktop = wlr_scene_tree_create(&s->scene->tree);
+	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM] = wlr_scene_tree_create(&s->scene->tree);
 	s->l_normal = wlr_scene_tree_create(&s->scene->tree);
 	s->l_top = wlr_scene_tree_create(&s->scene->tree);
+	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_TOP] = wlr_scene_tree_create(&s->scene->tree);
 	s->l_full = wlr_scene_tree_create(&s->scene->tree);
 	s->l_unmanaged = wlr_scene_tree_create(&s->scene->tree);
+	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY] = wlr_scene_tree_create(&s->scene->tree);
 	s->l_drag = wlr_scene_tree_create(&s->scene->tree);
 	s->l_lock = wlr_scene_tree_create(&s->scene->tree);
 	/* far bigger than any set of screens, so screens plugged in while locked are covered too */
@@ -4904,6 +5253,21 @@ int main(int argc, char **argv)
 	s->new_input.notify = new_input;
 	wl_signal_add(&s->backend->events.new_input, &s->new_input);
 	s->seat = wlr_seat_create(s->display, "seat0");
+	/* the on-screen keyboard (Squeekboard): a layer-shell surface that types through input-method v2 into the
+	 * programs' text boxes (text-input v3), and shows itself when one is chosen */
+	s->layer_shell = wlr_layer_shell_v1_create(s->display, 4);
+	s->new_layer_surface.notify = new_layer_surface;
+	wl_signal_add(&s->layer_shell->events.new_surface, &s->new_layer_surface);
+	s->im_manager = wlr_input_method_manager_v2_create(s->display);
+	s->new_input_method.notify = new_input_method;
+	wl_signal_add(&s->im_manager->events.new_input_method, &s->new_input_method);
+	wl_list_init(&s->im_commit.link);
+	wl_list_init(&s->im_destroy.link);
+	s->ti_manager = wlr_text_input_manager_v3_create(s->display);
+	s->new_text_input.notify = new_text_input;
+	wl_signal_add(&s->ti_manager->events.new_text_input, &s->new_text_input);
+	s->kb_focus_change.notify = kb_focus_change;
+	wl_signal_add(&s->seat->keyboard_state.events.focus_change, &s->kb_focus_change);
 	s->relative_pointer = wlr_relative_pointer_manager_v1_create(s->display);
 	s->constraints = wlr_pointer_constraints_v1_create(s->display);
 	s->new_constraint.notify = new_constraint;
@@ -5011,6 +5375,12 @@ int main(int argc, char **argv)
 	wl_list_remove(&s->xdg_activate.link);
 	wl_list_remove(&s->new_virtual_keyboard.link);
 	wl_list_remove(&s->new_virtual_pointer.link);
+	wl_list_remove(&s->new_layer_surface.link);
+	wl_list_remove(&s->new_input_method.link);
+	wl_list_remove(&s->new_text_input.link);
+	wl_list_remove(&s->kb_focus_change.link);
+	wl_list_remove(&s->im_commit.link);
+	wl_list_remove(&s->im_destroy.link);
 	s->output_mgr = NULL;
 	wl_event_source_remove(sigchld);
 	wl_event_source_remove(sigterm);

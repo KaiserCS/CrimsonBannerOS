@@ -301,7 +301,9 @@ public class Api : Object {
     }
 
     public void show_on_screen_keyboard () throws DBusError, IOError {
-        throw new DBusError.NOT_SUPPORTED ("the on-screen keyboard is unavailable");
+        if (!Background.keyboard_installed () || desk.background == null)
+            throw new DBusError.NOT_SUPPORTED ("the on-screen keyboard is unavailable");
+        desk.background.toggle_keyboard.begin ();
     }
 
     /// Network: each interface (name, kind, IPv4, hardware address, up).
@@ -476,6 +478,7 @@ public class Api : Object {
             if (value == "true") desk.background.start_reader ();
             else desk.background.stop_reader.begin ();
         }
+        if (key == "OnScreenKeyboardAuto" && desk.background != null) desk.background.keyboard_auto (value == "true");
     }
 
     private Variant state () {

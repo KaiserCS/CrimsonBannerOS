@@ -64,6 +64,7 @@ public class ShellSettings : Object {
         { "NativeWaylandShell", Kind.BOOL, "false", "" },
         { "LargeCursor", Kind.BOOL, "false", "" },
         { "ScreenReaderOn", Kind.BOOL, "false", "" },
+        { "OnScreenKeyboardAuto", Kind.BOOL, "false", "" },
         { "ScreenOffMinutes", Kind.INT, "10", "0|1|2|5|10|15|30|60" },
         { "SleepMinutes", Kind.INT, "0", "0|10|15|30|60|120" },
         { "LockOnScreenOff", Kind.BOOL, "true", "" },
@@ -119,6 +120,7 @@ public class ShellSettings : Object {
     public string[] data_dirs;
     public bool do_not_disturb = false;
     public bool screen_reader_installed = false;
+    public bool keyboard_installed = false;
     /// Whether the screens took night light's tint: -1 not known yet (NightLight.supported).
     public int night_light_supported = -1;
     /// Whether the desktop is the session (redstaros-session sets REDSTAR_SESSION): it then starts the sign-in
@@ -135,6 +137,7 @@ public class ShellSettings : Object {
         foreach (var s in Environment.get_system_data_dirs ()) d += s;
         data_dirs = d;
         screen_reader_installed = Environment.find_program_in_path ("orca") != null;
+        keyboard_installed = Environment.find_program_in_path ("squeekboard") != null;
     }
 
     /// Looks for the installed themes (call again when they may have changed).
@@ -254,12 +257,14 @@ public class ShellSettings : Object {
         foreach (var k in KEYS) t.insert (k.name, get (k.name));
         foreach (var n in new string[] { "Sounds", "DoNotDisturb", "StyleOtherApps" }) t.insert (n, get (n));
         if (!screen_reader_installed) t.remove ("ScreenReaderOn");
+        if (!keyboard_installed) t.remove ("OnScreenKeyboardAuto");
         t.insert ("WallpaperPath", settings.get_optional ("WallpaperPath") ?? "");
         t.insert ("CollectionFolder", Path.build_filename (Environment.get_user_special_dir (UserDirectory.PICTURES) ?? Environment.get_home_dir (), "Wallpapers"));
         t.insert ("ScreenReaderInstalled", screen_reader_installed ? "true" : "false");
-        t.insert ("KeyboardUnavailable", "The on-screen keyboard isn't in the new desktop yet.");
-        t.insert ("OnScreenKeyboardAvailable", "false");
-        t.insert ("OnScreenKeyboardSupported", "false");
+        t.insert ("KeyboardUnavailable", keyboard_installed ? ""
+                  : "Install Squeekboard for an on-screen keyboard (Arch/CachyOS: pacman -S squeekboard · Debian/Ubuntu: apt install squeekboard).");
+        t.insert ("OnScreenKeyboardAvailable", keyboard_installed ? "true" : "false");
+        t.insert ("OnScreenKeyboardSupported", "true");
         t.insert ("SystemAuthAvailable", "false");
         t.insert ("HasLockPassword", "false");
         t.insert ("InRedStarComp", in_redstar_comp ? "true" : "false");
@@ -354,6 +359,7 @@ public class ShellSettings : Object {
             case "UpdateUrl": ok = value == "" || value.has_prefix ("https://"); break;
             case "SkippedVersion": ok = value == ""; break;
             case "ScreenReaderOn": ok = is_bool (value) && screen_reader_installed; break;
+            case "OnScreenKeyboardAuto": ok = is_bool (value) && keyboard_installed; break;
             case "WallpaperFolder": ok = value == "" || (Path.is_absolute (value) && FileUtils.test (value, FileTest.IS_DIR)); break;
             default:
                 if (k.kind == Kind.BOOL) ok = is_bool (value);

@@ -432,6 +432,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 string unavailable = values.lookup ("KeyboardUnavailable") ?? "";
                 if (unavailable == "") settings_utility ("Show the on-screen keyboard", "keyboard");
                 else group.append (Crimson.muted (unavailable));
+                if (values.contains ("OnScreenKeyboardAuto"))
+                    add_toggle ("OnScreenKeyboardAuto", "Show the on-screen keyboard when I choose a text box");
                 settings_utility ("Show keyboard shortcuts", "shortcuts");
             }
             break;

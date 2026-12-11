@@ -80,6 +80,7 @@ gst-plugins-good
 gst-plugins-bad
 gst-libav
 orca
+squeekboard
 espeak-ng
 grim
 wf-recorder

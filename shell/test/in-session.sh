@@ -4,7 +4,7 @@
 # connects, gets its roles (the desktop at the bottom, the taskbar along the screen's foot), lists a window that
 # opens, and is still running; then a picture of the screen (grim, redstar-comp's screen copy). With two windows or
 # more and the key presser next to crimson-shell (shell/build/keys), Alt+Tab held (OUT-switcher.png) and Task View
-# (Super+Tab, OUT-taskview.png) too.
+# (Super+Tab, OUT-taskview.png) too; and the on-screen keyboard (OUT-keyboard.png) where Squeekboard is installed.
 #   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh OUT.png CRIMSON-SHELL [APP-WITH-A-WINDOW...]
 set -e
 OUT="${1:?where to write the picture}"
@@ -37,6 +37,12 @@ if [ "$#" -ge 2 ] && [ -x "$KEYS" ]; then
   sleep 1.5; grim "${OUT%.png}-taskview.png"; wait $!
   "$KEYS" esc; sleep 1; alive "after Task View"
   [ -s "${OUT%.png}-switcher.png" ] && [ -s "${OUT%.png}-taskview.png" ]
+fi
+# the on-screen keyboard (Super+Ctrl+O), where Squeekboard and a session bus are there (OUT-keyboard.png)
+if [ -x "$KEYS" ] && command -v squeekboard >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+  "$KEYS" +super +ctrl o -ctrl -super
+  sleep 4; grim "${OUT%.png}-keyboard.png"; alive "after the on-screen keyboard"
+  pkill -x squeekboard || true
 fi
 kill "$pid" 2>/dev/null || true
 grep -i "critical\|segfault" "$HOME/shell.log" && { echo "crimson-shell complained (above)"; exit 1; }

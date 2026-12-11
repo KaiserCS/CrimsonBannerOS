@@ -35,9 +35,10 @@ Now that people can install it, a bad release reaches every installed system at 
       check its login screen and a signed-in session~~ (25 Nov 2026: `.github/scripts/iso-install-test.sh`, on every ISO build)
 - [x] ~~**A testing channel:** builds from main published to an `os-testing` repository; `[crimson-banner]` for releases only~~
       (25 Nov 2026: `tools/publish-os.sh --testing`, `crimson-repo channel`, Settings → Software Updates)
-- [ ] **Disk encryption and personal backups** (designed 11 Dec 2026: `BACKUP-PLAN.md`, with five open questions for
-      the owner): the disk's status, password and recovery key; encrypted USB drives in Disks and Files; hourly
-      backups to an encrypted drive (rsync, plain folders) and getting files back.
+- [ ] **Disk encryption and personal backups** (designed 11 Dec 2026: `BACKUP-PLAN.md`, the owner's answers in it):
+      Backup, an app: hourly backups to an external drive (rsync, plain folders, encrypted only if the person chooses)
+      and getting files back; Settings' Encryption page: the disk's status, password, recovery key and an optional TPM
+      unlock; optionally encrypted USB drives in Disks and Files. Nothing is encrypted by default.
 - [ ] **Rollback:** Btrfs by default in the installer, with a snapshot before each update (snapper) that the boot
       menu can start.
 - [x] ~~**ISO size:** 1.76 GiB of GitHub's 2 GiB per file~~ (25 Nov 2026: 1.42 GiB. UEFI boots through GRUB, so the

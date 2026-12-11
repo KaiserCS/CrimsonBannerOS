@@ -61,6 +61,8 @@ protocols = {
   'cursor-shape-v1': wp_dir / 'staging/cursor-shape/cursor-shape-v1.xml',
   'pointer-constraints-unstable-v1': wp_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
   'relative-pointer-unstable-v1': wp_dir / 'unstable/relative-pointer/relative-pointer-unstable-v1.xml',
+  # layer-shell isn't in wayland-protocols: a copy from wlroots' wlr-protocols (MIT-style licence, in the file)
+  'wlr-layer-shell-unstable-v1': 'protocols/wlr-layer-shell-unstable-v1.xml',
 }
 # Only xdg-shell and xdg-decoration need their interface code here: nested.c is a client of the host's xdg-shell.
 # For the others the headers are enough — wlroots has the code (and some of it refers to further protocols).
