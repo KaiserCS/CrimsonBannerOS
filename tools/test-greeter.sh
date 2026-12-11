@@ -88,4 +88,11 @@ STUB_CODE=0 greeter >/dev/null
 eq "no display device: X11 first" "$(tr '\n' ' ' < "$T/tried")" "x11 "
 eq "and crimson-login on X11 too" "$(cat "$T/args")" "$T/bin/crimson-login -- $T/bin/Xorg :7 vt1 -nolisten tcp -keeptty"
 
+# no display device and no X11 either (after the switch-over): the text login at once, saying why
+rm -f "$T/tried"; echo 0 > "$T/run/failures"
+out="$(CRIMSON_GREETER_XORG="$T/bin/no-Xorg" greeter)"
+eq "no device, no X11: nothing graphical tried" "$(cat "$T/tried" 2>/dev/null)" ""
+eq "and the text login" "$(echo "$out" | tail -n 1)" "agreety --cmd /bin/sh -l"
+eq "saying why" "$(echo "$out" | grep -c 'no graphics device')" "1"
+
 exit "$fail"

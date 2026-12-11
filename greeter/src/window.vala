@@ -56,6 +56,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private bool demo;
     private GenericArray<LoginUser> users;
     private GenericArray<LoginSession> sessions;
+    private bool kms = true;               // a display device Wayland desktops can draw on (/dev/dri/card*)
     private LoginState state;
     private string state_path;
 
@@ -90,6 +91,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
         if (demo && users.length == 0)
             users.add (new LoginUser (Environment.get_user_name (), Environment.get_real_name () == "Unknown" ? "" : Environment.get_real_name (), 1000, Environment.get_home_dir ()));
         sessions = Data.sessions (Data.WAYLAND_DIRS, Data.X11_DIRS, (p) => Environment.find_program_in_path (p));
+        kms = Data.has_display_device ();
 
         add_css_class ("login");
         decorated = false;
@@ -189,6 +191,8 @@ public class LoginWindow : Gtk.ApplicationWindow {
         var dl = new Gtk.Label ("Desktop");
         dl.add_css_class ("dim");
         desktop.append (dl);
+        // a desktop that can't start here says so as soon as it's chosen
+        session.notify["selected"].connect (device_note);
         if (sessions.length > 0) desktop.append (session);
         else desktop.append (new Gtk.Label ("No desktops are installed."));
         root.add_overlay (desktop);
@@ -290,9 +294,10 @@ public class LoginWindow : Gtk.ApplicationWindow {
         notes.visible = false;
         ready ();
         string? last = u != null ? state.sessions.get (u.name) : null;
-        var pick = Data.preferred (sessions, last);
+        var pick = Data.preferred (sessions, last, kms);
         if (pick != null)
             for (int i = 0; i < sessions.length; i++) if (sessions[i] == pick) session.selected = (uint) i;
+        device_note ();
         Idle.add (() => { (u == null ? (Gtk.Widget) user_box : (Gtk.Widget) answer).grab_focus (); return Source.REMOVE; });
     }
 
@@ -357,6 +362,10 @@ public class LoginWindow : Gtk.ApplicationWindow {
             break;
         case StepKind.AUTHENTICATED:
             var chosen = sessions[(int) session.selected];
+            // a Wayland desktop with no display device would end at once and bring this screen back without a
+            // word: say why instead (the choice also says it as soon as it's made)
+            var cannot = Data.cannot_start (chosen, sessions, kms);
+            if (cannot != null) { yield flow.cancel (); question_open = false; fail (cannot); return; }
             string[] cmd, env;
             Data.command (chosen, out cmd, out env);
             var started = yield flow.start (cmd, env);
@@ -383,6 +392,15 @@ public class LoginWindow : Gtk.ApplicationWindow {
         }
     }
 
+    private bool noting_device = false;
+
+    /// Under the password box: why the chosen desktop can't start here, if it can't (no display device).
+    private void device_note () {
+        var cannot = session.selected < (uint) sessions.length ? Data.cannot_start (sessions[(int) session.selected], sessions, kms) : null;
+        if (cannot != null) { message.label = cannot; message.visible = true; noting_device = true; }
+        else if (noting_device) { message.visible = false; noting_device = false; }
+    }
+
     private void ready () {
         answer.visibility = false;
         answer.placeholder_text = "Password";
@@ -392,6 +410,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private void fail (string why) {
         message.label = why;
         message.visible = true;
+        noting_device = false;
         answer.text = "";
         ready ();
         message.visible = true;

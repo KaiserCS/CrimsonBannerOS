@@ -321,8 +321,11 @@ the background services, every `org.redstaros.Shell` method and running on top o
    checklist on Wayland (ROADMAP 2), several screens and scaling, Steam's and Discord's tray icons, Orca reading the
    taskbar and Start, suspend, and a few days of daily use of "Crimson Banner OS (new desktop, testing)". The cloud
    sandbox has no system bus, sound, Orca, UDisks2 or PackageKit.
-2. **A plain message where redstar-comp can't start** (no /dev/dri: an old frame buffer, some virtual machines). The
-   login screen says so instead of failing quietly, since there's no X11 session to fall back to.
+2. ~~A plain message where redstar-comp can't start~~ **done (11 Dec 2026).** With no display device (no
+   /dev/dri/card*: an old frame buffer, some virtual machines) the login screen offers an X11 desktop first while
+   there is one, and choosing a Wayland desktop says why it can't start and what to do instead of coming back
+   without a word. Once X11 is gone, `crimson-greeter` goes straight to the text login and says why, instead of
+   failing twice first.
 3. **The switch-over, in one change:** the new desktop becomes the session (`redstaros-session`, the login entries,
    the live ISO's session); `RedStarOS/`, `tests/`, .NET in CI and the AppImage, the NuGet feed and lock files go;
    so do `wm/`, the X11 session and its packages (picom, scrot, maim, xclip, libX11, libXrandr); check.sh, the

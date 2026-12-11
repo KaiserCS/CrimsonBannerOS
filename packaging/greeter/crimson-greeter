@@ -33,6 +33,14 @@ XORG="${CRIMSON_GREETER_XORG:-/usr/bin/Xorg}"
 # nothing to draw on, so X11 straight away instead of two failed tries first
 kms=no
 for c in "${CRIMSON_GREETER_DRI:-/dev/dri}"/card*; do [ -e "$c" ] && kms=yes && break; done
+if [ "$kms" = no ] && ! { command -v xinit >/dev/null 2>&1 && [ -x "$XORG" ]; }; then
+  # no display device and no X11 to fall back on: nothing graphical can start, so say why at once (not after two
+  # failed tries) and sign in at the text login
+  echo "Crimson Banner OS can't show its login screen: this computer has no graphics device it can draw on"
+  echo "(no /dev/dri/card*, only a basic frame buffer, as on some virtual machines and older graphics)."
+  echo "In a virtual machine, turn on 3D or VirtIO graphics. Signing in here gives a text console."
+  exec agreety --cmd "${CRIMSON_GREETER_FALLBACK:-/bin/sh -l}"
+fi
 if { [ "$fails" -ge 2 ] || [ "$kms" = no ]; } && command -v xinit >/dev/null 2>&1 && [ -x "$XORG" ]; then
   # X11: its own display, on the console greetd gave the login screen
   xinit "$@" -- "$XORG" :7 "vt${XDG_VTNR:-1}" -nolisten tcp -keeptty \
