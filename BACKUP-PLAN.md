@@ -1,8 +1,11 @@
 # Disk encryption and personal backups (design, 11 Dec 2026)
 
 A plan for the first of the missing features (ROADMAP): keeping a person's files safe from a lost or stolen computer,
-and from a dead disk. Nothing here is built yet. The open questions at the end are the owner's to decide (PRINCIPLES,
-8) before the work starts.
+and from a dead disk. Nothing here is built yet. The owner answered the open questions on 11 Dec 2026 (the end of this
+page); the plan below follows those answers.
+
+**Encryption is the person's choice, never the default.** Nothing is encrypted unless the person asks for it: not the
+installed disk, not a USB drive, not the backup drive.
 
 ## What a person should be able to do
 
@@ -12,33 +15,36 @@ and from a dead disk. Nothing here is built yet. The open questions at the end a
 2. **Change the disk's password,** and **make a recovery key:** a 48-digit number, shown once, to print or write down,
    that opens the disk if the password is forgotten.
 3. **Encrypt a USB drive or an external disk,** and open it by typing its password when it's plugged in.
-4. **Back up their files to an external drive,** encrypted, every hour while it's plugged in, without thinking about it.
+4. **Back up their files to an external drive,** every hour while it's plugged in, without thinking about it, and
+   encrypted if they choose.
 5. **Get files back:** one file as it was last Tuesday, a deleted folder, or everything onto a new computer.
 6. **Move an unencrypted computer to an encrypted one** safely: back up, reinstall with encryption, restore.
 
 Out of scope for the first version: encrypting an installed system in place (see "Encrypting an installed system"),
-backups over the network (see "Later"), and unlocking with a TPM chip (open question 4).
+and backups over the network (see "Later").
 
 ## What exists already
 
 - **The installer** (Calamares, `iso/calamares/modules/partition.conf`) offers full-disk encryption: LUKS2, with the
-  root file system inside it and `/etc/crypttab` written for it. Most new installs can be encrypted from the start; the
-  installer's checkbox should be on by default (open question 1).
+  root file system inside it and `/etc/crypttab` written for it. A new install can be encrypted from the start; the
+  installer's checkbox stays off unless the person ticks it (question 1).
 - **Disks** (`utilities/src/disks.vala`) talks to UDisks2, which already offers what encrypted drives need:
   `Format` with an `encrypt.passphrase` option (LUKS2 around a new file system), and the `Encrypted` interface's
   `Unlock`, `Lock` and `ChangePassphrase`. UDisks2 asks polkit, so the password prompt is our own agent
   (crimson-polkit-agent). Files already mounts drives through UDisks2.
 - **cryptsetup** is on every install (the installer's initramfs uses it).
 
-## The tool
+## Two places (question 5)
 
-One app, **Backup**, with two pages. It also has a page in Settings, "Privacy and safety", that shows the same status
-line and opens it.
+**Encryption is a setting:** Settings gains a page, "Privacy and safety: Encryption", with this computer's status,
+its password, the recovery key and the TPM option. **Backup is an app** of its own, Backup, for the backups and getting
+files back. Each links to the other where it helps ("Back up first" from an unencrypted computer's page; "This drive
+isn't encrypted: Encrypt it…" in Backup).
 
 ```
 ┌ Backup ──────────────────────────────────────────────────────────────┐
-│ This computer │  Your files are backed up                          │
-│ Backups       │  Last backup: today at 2:00 PM, to "Red drive"     │
+│ Backups       │  Your files are backed up                          │
+│ History       │  Last backup: today at 2:00 PM, to "Red drive"     │
 │               │  ██████████████████░░░░  412 GB of 1 TB used       │
 │               │                                                     │
 │               │  [ Back up now ]   [ Get files back… ]             │
@@ -49,7 +55,7 @@ line and opens it.
 └───────────────┴─────────────────────────────────────────────────────┘
 ```
 
-### This computer (encryption)
+### Settings: Encryption (this computer)
 
 - The status sentence, worked out from the mounts: `/` and `/home` are each checked for a `crypt` device under them
   (`/sys/block/dm-*/dm/uuid` starts with `CRYPT-LUKS2`).
@@ -60,12 +66,17 @@ line and opens it.
   then the disk's current password, reading both on standard input (never on a command line). Making a new recovery key
   removes the old one (its key slot is recorded in the LUKS2 header as a token, `crimson-recovery`). The key is shown
   once, large, with "Print" and "Save to a USB drive" and the sentence "Keep it somewhere other than this computer."
-- **Unencrypted computers** see why it matters and the way to fix it: "Back up, then reinstall with encryption, then
-  get your files back", with the backup steps first.
+- **Unencrypted computers** see what encryption would protect against and, for those who want it, the way there: "Back
+  up, then reinstall with encryption, then get your files back", with the backup steps first. It's offered, not urged.
+- **Unlock with this computer's security chip (TPM)** (question 4: offered as an option, off by default): the disk opens
+  at start without its password, through `systemd-cryptenroll --tpm2-device=auto` run by the helper, which keeps the
+  password as a second way in. The option says plainly what it trusts: "The chip's firmware isn't free software, and
+  anyone who takes the whole computer can start it. Your password still works." It's tied to the system's start-up
+  measurements (PCR 7, Secure Boot's state), so a changed boot loader asks for the password again.
 
 ### Disks (drives other than this computer's)
 
-- **Format** gains a checkbox, "Encrypt it with a password", on by default for USB drives and disks. The password is
+- **Format** gains a checkbox, "Encrypt it with a password", off unless the person ticks it. The password is
   typed twice, with a strength line ("Strong enough: 4 words").
 - An encrypted drive shows as locked: "Unlock" asks for its password (UDisks2 `Unlock`), "Lock" closes it.
 - Files does the same when a locked drive is plugged in: its place in the sidebar asks for the password.
@@ -74,13 +85,15 @@ line and opens it.
 
 ### Backups
 
-- **Where:** an external drive the person chooses. Backup prepares it on the first use: it's formatted as LUKS2 with
-  ext4 inside ("Everything on Red drive will be erased"), unless it's already an encrypted ext4 or btrfs drive with
-  room.
-- **The drive's password, remembered:** so that backups run without typing it, the drive gets a second key, a random
-  key file kept on this computer only (`/var/lib/crimson-banner/backup-keys/UUID.key`, readable by root). On an
-  unencrypted computer that would let a thief who takes both open the backups, so Backup says so and asks before
-  keeping it.
+- **Where:** an external drive the person chooses. Backup uses it as it is when it has a Linux file system (ext4,
+  btrfs) with room, encrypted or not. A drive that needs preparing (FAT, exFAT, NTFS, which can't keep hard links or
+  Linux permissions) is formatted as ext4 ("Everything on Red drive will be erased"), **unencrypted** unless the person
+  ticks "Encrypt the backups with a password" (question 3).
+- **An encrypted backup drive's password, remembered:** so that backups run without typing it, the drive can get a
+  second key, a random key file kept on this computer only (`/var/lib/crimson-banner/backup-keys/UUID.key`, readable
+  by root). It's kept only with the person's explicit permission (a checkbox, off, "Remember the password on this
+  computer"); on an unencrypted computer the checkbox says that a thief who takes both could open the backups.
+  Without it, Backup asks for the password when the drive is plugged in.
 - **When:** every hour while the drive is plugged in, and as soon as it's plugged in when the last backup is more than
   an hour old. A systemd user timer starts `crimson-backup run`; plugging the drive in is heard through UDisks2.
 - **What:** the home folder, without `~/.cache`, the Trash, `Downloads` (a setting) and anything in "Leave out". The
@@ -112,7 +125,7 @@ encryption, restore. A guided in-place encryption from the live ISO can come lat
 | Dependency | Used for | Controlled by | Licence | Status |
 |---|---|---|---|---|
 | UDisks2 | drives: format with encryption, unlock, lock, change passphrase | freedesktop.org (community) | GPL-2.0-or-later (daemon), LGPL-2.0+ (library) | already recorded in PRINCIPLES.md and used by Disks and Files |
-| cryptsetup | the recovery key's key slot, through our helper | the cryptsetup project (community, Milan Brož and others) | GPL-2.0-or-later | already on every install; to be recorded in PRINCIPLES.md when the helper is added |
+| cryptsetup | the recovery key's key slot, through our helper; systemd-cryptenroll for the TPM option (systemd, already accepted) | the cryptsetup project (community, Milan Brož and others) | GPL-2.0-or-later | already on every install; to be recorded in PRINCIPLES.md when the helper is added |
 | rsync | making each backup | Samba team / Wayne Davison (community) | GPL-3.0-or-later | new; in Arch's core repository |
 | systemd user timers, polkit | the hourly backup, the helper's administrator check | community | LGPL-2.1+ | already accepted |
 
@@ -136,8 +149,9 @@ all of these licences as free. Nothing here sends anything anywhere.
   the dates, the newest and the free room); the rsync command line; the recovery key's format and check digits.
 - `utilities/src/backup.vala`: the app's window; `crimson-backup run`: the timer's command, which does one backup and
   exits.
+- Settings' Encryption page (`settings/`), using the same model and helper.
 - `utilities/helpers/crimson-crypt-helper` (C, small, root through pkexec, its own polkit action): add or replace
-  the recovery key; add the backup drive's key file. It reads secrets only from standard input and checks that the
+  the recovery key; add the backup drive's key file (only after the person allowed it); enrol or remove the TPM. It reads secrets only from standard input and checks that the
   device it's given is a LUKS device.
 - Disks: the "Encrypt it with a password" checkbox, and Unlock and Lock.
 - Tests: the model's unit tests, a backup and restore of a test folder to a loop device in CI (LUKS2 on a file,
@@ -145,11 +159,11 @@ all of these licences as free. Nothing here sends anything anywhere.
 
 ## Order of work
 
-1. Status and the recovery key (This computer), and Disks' encrypted format, unlock and lock.
-2. Backups to an encrypted drive: the first backup, the timer, keeping old ones, the history.
-3. Getting files back, and "Restore from a backup" on the first start.
-4. The installer's encryption checkbox on by default, and the backup, reinstall and restore guide for unencrypted
-   computers.
+1. Backup: the first backup, the timer, keeping old ones, the history; encryption of the drive as an option.
+2. Getting files back, and "Restore from a backup" on the first start.
+3. Settings' Encryption page: the status, the password and the recovery key; Disks' optional encrypted format,
+   unlock and lock.
+4. The TPM option, and the backup, reinstall and restore guide for those who want an encrypted computer.
 
 ## Later
 
@@ -158,13 +172,11 @@ all of these licences as free. Nothing here sends anything anywhere.
 - **Guided in-place encryption** from the live ISO.
 - **The browser's and Messenger's secrets** in a keyring unlocked at sign-in.
 
-## Open questions for the owner
+## The owner's answers (11 Dec 2026)
 
-1. Should the installer encrypt by default (the checkbox on), so a person has to choose not to?
-2. rsync onto an encrypted drive (plain folders, GPL), or restic (smaller backups, encrypted by itself, BSD)? This
-   plan recommends rsync for now.
-3. Should Backup keep the backup drive's key on unencrypted computers at all, or require the password each time there?
-4. Unlocking the disk with the computer's TPM chip (systemd-cryptenroll) would spare typing a password at start, but
-   it trusts the chip's firmware, which isn't free software. This plan leaves it out; should it be offered as an option?
-5. The name: "Backup" for the app, with encryption on its first page, or two places (encryption in Settings, backups
-   in their own app)?
+1. **Should the installer encrypt by default?** No: the checkbox stays off, and encryption is the person's choice.
+2. **rsync or restic?** rsync: plain folders, GPL.
+3. **The backup drive's key on unencrypted computers?** Backups stay unencrypted unless the person explicitly allows
+   encryption, and the drive's key is kept on the computer only with their explicit permission.
+4. **Unlocking with the TPM chip?** Yes, as an option, off by default and saying what it trusts.
+5. **One app or two places?** Two: encryption is a setting (Settings), backups are an app (Backup).
