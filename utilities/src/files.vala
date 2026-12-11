@@ -40,9 +40,11 @@ public void files_css () {
         progressbar.fill > trough, progressbar.fill > trough > progress { min-height: 4px; }
         progressbar.fill.full > trough > progress { background-color: #D99A1E; }
         .fm-tabs { padding: 8px 14px 0 14px; border-bottom: 1px solid @rule; }
-        .fm-tabs button.tab { border: none; background: none; border-radius: 8px 8px 0 0; padding: 5px 6px 5px 14px; min-height: 0; color: @muted; }
-        .fm-tabs button.tab.on { background-color: @hover; color: @fg; box-shadow: inset 0 -2px @accent; }
-        .fm-tabs button.tab button { padding: 1px; min-height: 0; min-width: 0; }
+        .fm-tabs box.tab { border-radius: 8px 8px 0 0; color: @muted; }
+        .fm-tabs box.tab.on { background-color: @hover; color: @fg; box-shadow: inset 0 -2px @accent; }
+        .fm-tabs box.tab button.tab-select { border: none; background: none; box-shadow: none; padding: 5px 6px 5px 14px;
+                                             min-height: 0; color: inherit; }
+        .fm-tabs box.tab button.tab-close { padding: 1px; margin-right: 6px; min-height: 0; min-width: 0; }
         .fm-tools { padding: 10px 14px 8px 14px; }
         button.circle { border-radius: 999px; padding: 6px; min-width: 22px; min-height: 22px; background-color: @field; border: 1px solid @border; }
         .crumbs, .seg { background-color: @field; border: 1px solid @border; border-radius: 999px; padding: 3px; }
@@ -1430,6 +1432,7 @@ public class FTab : Object {
     public int active;
     public Gtk.Paned paned = new Gtk.Paned (Gtk.Orientation.HORIZONTAL);
     public Gtk.Box widget = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    public Gtk.Box head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);  // the tab in the strip: button, then close
     public Gtk.Button button = new Gtk.Button ();
     public Gtk.Label label = new Gtk.Label ("");
     public Gtk.Button close = new Gtk.Button.from_icon_name ("window-close-symbolic");

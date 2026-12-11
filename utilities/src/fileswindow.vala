@@ -467,27 +467,31 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         t.widget.append (p.widget);
         t.widget.hexpand = true;
         t.widget.vexpand = true;
-        var inner = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         t.label.ellipsize = Pango.EllipsizeMode.END;
         t.label.width_chars = 10;
         t.label.max_width_chars = 18;
-        inner.append (t.label);
+        // the close button beside the tab's button, not inside it: there the tab's button took its clicks, so a
+        // tab couldn't be closed by its ×
+        t.button.child = t.label;
+        t.button.add_css_class ("tab-select");
+        t.button.clicked.connect (() => switch_to (t));
         t.close.add_css_class ("flat");
+        t.close.add_css_class ("tab-close");
+        t.close.valign = Gtk.Align.CENTER;
         t.close.tooltip_text = "Close the tab (Ctrl+W)";
         t.close.clicked.connect (() => close_tab (t));
-        inner.append (t.close);
-        t.button.child = inner;
-        t.button.add_css_class ("tab");
-        t.button.clicked.connect (() => switch_to (t));
+        t.head.add_css_class ("tab");
+        t.head.append (t.button);
+        t.head.append (t.close);
         var middle = new Gtk.GestureClick ();
         middle.button = Gdk.BUTTON_MIDDLE;
         middle.pressed.connect (() => close_tab (t));
-        t.button.add_controller (middle);
+        t.head.add_controller (middle);
         var drop = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY | Gdk.DragAction.MOVE);
         drop.enter.connect ((x, y) => { switch_to (t); return Gdk.DragAction.MOVE; });
         drop.drop.connect (() => false);
-        t.button.add_controller (drop);
-        tab_strip.append (t.button);
+        t.head.add_controller (drop);
+        tab_strip.append (t.head);
         tab_stack.add_child (t.widget);
         tabs.add (t);
         switch_to (t);
@@ -510,7 +514,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private void switch_to (FTab t) {
         tab = t;
         tab_stack.visible_child = t.widget;
-        foreach (var o in tabs) { if (o == t) o.button.add_css_class ("on"); else o.button.remove_css_class ("on"); }
+        foreach (var o in tabs) { if (o == t) o.head.add_css_class ("on"); else o.head.remove_css_class ("on"); }
         foreach (var o in tabs) o.close.visible = tabs.length > 1;
         refresh_soon ();
     }
@@ -519,7 +523,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (tabs.length == 1) { close (); return; }
         int i = 0;
         while (i < tabs.length && tabs[i] != t) i++;
-        tab_strip.remove (t.button);
+        tab_strip.remove (t.head);
         tab_stack.remove (t.widget);
         tabs.remove_index (i);
         if (tab == t) switch_to (tabs[int.min (i, tabs.length - 1)]);
