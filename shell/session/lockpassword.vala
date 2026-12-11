@@ -21,6 +21,20 @@ namespace LockPassword {
         return same (pbkdf2_sha256 (password.data, salt, ROUNDS, expected.length), expected);
     }
 
+    /// A new lock password (empty: none), as the C# shell saves it. The caller saves the settings.
+    public void set_password (Settings s, string? password) throws Error {
+        if (password == null || password == "") {
+            s.set_string ("PasswordHash", null);
+            s.set_string ("PasswordSalt", null);
+            return;
+        }
+        var salt = new uint8[16];
+        var random = FileStream.open ("/dev/urandom", "rb");
+        if (random == null || random.read (salt) != 16) throw new IOError.FAILED ("no random numbers for the salt");
+        s.set_string ("PasswordSalt", Base64.encode (salt));
+        s.set_string ("PasswordHash", Base64.encode (pbkdf2_sha256 (password.data, salt, ROUNDS, 32)));
+    }
+
     /// PBKDF2 (RFC 8018) with HMAC-SHA256.
     public uint8[] pbkdf2_sha256 (uint8[] password, uint8[] salt, uint rounds, int length) {
         var keyed = new Hmac (ChecksumType.SHA256, password);

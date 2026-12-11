@@ -17,7 +17,8 @@ session = files('session/paths.vala', 'session/settings.vala', 'session/apps.val
                 'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
                 'session/recent.vala', 'session/tiles.vala', 'session/live.vala', 'session/tray.vala', 'session/lockpassword.vala',
                 'session/cliphistory.vala', 'session/sessionenv.vala',
-                'session/lookandfeel.vala', 'session/sounds.vala')
+                'session/lookandfeel.vala', 'session/sounds.vala', 'session/net.vala', 'session/netaddr.c',
+                'session/diagnostics.vala', 'session/browserdata.vala', 'session/browserimport.vala')
 
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
 test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,

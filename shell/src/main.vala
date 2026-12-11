@@ -85,10 +85,7 @@ public class Desk : Gtk.Application {
                 Session.Sounds.play (settings, "startup");
                 idle.send.connect ((l) => comp.send (l));
                 idle.lock_screen.connect (() => session_action ("lock"));
-                idle.suspend.connect (() => {
-                    if (settings.get_bool ("LockOnScreenOff", true)) session_action ("lock");
-                    start_program ({ "systemctl", "suspend" });
-                });
+                idle.suspend.connect (() => suspend ());
                 comp.idle.connect ((on) => idle.changed (on));
                 idle.apply ();
             }
@@ -288,6 +285,16 @@ public class Desk : Gtk.Application {
 
     /// Locks the session: redstar-comp covers the screens at once, then says "locked", and the lock screen shows.
     /// Outside redstar-comp nothing could keep other windows off a lock screen, so logind is asked instead.
+    /// Sleep: the lock screen first (when Settings says so), drawn before the screen goes.
+    public void suspend () {
+        bool lock_first = settings.get_bool ("LockOnScreenOff", true);
+        if (lock_first) session_action ("lock");
+        Timeout.add (lock_first ? 600 : 0, () => {
+            if (!start_program ({ "systemctl", "suspend" })) start_program ({ "loginctl", "suspend" });
+            return Source.REMOVE;
+        });
+    }
+
     public void lock_now () {
         if (comp.connected) comp.lock ();
         else start_program ({ "loginctl", "lock-session" });

@@ -86,6 +86,19 @@ namespace Keyboard {
         return found.data;
     }
 
+    /// The layouts chosen in Settings, in order, each once: ones already chosen are kept even if XKB no longer lists
+    /// them, a new one must be offered.
+    public void set_layouts (Settings s, string[] values, Layout[] all) throws Error {
+        var current = s.get_strv ("KeyboardLayouts");
+        string[] list = {};
+        foreach (var v in values) {
+            if (v == "" || v in list) continue;
+            if (!(v in current) && !offered (all, v)) throw new IOError.INVALID_ARGUMENT ("The selected keyboard layout is unavailable");
+            list += v;
+        }
+        s.set_strv ("KeyboardLayouts", list);
+    }
+
     /// Is "code" or "code:variant" one XKB offers?
     public bool offered (Layout[] all, string value) {
         var i = value.index_of (":");

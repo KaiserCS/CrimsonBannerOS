@@ -33,6 +33,8 @@ public class Taskbar : Gtk.ApplicationWindow {
     private Gtk.Box unread_dot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.Label date = new Gtk.Label ("");
     private Session.TaskItem[] items = {};
+    private Gtk.Button view_button = new Gtk.Button ();
+    private uint peek_later = 0;
     private string status_tip = "";
     private string clock_tip = "";
     private uint64 was_active = 0;
@@ -86,7 +88,8 @@ public class Taskbar : Gtk.ApplicationWindow {
 
         // Task View: the open windows and the virtual desktops (Super+Tab); as the C# shell had it, a 44 px square
         // beside Start with the glyph at 20 px in its middle
-        var view = new Gtk.Button ();
+        var view = view_button;
+        view.visible = desk.settings.get_bool ("TaskViewButton", true);
         view.add_css_class ("task-view");
         set_tip (view, "Task View (Super+Tab)");
         view.update_property (Gtk.AccessibleProperty.LABEL, "Task View", -1);
@@ -172,7 +175,16 @@ public class Taskbar : Gtk.ApplicationWindow {
         var show = new Gtk.Button ();
         show.add_css_class ("show-desktop");
         set_tip (show, "Show desktop");
-        show.clicked.connect (() => desk.show_desktop_toggle ());
+        show.clicked.connect (() => { stop_peek (); desk.show_desktop_toggle (); });
+        // resting on it for half a second: every window nearly see-through, to peek at the desktop (PeekDesktop)
+        var hover = new Gtk.EventControllerMotion ();
+        hover.enter.connect (() => {
+            stop_peek ();
+            if (!desk.settings.get_bool ("PeekDesktop", true) || !desk.comp.connected) return;
+            peek_later = Timeout.add (500, () => { peek_later = 0; desk.comp.peek (true); peeking = true; return Source.REMOVE; });
+        });
+        hover.leave.connect (() => stop_peek ());
+        show.add_controller (hover);
         bar.append (show);
 
         if (sample) {
@@ -251,8 +263,16 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     // ── Start ──
 
+    private bool peeking = false;
+
+    private void stop_peek () {
+        if (peek_later != 0) { Source.remove (peek_later); peek_later = 0; }
+        if (peeking) { desk.comp.peek (false); peeking = false; }
+    }
+
     /// Settings changed: the pins, and the banner or the badge.
     public void settings_changed () {
+        view_button.visible = desk.settings.get_bool ("TaskViewButton", true);
         rebuild ();
         set_tip (start_button, "Start");
         banner.queue_draw ();
@@ -287,7 +307,9 @@ public class Taskbar : Gtk.ApplicationWindow {
     public void rebuild () {
         var windows = sample ? desk.comp.windows.all ()
             : Session.Tasks.on_screen (desk.comp.windows.all (), screen, first, desk.taskbar_screens (), desk.settings.taskbar_all_screens);
-        items = Session.Tasks.build (desk.settings.pinned_apps, windows, desk.apps, desk.comp.desktops);
+        // the desktop in use's windows (Settings → Desktop & Taskbar can list every desktop's)
+        var desktops = desk.settings.get_bool ("TaskbarAllDesktops", false) ? null : desk.comp.desktops;
+        items = Session.Tasks.build (desk.settings.pinned_apps, windows, desk.apps, desktops);
         Gtk.Widget? c;
         while ((c = tasks.get_first_child ()) != null) tasks.remove (c);
         foreach (var t in items) tasks.append (button_for (t));

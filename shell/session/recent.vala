@@ -84,4 +84,56 @@ namespace Recent {
     }
 }
 
+/// The recent documents Writer, Sheets, Slides and Studio share (the C# shell's RecentDocs.cs): RecentFiles in
+/// settings.json, and Writer's own list (redstar-writer/recent.json). The caller saves the settings.
+namespace RecentDocs {
+    public const string[] EXTENSIONS = { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".rsslides" };
+
+    private bool a_document (string path) {
+        var dot = path.last_index_of (".");
+        var slash = path.last_index_of ("/");
+        return dot > slash && path.substring (dot).down () in EXTENSIONS;
+    }
+
+    private string writer_list () { return Path.build_filename (Environment.get_user_config_dir (), "redstar-writer", "recent.json"); }
+
+    /// One opened or saved: first, once, forty at most.
+    public void add (Settings s, string path) {
+        var full = File.new_for_path (path).get_path ();
+        string[] list = { full };
+        foreach (var p in s.get_strv ("RecentFiles")) if (p != full && list.length < 40) list += p;
+        s.set_strv ("RecentFiles", list);
+    }
+
+    /// The ones still there, newest first.
+    public string[] list (Settings s, int max = 12, string? writer = null) {
+        var all = new GenericArray<string> ();
+        foreach (var p in s.get_strv ("RecentFiles")) all.add (p);
+        try {
+            var parser = new Json.Parser ();
+            parser.load_from_file (writer ?? writer_list ());
+            var root = parser.get_root ();
+            if (root != null && root.get_node_type () == Json.NodeType.ARRAY)
+                foreach (var n in root.get_array ().get_elements ())
+                    if (n.get_value_type () == typeof (string)) all.add (n.get_string ());
+        } catch (Error e) { }
+        string[] found = {};
+        foreach (var p in all.data) {
+            if (found.length >= max) break;
+            if (p == "" || !(a_document (p)) || p in found || !FileUtils.test (p, FileTest.IS_REGULAR)) continue;
+            found += p;
+        }
+        return found;
+    }
+
+    /// Studio's "Clear the list": the documents (other recent files stay), and Writer's list.
+    public void clear (Settings s, string? writer = null) {
+        string[] keep = {};
+        foreach (var p in s.get_strv ("RecentFiles")) if (!a_document (p)) keep += p;
+        s.set_strv ("RecentFiles", keep);
+        var w = writer ?? writer_list ();
+        try { if (FileUtils.test (w, FileTest.EXISTS)) FileUtils.set_contents (w, "[]"); } catch (Error e) { }
+    }
+}
+
 }

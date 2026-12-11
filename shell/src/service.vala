@@ -231,9 +231,229 @@ public class Api : Object {
 
     public void show_task_view () throws DBusError, IOError { desk.toggle_task_view (); }
 
-    public string[] recent_documents () throws DBusError, IOError { return {}; }
+    public string[] recent_documents () throws DBusError, IOError { return Session.RecentDocs.list (desk.settings, 40); }
 
-    public void add_recent_document (string path) throws DBusError, IOError { }
+    public void add_recent_document (string path) throws DBusError, IOError {
+        if (!Path.is_absolute (path)) throw new DBusError.INVALID_ARGS ("paths must be absolute");
+        Session.RecentDocs.add (desk.settings, path);
+        save ();
+    }
+
+    public void clear_recent_documents () throws DBusError, IOError {
+        Session.RecentDocs.clear (desk.settings);
+        save ();
+    }
+
+    private void save () throws DBusError {
+        try { desk.settings.save (); }
+        catch (Error e) { throw new DBusError.FAILED ("couldn't save the settings: %s", e.message); }
+    }
+
+    // ── what else Settings asks (the C# shell's ShellService) ──
+
+    /// Region → Keyboard: what XKB offers ((code, name, ((variant, name)…))…) and the chosen ones.
+    public void keyboard_layouts ([DBus (signature = "a(ssa(ss))")] out Variant layouts, out string[] chosen) throws DBusError, IOError {
+        var rows = new VariantBuilder (new VariantType ("a(ssa(ss))"));
+        foreach (var l in Session.Keyboard.layouts ()) {
+            var vs = new VariantBuilder (new VariantType ("a(ss)"));
+            for (int i = 0; i < l.variants.length; i++) vs.add ("(ss)", l.variants[i], l.variant_names[i]);
+            rows.add ("(ss@a(ss))", l.code, l.name, vs.end ());
+        }
+        layouts = rows.end ();
+        chosen = desk.settings.get_strv ("KeyboardLayouts");
+    }
+
+    public void set_keyboard_layouts (string[] values) throws DBusError, IOError {
+        try { Session.Keyboard.set_layouts (desk.settings, values, Session.Keyboard.layouts ()); }
+        catch (Error e) { throw new DBusError.INVALID_ARGS (e.message); }
+        save ();      // the settings watch gives redstar-comp the new keymap
+    }
+
+    /// The sign-in screen's keyboard (localectl, which asks for an administrator's password through polkit).
+    public async void set_login_keyboard () throws DBusError, IOError {
+        string l, v, o;
+        Session.Keyboard.xkb (desk.settings, out l, out v, out o);
+        if (l == "") throw new DBusError.FAILED ("Add a layout first.");
+        string? err = yield run_tool ({ "localectl", "set-x11-keymap", l, "", v, o });
+        if (err != null) throw new DBusError.FAILED (err);
+    }
+
+    /// Runs a program and waits; null when it worked, else what it said.
+    private async string? run_tool (string[] argv) {
+        if (Environment.find_program_in_path (argv[0]) == null) return argv[0] + " isn't installed.";
+        try {
+            var p = new Subprocess.newv (argv, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_MERGE);
+            string? output;
+            yield p.communicate_utf8_async (null, null, out output, null);
+            if (p.get_successful ()) return null;
+            var said = (output ?? "").strip ();
+            return said != "" ? said : argv[0] + " failed.";
+        } catch (Error e) { return e.message; }
+    }
+
+    public void show_on_screen_keyboard () throws DBusError, IOError {
+        throw new DBusError.NOT_SUPPORTED ("the on-screen keyboard is unavailable");
+    }
+
+    /// Network: each interface (name, kind, IPv4, hardware address, up).
+    public void network_interfaces ([DBus (signature = "a(ssssb)")] out Variant list) throws DBusError, IOError {
+        var b = new VariantBuilder (new VariantType ("a(ssssb)"));
+        foreach (var i in Session.Net.interfaces ()) b.add ("(ssssb)", i.name, i.kind, i.ipv4, i.mac, i.up);
+        list = b.end ();
+    }
+
+    /// The computer's people (AccountsService): name, full name, administrator, this one.
+    public async void user_accounts ([DBus (signature = "a(ssbb)")] out Variant list) throws DBusError, IOError {
+        const string NAME = "org.freedesktop.Accounts";
+        var b = new VariantBuilder (new VariantType ("a(ssbb)"));
+        var me = Environment.get_user_name ();
+        try {
+            var bus = yield Bus.get (BusType.SYSTEM);
+            var r = yield bus.call (NAME, "/org/freedesktop/Accounts", NAME, "ListCachedUsers", null, new VariantType ("(ao)"),
+                                    DBusCallFlags.NONE, 5000);
+            string[] paths = {};
+            foreach (var v in r.get_child_value (0)) paths += v.get_string ();
+            try {
+                var mine = yield bus.call (NAME, "/org/freedesktop/Accounts", NAME, "FindUserByName", new Variant ("(s)", me),
+                                           new VariantType ("(o)"), DBusCallFlags.NONE, 5000);
+                var path = mine.get_child_value (0).get_string ();
+                if (!(path in paths)) paths += path;
+            } catch (Error e) { }
+            var rows = new GenericArray<Variant> ();
+            foreach (var path in paths) {
+                try {
+                    var all = yield bus.call (NAME, path, "org.freedesktop.DBus.Properties", "GetAll", new Variant ("(s)", "org.freedesktop.Accounts.User"),
+                                              new VariantType ("(a{sv})"), DBusCallFlags.NONE, 5000);
+                    var props = new VariantDict (all.get_child_value (0));
+                    bool system; int type; string user = "", real = "";
+                    if (props.lookup ("SystemAccount", "b", out system) && system) continue;
+                    props.lookup ("UserName", "s", out user);
+                    props.lookup ("RealName", "s", out real);
+                    bool admin = props.lookup ("AccountType", "i", out type) && type == 1;
+                    rows.add (new Variant ("(ssbb)", user ?? "", real ?? "", admin, user == me));
+                } catch (Error e) { }
+            }
+            // this one first, then by name
+            rows.sort ((x, y) => {
+                bool xm = x.get_child_value (3).get_boolean (), ym = y.get_child_value (3).get_boolean ();
+                if (xm != ym) return xm ? -1 : 1;
+                return strcmp (x.get_child_value (0).get_string (), y.get_child_value (0).get_string ());
+            });
+            foreach (var row in rows.data) b.add_value (row);
+        } catch (Error e) { throw new DBusError.FAILED ("AccountsService is unavailable."); }
+        list = b.end ();
+    }
+
+    /// Account → the photo: 256 pixels wide, in the settings folder as avatar.png.
+    public string set_profile_photo (string path) throws DBusError, IOError {
+        if (!Path.is_absolute (path) || !FileUtils.test (path, FileTest.IS_REGULAR)) throw new DBusError.INVALID_ARGS ("expected a local profile photo");
+        var target = Session.Paths.config_file ("avatar.png");
+        var temp = target + ".tmp";
+        try {
+            var photo = new Gdk.Pixbuf.from_file_at_scale (path, 256, -1, true);
+            photo.save (temp, "png");
+            FileUtils.rename (temp, target);
+        } catch (Error e) {
+            FileUtils.unlink (temp);
+            throw new DBusError.FAILED ("couldn't read the photo: %s", e.message);
+        }
+        desk.settings.set_string ("AvatarPath", target);
+        save ();
+        return target;
+    }
+
+    public string set_lock_password (string current, string password) throws DBusError, IOError {
+        if (!Session.LockPassword.verify (desk.settings, current)) throw new DBusError.ACCESS_DENIED ("The current lock password isn't right.");
+        try { Session.LockPassword.set_password (desk.settings, password); }
+        catch (Error e) { throw new DBusError.FAILED (e.message); }
+        save ();
+        return Session.LockPassword.is_set (desk.settings) ? "Lock password changed."
+                                                          : "Lock password removed: the lock screen opens without one.";
+    }
+
+    /// This desktop comes with the system's packages, which update it (Settings → Updates).
+    public string check_shell_update () throws DBusError, IOError {
+        throw new DBusError.FAILED ("Crimson Banner OS updates with the system packages.");
+    }
+
+    public void open_settings_utility (string id) throws DBusError, IOError {
+        switch (id) {
+            case "welcome": case "wallpaper": desk.start_program ({ "crimson-" + id }); break;
+            case "shortcuts": desk.start_program ({ "crimson-welcome", "--shortcuts" }); break;
+            case "task-view": desk.toggle_task_view (); break;
+            case "keyboard": show_on_screen_keyboard (); break;
+            default: throw new DBusError.INVALID_ARGS ("unknown settings utility");
+        }
+    }
+
+    public void show_welcome () throws DBusError, IOError { desk.start_program ({ "crimson-welcome" }); }
+
+    public void suspend () throws DBusError, IOError { desk.suspend (); }
+
+    // ── Diagnostics ──
+
+    /// The system's facts, and the last lines of the error log and Crimson Online's log.
+    public void diagnostics_data (out string facts, out string errors, out string browser) throws DBusError, IOError {
+        facts = Session.Diagnostics.facts (Shell.VERSION, desk.comp.connected);
+        errors = Session.Diagnostics.tail (Session.Paths.config_file ("crash.log"), 60).strip ();
+        browser = Session.Diagnostics.tail (Session.Paths.config_file ("browser.log"), 60).strip ();
+    }
+
+    /// A zip of the facts and the logs in a folder; its path.
+    public string export_diagnostics (string folder) throws DBusError, IOError {
+        if (!Path.is_absolute (folder) || !FileUtils.test (folder, FileTest.IS_DIR)) throw new DBusError.INVALID_ARGS ("expected an existing folder");
+        try { return Session.Diagnostics.export (folder, Session.Diagnostics.facts (Shell.VERSION, desk.comp.connected)); }
+        catch (Error e) { throw new DBusError.FAILED (e.message); }
+    }
+
+    public void clear_diagnostic_logs () throws DBusError, IOError { Session.Diagnostics.clear_logs (); }
+
+    public void open_logs_folder () throws DBusError, IOError { desk.open_path (Session.Paths.config_dir ()); }
+
+    // ── Crimson Online's data ──
+
+    public string[] browser_site_data () throws DBusError, IOError { return Session.BrowserData.site_data (); }
+
+    public void forget_browser_site (string kind, string site) throws DBusError, IOError {
+        if ((kind != "permission" && kind != "zoom") || site == "") throw new DBusError.INVALID_ARGS ("expected permission or zoom, and a site");
+        try { Session.BrowserData.forget (kind, site); } catch (Error e) { throw new DBusError.FAILED (e.message); }
+    }
+
+    /// Clears history (0 the last hour, 1 a day, 2 a week, 3 all time), cookies, the cache, sites' settings; says what.
+    public string clear_browser_data (string[] kinds, int range) throws DBusError, IOError {
+        foreach (var k in kinds) if (k != "history" && k != "cookies" && k != "cache" && k != "sites")
+            throw new DBusError.INVALID_ARGS ("expected what to clear and a time range 0–3");
+        if (range < 0 || range > 3) throw new DBusError.INVALID_ARGS ("expected what to clear and a time range 0–3");
+        string[] done;
+        try { done = Session.BrowserData.clear (kinds, range, new DateTime.now_utc ().to_unix ()); }
+        catch (Error e) { throw new DBusError.FAILED (e.message); }
+        string[] data = {};
+        foreach (var k in kinds) if (k == "cookies" || k == "cache") data += k;
+        if (data.length > 0) {
+            bool ran = Environment.find_program_in_path ("crimson-online") != null
+                       && desk.start_program ({ "crimson-online", "--clear-data=" + string.joinv (",", data) });
+            if (ran) foreach (var k in data) done += k == "cookies" ? "cookies and site data" : "the cache";
+            else done += "(cookies and the cache need Crimson Online installed)";
+        }
+        return done.length > 0 ? "Cleared " + string.joinv (", ", done) + "." : "Nothing was cleared.";
+    }
+
+    /// The other browsers' profiles here: "name\tkind\tfolder".
+    public string[] browser_sources () throws DBusError, IOError {
+        string[] list = {};
+        foreach (var src in Session.BrowserImport.detect ()) list += "%s\t%s\t%s".printf (src.name, src.kind, src.dir);
+        return list;
+    }
+
+    /// Bookmarks and history from one of them: how many of each came, and a note.
+    public async void import_browser (string dir, bool bookmarks, bool history, out int marks, out int visits, out string note)
+            throws DBusError, IOError {
+        Session.BrowserImport.Source? src = null;
+        foreach (var s in Session.BrowserImport.detect ()) if (s.dir == dir) src = s;
+        if (src == null) throw new DBusError.INVALID_ARGS ("no such browser profile");
+        try { yield Session.BrowserImport.import (src, bookmarks, history, out marks, out visits, out note); }
+        catch (Error e) { throw new DBusError.FAILED (e.message); }
+    }
 
     /// A change from Settings: only the keys Session.ShellSettings lists, each value checked, stored with its type.
     public void set_setting (string key, string value) throws DBusError, IOError {

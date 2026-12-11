@@ -878,6 +878,115 @@ void sounds_tests () {
     }
 }
 
+void settings_methods_tests () {
+    try {
+        var dir = DirUtils.make_tmp ("methods-XXXXXX");
+        var path = Path.build_filename (dir, "settings.json");
+        FileUtils.set_contents (path, "{}");
+        var s = new Session.Settings (path);
+        // recent documents, as the C# shell's RecentDocs
+        var a = Path.build_filename (dir, "a.odt");
+        var b = Path.build_filename (dir, "b.csv");
+        var pic = Path.build_filename (dir, "c.png");
+        var writer = Path.build_filename (dir, "recent.json");
+        foreach (var f in new string[] { a, b, pic }) FileUtils.set_contents (f, "x");
+        FileUtils.set_contents (writer, "[\"%s\", \"/gone.odt\"]".printf (b));
+        Session.RecentDocs.add (s, b);
+        Session.RecentDocs.add (s, pic);
+        Session.RecentDocs.add (s, a);
+        Session.RecentDocs.add (s, b);
+        var docs = Session.RecentDocs.list (s, 12, writer);
+        yes (docs.length == 2 && docs[0] == b && docs[1] == a, "recent documents: newest first, once, only documents still there");
+        Session.RecentDocs.clear (s, writer);
+        string w;
+        FileUtils.get_contents (writer, out w);
+        var left = s.get_strv ("RecentFiles");
+        yes (left.length == 1 && left[0] == pic && w == "[]", "clearing them keeps other recent files");
+        // a new lock password, checked as the C# shell checks it
+        Session.LockPassword.set_password (s, "comrade");
+        yes (Session.LockPassword.is_set (s) && Session.LockPassword.verify (s, "comrade") && !Session.LockPassword.verify (s, "x")
+             && Base64.decode (s.get_string ("PasswordSalt")).length == 16, "a new lock password");
+        Session.LockPassword.set_password (s, "");
+        yes (!Session.LockPassword.is_set (s), "and none");
+        // keyboard layouts
+        var lst = Path.build_filename (dir, "evdev.lst");
+        FileUtils.set_contents (lst, "! layout\n  us   English (US)\n  de   German\n! variant\n  nodeadkeys   de: German (no dead keys)\n");
+        var all = Session.Keyboard.layouts (lst);
+        Session.Keyboard.set_layouts (s, { "us", "de:nodeadkeys", "us" }, all);
+        yes (string.joinv (",", s.get_strv ("KeyboardLayouts")) == "us,de:nodeadkeys", "layouts chosen, each once");
+        bool refused = false;
+        try { Session.Keyboard.set_layouts (s, { "us", "xx" }, all); } catch (Error e) { refused = true; }
+        yes (refused && string.joinv (",", s.get_strv ("KeyboardLayouts")) == "us,de:nodeadkeys", "one XKB hasn't: refused");
+        // network interfaces from a sysfs of our own
+        var net = Path.build_filename (dir, "net");
+        foreach (var n in new string[] { "lo", "eth0", "wlan0", "tun0" }) DirUtils.create_with_parents (Path.build_filename (net, n), 0755);
+        FileUtils.set_contents (Path.build_filename (net, "lo", "type"), "772\n");
+        FileUtils.set_contents (Path.build_filename (net, "eth0", "type"), "1\n");
+        FileUtils.set_contents (Path.build_filename (net, "eth0", "address"), "52:54:00:12:34:56\n");
+        FileUtils.set_contents (Path.build_filename (net, "eth0", "operstate"), "up\n");
+        FileUtils.set_contents (Path.build_filename (net, "wlan0", "type"), "1\n");
+        DirUtils.create (Path.build_filename (net, "wlan0", "wireless"), 0755);
+        FileUtils.set_contents (Path.build_filename (net, "wlan0", "operstate"), "down\n");
+        FileUtils.set_contents (Path.build_filename (net, "tun0", "type"), "65534\n");
+        var ifs = Session.Net.interfaces (net);
+        yes (ifs.length == 3 && ifs[0].name == "eth0" && ifs[0].kind == "Ethernet" && ifs[0].up && ifs[0].mac == "52:54:00:12:34:56"
+             && ifs[1].kind == "Tunnel" && ifs[2].kind == "Wi-Fi" && !ifs[2].up, "network interfaces, without loopback");
+    } catch (Error e) { yes (false, "settings methods: " + e.message); }
+}
+
+void browser_and_diagnostics_tests () {
+    yes (Session.Diagnostics.crc32 ("123456789".data) == (uint32) 0xCBF43926, "CRC-32's check value");
+    try {
+        var dir = DirUtils.make_tmp ("bd-XXXXXX");
+        // a diagnostics zip
+        FileUtils.set_contents (Path.build_filename (dir, "crash.log"), "boom\n");
+        var zip = Session.Diagnostics.export (dir, "System: test", dir);
+        uint8[] z;
+        FileUtils.get_data (zip, out z);
+        yes (Path.get_basename (zip).has_prefix ("redstar-diagnostics-") && z[0] == 'P' && z[1] == 'K' && z[2] == 3 && z[3] == 4
+             && z[z.length - 22] == 'P' && z[z.length - 12] == 2, "a zip of two files");
+        yes (Session.Diagnostics.tail ("/nonexistent", 5) == "" && "Kernel: " in Session.Diagnostics.facts ("26.12.0", false), "facts");
+        // the browser's site data
+        var data = Path.build_filename (dir, "browser-data.json");
+        FileUtils.set_contents (data, """{"Bookmarks": [{"Title": "Ours", "Url": "https://a.example/", "Added": 5}],
+            "History": [{"Url": "https://old.example/", "Title": "", "Time": 100, "Visits": 1},
+                        {"Url": "https://new.example/", "Title": "", "Time": 99000, "Visits": 2}],
+            "Settings": {"SearchEngine": "DuckDuckGo", "SiteZoom": {"b.example": 1.25}, "SitePermissions": {"a.example|camera": true}}}""");
+        var rows = Session.BrowserData.site_data (data);
+        yes (rows.length == 2 && rows[0] == "permission\ta.example|camera\ttrue" && rows[1] == "zoom\tb.example\t125", "sites' permissions and zoom");
+        Session.BrowserData.forget ("zoom", "b.example", data);
+        yes (Session.BrowserData.site_data (data).length == 1, "a site's zoom forgotten");
+        var done = Session.BrowserData.clear ({ "history" }, 1, 100000, data);
+        yes (done.length == 1 && done[0] == "history", "the last day's history cleared");
+        string text;
+        FileUtils.get_contents (data, out text);
+        yes ("old.example" in text && !("new.example" in text) && "DuckDuckGo" in text, "older history and the rest kept");
+        // importing: a mozLz4 block ("abc" and a match of 9 at 3), Chromium's bookmarks, the merge
+        uint8[] lz = { 'm', 'o', 'z', 'L', 'z', '4', '0', 0, 12, 0, 0, 0, 0x35, 'a', 'b', 'c', 3, 0 };
+        var plain = Session.BrowserImport.moz_lz4 (lz);
+        yes (plain.length == 12 && Memory.cmp (plain, "abcabcabcabc".data, 12) == 0, "mozLz4");
+        bool refused = false;
+        uint8[] broken = { 'm', 'o', 'z', 'L', 'z', '4', '0', 0, 12, 0, 0, 0, 0x35, 'a', 'b', 'c', 9, 0 };
+        try { Session.BrowserImport.moz_lz4 (broken); } catch (Error e) { refused = true; }
+        yes (refused, "a match from before the start: refused, not read");
+        var home = Path.build_filename (dir, "home");
+        var chrome = Path.build_filename (home, ".config", "chromium", "Default");
+        DirUtils.create_with_parents (chrome, 0755);
+        FileUtils.set_contents (Path.build_filename (chrome, "Bookmarks"), """{"roots": {"bookmark_bar": {"type": "folder", "children": [
+            {"type": "url", "name": "A", "url": "https://a.example/", "date_added": "13300000000000000"},
+            {"type": "url", "name": "B", "url": "https://b.example/", "date_added": "13300000000000000"},
+            {"type": "url", "name": "Local", "url": "chrome://flags"}]}}}""");
+        var found = Session.BrowserImport.detect (home);
+        yes (found.length == 1 && found[0].name == "Chromium" && found[0].kind == "chromium", "a browser found");
+        var marks = Session.BrowserImport.chrome_bookmarks (Path.build_filename (chrome, "Bookmarks"));
+        yes (marks.length == 2 && marks[1].url == "https://b.example/" && marks[1].time == 1655526400, "Chromium's bookmarks, its time");
+        int nb, nh;
+        Session.BrowserImport.merge (marks, { new Session.BrowserImport.Page ("https://old.example/", "", 5), new Session.BrowserImport.Page ("https://c.example/", "C", 200) },
+                                     out nb, out nh, data);
+        yes (nb == 1 && nh == 1, "only what isn't there yet is added");
+    } catch (Error e) { yes (false, "browser data: " + e.message); }
+}
+
 void live_tests () {
     var now = new DateTime.local (2026, 12, 10, 12, 0, 0);
     var json = """[{"Date":"2026-12-10","Time":"09:00","Title":"Gone"},{"Date":"2026-12-10","Time":"18:00","Title":"Branch meeting"},
@@ -952,6 +1061,8 @@ int main (string[] args) {
     session_env_tests ();
     look_tests ();
     sounds_tests ();
+    settings_methods_tests ();
+    browser_and_diagnostics_tests ();
     clip_tests ();
     screen_tests ();
     snap_assist_tests ();

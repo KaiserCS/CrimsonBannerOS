@@ -151,10 +151,16 @@ settings.ini, GNOME's settings and qt6ct follow light or dark, the accent, the t
 (`session/lookandfeel.vala`); and the sounds (`session/sounds.vala`, freedesktop sound themes) play at start-up, for
 notifications (not with Do not disturb, or a program's suppress-sound), and through PlaySound and PreviewSound.
 
+Every method of `org.redstaros.Shell` (11 Dec 2026): what Settings still asked only the C# shell for is in the new
+desktop too, as the C# shell did it: keyboard layouts (and the sign-in screen's, through localectl), the network's
+interfaces, the computer's accounts (AccountsService), the profile photo and the lock password, Diagnostics (its facts,
+the logs, and a zip of them, written by `session/diagnostics.vala` itself), Crimson Online's site data and history,
+importing from Firefox and the Chromium family (`session/browserimport.vala`), recent documents for Studio, sleep, and
+opening Welcome. The on-screen keyboard answers that it isn't there yet.
+
 Not in the testing session yet (steps 4 and 5): taskbar previews, the wallpaper and icons on screens
 but the first,
-and the rest of the Settings methods of `org.redstaros.Shell` (diagnostics, network, users, keyboard layouts). The
-new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
+and the on-screen keyboard. The new desktop gets no X11 session: that retires with the C# shell (decided 11 Dec 2026).
 
 ## Where it stands
 
