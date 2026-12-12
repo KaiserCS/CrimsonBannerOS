@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Screen Recorder: the whole screen or an area, with or without the microphone, to an MP4 in Videos/Recordings.
-// Inside redstar-comp it uses wf-recorder (Wayland screencopy); on X11, FFmpeg's x11grab. Both are separate programs;
-// neither sends anything anywhere. Their messages go to ~/.config/redstaros/recorder.log.
+// It uses wf-recorder (Wayland screencopy), a separate program that sends nothing anywhere. Their messages go to ~/.config/redstaros/recorder.log.
 using Utility;
 
 int main (string[] args) {
@@ -19,12 +18,10 @@ class RecorderWindow : Gtk.ApplicationWindow {
     private string? last;
     private uint tick;
 
-    private static string? tool () { return on_path (in_redstar_comp () ? "wf-recorder" : "ffmpeg"); }
+    private static string? tool () { return on_path ("wf-recorder"); }
 
     private static string missing () {
-        return in_redstar_comp ()
-            ? "Recording needs wf-recorder. Install it from Software (or with 'sudo pacman -S wf-recorder'), then open Screen Recorder again."
-            : "Recording needs ffmpeg. Install it from Software (or with 'sudo pacman -S ffmpeg'), then open Screen Recorder again.";
+        return "Recording needs wf-recorder. Install it from Software (or with 'sudo pacman -S wf-recorder'), then open Screen Recorder again.";
     }
 
     public RecorderWindow (Gtk.Application app, bool sample) {
@@ -73,7 +70,6 @@ class RecorderWindow : Gtk.ApplicationWindow {
     private async void start () {
         var exe = tool ();
         if (exe == null) { status.label = missing (); return; }
-        bool wayland = in_redstar_comp ();
         var screen = screen_area ();
         Area? area = null;
         if (mode.selected == 1) {
@@ -92,7 +88,7 @@ class RecorderWindow : Gtk.ApplicationWindow {
                 var px = yield pick_area (shot);
                 if (px != null) {
                     // the picture's pixels in screen coordinates (Wayland's are logical: the picture is at the output's scale)
-                    double s = wayland ? shot.width / (double) int.max (1, screen.x + screen.width) : 1;
+                    double s = shot.width / (double) int.max (1, screen.x + screen.width);
                     Area a = { (int) (px.x / s), (int) (px.y / s), int.max (2, (int) (px.width / s)), int.max (2, (int) (px.height / s)) };
                     area = a;
                 }
@@ -106,7 +102,7 @@ class RecorderWindow : Gtk.ApplicationWindow {
         var file = Path.build_filename (recordings_folder (), recording_name (new DateTime.now_local ()));
         DirUtils.create_with_parents (recordings_folder (), 0755);
         string[] argv = { exe };
-        foreach (var a in recorder_args (wayland, file, area, screen, mic.active, Environment.get_variable ("DISPLAY") ?? ":0")) argv += a;
+        foreach (var a in recorder_args (file, area, mic.active)) argv += a;
         var r = new Run ();
         r.ended.connect ((code) => finished (r, file, code));
         if (!r.start (argv, "recorder.log")) { status.label = "Couldn't start " + Path.get_basename (exe) + "."; return; }

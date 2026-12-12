@@ -3,8 +3,6 @@ name: Check
 # Every push and pull request gets a green or red mark. These jobs run side by side:
 #   • quick          PRINCIPLES.md, Vala's compile-time mistakes, every script parsing, ISOs split and joined, the
 #                    network's settings, the system sounds and the icon theme
-#   • window-manager redstar-wm on a virtual screen: its behaviour tests, click delivery, and a real GTK program
-#                    session (artifact "session-screenshots")
 #   • compositor     redstar-comp (wlroots 0.20, in an Arch Linux container) built with warnings as errors, then its
 #                    behaviour tests on wlroots' virtual screen through Xwayland
 #   • browser        Crimson Online (GTK 4 + WebKitGTK, in an Arch Linux container): unit tests and the real
@@ -36,7 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      wm: ${{ steps.paths.outputs.wm }}
       compositor: ${{ steps.paths.outputs.compositor }}
       browser: ${{ steps.paths.outputs.browser }}
       gtk: ${{ steps.paths.outputs.gtk }}
@@ -77,42 +74,6 @@ jobs:
         run: |
           git ls-files '*.sh' | while read -r f; do bash -n "$f" || exit 1; done
           for f in packaging/arch/PKGBUILD apps/*/PKGBUILD iso/pkgs/*/PKGBUILD; do [ -f "$f" ] && { bash -n "$f" || exit 1; }; done
-
-  window-manager:
-    name: Window manager (Xvfb)
-    needs: changes
-    if: needs.changes.outputs.wm == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: X11 build tools and a virtual screen
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc libx11-dev libxtst-dev libxi-dev xvfb x11-utils imagemagick \
-            python3-gi gir1.2-gtk-3.0
-
-      - name: redstar-wm compiles without warnings
-        run: gcc -O2 -Wall -Wextra -Werror -o /tmp/redstar-wm wm/redstar-wm.c -lX11 -ldl -lm
-
-      - name: Behaviour and click tests
-        run: wm/test/run-tests.sh
-
-      - name: Real session with a GTK program
-        env:
-          SESSION_SHOTS: ${{ github.workspace }}/session-screenshots
-        run: /usr/bin/python3 wm/test/session_test.py
-
-      - uses: actions/upload-artifact@v5
-        # the account's artifact storage can fill up; that mustn't fail a check whose tests passed
-        continue-on-error: true
-        if: always()
-        with:
-          name: session-screenshots
-          path: session-screenshots
-          if-no-files-found: ignore
-          retention-days: 3
 
   compositor:
     name: Wayland compositor (wlroots 0.20)
@@ -440,7 +401,7 @@ jobs:
         run: |
           for f in /usr/bin/crimson-greeter /usr/bin/crimson-greeter-setup /usr/share/crimson-banner/greetd-config.toml \
                    /usr/lib/tmpfiles.d/crimson-greeter.conf; do test -e "$f" || { echo "missing: $f"; exit 1; }; done
-          pacman -Q greetd greetd-agreety xorg-xinit
+          pacman -Q greetd greetd-agreety
           getent passwd greeter
           # the login screen is installed; outside greetd it says how to look at it instead
           test -x /usr/bin/crimson-login
@@ -531,9 +492,9 @@ jobs:
 
       - name: What was installed is complete
         run: |
-          pacman -Qi crimson-banner crimson-banner-shell redstar-comp redstar-wm crimson-online | grep -E '^(Name|Version)'
+          pacman -Qi crimson-banner crimson-banner-shell redstar-comp crimson-online | grep -E '^(Name|Version)'
           for f in /usr/bin/crimson-shell /usr/bin/redstaros-session /usr/bin/redstar-comp \
-                   /usr/bin/redstar-wm /usr/bin/redstar-online /usr/share/backgrounds/crimson-banner/crimson-banner-4k.jpg \
+                   /usr/bin/redstar-online /usr/share/backgrounds/crimson-banner/crimson-banner-4k.jpg \
                    /usr/share/wayland-sessions/redstaros-wayland.desktop /etc/pam.d/crimson-banner \
                    /usr/share/applications/org.redstaros.Online.desktop; do
             test -e "$f" || { echo "missing: $f"; exit 1; }
@@ -552,14 +513,13 @@ jobs:
           grep -q 'crimson-shell --session' /usr/bin/redstaros-session
           # every program finds all of its libraries among the installed dependencies
           missing="$(for b in /usr/bin/crimson-shell /usr/bin/crimson-files /usr/bin/redstar-comp \
-                       /usr/bin/redstar-wm /usr/bin/redstar-online; do ldd "$b" | sed "s#^#${b##*/}: #"; done | grep 'not found' || true)"
+                       /usr/bin/redstar-online; do ldd "$b" | sed "s#^#${b##*/}: #"; done | grep 'not found' || true)"
           if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
-          pacman -Qkk crimson-banner-shell redstar-comp redstar-wm crimson-online
+          pacman -Qkk crimson-banner-shell redstar-comp crimson-online
           # every program reports the version the packages were built as (tools/version.sh)
           want="$(sudo -u builder -H tools/version.sh)"
           [ "$(pacman -Q crimson-banner | cut -d' ' -f2)" = "$(sudo -u builder -H tools/version.sh --pkgver)-1" ]
           redstar-comp --version | grep -qx "redstar-comp $want"
-          redstar-wm --version | grep -qx "redstar-wm $want"
           redstar-online --version | grep -qx "redstar-online $want"
           echo "All report $want"
 
@@ -578,7 +538,7 @@ jobs:
           [ "$(crimson-repo status os)" = enabled ]
           pacman -Sy
           # every package of ours comes from it, at the version just published
-          for p in crimson-banner crimson-banner-shell crimson-banner-greeter redstar-comp redstar-wm crimson-online; do
+          for p in crimson-banner crimson-banner-shell crimson-banner-greeter redstar-comp crimson-online; do
             pacman -Sl crimson-banner | grep -q "^crimson-banner $p " || { echo "not in the update repository: $p"; exit 1; }
           done
           got="$(pacman -Si crimson-banner/crimson-banner | sed -n 's/^Version *: //p')"

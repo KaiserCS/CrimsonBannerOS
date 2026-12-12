@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds Crimson Banner OS and runs every automated check.
-#   ./check.sh             the general checks, then every part whose libraries are installed: the window manager,
-#                          the compositor, Crimson Online, the GTK theme, the login screen, the utilities, the desktop
+#   ./check.sh             the general checks, then every part whose libraries are installed: the compositor,
+#                          Crimson Online, the GTK theme, the login screen, the utilities, the desktop
 #                          (shell/) and our apps, built, tested and drawn headless inside redstar-comp
 #   ./check.sh --packages  also builds the Arch packages into Crimson Banner's pacman repository (tools/repo.sh;
 #                          signed once tools/repo.sh key has made the key, else unsigned)
@@ -41,18 +41,6 @@ echo "==> Icon theme (icons/CrimsonBanner)"
 tools/test-icon-theme.sh >/dev/null || { tools/test-icon-theme.sh; exit 1; }
 ok "the Crimson Banner icon theme is whole"
 
-if command -v Xvfb >/dev/null 2>&1 && command -v gcc >/dev/null 2>&1 && [ -f /usr/include/X11/Xlib.h ]; then
-  echo "==> Window manager tests (Xvfb)"
-  wm/test/run-tests.sh | grep "passed"
-  ok "window manager"
-  if python3 -c "import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk" 2>/dev/null; then
-    echo "==> Isolated session with a real program (GTK under redstar-wm)"
-    python3 wm/test/session_test.py | tail -1
-    ok "isolated session"
-  fi
-else
-  echo "(window manager tests skipped: they need Xvfb, gcc and the X11 headers)"
-fi
 if pkg-config --exists wlroots-0.20 2>/dev/null && command -v meson >/dev/null 2>&1 && command -v Xwayland >/dev/null 2>&1; then
   echo "==> Wayland compositor (redstar-comp on wlroots' virtual screen)"
   if ! build_out="$(compositor/build.sh 2>&1)"; then

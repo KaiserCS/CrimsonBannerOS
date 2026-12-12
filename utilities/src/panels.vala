@@ -11,7 +11,7 @@
 // something else is clicked, and with Escape.
 // What a panel shows, and what its buttons do, are the shell's (org.redstaros.Shell: PanelState, Notifications,
 // ClipboardItems, PanelAction, ClipboardAction; it says PanelsChanged when a list changes). Where it goes is
-// redstar-comp's (a "panel" role, sent here) or redstar-wm's (the _REDSTAR_PANEL property).
+// redstar-comp's (a "panel" role, sent here).
 using Utility;
 
 int main (string[] args) {
@@ -174,28 +174,17 @@ class PanelWindow : Gtk.ApplicationWindow {
         else load.begin ();
     }
 
-    /// redstar-comp (Wayland): a role, by this process and the panel's title; redstar-wm (X11): a property.
+    /// redstar-comp places it: a role, by this process and the panel's title.
     private void place () {
-        var display = Gdk.Display.get_default ();
-        if (display != null && display.get_type ().name () == "GdkWaylandDisplay") {
-            var path = Environment.get_variable ("REDSTAR_COMP_SOCKET");
-            if (path == null || path == "") return;
-            try {
-                var conn = new SocketClient ().connect (new UnixSocketAddress (path));
-                var line = "role\tpanel\t%d\t%s\t%d\t0\t0\t0\n".printf ((int) Posix.getpid (), title, at);
-                size_t written;
-                conn.output_stream.write_all (line.data, out written);
-                conn.close ();
-            } catch (Error e) { warning ("redstar-comp: %s", e.message); }
-            return;
-        }
-        ((Gtk.Widget) this).realize.connect (() => {
-            var surface = get_surface () as Gdk.X11.Surface;
-            if (surface == null) return;
-            surface.set_utf8_property ("_REDSTAR_PANEL", at.to_string ());
-            surface.set_skip_taskbar_hint (true);
-            surface.set_skip_pager_hint (true);
-        });
+        var path = Environment.get_variable ("REDSTAR_COMP_SOCKET");
+        if (path == null || path == "") return;
+        try {
+            var conn = new SocketClient ().connect (new UnixSocketAddress (path));
+            var line = "role\tpanel\t%d\t%s\t%d\t0\t0\t0\n".printf ((int) Posix.getpid (), title, at);
+            size_t written;
+            conn.output_stream.write_all (line.data, out written);
+            conn.close ();
+        } catch (Error e) { warning ("redstar-comp: %s", e.message); }
     }
 
     private async void load () {

@@ -81,9 +81,6 @@ public delegate string? Which (string program);
 
 public string? on_path (string program) { return Environment.find_program_in_path (program); }
 
-/// Inside redstar-comp (Wayland): screenshots with grim, recordings with wf-recorder.
-public bool in_redstar_comp () { return Environment.get_variable ("REDSTAR_COMPOSITOR_RUNNING") == "redstar-comp"; }
-
 public string user_folder (UserDirectory which, string fallback) {
     var d = Environment.get_user_special_dir (which);
     return d != null && d != Environment.get_home_dir () ? d : Path.build_filename (Environment.get_home_dir (), fallback);
@@ -102,52 +99,28 @@ public bool is_camera_photo (string name) {
     return name.has_suffix (".jpg") && (name.has_prefix ("Photo ") || name.has_prefix ("RedStar_"));
 }
 
-/// The program and arguments that take a screenshot into `file`, or null when none is installed. Inside redstar-comp
-/// grim (with -g for a part, "x,y wxh"); on X11 the first of scrot, maim and ImageMagick's import.
-public string[]? screenshot_command (string file, string? geometry, bool wayland, Which which) {
-    if (wayland) {
-        var grim = which ("grim");
-        if (grim == null) return null;
-        string[] g = geometry != null ? new string[] { grim, "-g", geometry, file } : new string[] { grim, file };
-        return g;
-    }
-    var scrot = which ("scrot");
-    string[] c;
-    if (scrot != null) { c = new string[] { scrot, "-o", file }; return c; }
-    var maim = which ("maim");
-    if (maim != null) { c = new string[] { maim, file }; return c; }
-    var import = which ("import");
-    if (import != null) { c = new string[] { import, "-window", "root", file }; return c; }
-    return null;
+/// The program and arguments that take a screenshot into `file` (grim, with -g for a part, "x,y wxh"), or null when
+/// it isn't installed.
+public string[]? screenshot_command (string file, string? geometry, Which which) {
+    var grim = which ("grim");
+    if (grim == null) return null;
+    string[] g = geometry != null ? new string[] { grim, "-g", geometry, file } : new string[] { grim, file };
+    return g;
 }
 
-public string screenshot_missing (bool wayland) {
-    return wayland ? "Install grim to take screenshots (sudo pacman -S grim)."
-                   : "Install scrot, maim or ImageMagick to take screenshots (sudo pacman -S maim).";
+public string screenshot_missing () {
+    return "Install grim to take screenshots (sudo pacman -S grim).";
 }
 
 /// A rectangle in screen coordinates.
 public struct Area { public int x; public int y; public int width; public int height; }
 
-/// The recording program's arguments (after the program itself): wf-recorder inside redstar-comp, FFmpeg's x11grab
-/// on X11 (even sizes, as H.264 wants). area: what to record, null for the whole screen.
-public string[] recorder_args (bool wayland, string file, Area? area, Area screen, bool mic, string display) {
+/// wf-recorder's arguments (after the program itself). area: what to record, null for the whole screen.
+public string[] recorder_args (string file, Area? area, bool mic) {
     string[] a = {};
-    if (wayland) {
-        if (area != null) { a += "-g"; a += "%d,%d %dx%d".printf (area.x, area.y, area.width, area.height); }
-        if (mic) a += "--audio";
-        a += "-f"; a += file;
-        return a;
-    }
-    Area g = screen;
-    if (area != null) g = (Area) area;
-    int w = g.width / 2 * 2, h = g.height / 2 * 2;
-    foreach (var s in new string[] { "-hide_banner", "-loglevel", "warning", "-y", "-f", "x11grab", "-framerate", "30",
-                                     "-video_size", "%dx%d".printf (w, h), "-i", "%s+%d,%d".printf (display, g.x, g.y) }) a += s;
-    if (mic) foreach (var s in new string[] { "-f", "pulse", "-i", "default" }) a += s;
-    foreach (var s in new string[] { "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p" }) a += s;
-    if (mic) foreach (var s in new string[] { "-c:a", "aac", "-b:a", "128k" }) a += s;
-    a += file;
+    if (area != null) { a += "-g"; a += "%d,%d %dx%d".printf (area.x, area.y, area.width, area.height); }
+    if (mic) a += "--audio";
+    a += "-f"; a += file;
     return a;
 }
 

@@ -261,34 +261,21 @@ int main (string[] args) {
     });
 
     Test.add_func ("/screenshots", () => {
-        var w = screenshot_command ("/tmp/s.png", null, true, (p) => p == "grim" ? "/usr/bin/grim" : null);
-        eq (string.joinv (" ", w), "/usr/bin/grim /tmp/s.png", "grim on Wayland");
-        var g = screenshot_command ("/tmp/s.png", "10,20 300x200", true, (p) => p == "grim" ? "/usr/bin/grim" : null);
+        var w = screenshot_command ("/tmp/s.png", null, (p) => p == "grim" ? "/usr/bin/grim" : null);
+        eq (string.joinv (" ", w), "/usr/bin/grim /tmp/s.png", "grim");
+        var g = screenshot_command ("/tmp/s.png", "10,20 300x200", (p) => p == "grim" ? "/usr/bin/grim" : null);
         eq (string.joinv (" ", g), "/usr/bin/grim -g 10,20 300x200 /tmp/s.png", "a part, with -g");
-        yes (screenshot_command ("/tmp/s.png", null, true, (p) => null) == null, "nothing installed: null");
-        var x = screenshot_command ("/tmp/s.png", null, false, (p) => p == "maim" || p == "import" ? "/usr/bin/" + p : null);
-        eq (string.joinv (" ", x), "/usr/bin/maim /tmp/s.png", "maim before ImageMagick on X11");
-        var s = screenshot_command ("/tmp/s.png", null, false, (p) => "/usr/bin/" + p);
-        eq (string.joinv (" ", s), "/usr/bin/scrot -o /tmp/s.png", "scrot first");
-        yes (screenshot_missing (true).contains ("grim") && screenshot_missing (false).contains ("maim"), "what to install");
+        yes (screenshot_command ("/tmp/s.png", null, (p) => p == "maim" ? "/usr/bin/maim" : null) == null, "grim not installed: null");
+        yes (screenshot_missing ().contains ("grim"), "what to install");
         eq (screenshot_name (new DateTime.local (2026, 12, 2, 19, 4, 5)), "Screenshot 2026-12-02 19-04-05.png", "a screenshot's name");
         yes (screenshots_folder ().has_suffix ("/Screenshots"), "in Pictures/Screenshots");
     });
 
     Test.add_func ("/screen-recorder", () => {
-        Area screen = { 0, 0, 1920, 1080 };
         Area part = { 10, 20, 300, 200 };
-        eq (string.joinv (" ", recorder_args (true, "/tmp/r.mp4", part, screen, true, ":0")), "-g 10,20 300x200 --audio -f /tmp/r.mp4",
+        eq (string.joinv (" ", recorder_args ("/tmp/r.mp4", part, true)), "-g 10,20 300x200 --audio -f /tmp/r.mp4",
             "wf-recorder with the area and the microphone");
-        eq (string.joinv (" ", recorder_args (true, "/tmp/r.mp4", null, screen, false, ":0")), "-f /tmp/r.mp4", "wf-recorder, everything");
-        Area odd = { 5, 6, 301, 201 };
-        var a = string.joinv (" ", recorder_args (false, "/tmp/r.mp4", odd, screen, false, ":1"));
-        yes (a.contains ("-video_size 300x200"), "even sizes for H.264: " + a);
-        yes (a.contains ("-i :1+5,6"), "from the area's corner on the display: " + a);
-        yes (!a.contains ("pulse"), "no microphone");
-        yes (a.has_suffix (" /tmp/r.mp4"), "into the file");
-        var m = string.joinv (" ", recorder_args (false, "/tmp/r.mp4", null, screen, true, ":0"));
-        yes (m.contains ("-video_size 1920x1080") && m.contains ("-f pulse -i default") && m.contains ("-c:a aac"), "the screen and the microphone: " + m);
+        eq (string.joinv (" ", recorder_args ("/tmp/r.mp4", null, false)), "-f /tmp/r.mp4", "wf-recorder, everything");
         eq (recording_name (new DateTime.local (2026, 12, 2, 19, 4, 5)), "Recording 2026-12-02 19-04-05.mp4", "a recording's name");
     });
 

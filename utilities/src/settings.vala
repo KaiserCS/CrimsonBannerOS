@@ -469,11 +469,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 group = pin_list;
                 foreach (var key in pins) add_toggle (key, values.lookup ("TaskbarPinLabel." + key.substring ("TaskbarPin.".length)));
                 section ("Session options");
-                group.append (Crimson.muted ("Changes apply when Crimson Banner next starts. Ctrl+Shift releases or captures input in an isolated desktop."));
-                add_toggle ("IsolateInput", "Keep keyboard and mouse input inside the desktop");
-                add_toggle ("WaylandCompositor", "Use the Crimson Banner Wayland compositor");
+                group.append (Crimson.muted ("Changes apply when Crimson Banner next starts."));
                 add_toggle ("WaylandApps", "Run other programs natively on Wayland");
-                add_toggle ("NativeWaylandShell", "Use native Wayland for the shell (experimental)");
             }
             break;
         case "Power & battery":

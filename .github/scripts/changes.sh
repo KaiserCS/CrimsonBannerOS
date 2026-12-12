@@ -8,7 +8,7 @@ set -u
 out="${GITHUB_OUTPUT:-/dev/stdout}"
 event="${EVENT:-push}" ref="${REF:-}" before="${BEFORE:-}" base="${BASE:-}" head="${HEAD_SHA:-HEAD}"
 
-jobs=(wm compositor browser gtk packaging)
+jobs=(compositor browser gtk packaging)
 everything() {
   for j in "${jobs[@]}"; do echo "$j=true"; done >> "$out"
   echo "full=true" >> "$out"
@@ -33,7 +33,6 @@ echo "$files" | grep -qE '^(\.github/workflows/check\.yml|\.github/scripts/chang
 
 has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
 {
-  echo "wm=$(has '^wm/')"
   echo "compositor=$(has '^compositor/')"
   # the browser's self-test runs inside the compositor
   echo "browser=$(has '^(browser/|compositor/)')"

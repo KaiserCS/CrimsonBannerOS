@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Displays: each screen's resolution, scale, rotation and place, and whether it's on. In the Wayland session the
-// compositor (redstar-comp) sets them, through the desktop; in an X11 session, xrandr does. A change that isn't kept
+// Displays: each screen's resolution, scale, rotation and place, and whether it's on. The compositor
+// (redstar-comp) sets them, through the desktop. A change that isn't kept
 // within 15 seconds is undone, so a screen that goes black comes back by itself.
 
 private class ScreenInfo : Object {
@@ -16,7 +16,7 @@ private class ScreenInfo : Object {
     public int x;
     public int y;
     public int transform;                 // 0 normal, 1 = 90°, 2 = 180°, 3 = 270°
-    public string[] modes = {};           // "WxH@mHz" (redstar-comp) or "WxH" (xrandr)
+    public string[] modes = {};           // "WxH@mHz"
     public string preferred = "";
 
     public int logical_width () {
@@ -34,7 +34,6 @@ private class ScreenInfo : Object {
 
 private class DisplayControls : Gtk.Box {
     private const string[] ROTATIONS = { "Normal", "90°", "180°", "270°" };
-    private const string[] XRANDR_ROTATIONS = { "normal", "left", "inverted", "right" };
     private const double[] SCALES = { 1, 1.25, 1.5, 1.75, 2, 2.5, 3 };
     private const string[] PLACES = { "right", "left", "above", "below", "mirror" };
     private Gtk.Box screens = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
@@ -42,14 +41,12 @@ private class DisplayControls : Gtk.Box {
     private DBusConnection? bus;
     private bool sample;
     private bool comp;
-    private string? xrandr;
 
     public DisplayControls (DBusConnection? bus, bool sample, bool comp) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 12);
         this.bus = bus;
         this.sample = sample;
         this.comp = comp;
-        xrandr = Environment.find_program_in_path ("xrandr");
         append (screens);
         append (status);
         load.begin ();
@@ -62,8 +59,6 @@ private class DisplayControls : Gtk.Box {
         try {
             if (sample) found = sample_screens ();
             else if (comp) found = yield comp_screens ();
-            else if (xrandr != null && Environment.get_variable ("DISPLAY") != null
-                     && Environment.get_variable ("XDG_SESSION_TYPE") != "wayland") found = yield xrandr_screens ();
             else {
                 status.label = "This session's screens are set by the desktop it runs in: use its display settings.";
                 return;
@@ -76,7 +71,7 @@ private class DisplayControls : Gtk.Box {
         if (found.length == 0) { status.label = "No screens were found."; return; }
         if (found[0].nested) {
             status.label = "Crimson Banner OS is running in a window on another desktop, so that desktop decides the size. "
-                           + "Use its display settings, or choose the Wayland session at the login screen.";
+                           + "Use its display settings, or sign in to Crimson Banner OS at the login screen.";
             return;
         }
         ScreenInfo main = found[0];
@@ -142,40 +137,6 @@ private class DisplayControls : Gtk.Box {
         var size = at[0].split ("x", 2);
         if (size.length == 2) { w = int.parse (size[0]); h = int.parse (size[1]); }
         if (at.length == 2) mhz = int.parse (at[1]);
-    }
-
-    private async ScreenInfo[] xrandr_screens () throws Error {
-        var text = yield settings_command ({ xrandr, "--query" });
-        ScreenInfo[] found = {};
-        ScreenInfo? current = null;
-        var head = new Regex ("^(\\S+) (connected|disconnected)( primary)?( (\\d+)x(\\d+)\\+(-?\\d+)\\+(-?\\d+))?( (left|right|inverted))?");
-        var mode = new Regex ("^\\s+(\\d+x\\d+)\\S*\\s+(.*)$");
-        foreach (var line in text.split ("\n")) {
-            MatchInfo m;
-            if (head.match (line, 0, out m)) {
-                current = null;
-                if (m.fetch (2) != "connected") continue;
-                var s = new ScreenInfo ();
-                s.name = m.fetch (1);
-                s.primary = m.fetch (3) != null && m.fetch (3) != "";
-                string? w = m.fetch (5);
-                s.on = w != null && w != "";
-                if (s.on) {
-                    s.width = int.parse (w); s.height = int.parse (m.fetch (6));
-                    s.x = int.parse (m.fetch (7)); s.y = int.parse (m.fetch (8));
-                }
-                string? turn = m.fetch (10);
-                s.transform = turn == "left" ? 1 : turn == "inverted" ? 2 : turn == "right" ? 3 : 0;
-                found += s;
-                current = s;
-            } else if (current != null && mode.match (line, 0, out m)) {
-                string size = m.fetch (1);
-                if (!(size in current.modes)) current.modes += size;
-                if (m.fetch (2).contains ("+") && current.preferred == "") current.preferred = size;
-            }
-        }
-        foreach (var s in found) if (s.modes.length == 0 && s.on) s.modes = { s.mode () };
-        return found;
     }
 
     private static string mode_label (string m, string preferred) {
@@ -272,8 +233,7 @@ private class DisplayControls : Gtk.Box {
         sensitive = false;
         string? why = null;
         try {
-            if (comp) why = yield apply_comp (screen, main, on, mode, sc, turn, where);
-            else why = yield apply_xrandr (screen, main, on, mode, turn, where, primary);
+            why = yield apply_comp (screen, main, on, mode, sc, turn, where);
         } catch (Error error) {
             DBusError.strip_remote_error (error);
             why = error.message;
@@ -286,11 +246,9 @@ private class DisplayControls : Gtk.Box {
         bool kept = yield ask_to_keep ();
         string message = kept ? "Kept." : "Went back to how it was.";
         try {
-            if (comp) {
-                if (kept) yield shell ("SaveDisplayOutputs", null, "()");
-                else yield shell ("SetDisplayOutput", new Variant ("(sbiiiiidi)", screen.name, screen.on, screen.width, screen.height,
-                                                                   screen.mhz, screen.x, screen.y, screen.scale, screen.transform), "(s)");
-            } else if (!kept) yield settings_command (xrandr_args (screen, null, screen.on, screen.mode (), screen.transform, "", screen.primary));
+            if (kept) yield shell ("SaveDisplayOutputs", null, "()");
+            else yield shell ("SetDisplayOutput", new Variant ("(sbiiiiidi)", screen.name, screen.on, screen.width, screen.height,
+                                                               screen.mhz, screen.x, screen.y, screen.scale, screen.transform), "(s)");
         } catch (Error error) {
             DBusError.strip_remote_error (error);
             message = "Couldn’t go back to the old setting: " + error.message;
@@ -322,26 +280,6 @@ private class DisplayControls : Gtk.Box {
         var reply = yield shell ("SetDisplayOutput", new Variant ("(sbiiiiidi)", screen.name, on, w, h, mhz, x, y, sc, turn), "(s)");
         string why = reply.get_child_value (0).get_string ();
         return why == "" ? null : why;
-    }
-
-    private string[] xrandr_args (ScreenInfo screen, ScreenInfo? main, bool on, string mode, int turn, string where, bool primary) {
-        string[] args = { xrandr, "--output", screen.name };
-        if (!on) { args += "--off"; return args; }
-        args += "--mode"; args += mode;
-        args += "--rotate"; args += XRANDR_ROTATIONS[turn.clamp (0, 3)];
-        if (primary) args += "--primary";
-        if (main != null && where != "") {
-            args += where == "left" ? "--left-of" : where == "above" ? "--above" : where == "below" ? "--below"
-                  : where == "mirror" ? "--same-as" : "--right-of";
-            args += main.name;
-        }
-        return args;
-    }
-
-    private async string? apply_xrandr (ScreenInfo screen, ScreenInfo main, bool on, string mode, int turn, string where, bool primary)
-        throws Error {
-        yield settings_command (xrandr_args (screen, screen != main ? main : null, on, mode, turn, where, primary));
-        return null;
     }
 
     // "Keep these display settings?": without an answer in 15 seconds, they're undone.

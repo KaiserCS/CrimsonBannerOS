@@ -161,7 +161,7 @@ entry > image, entry:focus-within > image { color: @muted; }
 headerbar { background-color: transparent; background-image: none; box-shadow: none; border-bottom: 1px solid @rule; min-height: 38px; padding: 0 6px; color: @fg; }
 headerbar .title { font-weight: 600; }
 /* the window's own controls: no frame until hovered, then the whole button fills, edge to edge, as the title bars'
-   (redstar-comp, redstar-wm); close in the danger colour on hover (as the shell's) */
+   (redstar-comp); close in the danger colour on hover (as the shell's) */
 windowcontrols { border-spacing: 0; margin: 0; }
 headerbar windowcontrols.end { margin-right: -6px; }
 headerbar windowcontrols.start { margin-left: -6px; }

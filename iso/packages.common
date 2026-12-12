@@ -44,14 +44,9 @@ ckbcomp
 # CI's install test drives the installer with xdotool; it's removed from installed systems with Calamares
 xdotool
 
-# Crimson Banner OS: the shell, login screen, compositor, window manager and browser
+# Crimson Banner OS: the desktop, login screen, compositor and browser (X11 programs run through Xwayland)
 crimson-banner
 greetd
-xorg-server
-xorg-xinit
-xf86-input-libinput
-xf86-video-vesa
-xf86-video-fbdev
 mesa
 
 # fonts
@@ -85,8 +80,5 @@ espeak-ng
 grim
 wf-recorder
 wl-clipboard
-maim
-xclip
 ffmpeg
-picom
 flatpak

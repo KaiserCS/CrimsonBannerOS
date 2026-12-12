@@ -71,7 +71,7 @@ class ShotWindow : Gtk.ApplicationWindow {
             after.visible = true;
         } else {
             shown.visible_child_name = "empty";
-            if (screenshot_command ("x.png", null, in_redstar_comp (), on_path) == null) status.label = screenshot_missing (in_redstar_comp ());
+            if (screenshot_command ("x.png", null, on_path) == null) status.label = screenshot_missing ();
         }
     }
 
@@ -125,14 +125,12 @@ class ShotWindow : Gtk.ApplicationWindow {
         catch (Error e) { }
     }
 
-    /// The picture on the clipboard: wl-copy inside redstar-comp, else xclip; both stay to serve it after we close.
+    /// The picture on the clipboard: wl-copy, which stays to serve it after we close.
     private void copy_picture () {
         if (file == null) return;
         string[]? argv = null;
         var wl = on_path ("wl-copy");
-        var xclip = on_path ("xclip");
-        if (in_redstar_comp () && wl != null) argv = new string[] { "/bin/sh", "-c", "exec \"$0\" -t image/png < \"$1\" >/dev/null 2>&1", wl, file };
-        else if (xclip != null) argv = new string[] { xclip, "-selection", "clipboard", "-t", "image/png", "-i", file };
+        if (wl != null) argv = new string[] { "/bin/sh", "-c", "exec \"$0\" -t image/png < \"$1\" >/dev/null 2>&1", wl, file };
         if (argv != null) {
             try {
                 new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
@@ -140,10 +138,10 @@ class ShotWindow : Gtk.ApplicationWindow {
                 return;
             } catch (Error e) { }
         }
-        // neither: GTK's own clipboard, which lasts while Screenshot is open
+        // without it: GTK's own clipboard, which lasts while Screenshot is open
         try {
             get_clipboard ().set_texture (Gdk.Texture.from_filename (file));
-            status.label = "Copied to the clipboard (while Screenshot stays open; wl-clipboard or xclip keeps it after).";
+            status.label = "Copied to the clipboard (while Screenshot stays open; wl-clipboard keeps it after).";
         } catch (Error e) { status.label = "Couldn't copy it: " + e.message; }
     }
 

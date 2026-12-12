@@ -23,7 +23,9 @@ HERE="$PWD"
 
 NAME=crimson-banner
 REPO_DIR="${REDSTAR_REPO:-/srv/crimson-banner}"
-PACKAGES=(crimson-banner crimson-banner-shell crimson-banner-greeter redstar-comp redstar-wm crimson-online)
+PACKAGES=(crimson-banner crimson-banner-shell crimson-banner-greeter redstar-comp crimson-online)
+# packages of earlier versions that are gone: the X11 session's window manager
+RETIRED=(redstar-wm)
 PULL=0; EXTRAS=0; YES=0; UNINSTALL=0; REBUILD=0; LOGIN=ask
 for a in "$@"; do
   case "$a" in
@@ -55,7 +57,7 @@ if [ "$UNINSTALL" = 1 ]; then
   fi
   if [ "$(crimson-apps-repo status 2>/dev/null)" = enabled ]; then sudo crimson-apps-repo disable; fi
   installed=()
-  for p in "${PACKAGES[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 && installed+=("$p"); done
+  for p in "${PACKAGES[@]}" "${RETIRED[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 && installed+=("$p"); done
   if [ "${#installed[@]}" -gt 0 ]; then sudo pacman -Rns "${CONFIRM[@]}" "${installed[@]}"; else echo "None are installed."; fi
   if grep -q "^\[$NAME\]" /etc/pacman.conf; then
     step "Taking [$NAME] out of /etc/pacman.conf"
@@ -147,6 +149,9 @@ fi
 step "Installing Crimson Banner OS $VERSION"
 # naming every package reinstalls a rebuild of the same version too
 sudo pacman -Sy "${CONFIRM[@]}" "${PACKAGES[@]}"
+for p in "${RETIRED[@]}"; do
+  if pacman -Qq "$p" >/dev/null 2>&1; then sudo pacman -Rns "${CONFIRM[@]}" "$p"; fi
+done
 
 if [ "$EXTRAS" = 1 ]; then
   step "Optional programs"

@@ -39,7 +39,7 @@
   (without `.git`, `bin`, `obj`, `node_modules`, `__pycache__`, screenshots, `compositor/build`).
 - Layout: `shell/` the desktop (Vala, GTK 4; crimson-shell, the session), `utilities/` the apps and Settings,
   `software/` Software, `greeter/` the login screen, `crimson-gtk/` the shared GTK theme, `compositor/` redstar-comp
-  (C, wlroots), `wm/` redstar-wm (X11), `browser/` Crimson Online (C, GTK 4 + WebKitGTK), `assets/` wallpapers,
+  (C, wlroots), `browser/` Crimson Online (C, GTK 4 + WebKitGTK), `assets/` wallpapers,
   sounds and pictures, `compositor/test/` headless compositor tests, `browser/test/` the browser's unit tests and
   self-test, `apps/` our own apps for Software (`tools/publish-app.sh`).
 - The visible name is Crimson Banner OS (apps without a prefix, the browser Crimson Online); internal names

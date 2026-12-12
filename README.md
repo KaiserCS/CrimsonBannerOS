@@ -7,8 +7,7 @@ software under the GPL:
 |---|---|
 | **The desktop** (`shell/`) | Taskbar, Start menu, desktop, Task View and virtual desktops, Alt+Tab, Snap Assist, notifications, lock screen. Vala, GTK 4 |
 | **The apps** (`utilities/`, `software/`, `apps/`) | Settings, Files, Terminal and the rest below. Vala, GTK 4 |
-| **redstar-comp** (`compositor/`) | The Wayland compositor: window frames, snapping, shadows, virtual desktops, night light, Xwayland. C, wlroots 0.20 |
-| **redstar-wm** (`wm/`) | The window manager for the X11 session: frames, snapping, virtual desktops. C, Xlib |
+| **redstar-comp** (`compositor/`) | The Wayland compositor: window frames, snapping, shadows, virtual desktops, night light, and X11 programs through Xwayland. C, wlroots 0.20 |
 | **Crimson Online** (`browser/`) | The web browser: tabs, a content blocker, reader view, Save as PDF. C, GTK 4, WebKitGTK |
 | **The login screen** | Replaces SDDM, GDM or LightDM. Runs on greetd, inside redstar-comp |
 | **Software** | Installs more programs: our own catalogue, Arch's packages, the AUR (through yay), Flatpaks from Flathub, AppImages. Free software first; the rest is marked |
@@ -120,7 +119,7 @@ compositor/build.sh && shell/build.sh
 PATH="$PWD/compositor/build:$PATH" shell/build/crimson-shell   # the desktop in a window on your current one
 ```
 
-`./check.sh` runs redstar-wm's tests under Xvfb, redstar-comp's tests headless, Crimson Online's unit tests and
+`./check.sh` runs redstar-comp's tests headless, Crimson Online's unit tests and
 self-test, every Vala program's tests (the desktop's, the login screen's, the utilities', Software's and our apps'),
 draws each program headless inside redstar-comp, starts the desktop for real inside it, and runs the scripts' tests.
 It skips the parts whose libraries aren't installed, and says so. CI (`.github/workflows/check.yml`) runs the same
@@ -159,14 +158,14 @@ before, run that once by hand).
 | `shell/` | the desktop: crimson-shell and its services, with their tests |
 | `utilities/`, `software/` | the apps (Settings, Files, Terminal, Writer…) and Software, with their tests |
 | `greeter/`, `crimson-gtk/` | the login screen, and the GTK theme everything shares |
-| `compositor/`, `wm/`, `browser/` | redstar-comp, redstar-wm, Crimson Online, each with its tests |
+| `compositor/`, `browser/` | redstar-comp and Crimson Online, each with its tests |
 | `assets/` | the wallpapers, sounds, app pictures and the login screen's background |
 | `packaging/` | the Arch packages (`arch/PKGBUILD`), sessions, login screen, PAM |
 | `iso/` | the installer ISOs: archiso profile, Calamares settings, the three variants, kernel recipes |
 | `apps/`, `software/` | our own apps for Software, and its catalogue and key |
 | `tools/` | releases, versions, the package repository, publishing apps |
 
-Internal names use the prefix `redstar`: `redstar-comp`, `redstar-wm`, `redstar-online`, `redstaros-session`,
+Internal names use the prefix `redstar`: `redstar-comp`, `redstar-online`, `redstaros-session`,
 `org.redstaros.Shell` and `~/.config/redstaros`.
 
 ## Licence

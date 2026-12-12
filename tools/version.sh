@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Crimson Banner OS's version, worked out the same way for every part of the system (the desktop, redstar-comp,
-# redstar-wm, Crimson Online, the apps and the Arch packages).
+# Crimson Online, the apps and the Arch packages).
 #
 # The scheme (README, "Versions"): releases are YY.MM.N, the year and month they came out and a fix number from 0.
 # VERSION holds the latest release. A build of a later commit is a development build of it: 26.11.0+5.g1a2b3c4 is
@@ -62,8 +62,7 @@ if git rev-parse --git-dir >/dev/null 2>&1 && [ -n "$(git rev-parse -q --verify 
   else
     commits="$(git rev-list --count HEAD)"
   fi
-  # (the window manager's binary is rebuilt by every build of the shell, so it doesn't count)
-  git diff --quiet HEAD -- . ':(exclude)wm/redstar-wm' 2>/dev/null || local_changes=1
+  git diff --quiet HEAD -- . 2>/dev/null || local_changes=1
 fi
 
 if [ -z "$hash" ] || { [ "$commits" = 0 ] && [ -z "$local_changes" ]; }; then

@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What Screenshot and Screen Recorder share: a picture of the whole screen (grim inside redstar-comp, scrot, maim or
-// ImageMagick on X11), and a full-screen copy of it to drag a rectangle on ("An area I select"). Esc cancels.
+// What Screenshot and Screen Recorder share: a picture of the whole screen (grim), and a full-screen copy of it to drag a rectangle on ("An area I select"). Esc cancels.
 namespace Utility {
 
 /// Takes a picture of every screen into `file`. Null when it worked, else why not.
 public async string? capture_screen (string file) {
-    bool wayland = in_redstar_comp ();
-    var cmd = screenshot_command (file, null, wayland, on_path);
-    if (cmd == null) return screenshot_missing (wayland);
+    var cmd = screenshot_command (file, null, on_path);
+    if (cmd == null) return screenshot_missing ();
     DirUtils.create_with_parents (Path.get_dirname (file), 0755);
     string said;
     int code = yield run_to_end (cmd, 20, out said);

@@ -29,10 +29,9 @@ echo d >> file
 eq "changes not committed" "$(tools/version.sh)" "26.11.0+2.g$h.local"
 git checkout -q file
 
-mkdir -p wm; echo bin > wm/redstar-wm; git add wm; git commit -qm "prebuilt wm"; echo rebuilt > wm/redstar-wm
+echo e >> file; git add file; git commit -qm "third"
 h="$(git rev-parse --short=7 HEAD)"
-eq "a rebuilt redstar-wm isn't a local change" "$(tools/version.sh)" "26.11.0+3.g$h"
-git checkout -q wm/redstar-wm
+eq "three commits later" "$(tools/version.sh)" "26.11.0+3.g$h"
 
 git tag -a -m r v26.11.0 HEAD~1
 eq "counted from the tag once there is one" "$(tools/version.sh)" "26.11.0+1.g$h"

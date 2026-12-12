@@ -6,7 +6,7 @@
 # (tools/repo.sh source) and run makepkg.
 
 pkgbase=crimson-banner
-pkgname=(crimson-banner crimson-banner-shell crimson-banner-greeter redstar-comp redstar-wm crimson-online)
+pkgname=(crimson-banner crimson-banner-shell crimson-banner-greeter redstar-comp crimson-online)
 pkgver=26.12.2
 pkgrel=1
 pkgdesc='Crimson Banner OS desktop'
@@ -16,7 +16,7 @@ license=(GPL-3.0-or-later)
 makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs libspelling libarchive
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
              webkitgtk-6.0 gtk4 json-glib libsoup3 libxml2 gnupg gstreamer glib2
-             libx11 polkit)
+             polkit)
 source=("$pkgbase-$pkgver.tar.gz")
 # tools/repo.sh makes the tarball from this tree, so there is no upstream checksum to pin
 sha256sums=(SKIP)
@@ -42,9 +42,6 @@ build() {
   # the desktop in Vala and GTK 4 (shell/)
   arch-meson shell "$srcdir/newshell"
   meson compile -C "$srcdir/newshell"
-
-  # shellcheck disable=SC2086 # makepkg's flags are word lists
-  gcc $CPPFLAGS $CFLAGS -Wall -DREDSTAR_VERSION="\"$(tools/version.sh)\"" -o "$srcdir/redstar-wm" wm/redstar-wm.c $LDFLAGS -lX11 -ldl -lm
 }
 
 check() {
@@ -58,8 +55,8 @@ check() {
 }
 
 package_crimson-banner() {
-  pkgdesc='Crimson Banner OS desktop: the shell, its compositor, window manager and browser'
-  depends=(crimson-banner-shell crimson-banner-greeter redstar-comp redstar-wm crimson-online)
+  pkgdesc='Crimson Banner OS desktop: the shell, its compositor and browser'
+  depends=(crimson-banner-shell crimson-banner-greeter redstar-comp crimson-online)
   optdepends=('udisks2: drives and Disks'
               'accountsservice: Settings → Users'
               'packagekit: system updates in Settings (on systems without pacman)'
@@ -72,15 +69,11 @@ package_crimson-banner() {
               'gst-plugins-bad: sound and video in web pages'
               'gst-libav: sound and video in web pages'
               'orca: screen reader'
-              'squeekboard: on-screen keyboard (Wayland)'
-              'onboard: on-screen keyboard (X11)'
-              'grim: screenshots (Wayland)'
-              'wf-recorder: Screen Recorder (Wayland)'
-              'wl-clipboard: copying pictures (Wayland)'
-              'maim: screenshots (X11)'
-              'xclip: copying pictures (X11)'
-              'ffmpeg: Camera; Screen Recorder (X11)'
-              'picom: shadows and transparency in the X11 session'
+              'squeekboard: on-screen keyboard'
+              'grim: screenshots'
+              'wf-recorder: Screen Recorder'
+              'wl-clipboard: copying pictures'
+              'ffmpeg: Camera'
               'flatpak: the Flatpak tab in Software'
               'yay: building programs from the AUR in Software (Software sets it up when it is missing)'
               'gvfs: network folders in Files (gvfs-smb for Windows shares)'
@@ -145,7 +138,7 @@ package_crimson-banner-shell() {
 
 package_crimson-banner-greeter() {
   pkgdesc="Crimson Banner OS's login screen, run by greetd (sudo crimson-greeter-setup enable switches to it)"
-  depends=(greetd gtk4 json-glib glib2 redstar-comp xorg-xwayland xorg-xinit sh bash)
+  depends=(greetd gtk4 json-glib glib2 redstar-comp xorg-xwayland sh bash)
   provides=(greetd-greeter)
   cd "$pkgbase-$pkgver"
   meson install -C "$srcdir/login" --destdir "$pkgdir" --no-rebuild
@@ -161,14 +154,6 @@ package_redstar-comp() {
   depends=(wlroots0.20 wayland libxkbcommon libxcb xcb-util-wm cairo pixman xorg-xwayland glibc)
   cd "$pkgbase-$pkgver"
   meson install -C "$srcdir/comp" --destdir "$pkgdir" --no-rebuild
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-}
-
-package_redstar-wm() {
-  pkgdesc="Crimson Banner OS's own X11 window manager"
-  depends=(libx11 glibc)
-  cd "$pkgbase-$pkgver"
-  install -Dm755 "$srcdir/redstar-wm" "$pkgdir/usr/bin/redstar-wm"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
 

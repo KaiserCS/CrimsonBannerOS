@@ -77,9 +77,9 @@ public string process_memory (int64 bytes) {
 /// "3.5 %".
 public string percent (double v) { return "%s %%".printf ("%.1f".printf (v).replace (",", ".")); }
 
-/// The desktop, its compositor and window manager: ending them ends the session, so Task Manager won't.
+/// The desktop and its compositor: ending them ends the session, so Task Manager won't.
 public bool is_desktop (string name) {
-    return name == "crimson-shell" || name == "redstar-comp" || name == "redstar-wm" || name.has_prefix ("crimson-banner");
+    return name == "crimson-shell" || name == "redstar-comp" || name.has_prefix ("crimson-banner");
 }
 
 /// Reads the running programs. Pages are 4 KB on every machine Crimson Banner runs on.

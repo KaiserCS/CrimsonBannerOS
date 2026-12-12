@@ -46,13 +46,12 @@ make_source() {
   list="$(mktemp)"
   if git rev-parse --git-dir >/dev/null 2>&1; then
     git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
-      # the prebuilt window manager is rebuilt by the package
-      [ -e "$f" ] && [ "$f" != wm/redstar-wm ] && printf '%s\0' "$f"
+      [ -e "$f" ] && printf '%s\0' "$f"
     done > "$list"
   else
     # links too: the icon theme's program names are links to its pictures
     find . \( -path ./.git -o -name bin -o -name obj -o -name build -o -name node_modules \) -prune -o \( -type f -o -type l \) \
-      ! -path ./wm/redstar-wm -print0 | sed -z 's#^\./##' > "$list"
+      -print0 | sed -z 's#^\./##' > "$list"
   fi
   # the full version goes into the tarball, which has no git history to work it out from (tools/version.sh)
   local stamp; stamp="$(mktemp -d)"

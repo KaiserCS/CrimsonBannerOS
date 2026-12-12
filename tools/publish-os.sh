@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Publishes Crimson Banner OS's packages to its update channels: the [crimson-banner] pacman repository
-# (crimson-banner, the shell, the login screen, redstar-comp, redstar-wm, Crimson Online), signed with the project's
+# (crimson-banner, the shell, the login screen, redstar-comp, Crimson Online), signed with the project's
 # key and uploaded to a GitHub release that is kept up to date in place. Installed systems have the repository turned
 # on (crimson-repo enable os), so Settings → Software Updates brings them what's published. Two channels, one
 # repository on two servers:

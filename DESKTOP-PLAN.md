@@ -294,6 +294,11 @@ A is less work and as robust as today. B can follow without rewriting anything.
 
 ## Retiring the X11 session (decided 11 Dec 2026)
 
+**Done, 12 Dec 2026,** the commit after the C# shell's removal: `wm/`, the X11 session, picom, scrot, maim, xclip,
+the xrandr path in Settings, Screen Recorder's x11grab, the panels' X11 placement and Xorg on the ISO are gone. The
+login screen keeps its own X11 fallback for computers with no KMS device where Xorg is installed (for other
+desktops); without Xorg it goes straight to the text login and says why. 15 of 16 layers, weighted 28 of 30 (93%).
+
 The X11 session (redstar-wm, picom, the C# shell's X11 side) retires together with the C# shell, at the switch-over
 (step 6), not before: until then it is the default session. Only the session goes. Programs written for X11 (Steam,
 Discord, many games) keep running in the Wayland session through Xwayland, as they do now.
