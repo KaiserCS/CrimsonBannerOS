@@ -37,7 +37,12 @@ if get_option('app')
   install_data('crimson-software.desktop', install_dir: get_option('datadir') / 'applications')
   install_data(tree / 'assets/apps/software.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-software.png')
+  # the project's public key, and os-repo once tools/publish-os.sh has published updates: crimson-repo trusts the
+  # key, and the installer turns updates on only when os-repo is there (crimson-live-cleanup)
   if import('fs').exists('crimson-banner.gpg')
     install_data('crimson-banner.gpg', install_dir: data_dir)
+  endif
+  if import('fs').exists('os-repo')
+    install_data('os-repo', install_dir: data_dir)
   endif
 endif

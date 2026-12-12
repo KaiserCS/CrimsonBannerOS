@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Crimson Banner OS's own pacman repositories, published on GitHub Releases and signed with the project's key
-# (its public half ships with the shell: /usr/lib/crimson-banner/software/crimson-banner.gpg):
+# (its public half ships with Software: /usr/share/crimson-banner/software/crimson-banner.gpg):
 #   os     [crimson-banner]       the system's own packages (the shell, the login screen, redstar-comp…), published
 #                                 by tools/publish-os.sh: Settings → Software Updates updates them with the rest of
 #                                 the system. Two channels, one repository on two servers: releases (each release),
@@ -32,7 +32,7 @@ case "$WHICH" in
         MARK="# Crimson Banner OS apps (crimson-apps-repo)" ;;
   *) echo "Which repository: os or apps (got '$WHICH')" >&2; exit 2 ;;
 esac
-KEYRING="${CRIMSON_KEYRING:-${CRIMSON_APPS_KEYRING:-/usr/lib/crimson-banner/software/crimson-banner.gpg}}"
+KEYRING="${CRIMSON_KEYRING:-${CRIMSON_APPS_KEYRING:-/usr/share/crimson-banner/software/crimson-banner.gpg}}"
 PACMAN_KEY="${CRIMSON_PACMAN_KEY:-pacman-key}"
 
 present() { grep -q "^\[$NAME\]" "$CONF"; }
