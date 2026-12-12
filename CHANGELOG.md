@@ -2,7 +2,7 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
-## 26.12.5 (not released yet)
+## 26.12.5 (2026-12-12)
 
 The first of this month's releases with published ISOs: 26.12.3 and 26.12.4 were tagged, but their ISOs failed
 their tests and weren't published. Everything in those two sections, below, is in this one.
