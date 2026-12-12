@@ -2,6 +2,19 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 26.12.5 (not released yet)
+
+The first of this month's releases with published ISOs: 26.12.3 and 26.12.4 were tagged, but their ISOs failed
+their tests and weren't published. Everything in those two sections, below, is in this one.
+
+- **Installed systems get updates again.** The update repository was left off, and the project's key out of
+  pacman's, because the installer looked for them where the old desktop kept them. Systems installed from this
+  release have updates on, trusting the new signing key (26.12.3, below, has the one step for older systems).
+- **btrfs and XFS install as chosen.** Choosing either in the installer quietly gave ext4. And a btrfs install,
+  once it was btrfs, didn't mount /home, so the new account couldn't sign in. Both came from a change in KPMcore,
+  the library the installer partitions with: our build of the installer is patched for it, and the ISO's tests now
+  install onto btrfs and check the result.
+
 ## 26.12.4 (2026-12-12)
 
 - **The installer starts again on the live ISO.** 26.12.3's ISOs weren't published: on the new desktop, the installer
