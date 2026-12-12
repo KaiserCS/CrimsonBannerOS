@@ -7,7 +7,7 @@
 
 pkgbase=crimson-banner
 pkgname=(crimson-banner crimson-banner-shell crimson-banner-greeter redstar-comp crimson-online)
-pkgver=26.12.3
+pkgver=26.12.4
 pkgrel=1
 pkgdesc='Crimson Banner OS desktop'
 arch=(x86_64 aarch64)

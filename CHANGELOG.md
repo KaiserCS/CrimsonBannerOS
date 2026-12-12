@@ -2,7 +2,7 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
-## 26.12.4 (not released yet)
+## 26.12.4 (2026-12-12)
 
 - **The installer starts again on the live ISO.** 26.12.3's ISOs weren't published: on the new desktop, the installer
   (which runs as the administrator) wasn't let onto the screen and closed at once. Everything else is as in 26.12.3,
@@ -10,7 +10,7 @@ Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release'
 
 ## 26.12.3 (2026-12-12)
 
-Tagged, but its ISOs weren't published (26.12.4 has the fix); its packages are the same as 26.12.4's.
+Tagged, but its ISOs weren't published: 26.12.4 is the same, with the installer fixed.
 
 - **A new desktop, in Vala and GTK 4.** It is the session now ("Crimson Banner OS" at the login screen, and the
   live ISO's). Everything you had carries over: pins, desktop icons, the wallpaper and slideshow, settings.
