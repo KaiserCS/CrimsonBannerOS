@@ -105,6 +105,11 @@ else
   check "the project's key is in pacman's"    "gpg --batch --homedir etc/pacman.d/gnupg --list-keys 8BCEA98FE6BB214480D13B7B566DCBDB8C5187D4"
   check "no installer left"                   "[ ! -e usr/bin/calamares ] && [ ! -e usr/bin/xdotool ] && [ ! -e usr/bin/xhost ]"
   check "no live test service"                "[ ! -e etc/systemd/system/crimson-live-test.service ]"
+  # the file systems as the installer wrote them down: once "Btrfs" and "FAT32", which its own steps didn't know,
+  # so /home went unmounted on btrfs and the new user's session ended at once
+  sudo sed -n '/^[^#]/s/^/     fstab: /p' "$MNT/etc/fstab"
+  check "fstab's file system types, lowercase" "! awk '!/^#/ && NF>=3 && \$3 ~ /[A-Z]/' etc/fstab | grep -q ."
+  [ "$FS" = btrfs ] && check "/home on its own subvolume (@home)" "awk '!/^#/ && \$2==\"/home\"' etc/fstab | grep -q 'subvol=/\\?@home'"
   # what GRUB will read at boot, read by GRUB's own file system code and compared with what Linux reads
   if command -v grub-fstest >/dev/null; then
     for f in "boot/vmlinuz-$KERNEL" "boot/initramfs-$KERNEL.img"; do

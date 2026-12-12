@@ -1,0 +1,36 @@
+Calamares 3.4.2 with KPMcore 26.12: KPMcore's nameForType() and typeForName() now ignore their languages and give the
+translated names ("Btrfs", "FAT32"), so Calamares' "untranslated" names stopped being the lowercase ones its Python
+steps (fstab, grubcfg, bootloader, initcpiocfg) compare against. A btrfs install then got no @home in fstab, and
+the new user's session ended at once. Also: a file system named in another case ("btrfs") was found, then
+forgotten when canonicalFilesystemName's scoped assignment wrote Unknown over it, so it quietly became ext4.
+SPDX-License-Identifier: GPL-3.0-or-later
+
+diff --git a/src/libcalamares/partition/FileSystem.cpp b/src/libcalamares/partition/FileSystem.cpp
+index 3984dff..2b9c83c 100644
+--- a/src/libcalamares/partition/FileSystem.cpp
++++ b/src/libcalamares/partition/FileSystem.cpp
+@@ -78,7 +78,7 @@ untranslatedFS( FileSystem::Type t )
+     case FileSystem::Type::ReiserFS:
+         return QStringLiteral( "reiserfs" );
+     default:
+-        return FileSystem::nameForType( t, { QStringLiteral( "C" ) } );
++        return FileSystem::untranslatedNameForType( t );
+     }
+     QT_WARNING_POP
+ }
+diff --git a/src/modules/partition/core/PartUtils.cpp b/src/modules/partition/core/PartUtils.cpp
+index 3652c5c..970343a 100644
+--- a/src/modules/partition/core/PartUtils.cpp
++++ b/src/modules/partition/core/PartUtils.cpp
+@@ -601,10 +601,7 @@ canonicalFilesystemName( const QString& fsName, FileSystem::Type* fsType )
+         if ( 0 == QString::compare( fsName, FileSystem::nameForType( t, fsLanguage ), Qt::CaseInsensitive ) )
+         {
+             QString fsRealName = FileSystem::nameForType( t, fsLanguage );
+-            if ( fsType )
+-            {
+-                *fsType = t;
+-            }
++            type = t;
+             return fsRealName;
+         }
+     }

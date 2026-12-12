@@ -4,7 +4,7 @@
 # distributions' tooling; the configuration and branding are ours (iso/calamares), not installed from here.
 pkgname=calamares
 pkgver=3.4.2
-pkgrel=1
+pkgrel=2
 pkgdesc='Distribution-independent installer framework'
 url='https://codeberg.org/Calamares/calamares'
 arch=(x86_64)
@@ -13,8 +13,15 @@ depends=(kcoreaddons kpmcore libpwquality qt6-declarative qt6-svg yaml-cpp pytho
          efibootmgr grub dosfstools mtools squashfs-tools rsync gptfdisk)
 # ckbcomp (iso/pkgs/ckbcomp) is needed at run time too; the ISO lists it, so it needn't be in the build's way
 makedepends=(extra-cmake-modules libglvnd ninja qt6-tools qt6-translations cmake)
-source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
-sha256sums=('733bbbb00dc9f84874bd5c22960952f317ea2537565431179fa2152b2fbfdccc')
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz"
+        kpmcore-names.patch)
+sha256sums=('733bbbb00dc9f84874bd5c22960952f317ea2537565431179fa2152b2fbfdccc'
+            '2801aa431614552d0808cafe3df0dadc13ec2f9df2aba3c75d17a3fe564cb3c8')
+
+prepare() {
+  # KPMcore 26.12 names file systems differently: without this a btrfs install lost /home (the patch says why)
+  patch -d "$pkgname-$pkgver" -p1 < kpmcore-names.patch
+}
 
 build() {
   # modules for tools Crimson Banner OS doesn't use (dracut, OpenRC, the dummies) are left out
