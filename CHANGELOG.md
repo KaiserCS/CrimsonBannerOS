@@ -2,7 +2,7 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
-## 26.12.3 (not released yet)
+## 26.12.3 (2026-12-12)
 
 - **A new desktop, in Vala and GTK 4.** It is the session now ("Crimson Banner OS" at the login screen, and the
   live ISO's). Everything you had carries over: pins, desktop icons, the wallpaper and slideshow, settings.
@@ -19,9 +19,9 @@ Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release'
 - **Wayland only.** The X11 session and redstar-wm are gone. Programs written for X11 (Steam, Discord, many
   games) keep running through Xwayland. A computer with no graphics device the desktop can draw on (some virtual
   machines and old graphics) gets the text login, with a line saying why.
-- **.NET and Avalonia have left the system.** The last C# went with the old desktop: every part of Crimson Banner OS
-  is now free software run by communities, apart from the hosting and the firmware (PRINCIPLES.md: 15 of 16 layers,
-  93% weighted). The AppImage is no longer made.
+- **.NET and Avalonia have left the system.** The last C# went with the old desktop: every layer of Crimson Banner
+  OS is now our own or community-run free software, apart from where its code is hosted and tested (GitHub)
+  (PRINCIPLES.md: 15 of 16 layers, 93% weighted). The AppImage is no longer made.
 - **Settings, in Vala:** all twenty-one pages, each with a line saying what it's for. Wi-Fi, Bluetooth, printers,
   screens (undone after 15 seconds unless kept), users and passwords, and "Tell the committee" in About.
 - **Slides, Sheets and Paint are native programs.** Sheets has charts that stay live in the sheet and are kept in
