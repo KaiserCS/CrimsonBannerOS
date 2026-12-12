@@ -27,9 +27,20 @@ Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release'
 - **Slides, Sheets and Paint are native programs.** Sheets has charts that stay live in the sheet and are kept in
   XLSX files. Paint has shapes, text, selections and turning and resizing pictures.
 - **Clocks:** a 12-hour clock by default, and dates written out ("Thursday, the 10th of December").
-- **Updating an installed system:** the redstar-wm package stays installed but is no longer used. Remove it with
-  `sudo pacman -Rns redstar-wm` (`./install-arch.sh` removes it for you). If you signed in to the X11 session,
-  the login screen now offers the Wayland one.
+- **A new signing key.** Updates, Software's catalogue of our apps and the Messenger directory are signed with
+  `8BCE A98F E6BB 2144 80D1 3B7B 566D CBDB 8C51 87D4` from this release on. The first key
+  (`19E7 1BAC DC32 A511 D657 F1FA 9EC9 146D 98BE ECA0`) was lost when the computer it was on was wiped; it is
+  retired, and nothing signed with it from now on is ours. ISOs from this release trust the new key.
+- **Updating an installed system:** a system installed before this release trusts only the old key, so it needs
+  one step, once, before it can update:
+  ```
+  curl -LO https://raw.githubusercontent.com/KaiserCS/CrimsonBannerOS/main/software/crimson-banner.gpg
+  sudo pacman-key --add crimson-banner.gpg
+  sudo pacman-key --lsign-key 8BCEA98FE6BB214480D13B7B566DCBDB8C5187D4
+  ```
+  Then update as usual: the update brings the new key to Software and Messenger too. The redstar-wm package stays
+  installed but is no longer used: remove it with `sudo pacman -Rns redstar-wm` (`./install-arch.sh` removes it
+  for you). If you signed in to the X11 session, the login screen now offers the Wayland one.
 
 ## 26.12.2 (2026-12-05)
 

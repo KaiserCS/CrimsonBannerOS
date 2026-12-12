@@ -102,7 +102,7 @@ else
   check "no live sign-in or sudo"             "! grep -q initial_session etc/greetd/config.toml && [ ! -e etc/sudoers.d/liveuser ]"
   check "the login screen is greetd's"        "grep -q crimson-greeter etc/greetd/config.toml && [ -L etc/systemd/system/display-manager.service ]"
   check "the update repository is on"         "grep -q '^\[crimson-banner\]' etc/pacman.conf"
-  check "the project's key is in pacman's"    "gpg --batch --homedir etc/pacman.d/gnupg --list-keys 19E71BACDC32A511D657F1FA9EC9146D98BEECA0"
+  check "the project's key is in pacman's"    "gpg --batch --homedir etc/pacman.d/gnupg --list-keys 8BCEA98FE6BB214480D13B7B566DCBDB8C5187D4"
   check "no installer left"                   "[ ! -e usr/bin/calamares ] && [ ! -e usr/bin/xdotool ]"
   check "no live test service"                "[ ! -e etc/systemd/system/crimson-live-test.service ]"
   # what GRUB will read at boot, read by GRUB's own file system code and compared with what Linux reads

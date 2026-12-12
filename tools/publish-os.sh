@@ -32,7 +32,7 @@ STABLE_TAG="os-$ARCH"
 TESTING_TAG="os-testing-$ARCH"
 # the project's signing key (its public half: software/crimson-banner.gpg). Signing with another needs
 # $REDSTAR_REPO_KEY set on purpose, since installed systems trust only the key their shell carries.
-PROJECT_KEY=19E71BACDC32A511D657F1FA9EC9146D98BEECA0
+PROJECT_KEY=8BCEA98FE6BB214480D13B7B566DCBDB8C5187D4
 
 LOCAL=0
 TESTING=0

@@ -267,8 +267,10 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
 
 ## 6. Security housekeeping
 
-- [ ] **The signing key** (`19E7 1BAC DC32 A511 D657 F1FA 9EC9 146D 98BE ECA0`): an offline backup, a revocation
-      certificate, and signing with a subkey so the main key stays offline.
+- [ ] **The signing key** (`8BCE A98F E6BB 2144 80D1 3B7B 566D CBDB 8C51 87D4` since 12 Dec 2026): an offline backup,
+      a revocation certificate, and signing with a subkey so the main key stays offline. The first key
+      (`19E7 1BAC DC32 A511 D657 F1FA 9EC9 146D 98BE ECA0`) was lost when the head's computer was wiped, with no
+      backup and no revocation certificate: it is retired, and nothing it signs from now on is ours.
 - [ ] **Signed release tags** (`tools/release.sh` signs when the repository's key is set).
 - [ ] **Secure Boot:** document that it must be off for now; shim signing later.
 

@@ -147,7 +147,8 @@ It builds the packages from the release's tagged commit (in a temporary copy: no
 with the project's key and uploads the `[crimson-banner]` repository to the `os-x86_64` release, and to
 `os-testing-x86_64` too unless testing already has something newer. `--testing` builds `origin/main` the same way
 and uploads it to `os-testing-x86_64` only. The project's key
-is `19E7 1BAC DC32 A511 D657  F1FA 9EC9 146D 98BE ECA0`; the script won't sign a published release with another. The first time, it writes `software/crimson-banner.gpg` and `software/os-repo`: commit them,
+is `8BCE A98F E6BB 2144 80D1  3B7B 566D CBDB 8C51 87D4` (since 26.12.3: the first one, `19E7 1BAC … 98BE ECA0`, was
+lost when the computer it was on was wiped, and is retired); the script won't sign a published release with another. The first time, it writes `software/crimson-banner.gpg` and `software/os-repo`: commit them,
 and ISOs built from then on turn updates on when they install (`crimson-repo enable os`; on a system installed
 before, run that once by hand).
 
