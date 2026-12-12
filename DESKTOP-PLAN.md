@@ -327,7 +327,9 @@ The new desktop now does everything the C# shell does: the desktop and its icons
 Alt+Tab, Task View, Snap Assist, the lock screen, notifications, other programs' tray icons, the on-screen keyboard,
 the background services, every `org.redstaros.Shell` method and running on top of another desktop. What's left:
 
-1. **The owner's checklist (step 6), on the owner's computer.** Only real hardware can answer it: the hardware
+1. ~~**The owner's checklist (step 6), on the owner's computer.**~~ **Signed off by the owner, 12 Dec 2026:** the
+   move to Vala and GTK 4 and to Wayland only is official. The hardware checklist for other machines (ROADMAP 2)
+   stays open. Only real hardware can answer it: the hardware
    checklist on Wayland (ROADMAP 2), several screens and scaling, Steam's and Discord's tray icons, Orca reading the
    taskbar and Start, suspend, and a few days of daily use of "Crimson Banner OS (new desktop, testing)". The cloud
    sandbox has no system bus, sound, Orca, UDisks2 or PackageKit.
@@ -341,7 +343,7 @@ the background services, every `org.redstaros.Shell` method and running on top o
    the live ISO's session); `RedStarOS/`, `tests/`, .NET in CI and the AppImage, the NuGet feed and lock files go;
    so do `wm/`, the X11 session and its packages (picom, scrot, maim, xclip, libX11, libXrandr); check.sh, the
    PKGBUILD and install-session.sh lose their C# and X11 parts; PRINCIPLES.md's layer table, dependency rows and the
-   .NET exception are updated (16 of 17 layers, 94% weighted).
+   .NET exception are updated (15 of 16 layers, 28 of 30 weighted, 93%, once X11 went too).
 
 Window pictures (11 Dec 2026), beyond the C# shell, which drew them only for its own windows: Task View's cards and
 the taskbar's previews show what each window shows, as on Windows (`src/windowpicture.vala`). redstar-comp makes

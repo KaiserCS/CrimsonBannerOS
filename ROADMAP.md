@@ -57,8 +57,9 @@ Now that people can install it, a bad release reaches every installed system at 
 - NVIDIA isn't a focus (decided 29 Nov 2026): its driver is proprietary, against PRINCIPLES.md, and wlroots
   supports it least. Nouveau (free) works as far as Mesa does; nothing is done for the proprietary driver.
 - [x] ~~**Wayland only**~~ (12 Dec 2026, with the C# shell, as the owner asked; before the hardware checklist): the X11
-      session, redstar-wm and its packages are gone (DESKTOP-PLAN.md "Retiring the X11 session"). X11 programs keep
-      running through Xwayland. Computers with no KMS display device can't run the desktop; the login screen says so.
+      session, redstar-wm and its packages are gone (DESKTOP-PLAN.md "Retiring the X11 session"), the login screen's
+      X11 fallback with them. X11 programs keep running through Xwayland. Computers with no KMS display device can't
+      run the desktop; the login screen says so. **Signed off by the owner, 12 Dec 2026.**
 
 ## 3. Finish the new look
 
@@ -144,8 +145,8 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
 - [x] ~~**"Tell the committee"**: a suggestion the person writes and sends themselves, from Settings, by Messenger or
       as an issue; nothing is sent unless they send it (PRINCIPLES.md, 9)~~ (9 Dec 2026: Settings → About, copied for
       Messenger or opened as a filled-in issue).
-- [ ] **Accessibility:** what works with Orca (screen-reader support for Avalonia on Linux is limited), and
-      everything reachable from the keyboard.
+- [ ] **Accessibility:** what works with Orca (now that everything is GTK 4, through its own accessibility
+      support), and everything reachable from the keyboard.
 - [ ] **Docs:** a user guide; a contributor guide (CONTRIBUTING, issue templates). One person carries the project
       now, and that's its largest risk.
 
@@ -159,8 +160,8 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
       (`redstar-*`, `RedStarOS`, `~/.config/redstaros`, app ids) stay, as the project's rules say, unless the head
       decides otherwise: renaming them breaks people's settings and installed sessions.
 - [x] ~~**Off .NET and Avalonia**, step by step~~ (12 Dec 2026): the C# shell, its tests, .NET and the NuGet feed are
-      gone, and the desktop in Vala and GTK 4 is the session. Both layers are commons: 16 of 17 layers, weighted 29
-      of 31 (94%).
+      gone, and the desktop in Vala and GTK 4 is the session. Both layers are commons. With X11 gone too: 15 of 16
+      layers, weighted 28 of 30 (93%). **The move to Vala and GTK 4 signed off by the owner, 12 Dec 2026.**
       The shell is about 53,000 lines: 32,000 of windows and styles, 21,000 of services (28 of its 103 service files
       use Avalonia). The choices (27 Nov 2026), for the head to decide:
       - *C and GTK 4*, as Crimson Online already is: no new dependency, both layers commons, the most code to write.
@@ -178,7 +179,7 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
   - [x] ~~A shared GTK 4 theme for everything that moves (`crimson-gtk/`): the shell's tokens and components~~
         (27 Nov 2026).
   - [x] ~~Planner~~ (29 Nov 2026). [x] ~~People's Archive~~ (2 Dec 2026). [x] ~~Atlas~~ (2 Dec 2026).
-  - [ ] The shell's windows, a few at a time, each a program of its own the shell starts (`utilities/`, the shell's
+  - [x] The shell's windows, a few at a time, each a program of its own the shell starts (`utilities/`, the shell's
         app ids kept, so pins and icons stay):
     - [x] ~~Calculator, Clock, Notes and Voice Memos~~ (2 Dec 2026).
     - [x] ~~Image Viewer, Camera, Screenshot, Screen Recorder, Calendar~~ (2 Dec 2026), with org.redstaros.Shell on the
@@ -306,10 +307,11 @@ passed when the head says so, from the tests and the record of trying it, and is
 - [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
       apps (4).
-- [ ] Nothing lost as the shell's parts move out: settings, pins, default apps, documents (5).
+- [x] ~~Nothing lost as the shell's parts move out: settings, pins, default apps, documents (5)~~ (signed off by the
+      owner, 12 Dec 2026, with the move to Vala and GTK 4).
 
-**Gate B:** the checklist passes on the machines we call supported, and the lock and sharing tests pass. Then Wayland
-becomes the default (2).
+**Gate B:** the checklist passes on the machines we call supported, and the lock and sharing tests pass. (Wayland is
+already the only session, since 12 Dec 2026: 2.)
 
 ### C. Everyday work without losing anything
 
