@@ -103,7 +103,7 @@ else
   check "the login screen is greetd's"        "grep -q crimson-greeter etc/greetd/config.toml && [ -L etc/systemd/system/display-manager.service ]"
   check "the update repository is on"         "grep -q '^\[crimson-banner\]' etc/pacman.conf"
   check "the project's key is in pacman's"    "gpg --batch --homedir etc/pacman.d/gnupg --list-keys 8BCEA98FE6BB214480D13B7B566DCBDB8C5187D4"
-  check "no installer left"                   "[ ! -e usr/bin/calamares ] && [ ! -e usr/bin/xdotool ]"
+  check "no installer left"                   "[ ! -e usr/bin/calamares ] && [ ! -e usr/bin/xdotool ] && [ ! -e usr/bin/xhost ]"
   check "no live test service"                "[ ! -e etc/systemd/system/crimson-live-test.service ]"
   # what GRUB will read at boot, read by GRUB's own file system code and compared with what Linux reads
   if command -v grub-fstest >/dev/null; then

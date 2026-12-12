@@ -1,6 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # "Install Crimson Banner OS" on the live desktop: Calamares, as root, with its log kept for a bug report. It runs
-# through Xwayland (redstar-comp's X11 display), which root can reach and CI's install test can drive with xdotool.
-exec sudo --preserve-env=DISPLAY,XAUTHORITY,XDG_RUNTIME_DIR QT_QPA_PLATFORM=xcb \
+# through Xwayland (redstar-comp's X11 display), which CI's install test can drive with xdotool. Xwayland lets in
+# only the live user, so root is let in for as long as the installer is open, and not after.
+xhost +si:localuser:root >/dev/null 2>&1 || echo "crimson-install: xhost couldn't let root use the display" >&2
+sudo --preserve-env=DISPLAY,XAUTHORITY,XDG_RUNTIME_DIR QT_QPA_PLATFORM=xcb \
   /usr/bin/calamares -d >/tmp/crimson-install.log 2>&1
+code=$?
+xhost -si:localuser:root >/dev/null 2>&1
+exit "$code"
