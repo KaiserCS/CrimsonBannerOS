@@ -2,6 +2,35 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 26.12.3 (not released yet)
+
+- **A new desktop, in Vala and GTK 4.** It is the session now ("Crimson Banner OS" at the login screen, and the
+  live ISO's). Everything you had carries over: pins, desktop icons, the wallpaper and slideshow, settings.
+  - **Start:** Home with your pins and Recent; pinned apps as tiles in groups, with live tiles; All apps; search
+    that finds programs, Settings' pages and the web. It can be resized, or fill the screen.
+  - **The taskbar:** one on each screen, with jump lists, previews that show what each window shows (kept up to
+    date while open), a Task View button, and Super showing each program's number.
+  - **Alt+Tab, Task View and Snap Assist** show pictures of the windows themselves. Task View's desktops can be
+    renamed, closed, added, and have windows dragged to them.
+  - **One panel at the right:** the clock's calendar with the day's events, what's playing, the notifications
+    grouped by program, and Quick Settings, opened from the clock or Super+N.
+  - **Also:** a lock screen, the clipboard history (Super+V), other programs' tray icons (Steam, Discord), an
+    on-screen keyboard (Squeekboard), night light, and the new desktop running in a window on top of another one.
+- **Wayland only.** The X11 session and redstar-wm are gone. Programs written for X11 (Steam, Discord, many
+  games) keep running through Xwayland. A computer with no graphics device the desktop can draw on (some virtual
+  machines and old graphics) gets the text login, with a line saying why.
+- **.NET and Avalonia have left the system.** The last C# went with the old desktop: every part of Crimson Banner OS
+  is now free software run by communities, apart from the hosting and the firmware (PRINCIPLES.md: 15 of 16 layers,
+  93% weighted). The AppImage is no longer made.
+- **Settings, in Vala:** all twenty-one pages, each with a line saying what it's for. Wi-Fi, Bluetooth, printers,
+  screens (undone after 15 seconds unless kept), users and passwords, and "Tell the committee" in About.
+- **Slides, Sheets and Paint are native programs.** Sheets has charts that stay live in the sheet and are kept in
+  XLSX files. Paint has shapes, text, selections and turning and resizing pictures.
+- **Clocks:** a 12-hour clock by default, and dates written out ("Thursday, the 10th of December").
+- **Updating an installed system:** the redstar-wm package stays installed but is no longer used. Remove it with
+  `sudo pacman -Rns redstar-wm` (`./install-arch.sh` removes it for you). If you signed in to the X11 session,
+  the login screen now offers the Wayland one.
+
 ## 26.12.2 (2026-12-05)
 
 - **The shell's own programs move to Vala and GTK 4.** Each is now a program of its own, and the shell starts it.
