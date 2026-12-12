@@ -235,34 +235,6 @@ int main (string[] args) {
         assert (Data.preferred (new GenericArray<LoginSession> (), null) == null);
     });
 
-    Test.add_func ("/data/no-display-device", () => {
-        try {
-            var dir = DirUtils.make_tmp ("login-dri-XXXXXX");
-            assert (!Data.has_display_device (dir));
-            FileUtils.set_contents (Path.build_filename (dir, "renderD128"), "");
-            assert (!Data.has_display_device (dir));
-            FileUtils.set_contents (Path.build_filename (dir, "card0"), "");
-            assert (Data.has_display_device (dir));
-            assert (!Data.has_display_device (Path.build_filename (dir, "missing")));
-        } catch (Error e) { error ("%s", e.message); }
-        var list = new GenericArray<LoginSession> ();
-        var w = new LoginSession ("redstaros-testing", "Crimson Banner OS (new desktop, testing)", true, { "redstaros-session" }, {});
-        var x = new LoginSession ("redstaros", "Crimson Banner OS", false, { "redstaros-session" }, {});
-        list.add (w);
-        list.add (x);
-        // no display device: the last Wayland desktop isn't offered first, and choosing it says why and what instead
-        assert (Data.preferred (list, "redstaros-testing", false).id == "redstaros");
-        assert (Data.preferred (list, "redstaros-testing", true).id == "redstaros-testing");
-        assert (Data.cannot_start (w, list, true) == null && Data.cannot_start (x, list, false) == null);
-        var why = Data.cannot_start (w, list, false);
-        assert (why != null && why.has_prefix ("Crimson Banner OS (new desktop, testing) can't start") && "Choose Crimson Banner OS (X11) instead." in why);
-        list.remove_index (1);
-        why = Data.cannot_start (w, list, false);
-        assert (why != null && "Ctrl+Alt+F2" in why && !("X11" in why));
-        // only Wayland desktops and no device: still one to show (it says why when chosen)
-        assert (Data.preferred (list, null, false).id == "redstaros-testing");
-    });
-
     Test.add_func ("/data/state", () => {
         try {
             var path = Path.build_filename (DirUtils.make_tmp ("login-state-XXXXXX"), "sub", "state.json");

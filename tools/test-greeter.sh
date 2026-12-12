@@ -52,11 +52,8 @@ eq "disabled again: no config of ours left" "$([ -e "$ROOT/etc/greetd/config.tom
 export CRIMSON_GREETER_RUN="$T/run" CRIMSON_GREETER_CACHE="$T/cache"
 mkdir -p "$T/run" "$T/cache"
 printf '#!/bin/sh\necho wayland >> "%s/tried"\necho "$*" > "%s/args"\nexit "${STUB_CODE:-0}"\n' "$T" "$T" > "$T/bin/redstar-comp"
-printf '#!/bin/sh\necho x11 >> "%s/tried"\necho "$*" > "%s/args"\nexit "${STUB_X11:-${STUB_CODE:-0}}"\n' "$T" "$T" > "$T/bin/xinit"
-printf '#!/bin/sh\n' > "$T/bin/Xorg"
 printf '#!/bin/sh\necho agreety "$@"\n' > "$T/bin/agreety"
-chmod +x "$T/bin/redstar-comp" "$T/bin/xinit" "$T/bin/Xorg" "$T/bin/agreety"
-export CRIMSON_GREETER_XORG="$T/bin/Xorg"
+chmod +x "$T/bin/redstar-comp" "$T/bin/agreety"
 mkdir -p "$T/dri" && touch "$T/dri/card0"
 export CRIMSON_GREETER_DRI="$T/dri"
 greeter() { PATH="$T/bin:$PATH" sh "$SRC/packaging/greeter/crimson-greeter"; }
@@ -64,13 +61,8 @@ STUB_CODE=1 greeter >/dev/null || true
 STUB_CODE=1 greeter >/dev/null || true
 eq "two quick failures are counted" "$(cat "$T/run/failures")" "2"
 eq "both on Wayland" "$(tr '\n' ' ' < "$T/tried")" "wayland wayland "
-STUB_CODE=1 greeter >/dev/null || true
-STUB_CODE=1 greeter >/dev/null || true
-eq "then twice on X11" "$(tr '\n' ' ' < "$T/tried")" "wayland wayland x11 x11 "
 eq "then the text login" "$(greeter | tail -n 1)" "agreety --cmd /bin/sh -l"
-echo 2 > "$T/run/failures"
-STUB_X11=0 greeter >/dev/null
-eq "the X11 login screen working resets the count" "$(cat "$T/run/failures")" "0"
+eq "with nothing more tried" "$(tr '\n' ' ' < "$T/tried")" "wayland wayland "
 echo 0 > "$T/run/failures"
 STUB_CODE=1 greeter >/dev/null || true
 STUB_CODE=0 greeter >/dev/null
@@ -82,16 +74,10 @@ printf '#!/bin/sh\n' > "$T/bin/crimson-login"; chmod +x "$T/bin/crimson-login"
 echo 0 > "$T/run/failures"
 greeter >/dev/null
 eq "it starts crimson-login" "$(cat "$T/args")" "-- $T/bin/crimson-login"
-# no KMS display device at all (an old frame buffer only): X11 straight away
+# no KMS display device at all (an old frame buffer only): the text login at once, saying why
 rm -f "$T/tried" "$T/dri/card0"; echo 0 > "$T/run/failures"
-STUB_CODE=0 greeter >/dev/null
-eq "no display device: X11 first" "$(tr '\n' ' ' < "$T/tried")" "x11 "
-eq "and crimson-login on X11 too" "$(cat "$T/args")" "$T/bin/crimson-login -- $T/bin/Xorg :7 vt1 -nolisten tcp -keeptty"
-
-# no display device and no X11 either (after the switch-over): the text login at once, saying why
-rm -f "$T/tried"; echo 0 > "$T/run/failures"
-out="$(CRIMSON_GREETER_XORG="$T/bin/no-Xorg" greeter)"
-eq "no device, no X11: nothing graphical tried" "$(cat "$T/tried" 2>/dev/null)" ""
+out="$(greeter)"
+eq "no display device: nothing graphical tried" "$(cat "$T/tried" 2>/dev/null)" ""
 eq "and the text login" "$(echo "$out" | tail -n 1)" "agreety --cmd /bin/sh -l"
 eq "saying why" "$(echo "$out" | grep -c 'no graphics device')" "1"
 

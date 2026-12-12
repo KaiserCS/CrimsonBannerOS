@@ -296,8 +296,9 @@ A is less work and as robust as today. B can follow without rewriting anything.
 
 **Done, 12 Dec 2026,** the commit after the C# shell's removal: `wm/`, the X11 session, picom, scrot, maim, xclip,
 the xrandr path in Settings, Screen Recorder's x11grab, the panels' X11 placement and Xorg on the ISO are gone. The
-login screen keeps its own X11 fallback for computers with no KMS device where Xorg is installed (for other
-desktops); without Xorg it goes straight to the text login and says why. 15 of 16 layers, weighted 28 of 30 (93%).
+login screen's own X11 fallback went in the next commit: with no KMS device it goes straight to the text login and
+says why, and after two failed starts it uses the text login until the next restart. Other desktops' X11 sessions
+are still offered (through startx) where Xorg is installed. 15 of 16 layers, weighted 28 of 30 (93%).
 
 The X11 session (redstar-wm, picom, the C# shell's X11 side) retires together with the C# shell, at the switch-over
 (step 6), not before: until then it is the default session. Only the session goes. Programs written for X11 (Steam,
@@ -333,8 +334,8 @@ the background services, every `org.redstaros.Shell` method and running on top o
 2. ~~A plain message where redstar-comp can't start~~ **done (11 Dec 2026).** With no display device (no
    /dev/dri/card*: an old frame buffer, some virtual machines) the login screen offers an X11 desktop first while
    there is one, and choosing a Wayland desktop says why it can't start and what to do instead of coming back
-   without a word. Once X11 is gone, `crimson-greeter` goes straight to the text login and says why, instead of
-   failing twice first.
+   without a word. Since X11's retirement (12 Dec 2026) `crimson-greeter` goes straight to the text login and says
+   why, instead of failing twice first, and the login screen's device check has gone with the fallback.
 3. ~~**The switch-over, in one change**~~ **done (12 Dec 2026),** before item 1's checklist, as the owner asked:
    the new desktop becomes the session (`redstaros-session`, the login entries,
    the live ISO's session); `RedStarOS/`, `tests/`, .NET in CI and the AppImage, the NuGet feed and lock files go;

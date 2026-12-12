@@ -261,43 +261,11 @@ namespace Data {
     }
 
     /// The desktop to offer first: this person's last one, else Crimson Banner OS, else the first.
-    /// With no display device (kms false) a Wayland desktop can't start, so one that can comes first if there is one.
-    public LoginSession? preferred (GenericArray<LoginSession> sessions, string? last, bool kms = true) {
-        bool any_x11 = false;
-        for (int i = 0; i < sessions.length; i++) if (!sessions[i].wayland) any_x11 = true;
-        bool skip_wayland = !kms && any_x11;
-        for (int i = 0; i < sessions.length; i++)
-            if (last != null && sessions[i].id == last && !(skip_wayland && sessions[i].wayland)) return sessions[i];
-        for (int i = 0; i < sessions.length; i++)
-            if (sessions[i].id == "redstaros" && !(skip_wayland && sessions[i].wayland)) return sessions[i];
-        for (int i = 0; i < sessions.length; i++)
-            if (sessions[i].id.has_prefix ("redstaros") && !(skip_wayland && sessions[i].wayland)) return sessions[i];
-        for (int i = 0; i < sessions.length; i++) if (!(skip_wayland && sessions[i].wayland)) return sessions[i];
-        return null;
-    }
-
-    /// Whether this computer has a display device a Wayland desktop can draw on: a /dev/dri/card* (kernel mode
-    /// setting). Without one (an old frame buffer only, some virtual machines) redstar-comp has nothing to draw on.
-    /// CRIMSON_GREETER_DRI points elsewhere (the tests).
-    public bool has_display_device (string? dir = null) {
-        var d = dir ?? Environment.get_variable ("CRIMSON_GREETER_DRI") ?? "/dev/dri";
-        try {
-            var listing = Dir.open (d);
-            string? n;
-            while ((n = listing.read_name ()) != null) if (n.has_prefix ("card")) return true;
-        } catch (Error e) { }
-        return false;
-    }
-
-    /// Why desktop s can't start here, in plain words, or null when it can: a Wayland desktop with no display
-    /// device. It names a desktop that can start instead, if there is one.
-    public string? cannot_start (LoginSession s, GenericArray<LoginSession> all, bool kms) {
-        if (kms || !s.wayland) return null;
-        string? other = null;
-        for (int i = 0; i < all.length && other == null; i++) if (!all[i].wayland) other = all[i].shown;
-        var why = "%s can't start here: this computer has no graphics device it can draw on, only a basic frame buffer.".printf (s.shown);
-        if (other != null) return why + " Choose %s instead.".printf (other);
-        return why + " In a virtual machine, turn on 3D or VirtIO graphics. Ctrl+Alt+F2 gives a text console.";
+    public LoginSession? preferred (GenericArray<LoginSession> sessions, string? last) {
+        for (int i = 0; i < sessions.length; i++) if (last != null && sessions[i].id == last) return sessions[i];
+        for (int i = 0; i < sessions.length; i++) if (sessions[i].id == "redstaros") return sessions[i];
+        for (int i = 0; i < sessions.length; i++) if (sessions[i].id.has_prefix ("redstaros")) return sessions[i];
+        return sessions.length > 0 ? sessions[0] : null;
     }
 
     public string host_name () {
