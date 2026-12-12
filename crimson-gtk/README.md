@@ -1,6 +1,6 @@
 # crimson-gtk
 
-Crimson Banner's look for GTK 4 programs: the shell's colour tokens and components (`RedStarOS/Styles/Shell.axaml`,
+Crimson Banner's look for GTK 4 programs: the shell's colour tokens and components (`the C# shell's Shell.axaml`,
 `DESIGN.md`) as GTK CSS, and the common parts built in code. Everything that moves off .NET and Avalonia uses it
 (ROADMAP, 5), starting with the login screen (`greeter/`).
 

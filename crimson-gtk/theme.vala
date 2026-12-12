@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Crimson Banner's look for GTK 4 programs: the shell's colour tokens and components (RedStarOS/Styles/Shell.axaml,
+// Crimson Banner's look for GTK 4 programs: the shell's colour tokens and components (the C# shell's Shell.axaml,
 // DESIGN.md) as GTK CSS, and the common parts built in code under the same names as the shell's Deck helpers. Every
 // program that leaves .NET and Avalonia uses it, so the system stays one piece as it moves (ROADMAP, 5).
 //

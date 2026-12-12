@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
-   Crimson Banner's colour tokens, dark (the default): the same values as RedStarOS/Styles/Shell.axaml's Dark
+   Crimson Banner's colour tokens, dark (the default): the same values as the C# shell's Shell.axaml's Dark
    dictionary and DESIGN.md's colour table. Change them there and here together. */
 @define-color fg #FFFFFF;
 @define-color muted #969AA0;

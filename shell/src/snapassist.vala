@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Snap Assist (RedStarOS/Views/SnapAssist.cs): after a window is dropped at a side or a corner of the screen,
+// Snap Assist (the C# shell's SnapAssist.cs): after a window is dropped at a side or a corner of the screen,
 // redstar-comp says "snapped", and the other windows of the desktop in use are offered for the half left over. A
 // click snaps one there; Esc, or a click anywhere else, declines. redstar-comp places it as a panel centred in that
 // half (its role's centre).

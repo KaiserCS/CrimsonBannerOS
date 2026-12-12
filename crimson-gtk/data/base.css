@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
-   Crimson Banner's components for GTK 4: the classes of RedStarOS/Styles/Shell.axaml under the same names, and
+   Crimson Banner's components for GTK 4: the classes of the C# shell's Shell.axaml under the same names, and
    GTK's own controls restyled to match (DESIGN.md). It comes after the colour tokens (dark.css or light.css) and
    the accent, which Crimson.Theme defines: @accent, @accent_soft, @accent_text, @brand, @danger. */
 

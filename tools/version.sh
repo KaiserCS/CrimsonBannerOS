@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Crimson Banner OS's version, worked out the same way for every part of the system (the shell, redstar-comp,
-# redstar-wm, Crimson Online, the Arch packages and the AppImage).
+# Crimson Banner OS's version, worked out the same way for every part of the system (the desktop, redstar-comp,
+# redstar-wm, Crimson Online, the apps and the Arch packages).
 #
 # The scheme (README, "Versions"): releases are YY.MM.N, the year and month they came out and a fix number from 0.
 # VERSION holds the latest release. A build of a later commit is a development build of it: 26.11.0+5.g1a2b3c4 is

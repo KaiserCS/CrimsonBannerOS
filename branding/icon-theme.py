@@ -7,7 +7,7 @@
 Every picture is on the graphite tile in light greys with one crimson detail, as the shell's own app icons are.
 Programs with a general job (a file manager, a terminal, a PDF viewer...) get a drawing for that job; where the shell
 has its own app for the job, its picture. Programs with a brand of their own (Firefox, Steam, LibreOffice...) aren't
-redrawn: the shell sets their own icon on the tile instead (RedStarOS/Services/AdaptiveIcons.cs), so they keep the
+redrawn: the shell sets their own icon on the tile instead (the C# shell's AdaptiveIcons.cs), so they keep the
 mark people know them by and still match.
 
 Needs rsvg-convert (librsvg). Aliases are symbolic links, as in other icon themes.

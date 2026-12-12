@@ -3,14 +3,14 @@
 # Crimson Banner OS's system sounds, synthesised: no recordings, no samples, nothing to license but this script.
 # Chimes, all in C with a little hall around them: rising for start-up and sign-in, two quick notes for messages, two
 # low falling ones for errors, and a mechanical shutter for the camera.
-#   tools/make-sounds.py            write RedStarOS/Assets/Sounds/*.wav (the shell plays these; the Arch package
+#   tools/make-sounds.py            write assets/sounds/*.wav (the shell plays these; the Arch package
 #                                   installs them as the "crimson-banner" sound theme, under freedesktop names)
 #   tools/make-sounds.py --check    check the files in the tree are what this script makes (check.sh)
 # Python's standard library only.
 import math, os, random, struct, sys, wave
 
 RATE = 44100
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "RedStarOS", "Assets", "Sounds")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "sounds")
 
 NOTE = {"A3": 220.00, "C4": 261.63, "D4": 293.66, "E4": 329.63, "G4": 392.00, "A4": 440.00, "C5": 523.25,
         "E5": 659.25, "G5": 783.99, "C6": 1046.50, "E6": 1318.51, "G6": 1567.98}

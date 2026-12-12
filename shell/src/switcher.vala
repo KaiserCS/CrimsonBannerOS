@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Alt+Tab (RedStarOS/Views/WindowSwitcher.cs): the windows of the desktop in use, most recently used first, as tiles
+// Alt+Tab (the C# shell's WindowSwitcher.cs): the windows of the desktop in use, most recently used first, as tiles
 // in the middle of the screen, each a picture of its window under its title. Hold Alt and press Tab (Shift+Tab, or
 // the arrows) to move, let go of Alt to switch, Esc to cancel; a click on a tile switches too. redstar-comp gives the
 // shell every key while it's open ("key switcher-…") and places it as a panel without an anchor: in the middle, above

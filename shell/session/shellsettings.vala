@@ -16,7 +16,7 @@ public class ShellSettings : Object {
         public string choices;
     }
 
-    // The C# shell's keys and defaults (RedStarOS/Services/SettingsStore.cs and ShellSettings.cs).
+    // The C# shell's keys and defaults (the C# shell's SettingsStore.cs and ShellSettings.cs).
     private const Key[] KEYS = {
         { "Theme", Kind.TEXT, "Dark", "Light|Dark|System" },
         { "Accent", Kind.TEXT, "#C8102E", "" },
@@ -259,7 +259,7 @@ public class ShellSettings : Object {
         if (!screen_reader_installed) t.remove ("ScreenReaderOn");
         if (!keyboard_installed) t.remove ("OnScreenKeyboardAuto");
         t.insert ("WallpaperPath", settings.get_optional ("WallpaperPath") ?? "");
-        t.insert ("CollectionFolder", Path.build_filename (Environment.get_user_special_dir (UserDirectory.PICTURES) ?? Environment.get_home_dir (), "Wallpapers"));
+        t.insert ("CollectionFolder", Paths.wallpapers_dir ());
         t.insert ("ScreenReaderInstalled", screen_reader_installed ? "true" : "false");
         t.insert ("KeyboardUnavailable", keyboard_installed ? ""
                   : "Install Squeekboard for an on-screen keyboard (Arch/CachyOS: pacman -S squeekboard · Debian/Ubuntu: apt install squeekboard).");

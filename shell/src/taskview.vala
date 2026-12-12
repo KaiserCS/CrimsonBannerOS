@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Task View (RedStarOS/Views/TaskViewWindow.cs; Super+Tab, or the button beside Start): over the whole screen, the open
+// Task View (the C# shell's TaskViewWindow.cs; Super+Tab, or the button beside Start): over the whole screen, the open
 // windows of the desktop in use as cards, and along the bottom every desktop and "New desktop". Click a window to go
 // to it, a desktop to switch to it; point at a desktop to see its windows; drag a window onto a desktop (or onto "New
 // desktop") to move it there. A right click offers more: move a window, show it on every desktop, close it; rename or

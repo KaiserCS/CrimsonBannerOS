@@ -17,7 +17,6 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "branding", "src")
-ASSETS = os.path.join(ROOT, "RedStarOS", "Assets")
 
 
 def svg(name, width, height=None):
@@ -50,20 +49,6 @@ def icon(size):
     mark = svg("mark.svg", m)
     tile.alpha_composite(mark, ((size - m) // 2, (size - m) // 2))
     return tile
-
-
-def start_button(size):
-    """The Start button's picture: the mark on a round graphite disc with a thin rim."""
-    scale = 4
-    s = size * scale
-    disc = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(disc)
-    d.ellipse((0, 0, s - 1, s - 1), fill=(14, 14, 16, 255))
-    d.ellipse((scale * 2, scale * 2, s - 1 - scale * 2, s - 1 - scale * 2), fill=(36, 36, 41, 255))
-    disc = disc.resize((size, size), Image.LANCZOS)
-    m = int(size * 0.74)
-    disc.alpha_composite(svg("mark.svg", m), ((size - m) // 2, (size - m) // 2 + size // 40))
-    return disc
 
 
 def avatar(size):
@@ -143,34 +128,27 @@ def main():
     if subprocess.run(["which", "rsvg-convert"], capture_output=True).returncode != 0:
         sys.exit("rsvg-convert is missing: install librsvg (pacman -S librsvg)")
 
-    # the wallpapers (Software → Wallpapers lists Assets/Wallpapers; Assets/wallpaper.jpg is the default)
+    # the wallpapers (installed to /usr/share/backgrounds/crimson-banner; Wallpapers lists them as the collection,
+    # and the banner is the desktop's until another is chosen)
     papers = {}
     for name in ("banner", "folds", "deck", "daylight"):
         papers[name] = grain(svg(f"wallpaper-{name}.svg", 3840, 2160))
-        save(papers[name], "RedStarOS", "Assets", "Wallpapers", f"crimson-{name}-4k.jpg")
-    save(papers["banner"].resize((2880, 1620), Image.LANCZOS), "RedStarOS", "Assets", "wallpaper.jpg")
+        save(papers[name], "assets", "wallpapers", f"crimson-{name}-4k.jpg")
 
     # the login screen's backdrop: the banner, out of focus and dimmed, so the sign-in card stands out
     bg = papers["banner"].resize((1920, 1080), Image.LANCZOS).filter(ImageFilter.GaussianBlur(26))
     bg = Image.blend(bg, Image.new("RGB", bg.size, (6, 6, 7)), 0.30)
-    save(grain(bg, 1.8, seed=11), "RedStarOS", "Assets", "login-bg.jpg", quality=88)
+    save(grain(bg, 1.8, seed=11), "assets", "login-bg.jpg", quality=88)
 
-    # the mark, the icon, the Start button and a new account's picture
+    # the mark, the icon and a new account's picture
     save(svg("mark.svg", 512), "branding", "mark-512.png")
-    save(svg("mark.svg", 256), "RedStarOS", "Assets", "mark.png")          # Brand.Mark: the splash, Welcome
-    save(icon(256), "packaging", "redstaros.png")
     save(icon(512), "branding", "icon-512.png")
-    save(start_button(128), "RedStarOS", "Assets", "icon-start.png")
-    save(avatar(256), "RedStarOS", "Assets", "avatar.png")
-
-    # Studio's three programs (Studio's window, and their entries in the Start menu where they use these)
-    for app, asset in (("writer", "studio-writer.png"), ("sheets", "studio-sheet.png"), ("slides", "studio-slides.png")):
-        save(svg(f"apps/{app}.svg", 128), "RedStarOS", "Assets", asset)
+    save(avatar(256), "assets", "avatar.png")
 
     # every app's icon (AppIcons): the Start menu, taskbar, switcher, notifications, Settings and the desktop
     for f in sorted(os.listdir(os.path.join(SRC, "apps"))):
         if f.endswith(".svg"):
-            save(svg(f"apps/{f}", 128), "RedStarOS", "Assets", "apps", f[:-4] + ".png")
+            save(svg(f"apps/{f}", 128), "assets", "apps", f[:-4] + ".png")
 
     # our own apps in Software (apps/*): their icons
     save(svg("app-planner.svg", 256), "apps", "planner", "icon.png")

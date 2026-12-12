@@ -10,13 +10,13 @@ The look is a piece of equipment: a graphite deck with one crimson signal. Five 
 
 1. **Graphite is the room, the accent is the signal.** Backdrops and panels are near-neutral dark greys. The accent (crimson unless the person picks another) marks only what is on, chosen, or the one action to take.
 2. **Quiet until needed.** Hover, focus and selection show; everything else rests. A border, label or colour that carries no information is removed.
-3. **One construction everywhere.** The shell's windows share `RedStarOS/Styles/Shell.axaml`; GTK 4 programs (the login screen and every app of ours: Council, Planner, People's Archive, Atlas) share `crimson-gtk/`, the same tokens and classes in GTK CSS. Apps use the classes; they don't restyle controls. A token changes in both in the same change.
+3. **One construction everywhere.** Every program of ours (the desktop, the login screen, the utilities, Software and our apps) shares `crimson-gtk/`: the tokens (`data/dark.css`, `data/light.css`) and the classes (`data/base.css`) in GTK CSS, with the names the C# shell's `Shell.axaml` gave them. Apps use the classes; they don't restyle controls. A token changes in both in the same change.
 4. **Plain words.** Sentence case, the action on the button, numbers with units, no emoji.
 5. **Works for everyone, everywhere.** Dark and light, high contrast, reduced motion, keyboard only, and without the network.
 
 ## Colour
 
-Use the tokens by name (`{DynamicResource …}`), never a raw hex in a view: they follow dark and light, the chosen accent and high contrast. The dark theme is the default; values below are the dark theme's (alpha first, as Avalonia writes it).
+Use the tokens by name (`@accent`, `@fg` and the rest in GTK CSS), never a raw hex in a view: they follow dark and light, the chosen accent and high contrast. The dark theme is the default; values below are the dark theme's (alpha first, `#AARRGGBB`).
 
 | Token | Value | Use it for |
 | --- | --- | --- |
@@ -99,21 +99,21 @@ There are two kinds, and no emoji anywhere in the interface.
 - The picture: a few bold shapes in light greys (`#F2F2F5`, `#DCDCE3`, `#B4B4BC`, `#6E6E78`), with ink `#0C0C0E` for holes and marks.
 - One crimson detail (`#C8102E`) per icon: the cursor, the record light, today, the ribbon.
 - It must still read at 20 px: no text, no thin lines, no more than four or five shapes.
-- Sources are SVG in `branding/src/apps/`; `branding/render.py` renders them to `RedStarOS/Assets/apps/{id}.png` at 128 px. Our Software apps keep theirs in `branding/src/app-*.svg`.
-- An app without a picture gets its line icon, or its initial, white on the same plate (`AppIcons.Tile`).
+- Sources are SVG in `branding/src/apps/`; `branding/render.py` renders them to `assets/apps/{id}.png` at 128 px. Our Software apps keep theirs in `branding/src/app-*.svg`.
+- An app without a picture gets its line icon, or its initial, white on the same plate (`Icons.app` in `shell/src/look.vala`).
 - **Other programs** follow the same rules through the **Crimson Banner icon theme** (`icons/CrimsonBanner`, `branding/icon-theme.py`): a program with a general job gets a drawing of it on the tile; a program with a brand keeps its own mark, set at 64% on the tile (`AdaptiveIcons`). Never redraw another project's logo.
 
-**Line icons** label actions, menu items, settings and file kinds (`RedStarOS/Services/Icons.cs`, about 100).
+**Line icons** label actions, menu items, settings and file kinds: the icon theme's symbolic icons, and our own drawn on the same grid where one is missing (the C# shell kept about 100 in `Icons.cs`).
 
 - A 24 grid; everything drawn inside 2.5–21.5.
 - 2-unit strokes, round caps and joins; corners rounded at radius 2 (2.5–3 on large boxes); circles as true arcs.
 - They take the colour of the text around them: white on the accent, muted when the label is muted.
 - Sizes: 16 in menus and lists, 18 in toolbars and panels, 20–22 in navigation.
-- A new icon is added to `Icons.cs` with the same construction and a plain name (`chevron-left`, `bell-off`). Draw it next to its neighbours at 16 and 24 before committing.
+- A new icon is drawn with the same construction and a plain name (`chevron-left`, `bell-off`). Draw it next to its neighbours at 16 and 24 before committing.
 
 ## Components
 
-Reach for these before making anything new; they are classes in `Shell.axaml`, and `Deck` builds the common ones in code.
+Reach for these before making anything new; they are classes in `crimson-gtk/data/base.css`, under the names below (which are the C# shell's; the widget types are GTK's equivalents).
 
 | Component | Class or helper | Looks | Use it for |
 | --- | --- | --- | --- |
@@ -126,10 +126,10 @@ Reach for these before making anything new; they are classes in `Shell.axaml`, a
 | Kicker | `TextBlock.kicker`, `Deck.Kicker` | 11 bold capitals, spaced | a section's label above its content |
 | Badge | `Border.badge` (`.accent`) | round, 10 bold capitals | a state word: OPEN, EXAMPLE, ON THIS COMPUTER |
 | LCD readout | `Border.lcd`, `Deck.Lcd` | dark glass, red digits | figures that matter: counts, sizes, totals |
-| Menus and flyouts | Avalonia's, restyled | graphite at 96%, hairline, radius 12, a 16 px line icon on each item | context menus, drop-downs, the shell's panels |
+| Menus and flyouts | GTK's popovers, restyled (`crimson-gtk/data/popovers.css`) | graphite at 96%, hairline, radius 12, a 16 px line icon on each item | context menus, drop-downs, the shell's panels |
 | Toast | `Border.toast` | graphite card, app icon, title, one line | notifications |
 | Field | `TextBox.pill-field` and the default `TextBox` | sunk (`ShellFieldBrush`), radius 8 | text input, search |
-| Tabs | Avalonia's `TabItem`, restyled | 14 regular, muted; the chosen one semibold over a 3-point accent bar | a window's two or three views (Clock, Wallpapers) |
+| Tabs | GTK's stack switcher, restyled | 14 regular, muted; the chosen one semibold over a 3-point accent bar | a window's two or three views (Clock, Wallpapers) |
 | App header | `AppHeader` (`AppId`, `Heading`, `Subtitle`) | the app's picture at 30, its name 17 semibold; the app's own actions on the right | the top of a small app: Calculator, Clock, Calendar, Camera, Notes, Voice Memos, Screenshot, Screen Recorder, Disks |
 | Empty state | a centred stack: line icon at 22–28 (55%), a semibold line, a caption | quiet, inside the panel it stands for | an empty list or preview: say what goes here and how to put it there |
 
@@ -199,11 +199,11 @@ Also:
 
 Before a screen ships:
 
-- [ ] Only `Shell.axaml` classes and tokens; no new colours or raw hex in views
+- [ ] Only `crimson-gtk` classes and tokens; no new colours or raw hex in views
 - [ ] At most one filled accent element in view
-- [ ] Icons from `Icons.cs` or the app pictures; no emoji
+- [ ] Line icons on the grid above, or the app pictures; no emoji
 - [ ] Looks right dark and light, with another accent, and in high contrast
 - [ ] Works with the keyboard alone, focus visible
 - [ ] Text passes the contrast table above; small accent-coloured text uses `ShellAccentTextBrush`
 - [ ] Words: sentence case, the action on the button, errors say what to do
-- [ ] A screenshot in `tests/RedStarOS.Tests/ScreenshotTests.cs`, looked at in the CI log
+- [ ] A picture of it drawn headless in CI (`crimson-gtk/test/headless.sh`, printed in the log), looked at

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// crimson-shell: the Crimson Banner desktop in GTK 4 (DESKTOP-PLAN.md, step 3), for now offered at the login screen as
-// "Crimson Banner OS (new desktop, testing)": it runs inside redstar-comp, which reports the windows and the virtual
+// crimson-shell: the Crimson Banner desktop in GTK 4, the session at the login screen ("Crimson Banner OS",
+// packaging/redstaros-session): it runs inside redstar-comp, which reports the windows and the virtual
 // desktops and places the desktop's own windows by their roles. The wallpaper and the icons (desktop.vala), the
 // taskbar (taskbar.vala) with Start (start.vala), the global shortcuts (below), and the part of org.redstaros.Shell
 // the panels ask for (service.vala). The services are the session library's (session/), shared with the tests.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The connection to redstar-comp ($REDSTAR_COMP_SOCKET; RedStarOS/Services/CompIpc.cs): one line per message, its
+// The connection to redstar-comp ($REDSTAR_COMP_SOCKET; the C# shell's CompIpc.cs): one line per message, its
 // fields separated by tabs. It brings the windows and the virtual desktops (windows.vala, desktops.vala), the global
 // shortcuts, and takes the desktop's requests: a role for each of its windows, activate, close, snap, switch desktop.
 namespace Session {

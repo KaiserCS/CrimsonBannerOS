@@ -40,7 +40,7 @@ if get_option('app')
     source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
   # the shell's own app pictures, for each one's header
   pictures = gnome.compile_resources('utilities-resources', 'data/utilities.gresource.xml',
-    source_dir: '../RedStarOS/Assets/apps', c_name: 'utilities')
+    source_dir: '../assets/apps', c_name: 'utilities')
   common = [model, theme, theme_resources, pictures, 'src/common.vala']
   # the games' pictures (the ball, Mahjongg's tile sets), only in the games that draw them
   game_pictures = gnome.compile_resources('games-resources', 'data/games.gresource.xml', source_dir: 'data', c_name: 'games')
@@ -63,20 +63,20 @@ if get_option('app')
                ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
     executable(p[0], common, p[1], dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
-    install_data('../RedStarOS/Assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+    install_data('../assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
       rename: p[0] + '.png')
   endforeach
   # Terminal, on VTE (GNOME's terminal widget, LGPL-3.0-or-later): Arch's vte4
   vte = dependency('vte-2.91-gtk4', version: '>= 0.76')
   executable('crimson-terminal', common, 'src/terminal.vala', dependencies: base + [gtk, posix, vte] + pixbuf, install: true)
   install_data('crimson-terminal.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data('../RedStarOS/Assets/apps/terminal.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/terminal.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-terminal.png')
   # Files, on GIO (GLib's files, drives and network folders)
   executable('crimson-files', common, 'src/files.vala', 'src/fileswindow.vala', 'src/filesdialogs.vala',
     dependencies: base + [gtk, posix] + pixbuf, install: true)
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data('../RedStarOS/Assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
   # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history and
   # Ctrl+Alt+Delete's menu (the shell starts them; redstar-comp and redstar-wm put them above the taskbar)
@@ -89,7 +89,7 @@ if get_option('app')
   # Studio, the native office suite's front door
   executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data('../RedStarOS/Assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-studio.png')
   # Welcome, the first-run tour (its choices are the shell's, made through it)
   executable('crimson-welcome', common, 'src/welcome.vala', 'src/shortcuts.vala', dependencies: base + [gtk], install: true)
@@ -105,37 +105,37 @@ if get_option('app')
   gst = [dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-app-1.0'), dependency('gstreamer-video-1.0')]
   executable('crimson-video', common, 'src/video.vala', dependencies: base + [gtk] + pixbuf + gst, install: true)
   install_data('crimson-video.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data('../RedStarOS/Assets/apps/video.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/video.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-video.png')
   # Writer: documents on real pages; libspelling (on Enchant's dictionaries) for spelling
   executable('crimson-writer', common, 'src/writerview.vala', 'src/writer.vala',
     dependencies: base + [gtk, dependency('libspelling-1')] + pixbuf,
     install: true)
   install_data('crimson-writer.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data('../RedStarOS/Assets/apps/writer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/writer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-writer.png')
   install_data('crimson-writer.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Slides: native GTK editor, retaining the legacy .rsslides document format.
   executable('crimson-slides', common, 'src/office.vala', 'src/slidesmodel.vala', 'src/slidesrender.vala', 'src/slides.vala',
     dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-slides.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data('../RedStarOS/Assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-slides.png')
   install_data('crimson-slides.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Sheets: native GTK spreadsheet editor, supporting XLSX, CSV and TSV.
   executable('crimson-sheets', common, sheets_model, 'src/office.vala', 'src/sheetsgrid.vala', 'src/sheetschart.vala', 'src/sheets.vala',
     dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-sheets.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data('../RedStarOS/Assets/apps/sheets.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/sheets.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-sheets.png')
   # Music: albums from the Music folder, podcasts, audio CDs; GStreamer for the sound, libsoup for the feeds
   executable('crimson-music', common, 'src/musicparts.vala', 'src/music.vala',
     dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,
     install: true)
   install_data('crimson-music.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data('../RedStarOS/Assets/apps/cdplayer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/cdplayer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-music.png')
   install_data('crimson-messenger-background.desktop', install_dir: get_option('sysconfdir') / 'xdg' / 'autostart')
-  install_data('../RedStarOS/Assets/apps/messenger.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data('../assets/apps/messenger.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-messenger.png')
 endif

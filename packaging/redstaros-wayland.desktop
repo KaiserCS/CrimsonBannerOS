@@ -1,7 +1,7 @@
 [Desktop Entry]
-Name=Crimson Banner OS (Wayland)
-Comment=Crimson Banner OS inside its own Wayland compositor (experimental)
-Exec=/usr/local/bin/redstaros-session --wayland
+Name=Crimson Banner OS
+Comment=The Crimson Banner OS desktop
+Exec=/usr/local/bin/redstaros-session
 TryExec=/usr/local/bin/redstaros-session
 Type=Application
 DesktopNames=RedStarOS

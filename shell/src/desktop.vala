@@ -152,7 +152,7 @@ public class Desktop : Gtk.ApplicationWindow {
             wallpaper.set_filename (path);
             plain (false);
         } else {
-            // none chosen (or gone): the theme's own deep red, drawn by the style sheet
+            // none installed (or the chosen one gone): the theme's own deep red, drawn by the style sheet
             wallpaper.paintable = null;
             plain (true);
         }

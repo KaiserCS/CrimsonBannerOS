@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=Crimson Banner OS
-Comment=Crimson Banner OS desktop session
-Exec=/usr/local/bin/redstaros-session
-TryExec=/usr/local/bin/redstaros-session
-Type=Application
-DesktopNames=RedStarOS

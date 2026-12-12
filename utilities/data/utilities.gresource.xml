@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- the shell's own app pictures (RedStarOS/Assets/apps), for each utility's header -->
+<!-- the shell's own app pictures (assets/apps), for each utility's header -->
 <gresources>
   <gresource prefix="/org/redstaros/utilities">
     <file alias="calculator.png">calculator.png</file>

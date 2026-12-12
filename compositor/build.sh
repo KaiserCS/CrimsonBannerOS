@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds redstar-comp into compositor/build/redstar-comp (and copies it next to the Red Star app when that's built).
+# Builds redstar-comp into compositor/build/redstar-comp.
 # Arch / CachyOS: sudo pacman -S --needed wlroots0.20 wayland-protocols meson ninja xorg-xwayland xcb-util-wm cairo
 set -e
 cd "$(dirname "$0")"
@@ -9,7 +9,4 @@ if ! pkg-config --exists wlroots-0.20; then
 fi
 [ -d build ] || meson setup build
 meson compile -C build
-for d in ../RedStarOS/bin/*/net8.0 ../RedStarOS/bin/*/net8.0/linux-x64; do
-	[ -d "$d" ] && cp build/redstar-comp "$d/" && echo "copied to $d"
-done
 echo "built compositor/build/redstar-comp"

@@ -16,9 +16,7 @@
 # Run it as yourself, not with sudo: it asks for your password when it needs it. The first run makes the project's
 # signing key and the repository (/srv/crimson-banner), trusts the key in pacman, adds [crimson-banner] to
 # /etc/pacman.conf (a copy of the old file is kept as pacman.conf.crimson-banner.bak) and replaces an earlier
-# install-session.sh install. Afterwards, sign out and pick "Crimson Banner OS" on the login screen, or "Crimson
-# Banner OS (new desktop, testing)" for the desktop rewritten in Vala and GTK 4 (shell/; the C# one stays the default
-# until the switch-over in DESKTOP-PLAN.md).
+# install-session.sh install. Afterwards, sign out and pick "Crimson Banner OS" on the login screen.
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
@@ -45,7 +43,7 @@ die() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 CONFIRM=(); [ "$YES" = 1 ] && CONFIRM=(--noconfirm)
 
 [ "$(id -u)" != 0 ] || die "Run it as yourself, not with sudo or as root: makepkg won't build as root. It asks for your password when it needs it."
-command -v pacman >/dev/null 2>&1 || die "This is for Arch-based systems (pacman). Elsewhere, see install-session.sh and build-appimage.sh."
+command -v pacman >/dev/null 2>&1 || die "This is for Arch-based systems (pacman). Elsewhere, see install-session.sh."
 command -v sudo >/dev/null 2>&1 || die "sudo is needed (pacman -S sudo, as root)."
 
 # ── removing ──
@@ -187,8 +185,6 @@ fi
 
 echo
 printf '\033[1;32mCrimson Banner OS %s is installed.\033[0m\n' "$VERSION"
-echo "Sign out and choose \"Crimson Banner OS\" (or \"Crimson Banner OS (Wayland)\") on the login screen."
-echo "The new desktop (Vala and GTK 4) is its own entry there: \"Crimson Banner OS (new desktop, testing)\"."
-echo "  The login screen starts the one you used last, so pick it once from the list of desktops."
+echo "Sign out and choose \"Crimson Banner OS\" on the login screen."
 echo "To update later: ./install-arch.sh --pull"
 [ "$EXTRAS" = 1 ] || echo "Optional programs (drives, users, video, screen reader…): ./install-arch.sh --extras"

@@ -1,13 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # For CI's boot test only, and only when asked: what greetd starts on the live ISO, so the installed system's login
-# screen and both sessions can be checked without installing. Asked on the kernel command line (crimson.test=…), or,
+# screen and the session can be checked without installing. Asked on the kernel command line (crimson.test=…), or,
 # when the ISO starts through its own boot menu (SYSLINUX or GRUB, whose command lines CI can't change), by QEMU
-# (-fw_cfg name=opt/org.crimson-banner/test,string=x11): then the journal goes to the serial port as well, since no
+# (-fw_cfg name=opt/org.crimson-banner/test,string=live): then the journal goes to the serial port as well, since no
 # console is set up there. On any other machine it does nothing.
 #   crimson.test=greeter   the login screen, as on an installed system
-#   crimson.test=wayland   the live user straight into the Wayland session (redstar-comp)
-#   crimson.test=x11       the live user straight into the X11 session (the live ISO's usual)
+#   crimson.test=live      the live user straight into the session, as usual (x11 and wayland, from earlier
+#                          versions' tests, mean the same)
 #   crimson.test=install   the live session as usual, then the installer driven from the keyboard (crimson-live-test
 #                          drive) onto the empty disk, as user "tester", password "crimson"; then the machine powers
 #                          off, and CI checks and boots what was installed (.github/scripts/iso-install-test.sh)
@@ -41,7 +41,7 @@ if [ "${1:-}" = logs ]; then
   exit 0
 fi
 if [ "${1:-}" = drive ]; then
-  # in the live user's X session (autostart): Calamares (running as root, on this display) driven as a person would,
+  # in the live user's session (autostart): Calamares (running as root, on Xwayland) driven as a person would,
   # from the keyboard. Each step goes to the journal, which the serial console carries, and CI pictures the screen.
   say() { logger -t crimson-install-test "$*"; }
   win() { xdotool search --onlyvisible --class calamares 2>/dev/null | head -n 1; }
@@ -103,7 +103,6 @@ case "$mode" in
     printf '[Desktop Entry]\nType=Application\nName=Install test (CI)\nExec=/usr/local/bin/crimson-live-test drive\nNoDisplay=true\n' \
       > /etc/xdg/autostart/crimson-install-test.desktop
     ;;
-  wayland) sed -i 's|^command = "systemd-cat --identifier=crimson-live /usr/local/bin/crimson-live-session"|command = "systemd-cat --identifier=crimson-live /usr/bin/redstaros-session --wayland"|' /etc/greetd/config.toml ;;
   *) ;;
 esac
 echo "crimson-live-test: $mode (from $via)"

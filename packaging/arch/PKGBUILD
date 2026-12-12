@@ -4,9 +4,6 @@
 # Build with tools/repo.sh, which makes the source tarball from this tree, runs makepkg, signs the packages and
 # adds them to Crimson Banner's own pacman repository. By hand: put crimson-banner-$pkgver.tar.gz next to this file
 # (tools/repo.sh source) and run makepkg.
-#
-# The shell's NuGet packages come from our own feed (tools/packages.sh) when it's filled, else from nuget.org; either
-# way only the exact versions and content hashes in packages.lock.json are accepted.
 
 pkgbase=crimson-banner
 pkgname=(crimson-banner crimson-banner-shell crimson-banner-greeter redstar-comp redstar-wm crimson-online)
@@ -16,44 +13,16 @@ pkgdesc='Crimson Banner OS desktop'
 arch=(x86_64 aarch64)
 url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
-# dotnet-runtime>=10: the SDK's own runtime (dotnet-runtime-8.0 would otherwise count as it)
-makedepends=(dotnet-sdk 'dotnet-runtime>=10' dotnet-targeting-pack-8.0 meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs libspelling libarchive
+makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs libspelling libarchive
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
              webkitgtk-6.0 gtk4 json-glib libsoup3 libxml2 gnupg gstreamer glib2
              libx11 polkit)
-# .NET's files and its native libraries are shipped as they are
-options=(!strip !debug !lto)
 source=("$pkgbase-$pkgver.tar.gz")
 # tools/repo.sh makes the tarball from this tree, so there is no upstream checksum to pin
 sha256sums=(SKIP)
 
-_rid() {
-  case "$CARCH" in
-    x86_64) echo linux-x64 ;;
-    aarch64) echo linux-arm64 ;;
-  esac
-}
-
 build() {
   cd "$pkgbase-$pkgver"
-  # no telemetry from the .NET tools (PRINCIPLES.md, 5)
-  export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
-  export NUGET_PACKAGES="$srcdir/nuget"
-
-  local feed="${REDSTAR_PACKAGES:-${XDG_DATA_HOME:-$HOME/.local/share}/redstaros/packages}"
-  local source=()
-  if [ -n "$(ls -A "$feed" 2>/dev/null)" ]; then
-    echo "Packages from Crimson Banner's own feed ($feed)"
-    source=(--source "$feed" -p:NuGetAudit=false)
-  fi
-  # the shell, without the C programs (they get their own packages below). Built with Arch's current SDK: its
-  # dotnet-sdk-8.0 is the 8.0.1xx source build, whose compiler (Roslyn 4.8) is too old for Avalonia 12's XAML
-  # generator. It runs on Arch's .NET 8 runtime (dotnet-runtime-8.0), so the runtime gets Arch's security updates;
-  # the RedStarOS launcher stays, because the shell starts itself again through it.
-  dotnet publish RedStarOS/RedStarOS.csproj "${source[@]}" -c Release -p:RuntimeIdentifier="$(_rid)" --self-contained false \
-    -p:REDSTAR_LOCKED=1 -p:RedStarNative=false -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false \
-    -o "$srcdir/shell"
-
   arch-meson compositor "$srcdir/comp"
   meson compile -C "$srcdir/comp"
   arch-meson browser "$srcdir/online"
@@ -64,13 +33,13 @@ build() {
   # the login screen, in Vala and GTK 4 (greeter/)
   arch-meson greeter "$srcdir/login"
   meson compile -C "$srcdir/login"
-  # the shell's small apps, now programs of their own in Vala and GTK 4: Calculator, Clock, Notes, Voice Memos
+  # the utilities, in Vala and GTK 4 (utilities/): Files, Settings, Calculator, Clock, Notes and the rest
   arch-meson utilities "$srcdir/utilities"
   meson compile -C "$srcdir/utilities"
   # Software, the software centre (software/): our catalogue, Flatpaks, AppImages and the system's updates
   arch-meson software "$srcdir/software"
   meson compile -C "$srcdir/software"
-  # the new desktop in Vala and GTK 4 (shell/), a second login-screen session for testing it
+  # the desktop in Vala and GTK 4 (shell/)
   arch-meson shell "$srcdir/newshell"
   meson compile -C "$srcdir/newshell"
 
@@ -119,27 +88,17 @@ package_crimson-banner() {
 }
 
 package_crimson-banner-shell() {
-  pkgdesc='Crimson Banner OS: the desktop shell, its apps and the login-screen sessions'
-  depends=(dotnet-runtime-8.0 gtk4 vte4 gdk-pixbuf2 json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-libav archlinux-appstream-data fontconfig freetype2 libx11 libxi libxrandr libxcursor libice libsm libxss libxkbcommon wayland
-           dbus polkit pam libxcrypt systemd zlib gcc-libs glibc pacman-contrib)
+  pkgdesc='Crimson Banner OS: the desktop, its apps and the login-screen session'
+  depends=(gtk4 vte4 gdk-pixbuf2 json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-libav archlinux-appstream-data wayland
+           dbus polkit pam libxcrypt systemd glibc pacman-contrib)
   backup=(etc/pam.d/crimson-banner)
   cd "$pkgbase-$pkgver"
 
-  install -d "$pkgdir/usr/lib/crimson-banner"
-  cp -a "$srcdir/shell/." "$pkgdir/usr/lib/crimson-banner/"
-  install -d "$pkgdir/usr/bin"
-  ln -s /usr/lib/crimson-banner/RedStarOS "$pkgdir/usr/bin/RedStarOS"
-
-  sed 's#@APPIMAGE@#/usr/lib/crimson-banner/RedStarOS#' packaging/redstaros-session > "$srcdir/redstaros-session"
-  install -Dm755 "$srcdir/redstaros-session" "$pkgdir/usr/bin/redstaros-session"
+  install -Dm755 packaging/redstaros-session "$pkgdir/usr/bin/redstaros-session"
   install -Dm755 packaging/crimson-apps-repo "$pkgdir/usr/bin/crimson-apps-repo"
   install -Dm755 packaging/crimson-repo "$pkgdir/usr/bin/crimson-repo"
-  sed 's#/usr/local/bin/#/usr/bin/#g' packaging/redstaros-xsession.desktop > "$srcdir/x.desktop"
   sed 's#/usr/local/bin/#/usr/bin/#g' packaging/redstaros-wayland.desktop > "$srcdir/wl.desktop"
-  install -Dm644 "$srcdir/x.desktop" "$pkgdir/usr/share/xsessions/redstaros.desktop"
   install -Dm644 "$srcdir/wl.desktop" "$pkgdir/usr/share/wayland-sessions/redstaros-wayland.desktop"
-  install -Dm644 packaging/redstaros.desktop "$pkgdir/usr/share/applications/redstaros.desktop"
-  install -Dm644 packaging/redstaros.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/redstaros.png"
   # the Crimson Banner icon theme (branding/icon-theme.py): other programs' icons drawn like ours; aliases are links
   install -d "$pkgdir/usr/share/icons"
   cp -a icons/CrimsonBanner "$pkgdir/usr/share/icons/"
@@ -152,7 +111,7 @@ package_crimson-banner-shell() {
   meson install -C "$srcdir/utilities" --destdir "$pkgdir" --no-rebuild
   # Software (software/): the shell starts it, and Settings and the update notice open its Updates page
   meson install -C "$srcdir/software" --destdir "$pkgdir" --no-rebuild
-  # the new desktop (crimson-shell) and its session, "Crimson Banner OS (new desktop, testing)"
+  # the desktop (crimson-shell) and its wallpapers (share/backgrounds/crimson-banner)
   meson install -C "$srcdir/newshell" --destdir "$pkgdir" --no-rebuild
   # the sound themes: Modern Minimal UI (cadecomposer, CC BY-SA 4.0), the default, as it comes with its licence;
   # and Crimson Banner's own chimes (tools/make-sounds.py) as "crimson-banner", under freedesktop's names
@@ -164,7 +123,7 @@ package_crimson-banner-shell() {
   local snd="$pkgdir/usr/share/sounds/crimson-banner"
   install -Dm644 packaging/sounds/crimson-banner.theme "$snd/index.theme"
   install -d "$snd/stereo"
-  install -m644 RedStarOS/Assets/Sounds/*.wav "$snd/stereo/"
+  install -m644 assets/sounds/*.wav "$snd/stereo/"
   ln -s startup.wav "$snd/stereo/desktop-login.wav"
   ln -s login.wav "$snd/stereo/service-login.wav"
   ln -s notify.wav "$snd/stereo/message-new-instant.wav"

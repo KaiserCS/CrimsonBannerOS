@@ -53,13 +53,11 @@ same change that adds it, or it doesn't go in.
 | wlroots, Wayland, wayland-protocols, xkbcommon, pixman | redstar-comp | community (freedesktop.org) | MIT | accepted; the compositor is our own. The layer-shell protocol's description (`compositor/protocols/`) is a copy from wlroots' wlr-protocols, under the same licence |
 | Xwayland, xcb, cairo, Pango, fontconfig | X11 apps, title bars (fontconfig picks their face); Atlas's map tiles (cairo, on worker threads, since 2 Dec 2026, in place of SkiaSharp) and the names on them (Pango) | community (freedesktop.org) | MIT, LGPL/MPL | accepted; Xwayland only while X11 apps exist |
 | libX11, libXrandr; tzdata's zone.tab | the shell's X11 side: windows, shortcuts, virtual desktops (EWMH), night light's gamma ramps (XRandR, since 26 Nov 2026); night light's sunset and sunrise, worked out from the time zone's place in zone.tab | X.Org Foundation (non-profit); tzdata: IANA (non-profit), kept by volunteers | MIT; public domain | accepted (commons). Inside redstar-comp night light uses wlroots' gamma ramps instead, so libXrandr is only needed in X11 sessions; the sun is computed on the computer, with no location service |
-| D-Bus (the session bus) | system tray, portals | community (freedesktop.org) | GPL-2.0/AFL | accepted; we talk to it with our own client (`Services/DBus.cs`), no D-Bus library |
-| .NET runtime and SDK | the shell | .NET Foundation, steered by Microsoft | MIT | **dependent.** Kept by decision (18 Nov 2026): a rewrite would cost more than it frees. Rules: no Windows-only APIs, telemetry off, nothing that ties us to Microsoft services. Way out: the shell's logic stays portable; the X11 and Wayland parts are already plain C. |
-| Avalonia (incl. Avalonia.Wayland) | the shell's UI | AvaloniaUI OÜ (company) | MIT | **dependent.** Pinned versions; the native Wayland path reduces reliance on X11. Way out: none cheap. Watch the licence and governance at every upgrade. |
+| D-Bus (the session bus) | the shell's own service (`org.redstaros.Shell`), system tray, notifications, portals | community (freedesktop.org) | GPL-2.0/AFL | accepted; we talk to it through GLib's GDBus, no other D-Bus library |
 | WebKitGTK | Crimson Online's web engine (since 20 Nov 2026; it replaced Chromium via Electron, removed the same day with npm) | WebKit project (upstream led largely by Apple); the GTK port and its releases by Igalia (a worker-owned cooperative) and the GNOME community | LGPL-2.1, BSD | **commons.** Free software under licences on GNU's free-licence list; LGPL keeps it open. If upstream ever turns against the port, the port's maintainers and its users are the way out. |
 | GTK 4 (with gdk-pixbuf), json-glib, libsoup | Crimson Online's window, data file, filter-list downloads; the shell's utilities and games (`utilities/`: Calculator to Gems, gdk-pixbuf reading and turning Image Viewer's pictures, libsoup Wallpapers' online search); People's Archive and Atlas (`apps/archive`, `apps/atlas`), their searches and downloads too; Software (`software/`), its catalogues, downloads and pictures; the login screen (crimson-login, `greeter/`), Council and Planner (`apps/council`, `apps/planner`), without libsoup | GNOME Foundation (non-profit) | LGPL-2.1 | accepted (commons) |
 | VTE (vte4, `vte-2.91-gtk4`) | Terminal (`utilities/`, crimson-terminal, since 4 Dec 2026): the terminal itself, in place of the shell's own emulator (TermEmulator.cs, Pty.cs) | the GNOME project (GNOME Foundation, a non-profit), the widget GNOME Terminal and Console use | LGPL-3.0-or-later (some files GPL-3.0-or-later) | accepted (commons), 4 Dec 2026. The FSF lists the LGPL and GPL as free licences, compatible with ours; VTE is GNU-style free software maintained by GNOME. It costs a dependency that our own emulator didn't, and gives what that one lacked (wide and combining characters, the full mouse and keyboard protocols, scrollback search, hyperlinks). Way out: any other GTK 4 terminal widget, or our emulator from the history |
-| Vala | the language of crimson-login, the login screen (`greeter/`), of Council, Planner, People's Archive and Atlas (`apps/council`, `apps/planner`, `apps/archive`, `apps/atlas`), and of the shell as it leaves .NET and Avalonia | the GNOME project (the GNOME Foundation, non-profit) | LGPL-2.1-or-later (the compiler) | **commons, chosen 27 Nov 2026** by the head of the committee over plain C (the most code), C# on Gir.Core (keeps .NET) and Qt (led by one company, the Qt Company). Only needed to build: Vala compiles to C that uses GLib, so nothing of Vala itself is installed or run. The GNU licence list counts the LGPL-2.1 as free and GPL-compatible (the Free Software Directory's page couldn't be reached on 27 Nov 2026 to check its entry). Way out: the C it writes, or plain C and GTK 4 as Crimson Online is |
+| Vala | the language of crimson-login, the login screen (`greeter/`), of Council, Planner, People's Archive and Atlas (`apps/council`, `apps/planner`, `apps/archive`, `apps/atlas`), and of the desktop (`shell/`), the utilities and Software: every program of ours but redstar-comp, redstar-wm and Crimson Online, which are plain C | the GNOME project (the GNOME Foundation, non-profit) | LGPL-2.1-or-later (the compiler) | **commons, chosen 27 Nov 2026** by the head of the committee over plain C (the most code), C# on Gir.Core (keeps .NET) and Qt (led by one company, the Qt Company). Only needed to build: Vala compiles to C that uses GLib, so nothing of Vala itself is installed or run. The GNU licence list counts the LGPL-2.1 as free and GPL-compatible (the Free Software Directory's page couldn't be reached on 27 Nov 2026 to check its entry). Way out: the C it writes, or plain C and GTK 4 as Crimson Online is |
 | libxml2, libarchive | Writer (crimson-writer, since 5 Dec 2026): reading and writing OpenDocument (.odt) and Word (.docx) documents, zips of XML, and reading web pages; Music's podcast feeds and lists (libxml2); People's Archive: reading EPUB books (XHTML and the book's package, inside a zip) and OPDS catalogues, and writing its sample books (since 2 Dec 2026, when it moved to Vala; .NET's own XML and zip classes before); libxml2 alone in Software, reading Flathub's AppStream list (since 3 Dec 2026); libarchive's `bsdtar` in Files, packing and unpacking archives of every kind (since 4 Dec 2026, in place of .NET's zip classes and the tar, 7z and unrar programs) | libxml2: the GNOME project (volunteer maintainers); libarchive: its community of maintainers | MIT; BSD-2-Clause | accepted (commons); system packages on every distribution, not bundled. The FSF's view: the GNU licence list counts both licences (Expat, FreeBSD) as free and GPL-compatible; it prefers copyleft, and our own rule asks for it too, but neither job has a copyleft library of the same reach (GLib's GMarkup can't read HTML's named characters or real-world EPUBs). Way out: a small zip reader of our own over GLib's zlib converter, and GMarkup with the entities replaced first |
 | GVfs (gvfs, gvfs-smb and the other backends) | Files' network folders (Connect to server: Samba and Windows shares, SSH, FTP, WebDAV), through GIO; also how GIO sees drives and phones (since 4 Dec 2026; the shell's File Manager used its `gio` command before) | the GNOME project (GNOME Foundation, a non-profit) | LGPL-2.0-or-later | **commons, optional**: nothing needs it to build or test; without it, Files shows local folders and drives only. The FSF lists the LGPL as a free licence compatible with ours. Way out: sshfs and the kernel's CIFS for the common cases |
 | rclone | Files' cloud drives: each remote set up with `rclone config` is mounted in ~/Cloud when opened (as the shell's File Manager did) | the rclone community (Nick Craig-Wood and contributors) | MIT | **commons, optional**: only used when installed and set up; nothing needs it. The FSF's GNU licence list counts the Expat licence as free and GPL-compatible, though it prefers copyleft; no copyleft tool reaches as many services. Way out: GVfs's WebDAV for Nextcloud and the like |
@@ -81,9 +79,7 @@ same change that adds it, or it doesn't go in.
 | Orca, Onboard | screen reader, on-screen keyboard (X11) | GNOME project; Onboard's community | LGPL-2.1+, GPL-3.0 | accepted (commons); optional, started when the user switches them on |
 | Squeekboard | the on-screen keyboard in the new desktop (Wayland), chosen by the owner on 11 Dec 2026 in place of Onboard (X11 only) | the Phosh project (community, in GNOME's World group; started by Purism for the Librem 5) | GPL-3.0-or-later | accepted (commons); optional, started when the user asks for it (Super+Ctrl+O, Settings → Accessibility). **FSF check:** GPL-3.0-or-later is on GNU's list of free licences; Squeekboard was made for PureOS, an FSF-endorsed distribution, which ships it (the Free Software Directory couldn't be checked from the sandbox). It talks to redstar-comp only through open protocols (layer-shell, input-method v2, text-input v3, virtual-keyboard), so the way out is any keyboard that speaks them: wvkbd (GPL-3.0) was the other candidate. |
 | grim, wf-recorder, wl-clipboard; scrot, maim, ImageMagick, xclip | Screenshot, Screen Recorder, copying pictures (optional programs, run when installed) | community projects (independent maintainers; ImageMagick Studio LLC for ImageMagick) | MIT, Apache-2.0 (ImageMagick), GPL-2.0+ (xclip) | accepted (commons); Crimson Banner says what to install when they're missing. FFmpeg (above) records on X11 and takes Camera's pictures and videos, GStreamer (above) records Voice Memos. |
-| xUnit | tests | .NET Foundation community | Apache-2.0 | tests only; the window manager's session test uses GTK 3 and PyGObject (GNOME) since 20 Nov 2026, replacing Playwright's Chromium (Microsoft) |
 | GitHub and GitHub Actions | hosting, CI | Microsoft | proprietary service | **dependent, kept by decision (19 Nov 2026).** Codeberg's terms (July 2026) bar projects mostly written by generative AI and limit private repositories, and self-hosting Forgejo costs upkeep; independence is cheaper to win in other layers. GitHub still only repeats `./check.sh` (see 4). Way out if that changes: self-hosted Forgejo (GPL-3.0-or-later) with its own runner, GitHub as a push mirror. |
-| NuGet registry (nuget.org) | filling our package feed, once | Microsoft | proprietary service | **reduced to a one-time download** (20 Nov 2026). Exact versions and content hashes are in the repository (`packages.lock.json`); `tools/packages.sh` fills our own feed once, and from then on `./check.sh` and `./build-appimage.sh` restore from it alone, offline (CI proves it with nuget.org cut off). A filled feed can be passed on as a tar file, so a member never has to reach nuget.org. npm is gone with Electron. |
 | AI-assisted development | writing and reviewing code | Anthropic (company) | proprietary service | **dependent.** Its output is GPL like all our code; the tool itself is not ours. Nothing in the build or the running system depends on it. |
 
 ## The goal: self-sufficiency to a point, 75% or more
@@ -107,14 +103,13 @@ is reported beside the count. The floor is on the count, as the owner set it; th
 | Compositor (Wayland) | redstar-comp, on wlroots | ours | 2 |
 | Window manager (X11) | redstar-wm | ours | 1 |
 | Shell: desktop, taskbar, apps | Crimson Banner OS | ours | 3 |
-| UI toolkit | Avalonia; on GTK 4 since 27 Nov 2026: the login screen, then Council, Planner, People's Archive and Atlas: every app of ours (ROADMAP, 5) | dependent | 3 |
-| Runtime | .NET | dependent | 3 |
+| UI toolkit | GTK 4 (GNOME): the desktop, the login screen and every app of ours (since 12 Dec 2026, when the C# shell on Avalonia was removed) | commons | 3 |
+| Runtime | GLib and the C library: Vala compiles to C, so nothing but native code runs (.NET until 12 Dec 2026) | commons | 3 |
 | Web engine | Crimson Online on WebKitGTK | commons | 1 |
 | Media | GStreamer (Video, Music, Voice Memos, Crimson Online's pages; libVLC gone since 5 Dec 2026) | commons | 1 |
-| Tests | xUnit, our own harnesses | commons | 1 |
-| Build and release | check.sh, build-appimage.sh | ours | 2 |
+| Tests | our own harnesses on GLib's test framework and meson's test runner, inside redstar-comp | commons | 1 |
+| Build and release | check.sh, tools/release.sh, tools/iso.sh, meson | ours | 2 |
 | Source hosting and CI | GitHub | dependent | 2 |
-| Package sources | our own feed (`tools/packages.sh`), locked versions and hashes | ours | 2 |
 | Distribution base | Arch Linux (pacman) | commons | 3 |
 | Packages and their repository | `packaging/arch`, `tools/repo.sh`, `tools/publish-os.sh`: our PKGBUILDs, signed with our own key, in our own pacman repository, which installed systems update from | ours | 2 |
 | Installing more software | Software: our own catalogue, Arch, the AUR, Flatpak and AppImage in one app of our own, free software first | ours | 1 |
@@ -122,12 +117,14 @@ is reported beside the count. The floor is on the count, as the owner set it; th
 | Installer images | `iso/` and `tools/iso.sh` on archiso; Calamares as the installer; the libre and Mac kernels built by us | commons | 1 |
 | Communication | Messenger, our own, computer to computer on the Crimson Banner network (Yggdrasil, closed to our computers) | commons | 1 |
 
-**Weighted: 25 of 33 (76%).** The three *dependent* layers (UI toolkit, runtime, hosting and CI) carry 8 of the 33
-points, and the shell, which is ours, stands on two of them. The margin is thin: one more weight-1 layer going to a
-company would take the weighted figure under 75%. (Communication was added on 4 Dec 2026, when Messenger left Matrix
-for a network of our own: 24 of 32 before.)
+**Weighted: 29 of 31 (94%).** Source hosting and CI, kept on GitHub by decision, is the one *dependent* layer left.
+Before the C# shell was removed (12 Dec 2026): 25 of 33 (76%), with the UI toolkit and the runtime dependent too, and
+before that 24 of 32 (Communication was added on 4 Dec 2026, when Messenger left Matrix for a network of our own).
 
-**Now: 15 of 18 (83%).** Communication was added on 4 Dec 2026 as a commons layer (Messenger is ours; the mesh
+**Now: 16 of 17 (94%).** On 12 Dec 2026 the C# shell was removed and the desktop in Vala and GTK 4 became the session:
+the UI toolkit (Avalonia, a company's) became GTK 4 and the runtime (.NET, steered by Microsoft) became GLib, both
+the community's, and the package-sources layer went with the NuGet packages it was about (no language's package
+registry is used: everything comes from the distribution). Before that, 15 of 18 (83%). Communication was added on 4 Dec 2026 as a commons layer (Messenger is ours; the mesh
 under it, Yggdrasil, is the community's). Before that, 14 of 17 (82%). (Corrected on 27 Nov 2026: the text said 13 of 17 since 22 Nov, but only three layers are
 *dependent*, so it is 14. `tools/test-principles.sh` now checks the sentence against the table.) The installer images were added on 22 Nov 2026 as a commons layer: the ISOs and their
 build are ours, but the installer program is Calamares. Before that, 13 of 16 (81%): the login screen, our own on greetd in place of SDDM, was added on 21 Nov 2026, as was
@@ -142,7 +139,7 @@ there it is the floor.** The web engine moved to WebKitGTK
 2. ~~Keep a local package feed in the repository's tooling so builds run offline from cached packages~~: done,
    **9/12 (75%).**
 
-.NET and Avalonia are the last two. Replacing them is the largest piece of work and isn't needed for the target.
+3. ~~Replace .NET and Avalonia~~: done (12 Dec 2026), when the desktop was rewritten in Vala and GTK 4: **16/17 (94%).**
 
 **Once reached, 75% is a floor.** No change may take the score below 75%. A change that would turn an *ours* or
 *commons* layer into *dependent* must win the points back elsewhere in the same piece of work, or it doesn't go in.
@@ -174,9 +171,10 @@ doesn't make it.
   has no Free Software Directory entry, but GNU Guix and Trisquel, both FSF-endorsed distributions, ship it. Nettle
   is a GNU package. Matrix, which Messenger left, was a standard run by a non-profit foundation and is not a step
   down from; the change is the owner's choice of a network of our own, with no servers to sign in to.
-- **Package feed (20 Nov 2026).** Every package in the lock files is under a licence on GNU's free-licence list (MIT,
-  Apache-2.0, BSD). nuget.org is a proprietary service, but it is only a download point: our feed takes it out of
-  every build, which is what GNU's advice on depending on services points towards.
+- **The C# shell's removal (12 Dec 2026).** GTK 4 and GLib are GNOME's, LGPL-2.1-or-later, on GNU's list of free,
+  GPL-compatible licences and in the Free Software Directory; they replace .NET (MIT, steered by Microsoft) and
+  Avalonia (MIT, a company's). The FSF prefers copyleft libraries, and the LGPL is one. NuGet and its package feed
+  (`tools/packages.sh`, the lock files) went with them.
 
 - **Distribution base (20 Nov 2026).** The FSF endorses only distributions that meet the FSDG: Guix System,
   Parabola (from Arch), Trisquel (from Ubuntu), PureOS (from Debian), Hyperbola, Dragora and Dyne:bolic. Arch
@@ -245,16 +243,15 @@ Known differences with that advice, recorded openly:
 
 - `./check.sh` is the authority on whether the project works. CI on a hosted platform is a convenience that runs the
   same checks, never a step that only exists there.
-- The project must build and pass its checks on a member's own machine. The goal is to do this offline, from cached
-  packages. That's done: once the feed is filled (or imported), nothing needs the network.
-- Releases are built by our own scripts (`build-appimage.sh`), which are reproducible from the repository alone.
-- Packages come from our own feed (`tools/packages.sh`): `fill` once, then everything restores offline from it. A
-  change of package version updates the lock files in the same change.
+- The project must build and pass its checks on a member's own machine, offline: everything it builds with comes from
+  the distribution's packages, and no build reaches the network.
+- Releases are built by our own scripts (`tools/release.sh`, `tools/repo.sh`, `tools/iso.sh`), which are
+  reproducible from the repository alone.
 
 ## 5. Nothing reports home
 
 - No telemetry, analytics or crash reporting that leaves the machine. Tools that collect it by default are switched
-  off in our scripts (`DOTNET_CLI_TELEMETRY_OPTOUT`).
+  off in our scripts.
 - No accounts and no cloud services required to use Crimson Banner OS. User data stays local unless the user sends it
   somewhere.
 
@@ -277,7 +274,6 @@ passed (`tools/test-principles.sh`).
 | Mainline Linux in the main edition, not Linux-libre | 20 Nov 2026 | 2027-05-27 | free firmware for that hardware |
 | Arch Linux as the base, and the libre ISO updating from Arch's repositories | 20 Nov 2026 | 2027-05-27 | a Parabola-based edition, or a `your-freedom` style blacklist |
 | GitHub for hosting and CI | 19 Nov 2026 | 2027-05-27 | Codeberg's terms allow the project, or Forgejo's upkeep is affordable |
-| .NET and Avalonia under the shell | 18 Nov 2026 | 2027-05-27 | a toolkit and runtime governed by a community can carry the shell at a cost the project can pay |
 | AI-assisted development with a company's tool | from the start | 2027-05-27 | a model the project can run itself, or work done without one |
 | Software lists programs that aren't free (after the free ones, marked; a switch hides them) | 3 Dec 2026 | 2027-06-03 | the owner decides Software should list free software only |
 

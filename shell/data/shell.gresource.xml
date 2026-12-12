@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- our apps' pictures (RedStarOS/Assets/apps, drawn from branding/src/apps) and the default avatar: Start and the
+<!-- our apps' pictures (assets/apps, drawn from branding/src/apps) and the default avatar: Start and the
      taskbar show ours as themselves, whatever icon theme is installed -->
 <gresources>
   <gresource prefix="/org/redstaros/shell/apps">

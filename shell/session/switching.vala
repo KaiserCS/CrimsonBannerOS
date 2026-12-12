@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Alt+Tab and Task View's lists (RedStarOS/Views/WindowSwitcher.cs, TaskViewWindow.cs): which windows, in which
+// Alt+Tab and Task View's lists (the C# shell's WindowSwitcher.cs, TaskViewWindow.cs): which windows, in which
 // order, where the switcher starts and how it steps. The windows themselves are drawn by the desktop (shell/src/).
 namespace Session {
 

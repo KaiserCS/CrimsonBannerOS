@@ -2,6 +2,10 @@
 
 The last part of ROADMAP 5, "Off .NET and Avalonia": the desktop itself.
 
+**Switched over, 12 Dec 2026, as the owner asked ("Remove C# completely").** The desktop in Vala is the session
+("Crimson Banner OS" at the login screen, and the live ISO's); `RedStarOS/`, `tests/`, .NET, the NuGet feed and the
+AppImage are gone. What below speaks of "the C# shell" is how it was, kept for the reasons it gives.
+
 **Decided by the owner, 10 Dec 2026:**
 - Q1: the services inside the desktop program, kept as a separate library.
 - Q2: the redesign is left to the work ("full free rein"), to be adjusted once it's done. The one direction given:
@@ -326,7 +330,8 @@ the background services, every `org.redstaros.Shell` method and running on top o
    there is one, and choosing a Wayland desktop says why it can't start and what to do instead of coming back
    without a word. Once X11 is gone, `crimson-greeter` goes straight to the text login and says why, instead of
    failing twice first.
-3. **The switch-over, in one change:** the new desktop becomes the session (`redstaros-session`, the login entries,
+3. ~~**The switch-over, in one change**~~ **done (12 Dec 2026),** before item 1's checklist, as the owner asked:
+   the new desktop becomes the session (`redstaros-session`, the login entries,
    the live ISO's session); `RedStarOS/`, `tests/`, .NET in CI and the AppImage, the NuGet feed and lock files go;
    so do `wm/`, the X11 session and its packages (picom, scrot, maim, xclip, libX11, libXrandr); check.sh, the
    PKGBUILD and install-session.sh lose their C# and X11 parts; PRINCIPLES.md's layer table, dependency rows and the

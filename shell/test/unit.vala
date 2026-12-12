@@ -41,8 +41,15 @@ void settings_tests () {
 
     var missing = new Session.Settings ("/nonexistent/settings.json");
     yes (string.joinv (",", missing.pinned_apps) == "files,online,video" && !missing.clock_24h && missing.taskbar_labels
-         && missing.theme == "Dark" && missing.accent == "#C8102E" && missing.wallpaper == null && missing.desktop_count == 1,
-         "no file: the C# shell's defaults");
+         && missing.theme == "Dark" && missing.accent == "#C8102E" && missing.desktop_count == 1,
+         "no file: the defaults");
+    // the wallpaper until one is chosen: Crimson Banner's flag, from the installed collection (assets/wallpapers)
+    yes (missing.wallpaper == Session.Paths.default_wallpaper () && FileUtils.test (missing.wallpaper, FileTest.EXISTS),
+         "the default wallpaper");
+    var keep = Environment.get_variable ("CRIMSON_WALLPAPERS");
+    Environment.set_variable ("CRIMSON_WALLPAPERS", "/nonexistent", true);
+    yes (missing.wallpaper == null, "no collection installed: the plain red");
+    Environment.set_variable ("CRIMSON_WALLPAPERS", keep, true);
     yes (missing.start_banner && missing.start_section == "redstar" && missing.recent_apps.length == 0 && missing.account_type == "Admin",
          "Start's defaults");
 

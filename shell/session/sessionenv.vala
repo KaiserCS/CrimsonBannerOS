@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What has to be set before redstar-comp starts (RedStarOS/Program.cs's ApplyEarlyAccessibility and
+// What has to be set before redstar-comp starts (the C# shell's Program.cs's ApplyEarlyAccessibility and
 // Services/InputIsolation.cs's RunInRedStarComp): the scale, the pointer, the keyboard layouts, window shadows, fades,
 // and how programs inside pick their display. `crimson-shell --session` sets these and becomes
 // `redstar-comp -- crimson-shell`. And the keyboard's layouts (RegionSettings.cs): what XKB is told, at sign-in and

@@ -27,7 +27,7 @@ if get_option('app')
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
   pictures = gnome.compile_resources('software-resources', 'data/software.gresource.xml',
-    source_dir: tree / 'RedStarOS/Assets/apps', c_name: 'software')
+    source_dir: tree / 'assets/apps', c_name: 'software')
   data_dir = get_option('prefix') / get_option('datadir') / 'crimson-banner' / 'software'
   config = configure_file(input: 'src/config.vala.in', output: 'config.vala', configuration: {
     'VERSION': meson.project_version(), 'DATA': data_dir, 'SOURCE': meson.current_source_dir() })
@@ -35,7 +35,7 @@ if get_option('app')
     'src/main.vala', dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('pangocairo')], install: true)
   install_data('catalog.json', install_dir: data_dir)
   install_data('crimson-software.desktop', install_dir: get_option('datadir') / 'applications')
-  install_data(tree / 'RedStarOS/Assets/apps/software.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
+  install_data(tree / 'assets/apps/software.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-software.png')
   if import('fs').exists('crimson-banner.gpg')
     install_data('crimson-banner.gpg', install_dir: data_dir)

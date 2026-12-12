@@ -62,7 +62,7 @@ case "${1:-status}" in
     fi
     ;;
   preview)
-    exec /usr/lib/crimson-banner/RedStarOS --greeter-demo
+    exec /usr/bin/crimson-login --demo
     ;;
   *) sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

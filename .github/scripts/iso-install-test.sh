@@ -171,7 +171,7 @@ if [ -n "$ROOTPART" ]; then
 import sys
 p = sys.argv[1]
 s = open(p).read()
-s += '\n[initial_session]\ncommand = "startx /usr/bin/env /usr/bin/redstaros-session"\nuser = "tester"\n'
+s += '\n[initial_session]\ncommand = "/usr/bin/redstaros-session"\nuser = "tester"\n'
 open(p, "w").write(s)
 PY
   sudo umount "$MNT"; sudo losetup -d "$LOOP"

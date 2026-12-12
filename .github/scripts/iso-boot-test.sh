@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # CI (iso.yml): starts an ISO in QEMU, once per case, and checks what comes up on the screen.
 #   iso-boot-test.sh ISO KERNEL CASE…        a case is WHAT:GRAPHICS, or WHAT:GRAPHICS:FIRMWARE
-#     WHAT      x11 (the live session, X11), wayland (the Wayland session, in redstar-comp), greeter (the login screen
-#               of an installed system); the ISO's crimson-live-test sets this up from crimson.test= on the command line
-#     GRAPHICS  std (QEMU's standard VGA, bochs-drm), vmware (QEMU's VMware SVGA, which Linux's vmwgfx doesn't drive:
-#               only an old frame buffer, no KMS device, so Wayland has to give way to X11) or virtio (virtio-gpu: a
-#               KMS device without 3D, so redstar-comp draws in software, as on VMware's own vmwgfx)
+#     WHAT      live (the live session: the desktop in redstar-comp) or greeter (the login screen of an installed
+#               system); the ISO's crimson-live-test sets this up from crimson.test= on the command line
+#     GRAPHICS  std (QEMU's standard VGA, bochs-drm), virtio (virtio-gpu: a KMS device without 3D, so redstar-comp
+#               draws in software, as on VMware's own vmwgfx) or vmware (QEMU's VMware SVGA, which Linux's vmwgfx
+#               doesn't drive: only an old frame buffer, no KMS device, which the desktop can't run on)
 #     FIRMWARE  left out: QEMU starts the ISO's kernel itself, with the test's command line. bios or uefi: the ISO
 #               starts as a person's would, through its own boot menu (SYSLINUX, or GRUB on OVMF), its default
 #               entry; the test's mode comes through QEMU instead (crimson-live-test reads it)
@@ -15,7 +15,7 @@
 # "---- screen.png (CASE) ----" lines, since CI's files can't always be fetched.
 set -uo pipefail
 ISO="$1"; KERNEL="$2"; shift 2
-CASES=("$@"); [ "${#CASES[@]}" -gt 0 ] || CASES=(x11:std)
+CASES=("$@"); [ "${#CASES[@]}" -gt 0 ] || CASES=(live:std)
 T="$(mktemp -d)"
 sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y qemu-system-x86 libarchive-tools socat python3-pil ovmf >/dev/null
 bsdtar -xf "$ISO" -C "$T" "crimson/boot/x86_64/vmlinuz-$KERNEL" "crimson/boot/x86_64/initramfs-$KERNEL.img"
@@ -70,8 +70,7 @@ run_case() {
 
   if [ "$ok" = 1 ]; then
     case "$what" in
-      x11|wayland)
-        # (with no display device the Wayland session hands over to X11 in the same session: still session 1)
+      live|x11|wayland)
         if ! grep -q "Started Session 1 of User liveuser" <<<"$log" || grep -qE "Removed session 1\.|session-1.scope: Deactivated" <<<"$log"; then
           why="the live user's session didn't stay up"
         fi ;;

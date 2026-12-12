@@ -1,4 +1,4 @@
-# The live session: greetd signs liveuser straight into Crimson Banner OS (X11, which works on any graphics).
+# The live session: greetd signs liveuser straight into Crimson Banner OS (the desktop inside redstar-comp).
 # After installing, the installer replaces this with Crimson Banner OS's login screen (crimson-greeter-setup enable).
 [terminal]
 vt = 1

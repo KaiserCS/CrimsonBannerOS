@@ -1,21 +1,19 @@
 name: Check
 
 # Every push and pull request gets a green or red mark. These jobs run side by side:
-#   • app            build + every C# test (every window opens, Files, archives, batch rename, terminal, …) and a
-#                    screenshot of every window (artifact "screenshots": open index.html)
+#   • quick          PRINCIPLES.md, Vala's compile-time mistakes, every script parsing, ISOs split and joined, the
+#                    network's settings, the system sounds and the icon theme
 #   • window-manager redstar-wm on a virtual screen: its behaviour tests, click delivery, and a real GTK program
 #                    session (artifact "session-screenshots")
 #   • compositor     redstar-comp (wlroots 0.20, in an Arch Linux container) built with warnings as errors, then its
 #                    behaviour tests on wlroots' virtual screen through Xwayland
-#   • packages       Crimson Banner's own package feed (tools/packages.sh): filled once, then the shell is restored, built
-#                    and published with nuget.org cut off
 #   • browser        Crimson Online (GTK 4 + WebKitGTK, in an Arch Linux container): unit tests and the real
 #                    browser's self-test, headless inside redstar-comp
-#   • login          crimson-login, the login screen in Vala and GTK 4, and crimson-gtk, the GTK theme it shares (in
-#                    an Arch Linux container): their tests, and the login screen and the theme's gallery drawn
-#                    headless inside redstar-comp (printed in the log)
-#   • arch-packages  ./install-arch.sh with nuget.org cut off: the Arch packages (packaging/arch) built from our own
-#                    feed, signed into our own pacman repository (tools/repo.sh) and installed from it with pacman
+#   • login          every Vala program (in an Arch Linux container): the login screen, the GTK theme, the desktop
+#                    (shell/), the utilities, Software and our apps, tested and drawn headless inside redstar-comp
+#                    (printed in the log)
+#   • arch-packages  ./install-arch.sh: the Arch packages (packaging/arch) built, signed into our own pacman
+#                    repository (tools/repo.sh) and installed from it with pacman
 # The same checks run locally with ./check.sh.
 #
 # Only what a push touches is run (.github/scripts/changes.sh): a change to Settings builds and draws the Vala
@@ -32,17 +30,12 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: true
-
 jobs:
   changes:
     name: What changed
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      dotnet: ${{ steps.paths.outputs.dotnet }}
       wm: ${{ steps.paths.outputs.wm }}
       compositor: ${{ steps.paths.outputs.compositor }}
       browser: ${{ steps.paths.outputs.browser }}
@@ -63,119 +56,27 @@ jobs:
         run: .github/scripts/changes.sh
 
   quick:
-    name: Quick checks (principles, Vala lint, scripts)
+    name: Quick checks (principles, Vala lint, scripts, sounds, icons)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - name: PRINCIPLES.md matches its tables
         run: tools/test-principles.sh
+      - name: ISOs split for GitHub and joined again (tools/split-iso.sh, merge-iso.sh, merge-iso.ps1 in PowerShell)
+        run: tools/test-split-iso.sh
+      - name: The Crimson Banner network's settings (packaging/network/test.sh)
+        run: packaging/network/test.sh
+      - name: The system sounds are what tools/make-sounds.py makes
+        run: python3 tools/make-sounds.py --check
+      - name: The Crimson Banner icon theme is whole (tools/test-icon-theme.sh)
+        run: tools/test-icon-theme.sh
       - name: Vala's compile-time mistakes (tools/lint-vala.py)
         run: python3 tools/lint-vala.py
       - name: Every shell script parses
         run: |
           git ls-files '*.sh' | while read -r f; do bash -n "$f" || exit 1; done
           for f in packaging/arch/PKGBUILD apps/*/PKGBUILD iso/pkgs/*/PKGBUILD; do [ -f "$f" ] && { bash -n "$f" || exit 1; }; done
-
-  app:
-    name: Build and C# tests
-    needs: changes
-    if: needs.changes.outputs.dotnet == 'true'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 8.0.x
-
-      - name: NuGet cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
-          restore-keys: nuget-${{ runner.os }}-
-
-      - name: Libraries for drawing windows and the tools some features use
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core fonts-noto-core \
-            libx11-dev gcc tar xz-utils zstd p7zip-full shared-mime-info \
-            dbus libglib2.0-bin
-
-      - name: ISOs split for GitHub and joined again (tools/split-iso.sh, merge-iso.sh, merge-iso.ps1 in PowerShell)
-        run: tools/test-split-iso.sh
-      - name: PRINCIPLES.md matches its tables (tools/test-principles.sh)
-        run: tools/test-principles.sh
-
-      - name: The Crimson Banner network's settings (packaging/network/test.sh)
-        run: packaging/network/test.sh
-
-      - name: The system sounds are what tools/make-sounds.py makes
-        run: python3 tools/make-sounds.py --check
-      - name: The Crimson Banner icon theme is whole (tools/test-icon-theme.sh)
-        run: tools/test-icon-theme.sh
-      - name: Build
-        run: dotnet build RedStarOS/RedStarOS.csproj -c Release
-
-      - name: C# tests (with a screenshot of every window)
-        env:
-          REDSTAR_SCREENSHOTS: ${{ github.workspace }}/screenshots
-        run: >
-          dotnet test tests/RedStarOS.Tests/RedStarOS.Tests.csproj -c Release
-          --logger "console;verbosity=normal" --logger "trx;LogFilePrefix=results"
-          --results-directory TestResults
-
-      - name: Our apps' pages and the shell's parts, printed (base64 PNG between "---- screen.png (NAME) ----" lines)
-        if: always()
-        run: |
-          for f in screenshots/Shell-*.png screenshots/RichWriterWindow.png; do
-            [ -f "$f" ] || continue
-            echo "---- screen.png ($(basename "$f" .png)) ----"; base64 -w0 "$f"; echo; echo "---- end screen.png ----"
-          done
-
-      - name: Summary
-        if: always()
-        run: |
-          python3 .github/scripts/summary.py tests TestResults >> "$GITHUB_STEP_SUMMARY" || true
-          python3 .github/scripts/summary.py shots screenshots >> "$GITHUB_STEP_SUMMARY" || true
-
-      - name: Every window again, in the light theme
-        env:
-          REDSTAR_SCREENSHOTS: ${{ github.workspace }}/screenshots-light
-          REDSTAR_SCREENSHOT_THEME: Light
-        run: dotnet test tests/RedStarOS.Tests/RedStarOS.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~ScreenshotTests"
-
-      - name: Every window, dark and light, as contact sheets in the log (for when the artifact can't be fetched)
-        if: always()
-        run: |
-          sudo apt-get -qq install -y python3-pil >/dev/null 2>&1 || true
-          python3 .github/scripts/contact-sheet.py screenshots dark
-          python3 .github/scripts/contact-sheet.py screenshots-light light
-          for f in screenshots/Software-*.png; do
-            [ -f "$f" ] || continue
-            echo "---- $(basename "$f") ----"; base64 -w0 "$f"; echo; echo "---- end ----"
-          done
-
-      - uses: actions/upload-artifact@v5
-        # the account's artifact storage can fill up; that mustn't fail a check whose tests passed
-        continue-on-error: true
-        if: always()
-        with:
-          name: screenshots
-          path: screenshots
-          if-no-files-found: ignore
-          retention-days: 3
-
-      - uses: actions/upload-artifact@v5
-        # the account's artifact storage can fill up; that mustn't fail a check whose tests passed
-        continue-on-error: true
-        if: failure()
-        with:
-          name: test-results
-          path: TestResults
-          retention-days: 3
 
   window-manager:
     name: Window manager (Xvfb)
@@ -212,60 +113,6 @@ jobs:
           path: session-screenshots
           if-no-files-found: ignore
           retention-days: 3
-
-  packages:
-    name: Own package feed (offline build)
-    needs: changes
-    if: needs.changes.outputs.packaging == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 8.0.x
-
-      - name: Fill the feed (the only step that uses the network)
-        run: tools/packages.sh fill
-
-      - name: The lock files in the repository are the ones restored
-        run: |
-          if git ls-files --error-unmatch RedStarOS/packages.lock.json >/dev/null 2>&1; then
-            git diff --exit-code -- '*packages.lock.json'
-          else
-            echo "::warning::packages.lock.json isn't in the repository yet: commit the files from the lock-files artifact"
-            for f in RedStarOS/packages.lock.json tests/RedStarOS.Tests/packages.lock.json; do
-              echo "LOCKFILE $f $(gzip -9c "$f" | base64 -w0)"
-            done
-          fi
-
-      - uses: actions/upload-artifact@v5
-        # the account's artifact storage can fill up; that mustn't fail a check whose tests passed
-        continue-on-error: true
-        with:
-          name: lock-files
-          path: |
-            RedStarOS/packages.lock.json
-            tests/RedStarOS.Tests/packages.lock.json
-          retention-days: 3
-
-      - name: Cut off nuget.org and empty every package cache
-        run: |
-          rm -rf ~/.nuget/packages ~/.local/share/NuGet
-          echo "0.0.0.0 api.nuget.org www.nuget.org nuget.org globalcdn.nuget.org" | sudo tee -a /etc/hosts
-          if curl -fsS -m 10 https://api.nuget.org/v3/index.json >/dev/null 2>&1; then echo "nuget.org still reachable"; exit 1; fi
-
-      - name: Restore, build and test from the feed alone
-        run: |
-          tools/packages.sh restore
-          dotnet build RedStarOS/RedStarOS.csproj -c Release --no-restore
-          dotnet build tests/RedStarOS.Tests/RedStarOS.Tests.csproj -c Release --no-restore
-
-      - name: The AppImage's self-contained build from the feed alone
-        run: >
-          dotnet publish RedStarOS/RedStarOS.csproj -c Release -r linux-x64 --self-contained true
-          --source "$(tools/packages.sh where)" -p:NuGetAudit=false -p:REDSTAR_LOCKED=1 -o "$RUNNER_TEMP/publish"
 
   compositor:
     name: Wayland compositor (wlroots 0.20)
@@ -354,7 +201,7 @@ jobs:
         run: |
           utilities/build.sh
           meson test -C utilities/build --print-errorlogs
-          # the new desktop (shell/): its services against the C# shell's files and redstar-comp's lines; Start and
+          # the desktop (shell/): its services against its settings files and redstar-comp's lines; Start and
           # the taskbar drawn; then crimson-shell for real inside redstar-comp, with Files and Calculator open, Alt+Tab
           # held and Task View
           shell/build.sh
@@ -575,7 +422,7 @@ jobs:
     steps:
       - name: Build tools
         run: |
-          pacman -Syu --noconfirm --needed base-devel git sudo dotnet-sdk dotnet-runtime dotnet-targeting-pack-8.0 dotnet-runtime-8.0 gnupg python
+          pacman -Syu --noconfirm --needed base-devel git sudo gnupg python
           useradd -m builder
           install -d -o builder /srv/crimson-banner
           echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
@@ -584,18 +431,10 @@ jobs:
         with:
           fetch-depth: 0   # the whole history and its tags: tools/version.sh counts from the last release
 
-      - name: Fill our package feed (the only step that reaches nuget.org)
+      - name: ./install-arch.sh (key, build, sign, pacman.conf, install, optional programs)
         run: |
           chown -R builder "$GITHUB_WORKSPACE"
-          sudo -u builder -H env DOTNET_CLI_TELEMETRY_OPTOUT=1 tools/packages.sh fill
-
-      - name: Cut off nuget.org
-        run: |
-          echo "0.0.0.0 api.nuget.org www.nuget.org nuget.org globalcdn.nuget.org" >> /etc/hosts
-          if curl -fsS -m 10 https://api.nuget.org/v3/index.json >/dev/null 2>&1; then echo "nuget.org still reachable"; exit 1; fi
-
-      - name: ./install-arch.sh (key, build, sign, pacman.conf, install, optional programs)
-        run: sudo -u builder -H --preserve-env=REDSTAR_REPO ./install-arch.sh --yes --extras
+          sudo -u builder -H --preserve-env=REDSTAR_REPO ./install-arch.sh --yes --extras
 
       - name: The login screen's package and its switch
         run: |
@@ -693,8 +532,8 @@ jobs:
       - name: What was installed is complete
         run: |
           pacman -Qi crimson-banner crimson-banner-shell redstar-comp redstar-wm crimson-online | grep -E '^(Name|Version)'
-          for f in /usr/lib/crimson-banner/RedStarOS /usr/bin/RedStarOS /usr/bin/redstaros-session /usr/bin/redstar-comp \
-                   /usr/bin/redstar-wm /usr/bin/redstar-online /usr/share/xsessions/redstaros.desktop \
+          for f in /usr/bin/crimson-shell /usr/bin/redstaros-session /usr/bin/redstar-comp \
+                   /usr/bin/redstar-wm /usr/bin/redstar-online /usr/share/backgrounds/crimson-banner/crimson-banner-4k.jpg \
                    /usr/share/wayland-sessions/redstaros-wayland.desktop /etc/pam.d/crimson-banner \
                    /usr/share/applications/org.redstaros.Online.desktop; do
             test -e "$f" || { echo "missing: $f"; exit 1; }
@@ -709,10 +548,10 @@ jobs:
           for f in scalable/apps/org.gnome.Nautilus.svg 32x32/apps/org.kde.konsole.png 128x128/apps/gedit.png; do
             test -L "/usr/share/icons/CrimsonBanner/$f" && test -s "/usr/share/icons/CrimsonBanner/$f" || { echo "icon theme: missing $f"; exit 1; }
           done
-          grep -q '^Exec=/usr/bin/redstaros-session' /usr/share/xsessions/redstaros.desktop
-          grep -q '/usr/lib/crimson-banner/RedStarOS' /usr/bin/redstaros-session
+          grep -q '^Exec=/usr/bin/redstaros-session' /usr/share/wayland-sessions/redstaros-wayland.desktop
+          grep -q 'crimson-shell --session' /usr/bin/redstaros-session
           # every program finds all of its libraries among the installed dependencies
-          missing="$(for b in /usr/lib/crimson-banner/RedStarOS /usr/lib/crimson-banner/*.so /usr/bin/redstar-comp \
+          missing="$(for b in /usr/bin/crimson-shell /usr/bin/crimson-files /usr/bin/redstar-comp \
                        /usr/bin/redstar-wm /usr/bin/redstar-online; do ldd "$b" | sed "s#^#${b##*/}: #"; done | grep 'not found' || true)"
           if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
           pacman -Qkk crimson-banner-shell redstar-comp redstar-wm crimson-online

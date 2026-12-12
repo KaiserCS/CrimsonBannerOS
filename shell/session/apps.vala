@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The installed programs: the freedesktop .desktop files (RedStarOS/Services/DesktopEntries.cs and AppRegistry.cs).
+// The installed programs: the freedesktop .desktop files (the C# shell's DesktopEntries.cs and AppRegistry.cs).
 // Our own apps are .desktop files too (utilities/, X-CrimsonBanner-Builtin=<id>), so one list holds everything the
 // taskbar pins and Start shows, and a pin keeps the id the C# shell wrote: "files" for one of ours, "linux:<file>"
 // for any other program, "rs:<id>" in Start's pins.

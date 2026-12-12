@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Start's search (RedStarOS/Services/SearchIndex.cs): programs first, best match first; a sum worked out ("12*7");
+// Start's search (the C# shell's SearchIndex.cs): programs first, best match first; a sum worked out ("12*7");
 // files and folders in the home folder by name, from a list built in the background. Each hit says what it is and
 // what to open; the desktop does the opening.
 namespace Session {
@@ -54,7 +54,7 @@ namespace Search {
         return r;
     }
 
-    /// Settings' pages (crimson-settings, the same list as RedStarOS/Services/SettingsLauncher.cs): name, then words
+    /// Settings' pages (crimson-settings, the same list as the C# shell's SettingsLauncher.cs): name, then words
     /// that find it.
     public const string[] SETTINGS_PAGES = {
         "Appearance", "theme dark light accent colour color font",

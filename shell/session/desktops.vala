@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Virtual desktops, as on Windows (RedStarOS/Services/VirtualDesktops.cs): the compositor keeps them, this is the
+// Virtual desktops, as on Windows (the C# shell's VirtualDesktops.cs): the compositor keeps them, this is the
 // desktop's view of them and the one place that asks for changes. Their names, and how many there are from one
 // session to the next, are the settings' (DesktopNames, DesktopCount).
 namespace Session {

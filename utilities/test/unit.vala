@@ -472,7 +472,7 @@ int main (string[] args) {
         eq (process_memory (512L << 20), "512 MB", "megabytes");
         eq (process_memory (3L << 29), "1.5 GB", "gigabytes");
         eq (percent (3.456), "3.5 %", "one place");
-        yes (is_desktop ("RedStarOS") && is_desktop ("redstar-comp") && !is_desktop ("crimson-online"), "the desktop's own programs");
+        yes (is_desktop ("crimson-shell") && is_desktop ("redstar-comp") && !is_desktop ("crimson-online"), "the desktop's own programs");
         var mine = read_processes ();
         bool found = false;
         int self = (int) Posix.getpid ();

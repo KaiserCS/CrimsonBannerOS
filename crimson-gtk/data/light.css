@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
-   Crimson Banner's colour tokens, light: the same values as RedStarOS/Styles/Shell.axaml's Light dictionary. */
+   Crimson Banner's colour tokens, light: the same values as the C# shell's Shell.axaml's Light dictionary. */
 @define-color fg #1A1A1E;
 @define-color muted #686B71;
 @define-color backdrop_top #F6F6F8;

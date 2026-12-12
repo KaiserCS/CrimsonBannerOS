@@ -8,7 +8,7 @@ set -u
 out="${GITHUB_OUTPUT:-/dev/stdout}"
 event="${EVENT:-push}" ref="${REF:-}" before="${BEFORE:-}" base="${BASE:-}" head="${HEAD_SHA:-HEAD}"
 
-jobs=(dotnet wm compositor browser gtk packaging)
+jobs=(wm compositor browser gtk packaging)
 everything() {
   for j in "${jobs[@]}"; do echo "$j=true"; done >> "$out"
   echo "full=true" >> "$out"
@@ -33,18 +33,15 @@ echo "$files" | grep -qE '^(\.github/workflows/check\.yml|\.github/scripts/chang
 
 has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
 {
-  # the C# shell and its tests, the package feed, and the general checks in the app job
-  # (shell/data and shell/test/fixtures: the C# tests check the C# shell agrees with them)
-  echo "dotnet=$(has '^(RedStarOS/|tests/|tools/|shell/data/|shell/test/fixtures/|packaging/network/|software/catalog\.json|[^/]*\.(sln|props|targets)$|.*\.csproj$|.*packages\.lock\.json$|[Nn]u[Gg]et\.config$|global\.json$|PRINCIPLES\.md$)')"
   echo "wm=$(has '^wm/')"
   echo "compositor=$(has '^compositor/')"
   # the browser's self-test runs inside the compositor
   echo "browser=$(has '^(browser/|compositor/)')"
   # every Vala program, the GTK theme, the login screen; drawn inside the compositor
-  echo "gtk=$(has '^(utilities/|shell/|crimson-gtk/|greeter/|software/|apps/|compositor/|vapi/)')"
+  echo "gtk=$(has '^(utilities/|shell/|crimson-gtk/|greeter/|software/|apps/|compositor/|vapi/|assets/)')"
   # the Arch packages: their recipes and scripts, and anything that changes what a build needs: a package
   # reference, or a meson.build line that adds or drops a dependency (a new source file needs no new package)
-  packaging=$(has '^(packaging/|install-arch\.sh$|tools/(repo|publish-app|publish-os|packages|version)\.sh$|tools/lib/)|(^|/)(PKGBUILD|meson_options\.txt|build\.sh)$|\.csproj$|packages\.lock\.json$')
+  packaging=$(has '^(packaging/|install-arch\.sh$|tools/(repo|publish-app|publish-os|version)\.sh$|tools/lib/)|(^|/)(PKGBUILD|meson_options\.txt|build\.sh)$|^assets/')
   if [ "$packaging" = false ] && git diff "$range" -- '*meson.build' 2>/dev/null | grep -qE '^[+-].*(dependency|find_library|find_program)\('; then
     packaging=true
   fi

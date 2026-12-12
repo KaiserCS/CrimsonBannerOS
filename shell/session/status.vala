@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the taskbar's status button shows (RedStarOS/Services/SystemInfo.cs): the network (Wi-Fi, wired or none,
+// What the taskbar's status button shows (the C# shell's SystemInfo.cs): the network (Wi-Fi, wired or none,
 // from /sys/class/net), the battery (/sys/class/power_supply) and the volume (pactl, PipeWire's or PulseAudio's).
 // The folders can be another root, for the tests.
 namespace Session.Status {

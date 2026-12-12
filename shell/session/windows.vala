@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The open windows, as redstar-comp reports them (RedStarOS/Services/CompIpc.cs, WindowManager.cs): every window the
+// The open windows, as redstar-comp reports them (the C# shell's CompIpc.cs, WindowManager.cs): every window the
 // taskbar lists, native Wayland and X11 alike ("hello\tall"), which one is active, and the order they were last used
 // in (Alt+Tab's). The taskbar keeps the order they were opened in.
 namespace Session {

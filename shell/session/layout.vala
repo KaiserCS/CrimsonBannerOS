@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Where the desktop's icons sit (RedStarOS/Services/DesktopLayout.cs, ~/.config/redstaros/desktop.json): on a grid
+// Where the desktop's icons sit (the C# shell's DesktopLayout.cs, ~/.config/redstaros/desktop.json): on a grid
 // filled down the left-hand columns first, each icon kept where it was dragged (by name), new ones in the first free
 // place. Auto arrange lays them out in order with no gaps.
 namespace Session {

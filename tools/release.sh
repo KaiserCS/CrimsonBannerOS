@@ -3,7 +3,7 @@
 # Makes a Crimson Banner OS release (README, "Versions"): checks the tree, writes VERSION and the PKGBUILD's
 # pkgver, adds the release's section to CHANGELOG.md (from the commits since the last release, for you to edit),
 # commits "Crimson Banner OS X" and tags it vX, signed with the repository's key when there is one. Nothing is
-# pushed: look it over, then git push origin main vX. The tag makes CI publish the AppImage and the ISOs as a
+# pushed: look it over, then git push origin main vX. The tag makes CI publish the ISOs as a
 # release, and tools/publish-os.sh then publishes its packages as installed systems' update.
 #
 #   tools/release.sh            the next version (tools/version.sh --next): YY.MM.0, or the next fix this month

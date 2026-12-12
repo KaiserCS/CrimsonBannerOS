@@ -1,33 +1,16 @@
 #!/usr/bin/env bash
-# Builds Red Star OS and runs every automated check. Run this before ./build-appimage.sh.
-#   ./check.sh          build + C# tests (every window opens, terminal emulator, pty, browser data), and the window
-#                       manager, compositor and Red Star Online tests when their libraries are installed
-#   ./check.sh --screenshots   also saves a picture of every window in ./screenshots (open screenshots/index.html)
-#   ./check.sh --packages      also builds the Arch packages into Crimson Banner's pacman repository (tools/repo.sh;
-#                              signed once tools/repo.sh key has made the key, else unsigned)
-#   ./check.sh --offline       packages only from Red Star's own feed (tools/packages.sh); that's also the default
-#                              once the feed is filled. --online uses nuget.org instead.
+# Builds Crimson Banner OS and runs every automated check.
+#   ./check.sh             the general checks, then every part whose libraries are installed: the window manager,
+#                          the compositor, Crimson Online, the GTK theme, the login screen, the utilities, the desktop
+#                          (shell/) and our apps, built, tested and drawn headless inside redstar-comp
+#   ./check.sh --packages  also builds the Arch packages into Crimson Banner's pacman repository (tools/repo.sh;
+#                          signed once tools/repo.sh key has made the key, else unsigned)
 # The same checks run on GitHub for every push (.github/workflows/check.yml).
 set -euo pipefail
-# no telemetry from the .NET tools (PRINCIPLES.md, 5)
-export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
-SHOTS=0; OFFLINE=auto; PACKAGES=0
-for a in "$@"; do case "$a" in --screenshots) SHOTS=1 ;; --offline) OFFLINE=1 ;; --online) OFFLINE=0 ;; --packages) PACKAGES=1 ;; esac; done
+PACKAGES=0
+for a in "$@"; do case "$a" in --packages) PACKAGES=1 ;; esac; done
 cd "$(dirname "$0")"
 ok() { printf '\033[32m✔ %s\033[0m\n' "$1"; }
-
-FEED="$(tools/packages.sh where)"
-if [ "$OFFLINE" = auto ]; then
-  OFFLINE=0
-  [ -n "$(ls -A "$FEED" 2>/dev/null)" ] && [ -f RedStarOS/packages.lock.json ] && OFFLINE=1
-fi
-NORESTORE=()
-if [ "$OFFLINE" = 1 ]; then
-  echo "==> Packages from Crimson Banner's own feed ($FEED)"
-  tools/packages.sh restore >/dev/null
-  NORESTORE=(--no-restore)
-  ok "packages (offline, versions and hashes from packages.lock.json)"
-fi
 
 echo "==> Version ($(tools/version.sh))"
 tools/test-version.sh >/dev/null || { tools/test-version.sh; exit 1; }
@@ -57,21 +40,6 @@ packaging/network/test.sh || exit 1
 echo "==> Icon theme (icons/CrimsonBanner)"
 tools/test-icon-theme.sh >/dev/null || { tools/test-icon-theme.sh; exit 1; }
 ok "the Crimson Banner icon theme is whole"
-
-echo "==> Building"
-dotnet build RedStarOS/RedStarOS.csproj -c Release -nologo -v quiet "${NORESTORE[@]}"
-ok "build"
-
-echo "==> C# tests"
-if [ "$SHOTS" = 1 ]; then
-  rm -rf screenshots
-  REDSTAR_SCREENSHOTS="$PWD/screenshots" dotnet test tests/RedStarOS.Tests/RedStarOS.Tests.csproj -c Release -nologo "${NORESTORE[@]}" --logger "console;verbosity=minimal"
-  python3 .github/scripts/summary.py shots screenshots | head -1
-  ok "C# tests (screenshots in screenshots/index.html)"
-else
-  dotnet test tests/RedStarOS.Tests/RedStarOS.Tests.csproj -c Release -nologo "${NORESTORE[@]}" --logger "console;verbosity=minimal"
-  ok "C# tests"
-fi
 
 if command -v Xvfb >/dev/null 2>&1 && command -v gcc >/dev/null 2>&1 && [ -f /usr/include/X11/Xlib.h ]; then
   echo "==> Window manager tests (Xvfb)"
@@ -124,7 +92,7 @@ if pkg-config --exists webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0 2>/dev/null 
       exit 1
     fi
   fi
-  ok "Red Star Online"
+  ok "Crimson Online"
 else
   echo "(Crimson Online skipped: it needs WebKitGTK 6.0, GTK 4, json-glib, libsoup 3 and meson — Arch/CachyOS: pacman -S webkitgtk-6.0 gtk4 json-glib libsoup3 meson)"
 fi
@@ -180,11 +148,11 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
       rm -f "$shot"
     done
   fi
-  # The new desktop (shell/, DESKTOP-PLAN.md): its services tested against the files the C# shell writes and
-  # redstar-comp's lines; then crimson-shell itself, run inside redstar-comp with a window open
+  # The desktop (shell/): its services tested against its settings files and redstar-comp's lines; then
+  # crimson-shell itself, run inside redstar-comp with a window open
   if ! build_out="$(shell/build.sh 2>&1)"; then
     printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
-    echo "The new desktop (shell/) didn't build"
+    echo "The desktop (shell/) didn't build"
     exit 1
   fi
   if ! out="$(meson test -C shell/build --print-errorlogs 2>&1)"; then
@@ -289,7 +257,7 @@ else
 fi
 echo "==> System sounds (tools/make-sounds.py)"
 python3 tools/make-sounds.py --check || exit 1
-ok "the sounds in RedStarOS/Assets/Sounds are what the script makes"
+ok "the sounds in assets/sounds are what the script makes"
 echo "==> Arch packaging"
 bash -n packaging/arch/PKGBUILD && bash -n tools/repo.sh && bash -n install-arch.sh && bash -n tools/iso.sh \
   && for f in iso/pkgs/*/PKGBUILD; do bash -n "$f" || exit 1; done \

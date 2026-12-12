@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The Crimson Banner desktop in Vala and GTK 4 (DESKTOP-PLAN.md): it takes over from the C# shell (RedStarOS/) a
-# part at a time. The session's services (session/), the desktop's own code without GTK, tested against the files the
-# C# shell writes and redstar-comp's lines (test/); the shell's D-Bus description (data/), shared with the C# shell;
-# and crimson-shell (src/), the desktop and the taskbar, offered at the login screen as a second, testing session.
+# The Crimson Banner desktop in Vala and GTK 4. The session's services (session/), the desktop's own code without
+# GTK, tested against its settings files and redstar-comp's lines (test/); the shell's D-Bus description (data/); and
+# crimson-shell (src/): the desktop, the taskbar, Start, Task View and the rest, the session at the login screen
+# (packaging/redstaros-session).
 # Arch / CachyOS: sudo pacman -S --needed vala glib2 json-glib gtk4 meson ninja
 project('crimson-shell', ['vala', 'c'], version: files('../VERSION'), license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 1.1')
@@ -20,10 +20,15 @@ session = files('session/paths.vala', 'session/settings.vala', 'session/apps.val
                 'session/lookandfeel.vala', 'session/sounds.vala', 'session/net.vala', 'session/netaddr.c',
                 'session/diagnostics.vala', 'session/browserdata.vala', 'session/browserimport.vala')
 
+# where the wallpapers are installed (session/paths.vala)
+add_project_arguments('-DCRIMSON_DATADIR="' + (get_option('prefix') / get_option('datadir')) + '"', language: 'c')
+install_subdir('../assets/wallpapers', install_dir: get_option('datadir') / 'backgrounds' / 'crimson-banner', strip_directory: true)
+
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
 test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,
   env: ['SHELL_FIXTURES=' + meson.current_source_dir() / 'test' / 'fixtures',
-        'SHELL_DATA=' + meson.current_source_dir() / 'data'])
+        'SHELL_DATA=' + meson.current_source_dir() / 'data',
+        'CRIMSON_WALLPAPERS=' + meson.current_source_dir() / '..' / 'assets' / 'wallpapers'])
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
@@ -34,7 +39,7 @@ if get_option('app')
     source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
   # our apps' pictures and the default avatar (data/shell.gresource.xml)
   pictures = gnome.compile_resources('shell-resources', 'data/shell.gresource.xml',
-    source_dir: ['../RedStarOS/Assets/apps', '../RedStarOS/Assets'], c_name: 'shell')
+    source_dir: ['../assets/apps', '../assets'], c_name: 'shell')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
   executable('crimson-shell', session, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/start.vala', 'src/service.vala',
@@ -42,5 +47,4 @@ if get_option('app')
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
   # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
   executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])
-  install_data('data/redstaros-testing.desktop', install_dir: get_option('datadir') / 'wayland-sessions')
 endif

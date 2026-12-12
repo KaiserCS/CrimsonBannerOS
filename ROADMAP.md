@@ -157,7 +157,9 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
       each part as it moves to Vala, and in the C and shell scripts as they're next touched. Internal names
       (`redstar-*`, `RedStarOS`, `~/.config/redstaros`, app ids) stay, as the project's rules say, unless the head
       decides otherwise: renaming them breaks people's settings and installed sessions.
-- [ ] **Off .NET and Avalonia**, step by step. Both layers would become commons: weighted 30 of 32 (94%).
+- [x] ~~**Off .NET and Avalonia**, step by step~~ (12 Dec 2026): the C# shell, its tests, .NET and the NuGet feed are
+      gone, and the desktop in Vala and GTK 4 is the session. Both layers are commons: 16 of 17 layers, weighted 29
+      of 31 (94%).
       The shell is about 53,000 lines: 32,000 of windows and styles, 21,000 of services (28 of its 103 service files
       use Avalonia). The choices (27 Nov 2026), for the head to decide:
       - *C and GTK 4*, as Crimson Online already is: no new dependency, both layers commons, the most code to write.
@@ -249,7 +251,8 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
           from fixed lists) and is placed by redstar-comp's new "panel" role or redstar-wm's _REDSTAR_PANEL property.
           The administrator password prompt is a polkit agent on polkit's own libpolkit-agent-1. The shell's file
           chooser went with its one caller: "Change wallpaper" opens Wallpapers to choose a picture.
-    - [ ] Last, the desktop itself: the taskbar, Start, Alt+Tab, Task View and the lock screen. Planned in
+    - [x] ~~Last, the desktop itself: the taskbar, Start, Alt+Tab, Task View and the lock screen~~ (12 Dec 2026: the
+          session at the login screen, "Crimson Banner OS"; the C# shell removed). Planned in
           DESKTOP-PLAN.md (10 Dec 2026, decided the same day): `shell/`, one process, nested redstar-comp, X11 kept.
           The services (programs, search, windows, virtual desktops) and the desktop and taskbar, as a second
           login-screen session, "Crimson Banner OS (new desktop, testing)", the same day; then the C# shell's Start

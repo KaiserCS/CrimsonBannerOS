@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The taskbar's buttons (RedStarOS/Services/TaskItems.cs): the pinned apps in their order, each with its open
+// The taskbar's buttons (the C# shell's TaskItems.cs): the pinned apps in their order, each with its open
 // windows, then every other program with windows open, in the order its first window opened. Only the windows on
 // the desktop shown count. A window whose program isn't known gets a button of its own kind (by its app id).
 namespace Session {

@@ -23,12 +23,11 @@
 
 ## How the owner works
 
-- Builds and tests on CachyOS (wlroots 0.20, gcc 16, .NET 8): `./check.sh`. The cloud sandbox (the "CrimsonBannerOS"
+- Builds and tests on CachyOS (wlroots 0.20, gcc 16): `./check.sh`. The cloud sandbox (the "CrimsonBannerOS"
   environment, Ubuntu 24.04, gcc 13) has valac and GTK 4, and its setup script builds wlroots 0.20 from source, so
   redstar-comp, `compositor/test/run-tests.sh`, the shell (`shell/`, its unit tests) and `shell/test/in-session.sh`
-  inside redstar-comp run there; run them before pushing. It has no dotnet (the C# shell is being retired, so that's
-  left out), no nettle 4 (so `utilities/` doesn't build there) and no WebKitGTK: say plainly what couldn't be compiled
-  or run.
+  inside redstar-comp run there; run them before pushing. It has no nettle 4 (so `utilities/` doesn't build there)
+  and no WebKitGTK: say plainly what couldn't be compiled or run.
 - Run the fast, deterministic checks before pushing, so CI's minutes go on what only CI can find: `tools/lint-vala.py`
   (Vala's compile-time mistakes, without valac), `tools/test-principles.sh`, `bash -n` on changed scripts, and any
   compiler, linter or unit test the sandbox does have. Push fixes together, not one CI run per error.
@@ -38,10 +37,11 @@
 - After a change: commit to `main` on KaiserCS/CrimsonBannerOS (formerly KaiserCS/RedStarOS-Linux; GitHub redirects the old
   name), and send a zip of the tree as `CrimsonBannerOS.zip`
   (without `.git`, `bin`, `obj`, `node_modules`, `__pycache__`, screenshots, `compositor/build`).
-- Layout: `RedStarOS/` the Avalonia shell (C#), `compositor/` redstar-comp (C, wlroots), `wm/` redstar-wm (X11),
-  `browser/` Crimson Online (C, GTK 4 + WebKitGTK),
-  `tests/` C# tests, `compositor/test/` headless compositor tests, `browser/test/` the browser's unit tests and self-test,
-  `tools/packages.sh` the local NuGet feed, `apps/` our own apps for Software (`tools/publish-app.sh`).
+- Layout: `shell/` the desktop (Vala, GTK 4; crimson-shell, the session), `utilities/` the apps and Settings,
+  `software/` Software, `greeter/` the login screen, `crimson-gtk/` the shared GTK theme, `compositor/` redstar-comp
+  (C, wlroots), `wm/` redstar-wm (X11), `browser/` Crimson Online (C, GTK 4 + WebKitGTK), `assets/` wallpapers,
+  sounds and pictures, `compositor/test/` headless compositor tests, `browser/test/` the browser's unit tests and
+  self-test, `apps/` our own apps for Software (`tools/publish-app.sh`).
 - The visible name is Crimson Banner OS (apps without a prefix, the browser Crimson Online); internal names
   (`redstar-*`, `RedStarOS`, `~/.config/redstaros`, app ids) stay as they are.
 - Package versions are exact and locked (`packages.lock.json`, locked mode on CI). Changing one means updating the lock

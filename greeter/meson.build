@@ -18,9 +18,9 @@ gnome = import('gnome')
 theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
 theme_resources = gnome.compile_resources('crimson-gtk-resources', '../crimson-gtk/data/crimson-gtk.gresource.xml',
   source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
-# the login screen's picture, the shell's own (RedStarOS/Assets/login-bg.jpg), inside the program
+# the login screen's picture, the shell's own (assets/login-bg.jpg), inside the program
 resources = gnome.compile_resources('login-resources', 'data/login.gresource.xml',
-  source_dir: ['data', '../RedStarOS/Assets'], c_name: 'login')
+  source_dir: ['data', '../assets'], c_name: 'login')
 
 core = files('src/greetd.vala', 'src/flow.vala', 'src/data.vala')
 

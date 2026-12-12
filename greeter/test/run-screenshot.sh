@@ -9,5 +9,5 @@ OUT="${1:?where to write the picture}"
 LOGIN="${2:-$HERE/../build/crimson-login}"
 AVATARS="$(mktemp -d)"
 trap 'rm -rf "$AVATARS"' EXIT
-cp "$HERE/../../RedStarOS/Assets/login-bg.jpg" "$AVATARS/$(id -un)"
+cp "$HERE/../../assets/login-bg.jpg" "$AVATARS/$(id -un)"
 CRIMSON_GREETER_AVATARS="$AVATARS" "$HERE/../../crimson-gtk/test/headless.sh" "$OUT" "$LOGIN" --demo

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Takes Red Star OS off the login screen again: undoes install-session.sh.
-#   sudo ./uninstall-session.sh            removes the two sessions, the session launcher, redstar-comp and Red Star Online
+# Takes Crimson Banner OS off the login screen again: undoes install-session.sh's session.
+#   sudo ./uninstall-session.sh            removes the session, its launcher, the desktop and redstar-comp
 #   sudo ./uninstall-session.sh --dry-run  only lists what it would remove
 #
-# Your Red Star OS settings and files (~/.config/redstaros, ~/Documents…) are not touched, nor is the program
-# itself (the AppImage or your build). Safe to run more than once.
+# Your settings and files (~/.config/redstaros, ~/Documents…) are not touched, nor is your build. The apps installed
+# with meson stay (ninja -C utilities/build uninstall and so on removes them). Safe to run more than once.
 set -euo pipefail
 
 DRY=0
@@ -15,18 +15,16 @@ if [ "$DRY" = 0 ] && [ "$(id -u)" != 0 ]; then
 fi
 
 FILES=(
-  /usr/share/xsessions/redstaros.desktop                 # "Red Star OS" (X11)
-  /usr/share/wayland-sessions/redstaros-wayland.desktop  # "Red Star OS (Wayland)"
-  /usr/share/wayland-sessions/redstaros-testing.desktop  # "Crimson Banner OS (new desktop, testing)"
-  /usr/local/bin/crimson-shell                           # the new desktop
-  /usr/local/bin/redstaros-session                       # what both sessions start
+  /usr/share/wayland-sessions/redstaros-wayland.desktop  # "Crimson Banner OS"
+  /usr/share/xsessions/redstaros.desktop                 # earlier versions' X11 session
+  /usr/share/wayland-sessions/redstaros-testing.desktop  # earlier versions' "new desktop, testing"
+  /usr/local/bin/crimson-shell                           # the desktop
+  /usr/local/bin/redstaros-session                       # what the session starts
   /usr/local/bin/redstar-comp                            # the compositor copy install-session.sh put there
-  /usr/local/bin/redstar-online                          # Red Star Online (GTK + WebKitGTK)
-  /usr/local/share/applications/org.redstaros.Online.desktop
   /etc/pam.d/crimson-banner                              # the lock screen's sign-in rules
 )
 
-# signed in to a Red Star session right now? removing it is fine, but say so
+# signed in to a Crimson Banner session right now? removing it is fine, but say so
 if [ "${XDG_CURRENT_DESKTOP:-}" = "RedStar" ] || [ "${REDSTAR_SESSION:-}" = "1" ]; then
   echo "Note: you're in a Crimson Banner OS session now. It keeps running; it just won't be offered at the next login."
 fi

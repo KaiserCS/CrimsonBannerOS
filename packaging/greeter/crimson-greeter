@@ -22,7 +22,6 @@ fi
 # the login screen's own home: it keeps nothing of anyone's
 export HOME="$CACHE" XDG_CONFIG_HOME="$CACHE/config" XDG_CACHE_HOME="$CACHE/cache" XDG_DATA_HOME="$CACHE/data"
 export CRIMSON_GREETER_STATE="$CACHE/state.json"
-export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
 LOGIN_BIN="${CRIMSON_GREETER_LOGIN:-/usr/bin/crimson-login}"
 set -- "$LOGIN_BIN"

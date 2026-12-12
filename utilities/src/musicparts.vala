@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Music's parts: the disc (it spins in its case while a song plays; the deck look after Kizarov3's CDPlayer, MIT,
-// RedStarOS/Views/HiFi/NOTICE's text kept in utilities/NOTICE-music), covers made small on a thread of their own,
+// the C# shell's NOTICE's text kept in utilities/NOTICE-music), covers made small on a thread of their own,
 // the player (GStreamer's playbin, sound only), and MPRIS, so the shell, media keys and other programs can see and
 // steer what's playing.
 using Utility;

@@ -120,7 +120,7 @@ public class Settings : Object {
         FileUtils.rename (tmp, path);
     }
 
-    // ── the keys the desktop itself reads, with the C# shell's defaults (RedStarOS/Services/SettingsStore.cs) ──
+    // ── the keys the desktop itself reads, with the C# shell's defaults (the C# shell's SettingsStore.cs) ──
 
     public const string[] DEFAULT_PINNED_APPS = { "files", "online", "video" };
     public const string[] DEFAULT_START_PINS = { "rs:files", "rs:online", "rs:studio", "rs:software", "rs:settings",
@@ -134,7 +134,13 @@ public class Settings : Object {
     public bool taskbar_labels { get { return get_bool ("TaskbarLabels", true); } }
     public string theme { owned get { return get_string ("Theme", "Dark"); } }
     public string accent { owned get { return get_string ("Accent", "#C8102E"); } }
-    public string? wallpaper { owned get { return get_optional ("WallpaperPath"); } }
+    /// The chosen wallpaper, else Crimson Banner's default (when it's installed); null for the plain red.
+    public string? wallpaper { owned get {
+        var p = get_optional ("WallpaperPath");
+        if (p != null && p != "") return p;
+        var d = Paths.default_wallpaper ();
+        return FileUtils.test (d, FileTest.EXISTS) ? d : null;
+    } }
     public bool slideshow { get { return get_bool ("SlideshowEnabled", false); } }
     public int slideshow_minutes { get { return get_int ("SlideshowMinutes", 10); } }
     public int desktop_count { get { return int.max (1, get_int ("DesktopCount", 1)); } }

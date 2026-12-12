@@ -5,7 +5,8 @@ software under the GPL:
 
 | Part | What it is |
 |---|---|
-| **The desktop shell** (`RedStarOS/`) | Taskbar, Start menu, desktop, Task View and virtual desktops, night light, notifications, lock screen, Settings and the apps below. C#, Avalonia 12, .NET 8 |
+| **The desktop** (`shell/`) | Taskbar, Start menu, desktop, Task View and virtual desktops, Alt+Tab, Snap Assist, notifications, lock screen. Vala, GTK 4 |
+| **The apps** (`utilities/`, `software/`, `apps/`) | Settings, Files, Terminal and the rest below. Vala, GTK 4 |
 | **redstar-comp** (`compositor/`) | The Wayland compositor: window frames, snapping, shadows, virtual desktops, night light, Xwayland. C, wlroots 0.20 |
 | **redstar-wm** (`wm/`) | The window manager for the X11 session: frames, snapping, virtual desktops. C, Xlib |
 | **Crimson Online** (`browser/`) | The web browser: tabs, a content blocker, reader view, Save as PDF. C, GTK 4, WebKitGTK |
@@ -60,8 +61,7 @@ cd CrimsonBannerOS
 
 Run it as yourself: it asks for your password when it needs one. It builds the packages from the source, signs them
 into Crimson Banner's own pacman repository (`/srv/crimson-banner`) and installs them with pacman. It then offers to
-switch the login screen to Crimson Banner's own. When it's done, sign out and choose **Crimson Banner OS**
-(X11) or **Crimson Banner OS (Wayland)**.
+switch the login screen to Crimson Banner's own. When it's done, sign out and choose **Crimson Banner OS**.
 
 | | |
 |---|---|
@@ -70,8 +70,8 @@ switch the login screen to Crimson Banner's own. When it's done, sign out and ch
 | `./install-arch.sh --login-screen` | switch to the login screen without asking |
 | `./install-arch.sh --uninstall` | remove everything (the previous login screen comes back) |
 
-**Elsewhere:** the AppImage from [Releases](https://github.com/KaiserCS/CrimsonBannerOS/releases) runs the desktop on
-top of your current one. `sudo ./install-session.sh` adds it to your login screen as a session.
+**Elsewhere:** build it (below), then `sudo ./install-session.sh` adds it to your login screen as a session. It needs a
+graphics card with a KMS driver (`/dev/dri/card*`), as any Wayland desktop does.
 
 ## The login screen
 
@@ -91,7 +91,7 @@ lock you out. The reason is logged in `/var/cache/crimson-greeter/greeter.log`.
 - **Crimson Banner OS itself:** on a system installed from the ISO, with the rest of the system: each release's
   packages are published as the signed `[crimson-banner]` pacman repository (`tools/publish-os.sh`), so Software
   Updates brings them. On a machine set up with `./install-arch.sh`: `./install-arch.sh --pull` (it builds your own
-  `[crimson-banner]`). The AppImage checks for new releases once a day. `crimson-repo status` shows which you have.
+  `[crimson-banner]`). `crimson-repo status` shows which you have.
 - **The update channel:** releases, or testing, which is builds of main before they're released (Settings → Software
   Updates → Update channel, or `sudo crimson-repo channel testing`; `releases` goes back). Both are the same
   `[crimson-banner]` repository on two servers. Testing gets each release too, so it never falls behind.
@@ -112,30 +112,31 @@ Software checks the catalogue's signature against the project's key before showi
 ## Building and testing
 
 ```bash
-sudo pacman -S --needed base-devel dotnet-sdk dotnet-targeting-pack-8.0 meson ninja wlroots0.20 xorg-xwayland xcb-util-wm \
-                        webkitgtk-6.0 gtk4 json-glib libsoup3
+sudo pacman -S --needed base-devel meson ninja vala wlroots0.20 xorg-xwayland xcb-util-wm \
+                        webkitgtk-6.0 gtk4 json-glib libsoup3 vte4 libarchive libxml2 libspelling nettle grim
 ./check.sh                         # build everything and run every test: the authority on whether a change is good
 ./check.sh --packages              # also build the Arch packages
-dotnet run --project RedStarOS     # run the shell from the source tree
-./build-appimage.sh                # dist/RedStarOS-x86_64.AppImage
+compositor/build.sh && shell/build.sh
+PATH="$PWD/compositor/build:$PATH" shell/build/crimson-shell   # the desktop in a window on your current one
 ```
 
-`./check.sh` runs the C# tests (every window is opened headlessly), redstar-wm's tests under Xvfb, redstar-comp's
-tests headless, Crimson Online's unit tests and self-test, and the scripts' tests. It skips the parts whose
-libraries aren't installed, and says so. CI (`.github/workflows/check.yml`) runs the same checks on every push. It
-also builds the Arch packages with the package registry cut off, installs them with pacman, and publishes a test
-app end to end.
+`./check.sh` runs redstar-wm's tests under Xvfb, redstar-comp's tests headless, Crimson Online's unit tests and
+self-test, every Vala program's tests (the desktop's, the login screen's, the utilities', Software's and our apps'),
+draws each program headless inside redstar-comp, starts the desktop for real inside it, and runs the scripts' tests.
+It skips the parts whose libraries aren't installed, and says so. CI (`.github/workflows/check.yml`) runs the same
+checks on every push. It also builds the Arch packages, installs them with pacman, and publishes a test app end to
+end.
 
-**No network needed:** NuGet package versions and hashes are locked (`packages.lock.json`). After
-`tools/packages.sh fill` has downloaded them once into our own feed, every build restores from it alone.
+**No network needed:** everything builds from the distribution's own packages; no language's package registry is
+used.
 
 ## Versions
 
 Releases are numbered **YY.MM.N**: the year, the month, then a fix number. `VERSION` holds the latest release, and
 `tools/version.sh` gives every part of the system the same version. A build after a release reads like
 `26.11.1+5.g1a2b3c4`: 5 commits later, at commit `1a2b3c4`. `tools/release.sh` makes a release: it sets
-`VERSION`, writes the [changelog](CHANGELOG.md), commits and tags. Pushing the tag publishes the AppImage and the
-installer ISOs on GitHub Releases. Then, on the computer with the project's signing key:
+`VERSION`, writes the [changelog](CHANGELOG.md), commits and tags. Pushing the tag publishes the installer ISOs on
+GitHub Releases. Then, on the computer with the project's signing key:
 
 ```bash
 tools/publish-os.sh                  # installed systems get the newest release as an update
@@ -155,16 +156,18 @@ before, run that once by hand).
 
 | | |
 |---|---|
-| `RedStarOS/` | the desktop shell and its apps |
+| `shell/` | the desktop: crimson-shell and its services, with their tests |
+| `utilities/`, `software/` | the apps (Settings, Files, Terminal, Writer…) and Software, with their tests |
+| `greeter/`, `crimson-gtk/` | the login screen, and the GTK theme everything shares |
 | `compositor/`, `wm/`, `browser/` | redstar-comp, redstar-wm, Crimson Online, each with its tests |
-| `tests/` | the shell's tests |
+| `assets/` | the wallpapers, sounds, app pictures and the login screen's background |
 | `packaging/` | the Arch packages (`arch/PKGBUILD`), sessions, login screen, PAM |
 | `iso/` | the installer ISOs: archiso profile, Calamares settings, the three variants, kernel recipes |
 | `apps/`, `software/` | our own apps for Software, and its catalogue and key |
-| `tools/` | releases, versions, the package repository and feed, publishing apps |
+| `tools/` | releases, versions, the package repository, publishing apps |
 
-Internal names use the prefix `redstar`: `redstar-comp`, `redstar-wm`, `redstar-online`, the `RedStarOS` project and
-`~/.config/redstaros`.
+Internal names use the prefix `redstar`: `redstar-comp`, `redstar-wm`, `redstar-online`, `redstaros-session`,
+`org.redstaros.Shell` and `~/.config/redstaros`.
 
 ## Licence
 
@@ -175,6 +178,6 @@ License as published by the Free Software Foundation, either version 3 of the Li
 version (SPDX: `GPL-3.0-or-later`). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 see [LICENSE](LICENSE) for the full text.
 
-It uses Avalonia (MIT), GStreamer (LGPL-2.1-or-later, linked dynamically), wlroots (MIT), WebKitGTK (LGPL/BSD) and other
+It uses GTK 4 and GLib (LGPL-2.1-or-later), GStreamer (LGPL-2.1-or-later, linked dynamically), wlroots (MIT), WebKitGTK (LGPL/BSD) and other
 libraries under GPL-compatible licences; their own terms still apply to them. Music's and Video's look follows CDPlayer by Kizarov3 (MIT); its notice is in
 `utilities/NOTICE-music`.

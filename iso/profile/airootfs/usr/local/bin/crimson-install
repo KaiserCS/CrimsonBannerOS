@@ -1,5 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# "Install Crimson Banner OS" on the live desktop: Calamares, as root, with its log kept for a bug report.
-exec sudo --preserve-env=DISPLAY,XAUTHORITY,WAYLAND_DISPLAY,XDG_RUNTIME_DIR \
+# "Install Crimson Banner OS" on the live desktop: Calamares, as root, with its log kept for a bug report. It runs
+# through Xwayland (redstar-comp's X11 display), which root can reach and CI's install test can drive with xdotool.
+exec sudo --preserve-env=DISPLAY,XAUTHORITY,XDG_RUNTIME_DIR QT_QPA_PLATFORM=xcb \
   /usr/bin/calamares -d >/tmp/crimson-install.log 2>&1

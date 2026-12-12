@@ -156,7 +156,7 @@ class TaskWindow : Gtk.ApplicationWindow {
         mem_label.label = "5.8 / 15.5 GB";
         up_label.label = "3h 41m";
         all = new GenericArray<Proc> ();
-        string[] names = { "crimson-online", "RedStarOS", "redstar-comp", "crimson-atlas", "Xwayland", "pipewire", "crimson-notes", "wireplumber", "systemd", "dbus-broker" };
+        string[] names = { "crimson-online", "crimson-shell", "redstar-comp", "crimson-atlas", "Xwayland", "pipewire", "crimson-notes", "wireplumber", "systemd", "dbus-broker" };
         int64[] mb = { 812, 640, 188, 156, 92, 31, 48, 22, 18, 6 };
         double[] cpu = { 6.4, 2.1, 1.8, 0.9, 0.4, 0.3, 0.1, 0.1, 0, 0 };
         for (int i = 0; i < names.length; i++) {
