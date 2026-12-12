@@ -87,6 +87,9 @@ if [ "${1:-}" = drive ]; then
   [ "$result" = failed ] && failed "the installer reported a failure"
   [ -n "$(win)" ] && ! done_ && failed "still installing after 40 minutes"
   grep -aq "Installation failed\|onInstallationFailed\|installation failed" "$log" && failed "the installer reported a failure"
+  # what the installer made of the file system settings, for the record (a btrfs install once came out ext4)
+  grep -aiE "defaultFileSystemType|availableFileSystemTypes|FileSystemType|fsType|file ?system type|erase.*(btrfs|ext4|xfs)|btrfs" "$log" 2>/dev/null \
+    | grep -av "^ *$" | tail -n 40 | while IFS= read -r l; do say "log: fs: $l"; done
   say "installed"
   sync; sleep 3
   sudo systemctl poweroff
