@@ -95,7 +95,10 @@ fi
 case "$mode" in
   greeter) install -m644 /usr/share/crimson-banner/greetd-config.toml /etc/greetd/config.toml ;;
   install|installbtrfs)
-    [ "$mode" = installbtrfs ] && sed -i 's/^defaultFileSystemType:.*/defaultFileSystemType:  "btrfs"/' /etc/calamares/modules/partition.conf
+    # btrfs as the default and first in the installer's list: the list's first choice is what the "Erase disk" page
+    # shows, and on that page it decides (it once followed defaultFileSystemType alone, and no longer does)
+    [ "$mode" = installbtrfs ] && sed -i -e 's/^defaultFileSystemType:.*/defaultFileSystemType:  "btrfs"/' \
+      -e 's/^availableFileSystemTypes:.*/availableFileSystemTypes: [ "btrfs", "ext4", "xfs" ]/' /etc/calamares/modules/partition.conf
     # Calamares for a test: no "are you sure?", no final page, and it closes when it's done
     sed -i -e 's/^prompt-install:.*/prompt-install: false/' -e 's/^quit-at-end:.*/quit-at-end: true/' /etc/calamares/settings.conf
     sed -i '/^  - show:$/{N;/\n      - finished$/d}' /etc/calamares/settings.conf
