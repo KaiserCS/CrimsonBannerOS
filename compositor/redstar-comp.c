@@ -25,7 +25,7 @@
  *
  * Borrowed patterns: wlroots' tinywl (public domain), Cage (MIT) and Sway (MIT). Licence: GPL-3.0-or-later.
  */
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE
 #include <assert.h>
 #include <dirent.h>
 #include <drm_fourcc.h>
@@ -237,7 +237,7 @@ struct server {
 	struct wl_listener new_input_method, new_text_input, im_commit, im_destroy, kb_focus_change;
 	/* the lock: while locked, an opaque cover over everything, and only the shell's lock windows above it (l_lock)
 	 * are drawn or get input; only the shell's "unlock" ends it, so a lock screen that crashes leaves it locked */
-	struct wlr_scene_tree *l_lock;
+	struct wlr_scene_tree *desktop_scene, *l_lock;
 	struct wlr_scene_rect *lock_cover;
 	bool locked;
 	/* the clipboard history: while the shell watches, text copied anywhere is read and handed to it, and it can
@@ -382,7 +382,7 @@ static void shell_desk_line(struct view *v, struct ipc_client *only);
 static void night_set(struct server *s, struct ipc_client *c, char *arg);
 static bool token_take(struct view *v, const char *title);
 static void shell_token_line(struct view *v, struct ipc_client *only);
-static void role_command(struct server *s, char *arg);
+static void role_command(struct server *s, char *arg, bool owner);
 static void lock_set(struct server *s, bool on);
 static void dock_place(struct view *v);
 static void shell_screen_line(struct view *v, struct ipc_client *only);
@@ -1003,7 +1003,7 @@ static void focus_view(struct view *v)
 {
 	struct server *s = v ? v->server : NULL;
 	if (!v || !v->mapped || v->minimized) return;
-	if (s->locked && v->kind != K_LOCK) return;          /* locked: only the lock screen gets the keyboard */
+	if (s->locked != (v->kind == K_LOCK)) return;          /* locked: only the lock screen gets the keyboard */
 	if (!v->unmanaged && !view_on_desk(v)) desk_switch(s, v->desk, v);     /* on another desktop: go there */
 	if (v->unmanaged) {
 		/* menus and popups that ask for the keyboard get it without changing the active window */
@@ -2496,6 +2496,7 @@ struct ipc_client {
 	struct wl_event_source *source;
 	char buf[4096];
 	size_t len;
+	bool session_owner;                 /* kernel credentials of the direct session child */
 	bool dead;                          /* a write failed: freed when the loop is idle */
 	bool all;                           /* "hello\tall": told of X11 windows too (crimson-shell reads no X11) */
 };
@@ -2948,6 +2949,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 		shell_stack(s);
 		return;
 	}
+	if (s->locked && !c->session_owner && strcmp(line, "outputs") != 0) return;
 	if (strcmp(line, "shortcuts") == 0) {
 		s->shell_shortcuts = arg && strcmp(arg, "on") == 0;
 		wlr_log(WLR_INFO, "global shortcuts %s for the shell", s->shell_shortcuts ? "taken" : "released");
@@ -3016,9 +3018,9 @@ static void ipc_command(struct ipc_client *c, char *line)
 	if (strcmp(line, "outputs") == 0) { outputs_describe(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-unplug") == 0) { test_unplug(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-plug") == 0) { test_plug(s, c); return; }
-	if (strcmp(line, "role") == 0) { if (arg) role_command(s, arg); return; }
+	if (strcmp(line, "role") == 0) { if (arg) role_command(s, arg, c->session_owner); return; }
 	if (strcmp(line, "lock") == 0) { lock_set(s, true); return; }
-	if (strcmp(line, "unlock") == 0) { lock_set(s, false); return; }
+	if (strcmp(line, "unlock") == 0) { if (c->session_owner) lock_set(s, false); return; }
 	if (strcmp(line, "outputs-save") == 0) { outputs_save(s); return; }
 	if (strcmp(line, "output-set") == 0) { output_set_from_ipc(s, c, arg ? arg : (char *)""); return; }
 	if (!arg) return;
@@ -3071,6 +3073,10 @@ static int ipc_accept(int fd, uint32_t mask, void *data)
 	if (!c) { close(cfd); return 0; }
 	c->server = s;
 	c->fd = cfd;
+	struct ucred peer;
+	socklen_t len = sizeof peer;
+	c->session_owner = s->child > 0 && getsockopt(cfd, SOL_SOCKET, SO_PEERCRED, &peer, &len) == 0 &&
+		len == sizeof peer && peer.pid == s->child;
 	c->source = wl_event_loop_add_fd(s->loop, cfd, WL_EVENT_READABLE, ipc_readable, c);
 	wl_list_insert(&s->ipc_clients, &c->link);
 	return 0;
@@ -3235,7 +3241,7 @@ static bool roles_check(struct view *v)
 	return false;
 }
 
-static void role_command(struct server *s, char *arg)
+static void role_command(struct server *s, char *arg, bool owner)
 {
 	char *f[9] = {0};
 	int n = 0;
@@ -3253,6 +3259,9 @@ static void role_command(struct server *s, char *arg)
 	enum kind k = strcmp(f[0], "desktop") == 0 ? K_DESKTOP : strcmp(f[0], "dock") == 0 ? K_DOCK
 		: strcmp(f[0], "notification") == 0 || sign ? K_NOTIFY : strcmp(f[0], "dialog") == 0 ? K_DIALOG : strcmp(f[0], "lock") == 0 ? K_LOCK : bare ? K_UTILITY : K_NORMAL;
 	int pid = atoi(f[1]);
+	/* A PID or title in a role message is just a claim. Protect the shell's
+	 * roles too, so another connection cannot replace its lock role. */
+	if ((k == K_LOCK && (!owner || pid != s->child)) || (!owner && pid == s->child)) return;
 	struct shell_role *r = NULL;
 	for (int i = 0; i < MAX_ROLES && !r; i++)
 		if (roles[i].used && roles[i].pid == pid && strcmp(roles[i].title, f[2]) == 0) r = &roles[i];
@@ -3292,12 +3301,18 @@ static void lock_set(struct server *s, bool on)
 {
 	if (s->locked == on) return;
 	s->locked = on;
-	wlr_scene_node_set_enabled(&s->lock_cover->node, on);
+	wlr_scene_node_set_enabled(&s->desktop_scene->node, !on);
+	wlr_scene_node_set_enabled(&s->l_lock->node, on);
 	wlr_log(WLR_INFO, "%s", on ? "locked" : "unlocked");
 	if (on) {
 		if (s->grab != G_NONE) { s->grab = G_NONE; s->grab_view = NULL; snap_preview_hide(s); }
 		s->press_surface = NULL;
-		wlr_seat_pointer_notify_clear_focus(s->seat);
+		s->switching = false;
+		if (wlr_seat_keyboard_has_grab(s->seat)) wlr_seat_keyboard_end_grab(s->seat);
+		if (wlr_seat_pointer_has_grab(s->seat)) wlr_seat_pointer_end_grab(s->seat);
+		wlr_seat_pointer_clear_focus(s->seat);
+		wlr_seat_keyboard_clear_focus(s->seat);
+		update_constraint(s);
 		struct view *v, *lock = NULL;
 		wl_list_for_each(v, &s->views, link) if (v->mapped && v->kind == K_LOCK && !lock) lock = v;
 		if (lock) focus_view(lock);
@@ -3916,7 +3931,7 @@ static void cursor_button(struct wl_listener *l, void *data)
 
 	struct wlr_keyboard *kb = wlr_seat_get_keyboard(s->seat);
 	uint32_t mods = kb ? wlr_keyboard_get_modifiers(kb) : 0;
-	if (v && !v->unmanaged && (mods & WLR_MODIFIER_ALT) && v->kind != K_DESKTOP &&
+	if (!s->locked && v && !v->unmanaged && (mods & WLR_MODIFIER_ALT) && v->kind != K_DESKTOP &&
 		(e->button == BTN_LEFT || e->button == BTN_RIGHT)) {
 		/* Alt+drag moves, Alt+right-drag resizes (from the nearest corner) */
 		if (e->button == BTN_LEFT) begin_grab(v, G_MOVE, 0);
@@ -4382,7 +4397,7 @@ static void request_drag(struct wl_listener *l, void *data)
 {
 	struct server *s = wl_container_of(l, s, request_drag);
 	struct wlr_seat_request_start_drag_event *e = data;
-	if (wlr_seat_validate_pointer_grab_serial(s->seat, e->origin, e->serial))
+	if (!s->locked && wlr_seat_validate_pointer_grab_serial(s->seat, e->origin, e->serial))
 		wlr_seat_start_pointer_drag(s->seat, e->drag, e->serial);
 	else
 		wlr_data_source_destroy(e->drag->source);
@@ -4984,6 +4999,7 @@ struct text_input {
 /* the text box the input method types into: enabled, in the surface with the keyboard */
 static struct text_input *text_input_active(struct server *s)
 {
+	if (s->locked) return NULL;
 	struct text_input *t;
 	wl_list_for_each(t, &s->text_inputs, link)
 		if (t->ti->current_enabled && t->ti->focused_surface &&
@@ -5370,22 +5386,25 @@ int main(int argc, char **argv)
 
 	s->scene = wlr_scene_create();
 	s->scene_layout = wlr_scene_attach_output_layout(s->scene, s->layout);
-	s->background = wlr_scene_rect_create(&s->scene->tree, 0, 0, C_BG);
-	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND] = wlr_scene_tree_create(&s->scene->tree);
-	s->l_desktop = wlr_scene_tree_create(&s->scene->tree);
-	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM] = wlr_scene_tree_create(&s->scene->tree);
-	s->l_normal = wlr_scene_tree_create(&s->scene->tree);
-	s->l_top = wlr_scene_tree_create(&s->scene->tree);
-	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_TOP] = wlr_scene_tree_create(&s->scene->tree);
-	s->l_full = wlr_scene_tree_create(&s->scene->tree);
-	s->l_unmanaged = wlr_scene_tree_create(&s->scene->tree);
-	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY] = wlr_scene_tree_create(&s->scene->tree);
-	s->l_drag = wlr_scene_tree_create(&s->scene->tree);
+	/* Hide the whole desktop during a lock, including newly mapped layers,
+	 * drag icons and outputs outside the original layout. */
+	s->desktop_scene = wlr_scene_tree_create(&s->scene->tree);
+	s->background = wlr_scene_rect_create(s->desktop_scene, 0, 0, C_BG);
+	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND] = wlr_scene_tree_create(s->desktop_scene);
+	s->l_desktop = wlr_scene_tree_create(s->desktop_scene);
+	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM] = wlr_scene_tree_create(s->desktop_scene);
+	s->l_normal = wlr_scene_tree_create(s->desktop_scene);
+	s->l_top = wlr_scene_tree_create(s->desktop_scene);
+	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_TOP] = wlr_scene_tree_create(s->desktop_scene);
+	s->l_full = wlr_scene_tree_create(s->desktop_scene);
+	s->l_unmanaged = wlr_scene_tree_create(s->desktop_scene);
+	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY] = wlr_scene_tree_create(s->desktop_scene);
+	s->l_drag = wlr_scene_tree_create(s->desktop_scene);
 	s->l_lock = wlr_scene_tree_create(&s->scene->tree);
 	/* far bigger than any set of screens, so screens plugged in while locked are covered too */
 	s->lock_cover = wlr_scene_rect_create(s->l_lock, 1 << 16, 1 << 16, (float[4]){ 0.063f, 0.063f, 0.071f, 1.0f });
 	wlr_scene_node_set_position(&s->lock_cover->node, -(1 << 15), -(1 << 15));
-	wlr_scene_node_set_enabled(&s->lock_cover->node, false);
+	wlr_scene_node_set_enabled(&s->l_lock->node, false);
 	const char *shadows = getenv("REDSTAR_SHADOWS");
 	if (!shadows || strcmp(shadows, "0") != 0) make_shadow_image();   /* Settings → Desktop & Taskbar → shadows */
 
