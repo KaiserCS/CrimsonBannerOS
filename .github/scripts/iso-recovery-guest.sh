@@ -4,6 +4,8 @@
 [[ $0 == /opt/recovery-test/check && -f /opt/recovery-test/2.pkg.tar ]] || exit 1
 set -euo pipefail
 exec >/dev/ttyS0 2>&1
+# Reopen the console for diagnostics even if the original descriptor failed.
+trap 'echo "Recovery check failed at line $LINENO (status $?)" > /dev/ttyS0' ERR
 fixture=/usr/share/crimson-snapshot-test
 if [[ ! -f $fixture ]]; then
   touch /home/tester/.crimson-before-update

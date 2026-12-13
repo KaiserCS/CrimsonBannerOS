@@ -22,6 +22,10 @@ if [[ $stage == prepare ]]; then
     tar -C "$dir" -cf "$root/opt/recovery-test/$v.pkg.tar" .PKGINFO "$fixture"
   done
   mkdir -p "$root/etc/systemd/system/greetd.service.d"
+  # serial-getty uses TTYVHangup=yes. If it starts during a long Timeshift
+  # copy, writes to the recovery check's open ttyS0 fail with EIO. Reserve
+  # that console for the test only on this disposable recovery disk.
+  ln -s /dev/null "$root/etc/systemd/system/serial-getty@ttyS0.service"
   cat > "$root/etc/systemd/system/recovery-failure.service" <<'UNIT'
 [Service]
 Type=oneshot
