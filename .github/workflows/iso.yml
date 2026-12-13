@@ -95,10 +95,10 @@ jobs:
       - name: Start it in QEMU (live session, login screen; through its own BIOS and UEFI boot menus)
         # the live session and the login screen, on plain graphics and on virtio-gpu (no 3D)
         run: .github/scripts/iso-boot-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} live:std live:virtio greeter:std greeter:virtio live:std:bios live:std:uefi
-      - name: Install with the shipped Btrfs default, check GRUB and start a session
+      - name: Install Btrfs by default, break login, boot a snapshot and restore the test package
         # the installer driven from the keyboard (crimson.test=install), then the installed disk's login screen and a session
         run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }}
-      - name: Install with the ext4 override and start a session
+      - name: Install ext4, break login and restore the test package from Timeshift
         run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} ext4
       - name: Attach it to the release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish

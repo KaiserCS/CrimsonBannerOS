@@ -82,3 +82,17 @@ system diagnostics you want to keep outside the temporary root before rebooting.
 If the upgrade hook cannot verify the new menu entry, check free space and
 run `sudo /etc/grub.d/41_snapshots-btrfs` from the normal installation to
 see the generator diagnostics before retrying.
+
+### How CI checks recovery
+
+The Linux ISO job first boots a normal desktop on each disposable disk.
+It then installs two versions of a test package inside the guest. A test-only
+login check rejects version 2. CI requires both that rejection and a failed
+greetd service. An unrelated failure to boot cannot satisfy the test.
+
+On Btrfs the VM must start the old desktop from the read-only snapshot with
+a writable overlay. On both filesystems CI then restores only the test package
+and its pacman record from the Snapper or Timeshift copy. Another ordinary
+boot must show version 1, retain the user's files and keep a session running.
+This tests a package-level rollback. It does not exercise Timeshift's full
+restore wizard or permanently replace a Btrfs root subvolume.

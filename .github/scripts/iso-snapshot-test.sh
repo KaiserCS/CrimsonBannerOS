@@ -1,44 +1,68 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Run in a private mount namespace on the disposable installed disk before boot.
+# Only the disposable, installed QEMU disk. Never run the guest's package
+# manager or Timeshift on the runner. Each stage is separated by a VM boot.
 set -euo pipefail
 root=${1:?installed root}
-mountpoint -q "$root"
-[[ $root != / && -f "$root/etc/pacman.d/hooks/00-crimson-update-snapshot.hook" ]]
-mount -o subvol=@home "$2" "$root/home"
-test -d "$root/home/tester"
-mount -t proc proc "$root/proc"
-mount --bind /sys "$root/sys"
-mount --bind /dev "$root/dev"
-mount -t tmpfs tmpfs "$root/run"
-mount -t tmpfs tmpfs "$root/tmp"
-# Only the snapshot keeps this probe. A normal boot must never satisfy it.
-units="$root/etc/systemd/system"
-cat > "$units/crimson-recovery-test.service" <<'UNIT'
+fs=${2:?filesystem}
+stage=${3:?stage}
+[[ $root == /tmp/*/root && ! -L $root && $(realpath "$root") == "$root" ]]
+[[ $(findmnt -nro SOURCE -M "$root") == /dev/loop*p[0-9]* ]]
+[[ $(findmnt -nro FSTYPE -M "$root") == "$fs" && -f "$root/etc/greetd/config.toml" ]]
+[[ $fs == ext4 || $fs == btrfs ]]
+fixture=usr/share/crimson-snapshot-test
+db=var/lib/pacman/local
+if [[ $stage == prepare ]]; then
+  mkdir "$root/opt/recovery-test"
+  for v in 1 2; do
+    dir="$root/opt/recovery-test/build-$v"
+    mkdir -p "$dir/usr/share"
+    printf 'pkgname = crimson-snapshot-test\npkgver = %s-1\narch = any\nsize = 2\npkgdesc = CI fixture\n' "$v" > "$dir/.PKGINFO"
+    echo "$v" > "$dir/$fixture"
+    tar -C "$dir" -cf "$root/opt/recovery-test/$v.pkg.tar" .PKGINFO "$fixture"
+  done
+  mkdir -p "$root/etc/systemd/system/greetd.service.d"
+  cat > "$root/etc/systemd/system/recovery-failure.service" <<'UNIT'
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -ec 'test "$(cat /usr/share/crimson-snapshot-test)" = 1 && test "$(findmnt -nro FSTYPE -M /)" = overlay && touch /etc/test-overlay && echo CRIMSON_RECOVERY_OK > /dev/ttyS0'
+ExecStart=/bin/sh -ec 'systemctl is-failed --quiet greetd.service && echo CRIMSON_GREETD_FAILED > /dev/ttyS0'
 UNIT
-mkdir -p "$units/multi-user.target.wants"
-ln -s ../crimson-recovery-test.service "$units/multi-user.target.wants/crimson-recovery-test.service"
-# Exercise libalpm's real upgrade trigger with two tiny local packages.
-for v in 1 2; do
-  dir="$root/tmp/build-$v"
-  mkdir -p "$dir/usr/share"
-  printf 'pkgname = crimson-snapshot-test\npkgver = %s-1\narch = any\nsize = 2\npkgdesc = CI fixture\n' "$v" > "$dir/.PKGINFO"
-  echo "$v" > "$dir/usr/share/crimson-snapshot-test"
-  tar -C "$dir" -cf "$root/tmp/test-$v.pkg.tar" .PKGINFO usr/share/crimson-snapshot-test
-  chroot "$root" pacman -U --noconfirm "/tmp/test-$v.pkg.tar"
-done
-test "$(cat "$root/usr/share/crimson-snapshot-test")" = 2
-snapshots=("$root"/.snapshots/[0-9]*/snapshot)
+  cat > "$root/etc/systemd/system/greetd.service.d/recovery-test.conf" <<'UNIT'
+[Unit]
+OnFailure=recovery-failure.service
+[Service]
+TimeoutStartSec=20min
+Restart=no
+ExecStartPre=/bin/bash /opt/recovery-test/check
+UNIT
+  install -m644 "$(dirname "$0")/iso-recovery-guest.sh" "$root/opt/recovery-test/check"
+  exit 0
+fi
+
+test "$(cat "$root/$fixture")" = 2
+test -d "$root/$db/crimson-snapshot-test-2-1"
+if [[ $fs == btrfs ]]; then
+  snapshots=("$root"/.snapshots/[0-9]*/snapshot)
+  btrfs property get -ts "${snapshots[0]}" ro | grep -Fx ro=true
+  grep -F 'Crimson Banner OS snapshots (temporary system)' "$root/boot/grub/grub.cfg"
+  test -s "$root/boot/grub/grub-btrfs.cfg"
+else
+  snapshots=("$root"/timeshift/snapshots/*/localhost)
+  test ! -e "${snapshots[0]}/var/lib/pacman/db.lck"
+fi
 test "${#snapshots[@]}" = 1
 snap=${snapshots[0]}
-test "$(cat "$snap/usr/share/crimson-snapshot-test")" = 1
-btrfs property get -ts "$snap" ro | grep -Fx ro=true
-test ! -e "$snap/home/tester"
-rm "$units/multi-user.target.wants/crimson-recovery-test.service" "$units/crimson-recovery-test.service"
-grep -F 'Crimson Banner OS snapshots (temporary system)' "$root/boot/grub/grub.cfg"
-test -s "$root/boot/grub/grub-btrfs.cfg"
-chroot "$root" pacman -R --noconfirm crimson-snapshot-test
-echo "The upgrade preserved the previous system in a read-only snapshot."
+test "$(cat "$snap/$fixture")" = 1
+record="$snap/$db/crimson-snapshot-test-1-1"
+test -f "$record/files"
+awk '/^%NAME%$/ {getline; name=$0} /^%VERSION%$/ {getline; version=$0}
+     END {exit !(name=="crimson-snapshot-test" && version=="1-1")}' "$record/desc"
+test ! -e "$snap/home/tester/after-upgrade"
+test ! -e "$snap/home/tester/.crimson-before-update"
+if [[ $stage == inspect ]]; then exit 0; fi
+[[ $stage == restore ]]
+# Restore only the fixture's complete payload and package record. This is
+# deliberately scoped to the test package, never a general-purpose restore.
+mv "$root/$db/crimson-snapshot-test-2-1" "$root/opt/recovery-test/failed-record"
+cp -a "$record" "$root/$db/"
+cp -a "$snap/$fixture" "$root/$fixture"

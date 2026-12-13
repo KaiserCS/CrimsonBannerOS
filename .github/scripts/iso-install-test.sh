@@ -11,6 +11,8 @@
 #     kernel and initramfs back exactly (on btrfs it once couldn't: "premature end of file").
 #  3. The disk starts through its own GRUB (BIOS), twice: to its login screen, and signed straight in as tester.
 #     Each must stay up two minutes with no crash and no black screen.
+#  4. A test upgrade breaks login. Require a failed service, boot the Btrfs
+#     overlay when available, then restore the fixture and boot normally.
 # Pictures are printed as base64 between "---- screen.png (NAME) ----" lines, as iso-boot-test.sh does.
 set -uo pipefail
 ISO="$1"; KERNEL="$2"; FS="${3:-btrfs}"
@@ -19,14 +21,14 @@ case "$FS" in
   ext4) MODE=installext4 ;;
   *) echo "Unsupported test filesystem: $FS" >&2; exit 2 ;;
 esac
-T="$(mktemp -d)"
+T="$(mktemp -d /tmp/crimson-iso.XXXXXXXX)"
 sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y qemu-system-x86 libarchive-tools socat python3-pil grub-common btrfs-progs >/dev/null
 bsdtar -xf "$ISO" -C "$T" "crimson/boot/x86_64/vmlinuz-$KERNEL" "crimson/boot/x86_64/initramfs-$KERNEL.img"
 LABEL="$(blkid -o value -s LABEL "$ISO")"
 ACCEL=(-accel tcg); SLOW=3
 if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; ACCEL=(-accel kvm -cpu host); SLOW=1; fi
 DISK="$T/disk.img"
-truncate -s 24G "$DISK"
+truncate -s 40G "$DISK"
 MNT="$T/root"; mkdir -p "$MNT"
 failed=()
 fail() { echo "FAIL $*"; failed+=("$1"); }
@@ -116,8 +118,6 @@ else
   [ "$FS" = btrfs ] && check "/home on its own subvolume (@home)" "awk '!/^#/ && \$2==\"/home\"' etc/fstab | grep -q 'subvol=/\\?@home'"
   if [ "$FS" = btrfs ]; then
     check "Snapper cleanup enabled" "test -L etc/systemd/system/timers.target.wants/snapper-cleanup.timer"
-    sudo unshare --mount --propagation private bash "$(dirname "$0")/iso-snapshot-test.sh" "$MNT" "$ROOTPART" ||
-      fail snapshot "pre-upgrade snapshot check failed"
   else
     check "no Btrfs upgrade hook" "test ! -e etc/pacman.d/hooks/00-crimson-update-snapshot.hook"
     check "ext4 recovery tools and inactive hook" "test -x usr/bin/timeshift && test -x usr/bin/crimson-ext4-recovery && test -f usr/share/libalpm/hooks/00-crimson-ext4-recovery.hook && test ! -e etc/crimson-ext4-recovery.uuid"
@@ -152,26 +152,41 @@ boot() {   # name: start the disk, check it stays up
     -vga std -display none -serial "file:$T/$name.log" -monitor "unix:$T/$name.sock,server,nowait" \
     -nic user,model=virtio-net-pci &
   local q=$!
-  for _ in $(seq $((600 * SLOW))); do
-    grep -qE "Reached target .*Graphical Interface" "$T/$name.log" 2>/dev/null && { ok=1; break; }
+  local target="Reached target .*Graphical Interface" timeout=600
+  if [ "$name" = broken ]; then target=CRIMSON_GREETD_FAILED; timeout=1200; fi
+  for _ in $(seq $((timeout * SLOW))); do
+    grep -aqE "$target" "$T/$name.log" 2>/dev/null && { ok=1; break; }
     kill -0 "$q" 2>/dev/null || break
     sleep 1
   done
   [ "$ok" = 1 ] || why="didn't reach the graphical target"
-  [ "$ok" = 1 ] && sleep 120
+  [ "$ok" = 1 ] && [ "$name" != broken ] && sleep 120
   picture "$T/$name.sock" "installed-$name"
   echo "quit" | socat - "UNIX-CONNECT:$T/$name.sock" >/dev/null 2>&1 || true
   for _ in $(seq 15); do kill -0 "$q" 2>/dev/null || break; sleep 1; done
   kill -9 "$q" 2>/dev/null || true
   wait "$q" 2>/dev/null || true
   local log; log="$(clean "$T/$name.log")"
+  if [ "$name" = broken ]; then
+    if [ "$ok" = 1 ] && grep -q CRIMSON_V2_BLOCKED_LOGIN <<<"$log" &&
+        ! grep -qE "Started Session [0-9]+ of User tester" <<<"$log"; then
+      echo "ok   package v2 prevented login and greetd failed"
+    else
+      tail -n 80 <<<"$log"
+      fail broken "missing evidence of the expected login failure"
+    fi
+    return
+  fi
   if [ "$ok" = 1 ]; then
     case "$name" in
-      recovery) grep -q 'CRIMSON_RECOVERY_OK' <<<"$log" || why="missing snapshot overlay and old package proof" ;;
       greeter) grep -qE "login screen didn't start" <<<"$log" && why="the login screen didn't stay up" ;;
-      session) grep -qE "Started Session [0-9]+ of User tester" <<<"$log" || why="tester's session didn't start"
-               grep -qE "Removed session [0-9]+\.|session-[0-9]+\.scope: Deactivated" <<<"$log" && why="${why:+$why; }tester's session didn't stay up" ;;
+      recovery) grep -q 'CRIMSON_RECOVERY_OK' <<<"$log" || why="missing snapshot overlay and old package proof" ;;
+      restored) grep -q 'CRIMSON_ROLLBACK_OK' <<<"$log" || why="missing persistent rollback proof" ;;
     esac
+    if [ "$name" != greeter ]; then
+      grep -qE "Started Session [0-9]+ of User tester" <<<"$log" || why="tester's session didn't start"
+      grep -qE "Removed session [0-9]+\.|session-[0-9]+\.scope: Deactivated" <<<"$log" && why="${why:+$why; }tester's session didn't stay up"
+    fi
     grep -aqE "terminated abnormally|malloc\(\)|double free|corrupted|crash report|no renderer|redstar-comp did not start" <<<"$log" \
       && why="${why:+$why; }something crashed or failed"
     [ -f "$T/installed-$name.ppm" ] && [ "$(brightness "$T/installed-$name.ppm")" -lt 6 ] && why="${why:+$why; }the screen is black"
@@ -207,12 +222,29 @@ open(p, "w").write(s)
 PY
   sudo umount "$MNT"; sudo losetup -d "$LOOP"
   boot session
-  if [ "$FS" = btrfs ] && [ "${#failed[@]}" -eq 0 ]; then
-    # Last boot on the disposable disk. Exercise the generated kernel and
-    # initrd lines without relying on translated menu labels or menu indexes.
+  # Keep the working boot and login checks above independent of the failure test.
+  [ "${#failed[@]}" -eq 0 ] || exit 1
+  mount_guest() {
     LOOP="$(sudo losetup -fP --show "$DISK")" || exit 1
     sleep 2
     sudo mount "${MOPTS[@]}" "${LOOP}p$ROOTNUM" "$MNT" || exit 1
+  }
+  detach_guest() {
+    sudo umount "$MNT" || exit 1
+    sudo losetup -d "$LOOP" || exit 1
+  }
+  fixture_stage() {
+    sudo bash "$(dirname "$0")/iso-snapshot-test.sh" "$MNT" "$FS" "$1" || exit 1
+  }
+  mount_guest
+  fixture_stage prepare
+  detach_guest
+  boot broken
+  [ "${#failed[@]}" -eq 0 ] || exit 1
+  mount_guest
+  if [ "$FS" = btrfs ]; then
+    fixture_stage inspect
+    sudo cp "$MNT/boot/grub/grub.cfg" "$T/normal.cfg" || exit 1
     menu="$MNT/boot/grub/grub-btrfs.cfg"
     kernel=$(sudo grep -m1 -E '^[[:space:]]*linux .*[/]\.snapshots/' "$menu") || exit 1
     initrd=$(sudo grep -m1 -E '^[[:space:]]*initrd .*[/]\.snapshots/' "$menu") || exit 1
@@ -225,10 +257,15 @@ menuentry 'Recovery test' --id crimson-recovery-test {
     $initrd
 }
 GRUB
-    sudo umount "$MNT" || exit 1
-    sudo losetup -d "$LOOP" || exit 1
+    detach_guest
     boot recovery
+    [ "${#failed[@]}" -eq 0 ] || exit 1
+    mount_guest
+    sudo cp "$T/normal.cfg" "$MNT/boot/grub/grub.cfg" || exit 1
   fi
+  fixture_stage restore
+  detach_guest
+  boot restored
 fi
 
 [ "${#failed[@]}" -eq 0 ] || { echo "Failed: ${failed[*]}"; exit 1; }
