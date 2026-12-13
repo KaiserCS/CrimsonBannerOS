@@ -64,6 +64,8 @@ jobs:
         run: bash tools/test-install-updates.sh
       - name: Ext4 recovery settings and failures
         run: python3 tools/test-ext4-recovery.py
+      - name: Update space calculations
+        run: python3 tools/test-update-space.py
       - name: ISOs split for GitHub and joined again (tools/split-iso.sh, merge-iso.sh, merge-iso.ps1 in PowerShell)
         run: tools/test-split-iso.sh
       - name: The Crimson Banner network's settings (packaging/network/test.sh)
@@ -496,6 +498,11 @@ jobs:
 
       - name: What was installed is complete
         run: |
+          pacman-conf --config /usr/share/crimson-banner/pacman.conf CheckSpace | grep -qx CheckSpace
+          # Exercise real repository metadata without taking a snapshot.
+          touch /etc/crimson-ext4-recovery.uuid
+          echo crimson-banner-shell | crimson-update-space
+          rm /etc/crimson-ext4-recovery.uuid
           pacman -Qi crimson-banner crimson-banner-shell redstar-comp crimson-online | grep -E '^(Name|Version)'
           for f in /usr/bin/crimson-shell /usr/bin/redstaros-session /usr/bin/redstar-comp \
                    /usr/bin/redstar-online /usr/share/backgrounds/crimson-banner/crimson-banner-4k.jpg \

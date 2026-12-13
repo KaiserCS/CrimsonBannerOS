@@ -496,6 +496,11 @@ pkgname = yay
         yes (job.code == 3, "its exit code: %d".printf (job.code));
         yes (last == 100, "its progress, through \\r");
         eq (job.reason (), "error: target not found: x", "what went wrong");
+        var space = new Job ();
+        space.run.begin ({ "sh", "-c", "echo 'error: Update space check: Free 30 MiB'; echo 'error: failed to commit transaction'; exit 1" }, null,
+                         null, (o, r) => { space.run.end (r); loop.quit (); });
+        loop.run ();
+        eq (space.reason (), "error: Update space check: Free 30 MiB", "show the space shortfall");
         var at = new Job ();
         at.cwd = "/";
         at.env = { "CRIMSON_TEST=yes" };

@@ -110,6 +110,11 @@ public async string? pacman_as_root (string[] args, owned Progress? progress, Ca
     var pacman = Environment.find_program_in_path ("pacman");
     if (pkexec == null || pacman == null) return "pacman and pkexec are needed for this";
     string[] argv = { pkexec, pacman };
+    const string config = "/usr/share/crimson-banner/pacman.conf";
+    if (args.length > 0 && args[0] == "-Syu" && FileUtils.test (config, FileTest.IS_REGULAR)) {
+        argv += "--config";
+        argv += config;
+    }
     foreach (var a in args) argv += a;
     var j = new Job ();
     if (!yield j.run (argv, cancel, (owned) progress)) return j.reason ();

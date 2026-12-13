@@ -83,7 +83,7 @@ package_crimson-banner() {
 package_crimson-banner-shell() {
   pkgdesc='Crimson Banner OS: the desktop, its apps and the login-screen session'
   depends=(gtk4 vte4 gdk-pixbuf2 json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-libav archlinux-appstream-data wayland
-           dbus polkit pam libxcrypt systemd glibc pacman-contrib python util-linux)
+           dbus polkit pam libxcrypt systemd glibc pacman-contrib python pyalpm util-linux)
   optdepends=("timeshift: optional pre-upgrade recovery points on ext4")
   backup=(etc/pam.d/crimson-banner)
   cd "$pkgbase-$pkgver"
@@ -91,6 +91,13 @@ package_crimson-banner-shell() {
   install -Dm755 packaging/redstaros-session "$pkgdir/usr/bin/redstaros-session"
   install -Dm755 packaging/crimson-apps-repo "$pkgdir/usr/bin/crimson-apps-repo"
   install -Dm755 packaging/crimson-repo "$pkgdir/usr/bin/crimson-repo"
+  install -Dm644 packaging/crimson-pacman.conf "$pkgdir/usr/share/crimson-banner/pacman.conf"
+  install -Dm755 packaging/crimson-update-space "$pkgdir/usr/bin/crimson-update-space"
+  # Sort either side of 00-crimson-{ext4-recovery,update-snapshot}.
+  local phase
+  for phase in 00-00 01; do
+    install -Dm644 packaging/crimson-update-space.hook "$pkgdir/usr/share/libalpm/hooks/$phase-crimson-update-space.hook"
+  done
   install -Dm755 packaging/crimson-ext4-recovery "$pkgdir/usr/bin/crimson-ext4-recovery"
   install -Dm644 packaging/crimson-ext4-recovery.hook "$pkgdir/usr/share/libalpm/hooks/00-crimson-ext4-recovery.hook"
   sed 's#/usr/local/bin/#/usr/bin/#g' packaging/redstaros-wayland.desktop > "$srcdir/wl.desktop"

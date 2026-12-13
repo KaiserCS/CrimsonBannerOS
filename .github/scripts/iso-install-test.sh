@@ -100,6 +100,7 @@ if [ -z "$ROOTPART" ]; then
   fail installed "no installed $FS root found (check lsblk for silent fallback)"
 else
   check "named Crimson Banner OS"            "grep -q '^NAME=\"Crimson Banner OS\"' etc/os-release"
+  check "pacman disk-space checks enabled" "chroot . pacman-conf CheckSpace | grep -qx CheckSpace"
   check "a kernel and its initramfs in /boot" "ls boot/vmlinuz-* && ls boot/initramfs-*.img"
   check "GRUB, with a menu"                   "grep -q 'menuentry' boot/grub/grub.cfg"
   check "GRUB names Crimson Banner OS"        "grep -q 'Crimson Banner OS' boot/grub/grub.cfg"

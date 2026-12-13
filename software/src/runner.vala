@@ -77,6 +77,9 @@ public class Job : Object {
 
     /// The line that says what went wrong: pacman's last "error:", else the last.
     public string reason () {
+        // Keep the actionable diagnostic ahead of pacman's generic transaction failure.
+        foreach (var l in lines.data)
+            if (l.has_prefix ("error: Update space check:") || l.contains ("too full:") || l.contains ("not enough free disk space")) return l;
         for (int i = lines.length - 1; i >= 0; i--) if (lines[i].has_prefix ("error:")) return lines[i];
         return lines.length > 0 ? lines[lines.length - 1] : "it didn't finish";
     }

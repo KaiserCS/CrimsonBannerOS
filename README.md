@@ -96,6 +96,23 @@ lock you out. The reason is logged in `/var/cache/crimson-greeter/greeter.log`.
   `[crimson-banner]` repository on two servers. Testing gets each release too, so it never falls behind.
 - **Programs from Software:** its Installed page, with Update all.
 
+### Space for updates
+
+Software and Settings use pacman's `CheckSpace` for system upgrades. Pacman
+checks the download cache and installation filesystems. New ISO installations
+also enable this for terminal updates. On older systems, enable `CheckSpace`
+under `[options]` in `/etc/pacman.conf` for the same terminal checks.
+
+With Crimson Banner's Snapper or Timeshift hook active, pacman checks again
+before and after snapshot creation, before changing packages. It reserves
+512 MiB on the root filesystem and asks for the estimated full replacement
+size plus 512 MiB on the filesystem holding `/usr`. The reserve is shared
+when these are on the same filesystem. This conservative estimate uses
+repository sizes and falls back to the installed size for local upgrades.
+It cannot predict every change made by installation scripts. If space runs
+short, free the amount shown on the named filesystem, then retry. Snapshots
+already created are kept.
+
 ### Recovery for an existing ext4 installation
 
 Once the update containing `crimson-ext4-recovery` is installed, you can enable

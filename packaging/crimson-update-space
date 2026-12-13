@@ -1,0 +1,61 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Account for space retained by a snapshot during a pacman upgrade."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+MIB = 1024 * 1024
+RESERVE = 512 * MIB
+
+
+def installed_bytes(names, repos, local):
+    total = 0
+    for name in set(names):
+        # A hook receives package names only. Prefer sync metadata in repo
+        # order, then the previous size for locally built packages.
+        for db in [*repos, local]:
+            pkg = db.get_pkg(name)
+            if pkg is not None:
+                total += pkg.isize
+                break
+    return total
+
+
+def check(path, available, required):
+    if available < required:
+        missing = (required - available + MIB - 1) // MIB
+        raise ValueError(f'Free at least {missing} MiB on {path} and retry the update '
+                         f'({available // MIB} MiB available, {(required + MIB - 1) // MIB} MiB needed).')
+
+
+def free(path):
+    info = os.statvfs(path)
+    return info.f_bavail * info.f_frsize
+
+
+def main():
+    # Pacman checks cache space before downloading and per-mount installation
+    # space before hooks. Only systems using our snapshots need this extra pass.
+    if not (Path('/etc/crimson-ext4-recovery.uuid').exists() or
+            Path('/etc/pacman.d/hooks/00-crimson-update-snapshot.hook').is_file()):
+        return
+    import pyalpm
+    def conf(option):
+        return subprocess.check_output(['pacman-conf', option], text=True).splitlines()
+
+    handle = pyalpm.Handle('/', conf('DBPath')[0])
+    repos = [handle.register_syncdb(name, 0) for name in conf('--repo-list')]
+    size = installed_bytes(sys.stdin.read().splitlines(), repos, handle.get_localdb())
+    # Keep room for a full replacement, even if the old package version
+    # remains referenced. Re-read free space after Timeshift or Snapper runs.
+    check('/', free('/'), RESERVE)
+    check('/usr', free('/usr'), size + RESERVE)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as err:
+        sys.exit(f'error: Update space check: {err}')

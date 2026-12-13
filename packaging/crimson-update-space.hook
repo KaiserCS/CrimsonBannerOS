@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Upgrade
+Operation = Install
+Type = Package
+Target = *
+
+[Action]
+When = PreTransaction
+Exec = /usr/bin/crimson-update-space
+NeedsTargets
+AbortOnFail

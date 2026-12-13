@@ -34,6 +34,12 @@ rm -rf /etc/pacman.d/gnupg
 pacman-key --init
 pacman-key --populate
 
+# Apply pacman's own cache and installation checks to terminal upgrades too.
+if ! pacman-conf CheckSpace | grep -qx CheckSpace; then
+  sed -i '/^\[options\]$/a CheckSpace' /etc/pacman.conf
+  pacman-conf CheckSpace | grep -qx CheckSpace
+fi
+
 # archiso may leave a commented or empty mirrorlist. Preserve any working selection;
 # otherwise use Arch's official geo redirector, without contacting the network.
 mkdir -p /etc/pacman.d

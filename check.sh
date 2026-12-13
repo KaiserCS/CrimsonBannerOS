@@ -29,6 +29,7 @@ bash -n .github/scripts/iso-install-test.sh
 bash -n .github/scripts/iso-snapshot-test.sh
 bash -n .github/scripts/iso-recovery-guest.sh
 python3 tools/test-ext4-recovery.py
+python3 tools/test-update-space.py
 bash -n tools/publish-app.sh && bash -n tools/publish-os.sh && bash -n tools/lib/gh-release.sh && bash -n packaging/crimson-repo && sh -n packaging/crimson-apps-repo
 tools/test-publish-app.sh
 bash -n tools/split-iso.sh && sh -n tools/merge-iso.sh
