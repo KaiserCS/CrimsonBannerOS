@@ -110,6 +110,14 @@ jobs:
             tag=iso-testing
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Installer ISOs (testing)" \
               --notes "Test builds of the installer ISOs from main. Not a release."
+          else
+            # the release itself, made here once its ISOs have passed their tests (the old AppImage workflow, gone with
+            # the C# desktop, used to make it), its notes the tag's CHANGELOG section. Software's update check reads it.
+            v="${tag#v}"
+            awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+            gh release view "$tag" >/dev/null 2>&1 \
+              || gh release create "$tag" --verify-tag --title "Crimson Banner OS $v" --notes-file "$RUNNER_TEMP/notes.md" \
+              || gh release view "$tag" >/dev/null   # the other ISO job may have made it at the same moment
           fi
           # an ISO over GitHub's 2 GiB per file goes up in parts, with merge-iso.sh and merge-iso.ps1 to join them
           files=()
@@ -177,6 +185,14 @@ jobs:
             tag=iso-testing
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Installer ISOs (testing)" \
               --notes "Test builds of the installer ISOs from main. Not a release."
+          else
+            # the release itself, made here once its ISOs have passed their tests (the old AppImage workflow, gone with
+            # the C# desktop, used to make it), its notes the tag's CHANGELOG section. Software's update check reads it.
+            v="${tag#v}"
+            awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+            gh release view "$tag" >/dev/null 2>&1 \
+              || gh release create "$tag" --verify-tag --title "Crimson Banner OS $v" --notes-file "$RUNNER_TEMP/notes.md" \
+              || gh release view "$tag" >/dev/null   # the other ISO job may have made it at the same moment
           fi
           # an ISO over GitHub's 2 GiB per file goes up in parts, with merge-iso.sh and merge-iso.ps1 to join them
           files=()
