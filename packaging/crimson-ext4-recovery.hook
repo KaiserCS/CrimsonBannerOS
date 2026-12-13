@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+When = PreTransaction
+Exec = /usr/bin/crimson-ext4-recovery before-upgrade
+AbortOnFail

@@ -32,6 +32,7 @@ dosfstools
 e2fsprogs
 btrfs-progs
 snapper
+timeshift
 grub-btrfs
 xfsprogs
 exfatprogs

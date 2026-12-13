@@ -96,6 +96,38 @@ lock you out. The reason is logged in `/var/cache/crimson-greeter/greeter.log`.
   `[crimson-banner]` repository on two servers. Testing gets each release too, so it never falls behind.
 - **Programs from Software:** its Installed page, with Update all.
 
+### Recovery for an existing ext4 installation
+
+Once the update containing `crimson-ext4-recovery` is installed, you can enable
+system restore points without repartitioning. The first update that delivers
+the helper is unprotected. Keep a separate backup of personal files.
+
+1. Install Timeshift if needed with `sudo pacman -Syu --needed timeshift`.
+   Open Timeshift, select **RSYNC**, and choose a trusted Linux filesystem
+   with room for a system copy. A separate drive also protects against disk
+   failure. The copy can contain system secrets. Choose an encrypted
+   destination if needed.
+2. Leave home directories excluded. Under **Filters**, add the exclusion
+   pattern `/var/lib/pacman/db.lck` so restoring won't bring back a package
+   manager lock. Save the settings.
+3. Run `sudo crimson-ext4-recovery enable`. This takes the first snapshot
+   before enabling automatic snapshots. Check `crimson-ext4-recovery status`
+   and `sudo timeshift --list`.
+
+Keep the selected drive connected during upgrades. A failed snapshot stops
+the transaction. Reconnect the drive or free space and retry. Review and
+remove older on-demand snapshots in Timeshift as needed. Running
+`sudo crimson-ext4-recovery disable` stops automatic snapshots and keeps
+the copies. Run enable again to confirm a new destination.
+
+**If an update breaks the system**, boot a live ISO containing Timeshift,
+connect and unlock the snapshot drive, and open Timeshift. Select RSYNC,
+the snapshot drive, then the last working **Before pacman upgrade** snapshot
+or the initial recovery point. Choose Restore. Verify the installed root,
+boot and EFI partitions against `lsblk -f`. Leave personal files excluded.
+Review the proposed changes before confirming. Restoration overwrites system
+files, package versions and settings. Restart from the installed disk.
+
 ## Publishing our own apps
 
 Programs made for Crimson Banner OS are published to Software without an OS release. Each is a folder in `apps/`,

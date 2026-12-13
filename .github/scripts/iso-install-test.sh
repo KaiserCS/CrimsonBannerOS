@@ -120,6 +120,7 @@ else
       fail snapshot "pre-upgrade snapshot check failed"
   else
     check "no Btrfs upgrade hook" "test ! -e etc/pacman.d/hooks/00-crimson-update-snapshot.hook"
+    check "ext4 recovery tools and inactive hook" "test -x usr/bin/timeshift && test -x usr/bin/crimson-ext4-recovery && test -f usr/share/libalpm/hooks/00-crimson-ext4-recovery.hook && test ! -e etc/crimson-ext4-recovery.uuid"
   fi
   # what GRUB will read at boot, read by GRUB's own file system code and compared with what Linux reads
   if command -v grub-fstest >/dev/null; then

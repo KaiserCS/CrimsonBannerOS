@@ -1,0 +1,65 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Opt-in ext4 system recovery with the user's existing Timeshift destination."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+CONFIG = Path('/etc/timeshift/timeshift.json')
+ENABLED = Path('/etc/crimson-ext4-recovery.uuid')
+
+
+def snapshot(action):
+    if action == 'before-upgrade' and not ENABLED.exists():
+        return
+    if subprocess.check_output(['findmnt', '-nro', 'FSTYPE', '-M', '/'], text=True).strip() != 'ext4':
+        raise ValueError('This recovery method requires an ext4 root filesystem.')
+    if not CONFIG.is_file():
+        raise ValueError('Choose RSYNC and a snapshot destination in Timeshift first.')
+    settings = json.loads(CONFIG.read_text())
+    if not isinstance(settings, dict) or str(settings.get('btrfs_mode')).lower() != 'false':
+        raise ValueError('Select RSYNC mode in Timeshift.')
+    uuid = settings.get('backup_device_uuid')
+    if not isinstance(uuid, str) or not uuid.strip():
+        raise ValueError('Choose a snapshot destination in Timeshift.')
+    if action == 'before-upgrade' and ENABLED.read_text().strip() != uuid:
+        raise ValueError('Destination changed. Run crimson-ext4-recovery enable to confirm it.')
+    # A pre-transaction hook runs while pacman holds this lock. Never restore it.
+    filters = settings.get('exclude')
+    if not isinstance(filters, list) or '/var/lib/pacman/db.lck' not in filters:
+        raise ValueError('Add /var/lib/pacman/db.lck to the excluded patterns in Timeshift Filters.')
+    device = subprocess.check_output(['findfs', 'UUID=' + uuid], text=True).strip()
+    comment = 'Before pacman upgrade' if action == 'before-upgrade' else 'Initial ext4 recovery point'
+    subprocess.run(['timeshift', '--scripted', '--create', '--rsync', '--snapshot-device', device,
+                    '--tags', 'O',
+                    '--comments', comment], check=True)
+    if action == 'enable':
+        ENABLED.write_text(uuid + '\n')
+        print('Recovery enabled. Review space and remove old on-demand snapshots in Timeshift.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['enable', 'disable', 'status', 'before-upgrade'])
+    action = parser.parse_args().action
+    if action == 'status':
+        print('enabled' if ENABLED.exists() else 'disabled')
+        return
+    if os.geteuid() != 0:
+        parser.error('Run with sudo.')
+    if action == 'disable':
+        ENABLED.unlink(missing_ok=True)
+        print('Automatic snapshots disabled. Existing snapshots are unchanged.')
+        return
+    try:
+        snapshot(action)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f'Ext4 recovery failed: {error}\nCheck Timeshift and reconnect the selected drive. '
+                 'To proceed without automatic snapshots, run sudo crimson-ext4-recovery disable.')
+
+
+if __name__ == '__main__':
+    main()
