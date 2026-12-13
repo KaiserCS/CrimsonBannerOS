@@ -114,6 +114,13 @@ else
   sudo sed -n '/^[^#]/s/^/     fstab: /p' "$MNT/etc/fstab"
   check "fstab's file system types, lowercase" "! awk '!/^#/ && NF>=3 && \$3 ~ /[A-Z]/' etc/fstab | grep -q ."
   [ "$FS" = btrfs ] && check "/home on its own subvolume (@home)" "awk '!/^#/ && \$2==\"/home\"' etc/fstab | grep -q 'subvol=/\\?@home'"
+  if [ "$FS" = btrfs ]; then
+    check "Snapper cleanup enabled" "test -L etc/systemd/system/timers.target.wants/snapper-cleanup.timer"
+    sudo unshare --mount --propagation private bash "$(dirname "$0")/iso-snapshot-test.sh" "$MNT" "$ROOTPART" ||
+      fail snapshot "pre-upgrade snapshot check failed"
+  else
+    check "no Btrfs upgrade hook" "test ! -e etc/pacman.d/hooks/00-crimson-update-snapshot.hook"
+  fi
   # what GRUB will read at boot, read by GRUB's own file system code and compared with what Linux reads
   if command -v grub-fstest >/dev/null; then
     for f in "boot/vmlinuz-$KERNEL" "boot/initramfs-$KERNEL.img"; do

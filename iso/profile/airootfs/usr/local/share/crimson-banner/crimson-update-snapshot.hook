@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Saving a read-only system snapshot before updating…
+When = PreTransaction
+Exec = /usr/bin/snapper --no-dbus -c root create --type single --cleanup-algorithm number --description "Before pacman upgrade"
+AbortOnFail

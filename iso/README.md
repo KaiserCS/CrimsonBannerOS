@@ -54,3 +54,17 @@ GRUB (BIOS and UEFI, with the fallback EFI path that Macs need).
 
 - On the libre edition, a blacklist of Arch's non-free packages (like Parabola's `your-freedom`).
 - Free firmware for the libre ISO (`linux-libre-firmware`).
+
+## Snapshots before upgrades
+
+On new Btrfs installations with a separately mounted home directory, pacman asks
+Snapper for one read-only root snapshot before each transaction that upgrades
+packages. If it fails, pacman stops before changing packages. Check the error and
+free space with `sudo btrfs filesystem usage /` before retrying. List snapshots
+with `sudo snapper -c root list`. The cleanup timer targets five numbered
+snapshots and keeps them for at least an hour. Timeline snapshots are off.
+
+These snapshots stay on the system disk. They exclude the separate home,
+cache and log subvolumes. Personal files still need an external backup
+(see [the backup plan](../BACKUP-PLAN.md)). Existing installations are unchanged.
+Booting snapshots from GRUB is a separate roadmap item.

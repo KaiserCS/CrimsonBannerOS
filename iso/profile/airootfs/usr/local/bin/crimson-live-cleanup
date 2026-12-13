@@ -61,4 +61,13 @@ systemctl enable greetd.service >/dev/null 2>&1 || ln -sf /usr/lib/systemd/syste
 # its name: Crimson Banner OS, not Arch Linux, at the text login and in os-release
 /usr/local/bin/crimson-os-release
 
-rm -f "$0"
+# Only configure the new installation, never the live image or an existing Arch host.
+# A separately mounted /home keeps personal files out of root snapshots.
+hook=/usr/local/share/crimson-banner/crimson-update-snapshot.hook
+if [ "$(stat -f -c %T /)" = btrfs ] && mountpoint -q /home; then
+  snapper --no-dbus -c root create-config /
+  snapper --no-dbus -c root set-config TIMELINE_CREATE=no NUMBER_CLEANUP=yes NUMBER_LIMIT=5 NUMBER_MIN_AGE=3600
+  systemctl enable snapper-cleanup.timer
+  install -Dm644 "$hook" /etc/pacman.d/hooks/00-crimson-update-snapshot.hook
+fi
+rm -f "$hook" "$0"
