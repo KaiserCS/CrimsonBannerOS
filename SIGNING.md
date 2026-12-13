@@ -196,3 +196,13 @@ published files into a clean directory and follow the [user verification
 steps](README.md#verify-an-installer-iso). Record the tag, workflow run,
 digest and verification result. Use a new version for a replacement image.
 Keep the private key offline and out of GitHub Actions.
+
+## Stable package publication
+
+Before uploading stable packages, tools/publish-os.sh checks the signed
+remote tag and runs tools/release-gate.py with the repository, tag and commit.
+Use an authenticated GitHub CLI with Actions read access. The latest Check
+and Installer ISOs runs for that tag and commit must succeed, including the
+signed upgrade and both recovery steps. Missing or skipped steps block
+publication. Inspect the failed run and rerun the relevant checks on the
+same tag if needed. A main-branch rehearsal cannot qualify a release tag.

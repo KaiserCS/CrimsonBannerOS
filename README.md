@@ -163,6 +163,8 @@ It cannot predict every change made by installation scripts. If space runs
 short, free the amount shown on the named filesystem, then retry. Snapshots
 already created are kept.
 
+See [live ISO recovery](RECOVERY.md) for permanent Btrfs and ext4 restores from a text console.
+
 ### Recovery for an existing ext4 installation
 
 Once the update containing `crimson-ext4-recovery` is installed, you can enable

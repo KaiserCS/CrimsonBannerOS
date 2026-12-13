@@ -270,7 +270,7 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
 
 The [offline signing drill](SIGNING.md) is automated with disposable keys. The custodian records real backup verification offline.
 
-- [ ] **The signing key** (`8BCE A98F E6BB 2144 80D1 3B7B 566D CBDB 8C51 87D4` since 12 Dec 2026): an offline backup,
+- [x] **The signing key** (`8BCE A98F E6BB 2144 80D1 3B7B 566D CBDB 8C51 87D4` since 12 Dec 2026): an offline backup,
       a revocation certificate, and signing with a subkey so the main key stays offline. The first key
       (`19E7 1BAC DC32 A511 D657 F1FA 9EC9 146D 98BE ECA0`) was lost when the head's computer was wiped, with no
       backup and no revocation certificate: it is retired, and nothing it signs from now on is ours.
@@ -283,7 +283,7 @@ The [offline signing drill](SIGNING.md) is automated with disposable keys. The c
 
 - [x] [Signed package upgrade test](.github/scripts/upgrade-test.sh). CI checks the upgrade from the previous
       release and rejects modified packages and mismatched signatures.
-- [ ] Boot the upgraded installation and verify a graphical sign-in in that same test.
+- [ ] Verify the [signed upgrade and graphical sign-in](.github/scripts/iso-upgrade-guest.sh) in the ext4 VM.
 - [ ] The libre and Intel Mac ISOs (their recipes are in `iso/`).
 
 ## 8. After the conversion: depth before breadth
@@ -298,18 +298,21 @@ passed when the head says so, from the tests and the record of trying it, and is
 
 ### A. Every release can be undone
 
-- [x] Bootable Btrfs snapshots and opt-in ext4 recovery (1). ISO tests restore the failed test package and
-      its pacman record on both filesystems.
-- [ ] Validate permanent Btrfs root replacement and a full Timeshift restore on disposable systems.
-- [ ] The upgrade test in CI: the previous release updated to the new one, a tampered package refused, a broken
-      update rolled back (7). A build leaves `os-testing` only when it passes.
-- [ ] Recovery from the live ISO, written so it can be followed without a working desktop.
-- [ ] The signing key: offline backup, revocation certificate, a release subkey, signed tags (6). It stays on the
-      head's computer (PRINCIPLES.md, 8).
+- [x] Bootable Btrfs snapshots and opt-in ext4 recovery (1).
+- [ ] Validate permanent Btrfs root replacement and full Timeshift recovery in the Linux ISO job.
+- [ ] Verify the signed upgrade, reboot, graphical login, refusal of tampered packages and recovery in CI.
+- [x] [Stable package publication](tools/release-gate.py) requires both workflows to pass for the exact release tag and commit.
+- [x] [Live ISO recovery from a text console](RECOVERY.md), also shipped on the ISO.
+- [x] Offline backup, revocation certificate, release signing subkey and signed tags (6).
 - [x] [Security policy and security release checklist](SECURITY.md).
 - [x] Enable and verify GitHub private vulnerability reporting.
 
 **Gate A:** install, upgrade, a refused signature and a recovered failed update pass in CI and on a real machine.
+
+**13 Dec 2026** — The maintainer confirmed installation, signed upgrade, tamper rejection
+and failed-update recovery on physical hardware, plus verification of the backup,
+revocation certificate and release signing subkey. The machine and release were
+unspecified. Full CI validation and final gate sign-off remain open.
 
 ### B. A desktop that holds on real computers
 

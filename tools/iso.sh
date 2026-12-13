@@ -141,6 +141,7 @@ cmd_image() {
     local P="$WORK/profile-$v"
     rm -rf "$P" "$WORK/work-$v"
     cp -a iso/profile "$P"
+    install -Dm644 RECOVERY.md "$P/airootfs/usr/share/doc/crimson-banner/RECOVERY.md"
     { cat iso/packages.common; echo; cat "iso/variants/$v/packages"; } > "$P/packages.x86_64"
     [ ! -d "iso/variants/$v/airootfs" ] || cp -a "iso/variants/$v/airootfs/." "$P/airootfs/"
     mkdir -p "$P/airootfs/etc/calamares"

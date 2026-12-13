@@ -90,9 +90,11 @@ It then installs two versions of a test package inside the guest. A test-only
 login check rejects version 2. CI requires both that rejection and a failed
 greetd service. An unrelated failure to boot cannot satisfy the test.
 
-On Btrfs the VM must start the old desktop from the read-only snapshot with
-a writable overlay. On both filesystems CI then restores only the test package
-and its pacman record from the Snapper or Timeshift copy. Another ordinary
-boot must show version 1, retain the user's files and keep a session running.
-This tests a package-level rollback. It does not exercise Timeshift's full
-restore wizard or permanently replace a Btrfs root subvolume.
+On Btrfs the VM must also start the old desktop from a read-only snapshot
+with a writable overlay. On ext4 the VM first exercises a signed upgrade
+from the previous release packages and signs in again after reboot.
+
+CI boots the [live recovery environment](../RECOVERY.md) to replace the
+Btrfs root or run a full Timeshift RSYNC restore. A normal boot must show
+version 1 and its pacman record, undo unrelated system file changes, keep
+recent home files and sustain a signed-in desktop session.
