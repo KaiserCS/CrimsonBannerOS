@@ -1146,7 +1146,18 @@ void drives_and_background_tests () {
         yes (Session.Portal.write_configs (dir) == 3, "the portal's settings written");
         string got;
         FileUtils.get_contents (Path.build_filename (dir, "xdg-desktop-portal", "redstar-portals.conf"), out got);
-        FileUtils.set_contents (Path.build_filename (dir, "xdg-desktop-portal-wlr", "config"), "mine");
+        var legacy = Path.build_filename (dir, "xdg-desktop-portal-wlr", "config");
+        var picker = Path.build_filename (dir, "xdg-desktop-portal-wlr", "RedStar");
+        string config;
+        FileUtils.get_contents (picker, out config);
+        yes (config.contains ("chooser_type=dmenu") && config.contains ("--ok-label='Share'") &&
+             config.contains ("|| exit 1") && !config.contains ("chooser_type=none"), "share only after a source is chosen");
+        FileUtils.set_contents (legacy, Session.Portal.OLD_WLR_CONFIG);
+        yes (Session.Portal.write_configs (dir) == 1, "migrate the old automatic screen selection");
+        FileUtils.get_contents (legacy, out config);
+        yes (config == Session.Portal.WLR_CONFIG, "upgrades also use the picker");
+        FileUtils.set_contents (legacy, "mine");
+        FileUtils.set_contents (picker, "custom");
         yes (got.contains ("ScreenCast=wlr") && Session.Portal.write_configs (dir) == 0, "and not again");
     } catch (Error e) { yes (false, "portal: " + e.message); }
 }

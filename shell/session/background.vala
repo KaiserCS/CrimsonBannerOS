@@ -83,15 +83,19 @@ namespace Portal {
         "default=gtk\n" +
         "org.freedesktop.impl.portal.Screenshot=wlr\n" +
         "org.freedesktop.impl.portal.ScreenCast=wlr\n";
-    /// xdg-desktop-portal-wlr's own settings: its usual screen pickers (slurp, wofi) need layer-shell, which
-    /// redstar-comp doesn't have, so without a picker it shares the screen (the first one on several).
-    public const string WLR_CONFIG = "# written by Crimson Banner OS: share the screen without a picker (slurp/wofi need layer-shell, which redstar-comp lacks)\n" +
-        "[screencast]\n" +
-        "chooser_type=none\n" +
+    // Match the exact previous generated file when upgrading. Leave personal configs alone.
+    public const string OLD_WLR_CONFIG = "# written by Crimson Banner OS: share the screen without a picker (slurp/wofi need layer-shell, which redstar-comp lacks)\n" +
+        "[screencast]\nchooser_type=none\nmax_fps=60\n";
+
+    // xdpw supplies the available sources on stdin and accepts only an exact line back.
+    // Never return stdout on cancellation or status 127 (missing picker can trigger fallback).
+    public const string WLR_CONFIG = "# Crimson Banner OS screen sharing\n" +
+        "[screencast]\nchooser_type=dmenu\n" +
+        "chooser_cmd=pick=$(/usr/bin/zenity --list --title='Share your screen?' " +
+        "--column='Choose a screen to share' --ok-label='Share') || exit 1; printf '%s\\n' \"$pick\"\n" +
         "max_fps=60\n";
 
-    /// Writes the portal's settings for the Red Star desktop (one for each name XDG_CURRENT_DESKTOP may give), and
-    /// xdg-desktop-portal-wlr's, each only when there is none. How many it wrote.
+    /// Prefer a desktop-specific picker. Other desktops keep their own portal settings.
     public int write_configs (string config_dir) {
         int wrote = 0;
         var dir = Path.build_filename (config_dir, "xdg-desktop-portal");
@@ -99,11 +103,20 @@ namespace Portal {
         DirUtils.create_with_parents (dir, 0755);
         DirUtils.create_with_parents (wlr, 0755);
         string[] files = { Path.build_filename (dir, "redstar-portals.conf"), Path.build_filename (dir, "redstaros-portals.conf"),
-                           Path.build_filename (wlr, "config") };
+                           Path.build_filename (wlr, "RedStar") };
         for (int i = 0; i < files.length; i++) {
             if (FileUtils.test (files[i], FileTest.EXISTS)) continue;
             try { FileUtils.set_contents (files[i], i < 2 ? CONFIG : WLR_CONFIG); wrote++; } catch (FileError e) { }
         }
+        var legacy = Path.build_filename (wlr, "config");
+        try {
+            string previous = "";
+            if (!FileUtils.test (legacy, FileTest.IS_SYMLINK) && FileUtils.get_contents (legacy, out previous)
+                && previous == OLD_WLR_CONFIG) {
+                FileUtils.set_contents (legacy, WLR_CONFIG);
+                wrote++;
+            }
+        } catch (FileError e) { /* No legacy configuration. */ }
         return wrote;
     }
 }
