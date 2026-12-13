@@ -48,7 +48,7 @@ export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_H
 status=0
 REDSTAR_TEST_CAPTURE="$WORK/locktest" WLR_HEADLESS_OUTPUTS=2 timeout 20 "$COMP" -- "$WORK/locktest" 2>"$WORK/lock.log" || { tail -40 "$WORK/lock.log"; exit 1; }
 # exec keeps the session PID for the native client that tests shell-only thumbnails.
-timeout 150 "$COMP" -- sh -c '"$1" && echo "--- keyboard and mouse ---" && "$3" && echo "--- nested (a window on another desktop) ---" && "$4" && echo "--- native Wayland window ---" && exec "$2"' \
+REDSTAR_TRUSTED_INPUT="$WORK/inputtest" timeout 150 "$COMP" -- sh -c '"$1" && echo "--- keyboard and mouse ---" && "$3" && echo "--- nested (a window on another desktop) ---" && "$4" && echo "--- native Wayland window ---" && exec "$2"' \
 	sh "$WORK/comptest" "$WORK/nativetest" "$WORK/inputtest" "$WORK/nested.sh" \
 	2>"$WORK/comp.log" || status=$?
 # a GPU renderer that can't be made (like GL on a VM without 3D graphics): redstar-comp falls back to drawing in

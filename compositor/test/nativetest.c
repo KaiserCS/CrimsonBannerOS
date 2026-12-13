@@ -761,6 +761,8 @@ int main(void)
 	check(strstr(globals, " ext_idle_notifier_v1 ") != NULL && strstr(globals, " zwp_idle_inhibit_manager_v1 ") != NULL,
 	      "idle notification and inhibiting (screen lockers, video players)");
 	check(strstr(globals, " wp_cursor_shape_manager_v1 ") != NULL, "cursor-shape (programs' pointers drawn at Red Star's size)");
+	check(!strstr(globals, " zwp_virtual_keyboard_manager_v1 ") && !strstr(globals, " zwlr_virtual_pointer_manager_v1 "),
+	      "ordinary apps cannot approve sharing with virtual input");
 	check(strstr(globals, " zwlr_screencopy_manager_v1 ") == NULL, "ordinary apps cannot bind screencopy");
 	check(strstr(globals, " ext_image_copy_capture_manager_v1 ") == NULL, "ordinary apps cannot bind ext-image-copy-capture");
 	check(strstr(globals, " zwlr_output_manager_v1 ") != NULL, "output management (wlr-randr, kanshi)");

@@ -3339,10 +3339,21 @@ static pid_t parent_pid(pid_t pid)
 	return parent;
 }
 
-static bool capture_filter(const struct wl_client *client, const struct wl_global *global, void *data)
+static bool privileged_global_filter(const struct wl_client *client, const struct wl_global *global, void *data)
 {
 	struct server *s = data;
-	if (!capture_interface(wl_global_get_interface(global)->name)) return true;
+	const char *name = wl_global_get_interface(global)->name;
+	/* An arbitrary client must not be able to click Share or type into
+	 * the picker. Trust is set when launching the compositor, not by apps. */
+	if (strcmp(name, "zwp_virtual_keyboard_manager_v1") == 0 ||
+		strcmp(name, "zwlr_virtual_pointer_manager_v1") == 0) {
+		pid_t peer;
+		wl_client_get_credentials(client, &peer, NULL, NULL);
+		const char *tool = getenv("REDSTAR_TRUSTED_INPUT");
+		return runs_binary(peer, "/usr/bin/squeekboard") ||
+			(tool && tool[0] == '/' && runs_binary(peer, tool));
+	}
+	if (!capture_interface(name)) return true;
 	if (s->locked) return false;
 	pid_t pid;
 	wl_client_get_credentials(client, &pid, NULL, NULL);
@@ -5625,7 +5636,7 @@ int main(int argc, char **argv)
 	wl_signal_add(&s->output_mgr->events.apply, &s->output_apply);
 	s->output_test.notify = output_manager_test;
 	wl_signal_add(&s->output_mgr->events.test, &s->output_test);
-	wl_display_set_global_filter(s->display, capture_filter, s);
+	wl_display_set_global_filter(s->display, privileged_global_filter, s);
 	wlr_screencopy_manager_v1_create(s->display);
 	wlr_export_dmabuf_manager_v1_create(s->display);
 	wlr_ext_image_copy_capture_manager_v1_create(s->display, 1);

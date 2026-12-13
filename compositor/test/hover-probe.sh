@@ -16,6 +16,7 @@ gcc -O2 -Wall -Wextra -o "$WORK/hoverprobe" "$HERE/hoverprobe.c" $(pkg-config --
 
 unset DISPLAY WAYLAND_DISPLAY
 export XDG_RUNTIME_DIR="$WORK/runtime" XDG_CONFIG_HOME="$WORK/config" XDG_DATA_HOME="$WORK/data"
+export REDSTAR_TRUSTED_INPUT="$WORK/hoverprobe"
 export REDSTAR_TEST_CAPTURE=/usr/bin/grim
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
 export REDSTAR_SESSION=1 REDSTAR_TRACE_POINTER="$WORK/shell-pointer.log" REDSTAR_COMP_TRACE_POINTER=1
