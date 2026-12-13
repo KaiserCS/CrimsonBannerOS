@@ -40,7 +40,7 @@ has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
   echo "gtk=$(has '^(utilities/|shell/|crimson-gtk/|greeter/|software/|apps/|compositor/|vapi/|assets/)')"
   # the Arch packages: their recipes and scripts, and anything that changes what a build needs: a package
   # reference, or a meson.build line that adds or drops a dependency (a new source file needs no new package)
-  packaging=$(has '^(packaging/|install-arch\.sh$|tools/(repo|publish-app|publish-os|version)\.sh$|tools/lib/)|(^|/)(PKGBUILD|meson_options\.txt|build\.sh)$|^assets/')
+  packaging=$(has '^(\.github/scripts/upgrade-test\.sh$|packaging/|install-arch\.sh$|tools/(repo|publish-app|publish-os|version)\.sh$|tools/lib/)|(^|/)(PKGBUILD|meson_options\.txt|build\.sh)$|^assets/')
   if [ "$packaging" = false ] && git diff "$range" -- '*meson.build' 2>/dev/null | grep -qE '^[+-].*(dependency|find_library|find_program)\('; then
     packaging=true
   fi

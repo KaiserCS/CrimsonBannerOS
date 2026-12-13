@@ -568,3 +568,6 @@ jobs:
           ! grep -q '^\[crimson-banner\]' /etc/pacman.conf
           ! grep -q 'install-arch.sh' /etc/pacman.conf
           pacman -Sy >/dev/null   # pacman.conf is still valid
+
+      - name: Upgrade the previous tagged release through the signed testing channel
+        run: bash .github/scripts/upgrade-test.sh
