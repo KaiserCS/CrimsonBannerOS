@@ -14,7 +14,6 @@ chmod 700 "$WORK"
 trap 'rm -rf "$WORK"' EXIT
 
 gcc -O2 -Wall -Wextra -Werror -o "$WORK/comptest" "$HERE/comptest.c" -lX11
-gcc -O2 -Wall -Wextra -Werror -o "$WORK/locktest" "$HERE/locktest.c"
 WP="$(pkg-config --variable=pkgdatadir wayland-protocols)"
 for x in "$WP/stable/xdg-shell/xdg-shell.xml" "$WP/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml"; do
 	n="$(basename "$x" .xml)"
@@ -24,6 +23,10 @@ done
 gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/nativetest" "$HERE/nativetest.c" "$WORK"/*-protocol.c $(pkg-config --cflags --libs wayland-client)
 gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/inputtest" "$HERE/inputtest.c" "$WORK"/*-protocol.c $(pkg-config --cflags --libs wayland-client xkbcommon)
 gcc -O2 -Wall -Wextra -Werror -o "$WORK/refreshprobe" "$HERE/refreshprobe.c" $(pkg-config --cflags --libs wayland-client)
+lock="$WP/staging/ext-session-lock/ext-session-lock-v1.xml"
+wayland-scanner client-header "$lock" "$WORK/ext-session-lock-v1-client-protocol.h"
+wayland-scanner private-code "$lock" "$WORK/lock.c"
+gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/locktest" "$HERE/locktest.c" "$WORK/lock.c" $(pkg-config --cflags --libs wayland-client)
 # a second redstar-comp as a window inside the first (like the AppImage on KDE), with the probe inside it
 cat > "$WORK/nested.sh" <<NESTED
 #!/bin/sh
@@ -38,7 +41,7 @@ unset DISPLAY WAYLAND_DISPLAY
 export XDG_RUNTIME_DIR="$WORK/runtime" XDG_CONFIG_HOME="$WORK/config"
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 REDSTAR_SHADOWS=1 REDSTAR_TEST_HOTPLUG=1
 status=0
-timeout 20 "$COMP" -- "$WORK/locktest" 2>"$WORK/lock.log" || { tail -40 "$WORK/lock.log"; exit 1; }
+WLR_HEADLESS_OUTPUTS=2 timeout 20 "$COMP" -- "$WORK/locktest" 2>"$WORK/lock.log" || { tail -40 "$WORK/lock.log"; exit 1; }
 timeout 150 "$COMP" -- sh -c '"$1" && echo "--- native Wayland window ---" && "$2" && echo "--- keyboard and mouse ---" && "$3" && echo "--- nested (a window on another desktop) ---" && "$4"' \
 	sh "$WORK/comptest" "$WORK/nativetest" "$WORK/inputtest" "$WORK/nested.sh" \
 	2>"$WORK/comp.log" || status=$?

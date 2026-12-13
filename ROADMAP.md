@@ -307,7 +307,7 @@ passed when the head says so, from the tests and the record of trying it, and is
 
 ### B. A desktop that holds on real computers
 
-- [ ] The compositor locks the session itself (ext-session-lock-v1), so a crashed locker leaves the screen locked.
+- [x] The compositor locks the session itself (ext-session-lock-v1). Two-output headless tests cover locker crashes and competing locks.
 - [ ] Screen sharing asks which screen or window first, and shares nothing while locked.
 - [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office

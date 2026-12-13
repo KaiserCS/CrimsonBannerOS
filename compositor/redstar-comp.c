@@ -108,6 +108,7 @@
 #include <wlr/types/wlr_data_control_v1.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
+#include <wlr/types/wlr_session_lock_v1.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_input_method_v2.h>
 #include <wlr/types/wlr_text_input_v3.h>
@@ -192,6 +193,9 @@ struct output {
 	struct wlr_output *wlr;
 	struct wlr_scene_output *scene_output;
 	bool in_layout;
+	bool lock_submitted, lock_presented;
+	uint32_t lock_seq;
+	struct wl_listener present;
 	struct wl_listener frame, request_state, destroy, scene_destroy;
 	/* layer-shell surfaces (the on-screen keyboard): the room they keep (left, right, top, bottom) and the area
 	 * they were last fitted into, so they're configured again only when it changes */
@@ -235,11 +239,13 @@ struct server {
 	struct wlr_input_method_v2 *im;
 	struct wl_list text_inputs;             /* struct text_input */
 	struct wl_listener new_input_method, new_text_input, im_commit, im_destroy, kb_focus_change;
-	/* the lock: while locked, an opaque cover over everything, and only the shell's lock windows above it (l_lock)
-	 * are drawn or get input; only the shell's "unlock" ends it, so a lock screen that crashes leaves it locked */
+	/* The desktop and the lock occupy mutually exclusive scene trees. */
 	struct wlr_scene_tree *desktop_scene, *l_lock;
 	struct wlr_scene_rect *lock_cover;
-	bool locked;
+	bool locked, lock_pending;
+	struct wlr_session_lock_v1 *ext_lock;
+	struct wl_list lock_views;
+	struct wl_listener new_lock, lock_surface, lock_unlock, lock_destroy;
 	/* the clipboard history: while the shell watches, text copied anywhere is read and handed to it, and it can
 	 * put an earlier text back as the clipboard (an offer of our own, so it needs no window of the shell's) */
 	bool clip_watch;
@@ -1003,7 +1009,7 @@ static void focus_view(struct view *v)
 {
 	struct server *s = v ? v->server : NULL;
 	if (!v || !v->mapped || v->minimized) return;
-	if (s->locked != (v->kind == K_LOCK)) return;          /* locked: only the lock screen gets the keyboard */
+	if (s->ext_lock || s->locked != (v->kind == K_LOCK)) return;          /* locked: only the lock screen gets the keyboard */
 	if (!v->unmanaged && !view_on_desk(v)) desk_switch(s, v->desk, v);     /* on another desktop: go there */
 	if (v->unmanaged) {
 		/* menus and popups that ask for the keyboard get it without changing the active window */
@@ -1032,6 +1038,7 @@ static void focus_view(struct view *v)
 /* The window to focus when the active one goes away: the top visible normal one, else the desktop. */
 static void focus_next(struct server *s, struct view *except)
 {
+	if (s->ext_lock) return;
 	struct view *v, *desktop = NULL;
 	wl_list_for_each(v, &s->views, link) {
 		if (v == except || !v->mapped || v->minimized || v->unmanaged || !view_on_desk(v)) continue;
@@ -2945,7 +2952,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 		ipc_send(s, c, "active\t%llu", (unsigned long long)active);
 		s->last_active = active;
 		s->last_stack[0] = 0;
-		if (s->locked) ipc_send(s, c, "locked\t1");    /* a shell that started again shows its lock screen */
+		if (s->locked && !s->ext_lock) ipc_send(s, c, "locked\t1");    /* a shell that started again shows its lock screen */
 		shell_stack(s);
 		return;
 	}
@@ -3020,7 +3027,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-plug") == 0) { test_plug(s, c); return; }
 	if (strcmp(line, "role") == 0) { if (arg) role_command(s, arg, c->session_owner); return; }
 	if (strcmp(line, "lock") == 0) { lock_set(s, true); return; }
-	if (strcmp(line, "unlock") == 0) { if (c->session_owner) lock_set(s, false); return; }
+	if (strcmp(line, "unlock") == 0) { if (c->session_owner && !s->ext_lock) lock_set(s, false); return; }
 	if (strcmp(line, "outputs-save") == 0) { outputs_save(s); return; }
 	if (strcmp(line, "output-set") == 0) { output_set_from_ipc(s, c, arg ? arg : (char *)""); return; }
 	if (!arg) return;
@@ -3294,7 +3301,6 @@ static void set_swallowed(struct server *s, uint32_t kc, bool on)
 
 static void shell_key(struct server *s, const char *name) { ipc_send(s, NULL, "key\t%s", name); }
 
-/* true when the key belongs to the shell (clients don't see it) */
 /* Locks or unlocks the session. Locking covers every screen at once, takes the keyboard and pointer from every
  * window, and stops the shell's shortcuts; the shell's lock windows (role "lock") then show above the cover. */
 static void lock_set(struct server *s, bool on)
@@ -3315,7 +3321,7 @@ static void lock_set(struct server *s, bool on)
 		update_constraint(s);
 		struct view *v, *lock = NULL;
 		wl_list_for_each(v, &s->views, link) if (v->mapped && v->kind == K_LOCK && !lock) lock = v;
-		if (lock) focus_view(lock);
+		if (lock && !s->ext_lock) focus_view(lock);
 		else {
 			if (s->focused) { view_set_activated(s->focused, false); view_update_decorations(s->focused); }
 			s->focused = NULL;
@@ -3325,7 +3331,150 @@ static void lock_set(struct server *s, bool on)
 		s->focused = NULL;
 		focus_next(s, NULL);
 	}
-	ipc_send(s, NULL, "locked\t%d", on ? 1 : 0);
+	if (!s->ext_lock) ipc_send(s, NULL, "locked\t%d", on ? 1 : 0);
+}
+
+/* ext-session-lock-v1. A client owns its protocol lock until unlock_and_destroy.
+ * Losing the client transfers the still-covered session to the built-in prompt. */
+struct lock_view {
+	struct server *server;
+	struct wlr_session_lock_surface_v1 *surface;
+	struct wlr_scene_tree *tree;
+	struct wl_list link;
+	struct wl_listener map, destroy;
+	int width, height;
+};
+
+static void lock_ready(struct server *s)
+{
+	if (!s->lock_pending) return;
+	struct output *o;
+	wl_list_for_each(o, &s->outputs, link)
+		if (o->wlr->enabled && !o->lock_presented) return;
+	s->lock_pending = false;
+	wlr_session_lock_v1_send_locked(s->ext_lock);
+}
+
+static void lock_present(struct wl_listener *l, void *data)
+{
+	struct output *o = wl_container_of(l, o, present);
+	struct wlr_output_event_present *e = data;
+	if (!o->server->lock_pending || !o->lock_submitted || !e->presented ||
+		(int32_t)(e->commit_seq - o->lock_seq) < 0) return;
+	o->lock_presented = true;
+	lock_ready(o->server);
+}
+
+static void lock_arrange(struct lock_view *v)
+{
+	struct wlr_box box;
+	wlr_output_layout_get_box(v->server->layout, v->surface->output, &box);
+	bool visible = box.width > 0 && box.height > 0;
+	wlr_scene_node_set_enabled(&v->tree->node, visible);
+	if (!visible) return;
+	wlr_scene_node_set_position(&v->tree->node, box.x, box.y);
+	if (v->width != box.width || v->height != box.height) {
+		v->width = box.width;
+		v->height = box.height;
+		wlr_session_lock_surface_v1_configure(v->surface, box.width, box.height);
+	}
+}
+
+static void lock_map(struct wl_listener *l, void *data)
+{
+	struct lock_view *v = wl_container_of(l, v, map);
+	keyboard_enter(v->server, v->surface->surface);
+}
+
+static void lock_view_destroy(struct wl_listener *l, void *data)
+{
+	struct lock_view *v = wl_container_of(l, v, destroy);
+	struct server *s = v->server;
+	wl_list_remove(&v->link);
+	wl_list_remove(&v->map.link);
+	wl_list_remove(&v->destroy.link);
+	wlr_scene_node_destroy(&v->tree->node);
+	free(v);
+	struct lock_view *next;
+	wl_list_for_each(next, &s->lock_views, link) {
+		if (next->surface->surface->mapped) {
+			keyboard_enter(s, next->surface->surface);
+			return;
+		}
+	}
+	wlr_seat_keyboard_clear_focus(s->seat);
+}
+
+static void lock_new_surface(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, lock_surface);
+	struct wlr_session_lock_surface_v1 *surface = data;
+	struct lock_view *v = calloc(1, sizeof *v);
+	if (!v) { wl_resource_post_no_memory(surface->resource); return; }
+	v->server = s;
+	v->surface = surface;
+	v->tree = wlr_scene_tree_create(s->l_lock);
+	if (!v->tree || !wlr_scene_subsurface_tree_create(v->tree, surface->surface)) {
+		if (v->tree) wlr_scene_node_destroy(&v->tree->node);
+		free(v);
+		wl_resource_post_no_memory(surface->resource);
+		return;
+	}
+	wl_list_insert(&s->lock_views, &v->link);
+	v->map.notify = lock_map;
+	wl_signal_add(&surface->surface->events.map, &v->map);
+	v->destroy.notify = lock_view_destroy;
+	wl_signal_add(&surface->events.destroy, &v->destroy);
+	lock_arrange(v);
+}
+
+static void lock_finish(struct server *s, bool unlock)
+{
+	s->lock_pending = false;
+	wl_list_remove(&s->lock_surface.link);
+	wl_list_remove(&s->lock_unlock.link);
+	wl_list_remove(&s->lock_destroy.link);
+	struct lock_view *v, *tmp;
+	wl_list_for_each_safe(v, tmp, &s->lock_views, link) lock_view_destroy(&v->destroy, NULL);
+	s->ext_lock = NULL;
+	wlr_seat_pointer_clear_focus(s->seat);
+	s->press_surface = NULL;
+	if (unlock) lock_set(s, false);
+	else ipc_send(s, NULL, "locked\t1");
+}
+
+static void lock_unlock(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, lock_unlock);
+	lock_finish(s, true);
+}
+
+static void lock_destroy(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, lock_destroy);
+	lock_finish(s, false);
+}
+
+static void new_lock(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, new_lock);
+	struct wlr_session_lock_v1 *lock = data;
+	if (s->locked) { wlr_session_lock_v1_destroy(lock); return; }
+	s->ext_lock = lock;
+	s->lock_surface.notify = lock_new_surface;
+	wl_signal_add(&lock->events.new_surface, &s->lock_surface);
+	s->lock_unlock.notify = lock_unlock;
+	wl_signal_add(&lock->events.unlock, &s->lock_unlock);
+	s->lock_destroy.notify = lock_destroy;
+	wl_signal_add(&lock->events.destroy, &s->lock_destroy);
+	lock_set(s, true);
+	s->lock_pending = true;
+	struct output *o;
+	wl_list_for_each(o, &s->outputs, link) {
+		o->lock_submitted = o->lock_presented = false;
+		if (o->wlr->enabled) wlr_output_schedule_frame(o->wlr);
+	}
+	lock_ready(s);
 }
 
 /* while locked, the only keys the compositor keeps: the volume keys (still the shell's) */
@@ -4726,7 +4875,16 @@ static void output_frame(struct wl_listener *l, void *data)
 	if (!o->wlr->enabled || !o->scene_output) return;
 	/* keep drag icons under the pointer */
 	wlr_scene_node_set_position(&o->server->l_drag->node, (int)o->server->cursor->x, (int)o->server->cursor->y);
-	wlr_scene_output_commit(o->scene_output, NULL);
+	/* A previous desktop frame may still be in flight. Arm the sequence
+	 * before commit, as some backends report presentation synchronously. */
+	if (o->server->lock_pending && !o->lock_submitted) {
+		o->lock_seq = o->wlr->commit_seq + 1;
+		o->lock_submitted = true;
+	}
+	if (!wlr_scene_output_commit(o->scene_output, NULL) && o->server->lock_pending) {
+		o->lock_submitted = false;
+		wlr_output_schedule_frame(o->wlr);
+	}
 	struct timespec now;
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	wlr_scene_output_send_frame_done(o->scene_output, &now);
@@ -4743,6 +4901,7 @@ static void output_destroy(struct wl_listener *l, void *data)
 {
 	(void)data;
 	struct output *o = wl_container_of(l, o, destroy);
+	wl_list_remove(&o->present.link);
 	wl_list_remove(&o->frame.link);
 	wl_list_remove(&o->request_state.link);
 	wl_list_remove(&o->destroy.link);
@@ -4751,6 +4910,7 @@ static void output_destroy(struct wl_listener *l, void *data)
 	struct server *s = o->server;
 	bool nested = nested_output(o->wlr);
 	free(o);
+	lock_ready(s);
 	output_manager_update(s);
 	/* Running in a window on another desktop, closing that window ends the session. On the hardware the last
 	 * screen going is a monitor switched off or unplugged (DisplayPort and HDMI monitors disconnect when they're
@@ -4820,6 +4980,8 @@ static void new_output(struct wl_listener *l, void *data)
 	o->server = s;
 	o->wlr = wo;
 	wo->data = o;
+	o->present.notify = lock_present;
+	wl_signal_add(&wo->events.present, &o->present);
 	o->frame.notify = output_frame;
 	wl_signal_add(&wo->events.frame, &o->frame);
 	o->request_state.notify = output_request_state;
@@ -5158,11 +5320,18 @@ static void layout_change(struct wl_listener *l, void *data)
 {
 	(void)data;
 	struct server *s = wl_container_of(l, s, layout_change);
+	struct lock_view *lv;
+	wl_list_for_each(lv, &s->lock_views, link) lock_arrange(lv);
+	lock_ready(s);
 	struct wlr_box all;
 	wlr_output_layout_get_box(s->layout, NULL, &all);
 	output_manager_update(s);
 	/* no screen (the monitor is off or unplugged): leave the windows where they are until one comes back */
 	if (all.width <= 0 || all.height <= 0) return;
+	if (s->lock_cover) {
+		wlr_scene_node_set_position(&s->lock_cover->node, all.x, all.y);
+		wlr_scene_rect_set_size(s->lock_cover, all.width, all.height);
+	}
 	if (s->background) {
 		wlr_scene_node_set_position(&s->background->node, all.x, all.y);
 		wlr_scene_rect_set_size(s->background, all.width, all.height);
@@ -5352,6 +5521,7 @@ int main(int argc, char **argv)
 	wlr_viewporter_create(s->display);
 
 	s->layout = wlr_output_layout_create(s->display);
+	wl_list_init(&s->lock_views);
 	s->layout_change.notify = layout_change;
 	wl_signal_add(&s->layout->events.change, &s->layout_change);
 	s->new_output.notify = new_output;
@@ -5401,13 +5571,14 @@ int main(int argc, char **argv)
 	s->l_ls[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY] = wlr_scene_tree_create(s->desktop_scene);
 	s->l_drag = wlr_scene_tree_create(s->desktop_scene);
 	s->l_lock = wlr_scene_tree_create(&s->scene->tree);
-	/* far bigger than any set of screens, so screens plugged in while locked are covered too */
-	s->lock_cover = wlr_scene_rect_create(s->l_lock, 1 << 16, 1 << 16, (float[4]){ 0.063f, 0.063f, 0.071f, 1.0f });
-	wlr_scene_node_set_position(&s->lock_cover->node, -(1 << 15), -(1 << 15));
+	s->lock_cover = wlr_scene_rect_create(s->l_lock, 0, 0, (float[4]){ 0.063f, 0.063f, 0.071f, 1.0f });
 	wlr_scene_node_set_enabled(&s->l_lock->node, false);
 	const char *shadows = getenv("REDSTAR_SHADOWS");
 	if (!shadows || strcmp(shadows, "0") != 0) make_shadow_image();   /* Settings → Desktop & Taskbar → shadows */
 
+	struct wlr_session_lock_manager_v1 *locks = wlr_session_lock_manager_v1_create(s->display);
+	s->new_lock.notify = new_lock;
+	wl_signal_add(&locks->events.new_lock, &s->new_lock);
 	s->xdg_shell = wlr_xdg_shell_create(s->display, 5);
 	s->new_toplevel.notify = new_toplevel;
 	wl_signal_add(&s->xdg_shell->events.new_toplevel, &s->new_toplevel);
@@ -5533,6 +5704,7 @@ int main(int argc, char **argv)
 		wl_list_remove(&s->xwayland_ready.link);
 		wl_list_remove(&s->new_xsurface.link);
 	}
+	wl_list_remove(&s->new_lock.link);
 	wl_list_remove(&s->new_toplevel.link);
 	wl_list_remove(&s->new_popup.link);
 	wl_list_remove(&s->new_decoration.link);

@@ -117,13 +117,21 @@ KDE's) with DBusMenu, as the C# shell's StatusNotifier.cs, and `src/tray.vala` s
 button: a left click activates, a right click opens the program's menu, a middle click is its second action.
 
 The lock screen (11 Dec 2026): Super+L, Start's Lock, the sidebar's Lock and logind's Lock (and going to sleep) lock.
-redstar-comp holds the lock: it covers the screen, gives input only to the shell's lock window (role `lock`), and
-stays locked if the shell crashes, until the shell asks it to unlock. The window (`src/lock.vala`) shows the
+redstar-comp hides the desktop scene on every output and routes input to the lock screen. The built-in
+prompt uses the `lock` role. Only the session process started directly by the compositor can assign that
+role to its own windows or unlock over IPC. Exiting that process ends the session. The window (`src/lock.vala`) shows the
 wallpaper darkened, the time, the long date, the person's picture and name, the password, and Restart and Shut down.
 The lock uses PAM (`crimson-banner`, else `login`) unless a separate lock password is both configured and
 selected (PBKDF2-SHA256, `session/lockpassword.vala`). PAM errors leave the session locked. The shell accepts
 logind lock requests and updates LockedHint. Only a successful password check requests an unlock.
-Being idle locks too (IdleTimer). Not yet: ext-session-lock-v1 for other lock screens.
+Being idle locks too (IdleTimer).
+
+External lockers can use `ext-session-lock-v1`. The compositor waits for every enabled output to present
+a covered frame before confirming the lock. While an external locker owns the session, the compositor
+refuses competing locks and IPC unlock requests. If the locker disconnects without unlocking, the desktop
+stays hidden and Crimson Shell receives a request to show its own password prompt. Run the shell directly
+as the compositor child for this recovery path. A standalone compositor without the shell can remain
+covered until the session ends.
 
 The clipboard history (11 Dec 2026): redstar-comp reads the text of whatever is copied, by any program (Wayland or
 X11), while the shell watches (`clip-watch`), and hands it over in base64 parts; texts a password manager marks as
