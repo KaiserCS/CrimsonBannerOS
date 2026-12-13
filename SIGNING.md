@@ -133,3 +133,28 @@ and recovery advisory. Remove old trust across pacman, Software and Messenger.
 Re-establish the new primary manually using trusted media. Audit installed
 systems before resuming updates. A new signature cannot repair a compromised
 installation.
+
+## Release tags
+
+Use a trusted checkout of main with an up-to-date public certificate. Run
+`tools/release.sh` with the signing key available locally. The helper first
+signs a probe. It checks both that signature and the completed tag against
+the pinned project primary in an isolated keyring. The signing subkey must
+already be in the public certificate. An unrelated `REDSTAR_REPO_KEY` fails.
+
+To verify a release yourself, run `tools/verify-release.sh v26.12.5` from
+a trusted checkout with the tags fetched. It prints the signed commit ID.
+Add `HEAD` as the second argument to require that exact checkout. If final
+signing fails after the release commit, inspect the commit, fix the signing
+environment, and sign the intended commit before pushing anything.
+
+For tag builds the ISO workflow reads its verifier and certificate from
+main, builds the verified commit and checks the remote tag object again
+before publishing. Manual branch builds can publish only to iso-testing.
+Stable OS package publication requires the same verified tag on origin.
+
+Protect main and restrict creation, modification and deletion of v* tags to
+release custodians in GitHub rulesets. GitHub selects workflow definitions
+from the triggering ref, so the checks in this checkout cannot enforce those
+server-side permissions or change workflows on historical tags. Tag
+verification authenticates the source commit. ISO signatures are separate.

@@ -60,6 +60,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: PRINCIPLES.md matches its tables
         run: tools/test-principles.sh
+      - name: Release versions and mandatory project signatures
+        run: tools/test-version.sh
       - name: Offline key recovery, signing subkeys and revocation with disposable keys
         run: tools/test-signing-key.sh
       - name: Offline update setup and repository removal

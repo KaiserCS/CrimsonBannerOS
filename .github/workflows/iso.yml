@@ -30,7 +30,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
+  verify:
+    name: Verify release provenance
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.target.outputs.commit }}
+      object: ${{ steps.target.outputs.object }}
+    steps:
+      # The release being checked cannot supply its own verifier or trust anchor.
+      - uses: actions/checkout@v5
+        if: github.ref_type == 'tag'
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - id: target
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            commit=$(tools/verify-release.sh "$GITHUB_REF_NAME" "$GITHUB_SHA")
+            echo "object=$(git rev-parse "$GITHUB_REF")" >> "$GITHUB_OUTPUT"
+          else
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+            commit="$GITHUB_SHA"
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
   kernel:
+    needs: verify
     name: Kernel ${{ matrix.kernel }}
     strategy:
       fail-fast: false
@@ -41,6 +70,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
       # a kernel is rebuilt only when its recipe changes
       - uses: actions/cache@v4
         id: cache
@@ -58,6 +89,7 @@ jobs:
       - run: ls -l iso-repo
 
   iso-linux:
+    needs: verify
     name: ISO (${{ matrix.variant }})
     strategy:
       fail-fast: false
@@ -69,6 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ needs.verify.outputs.commit }}
           fetch-depth: 0   # tools/version.sh counts from the last release
       - name: Room on the disk
         run: |
@@ -104,7 +137,12 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
+          VERIFIED_TAG: ${{ needs.verify.outputs.object }}
         run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)
+            [[ -n "$VERIFIED_TAG" && "$current" == "$VERIFIED_TAG" ]] || exit 1
+          fi
           tag="${GITHUB_REF_NAME}"
           if [ "${{ inputs.publish }}" = true ]; then
             tag=iso-testing
@@ -136,8 +174,8 @@ jobs:
 
   iso:
     name: ISO (${{ matrix.variant }})
-    needs: kernel
-    if: ${{ !cancelled() && inputs.libre_and_mac }}
+    needs: [verify, kernel]
+    if: ${{ inputs.libre_and_mac }}
     strategy:
       fail-fast: false
       matrix:
@@ -149,6 +187,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ needs.verify.outputs.commit }}
           fetch-depth: 0   # tools/version.sh counts from the last release
       - name: Room on the disk
         run: |
@@ -179,7 +218,12 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
+          VERIFIED_TAG: ${{ needs.verify.outputs.object }}
         run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)
+            [[ -n "$VERIFIED_TAG" && "$current" == "$VERIFIED_TAG" ]] || exit 1
+          fi
           tag="${GITHUB_REF_NAME}"
           if [ "${{ inputs.publish }}" = true ]; then
             tag=iso-testing

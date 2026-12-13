@@ -4,7 +4,7 @@
 # ./check.sh. Where pacman's vercmp is installed, also checks that pacman orders the versions the same way.
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d)"; trap 'gpgconf --homedir "$T/gnupg" --kill all >/dev/null 2>&1 || true; rm -rf "$T"' EXIT
 fail=0
 eq() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2', expected '$3'"; fail=1; fi; }
 
@@ -59,12 +59,29 @@ eq "a shallow clone" "$("$T/shallow/tools/version.sh")" "26.11.0+g$h"
 
 # tools/release.sh: VERSION, the PKGBUILD's pkgver, CHANGELOG.md, one commit and its tag
 rel="$T/rel"; mkdir -p "$rel/tools" "$rel/packaging/arch"
-cp "$SRC/tools/version.sh" "$SRC/tools/release.sh" "$rel/tools/"
+cp "$SRC/tools/version.sh" "$SRC/tools/release.sh" "$SRC/tools/verify-release.sh" "$rel/tools/"
+export GNUPGHOME="$T/gnupg"
+unset REDSTAR_REPO_KEY
+mkdir -m 700 "$GNUPGHOME" "$rel/software"
+gpg --batch --passphrase '' --quick-gen-key 'Test <test@example.invalid>' ed25519 cert 1d
+key=$(gpg --with-colons --list-keys | awk -F: '/^fpr:/ {print $10;exit}')
+gpg --batch --passphrase '' --quick-add-key "$key" ed25519 sign 1d
+echo "PROJECT_KEY=$key" > "$rel/tools/publish-os.sh"
+gpg --export "$key" > "$rel/software/crimson-banner.gpg"
+gpg --batch --passphrase '' --quick-gen-key 'Other <other@example.invalid>' ed25519 sign 1d
 cd "$rel"
 git init -q; git config user.email t@example.invalid; git config user.name test; git config commit.gpgsign false
 echo 26.11.0 > VERSION; printf 'pkgname=x\npkgver=26.11.0\n' > packaging/arch/PKGBUILD
 printf '# Changes\n\n## 26.11.0 (not released yet)\n\n- written by hand\n' > CHANGELOG.md
 git add -A; git commit -qm "first"; echo x > f; git add f; git commit -qm "Add f"
+before=$(git rev-parse HEAD)
+if REDSTAR_REPO_KEY=missing@example.invalid tools/release.sh --no-check 26.11.1 >/dev/null 2>&1; then
+  echo "accepted a missing signing key" >&2; exit 1
+fi
+if REDSTAR_REPO_KEY=other@example.invalid tools/release.sh --no-check 26.11.1 >/dev/null 2>&1; then
+  echo "accepted an unrelated release signer" >&2; exit 1
+fi
+eq "wrong signer leaves the release tree unchanged" "$(git status --porcelain)$(git rev-parse HEAD)" "$before"
 EDITOR=true REDSTAR_REPO="$T/norepo" tools/release.sh --no-check >/dev/null
 eq "the first release is VERSION as it was" "$(git describe --tags)" "v26.11.0"
 eq "its section keeps the hand-written notes" "$(grep -c 'written by hand' CHANGELOG.md)" "1"
@@ -82,6 +99,29 @@ if EDITOR=true REDSTAR_REPO="$T/norepo" tools/release.sh --no-check 26.11.5 >/de
 else
   eq "an older version is refused" "refused" "refused"
 fi
+eq "a release signed by the project subkey" "$(tools/verify-release.sh v26.12.0 HEAD)" "$(git rev-parse HEAD)"
+refuse() {
+  if tools/verify-release.sh "$@" >/dev/null 2>&1; then echo "accepted $*" >&2; exit 1; fi
+  echo "ok   refused $*"
+}
+refuse v26.12.0 HEAD~1
+git update-ref refs/tags/v26.12.1 "$(git rev-parse refs/tags/v26.12.0)"
+refuse v26.12.1
+git tag -s -u "$key" -m mismatch v26.12.9
+refuse v26.12.9
+for n in 2 3 4 5; do
+  tag=v26.12.$n
+  echo "${tag#v}" > VERSION; git commit -qam "fixture $n"
+  case $n in
+    2) git -c tag.gpgsign=false tag "$tag" ;;
+    3) git tag --no-sign -a -m unsigned "$tag" ;;
+    4) git tag -s -u other@example.invalid -m wrong "$tag" ;;
+    5) git tag -s -u "$key" -m original "$tag"
+       changed=$(git cat-file tag "$tag" | sed 's/^original$/modified/' | git hash-object -w -t tag --stdin)
+       git update-ref "refs/tags/$tag" "$changed" ;;
+  esac
+  refuse "$tag"
+done
 cd "$repo"
 
 # the order: releases, and development builds between them, the same for pacman as for sort -V

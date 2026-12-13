@@ -185,7 +185,8 @@ See [signing key recovery and rotation](SIGNING.md) before changing release sign
 Releases are numbered **YY.MM.N**: the year, the month, then a fix number. `VERSION` holds the latest release, and
 `tools/version.sh` gives every part of the system the same version. A build after a release reads like
 `26.11.1+5.g1a2b3c4`: 5 commits later, at commit `1a2b3c4`. `tools/release.sh` makes a release: it sets
-`VERSION`, writes the [changelog](CHANGELOG.md), commits and tags. Pushing the tag publishes the installer ISOs on
+`VERSION`, writes the [changelog](CHANGELOG.md), commits and signs the tag with the project key. Even `--no-check` requires a verified signature.
+Pushing a verified release tag triggers ISO builds for
 GitHub Releases. Then, on the computer with the project's signing key:
 
 ```bash

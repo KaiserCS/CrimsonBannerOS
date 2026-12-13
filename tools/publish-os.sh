@@ -75,7 +75,9 @@ if [ "$LOCAL" = 0 ]; then
     [ -n "$RELEASE" ] || RELEASE="$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n 1)"
     [ -n "$RELEASE" ] || die "There's no release yet: make one with tools/release.sh and push its tag."
     git rev-parse -q --verify "refs/tags/$RELEASE" >/dev/null || die "There's no release $RELEASE (git tag -l 'v*' lists them)."
-    FROM="$RELEASE"
+    FROM=$(tools/verify-release.sh "$RELEASE")
+    remote=$(git ls-remote --exit-code --refs origin "refs/tags/$RELEASE")
+    [[ ${remote%%[[:space:]]*} == "$(git rev-parse "refs/tags/$RELEASE")" ]] || die "Remote tag differs from the verified release."
   fi
   SRC="$(mktemp -d "${TMPDIR:-/tmp}/crimson-publish-os.XXXXXX")"
   git worktree add -q --detach "$SRC" "$FROM"

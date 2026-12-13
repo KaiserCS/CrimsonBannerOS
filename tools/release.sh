@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Makes a Crimson Banner OS release (README, "Versions"): checks the tree, writes VERSION and the PKGBUILD's
 # pkgver, adds the release's section to CHANGELOG.md (from the commits since the last release, for you to edit),
-# commits "Crimson Banner OS X" and tags it vX, signed with the repository's key when there is one. Nothing is
+# commits "Crimson Banner OS X" and tags it vX, signed with the project key. Nothing is
 # pushed: look it over, then git push origin main vX. The tag makes CI publish the ISOs as a
 # release, and tools/publish-os.sh then publishes its packages as installed systems' update.
 #
@@ -37,6 +37,10 @@ if [ -n "$PREV_TAG" ] || [ "$VER" != "$PREV" ]; then
   [ "$newest" = "$VER" ] && [ "$VER" != "$PREV" ] || { echo "$VER isn't newer than $PREV." >&2; exit 1; }
 fi
 
+primary=$(sed -n 's/^PROJECT_KEY=\([0-9A-F]*\)$/\1/p' tools/publish-os.sh)
+KEY="${REDSTAR_REPO_KEY:-$primary}"
+tools/verify-release.sh --signer "$KEY"
+
 if [ "$CHECK" = 1 ]; then ./check.sh; fi
 
 echo "$VER" > VERSION
@@ -66,17 +70,10 @@ fi
 git add VERSION packaging/arch/PKGBUILD CHANGELOG.md
 git commit -q -m "Crimson Banner OS $VER"
 
-# signed with the repository's key when there is one, so the tag and the packages vouch for each other
-KEY="${REDSTAR_REPO_KEY:-}"
-REPO="${REDSTAR_REPO:-${XDG_DATA_HOME:-$HOME/.local/share}/redstaros/repo}"
-[ -z "$KEY" ] && [ -f "$REPO/signing-key" ] && KEY="$(cat "$REPO/signing-key")"
-if [ -n "$KEY" ]; then
-  git tag -s -u "$KEY" -m "Crimson Banner OS $VER" "v$VER"
-else
-  git tag -a -m "Crimson Banner OS $VER" "v$VER"
-fi
+git -c gpg.format=openpgp -c gpg.openpgp.program=gpg tag -s -u "$KEY" -m "Crimson Banner OS $VER" "v$VER"
+tools/verify-release.sh "v$VER" HEAD >/dev/null
 
 echo
-echo "Crimson Banner OS $VER: committed and tagged v$VER$( [ -n "$KEY" ] && echo " (signed)")."
+echo "Crimson Banner OS $VER: committed and tagged v$VER (signature verified)."
 echo "Look it over (git show v$VER), then:  git push origin main v$VER"
 echo "then publish it as an update for installed systems:  tools/publish-os.sh"
