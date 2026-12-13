@@ -376,12 +376,13 @@ public class Api : Object {
     }
 
     public string set_lock_password (string current, string password) throws DBusError, IOError {
-        if (!Session.LockPassword.verify (desk.settings, current)) throw new DBusError.ACCESS_DENIED ("The current lock password isn't right.");
+        if (desk.screen_locked) throw new DBusError.ACCESS_DENIED ("Unlock before changing the lock password.");
+        if (Session.LockPassword.is_set (desk.settings) && !Session.LockPassword.verify (desk.settings, current)) throw new DBusError.ACCESS_DENIED ("The current lock password isn't right.");
         try { Session.LockPassword.set_password (desk.settings, password); }
         catch (Error e) { throw new DBusError.FAILED (e.message); }
         save ();
         return Session.LockPassword.is_set (desk.settings) ? "Lock password changed."
-                                                          : "Lock password removed: the lock screen opens without one.";
+                                                          : "Lock password removed: use your Linux password to unlock.";
     }
 
     /// This desktop comes with the system's packages, which update it (Settings → Updates).

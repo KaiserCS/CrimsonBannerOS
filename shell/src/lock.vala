@@ -3,7 +3,7 @@
 // password. redstar-comp does the locking (see "lock" in redstar-comp.c): it covers every screen and gives input only
 // to this window (role "lock"), and only unlocks when this window says the password was right. So if the desktop
 // crashes while locked, the session stays locked. The password is the Linux one, checked through PAM (pam.c), unless
-// Settings → Account says to use Crimson Banner's own lock password, or PAM isn't there (lockpassword.vala).
+// Settings → Account says to use Crimson Banner's own lock password (lockpassword.vala).
 namespace Shell {
 
 [CCode (cname = "crimson_pam_check")]
@@ -23,6 +23,8 @@ public class LockScreen : Gtk.ApplicationWindow {
     private Gtk.Spinner spinner = new Gtk.Spinner ();
     private uint ticking = 0;
     private bool checking = false;
+    private bool system_password;
+    private bool unavailable;
 
     /// The password was right: the desktop unlocks.
     public signal void unlocked ();
@@ -30,6 +32,7 @@ public class LockScreen : Gtk.ApplicationWindow {
     public LockScreen (Desk desk) {
         Object (application: desk, title: Session.Comp.TOKEN_MARK + TOKEN, decorated: false);
         this.desk = desk;
+        system_password = Session.LockPassword.use_system (desk.settings);
         add_css_class ("lock-screen");
         desk.comp.role ("lock", title);
         fullscreen ();
@@ -171,7 +174,7 @@ public class LockScreen : Gtk.ApplicationWindow {
             return;
         }
         entry.text = "";
-        error.label = "That password isn't right. Try again.";
+        error.label = unavailable ? "System sign-in unavailable. Try again later." : "That password isn't right. Try again.";
         error.visible = true;
         entry.grab_focus ();
     }
@@ -179,7 +182,8 @@ public class LockScreen : Gtk.ApplicationWindow {
     /// The Linux password through PAM (in a thread: a wrong one takes PAM a couple of seconds), else the lock
     /// password.
     private async bool check (string password) {
-        if (desk.settings.get_bool ("LockWithSystemPassword", true)) {
+        unavailable = false;
+        if (system_password) {
             var service = FileUtils.test ("/etc/pam.d/crimson-banner", FileTest.EXISTS) ? "crimson-banner" : "login";
             var user = Environment.get_user_name ();
             int answer = 2;
@@ -189,8 +193,8 @@ public class LockScreen : Gtk.ApplicationWindow {
                 Idle.add ((owned) back);
             });
             yield;
-            if (answer != 2) return answer == 0;
-            message ("lock screen: PAM couldn't check the password; asking for the lock password instead");
+            unavailable = answer == 2;
+            return answer == 0;
         }
         return Session.LockPassword.verify (desk.settings, password);
     }
@@ -208,7 +212,6 @@ public class LockWatch : Object {
     private string? session = null;
 
     public signal void lock_asked ();
-    public signal void unlock_asked ();
 
     public async void start () {
         try {
@@ -224,7 +227,6 @@ public class LockWatch : Object {
         bus.signal_subscribe ("org.freedesktop.login1", "org.freedesktop.login1.Session", null, session, null,
                               DBusSignalFlags.NONE, (c, sender, path, iface, name, args) => {
             if (name == "Lock") lock_asked ();
-            else if (name == "Unlock") unlock_asked ();
         });
         bus.signal_subscribe ("org.freedesktop.login1", "org.freedesktop.login1.Manager", "PrepareForSleep",
                               "/org/freedesktop/login1", null, DBusSignalFlags.NONE, (c, sender, path, iface, name, args) => {

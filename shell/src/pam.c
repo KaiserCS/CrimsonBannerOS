@@ -2,7 +2,7 @@
 // The lock screen's password check through PAM (Linux-PAM's libpam, the system's sign-in library), as screen lockers
 // do it and as the C# shell's SystemAuth.cs did: whatever the system's sign-in accepts unlocks the screen. libpam is
 // loaded when it's first needed, so the desktop builds without its headers and still runs where it's missing (then
-// the answer is "unavailable" and Crimson Banner's own lock password is asked for). A non-root user's password is
+// the answer is "unavailable" and the screen stays locked). A non-root user's password is
 // checked by the system's setuid helper (unix_chkpwd), so the desktop never reads the password database.
 #include <dlfcn.h>
 #include <stdlib.h>
@@ -56,7 +56,7 @@ int crimson_pam_check(const char *service, const char *user, const char *passwor
 	void *handle = NULL;
 	int rc = start(service, user, &conv, &handle);
 	if (rc != PAM_SUCCESS) { dlclose(lib); return 2; }
-	rc = authenticate(handle, 0);
+	rc = authenticate(handle, 0x0001); /* Linux-PAM PAM_DISALLOW_NULL_AUTHTOK */
 	if (rc == PAM_SUCCESS) rc = acct_mgmt(handle, 0);
 	end(handle, rc);
 	dlclose(lib);

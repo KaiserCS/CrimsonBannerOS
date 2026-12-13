@@ -82,7 +82,6 @@ public class Desk : Gtk.Application {
             comp.locked.connect ((on) => { if (on) show_lock (); else hide_lock (); });
             comp.snapped.connect (offer_snap);
             lock_watch.lock_asked.connect (lock_now);
-            lock_watch.unlock_asked.connect (() => comp.unlock ());
             lock_watch.start.begin ();
             comp.copied.connect ((text) => clips.copied (text));
             clips.put_back.connect ((text) => comp.set_clipboard (text));
@@ -327,6 +326,7 @@ public class Desk : Gtk.Application {
     // ── the lock screen (lock.vala) ──
 
     private LockScreen? lock_screen = null;
+    public bool screen_locked { get { return lock_screen != null; } }
     private LockWatch lock_watch = new LockWatch ();
 
     /// Locks the session: redstar-comp covers the screens at once, then says "locked", and the lock screen shows.

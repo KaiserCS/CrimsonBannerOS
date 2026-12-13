@@ -804,7 +804,14 @@ void lock_password_tests () {
              "the C# shell's lock password");
         FileUtils.set_contents (path, "{}");
         var none = new Session.Settings (path);
-        yes (!Session.LockPassword.is_set (none) && Session.LockPassword.verify (none, "anything"), "no lock password: it opens");
+        none.set_bool ("LockWithSystemPassword", false);
+        yes (Session.LockPassword.use_system (none) && !Session.LockPassword.verify (none, "anything")
+             && !Session.LockPassword.verify (none, ""), "an unset lock password requires system authentication");
+        yes (Session.LockPassword.use_system (s), "system authentication takes priority over a saved lock password");
+        s.set_bool ("LockWithSystemPassword", false);
+        yes (!Session.LockPassword.use_system (s), "a configured lock password can be selected explicitly");
+        s.set_string ("PasswordHash", "AA==");
+        yes (!Session.LockPassword.verify (s, "comrade"), "a truncated lock hash is refused");
     } catch (Error e) { yes (false, "settings file: " + e.message); }
 }
 

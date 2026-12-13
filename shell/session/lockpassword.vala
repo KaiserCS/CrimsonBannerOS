@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Crimson Banner's own lock password (Settings → Account, for when the Linux password isn't used or PAM is missing),
+// Crimson Banner's own lock password (Settings → Account, for when the Linux password is disabled),
 // checked as the C# shell's PasswordUtil.cs keeps it: PBKDF2 with HMAC-SHA256, 100,000 rounds, a 16-byte salt and a
-// 32-byte result, both in base64 in settings.json (PasswordSalt, PasswordHash). No password set: the screen opens.
+// 32-byte result, both in base64 in settings.json (PasswordSalt, PasswordHash).
 namespace Session {
 
 namespace LockPassword {
@@ -12,12 +12,15 @@ namespace LockPassword {
         return h != null && h != "";
     }
 
-    /// Whether <password> is the lock password (true when there is none).
+    public bool use_system (Settings s) {
+        return s.get_bool ("LockWithSystemPassword", true) || !is_set (s);
+    }
+
     public bool verify (Settings s, string password) {
-        if (!is_set (s)) return true;
+        if (!is_set (s) || password == "") return false;
         var salt = Base64.decode (s.get_string ("PasswordSalt"));
         var expected = Base64.decode (s.get_string ("PasswordHash"));
-        if (expected.length == 0) return false;
+        if (salt.length != 16 || expected.length != 32) return false;
         return same (pbkdf2_sha256 (password.data, salt, ROUNDS, expected.length), expected);
     }
 
