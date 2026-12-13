@@ -66,6 +66,11 @@ jobs:
         run: tools/test-signing-key.sh
       - name: Offline update setup and repository removal
         run: bash tools/test-install-updates.sh
+      - name: Release evidence and offline recovery checks
+        run: |
+          python3 tools/test-release-gate.py
+          tools/test-root-recovery.sh
+          for script in .github/scripts/iso-*.sh; do bash -n "$script"; done
       - name: Ext4 recovery settings and failures
         run: python3 tools/test-ext4-recovery.py
       - name: Update space calculations

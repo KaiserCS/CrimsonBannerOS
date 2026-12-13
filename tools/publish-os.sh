@@ -78,6 +78,9 @@ if [ "$LOCAL" = 0 ]; then
     FROM=$(tools/verify-release.sh "$RELEASE")
     remote=$(git ls-remote --exit-code --refs origin "refs/tags/$RELEASE")
     [[ ${remote%%[[:space:]]*} == "$(git rev-parse "refs/tags/$RELEASE")" ]] || die "Remote tag differs from the verified release."
+    need python3 "pacman -S python"
+    need gh "pacman -S github-cli"
+    python3 tools/release-gate.py "$SLUG" "$RELEASE" "$FROM"
   fi
   SRC="$(mktemp -d "${TMPDIR:-/tmp}/crimson-publish-os.XXXXXX")"
   git worktree add -q --detach "$SRC" "$FROM"
