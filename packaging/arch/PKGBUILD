@@ -91,6 +91,7 @@ package_crimson-banner-shell() {
   install -Dm755 packaging/redstaros-session "$pkgdir/usr/bin/redstaros-session"
   install -Dm755 packaging/crimson-apps-repo "$pkgdir/usr/bin/crimson-apps-repo"
   install -Dm755 packaging/crimson-repo "$pkgdir/usr/bin/crimson-repo"
+  install -Dm644 packaging/crimson-refresh-key.hook "$pkgdir/usr/share/libalpm/hooks/95-crimson-refresh-key.hook"
   install -Dm644 packaging/crimson-pacman.conf "$pkgdir/usr/share/crimson-banner/pacman.conf"
   install -Dm755 packaging/crimson-update-space "$pkgdir/usr/bin/crimson-update-space"
   # Sort either side of 00-crimson-{ext4-recovery,update-snapshot}.

@@ -1,0 +1,10 @@
+[Trigger]
+Type = Path
+Operation = Upgrade
+Operation = Install
+Target = usr/share/crimson-banner/software/crimson-banner.gpg
+
+[Action]
+Description = Refreshing Crimson Banner signing subkeys and revocations…
+When = PostTransaction
+Exec = /usr/bin/crimson-repo refresh-key

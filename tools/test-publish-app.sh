@@ -70,7 +70,7 @@ repo() { CRIMSON_PACMAN_CONF="$T/pacman.conf" CRIMSON_APPS_KEYRING="$tree/softwa
 eq "off to begin with" "$(repo status)" "disabled"
 repo enable >/dev/null
 eq "enabled" "$(repo status)" "enabled"
-eq "the key is added and trusted" "$(cut -d' ' -f1 "$T/pk.log" | tr '\n' ' ')" "--list-keys --add --lsign-key "
+eq "the key is added and trusted" "$(cut -d' ' -f1 "$T/pk.log" | tr '\n' ' ')" "--add --lsign-key "
 eq "signatures are required" "$(sed -n '/^\[crimson-banner-apps\]/,/^\[/p' "$T/pacman.conf" | grep -c 'SigLevel = Required DatabaseRequired')" "1"
 repo enable >/dev/null
 eq "enabling twice adds it once" "$(grep -c '^\[crimson-banner-apps\]' "$T/pacman.conf")" "1"

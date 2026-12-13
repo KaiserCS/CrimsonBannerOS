@@ -30,8 +30,8 @@ export CRIMSON_PACMAN_KEY="$tmp/pacman-key"
 cat > "$CRIMSON_PACMAN_KEY" <<'KEY'
 #!/bin/sh
 case "$1" in
-  --list-keys) exit 1 ;;
-  --add) test -s "$2" ;;
+  --list-keys) exit "${UNKNOWN:-0}" ;;
+  --add) test -s "$2" && echo added >> "$CRIMSON_PACMAN_CONF.log" ;;
   --lsign-key) exit "${RESULT:-0}" ;;
   *) exit 2 ;;
 esac
@@ -50,3 +50,14 @@ sh -eu "$tmp/setup"
 test "$(crimson-repo status os)" = enabled
 grep -Fxq 'SigLevel = Required DatabaseRequired' "$CRIMSON_PACMAN_CONF"
 echo 'Offline update setup passed'
+
+: > "$tmp/pacman.conf.log"
+if UNKNOWN=1 crimson-repo refresh-key 2>/dev/null; then exit 1; fi
+test ! -s "$tmp/pacman.conf.log"
+# Local signing would fail, but refreshing an existing primary needs no signing.
+RESULT=1 crimson-repo refresh-key
+test "$(cat "$tmp/pacman.conf.log")" = added
+crimson-repo disable os
+crimson-repo disable apps
+UNKNOWN=1 crimson-repo refresh-key
+echo 'Public key refresh checks passed'
