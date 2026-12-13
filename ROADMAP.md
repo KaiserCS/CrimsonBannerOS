@@ -300,7 +300,8 @@ passed when the head says so, from the tests and the record of trying it, and is
 - [ ] Recovery from the live ISO, written so it can be followed without a working desktop.
 - [ ] The signing key: offline backup, revocation certificate, a release subkey, signed tags (6). It stays on the
       head's computer (PRINCIPLES.md, 8).
-- [ ] A private way to report a security hole, and a release checklist.
+- [x] [Security policy and security release checklist](SECURITY.md).
+- [ ] Enable and verify GitHub private vulnerability reporting.
 
 **Gate A:** install, upgrade, a refused signature and a recovered failed update pass in CI and on a real machine.
 

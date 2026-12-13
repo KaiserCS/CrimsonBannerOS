@@ -1,5 +1,7 @@
 # Crimson Banner OS
 
+**Found a security problem?** [Report it privately](SECURITY.md) before sharing details publicly.
+
 A self-reliant Linux desktop and distribution, based on Arch Linux. The main parts are its own, and all of it is free
 software under the GPL:
 
