@@ -24,7 +24,8 @@ docker run --rm --privileged \
       recipe) as_builder tools/iso.sh recipe "$@" ;;
       iso)
         as_builder tools/iso.sh packages "$1"
-        tools/iso.sh image "$1" ;;
+        tools/iso.sh image "$1"
+        if [[ $1 == linux ]]; then as_builder bash .github/scripts/iso-build-upgrade.sh; fi ;;
     esac
     # keys fetched from a key server are printed, to be committed under iso/pkgs/*/keys/pgp
     for k in iso/pkgs/*/keys/pgp/*.asc; do

@@ -154,6 +154,7 @@ boot() {   # name: start the disk, check it stays up
     -nic user,model=virtio-net-pci &
   local q=$!
   local target="Reached target .*Graphical Interface" timeout=600
+  if [[ $name == previous || $name == candidate ]]; then timeout=1200; fi
   if [ "$name" = broken ]; then target=CRIMSON_GREETD_FAILED; timeout=1200; fi
   for _ in $(seq $((timeout * SLOW))); do
     grep -aqE "$target" "$T/$name.log" 2>/dev/null && { ok=1; break; }
@@ -180,6 +181,7 @@ boot() {   # name: start the disk, check it stays up
   fi
   if [ "$ok" = 1 ]; then
     case "$name" in
+      previous|candidate) grep -q "CRIMSON_UPGRADE_OK $name" <<<"$log" || why="missing signed package version proof" ;;
       greeter) grep -qE "login screen didn't start" <<<"$log" && why="the login screen didn't stay up" ;;
       recovery) grep -q 'CRIMSON_RECOVERY_OK' <<<"$log" || why="missing snapshot overlay and old package proof" ;;
       restored) grep -q 'CRIMSON_ROLLBACK_OK' <<<"$log" || why="missing persistent rollback proof" ;;
@@ -191,6 +193,9 @@ boot() {   # name: start the disk, check it stays up
     grep -aqE "terminated abnormally|malloc\(\)|double free|corrupted|crash report|no renderer|redstar-comp did not start" <<<"$log" \
       && why="${why:+$why; }something crashed or failed"
     [ -f "$T/installed-$name.ppm" ] && [ "$(brightness "$T/installed-$name.ppm")" -lt 6 ] && why="${why:+$why; }the screen is black"
+  fi
+  if [[ -n $why && ( $name == previous || $name == candidate ) ]]; then
+    tail -100 <<<"$log"
   fi
   echo "---- serial console, filtered (installed $name) ----"
   grep -aE "Reached target|Failed|greetd|crimson|redstar|RedStarOS|Session|session|abnormally" <<<"$log" | tail -n 60 || true
@@ -237,6 +242,30 @@ PY
   fixture_stage() {
     sudo bash "$(dirname "$0")/iso-snapshot-test.sh" "$MNT" "$FS" "$1" || exit 1
   }
+  if [[ $FS == ext4 && $KERNEL == linux ]]; then
+    # Cross a reboot between the actual previous release and candidate.
+    # The original installation and login were already checked above.
+    mount_guest
+    sudo cp -a "$(dirname "$ISO")/upgrade" "$MNT/opt/upgrade" || exit 1
+    sudo install -m644 "$(dirname "$0")/iso-upgrade-guest.sh" "$MNT/opt/upgrade/check" || exit 1
+    drop="$MNT/etc/systemd/system/greetd.service.d"
+    sudo mkdir -p "$drop" || exit 1
+    sudo ln -s /dev/null "$MNT/etc/systemd/system/serial-getty@ttyS0.service" || exit 1
+    printf '%s\n' '[Service]' 'TimeoutStartSec=15min' 'Restart=no' 'ExecStartPre=/bin/bash /opt/upgrade/check' |
+      sudo tee "$drop/upgrade-test.conf" >/dev/null || exit 1
+    for stage in previous candidate; do
+      echo "$stage" | sudo tee "$MNT/opt/upgrade/stage" >/dev/null || exit 1
+      detach_guest
+      boot "$stage"
+      [ "${#failed[@]}" -eq 0 ] || exit 1
+      mount_guest
+    done
+    sudo unlink "$drop/upgrade-test.conf" || exit 1
+    sudo unlink "$MNT/etc/systemd/system/serial-getty@ttyS0.service" || exit 1
+    detach_guest
+    boot upgraded
+    [ "${#failed[@]}" -eq 0 ] || exit 1
+  fi
   mount_guest
   fixture_stage prepare
   detach_guest
