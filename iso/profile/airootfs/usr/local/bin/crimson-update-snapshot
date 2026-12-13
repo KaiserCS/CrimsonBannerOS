@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Finish the recovery menu before pacman changes the installed system.
+set -eu
+if [ "$(stat -f -c %T /)" != btrfs ]; then
+  echo "Start the normal Btrfs system before installing updates." >&2
+  exit 1
+fi
+id=$(snapper --no-dbus -c root create --print-number --type single \
+  --cleanup-algorithm number --description "Before pacman upgrade")
+case "$id" in ''|*[!0-9]*) echo "Invalid snapshot number" >&2; exit 1 ;; esac
+
+# Only the standard layout has a matching kernel inside each root snapshot.
+[ -f /etc/mkinitcpio.conf.d/crimson-recovery.conf ] || exit 0
+/etc/grub.d/41_snapshots-btrfs >/dev/null
+menu=/boot/grub/grub-btrfs.cfg
+# The generator can return success even when no bootable entries were found.
+if ! grep -Fq 'grub-btrfs.cfg' /boot/grub/grub.cfg ||
+   ! awk -v path="@/.snapshots/$id/snapshot" '
+     $1 == "linux" {
+       kernel = index($2, path "/boot/") && index($0, "rootflags=") &&
+                $0 ~ ("subvol=[\"]?/?@/[.]snapshots/" id "/snapshot([\"]|[[:space:]]|$)")
+     }
+     $1 == "initrd" && kernel && index($0, path "/boot/") { found = 1 }
+     END { exit !found }
+   ' id="$id" "$menu" ||
+   ! grub-script-check "$menu"; then
+  echo "GRUB could not verify snapshot $id. Upgrade stopped before changing packages." >&2
+  exit 1
+fi

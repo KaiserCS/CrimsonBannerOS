@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # CI (iso.yml): installs Crimson Banner OS from the ISO onto an empty virtual disk, as a person would, then checks
 # what was installed and starts it.
-#   iso-install-test.sh ISO KERNEL [FS]      FS: ext4 (the installer's default) or btrfs
+#   iso-install-test.sh ISO KERNEL [FS]      FS: btrfs (the installer's default) or ext4
 #  1. The ISO starts with crimson.test=install: the live session comes up and crimson-live-test drives the installer
 #     from the keyboard (user "tester", password "crimson", the whole disk), then powers off. A picture of the
 #     screen is taken at each of its steps.
@@ -13,8 +13,12 @@
 #     Each must stay up two minutes with no crash and no black screen.
 # Pictures are printed as base64 between "---- screen.png (NAME) ----" lines, as iso-boot-test.sh does.
 set -uo pipefail
-ISO="$1"; KERNEL="$2"; FS="${3:-ext4}"
-MODE=install; [ "$FS" = btrfs ] && MODE=installbtrfs
+ISO="$1"; KERNEL="$2"; FS="${3:-btrfs}"
+case "$FS" in
+  btrfs) MODE=install ;;
+  ext4) MODE=installext4 ;;
+  *) echo "Unsupported test filesystem: $FS" >&2; exit 2 ;;
+esac
 T="$(mktemp -d)"
 sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y qemu-system-x86 libarchive-tools socat python3-pil grub-common btrfs-progs >/dev/null
 bsdtar -xf "$ISO" -C "$T" "crimson/boot/x86_64/vmlinuz-$KERNEL" "crimson/boot/x86_64/initramfs-$KERNEL.img"
@@ -91,7 +95,7 @@ check() {   # name, then a test run against the installed root
   if sudo bash -c "cd '$MNT' && $*" >/dev/null 2>&1; then echo "ok   installed: $name"; else fail "installed:$name" "($*)"; fi
 }
 if [ -z "$ROOTPART" ]; then
-  fail installed "no installed root file system on the disk"
+  fail installed "no installed $FS root found (check lsblk for silent fallback)"
 else
   check "named Crimson Banner OS"            "grep -q '^NAME=\"Crimson Banner OS\"' etc/os-release"
   check "a kernel and its initramfs in /boot" "ls boot/vmlinuz-* && ls boot/initramfs-*.img"
@@ -110,6 +114,13 @@ else
   sudo sed -n '/^[^#]/s/^/     fstab: /p' "$MNT/etc/fstab"
   check "fstab's file system types, lowercase" "! awk '!/^#/ && NF>=3 && \$3 ~ /[A-Z]/' etc/fstab | grep -q ."
   [ "$FS" = btrfs ] && check "/home on its own subvolume (@home)" "awk '!/^#/ && \$2==\"/home\"' etc/fstab | grep -q 'subvol=/\\?@home'"
+  if [ "$FS" = btrfs ]; then
+    check "Snapper cleanup enabled" "test -L etc/systemd/system/timers.target.wants/snapper-cleanup.timer"
+    sudo unshare --mount --propagation private bash "$(dirname "$0")/iso-snapshot-test.sh" "$MNT" "$ROOTPART" ||
+      fail snapshot "pre-upgrade snapshot check failed"
+  else
+    check "no Btrfs upgrade hook" "test ! -e etc/pacman.d/hooks/00-crimson-update-snapshot.hook"
+  fi
   # what GRUB will read at boot, read by GRUB's own file system code and compared with what Linux reads
   if command -v grub-fstest >/dev/null; then
     for f in "boot/vmlinuz-$KERNEL" "boot/initramfs-$KERNEL.img"; do
@@ -155,6 +166,7 @@ boot() {   # name: start the disk, check it stays up
   local log; log="$(clean "$T/$name.log")"
   if [ "$ok" = 1 ]; then
     case "$name" in
+      recovery) grep -q 'CRIMSON_RECOVERY_OK' <<<"$log" || why="missing snapshot overlay and old package proof" ;;
       greeter) grep -qE "login screen didn't start" <<<"$log" && why="the login screen didn't stay up" ;;
       session) grep -qE "Started Session [0-9]+ of User tester" <<<"$log" || why="tester's session didn't start"
                grep -qE "Removed session [0-9]+\.|session-[0-9]+\.scope: Deactivated" <<<"$log" && why="${why:+$why; }tester's session didn't stay up" ;;
@@ -172,15 +184,50 @@ if [ -n "$ROOTPART" ]; then
   # signed straight in as tester, as if from the login screen
   LOOP="$(sudo losetup -fP --show "$DISK")"; sleep 2
   sudo mount "${MOPTS[@]}" "${LOOP}p$ROOTNUM" "$MNT"
-  sudo python3 - "$MNT/etc/greetd/config.toml" <<'PY'
+  # On the disposable guest only, require the actual home mount before starting the desktop.
+  session=/usr/bin/redstaros-session
+  if [ "$FS" = btrfs ]; then
+    session=/usr/local/bin/test-home-session
+    sudo tee "$MNT$session" >/dev/null <<'SESSION' || exit 1
+#!/bin/sh
+set -eu
+[ "$(findmnt -n -o FSTYPE,FSROOT -M /home --raw)" = "btrfs /@home" ]
+[ "$HOME" = /home/tester ] && [ -w "$HOME" ] || exit 1
+exec /usr/bin/redstaros-session
+SESSION
+    sudo chmod 755 "$MNT$session" || exit 1
+  fi
+  sudo python3 - "$MNT/etc/greetd/config.toml" "$session" <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-s += '\n[initial_session]\ncommand = "/usr/bin/redstaros-session"\nuser = "tester"\n'
+s += f'\n[initial_session]\ncommand = "{sys.argv[2]}"\nuser = "tester"\n'
 open(p, "w").write(s)
 PY
   sudo umount "$MNT"; sudo losetup -d "$LOOP"
   boot session
+  if [ "$FS" = btrfs ] && [ "${#failed[@]}" -eq 0 ]; then
+    # Last boot on the disposable disk. Exercise the generated kernel and
+    # initrd lines without relying on translated menu labels or menu indexes.
+    LOOP="$(sudo losetup -fP --show "$DISK")" || exit 1
+    sleep 2
+    sudo mount "${MOPTS[@]}" "${LOOP}p$ROOTNUM" "$MNT" || exit 1
+    menu="$MNT/boot/grub/grub-btrfs.cfg"
+    kernel=$(sudo grep -m1 -E '^[[:space:]]*linux .*[/]\.snapshots/' "$menu") || exit 1
+    initrd=$(sudo grep -m1 -E '^[[:space:]]*initrd .*[/]\.snapshots/' "$menu") || exit 1
+    sudo tee -a "$MNT/boot/grub/grub.cfg" >/dev/null <<GRUB || exit 1
+
+set default=crimson-recovery-test
+set timeout=2
+menuentry 'Recovery test' --id crimson-recovery-test {
+    $kernel console=ttyS0,115200 systemd.show_status=1
+    $initrd
+}
+GRUB
+    sudo umount "$MNT" || exit 1
+    sudo losetup -d "$LOOP" || exit 1
+    boot recovery
+  fi
 fi
 
 [ "${#failed[@]}" -eq 0 ] || { echo "Failed: ${failed[*]}"; exit 1; }

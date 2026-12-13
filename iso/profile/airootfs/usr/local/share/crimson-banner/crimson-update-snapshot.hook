@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Saving a read-only system snapshot before updating…
+When = PreTransaction
+Exec = /usr/local/bin/crimson-update-snapshot
+AbortOnFail

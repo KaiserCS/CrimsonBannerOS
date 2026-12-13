@@ -46,8 +46,12 @@ fi
 # carries. Only once tools/publish-os.sh has published it (it leaves software/os-repo in the tree): a repository
 # pacman can't fetch would stop every update, Arch's too. [crimson-banner-apps] is turned on by Software when an app
 # is first installed.
-if [ -f /usr/share/crimson-banner/software/os-repo ] && [ -s /usr/share/crimson-banner/software/crimson-banner.gpg ]; then
-  crimson-repo enable os || echo "crimson-live-cleanup: the update repository couldn't be set up" >&2
+if [ -f /usr/share/crimson-banner/software/os-repo ]; then
+  # The helper checks the bundled key offline. A published system must have updates.
+  crimson-repo enable os || {
+    echo "crimson-live-cleanup: failed to configure signed OS updates" >&2
+    exit 1
+  }
 fi
 
 # Crimson Banner OS's login screen instead of the live session's automatic sign-in
@@ -57,4 +61,27 @@ systemctl enable greetd.service >/dev/null 2>&1 || ln -sf /usr/lib/systemd/syste
 # its name: Crimson Banner OS, not Arch Linux, at the text login and in os-release
 /usr/local/bin/crimson-os-release
 
-rm -f "$0"
+# Only configure the new installation, never the live image or an existing Arch host.
+# A separately mounted /home keeps personal files out of root snapshots.
+hook=/usr/local/share/crimson-banner/crimson-update-snapshot.hook
+if [ "$(stat -f -c %T /)" = btrfs ] && mountpoint -q /home; then
+  snapper --no-dbus -c root create-config /
+  snapper --no-dbus -c root set-config TIMELINE_CREATE=no NUMBER_CLEANUP=yes NUMBER_LIMIT=5 NUMBER_MIN_AGE=3600
+  systemctl enable snapper-cleanup.timer
+  # Calamares builds the initramfs and GRUB menu after cleanup. Limit recovery
+  # to the standard @ root with /boot in it, leaving separate boot disks alone.
+  if [ "$(findmnt -nro FSROOT -M /)" = /@ ] && [ "$(stat -c %d /)" = "$(stat -c %d /boot)" ]; then
+    mkdir -p /etc/mkinitcpio.conf.d /etc/systemd/system/snapper-cleanup.service.d
+    cat > /etc/systemd/system/snapper-cleanup.service.d/recovery.conf <<'UNIT'
+[Unit]
+ConditionPathIsMountPoint=!/boot
+ConditionPathExists=/.snapshots
+[Service]
+ExecStartPost=/etc/grub.d/41_snapshots-btrfs
+UNIT
+    echo 'HOOKS+=(grub-btrfs-overlayfs)' > /etc/mkinitcpio.conf.d/crimson-recovery.conf
+    echo 'GRUB_BTRFS_SUBMENUNAME="Crimson Banner OS snapshots (temporary system)"' >> /etc/default/grub-btrfs/config
+  fi
+  install -Dm644 "$hook" /etc/pacman.d/hooks/00-crimson-update-snapshot.hook
+fi
+rm -f "$hook" "$0"
