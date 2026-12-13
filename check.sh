@@ -25,6 +25,7 @@ ok "crimson-greeter and crimson-greeter-setup"
 
 echo "==> Publishing apps, updates and ISOs (tools/publish-app.sh, tools/publish-os.sh, packaging/crimson-repo, tools/split-iso.sh)"
 bash tools/test-install-updates.sh
+tools/test-signing-key.sh
 bash -n .github/scripts/iso-install-test.sh
 bash -n .github/scripts/iso-snapshot-test.sh
 bash -n .github/scripts/iso-recovery-guest.sh

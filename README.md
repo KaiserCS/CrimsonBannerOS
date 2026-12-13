@@ -180,6 +180,8 @@ used.
 
 ## Versions
 
+See [signing key recovery and rotation](SIGNING.md) before changing release signers.
+
 Releases are numbered **YY.MM.N**: the year, the month, then a fix number. `VERSION` holds the latest release, and
 `tools/version.sh` gives every part of the system the same version. A build after a release reads like
 `26.11.1+5.g1a2b3c4`: 5 commits later, at commit `1a2b3c4`. `tools/release.sh` makes a release: it sets
