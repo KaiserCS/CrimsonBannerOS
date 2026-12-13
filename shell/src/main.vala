@@ -274,6 +274,25 @@ public class Desk : Gtk.Application {
         catch (Error e) { start_program ({ "xdg-open", path }); }
     }
 
+    /// Opens a link: a web page in the browser chosen in Settings → Apps → Default apps (Crimson Online unless
+    /// another was chosen), a file: link as its file, anything else (mailto:, …) in the desktop's default program.
+    public void open_uri (string uri) {
+        var scheme = (Uri.peek_scheme (uri) ?? "").down ();
+        if (scheme == "file") { var path = File.new_for_uri (uri).get_path (); if (path != null) { open_path (path); return; } }
+        if (scheme == "http" || scheme == "https") {
+            var choice = defaults.choice ("web");
+            if (choice == "redstar") {
+                var ours = Session.DefaultApps.KINDS[Session.DefaultApps.index_of ("web"), 3];
+                if (apps.find (ours) != null && open_app (ours, { uri })) return;
+            } else if (choice.has_suffix (".desktop")) {
+                var app = Session.Apps.parse (choice);
+                if (app != null && Session.Apps.launch (app, { uri })) return;
+            }
+        }
+        try { AppInfo.launch_default_for_uri (uri, null); }
+        catch (Error e) { if (!start_program ({ "xdg-open", uri })) warning ("couldn't open %s: %s", uri, e.message); }
+    }
+
     // ── notifications (notify.vala) ──
 
     /// Pops a new one up, unless Do not disturb is on (it waits in the sidebar).

@@ -771,7 +771,7 @@ private class PrinterControls : Gtk.Box {
             try { new Subprocess.newv ({ tool }, SubprocessFlags.NONE); return; }
             catch (Error error) { }
         }
-        try { yield new Gtk.UriLauncher ("http://localhost:631/admin").launch (get_root () as Gtk.Window, null); }
-        catch (Error error) { status.label = "Install system-config-printer, or open http://localhost:631 in a browser."; }
+        Utility.open_link (get_root () as Gtk.Window, "http://localhost:631/admin",
+                           (e) => { status.label = "Install system-config-printer, or open http://localhost:631 in a browser."; });
     }
 }

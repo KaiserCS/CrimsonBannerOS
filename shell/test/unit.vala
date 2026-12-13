@@ -1245,7 +1245,7 @@ void dbus_description_tests () {
         foreach (var m in new string[] { "GetSettings", "SettingsOverview", "Accents", "SettingsPages", "AppearanceOptions",
                                          "AppearanceChoices", "SetSetting", "SetNightLightHours", "InstalledApps",
                                          "DefaultAppKinds", "SetDefaultApp", "StartupEntries", "SetStartupEntry",
-                                         "DisplayOutputs", "SetDisplayOutput", "SaveDisplayOutputs" })
+                                         "DisplayOutputs", "SetDisplayOutput", "SaveDisplayOutputs", "OpenUri" })
             yes (shell.lookup_method (m) != null, m + ", which Settings asks this desktop");
     } catch (Error e) {
         yes (false, "the D-Bus description: " + e.message);

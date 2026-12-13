@@ -5,6 +5,8 @@
 # opens, and is still running; then a picture of the screen (grim, redstar-comp's screen copy). With two windows or
 # more and the key presser next to crimson-shell (shell/build/keys), Alt+Tab held (OUT-switcher.png) and Task View
 # (Super+Tab, OUT-taskview.png) too; and the on-screen keyboard (OUT-keyboard.png) where Squeekboard is installed.
+# On a session bus (its own, where there's none and dbus-daemon is there): a link opened through the shell's OpenUri
+# reaches the browser, a stand-in here (Settings' "Open as an issue" once opened nothing).
 #   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh OUT.png CRIMSON-SHELL [APP-WITH-A-WINDOW...]
 set -e
 OUT="${1:?where to write the picture}"
@@ -17,6 +19,16 @@ echo "notes" > "$HOME/Desktop/Notes.txt"
 cp "$HERE/fixtures/applications/org.inkscape.Inkscape.desktop" "$HOME/Desktop/"
 # the programs it knows: the fixtures' (Files is pinned by default)
 export XDG_DATA_DIRS="$HERE/fixtures:/usr/share"
+had_bus="${DBUS_SESSION_BUS_ADDRESS:-}"
+if [ -z "$had_bus" ] && command -v dbus-daemon >/dev/null 2>&1; then
+  DBUS_SESSION_BUS_ADDRESS="$(dbus-daemon --session --fork --print-address=1 --print-pid=3 3>"$HOME/bus.pid")"
+  export DBUS_SESSION_BUS_ADDRESS
+fi
+# the browser, a stand-in that writes down what it was given
+mkdir -p "$HOME/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/browser.args"\n' > "$HOME/bin/redstar-online"
+chmod +x "$HOME/bin/redstar-online"
+export PATH="$HOME/bin:$PATH"
 "$SHELL_BIN" >"$HOME/shell.log" 2>&1 &
 pid=$!
 sleep 4
@@ -39,11 +51,22 @@ if [ "$#" -ge 2 ] && [ -x "$KEYS" ]; then
   [ -s "${OUT%.png}-switcher.png" ] && [ -s "${OUT%.png}-taskview.png" ]
 fi
 # the on-screen keyboard (Super+Ctrl+O), where Squeekboard and a session bus are there (OUT-keyboard.png)
-if [ -x "$KEYS" ] && command -v squeekboard >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+if [ -x "$KEYS" ] && command -v squeekboard >/dev/null 2>&1 && [ -n "$had_bus" ]; then
   "$KEYS" +super +ctrl o -ctrl -super
   sleep 4; grim "${OUT%.png}-keyboard.png"; alive "after the on-screen keyboard"
   pkill -x squeekboard || true
 fi
+# a link, as Settings opens one: in the browser chosen in Default apps (Crimson Online, unless another was chosen)
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v gdbus >/dev/null 2>&1; then
+  link="https://github.com/KaiserCS/CrimsonBannerOS/issues/new?title=A%20test&body=Line%20one%0A"
+  gdbus call --session --dest org.redstaros.Shell --object-path /org/redstaros/Shell \
+    --method org.redstaros.Shell.OpenUri "$link" >/dev/null || { echo "OpenUri: the shell didn't answer"; cat "$HOME/shell.log"; exit 1; }
+  sleep 1
+  [ "$(cat "$HOME/browser.args" 2>/dev/null)" = "$link" ] || { echo "OpenUri: the browser wasn't given the link (got: $(cat "$HOME/browser.args" 2>/dev/null))"; exit 1; }
+  echo "ok   a link opens in the browser"
+  alive "after opening a link"
+fi
 kill "$pid" 2>/dev/null || true
+[ -s "$HOME/bus.pid" ] && kill "$(cat "$HOME/bus.pid")" 2>/dev/null || true
 grep -i "critical\|segfault" "$HOME/shell.log" && { echo "crimson-shell complained (above)"; exit 1; }
 [ -s "$OUT" ]

@@ -354,7 +354,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         save_btn.clicked.connect (() => download.begin (false));
         preview.append (save_btn);
         var page_btn = Crimson.pill ("Open its page");
-        page_btn.clicked.connect (() => { if (selected != null && !sample) new Gtk.UriLauncher (selected.page_url).launch.begin (this, null); });
+        page_btn.clicked.connect (() => { if (selected != null && !sample) open_link (this, selected.page_url); });
         preview.append (page_btn);
         preview_status.xalign = 0;
         preview_status.wrap = true;

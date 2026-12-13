@@ -432,7 +432,7 @@ public class TermWindow : Gtk.ApplicationWindow {
                 string? uri = p.term.check_hyperlink_at (x, y);
                 if (uri == null) { int tag; uri = p.term.check_match_at (x, y, out tag); }
                 if (uri != null) {
-                    new Gtk.UriLauncher (uri).launch.begin (this, null);
+                    open_link (this, uri);
                     click.set_state (Gtk.EventSequenceState.CLAIMED);
                 }
             } else if (b == 3 && (state & Gdk.ModifierType.SHIFT_MASK) == 0) {

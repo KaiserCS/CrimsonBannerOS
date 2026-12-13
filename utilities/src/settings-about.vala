@@ -16,13 +16,13 @@ internal partial class SettingsWindow {
         group.append (about_row ("Kept by", "The Workers Party of America's Digital Infrastructure Committee"));
         var links = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var source = new Gtk.Button.with_label ("Source code");
-        source.clicked.connect (() => open_link.begin (SOURCE_URL));
+        source.clicked.connect (() => open_page (SOURCE_URL));
         links.append (source);
         var principles = new Gtk.Button.with_label ("Principles");
-        principles.clicked.connect (() => open_link.begin (SOURCE_URL + "/blob/main/PRINCIPLES.md"));
+        principles.clicked.connect (() => open_page (SOURCE_URL + "/blob/main/PRINCIPLES.md"));
         links.append (principles);
         var plan = new Gtk.Button.with_label ("Roadmap");
-        plan.clicked.connect (() => open_link.begin (SOURCE_URL + "/blob/main/ROADMAP.md"));
+        plan.clicked.connect (() => open_page (SOURCE_URL + "/blob/main/ROADMAP.md"));
         links.append (plan);
         group.append (links);
 
@@ -72,7 +72,8 @@ internal partial class SettingsWindow {
             string details = suggestion_text ("", body.buffer.text, include.active);
             string url = SOURCE_URL + "/issues/new?title=" + Uri.escape_string (subject.text.strip (), null, false)
                          + "&body=" + Uri.escape_string (details, null, false);
-            open_link.begin (url);
+            open_page (url);
+            if (!sample) status.label = "Opened in your browser, filled in: sign in to GitHub there and press Create to send it.";
         });
         actions.append (issue);
         group.append (actions);
@@ -105,10 +106,10 @@ internal partial class SettingsWindow {
         return text.str;
     }
 
-    private async void open_link (string url) {
+    // through the shell, so it opens in the browser chosen in Default apps (Crimson Online unless another was chosen)
+    private void open_page (string url) {
         if (sample) return;
-        try { yield new Gtk.UriLauncher (url).launch (this, null); }
-        catch (Error e) { status.label = "Couldn’t open the browser. " + e.message; }
+        Utility.open_link (this, url, (e) => { status.label = "Couldn’t open the browser. " + e.message; });
     }
 }
 }

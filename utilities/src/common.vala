@@ -212,6 +212,18 @@ public void open_file (Gtk.Window? parent, string path) {
     new Gtk.FileLauncher (File.new_for_path (path)).launch.begin (parent, null);
 }
 
+/// Opens a link (a web page, mailto:, …) the way the shell does, in the browser chosen in Settings → Apps → Default
+/// apps; without the shell, in the desktop's default program. A launcher's error comes to done.
+public void open_link (Gtk.Window? parent, string uri, owned ErrorFunc? done = null) {
+    if (shell_call ("OpenUri", new Variant ("(s)", uri))) return;
+    new Gtk.UriLauncher (uri).launch.begin (parent, null, (o, r) => {
+        try { ((Gtk.UriLauncher) o).launch.end (r); }
+        catch (Error e) { if (done != null) done (e); }
+    });
+}
+
+public delegate void ErrorFunc (Error e);
+
 /// Shows a folder in File Manager (the shell's), else in the desktop's file manager.
 public void show_folder (Gtk.Window? parent, string folder) {
     DirUtils.create_with_parents (folder, 0755);

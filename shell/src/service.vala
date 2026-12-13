@@ -210,6 +210,8 @@ public class Api : Object {
 
     public void open_file (string path) throws DBusError, IOError { desk.open_path (path); }
 
+    public void open_uri (string uri) throws DBusError, IOError { desk.open_uri (uri); }
+
     public void set_wallpaper (string path) throws DBusError, IOError {
         desk.settings.set_string ("WallpaperPath", path);
         try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
