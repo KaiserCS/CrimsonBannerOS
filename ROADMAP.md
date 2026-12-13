@@ -153,6 +153,21 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
 
 ## 5. Self-reliance margin
 
+**How independent a distribution (decided by the head, 13 Dec 2026).** Crimson Banner stays on Arch and pacman, and
+takes the two steps below: an installer of its own, and Arch's packages reaching people only after our tests. Not
+taken up: rebuilding Arch's packages from source ourselves (it needs build machines and several regular maintainers,
+which the project doesn't have) and a package manager of our own (pacman is GPL and community-run, so ours would add
+upkeep, not self-reliance).
+
+- [ ] **An installer of our own**, in Vala and GTK 4 like the login screen, in place of Calamares: the whole disk
+      (Btrfs by default, ext4 and XFS), alongside another system, disk encryption as BACKUP-PLAN.md has it,
+      the account, and the same `iso-install-test.sh` checks. Calamares (patched for KPMcore 26.12, Qt on
+      Xwayland as root) leaves the ISO; the Installer images layer becomes ours.
+- [ ] **Arch's packages, tested before they reach anyone:** a dated snapshot of the Arch packages Crimson Banner
+      uses, on a mirror the committee runs, that installed systems update from; a new snapshot is released only once
+      the ISO's install, upgrade and session tests pass on it (`os-testing` first, as our own packages are). An Arch
+      update that breaks something (KPMcore's file system names, 12 Dec 2026) then stops with us. Needs: a server
+      and mirrors the committee controls, and the head's choice of where.
 - [ ] **Mirror to Codeberg** (Forgejo, run by a non-profit) with `check.sh` on Forgejo Actions: source hosting and CI
       move from dependent to commons, 14 of 17 (82%), and there's a way out of GitHub.
 - [ ] **The old name goes as the code is rewritten** (asked 1 Dec 2026). "Red Star OS" (30 times in 17 files) and
