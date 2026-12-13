@@ -166,6 +166,7 @@ boot() {   # name: start the disk, check it stays up
   local log; log="$(clean "$T/$name.log")"
   if [ "$ok" = 1 ]; then
     case "$name" in
+      recovery) grep -q 'CRIMSON_RECOVERY_OK' <<<"$log" || why="missing snapshot overlay and old package proof" ;;
       greeter) grep -qE "login screen didn't start" <<<"$log" && why="the login screen didn't stay up" ;;
       session) grep -qE "Started Session [0-9]+ of User tester" <<<"$log" || why="tester's session didn't start"
                grep -qE "Removed session [0-9]+\.|session-[0-9]+\.scope: Deactivated" <<<"$log" && why="${why:+$why; }tester's session didn't stay up" ;;
@@ -205,6 +206,28 @@ open(p, "w").write(s)
 PY
   sudo umount "$MNT"; sudo losetup -d "$LOOP"
   boot session
+  if [ "$FS" = btrfs ] && [ "${#failed[@]}" -eq 0 ]; then
+    # Last boot on the disposable disk. Exercise the generated kernel and
+    # initrd lines without relying on translated menu labels or menu indexes.
+    LOOP="$(sudo losetup -fP --show "$DISK")" || exit 1
+    sleep 2
+    sudo mount "${MOPTS[@]}" "${LOOP}p$ROOTNUM" "$MNT" || exit 1
+    menu="$MNT/boot/grub/grub-btrfs.cfg"
+    kernel=$(sudo grep -m1 -E '^[[:space:]]*linux .*[/]\.snapshots/' "$menu") || exit 1
+    initrd=$(sudo grep -m1 -E '^[[:space:]]*initrd .*[/]\.snapshots/' "$menu") || exit 1
+    sudo tee -a "$MNT/boot/grub/grub.cfg" >/dev/null <<GRUB || exit 1
+
+set default=crimson-recovery-test
+set timeout=2
+menuentry 'Recovery test' --id crimson-recovery-test {
+    $kernel console=ttyS0,115200 systemd.show_status=1
+    $initrd
+}
+GRUB
+    sudo umount "$MNT" || exit 1
+    sudo losetup -d "$LOOP" || exit 1
+    boot recovery
+  fi
 fi
 
 [ "${#failed[@]}" -eq 0 ] || { echo "Failed: ${failed[*]}"; exit 1; }

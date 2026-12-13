@@ -67,4 +67,18 @@ snapshots and keeps them for at least an hour. Timeline snapshots are off.
 These snapshots stay on the system disk. They exclude the separate home,
 cache and log subvolumes. Personal files still need an external backup
 (see [the backup plan](../BACKUP-PLAN.md)). Existing installations are unchanged.
-Booting snapshots from GRUB is a separate roadmap item.
+
+## Starting a previous system
+
+On a new standard Btrfs install with /boot inside @, choose **Crimson Banner OS
+snapshots (temporary system)** in GRUB, then a date before the failed update
+and the matching kernel. The menu appears after the first upgrade snapshot.
+The system runs with a temporary writable layer in memory. Reboot normally
+to return to the installed system. This does not permanently undo an update.
+
+**Home is still live.** Edits to personal files and changes on separately
+mounted drives persist. Avoid installing software during recovery. Save any
+system diagnostics you want to keep outside the temporary root before rebooting.
+If the upgrade hook cannot verify the new menu entry, check free space and
+run `sudo /etc/grub.d/41_snapshots-btrfs` from the normal installation to
+see the generator diagnostics before retrying.

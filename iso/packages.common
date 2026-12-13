@@ -32,6 +32,7 @@ dosfstools
 e2fsprogs
 btrfs-progs
 snapper
+grub-btrfs
 xfsprogs
 exfatprogs
 ntfs-3g
