@@ -41,14 +41,38 @@ Each is a live Crimson Banner OS with an installer (Calamares) that needs no net
 | `crimson-banner-mac-VERSION-x86_64.iso` | Linux for Intel Macs (t2linux) | T2 Macs (2018–2020) and older Intel Macs | as the first, plus Broadcom's wl Wi-Fi driver; T2 Macs' Wi-Fi firmware is copied from their own macOS |
 
 The Linux ISO comes first; the libre and Mac ones are put aside until later (their recipes are in `iso/`).
-Write one to a USB stick (`sudo dd if=crimson-banner-….iso of=/dev/sdX bs=4M status=progress`, or any image
-writer), start the computer from it, and choose **Install Crimson Banner OS**. `tools/iso.sh all` builds them on any
+[Verify the installer signature](#verify-an-installer-iso) before writing the ISO to a USB stick (`sudo dd if=crimson-banner-….iso of=/dev/sdX bs=4M status=progress`, or any image
+writer). Start the computer from it and choose **Install Crimson Banner OS**. `tools/iso.sh all` builds them on any
 Arch machine ([iso/README.md](iso/README.md)).
 
 An ISO over 2 GiB (GitHub's limit per file; the Linux one is 1.42 GiB) comes in parts: download every
-`….iso.partNN`, the `.parts.sha256` and `.sha256` files and the merge script into one folder, then run
+`….iso.partNN`, the `.parts.sha256` and `.sha256` files and a merge script from a trusted checkout into one folder, then run
 `sh merge-iso.sh` (Linux, macOS) or `merge-iso.ps1` (Windows: right-click, Run with PowerShell). It checks each
 part, joins them and checks the ISO (`tools/split-iso.sh` makes the parts).
+
+### Verify an installer ISO
+
+Download the matching `.iso.sig` from the same release. For a split download,
+join all parts first. The signature covers the complete ISO. SHA-256 checks
+detect damaged downloads but anyone replacing the image could replace its
+checksum too. **If the signature is missing or verification fails, stop.**
+Older releases and testing builds may have no signature.
+
+From a trusted, current checkout with Bash and GnuPG installed, replace
+`VERSION` with your release number and adjust the filename for your edition.
+
+```bash
+tools/iso-signature.sh verify ~/Downloads/crimson-banner-VERSION-x86_64.iso
+```
+
+The helper uses a temporary keyring. Confirm the project fingerprint through
+an independent trusted source. Require a successful exit and a final
+`Verified … with project key 8BCEA98FE6BB214480D13B7B566DCBDB8C5187D4` line.
+GnuPG may warn about unknown trust in the empty keyring. The helper checks
+the primary fingerprint directly. Check the intended version separately,
+since an older authentic image can still have a valid signature.
+
+### Install on an existing system
 
 **On Arch, CachyOS or EndeavourOS** (the supported way):
 

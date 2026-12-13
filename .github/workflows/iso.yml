@@ -153,13 +153,23 @@ jobs:
             # the C# desktop, used to make it), its notes the tag's CHANGELOG section. Software's update check reads it.
             v="${tag#v}"
             awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+            echo >> "$RUNNER_TEMP/notes.md"
+            echo '**Before writing a USB**, [verify the complete ISO](https://github.com/KaiserCS/CrimsonBannerOS/blob/main/README.md#verify-an-installer-iso) with its .iso.sig file. Signatures are added offline after testing. Wait for the signature if it is missing.' >> "$RUNNER_TEMP/notes.md"
             gh release view "$tag" >/dev/null 2>&1 \
               || gh release create "$tag" --verify-tag --title "Crimson Banner OS $v" --notes-file "$RUNNER_TEMP/notes.md" \
               || gh release view "$tag" >/dev/null   # the other ISO job may have made it at the same moment
           fi
           # an ISO over GitHub's 2 GiB per file goes up in parts, with merge-iso.sh and merge-iso.ps1 to join them
           files=()
+          assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
           for iso in out/*.iso; do
+            if grep -Fxq "$(basename "$iso").sig" <<< "$assets"; then
+              echo "::error::Refusing to replace signed image $iso. Use a new release tag."
+              exit 1
+            fi
+            # Record the tested image independently of the mutable release assets.
+            digest=$(sha256sum "$iso")
+            echo "    $digest" >> "$GITHUB_STEP_SUMMARY"
             tools/split-iso.sh "$iso" > "$RUNNER_TEMP/upload.txt"
             mapfile -t -O "${#files[@]}" files < "$RUNNER_TEMP/upload.txt"
           done
@@ -167,7 +177,7 @@ jobs:
             notes="$(gh release view "$tag" --json body -q .body || true)"
             grep -q "merge-iso" <<<"$notes" || gh release edit "$tag" --notes "$notes
 
-          **An ISO here is in parts** (GitHub takes files up to 2 GiB). Download every \`.partNN\`, its \`.parts.sha256\` and \`.sha256\`, and the merge script into one folder, then run \`sh merge-iso.sh\` (Linux, macOS) or \`merge-iso.ps1\` (Windows: right-click, Run with PowerShell). It checks each part, joins them and checks the ISO." \
+          **An ISO here is in parts** (GitHub takes files up to 2 GiB). Download every \`.partNN\`, its \`.parts.sha256\` and \`.sha256\`, and a merge script from a trusted checkout into one folder, then run \`sh merge-iso.sh\` (Linux, macOS) or \`merge-iso.ps1\` (Windows: right-click, Run with PowerShell). It checks each part, joins them and checks the ISO." \
               || echo "::warning::couldn't add the note on joining the parts to the release"
           fi
           gh release upload "$tag" "${files[@]}" out/*.iso.sha256 --clobber
@@ -234,13 +244,23 @@ jobs:
             # the C# desktop, used to make it), its notes the tag's CHANGELOG section. Software's update check reads it.
             v="${tag#v}"
             awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+            echo >> "$RUNNER_TEMP/notes.md"
+            echo '**Before writing a USB**, [verify the complete ISO](https://github.com/KaiserCS/CrimsonBannerOS/blob/main/README.md#verify-an-installer-iso) with its .iso.sig file. Signatures are added offline after testing. Wait for the signature if it is missing.' >> "$RUNNER_TEMP/notes.md"
             gh release view "$tag" >/dev/null 2>&1 \
               || gh release create "$tag" --verify-tag --title "Crimson Banner OS $v" --notes-file "$RUNNER_TEMP/notes.md" \
               || gh release view "$tag" >/dev/null   # the other ISO job may have made it at the same moment
           fi
           # an ISO over GitHub's 2 GiB per file goes up in parts, with merge-iso.sh and merge-iso.ps1 to join them
           files=()
+          assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
           for iso in out/*.iso; do
+            if grep -Fxq "$(basename "$iso").sig" <<< "$assets"; then
+              echo "::error::Refusing to replace signed image $iso. Use a new release tag."
+              exit 1
+            fi
+            # Record the tested image independently of the mutable release assets.
+            digest=$(sha256sum "$iso")
+            echo "    $digest" >> "$GITHUB_STEP_SUMMARY"
             tools/split-iso.sh "$iso" > "$RUNNER_TEMP/upload.txt"
             mapfile -t -O "${#files[@]}" files < "$RUNNER_TEMP/upload.txt"
           done
@@ -248,7 +268,7 @@ jobs:
             notes="$(gh release view "$tag" --json body -q .body || true)"
             grep -q "merge-iso" <<<"$notes" || gh release edit "$tag" --notes "$notes
 
-          **An ISO here is in parts** (GitHub takes files up to 2 GiB). Download every \`.partNN\`, its \`.parts.sha256\` and \`.sha256\`, and the merge script into one folder, then run \`sh merge-iso.sh\` (Linux, macOS) or \`merge-iso.ps1\` (Windows: right-click, Run with PowerShell). It checks each part, joins them and checks the ISO." \
+          **An ISO here is in parts** (GitHub takes files up to 2 GiB). Download every \`.partNN\`, its \`.parts.sha256\` and \`.sha256\`, and a merge script from a trusted checkout into one folder, then run \`sh merge-iso.sh\` (Linux, macOS) or \`merge-iso.ps1\` (Windows: right-click, Run with PowerShell). It checks each part, joins them and checks the ISO." \
               || echo "::warning::couldn't add the note on joining the parts to the release"
           fi
           gh release upload "$tag" "${files[@]}" out/*.iso.sha256 --clobber

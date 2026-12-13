@@ -100,6 +100,48 @@ else
   eq "an older version is refused" "refused" "refused"
 fi
 eq "a release signed by the project subkey" "$(tools/verify-release.sh v26.12.0 HEAD)" "$(git rev-parse HEAD)"
+# Exercise the offline ISO handoff with the same disposable signing subkey.
+cp "$SRC/tools/iso-signature.sh" tools/
+iso=crimson-banner-26.12.0-x86_64.iso
+printf 'fixture\0binary\n' > "$iso"
+sha256sum "$iso" > "$iso.sha256"
+reject_iso() {
+  if tools/iso-signature.sh "$@" >/dev/null 2>&1; then echo "unexpected ISO success: $*" >&2; exit 1; fi
+}
+reject_iso verify "$iso"
+reject_iso sign v26.11.0 "$iso"
+REDSTAR_REPO_KEY=other@example.invalid reject_iso sign v26.12.0 "$iso"
+test ! -e "$iso.sig"
+tools/iso-signature.sh sign v26.12.0 "$iso"
+reject_iso sign v26.12.0 "$iso"
+tools/iso-signature.sh verify "$iso"
+mkdir bin
+cat > bin/gh <<'GH'
+#!/bin/bash
+set -eu
+case "$1 $2" in
+  api*) git rev-parse refs/tags/v26.12.0 ;;
+  'release download') cp "$7" "$9" ;;
+  'release upload') [[ $# == 6 && $3 == v26.12.0 && $4 == *.iso.sig ]] && touch uploaded ;;
+  *) exit 1 ;;
+esac
+GH
+chmod +x bin/gh
+PATH="$PWD/bin:$PATH" tools/iso-signature.sh publish v26.12.0 "$iso"
+test -f uploaded
+rm uploaded
+echo wrong > "$iso.sha256"
+PATH="$PWD/bin:$PATH" reject_iso publish v26.12.0 "$iso"
+test ! -e uploaded
+printf x >> "$iso"
+reject_iso verify "$iso"
+rm "$iso.sig"
+reject_iso sign v26.12.0 "$iso"
+gpg --local-user other@example.invalid --detach-sign "$iso"
+gpg --export other@example.invalid >> software/crimson-banner.gpg
+reject_iso verify "$iso"
+git restore software/crimson-banner.gpg
+echo "ok   ISO signing, verification and publication"
 refuse() {
   if tools/verify-release.sh "$@" >/dev/null 2>&1; then echo "accepted $*" >&2; exit 1; fi
   echo "ok   refused $*"

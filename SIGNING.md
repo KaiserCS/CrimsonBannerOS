@@ -158,3 +158,41 @@ release custodians in GitHub rulesets. GitHub selects workflow definitions
 from the triggering ref, so the checks in this checkout cannot enforce those
 server-side permissions or change workflows on historical tags. Tag
 verification authenticates the source commit. ISO signatures are separate.
+
+## Installer ISO signatures
+
+Use a trusted checkout with the signed tag and current public certificate
+on both machines. Wait for the tag build and installer tests to pass.
+Confirm the workflow commit matches `tools/verify-release.sh "$tag"` and
+compare the image digest with the digest in that run’s job summary before authorizing it.
+A signed source tag and a checksum downloaded alongside the image cannot
+prove which source produced a binary. Never sign a testing build.
+
+Transfer the reviewed ISO and its matching `.iso.sha256` to the offline
+signing machine. Reassemble split images first using trusted tools. Replace
+the example version with the new signed release number on both machines.
+
+```bash
+tag=v26.12.6
+iso="out/crimson-banner-${tag#v}-x86_64.iso"
+tools/iso-signature.sh sign "$tag" "$iso"
+```
+
+The helper checks the signed tag, filename and local SHA-256, then makes
+and verifies a binary detached signature. To select a particular signing
+subkey, set `REDSTAR_REPO_KEY` to its full fingerprint followed by `!`.
+The public certificate must already include it. Repeat for each edition.
+
+Return only the new `.iso.sig` to the online machine alongside its original
+ISO. With GitHub CLI authenticated and the same variables set, run
+
+```bash
+tools/iso-signature.sh publish "$tag" "$iso"
+```
+
+This checks the signature, remote tag object and published checksum before
+uploading the signature without overwriting an existing asset. Download the
+published files into a clean directory and follow the [user verification
+steps](README.md#verify-an-installer-iso). Record the tag, workflow run,
+digest and verification result. Use a new version for a replacement image.
+Keep the private key offline and out of GitHub Actions.
