@@ -46,8 +46,12 @@ fi
 # carries. Only once tools/publish-os.sh has published it (it leaves software/os-repo in the tree): a repository
 # pacman can't fetch would stop every update, Arch's too. [crimson-banner-apps] is turned on by Software when an app
 # is first installed.
-if [ -f /usr/share/crimson-banner/software/os-repo ] && [ -s /usr/share/crimson-banner/software/crimson-banner.gpg ]; then
-  crimson-repo enable os || echo "crimson-live-cleanup: the update repository couldn't be set up" >&2
+if [ -f /usr/share/crimson-banner/software/os-repo ]; then
+  # The helper checks the bundled key offline. A published system must have updates.
+  crimson-repo enable os || {
+    echo "crimson-live-cleanup: failed to configure signed OS updates" >&2
+    exit 1
+  }
 fi
 
 # Crimson Banner OS's login screen instead of the live session's automatic sign-in

@@ -60,6 +60,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: PRINCIPLES.md matches its tables
         run: tools/test-principles.sh
+      - name: Offline update setup and repository removal
+        run: bash tools/test-install-updates.sh
       - name: ISOs split for GitHub and joined again (tools/split-iso.sh, merge-iso.sh, merge-iso.ps1 in PowerShell)
         run: tools/test-split-iso.sh
       - name: The Crimson Banner network's settings (packaging/network/test.sh)
