@@ -49,7 +49,7 @@ channel() {   # releases, testing, disabled or local
   else echo releases
   fi
 }
-remove_section() { sed -i -e "\\|^$MARK\$|d" -e "/^\[$NAME\]/,/^\[/{/^\[$NAME\]/d;/^\[/!d}" "$CONF"; }
+remove_section() { sed -i -e "\\|^$MARK\$|d" -e "/^\[$NAME\]/,/^\[/{/^\[$NAME\]/d;/^\[/!{ /^[[:space:]]*#/!d; }}" "$CONF"; }
 
 case "$CMD" in
   enable)
