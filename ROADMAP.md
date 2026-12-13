@@ -301,7 +301,7 @@ passed when the head says so, from the tests and the record of trying it, and is
 - [ ] The signing key: offline backup, revocation certificate, a release subkey, signed tags (6). It stays on the
       head's computer (PRINCIPLES.md, 8).
 - [x] [Security policy and security release checklist](SECURITY.md).
-- [ ] Enable and verify GitHub private vulnerability reporting.
+- [x] Enable and verify GitHub private vulnerability reporting.
 
 **Gate A:** install, upgrade, a refused signature and a recovered failed update pass in CI and on a real machine.
 
