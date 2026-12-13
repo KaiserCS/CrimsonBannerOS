@@ -39,8 +39,9 @@ Now that people can install it, a bad release reaches every installed system at 
       Backup, an app: hourly backups to an external drive (rsync, plain folders, encrypted only if the person chooses)
       and getting files back; Settings' Encryption page: the disk's status, password, recovery key and an optional TPM
       unlock; optionally encrypted USB drives in Disks and Files. Nothing is encrypted by default.
-- [ ] **Rollback:** Btrfs by default in the installer, with a snapshot before each update (snapper) that the boot
-      menu can start.
+- [x] **Bootable snapshots.** The installer defaults to Btrfs. Snapper takes pre-upgrade snapshots and
+      GRUB starts a [temporary recovery system](iso/README.md#how-ci-checks-recovery).
+      [Timeshift recovery on ext4](README.md#recovery-for-an-existing-ext4-installation) is opt-in.
 - [x] ~~**ISO size:** 1.76 GiB of GitHub's 2 GiB per file~~ (25 Nov 2026: 1.42 GiB. UEFI boots through GRUB, so the
       boot files are on it once, and the live initramfs no longer carries every GPU's firmware; both menus are now
       booted by CI. Every build prints what takes the room: `.github/scripts/iso-size.sh`.) What's left is half
@@ -274,12 +275,15 @@ The [offline signing drill](SIGNING.md) is automated with disposable keys. The c
       (`19E7 1BAC DC32 A511 D657 F1FA 9EC9 146D 98BE ECA0`) was lost when the head's computer was wiped, with no
       backup and no revocation certificate: it is retired, and nothing it signs from now on is ours.
 - [x] ~~**Signed release tags**~~ (13 Dec 2026, verified at creation, before ISO builds and before stable package publication).
+- [x] [Offline installer signing and verification](SIGNING.md#installer-iso-signatures). The maintainer
+      signs each tested ISO and publishes its detached signature at release time.
 - [ ] **Secure Boot:** document that it must be off for now; shim signing later.
 
 ## 7. Put aside, still open
 
-- [ ] **Upgrade test in CI:** install the last release, update to the new one through `[crimson-banner]`, and sign in
-      (put aside 25 Nov 2026; the install test covers installing, and updates are tried by hand for now).
+- [x] [Signed package upgrade test](.github/scripts/upgrade-test.sh). CI checks the upgrade from the previous
+      release and rejects modified packages and mismatched signatures.
+- [ ] Boot the upgraded installation and verify a graphical sign-in in that same test.
 - [ ] The libre and Intel Mac ISOs (their recipes are in `iso/`).
 
 ## 8. After the conversion: depth before breadth
@@ -294,7 +298,9 @@ passed when the head says so, from the tests and the record of trying it, and is
 
 ### A. Every release can be undone
 
-- [ ] Rollback: Btrfs snapshots before each update, startable from the boot menu (1), and a way back for ext4.
+- [x] Bootable Btrfs snapshots and opt-in ext4 recovery (1). ISO tests restore the failed test package and
+      its pacman record on both filesystems.
+- [ ] Validate permanent Btrfs root replacement and a full Timeshift restore on disposable systems.
 - [ ] The upgrade test in CI: the previous release updated to the new one, a tampered package refused, a broken
       update rolled back (7). A build leaves `os-testing` only when it passes.
 - [ ] Recovery from the live ISO, written so it can be followed without a working desktop.
@@ -308,7 +314,11 @@ passed when the head says so, from the tests and the record of trying it, and is
 ### B. A desktop that holds on real computers
 
 - [x] The compositor locks the session itself (ext-session-lock-v1). Two-output headless tests cover locker crashes and competing locks.
-- [ ] Screen sharing asks which screen or window first, and shares nothing while locked.
+- [x] [Screen sharing and screenshots](README.md#screen-sharing-and-screenshots). The default portal asks
+      which monitor to share. Locking revokes active Wayland capture and blocks new captures and previews.
+      Two-output headless tests cover the built-in lock, external lockers and locker crashes.
+- [ ] Add individual window selection. Verify portal sharing in a real call on supported hardware,
+      including cancel, lock, unlock and a new share.
 - [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
       apps (4).

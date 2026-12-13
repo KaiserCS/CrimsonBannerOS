@@ -109,6 +109,30 @@ sudo crimson-greeter-setup disable   # back to the previous login screen
 If it ever fails to come up twice in a row, greetd's text login takes over until the next restart, so it can't
 lock you out. The reason is logged in `/var/cache/crimson-greeter/greeter.log`.
 
+## Screen sharing and screenshots
+
+For calls and streaming, use an app that supports the desktop portal.
+Select a monitor and click **Share**. Everything on that monitor is visible.
+Press Escape or choose **Cancel** to decline. The default picker supports
+monitors. Individual window sharing is still pending.
+
+Locking the session stops active Wayland capture connections and blocks
+screenshots and window previews. Start a new share after unlocking.
+Previously delivered frames can remain visible in the receiving app.
+
+For local captures, use Print, Shift+Print, Screenshot or Screen Recorder.
+Ordinary apps and standalone `grim` or `wf-recorder` commands cannot request
+raw Wayland capture. The installed tools are allowed when launched by
+the corresponding desktop controls. The shell replaces its old automatic
+picker configuration on login. If you maintain a custom
+`~/.config/xdg-desktop-portal-wlr/RedStar`, check that it asks before sharing.
+
+The compositor restricts virtual keyboard and pointer access to keep apps
+from approving the picker. It trusts the installed Squeekboard keyboard.
+For automation, set `REDSTAR_TRUSTED_INPUT` to the absolute path of one
+trusted executable before starting the compositor. This permits that tool
+to send input throughout the session.
+
 ## Updates
 
 - **The system** (Settings → Software Updates). On Arch this goes straight to pacman: `checkupdates` lists the
