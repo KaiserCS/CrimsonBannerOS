@@ -38,4 +38,5 @@ file_permissions=(
   ["/usr/local/bin/crimson-os-release"]="0:0:755"
   ["/usr/local/bin/crimson-boot-files"]="0:0:755"
   ["/usr/local/bin/crimson-update-snapshot"]="0:0:755"
+  ["/usr/local/bin/crimson-restore-btrfs"]="0:0:755"
 )

@@ -8,6 +8,7 @@ exec >/dev/ttyS0 2>&1
 trap 'echo "Recovery check failed at line $LINENO (status $?)" > /dev/ttyS0' ERR
 fixture=/usr/share/crimson-snapshot-test
 if [[ ! -f $fixture ]]; then
+  echo before > /etc/crimson-recovery-probe
   touch /home/tester/.crimson-before-update
   pacman -U --noconfirm /opt/recovery-test/1.pkg.tar
   if [[ $(findmnt -nro FSTYPE -M /) == ext4 ]]; then
@@ -20,6 +21,8 @@ if [[ ! -f $fixture ]]; then
     echo "{\"backup_device_uuid\":\"$uuid\",\"btrfs_mode\":\"false\",\"do_first_run\":\"false\",\"exclude\":[\"/var/lib/pacman/db.lck\"]}" > /etc/timeshift/timeshift.json
   fi
   pacman -U --noconfirm /opt/recovery-test/2.pkg.tar
+  echo after > /etc/crimson-recovery-probe
+  touch /usr/share/crimson-after-upgrade
   echo keep-me > /home/tester/after-upgrade
   sync
 fi

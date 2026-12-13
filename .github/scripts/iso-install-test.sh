@@ -12,7 +12,7 @@
 #  3. The disk starts through its own GRUB (BIOS), twice: to its login screen, and signed straight in as tester.
 #     Each must stay up two minutes with no crash and no black screen.
 #  4. A test upgrade breaks login. Require a failed service, boot the Btrfs
-#     overlay when available, then restore the fixture and boot normally.
+#     overlay when available, then restore the system from the live ISO and boot normally.
 # Pictures are printed as base64 between "---- screen.png (NAME) ----" lines, as iso-boot-test.sh does.
 set -uo pipefail
 ISO="$1"; KERNEL="$2"; FS="${3:-btrfs}"
@@ -264,7 +264,28 @@ GRUB
     mount_guest
     sudo cp "$T/normal.cfg" "$MNT/boot/grub/grub.cfg" || exit 1
   fi
-  fixture_stage restore
+  # Boot the actual live ISO with a read-only test driver on a second
+  # virtual disk. No recovery service or unattended restore ships in the ISO.
+  fixture_stage inspect
+  uuid=$(sudo blkid -s UUID -o value "${LOOP}p$ROOTNUM") || exit 1
+  [[ $ROOTNUM =~ ^[0-9]+$ && $uuid =~ ^[a-fA-F0-9-]+$ ]] || exit 1
+  detach_guest
+  {
+    printf 'device=/dev/vda%s\nfs=%s\nuuid=%s\n' "$ROOTNUM" "$FS" "$uuid"
+    cat "$(dirname "$0")/iso-live-restore.sh"
+  } > "$T/restore.sh" || exit 1
+  truncate -s %512 "$T/restore.sh" || exit 1
+  echo "======== full offline restore from the live ISO ($FS) ========"
+  timeout -k 20 "$((1800 * SLOW))" qemu-system-x86_64 "${ACCEL[@]}" -m 4096 -smp 2 -cdrom "$ISO" -no-reboot \
+    -drive "file=$DISK,format=raw,if=virtio" -drive "file=$T/restore.sh,format=raw,if=virtio,readonly=on" \
+    -kernel "$T/crimson/boot/x86_64/vmlinuz-$KERNEL" -initrd "$T/crimson/boot/x86_64/initramfs-$KERNEL.img" \
+    -append "archisobasedir=crimson archisolabel=$LABEL console=ttyS0,115200 cow_spacesize=50% systemd.mask=serial-getty@ttyS0.service systemd.run=\"/usr/bin/bash /dev/vdb\" systemd.run_success_action=poweroff systemd.run_failure_action=poweroff" \
+    -display none -serial "file:$T/live-restore.log" -nic none ||
+    { tail -80 "$T/live-restore.log"; exit 1; }
+  grep -aF "CRIMSON_LIVE_RESTORE_OK $FS" "$T/live-restore.log" ||
+    { tail -80 "$T/live-restore.log"; exit 1; }
+  mount_guest
+  fixture_stage restored
   detach_guest
   boot restored
 fi

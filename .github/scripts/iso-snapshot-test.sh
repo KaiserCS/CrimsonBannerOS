@@ -43,6 +43,22 @@ UNIT
   exit 0
 fi
 
+if [[ $stage == restored ]]; then
+  test "$(cat "$root/$fixture")" = 1
+  test -f "$root/$db/crimson-snapshot-test-1-1/files"
+  test ! -e "$root/$db/crimson-snapshot-test-2-1"
+  test ! -e "$root/var/lib/pacman/db.lck"
+  test "$(cat "$root/etc/crimson-recovery-probe")" = before
+  test ! -e "$root/usr/share/crimson-after-upgrade"
+  # Timeshift can regenerate grub.cfg. Restore serial logging on the test disk.
+  if ! grep -q 'console=ttyS0' "$root/boot/grub/grub.cfg"; then
+    sed -i -E '/^[[:space:]]*linux[[:space:]]/ s/$/ console=ttyS0,115200 systemd.show_status=1 systemd.journald.forward_to_console=1/' "$root/boot/grub/grub.cfg"
+  fi
+  exit 0
+fi
+[[ $stage == inspect ]]
+test "$(cat "$root/etc/crimson-recovery-probe")" = after
+test -f "$root/usr/share/crimson-after-upgrade"
 test "$(cat "$root/$fixture")" = 2
 test -d "$root/$db/crimson-snapshot-test-2-1"
 if [[ $fs == btrfs ]]; then
@@ -63,10 +79,3 @@ awk '/^%NAME%$/ {getline; name=$0} /^%VERSION%$/ {getline; version=$0}
      END {exit !(name=="crimson-snapshot-test" && version=="1-1")}' "$record/desc"
 test ! -e "$snap/home/tester/after-upgrade"
 test ! -e "$snap/home/tester/.crimson-before-update"
-if [[ $stage == inspect ]]; then exit 0; fi
-[[ $stage == restore ]]
-# Restore only the fixture's complete payload and package record. This is
-# deliberately scoped to the test package, never a general-purpose restore.
-mv "$root/$db/crimson-snapshot-test-2-1" "$root/opt/recovery-test/failed-record"
-cp -a "$record" "$root/$db/"
-cp -a "$snap/$fixture" "$root/$fixture"

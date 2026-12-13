@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Offline only. Keep the broken root and reuse the entire Snapper history.
+set -euo pipefail
+die() { echo "Recovery stopped: $*" >&2; exit 1; }
+[[ $# == 3 && $1 == --restore && $3 =~ ^[1-9][0-9]*$ ]] ||
+  die "usage: sudo crimson-restore-btrfs --restore TOP_LEVEL_MOUNT SNAPSHOT_NUMBER"
+top=$(realpath -e -- "$2")
+[[ $top != / && $(findmnt -nro FSTYPE,FSROOT -M "$top") == 'btrfs /' ]] ||
+  die "mount the installed filesystem with subvolid=5 from a live system"
+uuid=$(findmnt -nro UUID -M "$top")
+[[ -n $uuid && $(findmnt -rn -t btrfs -o UUID | grep -Fxc "$uuid") == 1 ]] ||
+  die "unmount every other mount of this filesystem first"
+cd "$top"
+snap="@/.snapshots/$3/snapshot"
+old="@failed-$3"
+new="@restore-$3"
+for path in @ @home @cache @log @/.snapshots "$snap"; do
+  [[ $(realpath -e "$path") == "$top/$path" ]] || die "unexpected layout at $path"
+  btrfs subvolume show "$path" >/dev/null || die "missing subvolume $path"
+done
+for path in "$old" "$new"; do
+  [[ ! -e $path && ! -L $path ]] || die "$path already exists, inspect earlier recovery"
+done
+btrfs property get -ts "$snap" ro | grep -Fxq ro=true || die "expected a read-only snapshot"
+for path in etc/fstab boot/grub/grub.cfg etc/mkinitcpio.conf.d/crimson-recovery.conf; do
+  [[ -s $snap/$path && $(realpath -e "$snap/$path") == "$top/$snap/$path" ]] || die "invalid $path"
+done
+awk -v id="UUID=$uuid" '$2=="/" && $1==id && $3=="btrfs" && $4 ~ /(^|,)subvol=\/?@(,|$)/ {ok=1}
+  END {exit !ok}' "$snap/etc/fstab" || die "snapshot does not use this disk and @"
+[[ -f $snap/boot/vmlinuz-linux && -f $snap/boot/initramfs-linux.img ]] || die "requires standard Linux with /boot inside @"
+btrfs subvolume snapshot "$snap" "$new"
+# Snapper snapshots taken inside a pacman transaction contain its empty lock.
+lock="$new/var/lib/pacman/db.lck"
+if [[ -e $lock || -L $lock ]]; then
+  [[ -f $lock && ! -s $lock && $(realpath -e "$lock") == "$top/$lock" ]] || die "unexpected pacman lock"
+  unlink "$lock"
+fi
+if [[ -d $new/.snapshots ]]; then rmdir "$new/.snapshots"; fi
+sync
+# The original @ remains bootable until the final exchange. Recover the
+# history on error and leave the staged copy for inspection.
+mv --no-copy -T @/.snapshots "$new/.snapshots"
+if ! mv --exchange --no-copy -T @ "$new"; then
+  mv --no-copy -T "$new/.snapshots" @/.snapshots
+  die "could not exchange roots, original @ retained"
+fi
+mv --no-copy -T "$new" "$old"
+sync
+echo "Restored @ from snapshot $3. Previous root kept as $old."
