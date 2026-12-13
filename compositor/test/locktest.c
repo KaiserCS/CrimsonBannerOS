@@ -35,6 +35,68 @@ static void expect_lock(int fd, int locked)
 
 #include "ext-session-lock-v1-client-protocol.h"
 
+#include "ext-image-capture-source.h"
+#include "ext-image-copy-capture.h"
+
+struct capture {
+	int globals;
+	struct ext_output_image_capture_source_manager_v1 *sources;
+	struct ext_image_copy_capture_manager_v1 *copies;
+	struct wl_output *output;
+};
+
+static void capture_global(void *data, struct wl_registry *registry, uint32_t name, const char *iface, uint32_t version)
+{
+	(void)version;
+	struct capture *c = data;
+	if (!strcmp(iface, "wl_output")) {
+		c->output = wl_registry_bind(registry, name, &wl_output_interface, 1);
+		return;
+	}
+	if (!strcmp(iface, "ext_output_image_capture_source_manager_v1"))
+		c->sources = wl_registry_bind(registry, name, &ext_output_image_capture_source_manager_v1_interface, 1);
+	else if (!strcmp(iface, "ext_image_copy_capture_manager_v1"))
+		c->copies = wl_registry_bind(registry, name, &ext_image_copy_capture_manager_v1_interface, 1);
+	else if (strcmp(iface, "zwlr_screencopy_manager_v1") && strcmp(iface, "zwlr_export_dmabuf_manager_v1")) return;
+	c->globals++;
+}
+
+static struct wl_display *start_capture(int allowed)
+{
+	struct wl_display *display = wl_display_connect(NULL);
+	assert(display);
+	struct capture c = {0};
+	struct wl_registry *registry = wl_display_get_registry(display);
+	static const struct wl_registry_listener listener = { .global = capture_global };
+	wl_registry_add_listener(registry, &listener, &c);
+	assert(wl_display_roundtrip(display) >= 0 && c.output);
+	assert(c.globals == (allowed ? 4 : 0));
+	wl_registry_destroy(registry);
+	if (!allowed) {
+		wl_display_disconnect(display);
+		return NULL;
+	}
+	struct ext_image_capture_source_v1 *source =
+		ext_output_image_capture_source_manager_v1_create_source(c.sources, c.output);
+	struct ext_image_copy_capture_session_v1 *session =
+		ext_image_copy_capture_manager_v1_create_session(c.copies, source, 0);
+	/* A live session must be revoked even after dropping both managers and the source. */
+	ext_image_copy_capture_session_v1_create_frame(session);
+	ext_image_capture_source_v1_destroy(source);
+	ext_output_image_capture_source_manager_v1_destroy(c.sources);
+	ext_image_copy_capture_manager_v1_destroy(c.copies);
+	assert(wl_display_roundtrip(display) >= 0);
+	return display;
+}
+
+static void check_revoked(struct wl_display *capture)
+{
+	assert(wl_display_roundtrip(capture) < 0);
+	wl_display_disconnect(capture);
+	start_capture(0);
+	puts("ok   lock revokes an existing capture session and hides all four capture globals");
+}
+
 static struct ext_session_lock_manager_v1 *manager;
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
@@ -93,6 +155,7 @@ static void protocol_test(int owner, int crash)
 	manager = NULL;
 	wl_registry_add_listener(registry, &globals, NULL);
 	assert(wl_display_roundtrip(display) >= 0 && manager && count == 2);
+	struct wl_display *capture = start_capture(1);
 	int state = 0, second = 0;
 	struct ext_session_lock_v1 *lock = ext_session_lock_manager_v1_lock(manager);
 	ext_session_lock_v1_add_listener(lock, &events, &state);
@@ -107,6 +170,7 @@ static void protocol_test(int owner, int crash)
 		assert(state >= 0);
 	}
 	assert(state == 1);
+	check_revoked(capture);
 	assert(wl_display_roundtrip(display) >= 0);
 	struct ext_session_lock_v1 *other = ext_session_lock_manager_v1_lock(manager);
 	ext_session_lock_v1_add_listener(other, &events, &second);
@@ -120,6 +184,7 @@ static void protocol_test(int owner, int crash)
 	wl_display_disconnect(display);
 	if (crash) {
 		expect_lock(owner, 1);
+		start_capture(0);
 		assert(dprintf(owner, "unlock\n") > 0);
 	}
 	expect_lock(owner, 0);
@@ -131,8 +196,10 @@ int main(void)
 {
 	alarm(12);
 	int owner = connect_ipc();
+	struct wl_display *capture = start_capture(1);
 	assert(dprintf(owner, "lock\n") > 0);
 	expect_lock(owner, 1);
+	check_revoked(capture);
 	pid_t child = fork();
 	assert(child >= 0);
 	if (!child) {

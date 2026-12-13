@@ -2794,7 +2794,7 @@ static void thumb_command(struct server *s, struct ipc_client *c, char *arg)
 	uint64_t id = arg ? strtoull(arg, NULL, 10) : 0;
 	int maxw = f2 ? atoi(f2 + 1) : 0, maxh = f3 ? atoi(f3 + 1) : 0;
 	struct view *v = view_by_shell_id(s, id);
-	if (!v || !v->content || v->w <= 0 || v->h <= 0 || maxw <= 0 || maxh <= 0 || maxw > 4096 || maxh > 4096) {
+	if (s->locked || !c->session_owner || !v || v->kind == K_LOCK || !v->content || v->w <= 0 || v->h <= 0 || maxw <= 0 || maxh <= 0 || maxw > 4096 || maxh > 4096) {
 		ipc_send(s, c, "thumb\t%llu\t-", (unsigned long long)id);
 		return;
 	}
@@ -2956,6 +2956,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 		shell_stack(s);
 		return;
 	}
+	if (strcmp(line, "thumb") == 0) { thumb_command(s, c, arg); return; }
 	if (s->locked && !c->session_owner && strcmp(line, "outputs") != 0) return;
 	if (strcmp(line, "shortcuts") == 0) {
 		s->shell_shortcuts = arg && strcmp(arg, "on") == 0;
@@ -3021,7 +3022,6 @@ static void ipc_command(struct ipc_client *c, char *line)
 		return;
 	}
 	if (strcmp(line, "nightlight") == 0) { night_set(s, c, arg); return; }
-	if (strcmp(line, "thumb") == 0) { thumb_command(s, c, arg); return; }
 	if (strcmp(line, "outputs") == 0) { outputs_describe(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-unplug") == 0) { test_unplug(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-plug") == 0) { test_plug(s, c); return; }
@@ -3301,12 +3301,100 @@ static void set_swallowed(struct server *s, uint32_t kc, bool on)
 
 static void shell_key(struct server *s, const char *name) { ipc_send(s, NULL, "key\t%s", name); }
 
+/* Capture uses dedicated Wayland connections. Registry filtering covers both
+ * advertisement and bind, including names learned before the lock. */
+static bool capture_interface(const char *name)
+{
+	static const char *const prefixes[] = {
+		"zwlr_screencopy_", "zwlr_export_dmabuf_", "ext_image_copy_capture_",
+		"ext_image_capture_source_", "ext_output_image_capture_source_",
+		"ext_foreign_toplevel_image_capture_source_",
+	};
+	for (size_t i = 0; i < sizeof prefixes / sizeof prefixes[0]; i++)
+		if (strncmp(name, prefixes[i], strlen(prefixes[i])) == 0) return true;
+	return false;
+}
+
+/* Match installed executables by device and inode, never client-supplied
+ * app IDs, argv or process names. The picker lives in the portal backend. */
+static bool runs_binary(pid_t pid, const char *path)
+{
+	char proc[64];
+	struct stat exe, trusted;
+	snprintf(proc, sizeof proc, "/proc/%d/exe", (int)pid);
+	return path && pid > 0 && stat(proc, &exe) == 0 && stat(path, &trusted) == 0 &&
+		exe.st_dev == trusted.st_dev && exe.st_ino == trusted.st_ino;
+}
+
+static pid_t parent_pid(pid_t pid)
+{
+	char path[64], line[256];
+	snprintf(path, sizeof path, "/proc/%d/status", (int)pid);
+	FILE *f = fopen(path, "re");
+	if (!f) return -1;
+	int parent = -1;
+	while (fgets(line, sizeof line, f))
+		if (sscanf(line, "PPid: %d", &parent) == 1) break;
+	fclose(f);
+	return parent;
+}
+
+static bool capture_filter(const struct wl_client *client, const struct wl_global *global, void *data)
+{
+	struct server *s = data;
+	if (!capture_interface(wl_global_get_interface(global)->name)) return true;
+	if (s->locked) return false;
+	pid_t pid;
+	wl_client_get_credentials(client, &pid, NULL, NULL);
+	/* Headless integration tests designate one capture executable at startup. */
+	const char *backend = getenv("WLR_BACKENDS");
+	if (backend && strcmp(backend, "headless") == 0 && runs_binary(pid, getenv("REDSTAR_TEST_CAPTURE"))) return true;
+	const char *portal = "/usr/lib/xdg-desktop-portal-wlr";
+	if (runs_binary(pid, portal)) return true;
+	/* The local Screenshot and Recorder buttons launch these helpers. A
+	 * random Wayland client invoking the same command gets no permission. */
+	bool grim = runs_binary(pid, "/usr/bin/grim");
+	if (!grim && !runs_binary(pid, "/usr/bin/wf-recorder")) return false;
+	pid_t parent = parent_pid(pid);
+	if (runs_binary(parent, "/usr/bin/crimson-screen-recorder")) return true;
+	return grim && ((parent > 0 && parent == s->child) ||
+		runs_binary(parent, "/usr/bin/crimson-screenshot") || runs_binary(parent, portal));
+}
+
+static enum wl_iterator_result find_capture(struct wl_resource *resource, void *data)
+{
+	if (!capture_interface(wl_resource_get_class(resource))) return WL_ITERATOR_CONTINUE;
+	*(bool *)data = true;
+	return WL_ITERATOR_STOP;
+}
+
+static bool has_capture(struct wl_client *client)
+{
+	bool found = false;
+	wl_client_for_each_resource(client, find_capture, &found);
+	return found;
+}
+
+static void revoke_capture(struct server *s)
+{
+	/* Removing a global alone leaves existing sessions, frames and bound
+	 * managers usable. Tear them down before committing any locked pixels. */
+	struct wl_list *clients = wl_display_get_client_list(s->display);
+	struct wl_list *link = clients->next;
+	while (link != clients) {
+		struct wl_client *client = wl_client_from_link(link);
+		link = link->next;
+		if (has_capture(client)) wl_client_destroy(client);
+	}
+}
+
 /* Locks or unlocks the session. Locking covers every screen at once, takes the keyboard and pointer from every
  * window, and stops the shell's shortcuts; the shell's lock windows (role "lock") then show above the cover. */
 static void lock_set(struct server *s, bool on)
 {
 	if (s->locked == on) return;
 	s->locked = on;
+	if (on) revoke_capture(s);
 	wlr_scene_node_set_enabled(&s->desktop_scene->node, !on);
 	wlr_scene_node_set_enabled(&s->l_lock->node, on);
 	wlr_log(WLR_INFO, "%s", on ? "locked" : "unlocked");
@@ -3459,7 +3547,10 @@ static void new_lock(struct wl_listener *l, void *data)
 {
 	struct server *s = wl_container_of(l, s, new_lock);
 	struct wlr_session_lock_v1 *lock = data;
-	if (s->locked) { wlr_session_lock_v1_destroy(lock); return; }
+	if (s->locked || has_capture(wl_resource_get_client(lock->resource))) {
+		wlr_session_lock_v1_destroy(lock);
+		return;
+	}
 	s->ext_lock = lock;
 	s->lock_surface.notify = lock_new_surface;
 	wl_signal_add(&lock->events.new_surface, &s->lock_surface);
@@ -5534,6 +5625,7 @@ int main(int argc, char **argv)
 	wl_signal_add(&s->output_mgr->events.apply, &s->output_apply);
 	s->output_test.notify = output_manager_test;
 	wl_signal_add(&s->output_mgr->events.test, &s->output_test);
+	wl_display_set_global_filter(s->display, capture_filter, s);
 	wlr_screencopy_manager_v1_create(s->display);
 	wlr_export_dmabuf_manager_v1_create(s->display);
 	wlr_ext_image_copy_capture_manager_v1_create(s->display, 1);

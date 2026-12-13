@@ -468,7 +468,13 @@ public class Desk : Gtk.Application {
         string[] argv = { "grim" };
         if (geometry != null) { argv += "-g"; argv += geometry; }
         argv += file;
-        if (!start_program (argv)) start_program ({ "crimson-screenshot" });
+        // Keep grim a direct child so redstar-comp can verify the requesting session.
+        try {
+            var shot = new Subprocess.newv (argv, SubprocessFlags.NONE);
+            shot.wait_async.begin (null, (o, r) => {
+                try { shot.wait_async.end (r); } catch (Error e) { warning ("%s", e.message); }
+            });
+        } catch (Error e) { start_program ({ "crimson-screenshot" }); }
     }
 
     // ── the global shortcuts (redstar-comp's "key" lines; the names are Services/X11Desktop.cs's) ──

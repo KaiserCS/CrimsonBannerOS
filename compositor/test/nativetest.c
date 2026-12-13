@@ -324,6 +324,11 @@ int main(void)
 		if (write(ipc, req, (size_t)n) < 0) return 1;
 		snprintf(req, sizeof req, "thumb\t%llu\t=", id);
 		check(drawn > 0 && wait_line(req, NULL, 0, 2000), "unchanged since: answered \"=\" (live previews cost nothing then)");
+		/* Even the session owner must not get a cached or fresh preview while locked. */
+		if (dprintf(ipc, "lock\nthumb\t%llu\t100\t100\t%u\nunlock\n", id, drawn) < 0) return 1;
+		snprintf(req, sizeof req, "thumb\t%llu\t-", id);
+		check(wait_line("locked\t1", NULL, 0, 2000) && wait_line(req, NULL, 0, 2000) &&
+		      wait_line("locked\t0", NULL, 0, 2000), "no shell thumbnail or cache hit during lock");
 		if (write(ipc, "thumb\t12345\t100\t100\n", 21) < 0) return 1;
 		check(wait_line("thumb\t12345\t-", NULL, 0, 2000), "no such window: no picture");
 	}
@@ -756,8 +761,8 @@ int main(void)
 	check(strstr(globals, " ext_idle_notifier_v1 ") != NULL && strstr(globals, " zwp_idle_inhibit_manager_v1 ") != NULL,
 	      "idle notification and inhibiting (screen lockers, video players)");
 	check(strstr(globals, " wp_cursor_shape_manager_v1 ") != NULL, "cursor-shape (programs' pointers drawn at Red Star's size)");
-	check(strstr(globals, " zwlr_screencopy_manager_v1 ") != NULL, "screencopy (grim, xdg-desktop-portal-wlr)");
-	check(strstr(globals, " ext_image_copy_capture_manager_v1 ") != NULL, "ext-image-copy-capture (newer screen sharing)");
+	check(strstr(globals, " zwlr_screencopy_manager_v1 ") == NULL, "ordinary apps cannot bind screencopy");
+	check(strstr(globals, " ext_image_copy_capture_manager_v1 ") == NULL, "ordinary apps cannot bind ext-image-copy-capture");
 	check(strstr(globals, " zwlr_output_manager_v1 ") != NULL, "output management (wlr-randr, kanshi)");
 	check(strstr(globals, " zwlr_data_control_manager_v1 ") != NULL, "data control (clipboard managers, wl-clipboard)");
 	check(strstr(globals, " xdg_activation_v1 ") != NULL, "xdg-activation (apps brought to the front)");
