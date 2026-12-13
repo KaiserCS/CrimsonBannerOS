@@ -162,7 +162,9 @@ upkeep, not self-reliance).
 - [ ] **An installer of our own**, in Vala and GTK 4 like the login screen, in place of Calamares: the whole disk
       (Btrfs by default, ext4 and XFS), alongside another system, disk encryption as BACKUP-PLAN.md has it,
       the account, and the same `iso-install-test.sh` checks. Calamares (patched for KPMcore 26.12, Qt on
-      Xwayland as root) leaves the ISO; the Installer images layer becomes ours.
+      Xwayland as root) leaves the ISO; the Installer images layer becomes ours. Design: the
+      [installer mockup](https://claude.ai/artifact/5s96jjpHiYgxXx9d3FXDsv) (13 Dec 2026; private to the head until
+      shared): six screens, the steps on the banner, which fills with crimson as the install goes on.
 - [ ] **Arch's packages, tested before they reach anyone:** a dated snapshot of the Arch packages Crimson Banner
       uses, on a mirror the committee runs, that installed systems update from; a new snapshot is released only once
       the ISO's install, upgrade and session tests pass on it (`os-testing` first, as our own packages are). An Arch
