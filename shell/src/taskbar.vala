@@ -145,7 +145,7 @@ public class Taskbar : Gtk.ApplicationWindow {
 
         // the network, volume and battery and the clock: one button, opening the sidebar
         // the gaps are each widget's start margin, not the box's spacing: an empty battery box (no battery) kept a
-        // gap of its own, and the unread dot sits inside the last gap, so the icons and the clock are evenly spaced
+        // gap of its own; the unread dot is right of the clock, so the icons and the clock are evenly spaced
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         row.append (net_icon);
         volume_icon.margin_start = 10;
@@ -165,18 +165,18 @@ public class Taskbar : Gtk.ApplicationWindow {
         clock.append (time);
         clock.append (date);
         // the unread dot: notifications came since the sidebar was last opened (7 px, the accent, by the clock's
-        // top left, as the C# shell's UnreadDot); its place is kept, so the clock doesn't move when it comes
+        // top right); its place is kept, so the clock doesn't move when it comes
         unread_dot.add_css_class ("unread-dot");
-        unread_dot.halign = Gtk.Align.START;
+        unread_dot.halign = Gtk.Align.END;
         unread_dot.valign = Gtk.Align.START;
         unread_dot.margin_top = 5;
         unread_dot.opacity = 0;
         unread_dot.can_target = false;
-        unread_dot.margin_start = 1;
-        clock.margin_start = 2;
+        unread_dot.margin_start = 3;
+        clock.margin_start = 10;
         var clock_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        clock_row.append (unread_dot);
         clock_row.append (clock);
+        clock_row.append (unread_dot);
         row.append (clock_row);
         status.child = row;
         status.add_css_class ("status");
