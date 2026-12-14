@@ -74,5 +74,22 @@ touch "$WORK/fail"
 run
 if [ "$(cat "$WORK/status" 2>/dev/null)" = 1 ] && grep -q "not installed: couldn't make the file system" "$WORK/out"; then echo "ok: a failure is reported"
 else echo "FAIL: a failure wasn't reported"; tail -n 30 "$WORK/out"; fail=1; fi
+# A plan is unattended. Even a successful mock backend must never see an unsafe plan.
+mv "$WORK/plan" "$WORK/original"
+refuse () {
+  rm -f "$WORK/got" "$WORK/status"
+  sed "$2" "$WORK/original" > "$WORK/plan"
+  run
+  case "$(cat "$WORK/status" 2>/dev/null)" in
+    1|2) if [ ! -e "$WORK/got" ]; then echo "ok: refused $1"; return; fi ;;
+  esac
+  echo "FAIL: $1"; fail=1
+}
+refuse "implicit disk" '/^disk=/d'
+refuse "invalid filesystem" 's/^fs=.*/fs=ext5/'
+refuse "repeated disk" '1p'
+refuse "missing disk" 's/vda/vdb/'
+sed -i 's|"mountpoints":\[null\]|"mountpoints":["/mnt/data"]|' "$WORK/lsblk.json"
+refuse "mounted target" ''
 [ $fail = 0 ] && echo "installer window: all passed"
 exit $fail

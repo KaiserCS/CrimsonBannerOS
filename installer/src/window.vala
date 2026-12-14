@@ -1074,8 +1074,11 @@ levelbar.strength block.empty { background: none; }
     /// Fills the fields as a person would, from a plan file (the same KEY=VALUE lines the backend reads), and goes
     /// through the pages to Install.
     public void run_test_plan (HashTable<string, string> values) {
-        var steps = new GenericArray<string> ();
-        steps.add ("region"); steps.add ("disk"); steps.add ("account"); steps.add ("review");
+        if ((values.contains ("keyboard") && Regions.find (keyboards, values["keyboard"]) < 0) ||
+            (values.contains ("timezone") && Regions.find (zones, values["timezone"]) < 0)) {
+            finished (false, "Unknown keyboard or time zone");
+            return;
+        }
         if (values.contains ("keyboard")) { int k = Regions.find (keyboards, values["keyboard"]); if (k >= 0) keyboard_drop.selected = k; }
         if (values.contains ("timezone")) { int z = Regions.find (zones, values["timezone"]); if (z >= 0) zone_drop.selected = z; }
         int step = 0;
@@ -1083,12 +1086,15 @@ levelbar.strength block.empty { background: none; }
             switch (step++) {
                 case 0: go_next (); break;     // to Disk
                 case 1:
-                    if (values.contains ("disk")) {
-                        for (int i = 0; i < disks.length; i++) if (disks[i].path == values["disk"]) disk_drop.selected = i;
+                    for (int i = 0; i < disks.length; i++)
+                        if (disks[i].path == values["disk"]) disk_drop.selected = i;
+                    var target = chosen_disk ();
+                    if (target == null || target.path != values["disk"] || Disks.problem (target) != null) {
+                        finished (false, "Missing or unavailable installation disk");
+                        return Source.REMOVE;
                     }
                     var fs = values["fs"] ?? "btrfs";
                     fs_buttons[fs == "ext4" ? 1 : fs == "xfs" ? 2 : 0].active = true;
-                    if (plan.disk != (values["disk"] ?? plan.disk)) { printerr ("crimson-installer: no disk %s here\n", values["disk"]); finished (false, "no such disk"); return Source.REMOVE; }
                     go_next ();               // to Your account
                     break;
                 case 2:

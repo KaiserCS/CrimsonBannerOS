@@ -115,6 +115,11 @@ wait_for_partitions() {   # udev makes their device files; where there is none (
 step checks
 [ "$(id -u)" = 0 ] || fail "the installer must run as root"
 [ -n "$disk" ] && [ -b "$disk" ] || fail "no such disk: ${disk:-none chosen}"
+kind=$(lsblk -dnro TYPE "$disk") || fail "can't identify the disk"
+if [ "$kind" != disk ]; then
+  [ "$kind" = loop ] && [ "$STOP_AFTER" = fstab ] && [ "$SOURCE" != /run/archiso/airootfs ] ||
+    fail "choose a whole disk"
+fi
 case "$fs" in btrfs|ext4|xfs) ;; *) fail "unknown file system: $fs" ;; esac
 [[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "the user name must be lower case letters, digits, - and _, starting with a letter"
 case "$user" in root|liveuser|greeter) fail "the user name $user is taken by the system" ;; esac
@@ -131,7 +136,8 @@ if [ -n "$live" ]; then
   [ "$livedisk" = /dev/ ] && livedisk="$live"
   [ "$livedisk" = "$disk" ] && fail "$disk holds this installer: choose another disk"
 fi
-if lsblk -nro MOUNTPOINTS "$disk" 2>/dev/null | grep -q .; then
+mounts=$(lsblk -nro MOUNTPOINTS "$disk") || fail "can't check whether the disk is in use"
+if [ -n "$mounts" ]; then
   fail "something on $disk is in use: close what uses it and try again"
 fi
 efi=0; [ -d /sys/firmware/efi ] && efi=1

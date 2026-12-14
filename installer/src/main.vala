@@ -23,7 +23,7 @@ int main (string[] args) {
         else if (args[i] == "--screenshot" && i + 1 < args.length) { shot = args[++i]; if (mode == Mode.NORMAL) mode = Mode.SAMPLE; }
         else if (args[i] == "--help" || args[i] == "-h") {
             print ("crimson-installer: puts Crimson Banner OS on this computer's disk.\n" +
-                   "  --test-plan FILE   fill the fields from FILE and install (for the ISO's test)\n" +
+                   "  --test-plan FILE   install to the explicit disk in FILE (for the ISO's test)\n" +
                    "  --sample [PAGE]    a page with sample choices: region, disk, account, review, installing, done, failed\n" +
                    "  --screenshot FILE  draw it to FILE, then close\n");
             return 0;
@@ -38,7 +38,21 @@ int main (string[] args) {
         catch (FileError e) { printerr ("crimson-installer: %s\n", e.message); return 2; }
         foreach (var line in text.split ("\n")) {
             int eq = line.index_of_char ('=');
-            if (eq > 0 && !line.has_prefix ("#")) values[line.substring (0, eq).strip ()] = line.substring (eq + 1);
+            if (line.strip () == "" || line.has_prefix ("#")) continue;
+            if (eq <= 0) { printerr ("Malformed installer plan\n"); return 2; }
+            string key = line.substring (0, eq).strip ();
+            if (values.contains (key) || !(key in new string[] {"disk", "fs", "fullname", "user", "password",
+                                                               "hostname", "autologin", "keyboard", "timezone"})) {
+                printerr ("Unknown or repeated installer setting\n");
+                return 2;
+            }
+            values[key] = line.substring (eq + 1);
+        }
+        if (mode != Mode.TEST || shot != null || !values.contains ("disk") || values["disk"] == "" ||
+            !((values["fs"] ?? "btrfs") in new string[] {"btrfs", "ext4", "xfs"}) ||
+            !((values["autologin"] ?? "0") in new string[] {"0", "1"})) {
+            printerr ("Invalid test plan. Specify a disk, a supported filesystem and valid options.\n");
+            return 2;
         }
     }
 

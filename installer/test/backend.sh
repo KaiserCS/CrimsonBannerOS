@@ -103,7 +103,7 @@ refuse() {   # refuse NAME SETTING=VALUE…: the plan, changed, must stop at the
   local text; text="$(plan btrfs)"
   for kv in "$@"; do text="$(sed "s|^${kv%%=*}=.*|$kv|" <<<"$text")"; done
   : > "$W/log"
-  printf '%s\n' "$text" | install_ "" ; code=$?
+  printf '%s\n' "$text" | install_ fstab ; code=$?
   if [ "$code" != 0 ] && grep -q '^error' "$W/out" && ! grep -q '^step 1' "$W/out"; then ok "refuses $name: $(grep '^error' "$W/out" | cut -c7-)"
   else bad "refuses $name"; fi
 }
@@ -116,7 +116,7 @@ refuse "an unknown time zone" timezone=Mars/Olympus
 refuse "a disk that isn't there" disk=/dev/nonexistent
 : > "$W/log"
 plan btrfs | CRIMSON_INSTALL_SOURCE="$SRC" CRIMSON_INSTALL_CONF="$W/install.conf" CRIMSON_INSTALL_LOG="$W/log" \
-  CRIMSON_INSTALL_MIN_GIB=20 "$BACKEND" > "$W/out"
+  CRIMSON_INSTALL_MIN_GIB=20 CRIMSON_INSTALL_STOP_AFTER=fstab "$BACKEND" > "$W/out"
 check "refuses a disk under 20 GB" grep -q "^error .*too small" "$W/out"
 check "and left the disk alone" sh -c "! sgdisk -p '$LOOP' 2>/dev/null | grep -q 'Crimson Banner OS'"
 
