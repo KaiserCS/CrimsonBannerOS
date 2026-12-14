@@ -300,7 +300,7 @@ The [offline signing drill](SIGNING.md) is automated with disposable keys. The c
 
 - [x] [Signed package upgrade test](.github/scripts/upgrade-test.sh). CI checks the upgrade from the previous
       release and rejects modified packages and mismatched signatures.
-- [ ] Verify the [signed upgrade and graphical sign-in](.github/scripts/iso-upgrade-guest.sh) in the ext4 VM.
+- [x] Verify the [signed upgrade and graphical sign-in](.github/scripts/iso-upgrade-guest.sh) in the ext4 VM.
 - [ ] The libre and Intel Mac ISOs (their recipes are in `iso/`).
 
 ## 8. After the conversion: depth before breadth
@@ -316,20 +316,29 @@ passed when the head says so, from the tests and the record of trying it, and is
 ### A. Every release can be undone
 
 - [x] Bootable Btrfs snapshots and opt-in ext4 recovery (1).
-- [ ] Validate permanent Btrfs root replacement and full Timeshift recovery in the Linux ISO job.
-- [ ] Verify the signed upgrade, reboot, graphical login, refusal of tampered packages and recovery in CI.
+- [x] Validate permanent Btrfs root replacement and full Timeshift recovery in the Linux ISO job.
+- [x] Verify the signed upgrade, reboot, graphical login, refusal of tampered packages and recovery in CI.
 - [x] [Stable package publication](tools/release-gate.py) requires both workflows to pass for the exact release tag and commit.
 - [x] [Live ISO recovery from a text console](RECOVERY.md), also shipped on the ISO.
 - [x] Offline backup, revocation certificate, release signing subkey and signed tags (6).
 - [x] [Security policy and security release checklist](SECURITY.md).
 - [x] Enable and verify GitHub private vulnerability reporting.
 
-**Gate A:** install, upgrade, a refused signature and a recovered failed update pass in CI and on a real machine.
+**Gate A passed on 14 Dec 2026.** Installation, signed upgrade, tamper rejection and recovery from a failed update passed in CI and on physical hardware.
 
 **13 Dec 2026** — The maintainer confirmed installation, signed upgrade, tamper rejection
 and failed-update recovery on physical hardware, plus verification of the backup,
 revocation certificate and release signing subkey. The machine and release were
-unspecified. Full CI validation and final gate sign-off remain open.
+unspecified.
+
+**14 Dec 2026** — Both workflows passed on [b4ea026](https://github.com/KaiserCS/CrimsonBannerOS/commit/b4ea026).
+[Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49196482248)
+verified the signed upgrade and refusal of modified packages and mismatched signatures.
+[Installer ISOs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49196463609)
+verified the default Btrfs install, temporary snapshot boot and permanent root replacement,
+plus the ext4 install, signed package upgrade, reboot and full Timeshift restore.
+Both restored systems signed in normally and retained new home files.
+The release checker accepted both runs for main. Each release tag must pass independently.
 
 ### B. A desktop that holds on real computers
 
