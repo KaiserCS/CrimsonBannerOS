@@ -148,12 +148,11 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
       Messenger or opened as a filled-in issue).
 - [x] ~~[Keyboard and English Orca checklist](HARDWARE.md#keyboard-and-orca) for the supported AMD
       desktop~~ (14 Dec 2026). Repeat on each new hardware target.
-- [ ] **Docs:** a user guide; a contributor guide (CONTRIBUTING, issue templates). One person carries the project
-      now, and that's its largest risk.
+- [ ] **Docs:** a user guide; a contributor guide (CONTRIBUTING, issue templates).
 
 ## 5. Self-reliance margin
 
-**How independent a distribution (decided by the head, 13 Dec 2026).** Crimson Banner stays on Arch and pacman, and
+**How independent is our distribution (decided by the head, 13 Dec 2026).** Crimson Banner stays on Arch and pacman, and
 takes the two steps below: an installer of its own, and Arch's packages reaching people only after our tests. Not
 taken up: rebuilding Arch's packages from source ourselves (it needs build machines and several regular maintainers,
 which the project doesn't have) and a package manager of our own (pacman is GPL and community-run, so ours would add
@@ -175,8 +174,6 @@ upkeep, not self-reliance).
       the ISO's install, upgrade and session tests pass on it (`os-testing` first, as our own packages are). An Arch
       update that breaks something (KPMcore's file system names, 12 Dec 2026) then stops with us. Needs: a server
       and mirrors the committee controls, and the head's choice of where.
-- [ ] **Mirror to Codeberg** (Forgejo, run by a non-profit) with `check.sh` on Forgejo Actions: source hosting and CI
-      move from dependent to commons, 14 of 17 (82%), and there's a way out of GitHub.
 - [ ] **The old name goes as the code is rewritten** (asked 1 Dec 2026). "Red Star OS" (30 times in 17 files) and
       "Red Star" on its own (about 200 more, mostly comments in the C# shell) are replaced with Crimson Banner OS in
       each part as it moves to Vala, and in the C and shell scripts as they're next touched. Internal names
@@ -286,8 +283,7 @@ upkeep, not self-reliance).
     - [x] ~~The sidebar~~ (10 Dec 2026, crimson-panels): the clock's calendar, what's playing and the notifications
           (grouped by program) in one, the height of the screen; Super+N. The bell left the taskbar for a dot on the clock.
           Quick Settings joined it the same day: one panel, and the tray icons and the clock one button.
-- [ ] **Who pays for each dependency:** fill it in for every row of the table (PRINCIPLES.md, 11).
-
+          
 ## 6. Security housekeeping
 
 The [offline signing drill](SIGNING.md) is automated with disposable keys. The custodian records real backup verification offline.
