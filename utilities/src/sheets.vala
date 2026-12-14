@@ -253,6 +253,14 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         formula_entry.changed.connect(()=>{if(!syncing){if(!formula_pending){formula_r=grid.row;formula_c=grid.column;}formula_pending=true;}});
         formula_entry.activate.connect(()=>{commit_formula();grid.grab_focus();});
         var formula_focus=new Gtk.EventControllerFocus();formula_focus.leave.connect(()=>commit_formula());formula_entry.add_controller(formula_focus);
+        grid.accessible_role = Gtk.AccessibleRole.GROUP;
+        var navigation = new Gtk.EventControllerKey ();
+        navigation.key_pressed.connect ((key, code, mods) => {
+            if (key != Gdk.Key.F6) return false;
+            if (grid.has_focus) return formula_entry.grab_focus ();
+            return grid.grab_focus ();
+        });
+        ((Gtk.Widget) this).add_controller (navigation);
         host.child=grid; host.hexpand=true; host.vexpand=true;
         editor.halign=Gtk.Align.START; editor.valign=Gtk.Align.START; editor.add_css_class("sheets-editor"); editor.visible=false; host.add_overlay(editor);
         editor.activate.connect(()=>end_edit(true,1,0));
@@ -533,6 +541,14 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
     private void sync_selection(){
         if(formula_pending)commit_formula();
         syncing=true;address.label=SheetDocument.address(grid.row,grid.column);formula_entry.text=doc.raw(grid.row,grid.column);
+        var value = SheetDisplay.formatted (grid.formula.evaluate (grid.row, grid.column), current_format ());
+        string range = grid.first_row == grid.last_row && grid.first_col == grid.last_col ? "" :
+            " in " + SheetDocument.address (grid.first_row, grid.first_col) + " through " +
+            SheetDocument.address (grid.last_row, grid.last_col);
+        grid.update_property (Gtk.AccessibleProperty.LABEL, "Cell " + address.label + range,
+                              Gtk.AccessibleProperty.DESCRIPTION, value == "" ? "Blank" : value, -1);
+        formula_entry.update_property (Gtk.AccessibleProperty.LABEL, "Formula for " + address.label, -1);
+        editor.update_property (Gtk.AccessibleProperty.LABEL, "Edit " + address.label, -1);
         var f=current_format();bold.active=f.bold;italic.active=f.italic;underline.active=f.underline;num_format.selected=(uint)f.number_format;text_colour.set_colour(f.color);fill_colour.set_colour(f.fill);
         if(doc.hidden_count>0)filter_button.add_css_class("accent");else filter_button.remove_css_class("accent");
         if(doc.frozen_rows>0||doc.frozen_cols>0)freeze_button.add_css_class("accent");else freeze_button.remove_css_class("accent");
