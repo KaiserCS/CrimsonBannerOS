@@ -332,6 +332,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         side.append (tray_actions);
         body.start_child = side; body.resize_start_child = false; body.shrink_start_child = false;
         var editor = new Gtk.Box (Gtk.Orientation.VERTICAL, 0); editor.hexpand = true;
+        canvas.accessible_role = Gtk.AccessibleRole.GROUP;
         canvas.hexpand = true; canvas.vexpand = true; canvas.focusable = true;
         canvas.set_draw_func ((a, c, w, h) => {
             scale = double.max (0.001, double.min ((w - 64.0) / doc.width, (h - 64.0) / doc.height)) * double.min (1, zoom / 100.0);
@@ -365,6 +366,8 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         body.end_child = editor; body.position = 210;
         root.append (body);
         // Inline editing is attached to the stage, rather than a permanent inspector.
+        notes.update_property (Gtk.AccessibleProperty.LABEL, "Speaker notes", -1);
+        words.update_property (Gtk.AccessibleProperty.LABEL, "Slide text", -1);
         words.wrap_mode = Gtk.WrapMode.WORD_CHAR;
         var text_scroll = new Gtk.ScrolledWindow (); text_scroll.min_content_height = 100; text_scroll.min_content_width = 300; text_scroll.child = words;
         text_editor.child = text_scroll; text_editor.set_parent (canvas);
@@ -377,7 +380,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         root.append (footer); child = root;
         thumbnails.row_selected.connect ((row) => { if (!syncing && row != null) { at = row.get_index (); selected = null; refresh (false); } });
         notes.buffer.changed.connect (() => { if (!syncing) { remember (); current ().set_string_member ("Notes", notes.buffer.text); changed (); } });
-        words.buffer.changed.connect (() => { if (!syncing && selected != null) { remember (); selected.set_string_member ("Text", words.buffer.text); changed (); } });
+        words.buffer.changed.connect (() => { if (!syncing && selected != null) { remember (); selected.set_string_member ("Text", words.buffer.text); describe_slide (); changed (); } });
         bullets.toggled.connect (() => set_flag ("Bullets", bullets.active));
         stroke.picked.connect ((value) => set_word ("Stroke", value));
         stroke_width.value_changed.connect (() => set_number ("StrokeW", stroke_width.value));
@@ -412,9 +415,21 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         canvas.add_controller (drag);
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, code, mod) => {
+            if (k == Gdk.Key.F6 && !text_editor.visible) return canvas.grab_focus ();
+            if (canvas.has_focus && (mod & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK)) == 0) {
+                if (k == Gdk.Key.Right || k == Gdk.Key.Left) {
+                    cycle_object (k == Gdk.Key.Right ? 1 : -1);
+                    return true;
+                }
+                if (k == Gdk.Key.Return || k == Gdk.Key.KP_Enter || k == Gdk.Key.F2) {
+                    if (selected == null) cycle_object (1);
+                    edit_text (canvas.get_width () / 2, canvas.get_height () / 2);
+                    return true;
+                }
+            }
             if (k == Gdk.Key.Delete && canvas.has_focus) { remove_object (); return true; }
             if ((mod & Gdk.ModifierType.CONTROL_MASK) != 0) {
-                if (k == Gdk.Key.s) { save.begin ((mod & Gdk.ModifierType.SHIFT_MASK) != 0); return true; }
+                if (Gdk.keyval_to_lower (k) == Gdk.Key.s) { save.begin ((mod & Gdk.ModifierType.SHIFT_MASK) != 0); return true; }
                 if (k == Gdk.Key.o) { choose_open.begin (); return true; }
                 if (k == Gdk.Key.n) { new_deck (); return true; }
                 if (k == Gdk.Key.m) { add_slide (); return true; }
@@ -599,7 +614,37 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         var paste = lookup_action ("paste") as GLib.SimpleAction; if (paste != null) paste.set_enabled (clipboard_item != null);
         var remove = lookup_action ("delete-slide") as GLib.SimpleAction; if (remove != null) remove.set_enabled (doc.slides.get_length () > 1);
     }
+    private int object_index () {
+        for (uint i = 0; i < items ().get_length (); i++)
+            if (items ().get_object_element (i) == selected) return (int) i;
+        return -1;
+    }
+
+    private void cycle_object (int delta) {
+        int count = (int) items ().get_length ();
+        if (count == 0) return;
+        int index = object_index ();
+        if (index < 0 && delta < 0) index = 0;
+        selected = items ().get_object_element ((uint) ((index + delta + count) % count));
+        sync_object ();
+        canvas.queue_draw ();
+    }
+
+    private void describe_slide () {
+        string label = "Slide %d".printf (at + 1);
+        string description = "Use Left or Right to select an object and Enter to edit text.";
+        if (selected != null) {
+            label += ", object %d of %u".printf (object_index () + 1, items ().get_length ());
+            string content = SlidesDocument.word (selected, "Text");
+            if (content == "") content = SlidesDocument.word (selected, "Placeholder");
+            description = (SlidesDocument.word (selected, "Type", "text") + " " + content).strip ();
+        }
+        canvas.update_property (Gtk.AccessibleProperty.LABEL, label,
+                                Gtk.AccessibleProperty.DESCRIPTION, description, -1);
+    }
+
     private void sync_object () {
+        describe_slide ();
         sync_menu_actions ();
         syncing = true;
         foreach (var w in new Gtk.Widget[] {font, size, bold, italic, underline, bullets, align_left, align_center, align_right, vertical_align_box, ink, fill, stroke, stroke_width, rotation}) w.sensitive = selected != null;
