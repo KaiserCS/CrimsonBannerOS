@@ -123,6 +123,10 @@ class PanelWindow : Gtk.ApplicationWindow {
     private int height;
     private bool sample;
     private bool was_active;
+    private Gtk.Widget? quick;
+    private Gtk.Widget? quiet_switch;
+    private bool focus_notes;
+    private uint note_request;
     private uint changed_id;
     private DBusConnection? bus;
     private Gtk.Box content = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
@@ -155,10 +159,22 @@ class PanelWindow : Gtk.ApplicationWindow {
         // Escape closes it, and so does a click anywhere else (the focus leaving it)
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((val, code, mods) => {
+            if (val == Gdk.Key.F6 && panel == "sidebar" && quick != null) {
+                var current = get_focus ();
+                set_focus_visible (true);
+                focus_notes = false;
+                if (current != null && current.is_ancestor (notes_box)) quick.grab_focus ();
+                else if (quiet_switch != null) quiet_switch.grab_focus ();
+                else focus_notes = true;
+                return true;
+            }
             if (val == Gdk.Key.Escape) { close (); return true; }
             return false;
         });
         ((Gtk.Widget) this).add_controller (keys);
+        // Closing with Escape also drops activation. Do not close a second
+        // time while GTK is removing this window from the application.
+        close_request.connect (() => { was_active = false; return false; });
         notify["is-active"].connect (() => {
             if (is_active) was_active = true;
             else if (was_active && !sample) close ();
@@ -215,12 +231,29 @@ class PanelWindow : Gtk.ApplicationWindow {
     }
 
     private void build () {
+        var current = get_focus ();
+        string? keep = current != null ? current.get_data<string> ("control") : null;
+        focus_notes = quick == null || (current != null && notes_box != null && current.is_ancestor (notes_box));
+        quiet_switch = null;
         clear ();
         switch (panel) {
-        case "sidebar": sidebar (); break;
+        case "sidebar":
+            sidebar ();
+            if (keep != null) restore_control (content, keep);
+            break;
         case "clipboard": clipboard.begin (); break;
         default: power (); break;
         }
+    }
+
+    // Controls are rebuilt after the shell confirms a change. Keep focus
+    // on the same control, even if the user moved while waiting for D-Bus.
+    private bool restore_control (Gtk.Widget parent, string key) {
+        for (var w = parent.get_first_child (); w != null; w = w.get_next_sibling ()) {
+            if (w.get_data<string> ("control") == key) return w.grab_focus ();
+            if (restore_control (w, key)) return true;
+        }
+        return false;
     }
 
     // ── the sidebar's switches, the volume and its foot ──
@@ -246,7 +279,10 @@ class PanelWindow : Gtk.ApplicationWindow {
         b.hexpand = true;
         b.tooltip_text = about;
         b.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
-        if (!opens) b.update_property (Gtk.AccessibleProperty.DESCRIPTION, on ? "on" : "off", -1);
+        b.update_property (Gtk.AccessibleProperty.DESCRIPTION, about, -1);
+        b.set_data<string> ("control", name);
+        if (!opens) b.update_state (Gtk.AccessibleState.PRESSED,
+                                    on ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
         b.clicked.connect (() => press ());
         return b;
     }
@@ -258,7 +294,10 @@ class PanelWindow : Gtk.ApplicationWindow {
         var mute = new Gtk.Button.from_icon_name ("audio-volume-high-symbolic");
         mute.add_css_class ("flat");
         mute.tooltip_text = "Mute or unmute";
+        mute.update_property (Gtk.AccessibleProperty.LABEL, "Mute", -1);
+        mute.set_data<string> ("control", "mute");
         var scale = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 100, 1);
+        scale.set_data<string> ("control", "volume");
         scale.hexpand = true;
         scale.draw_value = false;
         scale.update_property (Gtk.AccessibleProperty.LABEL, "Volume", -1);
@@ -279,6 +318,7 @@ class PanelWindow : Gtk.ApplicationWindow {
                           () => toggle ("theme")));
         row.append (pill ("night-light-symbolic", "Night light", "Night light: " + get_or (state, "nightlight-status", Panels.on_off (night)),
                           night, false, () => toggle ("nightlight")));
+        quick = row.get_first_child ();
         string kind = get_or (state, "network-kind", "offline");
         row.append (pill (kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic",
                           kind == "wifi" ? "Wi-Fi" : kind == "wired" ? "Wired" : "Offline",
@@ -318,10 +358,12 @@ class PanelWindow : Gtk.ApplicationWindow {
         var settings = new Gtk.Button.from_icon_name ("emblem-system-symbolic");
         settings.add_css_class ("flat");
         settings.tooltip_text = "Settings";
+        settings.update_property (Gtk.AccessibleProperty.LABEL, "Settings", -1);
         settings.valign = Gtk.Align.CENTER;
         settings.clicked.connect (() => act ("settings"));
         foot.append (settings);
         var power = new Gtk.ToggleButton ();
+        power.update_property (Gtk.AccessibleProperty.LABEL, "Power and session", -1);
         power.icon_name = "system-shutdown-symbolic";
         power.add_css_class ("flat");
         power.tooltip_text = "Lock, log off, restart or shut down";
@@ -361,6 +403,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             shell_ask.end (r);
             shell_ask.begin ("PanelState", null, (o2, r2) => {
                 state = state_of (shell_ask.end (r2));
+                if (action == "dnd") { show_notifications.begin (); return; }
                 if (action == "theme") {
                     // the panel in the new light at once (the shell's settings file may not be written yet)
                     Crimson.Theme.apply_mode (get_or (state, "dark") == "true" ? Crimson.Mode.DARK : Crimson.Mode.LIGHT,
@@ -389,6 +432,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         scale.set_value (volume.clamp (0, 100));
         level.label = "%d%%".printf (volume.clamp (0, 100));
         mute.icon_name = muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic";
+        mute.update_state (Gtk.AccessibleState.PRESSED, muted ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
         uint pending = 0;
         scale.value_changed.connect (() => {
             int v = (int) scale.get_value ();
@@ -403,6 +447,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         });
         mute.clicked.connect (() => {
             muted = !muted;
+            mute.update_state (Gtk.AccessibleState.PRESSED, muted ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
             mute.icon_name = muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic";
             if (!sample) run_for_text.begin ({ "pactl", "set-sink-mute", "@DEFAULT_SINK@", muted ? "1" : "0" });
         });
@@ -830,6 +875,7 @@ class PanelWindow : Gtk.ApplicationWindow {
 
     // the notifications, grouped by the program that sent them, the newest group first
     private async void show_notifications () {
+        uint request = ++note_request;
         // (when, title, text, app)
         int64[] whens = {};
         string[] titles = {}, texts = {}, apps = {};
@@ -850,6 +896,12 @@ class PanelWindow : Gtk.ApplicationWindow {
                 while (it.next ("(xsss)", out when, out t, out m, out a)) { whens += when; titles += t; texts += m; apps += a; }
             }
         }
+        if (request != note_request) return;
+        var current = get_focus ();
+        bool in_notes = current != null && current.is_ancestor (notes_box);
+        string? keep = in_notes ? current.get_data<string> ("control") : null;
+        bool refocus = in_notes || (focus_notes && (current == null || current is Gtk.ScrolledWindow));
+        focus_notes = false;
         empty_box (notes_box);
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         var heading = new Gtk.Label ("Notifications");
@@ -868,6 +920,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         dnd_switch.tooltip_text = "New notifications wait here without popping up";
         dnd_switch.update_property (Gtk.AccessibleProperty.LABEL, "Do not disturb", -1);
         dnd_switch.notify["active"].connect (() => { if (dnd_switch.active != dnd) toggle ("dnd"); });
+        quiet_switch = dnd_switch;
         head.append (dnd_switch);
         notes_box.append (head);
         if (dnd) {
@@ -883,6 +936,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             empty.add_css_class ("caption");
             empty.xalign = 0;
             notes_box.append (empty);
+            if (refocus) dnd_switch.grab_focus ();
             return;
         }
 
@@ -955,6 +1009,9 @@ class PanelWindow : Gtk.ApplicationWindow {
                 open.add_css_class ("flat");
                 open.add_css_class ("note");
                 open.child = row;
+                open.set_data<string> ("control", "open:" + row_key);
+                open.update_property (Gtk.AccessibleProperty.LABEL, titles[i], -1);
+                open.update_property (Gtk.AccessibleProperty.DESCRIPTION, texts[i], -1);
                 open.hexpand = true;
                 open.clicked.connect (() => act ("notification-open\t" + row_key));
                 var gone = new Gtk.Button.from_icon_name ("window-close-symbolic");
@@ -962,6 +1019,8 @@ class PanelWindow : Gtk.ApplicationWindow {
                 gone.add_css_class ("dismiss");
                 gone.valign = Gtk.Align.START;
                 gone.tooltip_text = "Dismiss";
+                gone.set_data<string> ("control", "dismiss:" + row_key);
+                gone.update_property (Gtk.AccessibleProperty.LABEL, "Dismiss " + titles[i], -1);
                 gone.clicked.connect (() => {
                     if (!sample) shell_ask.begin ("PanelAction", new Variant ("(s)", "notification-dismiss\t" + row_key));
                 });
@@ -989,6 +1048,7 @@ class PanelWindow : Gtk.ApplicationWindow {
         clear_all.halign = Gtk.Align.END;
         clear_all.clicked.connect (() => act ("clear-notifications", false));
         notes_box.append (clear_all);
+        if (refocus && (keep == null || !restore_control (notes_box, keep))) dnd_switch.grab_focus ();
     }
 
     private Gtk.ScrolledWindow scrolled (Gtk.Widget inside, int most) {
@@ -1139,6 +1199,8 @@ void add_panel_css () {
         window.crimson-panel button.next { padding: 2px 0; margin-top: -6px; min-height: 0; background: none; box-shadow: none;
                                            color: alpha(@fg, 0.7); }
         window.crimson-panel button.next:hover { color: @fg; }
+        window.crimson-panel button:focus-visible, window.crimson-panel switch:focus-visible,
+        window.crimson-panel scale:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
         window.crimson-panel button.pill { padding: 6px 10px; min-height: 0; border-radius: 999px; font-size: 12px;
                                            background-color: @panel; border: 1px solid @panel_border; }
         window.crimson-panel button.pill:hover { background-color: @hover; }

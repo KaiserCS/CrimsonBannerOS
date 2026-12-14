@@ -10,6 +10,9 @@ namespace Utility {
             { "Super", "Start menu and search everything" }, { "Alt + Tab", "Switch between windows" },
             { "Super + ← / →", "Snap a window to half the screen" }, { "Super + ↑ / ↓", "Maximise / minimise" },
             { "Super + V", "Clipboard history" }, { "Super + E", "Files" }, { "Ctrl + Alt + T", "Terminal" },
+            { "Super + Enter", "Terminal" }, { "Super + T", "Focus the taskbar" }, { "Super + B", "Focus the tray" },
+            { "Shift + F10", "Actions for the focused app" }, { "Super + N", "Notifications and Quick Settings" },
+            { "F6", "Switch between notifications and Quick Settings" }, { "Super + Alt + S", "Toggle the screen reader" },
             { "Super + D", "Show the desktop" }, { "Super + L", "Lock the screen" },
             { "Ctrl + Alt + Delete", "Lock, log off, restart, shut down or the Task Manager" },
             { "F1 / Ctrl + ,", "Help and settings inside an app" }

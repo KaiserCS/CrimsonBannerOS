@@ -353,6 +353,8 @@ The release checker accepted both runs for main. Each release tag must pass inde
 - [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
 - [x] Greeter F2 screen reader control and [automated keyboard and password checks](greeter/test/accessibility.py)
       (14 Dec 2026). [Hardware and spoken output checks](HARDWARE.md#keyboard-and-orca) remain open.
+- [x] [Headless Wayland keyboard and AT-SPI checks](shell/test/accessibility.py) for Start,
+      taskbar and tray navigation, Quick Settings and notification dismissal (14 Dec 2026).
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
       apps (4).
 - [x] ~~Nothing lost as the shell's parts move out: settings, pins, default apps, documents (5)~~ (signed off by the

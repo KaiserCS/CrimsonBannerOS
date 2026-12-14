@@ -63,6 +63,12 @@ started and stopped Orca. Physical audio, actual sign-in and the lock
 screen still need the checks below.
 
 
+The [headless Wayland test](shell/test/accessibility.py) also checks AT-SPI
+focus in Start, on taskbar buttons, in the empty tray fallback, in Quick
+Settings and on a notification. It verifies a Dark mode change and dismissal
+of a test notification. Real speech, visible focus and third-party tray
+menus still need a hardware run.
+
 With the mouse set aside, repeat the following first using the keyboard
 alone, then with Orca enabled. Record both results for each application.
 Require visible focus, announced control names, roles and state, a way out
@@ -73,7 +79,12 @@ of each dialog, and no spoken passwords.
       without moving focus. Confirm the reader exits when the session starts.
 - [ ] Start the desktop reader with Super+Alt+S, lock and unlock. Test Escape
       and a failed unlock. Verify the password stays private throughout.
-- [ ] Launch an app, switch windows, open Quick Settings and cancel sharing.
+- [ ] Open Start, search for an app, press Down and Shift+F10, then Escape.
+      Launch the app, switch windows, use Super+T and the arrow keys to find
+      it on the taskbar, and open its menu. Check Super+B with a populated tray.
+- [ ] Press Super+N. Use F6 to switch sections, change and restore Dark mode,
+      and dismiss a test notification. Verify focus after each action and
+      check that Do Not Disturb suppresses alerts. Cancel a sharing request.
 - [ ] In Settings, change a reversible preference and change it back.
 - [ ] In Software, find a package, read its details and cancel installation.
 - [ ] In each office app, create, edit, save and reopen a sample document.

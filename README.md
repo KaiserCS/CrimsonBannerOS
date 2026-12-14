@@ -124,10 +124,15 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | Super+T | Focus Start on the taskbar, then use the arrows or Tab to move |
 | Super+B | Focus the first tray icon, or Quick Settings when the tray is empty |
 | Menu or Shift+F10 | Open actions for a focused app in a Start list, taskbar or tray |
-| Super+N | Open notifications and Quick Settings |
+| Super+N | Open the sidebar with focus on Do Not Disturb |
+| F6 in the sidebar | Switch between notifications and Quick Settings |
+| Tab or Shift+Tab | Move forward or back through controls |
+| Space | Toggle the focused switch or activate a button |
 | Ctrl+Alt+T or Super+Enter | Open Terminal |
 
-Super+T previously opened Terminal.
+Super+T previously opened Terminal. Press Escape to close the sidebar or
+an app menu. Notifications announce the sender when the desktop is unlocked
+and Do Not Disturb is off. To read the message, open the sidebar.
 
 See [accessibility test results](HARDWARE.md#keyboard-and-orca) for the
 checks completed so far.

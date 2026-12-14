@@ -128,6 +128,7 @@ public class Toast : Gtk.Window {
         var close_button = new Gtk.Button.from_icon_name ("window-close-symbolic");
         close_button.add_css_class ("flat");
         close_button.tooltip_text = "Dismiss";
+        close_button.update_property (Gtk.AccessibleProperty.LABEL, "Dismiss " + Session.Notes.row_title_of (n), -1);
         close_button.clicked.connect (() => { var x = desk.notes.find (showing); if (x != null) desk.notifier.gone (x, NotifyServer.DISMISSED); else hide_toast (); });
         top.append (close_button);
         box.append (top);
@@ -176,6 +177,8 @@ public class Toast : Gtk.Window {
             if (desk.comp.connected) desk.comp.role ("notification", TITLE);
             present ();
         }
+        // Announce the sender, leaving message contents for the sidebar.
+        announce ("New notification from " + app.label, Gtk.AccessibleAnnouncementPriority.MEDIUM);
         if (timer != 0) Source.remove (timer);
         timer = 0;
         if (n.urgency < 2) timer = Timeout.add_seconds (6, () => { timer = 0; hide_toast (); return Source.REMOVE; });

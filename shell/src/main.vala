@@ -296,7 +296,7 @@ public class Desk : Gtk.Application {
 
     /// Pops a new one up, unless Do not disturb is on (it waits in the sidebar).
     public void toast (Session.Note n) {
-        if (service != null && service.quiet ()) return;
+        if (screen_locked || (service != null && service.quiet ())) return;
         if (toast_window == null) toast_window = new Toast (this);
         toast_window.show_note (n);
     }
@@ -350,6 +350,7 @@ public class Desk : Gtk.Application {
         if (lock_screen != null) return;
         if (task_view != null) task_view.finish ();
         end_switcher (false);
+        if (toast_window != null) toast_window.hide_toast ();
         lock_screen = new LockScreen (this);
         lock_screen.unlocked.connect (() => comp.unlock ());
         lock_screen.present ();

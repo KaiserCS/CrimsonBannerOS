@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Keyboard-only checks inside the disposable Wayland desktop in check.yml."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+import gi
+
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
+
+if os.environ.get("WLR_BACKENDS") != "headless" or not os.environ.get("REDSTAR_COMP_SOCKET"):
+    sys.exit("Requires an isolated headless redstar-comp")
+shell = Path(sys.argv[1]).resolve()
+keys = str(shell.with_name("keys"))
+# Expose only the panel binary. Launching the first-run Welcome window
+# would change focus during this test.
+panel = Path(os.environ["XDG_RUNTIME_DIR"]) / "crimson-panels"
+panel.symlink_to(Path(sys.argv[2]).resolve())
+os.environ["PATH"] = f"{panel.parent}:{os.environ['PATH']}"
+Atspi.init()
+
+
+def descendants(node):
+    node.clear_cache()
+    yield node
+    for i in range(node.get_child_count()):
+        child = node.get_child_at_index(i)
+        if child:
+            yield from descendants(child)
+
+
+def press(sequence):
+    subprocess.run([keys, *sequence.split()], check=True)
+
+
+def expect(name, pressed=None):
+    deadline = time.monotonic() + 8
+    last = None
+    while time.monotonic() < deadline:
+        for app in Atspi.get_desktop(0):
+            if app.get_name() not in ("crimson-shell", "crimson-panels"):
+                continue
+            for node in descendants(app):
+                states = node.get_state_set()
+                if states.contains(Atspi.StateType.FOCUSED):
+                    last = node.get_name()
+                    if last == name and (pressed is None or states.contains(Atspi.StateType.PRESSED) == pressed):
+                        print("Focused", name, flush=True)
+                        return
+        time.sleep(.1)
+    raise AssertionError(f"Expected {name} (pressed={pressed}), last focus was {last}")
+
+
+# Keep a keyboard connected between key sequences on the headless seat.
+keyboard = subprocess.Popen([keys, "~110000"])
+desktop = subprocess.Popen([shell])
+try:
+    time.sleep(4)
+    press("+super t -super")
+    expect("Start")
+    press("right")
+    expect("Task View")
+    press("right")
+    expect("Files")
+    press("+shift f10 -shift")
+    expect("Open")
+    press("esc")
+    expect("Files")
+    press("+super b -super")
+    expect("Quick Settings and notifications")
+    press("super")
+    expect("Search apps, files, settings and the web")
+    press("esc")
+    expect("Start")
+    subprocess.run(["busctl", "--user", "call", "org.freedesktop.Notifications",
+                    "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+                    "Notify", "susssasa{sv}i", "Test", "0", "", "Reminder", "Example",
+                    "0", "0", "0"], check=True)
+    press("+super n -super")
+    expect("Do not disturb")
+    press("f6")
+    expect("Dark mode", True)
+    press("space")
+    expect("Dark mode", False)
+    press("f6")
+    expect("Do not disturb")
+    press("space")
+    time.sleep(.6)
+    expect("Do not disturb")
+    press("tab")
+    expect("Test · Reminder")
+    press("tab")
+    expect("Dismiss Test · Reminder")
+    press("space")
+    expect("Do not disturb")
+    press("esc")
+    time.sleep(.5)
+    assert not any(app.get_name() == "crimson-panels" and app.get_child_count()
+                   for app in Atspi.get_desktop(0)), "Escape left the sidebar open"
+finally:
+    for child in (desktop, keyboard):
+        child.terminate()
+        child.wait(timeout=5)
