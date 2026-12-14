@@ -6,6 +6,7 @@ set -euo pipefail
 root=${1:?installed root}
 fs=${2:?filesystem}
 stage=${3:?stage}
+trap 'echo "Snapshot check failed ($fs $stage) at line $LINENO: $BASH_COMMAND" >&2' ERR
 [[ $root == /tmp/*/root && ! -L $root && $(realpath "$root") == "$root" ]]
 [[ $(findmnt -nro SOURCE -M "$root") == /dev/loop*p[0-9]* ]]
 [[ $(findmnt -nro FSTYPE -M "$root") == "$fs" && -f "$root/etc/greetd/config.toml" ]]
@@ -19,6 +20,10 @@ if [[ $stage == prepare ]]; then
     mkdir -p "$dir/usr/share"
     printf 'pkgname = crimson-snapshot-test\npkgver = %s-1\narch = any\nsize = 2\npkgdesc = CI fixture\n' "$v" > "$dir/.PKGINFO"
     echo "$v" > "$dir/$fixture"
+    # Both payloads are two bytes. Model separate package builds so
+    # Timeshift's rsync quick check can distinguish them after tar rounds
+    # modification times to seconds. Verify the actual contents after restore.
+    touch -d "@$((1700000000 + v * 2))" "$dir/$fixture"
     tar -C "$dir" -cf "$root/opt/recovery-test/$v.pkg.tar" .PKGINFO "$fixture"
   done
   mkdir -p "$root/etc/systemd/system/greetd.service.d"

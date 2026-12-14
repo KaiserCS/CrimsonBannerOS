@@ -65,7 +65,9 @@ Cancel if the wrong disk or personal files appear in the changes.
       --snapshot-device "$backup" --target "$root" --skip-grub
 
 If Timeshift reports an error, keep the snapshot and save the log before
-trying anything else.
+trying anything else. RSYNC can skip changed files with identical size and
+modification time. Check the affected packages after reboot with
+`pacman -Qkk PACKAGE` and investigate unexpected differences before use.
 
 ## After a successful restore
 
