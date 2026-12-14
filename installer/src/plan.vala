@@ -10,6 +10,14 @@ public enum FileSystem { BTRFS, EXT4, XFS;
 
 public class Plan : Object {
     public const string[] SWAP = {"auto", "none", "small", "file"};
+    public bool encrypt;
+    public string passphrase = "";
+    public string confirm = "";
+
+    public bool encryption_ready () {
+        return !encrypt || (passphrase != "" && passphrase == confirm && swap != "small");
+    }
+
     public string swap = "auto";
     public string disk = "";
     public string disk_label = "";
@@ -132,6 +140,7 @@ public class Plan : Object {
         for (int i = 0; i < kv.length[0]; i++) {
             sb.append_printf ("%s=%s\n", kv[i, 0], kv[i, 1].replace ("\n", " ").replace ("\r", " "));
         }
+        if (encrypt) sb.append_printf ("encrypt=1\npassphrase=%s\n", passphrase.replace ("\r", " ").replace ("\n", " "));
         if (separate_root) sb.append_printf ("rootpassword=%s\n", root_password.replace ("\n", " ").replace ("\r", " "));
         return sb.str;
     }

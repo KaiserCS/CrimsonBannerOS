@@ -117,6 +117,9 @@ levelbar.strength block.empty { background: none; }
     private Gtk.ToggleButton[] fs_buttons = {};
     private Gtk.Label fs_note;
     private Gtk.DropDown swap_drop;
+    private Gtk.CheckButton enc;
+    private Gtk.PasswordEntry key_entry;
+    private Gtk.PasswordEntry key_confirm;
     private Gtk.Box disk_bar;
     private Gtk.Label disk_bar_note;
 
@@ -184,8 +187,8 @@ levelbar.strength block.empty { background: none; }
         pages.transition_duration = 180;
         pages.vexpand = true;
         pages.add_named (region_page (), "region");
-        pages.add_named (disk_page (), "disk");
-        pages.add_named (account_page (), "account");
+        pages.add_named (scroll_page (disk_page ()), "disk");
+        pages.add_named (scroll_page (account_page ()), "account");
         pages.add_named (review_page (), "review");
         pages.add_named (installing_page (), "installing");
         pages.add_named (done_page (), "done");
@@ -298,6 +301,13 @@ levelbar.strength block.empty { background: none; }
         return d;
     }
 
+    private Gtk.Widget scroll_page (Gtk.Widget content) {
+        var scroll = new Gtk.ScrolledWindow ();
+        scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        scroll.child = content;
+        return scroll;
+    }
+
     private Gtk.Grid two_columns () {
         var g = new Gtk.Grid ();
         g.column_spacing = 20;
@@ -392,7 +402,7 @@ levelbar.strength block.empty { background: none; }
         if (ram > 0 && ram < 1900ULL * 1024 * 1024) said += "This computer has %s of memory: Crimson Banner OS wants at least 2 GB, and will be slow with less.".printf (Disk.human_size (ram));
         bool any = false;
         foreach (var d in disks) if (Disks.problem (d) == null) any = true;
-        if (!any) said += "There's no disk here it can go on: it needs one of at least 20 GB that isn't the installer's own.";
+        if (!any) said += "There's no disk here it can go on: it needs one of at least 20 GiB that isn't the installer's own.";
         requirement_text.label = string.joinv ("\n", said);
         requirement_box.visible = said.length > 0;
     }
@@ -449,7 +459,7 @@ levelbar.strength block.empty { background: none; }
         Gtk.Label t;
         erase_choice = choice ("Erase the disk and use all of it", "", null, out t, out erase_text);
         beside_choice = choice ("Next to the system already there", "", erase_choice, out beside_title, out beside_text);
-        manual_choice = choice ("Choose the partitions myself", "For people who know which partition is which, or who want the disk encrypted. This opens the advanced installer.", erase_choice, out t, out t);
+        manual_choice = choice ("Choose the partitions myself", "For people who know which partition is which, or who need a custom layout. This opens the advanced installer.", erase_choice, out t, out t);
         erase_choice.active = true;
         foreach (var c in new Gtk.CheckButton[] { erase_choice, beside_choice, manual_choice }) {
             c.notify["active"].connect (update_disk_foot);
@@ -493,6 +503,7 @@ levelbar.strength block.empty { background: none; }
         swap_drop.update_property (Gtk.AccessibleProperty.LABEL, "Swap", -1);
         swap_drop.notify["selected"].connect (() => {
             plan.swap = Plan.SWAP[swap_drop.selected];
+            update_disk_foot ();
             update_fs ();
         });
         swap_row.append (swap_drop);
@@ -507,12 +518,27 @@ levelbar.strength block.empty { background: none; }
         el.width_request = 86;
         el.valign = Gtk.Align.CENTER;
         encrow.append (el);
-        var enc = new Gtk.CheckButton ();
-        enc.child = text ("Not in this installer yet: choose the partitions yourself to encrypt the disk.", "body", 80);
-        enc.sensitive = false;
-        enc.update_relation (Gtk.AccessibleRelation.LABELLED_BY, el, null, -1);
+        enc = new Gtk.CheckButton.with_label ("Encrypt the system and home with LUKS2");
         encrow.append (enc);
         p.append (encrow);
+        var keys = two_columns ();
+        key_entry = new Gtk.PasswordEntry ();
+        key_confirm = new Gtk.PasswordEntry ();
+        keys.attach (labelled ("Disk passphrase", key_entry), 0, 0);
+        keys.attach (labelled ("Confirm passphrase", key_confirm), 1, 0);
+        keys.attach (text ("Required at startup. Lost passphrases cannot be recovered. Boot files stay unencrypted. Swap stays inside the encrypted system. Separate /boot disables GRUB snapshot boots.", "note", 80), 0, 1, 2, 1);
+        keys.visible = false;
+        p.append (keys);
+        erase_choice.bind_property ("active", encrow, "sensitive", BindingFlags.SYNC_CREATE);
+        erase_choice.bind_property ("active", keys, "sensitive", BindingFlags.SYNC_CREATE);
+        enc.toggled.connect (() => {
+            keys.visible = plan.encrypt = enc.active;
+            if (!enc.active) { key_entry.text = ""; key_confirm.text = ""; }
+            update_disk_foot ();
+            update_fs ();
+        });
+        key_entry.changed.connect (() => { plan.passphrase = key_entry.text; update_disk_foot (); });
+        key_confirm.changed.connect (() => { plan.confirm = key_confirm.text; update_disk_foot (); });
 
         disk_bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         disk_bar.add_css_class ("diskbar");
@@ -604,13 +630,13 @@ levelbar.strength block.empty { background: none; }
         boot.add_css_class ("boot");
         boot.width_request = 46;
         disk_bar.append (boot);
-        if (swap > 0 && plan.swap != "file") {
+        if (swap > 0 && plan.swap != "file" && !plan.encrypt) {
             var s = new Gtk.Label ("Swap");
             s.add_css_class ("swap");
             s.width_request = 52;
             disk_bar.append (s);
         }
-        uint64 reserved = (plan.swap == "file" ? 0ULL : swap) + 513ULL * 1024 * 1024;
+        uint64 reserved = (plan.swap == "file" || plan.encrypt ? 0ULL : swap) + (plan.encrypt ? 2561ULL : 513ULL) * 1024 * 1024;
         uint64 root = size > reserved ? size - reserved : 0;
         var r = new Gtk.Label ("Crimson Banner OS, %s, %s".printf (Disk.human_size (root), plan.fs.label ()));
         r.add_css_class ("root");
@@ -618,7 +644,7 @@ levelbar.strength block.empty { background: none; }
         r.hexpand = true;
         r.ellipsize = Pango.EllipsizeMode.END;
         disk_bar.append (r);
-        disk_bar_note.label = plan.swap == "file" ? "Swap file inside the system: " + Disk.human_size (swap) : swap > 0
+        disk_bar_note.label = (plan.swap == "file" || (plan.encrypt && swap > 0)) ? "Swap file inside the system: " + Disk.human_size (swap) : swap > 0
             ? "After installing: a small boot partition, %s of swap for when memory runs short, and the rest for the system and your files.".printf (Disk.human_size (swap))
             : "After installing: a small boot partition, and the rest for the system and your files.";
     }
@@ -638,7 +664,11 @@ levelbar.strength block.empty { background: none; }
         var d = chosen_disk ();
         bool advanced = !erase_choice.active;
         next.label = advanced ? "Open the advanced installer" : "Next";
-        next.sensitive = advanced || (d != null && Disks.problem (d) == null);
+        next.sensitive = advanced || (d != null && Disks.problem (d) == null && plan.encryption_ready ());
+        if (!advanced && !plan.encryption_ready ()) {
+            foot_note.label = plan.swap == "small" ? "Choose a swap file, automatic or no swap for encryption." : "Enter the same disk passphrase twice.";
+            return;
+        }
         foot_note.label = advanced ? "The advanced installer takes it from here, with the choices it offers."
                                    : "Nothing is erased yet: that happens when you press Install.";
     }
@@ -825,8 +855,8 @@ levelbar.strength block.empty { background: none; }
         var target = chosen_disk ();
         uint64 bytes = target == null ? 0 : swap_bytes (target.size);
         review_values[2].label += bytes == 0 ? ", no swap" :
-            ", " + Disk.human_size (bytes) + (plan.swap == "file" ? " swap file" : " swap partition");
-        review_values[3].label = "Off";
+            ", " + Disk.human_size (bytes) + (plan.swap == "file" || plan.encrypt ? " swap file" : " swap partition");
+        review_values[3].label = plan.encrypt ? "LUKS2, except boot files" : "Off";
         review_values[4].label = "%s (%s), on %s%s".printf (plan.full_name.strip (), plan.user, plan.hostname,
                                                            plan.autologin ? ", signed in when it starts" : "");
         var d = chosen_disk ();
@@ -1146,6 +1176,12 @@ levelbar.strength block.empty { background: none; }
                     }
                     for (int i = 0; i < Plan.SWAP.length; i++)
                         if (Plan.SWAP[i] == values["swap"]) swap_drop.selected = i;
+                    if (values["encrypt"] == "1") {
+                        enc.active = true;
+                        key_entry.text = values["passphrase"];
+                        key_confirm.text = values["passphrase"];
+                        if (!plan.encryption_ready ()) { finished (false, "Invalid encryption settings"); return Source.REMOVE; }
+                    }
                     var fs = values["fs"] ?? "btrfs";
                     fs_buttons[fs == "ext4" ? 1 : fs == "xfs" ? 2 : 0].active = true;
                     go_next ();               // to Your account

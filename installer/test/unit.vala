@@ -95,6 +95,15 @@ void test_input () {
     assert ("autologin=1\n" in s);
     assert ("keyboard=de:nodeadkeys\n" in s);
     assert ("timezone=Europe/London\n" in s);
+    assert (!("passphrase=" in s));
+    p.encrypt = true;
+    assert (!p.encryption_ready ());
+    p.passphrase = "a secret";
+    p.confirm = "a secret";
+    assert (p.encryption_ready ());
+    assert ("encrypt=1\npassphrase=a secret\n" in p.to_input ());
+    p.swap = "small";
+    assert (!p.encryption_ready ());
     assert (s.split ("\n").length == 12);     // eleven settings, each on its own line
 }
 

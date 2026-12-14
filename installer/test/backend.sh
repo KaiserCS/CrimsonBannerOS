@@ -42,7 +42,7 @@ install_() {   # install_ STOP-AFTER: runs the backend with the plan on standard
 }
 newdisk() {   # a fresh 3 GiB disk
   [ -n "$LOOP" ] && losetup -d "$LOOP"
-  rm -f "$W/disk.img"; truncate -s 3G "$W/disk.img"
+  rm -f "$W/disk.img"; truncate -s "${1:-3G}" "$W/disk.img"
   LOOP="$(losetup -fP --show "$W/disk.img")" || { echo "skipped: no loop device"; exit 77; }
 }
 p() { echo "${LOOP}p$1"; }
@@ -118,6 +118,25 @@ for policy in file small none; do
   esac
   umount "$W/m" || exit 1
 done
+
+if command -v cryptsetup >/dev/null && [ -c /dev/mapper/control ]; then
+  echo "== encrypted Btrfs, with swap inside LUKS2"
+  newdisk 6G
+  { plan btrfs; printf 'encrypt=1\npassphrase=sample key=1\nswap=file\n'; } | install_ fstab || exit 1
+  check "LUKS2 header" cryptsetup isLuks --type luks2 "$(p 4)"
+  check "installer closed its mapping" test ! -e /dev/mapper/crimson-root
+  check "separate boot" [ "$(blkid -s TYPE -o value "$(p 3)")" = ext4 ]
+  check "no disk secret logged" sh -c "! grep -Fq 'sample key=1' '$W/log'"
+  name="check-crimson-$$"
+  printf 'sample key=1' | cryptsetup open --key-file - "$(p 4)" "$name" || exit 1
+  mount "/dev/mapper/$name" "$W/m" || { cryptsetup close "$name"; exit 1; }
+  check "encrypted swap" test -f "$W/m/@swap/swapfile"
+  check "boot in fstab" grep -q ' /boot ext4 ' "$W/m/@/etc/fstab"
+  check "unlock by UUID" grep -Fq "UUID=$(cryptsetup luksUUID "$(p 4)") none luks,x-initrd.attach" "$W/m/@/etc/crypttab"
+  umount "$W/m" && cryptsetup close "$name" || exit 1
+elif [ "${CI:-}" = true ]; then
+  echo "CI requires cryptsetup and device mapper"; exit 1
+fi
 
 echo "== what it refuses"
 newdisk

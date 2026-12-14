@@ -12,6 +12,7 @@
 #
 #   disk=/dev/sda          the disk; everything on it is erased
 #   fs=btrfs|ext4|xfs      the system's file system (Btrfs: subvolumes @, @home, @cache and @log, and snapshots)
+#   swap=auto|small|file|none  encrypt=0|1  passphrase=… (LUKS2 only)  rootpassword=… (optional)
 #   fullname=Alex Rivera   user=alex   password=…   hostname=alex-desktop   autologin=0|1
 #   keyboard=us[:variant]  timezone=America/Chicago   locale=en_US.UTF-8
 #
@@ -29,6 +30,7 @@ LOG="${CRIMSON_INSTALL_LOG:-/var/log/crimson-install.log}"
 MIN_GIB="${CRIMSON_INSTALL_MIN_GIB:-20}"
 STOP_AFTER="${CRIMSON_INSTALL_STOP_AFTER:-}"
 T=""                          # where the new system is mounted
+MAPPING=""
 SWAP=""                       # its swap partition, while it's on
 
 # ── talking ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -73,15 +75,21 @@ cleanup_mounts() {
   fi
   [ -n "$T" ] && rmdir "$T" 2>/dev/null
   T=""
+  if [ -n "$MAPPING" ]; then
+    cryptsetup close "$MAPPING" || { log "couldn't close the encrypted disk"; return 1; }
+    MAPPING=""
+  fi
 }
 trap 'cleanup_mounts' EXIT
 trap 'fail "stopped by a signal"' INT TERM HUP
 
 # ── what to do ─────────────────────────────────────────────────────────────────────────────────────────────────────
-swap=auto rootpassword="" disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
+encrypt=0 passphrase="" swap=auto rootpassword="" disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
 while IFS= read -r line || [ -n "$line" ]; do
   key="${line%%=*}"; value="${line#*=}"
   case "$key" in
+    encrypt) encrypt="$value" ;;
+    passphrase) passphrase="$value" ;;
     swap) swap="$value" ;;
     rootpassword) rootpassword="$value"; [ -n "$value" ] || fail "empty root password" ;;
     disk) disk="$value" ;; fs) fs="$value" ;; fullname) fullname="$value" ;; user) user="$value" ;;
@@ -122,6 +130,16 @@ if [ "$kind" != disk ]; then
   [ "$kind" = loop ] && [ "$STOP_AFTER" = fstab ] && [ "$SOURCE" != /run/archiso/airootfs ] ||
     fail "choose a whole disk"
 fi
+if [ "$encrypt" = 1 ]; then
+  [ -n "$passphrase" ] || fail "missing disk passphrase"
+  [ "$swap" != small ] || fail "encrypted systems require swap inside the encrypted volume"
+  [ ! -e /dev/mapper/crimson-root ] || fail "crimson-root is already open"
+  command -v cryptsetup >/dev/null && cryptsetup --version >/dev/null || fail "cryptsetup unavailable"
+  [ -c /dev/mapper/control ] || modprobe dm_crypt || fail "disk encryption unavailable"
+  [ -w /dev/mapper/control ] && cryptsetup luksFormat --help >/dev/null || fail "cannot use encrypted disks"
+elif [ "$encrypt" != 0 ] || [ -n "$passphrase" ]; then
+  fail "invalid encryption choice"
+fi
 case "$swap" in auto|small|file|none) ;; *) fail "unknown swap choice" ;; esac
 case "$fs" in btrfs|ext4|xfs) ;; *) fail "unknown file system: $fs" ;; esac
 [[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "the user name must be lower case letters, digits, - and _, starting with a letter"
@@ -160,18 +178,23 @@ if [ "$gib" -ge 32 ] && [ "$swap" != none ]; then
 elif [ "$swap" = small ] || [ "$swap" = file ]; then
   swap_mib=1024
 fi
+if [ "$encrypt" = 1 ] && [ "$swap" = auto ] && [ "$swap_mib" -gt 0 ]; then swap=file; fi
 file_mib=0
 if [ "$swap" = file ]; then file_mib=$swap_mib; swap_mib=0; fi
 run "couldn't clear $disk" wipefs -a -f "$disk"
 run "couldn't clear $disk" sgdisk --zap-all "$disk"
 args=(-n 1:0:+1M -t 1:ef02 -c 1:"BIOS boot" -n 2:0:+512M -t 2:ef00 -c 2:"EFI")
-if [ "$swap_mib" -gt 0 ]; then
+BOOTPART=""
+if [ "$encrypt" = 1 ]; then
+  args+=(-n 3:0:+2G -t 3:8300 -c 3:Boot -n 4:0:0 -t 4:8309 -c 4:"Encrypted system")
+  BOOTPART="$(part 3)"; rootn=4
+elif [ "$swap_mib" -gt 0 ]; then
   args+=(-n "3:0:+${swap_mib}M" -t 3:8200 -c 3:"swap" -n 4:0:0 -t 4:8304 -c 4:"Crimson Banner OS"); rootn=4
 else
   args+=(-n 3:0:0 -t 3:8304 -c 3:"Crimson Banner OS"); rootn=3
 fi
 run "couldn't partition $disk" sgdisk "${args[@]}" "$disk"
-if [ "$swap_mib" -gt 0 ]; then wait_for_partitions 1 2 3 4; else wait_for_partitions 1 2 3; fi
+if [ "$rootn" = 4 ]; then wait_for_partitions 1 2 3 4; else wait_for_partitions 1 2 3; fi
 ESP="$(part 2)"; ROOT="$(part "$rootn")"; SWAPPART=""; [ "$swap_mib" -gt 0 ] && SWAPPART="$(part 3)"
 progress 5
 
@@ -179,6 +202,18 @@ progress 5
 step format
 run "couldn't format the EFI partition" mkfs.fat -F 32 -n EFI "$ESP"
 [ -n "$SWAPPART" ] && run "couldn't make the swap" mkswap -L swap "$SWAPPART"
+if [ "$encrypt" = 1 ]; then
+  run "couldn't format /boot" mkfs.ext4 -F -q -L boot "$BOOTPART"
+  # Use a pipe, never argv, environment, or a temporary key file.
+  printf '%s' "$passphrase" | cryptsetup luksFormat --batch-mode --type luks2 --key-file - "$ROOT" ||
+    fail "couldn't encrypt the system partition"
+  luks_uuid=$(cryptsetup luksUUID "$ROOT") || fail "missing LUKS UUID"
+  printf '%s' "$passphrase" | cryptsetup open --key-file - "$ROOT" crimson-root ||
+    fail "couldn't unlock the new system"
+  unset passphrase
+  MAPPING=crimson-root
+  ROOT=/dev/mapper/$MAPPING
+fi
 case "$fs" in
   btrfs) run "couldn't format $ROOT as Btrfs" mkfs.btrfs -f -L crimson "$ROOT" ;;
   ext4)  run "couldn't format $ROOT as ext4" mkfs.ext4 -F -q -L crimson "$ROOT" ;;
@@ -208,6 +243,10 @@ if [ "$fs" = btrfs ]; then
   run "couldn't mount /var/log" mount -o "subvol=/@log,$BTRFS_OPTS" "$ROOT" "$T/var/log"
 else
   run "couldn't mount $ROOT" mount "$ROOT" "$T"
+fi
+if [ "$encrypt" = 1 ]; then
+  mkdir -p "$T/boot"
+  run "couldn't mount /boot" mount "$BOOTPART" "$T/boot"
 fi
 mkdir -p "$T/boot/efi"
 [ "${CRIMSON_INSTALL_NO_ESP_MOUNT:-0}" = 1 ] || run "couldn't mount the EFI partition" mount -o umask=0077 "$ESP" "$T/boot/efi"
@@ -266,6 +305,11 @@ if [ "$swap" = file ]; then
   fi
 fi
 uuid() { blkid -s UUID -o value "$1"; }
+if [ "$encrypt" = 1 ]; then
+  BU=$(uuid "$BOOTPART") || fail "missing boot UUID"
+  echo "crimson-root UUID=$luks_uuid none luks,x-initrd.attach" >> "$T/etc/crypttab" || fail "couldn't configure unlock"
+  KERNEL_PARAMS="rd.luks.name=$luks_uuid=crimson-root $KERNEL_PARAMS"
+fi
 RU="$(uuid "$ROOT")"; EU="$(uuid "$ESP")"
 [ -n "$RU" ] && [ -n "$EU" ] || fail "couldn't read the new partitions' UUIDs"
 {
@@ -280,6 +324,7 @@ RU="$(uuid "$ROOT")"; EU="$(uuid "$ESP")"
   else
     echo "UUID=$RU /              $fs    defaults   0 1"
   fi
+  if [ "$encrypt" = 1 ]; then echo "UUID=$BU /boot ext4 defaults 0 2"; fi
   echo "UUID=$EU /boot/efi      vfat    defaults,umask=0077 0 2"
   if [ -n "$SWAPPART" ]; then echo "UUID=$(uuid "$SWAPPART") swap swap defaults 0 0"; fi
   if [ "$swap" = file ]; then echo "$swapfile none swap defaults 0 0"; fi
@@ -371,7 +416,10 @@ step cleanup
 # a BusyBox late hook, so use udev for native Btrfs installs. Load this
 # before crimson-recovery.conf, which appends the overlay hook. Keep the
 # choice across kernel updates and leave Calamares' own hook list alone.
-if [ "$fs" = btrfs ]; then
+if [ "$encrypt" = 1 ]; then
+  run "couldn't prepare encrypted startup" mkdir -p "$T/etc/mkinitcpio.conf.d"
+  echo 'HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)' > "$T/etc/mkinitcpio.conf.d/10-crimson-native.conf" || fail "couldn't configure early unlock"
+elif [ "$fs" = btrfs ]; then
   run "couldn't prepare the initramfs configuration" mkdir -p "$T/etc/mkinitcpio.conf.d"
   echo 'HOOKS=(base udev autodetect microcode modconf kms keyboard keymap block filesystems fsck)' \
     > "$T/etc/mkinitcpio.conf.d/10-crimson-native.conf" || fail "couldn't configure Btrfs recovery"
@@ -398,7 +446,10 @@ progress 85
 # ── 12. the initramfs ──────────────────────────────────────────────────────────────────────────────────────────────
 step initramfs
 run "couldn't make the initramfs" in_target mkinitcpio -p "$KERNEL"
-if [ "$fs" = btrfs ]; then
+if [ "$encrypt" = 1 ]; then
+  contents=$(in_target lsinitcpio -l "/boot/initramfs-$KERNEL.img") || fail "couldn't inspect the encrypted boot image"
+  grep -Eq '(^|/)systemd-cryptsetup-generator$' <<<"$contents" || fail "missing early unlock support"
+elif [ "$fs" = btrfs ]; then
   contents=$(in_target lsinitcpio -l "/boot/initramfs-$KERNEL.img") || fail "couldn't inspect the recovery image"
   grep -Eq '(^|/)hooks/grub-btrfs-overlayfs$' <<<"$contents" || fail "missing Btrfs snapshot overlay hook"
   grep -Eq '(^|/)hooks/udev$' <<<"$contents" || fail "missing udev initramfs hook"
@@ -440,7 +491,7 @@ progress 98
 step finish
 mkdir -p "$T/var/log"
 cp "$LOG" "$T/var/log/crimson-install.log" 2>/dev/null && chmod 600 "$T/var/log/crimson-install.log"
-cleanup_mounts
+cleanup_mounts || fail "close the encrypted volume before restarting"
 progress 100
 log "installed"
 say "done"

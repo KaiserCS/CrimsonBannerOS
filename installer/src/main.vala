@@ -41,7 +41,7 @@ int main (string[] args) {
             if (line.strip () == "" || line.has_prefix ("#")) continue;
             if (eq <= 0) { printerr ("Malformed installer plan\n"); return 2; }
             string key = line.substring (0, eq).strip ();
-            if (values.contains (key) || !(key in new string[] {"disk", "fs", "swap", "fullname", "user", "password",
+            if (values.contains (key) || !(key in new string[] {"disk", "fs", "swap", "encrypt", "passphrase", "fullname", "user", "password",
                                                                "hostname", "autologin", "keyboard", "timezone", "locale", "rootpassword"})) {
                 printerr ("Unknown or repeated installer setting\n");
                 return 2;
@@ -49,6 +49,8 @@ int main (string[] args) {
             values[key] = line.substring (eq + 1);
         }
         if (mode != Mode.TEST || shot != null || !values.contains ("disk") || values["disk"] == "" ||
+            !((values["encrypt"] ?? "0") in new string[] {"0", "1"}) ||
+            ((values["encrypt"] == "1") != values.contains ("passphrase")) ||
             !((values["swap"] ?? "auto") in Plan.SWAP) ||
             !((values["fs"] ?? "btrfs") in new string[] {"btrfs", "ext4", "xfs"}) ||
             !((values["autologin"] ?? "0") in new string[] {"0", "1"})) {

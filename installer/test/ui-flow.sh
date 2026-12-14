@@ -30,6 +30,8 @@ cat > "$WORK/plan" <<'EOF'
 disk=/dev/vda
 fs=ext4
 swap=file
+encrypt=1
+passphrase=sample key=1
 fullname=Test Person
 password=a b=c
 locale=de_DE.UTF-8
@@ -70,10 +72,12 @@ autologin=1
 keyboard=us
 timezone=UTC
 locale=de_DE.UTF-8
+encrypt=1
+passphrase=sample key=1
 rootpassword=separate test"
 got="$(sed 's/^hostname=test-laptop$/hostname=test-desktop/' "$WORK/got" 2>/dev/null || true)"
 if [ "$got" = "$want" ]; then echo "ok: the backend was handed the plan, the names suggested from the full name"
-else echo "FAIL: the backend was handed:"; cat "$WORK/got" 2>/dev/null; fail=1; fi
+else echo "FAIL: the backend was handed:"; grep -Ev "password|passphrase" "$WORK/got" 2>/dev/null; fail=1; fi
 
 touch "$WORK/fail"
 run
@@ -90,6 +94,8 @@ refuse () {
   esac
   echo "FAIL: $1"; fail=1
 }
+refuse "missing encryption key" '/^passphrase=/d'
+refuse "unencrypted swap partition" 's/swap=file/swap=small/'
 refuse "implicit disk" '/^disk=/d'
 refuse "invalid filesystem" 's/^fs=.*/fs=ext5/'
 refuse "repeated disk" '1p'
