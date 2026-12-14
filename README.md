@@ -33,6 +33,10 @@ Programs installed on the system (from pacman, Flatpak or Software) appear in th
 
 ## Installing
 
+The [Gate B hardware results](HARDWARE.md#published-results) cover the tested
+Ryzen 7 5700X / Radeon RX 7600 desktop only. Intel and laptop checks remain
+open. Run `crimson-hardware-report` to prepare a local test worksheet.
+
 **On a new computer: the installer ISOs** (being built; they'll be on [Releases](https://github.com/KaiserCS/CrimsonBannerOS/releases)).
 Each is a live Crimson Banner OS with an installer (Calamares) that needs no network. There are three, one per kernel:
 

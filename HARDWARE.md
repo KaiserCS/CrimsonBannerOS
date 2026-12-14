@@ -1,6 +1,9 @@
 # Gate B hardware checks
 
-Start with an older Intel laptop and the AMD desktop already in daily use.
+**Gate B passed for the maintainer’s Ryzen 7 5700X / Radeon RX 7600 desktop.**
+The next priority is an older, affordable Intel Mesa laptop.
+
+## How to test
 Use a test account and harmless sample data. Record each result as pass,
 fail, blocked or untested. Record the date, OS build, machine model, GPU,
 driver, display layout and scale. Leave out serial numbers, network names,
@@ -24,7 +27,7 @@ crimson-hardware-report --record > "gate-b-$(date +%Y%m%d-%H%M%S).md"
 
 From a checkout, use `./packaging/crimson-hardware-report` in place of the
 installed command. The package also installs this checklist at
-`/usr/share/doc/crimson-banner/HARDWARE.md`.
+`/usr/share/crimson-banner/HARDWARE.md`.
 
 Enter `p`, `f #issue`, `b reason` or leave a check blank for untested.
 Record the call receiver's observations, and separate keyboard-only and
@@ -35,13 +38,32 @@ untested rows visible in the published record.
 
 ## Published results
 
-| Machine | Date | Confirmed | Still unverified |
-| --- | --- | --- | --- |
-| Maintainer's AMD system, Mesa | 29 Nov 2026 | Daily desktop use including Wayland | Remaining checks below, including a real call on the new build |
-| Intel Mesa laptop | — | Untested | All checks |
+The maintainer reported these results on **14 December 2026**. The support
+claim covers only the tested AMD desktop. The maintainer previously reported
+daily Wayland use with Mesa on 29 November.
 
-The AMD record predates window sharing. The hardware used for Gate A was
-unspecified. Headless tests do not establish hardware support.
+| System | Result | Coverage |
+| --- | --- | --- |
+| Ryzen 7 5700X, Radeon RX 7600, bare metal | Pass | All applicable desktop checks, six real-call checks, keyboard and English Orca |
+| Oracle VirtualBox | Tested | Guest configuration and individual outcomes unrecorded. Excluded from physical coverage |
+| Intel Mesa laptop | Untested | All checks open, including panel brightness and battery suspend |
+
+### AMD desktop observations
+
+| Check | Maintainer result |
+| --- | --- |
+| Desktop | Passed applicable boot, graphics, Wi-Fi reconnect, three suspend and resume cycles, display and locking checks. Laptop brightness and battery operation remain untested. |
+| Call cancellation and window selection | Cancellation gave the receiver no stream. Covered and same-title windows stayed isolated. Closing the source did not expose another window or display. |
+| Monitor sharing | The receiver saw only the selected monitor as the window moved between displays. |
+| Lock during sharing | Both window and monitor streams stopped updating through lock and unlock. The receiver saw no private lock content. A fresh share worked in both cases. |
+| Login and lock | Keyboard and English Orca passed, including failed authentication, retry and password privacy. |
+| Shell and utilities | Keyboard and English Orca passed in Start, taskbar, tray, sidebar, Settings and Software. |
+| Office | Keyboard and English Orca passed the Writer, Sheets and Slides tasks below, including saving and reopening. |
+
+The test date, exact OS build, driver version, display models and scale values,
+call app and version, and shared app protocol were not recorded. The date above
+is the report date. No specific release or other machine is certified by this
+record. The checkboxes below are reusable instructions for the next run.
 
 ## Desktop and hardware
 
@@ -86,21 +108,20 @@ Use a second device to see what the receiver gets.
 password role, masked text, Tab and Shift+Tab, Escape, failed submission
 and keyboard retry through AT-SPI. On headless Wayland, Orca listed
 the greeter. In an isolated Xvfb session under a test greeter account, F2
-started and stopped Orca. Physical audio, actual sign-in and the lock
-screen still need the checks below.
-
+started and stopped Orca. See [published results](#published-results) for
+the separate physical sign-in and lock checks.
 
 The [headless Wayland test](shell/test/accessibility.py) also checks AT-SPI
 focus in Start, on taskbar buttons, in the empty tray fallback, in Quick
 Settings and on a notification. It verifies a Dark mode change and dismissal
-of a test notification. Real speech, visible focus and third-party tray
-menus still need a hardware run.
+of a test notification. The physical run covered a populated tray.
 
 The [office keyboard test](shell/test/office-accessibility.py) creates,
 edits and saves a Writer document, a Sheets workbook and a Slides deck in
 a disposable home directory. It restarts each app with the saved file and
 checks the focused paragraph, cell or object through AT-SPI. This checks
-accessible descriptions. Orca speech and continuous reading remain unverified.
+accessible descriptions. The physical run covered English Orca reading and
+navigation. Other languages remain untested.
 
 With the mouse set aside, repeat the following first using the keyboard
 alone, then with Orca enabled. Record both results for each application.

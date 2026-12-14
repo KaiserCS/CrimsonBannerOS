@@ -534,7 +534,7 @@ jobs:
           echo crimson-banner-shell | crimson-update-space
           crimson-hardware-report > /tmp/hardware.md
           grep -Fqx -- "- crimson-banner-shell $(pacman -Q crimson-banner-shell | cut -d' ' -f2)" /tmp/hardware.md
-          test -s /usr/share/doc/crimson-banner/HARDWARE.md
+          test -s /usr/share/crimson-banner/HARDWARE.md
           rm /etc/crimson-ext4-recovery.uuid
           pacman -Qi crimson-banner crimson-banner-shell redstar-comp crimson-online | grep -E '^(Name|Version)'
           for f in /usr/bin/crimson-shell /usr/bin/redstaros-session /usr/bin/redstar-comp \

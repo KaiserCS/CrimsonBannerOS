@@ -96,7 +96,7 @@ package_crimson-banner-shell() {
   install -Dm644 packaging/crimson-pacman.conf "$pkgdir/usr/share/crimson-banner/pacman.conf"
   install -Dm755 packaging/crimson-update-space "$pkgdir/usr/bin/crimson-update-space"
   install -Dm755 packaging/crimson-hardware-report "$pkgdir/usr/bin/crimson-hardware-report"
-  install -Dm644 HARDWARE.md "$pkgdir/usr/share/doc/crimson-banner/HARDWARE.md"
+  install -Dm644 HARDWARE.md "$pkgdir/usr/share/crimson-banner/HARDWARE.md"
   # Sort either side of 00-crimson-{ext4-recovery,update-snapshot}.
   local phase
   for phase in 00-00 01; do

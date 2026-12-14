@@ -10,11 +10,11 @@ Where Crimson Banner OS stands, and what comes next, in order. This is the Digit
   changed because of suggestions (PRINCIPLES.md, 9), and what the next month takes on. A review criticises the work
   plainly, the head's own included, and says what will be done differently.
 
-**Current priority:** finishing the conversion (section 5): Settings, then the desktop itself. A fix for a security
-hole, lost data or a regression comes before any feature. After the conversion, the order of work is section 8
-(adopted 8 Dec 2026).
+**Current priority** (14 Dec 2026) — Gates A and B passed within their recorded scope.
+Gate C in section 8 is next. Security issues, data loss and regressions take priority.
+The next hardware target is an older Intel Mesa laptop.
 
-## Where it stands (8 Dec 2026, release 26.12.2)
+## Historical snapshot (8 Dec 2026, release 26.12.2)
 
 - **Pace:** 607 commits in 21 days (about 29 a day) and twelve releases, 26.11.0 to 26.12.2.
 - **Size:** about 37,000 lines of Vala in the GTK 4 programs (`utilities/`), 4,700 in Software, 12,200 in our own
@@ -50,11 +50,11 @@ Now that people can install it, a bad release reaches every installed system at 
 
 ## 2. Real hardware
 
-- [ ] [**The hardware checklist**](HARDWARE.md): graphics on the free drivers, a laptop's Wi-Fi, suspend and
-      brightness, two monitors, a HiDPI screen.
-  - [x] ~~AMD graphics (Mesa)~~: the owner's machine, in daily use, Wayland included (29 Nov 2026).
-  - [ ] Intel graphics (Mesa): expected to be fine (the same free driver stack), not yet tried.
-  - [ ] A laptop's Wi-Fi, suspend and brightness; two monitors; a HiDPI screen.
+- [x] ~~[Desktop hardware checklist](HARDWARE.md#published-results) for the supported Ryzen 7 5700X /
+      Radeon RX 7600 system~~ (14 Dec 2026). The maintainer reported all applicable checks passed,
+      including Wi-Fi, three suspend cycles, displays and session locking.
+- [ ] Extend coverage to an older, affordable Intel Mesa laptop. Repeat the full checklist,
+      including Wi-Fi after suspend, panel brightness, a battery resume, dual displays and mixed scaling.
 - NVIDIA isn't a focus (decided 29 Nov 2026): its driver is proprietary, against PRINCIPLES.md, and wlroots
   supports it least. Nouveau (free) works as far as Mesa does; nothing is done for the proprietary driver.
 - [x] ~~**Wayland only**~~ (12 Dec 2026, with the C# shell, as the owner asked; before the hardware checklist): the X11
@@ -146,8 +146,8 @@ Music plays albums from ~/Music, single files, podcasts and audio CDs (GStreamer
 - [x] ~~**"Tell the committee"**: a suggestion the person writes and sends themselves, from Settings, by Messenger or
       as an issue; nothing is sent unless they send it (PRINCIPLES.md, 9)~~ (9 Dec 2026: Settings → About, copied for
       Messenger or opened as a filled-in issue).
-- [ ] **Accessibility:** what works with Orca (now that everything is GTK 4, through its own accessibility
-      support), and everything reachable from the keyboard.
+- [x] ~~[Keyboard and English Orca checklist](HARDWARE.md#keyboard-and-orca) for the supported AMD
+      desktop~~ (14 Dec 2026). Repeat on each new hardware target.
 - [ ] **Docs:** a user guide; a contributor guide (CONTRIBUTING, issue templates). One person carries the project
       now, and that's its largest risk.
 
@@ -348,13 +348,14 @@ The release checker accepted both runs for main. Each release tag must pass inde
       Two-output headless tests cover the built-in lock, external lockers and locker crashes.
 - [x] Individual window selection (14 Dec 2026). A headless test samples a covered
       window, checks capture revocation on lock and checks closure of its handle.
-- [ ] Verify [portal sharing in a real call](HARDWARE.md#real-call-with-a-second-participant) on supported hardware,
-      including cancel, lock, unlock and a new share.
+- [x] ~~[Portal sharing in a real call](HARDWARE.md#real-call-with-a-second-participant)~~
+      (14 Dec 2026). The receiver confirmed all six scenarios on the tested AMD desktop.
 - [x] [Local hardware report and guided checklist](HARDWARE.md#record-a-test-session)
       with separate keyboard and Orca observations (14 Dec 2026).
-- [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
+- [x] ~~[Publish hardware results and gaps](HARDWARE.md#published-results) for the supported desktop~~
+      (14 Dec 2026). Intel and laptop coverage remain open in section 2.
 - [x] Greeter F2 screen reader control and [automated keyboard and password checks](greeter/test/accessibility.py)
-      (14 Dec 2026). [Hardware and spoken output checks](HARDWARE.md#keyboard-and-orca) remain open.
+      (14 Dec 2026).
 - [x] [Headless Wayland keyboard and AT-SPI checks](shell/test/accessibility.py) for Start,
       taskbar and tray navigation, Quick Settings and notification dismissal (14 Dec 2026).
 - [x] [Settings keyboard and AT-SPI test](shell/test/app-accessibility.py) for search, page selection,
@@ -363,14 +364,15 @@ The release checker accepted both runs for main. Each release tag must pass inde
       searches, descriptions, focus return and cancelling a sample build review (14 Dec 2026).
 - [x] [Office keyboard and AT-SPI test](shell/test/office-accessibility.py) for creating, editing,
       saving and reopening Writer, Sheets and Slides files (14 Dec 2026).
-      [Orca speech and reading navigation](HARDWARE.md#keyboard-and-orca) still need verification.
-- [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
-      apps (4).
+- [x] ~~Keyboard and English Orca on the login and lock screens, shell, Settings, Software and
+      office apps~~ (14 Dec 2026). The maintainer confirmed password privacy and all checklist tasks.
 - [x] ~~Nothing lost as the shell's parts move out: settings, pins, default apps, documents (5)~~ (signed off by the
       owner, 12 Dec 2026, with the move to Vala and GTK 4).
 
-**Gate B:** the checklist passes on the machines we call supported, and the lock and sharing tests pass. (Wayland is
-already the only session, since 12 Dec 2026: 2.)
+**Gate B passed on 14 Dec 2026 for the tested Ryzen 7 5700X / Radeon RX 7600 desktop only.**
+The maintainer confirmed the applicable checklist, locking and sharing on that machine.
+The [automated lock, sharing and accessibility checks](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49332621596)
+also passed. VirtualBox is recorded separately. Run the full checklist before extending support to another machine.
 
 ### C. Everyday work without losing anything
 
