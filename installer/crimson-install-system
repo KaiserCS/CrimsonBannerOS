@@ -330,6 +330,15 @@ progress 81
 
 # ── 11. from the live system to an installed one ──────────────────────────────────────────────────────────────────
 step cleanup
+# Arch defaults to systemd in the initramfs. grub-btrfs-overlayfs runs as
+# a BusyBox late hook, so use udev for native Btrfs installs. Load this
+# before crimson-recovery.conf, which appends the overlay hook. Keep the
+# choice across kernel updates and leave Calamares' own hook list alone.
+if [ "$fs" = btrfs ]; then
+  run "couldn't prepare the initramfs configuration" mkdir -p "$T/etc/mkinitcpio.conf.d"
+  echo 'HOOKS=(base udev autodetect microcode modconf kms keyboard keymap block filesystems fsck)' \
+    > "$T/etc/mkinitcpio.conf.d/10-crimson-native.conf" || fail "couldn't configure Btrfs recovery"
+fi
 run "couldn't turn the live system into an installed one" in_target /usr/local/bin/crimson-live-cleanup "$KERNEL"
 rm -rf "$T/etc/crimson-installer" "$T/etc/calamares"
 # the installer itself and what only the ISO needs
@@ -352,6 +361,11 @@ progress 85
 # ── 12. the initramfs ──────────────────────────────────────────────────────────────────────────────────────────────
 step initramfs
 run "couldn't make the initramfs" in_target mkinitcpio -p "$KERNEL"
+if [ "$fs" = btrfs ]; then
+  contents=$(in_target lsinitcpio -l "/boot/initramfs-$KERNEL.img") || fail "couldn't inspect the recovery image"
+  grep -Eq '(^|/)hooks/grub-btrfs-overlayfs$' <<<"$contents" || fail "missing Btrfs snapshot overlay hook"
+  grep -Eq '(^|/)hooks/udev$' <<<"$contents" || fail "missing udev initramfs hook"
+fi
 run "couldn't prepare /boot" in_target /usr/local/bin/crimson-boot-files
 progress 92
 
