@@ -61,7 +61,7 @@ fail=0
 run
 if [ "$(cat "$WORK/status" 2>/dev/null)" = 0 ] && grep -q "crimson-installer: installed" "$WORK/out"; then echo "ok: installed through every page"
 else echo "FAIL: the test plan didn't install"; tail -n 30 "$WORK/out"; fail=1; fi
-want="disk=/dev/vda
+want="layout=erase
 fs=ext4
 swap=file
 fullname=Test Person
@@ -74,7 +74,8 @@ timezone=UTC
 locale=de_DE.UTF-8
 encrypt=1
 passphrase=sample key=1
-rootpassword=separate test"
+rootpassword=separate test
+disk=/dev/vda"
 got="$(sed 's/^hostname=test-laptop$/hostname=test-desktop/' "$WORK/got" 2>/dev/null || true)"
 if [ "$got" = "$want" ]; then echo "ok: the backend was handed the plan, the names suggested from the full name"
 else echo "FAIL: the backend was handed:"; grep -Ev "password|passphrase" "$WORK/got" 2>/dev/null; fail=1; fi

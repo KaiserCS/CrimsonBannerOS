@@ -6,9 +6,9 @@ const string LSBLK = """{
  "blockdevices": [
   {"name":"sda", "path":"/dev/sda", "size":500107862016, "model":"Samsung SSD 870", "type":"disk", "rm":false, "ro":false, "tran":"sata", "fstype":null, "label":null, "mountpoints":[null],
    "children": [
-    {"name":"sda1", "path":"/dev/sda1", "size":104857600, "model":null, "type":"part", "rm":false, "ro":false, "tran":null, "fstype":"vfat", "label":"SYSTEM", "mountpoints":[null]},
+    {"name":"sda1", "path":"/dev/sda1", "size":536870912, "parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "partuuid":"12345678-1234-1234-1234-123456789abc", "model":null, "type":"part", "rm":false, "ro":false, "tran":null, "fstype":"vfat", "label":"SYSTEM", "mountpoints":[null]},
     {"name":"sda2", "path":"/dev/sda2", "size":250000000000, "model":null, "type":"part", "rm":false, "ro":false, "tran":null, "fstype":"ntfs", "label":"Windows", "mountpoints":[null]},
-    {"name":"sda3", "path":"/dev/sda3", "size":200000000000, "model":null, "type":"part", "rm":false, "ro":false, "tran":null, "fstype":"ext4", "label":null, "mountpoints":[null]}
+    {"name":"sda3", "path":"/dev/sda3", "size":200000000000, "parttype":"0fc63daf-8483-4772-8e79-3d69d8477de4", "partuuid":"12345678-1234-1234-1234-123456789def", "model":null, "type":"part", "rm":false, "ro":false, "tran":null, "fstype":"ext4", "label":null, "mountpoints":[null]}
    ]},
   {"name":"sdb", "path":"/dev/sdb", "size":16008609792, "model":"Cruzer", "type":"disk", "rm":true, "ro":false, "tran":"usb", "fstype":"iso9660", "label":"CRIMSON_202612", "mountpoints":[null],
    "children": [ {"name":"sdb1", "path":"/dev/sdb1", "size":1600000000, "model":null, "type":"part", "rm":true, "ro":false, "tran":null, "fstype":"iso9660", "label":"CRIMSON_202612", "mountpoints":["/run/archiso/bootmnt"]} ]},
@@ -104,7 +104,7 @@ void test_input () {
     assert ("encrypt=1\npassphrase=a secret\n" in p.to_input ());
     p.swap = "small";
     assert (!p.encryption_ready ());
-    assert (s.split ("\n").length == 12);     // eleven settings, each on its own line
+    assert (s.split ("\n").length == 13);     // twelve settings, each on its own line
 }
 
 void test_disks () {
@@ -112,11 +112,18 @@ void test_disks () {
     assert (disks != null);
     assert (disks.length == 4);              // sda, sdb, nvme0n1, mmcblk0: no DVD, no zram
     var sda = disks[0];
+    assert (sda.esp.length == 1 && sda.roots.length == 1);
+    var plan = new Plan ();
+    plan.layout = "replace";
+    plan.esp_id = sda.esp[0].id;
+    plan.root_id = sda.roots[0].id;
+    assert ("layout=replace\n" in plan.to_input ());
+    assert ("espid=12345678-1234-1234-1234-123456789abc\nrootid=12345678-1234-1234-1234-123456789def\n" in plan.to_input ());
     assert (sda.label () == "Samsung SSD 870, 500 GB (sda)");
     assert ("Windows" in sda.holds && "Linux (ext4)" in sda.holds);
     assert (sda.holds.length == 2);           // the EFI partition is no one's files
     assert (Disks.problem (sda) == null);
-    assert ("erased" in sda.holds_text ());
+    assert ("Windows" in sda.holds_text ());
     var usb = disks[1];
     assert (usb.live);
     assert (Disks.problem (usb) != null);

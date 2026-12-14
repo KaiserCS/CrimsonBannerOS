@@ -111,6 +111,8 @@ levelbar.strength block.empty { background: none; }
     private Gtk.CheckButton erase_choice;
     private Gtk.CheckButton beside_choice;
     private Gtk.CheckButton manual_choice;
+    private Gtk.CheckButton replace_choice;
+    private Gtk.DropDown root_drop;
     private Gtk.Label beside_title;
     private Gtk.Label beside_text;
     private Gtk.Label erase_text;
@@ -459,11 +461,17 @@ levelbar.strength block.empty { background: none; }
         Gtk.Label t;
         erase_choice = choice ("Erase the disk and use all of it", "", null, out t, out erase_text);
         beside_choice = choice ("Next to the system already there", "", erase_choice, out beside_title, out beside_text);
-        manual_choice = choice ("Choose the partitions myself", "For people who know which partition is which, or who need a custom layout. This opens the advanced installer.", erase_choice, out t, out t);
+        replace_choice = choice ("Replace a Linux partition", "Only the chosen partition is formatted. The EFI partition is reused.", erase_choice, out t, out t);
+        manual_choice = choice ("Advanced partitioning", "Resize, choose custom mounts, use LVM or encrypt a shared disk in Calamares.", erase_choice, out t, out t);
         erase_choice.active = true;
-        foreach (var c in new Gtk.CheckButton[] { erase_choice, beside_choice, manual_choice }) {
+        root_drop = new Gtk.DropDown (new Gtk.StringList (null), null);
+        root_drop.update_property (Gtk.AccessibleProperty.LABEL, "Partition to erase", -1);
+        root_drop.notify["selected"].connect (update_disk_foot);
+        replace_choice.bind_property ("active", root_drop, "visible", BindingFlags.SYNC_CREATE);
+        foreach (var c in new Gtk.CheckButton[] { erase_choice, beside_choice, replace_choice, manual_choice }) {
             c.notify["active"].connect (update_disk_foot);
             how.append (c);
+            if (c == replace_choice) how.append (root_drop);
         }
         p.append (how);
 
@@ -510,7 +518,7 @@ levelbar.strength block.empty { background: none; }
         swap_row.append (text ("Automatic adds a partition on disks of 32 GiB or more.", "note", 52));
         p.append (swap_row);
         foreach (var option_row in new Gtk.Widget[] {fsrow, swap_row})
-            erase_choice.bind_property ("active", option_row, "sensitive", BindingFlags.SYNC_CREATE);
+            manual_choice.bind_property ("active", option_row, "sensitive", BindingFlags.SYNC_CREATE | BindingFlags.INVERT_BOOLEAN);
 
         var encrow = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 16);
         encrow.margin_top = 12;
@@ -605,13 +613,19 @@ levelbar.strength block.empty { background: none; }
         disk_holds.remove_css_class ("bad");
         if (problem != null) disk_holds.add_css_class ("bad");
         erase_text.label = "Everything on this disk is deleted. Crimson Banner OS gets all %s.".printf (Disk.human_size (d.size));
-        bool windows = "Windows" in d.holds;
-        beside_title.label = windows ? "Next to Windows" : d.holds.length > 0 ? "Next to the system already there" : "Next to another system";
-        beside_text.label = d.holds.length > 0
-            ? "%s keeps its files. You choose how much room each gets, and pick one each time the computer starts. This opens the advanced installer.".printf (windows ? "Windows" : "It")
-            : "There's nothing on this disk to keep.";
-        beside_choice.sensitive = d.holds.length > 0;
-        if (!beside_choice.sensitive && beside_choice.active) erase_choice.active = true;
+        bool shared = d.esp.length == 1 && FileUtils.test ("/sys/firmware/efi", FileTest.IS_DIR);
+        beside_title.label = "Install alongside in unallocated space";
+        beside_text.label = shared ? "Use the largest free area (at least 20 GiB). Existing partitions keep their sizes." :
+            "Requires UEFI and one FAT EFI partition. Use Advanced partitioning for other layouts.";
+        beside_choice.sensitive = shared;
+        replace_choice.sensitive = shared && d.roots.length > 0;
+        var names = new Gtk.StringList (null);
+        names.append ("Choose a partition to erase");
+        foreach (var part in d.roots) names.append (part.label);
+        root_drop.model = names;
+        root_drop.selected = 0;
+        if ((!shared && beside_choice.active) || (!replace_choice.sensitive && replace_choice.active))
+            manual_choice.active = true;
         update_fs ();
         update_disk_foot ();
     }
@@ -662,7 +676,27 @@ levelbar.strength block.empty { background: none; }
     private void update_disk_foot () {
         if (pages == null || pages.visible_child_name != "disk") return;
         var d = chosen_disk ();
-        bool advanced = !erase_choice.active;
+        bool advanced = manual_choice.active;
+        bool shared = beside_choice.active || replace_choice.active;
+        disk_bar.visible = disk_bar_note.visible = erase_choice.active;
+        if (shared) {
+            next.label = "Next";
+            next.sensitive = false;
+            foot_note.label = "Choose a partition and use file swap, automatic or no swap. Turn off whole-disk encryption first.";
+            if (d == null || d.esp.length != 1 || plan.encrypt || plan.swap == "small" || Disks.problem (d) != null) return;
+            plan.layout = beside_choice.active ? "free" : "replace";
+            plan.esp_id = d.esp[0].id;
+            plan.root_id = "";
+            if (replace_choice.active) {
+                if (root_drop.selected == 0 || root_drop.selected > d.roots.length) return;
+                plan.root_id = d.roots[root_drop.selected - 1].id;
+            }
+            next.sensitive = true;
+            foot_note.label = "The installer adds its own boot entry to " + d.esp[0].label;
+            return;
+        }
+        plan.layout = "erase";
+        plan.esp_id = plan.root_id = "";
         next.label = advanced ? "Open the advanced installer" : "Next";
         next.sensitive = advanced || (d != null && Disks.problem (d) == null && plan.encryption_ready ());
         if (!advanced && !plan.encryption_ready ()) {
@@ -856,11 +890,23 @@ levelbar.strength block.empty { background: none; }
         uint64 bytes = target == null ? 0 : swap_bytes (target.size);
         review_values[2].label += bytes == 0 ? ", no swap" :
             ", " + Disk.human_size (bytes) + (plan.swap == "file" || plan.encrypt ? " swap file" : " swap partition");
+        if (plan.layout != "erase") {
+            review_values[1].label = plan.layout == "free" ? plan.disk_label + ", largest unallocated area" :
+                target.roots[root_drop.selected - 1].label + ", format this partition";
+            review_values[2].label = plan.fs.label () + (plan.swap == "none" ? ", no swap" :
+                plan.swap == "auto" ? ", automatic file swap if at least 32 GiB" : ", swap file");
+        }
         review_values[3].label = plan.encrypt ? "LUKS2, except boot files" : "Off";
         review_values[4].label = "%s (%s), on %s%s".printf (plan.full_name.strip (), plan.user, plan.hostname,
                                                            plan.autologin ? ", signed in when it starts" : "");
         var d = chosen_disk ();
         var name = d != null && d.model.strip () != "" ? d.model.strip () : plan.disk_label;
+        if (plan.layout != "erase") {
+            review_warning.label = (plan.layout == "free" ? "A new partition will be created. " :
+                "All files on the selected Linux partition will be erased. ") +
+                "The boot menu will be added to " + target.esp[0].label + " without formatting it. Back up first.";
+            return;
+        }
         review_warning.label = "Everything on %s will be erased, and can't be got back. Copy anything you want to keep first.".printf (name);
     }
 
@@ -1027,7 +1073,7 @@ levelbar.strength block.empty { background: none; }
                 break;
             case "review":
                 fill_review ();
-                foot_note.label = "Pressing Install starts erasing the disk.";
+                foot_note.label = "Pressing Install applies the changes shown above.";
                 next.label = "Install";
                 break;
             case "installing":
@@ -1056,7 +1102,8 @@ levelbar.strength block.empty { background: none; }
         switch (pages.visible_child_name) {
             case "region": show_page ("disk"); break;
             case "disk":
-                if (!erase_choice.active) { open_advanced (); return; }
+                if (manual_choice.active) { open_advanced (); return; }
+                if (!next.sensitive) return;
                 show_page ("account");
                 break;
             case "account":

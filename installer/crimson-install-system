@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Installs Crimson Banner OS from the live ISO onto a whole disk: the root half of the installer (crimson-installer,
+# Installs Crimson Banner OS from the live ISO onto the selected disk: the root half of the installer (crimson-installer,
 # the window, runs it with sudo). It reads what to do from standard input, as KEY=VALUE lines, so the password is
 # never on a command line, and says what it is doing on standard output, one line each:
 #   step N TEXT       the Nth step of STEPS has started
@@ -10,7 +10,7 @@
 # Everything else it prints, and every command's output, goes to the log (/var/log/crimson-install.log, copied into
 # the installed system too). The steps are the ones Calamares ran (iso/calamares/settings.conf), in its order.
 #
-#   disk=/dev/sda          the disk; everything on it is erased
+#   layout=erase|free|replace   disk=/dev/sda   espid=GUID (shared)   rootid=GUID (replace)
 #   fs=btrfs|ext4|xfs      the system's file system (Btrfs: subvolumes @, @home, @cache and @log, and snapshots)
 #   swap=auto|small|file|none  encrypt=0|1  passphrase=… (LUKS2 only)  rootpassword=… (optional)
 #   fullname=Alex Rivera   user=alex   password=…   hostname=alex-desktop   autologin=0|1
@@ -84,10 +84,18 @@ trap 'cleanup_mounts' EXIT
 trap 'fail "stopped by a signal"' INT TERM HUP
 
 # ── what to do ─────────────────────────────────────────────────────────────────────────────────────────────────────
+layout_mode="" esp_id="" root_id=""
 encrypt=0 passphrase="" swap=auto rootpassword="" disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
+seen=" "
 while IFS= read -r line || [ -n "$line" ]; do
   key="${line%%=*}"; value="${line#*=}"
+  case "$key" in ""|\#*) continue ;; esac
+  [[ $line == *=* && $key =~ ^[a-z]+$ && $seen != *" $key "* ]] || fail "invalid or repeated installer setting"
+  seen+="$key "
   case "$key" in
+    layout) layout_mode="$value" ;;
+    espid) esp_id="${value,,}" ;;
+    rootid) root_id="${value,,}" ;;
     encrypt) encrypt="$value" ;;
     passphrase) passphrase="$value" ;;
     swap) swap="$value" ;;
@@ -95,7 +103,6 @@ while IFS= read -r line || [ -n "$line" ]; do
     disk) disk="$value" ;; fs) fs="$value" ;; fullname) fullname="$value" ;; user) user="$value" ;;
     password) password="$value" ;; hostname) hostname="$value" ;; autologin) autologin="$value" ;;
     keyboard) keyboard="$value" ;; timezone) timezone="$value" ;; locale) locale="$value" ;;
-    ""|\#*) ;;
     *) fail "unknown setting: $key" ;;
   esac
 done <&0
@@ -166,6 +173,66 @@ if [ -n "$mounts" ]; then
   fail "something on $disk is in use: close what uses it and try again"
 fi
 efi=0; [ -d /sys/firmware/efi ] && efi=1
+# Identify existing partitions by their GPT GUID on this disk, not by a
+# guessed partition number. Require the kernel and the on-disk table to agree.
+find_part() {
+  local wanted="$1" dev n guid matches=0
+  [[ $wanted =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || return 1
+  while read -r dev; do
+    [ -f "/sys/class/block/$dev/partition" ] || continue
+    n=$(cat "/sys/class/block/$dev/partition") || return 1
+    [ "$(part "$n")" = "/dev/$dev" ] || continue
+    guid=$(sfdisk --part-uuid "$disk" "$n" 2>/dev/null) || return 1
+    if [ "${guid,,}" = "$wanted" ]; then
+      [ -b "/dev/$dev" ] && [ "$(blockdev --getro "/dev/$dev")" = 0 ] || return 1
+      [ -z "$(ls -A "/sys/class/block/$dev/holders")" ] || return 1
+      [ "$(partx -gr -n "$n" -o START,SECTORS "$disk")" = "$(cat "/sys/class/block/$dev/start") $(cat "/sys/class/block/$dev/size")" ] || return 1
+      echo "$n"; matches=$((matches+1))
+    fi
+  done < <(lsblk -nro KNAME "$disk")
+  [ "$matches" = 1 ]
+}
+if [ "$layout_mode" = erase ]; then
+  [ -z "$esp_id$root_id" ] || fail "partition identifiers require a shared disk layout"
+else
+  [ "$layout_mode" = free ] || [ "$layout_mode" = replace ] || fail "unknown disk layout"
+  [ "$efi" = 1 ] || [ "$kind" = loop ] || fail "start the USB in UEFI mode to share a disk"
+  [ "$encrypt" = 0 ] && [ "$swap" != small ] || fail "use the advanced installer for this layout"
+  [ "$(blkid -p -s PTTYPE -o value "$disk")" = gpt ] || fail "sharing requires GPT"
+  sfdisk --verify "$disk" || fail "check the partition table first"
+  espn=$(find_part "$esp_id") || fail "the selected EFI system partition changed"
+  ESP=$(part "$espn")
+  type=$(sfdisk --part-type "$disk" "$espn") || fail "cannot read EFI partition type"
+  [ "${type,,}" = c12a7328-f81f-11d2-ba4b-00a0c93ec93b ] &&
+    [ "$(blkid -p -s TYPE -o value "$ESP")" = vfat ] &&
+    [ "$(blockdev --getsize64 "$ESP")" -ge 268435456 ] || fail "invalid EFI system partition"
+  if [ "${CRIMSON_INSTALL_NO_ESP_MOUNT:-0}" != 1 ]; then
+    T=$(mktemp -d /tmp/crimson-esp.XXXXXX) || fail "cannot check EFI files"
+    mount -t vfat -o ro,nosuid,nodev,noexec "$ESP" "$T" || fail "cannot read EFI files"
+    [ ! -e "$T/EFI/crimson-banner" ] || fail "Crimson boot files already exist, use advanced partitioning"
+    umount "$T" && rmdir "$T" || fail "cannot detach EFI partition"
+    T=""
+  fi
+  if [ "$layout_mode" = replace ]; then
+    rootn=$(find_part "$root_id") || fail "the selected system partition changed"
+    ROOT=$(part "$rootn")
+    type=$(sfdisk --part-type "$disk" "$rootn") || fail "unknown partition type"
+    case "${type,,}" in
+      0fc63daf-8483-4772-8e79-3d69d8477de4|4f68bce3-e8cd-4db1-96e7-fbcaf984b709) ;;
+      *) fail "select a Linux data or Linux root partition" ;;
+    esac
+    [ "$ROOT" != "$ESP" ] || fail "cannot replace the EFI partition"
+    size=$(blockdev --getsize64 "$ROOT") || fail "cannot read partition size"
+  else
+    [ -z "$root_id" ] || fail "unexpected replacement partition"
+    first=$(sgdisk -F "$disk") && last=$(sgdisk -E "$disk") || fail "cannot find free space"
+    [[ $first =~ ^[1-9][0-9]*$ && $last =~ ^[1-9][0-9]*$ ]] || fail "no unallocated space"
+    sector=$(blockdev --getss "$disk") || fail "cannot determine sector size"
+    size=$(( (last-first+1)*sector ))
+  fi
+  [ "$size" -ge $((MIN_GIB * 1024 * 1024 * 1024)) ] || fail "insufficient space, use the advanced installer to resize"
+  [ "$swap" != auto ] || { if [ "$size" -ge 34359738368 ]; then swap=file; else swap=none; fi; }
+fi
 progress 2
 
 # ── 2. partition: a GPT disk that starts on BIOS and UEFI alike ────────────────────────────────────────────────────
@@ -181,26 +248,37 @@ fi
 if [ "$encrypt" = 1 ] && [ "$swap" = auto ] && [ "$swap_mib" -gt 0 ]; then swap=file; fi
 file_mib=0
 if [ "$swap" = file ]; then file_mib=$swap_mib; swap_mib=0; fi
-run "couldn't clear $disk" wipefs -a -f "$disk"
-run "couldn't clear $disk" sgdisk --zap-all "$disk"
-args=(-n 1:0:+1M -t 1:ef02 -c 1:"BIOS boot" -n 2:0:+512M -t 2:ef00 -c 2:"EFI")
 BOOTPART=""
-if [ "$encrypt" = 1 ]; then
-  args+=(-n 3:0:+2G -t 3:8300 -c 3:Boot -n 4:0:0 -t 4:8309 -c 4:"Encrypted system")
-  BOOTPART="$(part 3)"; rootn=4
-elif [ "$swap_mib" -gt 0 ]; then
-  args+=(-n "3:0:+${swap_mib}M" -t 3:8200 -c 3:"swap" -n 4:0:0 -t 4:8304 -c 4:"Crimson Banner OS"); rootn=4
-else
-  args+=(-n 3:0:0 -t 3:8304 -c 3:"Crimson Banner OS"); rootn=3
+SWAPPART=""
+if [ "$layout_mode" = free ]; then
+  root_id=$(cat /proc/sys/kernel/random/uuid) || fail "cannot generate a partition ID"
+  run "couldn't add the system partition" sgdisk -n "0:$first:$last" -t 0:8300 -u "0:$root_id" -c "0:Crimson Banner OS" "$disk"
+  partx -u "$disk" 2>/dev/null
+  udevadm settle
+  rootn=$(find_part "$root_id") || fail "cannot verify the new partition"
+  ROOT=$(part "$rootn")
+  [ "$(blockdev --getsize64 "$ROOT")" = "$size" ] || fail "new partition size changed"
+elif [ "$layout_mode" = erase ]; then
+  run "couldn't clear $disk" wipefs -a -f "$disk"
+  run "couldn't clear $disk" sgdisk --zap-all "$disk"
+  args=(-n 1:0:+1M -t 1:ef02 -c 1:"BIOS boot" -n 2:0:+512M -t 2:ef00 -c 2:"EFI")
+  if [ "$encrypt" = 1 ]; then
+    args+=(-n 3:0:+2G -t 3:8300 -c 3:Boot -n 4:0:0 -t 4:8309 -c 4:"Encrypted system")
+    BOOTPART="$(part 3)"; rootn=4
+  elif [ "$swap_mib" -gt 0 ]; then
+    args+=(-n "3:0:+${swap_mib}M" -t 3:8200 -c 3:"swap" -n 4:0:0 -t 4:8304 -c 4:"Crimson Banner OS"); rootn=4
+  else
+    args+=(-n 3:0:0 -t 3:8304 -c 3:"Crimson Banner OS"); rootn=3
+  fi
+  run "couldn't partition $disk" sgdisk "${args[@]}" "$disk"
+  if [ "$rootn" = 4 ]; then wait_for_partitions 1 2 3 4; else wait_for_partitions 1 2 3; fi
+  ESP="$(part 2)"; ROOT="$(part "$rootn")"; SWAPPART=""; [ "$swap_mib" -gt 0 ] && SWAPPART="$(part 3)"
 fi
-run "couldn't partition $disk" sgdisk "${args[@]}" "$disk"
-if [ "$rootn" = 4 ]; then wait_for_partitions 1 2 3 4; else wait_for_partitions 1 2 3; fi
-ESP="$(part 2)"; ROOT="$(part "$rootn")"; SWAPPART=""; [ "$swap_mib" -gt 0 ] && SWAPPART="$(part 3)"
 progress 5
 
 # ── 3. format ──────────────────────────────────────────────────────────────────────────────────────────────────────
 step format
-run "couldn't format the EFI partition" mkfs.fat -F 32 -n EFI "$ESP"
+[ "$layout_mode" != erase ] || run "couldn't format the EFI partition" mkfs.fat -F 32 -n EFI "$ESP"
 [ -n "$SWAPPART" ] && run "couldn't make the swap" mkswap -L swap "$SWAPPART"
 if [ "$encrypt" = 1 ]; then
   run "couldn't format /boot" mkfs.ext4 -F -q -L boot "$BOOTPART"
@@ -475,14 +553,17 @@ if [ "$efi" = 1 ]; then
   run "couldn't install GRUB for UEFI" in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
     --bootloader-id=crimson-banner --recheck
 fi
-# the fallback path every UEFI firmware looks at, so the disk starts in another computer too (and on a BIOS
-# machine's install, a UEFI one)
-run "couldn't install GRUB's UEFI fallback" in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-  --removable --no-nvram
-if [ "$efi" = 1 ]; then
-  in_target grub-install --target=i386-pc "$disk" || log "(GRUB for BIOS left out: UEFI starts this disk)"
-else
-  run "couldn't install GRUB for BIOS" in_target grub-install --target=i386-pc "$disk"
+# Shared EFI partitions retain other loaders, the firmware fallback and the MBR.
+if [ "$layout_mode" = erase ]; then
+  # the fallback path every UEFI firmware looks at, so the disk starts in another computer too (and on a BIOS
+  # machine's install, a UEFI one)
+  run "couldn't install GRUB's UEFI fallback" in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+    --removable --no-nvram
+  if [ "$efi" = 1 ]; then
+    in_target grub-install --target=i386-pc "$disk" || log "(GRUB for BIOS left out: UEFI starts this disk)"
+  else
+    run "couldn't install GRUB for BIOS" in_target grub-install --target=i386-pc "$disk"
+  fi
 fi
 run "couldn't write GRUB's menu" in_target grub-mkconfig -o /boot/grub/grub.cfg
 progress 98

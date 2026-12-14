@@ -101,7 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Its tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q rsync gdisk dosfstools btrfs-progs xfsprogs cryptsetup
+        run: sudo apt-get update -q && sudo apt-get install -y -q rsync fdisk gdisk dosfstools btrfs-progs xfsprogs cryptsetup
       - name: Partition, format, mount, copy and fstab, for Btrfs, ext4 and XFS; and what it refuses
         run: |
           sudo modprobe dm_crypt

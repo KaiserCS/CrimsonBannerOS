@@ -10,6 +10,8 @@ public class Disk : Object {
     public uint64 size = 0;
     public bool removable = false;
     public string transport = "";  // sata, nvme, usb, mmc
+    public GenericArray<Choice> esp = new GenericArray<Choice> ();
+    public GenericArray<Choice> roots = new GenericArray<Choice> ();
     public bool live = false;      // holds the installer itself
     public bool in_use = false;    // something on it is mounted
     public string[] holds = {};    // what's on it now: "Windows", "Linux (ext4)", "other partitions"
@@ -36,14 +38,14 @@ public class Disk : Object {
 
     public string holds_text () {
         if (holds.length == 0) return "Nothing on it yet.";
-        return "On it now: " + string.joinv (", ", holds) + ". All of it will be erased.";
+        return "On it now: " + string.joinv (", ", holds) + ".";
     }
 }
 
 namespace Disks {
     public const uint64 MIN_SIZE = 20ULL << 30;
 
-    /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS output; the live one
+    /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID output; the live one
     /// is the disk holding live_source (the device archiso booted from), if given.
     public GenericArray<Disk>? parse (string json, string? live_source = null) {
         var list = new GenericArray<Disk> ();
@@ -84,6 +86,21 @@ namespace Disks {
         }
         var fstype = str (o, "fstype");
         var label = str (o, "label");
+        string id = str (o, "partuuid").down ();
+        if (str (o, "type") == "part" && !flag (o, "ro") && id.length == 36 && !o.has_member ("children")) {
+            uint64 size = num (o, "size");
+            string title = "%s (%s, %s)".printf (str (o, "path"), Disk.human_size (size),
+                                                fstype == "" ? "unformatted" : fstype);
+            switch (str (o, "parttype").down ()) {
+            case "c12a7328-f81f-11d2-ba4b-00a0c93ec93b":
+                if (fstype == "vfat" && size >= 256ULL << 20) d.esp.add (new Choice (id, title));
+                break;
+            case "0fc63daf-8483-4772-8e79-3d69d8477de4":
+            case "4f68bce3-e8cd-4db1-96e7-fbcaf984b709":
+                if (size >= MIN_SIZE) d.roots.add (new Choice (id, title));
+                break;
+            }
+        }
         string? what = null;
         if (fstype == "ntfs" || fstype == "BitLocker") what = "Windows";
         else if (fstype == "ext4" || fstype == "ext3" || fstype == "btrfs" || fstype == "xfs" || fstype == "f2fs")
@@ -141,7 +158,7 @@ namespace Disks {
         }
         int status;
         try {
-            Process.spawn_sync (null, { "lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS" },
+            Process.spawn_sync (null, { "lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID" },
                                 null, SpawnFlags.SEARCH_PATH, null, out out_, out err, out status);
         } catch (SpawnError e) { return null; }
         if (status != 0) return null;

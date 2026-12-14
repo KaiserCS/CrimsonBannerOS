@@ -9,7 +9,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BACKEND="$HERE/../crimson-install-system"
 [ "$(id -u)" = 0 ] || { echo "skipped: needs root (loop devices)"; exit 77; }
-for t in losetup sgdisk mkfs.fat mkfs.btrfs mkfs.ext4 mkfs.xfs rsync wipefs blkid; do
+for t in losetup sfdisk sgdisk mkfs.fat mkfs.btrfs mkfs.ext4 mkfs.xfs rsync wipefs blkid; do
   command -v "$t" >/dev/null || { echo "skipped: no $t"; exit 77; }
 done
 W="$(mktemp -d)"
@@ -31,6 +31,7 @@ echo secret > "$SRC/etc/shadow"; chmod 600 "$SRC/etc/shadow"
 printf 'KERNEL="linux"\nKERNEL_PARAMS=""\nSERVICES="NetworkManager"\n' > "$W/install.conf"
 
 plan() {   # plan FS: what the window would send
+  printf 'layout=%s\n' "${2:-erase}"
   printf 'disk=%s\nfs=%s\nfullname=Test Person\nuser=tester\npassword=a b=c\nhostname=test-box\nkeyboard=us\ntimezone=America/Chicago\nlocale=en_US.UTF-8\n' "$LOOP" "$1"
 }
 # a kernel without FAT (a container's) can't mount the EFI partition: everything else is still tested
@@ -118,6 +119,36 @@ for policy in file small none; do
   esac
   umount "$W/m" || exit 1
 done
+
+echo "== share a GPT disk and preserve its EFI and data partitions"
+newdisk 6G
+sgdisk -o -n 1:0:+512M -t 1:ef00 -n 2:0:+512M -t 2:0700 "$LOOP" || exit 1
+partx -u "$LOOP"
+udevadm settle
+mkfs.fat -F32 "$(p 1)" || exit 1
+printf 'keep these files' | dd of="$(p 2)" conv=notrunc status=none || exit 1
+espid=$(sfdisk --part-uuid "$LOOP" 1) || exit 1
+dataid=$(sfdisk --part-uuid "$LOOP" 2) || exit 1
+eu=$(blkid -p -s UUID -o value "$(p 1)") || exit 1
+data=$(sha256sum "$(p 2)") || exit 1
+shared() {
+  plan "$1" "$2"
+  printf 'espid=%s\nrootid=%s\n' "$3" "$4"
+}
+for wrong in "$espid" "$dataid" "" 11111111-1111-1111-1111-111111111111; do
+  if shared btrfs replace "$espid" "$wrong" | install_ fstab || grep -q '^step 1' "$W/out"; then
+    bad "accepted unsafe replacement"; exit 1
+  fi
+done
+check "refused EFI, non-Linux, missing and stale replacement IDs" test ! -b "$(p 3)"
+shared ext4 free "$espid" "" | install_ fstab || { tail "$W/log"; exit 1; }
+check "new partition in free space" [ "$(blkid -p -s TYPE -o value "$(p 3)")" = ext4 ]
+rootid=$(sfdisk --part-uuid "$LOOP" 3) || exit 1
+shared btrfs replace "$espid" "$rootid" | install_ fstab || { tail "$W/log"; exit 1; }
+check "only the selected partition became Btrfs" [ "$(blkid -p -s TYPE -o value "$(p 3)")" = btrfs ]
+check "kept EFI filesystem" [ "$(blkid -p -s UUID -o value "$(p 1)")" = "$eu" ]
+check "kept data partition" [ "$(sha256sum "$(p 2)")" = "$data" ]
+check "kept Linux partition ID" [ "$(sfdisk --part-uuid "$LOOP" 3)" = "$rootid" ]
 
 if command -v cryptsetup >/dev/null && [ -c /dev/mapper/control ]; then
   echo "== encrypted Btrfs, with swap inside LUKS2"

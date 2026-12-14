@@ -19,6 +19,9 @@ public class Plan : Object {
     }
 
     public string swap = "auto";
+    public string layout = "erase";
+    public string esp_id = "";
+    public string root_id = "";
     public string disk = "";
     public string disk_label = "";
     public FileSystem fs = FileSystem.BTRFS;
@@ -133,15 +136,17 @@ public class Plan : Object {
     public string to_input () {
         var sb = new StringBuilder ();
         string[,] kv = {
-            { "disk", disk }, { "fs", fs.id () }, { "swap", swap }, { "fullname", full_name.strip () }, { "user", user },
+            { "layout", layout }, { "fs", fs.id () }, { "swap", swap }, { "fullname", full_name.strip () }, { "user", user },
             { "password", password }, { "hostname", hostname }, { "autologin", autologin ? "1" : "0" },
             { "keyboard", keyboard }, { "timezone", timezone }, { "locale", locale }
         };
         for (int i = 0; i < kv.length[0]; i++) {
             sb.append_printf ("%s=%s\n", kv[i, 0], kv[i, 1].replace ("\n", " ").replace ("\r", " "));
         }
+        if (layout != "erase") sb.append_printf ("espid=%s\nrootid=%s\n", esp_id, root_id);
         if (encrypt) sb.append_printf ("encrypt=1\npassphrase=%s\n", passphrase.replace ("\r", " ").replace ("\n", " "));
         if (separate_root) sb.append_printf ("rootpassword=%s\n", root_password.replace ("\n", " ").replace ("\r", " "));
+        sb.append_printf ("disk=%s\n", disk);
         return sb.str;
     }
 }
