@@ -103,6 +103,7 @@
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_export_dmabuf_v1.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
+#include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
 #include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 #include <wlr/types/wlr_linux_dmabuf_v1.h>
 #include <wlr/types/wlr_data_control_v1.h>
@@ -128,6 +129,9 @@ enum grab { G_NONE, G_MOVE, G_RESIZE, G_BUTTON };
 struct server;
 
 struct view {
+	struct wlr_ext_foreign_toplevel_handle_v1 *share_handle;
+	struct wlr_scene *share_scene;
+	struct wlr_ext_image_capture_source_v1 *share_source;
 	struct wl_list link;                /* server->views, front = top of the stack */
 	struct server *server;
 	bool x11;
@@ -212,6 +216,8 @@ struct keyboard {
 };
 
 struct server {
+	struct wlr_ext_foreign_toplevel_list_v1 *share_list;
+	struct wl_listener share_request;
 	bool software;                 /* drawing with pixman: no GPU renderer could be made */
 	struct wl_display *display;
 	struct wl_event_loop *loop;
@@ -372,6 +378,8 @@ static void update_workarea(struct server *srv);
 static void x11_set_frame_extents(struct view *v);
 static void x11_read_strut(struct view *v);
 static void shell_changed(struct view *v);
+static void share_update(struct view *v);
+static void share_remove(struct view *v);
 static void shell_gone(struct view *v);
 static void shell_stack(struct server *s);
 static bool positions_get(struct view *v, struct wlr_box *box);
@@ -1371,6 +1379,7 @@ static void view_unmap(struct view *v)
 	struct server *s = v->server;
 	if (!v->mapped) return;
 	positions_put(v);
+	share_remove(v);
 	shell_gone(v);
 	v->mapped = false;
 	v->fading = false;
@@ -2238,6 +2247,7 @@ static void x_set_decorations(struct wl_listener *l, void *data)
 	if (!v->mapped || v->unmanaged) return;
 	bool was = v->decorated;
 	x11_classify(v);
+	share_update(v);
 	if (was != v->decorated) view_apply_geometry(v);
 }
 
@@ -2249,6 +2259,7 @@ static void x_set_window_type(struct wl_listener *l, void *data)
 	enum kind before = v->kind;
 	x11_classify(v);
 	if (before == v->kind) return;
+	share_update(v);
 	/* Red Star marks its desktop window after it appears: move it to the bottom and full screen */
 	if (v->tree) wlr_scene_node_reparent(&v->tree->node, layer_for(v));
 	if (v->kind == K_DESKTOP) {
@@ -2606,8 +2617,70 @@ static void shell_window_line(struct view *v, struct ipc_client *only)
 	ipc_send(v->server, only, "window\t%llu\t%s\t%d\t%s\t%s", (unsigned long long)view_shell_id(v), flags, (int)pid, app, title);
 }
 
+/* A capture output renders the entire scene containing its node. Give it
+ * a private scene with just this surface and its subsurfaces, never a crop
+ * of the desktop. wlroots frees the source when its node is destroyed. */
+static void share_stop(struct view *v)
+{
+	if (v->share_scene) wlr_scene_node_destroy(&v->share_scene->tree.node);
+	v->share_scene = NULL;
+	v->share_source = NULL;
+}
+
+static void share_remove(struct view *v)
+{
+	share_stop(v);
+	if (v->share_handle) wlr_ext_foreign_toplevel_handle_v1_destroy(v->share_handle);
+	v->share_handle = NULL;
+}
+
+static void share_update(struct view *v)
+{
+	if (!v->server->share_list || v->panel || v->bare || !(native_listed(v) || x11_listed(v))) {
+		share_remove(v);
+		return;
+	}
+	/* The portal uses one line per choice. A title must not insert rows. */
+	char title[sizeof v->title], app[128];
+	clean(title, sizeof title, v->title);
+	clean(app, sizeof app, v->x11 ? v->xs->class : v->xdg->app_id);
+	struct wlr_ext_foreign_toplevel_handle_v1_state state = {
+		.title = *title ? title : (*app ? app : "Untitled"), .app_id = app,
+	};
+	if (v->share_handle) {
+		wlr_ext_foreign_toplevel_handle_v1_update_state(v->share_handle, &state);
+	} else {
+		v->share_handle = wlr_ext_foreign_toplevel_handle_v1_create(v->server->share_list, &state);
+		if (v->share_handle) v->share_handle->data = v;
+	}
+}
+
+static void share_request(struct wl_listener *listener, void *data)
+{
+	struct server *s = wl_container_of(listener, s, share_request);
+	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request *req = data;
+	struct view *v = req->toplevel_handle->data;
+	if (!v || s->locked || v->share_handle != req->toplevel_handle || !view_surface(v)) {
+		wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(req, NULL);
+		return;
+	}
+	if (!v->share_source) {
+		v->share_scene = wlr_scene_create();
+		if (v->share_scene && wlr_scene_subsurface_tree_create(&v->share_scene->tree, view_surface(v)))
+			v->share_source = wlr_ext_image_capture_source_v1_create_with_scene_node(
+				&v->share_scene->tree.node, s->loop, s->allocator, s->renderer);
+		if (!v->share_source) {
+			share_stop(v);
+			wl_client_post_no_memory(req->client);
+			return;
+		}
+	}
+	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(req, v->share_source);
+}
+
 static void shell_changed(struct view *v)
 {
+	share_update(v);
 	if (native_listed(v)) {
 		v->announced = true;
 		shell_window_line(v, NULL);
@@ -3218,6 +3291,7 @@ static void role_apply(struct view *v, struct shell_role *r)
 			view_apply_geometry(v);
 		}
 	}
+	share_update(v);
 	if (r->kind == K_DOCK) dock_place(v);
 	else if (r->kind == K_DESKTOP && !changed && v->mapped && v->tree) { view_place(v, false); view_apply_geometry(v); }
 	if ((wants_full || r->kind == K_LOCK) && v->mapped && !v->fullscreen) view_set_fullscreen(v, true);
@@ -3308,7 +3382,8 @@ static bool capture_interface(const char *name)
 	static const char *const prefixes[] = {
 		"zwlr_screencopy_", "zwlr_export_dmabuf_", "ext_image_copy_capture_",
 		"ext_image_capture_source_", "ext_output_image_capture_source_",
-		"ext_foreign_toplevel_image_capture_source_",
+		"ext_foreign_toplevel_image_capture_source_", "ext_foreign_toplevel_list_",
+		"ext_foreign_toplevel_handle_",
 	};
 	for (size_t i = 0; i < sizeof prefixes / sizeof prefixes[0]; i++)
 		if (strncmp(name, prefixes[i], strlen(prefixes[i])) == 0) return true;
@@ -3362,6 +3437,7 @@ static bool privileged_global_filter(const struct wl_client *client, const struc
 	if (backend && strcmp(backend, "headless") == 0 && runs_binary(pid, getenv("REDSTAR_TEST_CAPTURE"))) return true;
 	const char *portal = "/usr/lib/xdg-desktop-portal-wlr";
 	if (runs_binary(pid, portal)) return true;
+	if (strncmp(name, "ext_foreign_toplevel_", sizeof("ext_foreign_toplevel_") - 1) == 0) return false;
 	/* The local Screenshot and Recorder buttons launch these helpers. A
 	 * random Wayland client invoking the same command gets no permission. */
 	bool grim = runs_binary(pid, "/usr/bin/grim");
@@ -3405,7 +3481,11 @@ static void lock_set(struct server *s, bool on)
 {
 	if (s->locked == on) return;
 	s->locked = on;
-	if (on) revoke_capture(s);
+	if (on) {
+		revoke_capture(s);
+		struct view *v;
+		wl_list_for_each(v, &s->views, link) share_stop(v);
+	}
 	wlr_scene_node_set_enabled(&s->desktop_scene->node, !on);
 	wlr_scene_node_set_enabled(&s->l_lock->node, on);
 	wlr_log(WLR_INFO, "%s", on ? "locked" : "unlocked");
@@ -5641,6 +5721,12 @@ int main(int argc, char **argv)
 	wlr_export_dmabuf_manager_v1_create(s->display);
 	wlr_ext_image_copy_capture_manager_v1_create(s->display, 1);
 	wlr_ext_output_image_capture_source_manager_v1_create(s->display, 1);
+	s->share_list = wlr_ext_foreign_toplevel_list_v1_create(s->display, 1);
+	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1 *shares =
+		wlr_ext_foreign_toplevel_image_capture_source_manager_v1_create(s->display, 1);
+	if (!s->share_list || !shares) return 1;
+	s->share_request.notify = share_request;
+	wl_signal_add(&shares->events.new_request, &s->share_request);
 	wlr_data_control_manager_v1_create(s->display);
 	struct wlr_virtual_keyboard_manager_v1 *vkm = wlr_virtual_keyboard_manager_v1_create(s->display);
 	s->new_virtual_keyboard.notify = new_virtual_keyboard;
@@ -5807,6 +5893,7 @@ int main(int argc, char **argv)
 		wl_list_remove(&s->xwayland_ready.link);
 		wl_list_remove(&s->new_xsurface.link);
 	}
+	wl_list_remove(&s->share_request.link);
 	wl_list_remove(&s->new_lock.link);
 	wl_list_remove(&s->new_toplevel.link);
 	wl_list_remove(&s->new_popup.link);

@@ -1152,6 +1152,10 @@ void drives_and_background_tests () {
         FileUtils.get_contents (picker, out config);
         yes (config.contains ("chooser_type=dmenu") && config.contains ("--ok-label='Share'") &&
              config.contains ("|| exit 1") && !config.contains ("chooser_type=none"), "share only after a source is chosen");
+        FileUtils.set_contents (picker, Session.Portal.MONITOR_CONFIG);
+        yes (Session.Portal.write_configs (dir) == 1, "upgrade the generated monitor picker");
+        FileUtils.get_contents (picker, out config);
+        yes (config == Session.Portal.WLR_CONFIG && config.contains ("window or monitor"), "offer individual windows");
         FileUtils.set_contents (legacy, Session.Portal.OLD_WLR_CONFIG);
         yes (Session.Portal.write_configs (dir) == 1, "migrate the old automatic screen selection");
         FileUtils.get_contents (legacy, out config);

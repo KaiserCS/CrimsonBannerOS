@@ -31,7 +31,7 @@ done
 lock="$WP/staging/ext-session-lock/ext-session-lock-v1.xml"
 wayland-scanner client-header "$lock" "$WORK/ext-session-lock-v1-client-protocol.h"
 wayland-scanner private-code "$lock" "$WORK/lock.c"
-gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/locktest" "$HERE/locktest.c" "$WORK/lock.c" "$WORK"/ext-*.c $(pkg-config --cflags --libs wayland-client)
+gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/locktest" "$HERE/locktest.c" "$WORK/lock.c" "$WORK"/ext-*.c -lX11 $(pkg-config --cflags --libs wayland-client)
 # a second redstar-comp as a window inside the first (like the AppImage on KDE), with the probe inside it
 cat > "$WORK/nested.sh" <<NESTED
 #!/bin/sh

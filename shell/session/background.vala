@@ -89,10 +89,16 @@ namespace Portal {
 
     // xdpw supplies the available sources on stdin and accepts only an exact line back.
     // Never return stdout on cancellation or status 127 (missing picker can trigger fallback).
-    public const string WLR_CONFIG = "# Crimson Banner OS screen sharing\n" +
+    public const string MONITOR_CONFIG = "# Crimson Banner OS screen sharing\n" +
         "[screencast]\nchooser_type=dmenu\n" +
         "chooser_cmd=pick=$(/usr/bin/zenity --list --title='Share your screen?' " +
         "--column='Choose a screen to share' --ok-label='Share') || exit 1; printf '%s\\n' \"$pick\"\n" +
+        "max_fps=60\n";
+
+    public const string WLR_CONFIG = "# Crimson Banner OS screen sharing\n" +
+        "[screencast]\nchooser_type=dmenu\n" +
+        "chooser_cmd=pick=$(/usr/bin/zenity --list --title='Share a window or monitor?' " +
+        "--column='Choose what to share' --width=650 --ok-label='Share') || exit 1; printf '%s\\n' \"$pick\"\n" +
         "max_fps=60\n";
 
     /// Prefer a desktop-specific picker. Other desktops keep their own portal settings.
@@ -108,15 +114,17 @@ namespace Portal {
             if (FileUtils.test (files[i], FileTest.EXISTS)) continue;
             try { FileUtils.set_contents (files[i], i < 2 ? CONFIG : WLR_CONFIG); wrote++; } catch (FileError e) { }
         }
-        var legacy = Path.build_filename (wlr, "config");
-        try {
-            string previous = "";
-            if (!FileUtils.test (legacy, FileTest.IS_SYMLINK) && FileUtils.get_contents (legacy, out previous)
-                && previous == OLD_WLR_CONFIG) {
-                FileUtils.set_contents (legacy, WLR_CONFIG);
-                wrote++;
-            }
-        } catch (FileError e) { /* No legacy configuration. */ }
+        foreach (var path in new string[] { files[2], Path.build_filename (wlr, "config") }) {
+            try {
+                string previous = "";
+                if (!FileUtils.test (path, FileTest.IS_SYMLINK) && FileUtils.test (path, FileTest.IS_REGULAR)
+                    && FileUtils.get_contents (path, out previous)
+                    && (previous == OLD_WLR_CONFIG || previous == MONITOR_CONFIG)) {
+                    FileUtils.set_contents (path, WLR_CONFIG);
+                    wrote++;
+                }
+            } catch (FileError e) { /* Leave unreadable configuration alone. */ }
+        }
         return wrote;
     }
 }

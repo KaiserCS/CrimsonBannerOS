@@ -38,7 +38,82 @@ static void expect_lock(int fd, int locked)
 #include "ext-image-capture-source.h"
 #include "ext-image-copy-capture.h"
 
+#include <X11/Xlib.h>
+#include "ext-foreign-toplevel-list.h"
+
+static struct ext_foreign_toplevel_handle_v1 *selected;
+static int windows;
+
+static void title(void *data, struct ext_foreign_toplevel_handle_v1 *handle, const char *name)
+{
+	(void)data;
+	assert(!strchr(name, '\n'));
+	if (!strcmp(name, "Red window")) selected = handle;
+}
+static void ignore_string(void *data, struct ext_foreign_toplevel_handle_v1 *handle, const char *value)
+{
+	(void)data; (void)handle; (void)value;
+}
+static void done(void *data, struct ext_foreign_toplevel_handle_v1 *handle)
+{
+	(void)data; (void)handle;
+}
+static void closed(void *data, struct ext_foreign_toplevel_handle_v1 *handle)
+{
+	(void)data;
+	if (selected == handle) selected = NULL;
+	ext_foreign_toplevel_handle_v1_destroy(handle);
+	windows--;
+}
+static void listed(void *data, struct ext_foreign_toplevel_list_v1 *list,
+		struct ext_foreign_toplevel_handle_v1 *handle)
+{
+	(void)data; (void)list;
+	static const struct ext_foreign_toplevel_handle_v1_listener events = {
+		.title = title, .app_id = ignore_string, .identifier = ignore_string, .done = done, .closed = closed,
+	};
+	ext_foreign_toplevel_handle_v1_add_listener(handle, &events, NULL);
+	windows++;
+}
+
+static void check_window(struct wl_display *display, struct wl_shm *memory,
+		struct ext_foreign_toplevel_image_capture_source_manager_v1 *manager,
+		struct ext_image_copy_capture_manager_v1 *copies)
+{
+	for (int i = 0; i < 100 && (!selected || windows < 2); i++) {
+		usleep(20000);
+		assert(wl_display_roundtrip(display) >= 0);
+	}
+	assert(selected && windows == 2);
+	struct ext_image_capture_source_v1 *source =
+		ext_foreign_toplevel_image_capture_source_manager_v1_create_source(manager, selected);
+	struct ext_image_copy_capture_session_v1 *session =
+		ext_image_copy_capture_manager_v1_create_session(copies, source, 0);
+	assert(wl_display_roundtrip(display) >= 0);
+	FILE *file = tmpfile();
+	enum { width = 320, height = 240, size = width * height * 4 };
+	assert(file && ftruncate(fileno(file), size) == 0);
+	struct wl_shm_pool *pool = wl_shm_create_pool(memory, fileno(file), size);
+	struct wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, width, height, width * 4, WL_SHM_FORMAT_XRGB8888);
+	struct ext_image_copy_capture_frame_v1 *frame = ext_image_copy_capture_session_v1_create_frame(session);
+	ext_image_copy_capture_frame_v1_attach_buffer(frame, buffer);
+	ext_image_copy_capture_frame_v1_damage_buffer(frame, 0, 0, width, height);
+	ext_image_copy_capture_frame_v1_capture(frame);
+	uint32_t pixel = 0;
+	for (int i = 0; i < 100 && !pixel; i++) {
+		assert(wl_display_roundtrip(display) >= 0);
+		assert(pread(fileno(file), &pixel, 4, size/2 + width*2) == 4);
+		if (!pixel) usleep(10000);
+	}
+	assert((pixel & 0xffffff) == 0xff0000);
+	fclose(file);
+	puts("ok   sharing the selected red window excludes the covering blue window");
+}
+
 struct capture {
+	struct wl_shm *memory;
+	struct ext_foreign_toplevel_image_capture_source_manager_v1 *window_manager;
+
 	int globals;
 	struct ext_output_image_capture_source_manager_v1 *sources;
 	struct ext_image_copy_capture_manager_v1 *copies;
@@ -53,7 +128,17 @@ static void capture_global(void *data, struct wl_registry *registry, uint32_t na
 		c->output = wl_registry_bind(registry, name, &wl_output_interface, 1);
 		return;
 	}
-	if (!strcmp(iface, "ext_output_image_capture_source_manager_v1"))
+	if (!strcmp(iface, "wl_shm")) {
+		c->memory = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+		return;
+	}
+	if (!strcmp(iface, "ext_foreign_toplevel_list_v1")) {
+		struct ext_foreign_toplevel_list_v1 *list = wl_registry_bind(registry, name, &ext_foreign_toplevel_list_v1_interface, 1);
+		static const struct ext_foreign_toplevel_list_v1_listener events = { .toplevel = listed };
+		ext_foreign_toplevel_list_v1_add_listener(list, &events, NULL);
+	} else if (!strcmp(iface, "ext_foreign_toplevel_image_capture_source_manager_v1"))
+		c->window_manager = wl_registry_bind(registry, name, &ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1);
+	else if (!strcmp(iface, "ext_output_image_capture_source_manager_v1"))
 		c->sources = wl_registry_bind(registry, name, &ext_output_image_capture_source_manager_v1_interface, 1);
 	else if (!strcmp(iface, "ext_image_copy_capture_manager_v1"))
 		c->copies = wl_registry_bind(registry, name, &ext_image_copy_capture_manager_v1_interface, 1);
@@ -66,16 +151,19 @@ static struct wl_display *start_capture(int allowed)
 	struct wl_display *display = wl_display_connect(NULL);
 	assert(display);
 	struct capture c = {0};
+	selected = NULL;
+	windows = 0;
 	struct wl_registry *registry = wl_display_get_registry(display);
 	static const struct wl_registry_listener listener = { .global = capture_global };
 	wl_registry_add_listener(registry, &listener, &c);
 	assert(wl_display_roundtrip(display) >= 0 && c.output);
-	assert(c.globals == (allowed ? 4 : 0));
+	assert(c.globals == (allowed ? 6 : 0));
 	wl_registry_destroy(registry);
 	if (!allowed) {
 		wl_display_disconnect(display);
 		return NULL;
 	}
+	check_window(display, c.memory, c.window_manager, c.copies);
 	struct ext_image_capture_source_v1 *source =
 		ext_output_image_capture_source_manager_v1_create_source(c.sources, c.output);
 	struct ext_image_copy_capture_session_v1 *session =
@@ -94,7 +182,7 @@ static void check_revoked(struct wl_display *capture)
 	assert(wl_display_roundtrip(capture) < 0);
 	wl_display_disconnect(capture);
 	start_capture(0);
-	puts("ok   lock revokes an existing capture session and hides all four capture globals");
+	puts("ok   lock revokes an existing capture session and hides all six capture globals");
 }
 
 static struct ext_session_lock_manager_v1 *manager;
@@ -194,7 +282,28 @@ static void protocol_test(int owner, int crash)
 
 int main(void)
 {
-	alarm(12);
+	alarm(18);
+	Display *d = NULL;
+	for (int i = 0; i < 60 && !d; i++) { d = XOpenDisplay(NULL); if (!d) usleep(100000); }
+	assert(d);
+	Atom wm = XInternAtom(d, "WM_S0", False);
+	for (int i = 0; i < 100 && XGetSelectionOwner(d, wm) == None; i++) usleep(20000);
+	assert(XGetSelectionOwner(d, wm) != None);
+	usleep(300000); /* As in comptest, let Xwayland finish associating its surfaces. */
+	Window pair[2];
+	for (int i = 0; i < 2; i++) {
+		Window w = pair[i] = XCreateSimpleWindow(d, DefaultRootWindow(d), 100, 100, 320, 240, 0, 0, i ? 0xff : 0xff0000);
+		XStoreName(d, w, i ? "Blue" : "Red\nwindow");
+		XMapRaised(d, w);
+		XSync(d, False);
+		usleep(250000);
+		XMoveWindow(d, w, 100, 100);
+		XSync(d, False);
+	}
+	Window child_window;
+	int x, y;
+	assert(XTranslateCoordinates(d, pair[0], pair[1], 160, 120, &x, &y, &child_window));
+	assert(x >= 0 && x < 320 && y >= 0 && y < 240);
 	int owner = connect_ipc();
 	struct wl_display *capture = start_capture(1);
 	assert(dprintf(owner, "lock\n") > 0);
@@ -216,6 +325,17 @@ int main(void)
 	puts("ok   only the session owner can unlock over IPC");
 	protocol_test(owner, 0);
 	protocol_test(owner, 1);
+	capture = start_capture(1);
+	XDestroyWindow(d, pair[0]);
+	XSync(d, False);
+	for (int i = 0; i < 100 && selected; i++) {
+		usleep(20000);
+		assert(wl_display_roundtrip(capture) >= 0);
+	}
+	assert(!selected && windows == 1);
+	wl_display_disconnect(capture);
+	puts("ok   closing the selected window retires its handle");
+	XCloseDisplay(d);
 	close(owner);
 	return 0;
 }

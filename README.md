@@ -112,9 +112,12 @@ lock you out. The reason is logged in `/var/cache/crimson-greeter/greeter.log`.
 ## Screen sharing and screenshots
 
 For calls and streaming, use an app that supports the desktop portal.
-Select a monitor and click **Share**. Everything on that monitor is visible.
-Press Escape or choose **Cancel** to decline. The default picker supports
-monitors. Individual window sharing is still pending.
+Select **Window** to share one application window, or **Monitor** to share
+everything on a display. Click **Share** to confirm or press Escape to cancel.
+The app decides which types it requests. If only monitors appear, cancel
+before sharing anything private. A window share includes its embedded content.
+Separate dialogs and other windows can stay hidden from the audience.
+Closing the selected window ends its capture.
 
 Locking the session stops active Wayland capture connections and blocks
 screenshots and window previews. Start a new share after unlocking.

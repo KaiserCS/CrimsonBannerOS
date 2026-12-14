@@ -765,6 +765,8 @@ int main(void)
 	      "ordinary apps cannot approve sharing with virtual input");
 	check(strstr(globals, " zwlr_screencopy_manager_v1 ") == NULL, "ordinary apps cannot bind screencopy");
 	check(strstr(globals, " ext_image_copy_capture_manager_v1 ") == NULL, "ordinary apps cannot bind ext-image-copy-capture");
+	check(!strstr(globals, " ext_foreign_toplevel_list_v1 ") && !strstr(globals, " ext_foreign_toplevel_image_capture_source_manager_v1 "),
+	      "ordinary apps cannot enumerate or capture windows");
 	check(strstr(globals, " zwlr_output_manager_v1 ") != NULL, "output management (wlr-randr, kanshi)");
 	check(strstr(globals, " zwlr_data_control_manager_v1 ") != NULL, "data control (clipboard managers, wl-clipboard)");
 	check(strstr(globals, " xdg_activation_v1 ") != NULL, "xdg-activation (apps brought to the front)");

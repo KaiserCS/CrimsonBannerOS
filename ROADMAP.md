@@ -344,9 +344,11 @@ The release checker accepted both runs for main. Each release tag must pass inde
 
 - [x] The compositor locks the session itself (ext-session-lock-v1). Two-output headless tests cover locker crashes and competing locks.
 - [x] [Screen sharing and screenshots](README.md#screen-sharing-and-screenshots). The default portal asks
-      which monitor to share. Locking revokes active Wayland capture and blocks new captures and previews.
+      which monitor or window to share. Locking revokes active Wayland capture and blocks new captures and previews.
       Two-output headless tests cover the built-in lock, external lockers and locker crashes.
-- [ ] Add individual window selection. Verify portal sharing in a real call on supported hardware,
+- [x] Individual window selection (14 Dec 2026). A headless test samples a covered
+      window, checks capture revocation on lock and checks closure of its handle.
+- [ ] Verify portal sharing in a real call on supported hardware,
       including cancel, lock, unlock and a new share.
 - [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
