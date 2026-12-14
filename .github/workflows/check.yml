@@ -162,7 +162,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
-            mesa ttf-dejavu noto-fonts grim
+            mesa ttf-dejavu noto-fonts grim python-gobject xorg-server-xvfb xorg-xauth xdotool dbus
 
       - uses: actions/checkout@v5
 
@@ -176,6 +176,14 @@ jobs:
         run: |
           meson test -C crimson-gtk/build --print-errorlogs
           meson test -C greeter/build --print-errorlogs
+
+      - name: Login keyboard navigation and password privacy over AT-SPI
+        run: |
+          mkdir -p /usr/local/share/wayland-sessions
+          printf '[Desktop Entry]\nName=Test\nExec=true\nType=Application\n' >/usr/local/share/wayland-sessions/crimson-test.desktop
+          CRIMSON_TEST_XVFB=1 GTK_A11Y=atspi GSK_RENDERER=cairo timeout 45 xvfb-run -a dbus-run-session -- \
+            python greeter/test/accessibility.py greeter/build/crimson-login
+          unlink /usr/local/share/wayland-sessions/crimson-test.desktop
 
       - name: The utilities (utilities/, Vala), tested and drawn
         run: |

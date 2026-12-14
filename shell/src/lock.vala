@@ -82,6 +82,7 @@ public class LockScreen : Gtk.ApplicationWindow {
         var go = new Gtk.Button.from_icon_name ("go-next-symbolic");
         go.add_css_class ("lock-go");
         go.tooltip_text = "Unlock";
+        go.update_property (Gtk.AccessibleProperty.LABEL, "Unlock", -1);
         go.clicked.connect (() => try_unlock.begin ());
         row.append (go);
         row.append (spinner);
@@ -115,6 +116,15 @@ public class LockScreen : Gtk.ApplicationWindow {
         tick ();
         ticking = Timeout.add_seconds (1, () => { tick (); return Source.CONTINUE; });
         close_request.connect (() => true);              // only the right password closes it
+        var keys = new Gtk.EventControllerKey ();
+        keys.key_pressed.connect ((key, code, mods) => {
+            if (key != Gdk.Key.Escape || checking) return false;
+            entry.text = "";
+            error.visible = false;
+            entry.grab_focus ();
+            return true;
+        });
+        ((Gtk.Widget) this).add_controller (keys);
         map.connect (() => entry.grab_focus ());
     }
 
@@ -177,6 +187,7 @@ public class LockScreen : Gtk.ApplicationWindow {
         error.label = unavailable ? "System sign-in unavailable. Try again later." : "That password isn't right. Try again.";
         error.visible = true;
         entry.grab_focus ();
+        error.announce (error.label, Gtk.AccessibleAnnouncementPriority.HIGH);
     }
 
     /// The Linux password through PAM (in a thread: a wrong one takes PAM a couple of seconds), else the lock

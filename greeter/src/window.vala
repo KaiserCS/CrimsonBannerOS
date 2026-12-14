@@ -72,7 +72,9 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private Gtk.Box avatar = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.Label name_label = new Gtk.Label ("");
     private Gtk.Entry user_box = new Gtk.Entry ();
-    private Gtk.Entry answer = new Gtk.Entry ();
+    private Gtk.PasswordEntry answer = new Gtk.PasswordEntry ();
+    private Gtk.Entry plain = new Gtk.Entry ();
+    private Gtk.Widget prompt { get { return plain.visible ? (Gtk.Widget) plain : (Gtk.Widget) answer; } }
     private Gtk.Label message = new Gtk.Label ("");
     private Gtk.Label notes = new Gtk.Label ("");
     private Gtk.Button sign_in = new Gtk.Button.with_label ("Sign in");
@@ -124,8 +126,9 @@ public class LoginWindow : Gtk.ApplicationWindow {
         name_label.add_css_class ("name");
         user_box.placeholder_text = "User name";
         user_box.visible = false;
-        answer.placeholder_text = "Password";
-        answer.visibility = false;
+        user_box.update_property (Gtk.AccessibleProperty.LABEL, "User name", -1);
+        plain.visible = false;
+        plain.activate.connect (() => submit.begin ());
         message.add_css_class ("error");
         notes.add_css_class ("notes");
         foreach (var l in new Gtk.Label[] { message, notes }) {
@@ -147,6 +150,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
         card.append (name_label);
         card.append (user_box);
         card.append (answer);
+        card.append (plain);
         card.append (message);
         card.append (notes);
         card.append (sign_in);
@@ -180,6 +184,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
         string[] names = {};
         for (int i = 0; i < sessions.length; i++) names += sessions[i].shown;
         session = new Gtk.DropDown.from_strings (names);
+        session.update_property (Gtk.AccessibleProperty.LABEL, "Desktop", -1);
         var desktop = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         desktop.add_css_class ("bottom");
         desktop.halign = Gtk.Align.START;
@@ -219,10 +224,12 @@ public class LoginWindow : Gtk.ApplicationWindow {
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((keyval, keycode, mods) => {
             if (keyval != Gdk.Key.Escape) return false;
-            answer.text = "";
+            if (busy) return true;
             flow.cancel.begin ();
             question_open = false;
             ready ();
+            if (user_box.visible && user_box.text.strip () == "") user_box.grab_focus ();
+            else answer.grab_focus ();
             return true;
         });
         ((Gtk.Widget) this).add_controller (keys);
@@ -262,6 +269,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
         var b = new Gtk.Button ();
         b.add_css_class ("flat");
         b.add_css_class ("person");
+        b.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         box.width_request = 92;
         picture.halign = Gtk.Align.CENTER;
@@ -286,7 +294,6 @@ public class LoginWindow : Gtk.ApplicationWindow {
         name_label.visible = u != null;
         user_box.visible = u == null;
         user_box.text = "";
-        answer.text = "";
         message.visible = false;
         notes.visible = false;
         ready ();
@@ -332,7 +339,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
                 // the first question is nearly always the password, which has just been typed
                 if (step.kind == StepKind.QUESTION) step = yield flow.answer (answer.text);
             } else {
-                step = yield flow.answer (answer.text);
+                step = yield flow.answer (plain.visible ? plain.text : answer.text);
             }
             yield handle (step, name);
         } catch (Error e) {
@@ -341,6 +348,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
         }
         busy = false;
         set_busy (false);
+        if (question_open || message.visible || demo) prompt.grab_focus ();
     }
 
     private async void handle (FlowStep step, string name) throws Error {
@@ -348,13 +356,16 @@ public class LoginWindow : Gtk.ApplicationWindow {
         notes.visible = notes.label.length > 0;
         switch (step.kind) {
         case StepKind.QUESTION:
-            // a further question (a second factor, a new password): asked in the same box
+            // Keep public PAM prompts separate from password input.
             question_open = true;
             answer.text = "";
-            answer.visibility = !step.secret;
-            answer.placeholder_text = step.message;
+            plain.text = "";
+            plain.visible = !step.secret;
+            answer.visible = step.secret;
+            if (step.secret) answer.placeholder_text = step.message;
+            else plain.placeholder_text = step.message;
+            prompt.update_property (Gtk.AccessibleProperty.LABEL, step.message, -1);
             message.visible = false;
-            answer.grab_focus ();
             break;
         case StepKind.AUTHENTICATED:
             var chosen = sessions[(int) session.selected];
@@ -385,18 +396,21 @@ public class LoginWindow : Gtk.ApplicationWindow {
     }
 
     private void ready () {
-        answer.visibility = false;
+        answer.text = "";
+        plain.text = "";
+        plain.visible = false;
+        answer.visible = true;
+        answer.update_property (Gtk.AccessibleProperty.LABEL, user == null ? "Password" : "Password for " + user.shown, -1);
         answer.placeholder_text = "Password";
         message.visible = false;
     }
 
     private void fail (string why) {
+        ready ();
         message.label = why;
         message.visible = true;
-        answer.text = "";
-        ready ();
-        message.visible = true;
-        answer.grab_focus ();
+        if (!busy) answer.grab_focus ();
+        message.announce (why, Gtk.AccessibleAnnouncementPriority.HIGH);
         // a shake, as the lock screen does
         int[] offsets = { -14, 14, -10, 10, -5, 5, 0 };
         int step = 0;
@@ -410,6 +424,9 @@ public class LoginWindow : Gtk.ApplicationWindow {
 
     private void set_busy (bool on) {
         answer.sensitive = !on;
+        plain.sensitive = !on;
+        people.sensitive = !on;
+        session.sensitive = !on;
         user_box.sensitive = !on;
         sign_in.sensitive = !on;
         sign_in.label = on ? "Signing in…" : "Sign in";

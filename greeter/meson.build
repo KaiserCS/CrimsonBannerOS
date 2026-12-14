@@ -10,7 +10,7 @@ gobject = dependency('gobject-2.0')
 gio = dependency('gio-2.0')
 giounix = dependency('gio-unix-2.0')
 json = dependency('json-glib-1.0', version: '>= 1.6')
-gtk = dependency('gtk4', version: '>= 4.12')
+gtk = dependency('gtk4', version: '>= 4.14')
 
 gnome = import('gnome')
 # Crimson Banner's GTK theme (crimson-gtk/), compiled in with the login screen's own sources

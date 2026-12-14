@@ -31,7 +31,7 @@ test('the session: settings, programs and search, windows, virtual desktops, the
         'CRIMSON_WALLPAPERS=' + meson.current_source_dir() / '..' / 'assets' / 'wallpapers'])
 
 if get_option('app')
-  gtk = dependency('gtk4', version: '>= 4.12')
+  gtk = dependency('gtk4', version: '>= 4.14')
   gnome = import('gnome')
   # Crimson Banner's GTK theme, compiled in (copied: Meson's Vala won't compile a source from outside the project)
   theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
