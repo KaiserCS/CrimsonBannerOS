@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # CI (iso.yml): installs Crimson Banner OS from the ISO onto an empty virtual disk, as a person would, then checks
 # what was installed and starts it.
-#   iso-install-test.sh ISO KERNEL [FS]      FS: btrfs (the installer's default) or ext4
+#   iso-install-test.sh ISO KERNEL [FS]      FS: btrfs (the installer's default), ext4 or encrypted
 #  1. The ISO starts with crimson.test=install: the live session comes up and crimson-live-test runs crimson-installer
 #     with a test plan (user "tester", password "crimson", the whole disk), then powers off. A picture of the
 #     screen is taken at each of its steps.
@@ -19,6 +19,7 @@ ISO="$1"; KERNEL="$2"; FS="${3:-btrfs}"
 case "$FS" in
   btrfs) MODE=install ;;
   ext4) MODE=installext4 ;;
+  encrypted) MODE=installencrypted ;;
   *) echo "Unsupported test filesystem: $FS" >&2; exit 2 ;;
 esac
 T="$(mktemp -d /tmp/crimson-iso.XXXXXXXX)"
@@ -78,6 +79,63 @@ if ! clean "$T/install.log" | grep -a "crimson-install-test\[[0-9]*\]:" | grep -
   echo "Failed: ${failed[*]}"; exit 1
 fi
 echo "ok   install"
+
+# Encrypted installs have a separate /boot and no bootable snapshot menu.
+# Exercise the real GRUB entry and systemd unlock prompt on this disposable VM.
+if [ "$FS" = encrypted ]; then
+  set -e
+  sudo apt-get -qq install -y cryptsetup-bin >/dev/null
+  loop=$(sudo losetup -fP --show "$DISK")
+  trap 'sudo umount "$MNT" 2>/dev/null || true; sudo losetup -d "$loop"' EXIT
+  sudo udevadm settle
+  sudo cryptsetup isLuks --type luks2 "$loop"p4
+  uuid=$(sudo cryptsetup luksUUID "$loop"p4)
+  sudo mount "$loop"p3 "$MNT"
+  sudo grep -Fq "rd.luks.name=$uuid=crimson-root" "$MNT/grub/grub.cfg"
+  sudo sed -i -E '/^[[:space:]]*linux[[:space:]]/ s/$/ console=ttyS0,115200 systemd.show_status=1 systemd.journald.forward_to_console=1/; s/ quiet( |$)/\1/' "$MNT/grub/grub.cfg"
+  sudo umount "$MNT"
+  sudo losetup -d "$loop"
+  trap - EXIT
+  echo "ok   LUKS2 and GRUB unlock UUID"
+  qemu-system-x86_64 "${ACCEL[@]}" -m 4096 -smp 2 -drive "file=$DISK,format=raw,if=virtio" \
+    -vga std -display none -chardev "socket,id=term,path=$T/console,server=on,wait=on" \
+    -serial chardev:term -monitor "unix:$T/boot.sock,server,nowait" -no-reboot &
+  qemu=$!
+  trap 'kill "$qemu" 2>/dev/null || true; wait "$qemu" || true' EXIT
+  timeout "$((600 * SLOW))" python3 -u - "$T/console" <<'PY'
+import re, socket, sys, time
+with socket.socket(socket.AF_UNIX) as console:
+    for attempt in range(100):
+        try:
+            console.connect(sys.argv[1])
+            break
+        except (FileNotFoundError, ConnectionRefusedError):
+            time.sleep(.1)
+    sent = False
+    log = b""
+    while True:
+        chunk = console.recv(4096)
+        if not chunk:
+            sys.exit("guest stopped during unlock")
+        log = (log + chunk)[-8192:]
+        clean = re.sub(rb"\033\[[0-9;:?]*[a-zA-Z]", b"", log)
+        if not sent and re.search(rb"Please (?:enter (?:the )?(?:passphrase|password)|unlock disk)", clean, re.I):
+            console.sendall(b"crimson-test\r")
+            sent = True
+            print("ok   answered the initramfs unlock prompt")
+        if re.search(rb"Reached target .*Graphical Interface", clean):
+            if not sent:
+                sys.exit("no interactive passphrase required")
+            print("ok   reached graphical target after unlocking")
+            break
+        if b"Entering emergency mode" in clean or b"No key available" in clean:
+            sys.exit("encrypted boot failed")
+PY
+  sleep 30
+  picture "$T/boot.sock" encrypted
+  [ -s "$T/encrypted.ppm" ] && [ "$(brightness "$T/encrypted.ppm")" -ge 6 ] || exit 1
+  exit 0
+fi
 
 # ── 2. what was installed ──
 LOOP="$(sudo losetup -fP --show "$DISK")"

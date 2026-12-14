@@ -16,6 +16,10 @@ on:
         description: Publish the ISOs to the "iso-testing" pre-release
         type: boolean
         default: false
+      test_encryption:
+        description: Also install and boot an encrypted Btrfs system in QEMU
+        type: boolean
+        default: false
       libre_and_mac:
         description: Also the libre and Mac ISOs (put aside for now; they build their own kernels, an hour or two each)
         type: boolean
@@ -136,6 +140,9 @@ jobs:
         # Collect both results on independent disks even if Btrfs failed.
         if: ${{ !cancelled() && (steps.btrfs.outcome == 'success' || steps.btrfs.outcome == 'failure') }}
         run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} ext4
+      - name: Install and unlock encrypted Btrfs and boot to the graphical target
+        if: ${{ !cancelled() && inputs.test_encryption && (steps.btrfs.outcome == 'success' || steps.btrfs.outcome == 'failure') }}
+        run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} encrypted
       - name: Attach it to the release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         env:

@@ -45,8 +45,12 @@ if [ "${1:-}" = drive ]; then
   # serial console carries, and CI pictures the screen.
   say() { logger -t crimson-install-test "$*"; }
   fs=btrfs; [ "$mode" = installext4 ] && fs=ext4
-  plan=/tmp/crimson-test-plan
+  plan=$(mktemp) || exit 1
+  trap 'rm -f "$plan"' EXIT
   printf 'disk=/dev/vda\nfullname=Tester\nuser=tester\npassword=crimson\nhostname=tester-pc\nfs=%s\nautologin=0\nkeyboard=us\ntimezone=UTC\n' "$fs" > "$plan"
+  if [ "$mode" = installencrypted ]; then
+    printf 'encrypt=1\npassphrase=crimson-test\n' >> "$plan"
+  fi
   sleep 8
   say "step: the installer is open ($fs)"
   { /usr/bin/crimson-installer --test-plan "$plan" 2>&1; echo $? > /tmp/crimson-installer.status; } | while IFS= read -r l; do
@@ -66,7 +70,7 @@ if [ "${1:-}" = drive ]; then
 fi
 case "$mode" in
   greeter) install -m644 /usr/share/crimson-banner/greetd-config.toml /etc/greetd/config.toml ;;
-  install|installext4)
+  install|installext4|installencrypted)
     # the test's installer instead of the one that opens by itself
     rm -f /etc/xdg/autostart/install-crimson-banner.desktop
     printf '[Desktop Entry]\nType=Application\nName=Install test (CI)\nExec=/usr/local/bin/crimson-live-test drive\nNoDisplay=true\n' \

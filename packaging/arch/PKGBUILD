@@ -171,7 +171,7 @@ package_crimson-banner-greeter() {
 package_crimson-banner-installer() {
   pkgdesc="Crimson Banner OS's installer, for the live ISO: crimson-installer and crimson-install-system (removes itself from what it installs)"
   depends=('gtk4>=4.14' json-glib glib2 sudo bash coreutils util-linux rsync gptfdisk dosfstools e2fsprogs btrfs-progs
-           xfsprogs grub efibootmgr mkinitcpio systemd)
+           xfsprogs cryptsetup grub efibootmgr mkinitcpio systemd)
   cd "$pkgbase-$pkgver"
   meson install -C "$srcdir/installer" --destdir "$pkgdir" --no-rebuild
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
