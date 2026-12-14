@@ -129,9 +129,12 @@ jobs:
         # the live session and the login screen, on plain graphics and on virtio-gpu (no 3D)
         run: .github/scripts/iso-boot-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} live:std live:virtio greeter:std greeter:virtio live:std:bios live:std:uefi
       - name: Install Btrfs by default, break login, boot a snapshot and restore the full root
+        id: btrfs
         # the installer driven from the keyboard (crimson.test=install), then the installed disk's login screen and a session
         run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }}
       - name: Install ext4, upgrade the previous release, reboot, break login and restore with Timeshift
+        # Collect both results on independent disks even if Btrfs failed.
+        if: ${{ !cancelled() && (steps.btrfs.outcome == 'success' || steps.btrfs.outcome == 'failure') }}
         run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} ext4
       - name: Attach it to the release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish

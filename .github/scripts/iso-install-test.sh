@@ -305,10 +305,12 @@ GRUB
   } > "$T/restore.sh" || exit 1
   truncate -s %512 "$T/restore.sh" || exit 1
   echo "======== full offline restore from the live ISO ($FS) ========"
+  # The live /etc/systemd/system/default.target overrides the generator's
+  # default.target symlink. Select the generated target directly.
   timeout -k 20 "$((1800 * SLOW))" qemu-system-x86_64 "${ACCEL[@]}" -m 4096 -smp 2 -cdrom "$ISO" -no-reboot \
     -drive "file=$DISK,format=raw,if=virtio" -drive "file=$T/restore.sh,format=raw,if=virtio,readonly=on" \
     -kernel "$T/crimson/boot/x86_64/vmlinuz-$KERNEL" -initrd "$T/crimson/boot/x86_64/initramfs-$KERNEL.img" \
-    -append "archisobasedir=crimson archisolabel=$LABEL console=ttyS0,115200 cow_spacesize=50% systemd.mask=serial-getty@ttyS0.service systemd.run=\"/usr/bin/bash /dev/vdb\" systemd.run_success_action=poweroff systemd.run_failure_action=poweroff" \
+    -append "archisobasedir=crimson archisolabel=$LABEL console=ttyS0,115200 cow_spacesize=50% systemd.unit=kernel-command-line.target systemd.mask=serial-getty@ttyS0.service systemd.run=\"/usr/bin/bash /dev/vdb\" systemd.run_success_action=poweroff systemd.run_failure_action=poweroff" \
     -display none -serial "file:$T/live-restore.log" -nic none ||
     { tail -80 "$T/live-restore.log"; exit 1; }
   grep -aF "CRIMSON_LIVE_RESTORE_OK $FS" "$T/live-restore.log" ||
