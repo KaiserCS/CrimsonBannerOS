@@ -1,0 +1,168 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Local, read-only Gate B inventory and optional human observations."""
+import argparse
+import datetime
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+PACKAGES = ("crimson-banner-shell", "crimson-banner-greeter", "redstar-comp",
+            "mesa", "pipewire", "xdg-desktop-portal", "xdg-desktop-portal-wlr",
+            "orca", "speech-dispatcher", "espeak-ng")
+HARDWARE = (
+    "Boot, login, Settings and accelerated rendering",
+    "Wi-Fi reconnect before and after suspend",
+    "Brightness keys, Settings and physical panel",
+    "Three locked resumes including battery, input and documents intact",
+    "Second display, rearrange, move, hotplug and focus",
+    "HiDPI and mixed scales with native and Xwayland apps",
+    "Both displays locked, pixels and input protected",
+)
+CALL = (
+    "Cancel before sharing",
+    "Covered window and duplicate titles",
+    "Close shared window without switching source",
+    "Share only the selected monitor",
+    "Monitor lock, unlock, old stream stays stopped, fresh share",
+    "Window lock, unlock, old stream stays stopped, fresh share",
+)
+ACCESS = ("Greeter and failed login", "Lock and failed unlock", "Start, taskbar and tray",
+          "Sidebar, notifications and sharing prompt", "Settings", "Software",
+          "Writer", "Sheets", "Slides")
+
+
+def read(path):
+    try:
+        return path.read_text().strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def graphics(root):
+    # Use PCI IDs and driver names only. DMI and EDID may contain serials.
+    for device in sorted((root / "bus/pci/devices").glob("*")):
+        if not read(device / "class").startswith("0x03"):
+            continue
+        ids = [read(device / field) for field in ("vendor", "device")]
+        if not all(re.fullmatch("0x[0-9a-fA-F]{4}", value) for value in ids):
+            continue
+        vendor = {"0x1002": "AMD", "0x8086": "Intel", "0x10de": "NVIDIA"}.get(ids[0], "PCI")
+        try:
+            driver = (device / "driver").readlink().name
+        except OSError:
+            driver = ""
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", driver):
+            driver = "unknown"
+        yield f"{vendor} {ids[0][2:]}:{ids[1][2:]} ({driver})"
+
+
+def displays(path):
+    if not path:
+        return []
+    screens = []
+    try:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(2)
+            client.connect(path)
+            client.sendall(b"outputs\n")
+            deadline = time.monotonic() + 2
+            data = b""
+            while len(data) < 262144 and time.monotonic() < deadline:
+                chunk = client.recv(8192)
+                if not chunk:
+                    break
+                data += chunk
+                if b"outputs-end\n" in data:
+                    break
+    except OSError:
+        return []
+    # Ignore output descriptions, names, mode lists and unrelated events.
+    for line in data.split(b"\n")[:-1]:
+        if line == b"outputs-end":
+            return screens
+        fields = line.split(b"\t")
+        if fields[0] != b"output":
+            continue
+        if len(fields) != 11 or fields[3] not in (b"0", b"1"):
+            return []
+        if fields[3] == b"0":
+            continue
+        if not re.fullmatch(rb"[0-9]+x[0-9]+@[0-9]+", fields[4]) or not re.fullmatch(
+                rb"[0-9]+\.[0-9]+", fields[5]) or not all(
+                re.fullmatch(rb"-?[0-9]+", f) for f in fields[6:9]):
+            return []
+        mode, scale, x, y, transform = (f.decode("ascii") for f in fields[4:9])
+        screens.append(f"{mode} mHz, scale {scale}, position ({x}, {y}), transform {transform}")
+    return []
+
+
+def packages():
+    try:
+        result = subprocess.run(["/usr/bin/pacman", "-Q", *PACKAGES], capture_output=True,
+                                timeout=5, text=True, errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    versions = {}
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] in PACKAGES and re.fullmatch(r"[\w.+:~-]+", parts[1]):
+            versions[parts[0]] = parts[1]
+    return versions
+
+
+def observation(check, record):
+    if not record:
+        return "untested", ""
+    while True:
+        print(check, file=sys.stderr)
+        print("[p]ass / [f]ail / [b]locked / [Enter] untested, then optional notes:", file=sys.stderr)
+        key, _, note = input().strip().partition(" ")
+        state = {"p": "pass", "f": "fail", "b": "blocked", "": "untested"}.get(key.lower())
+        if state and (state not in ("fail", "blocked") or note.strip()):
+            return state, note.replace("|", r"\|")
+        print("Use a listed key. Include an issue for a failure or a reason for a block.", file=sys.stderr)
+
+
+def report(record):
+    versions = packages()
+    screens = displays(os.environ.get("REDSTAR_COMP_SOCKET"))
+    print("# Gate B hardware record\n")
+    print("- Date (UTC)", datetime.datetime.now(datetime.timezone.utc).date())
+    print("- Kernel", os.uname().release)
+    print("- Graphics", ", ".join(graphics(Path("/sys"))) or "unknown")
+    print("- Active displays", " / ".join(screens) or "unknown")
+    for package in PACKAGES:
+        print("-", package, versions.get(package, "unavailable"))
+    for field in ("Machine model and OS build", "Display layout and scales tested",
+                  "Call app, version and Wayland or Xwayland", "Receiver observations"):
+        value = ""
+        if record:
+            print(field + " (Enter to leave unrecorded)", file=sys.stderr)
+            value = input().strip()
+        print("-", field, "—", value or "unrecorded")
+    for section, checks in (("Desktop and hardware", HARDWARE), ("Real call", CALL),
+                            ("Keyboard alone", ACCESS), ("Keyboard with Orca", ACCESS)):
+        print(f"\n## {section}\n\n| Check | Result | Notes or issue |\n| --- | --- | --- |")
+        for check in checks:
+            state, note = observation(section + " — " + check, record)
+            print(f"| {check} | {state} | {note} |", flush=True)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--record", action="store_true", help="ask for results from HARDWARE.md")
+    args = parser.parse_args()
+    if args.record:
+        print("Use only public details. Omit credentials, serials, network names and call links.",
+              file=sys.stderr)
+    try:
+        report(args.record)
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("Incomplete report. No further observations recorded.")

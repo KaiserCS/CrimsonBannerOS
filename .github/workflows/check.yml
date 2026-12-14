@@ -75,6 +75,8 @@ jobs:
         run: python3 tools/test-ext4-recovery.py
       - name: Update space calculations
         run: python3 tools/test-update-space.py
+      - name: Hardware report privacy and untested defaults
+        run: python3 tools/test-hardware-report.py
       - name: ISOs split for GitHub and joined again (tools/split-iso.sh, merge-iso.sh, merge-iso.ps1 in PowerShell)
         run: tools/test-split-iso.sh
       - name: The Crimson Banner network's settings (packaging/network/test.sh)
@@ -530,6 +532,9 @@ jobs:
           # Exercise real repository metadata without taking a snapshot.
           touch /etc/crimson-ext4-recovery.uuid
           echo crimson-banner-shell | crimson-update-space
+          crimson-hardware-report > /tmp/hardware.md
+          grep -Fqx -- "- crimson-banner-shell $(pacman -Q crimson-banner-shell | cut -d' ' -f2)" /tmp/hardware.md
+          test -s /usr/share/doc/crimson-banner/HARDWARE.md
           rm /etc/crimson-ext4-recovery.uuid
           pacman -Qi crimson-banner crimson-banner-shell redstar-comp crimson-online | grep -E '^(Name|Version)'
           for f in /usr/bin/crimson-shell /usr/bin/redstaros-session /usr/bin/redstar-comp \

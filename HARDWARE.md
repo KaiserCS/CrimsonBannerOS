@@ -6,6 +6,33 @@ fail, blocked or untested. Record the date, OS build, machine model, GPU,
 driver, display layout and scale. Leave out serial numbers, network names,
 call links and personal files. Link a reproducible issue for each failure.
 
+## Record a test session
+
+Run `crimson-hardware-report` as your normal desktop user with the test
+displays connected. It prints a Markdown worksheet with the UTC date,
+kernel, graphics PCI IDs and kernel drivers, active display modes, positions,
+scales and selected package versions. Missing data stays unknown or unavailable.
+Check acceleration separately. An installed Mesa package or a detected driver
+does not establish which renderer the session used.
+
+After working through the checks below, run this once per machine and build.
+Choose a fresh filename for each run.
+
+```sh
+crimson-hardware-report --record > "gate-b-$(date +%Y%m%d-%H%M%S).md"
+```
+
+From a checkout, use `./packaging/crimson-hardware-report` in place of the
+installed command. The package also installs this checklist at
+`/usr/share/doc/crimson-banner/HARDWARE.md`.
+
+Enter `p`, `f #issue`, `b reason` or leave a check blank for untested.
+Record the call receiver's observations, and separate keyboard-only and
+Orca outcomes. The command reads local facts and your answers. It never
+starts a call, changes settings, captures screenshots, collects logs or
+uploads anything. Review all fields before publishing. Keep blocked and
+untested rows visible in the published record.
+
 ## Published results
 
 | Machine | Date | Confirmed | Still unverified |
@@ -98,6 +125,7 @@ of each dialog, and no spoken passwords.
       package. Check the spoken source and description. Press Escape and
       confirm the same result has focus. Open a build review and cancel
       before installation. Confirm no transaction starts.
+
 In each office app, save with Ctrl+S, close and reopen with Ctrl+O.
 Check that the saved content is spoken and can be edited again.
 

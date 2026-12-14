@@ -350,6 +350,8 @@ The release checker accepted both runs for main. Each release tag must pass inde
       window, checks capture revocation on lock and checks closure of its handle.
 - [ ] Verify [portal sharing in a real call](HARDWARE.md#real-call-with-a-second-participant) on supported hardware,
       including cancel, lock, unlock and a new share.
+- [x] [Local hardware report and guided checklist](HARDWARE.md#record-a-test-session)
+      with separate keyboard and Orca observations (14 Dec 2026).
 - [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
 - [x] Greeter F2 screen reader control and [automated keyboard and password checks](greeter/test/accessibility.py)
       (14 Dec 2026). [Hardware and spoken output checks](HARDWARE.md#keyboard-and-orca) remain open.
