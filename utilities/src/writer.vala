@@ -93,7 +93,19 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         child = stack;
 
         view.changed.connect (on_changed);
-        view.selection_changed.connect (sync_tools);
+        view.accessible_role = Gtk.AccessibleRole.DOCUMENT;
+        view.update_property (Gtk.AccessibleProperty.LABEL, "Document text", -1);
+        view.selection_changed.connect (() => {
+            sync_tools ();
+            var para = view.caret_para;
+            if (para == null) return;
+            var words = para.text ();
+            // Writer stores UTF-8 byte offsets. Report the character position to readers.
+            int column = words.char_count (view.caret_offset) + 1;
+            view.update_property (Gtk.AccessibleProperty.DESCRIPTION,
+                "%sColumn %d. %s".printf (view.has_selection ? "Selection. " : "", column,
+                                          words == "" ? "Blank paragraph" : words), -1);
+        });
         view.zoom_changed.connect (() => { st_zoom.label = "%d%%".printf ((int) Math.round (view.zoom * 100)); });
         view.link_activated.connect ((url) => { try { AppInfo.launch_default_for_uri (url, null); } catch (Error e) { } });
         view.context_menu.connect (show_context_menu);
@@ -658,6 +670,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             v.append (sheet);
             v.append (text (names[i], "heading"));
             b.child = v;
+            b.update_property (Gtk.AccessibleProperty.LABEL, names[i], -1);
             b.tooltip_text = id == "blank" ? "An empty page" : "A %s to fill in".printf (names[i].down ());
             b.clicked.connect (() => start_from (id));
             grid.append (b);
@@ -918,6 +931,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         box.margin_start = 22; box.margin_end = 22; box.margin_top = 18; box.margin_bottom = 16;
         box.append (text ("Name", "caption dim-label"));
         var name = new Gtk.Entry ();
+        name.update_property (Gtk.AccessibleProperty.LABEL, "Document name", -1);
         string base_name = path != null ? Path.get_basename (path) : view.doc.suggested_name ();
         int dot = base_name.last_index_of_char ('.');
         name.text = path != null && dot > 0 ? base_name.substring (0, dot) : base_name;
@@ -1316,9 +1330,13 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     private bool on_key (uint k, uint code, Gdk.ModifierType mods) {
         bool ctrl = (mods & Gdk.ModifierType.CONTROL_MASK) != 0, shift = (mods & Gdk.ModifierType.SHIFT_MASK) != 0;
         if (k == Gdk.Key.Escape && find_bar.reveal_child) { hide_find (); return true; }
+        if (k == Gdk.Key.F6 && stack.visible_child_name == "doc") return view.grab_focus ();
         if (!ctrl) return false;
         switch (Gdk.keyval_to_lower (k)) {
-        case Gdk.Key.n: new_window ().present (); return true;
+        case Gdk.Key.n:
+            if (stack.visible_child_name == "start") start_from ("blank");
+            else new_window ().present ();
+            return true;
         case Gdk.Key.o: open_dialog.begin (); return true;
         case Gdk.Key.s: save.begin (shift); return true;
         case Gdk.Key.p: if (stack.visible_child_name == "doc") do_print (); return true;
