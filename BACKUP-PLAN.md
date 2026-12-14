@@ -25,9 +25,9 @@ and backups over the network (see "Later").
 
 ## What exists already
 
-- **The installer** (Calamares, `iso/calamares/modules/partition.conf`) offers full-disk encryption: LUKS2, with the
-  root file system inside it and `/etc/crypttab` written for it. A new install can be encrypted from the start; the
-  installer's checkbox stays off unless the person ticks it (question 1).
+- **The [native installer](installer/README.md)** offers opt-in LUKS2 for a whole-disk install.
+  The system and optional swap file are encrypted. The EFI partition and /boot remain readable.
+  Calamares remains available for advanced layouts (`iso/calamares/modules/partition.conf`).
 - **Disks** (`utilities/src/disks.vala`) talks to UDisks2, which already offers what encrypted drives need:
   `Format` with an `encrypt.passphrase` option (LUKS2 around a new file system), and the `Encrypted` interface's
   `Unlock`, `Lock` and `ChangePassphrase`. UDisks2 asks polkit, so the password prompt is our own agent

@@ -38,7 +38,7 @@ Ryzen 7 5700X / Radeon RX 7600 desktop only. Intel and laptop checks remain
 open. Run `crimson-hardware-report` to prepare a local test worksheet.
 
 **On a new computer: the installer ISOs** (being built; they'll be on [Releases](https://github.com/KaiserCS/CrimsonBannerOS/releases)).
-Each is a live Crimson Banner OS with an installer of its own (and Calamares, for installing next to another system) that needs no network. There are three, one per kernel:
+Each is a live Crimson Banner OS with an offline [installer](installer/README.md). Advanced partitioning opens Calamares. There are three, one per kernel:
 
 | ISO | Kernel | For | Non-free parts |
 |---|---|---|---|

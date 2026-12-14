@@ -1,12 +1,11 @@
 # The installer ISOs
 
 Three live, installable ISOs of Crimson Banner OS, built with archiso. Each one boots the whole desktop and opens
-the installer (`installer/`), which copies that live system to the disk as it is. Calamares stays as the advanced
-installer, opened from the installer's Disk page, for installing next to another system, choosing partitions by hand
-or encrypting the disk. Installing needs no network, and nothing is sent
-anywhere.
+the installer (`installer/`), which copies that live system to the disk as it is. See [disk layouts and recovery limits](../installer/README.md).
+Advanced partitioning opens Calamares for resizing, custom mounts, LVM and shared-disk encryption.
+Installation works offline.
 
-**For now only the `linux` ISO is built** (on every change, by CI). The `libre` and `mac` ones are put aside until
+**The Linux ISO is built on request and on release tags.** The `libre` and `mac` ones are put aside until
 later: their recipes stay here, and `tools/iso.sh all libre` or the workflow's `libre_and_mac` option still builds them.
 
 | Variant | Kernel | Firmware | Built from |
@@ -46,8 +45,7 @@ release when it's tagged.
 ## How installing works
 
 crimson-installer gathers the choices as the live user; nothing is touched until Install, when it hands them to
-`crimson-install-system` (as root, through sudo, on its standard input) and follows the steps it reports. That divides
-the disk (a BIOS boot partition, the EFI partition, swap on disks of 32 GiB or more, and the system), makes the file
+`crimson-install-system` (as root, through sudo, on its standard input) and follows the steps it reports. It prepares the selected whole disk or partition, makes the file
 systems (Btrfs with `@`, `@home`, `@cache` and `@log`, or ext4, or XFS) and copies the live system with rsync; its
 record is `/var/log/crimson-install.log`, kept in the installed system too. Calamares does the same with its own
 modules (`unpackfs` for the copy). Next, `crimson-live-cleanup`
@@ -56,7 +54,7 @@ kernel back in `/boot`, makes a fresh pacman keyring, switches greetd to Crimson
 the system (`/etc/os-release`) and, once `tools/publish-os.sh` has published it, turns on the `[crimson-banner]`
 update repository, so Software Updates brings each release. After
 that, the installer creates the person's account, removes the installer's packages, builds the initramfs and installs
-GRUB (BIOS and UEFI, with the fallback EFI path that Macs need).
+GRUB. Whole-disk installs include the fallback EFI path. Shared layouts use only their own UEFI loader.
 
 ## Still to do
 

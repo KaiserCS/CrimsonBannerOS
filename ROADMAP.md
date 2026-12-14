@@ -164,11 +164,13 @@ upkeep, not self-reliance).
       Xwayland as root) leaves the ISO; the Installer images layer becomes ours. Design: the
       [installer mockup](https://claude.ai/artifact/5s96jjpHiYgxXx9d3FXDsv) (13 Dec 2026; private to the head until
       shared): six screens, the steps on the banner, which fills with crimson as the install goes on.
-      **Begun 14 Dec 2026** (`installer/`): crimson-installer, the mockup's pages in GTK 4, and
-      crimson-install-system, the half that runs as root: the whole disk on Btrfs, ext4 or XFS, the account, the
-      keyboard and time zone, GRUB for BIOS and UEFI. The ISO opens it, and its install test (`iso-install-test.sh`)
-      now goes through it. Still Calamares, as the advanced installer opened from the Disk page: next to another
-      system, partitions by hand, and encryption. Once ours does those, Calamares leaves the ISO.
+      **In development** ([installer](installer/README.md)). GTK 4 handles offline locales, keyboards,
+      time zones, account and root passwords, Btrfs, ext4, XFS, swap choices and optional whole-disk
+      LUKS2 with separate unencrypted /boot. On UEFI it can reuse an EFI partition and install into
+      unallocated GPT space or replace one selected Linux partition. Loop tests check preservation.
+      Keep Calamares for resizing, manual mount layouts, LVM and encrypted shared disks. Before removing
+      it, cover those cases natively, localize the interface and verify dual boot, encrypted recovery
+      and rollback on disposable VMs and hardware.
 - [ ] **Arch's packages, tested before they reach anyone:** a dated snapshot of the Arch packages Crimson Banner
       uses, on a mirror the committee runs, that installed systems update from; a new snapshot is released only once
       the ISO's install, upgrade and session tests pass on it (`os-testing` first, as our own packages are). An Arch
