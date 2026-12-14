@@ -109,6 +109,18 @@ sudo crimson-greeter-setup disable   # back to the previous login screen
 If it ever fails to come up twice in a row, greetd's text login takes over until the next restart, so it can't
 lock you out. The reason is logged in `/var/cache/crimson-greeter/greeter.log`.
 
+### Keyboard and screen reader
+
+With Orca installed, press **F2** at the graphical login screen to start or
+stop the screen reader. The preview leaves your current reader alone.
+Use **Tab** and **Shift+Tab** to move between controls and **Enter** to
+submit. **Escape** clears the current answer and returns to the password
+prompt. After signing in, use **Super+Alt+S** to toggle the desktop reader.
+On the lock screen, **Escape** clears the password and keeps the session locked.
+
+See [accessibility test results](HARDWARE.md#keyboard-and-orca) for the
+checks completed so far.
+
 ## Screen sharing and screenshots
 
 See the [hardware results and real-call checklist](HARDWARE.md) for verification steps.

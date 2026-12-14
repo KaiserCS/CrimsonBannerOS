@@ -351,6 +351,8 @@ The release checker accepted both runs for main. Each release tag must pass inde
 - [ ] Verify [portal sharing in a real call](HARDWARE.md#real-call-with-a-second-participant) on supported hardware,
       including cancel, lock, unlock and a new share.
 - [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
+- [x] Greeter F2 screen reader control and [automated keyboard and password checks](greeter/test/accessibility.py)
+      (14 Dec 2026). [Hardware and spoken output checks](HARDWARE.md#keyboard-and-orca) remain open.
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
       apps (4).
 - [x] ~~Nothing lost as the shell's parts move out: settings, pins, default apps, documents (5)~~ (signed off by the

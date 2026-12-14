@@ -39,7 +39,9 @@ if [ "$kms" = no ]; then
 fi
 
 start="$(date +%s)"
-redstar-comp -- "$@" >"$CACHE/greeter.log" 2>&1
+# The greeter and its screen reader need a private accessibility bus before sign-in.
+export GTK_A11Y=atspi
+dbus-run-session -- redstar-comp -- "$@" >"$CACHE/greeter.log" 2>&1
 code=$?
 if [ "$code" -eq 0 ]; then
   echo 0 > "$FAILS" 2>/dev/null

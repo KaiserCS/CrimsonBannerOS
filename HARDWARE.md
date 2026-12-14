@@ -55,12 +55,24 @@ Use a second device to see what the receiver gets.
 
 ## Keyboard and Orca
 
+**14 Dec 2026** — Automated GTK preview tests on Xvfb verified the named
+password role, masked text, Tab and Shift+Tab, Escape, failed submission
+and keyboard retry through AT-SPI. On headless Wayland, Orca listed
+the greeter. In an isolated Xvfb session under a test greeter account, F2
+started and stopped Orca. Physical audio, actual sign-in and the lock
+screen still need the checks below.
+
+
 With the mouse set aside, repeat the following first using the keyboard
 alone, then with Orca enabled. Record both results for each application.
 Require visible focus, announced control names, roles and state, a way out
 of each dialog, and no spoken passwords.
 
-- [ ] Sign in, lock and unlock at the greeter and desktop.
+- [ ] Start Orca with F2 at login. Confirm the account and prompt are spoken.
+      Try an incorrect password, check that the error is announced and retry
+      without moving focus. Confirm the reader exits when the session starts.
+- [ ] Start the desktop reader with Super+Alt+S, lock and unlock. Test Escape
+      and a failed unlock. Verify the password stays private throughout.
 - [ ] Launch an app, switch windows, open Quick Settings and cancel sharing.
 - [ ] In Settings, change a reversible preference and change it back.
 - [ ] In Software, find a package, read its details and cancel installation.

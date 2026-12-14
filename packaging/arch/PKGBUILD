@@ -150,7 +150,8 @@ package_crimson-banner-shell() {
 
 package_crimson-banner-greeter() {
   pkgdesc="Crimson Banner OS's login screen, run by greetd (sudo crimson-greeter-setup enable switches to it)"
-  depends=(greetd 'gtk4>=4.14' json-glib glib2 redstar-comp xorg-xwayland sh bash)
+  depends=(greetd dbus 'gtk4>=4.14' json-glib glib2 redstar-comp xorg-xwayland sh bash)
+  optdepends=('orca: F2 screen reader at sign-in')
   provides=(greetd-greeter)
   cd "$pkgbase-$pkgver"
   meson install -C "$srcdir/login" --destdir "$pkgdir" --no-rebuild

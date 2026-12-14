@@ -62,6 +62,9 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private LoginUser? user;
     private bool busy;
     private bool question_open;
+    private Subprocess? reader;
+    private bool reader_key_down;
+    private Gtk.Button reader_button = new Gtk.Button.with_label ("Screen reader (F2)");
 
     private Gtk.Label clock = new Gtk.Label ("");
     // AM or PM beside the time, smaller, with a see-through copy on the other side, so the digits stay in the middle
@@ -205,6 +208,13 @@ public class LoginWindow : Gtk.ApplicationWindow {
         power.valign = Gtk.Align.END;
         power.margin_end = 28;
         power.margin_bottom = 28;
+        // The desktop's shortcut handler is not running before login.
+        if (!demo && FileUtils.test ("/usr/bin/orca", FileTest.IS_EXECUTABLE)) {
+            reader_button.add_css_class ("flat");
+            reader_button.clicked.connect (() => toggle_reader ());
+            power.append (reader_button);
+            app.shutdown.connect (() => { if (reader != null) reader.send_signal (15); });
+        }
         power.append (power_button ("Sleep", "suspend"));
         power.append (power_button ("Restart", "reboot"));
         power.append (power_button ("Shut down", "poweroff"));
@@ -223,6 +233,11 @@ public class LoginWindow : Gtk.ApplicationWindow {
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((keyval, keycode, mods) => {
+            if (keyval == Gdk.Key.F2 && reader_button.parent != null) {
+                if (!reader_key_down) toggle_reader ();
+                reader_key_down = true;
+                return true;
+            }
             if (keyval != Gdk.Key.Escape) return false;
             if (busy) return true;
             flow.cancel.begin ();
@@ -231,6 +246,9 @@ public class LoginWindow : Gtk.ApplicationWindow {
             if (user_box.visible && user_box.text.strip () == "") user_box.grab_focus ();
             else answer.grab_focus ();
             return true;
+        });
+        keys.key_released.connect ((key, code, mods) => {
+            if (key == Gdk.Key.F2) reader_key_down = false;
         });
         ((Gtk.Widget) this).add_controller (keys);
     }
@@ -430,6 +448,28 @@ public class LoginWindow : Gtk.ApplicationWindow {
         user_box.sensitive = !on;
         sign_in.sensitive = !on;
         sign_in.label = on ? "Signing in…" : "Sign in";
+    }
+
+    // Only stop the child we launched on the greeter's own bus.
+    private void toggle_reader () {
+        if (reader != null) {
+            reader.send_signal (15);
+            return;
+        }
+        try {
+            var launcher = new SubprocessLauncher (SubprocessFlags.NONE);
+            launcher.unsetenv ("GREETD_SOCK");
+            reader = launcher.spawnv ({ "/usr/bin/orca" });
+            reader_button.label = "Stop screen reader (F2)";
+            reader.wait_async.begin (null, (obj, result) => {
+                try { ((Subprocess) obj).wait_async.end (result); } catch (Error e) { }
+                reader = null;
+                reader_button.label = "Screen reader (F2)";
+            });
+        } catch (Error e) {
+            notes.label = "Could not start the screen reader.";
+            notes.visible = true;
+        }
     }
 
     // ── power ──
