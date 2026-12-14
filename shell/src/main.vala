@@ -484,6 +484,8 @@ public class Desk : Gtk.Application {
         var active = comp.windows.active;
         switch (name) {
             case "start": case "search": here ().toggle_start (); break;
+            case "focus-tray": if (taskbar != null) taskbar.focus_bar (true); break;
+            case "focus-taskbar": here ().focus_bar (); break;
             case "sidebar": panel ("sidebar"); break;
             case "clipboard": panel ("clipboard"); break;
             case "power-menu": panel ("power"); break;

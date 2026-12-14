@@ -65,6 +65,13 @@ public class TrayIcons : Gtk.Box {
             if (item.menu_path != "") open_menu (b, item); else tray.context_menu (item);
         });
         b.add_controller (right);
+        var keys = new Gtk.EventControllerKey ();
+        keys.key_pressed.connect ((key, code, mods) => {
+            if (!b.has_focus || !StartMenu.menu_key (key, mods)) return false;
+            if (item.menu_path != "") open_menu (b, item); else tray.context_menu (item);
+            return true;
+        });
+        b.add_controller (keys);
         var middle = new Gtk.GestureClick ();
         middle.button = Gdk.BUTTON_MIDDLE;
         middle.pressed.connect (() => { middle.set_state (Gtk.EventSequenceState.CLAIMED); tray.secondary_activate (item); });

@@ -3734,11 +3734,13 @@ static bool shell_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uin
 		case XKB_KEY_Up: name = "maximize"; break;
 		case XKB_KEY_Down: name = "minimize"; break;
 		case XKB_KEY_v: name = "clipboard"; break;
+		case XKB_KEY_t: name = "focus-taskbar"; break;
 		case XKB_KEY_n: name = "sidebar"; break;           /* the clock and notifications, as Windows' Super+N */
 		case XKB_KEY_d: name = "desktop"; break;
 		case XKB_KEY_e: name = "files"; break;
 		case XKB_KEY_l: name = "lock"; lock_set(s, true); break;      /* at once, even if the shell is busy */
-		case XKB_KEY_t: name = "terminal"; break;
+		case XKB_KEY_b: name = "focus-tray"; break;
+		case XKB_KEY_Return: name = "terminal"; break;
 		case XKB_KEY_s: name = alt ? "screen-reader" : "search"; break;        /* Super+Alt+S: Orca, as on GNOME */
 		case XKB_KEY_space: name = "search"; break;
 		default: break;

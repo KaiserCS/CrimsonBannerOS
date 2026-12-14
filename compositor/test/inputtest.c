@@ -281,6 +281,12 @@ int main(void)
 
 	tap(KEY_LEFTMETA);
 	check(wait_line("key\tstart", 1000), "Super alone opens the Start menu");
+	key(KEY_LEFTMETA, true); tap(KEY_T); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tfocus-taskbar", 1000), "Super+T focuses the taskbar");
+	key(KEY_LEFTMETA, true); tap(KEY_B); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tfocus-tray", 1000), "Super+B focuses the tray");
+	key(KEY_LEFTMETA, true); tap(KEY_ENTER); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tterminal", 1000), "Super+Enter opens a terminal");
 	key(KEY_LEFTMETA, true); tap(KEY_LEFT); key(KEY_LEFTMETA, false);
 	check(wait_line("key\tsnap-left", 1000), "Super+Left snaps left");
 	check(!wait_line("key\tstart", 300), "…and doesn't also open the Start menu");

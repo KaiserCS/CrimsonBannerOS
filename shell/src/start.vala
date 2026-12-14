@@ -114,6 +114,7 @@ public class StartMenu : Gtk.Widget {
 
         // ── the search box ──
         search.placeholder_text = "Search apps, files, settings and the web";
+        search.update_property (Gtk.AccessibleProperty.LABEL, search.placeholder_text, -1);
         search.add_css_class ("start-search");
         search.search_changed.connect (refilter);
         search.activate.connect (() => {
@@ -136,6 +137,7 @@ public class StartMenu : Gtk.Widget {
         full.valign = Gtk.Align.CENTER;
         full.icon_name = "view-fullscreen-symbolic";
         full.tooltip_text = "Fill the screen";
+        full.update_property (Gtk.AccessibleProperty.LABEL, "Full screen Start", -1);
         full.toggled.connect (() => {
             full.icon_name = full.active ? "view-restore-symbolic" : "view-fullscreen-symbolic";
             full.tooltip_text = full.active ? "Back to a menu" : "Fill the screen";
@@ -480,7 +482,22 @@ public class StartMenu : Gtk.Widget {
     }
 
     /// A list's rows open what they show; a program's right button gives its menu.
+    public static bool menu_key (uint key, Gdk.ModifierType mods) {
+        return key == Gdk.Key.Menu || (key == Gdk.Key.F10 && (mods & Gdk.ModifierType.SHIFT_MASK) != 0);
+    }
+
     private void wire (Gtk.ListBox lb) {
+        var keys = new Gtk.EventControllerKey ();
+        keys.key_pressed.connect ((key, code, mods) => {
+            if (!menu_key (key, mods)) return false;
+            var row = lb.get_focus_child () as Gtk.ListBoxRow;
+            if (row == null || !row.has_focus) return false;
+            var it = row.get_data<StartItem> ("item");
+            if (it == null || it.app == null) return false;
+            app_menu (it, row);
+            return true;
+        });
+        lb.add_controller (keys);
         lb.activate_on_single_click = true;
         lb.row_activated.connect ((row) => {
             var it = row.get_data<StartItem> ("item");

@@ -48,6 +48,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     private uint preview_hide = 0;
     private string status_tip = "";
     private string clock_tip = "";
+    private TrayIcons? tray;
     private uint64 was_active = 0;
     private int64 active_changed = 0;
     private uint rebuild_later = 0;
@@ -77,6 +78,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         hover.enter.connect (() => banner.hovered = true);
         hover.leave.connect (() => banner.hovered = false);
         start_button.add_controller (hover);
+        start_button.update_property (Gtk.AccessibleProperty.LABEL, "Start", -1);
         set_tip (start_button, "Start");
         start_button.direction = Gtk.ArrowType.UP;
         start = new StartMenu (desk, () => start_popover.popdown ());
@@ -141,7 +143,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar.append (scroll);
 
         // other programs' icons (Discord, Steam…), left of the status
-        if (!sample && first) bar.append (new TrayIcons ());
+        if (!sample && first) { tray = new TrayIcons (); bar.append (tray); }
 
         // the network, volume and battery and the clock: one button, opening the sidebar
         // the gaps are each widget's start margin, not the box's spacing: an empty battery box (no battery) kept a
@@ -178,6 +180,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         clock_row.append (clock);
         clock_row.append (unread_dot);
         row.append (clock_row);
+        status.update_property (Gtk.AccessibleProperty.LABEL, "Quick Settings and notifications", -1);
         status.child = row;
         status.add_css_class ("status");
         status.valign = Gtk.Align.CENTER;
@@ -190,6 +193,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         // Show desktop: a sliver at the right end
         var show = new Gtk.Button ();
         show.add_css_class ("show-desktop");
+        show.update_property (Gtk.AccessibleProperty.LABEL, "Show desktop", -1);
         set_tip (show, "Show desktop");
         show.clicked.connect (() => { stop_peek (); desk.show_desktop_toggle (); });
         // resting on it for half a second: every window nearly see-through, to peek at the desktop (PeekDesktop)
@@ -202,6 +206,16 @@ public class Taskbar : Gtk.ApplicationWindow {
         resting.leave.connect (() => stop_peek ());
         show.add_controller (resting);
         bar.append (show);
+        var navigation = new Gtk.EventControllerKey ();
+        navigation.key_pressed.connect ((key, code, mods) => {
+            if (start_popover.visible || menu_up != null) return false;
+            if (key == Gdk.Key.Escape && was_active != 0) {
+                desk.comp.activate (was_active);
+                return true;
+            }
+            return false;
+        });
+        bar.add_controller (navigation);
 
         // the right button on the taskbar itself (not on a button that has a menu of its own): the taskbar's menu
         if (!sample) {
@@ -313,6 +327,17 @@ public class Taskbar : Gtk.ApplicationWindow {
         start.fit (width, height > 0 ? height : 600);
     }
 
+    public void focus_bar (bool system_tray = false) {
+        if (start_popover.visible) start_popover.popdown ();
+        if (menu_up != null) menu_up.popdown ();
+        var id = desk.comp.id_of_token (token);
+        if (id != 0) desk.comp.activate (id);
+        set_focus_visible (true);
+        if (system_tray) {
+            if (tray == null || !tray.child_focus (Gtk.DirectionType.TAB_FORWARD)) status.grab_focus ();
+        } else start_button.grab_focus ();
+    }
+
     public void toggle_start () {
         if (start_popover.visible) { start_popover.popdown (); return; }
         // the keyboard to the taskbar, so Start's search takes the typing
@@ -338,12 +363,16 @@ public class Taskbar : Gtk.ApplicationWindow {
         // a preview up stays up, on the new button for the same program
         var showing = preview != null && preview.visible ? preview_key : "";
         close_preview ();
+        var focused = tasks.get_focus_child ();
+        string? keep = focused != null ? focused.get_data<string> ("task-key") : null;
         Gtk.Widget? c;
         while ((c = tasks.get_first_child ()) != null) tasks.remove (c);
         badges = {};
         foreach (var t in items) {
             var b = button_for (t);
             tasks.append (b);
+            b.set_data<string> ("task-key", t.key);
+            if (keep != null && keep == t.key) b.grab_focus ();
             if (showing != "" && t.key == showing && t.running) Idle.add (() => { open_preview (t, b); return Source.REMOVE; });
         }
     }
@@ -442,6 +471,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         var close = new Gtk.Button.from_icon_name ("window-close-symbolic");
         close.add_css_class ("cardclose");
         close.tooltip_text = "Close window";
+        close.update_property (Gtk.AccessibleProperty.LABEL, "Close " + (w.title != "" ? w.title : t.name), -1);
         close.clicked.connect (() => { close_preview (); desk.comp.close_window (id); });
         head.append (close);
         card.append (head);
@@ -498,6 +528,13 @@ public class Taskbar : Gtk.ApplicationWindow {
         attach_preview (t, b);
         b.update_property (Gtk.AccessibleProperty.LABEL, t.name + (t.running ? (t.windows.length > 1 ? ", %d windows".printf (t.windows.length) : ", open") : ""), -1);
         b.clicked.connect (() => press (t, b));
+        var keys = new Gtk.EventControllerKey ();
+        keys.key_pressed.connect ((key, code, mods) => {
+            if (menu_up != null || !StartMenu.menu_key (key, mods)) return false;
+            task_menu (t, b);
+            return true;
+        });
+        b.add_controller (keys);
 
         var other = new Gtk.GestureClick ();
         other.button = 0;
@@ -755,7 +792,12 @@ public class Taskbar : Gtk.ApplicationWindow {
         }
     }
 
-    private void tip () { set_tip (status, status_tip == "" ? clock_tip : clock_tip + "\n\n" + status_tip); }
+    private void tip () {
+        string text = status_tip == "" ? clock_tip : clock_tip + "\n\n" + status_tip;
+        int unread = desk.notes.unread;
+        if (unread > 0) text += unread == 1 ? "\n1 new notification" : "\n%d new notifications".printf (unread);
+        set_tip (status, text);
+    }
 
     // ── tooltips: GAP clear of the taskbar, as the C# shell placed them (GTK's own would cover the button) ──
 
@@ -824,8 +866,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     public void refresh_status () {
         int unread = desk.notes.unread;
         unread_dot.opacity = unread > 0 ? 1 : 0;
-        status.update_property (Gtk.AccessibleProperty.DESCRIPTION,
-                                unread > 0 ? (unread == 1 ? "1 new notification" : "%d new notifications".printf (unread)) : "", -1);
+        tip ();
         var kind = Session.Status.network_kind ();
         net_icon.icon_name = kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic";
         bool charging;

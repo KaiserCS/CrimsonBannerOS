@@ -148,6 +148,8 @@ namespace Look {
             .taskbar button.running.many .runbar { min-width: 12px; }
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
+            .taskbar button:focus-visible, .start-body button:focus-visible, .start-body row:focus-visible {
+                outline: 2px solid currentColor; outline-offset: -3px; }
             .taskbar button.status { padding: 0 10px; min-height: 40px; }
             .lock-scrim { background-color: rgba(8, 8, 10, 0.62); }
             .lock-clock { font-size: 88px; font-weight: 300; color: #ffffff; font-feature-settings: "tnum"; }

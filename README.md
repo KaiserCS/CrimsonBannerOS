@@ -118,6 +118,17 @@ submit. **Escape** clears the current answer and returns to the password
 prompt. After signing in, use **Super+Alt+S** to toggle the desktop reader.
 On the lock screen, **Escape** clears the password and keeps the session locked.
 
+| Desktop shortcut | Action |
+| --- | --- |
+| Super | Open Start with focus in Search |
+| Super+T | Focus Start on the taskbar, then use the arrows or Tab to move |
+| Super+B | Focus the first tray icon, or Quick Settings when the tray is empty |
+| Menu or Shift+F10 | Open actions for a focused app in a Start list, taskbar or tray |
+| Super+N | Open notifications and Quick Settings |
+| Ctrl+Alt+T or Super+Enter | Open Terminal |
+
+Super+T previously opened Terminal.
+
 See [accessibility test results](HARDWARE.md#keyboard-and-orca) for the
 checks completed so far.
 
