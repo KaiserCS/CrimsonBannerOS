@@ -85,7 +85,7 @@ of each dialog, and no spoken passwords.
 - [ ] Press Super+N. Use F6 to switch sections, change and restore Dark mode,
       and dismiss a test notification. Verify focus after each action and
       check that Do Not Disturb suppresses alerts. Cancel a sharing request.
-- [ ] In Settings, change a reversible preference and change it back.
+- [ ] In Settings, use Ctrl+F to find Orca, then Down and Enter. Toggle high contrast twice with Space. Check the spoken states and press F6 to return to Accessibility.
 - [ ] In Software, find a package, read its details and cancel installation.
 - [ ] In each office app, create, edit, save and reopen a sample document.
 

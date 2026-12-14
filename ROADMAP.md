@@ -355,6 +355,8 @@ The release checker accepted both runs for main. Each release tag must pass inde
       (14 Dec 2026). [Hardware and spoken output checks](HARDWARE.md#keyboard-and-orca) remain open.
 - [x] [Headless Wayland keyboard and AT-SPI checks](shell/test/accessibility.py) for Start,
       taskbar and tray navigation, Quick Settings and notification dismissal (14 Dec 2026).
+- [x] [Settings keyboard and AT-SPI test](shell/test/app-accessibility.py) for search, page selection,
+      high contrast and focus return (14 Dec 2026).
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
       apps (4).
 - [x] ~~Nothing lost as the shell's parts move out: settings, pins, default apps, documents (5)~~ (signed off by the

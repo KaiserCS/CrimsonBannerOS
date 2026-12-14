@@ -292,6 +292,8 @@ jobs:
       - name: Software's window, every page drawn on sample programs (software/, Vala)
         run: |
           software/build.sh
+          crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- \
+            python shell/test/app-accessibility.py utilities/build/crimson-settings
           for p in explore crimson categories category installed updates updating search program package busy not-free aur-detail review narrow; do
             crimson-gtk/test/headless.sh sw-$p.png software/build/crimson-software --sample $p
           done

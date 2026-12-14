@@ -53,7 +53,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         sidebar.append (Crimson.kicker ("Crimson Banner OS", true));
         sidebar.append (Crimson.display ("Settings"));
         search.placeholder_text = "Find a setting";
-        search.search_changed.connect (show_pages);
+        search.update_property (Gtk.AccessibleProperty.LABEL, "Find a setting", -1);
+        search.changed.connect (show_pages);
+        search.activate.connect (() => pages.child_focus (Gtk.DirectionType.TAB_FORWARD));
         sidebar.append (search);
         var nav_scroll = new Gtk.ScrolledWindow ();
         nav_scroll.set_policy (Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
@@ -87,7 +89,22 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         // Ctrl+F finds a setting, as in every other program; Esc in the search clears it.
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, code, mods) => {
-            if ((mods & Gdk.ModifierType.CONTROL_MASK) != 0 && (k == Gdk.Key.f || k == Gdk.Key.F)) { search.grab_focus (); return true; }
+            if ((mods & Gdk.ModifierType.CONTROL_MASK) != 0 && (k == Gdk.Key.f || k == Gdk.Key.F)) {
+                search.grab_focus ();
+                search.select_region (0, -1);
+                return true;
+            }
+            var current = get_focus ();
+            if (k == Gdk.Key.Down && current != null && current.is_ancestor (search))
+                return pages.child_focus (Gtk.DirectionType.TAB_FORWARD);
+            if (k == Gdk.Key.F6) {
+                if (current != null && current.is_ancestor (detail_scroll)) {
+                    for (var item = pages.get_first_child (); item != null; item = item.get_next_sibling ())
+                        if (item.has_css_class ("on")) return item.grab_focus ();
+                    return search.grab_focus ();
+                }
+                return preferences.child_focus (Gtk.DirectionType.TAB_FORWARD) || detail_scroll.grab_focus ();
+            }
             return false;
         });
         ((Gtk.Widget) this).add_controller (keys);
@@ -163,7 +180,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("ComputerName", "crimson-laptop");
                 values.insert ("InRedStarComp", "true");
                 directory = { "Appearance\ttheme accent colour fonts pointer", "Wallpapers\tbackground picture",
-                              "Desktop & Taskbar\tclock previews pins notifications", "Accessibility\ttext motion contrast",
+                              "Desktop & Taskbar\tclock previews pins notifications", "Accessibility\ttext motion contrast screen reader orca",
                               "Wi-Fi & Network\tinternet wireless airplane", "Bluetooth\tdevices pairing",
                               "Displays\tmonitor resolution night light", "Sound\taudio volume microphone",
                               "Printers\tprint queue", "Default apps\tbrowser mail open with", "Startup apps\tsign-in autostart",
@@ -654,6 +671,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private async void change (string key, string value) {
         if (busy) return;
         busy = true;
+        var previous = get_focus ();
         preferences.sensitive = false;
         try {
             if (!sample) yield request ("SetSetting", new Variant ("(ss)", key, value), "()");
@@ -670,6 +688,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             apply_accessibility ();
             status.label = key == "UiScale" ? "The new size takes effect the next time you sign in." : "";
             preferences.sensitive = true;
+            if (previous != null && previous.is_ancestor (preferences) && get_focus () == null)
+                previous.grab_focus ();
         } catch (Error e) {
             busy = false;
             yield refresh ();
@@ -718,6 +738,12 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         }
     }
 
+    private static void mark_page (Gtk.Widget button, bool active) {
+        if (active) button.add_css_class ("on"); else button.remove_css_class ("on");
+        button.update_state (Gtk.AccessibleState.PRESSED,
+            active ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
+    }
+
     private void add_page_button (string page) {
         var button = Crimson.nav (page);
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
@@ -726,15 +752,17 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         label.xalign = 0;
         row.append (label);
         button.child = row;
-        if (page == selected) button.add_css_class ("on");
+        button.update_property (Gtk.AccessibleProperty.LABEL, page, -1);
+        if (page in NATIVE_PAGES) mark_page (button, page == selected);
         button.clicked.connect (() => {
             if (page in NATIVE_PAGES) {
                 for (var item = pages.get_first_child (); item != null; item = item.get_next_sibling ())
-                    item.remove_css_class ("on");
-                button.add_css_class ("on");
+                    if (item.has_css_class ("on")) mark_page (item, false);
+                mark_page (button, true);
                 selected = page;
                 status.label = "";
                 show_section ();
+                if (button.has_focus) preferences.child_focus (Gtk.DirectionType.TAB_FORWARD);
             } else if (page == "Wallpapers" && !sample) open_utility.begin ("wallpaper");
         });
         pages.append (button);

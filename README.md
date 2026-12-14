@@ -126,6 +126,8 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | Menu or Shift+F10 | Open actions for a focused app in a Start list, taskbar or tray |
 | Super+N | Open the sidebar with focus on Do Not Disturb |
 | F6 in the sidebar | Switch between notifications and Quick Settings |
+| Ctrl+F in Settings | Find a page, press Down to focus a result and Enter to reach its controls |
+| F6 in Settings | Switch between the selected page in the sidebar and its controls |
 | Tab or Shift+Tab | Move forward or back through controls |
 | Space | Toggle the focused switch or activate a button |
 | Ctrl+Alt+T or Super+Enter | Open Terminal |

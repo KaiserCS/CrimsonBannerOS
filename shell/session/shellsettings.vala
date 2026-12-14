@@ -92,7 +92,7 @@ public class ShellSettings : Object {
         "Users\taccounts login password add user administrator",
         "Region & keyboard\tlanguage layout locale",
         "Crimson Online\tweb browser privacy history bookmarks cookies cache permissions zoom import",
-        "Accessibility\tsize scale bigger text zoom contrast motion animation cursor pointer sounds keyboard screen reader",
+        "Accessibility\tsize scale bigger text zoom contrast motion animation cursor pointer sounds keyboard screen reader orca",
         "Account\tpassword user photo child parental lock screen",
         "Software Updates\tupdate upgrade version release channel testing packages",
         "Diagnostics\tcrash log error bug report system info toolbox tools memory uptime kernel storage disks processes task manager software",
