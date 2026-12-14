@@ -69,6 +69,12 @@ Settings and on a notification. It verifies a Dark mode change and dismissal
 of a test notification. Real speech, visible focus and third-party tray
 menus still need a hardware run.
 
+The [office keyboard test](shell/test/office-accessibility.py) creates,
+edits and saves a Writer document, a Sheets workbook and a Slides deck in
+a disposable home directory. It restarts each app with the saved file and
+checks the focused paragraph, cell or object through AT-SPI. This checks
+accessible descriptions. Orca speech and continuous reading remain unverified.
+
 With the mouse set aside, repeat the following first using the keyboard
 alone, then with Orca enabled. Record both results for each application.
 Require visible focus, announced control names, roles and state, a way out
@@ -92,7 +98,16 @@ of each dialog, and no spoken passwords.
       package. Check the spoken source and description. Press Escape and
       confirm the same result has focus. Open a build review and cancel
       before installation. Confirm no transaction starts.
-- [ ] In each office app, create, edit, save and reopen a sample document.
+In each office app, save with Ctrl+S, close and reopen with Ctrl+O.
+Check that the saved content is spoken and can be edited again.
+
+- [ ] In Writer, press Ctrl+N and type two paragraphs. Check character,
+      word and paragraph navigation, selection and F6 focus return.
+- [ ] In Sheets, edit A1 with F2. Use Enter and the arrows to move.
+      Check addresses, range selection and formula results. Use F6 to
+      read the formula and return to the grid.
+- [ ] In Slides, press F6 and cycle objects with Left and Right. Check
+      the title prompt, edit it with Enter and return with Escape.
 
 ## Result template
 

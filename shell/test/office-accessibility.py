@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Keyboard-only checks inside the disposable Wayland desktop in check.yml."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+import gi
+
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
+
+if os.environ.get("WLR_BACKENDS") != "headless" or not os.environ.get("REDSTAR_COMP_SOCKET"):
+    sys.exit("Requires an isolated headless redstar-comp")
+keys = os.environ["REDSTAR_TRUSTED_INPUT"]
+Atspi.init()
+
+
+def descendants(node):
+    node.clear_cache()
+    yield node
+    for i in range(node.get_child_count()):
+        child = node.get_child_at_index(i)
+        if child:
+            yield from descendants(child)
+
+
+def press(sequence):
+    subprocess.run([keys, *sequence.split()], check=True)
+
+
+# Use the GTK file chooser in this isolated session, even if a portal is installed.
+os.environ["GDK_DEBUG"] = "no-portals"
+build = Path(sys.argv[1]).resolve()
+home = Path.home()
+
+
+def expect(name, content=""):
+    deadline = time.monotonic() + 8
+    last = None
+    while time.monotonic() < deadline:
+        for app in Atspi.get_desktop(0):
+            if app.get_name() != binary.name:
+                continue
+            for node in descendants(app):
+                if node.get_state_set().contains(Atspi.StateType.FOCUSED):
+                    last = (node.get_name(), node.get_description() or "")
+                    if last[0] == name and content in last[1]:
+                        print("Focused", *last, flush=True)
+                        return
+        time.sleep(.1)
+    raise AssertionError(f"Expected {name} with {content}, last focus was {last}")
+
+
+def exercise(program, suffix):
+    global binary
+    binary = build / ("crimson-" + program)
+    path = None
+    for step in ("create", "reopen"):
+        print(step, binary, flush=True)
+        app = subprocess.Popen([binary] + ([path] if path else []), cwd=home)
+        try:
+            time.sleep(2)
+            if program == "writer":
+                if not path:
+                    press("+ctrl n -ctrl ~400")
+                press("f6")
+                expect("Document text", "hello" if path else "Blank paragraph")
+                if not path:
+                    press("h e l l o")
+                    expect("Document text", "Column 6. hello")
+            elif program == "sheets":
+                expect("Cell A1", "hello" if path else "Blank")
+                if not path:
+                    press("f2")
+                    expect("Edit A1")
+                    press("h e l l o enter")
+                    expect("Cell A2", "Blank")
+                    press("up")
+                    expect("Cell A1", "hello")
+                    press("f6")
+                    expect("Formula for A1")
+                    press("f6")
+                    expect("Cell A1", "hello")
+            else:
+                press("f6")
+                expect("Slide 1")
+                press("right")
+                expect("Slide 1, object 1 of 3", "hello" if path else "Click to add title")
+                if not path:
+                    press("enter")
+                    expect("Slide text")
+                    press("+ctrl a -ctrl h e l l o esc")
+                    expect("Slide 1, object 1 of 3", "hello")
+            if path:
+                return
+            press("+ctrl s -ctrl")
+            if program == "writer":
+                expect("Document name")
+            else:
+                time.sleep(1.5)
+            press("enter")
+            for _ in range(70):
+                files = list(home.glob("*." + suffix))
+                if files and files[0].stat().st_size:
+                    path = files[0]
+                    break
+                time.sleep(.1)
+            assert path, f"Save failed for {program}"
+        finally:
+            app.terminate()
+            app.wait(timeout=5)
+
+
+keyboard = subprocess.Popen([keys, "~110000"])
+try:
+    for program, suffix in (("slides", "rsslides"), ("writer", "cbdoc"), ("sheets", "xlsx")):
+        exercise(program, suffix)
+finally:
+    keyboard.terminate()
+    keyboard.wait(timeout=5)

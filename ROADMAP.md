@@ -359,6 +359,9 @@ The release checker accepted both runs for main. Each release tag must pass inde
       high contrast and focus return (14 Dec 2026).
 - [x] [Software keyboard and AT-SPI test](shell/test/app-accessibility.py) for program and package
       searches, descriptions, focus return and cancelling a sample build review (14 Dec 2026).
+- [x] [Office keyboard and AT-SPI test](shell/test/office-accessibility.py) for creating, editing,
+      saving and reopening Writer, Sheets and Slides files (14 Dec 2026).
+      [Orca speech and reading navigation](HARDWARE.md#keyboard-and-orca) still need verification.
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
       apps (4).
 - [x] ~~Nothing lost as the shell's parts move out: settings, pins, default apps, documents (5)~~ (signed off by the

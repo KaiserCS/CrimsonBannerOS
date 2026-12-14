@@ -131,6 +131,9 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | Ctrl+F in Software | Search for programs and packages, press Down to focus a result and Enter to see details |
 | F6 in Software | Move between the sidebar and page. In a build review, focus Cancel |
 | Escape in Software | Close a review or return from details to the result |
+| Ctrl+N in Writer | Start a blank document. Press F6 to focus the document |
+| F6 in Sheets | Move between the current cell and the formula bar. Press F2 in the grid to edit a cell |
+| F6 in Slides | Focus the slide. Use Left and Right to select an object, Enter to edit text and Escape to finish |
 | Tab or Shift+Tab | Move forward or back through controls |
 | Space | Toggle the focused switch or activate a button |
 | Ctrl+Alt+T or Super+Enter | Open Terminal |

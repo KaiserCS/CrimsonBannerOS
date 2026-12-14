@@ -246,6 +246,8 @@ jobs:
             crimson-gtk/test/headless.sh music-$s.png utilities/build/crimson-music --sample $s
             echo "---- screen.png (Music-$s) ----"; base64 -w 0 music-$s.png; echo; echo "---- end screen.png ----"
           done
+          crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
+            dbus-run-session -- python shell/test/office-accessibility.py utilities/build
           # Writer: the minutes on real pages (with a word spelt wrong), the start page, find in a table, Save as; and light
           for s in doc start find save; do
             crimson-gtk/test/headless.sh writer-$s.png utilities/build/crimson-writer --sample $s
