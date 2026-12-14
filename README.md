@@ -128,6 +128,9 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | F6 in the sidebar | Switch between notifications and Quick Settings |
 | Ctrl+F in Settings | Find a page, press Down to focus a result and Enter to reach its controls |
 | F6 in Settings | Switch between the selected page in the sidebar and its controls |
+| Ctrl+F in Software | Search for programs and packages, press Down to focus a result and Enter to see details |
+| F6 in Software | Move between the sidebar and page. In a build review, focus Cancel |
+| Escape in Software | Close a review or return from details to the result |
 | Tab or Shift+Tab | Move forward or back through controls |
 | Space | Toggle the focused switch or activate a button |
 | Ctrl+Alt+T or Super+Enter | Open Terminal |

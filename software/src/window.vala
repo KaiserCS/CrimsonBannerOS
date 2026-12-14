@@ -163,6 +163,11 @@ public class Window : Gtk.ApplicationWindow {
     private int content_width;
     private string data_dir;
 
+    private string rendered_query = "";
+    private Gtk.Button? first_result;
+    private Gtk.Button? restore_result;
+    private string? restore_key;
+    private Gtk.Button? cancel_review;
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Label status_dot = new Gtk.Label ("●");
     private Gtk.Label status_text = new Gtk.Label ("");
@@ -242,6 +247,22 @@ public class Window : Gtk.ApplicationWindow {
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, c, m) => {
+            if ((m & Gdk.ModifierType.CONTROL_MASK) != 0 && (k == Gdk.Key.f || k == Gdk.Key.F)) {
+                search.grab_focus ();
+                search.select_region (0, -1);
+                return true;
+            }
+            var current = get_focus ();
+            if (k == Gdk.Key.Down && current != null && current.is_ancestor (search)) {
+                focus_results ();
+                return true;
+            }
+            if (k == Gdk.Key.F6) {
+                if (current != null && current.is_ancestor (page))
+                    return nav[(int) (place == Place.SEARCH ? before_search : place)].grab_focus ();
+                focus_results ();
+                return true;
+            }
             if (k == Gdk.Key.Escape && review != null) { close_review (); return true; }
             if (k == Gdk.Key.Escape && (detail != null || package_page_of != null)) { back (); return true; }
             if (k == Gdk.Key.Escape && search.text.length > 0) { search.text = ""; return true; }
@@ -305,6 +326,7 @@ public class Window : Gtk.ApplicationWindow {
             var b = new Gtk.Button ();
             b.add_css_class ("nav");
             b.tooltip_text = labels[i];
+            b.update_property (Gtk.AccessibleProperty.LABEL, labels[i], -1);
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
             row.append (new Gtk.Image.from_icon_name (icons[i]));
             var t = new Gtk.Label (labels[i]);
@@ -334,6 +356,7 @@ public class Window : Gtk.ApplicationWindow {
         label.xalign = 0;
         f.append (label);
         var only = new Gtk.Switch ();
+        only.update_property (Gtk.AccessibleProperty.LABEL, "Free software only", -1);
         only.active = free_only;
         only.valign = Gtk.Align.CENTER;
         only.tooltip_text = "Hide programs whose licence isn't free, or doesn't say";
@@ -360,7 +383,9 @@ public class Window : Gtk.ApplicationWindow {
         search.add_css_class ("pill-field");
         search.width_request = 300;
         search.valign = Gtk.Align.CENTER;
+        search.update_property (Gtk.AccessibleProperty.LABEL, "Search programs", -1);
         search.search_changed.connect (on_search);
+        search.activate.connect (focus_results);
         top.append (search);
         return top;
     }
@@ -509,17 +534,29 @@ public class Window : Gtk.ApplicationWindow {
         render ();
     }
 
-    private void back () {
-        if (package_page_of != null) package_page_of = null; else detail = null;
-        render (true);
+    private void focus_results () {
+        // Enter can arrive before SearchEntry's delayed search-changed signal.
+        on_search ();
+        if (cancel_review != null) cancel_review.grab_focus ();
+        else if (first_result != null) first_result.grab_focus ();
+        else page.child.child_focus (Gtk.DirectionType.TAB_FORWARD);
     }
 
-    private void open_program (Program p) { detail = p; package_page_of = null; render (); }
+    private void back () {
+        string? target = package_page_of != null ? key_of (package_page_of) : detail != null ? detail.key : null;
+        if (package_page_of != null) package_page_of = null; else detail = null;
+        render (true, target);
+        if (restore_result == null) focus_results ();
+    }
 
-    private void open_package (Item i) { package_page_of = i; render (); }
+    private void open_program (Program p) { detail = p; package_page_of = null; render (); focus_results (); }
+
+    private void open_package (Item i) { package_page_of = i; render (); focus_results (); }
 
     private void on_search () {
         var q = search.text.strip ();
+        if (rendered_query == q) return;
+        rendered_query = q;
         if (q.length > 0 && place != Place.SEARCH) { before_search = place; place = Place.SEARCH; }
         else if (q.length == 0 && place == Place.SEARCH) place = before_search;
         detail = null;
@@ -540,11 +577,24 @@ public class Window : Gtk.ApplicationWindow {
         return n;
     }
 
-    private void render (bool keep_scroll = false) {
+    private void register_result (Gtk.Button button, string key, string name, string description) {
+        button.update_property (Gtk.AccessibleProperty.LABEL, name, Gtk.AccessibleProperty.DESCRIPTION, description, -1);
+        button.set_data<string> ("result-key", key);
+        if (first_result == null) first_result = button;
+        if (key == restore_key) restore_result = button;
+    }
+
+    private void render (bool keep_scroll = false, string? target = null) {
+        var current = get_focus ();
+        bool cancelling = cancel_review != null && current == cancel_review;
+        restore_key = target ?? (current != null ? current.get_data<string> ("result-key") : null);
+        first_result = restore_result = cancel_review = null;
         double at = page.vadjustment.value;
         int updates = update_count ();
         for (int i = 0; i < PLACES; i++) {
             bool on = (Place) i == place || (place == Place.SEARCH && (Place) i == before_search);
+            nav[i].update_state (Gtk.AccessibleState.PRESSED,
+                on ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
             if (on) nav[i].add_css_class ("on"); else nav[i].remove_css_class ("on");
         }
         int waiting = updates + system.length + aur_waiting.length;
@@ -570,6 +620,8 @@ public class Window : Gtk.ApplicationWindow {
             ((Gtk.Box) content).append (spare);
         }
         page.child = content;
+        if (restore_result != null) restore_result.grab_focus ();
+        else if (cancelling && cancel_review != null) cancel_review.grab_focus ();
         if (keep_scroll) Idle.add (() => { page.vadjustment.value = at; return GLib.Source.REMOVE; });
         else page.vadjustment.value = 0;
     }
@@ -776,6 +828,8 @@ public class Window : Gtk.ApplicationWindow {
         }
         row.append (text);
         b.child = row;
+        register_result (b, p.key, p.name, face.summary + " · " + from.label +
+            (p.update_available ? " · Update waiting" : p.installed_offer != null ? " · Installed" : ""));
         b.clicked.connect (() => open_program (p));
         return b;
     }
@@ -1275,6 +1329,7 @@ public class Window : Gtk.ApplicationWindow {
             r.append (m);
         }
         b.child = r;
+        register_result (b, key_of (i), i.id, i.summary + " · " + from.label + (i.installed ? " · Installed" : ""));
         b.clicked.connect (() => open_package (i));
         return b;
     }
@@ -1675,6 +1730,7 @@ public class Window : Gtk.ApplicationWindow {
         rv.with_yay = !has_yay && item != yay_item;
         review = rv;
         render ();
+        cancel_review.grab_focus ();
         if (sample) return;
         load_review.begin (rv);
     }
@@ -1711,6 +1767,7 @@ public class Window : Gtk.ApplicationWindow {
         review.cancel.cancel ();
         review = null;
         render ();
+        focus_results ();
     }
 
     private Gtk.Widget review_page (Review rv) {
@@ -1732,7 +1789,8 @@ public class Window : Gtk.ApplicationWindow {
                 else { asked (it, verb); render (); }
             }));
         }
-        actions.append (pill ("Cancel", false, () => close_review ()));
+        cancel_review = pill ("Cancel", false, () => close_review ());
+        actions.append (cancel_review);
         if (rv.item.votes >= 0) {
             var meta = Crimson.muted ("%d votes · maintained by %s".printf (rv.item.votes, rv.item.developer ?? "nobody (orphaned)"));
             meta.add_css_class ("caption");
