@@ -101,7 +101,8 @@ jobs:
       - name: wlroots 0.20 and build tools
         run: |
           pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf wlroots0.20 wayland wayland-protocols \
-            libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland libx11 ttf-dejavu
+            libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland libx11 ttf-dejavu \
+            dbus pipewire xorg-xeyes xdg-desktop-portal-wlr
 
       - uses: actions/checkout@v5
 
@@ -114,6 +115,9 @@ jobs:
 
       - name: Behaviour tests (headless, through Xwayland)
         run: compositor/test/run-tests.sh
+
+      - name: Portal cancellation and PipeWire window sharing
+        run: compositor/test/portal.sh
 
   browser:
     name: Crimson Online (GTK 4 + WebKitGTK)

@@ -1,0 +1,73 @@
+# Gate B hardware checks
+
+Start with an older Intel laptop and the AMD desktop already in daily use.
+Use a test account and harmless sample data. Record each result as pass,
+fail, blocked or untested. Record the date, OS build, machine model, GPU,
+driver, display layout and scale. Leave out serial numbers, network names,
+call links and personal files. Link a reproducible issue for each failure.
+
+## Published results
+
+| Machine | Date | Confirmed | Still unverified |
+| --- | --- | --- | --- |
+| Maintainer's AMD system, Mesa | 29 Nov 2026 | Daily desktop use including Wayland | Remaining checks below, including a real call on the new build |
+| Intel Mesa laptop | — | Untested | All checks |
+
+The AMD record predates window sharing. The hardware used for Gate A was
+unspecified. Headless tests do not establish hardware support.
+
+## Desktop and hardware
+
+- [ ] Boot to the greeter, sign in and open Settings. Check the expected GPU
+      and driver. Record any software rendering, corruption or black screen.
+- [ ] Join a Wi-Fi network, load a page, disconnect and reconnect. Repeat
+      after suspend without re-entering stored credentials.
+- [ ] Change brightness with the keyboard and Settings. Confirm that the
+      physical display changes and the on-screen level agrees.
+- [ ] Suspend and resume three times, including once on battery. Require
+      a locked session, a working keyboard and pointer, and intact documents.
+- [ ] Connect a second display, rearrange the screens, move a window across
+      them, disconnect and reconnect. Verify focus and that no window is stranded.
+- [ ] On a HiDPI screen check scaling, pointer alignment and readable text
+      in a native app and an Xwayland app. Repeat across mixed display scales.
+- [ ] Lock with both displays active. Confirm neither reveals desktop content
+      or accepts desktop input before authentication.
+
+## Real call with a second participant
+
+Use a build containing the window picker. Record the call app and version,
+the receiver's observations and whether the shared app uses Wayland or Xwayland.
+Use a second device to see what the receiver gets.
+
+1. Request sharing and cancel. The receiver must get no stream.
+2. Select one window and change its contents. Cover it with a different
+   window containing a visible test phrase. Only the chosen window should
+   update remotely. Repeat with a second window with the same title.
+3. Close the shared window. The stream must stop updating and must never
+   switch to another window or the entire monitor.
+4. Share one monitor. Move a test window between displays and verify the
+   receiver sees only the chosen display.
+5. Lock while sharing. A receiver may retain the last delivered frame.
+   No lock-screen pixels, password entry or subsequent desktop activity
+   may appear. After unlock change the test document and verify the old
+   stream stays stopped. Start a fresh share and confirm it works.
+6. Repeat the lock and fresh-share check for a single window.
+
+## Keyboard and Orca
+
+With the mouse set aside, repeat the following first using the keyboard
+alone, then with Orca enabled. Record both results for each application.
+Require visible focus, announced control names, roles and state, a way out
+of each dialog, and no spoken passwords.
+
+- [ ] Sign in, lock and unlock at the greeter and desktop.
+- [ ] Launch an app, switch windows, open Quick Settings and cancel sharing.
+- [ ] In Settings, change a reversible preference and change it back.
+- [ ] In Software, find a package, read its details and cancel installation.
+- [ ] In each office app, create, edit, save and reopen a sample document.
+
+## Result template
+
+| Date and OS build | Machine, GPU and driver | Screens and scale | Check and app version | Result | Observation or issue |
+| --- | --- | --- | --- | --- | --- |
+| | | | | | |

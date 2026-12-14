@@ -111,6 +111,8 @@ lock you out. The reason is logged in `/var/cache/crimson-greeter/greeter.log`.
 
 ## Screen sharing and screenshots
 
+See the [hardware results and real-call checklist](HARDWARE.md) for verification steps.
+
 For calls and streaming, use an app that supports the desktop portal.
 Select **Window** to share one application window, or **Monitor** to share
 everything on a display. Click **Share** to confirm or press Escape to cancel.

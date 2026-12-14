@@ -50,7 +50,7 @@ Now that people can install it, a bad release reaches every installed system at 
 
 ## 2. Real hardware
 
-- [ ] **The hardware checklist** (README: TBD): graphics on the free drivers, a laptop's Wi-Fi, suspend and
+- [ ] [**The hardware checklist**](HARDWARE.md): graphics on the free drivers, a laptop's Wi-Fi, suspend and
       brightness, two monitors, a HiDPI screen.
   - [x] ~~AMD graphics (Mesa)~~: the owner's machine, in daily use, Wayland included (29 Nov 2026).
   - [ ] Intel graphics (Mesa): expected to be fine (the same free driver stack), not yet tried.
@@ -348,7 +348,7 @@ The release checker accepted both runs for main. Each release tag must pass inde
       Two-output headless tests cover the built-in lock, external lockers and locker crashes.
 - [x] Individual window selection (14 Dec 2026). A headless test samples a covered
       window, checks capture revocation on lock and checks closure of its handle.
-- [ ] Verify portal sharing in a real call on supported hardware,
+- [ ] Verify [portal sharing in a real call](HARDWARE.md#real-call-with-a-second-participant) on supported hardware,
       including cancel, lock, unlock and a new share.
 - [ ] The hardware checklist (2), old and cheap machines first, with what passed and what wasn't tried published.
 - [ ] Everything from the keyboard and with Orca, in the login screen, the shell, Settings, Software and the office
