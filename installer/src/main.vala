@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// crimson-installer: puts Crimson Banner OS on a disk, from the live system (ROADMAP, 5).
+//   crimson-installer                       the installer
+//   crimson-installer --test-plan FILE      fills its fields from FILE (KEY=VALUE lines: disk, fs, fullname, user,
+//                                           password, hostname, autologin, keyboard, timezone), goes through the
+//                                           pages and installs; exits 0 once installed, 1 if not (the ISO's test)
+//   crimson-installer --sample [PAGE]       a page with sample choices, touching nothing: region, disk, account,
+//                                           review, installing, done or failed
+//   ... --screenshot FILE                   that page drawn to FILE (PNG), then closed (CI's check)
+using Installer;
+
+int main (string[] args) {
+    string? plan_file = null;
+    string? shot = null;
+    string page = "region";
+    var mode = Mode.NORMAL;
+    for (int i = 1; i < args.length; i++) {
+        if (args[i] == "--test-plan" && i + 1 < args.length) { plan_file = args[++i]; mode = Mode.TEST; }
+        else if (args[i] == "--sample") {
+            mode = Mode.SAMPLE;
+            if (i + 1 < args.length && !args[i + 1].has_prefix ("-")) page = args[++i];
+        }
+        else if (args[i] == "--screenshot" && i + 1 < args.length) { shot = args[++i]; if (mode == Mode.NORMAL) mode = Mode.SAMPLE; }
+        else if (args[i] == "--help" || args[i] == "-h") {
+            print ("crimson-installer: puts Crimson Banner OS on this computer's disk.\n" +
+                   "  --test-plan FILE   fill the fields from FILE and install (for the ISO's test)\n" +
+                   "  --sample [PAGE]    a page with sample choices: region, disk, account, review, installing, done, failed\n" +
+                   "  --screenshot FILE  draw it to FILE, then close\n");
+            return 0;
+        }
+        else { printerr ("crimson-installer: what's %s? (--help)\n", args[i]); return 2; }
+    }
+
+    var values = new HashTable<string, string> (str_hash, str_equal);
+    if (plan_file != null) {
+        string text;
+        try { FileUtils.get_contents (plan_file, out text); }
+        catch (FileError e) { printerr ("crimson-installer: %s\n", e.message); return 2; }
+        foreach (var line in text.split ("\n")) {
+            int eq = line.index_of_char ('=');
+            if (eq > 0 && !line.has_prefix ("#")) values[line.substring (0, eq).strip ()] = line.substring (eq + 1);
+        }
+    }
+
+    int result = 0;
+    var app = new Gtk.Application ("org.redstaros.Installer", ApplicationFlags.NON_UNIQUE);
+    app.activate.connect (() => {
+        Crimson.Theme.apply_mode (Crimson.Mode.DARK);
+        var css = new Gtk.CssProvider ();
+        css.load_from_string (InstallerWindow.CSS);
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+        var win = new InstallerWindow (app, mode);
+        win.finished.connect ((ok, why) => {
+            print (ok ? "crimson-installer: installed\n" : "crimson-installer: not installed: %s\n".printf (why));
+            if (mode == Mode.TEST) { result = ok ? 0 : 1; Timeout.add_seconds (2, () => { app.quit (); return Source.REMOVE; }); }
+        });
+        win.present ();
+        if (mode == Mode.TEST) win.run_test_plan (values);
+        else if (mode == Mode.SAMPLE) win.show_sample (page);
+        if (shot != null) Timeout.add (2000, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
+    });
+    var status = app.run (new string[] { args[0] });
+    return status != 0 ? status : result;
+}

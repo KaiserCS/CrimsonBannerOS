@@ -127,6 +127,34 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     greeter/test/run-screenshot.sh "$shot" >/dev/null || { greeter/test/run-screenshot.sh "$shot"; rm -f "$shot"; exit 1; }
     rm -f "$shot"
   fi
+  # the installer (installer/): its choices, disks and lists tested; its window driven through every page with a
+  # stand-in for crimson-install-system, and each page drawn; the real crimson-install-system on loop disks, as root
+  if ! build_out="$(installer/build.sh 2>&1)"; then
+    printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
+    echo "crimson-installer didn't build"
+    exit 1
+  fi
+  if ! out="$(meson test -C installer/build --print-errorlogs 2>&1)"; then
+    printf '%s\n' "$out" | tail -n 40
+    exit 1
+  fi
+  if [ -x compositor/build/redstar-comp ]; then
+    installer/test/ui-flow.sh installer/build >/dev/null || { installer/test/ui-flow.sh installer/build; exit 1; }
+    for page in region disk account review installing done failed; do
+      shot="$(mktemp --suffix=.png)"
+      crimson-gtk/test/headless.sh "$shot" installer/build/crimson-installer --sample $page >/dev/null \
+        || { crimson-gtk/test/headless.sh "$shot" installer/build/crimson-installer --sample $page; rm -f "$shot"; exit 1; }
+      rm -f "$shot"
+    done
+  fi
+  if [ "$(id -u)" = 0 ]; then
+    code=0; installer/test/backend.sh >/dev/null 2>&1 || code=$?
+    [ $code = 0 ] || [ $code = 77 ] || { installer/test/backend.sh; exit 1; }
+    [ $code = 77 ] && echo "(crimson-install-system's loop-disk test skipped: it needs rsync, sgdisk and mkfs.btrfs/ext4/xfs)"
+  else
+    echo "(crimson-install-system's loop-disk test skipped: it needs root — sudo installer/test/backend.sh)"
+  fi
+  ok "crimson-installer"
   # The utilities (utilities/: Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen
   # Recorder, Calendar, Task Manager, Disks, Files, Ping Pong, Blocks, Mahjongg, Gems): their model tested, and each
   # program drawn
@@ -260,7 +288,7 @@ ok "the sounds in assets/sounds are what the script makes"
 echo "==> Arch packaging"
 bash -n packaging/arch/PKGBUILD && bash -n tools/repo.sh && bash -n install-arch.sh && bash -n tools/iso.sh \
   && for f in iso/pkgs/*/PKGBUILD; do bash -n "$f" || exit 1; done \
-  && sh -n iso/profile/airootfs/usr/local/bin/crimson-live-cleanup && sh -n iso/profile/airootfs/usr/local/bin/crimson-install && sh -n iso/profile/airootfs/usr/local/bin/crimson-os-release \
+  && sh -n iso/profile/airootfs/usr/local/bin/crimson-live-cleanup && sh -n iso/profile/airootfs/usr/local/bin/crimson-install && sh -n iso/profile/airootfs/usr/local/bin/crimson-install-advanced && bash -n installer/crimson-install-system && sh -n iso/profile/airootfs/usr/local/bin/crimson-os-release \
   && sh -n iso/profile/airootfs/usr/local/bin/crimson-live-test && for f in .github/scripts/iso-*.sh; do bash -n "$f" || exit 1; done
 if [ "$PACKAGES" = 1 ]; then
   if command -v makepkg >/dev/null 2>&1; then

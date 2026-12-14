@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The disks the system can go on, from lsblk's JSON: whole disks that can be written to, never the one the installer
+// was started from, nor CD drives, zram or loop devices. No GTK here: test/unit.vala checks it with lsblk's output.
+namespace Installer {
+
+public class Disk : Object {
+    public string path = "";       // /dev/sda
+    public string name = "";       // sda
+    public string model = "";
+    public uint64 size = 0;
+    public bool removable = false;
+    public string transport = "";  // sata, nvme, usb, mmc
+    public bool live = false;      // holds the installer itself
+    public bool in_use = false;    // something on it is mounted
+    public string[] holds = {};    // what's on it now: "Windows", "Linux (ext4)", "other partitions"
+
+    public static string human_size (uint64 bytes) {
+        double gb = bytes / 1e9;
+        if (gb >= 1000) return "%.1f TB".printf (gb / 1000);
+        if (gb >= 100) return "%.0f GB".printf (gb);
+        return "%.0f GB".printf (gb);
+    }
+
+    /// "Samsung SSD 870, 500 GB (sda)"; a USB stick says so.
+    public string label () {
+        var m = model.strip ();
+        if (m == "") m = transport == "usb" ? "USB drive" : transport == "nvme" ? "NVMe drive" : transport == "mmc" ? "Memory card" : "Disk";
+        return "%s, %s (%s)".printf (m, human_size (size), name);
+    }
+
+    public void add_hold (string what) {
+        var h = holds;
+        h += what;
+        holds = h;
+    }
+
+    public string holds_text () {
+        if (holds.length == 0) return "Nothing on it yet.";
+        return "On it now: " + string.joinv (", ", holds) + ". All of it will be erased.";
+    }
+}
+
+namespace Disks {
+    public const uint64 MIN_SIZE = 20ULL * 1000 * 1000 * 1000;   // a little under 20 GiB on the label
+
+    /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS output; the live one
+    /// is the disk holding live_source (the device archiso booted from), if given.
+    public GenericArray<Disk>? parse (string json, string? live_source = null) {
+        var list = new GenericArray<Disk> ();
+        var parser = new Json.Parser ();
+        try { parser.load_from_data (json); } catch (Error e) { return null; }
+        var root = parser.get_root ();
+        if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return null;
+        var devs = root.get_object ().get_array_member ("blockdevices");
+        if (devs == null) return list;
+        devs.foreach_element ((a, i, node) => {
+            var o = node.get_object ();
+            if (str (o, "type") != "disk" || flag (o, "ro")) return;
+            var name = str (o, "name");
+            if (name.has_prefix ("zram") || name.has_prefix ("loop") || name.has_prefix ("sr") || name.has_prefix ("fd")) return;
+            var d = new Disk ();
+            d.name = name;
+            d.path = str (o, "path");
+            if (d.path == "") d.path = "/dev/" + name;
+            d.model = str (o, "model");
+            d.size = num (o, "size");
+            d.removable = flag (o, "rm");
+            d.transport = str (o, "tran");
+            if (d.size == 0) return;
+            var seen = new GenericSet<string> (str_hash, str_equal);
+            visit (o, d, seen, live_source);
+            list.add (d);
+        });
+        return list;
+    }
+
+    // the disk's partitions (and what's inside them): what they hold, what's mounted, whether one is the live medium
+    void visit (Json.Object o, Disk d, GenericSet<string> seen, string? live_source) {
+        if (live_source != null && (str (o, "path") == live_source || "/dev/" + str (o, "name") == live_source)) d.live = true;
+        if (o.has_member ("mountpoints") && o.get_member ("mountpoints").get_node_type () == Json.NodeType.ARRAY) {
+            o.get_array_member ("mountpoints").foreach_element ((a, i, n) => {
+                if (n.get_node_type () == Json.NodeType.VALUE && n.get_string () != null && n.get_string () != "") d.in_use = true;
+            });
+        }
+        var fstype = str (o, "fstype");
+        var label = str (o, "label");
+        string? what = null;
+        if (fstype == "ntfs" || fstype == "BitLocker") what = "Windows";
+        else if (fstype == "ext4" || fstype == "ext3" || fstype == "btrfs" || fstype == "xfs" || fstype == "f2fs")
+            what = label == "crimson" ? "Crimson Banner OS" : "Linux (%s)".printf (fstype);
+        else if (fstype == "apfs" || fstype == "hfsplus") what = "macOS";
+        else if (fstype == "crypto_LUKS") what = "an encrypted system";
+        else if (fstype == "exfat" || (fstype == "vfat" && label != "EFI" && label != "SYSTEM" && label != "ESP")) what = "files (%s)".printf (fstype);
+        if (fstype == "iso9660") d.live = d.live || label.has_prefix ("CRIMSON");
+        if (what != null && !seen.contains (what)) { seen.add (what); d.add_hold (what); }
+        if (o.has_member ("children")) {
+            o.get_array_member ("children").foreach_element ((a, i, n) => visit (n.get_object (), d, seen, live_source));
+        }
+    }
+
+    /// Why the system can't go on this disk, or null.
+    public string? problem (Disk d) {
+        if (d.live) return "This disk holds the installer you're running.";
+        if (d.size < MIN_SIZE) return "Too small: Crimson Banner OS needs at least 20 GB.";
+        if (d.in_use) return "Something on this disk is in use.";
+        return null;
+    }
+
+    string str (Json.Object o, string k) {
+        if (!o.has_member (k)) return "";
+        var n = o.get_member (k);
+        if (n.get_node_type () != Json.NodeType.VALUE) return "";
+        if (n.get_value_type () == typeof (string)) return n.get_string () ?? "";
+        return "";
+    }
+    bool flag (Json.Object o, string k) {
+        if (!o.has_member (k)) return false;
+        var n = o.get_member (k);
+        if (n.get_node_type () != Json.NodeType.VALUE) return false;
+        if (n.get_value_type () == typeof (bool)) return n.get_boolean ();
+        if (n.get_value_type () == typeof (string)) return n.get_string () == "1" || n.get_string () == "true";
+        if (n.get_value_type () == typeof (int64)) return n.get_int () != 0;
+        return false;
+    }
+    uint64 num (Json.Object o, string k) {
+        if (!o.has_member (k)) return 0;
+        var n = o.get_member (k);
+        if (n.get_node_type () != Json.NodeType.VALUE) return 0;
+        if (n.get_value_type () == typeof (int64)) return (uint64) n.get_int ();
+        if (n.get_value_type () == typeof (string)) return uint64.parse (n.get_string ());
+        return 0;
+    }
+
+    /// The disks on this computer, now (lsblk), or null when lsblk couldn't be run.
+    public GenericArray<Disk>? read () {
+        string out_, err;
+        var stand_in = Environment.get_variable ("CRIMSON_INSTALLER_LSBLK");   // the tests' lsblk output
+        if (stand_in != null) {
+            try { FileUtils.get_contents (stand_in, out out_); } catch (FileError e) { return null; }
+            return parse (out_, null);
+        }
+        int status;
+        try {
+            Process.spawn_sync (null, { "lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS" },
+                                null, SpawnFlags.SEARCH_PATH, null, out out_, out err, out status);
+        } catch (SpawnError e) { return null; }
+        if (status != 0) return null;
+        string? live = null;
+        try {
+            string src;
+            Process.spawn_sync (null, { "findmnt", "-nro", "SOURCE", "/run/archiso/bootmnt" }, null, SpawnFlags.SEARCH_PATH,
+                                null, out src, null, null);
+            if (src.strip () != "") live = src.strip ();
+        } catch (SpawnError e) { }
+        return parse (out_, live);
+    }
+}
+
+}

@@ -1,0 +1,395 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Installs Crimson Banner OS from the live ISO onto a whole disk: the root half of the installer (crimson-installer,
+# the window, runs it with sudo). It reads what to do from standard input, as KEY=VALUE lines, so the password is
+# never on a command line, and says what it is doing on standard output, one line each:
+#   step N TEXT       the Nth step of STEPS has started
+#   progress P        P percent of the whole install is done (0 to 100)
+#   error TEXT        it stopped, and why; nothing after this
+#   done              installed
+# Everything else it prints, and every command's output, goes to the log (/var/log/crimson-install.log, copied into
+# the installed system too). The steps are the ones Calamares ran (iso/calamares/settings.conf), in its order.
+#
+#   disk=/dev/sda          the disk; everything on it is erased
+#   fs=btrfs|ext4|xfs      the system's file system (Btrfs: subvolumes @, @home, @cache and @log, and snapshots)
+#   fullname=Alex Rivera   user=alex   password=…   hostname=alex-desktop   autologin=0|1
+#   keyboard=us[:variant]  timezone=America/Chicago   locale=en_US.UTF-8
+#
+# Settings that belong to the ISO's edition (its kernel, its boot parameters, its services) are in
+# /etc/crimson-installer/install.conf, which tools/iso.sh fills in. For tests (installer/test/backend.sh):
+# CRIMSON_INSTALL_SOURCE (the system to copy), CRIMSON_INSTALL_CONF, CRIMSON_INSTALL_LOG, CRIMSON_INSTALL_MIN_GIB
+# CRIMSON_INSTALL_STOP_AFTER=STEP (stop after that step, unmounted, as at the end) and, where the kernel can't mount
+# FAT (a container's), CRIMSON_INSTALL_NO_ESP_MOUNT=1.
+set -uo pipefail
+
+STEPS=(checks partition format mount copy system fstab region account services cleanup initramfs bootloader finish)
+CONF="${CRIMSON_INSTALL_CONF:-/etc/crimson-installer/install.conf}"
+SOURCE="${CRIMSON_INSTALL_SOURCE:-/run/archiso/airootfs}"
+LOG="${CRIMSON_INSTALL_LOG:-/var/log/crimson-install.log}"
+MIN_GIB="${CRIMSON_INSTALL_MIN_GIB:-20}"
+STOP_AFTER="${CRIMSON_INSTALL_STOP_AFTER:-}"
+T=""                          # where the new system is mounted
+SWAP=""                       # its swap partition, while it's on
+
+# ── talking ────────────────────────────────────────────────────────────────────────────────────────────────────────
+exec 3>&1                     # the window reads fd 3 (standard output); everything else goes to the log
+exec >>"$LOG" 2>&1
+say() { printf '%s\n' "$*" >&3; }
+log() { printf '%s %s\n' "$(date +%T)" "$*"; }
+fail() {
+  log "ERROR: $*"
+  say "error $*"
+  cleanup_mounts
+  exit 1
+}
+run() {   # a command, logged; its failure stops the install with WHAT
+  local what="$1"; shift
+  log "+ $*"
+  "$@" || fail "$what (exit code $?; the details are in $LOG)"
+}
+in_target() { chroot "$T" "$@"; }
+current=0
+step() {
+  local name="$1" i
+  for i in "${!STEPS[@]}"; do [ "${STEPS[$i]}" = "$name" ] && current=$i; done
+  log "==== $name"
+  say "step $current $name"
+}
+progress() { say "progress $1"; }
+stop_here() {   # tests: stop after this step, everything unmounted, as at the end
+  [ "$STOP_AFTER" = "$1" ] || return 0
+  log "stopping after $1, as asked"
+  cleanup_mounts
+  say "done"
+  exit 0
+}
+
+cleanup_mounts() {
+  [ -n "$SWAP" ] && swapoff "$SWAP" 2>/dev/null
+  SWAP=""
+  if [ -n "$T" ] && mountpoint -q "$T"; then
+    sync
+    umount -R "$T" 2>/dev/null || { sleep 2; umount -R -l "$T" 2>/dev/null; }
+  fi
+  [ -n "$T" ] && rmdir "$T" 2>/dev/null
+  T=""
+}
+trap 'cleanup_mounts' EXIT
+trap 'fail "stopped by a signal"' INT TERM HUP
+
+# ── what to do ─────────────────────────────────────────────────────────────────────────────────────────────────────
+disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
+while IFS= read -r line || [ -n "$line" ]; do
+  key="${line%%=*}"; value="${line#*=}"
+  case "$key" in
+    disk) disk="$value" ;; fs) fs="$value" ;; fullname) fullname="$value" ;; user) user="$value" ;;
+    password) password="$value" ;; hostname) hostname="$value" ;; autologin) autologin="$value" ;;
+    keyboard) keyboard="$value" ;; timezone) timezone="$value" ;; locale) locale="$value" ;;
+    ""|\#*) ;;
+    *) fail "unknown setting: $key" ;;
+  esac
+done <&0
+KERNEL="linux" KERNEL_PARAMS="" SERVICES="NetworkManager"
+# shellcheck disable=SC1090
+[ -f "$CONF" ] && . "$CONF"
+
+log "Crimson Banner OS installer: disk=$disk fs=$fs user=$user hostname=$hostname keyboard=$keyboard timezone=$timezone locale=$locale kernel=$KERNEL"
+
+part() {   # part N: the disk's Nth partition (sda3, nvme0n1p3, mmcblk0p3, loop0p3)
+  case "$disk" in *[0-9]) echo "${disk}p$1" ;; *) echo "${disk}$1" ;; esac
+}
+wait_for_partitions() {   # udev makes their device files; where there is none (a container), they're made here
+  local n name dev
+  partx -u "$disk" 2>/dev/null; udevadm settle 2>/dev/null
+  for n in "$@"; do
+    dev="$(part "$n")"; name="${dev#/dev/}"
+    for _ in $(seq 50); do [ -b "$dev" ] && break; sleep 0.2; done
+    if [ ! -b "$dev" ] && [ -r "/sys/class/block/$name/dev" ]; then
+      IFS=: read -r maj min < "/sys/class/block/$name/dev"; mknod "$dev" b "$maj" "$min"
+    fi
+    [ -b "$dev" ] || fail "the new partition $dev didn't appear"
+  done
+}
+
+# ── 1. checks ──────────────────────────────────────────────────────────────────────────────────────────────────────
+step checks
+[ "$(id -u)" = 0 ] || fail "the installer must run as root"
+[ -n "$disk" ] && [ -b "$disk" ] || fail "no such disk: ${disk:-none chosen}"
+case "$fs" in btrfs|ext4|xfs) ;; *) fail "unknown file system: $fs" ;; esac
+[[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "the user name must be lower case letters, digits, - and _, starting with a letter"
+case "$user" in root|liveuser|greeter) fail "the user name $user is taken by the system" ;; esac
+[ -n "$password" ] || fail "no password"
+[[ "$hostname" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || fail "the computer's name must be letters, digits and -"
+[[ "$keyboard" =~ ^[a-z]{2,8}(:[A-Za-z0-9_-]+)?$ ]] || fail "unknown keyboard layout: $keyboard"
+[ -f "$SOURCE/usr/share/zoneinfo/$timezone" ] || [ -f "/usr/share/zoneinfo/$timezone" ] || fail "unknown time zone: $timezone"
+[ -d "$SOURCE/usr" ] || fail "nothing to install: $SOURCE isn't a system"
+size=$(blockdev --getsize64 "$disk") || fail "can't read the size of $disk"
+[ "$size" -ge $((MIN_GIB * 1024 * 1024 * 1024)) ] || fail "$disk is too small: it needs at least $MIN_GIB GB"
+live="$(findmnt -nro SOURCE /run/archiso/bootmnt 2>/dev/null)"
+if [ -n "$live" ]; then
+  livedisk="/dev/$(lsblk -nro PKNAME "$live" 2>/dev/null | head -n1)"
+  [ "$livedisk" = /dev/ ] && livedisk="$live"
+  [ "$livedisk" = "$disk" ] && fail "$disk holds this installer: choose another disk"
+fi
+if lsblk -nro MOUNTPOINTS "$disk" 2>/dev/null | grep -q .; then
+  fail "something on $disk is in use: close what uses it and try again"
+fi
+efi=0; [ -d /sys/firmware/efi ] && efi=1
+progress 2
+
+# ── 2. partition: a GPT disk that starts on BIOS and UEFI alike ────────────────────────────────────────────────────
+step partition
+gib=$((size / 1024 / 1024 / 1024))
+ram_mib=$(awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo)
+swap_mib=0
+if [ "$gib" -ge 32 ]; then   # swap as large as the memory, 1 to 8 GiB, so a full memory slows down instead of failing
+  swap_mib=$(( ram_mib < 1024 ? 1024 : (ram_mib > 8192 ? 8192 : ram_mib) ))
+fi
+run "couldn't clear $disk" wipefs -a -f "$disk"
+run "couldn't clear $disk" sgdisk --zap-all "$disk"
+args=(-n 1:0:+1M -t 1:ef02 -c 1:"BIOS boot" -n 2:0:+512M -t 2:ef00 -c 2:"EFI")
+if [ "$swap_mib" -gt 0 ]; then
+  args+=(-n "3:0:+${swap_mib}M" -t 3:8200 -c 3:"swap" -n 4:0:0 -t 4:8304 -c 4:"Crimson Banner OS"); rootn=4
+else
+  args+=(-n 3:0:0 -t 3:8304 -c 3:"Crimson Banner OS"); rootn=3
+fi
+run "couldn't partition $disk" sgdisk "${args[@]}" "$disk"
+if [ "$swap_mib" -gt 0 ]; then wait_for_partitions 1 2 3 4; else wait_for_partitions 1 2 3; fi
+ESP="$(part 2)"; ROOT="$(part "$rootn")"; SWAPPART=""; [ "$swap_mib" -gt 0 ] && SWAPPART="$(part 3)"
+progress 5
+
+# ── 3. format ──────────────────────────────────────────────────────────────────────────────────────────────────────
+step format
+run "couldn't format the EFI partition" mkfs.fat -F 32 -n EFI "$ESP"
+[ -n "$SWAPPART" ] && run "couldn't make the swap" mkswap -L swap "$SWAPPART"
+case "$fs" in
+  btrfs) run "couldn't format $ROOT as Btrfs" mkfs.btrfs -f -L crimson "$ROOT" ;;
+  ext4)  run "couldn't format $ROOT as ext4" mkfs.ext4 -F -q -L crimson "$ROOT" ;;
+  xfs)   run "couldn't format $ROOT as XFS" mkfs.xfs -f -L crimson "$ROOT" ;;
+esac
+progress 8
+
+# ── 4. mount ───────────────────────────────────────────────────────────────────────────────────────────────────────
+step mount
+T="$(mktemp -d /tmp/crimson-target.XXXXXX)"
+BTRFS_OPTS="defaults,compress=zstd:1"
+if [ "$fs" = btrfs ]; then
+  run "couldn't mount $ROOT" mount "$ROOT" "$T"
+  for sv in @ @home @cache @log; do run "couldn't make the subvolume $sv" btrfs subvolume create "$T/$sv"; done
+  run "couldn't unmount $ROOT" umount "$T"
+  run "couldn't mount the system" mount -o "subvol=/@,$BTRFS_OPTS" "$ROOT" "$T"
+  mkdir -p "$T/home" "$T/var/cache" "$T/var/log"
+  run "couldn't mount /home" mount -o "subvol=/@home,$BTRFS_OPTS" "$ROOT" "$T/home"
+  run "couldn't mount /var/cache" mount -o "subvol=/@cache,$BTRFS_OPTS" "$ROOT" "$T/var/cache"
+  run "couldn't mount /var/log" mount -o "subvol=/@log,$BTRFS_OPTS" "$ROOT" "$T/var/log"
+else
+  run "couldn't mount $ROOT" mount "$ROOT" "$T"
+fi
+mkdir -p "$T/boot/efi"
+[ "${CRIMSON_INSTALL_NO_ESP_MOUNT:-0}" = 1 ] || run "couldn't mount the EFI partition" mount -o umask=0077 "$ESP" "$T/boot/efi"
+[ -n "$SWAPPART" ] && swapon "$SWAPPART" 2>/dev/null && SWAP="$SWAPPART"
+progress 10
+stop_here mount
+
+# ── 5. copy the system ─────────────────────────────────────────────────────────────────────────────────────────────
+step copy
+log "+ rsync $SOURCE/ -> $T/"
+# rsync's own count of what it has done, turned into 10 to 70 percent of the whole
+rsync -aHAXx --numeric-ids --info=progress2 --no-inc-recursive "$SOURCE/" "$T/" 2>>"$LOG" \
+  | stdbuf -oL tr '\r' '\n' \
+  | awk '/[0-9]+%/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+%$/) { p = substr($i, 1, length($i) - 1) + 0;
+           q = int(10 + p * 0.6); if (q != last) { print "progress " q; fflush(); last = q } } }' >&3
+[ "${PIPESTATUS[0]}" = 0 ] || fail "couldn't copy the system (the details are in $LOG)"
+progress 70
+stop_here copy
+
+# from here on, commands run inside the new system, with the kernel's file systems it needs
+mount_api() {
+  mkdir -p "$T/proc" "$T/sys" "$T/dev" "$T/run" "$T/tmp"
+  run "couldn't prepare the new system" mount -t proc proc "$T/proc"
+  run "couldn't prepare the new system" mount -t sysfs sys "$T/sys"
+  run "couldn't prepare the new system" mount --rbind /dev "$T/dev"
+  run "couldn't prepare the new system" mount -t tmpfs tmpfs "$T/run"
+  [ -d /run/udev ] && { mkdir -p "$T/run/udev"; mount --bind /run/udev "$T/run/udev"; }
+  if [ "$efi" = 1 ] && [ -d /sys/firmware/efi/efivars ]; then
+    mount -t efivarfs efivarfs "$T/sys/firmware/efi/efivars" 2>/dev/null || true
+  fi
+}
+
+# ── 6. the system's identity: machine id ───────────────────────────────────────────────────────────────────────────
+step system
+rm -f "$T/etc/machine-id" "$T/var/lib/dbus/machine-id"
+run "couldn't make the machine id" systemd-machine-id-setup --root="$T"
+mkdir -p "$T/var/lib/dbus"; ln -sf /etc/machine-id "$T/var/lib/dbus/machine-id"
+# firmware a Mac's Wi-Fi needed, copied from macOS in the live session (apple-bcm-firmware-fetcher), kept
+if [ -f /var/lib/apple-bcm-firmware-fetcher/installed-files ]; then
+  mkdir -p "$T/usr/lib/firmware/brcm" "$T/var/lib"
+  cp -a /usr/lib/firmware/brcm/. "$T/usr/lib/firmware/brcm/" && cp -a /var/lib/apple-bcm-firmware-fetcher "$T/var/lib/"
+fi
+progress 72
+
+# ── 7. fstab ───────────────────────────────────────────────────────────────────────────────────────────────────────
+step fstab
+uuid() { blkid -s UUID -o value "$1"; }
+RU="$(uuid "$ROOT")"; EU="$(uuid "$ESP")"
+[ -n "$RU" ] && [ -n "$EU" ] || fail "couldn't read the new partitions' UUIDs"
+{
+  echo "# /etc/fstab: the file systems mounted at start, written by the Crimson Banner OS installer"
+  echo "# <file system>                           <mount point>  <type>  <options>  <dump>  <pass>"
+  if [ "$fs" = btrfs ]; then
+    echo "UUID=$RU /              btrfs   subvol=/@,$BTRFS_OPTS 0 0"
+    echo "UUID=$RU /home          btrfs   subvol=/@home,$BTRFS_OPTS 0 0"
+    echo "UUID=$RU /var/cache     btrfs   subvol=/@cache,$BTRFS_OPTS 0 0"
+    echo "UUID=$RU /var/log       btrfs   subvol=/@log,$BTRFS_OPTS 0 0"
+  else
+    echo "UUID=$RU /              $fs    defaults   0 1"
+  fi
+  echo "UUID=$EU /boot/efi      vfat    defaults,umask=0077 0 2"
+  [ -n "$SWAPPART" ] && echo "UUID=$(uuid "$SWAPPART") swap           swap    defaults   0 0"
+} > "$T/etc/fstab"
+log "fstab:"; cat "$T/etc/fstab"
+progress 73
+stop_here fstab
+
+mount_api
+
+# ── 8. language, keyboard, time zone ───────────────────────────────────────────────────────────────────────────────
+step region
+if grep -q "^#\?$locale " "$T/etc/locale.gen" 2>/dev/null; then
+  sed -i "s/^#\(${locale//./\\.} \)/\1/" "$T/etc/locale.gen"
+else
+  echo "$locale UTF-8" >> "$T/etc/locale.gen"
+fi
+echo "LANG=$locale" > "$T/etc/locale.conf"
+run "couldn't make the language's files" in_target locale-gen
+ln -sf "/usr/share/zoneinfo/$timezone" "$T/etc/localtime"
+layout="${keyboard%%:*}"; variant=""; [ "$keyboard" != "$layout" ] && variant="${keyboard#*:}"
+mkdir -p "$T/etc/X11/xorg.conf.d"
+{
+  echo '# The keyboard, as chosen when installing (localectl set-x11-keymap changes it)'
+  echo 'Section "InputClass"'
+  echo '        Identifier "system-keyboard"'
+  echo '        MatchIsKeyboard "on"'
+  echo "        Option \"XkbLayout\" \"$layout\""
+  [ -n "$variant" ] && echo "        Option \"XkbVariant\" \"$variant\""
+  echo 'EndSection'
+} > "$T/etc/X11/xorg.conf.d/00-keyboard.conf"
+# the text console: the same layout where the console has one of that name, else US
+keymap=us
+if find "$T/usr/share/kbd/keymaps" -name "$layout.map.gz" 2>/dev/null | grep -q .; then keymap="$layout"; fi
+echo "KEYMAP=$keymap" > "$T/etc/vconsole.conf"
+in_target hwclock --systohc --utc 2>/dev/null || log "(no hardware clock to set)"
+progress 76
+
+# ── 9. the account and the computer's name ─────────────────────────────────────────────────────────────────────────
+step account
+in_target id liveuser >/dev/null 2>&1 && run "couldn't remove the live user" in_target userdel -r liveuser
+in_target getent group liveuser >/dev/null 2>&1 && in_target groupdel liveuser
+rm -rf "$T/home/liveuser"
+for g in users lp video network storage wheel audio; do
+  in_target getent group "$g" >/dev/null 2>&1 || run "couldn't make the group $g" in_target groupadd -r "$g"
+done
+run "couldn't make the account $user" in_target useradd -m -s /bin/bash -c "$fullname" \
+  -G users,lp,video,network,storage,wheel,audio "$user"
+chmod 700 "$T/home/$user"
+# the password, for the account and for root, through standard input, never a command line
+printf '%s:%s\nroot:%s\n' "$user" "$password" "$password" | in_target chpasswd \
+  || fail "couldn't set the password"
+mkdir -p "$T/etc/sudoers.d"
+echo '%wheel ALL=(ALL:ALL) ALL' > "$T/etc/sudoers.d/10-installer"
+chmod 440 "$T/etc/sudoers.d/10-installer"
+echo "$hostname" > "$T/etc/hostname"
+cat > "$T/etc/hosts" <<HOSTS
+127.0.0.1   localhost
+::1         localhost
+127.0.1.1   $hostname.localdomain $hostname
+HOSTS
+# the desktop's keyboard, when it isn't the US one: the person's settings start with it
+if [ "$keyboard" != us ]; then
+  cfg="$T/home/$user/.config/redstaros"
+  mkdir -p "$cfg"
+  [ -f "$cfg/settings.json" ] || printf '{\n  "KeyboardLayouts": [ "%s" ]\n}\n' "$keyboard" > "$cfg/settings.json"
+  in_target chown -R "$user:$user" "/home/$user/.config"
+fi
+progress 79
+
+# ── 10. services and the network ───────────────────────────────────────────────────────────────────────────────────
+step services
+# Wi-Fi and other connections made in the live session come along
+if [ -d /etc/NetworkManager/system-connections ]; then
+  mkdir -p "$T/etc/NetworkManager/system-connections"
+  cp -a /etc/NetworkManager/system-connections/. "$T/etc/NetworkManager/system-connections/" 2>/dev/null || true
+fi
+for s in $SERVICES; do
+  if ! in_target systemctl enable "$s"; then
+    [ "$s" = NetworkManager ] && fail "couldn't turn on NetworkManager"
+    log "(couldn't turn on $s: left off)"
+  fi
+done
+progress 81
+
+# ── 11. from the live system to an installed one ──────────────────────────────────────────────────────────────────
+step cleanup
+run "couldn't turn the live system into an installed one" in_target /usr/local/bin/crimson-live-cleanup "$KERNEL"
+rm -rf "$T/etc/crimson-installer" "$T/etc/calamares"
+# the installer itself and what only the ISO needs
+remove=()
+for p in crimson-banner-installer calamares ckbcomp mkinitcpio-archiso xdotool xorg-xhost; do
+  in_target pacman -Q "$p" >/dev/null 2>&1 && remove+=("$p")
+done
+[ "${#remove[@]}" -eq 0 ] || run "couldn't remove the installer's packages" in_target pacman -Rns --noconfirm "${remove[@]}"
+if [ "$autologin" = 1 ]; then
+  cat >> "$T/etc/greetd/config.toml" <<AUTO
+
+# chosen when installing: $user is signed in when the computer starts
+[initial_session]
+command = "/usr/bin/redstaros-session"
+user = "$user"
+AUTO
+fi
+progress 85
+
+# ── 12. the initramfs ──────────────────────────────────────────────────────────────────────────────────────────────
+step initramfs
+run "couldn't make the initramfs" in_target mkinitcpio -p "$KERNEL"
+run "couldn't prepare /boot" in_target /usr/local/bin/crimson-boot-files
+progress 92
+
+# ── 13. the boot loader: GRUB, for UEFI and BIOS both ──────────────────────────────────────────────────────────────
+step bootloader
+g="$T/etc/default/grub"
+setg() {   # setg KEY VALUE: one line of /etc/default/grub
+  if grep -q "^#\?$1=" "$g"; then sed -i "s|^#\?$1=.*|$1=$2|" "$g"; else echo "$1=$2" >> "$g"; fi
+}
+setg GRUB_TIMEOUT 5
+setg GRUB_DEFAULT saved
+setg GRUB_DISABLE_SUBMENU true
+setg GRUB_TERMINAL_OUTPUT console
+setg GRUB_DISABLE_RECOVERY true
+setg GRUB_DISABLE_OS_PROBER false
+setg GRUB_DISTRIBUTOR "\"Crimson Banner OS\""
+setg GRUB_CMDLINE_LINUX_DEFAULT "\"$(echo quiet $KERNEL_PARAMS)\""
+if [ "$efi" = 1 ]; then
+  run "couldn't install GRUB for UEFI" in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+    --bootloader-id=crimson-banner --recheck
+fi
+# the fallback path every UEFI firmware looks at, so the disk starts in another computer too (and on a BIOS
+# machine's install, a UEFI one)
+run "couldn't install GRUB's UEFI fallback" in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+  --removable --no-nvram
+if [ "$efi" = 1 ]; then
+  in_target grub-install --target=i386-pc "$disk" || log "(GRUB for BIOS left out: UEFI starts this disk)"
+else
+  run "couldn't install GRUB for BIOS" in_target grub-install --target=i386-pc "$disk"
+fi
+run "couldn't write GRUB's menu" in_target grub-mkconfig -o /boot/grub/grub.cfg
+progress 98
+
+# ── 14. finish ─────────────────────────────────────────────────────────────────────────────────────────────────────
+step finish
+mkdir -p "$T/var/log"
+cp "$LOG" "$T/var/log/crimson-install.log" 2>/dev/null && chmod 600 "$T/var/log/crimson-install.log"
+cleanup_mounts
+progress 100
+log "installed"
+say "done"

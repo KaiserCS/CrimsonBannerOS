@@ -37,7 +37,7 @@ has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
   # the browser's self-test runs inside the compositor
   echo "browser=$(has '^(browser/|compositor/)')"
   # every Vala program, the GTK theme, the login screen; drawn inside the compositor
-  echo "gtk=$(has '^(utilities/|shell/|crimson-gtk/|greeter/|software/|apps/|compositor/|vapi/|assets/)')"
+  echo "gtk=$(has '^(utilities/|shell/|crimson-gtk/|greeter/|installer/|software/|apps/|compositor/|vapi/|assets/)')"
   # the Arch packages: their recipes and scripts, and anything that changes what a build needs: a package
   # reference, or a meson.build line that adds or drops a dependency (a new source file needs no new package)
   packaging=$(has '^(\.github/scripts/upgrade-test\.sh$|packaging/|install-arch\.sh$|tools/(repo|publish-app|publish-os|version)\.sh$|tools/lib/)|(^|/)(PKGBUILD|meson_options\.txt|build\.sh)$|^assets/')

@@ -3,8 +3,8 @@
 # CI (iso.yml): installs Crimson Banner OS from the ISO onto an empty virtual disk, as a person would, then checks
 # what was installed and starts it.
 #   iso-install-test.sh ISO KERNEL [FS]      FS: btrfs (the installer's default) or ext4
-#  1. The ISO starts with crimson.test=install: the live session comes up and crimson-live-test drives the installer
-#     from the keyboard (user "tester", password "crimson", the whole disk), then powers off. A picture of the
+#  1. The ISO starts with crimson.test=install: the live session comes up and crimson-live-test runs crimson-installer
+#     with a test plan (user "tester", password "crimson", the whole disk), then powers off. A picture of the
 #     screen is taken at each of its steps.
 #  2. The installed disk is looked at: the system's name, the kernel and GRUB, the user, the login screen, the update
 #     repository, and nothing of the live session left behind; and GRUB's own file system code (grub-fstest) reads the
@@ -110,7 +110,7 @@ else
   check "the login screen is greetd's"        "grep -q crimson-greeter etc/greetd/config.toml && [ -L etc/systemd/system/display-manager.service ]"
   check "the update repository is on"         "grep -q '^\[crimson-banner\]' etc/pacman.conf"
   check "the project's key is in pacman's"    "gpg --batch --homedir etc/pacman.d/gnupg --list-keys 8BCEA98FE6BB214480D13B7B566DCBDB8C5187D4"
-  check "no installer left"                   "[ ! -e usr/bin/calamares ] && [ ! -e usr/bin/xdotool ] && [ ! -e usr/bin/xhost ]"
+  check "no installer left"                   "[ ! -e usr/bin/calamares ] && [ ! -e usr/bin/crimson-installer ] && [ ! -e usr/lib/crimson-installer ] && [ ! -e etc/crimson-installer ] && [ ! -e usr/bin/xdotool ] && [ ! -e usr/bin/xhost ]"
   check "no live test service"                "[ ! -e etc/systemd/system/crimson-live-test.service ]"
   # the file systems as the installer wrote them down: once "Btrfs" and "FAT32", which its own steps didn't know,
   # so /home went unmounted on btrfs and the new user's session ended at once

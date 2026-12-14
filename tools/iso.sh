@@ -111,7 +111,7 @@ fill() {   # fill FILE… : the @…@ values of the variant being built
   for f; do
     sed -i -e "s|@KERNEL@|$KERNEL|g" -e "s|@PARAMS@|$PARAMS|g" -e "s|@VARIANT_TITLE@|$TITLE|g" \
            -e "s|@ISO_NAME@|$ISO_NAME|g" -e "s|@VERSION@|$VERSION|g" -e "s|@LABEL@|$LABEL|g" \
-           -e "s|@REPO@|$REPO|g" -e "s|@REPO_SIGLEVEL@|$SIGLEVEL|g" -e "s|@KERNEL_PARAMS@|$KPARAMS|g" "$f"
+           -e "s|@REPO@|$REPO|g" -e "s|@REPO_SIGLEVEL@|$SIGLEVEL|g" -e "s|@KERNEL_PARAMS@|$KPARAMS|g" -e "s|@SERVICES@|$SERVICES|g" "$f"
     python3 - "$f" "$SERVICE_UNITS" <<'PY'
 import sys
 p, units = sys.argv[1], sys.argv[2]
@@ -146,6 +146,7 @@ cmd_image() {
     [ ! -d "iso/variants/$v/airootfs" ] || cp -a "iso/variants/$v/airootfs/." "$P/airootfs/"
     mkdir -p "$P/airootfs/etc/calamares"
     cp -a iso/calamares/. "$P/airootfs/etc/calamares/"
+    install -Dm644 iso/installer/install.conf "$P/airootfs/etc/crimson-installer/install.conf"   # crimson-installer's
     mapfile -t files < <(find "$P" -type f \( -name '*.cfg' -o -name '*.conf' -o -name '*.desc' -o -name 'profiledef.sh' -o -name os-release \))
     fill "${files[@]}"
     if grep -rl '@[A-Z_]*@' "$P" --include='*.conf' --include='*.cfg' --include='*.desc' --include=profiledef.sh --include=os-release; then

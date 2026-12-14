@@ -8,6 +8,7 @@ session-screenshots/
 compositor/build/
 browser/build/
 greeter/build/
+installer/build/
 crimson-gtk/build/
 compositor/test/comptest
 

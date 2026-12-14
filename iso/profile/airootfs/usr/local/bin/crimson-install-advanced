@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The advanced installer, opened from crimson-installer's Disk page for what it doesn't do yet (next to another system,
+# partitions chosen by hand, encryption): Calamares, as root, with its log kept for a bug report. It runs through
+# Xwayland (redstar-comp's X11 display). Xwayland lets in only the live user, so root is let in for as long as the
+# installer is open, and not after. It goes once crimson-installer does all of this (ROADMAP, 5).
+xhost +si:localuser:root >/dev/null 2>&1 || echo "crimson-install: xhost couldn't let root use the display" >&2
+sudo --preserve-env=DISPLAY,XAUTHORITY,XDG_RUNTIME_DIR QT_QPA_PLATFORM=xcb \
+  /usr/bin/calamares -d >/tmp/crimson-install.log 2>&1
+code=$?
+xhost -si:localuser:root >/dev/null 2>&1
+exit "$code"

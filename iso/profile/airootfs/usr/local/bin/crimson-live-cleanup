@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Run by the installer inside the newly installed system (Calamares' shellprocess@cleanup): turns the copy of the
+# Run by the installer inside the newly installed system (crimson-install-system's cleanup step, or Calamares'
+# shellprocess@cleanup in the advanced installer): turns the copy of the
 # live system into an ordinary installed one. Then it deletes itself.
 #   crimson-live-cleanup KERNEL      (linux, linux-libre or linux-t2)
 set -eu
@@ -9,6 +10,7 @@ KERNEL="${1:?which kernel}"
 # the live session's own settings
 rm -f /etc/sudoers.d/liveuser /etc/xdg/autostart/install-crimson-banner.desktop \
       /usr/share/applications/install-crimson-banner.desktop /usr/local/bin/crimson-install \
+      /usr/local/bin/crimson-install-advanced \
       /usr/local/bin/crimson-live-session /usr/local/bin/crimson-live-test \
       /etc/systemd/system/crimson-live-test.service /etc/systemd/system/multi-user.target.wants/crimson-live-test.service \
       /etc/systemd/system/crimson-live-logs.service /etc/systemd/system/multi-user.target.wants/crimson-live-logs.service
@@ -16,7 +18,7 @@ rm -f /etc/mkinitcpio.conf.d/archiso.conf /etc/systemd/journald.conf.d/volatile-
       /etc/systemd/logind.conf.d/do-not-suspend.conf /etc/systemd/coredump.conf.d/live.conf
 rm -f /etc/systemd/system/multi-user.target.wants/pacman-init.service /etc/systemd/system/pacman-init.service \
       /etc/systemd/system/etc-pacman.d-gnupg.mount
-rm -rf /etc/calamares
+rm -rf /etc/calamares /etc/crimson-installer
 
 # the kernel: archiso keeps its image outside the live root, so it comes back from the modules folder
 for d in /usr/lib/modules/*/; do

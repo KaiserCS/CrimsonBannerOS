@@ -41,12 +41,12 @@ cryptsetup
 lvm2
 udisks2
 
-# the installer
+# the installer: our own (installer/), and Calamares as the advanced installer until ours does everything it does
+# (next to another system, partitions by hand, encryption); xhost lets root's Calamares onto the live user's
+# Xwayland. All are removed from installed systems
+crimson-banner-installer
 calamares
 ckbcomp
-# CI's install test drives the installer with xdotool; xhost lets root's installer onto the live user's Xwayland.
-# Both are removed from installed systems with Calamares
-xdotool
 xorg-xhost
 
 # Crimson Banner OS: the desktop, login screen, compositor and browser (X11 programs run through Xwayland)

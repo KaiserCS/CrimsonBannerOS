@@ -1,7 +1,9 @@
 # The installer ISOs
 
 Three live, installable ISOs of Crimson Banner OS, built with archiso. Each one boots the whole desktop and opens
-Calamares, which copies that live system to the disk as it is. Installing needs no network, and nothing is sent
+the installer (`installer/`), which copies that live system to the disk as it is. Calamares stays as the advanced
+installer, opened from the installer's Disk page, for installing next to another system, choosing partitions by hand
+or encrypting the disk. Installing needs no network, and nothing is sent
 anywhere.
 
 **For now only the `linux` ISO is built** (on every change, by CI). The `libre` and `mac` ones are put aside until
@@ -35,19 +37,25 @@ release when it's tagged.
 | `profile/` | the archiso profile every variant shares: boot menus (`syslinux/` for BIOS, `grub/` for UEFI and for starting the ISO from a file), the live system's files (`airootfs/`: the live user, its automatic sign-in through greetd, the installer's launcher, `crimson-live-cleanup`) |
 | `packages.common` | the packages every ISO carries (the desktop, its optional programs, the installer, file systems) |
 | `variants/*/` | each variant's kernel and firmware (`packages`), its settings (`variant.conf`: kernel, boot parameters, services) and extra files (`airootfs/`) |
-| `calamares/` | the installer's settings, its modules' configuration and its branding |
+| `installer/` | `install.conf`: the variant's kernel, boot parameters and services, for crimson-install-system |
+| `calamares/` | the advanced installer's settings, its modules' configuration and its branding |
 | `pkgs/` | recipes for what Arch doesn't ship: Calamares, ckbcomp, Linux-libre, and t2linux's kernel and tools |
 
 `tools/iso.sh` fills in the `@…@` values (kernel, boot parameters, version) for each variant.
 
 ## How installing works
 
-Calamares partitions the disk, then copies the live system's root image (`unpackfs`). Next, `crimson-live-cleanup`
+crimson-installer gathers the choices as the live user; nothing is touched until Install, when it hands them to
+`crimson-install-system` (as root, through sudo, on its standard input) and follows the steps it reports. That divides
+the disk (a BIOS boot partition, the EFI partition, swap on disks of 32 GiB or more, and the system), makes the file
+systems (Btrfs with `@`, `@home`, `@cache` and `@log`, or ext4, or XFS) and copies the live system with rsync; its
+record is `/var/log/crimson-install.log`, kept in the installed system too. Calamares does the same with its own
+modules (`unpackfs` for the copy). Next, `crimson-live-cleanup`
 turns the copy into an installed system: it removes the live user's automatic sign-in and passwordless sudo, puts the
 kernel back in `/boot`, makes a fresh pacman keyring, switches greetd to Crimson Banner OS's login screen, names
 the system (`/etc/os-release`) and, once `tools/publish-os.sh` has published it, turns on the `[crimson-banner]`
 update repository, so Software Updates brings each release. After
-that, Calamares creates the person's account, removes the installer's packages, builds the initramfs and installs
+that, the installer creates the person's account, removes the installer's packages, builds the initramfs and installs
 GRUB (BIOS and UEFI, with the fallback EFI path that Macs need).
 
 ## Still to do

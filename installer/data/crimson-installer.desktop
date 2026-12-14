@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Crimson Banner OS
+Comment=Put Crimson Banner OS on this computer's disk
+Exec=crimson-installer
+Icon=system-software-install
+Terminal=false
+Categories=System;
+NoDisplay=true
