@@ -29,6 +29,7 @@ EOF
 cat > "$WORK/plan" <<'EOF'
 disk=/dev/vda
 fs=ext4
+swap=file
 fullname=Test Person
 password=a b=c
 locale=de_DE.UTF-8
@@ -60,6 +61,7 @@ if [ "$(cat "$WORK/status" 2>/dev/null)" = 0 ] && grep -q "crimson-installer: in
 else echo "FAIL: the test plan didn't install"; tail -n 30 "$WORK/out"; fail=1; fi
 want="disk=/dev/vda
 fs=ext4
+swap=file
 fullname=Test Person
 user=test
 password=a b=c

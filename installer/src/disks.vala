@@ -41,7 +41,7 @@ public class Disk : Object {
 }
 
 namespace Disks {
-    public const uint64 MIN_SIZE = 20ULL * 1000 * 1000 * 1000;   // a little under 20 GiB on the label
+    public const uint64 MIN_SIZE = 20ULL << 30;
 
     /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS output; the live one
     /// is the disk holding live_source (the device archiso booted from), if given.
@@ -101,7 +101,7 @@ namespace Disks {
     /// Why the system can't go on this disk, or null.
     public string? problem (Disk d) {
         if (d.live) return "This disk holds the installer you're running.";
-        if (d.size < MIN_SIZE) return "Too small: Crimson Banner OS needs at least 20 GB.";
+        if (d.size < MIN_SIZE) return "Too small: Crimson Banner OS needs at least 20 GiB.";
         if (d.in_use) return "Something on this disk is in use.";
         return null;
     }

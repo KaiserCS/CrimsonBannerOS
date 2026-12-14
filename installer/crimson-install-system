@@ -78,10 +78,11 @@ trap 'cleanup_mounts' EXIT
 trap 'fail "stopped by a signal"' INT TERM HUP
 
 # ── what to do ─────────────────────────────────────────────────────────────────────────────────────────────────────
-rootpassword="" disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
+swap=auto rootpassword="" disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
 while IFS= read -r line || [ -n "$line" ]; do
   key="${line%%=*}"; value="${line#*=}"
   case "$key" in
+    swap) swap="$value" ;;
     rootpassword) rootpassword="$value"; [ -n "$value" ] || fail "empty root password" ;;
     disk) disk="$value" ;; fs) fs="$value" ;; fullname) fullname="$value" ;; user) user="$value" ;;
     password) password="$value" ;; hostname) hostname="$value" ;; autologin) autologin="$value" ;;
@@ -121,6 +122,7 @@ if [ "$kind" != disk ]; then
   [ "$kind" = loop ] && [ "$STOP_AFTER" = fstab ] && [ "$SOURCE" != /run/archiso/airootfs ] ||
     fail "choose a whole disk"
 fi
+case "$swap" in auto|small|file|none) ;; *) fail "unknown swap choice" ;; esac
 case "$fs" in btrfs|ext4|xfs) ;; *) fail "unknown file system: $fs" ;; esac
 [[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "the user name must be lower case letters, digits, - and _, starting with a letter"
 case "$user" in root|liveuser|greeter) fail "the user name $user is taken by the system" ;; esac
@@ -134,7 +136,7 @@ case "$user" in root|liveuser|greeter) fail "the user name $user is taken by the
 [ -f "$SOURCE/usr/share/zoneinfo/$timezone" ] || [ -f "/usr/share/zoneinfo/$timezone" ] || fail "unknown time zone: $timezone"
 [ -d "$SOURCE/usr" ] || fail "nothing to install: $SOURCE isn't a system"
 size=$(blockdev --getsize64 "$disk") || fail "can't read the size of $disk"
-[ "$size" -ge $((MIN_GIB * 1024 * 1024 * 1024)) ] || fail "$disk is too small: it needs at least $MIN_GIB GB"
+[ "$size" -ge $((MIN_GIB * 1024 * 1024 * 1024)) ] || fail "$disk is too small: it needs at least $MIN_GIB GiB"
 live="$(findmnt -nro SOURCE /run/archiso/bootmnt 2>/dev/null)"
 if [ -n "$live" ]; then
   livedisk="/dev/$(lsblk -nro PKNAME "$live" 2>/dev/null | head -n1)"
@@ -153,9 +155,13 @@ step partition
 gib=$((size / 1024 / 1024 / 1024))
 ram_mib=$(awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo)
 swap_mib=0
-if [ "$gib" -ge 32 ]; then   # swap as large as the memory, 1 to 8 GiB, so a full memory slows down instead of failing
+if [ "$gib" -ge 32 ] && [ "$swap" != none ]; then
   swap_mib=$(( ram_mib < 1024 ? 1024 : (ram_mib > 8192 ? 8192 : ram_mib) ))
+elif [ "$swap" = small ] || [ "$swap" = file ]; then
+  swap_mib=1024
 fi
+file_mib=0
+if [ "$swap" = file ]; then file_mib=$swap_mib; swap_mib=0; fi
 run "couldn't clear $disk" wipefs -a -f "$disk"
 run "couldn't clear $disk" sgdisk --zap-all "$disk"
 args=(-n 1:0:+1M -t 1:ef02 -c 1:"BIOS boot" -n 2:0:+512M -t 2:ef00 -c 2:"EFI")
@@ -187,8 +193,15 @@ BTRFS_OPTS="defaults,compress=zstd:1"
 if [ "$fs" = btrfs ]; then
   run "couldn't mount $ROOT" mount "$ROOT" "$T"
   for sv in @ @home @cache @log; do run "couldn't make the subvolume $sv" btrfs subvolume create "$T/$sv"; done
+  if [ "$swap" = file ]; then
+    run "couldn't isolate the swap file" btrfs subvolume create "$T/@swap"
+  fi
   run "couldn't unmount $ROOT" umount "$T"
   run "couldn't mount the system" mount -o "subvol=/@,$BTRFS_OPTS" "$ROOT" "$T"
+  if [ "$swap" = file ]; then
+    mkdir -p "$T/swap"
+    run "couldn't mount /swap" mount -o subvol=/@swap "$ROOT" "$T/swap"
+  fi
   mkdir -p "$T/home" "$T/var/cache" "$T/var/log"
   run "couldn't mount /home" mount -o "subvol=/@home,$BTRFS_OPTS" "$ROOT" "$T/home"
   run "couldn't mount /var/cache" mount -o "subvol=/@cache,$BTRFS_OPTS" "$ROOT" "$T/var/cache"
@@ -241,6 +254,17 @@ progress 72
 
 # ── 7. fstab ───────────────────────────────────────────────────────────────────────────────────────────────────────
 step fstab
+swapfile=/swapfile
+if [ "$swap" = file ]; then
+  if [ "$fs" = btrfs ]; then
+    swapfile=/swap/swapfile
+    run "couldn't create a Btrfs swap file" btrfs filesystem mkswapfile --size "${file_mib}M" "$T$swapfile"
+  else
+    run "couldn't reserve a private swap file" install -m600 /dev/null "$T$swapfile"
+    run "couldn't allocate swap" dd if=/dev/zero of="$T$swapfile" bs=1M count="$file_mib" status=none
+    run "couldn't initialize swap" mkswap "$T$swapfile"
+  fi
+fi
 uuid() { blkid -s UUID -o value "$1"; }
 RU="$(uuid "$ROOT")"; EU="$(uuid "$ESP")"
 [ -n "$RU" ] && [ -n "$EU" ] || fail "couldn't read the new partitions' UUIDs"
@@ -249,6 +273,7 @@ RU="$(uuid "$ROOT")"; EU="$(uuid "$ESP")"
   echo "# <file system>                           <mount point>  <type>  <options>  <dump>  <pass>"
   if [ "$fs" = btrfs ]; then
     echo "UUID=$RU /              btrfs   subvol=/@,$BTRFS_OPTS 0 0"
+    [ "$swap" != file ] || echo "UUID=$RU /swap btrfs subvol=/@swap,defaults 0 0"
     echo "UUID=$RU /home          btrfs   subvol=/@home,$BTRFS_OPTS 0 0"
     echo "UUID=$RU /var/cache     btrfs   subvol=/@cache,$BTRFS_OPTS 0 0"
     echo "UUID=$RU /var/log       btrfs   subvol=/@log,$BTRFS_OPTS 0 0"
@@ -256,8 +281,9 @@ RU="$(uuid "$ROOT")"; EU="$(uuid "$ESP")"
     echo "UUID=$RU /              $fs    defaults   0 1"
   fi
   echo "UUID=$EU /boot/efi      vfat    defaults,umask=0077 0 2"
-  [ -n "$SWAPPART" ] && echo "UUID=$(uuid "$SWAPPART") swap           swap    defaults   0 0"
-} > "$T/etc/fstab"
+  if [ -n "$SWAPPART" ]; then echo "UUID=$(uuid "$SWAPPART") swap swap defaults 0 0"; fi
+  if [ "$swap" = file ]; then echo "$swapfile none swap defaults 0 0"; fi
+} > "$T/etc/fstab" || fail "couldn't write fstab"
 log "fstab:"; cat "$T/etc/fstab"
 progress 73
 stop_here fstab

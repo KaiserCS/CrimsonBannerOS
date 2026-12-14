@@ -96,6 +96,29 @@ EOF"
   check "$fs: nothing left mounted" sh -c "! grep -q crimson-target /proc/mounts"
 done
 
+echo "== explicit swap policies on small disks"
+for policy in file small none; do
+  newdisk
+  { plan btrfs; echo "swap=$policy"; } | install_ fstab || { bad "swap=$policy"; continue; }
+  n=3
+  if [ "$policy" = small ]; then
+    check "swap partition signature" [ "$(blkid -s TYPE -o value "$(p 3)")" = swap ]
+    n=4
+  fi
+  mount "$(p "$n")" "$W/m" || { bad "mount swap=$policy"; continue; }
+  f="$W/m/@/etc/fstab"
+  case "$policy" in
+    file)
+      check "swap file outside snapshots" grep -q ' /swap btrfs subvol=/@swap,' "$f"
+      check "swap file configured" grep -q '^/swap/swapfile none swap ' "$f"
+      check "private swap file" [ "$(stat -c %a "$W/m/@swap/swapfile")" = 600 ]
+      check "swap file signature" [ "$(blkid -p -s TYPE -o value "$W/m/@swap/swapfile")" = swap ] ;;
+    small) check "swap partition UUID" grep -q "^UUID=$(blkid -s UUID -o value "$(p 3)") swap swap " "$f" ;;
+    none) check "no swap" awk '$3=="swap" {exit 1}' "$f" ;;
+  esac
+  umount "$W/m" || exit 1
+done
+
 echo "== what it refuses"
 newdisk
 refuse() {   # refuse NAME SETTING=VALUE…: the plan, changed, must stop at the checks with an error

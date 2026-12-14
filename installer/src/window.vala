@@ -116,6 +116,7 @@ levelbar.strength block.empty { background: none; }
     private Gtk.Label erase_text;
     private Gtk.ToggleButton[] fs_buttons = {};
     private Gtk.Label fs_note;
+    private Gtk.DropDown swap_drop;
     private Gtk.Box disk_bar;
     private Gtk.Label disk_bar_note;
 
@@ -483,6 +484,23 @@ levelbar.strength block.empty { background: none; }
         fsrow.append (fs_note);
         p.append (fsrow);
 
+        var swap_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 16);
+        swap_row.margin_top = 12;
+        var swap_label = text ("Swap", "field-label");
+        swap_label.width_request = 86;
+        swap_row.append (swap_label);
+        swap_drop = new Gtk.DropDown.from_strings ({"Automatic", "No swap", "Swap partition", "Swap file"});
+        swap_drop.update_property (Gtk.AccessibleProperty.LABEL, "Swap", -1);
+        swap_drop.notify["selected"].connect (() => {
+            plan.swap = Plan.SWAP[swap_drop.selected];
+            update_fs ();
+        });
+        swap_row.append (swap_drop);
+        swap_row.append (text ("Automatic adds a partition on disks of 32 GiB or more.", "note", 52));
+        p.append (swap_row);
+        foreach (var option_row in new Gtk.Widget[] {fsrow, swap_row})
+            erase_choice.bind_property ("active", option_row, "sensitive", BindingFlags.SYNC_CREATE);
+
         var encrow = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 16);
         encrow.margin_top = 12;
         var el = text ("Encryption", "field-label");
@@ -586,27 +604,29 @@ levelbar.strength block.empty { background: none; }
         boot.add_css_class ("boot");
         boot.width_request = 46;
         disk_bar.append (boot);
-        if (swap > 0) {
+        if (swap > 0 && plan.swap != "file") {
             var s = new Gtk.Label ("Swap");
             s.add_css_class ("swap");
             s.width_request = 52;
             disk_bar.append (s);
         }
-        uint64 root = size > 0 ? size - swap - 513ULL * 1024 * 1024 : 0;
+        uint64 reserved = (plan.swap == "file" ? 0ULL : swap) + 513ULL * 1024 * 1024;
+        uint64 root = size > reserved ? size - reserved : 0;
         var r = new Gtk.Label ("Crimson Banner OS, %s, %s".printf (Disk.human_size (root), plan.fs.label ()));
         r.add_css_class ("root");
         r.xalign = 0;
         r.hexpand = true;
         r.ellipsize = Pango.EllipsizeMode.END;
         disk_bar.append (r);
-        disk_bar_note.label = swap > 0
+        disk_bar_note.label = plan.swap == "file" ? "Swap file inside the system: " + Disk.human_size (swap) : swap > 0
             ? "After installing: a small boot partition, %s of swap for when memory runs short, and the rest for the system and your files.".printf (Disk.human_size (swap))
             : "After installing: a small boot partition, and the rest for the system and your files.";
     }
 
     // as crimson-install-system does: as large as the memory, 1 to 8 GiB, on disks of 32 GiB or more
-    private static uint64 swap_bytes (uint64 disk) {
-        if (disk < 32ULL << 30) return 0;
+    private uint64 swap_bytes (uint64 disk) {
+        if (plan.swap == "none" || disk == 0) return 0;
+        if (disk < 32ULL << 30) return plan.swap == "auto" ? 0ULL : 1ULL << 30;
         uint64 ram = memory_bytes ();
         uint64 mib = ram / (1024 * 1024);
         mib = mib < 1024 ? 1024 : mib > 8192 ? 8192 : mib;
@@ -802,6 +822,10 @@ levelbar.strength block.empty { background: none; }
         review_values[0].label = "%s, keyboard %s, time zone %s".printf (plan.locale, plan.keyboard_label, zone.label);
         review_values[1].label = "%s: erased and used whole".printf (plan.disk_label);
         review_values[2].label = plan.fs == FileSystem.BTRFS ? "Btrfs, with a snapshot before each update" : plan.fs.label ();
+        var target = chosen_disk ();
+        uint64 bytes = target == null ? 0 : swap_bytes (target.size);
+        review_values[2].label += bytes == 0 ? ", no swap" :
+            ", " + Disk.human_size (bytes) + (plan.swap == "file" ? " swap file" : " swap partition");
         review_values[3].label = "Off";
         review_values[4].label = "%s (%s), on %s%s".printf (plan.full_name.strip (), plan.user, plan.hostname,
                                                            plan.autologin ? ", signed in when it starts" : "");
@@ -1120,6 +1144,8 @@ levelbar.strength block.empty { background: none; }
                         finished (false, "Missing or unavailable installation disk");
                         return Source.REMOVE;
                     }
+                    for (int i = 0; i < Plan.SWAP.length; i++)
+                        if (Plan.SWAP[i] == values["swap"]) swap_drop.selected = i;
                     var fs = values["fs"] ?? "btrfs";
                     fs_buttons[fs == "ext4" ? 1 : fs == "xfs" ? 2 : 0].active = true;
                     go_next ();               // to Your account

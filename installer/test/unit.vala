@@ -88,13 +88,14 @@ void test_input () {
     p.password = "a=b c"; p.hostname = "box"; p.keyboard = "de:nodeadkeys"; p.timezone = "Europe/London"; p.autologin = true;
     var s = p.to_input ();
     assert ("disk=/dev/sda\n" in s);
+    assert ("swap=auto\n" in s);
     assert ("fs=ext4\n" in s);
     assert ("fullname=Alex Rivera\n" in s);   // the line break went
     assert ("password=a=b c\n" in s);         // everything after the first = is the value
     assert ("autologin=1\n" in s);
     assert ("keyboard=de:nodeadkeys\n" in s);
     assert ("timezone=Europe/London\n" in s);
-    assert (s.split ("\n").length == 11);     // ten settings, each on its own line
+    assert (s.split ("\n").length == 12);     // eleven settings, each on its own line
 }
 
 void test_disks () {

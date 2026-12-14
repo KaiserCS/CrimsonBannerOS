@@ -9,6 +9,8 @@ public enum FileSystem { BTRFS, EXT4, XFS;
 }
 
 public class Plan : Object {
+    public const string[] SWAP = {"auto", "none", "small", "file"};
+    public string swap = "auto";
     public string disk = "";
     public string disk_label = "";
     public FileSystem fs = FileSystem.BTRFS;
@@ -123,7 +125,7 @@ public class Plan : Object {
     public string to_input () {
         var sb = new StringBuilder ();
         string[,] kv = {
-            { "disk", disk }, { "fs", fs.id () }, { "fullname", full_name.strip () }, { "user", user },
+            { "disk", disk }, { "fs", fs.id () }, { "swap", swap }, { "fullname", full_name.strip () }, { "user", user },
             { "password", password }, { "hostname", hostname }, { "autologin", autologin ? "1" : "0" },
             { "keyboard", keyboard }, { "timezone", timezone }, { "locale", locale }
         };
