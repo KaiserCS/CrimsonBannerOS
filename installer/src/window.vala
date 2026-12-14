@@ -607,6 +607,7 @@ levelbar.strength block.empty { background: none; }
             return;
         }
         plan.disk = d.path;
+        plan.sequence = d.sequence;
         plan.disk_label = d.label ();
         var problem = Disks.problem (d);
         disk_holds.label = problem ?? d.holds_text ();
@@ -631,7 +632,7 @@ levelbar.strength block.empty { background: none; }
     }
 
     private void update_fs () {
-        fs_note.label = plan.fs == FileSystem.BTRFS ? "With Btrfs, every update can be undone."
+        fs_note.label = plan.fs == FileSystem.BTRFS ? "Btrfs takes a system snapshot before updates."
                       : plan.fs == FileSystem.EXT4 ? "The long-standing choice, without snapshots."
                       : "Fast with large files, without snapshots.";
         if (disk_bar == null) return;

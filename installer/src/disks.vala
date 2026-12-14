@@ -8,6 +8,7 @@ public class Disk : Object {
     public string name = "";       // sda
     public string model = "";
     public uint64 size = 0;
+    public uint64 sequence = 0;
     public bool removable = false;
     public string transport = "";  // sata, nvme, usb, mmc
     public GenericArray<Choice> esp = new GenericArray<Choice> ();
@@ -45,7 +46,7 @@ public class Disk : Object {
 namespace Disks {
     public const uint64 MIN_SIZE = 20ULL << 30;
 
-    /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID output; the live one
+    /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID,DISK-SEQ output; the live one
     /// is the disk holding live_source (the device archiso booted from), if given.
     public GenericArray<Disk>? parse (string json, string? live_source = null) {
         var list = new GenericArray<Disk> ();
@@ -66,6 +67,7 @@ namespace Disks {
             if (d.path == "") d.path = "/dev/" + name;
             d.model = str (o, "model");
             d.size = num (o, "size");
+            d.sequence = num (o, "disk-seq");
             d.removable = flag (o, "rm");
             d.transport = str (o, "tran");
             if (d.size == 0) return;
@@ -158,7 +160,7 @@ namespace Disks {
         }
         int status;
         try {
-            Process.spawn_sync (null, { "lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID" },
+            Process.spawn_sync (null, { "lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID,DISK-SEQ" },
                                 null, SpawnFlags.SEARCH_PATH, null, out out_, out err, out status);
         } catch (SpawnError e) { return null; }
         if (status != 0) return null;

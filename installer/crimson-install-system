@@ -84,8 +84,8 @@ trap 'cleanup_mounts' EXIT
 trap 'fail "stopped by a signal"' INT TERM HUP
 
 # ── what to do ─────────────────────────────────────────────────────────────────────────────────────────────────────
-layout_mode="" esp_id="" root_id=""
-encrypt=0 passphrase="" swap=auto rootpassword="" disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
+sequence="" layout_mode="" esp_id="" root_id=""
+encrypt=0 passphrase="" swap=auto rootpassword="" disk="" fs="" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
 seen=" "
 while IFS= read -r line || [ -n "$line" ]; do
   key="${line%%=*}"; value="${line#*=}"
@@ -93,6 +93,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   [[ $line == *=* && $key =~ ^[a-z]+$ && $seen != *" $key "* ]] || fail "invalid or repeated installer setting"
   seen+="$key "
   case "$key" in
+    sequence) sequence="$value" ;;
     layout) layout_mode="$value" ;;
     espid) esp_id="${value,,}" ;;
     rootid) root_id="${value,,}" ;;
@@ -168,10 +169,16 @@ if [ -n "$live" ]; then
   [ "$livedisk" = /dev/ ] && livedisk="$live"
   [ "$livedisk" = "$disk" ] && fail "$disk holds this installer: choose another disk"
 fi
-mounts=$(lsblk -nro MOUNTPOINTS "$disk") || fail "can't check whether the disk is in use"
-if [ -n "$mounts" ]; then
-  fail "something on $disk is in use: close what uses it and try again"
-fi
+# A reconnected disk can reuse a device name while the review page is open.
+check_target() {
+  local mounts current name
+  name=$(lsblk -dnro KNAME "$disk") || fail "cannot read disk name"
+  current=$(cat "/sys/class/block/$name/diskseq") || fail "cannot verify disk identity"
+  [[ $sequence =~ ^[1-9][0-9]*$ && $current == "$sequence" ]] || fail "the selected disk changed, restart the installer"
+  mounts=$(lsblk -nro MOUNTPOINTS "$disk") || fail "cannot check whether the disk is in use"
+  [ -z "$mounts" ] || fail "something on $disk is in use: close what uses it and try again"
+}
+check_target
 efi=0; [ -d /sys/firmware/efi ] && efi=1
 # Identify existing partitions by their GPT GUID on this disk, not by a
 # guessed partition number. Require the kernel and the on-disk table to agree.
@@ -250,6 +257,7 @@ file_mib=0
 if [ "$swap" = file ]; then file_mib=$swap_mib; swap_mib=0; fi
 BOOTPART=""
 SWAPPART=""
+check_target
 if [ "$layout_mode" = free ]; then
   root_id=$(cat /proc/sys/kernel/random/uuid) || fail "cannot generate a partition ID"
   run "couldn't add the system partition" sgdisk -n "0:$first:$last" -t 0:8300 -u "0:$root_id" -c "0:Crimson Banner OS" "$disk"

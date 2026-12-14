@@ -31,6 +31,7 @@ echo secret > "$SRC/etc/shadow"; chmod 600 "$SRC/etc/shadow"
 printf 'KERNEL="linux"\nKERNEL_PARAMS=""\nSERVICES="NetworkManager"\n' > "$W/install.conf"
 
 plan() {   # plan FS: what the window would send
+  printf 'sequence=%s\n' "$(cat "/sys/class/block/$(basename "$LOOP")/diskseq")"
   printf 'layout=%s\n' "${2:-erase}"
   printf 'disk=%s\nfs=%s\nfullname=Test Person\nuser=tester\npassword=a b=c\nhostname=test-box\nkeyboard=us\ntimezone=America/Chicago\nlocale=en_US.UTF-8\n' "$LOOP" "$1"
 }
@@ -180,6 +181,8 @@ refuse() {   # refuse NAME SETTING=VALUE…: the plan, changed, must stop at the
   if [ "$code" != 0 ] && grep -q '^error' "$W/out" && ! grep -q '^step 1' "$W/out"; then ok "refuses $name: $(grep '^error' "$W/out" | cut -c7-)"
   else bad "refuses $name"; fi
 }
+refuse "a disk replaced after selection" sequence=99999999999999
+refuse "a plan with no layout" layout=
 refuse "a user name with capitals" user=Tester
 refuse "root as the user" user=root
 refuse "no password" password=

@@ -23,6 +23,7 @@ public class Plan : Object {
     public string esp_id = "";
     public string root_id = "";
     public string disk = "";
+    public uint64 sequence = 0;
     public string disk_label = "";
     public FileSystem fs = FileSystem.BTRFS;
     public string full_name = "";
@@ -136,7 +137,7 @@ public class Plan : Object {
     public string to_input () {
         var sb = new StringBuilder ();
         string[,] kv = {
-            { "layout", layout }, { "fs", fs.id () }, { "swap", swap }, { "fullname", full_name.strip () }, { "user", user },
+            { "sequence", sequence.to_string () }, { "layout", layout }, { "fs", fs.id () }, { "swap", swap }, { "fullname", full_name.strip () }, { "user", user },
             { "password", password }, { "hostname", hostname }, { "autologin", autologin ? "1" : "0" },
             { "keyboard", keyboard }, { "timezone", timezone }, { "locale", locale }
         };

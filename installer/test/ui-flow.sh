@@ -22,7 +22,7 @@ export GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=wayland NO_AT_BRID
 
 cat > "$WORK/lsblk.json" <<'EOF'
 {"blockdevices": [
- {"name":"vda", "path":"/dev/vda", "size":42949672960, "model":null, "type":"disk", "rm":false, "ro":false, "tran":null, "fstype":null, "label":null, "mountpoints":[null]},
+ {"name":"vda", "disk-seq":73, "path":"/dev/vda", "size":42949672960, "model":null, "type":"disk", "rm":false, "ro":false, "tran":null, "fstype":null, "label":null, "mountpoints":[null]},
  {"name":"sr0", "path":"/dev/sr0", "size":1600000000, "model":"QEMU DVD-ROM", "type":"rom", "rm":true, "ro":false, "tran":"sata", "fstype":"iso9660", "label":"CRIMSON_202612", "mountpoints":["/run/archiso/bootmnt"]}
 ]}
 EOF
@@ -61,7 +61,8 @@ fail=0
 run
 if [ "$(cat "$WORK/status" 2>/dev/null)" = 0 ] && grep -q "crimson-installer: installed" "$WORK/out"; then echo "ok: installed through every page"
 else echo "FAIL: the test plan didn't install"; tail -n 30 "$WORK/out"; fail=1; fi
-want="layout=erase
+want="sequence=73
+layout=erase
 fs=ext4
 swap=file
 fullname=Test Person

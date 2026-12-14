@@ -104,7 +104,7 @@ void test_input () {
     assert ("encrypt=1\npassphrase=a secret\n" in p.to_input ());
     p.swap = "small";
     assert (!p.encryption_ready ());
-    assert (s.split ("\n").length == 13);     // twelve settings, each on its own line
+    assert (s.split ("\n").length == 14);     // thirteen settings, each on its own line
 }
 
 void test_disks () {
