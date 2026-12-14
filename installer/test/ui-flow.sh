@@ -31,6 +31,8 @@ disk=/dev/vda
 fs=ext4
 fullname=Test Person
 password=a b=c
+locale=de_DE.UTF-8
+rootpassword=separate test
 keyboard=us
 timezone=UTC
 autologin=1
@@ -65,7 +67,8 @@ hostname=test-desktop
 autologin=1
 keyboard=us
 timezone=UTC
-locale=en_US.UTF-8"
+locale=de_DE.UTF-8
+rootpassword=separate test"
 got="$(sed 's/^hostname=test-laptop$/hostname=test-desktop/' "$WORK/got" 2>/dev/null || true)"
 if [ "$got" = "$want" ]; then echo "ok: the backend was handed the plan, the names suggested from the full name"
 else echo "FAIL: the backend was handed:"; cat "$WORK/got" 2>/dev/null; fail=1; fi

@@ -10,6 +10,19 @@ public class Choice : Object {
 }
 
 namespace Regions {
+    public GenericArray<Choice> locales (string definitions) {
+        var list = new GenericArray<Choice> ();
+        list.add (new Choice ("en_US.UTF-8", "en_US.UTF-8"));
+        foreach (var raw in definitions.split ("\n")) {
+            var line = raw.strip ();
+            if (line.has_prefix ("#")) line = line.substring (1).strip ();
+            var fields = line.replace ("\t", " ").split (" ", 2);
+            if (fields.length == 2 && fields[0].contains (".UTF-8") && fields[1].strip () == "UTF-8" &&
+                find (list, fields[0]) < 0) list.add (new Choice (fields[0], fields[0]));
+        }
+        return list;
+    }
+
     /// XKB's layouts and their variants, from base.lst's "! layout" and "! variant" sections, in its own order
     /// (layouts sorted by name, each followed by its variants).
     public GenericArray<Choice> keyboards (string base_lst) {

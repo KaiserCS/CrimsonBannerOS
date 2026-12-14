@@ -42,7 +42,7 @@ int main (string[] args) {
             if (eq <= 0) { printerr ("Malformed installer plan\n"); return 2; }
             string key = line.substring (0, eq).strip ();
             if (values.contains (key) || !(key in new string[] {"disk", "fs", "fullname", "user", "password",
-                                                               "hostname", "autologin", "keyboard", "timezone"})) {
+                                                               "hostname", "autologin", "keyboard", "timezone", "locale", "rootpassword"})) {
                 printerr ("Unknown or repeated installer setting\n");
                 return 2;
             }

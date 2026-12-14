@@ -16,6 +16,9 @@ public class Plan : Object {
     public string user = "";
     public string password = "";
     public string password_again = "";
+    public bool separate_root;
+    public string root_password = "";
+    public string root_again = "";
     public string hostname = "";
     public bool autologin = false;
     public string keyboard = "us";
@@ -69,11 +72,14 @@ public class Plan : Object {
 
     public string? password_problem () {
         if (password == "") return "Choose a password.";
+        if (separate_root && (root_password == "" || root_password != root_again))
+            return "Enter the same root password twice.";
         if (password != password_again) return "The two passwords don't match.";
         return null;
     }
 
     public string? hostname_problem () {
+        if (hostname.down () == "localhost") return "Choose a name other than localhost.";
         if (hostname == "") return "Name this computer.";
         if (!host_re.match (hostname)) return "Use letters, digits and -, not starting or ending with -.";
         return null;
@@ -124,6 +130,7 @@ public class Plan : Object {
         for (int i = 0; i < kv.length[0]; i++) {
             sb.append_printf ("%s=%s\n", kv[i, 0], kv[i, 1].replace ("\n", " ").replace ("\r", " "));
         }
+        if (separate_root) sb.append_printf ("rootpassword=%s\n", root_password.replace ("\n", " ").replace ("\r", " "));
         return sb.str;
     }
 }

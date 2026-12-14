@@ -64,6 +64,8 @@ void test_account () {
     assert (p.password_problem () != null);
     p.password_again = "correct horse";
     assert (p.password_problem () == null);
+    p.hostname = "localhost";
+    assert (p.hostname_problem () != null);
     p.hostname = "-bad";
     assert (p.hostname_problem () != null);
     p.hostname = "alex-desktop";
@@ -117,6 +119,8 @@ void test_disks () {
 }
 
 void test_regions () {
+    var l = Regions.locales ("#de_DE.UTF-8 UTF-8  \nen_US.UTF-8 UTF-8\n#en_US ISO-8859-1");
+    assert (l.length == 2 && l[1].id == "de_DE.UTF-8");
     var k = Regions.keyboards (BASE_LST);
     assert (k.length == 5);
     assert (k[0].id == "gb");                 // sorted by name: English (UK), English (US) and its variant, German…

@@ -78,10 +78,11 @@ trap 'cleanup_mounts' EXIT
 trap 'fail "stopped by a signal"' INT TERM HUP
 
 # ── what to do ─────────────────────────────────────────────────────────────────────────────────────────────────────
-disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
+rootpassword="" disk="" fs="btrfs" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
 while IFS= read -r line || [ -n "$line" ]; do
   key="${line%%=*}"; value="${line#*=}"
   case "$key" in
+    rootpassword) rootpassword="$value"; [ -n "$value" ] || fail "empty root password" ;;
     disk) disk="$value" ;; fs) fs="$value" ;; fullname) fullname="$value" ;; user) user="$value" ;;
     password) password="$value" ;; hostname) hostname="$value" ;; autologin) autologin="$value" ;;
     keyboard) keyboard="$value" ;; timezone) timezone="$value" ;; locale) locale="$value" ;;
@@ -124,6 +125,10 @@ case "$fs" in btrfs|ext4|xfs) ;; *) fail "unknown file system: $fs" ;; esac
 [[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "the user name must be lower case letters, digits, - and _, starting with a letter"
 case "$user" in root|liveuser|greeter) fail "the user name $user is taken by the system" ;; esac
 [ -n "$password" ] || fail "no password"
+[ "${hostname,,}" != localhost ] || fail "choose a name other than localhost"
+[[ "$locale" =~ ^[a-zA-Z0-9_]+\.UTF-8(@[a-zA-Z0-9_-]+)?$ ]] &&
+  awk -v name="$locale" '{sub(/^#[[:space:]]*/, ""); if ($1==name && $2=="UTF-8") found=1} END {exit !found}' "$SOURCE/etc/locale.gen" ||
+  fail "unknown UTF-8 locale"
 [[ "$hostname" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || fail "the computer's name must be letters, digits and -"
 [[ "$keyboard" =~ ^[a-z]{2,8}(:[A-Za-z0-9_-]+)?$ ]] || fail "unknown keyboard layout: $keyboard"
 [ -f "$SOURCE/usr/share/zoneinfo/$timezone" ] || [ -f "/usr/share/zoneinfo/$timezone" ] || fail "unknown time zone: $timezone"
@@ -299,7 +304,7 @@ run "couldn't make the account $user" in_target useradd -m -s /bin/bash -c "$ful
   -G users,lp,video,network,storage,wheel,audio "$user"
 chmod 700 "$T/home/$user"
 # the password, for the account and for root, through standard input, never a command line
-printf '%s:%s\nroot:%s\n' "$user" "$password" "$password" | in_target chpasswd \
+printf '%s:%s\nroot:%s\n' "$user" "$password" "${rootpassword:-$password}" | in_target chpasswd \
   || fail "couldn't set the password"
 mkdir -p "$T/etc/sudoers.d"
 echo '%wheel ALL=(ALL:ALL) ALL' > "$T/etc/sudoers.d/10-installer"

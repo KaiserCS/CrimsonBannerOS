@@ -96,6 +96,11 @@ levelbar.strength block.empty { background: none; }
     private GenericArray<Choice> zones;
     private Gtk.DropDown keyboard_drop;
     private Gtk.DropDown zone_drop;
+    private Gtk.DropDown locale_drop;
+    private GenericArray<Choice> locales;
+    private Gtk.CheckButton separate;
+    private Gtk.PasswordEntry root_password;
+    private Gtk.PasswordEntry root_again;
     private Gtk.Box requirement_box;
     private Gtk.Label requirement_text;
 
@@ -326,10 +331,13 @@ levelbar.strength block.empty { background: none; }
         p.append (lead);
 
         var g = two_columns ();
-        var lang = new Gtk.DropDown.from_strings ({ "English" });
-        lang.add_css_class ("field");
-        lang.sensitive = false;
-        g.attach (labelled ("Language", lang, text ("More languages come after the beta.", "note")), 0, 0);
+        string definitions;
+        try { FileUtils.get_contents ("/etc/locale.gen", out definitions); }
+        catch (FileError e) { definitions = ""; }
+        locales = Regions.locales (definitions);
+        locale_drop = choice_drop (locales);
+        locale_drop.notify["selected"].connect (() => plan.locale = locales[(int) locale_drop.selected].id);
+        g.attach (labelled ("System locale", locale_drop, text ("This installer stays in English.", "note")), 0, 0);
 
         keyboard_drop = choice_drop (keyboards);
         int k = Regions.find (keyboards, plan.keyboard);
@@ -661,6 +669,22 @@ levelbar.strength block.empty { background: none; }
         autologin_check.add_css_class ("body");
         autologin_check.toggled.connect (() => plan.autologin = autologin_check.active);
         p.append (autologin_check);
+        separate = new Gtk.CheckButton.with_label ("Use a separate password for root");
+        p.append (separate);
+        root_password = new Gtk.PasswordEntry ();
+        root_again = new Gtk.PasswordEntry ();
+        var admin = two_columns ();
+        admin.attach (labelled ("Root password", root_password), 0, 0);
+        admin.attach (labelled ("Root password again", root_again), 1, 0);
+        admin.visible = false;
+        p.append (admin);
+        separate.toggled.connect (() => {
+            admin.visible = plan.separate_root = separate.active;
+            if (!separate.active) { root_password.text = ""; root_again.text = ""; }
+            changed_account ();
+        });
+        root_password.changed.connect (() => { plan.root_password = root_password.text; changed_account (); });
+        root_again.changed.connect (() => { plan.root_again = root_again.text; changed_account (); });
 
         name_entry.changed.connect (() => {
             plan.full_name = name_entry.text.replace ("\n", " ");
@@ -775,7 +799,7 @@ levelbar.strength block.empty { background: none; }
 
     private void fill_review () {
         var zone = zones[(int) zone_drop.selected];
-        review_values[0].label = "English, keyboard %s, time zone %s".printf (plan.keyboard_label, zone.label);
+        review_values[0].label = "%s, keyboard %s, time zone %s".printf (plan.locale, plan.keyboard_label, zone.label);
         review_values[1].label = "%s: erased and used whole".printf (plan.disk_label);
         review_values[2].label = plan.fs == FileSystem.BTRFS ? "Btrfs, with a snapshot before each update" : plan.fs.label ();
         review_values[3].label = "Off";
@@ -1074,6 +1098,9 @@ levelbar.strength block.empty { background: none; }
     /// Fills the fields as a person would, from a plan file (the same KEY=VALUE lines the backend reads), and goes
     /// through the pages to Install.
     public void run_test_plan (HashTable<string, string> values) {
+        int locale_index = Regions.find (locales, values["locale"] ?? "en_US.UTF-8");
+        if (locale_index < 0) { finished (false, "Unknown locale"); return; }
+        locale_drop.selected = locale_index;
         if ((values.contains ("keyboard") && Regions.find (keyboards, values["keyboard"]) < 0) ||
             (values.contains ("timezone") && Regions.find (zones, values["timezone"]) < 0)) {
             finished (false, "Unknown keyboard or time zone");
@@ -1102,6 +1129,11 @@ levelbar.strength block.empty { background: none; }
                     if (values.contains ("user")) user_entry.text = values["user"];
                     password_entry.text = values["password"] ?? "";
                     again_entry.text = values["password"] ?? "";
+                    if (values.contains ("rootpassword")) {
+                        separate.active = true;
+                        root_password.text = values["rootpassword"];
+                        root_again.text = values["rootpassword"];
+                    }
                     if (values.contains ("hostname")) host_entry.text = values["hostname"];
                     autologin_check.active = values["autologin"] == "1";
                     if (!plan.account_ready ()) { printerr ("crimson-installer: the test plan's account won't do\n"); finished (false, "account"); return Source.REMOVE; }
