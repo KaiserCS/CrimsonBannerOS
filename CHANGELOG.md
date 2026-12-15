@@ -2,7 +2,7 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
-## 26.12.6 (not released yet)
+## 26.12.6 (2026-12-15)
 
 - **Installation.** The native installer defaults to Btrfs and offers ext4 and XFS. Whole-disk
   installs can use LUKS2 encryption. On UEFI systems you can install alongside another system in
