@@ -4,16 +4,19 @@ The second of Planner's sister apps (ROADMAP, 3b): **what there is to plan with.
 holds (raw materials, finished goods, spare parts), where it's kept, what comes in and goes out, the equipment its
 workplaces make things with and how that equipment is kept up, and what it has asked for. At the end of each period
 Resources hands Planner the figures Planner now gets by hand: the council's report (made, handed out, left in stock)
-and its capacity. Nothing here is built yet; the open questions at the end are the owner's to answer before step 1.
+and its capacity. Nothing here is built yet. The owner answered the open questions on 15 Dec 2026 (the end of this
+page); the plan below follows those answers.
 
 Resources records and adds up. It doesn't decide: who gets a surplus, or whether a request is met, is decided as the
 organisation's rules say (in Council), and Resources keeps the decision's reference.
 
 ## The rules it's built to
 
-- **Things, never people** (PRINCIPLES.md, 12). Every record says what moved, how much, between which places and for
-  which workplace or purpose. No record names who took something, and no figure is worked out per person. Upkeep
-  is due on a machine, not on a mechanic; who does the job belongs to the workplace (and, later, Labor's totals).
+- **Things, not people** (PRINCIPLES.md, 12). Every record says what moved, how much, between which places and for
+  which workplace or purpose, and who handled it: **whoever handles logistics for the organisation** (answer 1), as
+  the organisation names them in its setup (its logistics team, a store, or the organisation itself). Nothing is
+  ever added up by handler: no figure, list or report per handler, which keeps a named handler from becoming a
+  person's score. Upkeep is due on a machine, not on a mechanic.
 - **A ledger, not a spreadsheet.** Stock is never typed in. It's the sum of the movements, and a movement is never
   changed or deleted: a mistake is put right by a new movement that reverses it, with the reason. Each movement is
   sealed to the one before it with SHA-256, as Planner's report ledger and Council's history are, so a changed or
@@ -57,7 +60,7 @@ The Record window asks "What happened?" and offers these, each with its own shor
 | Handed out | `handed-out` (to people, a shop, a canteen) | − | **depleted** |
 | Sent to another council | `sent` | − | not counted (the other council records it coming in) |
 | Moved between our places | `moved` (from, to) | − here, + there | nothing |
-| Lost, spoilt or broken | `lost`, with a reason | − | see question 5 |
+| Lost, spoilt or broken | `lost`, with a reason | − | **lost** (Planner's report version 2, answer 5) |
 | Counted it | `counted` (a stocktake's difference) | ± | nothing |
 
 **Why "used" and "handed out" are apart.** Planner's `depleted` is final demand: what people took. Inputs used up
@@ -69,8 +72,10 @@ which in a line: "Handed out: to people, a shop or a canteen. Used: to make some
 
 One council's file: `~/Documents/Resources/NAME.resources.json` (format `crimson-resources`, version 1).
 
-- **Council:** its name as Planner knows it (so reports match without guessing), its region, and its periods: when
-  period 1 began and how long a period is (question 3), numbered as Planner numbers them.
+- **Council:** its name as Planner knows it (so reports match without guessing), its region, and the plan it reports
+  to: the Planner plan file (answer 3) whose period calendar it follows. Periods aren't set in Resources.
+- **Handlers:** who handles logistics, as the organisation names them (answer 1); each movement names one. The
+  organisation's own file, so it chooses the names; Resources offers "the organisation" as the default.
 - **Items** (the catalogue): name, unit, kind (material, goods, part, consumable), the Planner product it counts
   towards (by Planner's product id, optional: a part needn't be in the plan), how many periods of use to hold (taken
   from Planner's stock cover when linked), a floor below which it's short, notes. Items are never deleted, only put
@@ -78,7 +83,8 @@ One council's file: `~/Documents/Resources/NAME.resources.json` (format `crimson
 - **Places:** stores, warehouses, workplaces, a canteen; each a name and a kind. Workplaces are where things are
   made and used; they're also what a request or a use is "for".
 - **Movements** (the ledger): number, date, kind, item, quantity in the item's unit, from and to places, the workplace
-  or purpose, the period, a note, and a reversal's reference; then `previous` and `hash`. No person.
+  or purpose, the handler, the period, a note, and a reversal's reference; then `previous` and `hash`. Records
+  are searched by item, place, workplace and period, never totalled by handler.
 - **Equipment:** name, kind, place, what it makes (item and amount per period at full use), condition (working,
   needs repair, out of service since…), upkeep (every N days, or N hours of running where it has a counter; last
   done), and its service log (date, what was done, parts used: those are `used` movements, linked).
@@ -89,16 +95,26 @@ One council's file: `~/Documents/Resources/NAME.resources.json` (format `crimson
 Stock at a place is the sum of the movements there; "lasts" is stock ÷ the item's use over the last three periods
 (used plus handed out), shown as "about 2 periods" and never to more precision than the data has.
 
+## Periods
+
+Periods come from **Planner's plan file** (answer 3), so every council's period 5 is the same weeks. Planner's plan
+gains a period calendar (when period 1 begins, and each period's length, or each period's dates where they differ),
+set in Planner and kept in the plan file. Resources is pointed at that plan file once; it reads the calendar and
+the products from it, and reads it again when the file changes. Where the plan file lives on another computer, the
+planner sends it (or a signed copy of its calendar), and Resources takes the new one in. Until a plan file is
+chosen, Resources records movements with their dates and puts them in periods once it has the calendar.
+
 ## Capacity
 
-Planner needs, for each product, how much the council's workplaces can make in a period. Resources works out a
-figure and shows its working, and the council states the capacity it reports (question 4):
+Planner needs, for each product, how much the council's workplaces can make in a period. **The council states it**
+(answer 4); Resources works out a figure from the equipment as a guide, and shows its working:
 
-- **From the equipment:** each working machine's output per period, less the share of the period its planned upkeep
-  takes, summed by product. A machine out of service counts nothing until it's back.
-- **Stated:** many limits aren't machines (land, a season, a skill). The council can state the capacity with a
-  reason, and the equipment's figure stays beside it: "Stated 2,400 t (the harvest); the equipment could make
-  3,100 t."
+- **Stated:** the capacity the council reports, with its reason when it differs from the equipment's. Many limits
+  aren't machines (land, a season, a skill): "Stated 2,400 t (the harvest); the equipment could make 3,100 t."
+  A new period starts with the last period's statement, so nothing has to be retyped.
+- **From the equipment, as a guide:** each working machine's output per period, less the share of the period its
+  planned upkeep takes, summed by product. A machine out of service counts nothing until it's back, and the
+  Overview says when the stated capacity is above what the working equipment can make.
 
 ## Screens
 
@@ -135,8 +151,11 @@ setup) and **History** (the ledger). One filled accent per screen: the action th
   differences are listed, each needing a reason, then recorded together as `counted` movements.
 - **Equipment:** a card per machine: what it makes, its condition as a word and a badge, next upkeep ("in 6 days"),
   and "Record upkeep…". Out of service asks "since when?" and shows the capacity it takes away.
-- **Requests:** asked, agreed, refused, met; "Ask for more…" pre-filled from a shortage; "Send to Council" makes a
-  signed record Council takes in as a proposal (as Planner's quotas do).
+- **Requests:** asked, sent, agreed, refused, met; "Ask for more…" pre-filled from a shortage. A request is decided
+  as the Council's adopted rules say (answer 6): "Send to Council" makes a signed record Council takes in as a
+  proposal (as Planner's quotas do), and Council's rules decide it, by a named authority or by vote. Resources
+  adds no rules of its own and doesn't decide requests itself; it records the decision with its reference
+  (Council's motion number) when it comes back.
 - **Periods:** each period's figures as Planner will see them. **Close period 5…** checks first, in words ("Stock
   hasn't been counted this period"; "2 movements after the period's end are in period 6"), shows the report and
   the capacity line by line, then signs and saves. A closed period is sealed: later corrections go in the next one,
@@ -149,7 +168,7 @@ the things you keep"), with "Start from Planner's products" to take the catalogu
 
 | File | From → to | Contents |
 | --- | --- | --- |
-| `ashford-period-5.report.csv` + `.asc` | Resources → Planner | `council,period,product,produced,depleted,stock`, exactly Planner's report format, one line per linked product |
+| `ashford-period-5.report.csv` + `.asc` | Resources → Planner | `council,period,product,produced,depleted,stock,lost`: Planner's report format version 2 (below), one line per linked product |
 | `ashford-period-5.capacity.csv` + `.asc` | Resources → Planner | `council,period,product,capacity,basis` (`equipment` or `stated`, and the reason). **Planner needs an import for this** (today capacity is typed in) |
 | Planner's quota CSV | Planner → Resources | `region,council,product,unit,quota`, as Planner already exports; shown against stock and capacity |
 | `R-2026-004.request` + signature | Resources → Council | a request as a proposal, like `apps/exchange`'s `.quota` record |
@@ -157,6 +176,13 @@ the things you keep"), with "Start from Planner's products" to take the catalogu
 
 Planner checks the signature against a key it trusts, as Council does for quotas; an unsigned report still opens in
 Planner (as hand-made CSVs do today), marked as unsigned.
+
+**Planner's report, version 2** (answer 5): an optional seventh column, `lost`: what was lost, spoilt or broken in
+the period. Version 1 files (six columns) still open, with nothing lost. In Planner, losses are smoothed like
+demand and added to what's needed, so a product that's often spoilt is planned with that in mind instead of
+looking like lower demand; the Plan page shows them as their own line ("expected losses"). The ledger seals the
+new column with the rest, and version 1 reports already in a ledger still check out. Planner's `engine.vala`
+changes need their own worked example in its tests before they're used.
 
 ## How it's built
 
@@ -177,26 +203,19 @@ Planner (as hand-made CSVs do today), marked as unsigned.
 1. The file, items, places, Record and Stock, History (the ledger); the example.
 2. Stocktake; the Overview.
 3. Equipment, upkeep and capacity.
-4. Periods: closing, Planner's report and capacity, signed; Planner's capacity import; quotas in.
-5. Requests, and sending one to Council.
+4. Periods: closing, Planner's report and capacity, signed; quotas in. In Planner: the period calendar in the
+   plan file, the capacity import, and report version 2 with losses.
+5. Requests: sending one to Council, and its decision back.
 6. Later: Production takes quotas and stock from here; Atlas's layer shows where resources are (ROADMAP, 3b).
 
-## Open questions for the owner
+## The owner's answers (15 Dec 2026)
 
-1. **Who is recorded on a movement?** Recommended: nobody. The place and the workplace or purpose only, with a free
-   note. Naming who took stock out would let the ledger be read as a record of a person's use (PRINCIPLES.md, 12).
-   The alternative is a role ("store", "canteen"), never a name.
-2. **One file per council, or one per organisation with several councils?** Recommended: per council, matching
-   Planner's reports; a region's are combined in Planner, as now.
-3. **Periods:** set per council (start and length), or one calendar for the whole plan, carried in Planner's plan
-   file? Recommended: from the plan, so every council's period 5 is the same weeks.
-4. **Capacity:** reported from equipment, or stated by the council with the equipment's figure beside it?
-   Recommended: stated, defaulting to the equipment's figure, with the reason kept when they differ.
-5. **Losses** (spoilt, broken, stolen): leave them out of Planner's report, or add a `lost` column (Planner's report
-   format version 2)? Recommended: add it. Planner then sees waste and can plan for it, rather than it looking like
-   lower demand.
-6. **Requests:** always a Council proposal, or may a named authority in Resources agree small ones? Recommended:
-   as the organisation's adopted rules in Council say, with Resources only carrying the record (it adds no rules of
-   its own, as Council doesn't).
-7. **Several people keeping one council's stores:** one file on one computer, with signed exports between
-   councils (as Council works), or shared editing later? Recommended: one file now; nothing that needs a server.
+1. **Who is recorded on a movement?** Whoever handles logistics: the organisation in question names them. A movement
+   names its handler, from the organisation's own list, defaulting to the organisation; nothing is ever totalled
+   by handler (PRINCIPLES.md, 12).
+2. **One file per council, or per organisation?** Per council, so it fits Planner's reports without joining.
+3. **Periods?** From Planner's plan file: Planner's plan gains the period calendar, and Resources follows it.
+4. **Capacity?** Stated by the council, with the equipment's figure shown as a guide.
+5. **Losses?** Yes: a `lost` column, Planner's report format version 2, and Planner plans for expected losses.
+6. **Requests?** Decided as the Councils' adopted rules say, through Council; Resources only carries the record.
+7. **Several people?** One file per council works; nothing that needs a server.
