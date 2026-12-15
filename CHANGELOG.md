@@ -2,6 +2,30 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 26.12.6 (2026-12-15)
+
+- **Installation.** The native installer defaults to Btrfs and offers ext4 and XFS. Whole-disk
+  installs can use LUKS2 encryption. On UEFI systems you can install alongside another system in
+  unallocated GPT space or assign existing partitions to root, EFI, home and data mounts.
+  **Erase the disk is the default choice. Manual partitioning always formats the selected root.**
+  Back up first and review the [partitioning guide](https://github.com/KaiserCS/CrimsonBannerOS/blob/v26.12.6/installer/README.md).
+  Calamares remains available under Advanced partitioning.
+- **Updates and recovery.** Software checks available space before upgrades. Eligible Btrfs
+  installations take pre-upgrade snapshots. On ext4 you can opt into Timeshift restore points.
+  See the [recovery guide](https://github.com/KaiserCS/CrimsonBannerOS/blob/v26.12.6/RECOVERY.md)
+  for restoring a system. Keep separate backups of personal files.
+- **Files and Software.** Files checks copied data before removing the originals during
+  cross-drive moves. Replace applies only to the conflicts you reviewed. Software shows
+  suggested next steps alongside the package manager's error.
+- **Office.** Writer warns before saving copies of documents with unsupported review features.
+  Sheets protects workbooks with multiple worksheets, including hidden sheets. Slides opens
+  OpenDocument presentations as editable copies and exports new ODP files. Complex formatting,
+  charts, tables and animations can be lost. Keep the original presentation.
+- **Desktop.** Share an individual window or a display. Locking ends screen sharing.
+  Keyboard navigation and screen reader support now extend through sign-in, the desktop,
+  Settings, Software and the office apps.
+  Calendar and the clock sidebar show U.S. federal holidays by default. Turn them off in Calendar.
+
 ## 26.12.5 (2026-12-12)
 
 The first of this month's releases with published ISOs: 26.12.3 and 26.12.4 were tagged, but their ISOs failed
