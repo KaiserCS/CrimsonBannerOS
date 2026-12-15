@@ -23,6 +23,11 @@
 # FAT (a container's), CRIMSON_INSTALL_NO_ESP_MOUNT=1.
 set -uo pipefail
 
+# Do not propagate target mounts into other live-session namespaces.
+if [ "$EUID" = 0 ] && [ "${1:-}" != --private-mounts ]; then
+  exec unshare --mount --propagation private -- "$0" --private-mounts
+fi
+
 STEPS=(checks partition format mount copy system fstab region account services cleanup initramfs bootloader finish)
 CONF="${CRIMSON_INSTALL_CONF:-/etc/crimson-installer/install.conf}"
 SOURCE="${CRIMSON_INSTALL_SOURCE:-/run/archiso/airootfs}"
@@ -61,7 +66,7 @@ progress() { say "progress $1"; }
 stop_here() {   # tests: stop after this step, everything unmounted, as at the end
   [ "$STOP_AFTER" = "$1" ] || return 0
   log "stopping after $1, as asked"
-  cleanup_mounts
+  cleanup_mounts || fail "could not detach the target"
   say "done"
   exit 0
 }
@@ -71,11 +76,22 @@ cleanup_mounts() {
   SWAP=""
   if [ -n "$T" ] && mountpoint -q "$T"; then
     sync
-    umount -R "$T" 2>/dev/null || { sleep 2; umount -R -l "$T" 2>/dev/null; }
+    # A lazy detach hides busy mounts but leaves the LUKS mapping open.
+    local attempt
+    for attempt in 1 2 3 4 5; do
+      umount -R "$T" && break
+      sleep 1
+    done
+    if mountpoint -q "$T"; then
+      findmnt -Rno TARGET,SOURCE "$T"
+      fuser -vm "$T" || true
+      return 1
+    fi
   fi
   [ -n "$T" ] && rmdir "$T" 2>/dev/null
   T=""
   if [ -n "$MAPPING" ]; then
+    udevadm settle --timeout=10 || log "udev still busy at shutdown"
     cryptsetup close "$MAPPING" || { log "couldn't close the encrypted disk"; return 1; }
     MAPPING=""
   fi
@@ -510,7 +526,11 @@ elif [ "$fs" = btrfs ]; then
   echo 'HOOKS=(base udev autodetect microcode modconf kms keyboard keymap block filesystems fsck)' \
     > "$T/etc/mkinitcpio.conf.d/10-crimson-native.conf" || fail "couldn't configure Btrfs recovery"
 fi
-run "couldn't turn the live system into an installed one" in_target /usr/local/bin/crimson-live-cleanup "$KERNEL"
+# pacman-key may leave GnuPG agents rooted in the target. Limit the
+# lifetime of helpers to this chroot, including on a failed key import.
+run "couldn't turn the live system into an installed one" \
+  unshare --pid --fork --kill-child --mount-proc="$T/proc" \
+  chroot "$T" /usr/local/bin/crimson-live-cleanup "$KERNEL"
 rm -rf "$T/etc/crimson-installer" "$T/etc/calamares"
 # the installer itself and what only the ISO needs
 remove=()
@@ -580,7 +600,7 @@ progress 98
 step finish
 mkdir -p "$T/var/log"
 cp "$LOG" "$T/var/log/crimson-install.log" 2>/dev/null && chmod 600 "$T/var/log/crimson-install.log"
-cleanup_mounts || fail "close the encrypted volume before restarting"
+cleanup_mounts || fail "could not unmount or close the target before restarting"
 progress 100
 log "installed"
 say "done"
