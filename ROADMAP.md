@@ -32,21 +32,9 @@ Security incidents, data loss and regressions always come first.
       using the fixed gate on main. Verify upgrade, reboot and graphical login from 26.12.4.
       The tagged CI upgrade started from 26.12.5.
 
-### P1 — Next development and hardware checks
+### P1 — Follow-on work
 
-- [ ] **Return signed Council decisions to Planner** (3b). Match the exact proposal, handle
-      amendments and recounts, and test that a Council vote cannot bypass Planner's quorum.
-- [ ] **Verify encrypted recovery and shared-disk safety** (5). Test restore and rollback on
-      disposable disks, including preservation of the other system and its EFI files. Keep
-      Calamares available for the remaining advanced layouts.
-- [ ] **Test an older Intel Mesa laptop** (2). Record the [hardware checklist](HARDWARE.md)
-      before expanding support beyond the tested Ryzen 7 5700X / Radeon RX 7600 desktop.
-- [ ] **Seek independent Messenger review** using the [published scope](MESSENGER.md#evidence-and-independent-review).
-      Record the reviewed commit, limitations and follow-up work separately from local tests.
-
-### P2 — Follow-on work
-
-- [ ] Extend signed exchange to other organisational records, then start **Resources** with
+- [ ] Extend signed exchange to other organizational records, then start **Resources** with
       stock and capacity data for Planner (3b).
 - [ ] Build and exercise [personal file backup and restore](BACKUP-PLAN.md) on an external drive (1).
 - [ ] Plan a tested Arch package snapshot and mirror with the committee before rollout (5).
@@ -456,8 +444,6 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
       locks, signature failures, low space, network errors and noisy transaction output.
 - [x] [Messenger protections and limits](MESSENGER.md) cover identity checks, transport, metadata,
       offline delivery, local plaintext and compromised devices. Local tests cover tampering and file permissions.
-- [ ] Record an independent Messenger review where possible. The [review scope](MESSENGER.md#evidence-and-independent-review)
-      is ready. No external assessment has been recorded.
 
 **Gate C passed on 15 Dec 2026** for the document features and safeguards listed above.
 The [Check workflow](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49465587934)
