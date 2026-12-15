@@ -2,7 +2,7 @@
 
 Three live, installable ISOs of Crimson Banner OS, built with archiso. Each one boots the whole desktop and opens
 the installer (`installer/`), which copies that live system to the disk as it is. See [disk layouts and recovery limits](../installer/README.md).
-Advanced partitioning opens Calamares for resizing, custom mounts, LVM and shared-disk encryption.
+Manual partitioning assigns existing partitions. Advanced partitioning opens Calamares for creating, deleting or resizing partitions and for shared-disk encryption.
 Installation works offline.
 
 **The Linux ISO is built on request and on release tags.** The `libre` and `mac` ones are put aside until

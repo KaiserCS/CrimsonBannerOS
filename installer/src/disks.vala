@@ -12,6 +12,8 @@ public class Disk : Object {
     public bool removable = false;
     public string transport = "";  // sata, nvme, usb, mmc
     public GenericArray<Choice> esp = new GenericArray<Choice> ();
+    public GenericSet<string> reusable = new GenericSet<string> (str_hash, str_equal);
+    public GenericArray<Choice> data_parts = new GenericArray<Choice> ();
     public GenericArray<Choice> roots = new GenericArray<Choice> ();
     public bool live = false;      // holds the installer itself
     public bool in_use = false;    // something on it is mounted
@@ -20,7 +22,7 @@ public class Disk : Object {
     public static string human_size (uint64 bytes) {
         double gb = bytes / 1e9;
         if (gb >= 1000) return "%.1f TB".printf (gb / 1000);
-        if (gb >= 100) return "%.0f GB".printf (gb);
+        if (gb < 1) return "%.0f MiB".printf (bytes / 1048576.0);
         return "%.0f GB".printf (gb);
     }
 
@@ -93,7 +95,12 @@ namespace Disks {
             uint64 size = num (o, "size");
             string title = "%s (%s, %s)".printf (str (o, "path"), Disk.human_size (size),
                                                 fstype == "" ? "unformatted" : fstype);
-            switch (str (o, "parttype").down ()) {
+            string type = str (o, "parttype").down ();
+            if (fstype == "ext4" || fstype == "xfs" || fstype == "btrfs") d.reusable.add (id);
+            if (size >= (512ULL << 20) && (type == "0fc63daf-8483-4772-8e79-3d69d8477de4" ||
+                                          type == "933ac7e1-2eb4-4f13-b844-0e14e2aef915"))
+                d.data_parts.add (new Choice (id, title));
+            switch (type) {
             case "c12a7328-f81f-11d2-ba4b-00a0c93ec93b":
                 if (fstype == "vfat" && size >= 256ULL << 20) d.esp.add (new Choice (id, title));
                 break;

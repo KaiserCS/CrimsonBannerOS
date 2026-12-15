@@ -140,7 +140,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
   fi
   if [ -x compositor/build/redstar-comp ]; then
     installer/test/ui-flow.sh installer/build >/dev/null || { installer/test/ui-flow.sh installer/build; exit 1; }
-    for page in region disk account review installing done failed; do
+    for page in region disk manual manual-review account review installing done failed; do
       shot="$(mktemp --suffix=.png)"
       crimson-gtk/test/headless.sh "$shot" installer/build/crimson-installer --sample $page >/dev/null \
         || { crimson-gtk/test/headless.sh "$shot" installer/build/crimson-installer --sample $page; rm -f "$shot"; exit 1; }

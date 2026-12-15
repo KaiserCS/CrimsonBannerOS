@@ -24,7 +24,7 @@ int main (string[] args) {
         else if (args[i] == "--help" || args[i] == "-h") {
             print ("crimson-installer: puts Crimson Banner OS on this computer's disk.\n" +
                    "  --test-plan FILE   install to the explicit disk in FILE (for the ISO's test)\n" +
-                   "  --sample [PAGE]    a page with sample choices: region, disk, account, review, installing, done, failed\n" +
+                   "  --sample [PAGE]    a page with sample choices: region, disk, manual, manual-review, account, review, installing, done, failed\n" +
                    "  --screenshot FILE  draw it to FILE, then close\n");
             return 0;
         }

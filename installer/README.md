@@ -9,13 +9,28 @@ Back up other systems and files before changing any partition. **Erase** is the 
 | --- | --- | --- |
 | Erase the disk | Replaces the partition table, creates BIOS and EFI boot partitions and installs the system | A writable disk of at least 20 GiB |
 | Install alongside | Adds one system partition in the largest unallocated area and adds a Crimson EFI loader | UEFI, GPT and at least 20 GiB of contiguous unallocated space |
-| Replace a Linux partition | Formats only the Linux data or x86-64 root partition you select and adds a Crimson EFI loader | UEFI, GPT and a Linux partition of at least 20 GiB |
-| Advanced partitioning | Opens Calamares with its own choices and confirmation | Use for resizing, custom mount points, LVM and encryption on a shared disk |
+| Manual partitioning | Formats the selected Linux root and any extra partitions explicitly marked for formatting. Reuses your chosen EFI partition | UEFI, GPT and a Linux partition of at least 20 GiB |
+| Advanced partitioning | Opens Calamares with its own choices and confirmation | Use to create, delete or resize partitions, set other mount points or encrypt a shared disk |
 
-The two native shared layouts need one usable FAT EFI system partition of at least 256 MiB.
+Both shared layouts require a FAT EFI system partition of at least 256 MiB.
+Install alongside requires exactly one eligible EFI partition. Manual partitioning lets you select one.
 They leave partition sizes, the EFI filesystem, other vendors' boot files and the fallback boot path intact.
 The installer refuses a conflicting EFI/crimson-banner directory. Use the firmware boot menu to choose another OS
 if it does not appear in GRUB. Space available *inside* a filesystem is not unallocated space.
+
+## Manual partitioning on an existing GPT disk
+
+1. Start the USB in UEFI mode. Select the disk and **Manual partitioning**. All partitions must be on that
+   disk and unmounted. Choose the EFI partition and a Linux data or x86-64 root partition for `/`.
+   **The root partition is always formatted** with your chosen system filesystem.
+2. Leave extra partitions **Unused** to skip them. Linux data and Linux home partitions of at least
+   512 MiB can be assigned once each. Choose a new ext4, Btrfs or XFS filesystem to erase and format one.
+3. For a separate `/home`, select a new format. A separate home replaces the Btrfs `@home` subvolume.
+   The installer creates users there. Use advanced partitioning if you need to reuse an existing home.
+4. For `/srv`, `/data` or a path like `/mnt/projects`, choose **Keep files** to retain an existing
+   ext4, Btrfs or XFS filesystem. These partitions mount at boot by PARTUUID with `nosuid,nodev`.
+   The installer does not mount them during the system copy.
+5. Check the device names and actions on Review. Return to Disk to correct any selection before Install.
 
 ## Choices and recovery
 

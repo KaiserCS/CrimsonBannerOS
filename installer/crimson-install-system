@@ -10,7 +10,8 @@
 # Everything else it prints, and every command's output, goes to the log (/var/log/crimson-install.log, copied into
 # the installed system too). The steps are the ones Calamares ran (iso/calamares/settings.conf), in its order.
 #
-#   layout=erase|free|replace   disk=/dev/sda   espid=GUID (shared)   rootid=GUID (replace)
+#   layout=erase|free|replace|manual   disk=/dev/sda   sequence=N   espid=GUID   rootid=GUID
+#   mounts=GUID:/home:ext4,GUID:/mnt/projects:keep (optional, manual only)
 #   fs=btrfs|ext4|xfs      the system's file system (Btrfs: subvolumes @, @home, @cache and @log, and snapshots)
 #   swap=auto|small|file|none  encrypt=0|1  passphrase=… (LUKS2 only)  rootpassword=… (optional)
 #   fullname=Alex Rivera   user=alex   password=…   hostname=alex-desktop   autologin=0|1
@@ -100,7 +101,7 @@ trap 'cleanup_mounts' EXIT
 trap 'fail "stopped by a signal"' INT TERM HUP
 
 # ── what to do ─────────────────────────────────────────────────────────────────────────────────────────────────────
-sequence="" layout_mode="" esp_id="" root_id=""
+mount_spec="" sequence="" layout_mode="" esp_id="" root_id=""
 encrypt=0 passphrase="" swap=auto rootpassword="" disk="" fs="" fullname="" user="" password="" hostname="" autologin=0 keyboard="us" timezone="UTC" locale="en_US.UTF-8"
 seen=" "
 while IFS= read -r line || [ -n "$line" ]; do
@@ -110,6 +111,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   seen+="$key "
   case "$key" in
     sequence) sequence="$value" ;;
+    mounts) mount_spec="$value" ;;
     layout) layout_mode="$value" ;;
     espid) esp_id="${value,,}" ;;
     rootid) root_id="${value,,}" ;;
@@ -218,7 +220,7 @@ find_part() {
 if [ "$layout_mode" = erase ]; then
   [ -z "$esp_id$root_id" ] || fail "partition identifiers require a shared disk layout"
 else
-  [ "$layout_mode" = free ] || [ "$layout_mode" = replace ] || fail "unknown disk layout"
+  [ "$layout_mode" = free ] || [ "$layout_mode" = replace ] || [ "$layout_mode" = manual ] || fail "unknown disk layout"
   [ "$efi" = 1 ] || [ "$kind" = loop ] || fail "start the USB in UEFI mode to share a disk"
   [ "$encrypt" = 0 ] && [ "$swap" != small ] || fail "use the advanced installer for this layout"
   [ "$(blkid -p -s PTTYPE -o value "$disk")" = gpt ] || fail "sharing requires GPT"
@@ -236,7 +238,7 @@ else
     umount "$T" && rmdir "$T" || fail "cannot detach EFI partition"
     T=""
   fi
-  if [ "$layout_mode" = replace ]; then
+  if [ "$layout_mode" = replace ] || [ "$layout_mode" = manual ]; then
     rootn=$(find_part "$root_id") || fail "the selected system partition changed"
     ROOT=$(part "$rootn")
     type=$(sfdisk --part-type "$disk" "$rootn") || fail "unknown partition type"
@@ -255,6 +257,44 @@ else
   fi
   [ "$size" -ge $((MIN_GIB * 1024 * 1024 * 1024)) ] || fail "insufficient space, use the advanced installer to resize"
   [ "$swap" != auto ] || { if [ "$size" -ge 34359738368 ]; then swap=file; else swap=none; fi; }
+fi
+# Validate the entire manual layout before the first write. Data filesystems
+# are assigned at boot only, so rsync and userdel cannot touch retained files.
+declare -a mount_ids=() mount_paths=() mount_modes=() mount_devices=() mount_types=()
+home_device=""
+if [ -n "$mount_spec" ]; then
+  [ "$layout_mode" = manual ] || fail "custom mounts require manual partitioning"
+  [[ $mount_spec != *, ]] || fail "unfinished partition assignment"
+  IFS=, read -ra entries <<<"$mount_spec"
+  used_ids=" $esp_id $root_id "
+  used_paths=" "
+  for entry in "${entries[@]}"; do
+    IFS=: read -r id path mode <<<"$entry"
+    [[ $entry == "$id:$path:$mode" && $path =~ ^/(home|srv|data|mnt/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,62})$ ]] ||
+      fail "invalid custom mount point"
+    [[ $used_ids != *" $id "* && $used_paths != *" $path "* ]] || fail "duplicate partition or mount point"
+    n=$(find_part "$id") || fail "a custom partition changed"
+    dev=$(part "$n")
+    type=$(sfdisk --part-type "$disk" "$n") || fail "cannot verify custom partition"
+    case "${type,,}" in
+      0fc63daf-8483-4772-8e79-3d69d8477de4|933ac7e1-2eb4-4f13-b844-0e14e2aef915) ;;
+      *) fail "select a Linux data or home partition" ;;
+    esac
+    case "$mode" in
+      keep)
+        [ "$path" != /home ] || fail "a separate home needs a fresh filesystem"
+        actual=$(blkid -p -s TYPE -o value "$dev") || fail "cannot identify the retained filesystem"
+        case "$actual" in ext4|xfs|btrfs) ;; *) fail "unsupported data filesystem" ;; esac ;;
+      ext4|xfs|btrfs)
+        [ "$(blockdev --getsize64 "$dev")" -ge 536870912 ] || fail "custom partitions require at least 512 MiB"
+        actual=$mode ;;
+      *) fail "invalid custom filesystem choice" ;;
+    esac
+    used_ids+="$id "; used_paths+="$path "
+    mount_ids+=("$id"); mount_devices+=("$dev"); mount_paths+=("$path")
+    mount_modes+=("$mode"); mount_types+=("$actual")
+    [ "$path" != /home ] || home_device=$dev
+  done
 fi
 progress 2
 
@@ -321,6 +361,14 @@ case "$fs" in
   ext4)  run "couldn't format $ROOT as ext4" mkfs.ext4 -F -q -L crimson "$ROOT" ;;
   xfs)   run "couldn't format $ROOT as XFS" mkfs.xfs -f -L crimson "$ROOT" ;;
 esac
+for i in "${!mount_devices[@]}"; do
+  dev=${mount_devices[i]}
+  case "${mount_modes[i]}" in
+    ext4) run "cannot format $dev" mkfs.ext4 -F -q "$dev" ;;
+    btrfs) run "cannot format $dev" mkfs.btrfs -f "$dev" ;;
+    xfs) run "cannot format $dev" mkfs.xfs -f "$dev" ;;
+  esac
+done
 progress 8
 
 # ── 4. mount ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -329,7 +377,10 @@ T="$(mktemp -d /tmp/crimson-target.XXXXXX)"
 BTRFS_OPTS="defaults,compress=zstd:1"
 if [ "$fs" = btrfs ]; then
   run "couldn't mount $ROOT" mount "$ROOT" "$T"
-  for sv in @ @home @cache @log; do run "couldn't make the subvolume $sv" btrfs subvolume create "$T/$sv"; done
+  for sv in @ @home @cache @log; do
+    if [ "$sv" = @home ] && [ -n "$home_device" ]; then continue; fi
+    run "couldn't make the subvolume $sv" btrfs subvolume create "$T/$sv"
+  done
   if [ "$swap" = file ]; then
     run "couldn't isolate the swap file" btrfs subvolume create "$T/@swap"
   fi
@@ -340,11 +391,15 @@ if [ "$fs" = btrfs ]; then
     run "couldn't mount /swap" mount -o subvol=/@swap "$ROOT" "$T/swap"
   fi
   mkdir -p "$T/home" "$T/var/cache" "$T/var/log"
-  run "couldn't mount /home" mount -o "subvol=/@home,$BTRFS_OPTS" "$ROOT" "$T/home"
+  [ -n "$home_device" ] || run "couldn't mount /home" mount -o "subvol=/@home,$BTRFS_OPTS" "$ROOT" "$T/home"
   run "couldn't mount /var/cache" mount -o "subvol=/@cache,$BTRFS_OPTS" "$ROOT" "$T/var/cache"
   run "couldn't mount /var/log" mount -o "subvol=/@log,$BTRFS_OPTS" "$ROOT" "$T/var/log"
 else
   run "couldn't mount $ROOT" mount "$ROOT" "$T"
+fi
+if [ -n "$home_device" ]; then
+  mkdir -p "$T/home"
+  run "cannot mount the new home filesystem" mount "$home_device" "$T/home"
 fi
 if [ "$encrypt" = 1 ]; then
   mkdir -p "$T/boot"
@@ -420,13 +475,20 @@ RU="$(uuid "$ROOT")"; EU="$(uuid "$ESP")"
   if [ "$fs" = btrfs ]; then
     echo "UUID=$RU /              btrfs   subvol=/@,$BTRFS_OPTS 0 0"
     [ "$swap" != file ] || echo "UUID=$RU /swap btrfs subvol=/@swap,defaults 0 0"
-    echo "UUID=$RU /home          btrfs   subvol=/@home,$BTRFS_OPTS 0 0"
+    [ -n "$home_device" ] || echo "UUID=$RU /home          btrfs   subvol=/@home,$BTRFS_OPTS 0 0"
     echo "UUID=$RU /var/cache     btrfs   subvol=/@cache,$BTRFS_OPTS 0 0"
     echo "UUID=$RU /var/log       btrfs   subvol=/@log,$BTRFS_OPTS 0 0"
   else
     echo "UUID=$RU /              $fs    defaults   0 1"
   fi
   if [ "$encrypt" = 1 ]; then echo "UUID=$BU /boot ext4 defaults 0 2"; fi
+  for i in "${!mount_ids[@]}"; do
+    opts=defaults
+    [ "${mount_paths[i]}" = /home ] || opts=nosuid,nodev
+    pass=0
+    [ "${mount_types[i]}" != ext4 ] || pass=2
+    echo "PARTUUID=${mount_ids[i]} ${mount_paths[i]} ${mount_types[i]} $opts 0 $pass"
+  done
   echo "UUID=$EU /boot/efi      vfat    defaults,umask=0077 0 2"
   if [ -n "$SWAPPART" ]; then echo "UUID=$(uuid "$SWAPPART") swap swap defaults 0 0"; fi
   if [ "$swap" = file ]; then echo "$swapfile none swap defaults 0 0"; fi

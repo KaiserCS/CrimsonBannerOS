@@ -173,16 +173,16 @@ upkeep, not self-reliance).
       After a failed login, the Btrfs VM booted a snapshot with a writable overlay and restored the full root.
       The ext4 VM passed the signed upgrade and Timeshift restore. The encrypted Btrfs VM unlocked LUKS2
       at startup and reached the graphical target. Encrypted recovery remains untested.
-      Keep Calamares for resizing, manual mount layouts, LVM and encrypted shared disks. Before removing
-      it, cover those cases natively, localize the interface and verify dual boot, encrypted recovery
-      and rollback on disposable VMs and hardware.
-      **Designed 15 Dec 2026** (the mockup's second section): shrinking Windows from a "Next to Windows"
-      choice, with a slider and checks first; encryption on a shared disk, with Windows and the EFI partition
-      left as they are and a 2 GB /boot outside it; and choosing partitions by hand, with LVM volume groups.
-      The head's decisions: one passphrase unlocks a whole encrypted volume group (LUKS2 under LVM); resizing
-      by hand is the Size field in the partition dialog, the slider only on "Next to Windows"; and the
-      installer never changes Windows itself: for BitLocker and Fast Startup it says how to turn them off
-      in Windows and checks again.
+      **Manual partitioning** now supports selecting an existing EFI partition and Linux root on
+      the same UEFI/GPT disk. Assign a freshly formatted /home and choose whether to keep or format
+      data partitions at /srv, /data and /mnt/name. The review page lists each action.
+      Keep Calamares for creating, deleting and resizing partitions, other mount layouts and encrypted
+      shared disks. Native LVM and interface translation are outside the installer scope.
+      **Next steps from the 15 Dec design** include a Size field in the manual partition dialog
+      and a slider for “Next to Windows”. Check BitLocker and Fast Startup, explain how to disable
+      them in Windows and recheck. For shared-disk encryption, preserve Windows and reuse the EFI
+      filesystem with a separate unencrypted 2 GiB /boot. Verify dual boot, encrypted recovery and
+      rollback in disposable VMs and on hardware before retiring Calamares.
 - [ ] **Arch's packages, tested before they reach anyone:** a dated snapshot of the Arch packages Crimson Banner
       uses, on a mirror the committee runs, that installed systems update from; a new snapshot is released only once
       the ISO's install, upgrade and session tests pass on it (`os-testing` first, as our own packages are). An Arch

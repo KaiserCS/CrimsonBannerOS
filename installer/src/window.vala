@@ -110,9 +110,15 @@ levelbar.strength block.empty { background: none; }
     private Gtk.Label disk_holds;
     private Gtk.CheckButton erase_choice;
     private Gtk.CheckButton beside_choice;
+    private Gtk.CheckButton advanced_choice;
     private Gtk.CheckButton manual_choice;
-    private Gtk.CheckButton replace_choice;
     private Gtk.DropDown root_drop;
+    private Gtk.DropDown esp_drop;
+    private Gtk.Box mount_rows;
+    private Gtk.Entry[] paths = {};
+    private Gtk.DropDown[] actions = {};
+    private bool rebuilding;
+    private const string[] MODES = {"", "keep", "ext4", "btrfs", "xfs"};
     private Gtk.Label beside_title;
     private Gtk.Label beside_text;
     private Gtk.Label erase_text;
@@ -191,7 +197,7 @@ levelbar.strength block.empty { background: none; }
         pages.add_named (region_page (), "region");
         pages.add_named (scroll_page (disk_page ()), "disk");
         pages.add_named (scroll_page (account_page ()), "account");
-        pages.add_named (review_page (), "review");
+        pages.add_named (scroll_page (review_page ()), "review");
         pages.add_named (installing_page (), "installing");
         pages.add_named (done_page (), "done");
         pages.add_named (failed_page (), "failed");
@@ -241,8 +247,11 @@ levelbar.strength block.empty { background: none; }
 
     const string SAMPLE_DISKS = """{"blockdevices": [
       {"name":"sda", "path":"/dev/sda", "size":500107862016, "model":"Samsung SSD 870", "type":"disk", "rm":false, "ro":false, "tran":"sata", "fstype":null, "label":null, "mountpoints":[null],
-       "children": [ {"name":"sda1", "path":"/dev/sda1", "size":104857600, "type":"part", "fstype":"vfat", "label":"SYSTEM", "mountpoints":[null]},
-                     {"name":"sda2", "path":"/dev/sda2", "size":499000000000, "type":"part", "fstype":"ntfs", "label":"Windows", "mountpoints":[null]} ]},
+       "children": [ {"name":"sda1", "path":"/dev/sda1", "size":536870912, "parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "partuuid":"11111111-1234-1234-1234-123456789abc", "type":"part", "fstype":"vfat", "label":"SYSTEM", "mountpoints":[null]},
+                     {"name":"sda2", "path":"/dev/sda2", "size":199000000000, "type":"part", "fstype":"ntfs", "label":"Windows", "mountpoints":[null]},
+                     {"name":"sda3", "path":"/dev/sda3", "size":100000000000, "type":"part", "parttype":"4f68bce3-e8cd-4db1-96e7-fbcaf984b709", "partuuid":"33333333-1234-1234-1234-123456789abc", "fstype":"ext4"},
+                     {"name":"sda4", "path":"/dev/sda4", "size":100000000000, "type":"part", "parttype":"933ac7e1-2eb4-4f13-b844-0e14e2aef915", "partuuid":"44444444-1234-1234-1234-123456789abc"},
+                     {"name":"sda5", "path":"/dev/sda5", "size":100000000000, "type":"part", "parttype":"0fc63daf-8483-4772-8e79-3d69d8477de4", "partuuid":"55555555-1234-1234-1234-123456789abc", "fstype":"xfs"} ]},
       {"name":"sdb", "path":"/dev/sdb", "size":16008609792, "model":"USB stick", "type":"disk", "rm":true, "ro":false, "tran":"usb", "fstype":"iso9660", "label":"CRIMSON_202612", "mountpoints":[null],
        "children": [ {"name":"sdb1", "path":"/dev/sdb1", "size":1600000000, "type":"part", "fstype":"iso9660", "label":"CRIMSON_202612", "mountpoints":["/run/archiso/bootmnt"]} ]}
     ]}""";
@@ -461,17 +470,28 @@ levelbar.strength block.empty { background: none; }
         Gtk.Label t;
         erase_choice = choice ("Erase the disk and use all of it", "", null, out t, out erase_text);
         beside_choice = choice ("Next to the system already there", "", erase_choice, out beside_title, out beside_text);
-        replace_choice = choice ("Replace a Linux partition", "Only the chosen partition is formatted. The EFI partition is reused.", erase_choice, out t, out t);
-        manual_choice = choice ("Advanced partitioning", "Resize, choose custom mounts, use LVM or encrypt a shared disk in Calamares.", erase_choice, out t, out t);
+        manual_choice = choice ("Manual partitioning", "Choose existing partitions. The system partition will be erased. The EFI partition is reused.", erase_choice, out t, out t);
+        advanced_choice = choice ("Advanced partitioning", "Open Calamares to create, resize or delete partitions, or encrypt a shared disk.", erase_choice, out t, out t);
         erase_choice.active = true;
         root_drop = new Gtk.DropDown (new Gtk.StringList (null), null);
         root_drop.update_property (Gtk.AccessibleProperty.LABEL, "Partition to erase", -1);
         root_drop.notify["selected"].connect (update_disk_foot);
-        replace_choice.bind_property ("active", root_drop, "visible", BindingFlags.SYNC_CREATE);
-        foreach (var c in new Gtk.CheckButton[] { erase_choice, beside_choice, replace_choice, manual_choice }) {
+        var editor = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        editor.margin_start = 32;
+        esp_drop = new Gtk.DropDown (null, null);
+        esp_drop.update_property (Gtk.AccessibleProperty.LABEL, "EFI partition to reuse", -1);
+        esp_drop.notify["selected"].connect (update_disk_foot);
+        editor.append (text ("EFI partition   /boot/efi   ·   keep files", "note"));
+        editor.append (esp_drop);
+        editor.append (text ("System partition   /   ·   format with the file system below", "note"));
+        editor.append (root_drop);
+        mount_rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        editor.append (mount_rows);
+        manual_choice.bind_property ("active", editor, "visible", BindingFlags.SYNC_CREATE);
+        foreach (var c in new Gtk.CheckButton[] { erase_choice, beside_choice, manual_choice, advanced_choice }) {
             c.notify["active"].connect (update_disk_foot);
             how.append (c);
-            if (c == replace_choice) how.append (root_drop);
+            if (c == manual_choice) how.append (editor);
         }
         p.append (how);
 
@@ -518,7 +538,7 @@ levelbar.strength block.empty { background: none; }
         swap_row.append (text ("Automatic adds a partition on disks of 32 GiB or more.", "note", 52));
         p.append (swap_row);
         foreach (var option_row in new Gtk.Widget[] {fsrow, swap_row})
-            manual_choice.bind_property ("active", option_row, "sensitive", BindingFlags.SYNC_CREATE | BindingFlags.INVERT_BOOLEAN);
+            advanced_choice.bind_property ("active", option_row, "sensitive", BindingFlags.SYNC_CREATE | BindingFlags.INVERT_BOOLEAN);
 
         var encrow = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 16);
         encrow.margin_top = 12;
@@ -598,6 +618,33 @@ levelbar.strength block.empty { background: none; }
         return i >= 0 && i < disks.length ? disks[i] : null;
     }
 
+    private void fill_mount_rows (Disk disk) {
+        paths = {};
+        actions = {};
+        while (mount_rows.get_first_child () != null) mount_rows.remove (mount_rows.get_first_child ());
+        if (disk.data_parts.length > 0)
+            mount_rows.append (text ("Optional mounts   ·   /home (format only), /srv, /data or /mnt/name", "note"));
+        foreach (var part in disk.data_parts) {
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            var label = text (part.label, "note");
+            label.hexpand = true;
+            var path = new Gtk.Entry ();
+            path.placeholder_text = "/mnt/projects";
+            path.width_chars = 13;
+            path.update_property (Gtk.AccessibleProperty.LABEL, "Mount point for " + part.label, -1);
+            var action = new Gtk.DropDown.from_strings ({"Unused", "Keep files", "Format ext4", "Format Btrfs", "Format XFS"});
+            action.update_property (Gtk.AccessibleProperty.LABEL, "Action for " + part.label, -1);
+            paths += path;
+            actions += action;
+            path.changed.connect (update_disk_foot);
+            action.notify["selected"].connect (update_disk_foot);
+            row.append (label);
+            row.append (action);
+            row.append (path);
+            mount_rows.append (row);
+        }
+    }
+
     private void on_disk () {
         var d = chosen_disk ();
         if (d == null) {
@@ -614,19 +661,28 @@ levelbar.strength block.empty { background: none; }
         disk_holds.remove_css_class ("bad");
         if (problem != null) disk_holds.add_css_class ("bad");
         erase_text.label = "Everything on this disk is deleted. Crimson Banner OS gets all %s.".printf (Disk.human_size (d.size));
-        bool shared = d.esp.length == 1 && FileUtils.test ("/sys/firmware/efi", FileTest.IS_DIR);
+        bool uefi = mode == Mode.SAMPLE || FileUtils.test ("/sys/firmware/efi", FileTest.IS_DIR);
+        bool shared = d.esp.length == 1 && uefi;
         beside_title.label = "Install alongside in unallocated space";
         beside_text.label = shared ? "Use the largest free area (at least 20 GiB). Existing partitions keep their sizes." :
             "Requires UEFI and one FAT EFI partition. Use Advanced partitioning for other layouts.";
         beside_choice.sensitive = shared;
-        replace_choice.sensitive = shared && d.roots.length > 0;
+        manual_choice.sensitive = d.esp.length > 0 && d.roots.length > 0 && uefi;
+        rebuilding = true;
+        var esp_names = new Gtk.StringList (null);
+        esp_names.append ("Choose an EFI partition");
+        foreach (var part in d.esp) esp_names.append (part.label);
+        esp_drop.model = esp_names;
+        esp_drop.selected = d.esp.length == 1 ? 1 : 0;
+        fill_mount_rows (d);
         var names = new Gtk.StringList (null);
         names.append ("Choose a partition to erase");
         foreach (var part in d.roots) names.append (part.label);
         root_drop.model = names;
         root_drop.selected = 0;
-        if ((!shared && beside_choice.active) || (!replace_choice.sensitive && replace_choice.active))
-            manual_choice.active = true;
+        rebuilding = false;
+        if ((!shared && beside_choice.active) || (!manual_choice.sensitive && manual_choice.active))
+            advanced_choice.active = true;
         update_fs ();
         update_disk_foot ();
     }
@@ -675,25 +731,49 @@ levelbar.strength block.empty { background: none; }
     }
 
     private void update_disk_foot () {
-        if (pages == null || pages.visible_child_name != "disk") return;
+        if (rebuilding || pages == null || pages.visible_child_name != "disk") return;
+        plan.mounts = plan.mount_review = "";
         var d = chosen_disk ();
-        bool advanced = manual_choice.active;
-        bool shared = beside_choice.active || replace_choice.active;
+        bool advanced = advanced_choice.active;
+        bool shared = beside_choice.active || manual_choice.active;
         disk_bar.visible = disk_bar_note.visible = erase_choice.active;
         if (shared) {
             next.label = "Next";
             next.sensitive = false;
             foot_note.label = "Choose a partition and use file swap, automatic or no swap. Turn off whole-disk encryption first.";
-            if (d == null || d.esp.length != 1 || plan.encrypt || plan.swap == "small" || Disks.problem (d) != null) return;
-            plan.layout = beside_choice.active ? "free" : "replace";
-            plan.esp_id = d.esp[0].id;
+            if (d == null || d.esp.length == 0 || plan.encrypt || plan.swap == "small" || Disks.problem (d) != null) return;
+            uint e = manual_choice.active ? esp_drop.selected : 1;
+            foot_note.label = "Choose the EFI partition to reuse and the system partition to format.";
+            if (e == 0 || e > d.esp.length) return;
+            plan.layout = beside_choice.active ? "free" : "manual";
+            plan.esp_id = d.esp[e - 1].id;
             plan.root_id = "";
-            if (replace_choice.active) {
+            if (manual_choice.active) {
+                for (int i = 0; i < paths.length; i++) {
+                    bool system = root_drop.selected > 0 && root_drop.selected <= d.roots.length &&
+                        d.roots[root_drop.selected - 1].id == d.data_parts[i].id;
+                    paths[i].get_parent ().visible = !system || paths[i].text != "" || actions[i].selected != 0;
+                }
                 if (root_drop.selected == 0 || root_drop.selected > d.roots.length) return;
                 plan.root_id = d.roots[root_drop.selected - 1].id;
+                for (int i = 0; i < paths.length; i++) {
+                    var action = actions[i].selected;
+                    string path = paths[i].text.strip ();
+                    if (action == 0 && path == "") continue;
+                    if (action == 0 || action >= MODES.length) {
+                        foot_note.label = "Choose Keep files or a format for " + path;
+                        return;
+                    }
+                    if (action == 1 && !d.reusable.contains (d.data_parts[i].id)) {
+                        foot_note.label = "Keep files requires an existing ext4, Btrfs or XFS file system.";
+                        return;
+                    }
+                    var error = plan.add_mount (d.data_parts[i], path, MODES[action]);
+                    if (error != null) { foot_note.label = error; return; }
+                }
             }
             next.sensitive = true;
-            foot_note.label = "The installer adds its own boot entry to " + d.esp[0].label;
+            foot_note.label = "The installer adds its own boot entry to " + d.esp[e - 1].label;
             return;
         }
         plan.layout = "erase";
@@ -903,9 +983,11 @@ levelbar.strength block.empty { background: none; }
         var d = chosen_disk ();
         var name = d != null && d.model.strip () != "" ? d.model.strip () : plan.disk_label;
         if (plan.layout != "erase") {
-            review_warning.label = (plan.layout == "free" ? "A new partition will be created. " :
-                "All files on the selected Linux partition will be erased. ") +
-                "The boot menu will be added to " + target.esp[0].label + " without formatting it. Back up first.";
+            string system = plan.layout == "free" ? "Create a new system partition." :
+                target.roots[root_drop.selected - 1].label + " → / (erase and format as " + plan.fs.label () + ")";
+            string esp = target.esp[plan.layout == "free" ? 0 : esp_drop.selected - 1].label;
+            review_warning.label = "Back up your files before installing.\n" + system +
+                "\n" + esp + " → /boot/efi (keep files and add boot loader)" + plan.mount_review;
             return;
         }
         review_warning.label = "Everything on %s will be erased, and can't be got back. Copy anything you want to keep first.".printf (name);
@@ -1103,7 +1185,7 @@ levelbar.strength block.empty { background: none; }
         switch (pages.visible_child_name) {
             case "region": show_page ("disk"); break;
             case "disk":
-                if (manual_choice.active) { open_advanced (); return; }
+                if (advanced_choice.active) { open_advanced (); return; }
                 if (!next.sensitive) return;
                 show_page ("account");
                 break;
@@ -1268,6 +1350,18 @@ levelbar.strength block.empty { background: none; }
         touched = false;
         finished_in = 9 * 60;
         switch (page) {
+            case "manual":
+            case "manual-review":
+                show_page ("disk");
+                manual_choice.active = true;
+                root_drop.selected = 1;
+                paths[0].text = "/home";
+                actions[0].selected = 2;
+                paths[1].text = "/mnt/projects";
+                actions[1].selected = 1;
+                assert (next.sensitive && plan.layout == "manual" && plan.mounts.contains (":/mnt/projects:keep"));
+                if (page == "manual-review") show_page ("review");
+                break;
             case "installing":
                 install ();
                 started = get_monotonic_time () - 240 * 1000000L;

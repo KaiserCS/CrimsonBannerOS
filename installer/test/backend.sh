@@ -151,6 +151,44 @@ check "kept EFI filesystem" [ "$(blkid -p -s UUID -o value "$(p 1)")" = "$eu" ]
 check "kept data partition" [ "$(sha256sum "$(p 2)")" = "$data" ]
 check "kept Linux partition ID" [ "$(sfdisk --part-uuid "$LOOP" 3)" = "$rootid" ]
 
+echo "== manual GPT layout with a separate home and retained data"
+newdisk 7G
+sgdisk -o -n 1:0:+512M -t 1:ef00 -n 2:0:+1G -t 2:8300 -n 3:0:+1G -t 3:8302 -n 4:0:0 -t 4:8300 "$LOOP" || exit 1
+partx -u "$LOOP"
+udevadm settle
+mkfs.fat -F32 "$(p 1)" && mkfs.ext4 -Fq "$(p 2)" && mkfs.ext4 -Fq "$(p 4)" || exit 1
+espid=$(sfdisk --part-uuid "$LOOP" 1) || exit 1
+extra=$(sfdisk --part-uuid "$LOOP" 2 | tr A-F a-f) || exit 1
+homeid=$(sfdisk --part-uuid "$LOOP" 3 | tr A-F a-f) || exit 1
+rootid=$(sfdisk --part-uuid "$LOOP" 4) || exit 1
+old=$(blkid -p -s UUID -o value "$(p 4)") || exit 1
+mount "$(p 2)" "$W/m" && echo retained > "$W/m/file" && umount "$W/m" || exit 1
+manual() {
+  shared btrfs manual "$espid" "$rootid"
+  echo "mounts=$1"
+}
+for invalid in "$extra:/mnt/../etc:keep" "$extra:/etc:ext4" "$extra:/home:keep" \
+    "$extra:/srv:keep,$homeid:/srv:xfs" "$extra:/data:keep,$extra:/srv:ext4" \
+    "$homeid:/home:ext4,$extra:/data:unknown" "$rootid:/data:ext4" "$espid:/srv:xfs"; do
+  if manual "$invalid" | install_ fstab || grep -q '^step 1' "$W/out"; then
+    bad "accepted invalid partition assignment $invalid"; exit 1
+  fi
+done
+check "invalid layouts left root unchanged" [ "$old" = "$(blkid -p -s UUID -o value "$(p 4)")" ]
+check "invalid layouts left home unformatted" test -z "$(blkid -p -s TYPE -o value "$(p 3)")"
+manual "$homeid:/home:ext4,$extra:/mnt/projects:keep" | install_ fstab || { tail "$W/log"; exit 1; }
+mount "$(p 4)" "$W/m" || exit 1
+f="$W/m/@/etc/fstab"
+check "home on chosen partition" grep -Fxq "PARTUUID=$homeid /home ext4 defaults 0 2" "$f"
+check "retained mount in fstab" grep -Fxq "PARTUUID=$extra /mnt/projects ext4 nosuid,nodev 0 2" "$f"
+check "one home only" awk '$2=="/home" {n++} END {exit n!=1}' "$f"
+check "no shadowed home subvolume" test ! -d "$W/m/@home"
+umount "$W/m" && mount "$(p 3)" "$W/m" || exit 1
+check "home copy on new filesystem" test -d "$W/m/liveuser"
+umount "$W/m" && mount "$(p 2)" "$W/m" || exit 1
+check "retained file untouched" grep -qx retained "$W/m/file"
+umount "$W/m" || exit 1
+
 if command -v cryptsetup >/dev/null && [ -c /dev/mapper/control ]; then
   echo "== encrypted Btrfs, with swap inside LUKS2"
   newdisk 6G

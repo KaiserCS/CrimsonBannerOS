@@ -119,6 +119,18 @@ void test_disks () {
     plan.root_id = sda.roots[0].id;
     assert ("layout=replace\n" in plan.to_input ());
     assert ("espid=12345678-1234-1234-1234-123456789abc\nrootid=12345678-1234-1234-1234-123456789def\n" in plan.to_input ());
+    assert (sda.data_parts.length == 1);
+    plan.layout = "manual";
+    var part = new Choice ("23456789-1234-1234-1234-123456789abc", "Linux data");
+    assert (plan.add_mount (sda.roots[0], "/data", "ext4") != null);
+    foreach (string path in new string[] {"/", "/boot", "/home", "/mnt/..", "/mnt/a/b", "/etc", "/mnt/a\n"})
+        assert (plan.add_mount (part, path, "keep") != null);
+    assert (plan.add_mount (part, "/mnt/projects", "keep") == null);
+    assert (plan.add_mount (part, "/srv", "ext4") != null);
+    var home = new Choice ("34567890-1234-1234-1234-123456789abc", "Linux home");
+    assert (plan.add_mount (home, "/mnt/projects", "xfs") != null);
+    assert (plan.add_mount (home, "/home", "ext4") == null);
+    assert ("mounts=" + part.id + ":/mnt/projects:keep," + home.id + ":/home:ext4\n" in plan.to_input ());
     assert (sda.label () == "Samsung SSD 870, 500 GB (sda)");
     assert ("Windows" in sda.holds && "Linux (ext4)" in sda.holds);
     assert (sda.holds.length == 2);           // the EFI partition is no one's files

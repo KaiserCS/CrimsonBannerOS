@@ -22,6 +22,22 @@ public class Plan : Object {
     public string layout = "erase";
     public string esp_id = "";
     public string root_id = "";
+    public string mounts = "";
+    public string mount_review = "";
+
+    public string? add_mount (Choice part, string path, string action) {
+        if (layout != "manual" || part.id == root_id || part.id == esp_id ||
+            !Uuid.string_is_valid (part.id) || mounts.contains (part.id + ":"))
+            return "Each partition can have only one role.";
+        if (!Regex.match_simple ("^/(home|srv|data|mnt/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,62})\\z", path))
+            return "Choose /home, /srv, /data or a folder such as /mnt/projects.";
+        if (mounts.contains (":" + path + ":")) return "Each mount point must be unique.";
+        if (!(action in new string[] {"keep", "ext4", "xfs", "btrfs"})) return "Choose a file system.";
+        if (action == "keep" && path == "/home") return "Choose a format for a new /home or leave it unused.";
+        mounts += (mounts == "" ? "" : ",") + part.id + ":" + path + ":" + action;
+        mount_review += "\n" + part.label + " → " + path + (action == "keep" ? " (keep files)" : " (erase and format as " + action + ")");
+        return null;
+    }
     public string disk = "";
     public uint64 sequence = 0;
     public string disk_label = "";
@@ -145,6 +161,7 @@ public class Plan : Object {
             sb.append_printf ("%s=%s\n", kv[i, 0], kv[i, 1].replace ("\n", " ").replace ("\r", " "));
         }
         if (layout != "erase") sb.append_printf ("espid=%s\nrootid=%s\n", esp_id, root_id);
+        if (layout == "manual" && mounts != "") sb.append_printf ("mounts=%s\n", mounts);
         if (encrypt) sb.append_printf ("encrypt=1\npassphrase=%s\n", passphrase.replace ("\r", " ").replace ("\n", " "));
         if (separate_root) sb.append_printf ("rootpassword=%s\n", root_password.replace ("\n", " ").replace ("\r", " "));
         sb.append_printf ("disk=%s\n", disk);
