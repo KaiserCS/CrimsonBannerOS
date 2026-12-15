@@ -168,10 +168,11 @@ upkeep, not self-reliance).
       time zones, account and root passwords, Btrfs, ext4, XFS, swap choices and optional whole-disk
       LUKS2 with separate unencrypted /boot. On UEFI it can reuse an EFI partition and install into
       unallocated GPT space or replace one selected Linux partition. Loop tests check preservation.
-      **Recovery verified in QEMU.** The [Linux ISO test at 98340c6](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49408978651)
-      passed after the Btrfs initramfs fix. Following a failed login, the VM booted a read-only snapshot
-      with a writable overlay and then restored the full root. The ext4 upgrade and Timeshift restore
-      also passed. This run covered unencrypted installs.
+      **Verified in QEMU on 15 December 2026.** All six [parallel Linux ISO jobs at 276a64b](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49448988949)
+      passed in a 45-minute build and test run. The live desktop, greeter and BIOS and UEFI menus worked.
+      After a failed login, the Btrfs VM booted a snapshot with a writable overlay and restored the full root.
+      The ext4 VM passed the signed upgrade and Timeshift restore. The encrypted Btrfs VM unlocked LUKS2
+      at startup and reached the graphical target. Encrypted recovery remains untested.
       Keep Calamares for resizing, manual mount layouts, LVM and encrypted shared disks. Before removing
       it, cover those cases natively, localize the interface and verify dual boot, encrypted recovery
       and rollback on disposable VMs and hardware.
