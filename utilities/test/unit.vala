@@ -789,6 +789,14 @@ int main (string[] args) {
         e.to = eve.sign_b64;
         yes (open_envelope (eve, e) == null, "not even readdressed");
         e.to = ben.sign_b64;
+        var wrong_nonce = Envelope.from_object (json_object (json_text (e.to_node ())));
+        var nonce = unb64 (e.nonce);
+        nonce[0] ^= 1;
+        wrong_nonce.nonce = b64 (nonce);
+        yes (open_envelope (ben, wrong_nonce) == null, "a changed nonce cannot authenticate");
+        var invalid_peer = Envelope.from_object (json_object (json_text (e.to_node ())));
+        invalid_peer.eph = b64 (new uint8[32]);
+        yes (open_envelope (ben, invalid_peer) == null, "reject an all-zero shared secret");
         var raw = unb64 (e.box);
         raw[3] ^= 1;
         var e2 = Envelope.from_object (json_object (json_text (e.to_node ())));
@@ -813,6 +821,11 @@ int main (string[] args) {
         var k = s.add_card (Card.make (ben, "200:1::2", 7730, none), "invite");
         k.lines.add (new ChatLine () { id = "a1b2c3d4", mine = true, time = 10, text = "hello", state = "waiting" });
         s.save_lines (k);
+        Posix.Stat permissions;
+        yes (Posix.stat (tmp, out permissions) == 0 && (permissions.st_mode & 0777) == 0700, "private Messenger folder");
+        foreach (var name in new string[] { "identity.json", "chat-" + key_id (k.sign) + ".json" })
+            yes (Posix.stat (Path.build_filename (tmp, name), out permissions) == 0 &&
+                 (permissions.st_mode & 0777) == 0600, "private " + name);
         ben.name = "Ben S.";
         ben.card_time += 5;
         s.add_card (Card.make (ben, "200:1::3", 7731, none), null);

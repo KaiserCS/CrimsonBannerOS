@@ -415,7 +415,10 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
       cover changed destinations, damaged copies, broken links and archive collisions.
 - [x] Software shows recovery steps alongside package diagnostics. [Tests](software/test/unit.vala) cover
       locks, signature failures, low space, network errors and noisy transaction output.
-- [ ] Messenger's protections and limits written down, and reviewed from outside the project where possible.
+- [x] [Messenger protections and limits](MESSENGER.md) cover identity checks, transport, metadata,
+      offline delivery, local plaintext and compromised devices. Local tests cover tampering and file permissions.
+- [ ] Record an independent Messenger review where possible. The [review scope](MESSENGER.md#evidence-and-independent-review)
+      is ready. No external assessment has been recorded.
 
 **Gate C:** supported documents round-trip in the tests without loss, and anything else is warned about before it's
 written.
