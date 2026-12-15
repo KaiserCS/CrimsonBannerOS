@@ -176,6 +176,13 @@ upkeep, not self-reliance).
       Keep Calamares for resizing, manual mount layouts, LVM and encrypted shared disks. Before removing
       it, cover those cases natively, localize the interface and verify dual boot, encrypted recovery
       and rollback on disposable VMs and hardware.
+      **Designed 15 Dec 2026** (the mockup's second section): shrinking Windows from a "Next to Windows"
+      choice, with a slider and checks first; encryption on a shared disk, with Windows and the EFI partition
+      left as they are and a 2 GB /boot outside it; and choosing partitions by hand, with LVM volume groups.
+      The head's decisions: one passphrase unlocks a whole encrypted volume group (LUKS2 under LVM); resizing
+      by hand is the Size field in the partition dialog, the slider only on "Next to Windows"; and the
+      installer never changes Windows itself: for BitLocker and Fast Startup it says how to turn them off
+      in Windows and checks again.
 - [ ] **Arch's packages, tested before they reach anyone:** a dated snapshot of the Arch packages Crimson Banner
       uses, on a mirror the committee runs, that installed systems update from; a new snapshot is released only once
       the ISO's install, upgrade and session tests pass on it (`os-testing` first, as our own packages are). An Arch
