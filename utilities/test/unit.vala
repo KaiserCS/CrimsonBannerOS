@@ -83,6 +83,41 @@ async void files_on_disk (string tmp) throws Error {
     yes (exists (Path.build_filename (a, "Budget 2027 (copy).ods")), "back where it was");
     yes (history.next_label == null, "nothing more to undo");
 
+    var incoming = a + "/incoming";
+    var landing = b + "/incoming";
+    FileUtils.set_contents (incoming, "keep");
+    var late = new Transfer ({ incoming }, b, true);
+    late.clash = Clash.REPLACE;
+    late.remember_conflicts ({ "x" });
+    FileUtils.set_contents (landing, "late");
+    yield late.run ();
+    FileUtils.get_contents (landing, out text);
+    yes (late.errors.length == 1 && exists (incoming) && text == "late", "no batch approval for new conflicts");
+    var changed = new Transfer ({ incoming }, b, true);
+    changed.remember_conflicts ({ "incoming" });
+    changed.clash = Clash.REPLACE;
+    FileUtils.set_contents (landing, "newer");
+    yield changed.run ();
+    yes (changed.errors.length == 1 && exists (incoming) && exists (landing), "changed destination protected");
+    var cross = new Transfer ({ incoming }, b, true);
+    var tree = File.new_for_path (a + "/tree");
+    tree.make_directory ();
+    tree.get_child ("link").make_symbolic_link ("missing");
+    FileUtils.set_contents (a + "/tree/file", "checked");
+    yield cross.checked_move (tree, File.new_for_path (b + "/tree"));
+    yes (!exists (a + "/tree") && FileUtils.read_link (b + "/tree/link") == "missing", "checked tree move with broken link");
+    FileUtils.get_contents (b + "/tree/file", out text);
+    eq (text, "checked", "copied bytes");
+    var corrupt = new Transfer ({ incoming }, b, true);
+    var bad = b + "/bad";
+    corrupt.progress.connect (() => {
+        if (exists (bad)) { try { FileUtils.set_contents (bad, "oops"); } catch (Error e) { error ("%s", e.message); } }
+    });
+    try {
+        yield corrupt.checked_move (File.new_for_path (incoming), File.new_for_path (bad));
+        error ("accepted changed bytes");
+    } catch (IOError e) { yes (exists (incoming), "source retained on verification failure"); }
+
     // renaming many at once, two names swapped
     FileUtils.set_contents (Path.build_filename (b, "x.txt"), "x");
     FileUtils.set_contents (Path.build_filename (b, "y.txt"), "y");
@@ -124,7 +159,8 @@ async void files_on_disk (string tmp) throws Error {
     // archives, when bsdtar is here (libarchive)
     if (which ("bsdtar") != null) {
         var zip = Path.build_filename (tmp, "Drafts.zip");
-        yield run_tool (compress_argv (a, { "Drafts" }, zip), null, null);
+        yield pack_new (a, { "Drafts" }, zip);
+        try { yield pack_new (a, { "incoming" }, zip); error ("overwrote archive"); } catch (Error e) { }
         yes (exists (zip), "packed");
         var into = Path.build_filename (tmp, "out");
         DirUtils.create_with_parents (into, 0755);

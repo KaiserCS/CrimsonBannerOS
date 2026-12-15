@@ -2071,7 +2071,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (exists (path)) { show_error ("Something called “%s” is already here".printf (name), "Choose another name."); return; }
         try {
             if (folder) File.new_for_path (path).make_directory ();
-            else FileUtils.set_contents (path, "");
+            else File.new_for_path (path).create (FileCreateFlags.NONE).close ();
         } catch (Error e) { show_error ("Couldn't make “%s”".printf (name), e.message); return; }
         var s = new Step (Did.MADE, "Making “%s”".printf (name));
         s.to = { path };
@@ -2092,10 +2092,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         var name = yield ask_pack (this, base_name, out format);
         if (name == null) return;
         var target = Path.build_filename (dir, free_name (dir, name + PACK_FORMATS[format], false));
-        var argv = compress_argv (dir, names, target);
-        if (argv == null) { show_error ("Couldn't compress", "Compressing needs bsdtar (Arch's libarchive package)."); return; }
         note ("Packing %s…".printf (Path.get_basename (target)), 600);
-        try { yield run_tool (argv, null, null); }
+        try { yield pack_new (dir, names, target); }
         catch (Error e) { note (null); show_error ("Couldn't compress", e.message); return; }
         var s = new Step (Did.MADE, "Making “%s”".printf (Path.get_basename (target)));
         s.to = { target };

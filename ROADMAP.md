@@ -11,7 +11,7 @@ Where Crimson Banner OS stands, and what comes next, in order. This is the Digit
   plainly, the head's own included, and says what will be done differently.
 
 **Current priority** (14 Dec 2026) — Gates A and B passed within their recorded scope.
-Gate C in section 8 is next. Security issues, data loss and regressions take priority.
+Gate C in section 8 is in progress. Security issues, data loss and regressions take priority.
 The next hardware target is an older Intel Mesa laptop.
 
 ## Historical snapshot (8 Dec 2026, release 26.12.2)
@@ -410,8 +410,10 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
 - [x] Slides imports and exports [basic OpenDocument presentations](README.md#opendocument-presentations).
       [Round-trip tests](utilities/test/slides-unit.vala) cover text, notes, images, shapes and page size.
       Slides warns about possible losses on import and export and keeps the source file intact.
-- [ ] Files never overwrites without asking and keeps the source until a move is checked; Software explains its
-      failures in words a person can act on.
+- [x] Files limits Replace to the conflicts shown before transfer. Cross-drive moves check file
+      contents and link targets before deleting the recorded sources. [Regression tests](utilities/test/unit.vala)
+      cover changed destinations, damaged copies, broken links and archive collisions.
+- [ ] Software explains its failures in words a person can act on.
 - [ ] Messenger's protections and limits written down, and reviewed from outside the project where possible.
 
 **Gate C:** supported documents round-trip in the tests without loss, and anything else is warned about before it's
