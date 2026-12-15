@@ -138,11 +138,11 @@ jobs:
             test -s "out/upgrade/$channel/crimson-banner.db"
             test -s "out/upgrade/$channel/crimson-banner.db.sig"
           done
-          tar -C out -cf upgrade.tar upgrade
+          sudo tar -C out -cf - upgrade > "$RUNNER_TEMP/upgrade.tar"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-upgrade-${{ github.run_attempt }}
-          path: upgrade.tar
+          path: ${{ runner.temp }}/upgrade.tar
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
