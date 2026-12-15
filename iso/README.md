@@ -91,7 +91,14 @@ see the generator diagnostics before retrying.
 
 ### How CI checks recovery
 
-The Linux ISO job first boots a normal desktop on each disposable disk.
+The Linux workflow builds one ISO and shares it as a one-day Actions artifact.
+Each runner verifies its SHA-256 against the build job. Live desktop, greeter,
+firmware menus, Btrfs and ext4 run in parallel. Select `test_encryption` for
+a separate LUKS2 install and unlock test. A failed job can be rerun while the
+artifact is available. After it expires, rerun the whole workflow.
+Publishing requires all selected jobs to pass.
+
+The Btrfs and ext4 jobs first boot a normal desktop on each disposable disk.
 It then installs two versions of a test package inside the guest. A test-only
 login check rejects version 2. CI requires both that rejection and a failed
 greetd service. An unrelated failure to boot cannot satisfy the test.

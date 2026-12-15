@@ -36,8 +36,18 @@ def check(repo, ref, commit, fetch=api):
         if run['status'] != 'completed' or run['conclusion'] != 'success':
             raise ValueError(f"{workflow} has not passed: {run['html_url']}")
         jobs = fetch(f"{base}/runs/{run['id']}/jobs?filter=latest&per_page=100")['jobs']
-        if not any(j['name'] == job and j['conclusion'] == 'success' and
-                   steps <= {s['name'] for s in j['steps'] if s['conclusion'] == 'success'} for j in jobs):
+        def passed(name, required):
+            return any(j['name'] == name and j['conclusion'] == 'success' and
+                       required <= {s['name'] for s in j['steps'] if s['conclusion'] == 'success'}
+                       for j in jobs)
+
+        # Keep evidence for previous single-job ISOs valid. Matrix jobs list
+        # all steps, but only the designated recovery step runs in each job.
+        valid = passed(job, steps)
+        if workflow == 'iso.yml' and any(j['name'].startswith('Linux ISO / ') for j in jobs):
+            valid = all(passed('Linux ISO / ' + step.split()[1].lower(),
+                               {'Verify the built image', step}) for step in steps)
+        if not valid:
             raise ValueError(f"missing or skipped {job} evidence: {run['html_url']}")
         print(f"Passed {workflow} for {ref} at {commit}: {run['html_url']}")
 

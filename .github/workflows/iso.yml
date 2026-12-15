@@ -94,55 +94,114 @@ jobs:
 
   iso-linux:
     needs: verify
-    name: ISO (${{ matrix.variant }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { variant: linux, kernel: linux }
+    name: Build Linux ISO
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    outputs:
+      image: linux-iso-${{ github.run_attempt }}
+      digest: ${{ steps.hash.outputs.digest }}
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ needs.verify.outputs.commit }}
-          fetch-depth: 0   # tools/version.sh counts from the last release
+          fetch-depth: 0
       - name: Room on the disk
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h / /mnt
-      - name: The libre kernel, from the cache
-        if: matrix.variant == 'libre'
-        uses: actions/cache/restore@v4
-        with:
-          path: iso-repo
-          key: kernel-linux-libre-${{ hashFiles('iso/pkgs/linux-libre/**') }}
-          fail-on-cache-miss: true
-      - name: The Mac kernel, from the cache
-        if: matrix.variant == 'mac'
-        uses: actions/cache/restore@v4
-        with:
-          path: iso-repo
-          key: kernel-linux-t2-${{ hashFiles('iso/pkgs/linux-t2/**') }}
-          fail-on-cache-miss: true
       - name: Build the ISO
-        run: .github/scripts/iso-docker.sh iso ${{ matrix.variant }}
+        run: .github/scripts/iso-docker.sh iso linux
       - name: What takes the room (GitHub takes files up to 2 GiB)
         run: .github/scripts/iso-size.sh "$(ls out/*.iso)"
-      - name: Start it in QEMU (live session, login screen; through its own BIOS and UEFI boot menus)
-        # the live session and the login screen, on plain graphics and on virtio-gpu (no 3D)
-        run: .github/scripts/iso-boot-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} live:std live:virtio greeter:std greeter:virtio live:std:bios live:std:uefi
+      - id: hash
+        run: echo "digest=$(sha256sum out/*.iso)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: linux-iso-${{ github.run_attempt }}
+          path: |
+            out/*.iso
+            out/*.iso.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  linux-tests:
+    needs: [verify, iso-linux]
+    permissions:
+      contents: read
+    name: Linux ISO / ${{ matrix.test }}
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ${{ fromJSON(inputs.test_encryption && '["live","greeter","firmware","btrfs","ext4","encrypted"]' || '["live","greeter","firmware","btrfs","ext4"]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          fetch-depth: 0
+      - name: Room on the disk
+        if: matrix.test == 'btrfs' || matrix.test == 'ext4' || matrix.test == 'encrypted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / /mnt
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.iso-linux.outputs.image }}
+          path: out
+      - name: Verify the built image
+        env:
+          DIGEST: ${{ needs.iso-linux.outputs.digest }}
+        run: |
+          set -euo pipefail
+          images=(out/*.iso)
+          [[ ${#images[@]} == 1 && -f ${images[0]} && -n "$DIGEST" ]]
+          [[ "$(sha256sum "${images[0]}")" == "$DIGEST" ]]
+      - name: Live desktop on standard and virtio graphics
+        if: matrix.test == 'live'
+        run: .github/scripts/iso-boot-test.sh out/*.iso linux live:std live:virtio
+      - name: Login screen on standard and virtio graphics
+        if: matrix.test == 'greeter'
+        run: .github/scripts/iso-boot-test.sh out/*.iso linux greeter:std greeter:virtio
+      - name: Live desktop through BIOS and UEFI menus
+        if: matrix.test == 'firmware'
+        run: .github/scripts/iso-boot-test.sh out/*.iso linux live:std:bios live:std:uefi
       - name: Install Btrfs by default, break login, boot a snapshot and restore the full root
-        id: btrfs
-        # the installer driven from the keyboard (crimson.test=install), then the installed disk's login screen and a session
-        run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }}
+        if: matrix.test == 'btrfs'
+        run: .github/scripts/iso-install-test.sh out/*.iso linux
       - name: Install ext4, upgrade the previous release, reboot, break login and restore with Timeshift
-        # Collect both results on independent disks even if Btrfs failed.
-        if: ${{ !cancelled() && (steps.btrfs.outcome == 'success' || steps.btrfs.outcome == 'failure') }}
-        run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} ext4
+        if: matrix.test == 'ext4'
+        run: .github/scripts/iso-install-test.sh out/*.iso linux ext4
       - name: Install and unlock encrypted Btrfs and boot to the graphical target
-        if: ${{ !cancelled() && inputs.test_encryption && (steps.btrfs.outcome == 'success' || steps.btrfs.outcome == 'failure') }}
-        run: .github/scripts/iso-install-test.sh "$(ls out/*.iso)" ${{ matrix.kernel }} encrypted
+        if: matrix.test == 'encrypted'
+        run: .github/scripts/iso-install-test.sh out/*.iso linux encrypted
+
+  publish-linux:
+    name: Publish tested Linux ISO
+    needs: [verify, iso-linux, linux-tests]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.iso-linux.outputs.image }}
+          path: out
+      - name: Verify the built image
+        env:
+          DIGEST: ${{ needs.iso-linux.outputs.digest }}
+        run: |
+          set -euo pipefail
+          images=(out/*.iso)
+          [[ ${#images[@]} == 1 && -f ${images[0]} && -n "$DIGEST" ]]
+          [[ "$(sha256sum "${images[0]}")" == "$DIGEST" ]]
       - name: Attach it to the release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         env:

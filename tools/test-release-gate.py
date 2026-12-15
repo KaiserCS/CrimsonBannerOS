@@ -36,6 +36,24 @@ class Gate(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.verify()
 
+    def test_parallel_iso_requires_both_verified_jobs(self):
+        jobs = self.responses['runs/1/jobs']['jobs']
+        steps = jobs.pop()['steps']
+        for step in steps:
+            jobs.append(dict(name='Linux ISO / ' + step['name'].split()[1].lower(),
+                             conclusion='success', steps=[
+                                 dict(name='Verify the built image', conclusion='success'), step]))
+        self.verify()
+        for job in jobs:
+            for step in job['steps']:
+                step['conclusion'] = 'skipped'
+                with self.assertRaises(ValueError):
+                    self.verify()
+                step['conclusion'] = 'success'
+        jobs.pop()
+        with self.assertRaises(ValueError):
+            self.verify()
+
     def test_newer_failure_and_skipped_steps(self):
         runs = self.responses['workflows/iso.yml/runs']['workflow_runs']
         runs.append(dict(runs[0], id=22, conclusion='cancelled'))
