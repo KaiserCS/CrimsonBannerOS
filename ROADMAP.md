@@ -10,9 +10,46 @@ Where Crimson Banner OS stands, and what comes next, in order. This is the Digit
   changed because of suggestions (PRINCIPLES.md, 9), and what the next month takes on. A review criticises the work
   plainly, the head's own included, and says what will be done differently.
 
-**Current priority** (15 Dec 2026) — Gates A, B and C passed within their recorded scope.
-Next is returning signed Council decisions to Planner (section 3b). Security issues, data loss and regressions take priority.
-The next hardware target is an older Intel Mesa laptop.
+## Priorities after 26.12.6
+
+**15 Dec 2026.** [Gates A, B and C](#8-after-the-conversion-depth-before-breadth) passed within
+their recorded scope. [26.12.6](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/v26.12.6)
+is published. The signed tag points to `39848bb`. Both [Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715653)
+and [Installer ISOs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756) passed.
+Security incidents, data loss and regressions always come first.
+
+### P0 — Finish distribution of 26.12.6
+
+- [ ] **Fix stable publication checks first.** [The release gate](tools/release-gate.py) derives
+      `Linux ISO / ext4,` from the step title. The successful job is `Linux ISO / ext4`.
+      Map both recovery jobs explicitly and use literal GitHub job names in the
+      [regression tests](tools/test-release-gate.py). Verify that the gate accepts the signed
+      26.12.6 commit and still rejects missing, failed or skipped image and recovery checks.
+- [ ] **Publish the [detached ISO signature](SIGNING.md#installer-iso-signatures).** The release
+      lists the ISO and SHA-256 checksum only. Sign the tested image offline and verify a fresh
+      download against the project certificate before recommending it for installation.
+- [ ] **Deliver the signed update to installed systems.** The [stable repository](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/os-x86_64)
+      still lists 26.12.4 packages. Once the gate passes, publish from `v26.12.6` and verify a
+      signed upgrade, reboot and graphical login from the previous stable packages.
+
+### P1 — Next development and hardware checks
+
+- [ ] **Return signed Council decisions to Planner** (3b). Match the exact proposal, handle
+      amendments and recounts, and test that a Council vote cannot bypass Planner's quorum.
+- [ ] **Verify encrypted recovery and shared-disk safety** (5). Test restore and rollback on
+      disposable disks, including preservation of the other system and its EFI files. Keep
+      Calamares available for the remaining advanced layouts.
+- [ ] **Test an older Intel Mesa laptop** (2). Record the [hardware checklist](HARDWARE.md)
+      before expanding support beyond the tested Ryzen 7 5700X / Radeon RX 7600 desktop.
+- [ ] **Seek independent Messenger review** using the [published scope](MESSENGER.md#evidence-and-independent-review).
+      Record the reviewed commit, limitations and follow-up work separately from local tests.
+
+### P2 — Follow-on work
+
+- [ ] Extend signed exchange to other organisational records, then start **Resources** with
+      stock and capacity data for Planner (3b).
+- [ ] Build and exercise [personal file backup and restore](BACKUP-PLAN.md) on an external drive (1).
+- [ ] Plan a tested Arch package snapshot and mirror with the committee before rollout (5).
 
 ## Historical snapshot (8 Dec 2026, release 26.12.2)
 
@@ -166,7 +203,7 @@ upkeep, not self-reliance).
       Xwayland as root) leaves the ISO; the Installer images layer becomes ours. Design: the
       [installer mockup](https://claude.ai/artifact/5s96jjpHiYgxXx9d3FXDsv) (13 Dec 2026; private to the head until
       shared): six screens, the steps on the banner, which fills with crimson as the install goes on.
-      **In development** ([installer](installer/README.md)). GTK 4 handles offline locales, keyboards,
+      **Shipped in 26.12.6 with [advanced partitioning still in Calamares](installer/README.md).** GTK 4 handles offline locales, keyboards,
       time zones, account and root passwords, Btrfs, ext4, XFS, swap choices and optional whole-disk
       LUKS2 with separate unencrypted /boot. On UEFI it can reuse an EFI partition and install into
       unallocated GPT space or replace one selected Linux partition. Loop tests check preservation.
@@ -333,7 +370,7 @@ The [offline signing drill](SIGNING.md) is automated with disposable keys. The c
 **Adopted by the head, 8 Dec 2026.** Once section 5 is done, the system is one native stack, and the work turns from
 building to making sure. The people it is for (PRINCIPLES.md, 10) trust it with their organisation's minutes, plans
 and messages, often on old computers, so an update that can be undone or a document that isn't lost is worth more
-than another app. Until gates A and B are passed, no new apps are started.
+than another app. Gates A and B were prerequisites for starting new apps.
 
 A fix for a security hole, lost data or a regression always comes first, during the conversion too. Each gate is
 passed when the head says so, from the tests and the record of trying it, and is dated here.
@@ -427,8 +464,7 @@ The [Check workflow](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49
 passed at `66c484b`. Supported formats have round-trip tests and imports with known losses
 warn before saving a copy. Independent Messenger review remains a follow-up.
 
-After gate C, depth where people ask for it (9): Planner and Council exchanging signed records (3b), then the apps'
-own next steps. New dependencies still go through PRINCIPLES.md (3), and fixes go upstream (11).
+Follow the [priorities after 26.12.6](#priorities-after-26126) for release follow-up and the next development work. New dependencies still go through PRINCIPLES.md (3), and fixes go upstream (11).
 
 ## Trajectory (historical estimate from November 2026)
 
