@@ -102,6 +102,7 @@ jobs:
     outputs:
       image: linux-iso-${{ github.run_attempt }}
       digest: ${{ steps.hash.outputs.digest }}
+      upgrade: linux-upgrade-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -124,6 +125,24 @@ jobs:
           path: |
             out/*.iso
             out/*.iso.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+      # Preserve repo-add's .db and signature symlinks. These test
+      # repositories are only for the ext4 guest, never for publication.
+      - name: Pack signed upgrade repositories
+        run: |
+          test -s out/upgrade/ci.gpg
+          for channel in previous candidate; do
+            test -s "out/upgrade/$channel/crimson-banner.db"
+            test -s "out/upgrade/$channel/crimson-banner.db.sig"
+          done
+          tar -C out -cf upgrade.tar upgrade
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-upgrade-${{ github.run_attempt }}
+          path: upgrade.tar
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -173,6 +192,13 @@ jobs:
       - name: Install Btrfs by default, break login, boot a snapshot and restore the full root
         if: matrix.test == 'btrfs'
         run: .github/scripts/iso-install-test.sh out/*.iso linux
+      - uses: actions/download-artifact@v4
+        if: matrix.test == 'ext4'
+        with:
+          name: ${{ needs.iso-linux.outputs.upgrade }}
+      - name: Restore the signed upgrade repositories
+        if: matrix.test == 'ext4'
+        run: tar -C out -xf upgrade.tar
       - name: Install ext4, upgrade the previous release, reboot, break login and restore with Timeshift
         if: matrix.test == 'ext4'
         run: .github/scripts/iso-install-test.sh out/*.iso linux ext4
