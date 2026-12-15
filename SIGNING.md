@@ -206,3 +206,44 @@ and Installer ISOs runs for that tag and commit must succeed, including the
 signed upgrade and both recovery steps. Missing or skipped steps block
 publication. Inspect the failed run and rerun the relevant checks on the
 same tag if needed. A main-branch rehearsal cannot qualify a release tag.
+
+### 26.12.6 release handoff
+
+On 15 Dec 2026 the signed tag `v26.12.6` verified at
+`39848bb719bccbff22cc63c3edf1b5db2f7cc290`. Both [Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715653)
+and [Installer ISOs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756)
+passed the publication gate at `0b944db`. The downloaded ISO matched the
+release checksum and the digest in the [Btrfs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152303307888),
+[ext4](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152303307908)
+and [publication](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152313722711)
+jobs. The detached signature was still outstanding.
+
+From a trusted checkout on the online machine, retrieve the two files into
+a fresh directory and compare against the reviewed digest before transfer.
+
+```bash
+set -e
+tag=v26.12.6
+iso=out/crimson-banner-26.12.6-x86_64.iso
+test "$(tools/verify-release.sh "$tag")" = 39848bb719bccbff22cc63c3edf1b5db2f7cc290
+gh release download "$tag" -R KaiserCS/CrimsonBannerOS -D out \
+  -p "${iso##*/}" -p "${iso##*/}.sha256"
+(cd out && sha256sum -c "${iso##*/}.sha256")
+printf '%s  %s\n' a6ee8ec28189f1a7a37a276a13e8a7b0af400db05d5f18dfcdd895956ac92344 "$iso" | sha256sum -c -
+```
+
+Follow [installer ISO signatures](#installer-iso-signatures) above to sign offline,
+publish the detached signature and verify a clean download.
+
+On the authorised Arch x86_64 package publisher, use a clean checkout of
+`main` containing `0b944db`. The helper takes the package sources from the
+signed tag. Running the helper from the tagged checkout would use the old gate.
+
+```bash
+git merge-base --is-ancestor 0b944db HEAD && tools/publish-os.sh --tag v26.12.6
+```
+
+The signed stable database checked on 15 Dec still contained the 26.12.4
+desktop packages. Verify the new database and package signatures and test a
+full upgrade from that version on a disposable installation. Record the
+installed versions, reboot and graphical login before closing the task.

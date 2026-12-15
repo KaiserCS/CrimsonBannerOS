@@ -24,12 +24,13 @@ Security incidents, data loss and regressions always come first.
       now checks the exact Btrfs and ext4 job names. Both tagged workflows passed validation
       for `39848bb`. [Regression tests](tools/test-release-gate.py) reject missing, failed,
       skipped and mismatched recovery evidence.
-- [ ] **Publish the [detached ISO signature](SIGNING.md#installer-iso-signatures).** The release
-      lists the ISO and SHA-256 checksum only. Sign the tested image offline and verify a fresh
-      download against the project certificate before recommending it for installation.
+- [ ] **Publish the [detached ISO signature](SIGNING.md#installer-iso-signatures).** On 15 Dec 2026
+      the downloaded image matched the [tested digest](SIGNING.md#26126-release-handoff).
+      Offline signing, signature upload and verification of a fresh download remain open.
 - [ ] **Deliver the signed update to installed systems.** The [stable repository](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/os-x86_64)
-      still lists 26.12.4 packages. Once the gate passes, publish from `v26.12.6` and verify a
-      signed upgrade, reboot and graphical login from the previous stable packages.
+      database verified on 15 Dec 2026 still serves 26.12.4. Publish from the signed `v26.12.6` tag
+      using the fixed gate on main. Verify upgrade, reboot and graphical login from 26.12.4.
+      The tagged CI upgrade started from 26.12.5.
 
 ### P1 — Next development and hardware checks
 
