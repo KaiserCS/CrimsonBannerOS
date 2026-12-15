@@ -274,7 +274,7 @@ upkeep, not self-reliance).
           libarchive and libxml2), Markdown, web pages and text as words; PDF and printing from the same drawing.
           Spelling through libspelling. Recovery of unsaved documents.
     - [x] ~~Slides~~ (6 Dec 2026, `utilities/`, crimson-slides): native GTK presentation editor, preserving the
-          .rsslides format and office design; shell and Studio launch the native program.
+          .rsslides format and office design. Shell and Studio also open .odp files in Slides.
     - [x] ~~Sheets~~ (6 Dec 2026, `utilities/`, crimson-sheets): native GTK spreadsheet editor with formulas,
           XLSX/CSV/TSV, formatting, sorting, filters, frozen panes and live embedded charts. Shell and Studio launch
           the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
@@ -407,8 +407,9 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
 - [x] [Native Slides tests](utilities/test/slides-unit.vala) cover editing, saving and reopening
       .rsslides decks with notes, transitions, images, custom dimensions and unknown properties.
       Invalid slide objects, dimensions and image collections are rejected before editing.
-- [ ] Add OpenDocument Presentation (.odp) import and export with round-trip tests and warnings
-      before saving a copy that would omit unsupported content.
+- [x] Slides imports and exports [basic OpenDocument presentations](README.md#opendocument-presentations).
+      [Round-trip tests](utilities/test/slides-unit.vala) cover text, notes, images, shapes and page size.
+      Slides warns about possible losses on import and export and keeps the source file intact.
 - [ ] Files never overwrites without asking and keeps the source until a move is checked; Software explains its
       failures in words a person can act on.
 - [ ] Messenger's protections and limits written down, and reviewed from outside the project where possible.

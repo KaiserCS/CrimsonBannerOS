@@ -30,7 +30,7 @@ sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/shee
 sheets_unit = executable('sheets-unit', model, sheets_model, 'test/sheets-unit.vala', dependencies: base)
 test('native Sheets model and formulas', sheets_unit)
 
-slides_unit = executable('slides-unit', 'src/slidesmodel.vala', 'test/slides-unit.vala', dependencies: base)
+slides_unit = executable('slides-unit', model, 'src/slidesmodel.vala', 'src/slidesodp.vala', 'test/slides-unit.vala', dependencies: base)
 test('native Slides document round trips', slides_unit)
 
 if get_option('app')
@@ -119,7 +119,7 @@ if get_option('app')
     rename: 'crimson-writer.png')
   install_data('crimson-writer.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Slides: native GTK editor, retaining the legacy .rsslides document format.
-  executable('crimson-slides', common, 'src/office.vala', 'src/slidesmodel.vala', 'src/slidesrender.vala', 'src/slides.vala',
+  executable('crimson-slides', common, 'src/office.vala', 'src/slidesmodel.vala', 'src/slidesodp.vala', 'src/slidesrender.vala', 'src/slides.vala',
     dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-slides.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',

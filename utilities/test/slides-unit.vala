@@ -59,5 +59,73 @@ int main (string[] args) {
             } catch (Error e) { error ("%s", e.message); }
         }
     });
+    Test.add_func ("/slides/odp-round-trip", () => {
+        try {
+            var dir = DirUtils.make_tmp ("odp-XXXXXX");
+            var file = Path.build_filename (dir, "demo.odp");
+            var deck = new SlidesDocument ();
+            deck.root.set_int_member ("Width", 1600);
+            deck.root.set_int_member ("Height", 900);
+            var first = deck.slides.get_object_element (0);
+            first.set_string_member ("Background", "#123456");
+            first.set_string_member ("Notes", "Speaker & notes\n第二行");
+            var title = first.get_array_member ("Items").get_object_element (0);
+            string message = "  A & B <test>\n\nRésumé\t→  ";
+            title.set_string_member ("Text", message);
+            var second = deck.make_slide ("Blank");
+            deck.slides.add_object_element (second);
+            var items = second.get_array_member ("Items");
+            var oval = deck.item ("shape", 12.5, 50, 80, 90);
+            oval.set_string_member ("Shape", "Oval");
+            oval.set_string_member ("Fill", "#C8102E");
+            oval.set_string_member ("Stroke", "#ABCDEF");
+            items.add_object_element (oval);
+            var image = deck.item ("image", 10, 10, 80, 40);
+            string png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+            deck.images.set_string_member ("logo", png);
+            image.set_string_member ("ImageId", "logo");
+            items.add_object_element (image);
+            Odp.export_copy (deck, file);
+            try {
+                Odp.export_copy (new SlidesDocument (), file);
+                error ("Overwrote an existing presentation");
+            } catch (IOError.EXISTS e) {}
+            var back = Odp.read (file);
+            assert (back.width == 1600 && back.height == 900 && back.slides.get_length () == 2);
+            var slide = back.slides.get_object_element (0);
+            assert (slide.get_string_member ("Background") == "#123456");
+            assert (slide.get_string_member ("Notes") == "Speaker & notes\n第二行");
+            var text = slide.get_array_member ("Items").get_object_element (0);
+            assert (text.get_string_member ("Text") == message);
+            assert (text.get_boolean_member ("Bold") && text.get_string_member ("Align") == "center");
+            assert (text.get_double_member ("Size") == title.get_double_member ("Size"));
+            var objects = back.slides.get_object_element (1).get_array_member ("Items");
+            var shape = objects.get_object_element (0);
+            assert (shape.get_double_member ("X") == 12.5 && shape.get_string_member ("Shape") == "Oval");
+            assert (shape.get_string_member ("Fill") == "#C8102E" && shape.get_string_member ("Stroke") == "#ABCDEF");
+            assert (back.images.get_string_member (objects.get_object_element (1).get_string_member ("ImageId")) == png);
+            FileUtils.remove (file);
+            DirUtils.remove (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+    Test.add_func ("/slides/odp-invalid", () => {
+        try {
+            var dir = DirUtils.make_tmp ("bad-odp-XXXXXX");
+            var file = Path.build_filename (dir, "invalid.odp");
+            foreach (var xml in new string[] {
+                "<broken", "<body/>", "<!DOCTYPE root><root/>",
+                """<o:document-content xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:d="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:x="http://www.w3.org/1999/xlink"><o:body><o:presentation><d:page><d:frame><d:image x:href="https://example.invalid/photo.png"/></d:frame></d:page></o:presentation></o:body></o:document-content>"""
+            }) {
+                var z = new WZip (file);
+                z.add ("mimetype", "application/vnd.oasis.opendocument.presentation".data, true);
+                z.add ("content.xml", xml.data);
+                z.close ();
+                try { Odp.read (file); error ("Accepted a damaged or linked presentation"); }
+                catch (IOError e) { assert (e is IOError.INVALID_DATA || e is IOError.NOT_SUPPORTED); }
+                FileUtils.remove (file);
+            }
+            DirUtils.remove (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
     return Test.run ();
 }

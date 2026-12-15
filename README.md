@@ -31,6 +31,16 @@ How it looks (colour, type, icons, components, words, accessibility) is set out 
 
 Programs installed on the system (from pacman, Flatpak or Software) appear in the Start menu next to these.
 
+### OpenDocument presentations
+
+Open an `.odp` file in Slides to edit a copy. **Ctrl+S** saves the copy as a new `.rsslides` file.
+Use **Export as OpenDocument** to create a new `.odp` file. Choose an unused filename for either copy.
+
+Slides supports basic text formatting, rectangles, ellipses, embedded PNG, JPEG and GIF pictures,
+speaker notes, slide size and solid backgrounds. Check the layout before presenting. Other shapes
+may become rectangles, and charts, tables, animations, transitions and complex formatting may be
+lost. Keep the original for those features.
+
 ## Installing
 
 The [Gate B hardware results](HARDWARE.md#published-results) cover the tested
