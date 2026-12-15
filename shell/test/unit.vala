@@ -1039,7 +1039,7 @@ void live_tests () {
     yes (a[1] == "18:00 Branch meeting" && a[2] == "Tomorrow 10:00 Leaflet drop", "on a 24-hour clock");
     // holidays count as all-day events, when they're shown (Calendar's choice)
     a = Session.Live.agenda ("[]", now, false, true);
-    yes (a[1] == "Christmas Day", "the calendar tile: the next holiday, " + a[1]);
+    yes (a[1] == "Christmas Eve" && a[2] == "25 Dec Christmas Day", "the calendar tile: the next holidays, " + a[1] + ", " + a[2]);
     a = Session.Live.agenda ("[]", new DateTime.local (2026, 4, 30, 12, 0, 0), false, true);
     yes (a[0] == "Tomorrow" && a[1] == "International Workers' Day", "May Day: " + a[0] + " " + a[1]);
     yes (Session.Live.agenda ("[]", now)[2] == "Nothing planned", "no holidays unless asked");

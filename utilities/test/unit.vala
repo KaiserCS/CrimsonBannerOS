@@ -353,7 +353,7 @@ int main (string[] args) {
             yes (again.on ("2026-12-02")[2].notified, "the reminder shown stays shown");
             yes (again.holidays, "holidays are on by default");
             var busy = again.busy_days (2026, 12);
-            yes (busy.length == 4, "two busy days in December, the Day of Persons with Disabilities and Christmas");
+            yes (busy.length == 5, "two busy days in December, the Day of Persons with Disabilities, Christmas Eve and Christmas");
             yes (again.busy (date_key (new DateTime.local (2026, 12, 25, 0, 0, 0))), "Christmas is marked");
             var christmas = again.on ("2026-12-25");
             yes (christmas.length == 1 && christmas[0].holiday && christmas[0].title == "Christmas Day", "Christmas, as a holiday");
@@ -382,15 +382,16 @@ int main (string[] args) {
             { "2026-07-03", "Independence Day (observed)" }, { "2026-09-07", "Labor Day" },
             { "2026-10-12", "Indigenous Peoples' Day" }, { "2026-11-11", "Veterans Day" },
             { "2026-11-26", "Thanksgiving Day" }, { "2026-12-25", "Christmas Day" },
-            { "2026-03-08", "International Women's Day" }, { "2026-03-31", "César Chávez Day" },
-            { "2026-04-28", "Workers' Memorial Day" }, { "2026-05-01", "International Workers' Day" },
-            { "2026-07-26", "Disability Independence Day" }, { "2026-12-03", "International Day of Persons with Disabilities" } };
+            { "2026-03-08", "International Women's Day" }, { "2026-04-28", "Workers' Memorial Day" }, { "2026-05-01", "International Workers' Day" },
+            { "2026-07-26", "Disability Independence Day" }, { "2026-11-07", "October Revolution Day" },
+            { "2026-12-03", "International Day of Persons with Disabilities" }, { "2026-12-24", "Christmas Eve" } };
         for (int i = 0; i < expected.length[0]; i++) eq (Holidays.on (expected[i, 0]) ?? "none", expected[i, 1], expected[i, 0]);
-        eq ((Holidays.year (2026).size ()).to_string (), "18", "eleven federal holidays, one observed day and six workers' days in 2026");
+        eq ((Holidays.year (2026).size ()).to_string (), "19", "eleven federal holidays, one observed day, six workers' days and Christmas Eve in 2026");
         eq (Holidays.on ("2027-05-01") ?? "none", "International Workers' Day", "May Day on a Saturday stays on its date");
         yes (Holidays.on ("2027-04-30") == null, "with no observed day");
-        yes (Holidays.on ("2026-12-24") == null && Holidays.on ("2026-07-05") == null, "ordinary days");
-        eq (Holidays.on ("2027-12-24") ?? "none", "Christmas Day (observed)", "Christmas on a Saturday: the Friday before");
+        yes (Holidays.on ("2026-12-23") == null && Holidays.on ("2026-07-05") == null, "ordinary days");
+        yes (Holidays.on ("2026-03-31") == null, "no César Chávez Day");
+        eq (Holidays.on ("2027-12-24") ?? "none", "Christmas Day (observed) and Christmas Eve", "Christmas on a Saturday: the Friday before, with Christmas Eve");
         eq (Holidays.on ("2023-01-02") ?? "none", "New Year's Day (observed)", "on a Sunday: the Monday after");
         eq (Holidays.on ("2021-12-31") ?? "none", "New Year's Day (observed)", "1 January 2022 a Saturday: 31 December");
         eq (Holidays.on ("2024-05-27") ?? "none", "Memorial Day", "the last Monday of a month with five");

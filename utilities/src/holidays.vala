@@ -3,9 +3,9 @@
 // stored. GLib only: the shell builds this file too (shell/meson.build copies it), and both unit tests check it.
 //
 // Chosen by the head (15 Dec 2026): the U.S. federal holidays (5 U.S.C. 6103), with Indigenous Peoples' Day for the
-// second Monday of October; and workers' days, including days for particular groups of working people. A federal
-// holiday on a Saturday is observed the Friday before and on a Sunday the Monday after, as federal offices do; the
-// workers' days stay on their dates.
+// second Monday of October; workers' days, including days for particular groups of working people; and Christmas
+// Eve. A federal holiday on a Saturday is observed the Friday before and on a Sunday the Monday after, as federal
+// offices do; the other days stay on their dates.
 namespace Holidays {
 
     // [month, day, name]: the fixed federal holidays, which move to a weekday when observed
@@ -14,14 +14,15 @@ namespace Holidays {
         { "11", "11", "Veterans Day" }, { "12", "25", "Christmas Day" }
     };
 
-    // [month, day, name]: workers' days, and days for groups of working people
-    const string[,] WORKERS = {
+    // [month, day, name]: workers' days, days for groups of working people, and Christmas Eve
+    const string[,] DAYS = {
         { "3", "8", "International Women's Day" },                       // the Second International, 1910
-        { "3", "31", "César Chávez Day" },                               // the farm workers' organizer
         { "4", "28", "Workers' Memorial Day" },                          // for those killed or hurt at work
         { "5", "1", "International Workers' Day" },                      // May Day: Haymarket, 1886
         { "7", "26", "Disability Independence Day" },                    // the Americans with Disabilities Act, 1990
-        { "12", "3", "International Day of Persons with Disabilities" }
+        { "11", "7", "October Revolution Day" },                         // the Great October Socialist Revolution, 1917
+        { "12", "3", "International Day of Persons with Disabilities" },
+        { "12", "24", "Christmas Eve" }
     };
 
     // the day of month of the nth (1–5) weekday (1 Monday … 7 Sunday) of a month; n = -1 for the last
@@ -59,8 +60,8 @@ namespace Holidays {
         put (t, "%04d-09-%02d".printf (y, nth (y, 9, 1, 1)), "Labor Day");
         put (t, "%04d-10-%02d".printf (y, nth (y, 10, 1, 2)), "Indigenous Peoples' Day");
         put (t, "%04d-11-%02d".printf (y, nth (y, 11, 4, 4)), "Thanksgiving Day");
-        for (int i = 0; i < WORKERS.length[0]; i++)
-            put (t, "%04d-%02d-%02d".printf (y, int.parse (WORKERS[i, 0]), int.parse (WORKERS[i, 1])), WORKERS[i, 2]);
+        for (int i = 0; i < DAYS.length[0]; i++)
+            put (t, "%04d-%02d-%02d".printf (y, int.parse (DAYS[i, 0]), int.parse (DAYS[i, 1])), DAYS[i, 2]);
         return t;
     }
 
