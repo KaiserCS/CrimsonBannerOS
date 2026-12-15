@@ -781,6 +781,29 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         if (last != null && decided_by == "") decided_by = last.decided_by;
     }
 
+    private async void export_proposal (string product) {
+        try {
+            var q = Decisions.proposal (plan, period, product);
+            int answer = yield Crimson.ask (this, "Sign this proposal for Council?",
+                q.resolution () + "\n\nUses your default GnuPG signing key. Anyone with the file can read it.",
+                { "Cancel", "Sign proposal" }, 0, 1, true);
+            if (answer != 1) return;
+            var dialog = new Gtk.FileDialog ();
+            dialog.title = "Save a signed proposal";
+            dialog.initial_name = "period-%d-%s.quota".printf (period, q.reference ().substring (0, 12));
+            var file = yield dialog.save (this, null);
+            var data = yield q.sign ();
+            var stream = yield file.create_async (FileCreateFlags.PRIVATE, Priority.DEFAULT, null);
+            size_t written;
+            yield stream.write_all_async (data.data, Priority.DEFAULT, null, out written);
+            yield stream.close_async ();
+        } catch (IOError.EXISTS e) {
+            yield Crimson.tell (this, "Choose a new name", "A signed proposal cannot replace an existing file.");
+        } catch (Error e) {
+            if (!(e is Gtk.DialogError.DISMISSED)) yield Crimson.tell (this, "Couldn't export the proposal", e.message);
+        }
+    }
+
     private Gtk.Widget decision_cell (ProductResult p) {
         var s = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         s.width_request = 210;
@@ -801,6 +824,10 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             s.append (again);
             return s;
         }
+        var send = flat ("Export for Council…");
+        send.halign = Gtk.Align.START;
+        send.clicked.connect (() => export_proposal.begin (p.product.id));
+        s.append (send);
         show_refusal (s, p.product.id);
         var buttons = row (4);
         var ok = Crimson.pill ("Ratify");

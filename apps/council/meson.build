@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Council: meetings and decisions for an organisation, as its own adopted rules say (README.md). Vala and GTK 4 on
 # Crimson Banner's GTK theme (crimson-gtk/). Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib meson ninja
-project('crimson-council', ['vala', 'c'], version: '1.0.0', license: 'GPL-3.0-or-later',
+project('crimson-council', ['vala', 'c'], version: '1.1.0', license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')
@@ -12,6 +12,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 # the records, the rules and the minutes: no GTK, so the tests run anywhere
 model = files('src/model.vala', 'src/rules.vala', 'src/organization.vala', 'src/minutes.vala',
                 'src/example.vala')
+
+model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 
 unit = executable('council-unit', model, 'test/unit.vala', dependencies: base)
 test('rules, votes, decisions, minutes, the audit chain and the file', unit)

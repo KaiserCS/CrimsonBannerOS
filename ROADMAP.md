@@ -11,7 +11,7 @@ Where Crimson Banner OS stands, and what comes next, in order. This is the Digit
   plainly, the head's own included, and says what will be done differently.
 
 **Current priority** (15 Dec 2026) — Gates A, B and C passed within their recorded scope.
-Next is signed quota exchange between Planner and Council (section 3b). Security issues, data loss and regressions take priority.
+Next is returning signed Council decisions to Planner (section 3b). Security issues, data loss and regressions take priority.
 The next hardware target is an older Intel Mesa laptop.
 
 ## Historical snapshot (8 Dec 2026, release 26.12.2)
@@ -100,9 +100,11 @@ network) can carry those files between councils, once it sends files; nothing de
       is a SHA-256 chain).
   - [x] ~~In use~~: the owner has run meetings through it and found it stable and useful for keeping the agenda
         (29 Nov 2026).
-  - [ ] Planner sends its proposed quotas to Council and reads the ratified ones back, so decisions live in one
-        place.
-  - [ ] Signed exports between organisations (the same signature as Planner's reports).
+  - [x] ~~[Signed quota proposals from Planner to Council](apps/exchange/README.md)~~ (15 Dec 2026).
+        Council checks the OpenPGP signature and submits each confirmed product as a pending motion.
+  - [ ] Return signed Council decisions to Planner. Match the exact proposal, account for amendments
+        and recounts, and preserve Planner's separate quorum of councils.
+  - [ ] Extend signed exports to other records between organisations.
 - [ ] **Resources**: what there is to plan with. Raw materials and finished goods, equipment and machines,
       warehouse stock, what's used, requests for more, surpluses and shortages, upkeep schedules. It gives Planner
       real stocks and real capacity.

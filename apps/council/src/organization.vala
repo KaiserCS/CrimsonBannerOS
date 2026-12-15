@@ -276,6 +276,19 @@ public class Organization : Object {
 
     // ── proposals and amendments ──
 
+    public Proposal submit_quota (Exchange.Quota q) throws Error {
+        if (!q.verified ()) throw new IOError.INVALID_DATA ("Verify the Planner signature first.");
+        if (broken_at () != 0) throw new IOError.INVALID_DATA ("Check the organisation's audit history first.");
+        string ref_line = "Planner quota " + q.reference ();
+        foreach (var p in proposals)
+            if (p.explanation.has_prefix (ref_line + "\n"))
+                throw new IOError.EXISTS ("This proposal is already recorded as " + p.id + ".");
+        var motion = propose ("Period %d · %s".printf (q.period, q.name), "OpenPGP " + q.signer,
+                              q.resolution (), ref_line + "\nLedger " + q.ledger);
+        record ("Planner quota submitted", motion.id + " " + ref_line + " signed by " + q.signer);
+        return motion;
+    }
+
     public Proposal propose (string title, string author, string resolution, string explanation) {
         var p = new Proposal (next_id ("P"));
         p.title = title.strip ();

@@ -6,6 +6,29 @@ namespace Planner {
 
 namespace Decisions {
 
+    public Exchange.Quota proposal (Plan plan, int period, string product) throws Error {
+        if (period < 1 || !Ledger.verify (plan).ok)
+            throw new IOError.INVALID_DATA ("Check the period and resolve any ledger errors before signing.");
+        if (find (plan, period, product) != null)
+            throw new IOError.EXISTS ("This proposal has already been decided.");
+        var result = Engine.run (plan, period);
+        if (!result.productive) throw new IOError.INVALID_DATA ("Resolve the plan's input requirements first.");
+        foreach (var p in result.products) {
+            if (p.product.id != product) continue;
+            var q = new Exchange.Quota ();
+            q.plan = plan.name;
+            q.period = period;
+            q.product = product;
+            q.name = p.product.name;
+            q.unit = p.product.unit;
+            q.amount = p.proposed;
+            q.ledger = plan.ledger.length > 0 ? plan.ledger[plan.ledger.length - 1].hash : Ledger.GENESIS;
+            q.body ();
+            return q;
+        }
+        throw new IOError.NOT_FOUND ("The product is no longer in the plan.");
+    }
+
     /// Records a decision; returns why it can't be recorded, or null.
     public string? decide (Plan plan, int period, ProductResult r, DecisionStatus status, double? amended_to,
                            string decided_by, int votes_for = 0, int votes_against = 0, string note = "") {
