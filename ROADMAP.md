@@ -35,7 +35,8 @@ Security incidents, data loss and regressions always come first.
 ### P1 — Follow-on work
 
 - [ ] Extend signed exchange to other organizational records, then start **Resources** with
-      stock and capacity data for Planner (3b).
+      stock and capacity data for Planner (3b). [Resources' design](RESOURCES-PLAN.md) is written (15 Dec 2026);
+      its open questions wait for the head.
 - [ ] Build and exercise [personal file backup and restore](BACKUP-PLAN.md) on an external drive (1).
       Built 15 Dec 2026 (plan steps 1 and 2): Backup, "Get files back" and Welcome's "Restore from a backup",
       unit-tested with real rsync runs into folders. Still to do on real hardware: a USB drive formatted from
@@ -136,7 +137,9 @@ network) can carry those files between councils, once it sends files; nothing de
   - [ ] Extend signed exports to other records between organisations.
 - [ ] **Resources**: what there is to plan with. Raw materials and finished goods, equipment and machines,
       warehouse stock, what's used, requests for more, surpluses and shortages, upkeep schedules. It gives Planner
-      real stocks and real capacity.
+      real stocks and real capacity. Designed 15 Dec 2026: [RESOURCES-PLAN.md](RESOURCES-PLAN.md) (a ledger of
+      movements per council, nothing recorded about people, the period's report and capacity signed for Planner);
+      seven questions are open for the head before step 1.
 - [ ] **Production**: plans into practice. Production orders, schedules, capacity, materials needed, delivery
       targets, bottlenecks and progress. It turns ratified quotas into schedules and sends what was actually made
       back to the next count.
