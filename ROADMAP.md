@@ -10,8 +10,8 @@ Where Crimson Banner OS stands, and what comes next, in order. This is the Digit
   changed because of suggestions (PRINCIPLES.md, 9), and what the next month takes on. A review criticises the work
   plainly, the head's own included, and says what will be done differently.
 
-**Current priority** (14 Dec 2026) — Gates A and B passed within their recorded scope.
-Gate C in section 8 is in progress. Security issues, data loss and regressions take priority.
+**Current priority** (15 Dec 2026) — Gates A, B and C passed within their recorded scope.
+Next is signed quota exchange between Planner and Council (section 3b). Security issues, data loss and regressions take priority.
 The next hardware target is an older Intel Mesa laptop.
 
 ## Historical snapshot (8 Dec 2026, release 26.12.2)
@@ -420,8 +420,10 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
 - [ ] Record an independent Messenger review where possible. The [review scope](MESSENGER.md#evidence-and-independent-review)
       is ready. No external assessment has been recorded.
 
-**Gate C:** supported documents round-trip in the tests without loss, and anything else is warned about before it's
-written.
+**Gate C passed on 15 Dec 2026** for the document features and safeguards listed above.
+The [Check workflow](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49465587934)
+passed at `66c484b`. Supported formats have round-trip tests and imports with known losses
+warn before saving a copy. Independent Messenger review remains a follow-up.
 
 After gate C, depth where people ask for it (9): Planner and Council exchanging signed records (3b), then the apps'
 own next steps. New dependencies still go through PRINCIPLES.md (3), and fixes go upstream (11).
