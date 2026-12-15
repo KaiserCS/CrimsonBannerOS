@@ -496,6 +496,16 @@ pkgname = yay
         yes (job.code == 3, "its exit code: %d".printf (job.code));
         yes (last == 100, "its progress, through \\r");
         eq (job.reason (), "error: target not found: x", "what went wrong");
+        var locked = new Job ();
+        locked.run.begin ({ "sh", "-c", "echo 'error: unable to lock database'; for i in 1 2 3 4 5 6 7 8 9; do echo output; done; echo 'error: transaction failed'; exit 1" },
+                          null, null, (o, r) => { locked.run.end (r); loop.quit (); });
+        loop.run ();
+        eq (locked.reason (), "error: unable to lock database", "cause survives noisy transaction output");
+        yes (failure_details (locked.reason ()).contains ("Wait for other"), "database lock advice");
+        yes (failure_details ("invalid signature").contains ("Keep signature checks enabled"), "safe signature advice");
+        yes (failure_details ("No space left on device").contains ("Free space"), "space advice");
+        yes (failure_details ("Could not resolve host").contains ("connection"), "network advice");
+        yes (failure_details ("unknown error").has_suffix ("unknown error"), "preserves unknown diagnostics");
         var space = new Job ();
         space.run.begin ({ "sh", "-c", "echo 'error: Update space check: Free 30 MiB'; echo 'error: failed to commit transaction'; exit 1" }, null,
                          null, (o, r) => { space.run.end (r); loop.quit (); });

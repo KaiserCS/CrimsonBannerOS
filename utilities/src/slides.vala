@@ -177,6 +177,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         register_menu (section, "Save", "save", "document-save-symbolic", () => save.begin (false));
         register_menu (section, "Save as…", "save-as", "document-save-as-symbolic", () => save.begin (true));
         menu.append_section (null, section); section = new GLib.Menu ();
+        register_menu (section, "Export as OpenDocument (.odp)…", "odp", "document-send-symbolic", () => export_odp.begin ());
         register_menu (section, "Export as PDF…", "pdf", "document-send-symbolic", () => export_pdf.begin ());
         register_menu (section, "Export slides as images…", "images", "image-x-generic-symbolic", () => export_images.begin ());
         menu.append_section (null, section); section = new GLib.Menu ();
@@ -568,6 +569,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         name_label.label = name;
         uint count = doc.slides.get_length ();
         string[] bits = {};
+        if (is_odp (path)) bits += "ODP import · Save creates a native copy";
         bits += dirty ? "Edited" : (path == null ? "Not saved yet" : "Saved");
         bits += count == 1 ? "1 slide" : "%u slides".printf (count);
         if (path != null) bits += Path.get_dirname (path).replace (Environment.get_home_dir (), "~");
@@ -876,11 +878,37 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         text_editor.popdown (); stash_tab ();
         documents.add (new SlidesTab (new SlidesDocument ())); load_tab ((int) documents.length - 1);
     }
-    public void open_path (string p) { open_document.begin (p); }
+    private static bool is_odp (string? name) {
+        return name != null && name.down ().has_suffix (".odp");
+    }
+
+    public void open_path (string p) {
+        // Present the import question after the launching window has received focus.
+        if (is_odp (p) && !is_active) {
+            ulong handler = 0;
+            handler = notify["is-active"].connect (() => {
+                if (!is_active) return;
+                disconnect (handler);
+                open_document.begin (p);
+            });
+        } else open_document.begin (p);
+    }
     private async void open_document (string p) {
         if (tab_busy) return;
         try {
-            string data; FileUtils.get_contents (p, out data); var loaded = SlidesDocument.parse (data);
+            SlidesDocument loaded;
+            if (is_odp (p)) {
+                loaded = Odp.read (p);
+                int answer = yield Crimson.ask (this, "Open an editable copy?",
+                    "Slides imports basic text, shapes, pictures and notes. Layouts and formatting may change. " +
+                    "Charts, tables, animations and other unsupported objects may be omitted. Your original ODP stays unchanged.",
+                    {"Cancel", "Open copy"}, 0, 0);
+                if (answer != 1) return;
+            } else {
+                string data;
+                FileUtils.get_contents (p, out data);
+                loaded = SlidesDocument.parse (data);
+            }
             stash_tab ();
             for (int i = 0; i < documents.length; i++) if (documents[i].path == p) { switch_tab (i); return; }
             var t = new SlidesTab (loaded); t.path = p;
@@ -896,17 +924,55 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private async bool save (bool as_new) {
         try {
-            string? dest = as_new ? null : path;
-            if (dest == null) { var d = new Gtk.FileDialog (); d.title = "Save presentation"; d.initial_name = "Presentation.rsslides"; var f = yield d.save (this, null); dest = f.get_path (); }
+            bool imported = is_odp (path);
+            string? dest = as_new || imported ? null : path;
+            if (dest == null) {
+                var d = new Gtk.FileDialog ();
+                d.title = imported ? "Save imported slides as a native copy" : "Save presentation";
+                d.initial_name = imported ? Path.get_basename (path).slice (0, -4) + " - copy.rsslides" : "Presentation.rsslides";
+                if (imported) d.initial_folder = File.new_for_path (Path.get_dirname (path));
+                var f = yield d.save (this, null);
+                dest = f.get_path ();
+            }
             if (dest == null) return false;
-            if (!dest.down ().has_suffix (".rsslides")) dest += ".rsslides";
+            if (is_odp (dest)) throw new IOError.INVALID_ARGUMENT ("Use Export as OpenDocument to make an ODP copy.");
+            if (!dest.down ().has_suffix (".rsslides")) {
+                dest += ".rsslides";
+                if (FileUtils.test (dest, FileTest.EXISTS)) throw new IOError.EXISTS ("Choose a new presentation name.");
+            }
+            if (imported && FileUtils.test (dest, FileTest.EXISTS | FileTest.IS_SYMLINK))
+                throw new IOError.EXISTS ("Choose a new name for the imported copy.");
             doc.save (dest); path = dest; dirty = false; update_status (); shell_call ("AddRecentDocument", new Variant ("(s)", dest)); return true;
         } catch (Error e) { if (!(e is Gtk.DialogError.DISMISSED)) Crimson.tell.begin (this, "Couldn't save presentation", e.message); return false; }
     }
+    private async void export_odp () {
+        try {
+            int answer = yield Crimson.ask (this, "Export an OpenDocument copy?",
+                "The copy keeps basic text, rectangles, ellipses, pictures and speaker notes. " +
+                "Other shapes may become rectangles. Rotations, transitions, theme details and some formatting may be lost. " +
+                "Save the native presentation to keep all edits.",
+                {"Cancel", "Export copy"}, 0, 0);
+            if (answer != 1) return;
+            var d = new Gtk.FileDialog ();
+            d.title = "Export OpenDocument presentation";
+            d.initial_name = "Presentation.odp";
+            var f = yield d.save (this, null);
+            string? dest = f.get_path ();
+            if (dest == null) return;
+            if (!is_odp (dest)) dest += ".odp";
+            Odp.export_copy (doc, dest);
+        } catch (IOError.EXISTS e) {
+            Crimson.tell.begin (this, "Choose a new name", "Exporting a copy cannot replace an existing presentation.");
+        } catch (Error e) {
+            if (!(e is Gtk.DialogError.DISMISSED)) Crimson.tell.begin (this, "Couldn't export OpenDocument", e.message);
+        }
+    }
+
     private async void export_pdf () {
         try {
             var d = new Gtk.FileDialog (); d.title = "Export PDF"; d.initial_name = "Presentation.pdf"; var f = yield d.save (this, null);
             string? p = f.get_path (); if (p == null) return;
+            if (!p.down ().has_suffix (".pdf")) throw new IOError.INVALID_ARGUMENT ("Choose a file with a .pdf extension.");
             var surface = new Cairo.PdfSurface (p, 960, 960.0 * doc.height / doc.width);
             var c = new Cairo.Context (surface);
             for (uint i = 0; i < doc.slides.get_length (); i++) { c.save (); c.scale (960.0 / doc.width, 960.0 / doc.width); render.draw (c, doc, doc.slides.get_object_element (i)); c.restore (); c.show_page (); }

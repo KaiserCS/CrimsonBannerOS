@@ -131,6 +131,84 @@ Xml.Doc* wxml (string text) {
         Xml.ParserOption.RECOVER | Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING);
 }
 
+const string WRITER_PAGE_FOOTER = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>
+""";
+
+// Inspect XML elements by local name, including alternate prefixes and ancillary
+// parts. Run before the importer flattens revisions and field results into text.
+class WriterLoss : Object {
+    bool comments;
+    bool changes;
+    bool fields;
+    bool unreadable;
+
+    void inspect (Xml.Node* n, bool word, bool styles) {
+        for (; n != null; n = n->next) {
+            if (n->type != Xml.ElementType.ELEMENT_NODE) continue;
+            string k = n->name;
+            if (word) {
+                if (k.has_prefix ("comment")) comments = true;
+                if (k == "ins" || k == "del" || k == "delText" || k.has_suffix ("Change") ||
+                    k.has_prefix ("moveFrom") || k.has_prefix ("moveTo") || k.has_prefix ("cellIns") ||
+                    k == "cellDel" || k == "cellMerge" || k.has_prefix ("customXmlIns") ||
+                    k.has_prefix ("customXmlDel")) changes = true;
+                if (k == "fldSimple" || k == "instrText" || k == "fldChar" || k == "delInstrText") fields = true;
+            } else {
+                if (k == "annotation" || k == "annotation-end") comments = true;
+                if (k == "tracked-changes" || k == "changed-region" || k == "change" ||
+                    k == "change-start" || k == "change-end") changes = true;
+                if (n->ns != null && n->ns->href == "urn:oasis:names:tc:opendocument:xmlns:text:1.0") {
+                    switch (k) {
+                    case "page-number":
+                        if (!styles || wattr (n, "select-page") != "current") fields = true;
+                        break;
+                    case "date": case "time": case "chapter": case "page-continuation":
+                    case "file-name": case "sheet-name": case "template-name": case "title":
+                    case "subject": case "description": case "keywords": case "creator":
+                    case "initial-creator": case "printed-by": case "editing-duration":
+                    case "editing-cycles": case "expression": case "placeholder": case "text-input":
+                    case "sequence": case "conditional-text": case "hidden-text": case "hidden-paragraph":
+                    case "bibliography-mark": case "drop-down": case "measure": case "table-of-content":
+                        fields = true;
+                        break;
+                    default:
+                        if (k.has_prefix ("author-") || k.has_prefix ("sender-") || k.has_prefix ("variable-") ||
+                            k.has_prefix ("user-field-") || k.has_prefix ("database-") || k.has_prefix ("meta-field") ||
+                            k.has_suffix ("-ref") || k.has_suffix ("-count") || k.has_suffix ("-date") ||
+                            k.has_suffix ("-time")) fields = true;
+                        break;
+                    }
+                }
+            }
+            inspect (n->children, word, styles);
+        }
+    }
+
+    public string scan (HashTable<string, Bytes> files, bool word) {
+        foreach (var name in files.get_keys ()) {
+            if (word) {
+                if (!name.has_prefix ("word/") || !name.has_suffix (".xml")) continue;
+                if (name.has_prefix ("word/comments")) comments = true;
+            } else if (name != "content.xml" && name != "styles.xml") continue;
+            string xml = wbytes_text (files.lookup (name));
+            // Writer can reproduce its own standard PAGE footer.
+            if (word && name == "word/footer1.xml" && xml == WRITER_PAGE_FOOTER) continue;
+            Xml.Doc* tree = Xml.Parser.read_memory (xml, xml.length, null, null,
+                Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING);
+            if (tree == null) { unreadable = true; continue; }
+            inspect (tree->get_root_element (), word, name == "styles.xml");
+            delete tree;
+        }
+        string[] items = {};
+        if (comments) items += "comments";
+        if (changes) items += "tracked changes";
+        if (fields) items += "dynamic fields";
+        if (unreadable) items += "unreadable document content";
+        return string.joinv (", ", items);
+    }
+}
+
 /// An attribute by its local name, whatever its namespace.
 string? wattr (Xml.Node* n, string local) {
     for (Xml.Attr* a = n->properties; a != null; a = a->next)
@@ -823,7 +901,9 @@ class OdtReader {
 
 public WDoc odt_read (string path) throws Error {
     var files = wzip_read (path);
-    return new OdtReader (files).read ();
+    var doc = new OdtReader (files).read ();
+    doc.import_loss = new WriterLoss ().scan (files, false);
+    return doc;
 }
 
 // ══════════════════════ Word ══════════════════════
@@ -1055,9 +1135,7 @@ public void docx_write (WDoc d, string path) throws Error {
         w.rels.str + "</Relationships>\n";
     zip.add ("word/_rels/document.xml.rels", rels.data);
     if (d.page_numbers)
-        zip.add ("word/footer1.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>
-""".data);
+        zip.add ("word/footer1.xml", WRITER_PAGE_FOOTER.data);
     var now = new DateTime.now_utc ().format ("%Y-%m-%dT%H:%M:%SZ");
     zip.add ("docProps/core.xml", ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>%s</dc:title><dc:creator></dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">%s</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">%s</dcterms:modified></cp:coreProperties>
@@ -1424,7 +1502,9 @@ class DocxReader {
 
 public WDoc docx_read (string path) throws Error {
     var files = wzip_read (path);
-    return new DocxReader (files).read ();
+    var doc = new DocxReader (files).read ();
+    doc.import_loss = new WriterLoss ().scan (files, true);
+    return doc;
 }
 
 }

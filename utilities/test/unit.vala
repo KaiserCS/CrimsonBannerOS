@@ -83,6 +83,41 @@ async void files_on_disk (string tmp) throws Error {
     yes (exists (Path.build_filename (a, "Budget 2027 (copy).ods")), "back where it was");
     yes (history.next_label == null, "nothing more to undo");
 
+    var incoming = a + "/incoming";
+    var landing = b + "/incoming";
+    FileUtils.set_contents (incoming, "keep");
+    var late = new Transfer ({ incoming }, b, true);
+    late.clash = Clash.REPLACE;
+    late.remember_conflicts ({ "x" });
+    FileUtils.set_contents (landing, "late");
+    yield late.run ();
+    FileUtils.get_contents (landing, out text);
+    yes (late.errors.length == 1 && exists (incoming) && text == "late", "no batch approval for new conflicts");
+    var changed = new Transfer ({ incoming }, b, true);
+    changed.remember_conflicts ({ "incoming" });
+    changed.clash = Clash.REPLACE;
+    FileUtils.set_contents (landing, "newer");
+    yield changed.run ();
+    yes (changed.errors.length == 1 && exists (incoming) && exists (landing), "changed destination protected");
+    var cross = new Transfer ({ incoming }, b, true);
+    var tree = File.new_for_path (a + "/tree");
+    tree.make_directory ();
+    tree.get_child ("link").make_symbolic_link ("missing");
+    FileUtils.set_contents (a + "/tree/file", "checked");
+    yield cross.checked_move (tree, File.new_for_path (b + "/tree"));
+    yes (!exists (a + "/tree") && FileUtils.read_link (b + "/tree/link") == "missing", "checked tree move with broken link");
+    FileUtils.get_contents (b + "/tree/file", out text);
+    eq (text, "checked", "copied bytes");
+    var corrupt = new Transfer ({ incoming }, b, true);
+    var bad = b + "/bad";
+    corrupt.progress.connect (() => {
+        if (exists (bad)) { try { FileUtils.set_contents (bad, "oops"); } catch (Error e) { error ("%s", e.message); } }
+    });
+    try {
+        yield corrupt.checked_move (File.new_for_path (incoming), File.new_for_path (bad));
+        error ("accepted changed bytes");
+    } catch (IOError e) { yes (exists (incoming), "source retained on verification failure"); }
+
     // renaming many at once, two names swapped
     FileUtils.set_contents (Path.build_filename (b, "x.txt"), "x");
     FileUtils.set_contents (Path.build_filename (b, "y.txt"), "y");
@@ -124,7 +159,8 @@ async void files_on_disk (string tmp) throws Error {
     // archives, when bsdtar is here (libarchive)
     if (which ("bsdtar") != null) {
         var zip = Path.build_filename (tmp, "Drafts.zip");
-        yield run_tool (compress_argv (a, { "Drafts" }, zip), null, null);
+        yield pack_new (a, { "Drafts" }, zip);
+        try { yield pack_new (a, { "incoming" }, zip); error ("overwrote archive"); } catch (Error e) { }
         yes (exists (zip), "packed");
         var into = Path.build_filename (tmp, "out");
         DirUtils.create_with_parents (into, 0755);
@@ -692,6 +728,7 @@ int main (string[] args) {
 
     Test.add_func ("/studio", () => {
         yes (office_file ("/d/Budget 2027.XLSX") && !office_file ("/d/photo.png"), "the office suite's files, in any case");
+        yes (office_file ("deck.ODP") && office_app ("deck.ODP") == "slides", "OpenDocument presentation routing");
         eq (office_app ("/d/talk.rsslides") + " " + office_app ("/d/list.csv") + " " + office_app ("/d/notes.md"), "slides sheets writer", "which app opens each");
         eq (office_kind ("/d/a.docx"), "Document", "its kind");
         string tmp = "";
@@ -781,6 +818,14 @@ int main (string[] args) {
         e.to = eve.sign_b64;
         yes (open_envelope (eve, e) == null, "not even readdressed");
         e.to = ben.sign_b64;
+        var wrong_nonce = Envelope.from_object (json_object (json_text (e.to_node ())));
+        var nonce = unb64 (e.nonce);
+        nonce[0] ^= 1;
+        wrong_nonce.nonce = b64 (nonce);
+        yes (open_envelope (ben, wrong_nonce) == null, "a changed nonce cannot authenticate");
+        var invalid_peer = Envelope.from_object (json_object (json_text (e.to_node ())));
+        invalid_peer.eph = b64 (new uint8[32]);
+        yes (open_envelope (ben, invalid_peer) == null, "reject an all-zero shared secret");
         var raw = unb64 (e.box);
         raw[3] ^= 1;
         var e2 = Envelope.from_object (json_object (json_text (e.to_node ())));
@@ -805,6 +850,11 @@ int main (string[] args) {
         var k = s.add_card (Card.make (ben, "200:1::2", 7730, none), "invite");
         k.lines.add (new ChatLine () { id = "a1b2c3d4", mine = true, time = 10, text = "hello", state = "waiting" });
         s.save_lines (k);
+        Posix.Stat permissions;
+        yes (Posix.stat (tmp, out permissions) == 0 && (permissions.st_mode & 0777) == 0700, "private Messenger folder");
+        foreach (var name in new string[] { "identity.json", "chat-" + key_id (k.sign) + ".json" })
+            yes (Posix.stat (Path.build_filename (tmp, name), out permissions) == 0 &&
+                 (permissions.st_mode & 0777) == 0600, "private " + name);
         ben.name = "Ben S.";
         ben.card_time += 5;
         s.add_card (Card.make (ben, "200:1::3", 7731, none), null);
@@ -937,6 +987,41 @@ int main (string[] args) {
         yes (wcolor ("nonsense") == null, "not a colour");
     });
 
+    Test.add_func ("/writer/protected-imports", () => {
+        try {
+            var dir = DirUtils.make_tmp ("writer-protected-XXXXXX");
+            foreach (var ext in new string[] { "odt", "docx" }) {
+                var src = Path.build_filename (dir, "source." + ext);
+                var copy = Path.build_filename (dir, "copy." + ext);
+                var z = new WZip (src);
+                if (ext == "docx") {
+                    z.add ("word/document.xml", """<a:document xmlns:a="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><a:body><a:p><a:ins><a:r><a:t>Hello</a:t></a:r></a:ins></a:p></a:body></a:document>""".data);
+                    z.add ("word/comments.xml", "<comments/>".data);
+                    z.add ("word/header1.xml", "<header><fldSimple/></header>".data);
+                } else {
+                    z.add ("content.xml", """<document xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><body><text><t:p>Hello<annotation/><t:date/><t:change-start/></t:p></text></body></document>""".data);
+                }
+                z.close ();
+                uint8[] before, after;
+                FileUtils.get_data (src, out before);
+                var d = wdoc_open (src).copy ();
+                eq (d.import_loss, "comments, tracked changes, dynamic fields", ext + " identifies unsupported content");
+                d.title = "Edited";
+                try { wdoc_save (d, src); error ("overwrote import"); } catch (IOError.EXISTS e) {}
+                wdoc_save (d, copy);
+                var back = wdoc_open (copy);
+                eq (back.import_loss, "", "ordinary footer is supported");
+                eq (back.title, "Edited", "saved edits");
+                yes (back.plain_text ().contains ("Hello"), "retained supported text");
+                try { wdoc_save (back, src); error ("overwrote original from copy"); } catch (IOError.EXISTS e) {}
+                FileUtils.get_data (src, out after);
+                yes (before.length == after.length && Memory.cmp (before, after, before.length) == 0, "original bytes unchanged");
+                FileUtils.remove (src);
+                FileUtils.remove (copy);
+            }
+            DirUtils.remove (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
     Test.add_func ("/writer/formats", () => {
         var dir = DirUtils.make_tmp ("writer-XXXXXX");
         // one document with a bit of everything
@@ -983,6 +1068,7 @@ int main (string[] args) {
             try { wdoc_save (d, f); } catch (Error e) { error ("saving %s: %s", ext, e.message); }
             WDoc back;
             try { back = wdoc_open (f); } catch (Error e) { error ("opening %s: %s", ext, e.message); }
+            eq (back.import_loss, "", "supported " + ext);
             var paras = back.all_paras ();
             var texts = new StringBuilder ();
             foreach (var x in paras) if (x.text () != "") texts.append (x.text ()).append ("|");

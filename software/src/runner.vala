@@ -24,6 +24,33 @@ public int progress_of (string line) {
 /// How a job is going: a percentage when a line gives one (else -1), and the line itself.
 public delegate void Progress (int percent, string line);
 
+/// A safe next step, with the original package manager diagnostic shown separately.
+public string? recovery_hint (string reason) {
+    var l = reason.down ();
+    if (l.contains ("signature") || l.contains ("unknown trust") || l.contains ("invalid or corrupted package") || l.contains ("public key"))
+        return "Check the system clock and the source's signing key with its maintainer. Keep signature checks enabled.";
+    if (l.contains ("update space check") || l.contains ("too full") || l.contains ("no space left") || l.contains ("not enough free disk space"))
+        return "Free space on the affected drive, empty the Trash and try again.";
+    if (l.contains ("unable to lock database") || l.contains ("could not lock database") || l.contains ("db.lck"))
+        return "Wait for other package operations to finish, then retry. If the lock persists, ask the administrator to check for an interrupted update.";
+    if (l.contains ("exists in filesystem") || l.contains ("conflicting files"))
+        return "Check which package owns the conflicting file with the administrator before retrying. Keep the file in place.";
+    if (l.contains ("conflicting dependencies") || l.contains ("breaks dependency") || l.contains ("could not satisfy dependencies"))
+        return "Refresh Updates and apply a full system update. If the conflict remains, report the package names to the maintainer.";
+    if (l.contains ("authentication agent") || l.contains ("polkit") || l.contains ("password prompt") || l.contains ("permission denied"))
+        return "Sign in again and retry with an authorised account. If the password prompt is missing, ask the administrator to check the authentication service.";
+    if (l.contains ("target not found") || l.contains ("no remote refs found") || l.contains ("nothing matches"))
+        return "Refresh the catalogue and check that the package is available from the selected source.";
+    if (l.contains ("could not resolve") || l.contains ("couldn't resolve") || l.contains ("timed out") || l.contains ("failed retrieving file") || l.contains ("network is unreachable") || l.contains ("could not connect"))
+        return "Check your internet connection and retry. If only this source fails, check its mirror or service status.";
+    return null;
+}
+
+public string failure_details (string diagnostic) {
+    var hint = recovery_hint (diagnostic) ?? "Refresh the installed list and check what changed. If the problem persists, share this diagnostic with the maintainer.";
+    return hint + "\n\n" + diagnostic;
+}
+
 /// A program run to its end, its output read as it comes: progress reported, the last eight lines kept.
 public class Job : Object {
     public int code = -1;
@@ -31,6 +58,7 @@ public class Job : Object {
     public string[] env = {};                 // NAME=value, set for it
     public string tail { owned get { return string.joinv ("\n", lines.data); } }
     private GenericArray<string> lines = new GenericArray<string> ();
+    private string? diagnostic;
     private StringBuilder partial = new StringBuilder ();
 
     /// Runs argv with plain English output and without the variables an AppImage leaves behind. True when it ran.
@@ -71,12 +99,16 @@ public class Job : Object {
         var l = raw.strip ();
         if (l.length == 0) return;
         if (progress != null) progress (progress_of (l), l);
+        // Generic transaction summaries and progress can displace the cause from the tail.
+        if (recovery_hint (l) != null && (diagnostic == null || l.has_prefix ("error: Update space check:")))
+            diagnostic = l;
         lines.add (l);
         while (lines.length > 8) lines.remove_index (0);
     }
 
     /// The line that says what went wrong: pacman's last "error:", else the last.
     public string reason () {
+        if (diagnostic != null) return diagnostic;
         // Keep the actionable diagnostic ahead of pacman's generic transaction failure.
         foreach (var l in lines.data)
             if (l.has_prefix ("error: Update space check:") || l.contains ("too full:") || l.contains ("not enough free disk space")) return l;

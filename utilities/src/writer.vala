@@ -74,6 +74,8 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     private uint autosave;
     private string recovery_id = Uuid.string_random ();
     private string saved_note = "";
+    // Belongs to the open file. Undo swaps the document model.
+    private string import_loss = "";
     private Spelling.Checker? checker;
     private bool spelling_on = true;
 
@@ -846,6 +848,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
 
     public void load_doc (WDoc d, string? p) {
         path = p;
+        import_loss = d.import_loss;
         view.show_doc (d);
         saved_note = p != null ? "Opened" : "Not saved yet";
         stack.visible_child_name = "doc";
@@ -865,6 +868,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         var where = path != null ? Path.get_dirname (path).replace (Environment.get_home_dir (), "~") : "";
         var fmt = path != null ? (format_name (path) == "" ? "Writer document (.cbdoc)" : format_name (path) + " (%s)".printf (wfile_ext (path))) : "";
         string[] bits = {};
+        if (import_loss != "") bits += "Save a copy to protect " + import_loss;
         bits += view.modified ? "Edited" : saved_note;
         if (fmt != "") bits += fmt;
         if (where != "") bits += where;
@@ -895,7 +899,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
 
     /// Saves where it was, or asks where. True when it's saved.
     private async bool save (bool ask_where) {
-        if (path == null || ask_where) {
+        if (path == null || ask_where || import_loss != "") {
             var w = save_window (false);
             w.present ();
             return false;
@@ -905,13 +909,14 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
 
     private bool write_to (string p) {
         try {
-            if (view.doc.title == "" && wfile_ext (p) != ".cbdoc") { }
+            view.doc.import_loss = import_loss;
             wdoc_save (view.doc, p);
         } catch (Error e) {
             Crimson.tell.begin (this, "It couldn't be saved", e.message);
             return false;
         }
         path = p;
+        import_loss = view.doc.import_loss = "";
         view.modified = false;
         saved_note = "Saved " + new DateTime.now_local ().format ("%H:%M");
         drop_recovery ();
@@ -921,20 +926,28 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     }
 
     /// Save as: a name, a folder, and the format, Writer's own first.
-    public Gtk.Window save_window (bool as_main) {
+    public Gtk.Window save_window (bool as_main, bool close_after = false) {
         var w = new Gtk.Window ();
-        w.title = "Save as";
+        w.title = import_loss == "" ? "Save as" : "Save a copy";
         if (as_main) w.application = application; else { w.transient_for = this; w.modal = true; }
         w.set_default_size (560, 520);
         w.resizable = false;
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         box.margin_start = 22; box.margin_end = 22; box.margin_top = 18; box.margin_bottom = 16;
+        if (import_loss != "") {
+            var notice = text ("Writer cannot preserve " + import_loss +
+                ". The copy will omit these features. Your original will stay unchanged.", "caption");
+            notice.wrap = true;
+            notice.max_width_chars = 62;
+            box.append (notice);
+        }
         box.append (text ("Name", "caption dim-label"));
         var name = new Gtk.Entry ();
         name.update_property (Gtk.AccessibleProperty.LABEL, "Document name", -1);
         string base_name = path != null ? Path.get_basename (path) : view.doc.suggested_name ();
         int dot = base_name.last_index_of_char ('.');
         name.text = path != null && dot > 0 ? base_name.substring (0, dot) : base_name;
+        if (import_loss != "") name.text += " - copy";
         box.append (name);
         string folder = path != null ? Path.get_dirname (path) : documents_dir ();
         var where = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
@@ -1001,7 +1014,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         var cancel = Crimson.pill ("Cancel");
         cancel.clicked.connect (() => w.close ());
         foot.append (cancel);
-        var ok = Crimson.pill ("Save", true);
+        var ok = Crimson.pill (import_loss == "" ? "Save" : "Save a copy", true);
         ok.clicked.connect (() => {
             var n = name.text.strip ().replace ("/", "-");
             if (n == "") { said.label = "Give it a name."; return; }
@@ -1011,13 +1024,20 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             if (n.down ().has_suffix (ext)) n = n.substring (0, n.length - ext.length);
             var target = Path.build_filename (folder, n + ext);
             if (sample) { w.close (); return; }
+            if (import_loss != "" && FileUtils.test (target, FileTest.EXISTS | FileTest.IS_SYMLINK)) {
+                said.label = "Choose a new name. Saving a copy cannot replace an existing file.";
+                return;
+            }
             if (FileUtils.test (target, FileTest.EXISTS) && target != path) {
                 Crimson.ask.begin (w, "Replace %s?".printf (Path.get_basename (target)), "A file with that name is already there.", { "Cancel", "Replace" }, 0, 1, true, (o, r) => {
                     if (Crimson.ask.end (r) == 1 && write_to (target)) w.close ();
                 });
                 return;
             }
-            if (write_to (target)) w.close ();
+            if (write_to (target)) {
+                w.close ();
+                if (close_after) close ();
+            }
         });
         foot.append (ok);
         box.append (foot);
@@ -1027,6 +1047,9 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     }
 
     private async void export_pdf () {
+        if (import_loss != "" && (yield Crimson.ask (this, "Export a PDF copy?",
+                "The PDF will omit " + import_loss + ". Your original will stay unchanged.",
+                { "Cancel", "Export" }, 0, 0)) != 1) return;
         var d = new Gtk.FileDialog ();
         d.title = "Export as PDF";
         var n = path != null ? Path.get_basename (path) : view.doc.suggested_name ();
@@ -1036,6 +1059,8 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         try {
             var f = yield d.save (this, null);
             if (f == null || f.get_path () == null) return;
+            if (wfile_ext (f.get_path ()) != ".pdf" || (import_loss != "" && f.query_exists ()))
+                throw new IOError.INVALID_ARGUMENT ("Choose a new file with a .pdf extension.");
             view.write_pdf (f.get_path ());
             saved_note = "Exported as PDF";
             update_names ();
@@ -1377,7 +1402,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         var a = yield Crimson.ask (this, "Save the changes to “%s”?".printf (doc_name.label), "If you don't, they're lost.", { "Cancel", "Don't save", "Save" }, 0, 2);
         if (a == 1) { closing_ok = true; close (); }
         else if (a == 2) {
-            if (path == null) { save_window (false).present (); return; }
+            if (path == null || import_loss != "") { save_window (false, true).present (); return; }
             if (write_to (path)) { closing_ok = true; close (); }
         }
     }
@@ -1423,7 +1448,12 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
                     var d = cbdoc_parse (t);
                     if (d != null) {
                         var w = (stack.visible_child_name == "start" && !view.modified && path == null) ? this : new_window ();
-                        w.load_doc (d, orig.strip () != "" ? orig.strip () : null);
+                        var ext = wfile_ext (orig);
+                        if (ext == ".docx" || ext == ".odt") {
+                            try { d.import_loss = new WriterLoss ().scan (wzip_read (orig), ext == ".docx"); }
+                            catch (Error e) { d.import_loss = "unverified content from the original"; }
+                        }
+                        w.load_doc (d, orig != "" ? orig : null);
                         w.view.modified = true;
                         w.saved_note = "Recovered";
                         w.update_names ();

@@ -386,6 +386,7 @@ jobs:
       - name: Council built, and its pages drawn with the example (headless, inside redstar-comp)
         run: |
           apps/council/build.sh
+          sh apps/exchange/test.sh
           for page in overview meeting proposal rules members history; do
             crimson-gtk/test/headless.sh council-$page.png apps/council/build/crimson-council --example --page $page
           done

@@ -410,5 +410,36 @@ int main (string[] args) {
         }catch(Error err){Test.message("%s",err.message);Test.fail();}
         finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"charts.xlsx"));DirUtils.remove(dir);}}
     });
+    Test.add_func ("/sheets/refuse-hidden-second-worksheet", () => {
+        try {
+            var dir = DirUtils.make_tmp ("sheets-protected-XXXXXX");
+            var path = Path.build_filename (dir, "multiple.xlsx");
+            var zip = new WZip (path);
+            zip.add ("xl/workbook.xml", """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets>
+                <sheet name="Budget" sheetId="1"/><sheet name="Notes" sheetId="2" state="hidden"/>
+                </sheets></workbook>""".data);
+            zip.add ("xl/worksheets/sheet1.xml", "<worksheet><sheetData/></worksheet>".data);
+            zip.add ("xl/worksheets/sheet2.xml", "<worksheet><sheetData/></worksheet>".data);
+            zip.close ();
+            uint8[] before, after;
+            FileUtils.get_data (path, out before);
+            try {
+                SheetsXlsx.open (path);
+                error ("Opened a workbook with a hidden second sheet");
+            } catch (SheetsFileError.UNSUPPORTED e) {
+                assert (e.message.contains ("one worksheet"));
+            }
+            try {
+                SheetsXlsx.save (new SheetDocument (), path);
+                error ("Overwrote a workbook with a hidden second sheet");
+            } catch (SheetsFileError.UNSUPPORTED e) {
+                assert (e.message.contains ("one worksheet"));
+            }
+            FileUtils.get_data (path, out after);
+            assert (before.length == after.length && Memory.cmp (before, after, before.length) == 0);
+            FileUtils.remove (path);
+            DirUtils.remove (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
     return Test.run ();
 }

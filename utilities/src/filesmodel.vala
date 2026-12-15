@@ -526,11 +526,27 @@ public string[]? compress_argv (string dir, string[] names, string target) {
     return argv;
 }
 
+// Keep the archiver away from the final name until it succeeds.
+public async void pack_new (string dir, string[] names, string target) throws Error {
+    var staging = File.new_for_path (dir).get_child (".packing-" + Uuid.string_random ());
+    var result = staging.get_child (Path.get_basename (target));
+    var argv = compress_argv (dir, names, result.get_path ());
+    if (argv == null) throw new IOError.NOT_SUPPORTED ("Compressing needs bsdtar (Arch's libarchive package).");
+    staging.make_directory ();
+    try {
+        yield run_tool (argv, dir, null);
+        result.move (File.new_for_path (target), FileCopyFlags.NO_FALLBACK_FOR_MOVE);
+    } finally {
+        FileUtils.remove (result.get_path ());
+        DirUtils.remove (staging.get_path ());
+    }
+}
+
 /// Unpacks an archive into the folder `into`: one thing inside lands as it is, several get a folder named after the
 /// archive. What was made.
 public async string extract (string archive, string into, Cancellable? cancel = null) throws Error {
     var tmp = Path.build_filename (into, free_name (into, ".%s-unpacking".printf (archive_base (Path.get_basename (archive))), false));
-    DirUtils.create_with_parents (tmp, 0755);
+    File.new_for_path (tmp).make_directory ();
     var argv = extract_argv (archive, tmp);
     if (argv == null) { DirUtils.remove (tmp); throw new IOError.NOT_SUPPORTED (archive_missing (archive)); }
     try { yield run_tool (argv, null, cancel); }
@@ -809,25 +825,61 @@ public class Transfer : Object {
         progress ();
     }
 
+    private HashTable<string,string> approvals = new HashTable<string,string> (str_hash, str_equal);
+
+    // Capture only the conflicts shown in the dialog. Each approval is single-use.
+    public void remember_conflicts (string[] names) {
+        foreach (var name in names) {
+            var f = File.new_for_path (Path.build_filename (dest, name));
+            try { approvals[f.get_path ()] = stamp (f); } catch (Error e) { }
+        }
+    }
+
+    private string stamp (File f) throws Error {
+        var info = f.query_info ("id::file,etag::value,standard::type", FileQueryInfoFlags.NOFOLLOW_SYMLINKS, cancel);
+        var id = info.get_attribute_string ("id::file");
+        if (id == null || info.get_etag () == null)
+            throw new IOError.NOT_SUPPORTED ("Can't verify this file. Keep both copies.");
+        return id + "/" + info.get_etag ();
+    }
+
+    [CCode (cname = "realpath", cheader_filename = "stdlib.h")]
+    private static extern string? resolve (string path, void* buffer = null);
+
     private async void one (string s) throws Error {
         var name = rename_to ?? Path.get_basename (s);
         current = name;
-        if (dest == s || dest.has_prefix (s + "/")) throw new IOError.INVALID_ARGUMENT ("A folder can't go inside itself.");
-        bool same_place = Path.get_dirname (s) == dest && rename_to == null;
-        if (same_place && move) return;                 // it's already here
+        var src = File.new_for_path (s);
+        var folder = File.new_for_path (dest);
+        bool same_place = src.get_parent () != null && src.get_parent ().equal (folder) && rename_to == null;
+        if (same_place && move) return;
         var target = Path.build_filename (dest, name);
         if (same_place) target = Path.build_filename (dest, free_name (dest, name));
         else if (exists (target)) {
             if (rename_to != null || clash == Clash.KEEP_BOTH) target = Path.build_filename (dest, free_name (dest, name));
             else if (clash == Clash.SKIP) return;
-            else {
-                if (keep_versions) { try { yield keep_version (target); } catch (Error e) { } }
-                yield File.new_for_path (target).trash_async (Priority.DEFAULT, cancel);
-                replaced.add (target);
-            }
         }
-        var src = File.new_for_path (s);
         var dst = File.new_for_path (target);
+        var parent = resolve (dest);
+        var source_dir = resolve (Path.get_dirname (s));
+        if (parent == null || source_dir == null)
+            throw new IOError.NOT_FOUND ("Check that both folders are still accessible.");
+        var physical_src = File.new_for_path (source_dir).get_child (src.get_basename ());
+        var physical_dst = File.new_for_path (parent).get_child (dst.get_basename ());
+        if (physical_src.equal (physical_dst) || physical_dst.has_prefix (physical_src) || physical_src.has_prefix (physical_dst))
+            throw new IOError.INVALID_ARGUMENT ("The source and destination overlap.");
+        if (src.equal (dst) || dst.has_prefix (src) || src.has_prefix (dst))
+            throw new IOError.INVALID_ARGUMENT ("A folder can't go inside itself.");
+        if (exists (target)) {
+            if (clash != Clash.REPLACE || approvals[dst.get_path ()] != stamp (dst) || stamp (src) == stamp (dst))
+                throw new IOError.EXISTS ("The destination changed. Check it and try again.");
+            if (keep_versions) yield keep_version (target);
+            if (approvals[dst.get_path ()] != stamp (dst))
+                throw new IOError.EXISTS ("The destination changed. Check it and try again.");
+            approvals.remove (dst.get_path ());
+            yield dst.trash_async (Priority.DEFAULT, cancel);
+            replaced.add (target);
+        }
         if (move) yield move_any (src, dst);
         else yield copy_tree (src, dst);
         made_from.add (s);
@@ -842,12 +894,66 @@ public class Transfer : Object {
         catch (IOError.NOT_SUPPORTED e) { }
         catch (IOError.WOULD_RECURSE e) { }
         catch (IOError.WOULD_MERGE e) { }
+        yield checked_move (src, dst);
+    }
+
+    private class Copied : Object {
+        public File src;
+        public File dst;
+        public string before;
+        public string after;
+        public FileType kind;
+    }
+    private GenericArray<Copied>? copied;
+
+    private async string digest (File f) throws Error {
+        var stream = yield f.read_async (Priority.DEFAULT, cancel);
+        var hash = new Checksum (ChecksumType.SHA256);
+        uint8[] buf = new uint8[262144];
+        ssize_t n;
+        while ((n = yield stream.read_async (buf, Priority.DEFAULT, cancel)) > 0)
+            hash.update (buf, n);
+        yield stream.close_async (Priority.DEFAULT, cancel);
+        return hash.get_string ();
+    }
+
+    // Cross-device fallback. Verify the entire copy before removing anything.
+    // Never enumerate the source again for deletion: new arrivals must survive.
+    internal async void checked_move (File src, File dst) throws Error {
+        copied = new GenericArray<Copied> ();
         yield copy_tree (src, dst);
-        yield delete_tree (src, cancel);
+        foreach (var entry in copied) {
+            bool ok = entry.before == stamp (entry.src) && entry.after == stamp (entry.dst);
+            if (ok && entry.kind == FileType.REGULAR) {
+                var original = yield digest (entry.src);
+                ok = original == (yield digest (entry.dst));
+            } else if (ok && entry.kind == FileType.SYMBOLIC_LINK)
+                ok = FileUtils.read_link (entry.src.get_path ()) == FileUtils.read_link (entry.dst.get_path ());
+            if (!ok || entry.before != stamp (entry.src) || entry.after != stamp (entry.dst))
+                throw new IOError.FAILED ("Copy verification failed. The source was kept. Check the destination before retrying.");
+        }
+        foreach (var entry in copied) {
+            // Removing children changes the source directory's modification time.
+            if (entry.after != stamp (entry.dst) || (entry.kind != FileType.DIRECTORY && entry.before != stamp (entry.src)))
+                throw new IOError.FAILED ("A file changed during the move. Check both folders.");
+            yield entry.src.delete_async (Priority.DEFAULT, cancel);
+        }
+        copied = null;
     }
 
     private async void copy_tree (File src, File dst) throws Error {
         var info = yield src.query_info_async ("standard::type,standard::size", FileQueryInfoFlags.NOFOLLOW_SYMLINKS, Priority.DEFAULT, cancel);
+        Copied? entry = null;
+        if (copied != null) {
+            var kind = info.get_file_type ();
+            if (kind != FileType.DIRECTORY && kind != FileType.REGULAR && kind != FileType.SYMBOLIC_LINK)
+                throw new IOError.NOT_SUPPORTED ("Can't verify a special file across drives.");
+            entry = new Copied ();
+            entry.src = src;
+            entry.dst = dst;
+            entry.kind = kind;
+            entry.before = stamp (src);
+        }
         if (info.get_file_type () == FileType.DIRECTORY) {
             yield dst.make_directory_async (Priority.DEFAULT, cancel);
             var en = yield src.enumerate_children_async ("standard::name", FileQueryInfoFlags.NOFOLLOW_SYMLINKS, Priority.DEFAULT, cancel);
@@ -856,6 +962,7 @@ public class Transfer : Object {
                 if (batch == null) break;
                 foreach (var i in batch) yield copy_tree (src.get_child (i.get_name ()), dst.get_child (i.get_name ()));
             }
+            if (entry != null) { entry.after = stamp (dst); copied.add (entry); }
             return;
         }
         current = src.get_basename ();
@@ -865,6 +972,7 @@ public class Transfer : Object {
             progress ();
         });
         done_bytes = before + info.get_size ();
+        if (entry != null) { entry.after = stamp (dst); copied.add (entry); }
     }
 }
 
@@ -1156,8 +1264,23 @@ public async bool keep_version (string path) throws Error {
 
 /// Puts an earlier version back, keeping the one it replaces as a version too.
 public async void restore_version (string path, Version v) throws Error {
-    try { yield keep_version (path); } catch (Error e) { }
-    yield File.new_for_path (v.file).copy_async (File.new_for_path (path), FileCopyFlags.OVERWRITE, Priority.DEFAULT, null, null);
+    var file = File.new_for_path (path);
+    var info = file.query_info ("standard::type,standard::size,time::modified,etag::value", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+    if (info.get_file_type () != FileType.REGULAR || info.get_size () > VERSION_LIMIT || info.get_modification_date_time () == null || info.get_etag () == null)
+        throw new IOError.NOT_SUPPORTED ("Can't back up this document. Save a separate copy first.");
+    uint8[] contents;
+    yield File.new_for_path (v.file).load_contents_async (null, out contents, null);
+    if (!yield keep_version (path)) {
+        // Version names have second precision. Never mistake an older save in
+        // the same second for a backup of the current bytes.
+        var saved = File.new_for_path (versions_dir (path)).get_child (info.get_modification_date_time ().to_unix ().to_string ());
+        uint8[] current, previous;
+        yield file.load_contents_async (null, out current, null);
+        yield saved.load_contents_async (null, out previous, null);
+        if (current.length != previous.length || Memory.cmp (current, previous, current.length) != 0)
+            throw new IOError.FAILED ("The latest edits aren't backed up. Save a separate copy before restoring.");
+    }
+    yield file.replace_contents_async (contents, info.get_etag (), false, FileCreateFlags.NONE, null, null);
 }
 
 /// Versions follow a file that's moved or renamed.

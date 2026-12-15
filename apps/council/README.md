@@ -5,6 +5,8 @@ discussion, records what's decided, and enforces the rules the organisation has 
 political or constitutional rules of its own. Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`).
 GPL-3.0-or-later. It works offline, and nothing goes over the network.
 
+[Exchange a signed quota proposal between Planner and Council](../exchange/README.md).
+
 ## What it keeps
 
 - **Members.** The organisation's own register: pending, active, inactive, suspended or former. Active members take
@@ -52,7 +54,7 @@ Each organisation is a file, `~/Documents/Council/NAME.council.json` (format `cr
 ## Running and building
 
 ```bash
-sudo pacman -S --needed vala gtk4 json-glib meson ninja
+sudo pacman -S --needed vala gtk4 json-glib meson ninja gnupg
 apps/council/build.sh && apps/council/build/crimson-council --example   # a made-up tenants' association; nothing saved
 meson test -C apps/council/build                                        # the rules, votes, minutes and audit tests
 ```

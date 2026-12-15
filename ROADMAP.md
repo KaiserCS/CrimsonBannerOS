@@ -10,8 +10,8 @@ Where Crimson Banner OS stands, and what comes next, in order. This is the Digit
   changed because of suggestions (PRINCIPLES.md, 9), and what the next month takes on. A review criticises the work
   plainly, the head's own included, and says what will be done differently.
 
-**Current priority** (14 Dec 2026) — Gates A and B passed within their recorded scope.
-Gate C in section 8 is next. Security issues, data loss and regressions take priority.
+**Current priority** (15 Dec 2026) — Gates A, B and C passed within their recorded scope.
+Next is returning signed Council decisions to Planner (section 3b). Security issues, data loss and regressions take priority.
 The next hardware target is an older Intel Mesa laptop.
 
 ## Historical snapshot (8 Dec 2026, release 26.12.2)
@@ -100,9 +100,11 @@ network) can carry those files between councils, once it sends files; nothing de
       is a SHA-256 chain).
   - [x] ~~In use~~: the owner has run meetings through it and found it stable and useful for keeping the agenda
         (29 Nov 2026).
-  - [ ] Planner sends its proposed quotas to Council and reads the ratified ones back, so decisions live in one
-        place.
-  - [ ] Signed exports between organisations (the same signature as Planner's reports).
+  - [x] ~~[Signed quota proposals from Planner to Council](apps/exchange/README.md)~~ (15 Dec 2026).
+        Council checks the OpenPGP signature and submits each confirmed product as a pending motion.
+  - [ ] Return signed Council decisions to Planner. Match the exact proposal, account for amendments
+        and recounts, and preserve Planner's separate quorum of councils.
+  - [ ] Extend signed exports to other records between organisations.
 - [ ] **Resources**: what there is to plan with. Raw materials and finished goods, equipment and machines,
       warehouse stock, what's used, requests for more, surpluses and shortages, upkeep schedules. It gives Planner
       real stocks and real capacity.
@@ -274,7 +276,7 @@ upkeep, not self-reliance).
           libarchive and libxml2), Markdown, web pages and text as words; PDF and printing from the same drawing.
           Spelling through libspelling. Recovery of unsaved documents.
     - [x] ~~Slides~~ (6 Dec 2026, `utilities/`, crimson-slides): native GTK presentation editor, preserving the
-          .rsslides format and office design; shell and Studio launch the native program.
+          .rsslides format and office design. Shell and Studio also open .odp files in Slides.
     - [x] ~~Sheets~~ (6 Dec 2026, `utilities/`, crimson-sheets): native GTK spreadsheet editor with formulas,
           XLSX/CSV/TSV, formatting, sorting, filters, frozen panes and live embedded charts. Shell and Studio launch
           the native program; the legacy C# editor is removed. XLSX is limited to one worksheet per workbook.
@@ -399,14 +401,31 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
 
 ### C. Everyday work without losing anything
 
-- [ ] Writer warns before a save that would drop comments, tracked changes or fields, and keeps the original.
-- [ ] Sheets keeps refusing workbooks with several sheets until it has them; Slides gets unit tests, then ODP.
-- [ ] Files never overwrites without asking and keeps the source until a move is checked; Software explains its
-      failures in words a person can act on.
-- [ ] Messenger's protections and limits written down, and reviewed from outside the project where possible.
+- [x] Writer warns about comments, tracked changes and dynamic fields in DOCX and ODT imports.
+      Save requires a new copy when Writer detects these features. [Format tests](utilities/test/unit.vala)
+      check the original bytes and [keyboard tests](shell/test/office-accessibility.py) exercise the warning and copy.
+- [x] Sheets refuses to open or overwrite multi-worksheet XLSX files, including
+      [workbooks with a hidden second sheet](utilities/test/sheets-unit.vala).
+- [x] [Native Slides tests](utilities/test/slides-unit.vala) cover editing, saving and reopening
+      .rsslides decks with notes, transitions, images, custom dimensions and unknown properties.
+      Invalid slide objects, dimensions and image collections are rejected before editing.
+- [x] Slides imports and exports [basic OpenDocument presentations](README.md#opendocument-presentations).
+      [Round-trip tests](utilities/test/slides-unit.vala) cover text, notes, images, shapes and page size.
+      Slides warns about possible losses on import and export and keeps the source file intact.
+- [x] Files limits Replace to the conflicts shown before transfer. Cross-drive moves check file
+      contents and link targets before deleting the recorded sources. [Regression tests](utilities/test/unit.vala)
+      cover changed destinations, damaged copies, broken links and archive collisions.
+- [x] Software shows recovery steps alongside package diagnostics. [Tests](software/test/unit.vala) cover
+      locks, signature failures, low space, network errors and noisy transaction output.
+- [x] [Messenger protections and limits](MESSENGER.md) cover identity checks, transport, metadata,
+      offline delivery, local plaintext and compromised devices. Local tests cover tampering and file permissions.
+- [ ] Record an independent Messenger review where possible. The [review scope](MESSENGER.md#evidence-and-independent-review)
+      is ready. No external assessment has been recorded.
 
-**Gate C:** supported documents round-trip in the tests without loss, and anything else is warned about before it's
-written.
+**Gate C passed on 15 Dec 2026** for the document features and safeguards listed above.
+The [Check workflow](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49465587934)
+passed at `66c484b`. Supported formats have round-trip tests and imports with known losses
+warn before saving a copy. Independent Messenger review remains a follow-up.
 
 After gate C, depth where people ask for it (9): Planner and Council exchanging signed records (3b), then the apps'
 own next steps. New dependencies still go through PRINCIPLES.md (3), and fixes go upstream (11).

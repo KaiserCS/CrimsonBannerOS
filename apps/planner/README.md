@@ -4,6 +4,8 @@ Crimson Banner OS's planning app, in Software's Crimson Banner tab (`crimson-pla
 Planning Algorithm**, after *The Economic Structure*. It proposes quotas from what local councils report, and councils
 decide. Every figure is plain arithmetic that a council can trace back to the reports. Nothing goes over the network.
 
+[Exchange a signed quota proposal between Planner and Council](../exchange/README.md).
+
 ## Simple and advanced views
 
 Planner opens in its **simple view**, for anyone. One page, "This period", goes through a period in the order it
@@ -84,7 +86,7 @@ Avalonia. The plan files are the same: plans made with version 1 open, and their
 the files, and opens a plan written by version 1.
 
 ```bash
-sudo pacman -S --needed vala gtk4 json-glib meson ninja
+sudo pacman -S --needed vala gtk4 json-glib meson ninja gnupg
 apps/planner/build.sh && apps/planner/build/crimson-planner --example   # the example; nothing saved
 meson test -C apps/planner/build                                        # the engine's tests
 tools/publish-app.sh apps/planner                                       # build, sign and publish it to Software

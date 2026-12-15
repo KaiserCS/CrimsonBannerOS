@@ -272,6 +272,8 @@ public class Hub : Object {
     public async void send (Gtk.Window parent, string[] paths, string dest, bool move) {
         if (paths.length == 0) return;
         var c = clashes (paths, dest);
+        var t = new Transfer (paths, dest, move);
+        t.remember_conflicts (c);
         var clash = Clash.KEEP_BOTH;
         if (c.length > 0) {
             int answer = yield Crimson.ask (parent, c.length == 1 ? "“%s” is already in %s".printf (c[0], Path.get_basename (dest))
@@ -282,7 +284,6 @@ public class Hub : Object {
             if (answer == 0) return;
             clash = answer == 1 ? Clash.SKIP : (answer == 2 ? Clash.KEEP_BOTH : Clash.REPLACE);
         }
-        var t = new Transfer (paths, dest, move);
         t.clash = clash;
         t.label = "%s %s to %s".printf (move ? "Moving" : "Copying", paths.length == 1 ? "“%s”".printf (Path.get_basename (paths[0])) : items_text (paths.length), Path.get_basename (dest));
         start (t);

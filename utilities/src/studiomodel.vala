@@ -3,7 +3,7 @@
 // presentations), and the recent ones from the shell's settings when the shell can't be asked.
 namespace Utility {
 
-public const string[] OFFICE_EXTENSIONS = { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".rsslides" };
+public const string[] OFFICE_EXTENSIONS = { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".rsslides", ".odp" };
 
 private string office_ext (string path) {
     var name = Path.get_basename (path);
@@ -21,7 +21,7 @@ public bool office_file (string path) {
 public string office_app (string path) {
     switch (office_ext (path)) {
     case ".xlsx": case ".csv": case ".tsv": return "sheets";
-    case ".rsslides": return "slides";
+    case ".rsslides": case ".odp": return "slides";
     default: return "writer";
     }
 }

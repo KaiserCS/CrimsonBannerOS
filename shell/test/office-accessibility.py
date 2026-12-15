@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Keyboard-only checks inside the disposable Wayland desktop in check.yml."""
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import time
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 import gi
 
@@ -113,10 +116,88 @@ def exercise(program, suffix):
             app.wait(timeout=5)
 
 
+def protected_writer():
+    global binary
+    binary = build / "crimson-writer"
+    path = home / "review.docx"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("word/document.xml",
+                         '<document><body><p><r><t>Draft</t></r></p></body></document>')
+        archive.writestr("word/comments.xml", "<comments/>")
+    original = path.read_bytes()
+    app = subprocess.Popen([binary, path], cwd=home)
+    try:
+        time.sleep(2)
+        press("f6")
+        expect("Document text", "Draft")
+        press("x +ctrl s -ctrl")
+        expect("Document name")
+        assert any("cannot preserve comments" in (n.get_name() or "")
+                   for a in Atspi.get_desktop(0) if a.get_name() == binary.name
+                   for n in descendants(a)), "Missing copy warning"
+        assert path.read_bytes() == original
+        press("enter")
+        copy = home / "review - copy.docx"
+        for _ in range(70):
+            if copy.is_file():
+                break
+            time.sleep(.1)
+        with ZipFile(copy) as archive:
+            root = ElementTree.fromstring(archive.read("word/document.xml"))
+            assert "xDraft" in "".join(root.itertext())
+        assert path.read_bytes() == original
+        print("Writer protected the original and saved a copy", flush=True)
+    finally:
+        app.terminate()
+        app.wait(timeout=5)
+
+
+def protected_slides():
+    global binary
+    binary = build / "crimson-slides"
+    path = home / "briefing.odp"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.presentation")
+        archive.writestr("content.xml", """<o:document-content
+            xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+            xmlns:d="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+            xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+            xmlns:p="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0">
+            <o:body><o:presentation><d:page>
+            <d:frame><d:text-box><t:p>Briefing</t:p></d:text-box></d:frame>
+            <p:notes><d:frame><d:text-box><t:p>Speaker notes</t:p></d:text-box></d:frame></p:notes>
+            </d:page></o:presentation></o:body></o:document-content>""")
+    original = path.read_bytes()
+    app = subprocess.Popen([binary, path], cwd=home)
+    try:
+        expect("CANCEL")
+        press("tab")
+        expect("OPEN COPY")
+        press("enter ~900 f6")
+        expect("Slide 1")
+        press("right")
+        expect("Slide 1, object 1 of 1", "Briefing")
+        press("+ctrl s -ctrl ~2000 enter")
+        copy = home / "briefing - copy.rsslides"
+        for _ in range(70):
+            if copy.is_file():
+                break
+            time.sleep(.1)
+        slide = json.loads(copy.read_text())["Slides"][0]
+        assert slide["Notes"] == "Speaker notes" and slide["Items"][0]["Text"] == "Briefing"
+        assert path.read_bytes() == original
+        print("Slides protected the ODP and saved a native copy", flush=True)
+    finally:
+        app.terminate()
+        app.wait(timeout=5)
+
+
 keyboard = subprocess.Popen([keys, "~110000"])
 try:
     for program, suffix in (("slides", "rsslides"), ("writer", "cbdoc"), ("sheets", "xlsx")):
         exercise(program, suffix)
+    protected_writer()
+    protected_slides()
 finally:
     keyboard.terminate()
     keyboard.wait(timeout=5)

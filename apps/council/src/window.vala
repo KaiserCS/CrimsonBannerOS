@@ -586,9 +586,38 @@ public class CouncilWindow : Gtk.ApplicationWindow {
 
     // ── proposals ──
 
+    private async void import_quota () {
+        try {
+            var dialog = new Gtk.FileDialog ();
+            dialog.title = "Open a signed Planner proposal";
+            var file = yield dialog.open (this, null);
+            var stream = yield file.read_async ();
+            uint8[] data = new uint8[65537];
+            size_t count;
+            yield stream.read_all_async (data, Priority.DEFAULT, null, out count);
+            yield stream.close_async ();
+            if (count > 65536 || !((string) data).validate ((ssize_t) count))
+                throw new IOError.INVALID_DATA ("Choose a UTF-8 quota file up to 64 KiB.");
+            data[count] = 0;
+            var q = yield Exchange.Quota.verify ((string) data);
+            int answer = yield Crimson.ask (this, "Submit this proposal to %s?".printf (org.name),
+                q.resolution () + "\n\nSigning key\n" + q.signer +
+                "\n\nCompare the full fingerprint with the authorised planner through a separate trusted channel. Submission leaves the decision open.",
+                { "Cancel", "Submit proposal" }, 0, 1, true);
+            if (answer != 1) return;
+            act (() => { org.submit_quota (q); }, "Planner quota submitted for consideration.");
+        } catch (Error e) {
+            if (!(e is Gtk.DialogError.DISMISSED)) yield Crimson.tell (this, "Couldn't import the quota", e.message);
+        }
+    }
+
     private Gtk.Widget proposals_page () {
         var col = page_box ("Proposals", "Proposals and motions", "Each has a number, its author, the exact resolution, and its history. They're decided in meetings, amendments first.");
         var add = Crimson.panel ();
+        var load_quota = Crimson.pill ("Import from Planner…");
+        load_quota.halign = Gtk.Align.START;
+        load_quota.clicked.connect (() => import_quota.begin ());
+        add.append (load_quota);
         add.append (Crimson.kicker ("Submit a proposal"));
         var title = entry ("Title", "", 420);
         var author = entry ("Author or submitting committee", org.recorder, 420);

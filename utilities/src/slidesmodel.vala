@@ -28,11 +28,18 @@ public class SlidesDocument : Object {
             throw new IOError.INVALID_DATA ("No slides in the presentation");
         var d = new SlidesDocument ();
         d.root = o;
-        if (!o.has_member ("Width") || d.width < 100 || d.width > 16384) o.set_int_member ("Width", 1280);
-        if (!o.has_member ("Height") || d.height < 100 || d.height > 16384) o.set_int_member ("Height", 720);
+        // Missing properties are valid in older decks. Never silently replace
+        // stored content that this version cannot interpret.
+        foreach (var key in new string[] { "Width", "Height" }) {
+            if (!o.has_member (key)) o.set_int_member (key, key == "Width" ? 1280 : 720);
+            double size = number (o, key);
+            if (!(size >= 100 && size <= 16384 && size == Math.floor (size)))
+                throw new IOError.INVALID_DATA ("Unsupported slide %s. The file was left unchanged.", key.down ());
+        }
         if (!o.has_member ("Theme")) o.set_string_member ("Theme", "Crimson Banner");
-        if (!o.has_member ("Images") || o.get_member ("Images").get_node_type () != Json.NodeType.OBJECT)
-            o.set_object_member ("Images", new Json.Object ());
+        if (!o.has_member ("Images")) o.set_object_member ("Images", new Json.Object ());
+        else if (o.get_member ("Images").get_node_type () != Json.NodeType.OBJECT)
+            throw new IOError.INVALID_DATA ("Cannot read the embedded images. The file was left unchanged.");
         foreach (var n in d.slides.get_elements ()) {
             if (n.get_node_type () != Json.NodeType.OBJECT) throw new IOError.INVALID_DATA ("Invalid slide");
             var s = n.get_object ();

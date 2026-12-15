@@ -180,13 +180,13 @@ public async GenericArray<PackageUpdate> system_updates (out string? error) {
     if (cu != null) {
         var text = yield output_of ({ cu }, 300, out code);
         if (code == 2) return new GenericArray<PackageUpdate> ();      // nothing to update
-        if (code != 0 || text == null) { error = "checkupdates didn't work"; return new GenericArray<PackageUpdate> (); }
+        if (code != 0 || text == null) { error = "Check your connection and refresh Updates. If this continues, ask the administrator to check the repository mirrors (checkupdates failed)."; return new GenericArray<PackageUpdate> (); }
         return parse_checkupdates (text);
     }
     var pacman = Environment.find_program_in_path ("pacman");
     if (pacman == null) { error = "this system isn't updated with pacman"; return new GenericArray<PackageUpdate> (); }
     var text = yield output_of ({ pacman, "-Qu" }, 60, out code);
-    if ((code != 0 && code != 1) || text == null) { error = "pacman -Qu didn't work"; return new GenericArray<PackageUpdate> (); }
+    if ((code != 0 && code != 1) || text == null) { error = "Ask the administrator to check the local package database (pacman -Qu failed)."; return new GenericArray<PackageUpdate> (); }
     return parse_checkupdates (text);
 }
 
