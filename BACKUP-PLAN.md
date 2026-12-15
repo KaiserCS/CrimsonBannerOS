@@ -4,13 +4,17 @@ A plan for the first of the missing features (ROADMAP): keeping a person's files
 and from a dead disk. The owner answered the open questions on 11 Dec 2026 (the end of this page); the plan below
 follows those answers.
 
-**Built so far (15 Dec 2026): step 1 of "Order of work", with a first step of 2.** Backup (`crimson-backup`): choosing
-the drive (used as it is, or erased and formatted as ext4, encrypted with LUKS2 only when the person ticks the box), a
-locked drive's password typed in the window, the hourly timer and the plug-in watcher (systemd user units), rsync with
+**Built so far (15 Dec 2026): steps 1 and 2 of "Order of work".** Backup (`crimson-backup`): choosing the drive
+(used as it is, or erased and formatted as ext4, encrypted with LUKS2 only when the person ticks the box), a locked
+drive's password typed in the window, the hourly timer and the plug-in watcher (systemd user units), rsync with
 `--link-dest`, the check of 100 files, keeping old backups and making room, the history, what's left out, and
-notifications only when the person is needed. "Get files back…" lists the backups on the drive, newest first, and opens
-one in Files. Not yet: the restore window with its timeline and Restore button, "Restore from a backup" on the first
-start, remembering an encrypted drive's password (it needs `crimson-crypt-helper`), and steps 3 and 4.
+notifications only when the person is needed. "Get files back…" opens a window with the backups down the side, a day
+at a time, and the chosen one's files, each marked "Not here now" or "Changed since"; Restore never overwrites a file
+on the computer (a different one gets the backup's copy beside it, "name (from 11 December)"). Welcome's first page
+offers "Restore from a backup" (`crimson-backup --restore-all`): the whole home folder back from the newest backup on
+any plugged-in drive, the apps listed in it installed again, and that drive kept for backups. Not yet: exercising it on
+a real external drive (ROADMAP, P1), remembering an encrypted drive's password (it needs `crimson-crypt-helper`), and
+steps 3 and 4.
 
 **Encryption is the person's choice, never the default.** Nothing is encrypted unless the person asks for it: not the
 installed disk, not a USB drive, not the backup drive.

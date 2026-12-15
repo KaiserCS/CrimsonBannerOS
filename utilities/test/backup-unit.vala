@@ -91,6 +91,71 @@ async void two_backups (string tmp) throws Error {
     Posix.chmod (Path.build_filename (home, "Pictures", "locked"), 0755);
 }
 
+/// Puts files back from a backup into a home folder that has moved on, and the whole home folder after a reinstall.
+async void getting_back (string tmp) throws Error {
+    var backup = Path.build_filename (tmp, "backup");
+    var home = Path.build_filename (tmp, "home");
+    foreach (var d in new string[] { "Documents/Drafts", "Pictures", "Old" }) DirUtils.create_with_parents (Path.build_filename (backup, d), 0755);
+    FileUtils.set_contents (Path.build_filename (backup, "Documents", "speech.odt"), "Comrades,");
+    FileUtils.set_contents (Path.build_filename (backup, "Documents", "budget.ods"), "2026");
+    FileUtils.set_contents (Path.build_filename (backup, "Documents", "Drafts", "leaflet.odt"), "leaflet");
+    FileUtils.set_contents (Path.build_filename (backup, "Pictures", "march.jpg"), "jpg");
+    FileUtils.set_contents (Path.build_filename (backup, "Old", "notes.txt"), "notes");
+    FileUtils.set_contents (Path.build_filename (backup, BACKUP_APPS), "firefox\n");
+    // the home folder now: the speech rewritten, the budget the same, the Drafts folder deleted, a file named Old
+    DirUtils.create_with_parents (Path.build_filename (home, "Documents"), 0755);
+    FileUtils.set_contents (Path.build_filename (home, "Documents", "speech.odt"), "Comrades, friends,");
+    FileUtils.set_contents (Path.build_filename (home, "Documents", "budget.ods"), "2026");
+    FileUtils.set_contents (Path.build_filename (home, "Old"), "a file now");
+
+    var when = new DateTime.local (2026, 12, 11, 14, 0, 0);
+    var r = new Restore (backup, home, when);
+    r.now = new DateTime.local (2026, 12, 15, 9, 0, 0);
+    double last = 0;
+    r.progress.connect ((f, n) => last = f);
+    yield r.run ({ "Documents", "Old" });
+    string text;
+    FileUtils.get_contents (Path.build_filename (home, "Documents", "speech.odt"), out text);
+    eq (text, "Comrades, friends,", "the newer speech isn't overwritten");
+    FileUtils.get_contents (Path.build_filename (home, "Documents", "speech (from 11 December).odt"), out text);
+    eq (text, "Comrades,", "the backup's goes beside it");
+    yes (!FileUtils.test (Path.build_filename (home, "Documents", "budget (from 11 December).ods"), FileTest.EXISTS), "the same budget is left");
+    FileUtils.get_contents (Path.build_filename (home, "Documents", "Drafts", "leaflet.odt"), out text);
+    eq (text, "leaflet", "the deleted folder is back where it was");
+    FileUtils.get_contents (Path.build_filename (home, "Old"), out text);
+    eq (text, "a file now", "a file where a folder was stays");
+    yes (FileUtils.test (Path.build_filename (home, "Old (from 11 December)", "notes.txt"), FileTest.EXISTS), "and the folder goes beside it");
+    yes (!FileUtils.test (Path.build_filename (home, "Pictures"), FileTest.EXISTS), "only what was chosen");
+    yes (r.put == 1 && r.beside == 2 && r.same == 1 && r.failed == 0, "counted: %d %d %d %d".printf (r.put, r.beside, r.same, r.failed));
+    yes (last == 1, "the progress reached the end");
+    eq (r.summary (), "Put back 1 file. 2 are beside the ones on this computer now, with “(from 11 December)” in their names. 1 was already as it was.", "in words");
+
+    // again: everything is the same now, and the beside copies aren't made twice
+    var again = new Restore (backup, home, when);
+    again.now = r.now;
+    yield again.run ({ "Documents" });
+    yes (again.beside == 0 && again.same == 3, "the same again: %d beside, %d same".printf (again.beside, again.same));
+    yes (!FileUtils.test (Path.build_filename (home, "Documents", "speech (from 11 December, 2).odt"), FileTest.EXISTS), "no second copy of the same");
+    // the one beside changed since: the next copy takes a free name
+    FileUtils.set_contents (Path.build_filename (home, "Documents", "speech (from 11 December).odt"), "edited");
+    var third = new Restore (backup, home, when);
+    third.now = r.now;
+    yield third.run ({ "Documents/speech.odt" });
+    yes (third.beside == 1 && FileUtils.test (Path.build_filename (home, "Documents", "speech (from 11 December, 2).odt"), FileTest.EXISTS),
+         "a second copy takes a free name");
+
+    // the whole home folder after a reinstall
+    if (Environment.find_program_in_path ("rsync") == null) return;
+    var fresh = Path.build_filename (tmp, "fresh");
+    DirUtils.create_with_parents (fresh, 0755);
+    FileUtils.set_contents (Path.build_filename (fresh, ".bashrc"), "new install's");
+    int code = yield rsync_with_progress (restore_all_args (backup, fresh), new Cancellable (), (pc) => { });
+    yes (code == 0, "rsync restored everything");
+    yes (FileUtils.test (Path.build_filename (fresh, "Pictures", "march.jpg"), FileTest.EXISTS), "the pictures are back");
+    yes (FileUtils.test (Path.build_filename (fresh, ".bashrc"), FileTest.EXISTS), "what the backup doesn't have stays");
+    yes (!FileUtils.test (Path.build_filename (fresh, BACKUP_APPS), FileTest.EXISTS), "the list of apps stays on the drive");
+}
+
 int main (string[] args) {
     Test.init (ref args);
     Environment.set_variable ("XDG_CONFIG_HOME", tmp_dir ("backup-config-XXXXXX"), true);
@@ -102,6 +167,7 @@ int main (string[] args) {
         yes (backup_time ("2026-12-11 14.00.partial") == null, "a half-made one isn't a backup");
         yes (backup_time ("2026-13-11 14.00") == null && backup_time ("Pictures") == null, "nor anything else");
         eq (backup_owner ("laptop", "ana"), "laptop - ana", "this computer's folder");
+        eq (backup_owner_text ("laptop - ana"), "ana on laptop", "as a person reads it");
         eq (joined (backup_names ({ "2026-12-11 14.00", "notes", "2026-12-10 09.00", "2026-12-11 15.00.partial" })),
             "2026-12-10 09.00|2026-12-11 14.00", "the backups, oldest first");
     });
@@ -273,6 +339,43 @@ int main (string[] args) {
         eq (password_strength ("red banner over the factory", out usable), "Strong enough: 5 words.", "words");
         yes (usable, "usable");
         yes (password_strength ("password", out usable).has_prefix ("Weak") && usable, "weak, but the person's choice");
+    });
+
+    Test.add_func ("/backup/getting-back", () => {
+        var when = new DateTime.local (2026, 12, 11, 14, 0, 0);
+        var now = new DateTime.local (2026, 12, 15, 9, 0, 0);
+        eq (restore_beside_name ("speech.odt", when, now), "speech (from 11 December).odt", "beside, with its date");
+        eq (restore_beside_name (".bashrc", when, now), ".bashrc (from 11 December)", "a hidden file keeps its dot");
+        eq (restore_beside_name ("Drafts", when, now, 2), "Drafts (from 11 December, 2)", "a second copy");
+        eq (restore_beside_name ("a.odt", when, new DateTime.local (2027, 1, 2, 9, 0, 0)), "a (from 11 December 2026).odt", "last year's");
+        yes (restore_action (false, false) == RestoreAction.PUT_BACK && restore_action (true, true) == RestoreAction.SAME
+             && restore_action (true, false) == RestoreAction.BESIDE, "never overwritten");
+        eq (restored_text (1, 0, 0, 0, when, now), "Put back 1 file.", "one file");
+        eq (restored_text (0, 1, 0, 1, when, now), "1 is beside the one on this computer now, with “(from 11 December)” in its name. 1 couldn't be copied.", "one beside, one failed");
+        eq (restored_text (0, 0, 0, 0, when, now), "Nothing to put back.", "nothing");
+        eq (joined (restore_all_args ("/m/b/2026-12-11 14.00", "/home/ana")),
+            "rsync|--archive|--hard-links|--info=progress2|--no-inc-recursive|--exclude=/installed-apps.txt|/m/b/2026-12-11 14.00/|/home/ana/", "everything back");
+        eq (joined (apps_to_reinstall ("firefox\nyay\ngimp\nfirefox\n\nvim", "firefox\ngimp\nvim\n", "vim\n")), "firefox|gimp",
+            "listed, offered here, not installed yet, once each");
+        eq (backup_day (when, now), "Friday", "the timeline's day, this week");
+        eq (backup_day (new DateTime.local (2026, 11, 26, 14, 0, 0), now), "Thursday, the 26th of November", "before");
+        eq (backup_day (new DateTime.local (2026, 12, 14, 20, 0, 0), now), "Yesterday", "yesterday");
+        eq (clock_text (when, false), "2:00 PM", "its time");
+
+        var drive = tmp_dir ("backup-sets-XXXXXX");
+        foreach (var d in new string[] { "laptop - ana/2026-12-10 09.00", "laptop - ana/2026-12-11 14.00", "desk - ana/2026-12-12 08.00", "empty - ben" })
+            DirUtils.create_with_parents (Path.build_filename (drive, BACKUP_TOP, d), 0755);
+        var sets = backup_sets (drive, "Red drive");
+        eq (sets.length.to_string (), "2", "two computers' backups (one with none is passed over)");
+        eq (sets[0].owner, "desk - ana", "the newest first");
+        eq (sets[1].newest, "2026-12-11 14.00", "each with its newest");
+
+        var loop = new MainLoop ();
+        getting_back.begin (tmp_dir ("backup-back-XXXXXX"), (o, r) => {
+            try { getting_back.end (r); } catch (Error e) { error ("getting back: %s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
     });
 
     Test.add_func ("/backup/run", () => {

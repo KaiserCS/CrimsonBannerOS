@@ -37,6 +37,10 @@ Security incidents, data loss and regressions always come first.
 - [ ] Extend signed exchange to other organizational records, then start **Resources** with
       stock and capacity data for Planner (3b).
 - [ ] Build and exercise [personal file backup and restore](BACKUP-PLAN.md) on an external drive (1).
+      Built 15 Dec 2026 (plan steps 1 and 2): Backup, "Get files back" and Welcome's "Restore from a backup",
+      unit-tested with real rsync runs into folders. Still to do on real hardware: a USB drive formatted from
+      Backup with and without encryption, an hourly backup, a file restored, and a whole-home restore after a
+      reinstall.
 - [ ] Plan a tested Arch package snapshot and mirror with the committee before rollout (5).
 
 ## Historical snapshot (8 Dec 2026, release 26.12.2)

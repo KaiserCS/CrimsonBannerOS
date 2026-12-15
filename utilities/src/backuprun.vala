@@ -161,26 +161,7 @@ public class BackupRun : Object {
     }
 
     private async int run_rsync (string[] args) {
-        try {
-            var p = new Subprocess.newv (args, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-            cancellable.cancelled.connect (() => p.send_signal (Posix.Signal.TERM));
-            var lines = new DataInputStream (p.get_stdout_pipe ());
-            int last = -1;
-            while (true) {
-                size_t len;
-                // progress2 rewrites its line with carriage returns
-                var line = yield lines.read_upto_async ("\r\n", 2, Priority.DEFAULT, null, out len);
-                if (line == null) break;
-                int pc = rsync_percent (line);
-                if (pc >= 0 && pc != last) { last = pc; say (pc, "Backing up… %d%%".printf (pc)); }
-                // the line's end (an error here is the end of the output)
-                try { lines.read_byte (); } catch (Error e) { break; }
-            }
-            yield p.wait_async ();
-            return p.get_if_exited () ? p.get_exit_status () : 20;
-        } catch (Error e) {
-            return e is SpawnError.NOENT || e.message.contains ("No such file") ? 127 : 1;
-        }
+        return yield rsync_with_progress (args, cancellable, (pc) => say (pc, "Backing up… %d%%".printf (pc)));
     }
 
     /// The list of explicitly installed apps, for after a reinstall.

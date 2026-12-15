@@ -5,6 +5,7 @@
 // lists what happened. The backups themselves are made by `crimson-backup run` (backuprun.vala), so one carries on
 // when the window is closed, and the hourly timer and the plug-in watcher make them the same way.
 //   crimson-backup                   the window
+//   crimson-backup --restore-all     after a reinstall (Welcome offers it): everything back from a backup, and the apps
 //   crimson-backup run [--if-due]    one backup, if the drive is plugged in (the timer passes --if-due)
 //   crimson-backup watch             from sign-in: a backup as soon as the drive is plugged in, when one is due
 using Utility;
@@ -12,7 +13,10 @@ using Utility;
 int main (string[] args) {
     int code = backup_command (args);
     if (code >= 0) return code;
-    return Utility.run ("org.redstaros.Backup", args, (app, sample) => new BackupWindow (app, sample));
+    bool everything = false;
+    string[] rest = {};
+    foreach (var a in args) { if (a == "--restore-all") everything = true; else rest += a; }
+    return Utility.run ("org.redstaros.Backup", rest, (app, sample) => new BackupWindow (app, sample, everything));
 }
 
 class BackupWindow : Gtk.ApplicationWindow {
@@ -47,8 +51,23 @@ class BackupWindow : Gtk.ApplicationWindow {
     private uint subscription;
     private DBusConnection? system_bus;
 
-    public BackupWindow (Gtk.Application app, bool sample) {
-        Object (application: app, title: "Backup");
+    /// after a reinstall: the whole home folder back (Welcome's "Restore from a backup")
+    private bool everything;
+    private Gtk.Box everything_page = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
+    private Gtk.Box side;
+    /// the backups found on the drives that are open, and the drives that are locked
+    private GenericArray<BackupSet> sets = new GenericArray<BackupSet> ();
+    private BackupSet? set_chosen;
+    private string[] mount_tried = {};
+    /// the whole-home restore: -1 not started, 0–100 running, 101 done
+    private int all_percent = -1;
+    private string all_text = "";
+    private string[] apps_back = {};
+    private string apps_text = "";
+
+    public BackupWindow (Gtk.Application app, bool sample, bool everything = false) {
+        Object (application: app, title: everything ? "Restore from a backup" : "Backup");
+        this.everything = everything;
         set_default_size (900, 640);
         this.sample = sample;
         settings = sample ? new BackupSettings () : BackupSettings.load ();
@@ -59,7 +78,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         b.append (header ("backup", "Backup", out actions));
         var cols = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
         cols.vexpand = true;
-        var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        side = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         side.width_request = 180;
         nav_backups = Crimson.nav ("Backups");
         nav_history = Crimson.nav ("History");
@@ -72,10 +91,12 @@ class BackupWindow : Gtk.ApplicationWindow {
         pages.hexpand = true;
         pages.add_named (scrolled (backups_page), "backups");
         pages.add_named (scrolled (history_page), "history");
+        pages.add_named (scrolled (everything_page), "everything");
         cols.append (pages);
         b.append (cols);
         child = b;
         show_page ("backups");
+        if (everything) { side.visible = false; pages.visible_child_name = "everything"; }
 
         if (sample) { fill_sample (); return; }
         fill ();
@@ -132,6 +153,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         Disk? d;
         part = find_backup_part (disks, settings, out d);
         drive = d;
+        if (everything && all_percent < 0) yield find_sets ();
         fill ();
     }
 
@@ -168,6 +190,7 @@ class BackupWindow : Gtk.ApplicationWindow {
     }
 
     private void fill () {
+        if (everything) { fill_everything (); return; }
         clear (backups_page);
         if (!settings.chosen) fill_choose ();
         else fill_status ();
@@ -806,68 +829,267 @@ class BackupWindow : Gtk.ApplicationWindow {
 
     // ── getting files back ──
 
-    /// The backups on the drive, newest first, each opened in Files: every one is a whole copy of the home folder.
+    /// The "Get files back" window, on this computer's backups on the drive.
     private void get_files_back () {
-        var dlg = new Gtk.Window ();
-        dlg.title = "Backup";
-        dlg.modal = true;
-        dlg.transient_for = this;
-        dlg.default_width = 520;
-        dlg.default_height = 480;
-        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
-        box.margin_start = 24; box.margin_end = 24; box.margin_top = 22; box.margin_bottom = 20;
-        var t = new Gtk.Label ("Get files back");
-        t.add_css_class ("h2");
-        t.xalign = 0;
-        box.append (t);
-        box.append (Crimson.muted ("Each backup is a complete copy of your home folder as it was then. Open one in Files, and copy back what you need."));
-        var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-        var sc = new Gtk.ScrolledWindow ();
-        sc.vexpand = true;
-        sc.hscrollbar_policy = Gtk.PolicyType.NEVER;
-        sc.child = list;
-        box.append (sc);
-        string? folder = null;
-        if (part != null && part.mount_point != null)
-            folder = Path.build_filename (part.mount_point, BACKUP_TOP, backup_owner (Environment.get_host_name (), Environment.get_user_name ()));
-        var names = sample ? sample_names () : folder != null ? backup_names (list_names (folder)) : new string[0];
+        if (sample) { open_sample_restore (); return; }
+        if (part == null || part.locked || part.mount_point == null) {
+            Crimson.tell.begin (this, part != null && part.locked ? "Unlock “%s” first".printf (settings.drive_name) : "Plug in “%s”".printf (settings.drive_name),
+                "Its backups can be looked through once it's open.");
+            return;
+        }
+        var folder = Path.build_filename (part.mount_point, BACKUP_TOP, backup_owner (Environment.get_host_name (), Environment.get_user_name ()));
+        new RestoreWindow (this, folder, Environment.get_home_dir (), settings.drive_name, clock_24h ()).present ();
+    }
+
+    /// The sample's window: a few backups of a made-up home folder, in the temporary folder.
+    private void open_sample_restore () {
+        var root = Path.build_filename (Environment.get_tmp_dir (), "crimson-backup-sample");
+        var home = Path.build_filename (root, "home");
+        var folder = Path.build_filename (root, "drive", BACKUP_TOP, "laptop - ana");
         var now = new DateTime.now_local ();
-        bool clock24 = sample ? false : clock_24h ();
-        if (part == null || (part.mount_point == null && !sample)) {
-            list.append (Crimson.empty_state ("drive-removable-media-symbolic",
-                part != null && part.locked ? "Unlock “%s” first".printf (settings.drive_name) : "Plug in “%s”".printf (settings.drive_name),
-                "Its backups are listed here once it's open."));
-        } else if (names.length == 0) {
-            list.append (Crimson.empty_state ("document-open-recent-symbolic", "No backups on it yet", "Press Back up now to make the first."));
-        } else {
-            for (int i = names.length - 1; i >= 0; i--) {
-                var when = backup_time (names[i]);
-                var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-                r.margin_top = 4; r.margin_bottom = 4;
-                var l = new Gtk.Label (capital (backup_when (when.to_unix (), now, clock24)));
-                l.xalign = 0;
-                l.hexpand = true;
-                r.append (l);
-                if (i == names.length - 1) r.append (Crimson.badge ("Newest"));
-                var open = new Gtk.Button.with_label ("Open in Files");
-                open.add_css_class ("flat");
-                var path = folder != null ? Path.build_filename (folder, names[i]) : "";
-                open.clicked.connect (() => { if (path != "") show_folder (this, path); });
-                r.append (open);
-                list.append (r);
+        string[] files = { "Documents/Speech for the 1st of May.odt", "Documents/Budget 2027.ods", "Documents/Drafts/Leaflet.odt",
+                           "Pictures/March.jpg", "Pictures/Banner.png", "Music/Internationale.ogg", "Notes.txt" };
+        for (int i = 0; i < 8; i++) {
+            var b = Path.build_filename (folder, backup_stamp (now.add_hours (-i * 9)));
+            foreach (var f in files) {
+                var p = Path.build_filename (b, f);
+                DirUtils.create_with_parents (Path.get_dirname (p), 0755);
+                try { FileUtils.set_contents (p, "%s, %d".printf (f, i % 3)); } catch (Error e) { }
             }
         }
-        var close = Crimson.pill ("Close");
-        close.halign = Gtk.Align.END;
-        close.margin_top = 8;
-        close.clicked.connect (() => dlg.close ());
-        box.append (close);
-        dlg.child = box;
-        dlg.present ();
-        close.grab_focus ();
+        foreach (var f in files) {
+            if (f.has_prefix ("Documents/Drafts") || f.has_prefix ("Music")) continue;
+            var p = Path.build_filename (home, f);
+            DirUtils.create_with_parents (Path.get_dirname (p), 0755);
+            try { FileUtils.set_contents (p, f == "Notes.txt" ? "changed today" : "%s, 0".printf (f)); } catch (Error e) { }
+        }
+        new RestoreWindow (this, folder, home, "Red drive", false).present ();
     }
 
     private static string capital (string s) { return s.length > 0 ? s.substring (0, 1).up () + s.substring (1) : s; }
+
+    // ── everything back, after a reinstall ──
+
+    private void fill_everything () {
+        clear (everything_page);
+        everything_page.append (Crimson.display ("Restore from a backup"));
+        everything_page.append (Crimson.muted ("Plug in the drive with your backups. Your files are copied back into your home folder, "
+                                               + "and the apps you had can be installed again."));
+        if (all_percent >= 0) { fill_restoring (); return; }
+
+        var k = Crimson.kicker ("Backups found");
+        k.margin_top = 8;
+        everything_page.append (k);
+        var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+        var list = new Gtk.ListBox ();
+        list.add_css_class ("navigation-sidebar");
+        var now = new DateTime.now_local ();
+        bool clock24 = sample ? false : clock_24h ();
+        foreach (var bs in sets) {
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+            row.margin_top = 8; row.margin_bottom = 8; row.margin_start = 6; row.margin_end = 6;
+            var icon = new Gtk.Image.from_icon_name ("computer-symbolic");
+            icon.pixel_size = 24;
+            row.append (icon);
+            var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+            words.hexpand = true;
+            var n = new Gtk.Label (backup_owner_text (bs.owner));
+            n.add_css_class ("heading");
+            n.xalign = 0;
+            words.append (n);
+            var c = new Gtk.Label ("Newest backup %s · %d %s · on “%s”".printf (backup_when (backup_time (bs.newest).to_unix (), now, clock24),
+                                   bs.names.length, bs.names.length == 1 ? "backup" : "backups", bs.drive));
+            c.add_css_class ("caption");
+            c.xalign = 0;
+            c.wrap = true;
+            words.append (c);
+            row.append (words);
+            list.append (row);
+        }
+        var go = Crimson.pill ("Restore my files", true);
+        go.sensitive = false;
+        list.row_selected.connect ((r) => {
+            set_chosen = r != null ? sets[r.get_index ()] : null;
+            go.sensitive = set_chosen != null && !busy;
+        });
+        go.clicked.connect (() => restore_everything.begin ());
+        if (sets.length > 0) panel.append (list);
+        // drives that might hold backups but can't be read yet
+        foreach (var d in disks) foreach (var p in d.parts) {
+            if (drive_fit (d, p) != DriveFit.LOCKED) continue;
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+            var icon = new Gtk.Image.from_icon_name ("channel-secure-symbolic");
+            icon.pixel_size = 24;
+            row.append (icon);
+            var l = Crimson.muted ("“%s” is encrypted. Unlock it to look for backups on it.".printf (backup_drive_name (d, p)));
+            l.hexpand = true;
+            row.append (l);
+            var u = Crimson.pill ("Unlock…");
+            var dd = d;
+            var pp = p;
+            u.clicked.connect (() => unlock_to_look.begin (dd, pp));
+            row.append (u);
+            panel.append (row);
+        }
+        if (panel.get_first_child () == null)
+            panel.append (Crimson.empty_state ("drive-removable-media-symbolic", disks_known ? "No backups found" : "Looking for backups…",
+                disks_error ?? "Plug in the drive you backed up to. Backups appear here as soon as it's open."));
+        everything_page.append (panel);
+        if (sets.length > 0) {
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+            row.append (go);
+            everything_page.append (row);
+            var note = Crimson.muted ("The newest backup is used. Files in your home folder with the same names are replaced by the backup's; everything else stays.");
+            note.add_css_class ("caption");
+            everything_page.append (note);
+            list.select_row (list.get_row_at_index (0));
+        }
+        everything_page.append (status);
+    }
+
+    private void fill_restoring () {
+        var card = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+        if (all_percent <= 100) {
+            var t = new Gtk.Label ("Putting your files back…");
+            t.add_css_class ("h2");
+            t.xalign = 0;
+            card.append (t);
+            var bar = new Gtk.ProgressBar ();
+            bar.fraction = all_percent / 100.0;
+            card.append (bar);
+            var w = new Gtk.Label (all_text);
+            w.add_css_class ("caption");
+            w.xalign = 0;
+            card.append (w);
+            everything_page.append (card);
+            return;
+        }
+        var t = new Gtk.Label (all_text);
+        t.add_css_class ("h2");
+        t.xalign = 0;
+        t.wrap = true;
+        card.append (t);
+        card.append (Crimson.muted ("Sign out and back in, so every app reads its settings again."));
+        if (apps_back.length > 0 || apps_text != "") {
+            var k = Crimson.kicker ("Your apps");
+            k.margin_top = 8;
+            card.append (k);
+            if (apps_text != "") card.append (Crimson.muted (apps_text));
+            if (apps_back.length > 0) {
+                string[] few = {};
+                for (int i = 0; i < apps_back.length && i < 8; i++) few += apps_back[i];
+                var more = apps_back.length > 8 ? " and %d more".printf (apps_back.length - 8) : "";
+                card.append (Crimson.muted ("%d %s you had %s installed here: %s%s.".printf (apps_back.length, apps_back.length == 1 ? "app" : "apps",
+                    apps_back.length == 1 ? "isn't" : "aren't", string.joinv (", ", few), more)));
+                var inst = Crimson.pill (apps_back.length == 1 ? "Install it" : "Install them", true);
+                inst.halign = Gtk.Align.START;
+                inst.sensitive = !busy;
+                inst.clicked.connect (() => install_apps.begin ());
+                card.append (inst);
+            }
+        }
+        if (set_chosen != null) {
+            var keep = Crimson.pill ("Back up to “%s” from now on".printf (set_chosen.drive));
+            keep.halign = Gtk.Align.START;
+            keep.margin_top = 8;
+            keep.clicked.connect (() => keep_backing_up.begin ());
+            card.append (keep);
+        }
+        everything_page.append (card);
+        everything_page.append (status);
+    }
+
+    /// Opens the drives that may hold backups (not the computer's own), and lists what's on them.
+    private async void find_sets () {
+        var found = new GenericArray<BackupSet> ();
+        foreach (var d in disks) foreach (var p in d.parts) {
+            if (drive_fit (d, p) != DriveFit.READY) continue;
+            if (p.mount_point == null && !(p.fs_block in mount_tried)) {
+                mount_tried += p.fs_block;
+                try { p.mount_point = yield mount (p); } catch (Error e) { continue; }
+            }
+            if (p.mount_point == null) continue;
+            var bs = backup_sets (p.mount_point, backup_drive_name (d, p));
+            foreach (var x in bs) found.add (x);
+        }
+        found.sort ((a, b) => strcmp (b.newest, a.newest));
+        sets = found;
+    }
+
+    private async void unlock_to_look (Disk d, DiskPart p) {
+        var pw = yield ask_password (backup_drive_name (d, p));
+        if (pw == null) return;
+        status.label = "Unlocking…";
+        try { yield unlock_part (p, pw); }
+        catch (Error e) { status.label = "That password didn't open “%s”. Check it and try again.".printf (backup_drive_name (d, p)); return; }
+        status.label = "";
+        yield reload ();
+    }
+
+    private async void restore_everything () {
+        if (set_chosen == null) return;
+        var bs = set_chosen;
+        var when = backup_when (backup_time (bs.newest).to_unix (), new DateTime.now_local (), clock_24h ());
+        int a = yield Crimson.ask (this, "Restore your files from %s?".printf (when),
+            "Files in your home folder with the same names are replaced by the backup's. Anything else in your home folder stays.",
+            { "Restore", "Cancel" }, 1, 0);
+        if (a != 0) return;
+        busy = true;
+        all_percent = 0;
+        all_text = "Starting…";
+        fill ();
+        var home = Environment.get_home_dir ();
+        int code = yield rsync_with_progress (restore_all_args (bs.newest_path, home), new Cancellable (), (pc) => {
+            all_percent = pc;
+            all_text = "%d%% · from “%s”".printf (pc, bs.drive);
+            fill ();
+        });
+        busy = false;
+        all_percent = 101;
+        if (!rsync_worked (code)) {
+            all_percent = -1;
+            status.label = "The restore stopped: %s Files already put back stay; press Restore my files to carry on.".printf (rsync_error (code));
+            fill ();
+            return;
+        }
+        all_text = code == 0 ? "Your files are back, as they were %s.".printf (when)
+                             : "Your files are back, as they were %s, except a few that couldn't be read from the drive.".printf (when);
+        apps_back = reinstallable_apps (bs.newest_path);
+        fill ();
+    }
+
+    private async void install_apps () {
+        busy = true;
+        apps_text = "Installing %d apps… you'll be asked for the administrator password. This can take a while.".printf (apps_back.length);
+        fill ();
+        string[] argv = { "pkexec", "pacman", "-S", "--needed", "--noconfirm" };
+        foreach (var n in apps_back) argv += n;
+        string said;
+        int code = yield run_to_end (argv, 3 * 3600, out said);
+        busy = false;
+        if (code == 0) { apps_text = "Your apps are installed."; apps_back = {}; }
+        else apps_text = "The apps couldn't be installed (%d). Try again, or install them in Software. %s".printf (code, said.length > 300 ? said.substring (0, 300) : said);
+        fill ();
+    }
+
+    /// The drive the backups came from, chosen for the backups from now on.
+    private async void keep_backing_up () {
+        foreach (var d in disks) foreach (var p in d.parts) {
+            if (p.mount_point == null || set_chosen == null || !set_chosen.folder.has_prefix (p.mount_point + "/")) continue;
+            settings.drive_uuid = p.fs_uuid;
+            settings.crypt_uuid = p.encrypted ? p.uuid : "";
+            settings.drive_name = backup_drive_name (d, p);
+            save_settings ();
+            everything = false;
+            side.visible = true;
+            title = "Backup";
+            show_page ("backups");
+            yield reload ();
+            start_backup ();
+            return;
+        }
+        status.label = "“%s” can't be found now. Choose it in Backup.".printf (set_chosen != null ? set_chosen.drive : "");
+    }
 
     // ── the history ──
 
@@ -951,6 +1173,14 @@ class BackupWindow : Gtk.ApplicationWindow {
         d.parts.add (p);
         drive = d;
         part = p;
+        if (everything) {
+            var bs = new BackupSet ();
+            bs.owner = "laptop - ana";
+            bs.drive = "Red drive";
+            bs.names = sample_names ();
+            sets.add (bs);
+            disks_known = true;
+        }
         fill ();
     }
 }

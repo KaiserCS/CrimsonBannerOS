@@ -38,6 +38,12 @@ public DateTime? backup_time (string name) {
 /// This computer's and person's folder inside BACKUP_TOP: "HOSTNAME - USER".
 public string backup_owner (string host, string user) { return "%s - %s".printf (host, user).replace ("/", "-"); }
 
+/// A computer's folder of backups as a person reads it: "ana on laptop".
+public string backup_owner_text (string owner) {
+    int i = owner.last_index_of (" - ");
+    return i > 0 ? "%s on %s".printf (owner.substring (i + 3), owner.substring (0, i)) : owner;
+}
+
 /// The backups' names among a folder's, oldest first.
 public string[] backup_names (string[] names) {
     var found = new GenericArray<string> ();
@@ -468,5 +474,124 @@ public BackupState backup_state (BackupSettings s, BackupRecord? last, BackupRec
     if (last_good != null && now - last_good.finished < 2 * 3600) return BackupState.BACKED_UP;
     return BackupState.WAITING;
 }
+
+}
+
+namespace Utility {
+
+// ───────── getting files back ─────────
+
+/// What happens to one file put back.
+public enum RestoreAction {
+    /// it isn't on the computer now: it goes back where it was
+    PUT_BACK,
+    /// the one on the computer is the same: nothing to do
+    SAME,
+    /// the one on the computer is different: the backup's goes beside it, "name (from 11 December)"; nothing is
+    /// ever overwritten
+    BESIDE
+}
+
+public RestoreAction restore_action (bool there_now, bool same) {
+    if (!there_now) return RestoreAction.PUT_BACK;
+    return same ? RestoreAction.SAME : RestoreAction.BESIDE;
+}
+
+/// The name for a backup's copy put beside the current one: "speech (from 11 December).odt",
+/// "Drafts (from 11 December)", ".bashrc (from 11 December)"; a year when it isn't this year's. `n` > 1 when that
+/// name is taken too: "speech (from 11 December, 2).odt".
+public string restore_beside_name (string name, DateTime when, DateTime now, int n = 1) {
+    var date = when.get_year () == now.get_year () ? when.format ("%-d %B") : when.format ("%-d %B %Y");
+    var tag = n > 1 ? " (from %s, %d)".printf (date, n) : " (from %s)".printf (date);
+    int dot = name.last_index_of_char ('.');
+    // a dot at the start (.bashrc) or none: no extension; a folder's name is passed with is_dir and keeps its dots
+    if (dot <= 0) return name + tag;
+    return name.substring (0, dot) + tag + name.substring (dot);
+}
+
+/// What a restore did, in words: "Put back 12 files." "2 are beside the ones on this computer now, with “(from 11
+/// December)” in their names." "3 were already as they were."
+public string restored_text (int put, int beside, int same, int failed, DateTime when, DateTime now) {
+    string[] parts = {};
+    if (put > 0) parts += "Put back %d %s.".printf (put, put == 1 ? "file" : "files");
+    if (beside > 0) {
+        var date = when.get_year () == now.get_year () ? when.format ("%-d %B") : when.format ("%-d %B %Y");
+        parts += "%d %s beside the %s on this computer now, with “(from %s)” in %s.".printf (
+            beside, beside == 1 ? "is" : "are", beside == 1 ? "one" : "ones", date, beside == 1 ? "its name" : "their names");
+    }
+    if (same > 0) parts += "%d %s already as %s.".printf (same, same == 1 ? "was" : "were", same == 1 ? "it was" : "they were");
+    if (failed > 0) parts += "%d couldn't be copied.".printf (failed);
+    if (parts.length == 0) return "Nothing to put back.";
+    return string.joinv (" ", parts);
+}
+
+/// The whole home folder back from a backup (after a reinstall): the backup's files over those with the same names,
+/// and nothing else touched; the list of apps stays on the drive.
+public string[] restore_all_args (string backup, string home) {
+    return { "rsync", "--archive", "--hard-links", "--info=progress2", "--no-inc-recursive",
+             "--exclude=/" + BACKUP_APPS,
+             backup.has_suffix ("/") ? backup : backup + "/", home.has_suffix ("/") ? home : home + "/" };
+}
+
+/// One computer's and person's backups on a drive, as found there.
+public class BackupSet : Object {
+    /// "HOSTNAME - USER"
+    public string owner = "";
+    public string folder = "";
+    /// the backups' folder names, oldest first
+    public string[] names = {};
+    public string drive = "";
+
+    public string? newest { get { return names.length > 0 ? names[names.length - 1] : null; } }
+    public string newest_path { owned get { return Path.build_filename (folder, newest ?? ""); } }
+}
+
+/// The sets of backups on a drive open at `root`, the newest first.
+public GenericArray<BackupSet> backup_sets (string root, string drive_name) {
+    var sets = new GenericArray<BackupSet> ();
+    var top = Path.build_filename (root, BACKUP_TOP);
+    foreach (var owner in list_names (top)) {
+        var s = new BackupSet ();
+        s.owner = owner;
+        s.folder = Path.build_filename (top, owner);
+        s.names = backup_names (list_names (s.folder));
+        s.drive = drive_name;
+        if (s.names.length > 0) sets.add (s);
+    }
+    sets.sort ((a, b) => strcmp (b.newest, a.newest));
+    return sets;
+}
+
+/// The apps to install again: listed in the backup, offered by the repositories (`pacman -Slq`), and not installed
+/// yet (`pacman -Qq`). Each argument is one name a line.
+public string[] apps_to_reinstall (string listed, string available, string installed) {
+    var can = new HashTable<string, bool> (str_hash, str_equal);
+    foreach (var n in available.split ("\n")) if (n.strip () != "") can[n.strip ()] = true;
+    var have = new HashTable<string, bool> (str_hash, str_equal);
+    foreach (var n in installed.split ("\n")) if (n.strip () != "") have[n.strip ()] = true;
+    string[] want = {};
+    var seen = new HashTable<string, bool> (str_hash, str_equal);
+    foreach (var raw in listed.split ("\n")) {
+        var n = raw.strip ();
+        if (n == "" || seen.contains (n) || have.contains (n) || !can.contains (n)) continue;
+        seen[n] = true;
+        want += n;
+    }
+    return want;
+}
+
+/// A day as the timeline heads it: "Today", "Yesterday", "Tuesday" (this week), "Tuesday, the 8th of December".
+public string backup_day (DateTime t, DateTime now) {
+    var today = new DateTime.local (now.get_year (), now.get_month (), now.get_day_of_month (), 0, 0, 0);
+    var day = new DateTime.local (t.get_year (), t.get_month (), t.get_day_of_month (), 0, 0, 0);
+    int64 days = today.difference (day) / TimeSpan.DAY;
+    if (days == 0) return "Today";
+    if (days == 1) return "Yesterday";
+    if (days > 1 && days < 7) return t.format ("%A");
+    return Panels.long_date (t, t.get_year () != now.get_year ());
+}
+
+/// A time of day, as the person's clock shows it.
+public string clock_text (DateTime t, bool clock24) { return t.format (clock24 ? "%H:%M" : "%-l:%M %p"); }
 
 }

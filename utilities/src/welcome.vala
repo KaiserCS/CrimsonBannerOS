@@ -254,6 +254,33 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             facts.append (b);
         }
         p.append (facts);
+        // a new computer, or a reinstall: everything back from Backup's drive (BACKUP-PLAN.md)
+        if (Environment.find_program_in_path ("crimson-backup") != null || sample) {
+            var again = Crimson.panel (Gtk.Orientation.HORIZONTAL, 12);
+            again.margin_top = 18;
+            var icon = new Gtk.Image.from_icon_name ("document-open-recent-symbolic");
+            icon.pixel_size = 22;
+            again.append (icon);
+            var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+            words.hexpand = true;
+            var t2 = new Gtk.Label ("Coming from another computer, or reinstalling?");
+            t2.add_css_class ("heading");
+            t2.xalign = 0;
+            words.append (t2);
+            var d2 = Crimson.muted ("Bring back your files and apps from a backup drive.");
+            d2.add_css_class ("caption");
+            words.append (d2);
+            again.append (words);
+            var go = Crimson.pill ("Restore from a backup…");
+            go.valign = Gtk.Align.CENTER;
+            go.clicked.connect (() => {
+                if (sample) return;
+                try { new Subprocess.newv ({ "crimson-backup", "--restore-all" }, SubprocessFlags.NONE); }
+                catch (Error e) { warning ("crimson-backup: %s", e.message); }
+            });
+            again.append (go);
+            p.append (again);
+        }
         return p;
     }
 

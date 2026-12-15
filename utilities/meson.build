@@ -31,9 +31,9 @@ sheets_unit = executable('sheets-unit', model, sheets_model, 'test/sheets-unit.v
 test('native Sheets model and formulas', sheets_unit)
 
 # Backup's model and the backup itself (rsync into a folder standing for the drive, when rsync is installed)
-backup_model = files('src/backupmodel.vala', 'src/backuprun.vala')
+backup_model = files('src/backupmodel.vala', 'src/backuprun.vala', 'src/backuprestore.vala')
 backup_unit = executable('backup-unit', model, backup_model, 'test/backup-unit.vala', dependencies: base)
-test('Backup: names, keeping old ones, rsync, settings, history, and two real backups', backup_unit)
+test('Backup: names, keeping old ones, rsync, settings, history, two real backups, and getting files back', backup_unit)
 
 slides_unit = executable('slides-unit', model, 'src/slidesmodel.vala', 'src/slidesodp.vala', 'test/slides-unit.vala', dependencies: base)
 test('native Slides document round trips', slides_unit)
@@ -69,7 +69,7 @@ if get_option('app')
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
                ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks'],
-               ['crimson-backup', [backup_model, 'src/backup.vala'], 'backup']]
+               ['crimson-backup', [backup_model, 'src/backuprestorewindow.vala', 'src/backup.vala'], 'backup']]
     executable(p[0], common, p[1], dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
     install_data('../assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
