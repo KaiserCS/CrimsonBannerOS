@@ -67,9 +67,8 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private Gtk.Button reader_button = new Gtk.Button.with_label ("Screen reader (F2)");
 
     private Gtk.Label clock = new Gtk.Label ("");
-    // AM or PM beside the time, smaller, with a see-through copy on the other side, so the digits stay in the middle
+    // AM or PM beside the time, smaller; the two are centred together
     private Gtk.Label ampm = new Gtk.Label ("");
-    private Gtk.Label ampm_ghost = new Gtk.Label ("");
     private Gtk.Label date = new Gtk.Label ("");
     private Gtk.Box people = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
     private Gtk.Box avatar = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -164,15 +163,12 @@ public class LoginWindow : Gtk.ApplicationWindow {
         var time = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var clock_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         clock_row.halign = Gtk.Align.CENTER;
-        foreach (var l in new Gtk.Label[] { ampm_ghost, clock, ampm }) {
+        // the time and AM or PM centred together, so a short time like 5:22 sits as squarely as 11:00
+        foreach (var l in new Gtk.Label[] { clock, ampm }) {
             l.valign = Gtk.Align.BASELINE_FILL;
             clock_row.append (l);
         }
         ampm.add_css_class ("ampm");
-        ampm_ghost.add_css_class ("ampm");
-        ampm_ghost.opacity = 0;
-        ampm_ghost.can_target = false;
-        ampm_ghost.update_state (Gtk.AccessibleState.HIDDEN, true, -1);
         time.append (clock_row);
         time.append (date);
         var middle = new Gtk.Box (Gtk.Orientation.VERTICAL, 26);
@@ -263,7 +259,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private void update_clock () {
         var now = new DateTime.now_local ();
         clock.label = now.format ("%l:%M").strip ();
-        ampm.label = ampm_ghost.label = now.format ("%p");
+        ampm.label = now.format ("%p");
         date.label = long_date (now);
     }
 
