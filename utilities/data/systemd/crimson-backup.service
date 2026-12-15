@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Backup's hourly backup (crimson-backup.timer): one backup to the chosen drive, if it's plugged in and one is due.
+[Unit]
+Description=Back up the home folder to the chosen drive
+Documentation=file:///usr/share/doc/crimson-banner/BACKUP-PLAN.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/crimson-backup run --if-due
+# the backup gives way to whatever the person is doing
+Nice=10
+IOSchedulingClass=idle

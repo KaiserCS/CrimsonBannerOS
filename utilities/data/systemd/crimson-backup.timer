@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Every hour while the person is signed in (crimson-backup run --if-due does nothing unless the drive is plugged in
+# and the last backup is about an hour old).
+[Unit]
+Description=Back up the home folder every hour
+
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=1h
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

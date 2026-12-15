@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Backup's model (backupmodel.vala) and a real backup (backuprun.vala): the folders' names and dates, which backups
+// are kept, rsync's command line and output, the settings and the history, the drives that suit, the words; then a
+// home folder backed up twice into a folder standing for the drive, with rsync, when it's installed.
+using Utility;
+
+void eq (string? got, string? want, string what) {
+    if (got != want) error ("%s: got «%s», expected «%s»", what, got ?? "(null)", want ?? "(null)");
+}
+
+void yes (bool ok, string what) { if (!ok) error ("%s", what); }
+
+string joined (string[] a) { return string.joinv ("|", a); }
+
+string tmp_dir (string pattern) {
+    try { return DirUtils.make_tmp (pattern); } catch (FileError e) { error ("%s", e.message); }
+}
+
+/// Makes two backups of a small home folder and looks at what's on the "drive".
+async void two_backups (string tmp) throws Error {
+    var home = Path.build_filename (tmp, "home");
+    var drive = Path.build_filename (tmp, "drive");
+    foreach (var d in new string[] { "Documents", "Downloads", ".cache/thumbs", "Films [old]", "Pictures" })
+        DirUtils.create_with_parents (Path.build_filename (home, d), 0755);
+    DirUtils.create_with_parents (drive, 0755);
+    FileUtils.set_contents (Path.build_filename (home, "Documents", "speech.odt"), "Comrades,");
+    FileUtils.set_contents (Path.build_filename (home, "Downloads", "big.iso"), "iso");
+    FileUtils.set_contents (Path.build_filename (home, ".cache", "thumbs", "a.png"), "png");
+    FileUtils.set_contents (Path.build_filename (home, "Films [old]", "reel.mkv"), "film");
+    FileUtils.set_contents (Path.build_filename (home, "Pictures", "march.jpg"), "jpg");
+    // a read-only folder, which rsync keeps read-only and deleting must still manage
+    DirUtils.create_with_parents (Path.build_filename (home, "Pictures", "locked"), 0755);
+    FileUtils.set_contents (Path.build_filename (home, "Pictures", "locked", "keep.txt"), "keep");
+    Posix.chmod (Path.build_filename (home, "Pictures", "locked"), 0555);
+    // file times in the past, so the check after the backup compares them
+    foreach (var f in new string[] { "Documents/speech.odt", "Pictures/march.jpg", "Pictures/locked/keep.txt" })
+        File.new_for_path (Path.build_filename (home, f)).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 1700000000, FileQueryInfoFlags.NONE);
+
+    var s = new BackupSettings ();
+    s.drive_uuid = "u";
+    s.drive_name = "Red drive";
+    s.leave_out = { Path.build_filename (home, "Films [old]") };
+    var run = new BackupRun (home, drive, "Red drive", s);
+    run.host = "laptop";
+    run.user = "ana";
+    run.list_apps = false;
+    run.report = false;
+    int last_percent = -1;
+    run.progress.connect ((pc, text) => { if (pc >= 0) last_percent = pc; });
+    var first = yield run.run ();
+    yes (first.ok, "the first backup worked: " + first.message);
+    var mine = Path.build_filename (drive, BACKUP_TOP, "laptop - ana");
+    var names = backup_names (list_names (mine));
+    eq (names.length.to_string (), "1", "one backup on the drive");
+    var b1 = Path.build_filename (mine, names[0]);
+    yes (FileUtils.test (Path.build_filename (b1, "Documents", "speech.odt"), FileTest.EXISTS), "the documents are in it");
+    yes (FileUtils.test (Path.build_filename (b1, "Pictures", "locked", "keep.txt"), FileTest.EXISTS), "and the read-only folder");
+    yes (!FileUtils.test (Path.build_filename (b1, "Downloads"), FileTest.EXISTS), "Downloads left out");
+    yes (!FileUtils.test (Path.build_filename (b1, ".cache"), FileTest.EXISTS), "the cache left out");
+    yes (!FileUtils.test (Path.build_filename (b1, "Films [old]"), FileTest.EXISTS), "a folder the person left out (with brackets in its name)");
+    yes (first.checked == 3 && first.mismatched == 0, "the three old files read back and matched: %d, %d".printf (first.checked, first.mismatched));
+    eq (first.check_text (), "Checked 3 files, all match.", "the check in words");
+    yes (last_percent == 100, "the progress reached the end");
+
+    // the backup made a minute later (renamed, as the stamp has a minute's precision) shares the unchanged files
+    FileUtils.rename (b1, Path.build_filename (mine, "2026-12-11 14.00"));
+    b1 = Path.build_filename (mine, "2026-12-11 14.00");
+    FileUtils.set_contents (Path.build_filename (home, "Documents", "speech.odt"), "Comrades, friends,");
+    var second = yield run.run ();
+    yes (second.ok, "the second backup worked: " + second.message);
+    names = backup_names (list_names (mine));
+    eq (names.length.to_string (), "2", "two backups");
+    var b2 = Path.build_filename (mine, names[1]);
+    Posix.Stat a, b;
+    Posix.stat (Path.build_filename (b1, "Pictures", "march.jpg"), out a);
+    Posix.stat (Path.build_filename (b2, "Pictures", "march.jpg"), out b);
+    yes (a.st_ino == b.st_ino, "an unchanged file is the same file in both (a hard link: no more room)");
+    string text;
+    FileUtils.get_contents (Path.build_filename (b2, "Documents", "speech.odt"), out text);
+    eq (text, "Comrades, friends,", "the changed file as it is now");
+    FileUtils.get_contents (Path.build_filename (b1, "Documents", "speech.odt"), out text);
+    eq (text, "Comrades,", "and as it was in the older backup");
+
+    // a half-made backup is cleared away by the next one; a backup deletes, read-only folders and all
+    DirUtils.create_with_parents (Path.build_filename (mine, "2026-12-11 15.00" + BACKUP_PARTIAL), 0755);
+    yield delete_tree (b1);
+    yes (!FileUtils.test (b1, FileTest.EXISTS), "a backup with a read-only folder deleted");
+    var third = yield run.run ();
+    yes (third.ok, "the third backup worked");
+    foreach (var n in list_names (mine)) yes (!n.has_suffix (BACKUP_PARTIAL), "the half-made backup is gone");
+    Posix.chmod (Path.build_filename (home, "Pictures", "locked"), 0755);
+}
+
+int main (string[] args) {
+    Test.init (ref args);
+    Environment.set_variable ("XDG_CONFIG_HOME", tmp_dir ("backup-config-XXXXXX"), true);
+
+    Test.add_func ("/backup/names", () => {
+        var t = new DateTime.local (2026, 12, 11, 14, 0, 0);
+        eq (backup_stamp (t), "2026-12-11 14.00", "a backup's folder");
+        yes (backup_time ("2026-12-11 14.00").equal (t), "and its date back");
+        yes (backup_time ("2026-12-11 14.00.partial") == null, "a half-made one isn't a backup");
+        yes (backup_time ("2026-13-11 14.00") == null && backup_time ("Pictures") == null, "nor anything else");
+        eq (backup_owner ("laptop", "ana"), "laptop - ana", "this computer's folder");
+        eq (joined (backup_names ({ "2026-12-11 14.00", "notes", "2026-12-10 09.00", "2026-12-11 15.00.partial" })),
+            "2026-12-10 09.00|2026-12-11 14.00", "the backups, oldest first");
+    });
+
+    Test.add_func ("/backup/keeping", () => {
+        var now = new DateTime.local (2026, 12, 11, 15, 0, 0);
+        string[] names = {};
+        // every hour for three days
+        for (int h = 0; h < 72; h++) names += backup_stamp (now.add_hours (-h));
+        var gone = backups_to_thin (names, now);
+        foreach (var g in gone) yes (now.difference (backup_time (g)) >= TimeSpan.DAY, "nothing from the last day goes: " + g);
+        // 24 kept from the last day (now back to 23 hours ago), then one for each earlier day: the 10th, 9th and 8th
+        eq ((names.length - gone.length).to_string (), "27", "the last day, and one a day");
+        yes (!("2026-12-09 23.00" in gone) && "2026-12-09 22.00" in gone, "the newest of a day is the one kept");
+
+        // weekly before a month
+        var old = new DateTime.local (2026, 10, 1, 12, 0, 0);       // a Thursday
+        string[] daily = {};
+        for (int d = 0; d < 14; d++) daily += backup_stamp (old.add_days (d));
+        daily += backup_stamp (now);
+        var thinned = backups_to_thin (daily, now);
+        // 1–4 October (week 40), 5–11 (41), 12–14 (42): one each
+        eq ((daily.length - thinned.length).to_string (), "4", "one a week, and the newest");
+        yes (!("2026-10-04 12.00" in thinned) && !("2026-10-11 12.00" in thinned), "each week's newest kept");
+
+        eq (joined (backups_to_thin ({ "2020-01-01 10.00" }, now)), "", "the only backup is never thinned");
+        eq (oldest_removable ({ "2026-12-11 14.00", "2026-12-10 09.00" }), "2026-12-10 09.00", "the oldest goes when full");
+        yes (oldest_removable ({ "2026-12-11 14.00" }) == null, "but never the newest");
+        yes (drive_full (89, 1000) && !drive_full (100, 1000) && !drive_full (0, 0), "full at 90%");
+    });
+
+    Test.add_func ("/backup/rsync", () => {
+        var ex = backup_excludes ("/home/ana", false, { "/home/ana/VMs", "/home/ana/Films [old]/", "/srv/x", "/home/ana" });
+        eq (joined (ex), "/.cache/|/.local/share/Trash/|/.gvfs/|/.thumbnails/|/Downloads/|/VMs/|/Films \\[old]/",
+            "caches, Trash, Downloads and the person's folders, wildcards taken literally");
+        yes (!("/Downloads/" in backup_excludes ("/home/ana", true, {})), "Downloads when the person wants it");
+        var a = rsync_args ("/home/ana", "/run/media/ana/Red/x.partial", "/run/media/ana/Red/prev", { "/.cache/" });
+        eq (joined (a), "rsync|--archive|--hard-links|--info=progress2|--no-inc-recursive|--one-file-system|--link-dest=/run/media/ana/Red/prev|--exclude=/.cache/|/home/ana/|/run/media/ana/Red/x.partial/",
+            "rsync's command");
+        yes (!("--link-dest" in joined (rsync_args ("/h", "/d", null, {}))), "the first backup links to nothing");
+        eq (rsync_percent ("    1,234,567  45%   12.34MB/s    0:01:02 (xfr#12, to-chk=3/40)").to_string (), "45", "progress");
+        eq (rsync_percent ("sending incremental file list").to_string (), "-1", "not progress");
+        eq (rsync_percent ("file50%.txt").to_string (), "-1", "a percent sign in a name isn't progress");
+        yes (rsync_worked (0) && rsync_worked (24) && rsync_worked (23) && !rsync_worked (11), "which codes are a backup");
+        yes (rsync_error (11).has_suffix ("(11)."), "the code in brackets");
+    });
+
+    Test.add_func ("/backup/settings", () => {
+        var path = Path.build_filename (tmp_dir ("backup-XXXXXX"), "backup.json");
+        var s = BackupSettings.load (path);
+        yes (!s.chosen && s.hourly, "no drive yet, hourly when there is one");
+        eq (s.what_text (), "Your home folder, except Downloads, caches and the Trash.", "what's backed up");
+        s.drive_uuid = "fs-1"; s.crypt_uuid = "luks-1"; s.drive_name = "Red drive"; s.include_downloads = true;
+        s.leave_out = { "/home/ana/VMs" };
+        try { s.save (path); } catch (Error e) { error ("%s", e.message); }
+        var back = BackupSettings.load (path);
+        yes (back.chosen && back.crypt_uuid == "luks-1" && back.include_downloads && back.leave_out.length == 1, "kept");
+        eq (back.what_text (), "Your home folder, except caches and the Trash, and VMs.", "with Downloads, without VMs");
+        string[] more = back.leave_out;
+        more += "/home/ana/Games";
+        back.leave_out = more;
+        eq (back.what_text (), "Your home folder, except caches and the Trash, and 2 folders you left out.", "two left out");
+
+        var locked = new DiskPart ();
+        locked.encrypted = true; locked.uuid = "luks-1";
+        yes (back.is_drive (locked), "recognised while locked, by its LUKS container");
+        var open = new DiskPart ();
+        open.encrypted = true; open.uuid = "luks-2"; open.clear_uuid = "fs-1"; open.clear_block = "/b";
+        yes (back.is_drive (open), "and open, by its file system");
+        var other = new DiskPart ();
+        other.uuid = "luks-1";
+        yes (!back.is_drive (other), "a plain drive isn't matched by a LUKS UUID");
+
+        var hp = Path.build_filename (Path.get_dirname (path), "history.json");
+        var h = BackupHistory.load (hp);
+        yes (h.last == null && h.last_good == null, "no history yet");
+        var good = new BackupRecord ();
+        good.ok = true; good.started = 100; good.finished = 160; good.checked = 100; good.folder = "2026-12-11 14.00";
+        var bad = new BackupRecord ();
+        bad.ok = false; bad.started = 200; bad.finished = 210; bad.message = rsync_error (11);
+        h.add (good); h.add (bad);
+        try { h.save (hp); } catch (Error e) { error ("%s", e.message); }
+        var h2 = BackupHistory.load (hp);
+        yes (h2.last.started == 200 && !h2.last.ok && h2.last_good.folder == "2026-12-11 14.00", "the history kept, newest first");
+        eq (h2.last_good.check_text (), "Checked 100 files, all match.", "the check");
+        eq (h2.last.check_text (), rsync_error (11), "a failure says what went wrong");
+    });
+
+    Test.add_func ("/backup/when", () => {
+        int64 hour = 3600;
+        yes (backup_due (0, 1000) && backup_due (1000, 1000 + hour) && !backup_due (1000, 1000 + 30 * 60), "hourly");
+        int64 week = 7 * 24 * hour;
+        yes (backup_reminder_due (1, 0, 1 + week) && !backup_reminder_due (1, week, 1 + week) && !backup_reminder_due (0, 0, week * 3),
+             "reminded after a week, once a day, and not before the first backup");
+        var now = new DateTime.local (2026, 12, 11, 15, 30, 0);       // a Friday
+        eq (backup_when (new DateTime.local (2026, 12, 11, 14, 0, 0).to_unix (), now, false), "today at 2:00 PM", "today");
+        eq (backup_when (new DateTime.local (2026, 12, 10, 9, 5, 0).to_unix (), now, true), "yesterday at 09:05", "yesterday, 24-hour");
+        eq (backup_when (new DateTime.local (2026, 12, 8, 14, 0, 0).to_unix (), now, false), "Tuesday at 2:00 PM", "this week");
+        eq (backup_when (new DateTime.local (2026, 11, 26, 14, 0, 0).to_unix (), now, false), "Thursday, the 26th of November at 2:00 PM", "before");
+        eq (backup_when (new DateTime.local (2025, 11, 26, 14, 0, 0).to_unix (), now, false), "Wednesday, the 26th of November 2025 at 2:00 PM", "another year");
+        int64 t = now.to_unix ();
+        eq (ago_text (t - 60, t), "a few minutes ago", "minutes");
+        eq (ago_text (t - 3 * hour, t), "3 hours ago", "hours");
+        eq (ago_text (t - 8 * 24 * hour, t), "8 days ago", "days");
+        eq (took_text (12), "12 seconds", "seconds");
+        eq (took_text (65 * 60), "1 hour 5 minutes", "an hour and more");
+
+        var s = new BackupSettings ();
+        yes (backup_state (s, null, null, false, false, false, t) == BackupState.NOT_CHOSEN, "no drive chosen");
+        s.drive_uuid = "u"; s.drive_name = "Red drive";
+        var good = new BackupRecord ();
+        good.ok = true; good.finished = t - hour;
+        yes (backup_state (s, good, good, true, false, false, t) == BackupState.BACKED_UP, "backed up an hour ago");
+        yes (backup_state (s, good, good, false, false, false, t) == BackupState.BACKED_UP, "unplugged soon after: still fine");
+        good.finished = t - 3 * 24 * hour;
+        yes (backup_state (s, good, good, false, false, false, t) == BackupState.NEEDS_DRIVE, "days later: plug it in");
+        yes (backup_state (s, good, good, true, true, false, t) == BackupState.LOCKED, "plugged in, locked");
+        yes (backup_state (s, good, good, true, false, true, t) == BackupState.RUNNING, "running");
+        var bad = new BackupRecord ();
+        yes (backup_state (s, bad, good, true, false, false, t) == BackupState.FAILED, "the last one failed");
+        eq (backup_headline (BackupState.NEEDS_DRIVE, "Red drive"), "Plug in “Red drive” to back up", "the headline");
+    });
+
+    Test.add_func ("/backup/drives", () => {
+        var usb = new Disk ();
+        usb.removable = true;
+        var p = new DiskPart ();
+        p.fs_type = "exfat";
+        yes (drive_fit (usb, p) == DriveFit.ERASE, "exFAT is erased first");
+        yes (drive_fit_text (DriveFit.ERASE, "exfat").contains ("exFAT"), "and says why");
+        p.fs_type = "ext4";
+        yes (drive_fit (usb, p) == DriveFit.READY, "ext4 is used as it is");
+        p.encrypted = true;
+        yes (drive_fit (usb, p) == DriveFit.LOCKED, "a locked drive asks for its password");
+        var ssd = new Disk ();
+        var root = new DiskPart ();
+        root.fs_type = "ext4"; root.mount_point = "/";
+        ssd.parts.add (root);
+        yes (drive_fit (ssd, root) == DriveFit.NO, "never the drive the computer runs from");
+        // UDisks2's objects for two encrypted USB drives: one locked, one unlocked and open (its file system a block
+        // of its own, which UDisks2 puts on no drive)
+        try {
+            var v = Variant.parse (new VariantType ("a{oa{sa{sv}}}"), """{
+              objectpath '/org/freedesktop/UDisks2/drives/T7': {'org.freedesktop.UDisks2.Drive': {'Vendor': <'Samsung'>, 'Model': <'T7'>, 'ConnectionBus': <'usb'>}},
+              '/org/freedesktop/UDisks2/block_devices/sdb1': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/sdb1'>, 'Size': <uint64 500000000000>, 'IdType': <'crypto_LUKS'>, 'IdUUID': <'luks-a'>, 'Drive': <objectpath '/org/freedesktop/UDisks2/drives/T7'>}, 'org.freedesktop.UDisks2.Partition': {'Number': <uint32 1>}, 'org.freedesktop.UDisks2.Encrypted': {'CleartextDevice': <objectpath '/'>}},
+              '/org/freedesktop/UDisks2/drives/WD': {'org.freedesktop.UDisks2.Drive': {'Vendor': <'WD'>, 'Model': <'Elements'>, 'ConnectionBus': <'usb'>}},
+              '/org/freedesktop/UDisks2/block_devices/sdc1': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/sdc1'>, 'Size': <uint64 1000000000000>, 'IdType': <'crypto_LUKS'>, 'IdUUID': <'luks-b'>, 'Drive': <objectpath '/org/freedesktop/UDisks2/drives/WD'>}, 'org.freedesktop.UDisks2.Partition': {'Number': <uint32 1>}, 'org.freedesktop.UDisks2.Encrypted': {'CleartextDevice': <objectpath '/org/freedesktop/UDisks2/block_devices/dm_2d0'>}},
+              '/org/freedesktop/UDisks2/block_devices/dm_2d0': {'org.freedesktop.UDisks2.Block': {'Device': <b'/dev/dm-0'>, 'Size': <uint64 999000000000>, 'IdType': <'ext4'>, 'IdUUID': <'fs-b'>, 'IdLabel': <'Backups'>, 'Drive': <objectpath '/'>, 'CryptoBackingDevice': <objectpath '/org/freedesktop/UDisks2/block_devices/sdc1'>}, 'org.freedesktop.UDisks2.Filesystem': {'MountPoints': <[b'/run/media/ana/Backups']>}}
+            }""");
+            var list = parse_udisks (v);
+            eq (list.length.to_string (), "2", "two drives; the unlocked file system isn't a drive of its own");
+            DiskPart? locked_p = null, open_p = null;
+            foreach (var d in list) foreach (var x in d.parts) { if (x.uuid == "luks-a") locked_p = x; if (x.uuid == "luks-b") open_p = x; }
+            yes (locked_p != null && locked_p.locked && locked_p.encrypted, "the locked one");
+            yes (open_p != null && !open_p.locked && open_p.fs_type == "ext4" && open_p.label == "Backups", "the unlocked one, as what's inside it");
+            eq (open_p.mount_point, "/run/media/ana/Backups", "open where its file system is");
+            eq (open_p.fs_block, "/org/freedesktop/UDisks2/block_devices/dm_2d0", "opened and closed through the inner block");
+            eq (open_p.fs_uuid, "fs-b", "known by its file system");
+            var settings = new BackupSettings ();
+            settings.drive_uuid = "fs-b"; settings.crypt_uuid = "luks-b";
+            Disk? found;
+            yes (find_backup_part (list, settings, out found) == open_p && found.name == "WD Elements", "the chosen drive found");
+        } catch (Error e) { error ("%s", e.message); }
+
+        bool usable;
+        eq (password_strength ("", out usable), "", "nothing typed");
+        password_strength ("short", out usable);
+        yes (!usable, "too short to use");
+        eq (password_strength ("red banner over the factory", out usable), "Strong enough: 5 words.", "words");
+        yes (usable, "usable");
+        yes (password_strength ("password", out usable).has_prefix ("Weak") && usable, "weak, but the person's choice");
+    });
+
+    Test.add_func ("/backup/run", () => {
+        if (Environment.find_program_in_path ("rsync") == null) { Test.skip ("rsync isn't installed"); return; }
+        var loop = new MainLoop ();
+        var tmp = tmp_dir ("backup-run-XXXXXX");
+        two_backups.begin (tmp, (o, r) => {
+            try { two_backups.end (r); } catch (Error e) { error ("backing up: %s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+
+    return Test.run ();
+}

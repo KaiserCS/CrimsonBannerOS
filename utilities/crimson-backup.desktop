@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Backup
+Comment=Back up your files to a drive every hour, and get them back
+Keywords=backup;restore;copy;history;drive;encrypt;
+Exec=crimson-backup
+Icon=crimson-backup
+Terminal=false
+Categories=System;Utility;Archiving;
+StartupWMClass=org.redstaros.Backup

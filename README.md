@@ -23,7 +23,7 @@ How it looks (colour, type, icons, components, words, accessibility) is set out 
 - **Media:** Music (albums, podcasts and audio CDs) and Video (GStreamer; the deck look after [CDPlayer](https://github.com/Kizarov3/CDPlayer) by Kizarov3, MIT), Paint, Screen Recorder, Voice Memos
 - **Online:** Crimson Online, [Messenger](MESSENGER.md) (signed and encrypted messages between computers, with optional offline holders)
 - **Games:** Blocks, Gems, Mahjongg, Ping Pong
-- **Utilities:** Files, Terminal, Calculator, Calendar, Camera, Clock, Notes, Image Viewer, Screenshot, Disks
+- **Utilities:** Files, Terminal, Calculator, Calendar, Camera, Clock, Notes, Image Viewer, Screenshot, Disks, Backup
 - **System:** Software, Task Manager, Settings:
   - connections and devices: Wi-Fi & Network, Bluetooth, Displays, Sound, Printers, Power & battery;
   - your account and system: Users, Region & keyboard, Date & time, Accessibility, Default apps, Startup apps;

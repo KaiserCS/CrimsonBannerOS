@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The shell's small apps, moved to Vala and GTK 4 (ROADMAP, 5), each its own program on Crimson Banner's GTK theme
 # (crimson-gtk/): Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder,
-# Calendar, Task Manager, Disks, Terminal, Files, Studio, Welcome, Wallpapers, Messenger, Video, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
+# Calendar, Task Manager, Disks, Backup, Terminal, Files, Studio, Welcome, Wallpapers, Messenger, Video, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 vte4 json-glib meson ninja; at run time, as they're used: gstreamer
 # (Voice Memos), ffmpeg (Camera; Screen Recorder on X11), grim and wf-recorder (Screenshot and Screen Recorder on Wayland),
-# libsoup3 (Wallpapers' online search), libarchive's bsdtar (Files' archives), gvfs (Files' network folders and Trash on other drives), rclone (cloud drives)
+# rsync (Backup), libsoup3 (Wallpapers' online search), libarchive's bsdtar (Files' archives), gvfs (Files' network folders and Trash on other drives), rclone (cloud drives)
 project('crimson-utilities', ['vala', 'c'], version: files('../VERSION'), license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 1.1')
 
@@ -29,6 +29,11 @@ test('the calculator, the clock, notes, voice memos, pictures, screenshots, reco
 sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/sheetsformats.vala', 'src/sheetsxlsx.vala', 'src/sheetschartmodel.vala')
 sheets_unit = executable('sheets-unit', model, sheets_model, 'test/sheets-unit.vala', dependencies: base)
 test('native Sheets model and formulas', sheets_unit)
+
+# Backup's model and the backup itself (rsync into a folder standing for the drive, when rsync is installed)
+backup_model = files('src/backupmodel.vala', 'src/backuprun.vala')
+backup_unit = executable('backup-unit', model, backup_model, 'test/backup-unit.vala', dependencies: base)
+test('Backup: names, keeping old ones, rsync, settings, history, and two real backups', backup_unit)
 
 slides_unit = executable('slides-unit', model, 'src/slidesmodel.vala', 'src/slidesodp.vala', 'test/slides-unit.vala', dependencies: base)
 test('native Slides document round trips', slides_unit)
@@ -63,7 +68,8 @@ if get_option('app')
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks']]
+               ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks'],
+               ['crimson-backup', [backup_model, 'src/backup.vala'], 'backup']]
     executable(p[0], common, p[1], dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
     install_data('../assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
@@ -138,6 +144,13 @@ if get_option('app')
   install_data('crimson-music.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/cdplayer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-music.png')
+  # Backup's hourly timer and its plug-in watcher, on for everyone (they do nothing until a drive is chosen)
+  user_units = get_option('prefix') / 'lib' / 'systemd' / 'user'
+  install_data('data/systemd/crimson-backup.service', 'data/systemd/crimson-backup.timer',
+    'data/systemd/crimson-backup-watch.service', install_dir: user_units)
+  install_symlink('crimson-backup.timer', pointing_to: '../crimson-backup.timer', install_dir: user_units / 'timers.target.wants')
+  install_symlink('crimson-backup-watch.service', pointing_to: '../crimson-backup-watch.service',
+    install_dir: user_units / 'default.target.wants')
   install_data('crimson-messenger-background.desktop', install_dir: get_option('sysconfdir') / 'xdg' / 'autostart')
   install_data('../assets/apps/messenger.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-messenger.png')

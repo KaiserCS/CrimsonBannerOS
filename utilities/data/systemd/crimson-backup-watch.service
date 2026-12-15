@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# From sign-in: a backup as soon as the chosen drive is plugged in, when one is due (listens to UDisks2).
+[Unit]
+Description=Back up when the backup drive is plugged in
+
+[Service]
+ExecStart=/usr/bin/crimson-backup watch
+Restart=on-failure
+RestartSec=30
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target
