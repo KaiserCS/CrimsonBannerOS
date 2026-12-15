@@ -316,18 +316,23 @@ public class SheetsXlsx : Object {
             return true;
         }catch(Error e){return false;}
     }
-    public static SheetDocument open(string path) throws Error {
-        var files=wzip_read(path);var doc=new SheetDocument();
-        string target="xl/worksheets/sheet1.xml";string rid="";
+    private static string read_workbook(HashTable<string, Bytes> files, SheetDocument doc) throws Error {
+        string rid="";
         Xml.Doc* wb=xml(files,"xl/workbook.xml");
         try {
             Xml.Node* root=wb->get_root_element();Xml.Node* sheets=wchild(root,"sheets");int count=0;
             for(Xml.Node* n=sheets==null?null:sheets->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE&&n->name=="sheet"){
                 if(count++==0){rid=attr(n,"id");doc.sheet_name=attr(n,"name");}
             }
-            if(count!=1)throw new SheetsFileError.UNSUPPORTED("Sheets supports one worksheet per workbook. Multi-worksheet files are not opened to avoid losing data.");
+            if(count!=1)throw new SheetsFileError.UNSUPPORTED("Sheets supports one worksheet per workbook. Choose a different file to keep all worksheets intact.");
             if(wchild(root,"definedNames")!=null||attr(wchild(root,"workbookPr"),"date1904")=="1")doc.requires_save_as=true;
         } finally {delete wb;}
+        return rid;
+    }
+    public static SheetDocument open(string path) throws Error {
+        var files=wzip_read(path);var doc=new SheetDocument();
+        string target="xl/worksheets/sheet1.xml";
+        string rid=read_workbook(files,doc);
         if(rid!=""){
             Xml.Doc* rel=xml(files,"xl/_rels/workbook.xml.rels");
             try {for(Xml.Node* n=rel->get_root_element()->children;n!=null;n=n->next)if(n->type==Xml.ElementType.ELEMENT_NODE&&attr(n,"Id")==rid){
@@ -441,6 +446,9 @@ public class SheetsXlsx : Object {
     private static string color(uint v){return "%08X".printf(v|0xff000000U);}
     private static string edge(string name,bool enabled){return enabled?"<"+name+" style=\"thin\"><color auto=\"1\"/></"+name+">":"<"+name+"/>";}
     public static void save(SheetDocument doc,string path) throws Error {
+        // Save As and external changes can bypass the open-time sheet count.
+        if (FileUtils.test (path, FileTest.EXISTS))
+            read_workbook (wzip_read (path), new SheetDocument ());
         var cells=new GenericArray<XlsxCell>();doc.each_cell((r,c,v)=>cells.add(new XlsxCell(r,c,v)));
         // Include a marker for rows containing only a custom height; never emit a fake cell.
         doc.each_row_size((i,v)=>cells.add(new XlsxCell(i,-1,new SheetCell())));

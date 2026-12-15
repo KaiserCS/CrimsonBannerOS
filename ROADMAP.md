@@ -402,7 +402,9 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
 - [x] Writer warns about comments, tracked changes and dynamic fields in DOCX and ODT imports.
       Save requires a new copy when Writer detects these features. [Format tests](utilities/test/unit.vala)
       check the original bytes and [keyboard tests](shell/test/office-accessibility.py) exercise the warning and copy.
-- [ ] Sheets keeps refusing workbooks with several sheets until it has them; Slides gets unit tests, then ODP.
+- [x] Sheets refuses to open or overwrite multi-worksheet XLSX files, including
+      [workbooks with a hidden second sheet](utilities/test/sheets-unit.vala).
+- [ ] Slides gets unit tests, then ODP.
 - [ ] Files never overwrites without asking and keeps the source until a move is checked; Software explains its
       failures in words a person can act on.
 - [ ] Messenger's protections and limits written down, and reviewed from outside the project where possible.
