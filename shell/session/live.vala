@@ -6,7 +6,8 @@ namespace Session {
 namespace Live {
     /// The calendar tile: { a heading (Today, Tomorrow, a weekday or a date), the next event, the one after }. With
     /// nothing coming, the day and the date, and "Nothing planned". Times on a 12-hour clock unless clock_24h.
-    public string[] agenda (string events_json, DateTime now, bool clock_24h = false) {
+    /// With <holidays>, the coming two months' holidays (holidays.vala) count as events.
+    public string[] agenda (string events_json, DateTime now, bool clock_24h = false, bool holidays = false) {
         var upcoming = new GenericArray<Event> ();
         var today = now.format ("%Y-%m-%d");
         var clock = now.format ("%H:%M");
@@ -26,6 +27,11 @@ namespace Live {
                     upcoming.add (new Event (date, time, title.strip ()));
                 });
         } catch (Error e) { }
+        for (int d = 0; holidays && d < 61; d++) {
+            var date = now.add_days (d).format ("%Y-%m-%d");
+            var name = Holidays.on (date);
+            if (name != null) upcoming.add (new Event (date, "", name));
+        }
         upcoming.sort ((a, b) => a.date != b.date ? strcmp (a.date, b.date) : strcmp (a.time, b.time));
         if (upcoming.length == 0) return { now.format ("%A"), Session.Live.long_date (now).split (", ", 2)[1], "Nothing planned" };
         var first = upcoming[0];

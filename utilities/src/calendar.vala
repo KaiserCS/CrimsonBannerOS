@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Calendar: a month, the chosen day's events, and adding and deleting them. The events are the shell's
-// (~/.config/redstaros/events.json): its calendar flyout shows the next one, and it reminds you when one starts. U.S.
-// federal holidays are shown with them unless turned off (Holidays, in media.vala); they are never saved or reminded of.
+// (~/.config/redstaros/events.json): its calendar flyout shows the next one, and it reminds you when one starts.
+// Holidays (holidays.vala) are shown with them unless turned off; they are never saved or reminded of.
 using Utility;
 
 int main (string[] args) {
@@ -42,8 +42,8 @@ class CalendarWindow : Gtk.ApplicationWindow {
         today.tooltip_text = "Go to today";
         today.clicked.connect (() => { month.select_day (new DateTime.now_local ()); });
         actions.append (today);
-        var holidays = new Gtk.CheckButton.with_label ("U.S. holidays");
-        holidays.tooltip_text = "Show the U.S. federal holidays";
+        var holidays = new Gtk.CheckButton.with_label ("Holidays");
+        holidays.tooltip_text = "Show the U.S. federal holidays and workers' days";
         holidays.active = store.holidays;
         holidays.toggled.connect (() => { store.set_holidays (holidays.active); refresh (); });
         actions.prepend (holidays);

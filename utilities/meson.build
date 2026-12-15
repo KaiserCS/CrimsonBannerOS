@@ -16,7 +16,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         # libxml2: Music's podcast feeds and lists (OPML), Writer's documents; libarchive: Writer's .odt and .docx (zips)
         dependency('libxml-2.0'), dependency('libarchive')]
 add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
-model = files('src/model.vala', 'src/media.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
+model = files('src/model.vala', 'src/media.vala', 'src/holidays.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
               'src/messengermodel.vala', 'src/videomodel.vala',
               'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala',

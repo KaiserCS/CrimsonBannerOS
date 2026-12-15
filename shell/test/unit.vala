@@ -1037,6 +1037,13 @@ void live_tests () {
     yes (a[0] == "Today" && a[1] == "6:00 PM Branch meeting" && a[2] == "Tomorrow 10:00 AM Leaflet drop", "the calendar tile: what's next");
     a = Session.Live.agenda (json, now, true);
     yes (a[1] == "18:00 Branch meeting" && a[2] == "Tomorrow 10:00 Leaflet drop", "on a 24-hour clock");
+    // holidays count as all-day events, when they're shown (Calendar's choice)
+    a = Session.Live.agenda ("[]", now, false, true);
+    yes (a[1] == "Christmas Day", "the calendar tile: the next holiday, " + a[1]);
+    a = Session.Live.agenda ("[]", new DateTime.local (2026, 4, 30, 12, 0, 0), false, true);
+    yes (a[0] == "Tomorrow" && a[1] == "International Workers' Day", "May Day: " + a[0] + " " + a[1]);
+    yes (Session.Live.agenda ("[]", now)[2] == "Nothing planned", "no holidays unless asked");
+    yes (Holidays.on ("2026-10-12") == "Indigenous Peoples' Day", "the second Monday of October");
     var dates = new string[] {};
     foreach (int day in new int[] { 1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31 })
         dates += Session.Live.long_date (new DateTime.local (2026, 12, day, 9, 0, 0)).split (" ")[2];

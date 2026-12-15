@@ -351,9 +351,9 @@ int main (string[] args) {
             eq (day[2].id, "abc", "the shell's own, kept");
             var again = new EventStore (file);
             yes (again.on ("2026-12-02")[2].notified, "the reminder shown stays shown");
-            yes (again.holidays, "U.S. holidays are on by default");
+            yes (again.holidays, "holidays are on by default");
             var busy = again.busy_days (2026, 12);
-            yes (busy.length == 3, "two busy days in December, and Christmas");
+            yes (busy.length == 4, "two busy days in December, the Day of Persons with Disabilities and Christmas");
             yes (again.busy (date_key (new DateTime.local (2026, 12, 25, 0, 0, 0))), "Christmas is marked");
             var christmas = again.on ("2026-12-25");
             yes (christmas.length == 1 && christmas[0].holiday && christmas[0].title == "Christmas Day", "Christmas, as a holiday");
@@ -362,6 +362,7 @@ int main (string[] args) {
             again.set_holidays (false);
             yes (!new EventStore (file).holidays, "turned off, and remembered");
             yes (again.busy_days (2026, 12).length == 2 && again.on ("2026-12-25").length == 0, "and not shown");
+            yes (!Holidays.shown (dir), "the shell's tile sees the choice too");
             yes (again.busy_days (2026, 11).length == 0, "none in November");
             again.remove (day[1].id);
             eq (new EventStore (file).on ("2026-12-02").length.to_string (), "2", "removed, and saved");
@@ -373,16 +374,21 @@ int main (string[] args) {
     });
 
     Test.add_func ("/calendar/holidays", () => {
-        // 2026's, as OPM lists them
+        // 2026's federal holidays, as OPM lists them (with Indigenous Peoples' Day), and the workers' days
         string[,] expected = {
             { "2026-01-01", "New Year's Day" }, { "2026-01-19", "Martin Luther King Jr. Day" },
             { "2026-02-16", "Washington's Birthday" }, { "2026-05-25", "Memorial Day" },
             { "2026-06-19", "Juneteenth" }, { "2026-07-04", "Independence Day" },
             { "2026-07-03", "Independence Day (observed)" }, { "2026-09-07", "Labor Day" },
-            { "2026-10-12", "Columbus Day" }, { "2026-11-11", "Veterans Day" },
-            { "2026-11-26", "Thanksgiving Day" }, { "2026-12-25", "Christmas Day" } };
+            { "2026-10-12", "Indigenous Peoples' Day" }, { "2026-11-11", "Veterans Day" },
+            { "2026-11-26", "Thanksgiving Day" }, { "2026-12-25", "Christmas Day" },
+            { "2026-03-08", "International Women's Day" }, { "2026-03-31", "César Chávez Day" },
+            { "2026-04-28", "Workers' Memorial Day" }, { "2026-05-01", "International Workers' Day" },
+            { "2026-07-26", "Disability Independence Day" }, { "2026-12-03", "International Day of Persons with Disabilities" } };
         for (int i = 0; i < expected.length[0]; i++) eq (Holidays.on (expected[i, 0]) ?? "none", expected[i, 1], expected[i, 0]);
-        eq ((Holidays.year (2026).size ()).to_string (), "12", "eleven holidays and one observed day in 2026");
+        eq ((Holidays.year (2026).size ()).to_string (), "18", "eleven federal holidays, one observed day and six workers' days in 2026");
+        eq (Holidays.on ("2027-05-01") ?? "none", "International Workers' Day", "May Day on a Saturday stays on its date");
+        yes (Holidays.on ("2027-04-30") == null, "with no observed day");
         yes (Holidays.on ("2026-12-24") == null && Holidays.on ("2026-07-05") == null, "ordinary days");
         eq (Holidays.on ("2027-12-24") ?? "none", "Christmas Day (observed)", "Christmas on a Saturday: the Friday before");
         eq (Holidays.on ("2023-01-02") ?? "none", "New Year's Day (observed)", "on a Sunday: the Monday after");

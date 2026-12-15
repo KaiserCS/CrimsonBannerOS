@@ -11,7 +11,9 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         dependency('gio-unix-2.0'), dependency('json-glib-1.0', version: '>= 1.6'),
         meson.get_compiler('vala').find_library('posix'), meson.get_compiler('c').find_library('m', required: false)]
 
-session = files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
+# the holidays Calendar shows, for Start's Calendar tile (utilities/src/holidays.vala, shared as the theme is)
+holidays = configure_file(input: '../utilities/src/holidays.vala', output: 'holidays.vala', copy: true)
+session = [holidays] + files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
                 'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
                 'session/status.vala', 'session/tasks.vala', 'session/switching.vala', 'session/autostart.vala',
                 'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
