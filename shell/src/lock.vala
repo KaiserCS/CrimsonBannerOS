@@ -13,14 +13,14 @@ public class LockScreen : Gtk.ApplicationWindow {
     public const string TOKEN = "lock";
     private unowned Desk desk;
     private Gtk.Label clock = new Gtk.Label ("");
-    // AM or PM beside the time, smaller, with a see-through copy on the other side, so the digits stay in the middle
+    // AM or PM beside the time, smaller; the two are centred together, so "5:22 PM" sits as squarely as "11:00 PM"
     private Gtk.Label ampm = new Gtk.Label ("");
-    private Gtk.Label ampm_ghost = new Gtk.Label ("");
     private Gtk.Label date = new Gtk.Label ("");
     private Gtk.PasswordEntry entry = new Gtk.PasswordEntry ();
     private Gtk.Label error = new Gtk.Label ("");
     private Gtk.Label caps = new Gtk.Label ("Caps Lock is on");
     private Gtk.Spinner spinner = new Gtk.Spinner ();
+    private Gtk.Button go = new Gtk.Button.from_icon_name ("go-next-symbolic");
     private uint ticking = 0;
     private bool checking = false;
     private bool system_password;
@@ -55,7 +55,7 @@ public class LockScreen : Gtk.ApplicationWindow {
         column.valign = Gtk.Align.CENTER;
         clock.add_css_class ("lock-clock");
         date.add_css_class ("lock-date");
-        column.append (clock_row (clock, ampm, ampm_ghost, "lock-ampm"));
+        column.append (clock_row (clock, ampm, "lock-ampm"));
         column.append (date);
 
         var face = new Cover (96, 96, 48);
@@ -79,13 +79,13 @@ public class LockScreen : Gtk.ApplicationWindow {
         entry.update_property (Gtk.AccessibleProperty.LABEL, "Password for " + person (), -1);
         entry.activate.connect (() => try_unlock.begin ());
         row.append (entry);
-        var go = new Gtk.Button.from_icon_name ("go-next-symbolic");
         go.add_css_class ("lock-go");
         go.tooltip_text = "Unlock";
         go.update_property (Gtk.AccessibleProperty.LABEL, "Unlock", -1);
         go.clicked.connect (() => try_unlock.begin ());
+        // the spinner shows in the button while the password is checked, so nothing beside the button takes room
+        // and the password and the button stay centred under the picture
         row.append (go);
-        row.append (spinner);
         column.append (row);
         error.add_css_class ("lock-error");
         error.visible = false;
@@ -142,19 +142,16 @@ public class LockScreen : Gtk.ApplicationWindow {
         return b;
     }
 
-    /// The time with AM or PM after it on its baseline, centred on the digits alone (the login screen does the same).
-    public static Gtk.Widget clock_row (Gtk.Label digits, Gtk.Label ampm, Gtk.Label ghost, string ampm_class) {
+    /// The time with AM or PM after it on its baseline, the two centred together as one line of text, whatever the
+    /// time's width (the login screen does the same).
+    public static Gtk.Widget clock_row (Gtk.Label digits, Gtk.Label ampm, string ampm_class) {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         row.halign = Gtk.Align.CENTER;
-        foreach (var l in new Gtk.Label[] { ghost, digits, ampm }) {
+        foreach (var l in new Gtk.Label[] { digits, ampm }) {
             l.valign = Gtk.Align.BASELINE_FILL;
             row.append (l);
         }
         ampm.add_css_class (ampm_class);
-        ghost.add_css_class (ampm_class);
-        ghost.opacity = 0;
-        ghost.can_target = false;
-        ghost.update_state (Gtk.AccessibleState.HIDDEN, true, -1);
         return row;
     }
 
@@ -162,8 +159,8 @@ public class LockScreen : Gtk.ApplicationWindow {
         var now = new DateTime.now_local ();
         bool h24 = desk.settings.clock_24h;
         clock.label = now.format (h24 ? "%H:%M" : "%l:%M").strip ();
-        ampm.label = ampm_ghost.label = h24 ? "" : now.format ("%p");
-        ampm.visible = ampm_ghost.visible = !h24;
+        ampm.label = h24 ? "" : now.format ("%p");
+        ampm.visible = !h24;
         date.label = Session.Live.long_date (now);
     }
 
@@ -171,11 +168,13 @@ public class LockScreen : Gtk.ApplicationWindow {
         if (checking) return;
         checking = true;
         entry.sensitive = false;
+        go.child = spinner;
         spinner.start ();
         error.visible = false;
         var password = entry.text;
         bool ok = yield check (password);
         spinner.stop ();
+        go.icon_name = "go-next-symbolic";
         checking = false;
         entry.sensitive = true;
         if (ok) {
