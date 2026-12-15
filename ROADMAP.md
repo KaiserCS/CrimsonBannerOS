@@ -404,7 +404,11 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
       check the original bytes and [keyboard tests](shell/test/office-accessibility.py) exercise the warning and copy.
 - [x] Sheets refuses to open or overwrite multi-worksheet XLSX files, including
       [workbooks with a hidden second sheet](utilities/test/sheets-unit.vala).
-- [ ] Slides gets unit tests, then ODP.
+- [x] [Native Slides tests](utilities/test/slides-unit.vala) cover editing, saving and reopening
+      .rsslides decks with notes, transitions, images, custom dimensions and unknown properties.
+      Invalid slide objects, dimensions and image collections are rejected before editing.
+- [ ] Add OpenDocument Presentation (.odp) import and export with round-trip tests and warnings
+      before saving a copy that would omit unsupported content.
 - [ ] Files never overwrites without asking and keeps the source until a move is checked; Software explains its
       failures in words a person can act on.
 - [ ] Messenger's protections and limits written down, and reviewed from outside the project where possible.

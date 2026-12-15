@@ -30,6 +30,9 @@ sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/shee
 sheets_unit = executable('sheets-unit', model, sheets_model, 'test/sheets-unit.vala', dependencies: base)
 test('native Sheets model and formulas', sheets_unit)
 
+slides_unit = executable('slides-unit', 'src/slidesmodel.vala', 'test/slides-unit.vala', dependencies: base)
+test('native Slides document round trips', slides_unit)
+
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
   gnome = import('gnome')
