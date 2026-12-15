@@ -156,6 +156,7 @@ public class CalEvent : Object {
     public string time = "";
     public string title = "";
     public bool notified;
+    public bool holiday;   // one of Holidays.on: shown, never saved, reminded of or deleted
 
     /// "09:30  Committee" or "All day  Committee".
     public string text () { return (time.length > 0 ? time : "All day") + "  " + title; }
@@ -176,18 +177,85 @@ public string? parse_time (string text) {
 
 public string date_key (DateTime d) { return d.format ("%Y-%m-%d"); }
 
+/// The U.S. federal holidays (5 U.S.C. 6103), worked out rather than stored. One that falls on a Saturday is
+/// observed the Friday before, and on a Sunday the Monday after, as federal offices do.
+namespace Holidays {
+    // the day of month of the nth (1–5) weekday (1 Monday … 7 Sunday) of a month; n = -1 for the last
+    int nth (int year, int month, int weekday, int n) {
+        if (n < 0) {
+            int last = Date.get_days_in_month ((DateMonth) month, (DateYear) year);
+            var d = new DateTime.local (year, month, last, 12, 0, 0);
+            return last - (d.get_day_of_week () - weekday + 7) % 7;
+        }
+        var first = new DateTime.local (year, month, 1, 12, 0, 0);
+        return 1 + (weekday - first.get_day_of_week () + 7) % 7 + 7 * (n - 1);
+    }
+
+    /// A year's holidays as "YYYY-MM-DD" → name, with the observed days of fixed ones on a weekend.
+    public HashTable<string, string> year (int y) {
+        var t = new HashTable<string, string> (str_hash, str_equal);
+        string[,] fixed = { { "1", "1", "New Year's Day" }, { "6", "19", "Juneteenth" }, { "7", "4", "Independence Day" },
+                            { "11", "11", "Veterans Day" }, { "12", "25", "Christmas Day" } };
+        for (int i = 0; i < fixed.length[0]; i++) {
+            int m = int.parse (fixed[i, 0]), d = int.parse (fixed[i, 1]);
+            var day = new DateTime.local (y, m, d, 12, 0, 0);
+            t.insert (date_key (day), fixed[i, 2]);
+            int dow = day.get_day_of_week ();
+            if (dow == 6) t.insert (date_key (day.add_days (-1)), fixed[i, 2] + " (observed)");
+            if (dow == 7) t.insert (date_key (day.add_days (1)), fixed[i, 2] + " (observed)");
+        }
+        t.insert ("%04d-01-%02d".printf (y, nth (y, 1, 1, 3)), "Martin Luther King Jr. Day");
+        t.insert ("%04d-02-%02d".printf (y, nth (y, 2, 1, 3)), "Washington's Birthday");
+        t.insert ("%04d-05-%02d".printf (y, nth (y, 5, 1, -1)), "Memorial Day");
+        t.insert ("%04d-09-%02d".printf (y, nth (y, 9, 1, 1)), "Labor Day");
+        t.insert ("%04d-10-%02d".printf (y, nth (y, 10, 1, 2)), "Columbus Day");
+        t.insert ("%04d-11-%02d".printf (y, nth (y, 11, 4, 4)), "Thanksgiving Day");
+        return t;
+    }
+
+    /// The holiday on a "YYYY-MM-DD" day, or null. (New Year's Day on a Saturday is observed on 31 December.)
+    public string? on (string date) {
+        if (date.length != 10) return null;
+        int y = int.parse (date[0:4]);
+        if (y < 1971 || y > 9998) return null;
+        var t = year (y);          // kept here: lookup's string is the table's
+        string? name = t.lookup (date);
+        if (name != null) return name;
+        var next = year (y + 1);
+        return next.lookup (date);
+    }
+}
+
 /// The events file. Read again before each change, since the shell writes to it too (it marks reminders shown).
 public class EventStore : Object {
     public string file;
     public GenericArray<CalEvent> all = new GenericArray<CalEvent> ();
+    /// U.S. holidays shown with the events: on unless turned off in Calendar (calendar.conf, beside events.json).
+    public bool holidays = true;
 
     public EventStore (string? file = null) {
         this.file = file ?? Path.build_filename (config_dir (), "events.json");
         load ();
     }
 
+    string choices_file () { return Path.build_filename (Path.get_dirname (file), "calendar.conf"); }
+
+    public void set_holidays (bool on) {
+        holidays = on;
+        var k = new KeyFile ();
+        try { k.load_from_file (choices_file (), KeyFileFlags.KEEP_COMMENTS); } catch (Error e) { }
+        k.set_boolean ("calendar", "us-holidays", on);
+        try {
+            DirUtils.create_with_parents (Path.get_dirname (file), 0700);
+            k.save_to_file (choices_file ());
+        } catch (Error e) { warning ("couldn't save the calendar's choices: %s", e.message); }
+    }
+
     public void load () {
         all = new GenericArray<CalEvent> ();
+        var k = new KeyFile ();
+        try { k.load_from_file (choices_file (), KeyFileFlags.NONE); holidays = k.get_boolean ("calendar", "us-holidays"); }
+        catch (Error e) { holidays = true; }
         try {
             var p = new Json.Parser ();
             p.load_from_file (file);
@@ -234,7 +302,19 @@ public class EventStore : Object {
         var day = new GenericArray<CalEvent> ();
         foreach (var e in all) if (e.date == date) day.add (e);
         day.sort ((a, b) => strcmp (a.time, b.time));
+        var name = holidays ? Holidays.on (date) : null;
+        if (name != null) {
+            var h = new CalEvent ();
+            h.date = date; h.title = name; h.holiday = true; h.notified = true;
+            day.insert (0, h);
+        }
         return day.data;
+    }
+
+    /// Whether a day has an event or a holiday on it.
+    public bool busy (string date) {
+        foreach (var e in all) if (e.date == date) return true;
+        return holidays && Holidays.on (date) != null;
     }
 
     /// The days of a month (1–31) that have something on.
@@ -246,6 +326,14 @@ public class EventStore : Object {
             bool seen = false;
             foreach (var x in days) if (x == d) seen = true;
             if (!seen && d >= 1 && d <= 31) days += d;
+        }
+        if (!holidays) return days;
+        int last = Date.get_days_in_month ((DateMonth) month, (DateYear) year);
+        for (int d = 1; d <= last; d++) {
+            if (Holidays.on (prefix + "%02d".printf (d)) == null) continue;
+            bool seen = false;
+            foreach (var x in days) if (x == d) seen = true;
+            if (!seen) days += d;
         }
         return days;
     }
@@ -261,6 +349,7 @@ public class EventStore : Object {
     }
 
     public void remove (string id) {
+        if (id == "") return;      // a holiday
         load ();
         for (int i = 0; i < all.length; i++) if (all[i].id == id) { all.remove_index (i); break; }
         save ();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Calendar: a month, the chosen day's events, and adding and deleting them. The events are the shell's
-// (~/.config/redstaros/events.json): its calendar flyout shows the next one, and it reminds you when one starts.
+// (~/.config/redstaros/events.json): its calendar flyout shows the next one, and it reminds you when one starts. U.S.
+// federal holidays are shown with them unless turned off (Holidays, in media.vala); they are never saved or reminded of.
 using Utility;
 
 int main (string[] args) {
@@ -41,6 +42,11 @@ class CalendarWindow : Gtk.ApplicationWindow {
         today.tooltip_text = "Go to today";
         today.clicked.connect (() => { month.select_day (new DateTime.now_local ()); });
         actions.append (today);
+        var holidays = new Gtk.CheckButton.with_label ("U.S. holidays");
+        holidays.tooltip_text = "Show the U.S. federal holidays";
+        holidays.active = store.holidays;
+        holidays.toggled.connect (() => { store.set_holidays (holidays.active); refresh (); });
+        actions.prepend (holidays);
 
         var cols = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
         cols.vexpand = true;
@@ -57,7 +63,9 @@ class CalendarWindow : Gtk.ApplicationWindow {
         right.append (date_label);
         list.selection_mode = Gtk.SelectionMode.SINGLE;
         list.add_css_class ("navigation-sidebar");
-        list.row_selected.connect ((r) => { delete_button.sensitive = r != null; });
+        list.row_selected.connect ((r) => {
+            delete_button.sensitive = r != null && r.get_index () < shown.length && !shown[r.get_index ()].holiday;
+        });
         var scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.child = list;
@@ -131,7 +139,7 @@ class CalendarWindow : Gtk.ApplicationWindow {
         foreach (var e in shown) {
             var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
             r.margin_top = 6; r.margin_bottom = 6; r.margin_start = 6; r.margin_end = 6;
-            var t = new Gtk.Label (e.time.length > 0 ? e.time : "All day");
+            var t = new Gtk.Label (e.time.length > 0 ? e.time : e.holiday ? "Holiday" : "All day");
             t.add_css_class (e.time.length > 0 ? "heading" : "caption");
             t.width_request = 56;
             t.xalign = 0;

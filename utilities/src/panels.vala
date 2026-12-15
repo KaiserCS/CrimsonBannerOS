@@ -652,8 +652,6 @@ class PanelWindow : Gtk.ApplicationWindow {
             l.add_css_class ("caption");
             grid.attach (l, i, 0);
         }
-        var marked = new GenericSet<string> (str_hash, str_equal);
-        foreach (var e in events.all) marked.add (e.date);
         for (int i = 0; i < days.length; i++) {
             var d = days[i];
             var b = new Gtk.Button ();
@@ -669,7 +667,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             cell.append (num);
             var dot = new Gtk.Label ("•");
             dot.add_css_class ("dot");
-            dot.opacity = marked.contains (date_key (d)) ? 1 : 0;
+            dot.opacity = events.busy (date_key (d)) ? 1 : 0;
             cell.append (dot);
             b.child = cell;
             b.tooltip_text = Panels.long_date (d);
@@ -711,7 +709,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             var mark = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
             mark.add_css_class ("event-mark");
             row.append (mark);
-            var when = new Gtk.Label (e.time.length > 0 ? e.time : "All day");
+            var when = new Gtk.Label (e.time.length > 0 ? e.time : e.holiday ? "Holiday" : "All day");
             when.add_css_class ("caption");
             when.width_chars = 7;
             when.xalign = 0;
