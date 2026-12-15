@@ -24,7 +24,7 @@ int main (string[] args) {
         else if (args[i] == "--help" || args[i] == "-h") {
             print ("crimson-installer: puts Crimson Banner OS on this computer's disk.\n" +
                    "  --test-plan FILE   install to the explicit disk in FILE (for the ISO's test)\n" +
-                   "  --sample [PAGE]    a page with sample choices: region, disk, manual, manual-review, account, review, installing, done, failed\n" +
+                   "  --sample [PAGE]    a page with sample choices: region, disk, manual, manual-review, manual-change, account, review, installing, done, failed\n" +
                    "  --screenshot FILE  draw it to FILE, then close\n");
             return 0;
         }
@@ -74,7 +74,7 @@ int main (string[] args) {
         win.present ();
         if (mode == Mode.TEST) win.run_test_plan (values);
         else if (mode == Mode.SAMPLE) win.show_sample (page);
-        if (shot != null) Timeout.add (2000, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
+        if (shot != null) Timeout.add (2000, () => { Crimson.save_screenshot (win.sample_dialog ?? win, shot); app.quit (); return Source.REMOVE; });
     });
     var status = app.run (new string[] { args[0] });
     return status != 0 ? status : result;

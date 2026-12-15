@@ -6,6 +6,7 @@ namespace Installer {
 public enum FileSystem { BTRFS, EXT4, XFS;
     public string id () { return this == BTRFS ? "btrfs" : this == EXT4 ? "ext4" : "xfs"; }
     public string label () { return this == BTRFS ? "Btrfs" : this == EXT4 ? "ext4" : "XFS"; }
+    public static string label_of (string id) { return id == "btrfs" ? "Btrfs" : id == "xfs" ? "XFS" : id; }
 }
 
 public class Plan : Object {

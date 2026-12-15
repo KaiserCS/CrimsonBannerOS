@@ -3,6 +3,25 @@
 // was started from, nor CD drives, zram or loop devices. No GTK here: test/unit.vala checks it with lsblk's output.
 namespace Installer {
 
+/// A partition the manual layout can give a role: an EFI partition, a Linux partition big enough for the system,
+/// or a Linux data or home partition of at least 512 MiB.
+public class Part : Choice {
+    public string path;
+    public uint64 size;
+    public string fstype;      // "" when unformatted
+    public bool esp;           // can be /boot/efi
+    public bool system;        // can be /
+    public bool data;          // can be /home, /srv, /data or /mnt/name
+    public Part (string id, string label, string path, uint64 size, string fstype) {
+        base (id, label);
+        this.path = path;
+        this.size = size;
+        this.fstype = fstype;
+    }
+    /// Whether its files can be kept: an existing ext4, XFS or Btrfs file system.
+    public bool reusable () { return fstype == "ext4" || fstype == "xfs" || fstype == "btrfs"; }
+}
+
 public class Disk : Object {
     public string path = "";       // /dev/sda
     public string name = "";       // sda
@@ -15,8 +34,10 @@ public class Disk : Object {
     public GenericSet<string> reusable = new GenericSet<string> (str_hash, str_equal);
     public GenericArray<Choice> data_parts = new GenericArray<Choice> ();
     public GenericArray<Choice> roots = new GenericArray<Choice> ();
+    public GenericArray<Part> parts = new GenericArray<Part> ();    // esp, roots and data_parts, in disk order
     public bool live = false;      // holds the installer itself
     public bool in_use = false;    // something on it is mounted
+    public bool lvm = false;       // holds an LVM physical volume: left to the advanced installer
     public string[] holds = {};    // what's on it now: "Windows", "Linux (ext4)", "other partitions"
 
     public static string human_size (uint64 bytes) {
@@ -100,15 +121,20 @@ namespace Disks {
             if (size >= (512ULL << 20) && (type == "0fc63daf-8483-4772-8e79-3d69d8477de4" ||
                                           type == "933ac7e1-2eb4-4f13-b844-0e14e2aef915"))
                 d.data_parts.add (new Choice (id, title));
+            var part = new Part (id, title, str (o, "path"), size, fstype);
+            part.data = d.data_parts.length > 0 && d.data_parts[d.data_parts.length - 1].id == id;
             switch (type) {
             case "c12a7328-f81f-11d2-ba4b-00a0c93ec93b":
-                if (fstype == "vfat" && size >= 256ULL << 20) d.esp.add (new Choice (id, title));
+                part.esp = fstype == "vfat" && size >= 256ULL << 20;
+                if (part.esp) d.esp.add (new Choice (id, title));
                 break;
             case "0fc63daf-8483-4772-8e79-3d69d8477de4":
             case "4f68bce3-e8cd-4db1-96e7-fbcaf984b709":
-                if (size >= MIN_SIZE) d.roots.add (new Choice (id, title));
+                part.system = size >= MIN_SIZE;
+                if (part.system) d.roots.add (new Choice (id, title));
                 break;
             }
+            if (part.esp || part.system || part.data) d.parts.add (part);
         }
         string? what = null;
         if (fstype == "ntfs" || fstype == "BitLocker") what = "Windows";
@@ -116,6 +142,7 @@ namespace Disks {
             what = label == "crimson" ? "Crimson Banner OS" : "Linux (%s)".printf (fstype);
         else if (fstype == "apfs" || fstype == "hfsplus") what = "macOS";
         else if (fstype == "crypto_LUKS") what = "an encrypted system";
+        else if (fstype == "LVM2_member") { what = "LVM volumes"; d.lvm = true; }
         else if (fstype == "exfat" || (fstype == "vfat" && label != "EFI" && label != "SYSTEM" && label != "ESP")) what = "files (%s)".printf (fstype);
         if (fstype == "iso9660") d.live = d.live || label.has_prefix ("CRIMSON");
         if (what != null && !seen.contains (what)) { seen.add (what); d.add_hold (what); }
@@ -129,6 +156,7 @@ namespace Disks {
         if (d.live) return "This disk holds the installer you're running.";
         if (d.size < MIN_SIZE) return "Too small: Crimson Banner OS needs at least 20 GiB.";
         if (d.in_use) return "Something on this disk is in use.";
+        if (d.lvm) return "This disk holds LVM volumes, which this installer leaves alone. Use Advanced partitioning.";
         return null;
     }
 

@@ -125,7 +125,7 @@ echo "== share a GPT disk and preserve its EFI and data partitions"
 newdisk 6G
 sgdisk -o -n 1:0:+512M -t 1:ef00 -n 2:0:+512M -t 2:0700 "$LOOP" || exit 1
 partx -u "$LOOP"
-udevadm settle
+command -v udevadm >/dev/null && udevadm settle
 mkfs.fat -F32 "$(p 1)" || exit 1
 printf 'keep these files' | dd of="$(p 2)" conv=notrunc status=none || exit 1
 espid=$(sfdisk --part-uuid "$LOOP" 1) || exit 1
@@ -155,7 +155,7 @@ echo "== manual GPT layout with a separate home and retained data"
 newdisk 7G
 sgdisk -o -n 1:0:+512M -t 1:ef00 -n 2:0:+1G -t 2:8300 -n 3:0:+1G -t 3:8302 -n 4:0:0 -t 4:8300 "$LOOP" || exit 1
 partx -u "$LOOP"
-udevadm settle
+command -v udevadm >/dev/null && udevadm settle
 mkfs.fat -F32 "$(p 1)" && mkfs.ext4 -Fq "$(p 2)" && mkfs.ext4 -Fq "$(p 4)" || exit 1
 espid=$(sfdisk --part-uuid "$LOOP" 1) || exit 1
 extra=$(sfdisk --part-uuid "$LOOP" 2 | tr A-F a-f) || exit 1
@@ -180,7 +180,7 @@ manual "$homeid:/home:ext4,$extra:/mnt/projects:keep" | install_ fstab || { tail
 mount "$(p 4)" "$W/m" || exit 1
 f="$W/m/@/etc/fstab"
 check "home on chosen partition" grep -Fxq "PARTUUID=$homeid /home ext4 defaults 0 2" "$f"
-check "retained mount in fstab" grep -Fxq "PARTUUID=$extra /mnt/projects ext4 nosuid,nodev 0 2" "$f"
+check "retained mount in fstab" grep -Fxq "PARTUUID=$extra /mnt/projects ext4 nosuid,nodev,nofail,x-systemd.device-timeout=10s 0 2" "$f"
 check "one home only" awk '$2=="/home" {n++} END {exit n!=1}' "$f"
 check "no shadowed home subvolume" test ! -d "$W/m/@home"
 umount "$W/m" && mount "$(p 3)" "$W/m" || exit 1
@@ -230,6 +230,24 @@ refuse "a computer's name with spaces" "hostname=my box"
 refuse "an unknown file system" fs=ntfs
 refuse "an unknown time zone" timezone=Mars/Olympus
 refuse "a disk that isn't there" disk=/dev/nonexistent
+# an LVM physical volume's label (what pvcreate writes in its second sector): LVM is left to the advanced installer
+python3 - "$W/disk.img" <<'PY'
+import struct, sys
+def crc(data, c=0xf597a6cf):
+    for b in data:
+        c ^= b
+        for _ in range(8): c = (c >> 1) ^ (0xedb88320 if c & 1 else 0)
+    return c
+label = bytearray(512)
+label[0:8] = b"LABELONE"; label[8:16] = struct.pack("<Q", 1); label[20:24] = struct.pack("<I", 32)
+label[24:32] = b"LVM2 001"; label[32:64] = b"A" * 32
+label[16:20] = struct.pack("<I", crc(label[20:]))
+with open(sys.argv[1], "r+b") as f: f.seek(512); f.write(label)
+PY
+blockdev --flushbufs "$LOOP"
+refuse "a disk holding LVM volumes" fs=btrfs
+dd if=/dev/zero of="$W/disk.img" bs=512 seek=1 count=1 conv=notrunc status=none
+blockdev --flushbufs "$LOOP"
 : > "$W/log"
 plan btrfs | CRIMSON_INSTALL_SOURCE="$SRC" CRIMSON_INSTALL_CONF="$W/install.conf" CRIMSON_INSTALL_LOG="$W/log" \
   CRIMSON_INSTALL_MIN_GIB=20 CRIMSON_INSTALL_STOP_AFTER=fstab "$BACKEND" > "$W/out"

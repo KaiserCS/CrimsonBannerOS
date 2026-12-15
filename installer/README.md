@@ -21,16 +21,22 @@ if it does not appear in GRUB. Space available *inside* a filesystem is not unal
 ## Manual partitioning on an existing GPT disk
 
 1. Start the USB in UEFI mode. Select the disk and **Manual partitioning**. All partitions must be on that
-   disk and unmounted. Choose the EFI partition and a Linux data or x86-64 root partition for `/`.
-   **The root partition is always formatted** with your chosen system filesystem.
-2. Leave extra partitions **Unused** to skip them. Linux data and Linux home partitions of at least
+   disk and unmounted. A table lists the partitions the installer can use. Press **Change…** beside one to
+   choose what it is used as. Use one EFI partition as `/boot/efi` (chosen for you when there is only one)
+   and a Linux data or x86-64 root partition as `/`. **The root partition is always formatted** with your
+   chosen system filesystem. **Start over** sets every partition back to Not used.
+2. Leave extra partitions **Not used** to skip them. Linux data and Linux home partitions of at least
    512 MiB can be assigned once each. Choose a new ext4, Btrfs or XFS filesystem to erase and format one.
 3. For a separate `/home`, select a new format. A separate home replaces the Btrfs `@home` subvolume.
    The installer creates users there. Use advanced partitioning if you need to reuse an existing home.
-4. For `/srv`, `/data` or a path like `/mnt/projects`, choose **Keep files** to retain an existing
-   ext4, Btrfs or XFS filesystem. These partitions mount at boot by PARTUUID with `nosuid,nodev`.
-   The installer does not mount them during the system copy.
+4. For `/srv`, `/data` or a folder under `/mnt`, such as `projects`, choose **Keep its files** to retain an
+   existing ext4, Btrfs or XFS filesystem. These partitions mount at boot by PARTUUID with
+   `nosuid,nodev,nofail`, so the computer still starts if one is missing. The installer does not mount
+   them during the system copy.
 5. Check the device names and actions on Review. Return to Disk to correct any selection before Install.
+
+A disk that holds LVM volumes is left alone by the native installer, whichever layout you pick: use
+Advanced partitioning for it.
 
 ## Choices and recovery
 

@@ -7,6 +7,9 @@ namespace Installer {
 
 public enum Mode { NORMAL, SAMPLE, TEST }
 
+delegate string? RoleProblem (out string role, out string mode);
+delegate void RoleRefresh ();
+
 public class InstallerWindow : Gtk.ApplicationWindow {
     public const string BACKEND = "/usr/lib/crimson-installer/crimson-install-system";
     public const string ADVANCED = "crimson-install-advanced";
@@ -54,6 +57,12 @@ checkbutton.choice:disabled { opacity: 0.55; }
 .diskbar .boot { background: #3A3B40; color: #E8E9EC; }
 .diskbar .swap { background: #55565C; color: #E8E9EC; }
 .diskbar .root { background: linear-gradient(90deg, #D42340, #C8102E); color: #FFFFFF; padding: 0 10px; }
+.parts { border-top: 1px solid rgba(255, 255, 255, 0.086); }
+.parts > label { padding: 8px 14px 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.086); }
+.parts > button { border-bottom: 1px solid rgba(255, 255, 255, 0.086); border-radius: 0; }
+.table-head { font-size: 12px; color: #A2A5AB; }
+.table-cell { font-size: 13px; color: #C9CBD0; }
+.table-cell-on { font-size: 13px; color: #FFFFFF; font-weight: 600; }
 .review-row { border-bottom: 1px solid rgba(255, 255, 255, 0.086); padding: 11px 0; }
 .review-key { font-size: 13px; color: #A2A5AB; }
 .review-value { font-size: 14px; }
@@ -112,13 +121,12 @@ levelbar.strength block.empty { background: none; }
     private Gtk.CheckButton beside_choice;
     private Gtk.CheckButton advanced_choice;
     private Gtk.CheckButton manual_choice;
-    private Gtk.DropDown root_drop;
-    private Gtk.DropDown esp_drop;
-    private Gtk.Box mount_rows;
-    private Gtk.Entry[] paths = {};
-    private Gtk.DropDown[] actions = {};
+    private Gtk.Grid part_table;
+    private string[] roles = {};   // per chosen_disk ().parts: "", "/boot/efi", "/", "/home", "/srv", "/data" or "/mnt/name"
+    private string[] modes = {};   // and for a data mount: "keep", "ext4", "btrfs" or "xfs"
+    private string manual_review = "";
+    public Gtk.Window? sample_dialog;   // the Change dialog a --sample page opened, drawn in place of the window
     private bool rebuilding;
-    private const string[] MODES = {"", "keep", "ext4", "btrfs", "xfs"};
     private Gtk.Label beside_title;
     private Gtk.Label beside_text;
     private Gtk.Label erase_text;
@@ -473,20 +481,20 @@ levelbar.strength block.empty { background: none; }
         manual_choice = choice ("Manual partitioning", "Choose existing partitions. The system partition will be erased. The EFI partition is reused.", erase_choice, out t, out t);
         advanced_choice = choice ("Advanced partitioning", "Open Calamares to create, resize or delete partitions, or encrypt a shared disk.", erase_choice, out t, out t);
         erase_choice.active = true;
-        root_drop = new Gtk.DropDown (new Gtk.StringList (null), null);
-        root_drop.update_property (Gtk.AccessibleProperty.LABEL, "Partition to erase", -1);
-        root_drop.notify["selected"].connect (update_disk_foot);
-        var editor = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        var editor = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         editor.margin_start = 32;
-        esp_drop = new Gtk.DropDown (null, null);
-        esp_drop.update_property (Gtk.AccessibleProperty.LABEL, "EFI partition to reuse", -1);
-        esp_drop.notify["selected"].connect (update_disk_foot);
-        editor.append (text ("EFI partition   /boot/efi   ·   keep files", "note"));
-        editor.append (esp_drop);
-        editor.append (text ("System partition   /   ·   format with the file system below", "note"));
-        editor.append (root_drop);
-        mount_rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
-        editor.append (mount_rows);
+        editor.margin_top = 4;
+        part_table = new Gtk.Grid ();
+        part_table.add_css_class ("parts");
+        part_table.update_property (Gtk.AccessibleProperty.LABEL, "Partitions", -1);
+        editor.append (part_table);
+        var tools = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        var start_over = new Gtk.Button.with_label ("Start over");
+        start_over.add_css_class ("link-like");
+        start_over.clicked.connect (() => { var d = chosen_disk (); if (d != null) reset_roles (d); });
+        tools.append (start_over);
+        tools.append (text ("Other partitions are left as they are. To create, delete or resize partitions, use Advanced partitioning.", "note", 70));
+        editor.append (tools);
         manual_choice.bind_property ("active", editor, "visible", BindingFlags.SYNC_CREATE);
         foreach (var c in new Gtk.CheckButton[] { erase_choice, beside_choice, manual_choice, advanced_choice }) {
             c.notify["active"].connect (update_disk_foot);
@@ -509,7 +517,13 @@ levelbar.strength block.empty { background: none; }
             var b = new Gtk.ToggleButton.with_label (f.label ());
             if (first == null) first = b; else b.group = first;
             var fs = f;
-            b.toggled.connect (() => { if (b.active) { plan.fs = fs; update_fs (); } });
+            b.toggled.connect (() => {
+                if (!b.active) return;
+                plan.fs = fs;
+                update_fs ();
+                var d = chosen_disk ();     // the table says what / is formatted as
+                if (d != null && part_table != null && roles.length == d.parts.length) fill_part_table (d);
+            });
             seg.append (b);
             fs_buttons += b;
         }
@@ -618,31 +632,153 @@ levelbar.strength block.empty { background: none; }
         return i >= 0 && i < disks.length ? disks[i] : null;
     }
 
-    private void fill_mount_rows (Disk disk) {
-        paths = {};
-        actions = {};
-        while (mount_rows.get_first_child () != null) mount_rows.remove (mount_rows.get_first_child ());
-        if (disk.data_parts.length > 0)
-            mount_rows.append (text ("Optional mounts   ·   /home (format only), /srv, /data or /mnt/name", "note"));
-        foreach (var part in disk.data_parts) {
-            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-            var label = text (part.label, "note");
-            label.hexpand = true;
-            var path = new Gtk.Entry ();
-            path.placeholder_text = "/mnt/projects";
-            path.width_chars = 13;
-            path.update_property (Gtk.AccessibleProperty.LABEL, "Mount point for " + part.label, -1);
-            var action = new Gtk.DropDown.from_strings ({"Unused", "Keep files", "Format ext4", "Format Btrfs", "Format XFS"});
-            action.update_property (Gtk.AccessibleProperty.LABEL, "Action for " + part.label, -1);
-            paths += path;
-            actions += action;
-            path.changed.connect (update_disk_foot);
-            action.notify["selected"].connect (update_disk_foot);
-            row.append (label);
-            row.append (action);
-            row.append (path);
-            mount_rows.append (row);
+    // what a role does, as the table and the review say it
+    private string role_text (int i) {
+        if (roles[i] == "") return "Not used";
+        if (roles[i] == "/boot/efi") return "/boot/efi, keep files";
+        if (roles[i] == "/") return "/, format as " + plan.fs.label ();
+        return roles[i] + (modes[i] == "keep" ? ", keep files" : ", format as " + FileSystem.label_of (modes[i]));
+    }
+
+    private void reset_roles (Disk d) {
+        roles = new string[d.parts.length];
+        modes = new string[d.parts.length];
+        int esps = 0;
+        foreach (var part in d.parts) if (part.esp) esps++;
+        for (int i = 0; i < d.parts.length; i++) {
+            roles[i] = esps == 1 && d.parts[i].esp ? "/boot/efi" : "";
+            modes[i] = "keep";
         }
+        fill_part_table (d);
+    }
+
+    // Partition, Size, Now, Use as, and a Change… button: the plain table of the 15 Dec design
+    private void fill_part_table (Disk d) {
+        Gtk.Widget? w;
+        while ((w = part_table.get_first_child ()) != null) part_table.remove (w);
+        string[] heads = { "Partition", "Size", "Now", "Use as" };
+        for (int c = 0; c < heads.length; c++) {
+            var h = text (heads[c], "table-head");
+            part_table.attach (h, c, 0);
+        }
+        for (int i = 0; i < d.parts.length; i++) {
+            var part = d.parts[i];
+            string[] cells = { part.path, Disk.human_size (part.size), part.fstype == "" ? "unformatted" : part.fstype, role_text (i) };
+            for (int c = 0; c < cells.length; c++) {
+                var l = text (cells[c], c == 3 && roles[i] != "" ? "table-cell-on" : "table-cell");
+                if (c == 3) l.hexpand = true;
+                part_table.attach (l, c, i + 1);
+            }
+            var change = new Gtk.Button.with_label ("Change…");
+            change.add_css_class ("link-like");
+            change.update_property (Gtk.AccessibleProperty.LABEL, "Change " + part.path, -1);
+            int row = i;
+            change.clicked.connect (() => change_part (d, row));
+            part_table.attach (change, 4, i + 1);
+        }
+        update_disk_foot ();
+    }
+
+    // The Change dialog: what one partition is used as, and whether it is formatted.
+    private void change_part (Disk d, int i) {
+        var part = d.parts[i];
+        var dialog = new Gtk.Window ();
+        dialog.title = "Change " + part.path;
+        dialog.modal = true;
+        dialog.transient_for = this;
+        dialog.resizable = false;
+        dialog.add_css_class ("installer");
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
+        box.margin_top = box.margin_bottom = 24;
+        box.margin_start = box.margin_end = 28;
+        box.width_request = 420;
+        box.append (text ("Change " + part.path, "h2"));
+        box.append (text (part.label, "note"));
+
+        string[] uses = { "" };
+        string[] names = { "Not used" };
+        if (part.esp) { uses += "/boot/efi"; names += "/boot/efi: keep its files and add the boot entry"; }
+        if (part.system) { uses += "/"; names += "/: the system, formatted as " + plan.fs.label (); }
+        if (part.data) {
+            foreach (var u in new string[] { "/home", "/srv", "/data" }) { uses += u; names += u; }
+            uses += "/mnt/"; names += "A folder under /mnt";
+        }
+        var use = new Gtk.DropDown.from_strings (names);
+        use.add_css_class ("field");
+        box.append (labelled ("Use as", use));
+        var folder = entry ();
+        folder.placeholder_text = "projects";
+        var folder_box = labelled ("Folder name under /mnt", folder);
+        box.append (folder_box);
+        var format = new Gtk.DropDown.from_strings ({ "Keep its files", "Format as ext4", "Format as Btrfs", "Format as XFS" });
+        format.add_css_class ("field");
+        var format_box = labelled ("Format", format);
+        box.append (format_box);
+        var note = text ("", "note", 56);
+        box.append (note);
+        string[] mode_ids = { "keep", "ext4", "btrfs", "xfs" };
+
+        uint pick = 0;
+        for (int u = 0; u < uses.length; u++) if (roles[i] == uses[u]) pick = u;
+        if (roles[i].has_prefix ("/mnt/") && part.data) { pick = uses.length - 1; folder.text = roles[i].substring (5); }
+        use.selected = pick;
+        for (int m = 0; m < mode_ids.length; m++) if (modes[i] == mode_ids[m]) format.selected = m;
+
+        var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        buttons.halign = Gtk.Align.END;
+        buttons.margin_top = 6;
+        var cancel = new Gtk.Button.with_label ("Cancel");
+        cancel.add_css_class ("second");
+        var apply = new Gtk.Button.with_label ("Apply");
+        apply.add_css_class ("primary");
+        buttons.append (cancel);
+        buttons.append (apply);
+        box.append (buttons);
+        dialog.child = box;
+        dialog.default_widget = apply;
+
+        // the role chosen, or why it can't be
+        RoleProblem problem = (out role, out mode) => {
+            role = uses[use.selected];
+            mode = role == "/" ? plan.fs.id () : role == "/boot/efi" || role == "" ? "keep" : mode_ids[format.selected];
+            if (role == "/mnt/") {
+                role += folder.text.strip ();
+                if (!Regex.match_simple ("^/mnt/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,62}\\z", role))
+                    return "Name the folder with letters, digits, -, _ and dots, such as projects.";
+            }
+            if (role == "/home" && mode == "keep") return "A new /home must be formatted, so it holds only the new account.";
+            if (mode == "keep" && role != "" && role != "/boot/efi" && !part.reusable ())
+                return "This partition has no ext4, Btrfs or XFS files to keep: choose a format.";
+            for (int j = 0; j < roles.length; j++)
+                if (j != i && role != "" && roles[j] == role) return "%s is already used as %s. Change that one first.".printf (d.parts[j].path, role);
+            return null;
+        };
+        RoleRefresh refresh = () => {
+            string role, mode;
+            var why = problem (out role, out mode);
+            var u = uses[use.selected];
+            folder_box.visible = u == "/mnt/";
+            format_box.visible = u != "" && u != "/" && u != "/boot/efi";
+            note.label = why ?? (mode == "keep" || u == "" ? "Nothing on it is erased." : "Everything on it is erased when you press Install.");
+            note.remove_css_class ("bad");
+            if (why != null) note.add_css_class ("bad");
+            apply.sensitive = why == null;
+        };
+        use.notify["selected"].connect (() => refresh ());
+        format.notify["selected"].connect (() => refresh ());
+        folder.changed.connect (() => refresh ());
+        cancel.clicked.connect (() => dialog.close ());
+        apply.clicked.connect (() => {
+            string role, mode;
+            if (problem (out role, out mode) != null) return;
+            roles[i] = role;
+            modes[i] = mode;
+            dialog.close ();
+            fill_part_table (d);
+        });
+        refresh ();
+        if (mode == Mode.SAMPLE) sample_dialog = dialog;
+        dialog.present ();
     }
 
     private void on_disk () {
@@ -669,17 +805,7 @@ levelbar.strength block.empty { background: none; }
         beside_choice.sensitive = shared;
         manual_choice.sensitive = d.esp.length > 0 && d.roots.length > 0 && uefi;
         rebuilding = true;
-        var esp_names = new Gtk.StringList (null);
-        esp_names.append ("Choose an EFI partition");
-        foreach (var part in d.esp) esp_names.append (part.label);
-        esp_drop.model = esp_names;
-        esp_drop.selected = d.esp.length == 1 ? 1 : 0;
-        fill_mount_rows (d);
-        var names = new Gtk.StringList (null);
-        names.append ("Choose a partition to erase");
-        foreach (var part in d.roots) names.append (part.label);
-        root_drop.model = names;
-        root_drop.selected = 0;
+        reset_roles (d);
         rebuilding = false;
         if ((!shared && beside_choice.active) || (!manual_choice.sensitive && manual_choice.active))
             advanced_choice.active = true;
@@ -742,38 +868,33 @@ levelbar.strength block.empty { background: none; }
             next.sensitive = false;
             foot_note.label = "Choose a partition and use file swap, automatic or no swap. Turn off whole-disk encryption first.";
             if (d == null || d.esp.length == 0 || plan.encrypt || plan.swap == "small" || Disks.problem (d) != null) return;
-            uint e = manual_choice.active ? esp_drop.selected : 1;
-            foot_note.label = "Choose the EFI partition to reuse and the system partition to format.";
-            if (e == 0 || e > d.esp.length) return;
             plan.layout = beside_choice.active ? "free" : "manual";
-            plan.esp_id = d.esp[e - 1].id;
-            plan.root_id = "";
+            plan.esp_id = plan.root_id = "";
+            string esp_label = d.esp[0].label;
             if (manual_choice.active) {
-                for (int i = 0; i < paths.length; i++) {
-                    bool system = root_drop.selected > 0 && root_drop.selected <= d.roots.length &&
-                        d.roots[root_drop.selected - 1].id == d.data_parts[i].id;
-                    paths[i].get_parent ().visible = !system || paths[i].text != "" || actions[i].selected != 0;
+                foot_note.label = "Use one partition as /boot/efi and one as /: press Change… beside each.";
+                manual_review = "";
+                int esp = -1, root = -1;
+                for (int i = 0; i < roles.length; i++) {
+                    if (roles[i] == "/boot/efi") esp = i;
+                    if (roles[i] == "/") root = i;
                 }
-                if (root_drop.selected == 0 || root_drop.selected > d.roots.length) return;
-                plan.root_id = d.roots[root_drop.selected - 1].id;
-                for (int i = 0; i < paths.length; i++) {
-                    var action = actions[i].selected;
-                    string path = paths[i].text.strip ();
-                    if (action == 0 && path == "") continue;
-                    if (action == 0 || action >= MODES.length) {
-                        foot_note.label = "Choose Keep files or a format for " + path;
-                        return;
-                    }
-                    if (action == 1 && !d.reusable.contains (d.data_parts[i].id)) {
-                        foot_note.label = "Keep files requires an existing ext4, Btrfs or XFS file system.";
-                        return;
-                    }
-                    var error = plan.add_mount (d.data_parts[i], path, MODES[action]);
+                if (esp < 0 || root < 0 || roles.length != d.parts.length) return;
+                plan.esp_id = d.parts[esp].id;
+                plan.root_id = d.parts[root].id;
+                esp_label = d.parts[esp].label;
+                manual_review = "\n" + d.parts[root].label + " → / (erase and format as " + plan.fs.label () + ")" +
+                                "\n" + esp_label + " → /boot/efi (keep files and add boot loader)";
+                for (int i = 0; i < roles.length; i++) {
+                    if (roles[i] == "" || i == esp || i == root) continue;
+                    var error = plan.add_mount (d.parts[i], roles[i], modes[i]);
                     if (error != null) { foot_note.label = error; return; }
                 }
+            } else {
+                plan.esp_id = d.esp[0].id;
             }
             next.sensitive = true;
-            foot_note.label = "The installer adds its own boot entry to " + d.esp[e - 1].label;
+            foot_note.label = "The installer adds its own boot entry to " + esp_label;
             return;
         }
         plan.layout = "erase";
@@ -973,7 +1094,7 @@ levelbar.strength block.empty { background: none; }
             ", " + Disk.human_size (bytes) + (plan.swap == "file" || plan.encrypt ? " swap file" : " swap partition");
         if (plan.layout != "erase") {
             review_values[1].label = plan.layout == "free" ? plan.disk_label + ", largest unallocated area" :
-                target.roots[root_drop.selected - 1].label + ", format this partition";
+                plan.disk_label + ", partitions chosen below";
             review_values[2].label = plan.fs.label () + (plan.swap == "none" ? ", no swap" :
                 plan.swap == "auto" ? ", automatic file swap if at least 32 GiB" : ", swap file");
         }
@@ -983,11 +1104,9 @@ levelbar.strength block.empty { background: none; }
         var d = chosen_disk ();
         var name = d != null && d.model.strip () != "" ? d.model.strip () : plan.disk_label;
         if (plan.layout != "erase") {
-            string system = plan.layout == "free" ? "Create a new system partition." :
-                target.roots[root_drop.selected - 1].label + " → / (erase and format as " + plan.fs.label () + ")";
-            string esp = target.esp[plan.layout == "free" ? 0 : esp_drop.selected - 1].label;
-            review_warning.label = "Back up your files before installing.\n" + system +
-                "\n" + esp + " → /boot/efi (keep files and add boot loader)" + plan.mount_review;
+            review_warning.label = "Back up your files before installing." + (plan.layout == "free"
+                ? "\nCreate a new system partition.\n" + target.esp[0].label + " → /boot/efi (keep files and add boot loader)"
+                : manual_review + plan.mount_review);
             return;
         }
         review_warning.label = "Everything on %s will be erased, and can't be got back. Copy anything you want to keep first.".printf (name);
@@ -1352,15 +1471,20 @@ levelbar.strength block.empty { background: none; }
         switch (page) {
             case "manual":
             case "manual-review":
+            case "manual-change":
                 show_page ("disk");
                 manual_choice.active = true;
-                root_drop.selected = 1;
-                paths[0].text = "/home";
-                actions[0].selected = 2;
-                paths[1].text = "/mnt/projects";
-                actions[1].selected = 1;
-                assert (next.sensitive && plan.layout == "manual" && plan.mounts.contains (":/mnt/projects:keep"));
+                var d = chosen_disk ();
+                for (int i = 0; d != null && i < d.parts.length; i++) {
+                    if (d.parts[i].system && !("/" in roles)) roles[i] = "/";
+                    else if (d.parts[i].data && d.parts[i].fstype == "") { roles[i] = "/home"; modes[i] = "ext4"; }
+                    else if (d.parts[i].data && d.parts[i].reusable ()) roles[i] = "/mnt/projects";
+                }
+                if (d != null) fill_part_table (d);
+                if (!next.sensitive || plan.layout != "manual" || !plan.mounts.contains (":/mnt/projects:keep"))
+                    printerr ("crimson-installer: the manual sample didn't make a plan: %s\n", foot_note.label);
                 if (page == "manual-review") show_page ("review");
+                if (page == "manual-change" && d != null) change_part (d, 3);
                 break;
             case "installing":
                 install ();

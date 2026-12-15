@@ -145,6 +145,17 @@ void test_disks () {
     var mmc = disks[3];
     assert ("small" in Disks.problem (mmc));
     assert (Disks.parse ("not json") == null);
+    // the partitions the manual layout's table offers, with what each can be
+    assert (sda.parts.length == 2);
+    assert (sda.parts[0].esp && !sda.parts[0].system && !sda.parts[0].data);
+    assert (sda.parts[1].system && sda.parts[1].data && sda.parts[1].reusable ());
+    assert (sda.parts[1].path.has_prefix ("/dev/sda") && sda.parts[1].fstype == "ext4");
+    // a disk with an LVM physical volume is left to the advanced installer
+    var lvm = Disks.parse ("""{"blockdevices": [{"name":"sdc", "path":"/dev/sdc", "size":256060514304, "type":"disk", "ro":false,
+        "children": [{"name":"sdc1", "path":"/dev/sdc1", "size":256059465728, "type":"part", "fstype":"LVM2_member",
+                      "partuuid":"45678901-1234-1234-1234-123456789abc", "parttype":"e6d6d379-f507-44c2-a23c-238f2a3df928"}]}]}""");
+    assert (lvm != null && lvm.length == 1 && lvm[0].lvm && "LVM volumes" in lvm[0].holds);
+    assert ("Advanced partitioning" in Disks.problem (lvm[0]));
 }
 
 void test_regions () {

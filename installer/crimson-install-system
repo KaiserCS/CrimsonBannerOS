@@ -195,6 +195,12 @@ check_target() {
   [[ $sequence =~ ^[1-9][0-9]*$ && $current == "$sequence" ]] || fail "the selected disk changed, restart the installer"
   mounts=$(lsblk -nro MOUNTPOINTS "$disk") || fail "cannot check whether the disk is in use"
   [ -z "$mounts" ] || fail "something on $disk is in use: close what uses it and try again"
+  # LVM is left to the advanced installer: never write to a disk that holds a volume group's physical volume
+  local dev
+  while read -r dev; do
+    [ "$(blkid -p -o value -s TYPE "$dev" 2>/dev/null)" != LVM2_member ] ||
+      fail "$disk holds LVM volumes, which this installer leaves alone: use Advanced partitioning"
+  done < <(lsblk -nrpo PATH "$disk")
 }
 check_target
 efi=0; [ -d /sys/firmware/efi ] && efi=1
@@ -484,7 +490,8 @@ RU="$(uuid "$ROOT")"; EU="$(uuid "$ESP")"
   if [ "$encrypt" = 1 ]; then echo "UUID=$BU /boot ext4 defaults 0 2"; fi
   for i in "${!mount_ids[@]}"; do
     opts=defaults
-    [ "${mount_paths[i]}" = /home ] || opts=nosuid,nodev
+    # a kept or extra data partition that goes missing mustn't stop the computer starting
+    [ "${mount_paths[i]}" = /home ] || opts=nosuid,nodev,nofail,x-systemd.device-timeout=10s
     pass=0
     [ "${mount_types[i]}" != ext4 ] || pass=2
     echo "PARTUUID=${mount_ids[i]} ${mount_paths[i]} ${mount_types[i]} $opts 0 $pass"

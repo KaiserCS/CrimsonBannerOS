@@ -175,9 +175,17 @@ upkeep, not self-reliance).
       at startup and reached the graphical target. Encrypted recovery remains untested.
       **Manual partitioning** now supports selecting an existing EFI partition and Linux root on
       the same UEFI/GPT disk. Assign a freshly formatted /home and choose whether to keep or format
-      data partitions at /srv, /data and /mnt/name. The review page lists each action.
+      data partitions at /srv, /data and /mnt/name, in the designed Partitions table and its Change
+      dialog. The review page lists each action. Data mounts other than /home are `nofail`, so a missing
+      one can't stop the computer starting.
       Keep Calamares for creating, deleting and resizing partitions, other mount layouts and encrypted
-      shared disks. Native LVM and interface translation are outside the installer scope.
+      shared disks. Interface translation waits until after beta (PRINCIPLES, section 10).
+      **The head's decisions on the 15 Dec design:** resizing by hand is the Size field in the partition
+      dialog, the slider only on "Next to Windows"; the installer never changes Windows itself: for
+      BitLocker and Fast Startup it says how to turn them off in Windows and checks again; and **no native
+      LVM** (15 Dec 2026, replacing the earlier answer on encrypted volume groups): on a desktop Btrfs
+      subvolumes do most of what LVM does, so the native installer detects a disk holding LVM volumes and
+      refuses to touch it, leaving it to Advanced partitioning.
       **Next steps from the 15 Dec design** include a Size field in the manual partition dialog
       and a slider for “Next to Windows”. Check BitLocker and Fast Startup, explain how to disable
       them in Windows and recheck. For shared-disk encryption, preserve Windows and reuse the EFI
