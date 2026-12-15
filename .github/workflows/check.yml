@@ -337,6 +337,10 @@ jobs:
         run: |
           (cd apps/council && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
+      - name: Resources' stock, reversals, ledger chain and file (apps/resources)
+        run: |
+          (cd apps/resources && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
+
       - name: Planner's arithmetic, ledger, decisions and files (apps/planner, Vala)
         run: |
           (cd apps/planner && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
@@ -381,6 +385,17 @@ jobs:
           crimson-gtk/test/headless.sh planner-plan-3.png apps/planner/build/crimson-planner --example --page plan --period 3
           for f in simple howto overview economy councils reports plan quotas ledger simple-light plan-3; do
             echo "---- screen.png (Planner-$f) ----"; base64 -w 0 planner-$f.png; echo; echo "---- end screen.png ----"
+          done
+
+      - name: Resources built, and its pages drawn with the example (headless, inside redstar-comp)
+        run: |
+          apps/resources/build.sh
+          for page in stock item record history setup councils; do
+            crimson-gtk/test/headless.sh resources-$page.png apps/resources/build/crimson-resources --example --page $page
+          done
+          crimson-gtk/test/headless.sh resources-stock-light.png apps/resources/build/crimson-resources --example --page stock --light
+          for f in stock item record history setup councils stock-light; do
+            echo "---- screen.png (Resources-$f) ----"; base64 -w 0 resources-$f.png; echo; echo "---- end screen.png ----"
           done
 
       - name: Council built, and its pages drawn with the example (headless, inside redstar-comp)

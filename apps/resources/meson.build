@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Resources: what a council has to plan with, kept as a ledger (README.md, RESOURCES-PLAN.md). Vala and GTK 4 on
+# Crimson Banner's GTK theme (crimson-gtk/). Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib meson ninja
+project('crimson-resources', ['vala', 'c'], version: '0.1.0', license: 'GPL-3.0-or-later',
+  default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
+
+cc = meson.get_compiler('c')
+base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
+        dependency('json-glib-1.0', version: '>= 1.6'), cc.find_library('m', required: false)]
+
+# the items, places and ledger: no GTK, so the tests run anywhere
+model = files('src/store.vala', 'src/example.vala')
+
+unit = executable('resources-unit', model, 'test/unit.vala', dependencies: base)
+test('stock, reversals, the ledger chain, Planner\'s figures and the file', unit)
+
+if get_option('app')
+  gtk = dependency('gtk4', version: '>= 4.12')
+  gnome = import('gnome')
+  # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside
+  # the project's folder)
+  tree = get_option('tree')
+  theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
+    source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
+  executable('crimson-resources', model, theme, theme_resources, 'src/window.vala', 'src/main.vala',
+    dependencies: base + [gtk], install: true)
+  install_data('crimson-resources.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-resources.png')
+endif

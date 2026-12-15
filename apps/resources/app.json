@@ -1,0 +1,17 @@
+{
+  "id": "resources",
+  "name": "Resources",
+  "summary": "What a council has to plan with: its stock, stores and every movement",
+  "description": "Resources keeps what a council holds: raw materials, finished goods, spare parts and consumables, and the stores, warehouses and workplaces they're kept in. It's one of Planner's sister apps.\n\nStock is never typed in. It's the sum of what's recorded coming in and going out, in a storekeeper's words: something came in, we made it, used to make something, handed out, sent to another council, moved between our places, lost or spoilt, counted. Handed out and used are kept apart from the first entry, because Planner counts inputs already.\n\nA movement is never changed or deleted. A mistake is put right by a correction going the other way, with the reason, and every movement is sealed to the one before it, so one changed later shows. Movements name who handled them, as the organisation names its logistics, and nothing is ever added up by handler.\n\nThe Stock page says what's running short and what's more than needed, and how long each thing lasts at the rate it's used. Each council's resources are one open JSON file. It all stays on this computer. An example council, Ashford from Planner's example economy, is included to try it with.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/resources",
+  "categories": [
+    "Office"
+  ],
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1.png"
+  ],
+  "package": "crimson-resources"
+}

@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// crimson-resources: what a council has to plan with, kept as a ledger (README.md).
+//   crimson-resources [FILE]              open a council's file (otherwise the last one opened)
+//   crimson-resources --example           Ashford, from Planner's example economy; nothing is saved
+//   crimson-resources --page NAME         start on a page: stock, item (the first short item), record, history, setup, councils
+//   crimson-resources --screenshot FILE   draw the window to FILE (PNG) once it's on screen, then close (CI's check)
+//   crimson-resources --scroll SHARE      scrolled down that share of the page, 0 to 1 (with --screenshot)
+//   crimson-resources --light             light, whatever the desktop says (with --screenshot)
+using Resources;
+
+int main (string[] args) {
+    bool use_example = false, light = false;
+    string? shot = null, file = null, start = null;
+    double scroll = 0;
+    for (int i = 1; i < args.length; i++) {
+        if (args[i] == "--example") use_example = true;
+        else if (args[i] == "--light") light = true;
+        else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
+        else if (args[i] == "--page" && i + 1 < args.length) start = args[++i];
+        else if (args[i] == "--scroll" && i + 1 < args.length) scroll = double.parse (args[++i]);
+        else if (args[i] == "--help" || args[i] == "-h") {
+            print ("crimson-resources [FILE] [--example] [--page NAME] [--screenshot FILE] [--scroll SHARE] [--light]\n");
+            return 0;
+        }
+        else if (!args[i].has_prefix ("--")) file = args[i];
+    }
+
+    Store store;
+    bool persist = true;
+    if (use_example) {
+        store = Example.ashford ();
+        persist = false;
+    } else {
+        string? path = file;
+        if (path == null) {
+            string last;
+            try {
+                if (FileUtils.get_contents (Path.build_filename (Environment.get_user_config_dir (), "crimson-resources", "last"), out last)
+                    && FileUtils.test (last.strip (), FileTest.EXISTS)) path = last.strip ();
+            } catch (Error e) { }
+        }
+        if (path != null) {
+            try {
+                store = Store.load (path);
+                ResourcesWindow.remember (path);
+            } catch (Error e) {
+                printerr ("crimson-resources: can't open %s: %s\n", path, e.message);
+                return 1;
+            }
+        } else {
+            // nothing yet: an empty council until one is started or opened (it isn't written until then)
+            store = new Store ("No council open");
+            persist = false;
+            if (start == null) start = "councils";
+        }
+    }
+
+    var app = new Gtk.Application ("org.redstaros.Resources", ApplicationFlags.NON_UNIQUE);
+    app.activate.connect (() => {
+        if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
+        var win = new ResourcesWindow (app, store, persist);
+        if (start != null) {
+            string sel = "";
+            if (start == "item") {
+                for (int i = 0; i < store.items.length && sel == ""; i++)
+                    if (store.standing (store.items[i]) == Standing.SHORT) sel = store.items[i].id;
+                if (sel == "" && store.items.length > 0) sel = store.items[0].id;
+            }
+            win.show_page (start, sel);
+        }
+        win.present ();
+        if (scroll > 0) win.scroll_to (scroll);
+        if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
+    });
+    return app.run (new string[] { args[0] });
+}

@@ -4,8 +4,13 @@ The second of Planner's sister apps (ROADMAP, 3b): **what there is to plan with.
 holds (raw materials, finished goods, spare parts), where it's kept, what comes in and goes out, the equipment its
 workplaces make things with and how that equipment is kept up, and what it has asked for. At the end of each period
 Resources hands Planner the figures Planner now gets by hand: the council's report (made, handed out, left in stock)
-and its capacity. Nothing here is built yet. The owner answered the open questions on 15 Dec 2026 (the end of this
-page); the plan below follows those answers.
+and its capacity. The owner answered the open questions on 15 Dec 2026 (the end of this page); the plan below
+follows those answers.
+
+**Status (15 Dec 2026):** step 1 is built in [`apps/resources`](apps/resources/README.md): the file, items, places,
+handlers, Record, Stock (with an item's own page), History (the sealed ledger, corrections by reversal) and the
+Ashford example, with unit tests. Until Planner's plan file carries the period calendar (step 4), the same calendar
+is set in Resources before the first movement. Next: step 2, the stocktake and the Overview.
 
 Resources records and adds up. It doesn't decide: who gets a surplus, or whether a request is met, is decided as the
 organisation's rules say (in Council), and Resources keeps the decision's reference.

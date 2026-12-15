@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Resources
+GenericName=Stock and stores
+Comment=What a council holds, where it's kept, and every movement in and out
+Exec=crimson-resources %f
+Icon=crimson-resources
+Terminal=false
+Categories=Office;
+Keywords=stock;stores;inventory;warehouse;logistics;resources;council;planner;stocktake;
+StartupWMClass=crimson-resources
+X-CrimsonBanner-App=true
