@@ -908,6 +908,41 @@ int main (string[] args) {
         yes (wcolor ("nonsense") == null, "not a colour");
     });
 
+    Test.add_func ("/writer/protected-imports", () => {
+        try {
+            var dir = DirUtils.make_tmp ("writer-protected-XXXXXX");
+            foreach (var ext in new string[] { "odt", "docx" }) {
+                var src = Path.build_filename (dir, "source." + ext);
+                var copy = Path.build_filename (dir, "copy." + ext);
+                var z = new WZip (src);
+                if (ext == "docx") {
+                    z.add ("word/document.xml", """<a:document xmlns:a="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><a:body><a:p><a:ins><a:r><a:t>Hello</a:t></a:r></a:ins></a:p></a:body></a:document>""".data);
+                    z.add ("word/comments.xml", "<comments/>".data);
+                    z.add ("word/header1.xml", "<header><fldSimple/></header>".data);
+                } else {
+                    z.add ("content.xml", """<document xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><body><text><t:p>Hello<annotation/><t:date/><t:change-start/></t:p></text></body></document>""".data);
+                }
+                z.close ();
+                uint8[] before, after;
+                FileUtils.get_data (src, out before);
+                var d = wdoc_open (src).copy ();
+                eq (d.import_loss, "comments, tracked changes, dynamic fields", ext + " identifies unsupported content");
+                d.title = "Edited";
+                try { wdoc_save (d, src); error ("overwrote import"); } catch (IOError.EXISTS e) {}
+                wdoc_save (d, copy);
+                var back = wdoc_open (copy);
+                eq (back.import_loss, "", "ordinary footer is supported");
+                eq (back.title, "Edited", "saved edits");
+                yes (back.plain_text ().contains ("Hello"), "retained supported text");
+                try { wdoc_save (back, src); error ("overwrote original from copy"); } catch (IOError.EXISTS e) {}
+                FileUtils.get_data (src, out after);
+                yes (before.length == after.length && Memory.cmp (before, after, before.length) == 0, "original bytes unchanged");
+                FileUtils.remove (src);
+                FileUtils.remove (copy);
+            }
+            DirUtils.remove (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
     Test.add_func ("/writer/formats", () => {
         var dir = DirUtils.make_tmp ("writer-XXXXXX");
         // one document with a bit of everything
@@ -954,6 +989,7 @@ int main (string[] args) {
             try { wdoc_save (d, f); } catch (Error e) { error ("saving %s: %s", ext, e.message); }
             WDoc back;
             try { back = wdoc_open (f); } catch (Error e) { error ("opening %s: %s", ext, e.message); }
+            eq (back.import_loss, "", "supported " + ext);
             var paras = back.all_paras ();
             var texts = new StringBuilder ();
             foreach (var x in paras) if (x.text () != "") texts.append (x.text ()).append ("|");

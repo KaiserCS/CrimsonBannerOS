@@ -399,7 +399,9 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
 
 ### C. Everyday work without losing anything
 
-- [ ] Writer warns before a save that would drop comments, tracked changes or fields, and keeps the original.
+- [x] Writer warns about comments, tracked changes and dynamic fields in DOCX and ODT imports.
+      Save requires a new copy when Writer detects these features. [Format tests](utilities/test/unit.vala)
+      check the original bytes and [keyboard tests](shell/test/office-accessibility.py) exercise the warning and copy.
 - [ ] Sheets keeps refusing workbooks with several sheets until it has them; Slides gets unit tests, then ODP.
 - [ ] Files never overwrites without asking and keeps the source until a move is checked; Software explains its
       failures in words a person can act on.

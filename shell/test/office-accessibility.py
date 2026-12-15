@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 import gi
 
@@ -113,10 +115,47 @@ def exercise(program, suffix):
             app.wait(timeout=5)
 
 
+def protected_writer():
+    global binary
+    binary = build / "crimson-writer"
+    path = home / "review.docx"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("word/document.xml",
+                         '<document><body><p><r><t>Draft</t></r></p></body></document>')
+        archive.writestr("word/comments.xml", "<comments/>")
+    original = path.read_bytes()
+    app = subprocess.Popen([binary, path], cwd=home)
+    try:
+        time.sleep(2)
+        press("f6")
+        expect("Document text", "Draft")
+        press("x +ctrl s -ctrl")
+        expect("Document name")
+        assert any("cannot preserve comments" in (n.get_name() or "")
+                   for a in Atspi.get_desktop(0) if a.get_name() == binary.name
+                   for n in descendants(a)), "Missing copy warning"
+        assert path.read_bytes() == original
+        press("enter")
+        copy = home / "review - copy.docx"
+        for _ in range(70):
+            if copy.is_file():
+                break
+            time.sleep(.1)
+        with ZipFile(copy) as archive:
+            root = ElementTree.fromstring(archive.read("word/document.xml"))
+            assert "xDraft" in "".join(root.itertext())
+        assert path.read_bytes() == original
+        print("Writer protected the original and saved a copy", flush=True)
+    finally:
+        app.terminate()
+        app.wait(timeout=5)
+
+
 keyboard = subprocess.Popen([keys, "~110000"])
 try:
     for program, suffix in (("slides", "rsslides"), ("writer", "cbdoc"), ("sheets", "xlsx")):
         exercise(program, suffix)
+    protected_writer()
 finally:
     keyboard.terminate()
     keyboard.wait(timeout=5)

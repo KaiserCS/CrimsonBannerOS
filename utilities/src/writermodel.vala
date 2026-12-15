@@ -323,6 +323,7 @@ public class WBlock : Object {
 }
 
 public class WDoc : Object {
+    public string import_loss = "";
     public GenericArray<WBlock> blocks = new GenericArray<WBlock> ();
     public bool letter;                 // paper: US Letter, else A4
     public bool page_numbers = true;
@@ -346,6 +347,7 @@ public class WDoc : Object {
 
     public WDoc copy () {
         var d = new WDoc ();
+        d.import_loss = import_loss;
         d.letter = letter; d.page_numbers = page_numbers; d.title = title;
         foreach (var b in blocks) d.blocks.add (b.copy ());
         return d;
@@ -1212,21 +1214,31 @@ public WDoc wdoc_open (string path) throws Error {
 /// Saves in the format the name asks for. Writes beside it first, so a failed save leaves the old file whole.
 public void wdoc_save (WDoc d, string path) throws Error {
     var e = wfile_ext (path);
-    var tmp = path + ".saving";
-    if (e == ".odt") odt_write (d, tmp);
-    else if (e == ".docx") docx_write (d, tmp);
-    else {
-        string text;
-        if (e == ".md" || e == ".markdown") text = wdoc_to_markdown (d);
-        else if (e == ".html" || e == ".htm") text = wdoc_to_html (d, d.title != "" ? d.title : Path.get_basename (path));
-        else if (e == ".txt" || e == ".text") text = d.plain_text () + "\n";
-        else text = cbdoc_text (d);
-        FileUtils.set_contents (tmp, text);
+    bool copy_only = d.import_loss != "";
+    if (FileUtils.test (path, FileTest.EXISTS | FileTest.IS_SYMLINK)) {
+        if (copy_only) throw new IOError.EXISTS ("Choose a new name to keep the original document.");
+        // Also protect an import selected again via Save As after saving a copy.
+        if ((e == ".docx" || e == ".odt") && new WriterLoss ().scan (wzip_read (path), e == ".docx") != "")
+            throw new IOError.EXISTS ("The existing document has content Writer cannot preserve. Choose a new name.");
     }
-    if (FileUtils.rename (tmp, path) != 0) {
-        FileUtils.remove (tmp);
-        throw new IOError.FAILED ("couldn't put the saved file in place");
-    }
+    var tmp = path + "." + Uuid.string_random () + ".saving";
+    try {
+        if (e == ".odt") odt_write (d, tmp);
+        else if (e == ".docx") docx_write (d, tmp);
+        else {
+            string text;
+            if (e == ".md" || e == ".markdown") text = wdoc_to_markdown (d);
+            else if (e == ".html" || e == ".htm") text = wdoc_to_html (d, d.title != "" ? d.title : Path.get_basename (path));
+            else if (e == ".txt" || e == ".text") text = d.plain_text () + "\n";
+            else text = cbdoc_text (d);
+            FileUtils.set_contents (tmp, text);
+        }
+        if (copy_only) {
+            File.new_for_path (tmp).move (File.new_for_path (path), FileCopyFlags.NONE);
+        } else if (FileUtils.rename (tmp, path) != 0) {
+            throw new IOError.FAILED ("couldn't put the saved file in place");
+        }
+    } finally { FileUtils.remove (tmp); }
 }
 
 /// Formats that keep only words and headings: saving to them loses pictures, colours and the like.
