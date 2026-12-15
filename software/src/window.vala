@@ -1854,7 +1854,7 @@ public class Window : Gtk.ApplicationWindow {
         busy.remove (key_of (yay_item));
         has_yay = yay_program () != null;
         if (err == null) tell ("yay is set up: programs from the AUR can be built.");
-        else if (err != "cancelled") tell ("yay couldn't be set up: " + err);
+        else report_failure ("Couldn't set up yay", err);
         render (true);
     }
 
@@ -2016,6 +2016,11 @@ public class Window : Gtk.ApplicationWindow {
 
     // ── doing things ──
 
+    private void report_failure (string heading, string reason) {
+        if (reason == "cancelled") return;
+        Crimson.tell.begin (this, heading, failure_details (reason));
+    }
+
     private void tell (string text) {
         var n = new Notification ("Software");
         n.set_body (text);
@@ -2048,7 +2053,7 @@ public class Window : Gtk.ApplicationWindow {
         if (err == null) note_package (item, verb);
         var name = item == system_item ? "the system" : item == aur_item ? "the AUR's packages" : item.name;
         if (err == null) tell ("%s %s: done.".printf (verb, name));
-        else if (err != "cancelled") tell ("%s %s didn't work: %s".printf (verb, name, err));
+        else report_failure ("%s %s failed".printf (verb, name), err);
         if (err == null && item.id == "archlinux-appstream-data") { loaded_arch = false; yield load_arch (); }
         yield refresh_installed (item == system_item || item == aur_item || item.source == Source.AUR);
         render (true);
@@ -2174,7 +2179,7 @@ public class Window : Gtk.ApplicationWindow {
         render (true);
         var err = yield pacman_install ({ "flatpak" }, (p, l) => progress_to (b, p, l), b.cancel);
         busy.remove ("flatpak-itself");
-        if (err != null) { if (err != "cancelled") tell ("Couldn't install Flatpak: " + err); render (true); return; }
+        if (err != null) { report_failure ("Couldn't install Flatpak", err); render (true); return; }
         yield prepare_flathub ();
     }
 
@@ -2185,7 +2190,7 @@ public class Window : Gtk.ApplicationWindow {
         render (true);
         var err = yield flatpak_prepare (null);
         loading_flatpak = false;
-        if (err != null) tell (err);
+        if (err != null) report_failure ("Couldn't complete setup", err);
         yield load_flatpak ();
         yield refresh_installed (false);
         render (true);
@@ -2208,7 +2213,8 @@ public class Window : Gtk.ApplicationWindow {
                 var path = file.get_path ();
                 appimage_add_file.begin (path, (o2, r2) => {
                     var err = appimage_add_file.end (r2);
-                    tell (err == null ? "%s is in your Applications folder and the Start menu.".printf (Path.get_basename (path)) : "Couldn't add it: " + err);
+                    if (err == null) tell ("%s is in your Applications folder and the Start menu.".printf (Path.get_basename (path)));
+                    else report_failure ("Couldn't add the AppImage", err);
                     if (err == null) apps_changed ();
                     refresh_installed.begin (false, (o3, r3) => { refresh_installed.end (r3); render (true); });
                 });

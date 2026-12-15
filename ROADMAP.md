@@ -413,7 +413,8 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
 - [x] Files limits Replace to the conflicts shown before transfer. Cross-drive moves check file
       contents and link targets before deleting the recorded sources. [Regression tests](utilities/test/unit.vala)
       cover changed destinations, damaged copies, broken links and archive collisions.
-- [ ] Software explains its failures in words a person can act on.
+- [x] Software shows recovery steps alongside package diagnostics. [Tests](software/test/unit.vala) cover
+      locks, signature failures, low space, network errors and noisy transaction output.
 - [ ] Messenger's protections and limits written down, and reviewed from outside the project where possible.
 
 **Gate C:** supported documents round-trip in the tests without loss, and anything else is warned about before it's
