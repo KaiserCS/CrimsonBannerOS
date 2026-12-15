@@ -20,11 +20,10 @@ Security incidents, data loss and regressions always come first.
 
 ### P0 — Finish distribution of 26.12.6
 
-- [ ] **Fix stable publication checks first.** [The release gate](tools/release-gate.py) derives
-      `Linux ISO / ext4,` from the step title. The successful job is `Linux ISO / ext4`.
-      Map both recovery jobs explicitly and use literal GitHub job names in the
-      [regression tests](tools/test-release-gate.py). Verify that the gate accepts the signed
-      26.12.6 commit and still rejects missing, failed or skipped image and recovery checks.
+- [x] ~~**Fix stable publication checks**~~ (15 Dec 2026). [The release gate](tools/release-gate.py)
+      now checks the exact Btrfs and ext4 job names. Both tagged workflows passed validation
+      for `39848bb`. [Regression tests](tools/test-release-gate.py) reject missing, failed,
+      skipped and mismatched recovery evidence.
 - [ ] **Publish the [detached ISO signature](SIGNING.md#installer-iso-signatures).** The release
       lists the ISO and SHA-256 checksum only. Sign the tested image offline and verify a fresh
       download against the project certificate before recommending it for installation.

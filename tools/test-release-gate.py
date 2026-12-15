@@ -38,19 +38,33 @@ class Gate(unittest.TestCase):
 
     def test_parallel_iso_requires_both_verified_jobs(self):
         jobs = self.responses['runs/1/jobs']['jobs']
-        steps = jobs.pop()['steps']
-        for step in steps:
-            jobs.append(dict(name='Linux ISO / ' + step['name'].split()[1].lower(),
-                             conclusion='success', steps=[
-                                 dict(name='Verify the built image', conclusion='success'), step]))
+        # Literal names from the v26.12.6 workflow, independent of the validator.
+        jobs[:] = [
+            dict(name='Linux ISO / btrfs', conclusion='success', steps=[
+                dict(name='Verify the built image', conclusion='success'),
+                dict(name='Install Btrfs by default, break login, boot a snapshot and restore the full root',
+                     conclusion='success')]),
+            dict(name='Linux ISO / ext4', conclusion='success', steps=[
+                dict(name='Verify the built image', conclusion='success'),
+                dict(name='Install ext4, upgrade the previous release, reboot, break login and restore with Timeshift',
+                     conclusion='success')]),
+        ]
         self.verify()
-        for job in jobs:
-            for step in job['steps']:
-                step['conclusion'] = 'skipped'
+        for job in jobs.copy():
+            for item in [job, *job['steps']]:
+                for result in ['skipped', 'failure']:
+                    with self.subTest(job=job['name'], item=item['name'], result=result):
+                        item['conclusion'] = result
+                        with self.assertRaises(ValueError):
+                            self.verify()
+                        item['conclusion'] = 'success'
+                entries = jobs if item is job else job['steps']
+                entries.remove(item)
                 with self.assertRaises(ValueError):
                     self.verify()
-                step['conclusion'] = 'success'
-        jobs.pop()
+                entries.append(item)
+        # Both recovery steps must pass in their own matrix jobs.
+        jobs[0]['steps'], jobs[1]['steps'] = jobs[1]['steps'], jobs[0]['steps']
         with self.assertRaises(ValueError):
             self.verify()
 

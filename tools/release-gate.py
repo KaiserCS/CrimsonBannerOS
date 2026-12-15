@@ -6,14 +6,17 @@ import re
 import subprocess
 import sys
 
+# Job identifiers are independent of punctuation in the human-readable steps.
+ISO_RECOVERY = {
+    'Linux ISO / btrfs': 'Install Btrfs by default, break login, boot a snapshot and restore the full root',
+    'Linux ISO / ext4': 'Install ext4, upgrade the previous release, reboot, break login and restore with Timeshift',
+}
+
 REQUIRED = {
     'check.yml': ('Arch packages and our pacman repository', {
         'Upgrade the previous tagged release through the signed testing channel',
     }),
-    'iso.yml': ('ISO (linux)', {
-        'Install Btrfs by default, break login, boot a snapshot and restore the full root',
-        'Install ext4, upgrade the previous release, reboot, break login and restore with Timeshift',
-    }),
+    'iso.yml': ('ISO (linux)', set(ISO_RECOVERY.values())),
 }
 
 
@@ -43,11 +46,11 @@ def check(repo, ref, commit, fetch=api):
 
         # Keep evidence for previous single-job ISOs valid. Matrix jobs list
         # all steps, but only the designated recovery step runs in each job.
-        valid = passed(job, steps)
         if workflow == 'iso.yml' and any(j['name'].startswith('Linux ISO / ') for j in jobs):
-            valid = all(passed('Linux ISO / ' + step.split()[1].lower(),
-                               {'Verify the built image', step}) for step in steps)
-        if not valid:
+            for name, step in ISO_RECOVERY.items():
+                if not passed(name, {'Verify the built image', step}):
+                    raise ValueError(f"missing or failed {name} image or recovery evidence: {run['html_url']}")
+        elif not passed(job, steps):
             raise ValueError(f"missing or skipped {job} evidence: {run['html_url']}")
         print(f"Passed {workflow} for {ref} at {commit}: {run['html_url']}")
 
