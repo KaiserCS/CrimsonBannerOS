@@ -5,7 +5,10 @@ computer and where each came from, get one safely, ask it a question, and
 always tell the model's words from their own and from the figures they rely on.
 
 **Status (16 Dec 2026) — design agreed, nothing built.** The owner chose to
-rebuild the window in Vala over a Python helper (option B below) on 16 Dec 2026.
+rebuild the window in Vala over a Python helper (option B below) on 16 Dec 2026,
+and answered the design's two questions the same day: the window keeps its
+answers until it closes, and a download carries on after the window closes
+([the answers](#the-owners-answers-16-dec-2026)).
 [Current behaviour](README.md) is the PyGObject window in `models.py` over
 `engine.py`. The [Local AI plan](../../LOCAL-AI-PLAN.md) governs privacy, the
 helper's protocol and the Planner pilot; this page governs the Models app.
@@ -66,6 +69,11 @@ llama-server (llama.cpp, separately installed)
 - **Cancellation.** The client closes the helper's stdin, then sends SIGTERM
   after two seconds; the helper kills llama-server, removes the socket and exits.
   A download keeps its `.part` file, so cancelling it is pausing it.
+- **Closing the window.** Asking stops, as now. A download carries on: Models
+  holds its application open while a download helper runs, with no window, and
+  quits when the last download finishes, fails or is paused. Opening Models
+  again shows the same window, with the download on its row. Logging out or
+  shutting down ends it like a pause, keeping the `.part` file for **Resume**.
 - **Provenance index.** `library.json` beside the models records, per file: its
   source (`qwen` or `your-file`), SHA-256, whether that matched a publisher's
   digest, the date added and, for your own files, the original base name (never
@@ -120,6 +128,12 @@ data. They show the layout and the words, not finished code.
   are in each row's **⋯** menu, named "More for Qwen3 0.6B" for a screen reader.
 - **Progress lives on the row:** a bar and "1.1 GB of 2.5 GB · 4.2 MB a second ·
   about 6 minutes left", with Pause beside it. The rest of the window stays usable.
+- **Downloads carry on in the background.** Closing the window during a download
+  sends a notification at once, so background network use is never silent:
+  "Qwen3 4B is still downloading. 1.1 GB of 2.5 GB. Models keeps going after you
+  close it." with **Pause** and **Open Models**. When it ends: "Qwen3 4B is ready
+  to ask." with **Ask**, or what went wrong and **Try again**. Nothing else is
+  sent while it runs; a single notification is updated, not repeated.
 - **Figures in the LCD:** free space on the drive, models in the library, and the
   computer's memory, as facts. The app doesn't judge whether a model fits;
   the Local AI plan publishes only measured recommendations. The caption under
@@ -136,7 +150,7 @@ The same page in light, and with no models yet:
 
 ### Ask
 
-![An answer from Qwen3 0.6B on the answer sheet](design/ask.png)
+![The same question answered by two models, kept one above the other](design/ask.png)
 
 - **Top:** the page title, the model drop-down and an answer-length drop-down
   (Short, Medium or Long: 256, 512 or 1,024 tokens). Threads move to a settings
@@ -147,10 +161,18 @@ The same page in light, and with no models yet:
   rely on it." Then the question that produced it, in the sans, then the answer in
   the serif. Below, in a caption: "64 words in 14 seconds · 6.1 tokens a second",
   and **Copy**. The figures are shown, never recorded.
+- **Answers are kept until the window closes,** each on its own sheet, oldest at
+  the top and the newest beside the question field. Ask the same question of two
+  models and their sheets sit one above the other to compare, each naming its
+  model. They're held in memory only: never written to disk, a cache or the
+  clipboard unless **Copy** is pressed. The window keeps the last 50; when one
+  drops off the top, a caption says so. **Forget answers** clears them at once.
+- **Each question is asked on its own.** Earlier answers aren't sent to the
+  model with the next question, so a sheet never depends on one above it; the
+  caption says so: "Ctrl+Enter asks. Each question is asked on its own. Answers
+  are kept until you close this window, never saved."
 - **Your question** sits at the bottom, as in a conversation, and stays in the
-  field after asking so it can be changed and asked again. **Ctrl+Enter** asks.
-  The caption says what happens to it: "Nothing is saved: closing the window
-  forgets this."
+  field after asking so it can be changed, or sent to another model.
 - **Asking turns Ask into Stop** in the same place, the one filled accent.
   **Escape** stops too. While it writes, the sheet says "Qwen3 0.6B is writing on
   this computer…" and counts words; loading first says "Loading Qwen3 0.6B… The
@@ -170,8 +192,10 @@ The same page in light, and with no models yet:
 
 ### How it works
 
-One panel of four short paragraphs: everything runs on this computer; downloads
-happen only when chosen, and what Hugging Face sees; your own files are copied,
+One panel of five short paragraphs: everything runs on this computer; downloads
+happen only when chosen, and what Hugging Face sees; a download carries on after
+the window closes, with a notification, until it finishes or is paused;
+answers stay only until the window closes; your own files are copied,
 not checked; answers can be wrong, and why they're set in a different typeface.
 Then where the library is kept, and that a file can be copied to another
 computer. The sidebar's foot keeps one line: "Runs on this computer. Nothing
@@ -211,9 +235,14 @@ process, socket or temporary file; a second `ask` meanwhile gets `busy`.
   choosing or dropping, remove, check again, details.
 - [ ] Headless pictures in `check.sh` and CI (library, downloading, empty, light).
 
+- [ ] Downloads after the window closes: the application held open, the
+  notification sent at once and updated, Pause and Open Models from it, quitting
+  when the last download ends, and logging out treated as a pause.
+
 **Check:** a download paused and resumed across a restart arrives verified; the
-window stays usable throughout; a library made by the Python window opens with
-the right provenance.
+window stays usable throughout; closing the window mid-download keeps it going,
+notifies once, and leaves no process once it's done; a library made by the
+Python window opens with the right provenance.
 
 ### 3. Ask and the answer sheet
 
@@ -221,11 +250,14 @@ the right provenance.
   can use it; the Ask page around it.
 - [ ] Stop in place, Escape, Ctrl+Enter, incomplete and failure states, the
   no-runtime and no-model states, Copy.
+- [ ] Answers kept in memory until the window closes, at most 50, with Forget
+  answers; each question sent on its own.
 - [ ] Pictures of an answer, a stopped answer and a missing runtime; Orca hears
   the model's name before its answer.
 
 **Check:** stopping mid-answer marks it incomplete and leaves no process; closing
-the window while it writes stops it; nothing of the question remains on disk.
+the window while it writes stops it; after asking, forgetting and closing,
+nothing of any question or answer remains on disk.
 
 ### 4. Retire the Python window
 
@@ -240,12 +272,9 @@ the window while it writes stops it; nothing of the question remains on disk.
 Then LOCAL-AI-PLAN step 3, the Planner pilot, reuses `client/helper.vala` and
 `client/answer.vala` unchanged.
 
-## Questions for the owner
+## The owner's answers (16 Dec 2026)
 
-1. **One answer at a time, or the window's answers kept until it closes?** The
-   design shows one at a time, as now: nothing to scroll back through, nothing to
-   leak. Keeping them in memory only (never written) would let someone compare
-   two models' answers to the same question.
-2. **Closing the window during a download** pauses it, as now. Should it instead
-   keep downloading in the background with a notification? Pausing keeps the
-   rule that nothing goes over the network without the window showing it.
+1. **Answers are kept in memory until the window closes,** so two models' answers
+   to the same question can be compared. Never written to disk.
+2. **A download carries on in the background** after the window closes, with a
+   notification as soon as it does and when it ends.
