@@ -348,6 +348,10 @@ public class Store : Object {
     public GenericArray<Movement> movements = new GenericArray<Movement> ();
     /// The stocktakes: when, which places, how many lines and differences (the differences are `counted` movements).
     public GenericArray<Stocktake> stocktakes = new GenericArray<Stocktake> ();
+    /// The equipment the workplaces make things with, and its service logs (equipment.vala).
+    public GenericArray<Machine> machines = new GenericArray<Machine> ();
+    /// The capacity the council states for Planner, product by product, from a period on (equipment.vala).
+    public GenericArray<Statement> capacity = new GenericArray<Statement> ();
     /// Where it's saved; "" for the example.
     public string path = "";
 
@@ -681,6 +685,8 @@ public class Store : Object {
         b.set_member_name ("items"); b.begin_array (); for (int i = 0; i < items.length; i++) items[i].write (b); b.end_array ();
         b.set_member_name ("movements"); b.begin_array (); for (int i = 0; i < movements.length; i++) movements[i].write (b); b.end_array ();
         b.set_member_name ("stocktakes"); b.begin_array (); for (int i = 0; i < stocktakes.length; i++) stocktakes[i].write (b); b.end_array ();
+        b.set_member_name ("equipment"); b.begin_array (); for (int i = 0; i < machines.length; i++) machines[i].write (b); b.end_array ();
+        b.set_member_name ("capacity"); b.begin_array (); for (int i = 0; i < capacity.length; i++) capacity[i].write (b); b.end_array ();
         b.end_object ();
         var g = new Json.Generator ();
         g.pretty = true;
@@ -712,6 +718,8 @@ public class Store : Object {
         J.each (o, "items", (x) => s.items.add (Item.read (x)));
         J.each (o, "movements", (x) => s.movements.add (Movement.read (x)));
         J.each (o, "stocktakes", (x) => s.stocktakes.add (Stocktake.read (x)));
+        J.each (o, "equipment", (x) => s.machines.add (Machine.read (x)));
+        J.each (o, "capacity", (x) => s.capacity.add (Statement.read (x)));
         return s;
     }
 

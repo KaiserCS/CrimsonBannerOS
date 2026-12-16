@@ -49,7 +49,18 @@ public string summary (Store s, string now = today ()) {
     if (surplus == 1) sb.append (" 1 is more than it needs");
     else if (surplus > 1) sb.append (" %d are more than they need".printf (surplus));
     if (shorts > 0 || surplus > 0) sb.append (".");
+    int due = upkeep_due (s, now).length;
+    if (due == 1) sb.append (" Upkeep is due on 1 machine.");
+    else if (due > 1) sb.append (" Upkeep is due on %d machines.".printf (due));
     return sb.str;
+}
+
+/// The machines whose upkeep is due or past due.
+public GenericArray<Machine> upkeep_due (Store s, string now = today ()) {
+    var list = new GenericArray<Machine> ();
+    var ms = active_machines (s);
+    for (int i = 0; i < ms.length; i++) if (upkeep (ms[i], now).due) list.add (ms[i]);
+    return list;
 }
 
 /// "Period 6 · 12 days left · last counted 20 days ago", from what's known.
@@ -83,7 +94,8 @@ public bool counted_lately (Store s, string now = today ()) {
     return days_between (last.date, now) <= 30;
 }
 
-/// What needs attention, the most pressing first: a broken ledger, what's short, a count that's due, then surpluses.
+/// What needs attention, the most pressing first: a broken ledger, what's short, equipment out of service or needing
+/// repair, upkeep due, capacity stated above what's working, a count that's due, then surpluses.
 public GenericArray<Attention> attention (Store s, string now = today ()) {
     var list = new GenericArray<Attention> ();
     int broken = s.broken_at ();
@@ -100,6 +112,41 @@ public GenericArray<Attention> attention (Store s, string now = today ()) {
         else
             why = "lasts %s; it should hold %s".printf (lasts_text (s.lasts (it.id, now)), periods_words (it.cover));
         list.add (new Attention ("short", it.id, "%s: %s %s, %s".printf (it.name, quantity_text (have), it.unit, why)));
+    }
+    // the equipment: out of service, needing repair, upkeep due; then capacity stated above what's working
+    var ms = active_machines (s);
+    for (int i = 0; i < ms.length; i++) {
+        var m = ms[i];
+        if (m.condition != "out") continue;
+        string lost = "";
+        if (m.makes.length > 0) {
+            var it = s.item (m.makes);
+            double share = m.output * (1 - upkeep_share (m));
+            lost = ": %s %s of %s a period less".printf (quantity_text (Math.rint (share)), it != null ? it.unit : "", it != null ? it.name : "");
+        }
+        list.add (new Attention ("out", m.id, "%s has been out of service since %s%s".printf (m.name, day_text (m.since, now), lost)));
+    }
+    for (int i = 0; i < ms.length; i++) {
+        var m = ms[i];
+        if (m.condition != "repair") continue;
+        string what = "";
+        for (int k = m.log.length - 1; k >= 0 && what == ""; k--) if (m.log[k].kind == "fault") what = m.log[k].what;
+        list.add (new Attention ("repair", m.id, "%s needs repair%s".printf (m.name, what.length > 0 ? ". " + what : "")));
+    }
+    for (int i = 0; i < ms.length; i++) {
+        var u = upkeep (ms[i], now);
+        if (u.due) list.add (new Attention ("upkeep", ms[i].id, "%s: %s".printf (ms[i].name, u.text)));
+    }
+    int period = s.current_period (now);
+    var products = capacity_products (s);
+    for (int i = 0; i < products.length; i++) {
+        var st = stated (s, products[i], period);
+        if (st == null || machines_for (s, products[i]).length == 0) continue;
+        double can = equipment_capacity (s, products[i]);
+        if (st.amount <= can * 1.001) continue;
+        var unit = product_unit (s, products[i]);
+        list.add (new Attention ("capacity", products[i], "%s: stated %s %s a period, but the working equipment can make about %s %s".printf (
+            product_name (s, products[i]), quantity_text (st.amount), unit, quantity_text (Math.rint (can)), unit)));
     }
     if (items.length > 0 && s.movements.length > 0 && !counted_lately (s, now)) {
         int cur = s.period_of (now);

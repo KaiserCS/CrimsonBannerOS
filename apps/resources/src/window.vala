@@ -118,7 +118,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         show_page (store.items.length == 0 && store.places.length == 0 ? "setup" : "overview");
     }
 
-    private const string[] PLACES = { "overview", "Overview", "stock", "Stock", "record", "Record" };
+    private const string[] PLACES = { "overview", "Overview", "stock", "Stock", "record", "Record", "equipment", "Equipment" };
     private const string[] FOOT = { "setup", "Places and items", "history", "History" };
 
     private void build_nav () {
@@ -145,12 +145,14 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
     public void show_page (owned string id, owned string sel = "") {
         page = id;
         if (sel.length > 0) selected = sel;
+        if (id == "equipment" && sel.length > 0) { eq_open = sel; eq_parts_reset (); }
         build_nav ();
         Gtk.Widget content;
         switch (id) {
         case "item": content = item_page (); break;
         case "stock": content = stock_page (); break;
         case "count": content = count_page (); break;
+        case "equipment": content = equipment_page (); break;
         case "record": content = record_page (); break;
         case "history": content = history_page (); break;
         case "setup": content = setup_page (); break;
@@ -364,16 +366,18 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         int cur = store.current_period (now);
         int this_period = 0;
         for (int i = 0; i < store.movements.length; i++) if (cur > 0 && store.movements[i].period == cur) this_period++;
-        col.append (Crimson.lcd ({ "Kinds of things", "Short", "More than needed", cur > 0 ? "Movements, period %d".printf (cur) : "Movements" },
+        string moves_label = "Movements";
+        if (cur > 0) moves_label = "Movements, period %d".printf (cur);
+        col.append (Crimson.lcd ({ "Kinds of things", "Short", "More than needed", "Upkeep due", moves_label },
                                  { "%d".printf (items.length), "%d".printf (shorts), "%d".printf (surplus),
-                                   "%d".printf (cur > 0 ? this_period : store.movements.length) }));
+                                   "%d".printf (upkeep_due (store, now).length), "%d".printf (cur > 0 ? this_period : store.movements.length) }));
 
         var p = Crimson.panel ();
         p.append (Crimson.kicker ("Needs attention"));
         for (int i = 0; i < needs.length; i++) {
             var a = needs[i];
             var r = row (12);
-            string word = a.kind == "short" ? "Short" : a.kind == "count" ? "Count due" : a.kind == "chain" ? "Changed" : "More than needed";
+            string word = attention_word (a.kind);
             var badge = Crimson.badge (word);
             badge.width_request = 132;
             r.append (badge);
@@ -394,6 +398,22 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 var count = flat ("Count the stock…");
                 count.clicked.connect (() => start_count ());
                 r.append (count);
+                break;
+            case "upkeep":
+                var up = flat ("Record upkeep…");
+                up.clicked.connect (() => show_page ("equipment", "upkeep:" + item_id));
+                r.append (up);
+                break;
+            case "out":
+            case "repair":
+                var cond = flat ("Back in service…");
+                cond.clicked.connect (() => show_page ("equipment", "cond:" + item_id));
+                r.append (cond);
+                break;
+            case "capacity":
+                var cap = flat ("State the capacity…");
+                cap.clicked.connect (() => show_page ("equipment", "capacity"));
+                r.append (cap);
                 break;
             case "chain":
                 var hist = flat ("See the history");
@@ -711,6 +731,515 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         col.append (actions);
         if (reasons.length > 0) Idle.add (() => { reasons[0].grab_focus (); return Source.REMOVE; });
         return col;
+    }
+
+
+    private static string attention_word (string kind) {
+        switch (kind) {
+        case "short": return "Short";
+        case "count": return "Count due";
+        case "chain": return "Changed";
+        case "out": return "Out of service";
+        case "repair": return "Needs repair";
+        case "upkeep": return "Upkeep due";
+        case "capacity": return "Capacity";
+        default: return "More than needed";
+        }
+    }
+
+    // ── Equipment ──
+
+    // which machine's form is open ("upkeep:E3", "cond:E3", "log:E3", "counter:E3", or "capacity"), and an upkeep's parts
+    private string eq_open = "";
+    // what was just done to a machine, said beside it (its form is often far down the page from the page's message)
+    private string eq_said_on = "";
+    private string eq_said = "";
+    private GenericArray<string> part_item = new GenericArray<string> ();
+    private GenericArray<string> part_qty = new GenericArray<string> ();
+    private GenericArray<string> part_from = new GenericArray<string> ();
+
+    private void eq_parts_reset () {
+        part_item = new GenericArray<string> ();
+        part_qty = new GenericArray<string> ();
+        part_from = new GenericArray<string> ();
+    }
+
+    private void open_form (string key) {
+        eq_open = eq_open == key ? "" : key;
+        eq_parts_reset ();
+        refresh ();
+    }
+
+    /// For the pictures CI draws: Spinning frame 2's upkeep being recorded, with a part.
+    public void sample_upkeep () {
+        string id = "";
+        for (int i = 0; i < store.machines.length; i++) if (store.machines[i].name == "Spinning frame 2") id = store.machines[i].id;
+        show_page ("equipment", "upkeep:" + id);
+        for (int i = 0; i < store.items.length; i++)
+            if (store.items[i].name == "Lubricating oil") {
+                part_item.add (store.items[i].id);
+                part_qty.add ("2");
+                part_from.add (store.places.length > 0 ? store.places[0].id : "");
+            }
+        refresh ();
+        scroll_to (0.62);
+    }
+
+    private Gtk.Widget equipment_page () {
+        var now = today ();
+        var ms = active_machines (store);
+        int out_n = 0, repair_n = 0;
+        for (int i = 0; i < ms.length; i++) {
+            if (ms[i].condition == "out") out_n++;
+            else if (ms[i].condition == "repair") repair_n++;
+        }
+        var due = upkeep_due (store, now);
+        string headline;
+        if (ms.length == 0) headline = "No equipment yet";
+        else if (due.length == 1) headline = "Upkeep is due on 1 machine";
+        else if (due.length > 1) headline = "Upkeep is due on %d machines".printf (due.length);
+        else if (out_n == 1) headline = "1 machine is out of service";
+        else if (out_n > 1) headline = "%d machines are out of service".printf (out_n);
+        else headline = "Everything is working";
+        var places = new GenericArray<string> ();
+        for (int i = 0; i < ms.length; i++) {
+            bool seen = false;
+            for (int k = 0; k < places.length; k++) if (places[k] == ms[i].place) seen = true;
+            if (!seen) places.add (ms[i].place);
+        }
+        var about = new StringBuilder ();
+        if (ms.length > 0) {
+            about.append (ms.length == 1 ? "1 machine" : "%d machines".printf (ms.length));
+            about.append (places.length == 1 ? " at 1 place." : " at %d places.".printf (places.length));
+            if (out_n > 0) about.append (out_n == 1 ? " 1 is out of service" : " %d are out of service".printf (out_n));
+            if (out_n > 0 && repair_n > 0) about.append (" and");
+            if (repair_n > 0) about.append (repair_n == 1 ? " 1 needs repair" : " %d need repair".printf (repair_n));
+            if (out_n > 0 || repair_n > 0) about.append (".");
+            about.append (" Upkeep is due on a machine, not on a person.");
+        } else {
+            about.append ("The machines the workplaces make things with: what each makes, its condition, and its upkeep. Capacity for Planner is worked out from them as a guide.");
+        }
+        var col = page_box ("Equipment", headline, about.str);
+
+        string accent_for = due.length > 0 ? due[0].id : "";
+        for (int p = 0; p < places.length; p++) {
+            var panel = Crimson.panel ();
+            panel.append (Crimson.kicker (store.place_name (places[p])));
+            for (int i = 0; i < ms.length; i++)
+                if (ms[i].place == places[p]) panel.append (machine_block (ms[i], now, ms[i].id == accent_for));
+            col.append (panel);
+        }
+
+        col.append (capacity_panel (now));
+        col.append (add_machine_panel ());
+        if (eq_open == "capacity") scroll_to (0.75);
+        return col;
+    }
+
+    private Gtk.Widget machine_block (Machine m, string now, bool accent) {
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        box.margin_bottom = 6;
+        var top = row (12);
+        var name = plain (m.name, true);
+        name.wrap = false;
+        top.append (name);
+        if (m.kind.length > 0) {
+            var k = caption (m.kind);
+            k.wrap = false;
+            top.append (k);
+        }
+        if (m.condition != "working") {
+            string word = condition_words (m.condition);
+            if (m.since.length > 0) word += " since " + day_text (m.since, now);
+            top.append (Crimson.badge (word));
+        }
+        var u = upkeep (m, now);
+        if (u.due) top.append (Crimson.badge ("Upkeep due"));
+        var sp = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        sp.hexpand = true;
+        top.append (sp);
+        var up = accent ? Crimson.pill ("Record upkeep…", true) : flat ("Record upkeep…");
+        up.valign = Gtk.Align.CENTER;
+        up.clicked.connect (() => open_form ("upkeep:" + m.id));
+        top.append (up);
+        var cond = flat (m.condition == "working" ? "Report a fault…" : "Condition…");
+        cond.clicked.connect (() => open_form ("cond:" + m.id));
+        top.append (cond);
+        if (m.has_counter ()) {
+            var ctr = flat ("Counter…");
+            ctr.clicked.connect (() => open_form ("counter:" + m.id));
+            top.append (ctr);
+        }
+        var lg = flat ("Log");
+        lg.clicked.connect (() => open_form ("log:" + m.id));
+        top.append (lg);
+        box.append (top);
+
+        var what = new StringBuilder ();
+        if (m.makes.length > 0) {
+            var it = store.item (m.makes);
+            what.append ("Makes %s: %s a period at full use".printf (it != null ? it.name : "?", amount (m.makes, m.output)));
+            double share = upkeep_share (m);
+            if (share > 0) what.append (", about %s after upkeep".printf (quantity_text (Math.rint (m.output * (1 - share)))));
+            if (m.condition == "out") what.append (". Out of service, it makes none");
+            what.append (". ");
+        }
+        string up_text = u.text.substring (0, 1).up () + u.text.substring (1);
+        what.append (up_text + ".");
+        if (m.has_counter ()) what.append (" Counter: %s hours.".printf (quantity_text (m.hours)));
+        var line = caption (what.str);
+        line.add_css_class ("muted");
+        box.append (line);
+
+        if (eq_said_on == m.id && eq_said.length > 0) {
+            var said = new Gtk.Label (eq_said);
+            said.add_css_class ("status");
+            said.halign = Gtk.Align.START;
+            said.wrap = true;
+            box.append (said);
+            eq_said_on = "";
+        }
+        if (eq_open == "upkeep:" + m.id) box.append (upkeep_form (m));
+        else if (eq_open == "cond:" + m.id) box.append (condition_form (m));
+        else if (eq_open == "counter:" + m.id) box.append (counter_form (m));
+        else if (eq_open == "log:" + m.id) box.append (log_view (m, now));
+        return box;
+    }
+
+    private Gtk.Box form_box () {
+        var f = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
+        f.add_css_class ("card");
+        f.margin_top = 4;
+        f.margin_start = 12;
+        return f;
+    }
+
+    private Gtk.Widget upkeep_form (Machine m) {
+        var f = form_box ();
+        f.margin_top = 6;
+        var r1 = row (14);
+        r1.valign = Gtk.Align.START;
+        var what = entry ("e.g. bearings changed, oil topped up", "", 360);
+        r1.append (field ("What was done", what));
+        var date = entry ("2026-12-15", today (), 130);
+        r1.append (field ("Date", date));
+        Gtk.Entry? hours = null;
+        if (m.has_counter ()) {
+            hours = entry ("Hours", quantity_text (m.hours).replace (",", ""), 120);
+            r1.append (field ("Counter now", hours));
+        }
+        f.append (r1);
+
+        // parts used: each a `used` movement for the machine's workplace
+        f.append (Crimson.kicker ("Parts used"));
+        var items = store.active_items ();
+        var places = store.active_places ();
+        string[] item_labels = {};
+        for (int i = 0; i < items.length; i++) item_labels += "%s (%s)".printf (items[i].name, items[i].unit);
+        string[] place_labels = {};
+        for (int i = 0; i < places.length; i++) place_labels += places[i].name;
+        var drops_item = new GenericArray<Gtk.DropDown> ();
+        var drops_from = new GenericArray<Gtk.DropDown> ();
+        var qtys = new GenericArray<Gtk.Entry> ();
+        for (int k = 0; k < part_item.length; k++) {
+            var pr = row (10);
+            int isel = 0, psel = 0;
+            for (int i = 0; i < items.length; i++) if (items[i].id == part_item[k]) isel = i;
+            for (int i = 0; i < places.length; i++) if (places[i].id == part_from[k]) psel = i;
+            var di = drop (item_labels, isel, true);
+            di.width_request = 260;
+            var q = entry ("How much", part_qty[k], 110);
+            var df = drop (place_labels, psel);
+            int index = k;
+            di.notify["selected"].connect (() => { part_item[index] = items[(int) di.selected].id; });
+            df.notify["selected"].connect (() => { part_from[index] = places[(int) df.selected].id; });
+            q.changed.connect (() => { part_qty[index] = q.text; });
+            pr.append (di);
+            pr.append (q);
+            pr.append (caption ("from"));
+            pr.append (df);
+            var rm = flat ("Remove");
+            rm.clicked.connect (() => { part_item.remove_index (index); part_qty.remove_index (index); part_from.remove_index (index); refresh (); });
+            pr.append (rm);
+            f.append (pr);
+            drops_item.add (di);
+            drops_from.add (df);
+            qtys.add (q);
+        }
+        var add_part = flat ("Add a part");
+        add_part.halign = Gtk.Align.START;
+        add_part.clicked.connect (() => {
+            // the first spare part, from the first store that holds it
+            string first = items.length > 0 ? items[0].id : "";
+            for (int i = 0; i < items.length; i++) if (items[i].kind == "part") { first = items[i].id; break; }
+            string from = places.length > 0 ? places[0].id : "";
+            var held = store.where (first);
+            if (held.length > 0) from = held[0].id;
+            part_item.add (first);
+            part_qty.add ("");
+            part_from.add (from);
+            refresh ();
+        });
+        f.append (add_part);
+
+        Gtk.CheckButton? fixed = null;
+        if (m.condition != "working") {
+            fixed = new Gtk.CheckButton.with_label ("It's working again");
+            fixed.active = true;
+            f.append (fixed);
+        }
+        var go_row = row (10);
+        var go = Crimson.pill ("Record the upkeep");
+        go.clicked.connect (() => {
+            var parts = new GenericArray<PartUse> ();
+            for (int k = 0; k < part_item.length; k++) {
+                double q;
+                if (!parse_quantity (part_qty[k], out q)) {
+                    say ("Type how much %s was used, as a number.".printf (store.item_name (part_item[k])), true);
+                    refresh ();
+                    return;
+                }
+                parts.add (new PartUse (part_item[k], q, part_from[k]));
+            }
+            double h = -1;
+            if (hours != null && hours.text.strip ().length > 0 && !parse_quantity (hours.text, out h)) {
+                say ("Type the counter's reading as a number of hours.", true);
+                refresh ();
+                return;
+            }
+            bool back = fixed != null && fixed.active;
+            var done_text = "Upkeep recorded%s.".printf (parts.length > 0 ? ", and the parts used are in the ledger" : "");
+            if (act (() => { record_upkeep (store, m, date.text.strip (), what.text, parts, h, rec_handler, back); })) {
+                eq_open = "";
+                eq_parts_reset ();
+                eq_said_on = m.id;
+                eq_said = done_text;
+                refresh ();
+            }
+        });
+        what.activate.connect (() => go.clicked ());
+        go_row.append (go);
+        var cancel = flat ("Cancel");
+        cancel.clicked.connect (() => open_form (""));
+        go_row.append (cancel);
+        f.append (go_row);
+        Idle.add (() => { what.grab_focus (); return Source.REMOVE; });
+        return f;
+    }
+
+    private Gtk.Widget condition_form (Machine m) {
+        var f = form_box ();
+        var r = row (14);
+        r.valign = Gtk.Align.START;
+        int sel = 0;
+        for (int i = 0; i < CONDITIONS.length; i++) if (CONDITIONS[i] == m.condition) sel = i;
+        if (sel == 0) sel = 1;          // a working machine: a fault is what's being reported
+        else sel = 0;                   // one that isn't: back in service is the likely change
+        var cond = drop ({ condition_words ("working"), condition_words ("repair"), condition_words ("out") }, sel);
+        r.append (field ("Now", cond));
+        var date = entry ("2026-12-15", today (), 130);
+        r.append (field ("Since", date));
+        var note = entry ("What's wrong (or what put it right)", "", 360);
+        r.append (field ("Note", note));
+        f.append (r);
+        if (m.makes.length > 0 && m.condition != "out") {
+            var it = store.item (m.makes);
+            f.append (caption ("Out of service, it makes none: about %s %s of %s a period less.".printf (
+                quantity_text (Math.rint (machine_capacity (m))), it != null ? it.unit : "", it != null ? it.name : "")));
+        }
+        var go_row = row (10);
+        var go = Crimson.pill ("Save");
+        go.clicked.connect (() => {
+            var c = CONDITIONS[cond.selected];
+            var done_text = "Now: %s.".printf (condition_words (c).down ());
+            if (act (() => { set_condition (store, m, c, date.text.strip (), note.text); })) {
+                eq_open = "";
+                eq_said_on = m.id;
+                eq_said = done_text;
+                refresh ();
+            }
+        });
+        note.activate.connect (() => go.clicked ());
+        go_row.append (go);
+        var cancel = flat ("Cancel");
+        cancel.clicked.connect (() => open_form (""));
+        go_row.append (cancel);
+        f.append (go_row);
+        return f;
+    }
+
+    private Gtk.Widget counter_form (Machine m) {
+        var f = form_box ();
+        var r = row (10);
+        var h = entry ("Hours", "", 130);
+        r.append (field ("Counter now", h));
+        var date = entry ("2026-12-15", today (), 130);
+        r.append (field ("Read on", date));
+        var go = Crimson.pill ("Record the reading");
+        go.valign = Gtk.Align.END;
+        go.clicked.connect (() => {
+            double v;
+            if (!parse_quantity (h.text, out v)) { say ("Type the reading as a number of hours.", true); refresh (); return; }
+            if (act (() => { record_reading (store, m, v, date.text.strip ()); })) {
+                eq_open = "";
+                eq_said_on = m.id;
+                eq_said = "Reading recorded.";
+                refresh ();
+            }
+        });
+        h.activate.connect (() => go.clicked ());
+        r.append (go);
+        f.append (r);
+        f.append (caption ("Last reading %s hours; upkeep every %s hours of running.".printf (quantity_text (m.hours), quantity_text (m.every_hours))));
+        Idle.add (() => { h.grab_focus (); return Source.REMOVE; });
+        return f;
+    }
+
+    private Gtk.Widget log_view (Machine m, string now) {
+        var f = form_box ();
+        if (m.log.length == 0) f.append (Crimson.muted ("Nothing in its log yet."));
+        for (int i = m.log.length - 1; i >= 0; i--) {
+            var e = m.log[i];
+            var r = row (12);
+            var d = caption (day_text (e.date, now));
+            d.width_request = 92;
+            r.append (d);
+            string kind;
+            switch (e.kind) {
+            case "upkeep": kind = "Upkeep"; break;
+            case "fault": kind = "Needs repair"; break;
+            case "out": kind = "Out of service"; break;
+            case "back": kind = "Back in service"; break;
+            default: kind = "Counter"; break;
+            }
+            r.append (Crimson.badge (kind));
+            var text = new StringBuilder (e.what);
+            if (e.hours >= 0) text.append (" (%s hours)".printf (quantity_text (e.hours)));
+            for (int k = 0; k < e.parts.length; k++) {
+                var mv = store.movement (e.parts[k]);
+                if (mv != null) text.append ("%s%s %s".printf (k == 0 ? ". Parts: " : ", ", quantity_text (mv.quantity), store.item_name (mv.item)));
+            }
+            var l = plain (text.str);
+            l.hexpand = true;
+            r.append (l);
+            f.append (r);
+        }
+        return f;
+    }
+
+    private Gtk.Widget capacity_panel (string now) {
+        int cur = store.current_period (now);
+        var p = Crimson.panel ();
+        p.append (Crimson.kicker (cur > 0 ? "Capacity for Planner, period %d".printf (cur) : "Capacity for Planner"));
+        p.append (Crimson.muted ("What the council states it can make in a period, product by product. The equipment's figure is the guide: the working machines' output less their upkeep. Many limits aren't machines, so a figure far from it needs its reason. A statement holds for the periods after it until another is made."));
+        var products = capacity_products (store);
+        if (products.length == 0) {
+            p.append (caption ("Nothing here is linked to Planner's products and made by a machine yet. Link an item to its product in Places and items, then add the machine that makes it."));
+            return p;
+        }
+        var grid = new Gtk.Grid ();
+        grid.column_spacing = 18;
+        grid.row_spacing = 8;
+        string[] heads = { "Product", "Stated", "The equipment", "State from now", "Reason" };
+        for (int c = 0; c < heads.length; c++) grid.attach (Crimson.kicker (heads[c]), c, 0);
+        for (int i = 0; i < products.length; i++) {
+            var prod = products[i];
+            var unit = product_unit (store, prod);
+            var st = stated (store, prod, cur > 0 ? cur : int.MAX);
+            double can = equipment_capacity (store, prod);
+            grid.attach (plain (product_name (store, prod)), 0, i + 1);
+            var sl = plain (st != null ? "%s %s".printf (quantity_text (st.amount), unit) : "—");
+            sl.wrap = false;
+            if (st != null && st.reason.length > 0) sl.tooltip_text = st.reason;
+            grid.attach (sl, 1, i + 1);
+            var ms = machines_for (store, prod);
+            int working = 0;
+            for (int k = 0; k < ms.length; k++) if (ms[k].condition != "out") working++;
+            var guide = new StringBuilder ("%s %s".printf (quantity_text (Math.rint (can)), unit));
+            if (working < ms.length) guide.append (", %d of %d machines working".printf (working, ms.length));
+            var gbox = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+            gbox.valign = Gtk.Align.CENTER;
+            var gl = caption (guide.str);
+            gbox.append (gl);
+            if (st != null && st.amount > can * 1.001 && ms.length > 0) gbox.append (Crimson.badge ("Above the equipment"));
+            grid.attach (gbox, 2, i + 1);
+            var amount_e = entry ("Amount", st != null ? quantity_text (st.amount).replace (",", "") : "", 110);
+            grid.attach (amount_e, 3, i + 1);
+            var reason = entry ("Why, if it differs", st != null ? st.reason : "", 240);
+            grid.attach (reason, 4, i + 1);
+            var go = flat ("State it");
+            go.clicked.connect (() => {
+                double v;
+                if (!parse_quantity (amount_e.text, out v)) { say ("Type the capacity as a number.", true); refresh (); return; }
+                act (() => { state_capacity (store, prod, cur > 0 ? cur : 1, v, reason.text); },
+                     "Stated: %s %s of %s a period%s.".printf (quantity_text (v), unit, product_name (store, prod),
+                                                               cur > 0 ? ", from period %d".printf (cur) : ""));
+            });
+            amount_e.activate.connect (() => go.clicked ());
+            reason.activate.connect (() => go.clicked ());
+            grid.attach (go, 5, i + 1);
+        }
+        p.append (grid);
+        return p;
+    }
+
+    private Gtk.Widget add_machine_panel () {
+        var p = Crimson.panel ();
+        p.append (Crimson.kicker ("Add a machine"));
+        var places = store.active_places ();
+        var items = store.active_items ();
+        if (places.length == 0) {
+            p.append (Crimson.muted ("Add the workplaces first, in Places and items."));
+            return p;
+        }
+        var r1 = row (12);
+        r1.valign = Gtk.Align.START;
+        var name = entry ("e.g. Lathe 3", "", 180);
+        r1.append (field ("Name", name));
+        var kind = entry ("e.g. Lathe", "", 140);
+        r1.append (field ("Kind", kind));
+        string[] place_labels = {};
+        int psel = 0;
+        for (int i = 0; i < places.length; i++) {
+            place_labels += places[i].name;
+            if (psel == 0 && places[i].kind == "workplace") psel = i;
+        }
+        var place = drop (place_labels, psel);
+        r1.append (field ("Kept at", place));
+        string[] item_labels = { "Nothing counted" };
+        for (int i = 0; i < items.length; i++) item_labels += items[i].name;
+        var makes = drop (item_labels, 0, true);
+        r1.append (field ("Makes", makes));
+        var output = entry ("At full use", "", 110);
+        r1.append (field ("A period", output));
+        p.append (r1);
+        var r2 = row (12);
+        r2.valign = Gtk.Align.START;
+        var every = entry ("e.g. 60", "", 90);
+        r2.append (field ("Upkeep every", every));
+        var per = drop ({ "days", "hours of running" });
+        r2.append (field ("Of", per));
+        var takes = entry ("Days", "", 90);
+        r2.append (field ("Each takes", takes));
+        var counter = entry ("Hours now", "", 110);
+        r2.append (field ("Its counter", counter));
+        var go = Crimson.pill ("Add machine");
+        go.valign = Gtk.Align.END;
+        go.clicked.connect (() => act (() => {
+            double out_v = 0, every_v = 0, takes_v = 0, hours_v = -1;
+            if (output.text.strip ().length > 0 && !parse_quantity (output.text, out out_v)) throw new StoreError.REFUSED ("Type how much it makes as a number.");
+            if (every.text.strip ().length > 0 && !parse_quantity (every.text, out every_v)) throw new StoreError.REFUSED ("Type how often its upkeep is as a number.");
+            if (takes.text.strip ().length > 0 && !parse_quantity (takes.text, out takes_v)) throw new StoreError.REFUSED ("Type how many days an upkeep takes.");
+            if (counter.text.strip ().length > 0 && !parse_quantity (counter.text, out hours_v)) throw new StoreError.REFUSED ("Type the counter's reading as a number.");
+            string item_id = makes.selected > 0 ? items[(int) makes.selected - 1].id : "";
+            bool by_hours = per.selected == 1;
+            add_machine (store, name.text, places[(int) place.selected].id, kind.text, item_id, out_v,
+                         by_hours ? 0 : (int) Math.rint (every_v), by_hours ? every_v : 0, takes_v, hours_v);
+        }, "Added."));
+        name.activate.connect (() => go.clicked ());
+        r2.append (go);
+        p.append (r2);
+        return p;
     }
 
     // ── Stock ──

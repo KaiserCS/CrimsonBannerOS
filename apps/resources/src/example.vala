@@ -84,7 +84,9 @@ namespace Example {
                 }
                 go (add_days (start, 1), "received", oil, 400, null, store, null, "", "Main store");
                 go (add_days (start, 4), "used", seed_potatoes, 6, north, null, farms);
-                go (add_days (start, 12), "used", bearings, 2, store, null, shop);
+                // the lathes' bearings, changed in turn at their upkeep
+                go (add_days (start, 12), "used", bearings, 2, store, null, shop, p % 2 == 1 ? "Lathe 1" : "Lathe 2", "Main store",
+                    "Upkeep of %s: bearings changed, slides oiled".printf (p % 2 == 1 ? "Lathe 1" : "Lathe 2"));
 
                 for (int w = 0; w < weeks; w++) {
                     var d = add_days (start, p < 6 ? 2 + 7 * w : 1 + 5 * w);
@@ -178,7 +180,72 @@ namespace Example {
         stores.add (again.places[1].id);
         add_stocktake (again, "2026-09-24", stores);
         add_stocktake (again, "2026-11-25", stores);
+        try { add_equipment (again); } catch (StoreError e) { warning ("example equipment: %s", e.message); }
         return again;
+    }
+
+    private Item named (Store st, string name) {
+        for (int i = 0; i < st.items.length; i++) if (st.items[i].name == name) return st.items[i];
+        return st.items[0];
+    }
+
+    private void done (Machine m, string date, string what, double hours = -1) {
+        var e = new ServiceEntry ();
+        e.date = date; e.kind = "upkeep"; e.what = what; e.hours = hours;
+        m.log.add (e);
+        m.last_upkeep = date;
+    }
+
+    /// The workplaces' machines, the council's capacity statements, and the state they're in by mid-December: upkeep
+    /// due on a turbine and a spinning frame, a spinning frame needing repair, and a rolling mill out of service.
+    private void add_equipment (Store st) throws StoreError {
+        var store = st.places[0].id; var farms = st.places[2].id; var power = st.places[3].id; var works = st.places[4].id;
+        var shop = st.places[5].id; var garments = st.places[6].id;
+        var produce = named (st, "Produce").id; var electricity = named (st, "Electricity").id; var steel = named (st, "Steel").id;
+        var machinery = named (st, "Machinery").id; var clothing = named (st, "Clothing").id;
+
+        var h1 = add_machine (st, "Harvester 1", farms, "Combine harvester", produce, 2700, 60, 0, 2);
+        done (h1, "2026-11-02", "Blades sharpened, belts and filters changed");
+        var h2 = add_machine (st, "Harvester 2", farms, "Combine harvester", produce, 2700, 60, 0, 2);
+        done (h2, "2026-11-20", "Blades sharpened, belts and filters changed");
+        var t1 = add_machine (st, "Turbine 1", power, "Steam turbine", electricity, 8000, 0, 2000, 3, 10400);
+        done (t1, "2026-10-12", "Bearings inspected, oil changed", 10400);
+        record_reading (st, t1, 12360, "2026-12-14");
+        var t2 = add_machine (st, "Turbine 2", power, "Steam turbine", electricity, 8000, 0, 2000, 3, 9800);
+        done (t2, "2026-09-28", "Bearings inspected, oil changed", 9800);
+        record_reading (st, t2, 11850, "2026-12-14");
+        var furnace = add_machine (st, "Blast furnace", works, "Furnace", steel, 520, 90, 0, 4);
+        done (furnace, "2026-10-05", "Lining patched, tuyeres checked");
+        var mill = add_machine (st, "Rolling mill 2", works, "Rolling mill", steel, 260, 60, 0, 2);
+        done (mill, "2026-10-20", "Rolls dressed, gearbox oil changed");
+        var lathes = new Machine[] {
+            add_machine (st, "Lathe 1", shop, "Lathe", machinery, 70, 60, 0, 1),
+            add_machine (st, "Lathe 2", shop, "Lathe", machinery, 70, 60, 0, 1)
+        };
+        // their upkeep's parts are the bearings in the ledger
+        for (int i = 0; i < st.movements.length; i++) {
+            var m = st.movements[i];
+            if (m.kind != "used" || !m.purpose.has_prefix ("Lathe ")) continue;
+            var lathe = lathes[m.purpose == "Lathe 1" ? 0 : 1];
+            done (lathe, m.date, "Bearings changed, slides oiled");
+            lathe.log[lathe.log.length - 1].parts.add (m.number);
+        }
+        var f1 = add_machine (st, "Spinning frame 1", garments, "Spinning frame", clothing, 55, 60, 0, 1);
+        done (f1, "2026-11-30", "Spindles cleaned, drafting rollers set");
+        var f2 = add_machine (st, "Spinning frame 2", garments, "Spinning frame", clothing, 55, 60, 0, 1);
+        done (f2, "2026-10-16", "Spindles cleaned, drafting rollers set");
+        var forklift = add_machine (st, "Forklift", store, "Forklift truck", "", 0, 30);
+        done (forklift, "2026-11-20", "Brakes and forks checked, battery topped up");
+
+        // what the council states it can make, from period 1 (the harvest, not the harvesters, sets produce)
+        state_capacity (st, "produce", 1, 5000, "The fields set it: the harvesters could take in more than they grow", "2026-07-01");
+        state_capacity (st, "electricity", 1, 15000, "", "2026-07-01");
+        state_capacity (st, "steel", 1, 760, "", "2026-07-01");
+        state_capacity (st, "machinery", 1, 136, "", "2026-07-01");
+        state_capacity (st, "clothing", 1, 105, "", "2026-07-01");
+
+        set_condition (st, f1, "repair", "2026-12-09", "A broken spindle: running, but slower");
+        set_condition (st, mill, "out", "2026-12-02", "Gearbox cracked; a new one is asked for");
     }
 
     private void add_stocktake (Store st, string date, GenericArray<string> places) {

@@ -5,8 +5,8 @@ kept, and every movement in and out. One of Planner's sister apps; the design, a
 [RESOURCES-PLAN.md](../../RESOURCES-PLAN.md). Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`).
 GPL-3.0-or-later. It works offline, and nothing goes over the network.
 
-Built so far (steps 1 and 2 of the plan): the file, items, places, Record, Stock, History, the stocktake, the
-Overview, and the example. Equipment and capacity, closing a period for Planner, and requests come next.
+Built so far (steps 1 to 3 of the plan): the file, items, places, Record, Stock, History, the stocktake, the
+Overview, equipment, upkeep and capacity, and the example. Closing a period for Planner, and requests, come next.
 
 ## What it keeps
 
@@ -45,8 +45,9 @@ before it with SHA-256, as Planner's ledger and Council's history are, so a move
 The first page says how the council stands in a sentence ("Ashford holds 12 kinds of things. 2 are short and 1 is
 more than it needs."), where it is in the period ("Period 6 · 11 days left · last counted 21 days ago"), and what
 needs attention, each line with its next step: a ledger changed after it was recorded (See the history), what's
-short (See it, Record what came in), a stocktake due because nothing was counted this period (Count the stock), and
-what's more than needed. When nothing does: "Nothing needs attention. Stock was counted 3 days ago."
+short (See it, Record what came in), equipment out of service or needing repair (Back in service), upkeep due
+(Record upkeep), capacity stated above what the working equipment can make (State the capacity), a stocktake due
+because nothing was counted this period (Count the stock), and what's more than needed. When nothing does: "Nothing needs attention. Stock was counted 3 days ago."
 
 ## Stocktake
 
@@ -57,6 +58,22 @@ the sheet. "Save the sheet to print" writes it as CSV beside the file. Checking 
 which needs its reason; they're recorded together as `counted` movements, so stock then matches what was found, and
 the stocktake itself is kept (when, where, how many lines, how many differed) even when everything matched. If
 anything was recorded at a place after the sheet was made, the count is refused and the sheet made again.
+
+## Equipment
+
+A machine is kept at a place and may make an item, so much a period at full use. Its condition is working, needs
+repair, or out of service since a day, with what's wrong. Its upkeep falls due every so many days, or every so many
+hours of running where it has a counter (read with "Counter…"). "Record upkeep…" says what was done, the counter's
+reading, and the parts used: each part is a `used` movement in the ledger, for the machine's workplace, and the
+machine's log links to them. Upkeep is due on a machine, not on a person: nothing names who did the work.
+
+**Capacity for Planner** (on the same page): the council states what it can make in a period, product by product,
+from the current period on, until it states another. Beside it is the equipment's figure, as a guide: each working
+machine's output less the share of the period its upkeep takes (the days an upkeep takes over the days between
+upkeeps; by hours of running, as if it ran around the clock), summed over the machines making items linked to the
+product. A machine out of service counts nothing; one needing repair still counts. A stated figure more than a tenth
+from the equipment's needs its reason (the harvest, a season, a skill), and the Overview says when the stated figure
+is above what the working equipment can make.
 
 ## Stock
 
@@ -78,6 +95,11 @@ One file per council, `~/Documents/Resources/NAME.resources.json`: open JSON, fo
   "places": [{ "id": "L1", "name": "Main store", "kind": "store", "away": false }],
   "items": [{ "id": "I3", "name": "Steel", "unit": "t", "kind": "goods", "product": "steel", "cover": 0.5, "floor": 0, "notes": "", "away": false }],
   "stocktakes": [{ "date": "2026-11-25", "places": ["L1", "L2"], "lines": 12, "differences": 2, "handler": "Main store", "first": 411, "last": 412 }],
+  "equipment": [{ "id": "E6", "name": "Rolling mill 2", "kind": "Rolling mill", "place": "L5", "makes": "I3", "output": 260,
+                  "condition": "out", "since": "2026-12-02", "every-days": 60, "every-hours": 0, "takes-days": 2,
+                  "last-upkeep": "2026-10-20", "hours": -1, "hours-at-upkeep": 0, "away": false,
+                  "log": [{ "date": "2026-12-02", "kind": "out", "what": "Gearbox cracked", "hours": -1, "parts": [] }] }],
+  "capacity": [{ "product": "steel", "period": 1, "amount": 760, "reason": "", "date": "2026-07-01" }],
   "movements": [{ "number": 1, "date": "2026-07-01", "kind": "received", "item": "I9", "quantity": 12000,
                   "from": "", "to": "L1", "workplace": "", "purpose": "", "handler": "Main store", "period": 1,
                   "note": "Opening stock", "reverses": 0, "previous": "", "hash": "…" }]
@@ -97,5 +119,6 @@ meson test -C apps/resources/build
 
 `--example` opens Ashford, from Planner's example economy, with five and a half periods of movements, a mistake put
 right, losses, a stocktake's differences, diesel below its floor and seed potatoes running short; nothing is saved.
-`--page overview|stock|item|record|count|count-sheet|count-check|history|setup|councils`, `--screenshot FILE` and
-`--light` are for CI's pictures (`count-check` fills the sheet with two differences).
+`--page overview|stock|item|record|count|count-sheet|count-check|equipment|equipment-upkeep|equipment-capacity|history|setup|councils`,
+`--screenshot FILE` and `--light` are for CI's pictures (`count-check` fills the sheet with two differences;
+`equipment-upkeep` opens Spinning frame 2's upkeep with a part).

@@ -8,11 +8,12 @@ cc = meson.get_compiler('c')
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
         dependency('json-glib-1.0', version: '>= 1.6'), cc.find_library('m', required: false)]
 
-# the items, places and ledger, the stocktake and the Overview's words: no GTK, so the tests run anywhere
-model = files('src/store.vala', 'src/stocktake.vala', 'src/overview.vala', 'src/example.vala')
+# the items, places and ledger, the stocktake, equipment and capacity, and the Overview's words: no GTK, so the tests
+# run anywhere
+model = files('src/store.vala', 'src/stocktake.vala', 'src/equipment.vala', 'src/overview.vala', 'src/example.vala')
 
 unit = executable('resources-unit', model, 'test/unit.vala', dependencies: base)
-test('stock, reversals, the ledger chain, Planner\'s figures, stocktakes, the Overview and the file', unit)
+test('stock, reversals, the ledger chain, Planner\'s figures, stocktakes, equipment, capacity, the Overview and the file', unit)
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')

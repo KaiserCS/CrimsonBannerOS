@@ -277,17 +277,23 @@ void stocktake () throws Error {
 void overview () throws Error {
     var s = Example.ashford ();
     var now = "2026-12-15";
-    check (summary (s, now) == "Ashford holds 12 kinds of things. 2 are short and 1 is more than it needs.", "the summary: " + summary (s, now));
+    check (summary (s, now) == "Ashford holds 12 kinds of things. 2 are short and 1 is more than it needs. Upkeep is due on 2 machines.",
+           "the summary: " + summary (s, now));
     check (period_line (s, now) == "Period 6 · 12 days left · last counted 20 days ago", "the period line: " + period_line (s, now));
     check (s.stocktakes.length == 2 && s.stocktakes[1].differences == 2, "the example's stocktakes");
     var a = attention (s, now);
     string[] kinds = {};
     for (int i = 0; i < a.length; i++) kinds += a[i].kind;
-    check (string.joinv (",", kinds) == "short,short,count,surplus", "what needs attention, in order: " + string.joinv (",", kinds));
+    check (string.joinv (",", kinds) == "short,short,out,repair,upkeep,upkeep,capacity,count,surplus", "what needs attention, in order: " + string.joinv (",", kinds));
     check (a[1].text == "Seed potatoes: 4 t, lasts about three quarters of a period; it should hold 2 periods", a[1].text);
     check (a[0].text == "Diesel: 2,100 l, below its floor of 3,000 l", a[0].text);
-    check (a[2].text == "Stock hasn't been counted in period 6; last counted 20 days ago", a[2].text);
-    check (a[3].text == "Cotton fabric: 21,367 m, about 6 periods' worth; it should hold 1 period", a[3].text);
+    check (a[2].text == "Rolling mill 2 has been out of service since 2 Dec: 251 t of Steel a period less", a[2].text);
+    check (a[3].text == "Spinning frame 1 needs repair. A broken spindle: running, but slower", a[3].text);
+    check (a[4].text == "Turbine 2: upkeep due: 2,050 hours run since the last", a[4].text);
+    check (a[5].text == "Spinning frame 2: upkeep due today", a[5].text);
+    check (a[6].text == "Steel: stated 760 t a period, but the working equipment can make about 497 t", a[6].text);
+    check (a[7].text == "Stock hasn't been counted in period 6; last counted 20 days ago", a[7].text);
+    check (a[8].text == "Cotton fabric: 21,367 m, about 6 periods' worth; it should hold 1 period", a[8].text);
     // counted in period 5, so not due then
     check (counted_lately (s, "2026-11-26") && !counted_lately (s, now), "counted this period");
     // a broken chain comes first
@@ -295,6 +301,97 @@ void overview () throws Error {
     check (attention (s, now)[0].kind == "chain", "a changed ledger first");
     check (ago_words ("2026-12-15", now) == "today" && ago_words ("2026-12-14", now) == "yesterday" && days_between ("2026-11-25", now) == 20, "days");
     check (period_line (new Store ("New"), now) == "Not counted yet", "a new council's line");
+}
+
+void equipment () throws Error {
+    var s = new Store ("Testville");
+    s.set_calendar ("2026-07-01", 30, 6);
+    var store = s.add_place ("Main store");
+    var shop = s.add_place ("Machine shop", "workplace");
+    var machinery = s.add_item ("Machinery", "units", "goods", "machinery", 0.6);
+    var bearings = s.add_item ("Bearings", "units", "part");
+    var oil = s.add_item ("Oil", "l", "consumable");
+    s.record (entry ("2026-07-01", "received", bearings, 10, null, store));
+    s.record (entry ("2026-07-01", "received", oil, 20, null, store));
+
+    try { add_machine (s, "Lathe 1", shop.id, "Lathe", machinery.id, 0); check (false, "a machine that makes needs its output"); } catch (StoreError e) { }
+    try { add_machine (s, "Lathe 1", shop.id, "", "", 0, 30, 500); check (false, "days or hours, not both"); } catch (StoreError e) { }
+    var l1 = add_machine (s, "Lathe 1", shop.id, "Lathe", machinery.id, 60, 60, 0, 3);
+    var l2 = add_machine (s, "Lathe 2", shop.id, "Lathe", machinery.id, 60, 0, 1000, 1, 200);
+    try { add_machine (s, "lathe 1", shop.id); check (false, "a second Lathe 1"); } catch (StoreError e) { }
+    check (l1.id == "E1" && l2.id == "E2" && l2.has_counter () && !l1.has_counter (), "ids and counters");
+
+    // upkeep by days
+    check (upkeep (l1, "2026-07-10").due && upkeep (l1, "2026-07-10").text == "upkeep due: none recorded yet", "never done: due");
+    var parts = new GenericArray<PartUse> ();
+    parts.add (new PartUse (bearings.id, 2, store.id));
+    parts.add (new PartUse (oil.id, 1.5, store.id));
+    try { record_upkeep (s, l1, "2026-07-10", "", parts); check (false, "say what was done"); } catch (StoreError e) { }
+    var too_many = new GenericArray<PartUse> ();
+    too_many.add (new PartUse (bearings.id, 6, store.id));
+    too_many.add (new PartUse (bearings.id, 6, store.id));
+    int before = s.movements.length;
+    try { record_upkeep (s, l1, "2026-07-10", "Bearings", too_many); check (false, "parts added up against what's there"); }
+    catch (StoreError e) { check (e.message == "There's only 10 units of Bearings at Main store.", e.message); }
+    check (s.movements.length == before, "nothing recorded when a part is refused");
+    var e = record_upkeep (s, l1, "2026-07-10", "Bearings changed, slides oiled", parts, -1, "Main store");
+    check (e.parts.length == 2 && s.movements.length == before + 2, "the parts are movements");
+    var m = s.movement (e.parts[0]);
+    check (m.kind == "used" && m.workplace == shop.id && m.purpose == "Lathe 1" && m.note == "Upkeep of Lathe 1: Bearings changed, slides oiled",
+           "a part used for the machine's workplace");
+    check (s.describe (m) == "Used 2 units of Bearings from Main store, for Machine shop", s.describe (m));
+    near (s.on_hand (bearings.id), 8, "bearings after the upkeep");
+    check (l1.last_upkeep == "2026-07-10", "last done");
+    check (upkeep (l1, "2026-08-01").text == "next upkeep in 38 days, on 8 Sep", upkeep (l1, "2026-08-01").text);
+    check (upkeep (l1, "2026-09-03").soon && upkeep (l1, "2026-09-03").text == "upkeep due in 5 days", "soon");
+    check (upkeep (l1, "2026-09-08").text == "upkeep due today" && upkeep (l1, "2026-09-11").text == "upkeep overdue by 3 days", "due and overdue");
+
+    // upkeep by hours of running
+    check (upkeep (l2, "2026-07-10").text == "next upkeep in 1,000 hours of running", upkeep (l2, "2026-07-10").text);
+    record_reading (s, l2, 1120, "2026-07-20");
+    check (upkeep (l2).soon && upkeep (l2).text == "upkeep due in 80 hours of running", upkeep (l2).text);
+    record_reading (s, l2, 1250, "2026-07-25");
+    check (upkeep (l2).due && upkeep (l2).text == "upkeep due: 1,050 hours run since the last", upkeep (l2).text);
+    try { record_reading (s, l2, 900, "2026-07-26"); check (false, "a counter doesn't go back"); } catch (StoreError x) { }
+    record_upkeep (s, l2, "2026-07-26", "Oil changed", new GenericArray<PartUse> (), 1260);
+    check (!upkeep (l2).due && l2.hours_at_upkeep == 1260, "done at 1,260 hours");
+
+    // capacity: the guide less upkeep's share, nothing when out of service
+    near (upkeep_share (l1), 3.0 / 60, "three days in sixty");
+    near (upkeep_share (l2), 24.0 / 1000, "a day in a thousand hours, run around the clock");
+    near (equipment_capacity (s, "machinery"), 60 * (1 - 0.05) + 60 * (1 - 0.024), "both lathes");
+    try { state_capacity (s, "machinery", 1, 200, ""); check (false, "far from the guide needs a reason"); }
+    catch (StoreError x) { check (x.message.contains ("(116)"), x.message); }
+    state_capacity (s, "machinery", 1, 110, "");
+    state_capacity (s, "machinery", 3, 100, "Two lathe hands away for training");
+    check (stated (s, "machinery", 2).amount == 110 && stated (s, "machinery", 5).amount == 100 && stated (s, "steel", 5) == null,
+           "a statement holds until the next");
+    state_capacity (s, "machinery", 3, 101, "Two lathe hands away for training");
+    check (s.capacity.length == 2 && stated (s, "machinery", 3).amount == 101, "stating a period again replaces it");
+    try { set_condition (s, l2, "out", "2026-07-27", ""); check (false, "say what's wrong"); } catch (StoreError x) { }
+    set_condition (s, l2, "out", "2026-07-27", "Chuck cracked");
+    near (equipment_capacity (s, "machinery"), 57, "out of service counts nothing");
+    check (l2.since == "2026-07-27" && l2.log[l2.log.length - 1].kind == "out", "since when, in the log");
+    set_condition (s, l1, "repair", "2026-07-28", "Noisy gearbox");
+    near (equipment_capacity (s, "machinery"), 57, "needing repair still counts");
+    record_upkeep (s, l2, "2026-07-29", "New chuck fitted", new GenericArray<PartUse> (), -1, "", true);
+    check (l2.condition == "working" && l2.since == "", "an upkeep that fixed it puts it back in service");
+    check (capacity_products (s).length == 1 && capacity_products (s)[0] == "machinery", "the products made here");
+
+    // the file keeps it all
+    var u = Store.from_json (s.to_json ());
+    var ul2 = machine (u, l2.id);
+    check (u.machines.length == 2 && ul2.log.length == l2.log.length && ul2.hours == 1260 && ul2.every_hours == 1000,
+           "machines and their logs read back");
+    check (machine (u, l1.id).log[0].parts.length == 2 && u.capacity.length == 2 && stated (u, "machinery", 4).reason.has_prefix ("Two"),
+           "parts and statements read back");
+    check (u.broken_at () == 0, "the chain holds");
+
+    // the example
+    var x = Example.ashford ();
+    check (x.machines.length == 11 && upkeep_due (x, "2026-12-15").length == 2, "the example's machines, two due");
+    check (machine_capacity (machine (x, "E6")) == 0 && machine (x, "E6").name == "Rolling mill 2", "the rolling mill is out");
+    check (machine (x, "E7").log.length == 3 && machine (x, "E7").log[0].parts.length == 1, "Lathe 1's upkeep, with its bearings");
 }
 
 int main () {
@@ -306,6 +403,7 @@ int main () {
         the_file ();
         stocktake ();
         overview ();
+        equipment ();
     } catch (Error e) {
         failures++;
         printerr ("FAIL: %s\n", e.message);

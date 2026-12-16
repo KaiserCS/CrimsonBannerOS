@@ -36,8 +36,8 @@ Security incidents, data loss and regressions always come first.
 
 - [ ] Extend signed exchange to other organizational records, then start **Resources** with
       stock and capacity data for Planner (3b). [Resources' design](RESOURCES-PLAN.md) is written and its
-      questions answered (15 Dec 2026). Steps 1 and 2 are built (`apps/resources`): items, places, Record, Stock,
-      the sealed ledger, the stocktake and the Overview, with Ashford as the example.
+      questions answered (15 Dec 2026). Steps 1 to 3 are built (`apps/resources`): items, places, Record, Stock,
+      the sealed ledger, the stocktake, the Overview, equipment and capacity, with Ashford as the example.
 - [ ] Build and exercise [personal file backup and restore](BACKUP-PLAN.md) on an external drive (1).
       Built 15 Dec 2026 (plan steps 1 and 2): Backup, "Get files back" and Welcome's "Restore from a backup",
       unit-tested with real rsync runs into folders. Still to do on real hardware: a USB drive formatted from
@@ -142,7 +142,7 @@ network) can carry those files between councils, once it sends files; nothing de
       movements per council, nothing totalled by person, the period's report and capacity signed for Planner).
       The head answered its seven questions the same day. Step 1 built 15 Dec 2026 (`apps/resources`: the file,
       items, places, Record, Stock, History, the Ashford example); step 2 on 16 Dec (the stocktake and the Overview).
-      Equipment, upkeep and capacity are next.
+      Step 3 the same day (equipment, upkeep and capacity). Periods for Planner are next.
 - [ ] **Production**: plans into practice. Production orders, schedules, capacity, materials needed, delivery
       targets, bottlenecks and progress. It turns ratified quotas into schedules and sends what was actually made
       back to the next count.

@@ -12,7 +12,9 @@ handlers, Record, Stock (with an item's own page), History (the sealed ledger, c
 Ashford example, with unit tests. Until Planner's plan file carries the period calendar (step 4), the same calendar
 is set in Resources before the first movement. Step 2 followed on 16 Dec 2026: the stocktake (a blind count sheet,
 differences with their reasons recorded together, the stocktake kept) and the Overview (the summary, the period
-line, and what needs attention with its next step). Next: step 3, equipment, upkeep and capacity.
+line, and what needs attention with its next step). Step 3 the same day: equipment (condition, upkeep by days or
+by hours of running, a service log whose parts are `used` movements) and capacity (stated by the council from a
+period on, with the working equipment's figure as the guide). Next: step 4, periods for Planner.
 
 Resources records and adds up. It doesn't decide: who gets a surplus, or whether a request is met, is decided as the
 organisation's rules say (in Council), and Resources keeps the decision's reference.
