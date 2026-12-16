@@ -11,6 +11,8 @@ url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
 depends=(gnupg gtk4 json-glib glib2)
 makedepends=(vala meson ninja)
+checkdepends=(python)          # the stand-in for Models' helper in the tests
+optdepends=('crimson-models: Explain locally, a pilot with a model on this computer')
 
 prepare() {
   : "${CRIMSON_TREE:?Planner is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
@@ -19,6 +21,8 @@ prepare() {
   mkdir -p "$srcdir/tree/apps"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/exchange" "$srcdir/tree/apps/"
+  mkdir -p "$srcdir/tree/apps/models"
+  cp -a "$CRIMSON_TREE/apps/models/client" "$srcdir/tree/apps/models/"   # Models' helper client and answer sheet
   cp -a "$CRIMSON_TREE/apps/planner" "$srcdir/tree/apps/"
   cp -a "$CRIMSON_TREE/apps/resources" "$srcdir/tree/apps/"        # for the Resources-to-Planner test
   rm -rf "$srcdir/tree/apps/planner/build" "$srcdir/tree/apps/planner/build-model" "$srcdir/tree/crimson-gtk/build"

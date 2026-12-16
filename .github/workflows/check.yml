@@ -388,7 +388,8 @@ jobs:
           crimson-gtk/test/headless.sh planner-simple-light.png apps/planner/build/crimson-planner --example --page simple --light
           crimson-gtk/test/headless.sh planner-plan-3.png apps/planner/build/crimson-planner --example --page plan --period 3
           crimson-gtk/test/headless.sh planner-explain.png apps/planner/build/crimson-planner --example --page plan --period 4 --explain clothing
-          for f in simple howto overview economy councils reports plan quotas ledger simple-light plan-3 explain; do
+          CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py crimson-gtk/test/headless.sh planner-explain-locally.png apps/planner/build/crimson-planner --example --page plan --period 4 --explain clothing --explain-locally
+          for f in simple howto overview economy councils reports plan quotas ledger simple-light plan-3 explain explain-locally; do
             echo "---- screen.png (Planner-$f) ----"; base64 -w 0 planner-$f.png; echo; echo "---- end screen.png ----"
           done
 

@@ -455,6 +455,62 @@ int main (string[] args) {
         assert (clothing.contains ("major shift") || clothing.contains ("first quota"));
     });
 
+    Test.add_func ("/explain-locally", () => {
+        var plan = new Plan ();
+        plan.add_product ("Steel", "t", 1);
+        var r = new PlanResult ();
+        r.period = 2;
+        r.limits.add ("labour");
+        var p = new ProductResult ();
+        p.product = plan.products[0];
+        p.final_demand = 100; p.intermediate_use = 20; p.gross_output = 120; p.capacity = null; p.proposed = 90;
+        r.products.add (p);
+        var e = Explain.product (plan, r, p);
+        assert (e.plan_short_of_labour && !e.at_own_capacity && !e.plan_held_by_other_capacity);
+
+        // the model is given each step by ID, unknowns as null, the flags, and nothing that names anything
+        var facts = Local.facts (e);
+        assert (facts.get_size () == e.steps.length + 3);
+        assert (facts.get_double_member ("gross_output") == 120);
+        assert (facts.get_member ("capacity").is_null ());
+        assert (facts.get_boolean_member ("plan_short_of_labour"));
+        foreach (var m in facts.get_members ()) assert (e.step (m) != null || m.has_prefix ("at_") || m.has_prefix ("plan_"));
+        var shown = Local.facts_text (e);
+        assert (shown.contains ("capacity = unknown") && shown.contains ("gross_output = 120") && !shown.contains ("Steel"));
+
+        // Planner's figures go where the model refers to them
+        var ok = Local.render ("It needs {gross_output}; { proposed } is proposed. Capacity is {capacity}.", e, true);
+        assert (ok.ok);
+        assert (ok.references == 3);
+        assert (ok.text == "It needs 120 t; 90 t is proposed. Capacity is not known.");
+        // while it's written, a reference still being typed is held back
+        assert (Local.render ("It needs {gross_ou", e, false).text == "It needs");
+        assert (Local.render ("It needs {gross_ou", e, false).ok);
+        // finished, anything else sets it aside
+        string[] bad = { "It needs 120 t.", "It needs {weather}.", "It needs {gross_output", "", "  ",
+                         "About {gross_output}, 3 times {capacity}." };
+        foreach (var text in bad) {
+            var r2 = Local.render (text, e, true);
+            if (r2.ok) error ("not set aside: \"%s\"", text);
+        }
+        assert (Local.render ("It needs {weather}.", e, true).text == "It needs [?].");
+        assert (Local.render ("It needs {weather}.", e, true).problems[0].contains ("{weather}"));
+
+        // the pilot is for the example, unchanged, until the helper is isolated
+        var example = Example.small_economy ();
+        assert (Local.allowed (example, "none"));
+        example.products[0].name = "Grain";
+        assert (!Local.allowed (example, "none"));
+        assert (!Local.allowed (plan, "none"));
+        assert (Local.allowed (plan, "sandbox"));
+        // and what the example is doesn't depend on when it's made or saved
+        var copy = Example.small_economy ();
+        var path = Path.build_filename (Environment.get_tmp_dir (), "planner-local-%u.json".printf (Random.next_int ()));
+        try { copy.save (path); copy = Plan.load (path); } catch (Error err) { error ("%s", err.message); }
+        FileUtils.unlink (path);
+        assert (Local.allowed (copy, "none"));
+    });
+
     Test.add_func ("/words", () => {
         assert (Engine.fmt (12345.6) == "12,346");
         assert (Engine.fmt (12.34) == "12.3");

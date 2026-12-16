@@ -10,13 +10,15 @@
 //                                        can be given more than once
 //   crimson-planner --explain PRODUCT    open "How was this calculated?" for a product (its ID); with --screenshot, that
 //                                        window is drawn
+//   crimson-planner --explain-locally    with --explain, ask the first local model at once and scroll to its answer
+//                                        (for the pictures; CRIMSON_MODELS_HELPER names a stand-in helper)
 //   crimson-planner --scroll SHARE       scrolled down that share of the page, 0 to 1 (with --screenshot)
 //   crimson-planner --screenshot FILE    draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-planner --light              light, whatever the desktop says (with --screenshot)
 using Planner;
 
 int main (string[] args) {
-    bool use_example = false, light = false;
+    bool use_example = false, light = false, locally = false;
     string? shot = null, file = null, start = null, explain = null;
     int at_period = 0;
     double scroll = 0;
@@ -30,8 +32,9 @@ int main (string[] args) {
         else if (args[i] == "--take-in" && i + 1 < args.length) take_in += args[++i];
         else if (args[i] == "--scroll" && i + 1 < args.length) scroll = double.parse (args[++i]);
         else if (args[i] == "--explain" && i + 1 < args.length) explain = args[++i];
+        else if (args[i] == "--explain-locally") locally = true;
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-planner [FILE] [--example] [--page NAME] [--period N] [--take-in FILE] [--explain PRODUCT] [--screenshot FILE] [--scroll SHARE] [--light]\n");
+            print ("crimson-planner [FILE] [--example] [--page NAME] [--period N] [--take-in FILE] [--explain PRODUCT [--explain-locally]] [--screenshot FILE] [--scroll SHARE] [--light]\n");
             return 0;
         }
         else if (!args[i].has_prefix ("-")) file = args[i];
@@ -49,8 +52,13 @@ int main (string[] args) {
         Gtk.Window drawn = win;
         if (explain != null) {
             var p = win.result ().find (explain);
+            LocalExplainPanel.ask_at_once = locally;
             if (p != null) drawn = win.explain (p);
             else printerr ("No product %s in this plan.\n", explain);
+        }
+        if (locally && drawn is ExplainWindow) {
+            var w = (ExplainWindow) drawn;
+            Timeout.add (2000, () => { w.scroll_to_end (); return Source.REMOVE; });
         }
         if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (drawn, shot); app.quit (); return Source.REMOVE; });
     });

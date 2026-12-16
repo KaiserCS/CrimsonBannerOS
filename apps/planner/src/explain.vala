@@ -17,6 +17,7 @@ public class ExplainWindow : Gtk.Window {
     public Explanation explanation { get; private set; }
     /// Where the window's own parts go after the steps (the optional local explanation, LOCAL-AI-PLAN.md).
     public Gtk.Box extra { get; private set; }
+    private Gtk.ScrolledWindow scroll;
 
     public ExplainWindow (Gtk.Window parent, PlanResult r, Explanation e) {
         explanation = e;
@@ -134,7 +135,7 @@ public class ExplainWindow : Gtk.Window {
         close.clicked.connect (() => this.close ());
         col.append (close);
 
-        var scroll = new Gtk.ScrolledWindow ();
+        scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.child = col;
         child = scroll;
@@ -145,5 +146,11 @@ public class ExplainWindow : Gtk.Window {
             return false;
         });
         ((Gtk.Widget) this).add_controller (keys);
+    }
+
+    /// To the foot of the window, where the local explanation is (for the pictures).
+    public void scroll_to_end () {
+        var adj = scroll.vadjustment;
+        adj.value = adj.upper - adj.page_size;
     }
 }

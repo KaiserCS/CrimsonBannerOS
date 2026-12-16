@@ -134,10 +134,19 @@ a new dependency to record under the principles first. Until then the helper's
 
 ### 3. Pilot Planner with example data
 
-- [ ] Add the read-only action to one product view. Keep the helper optional
+- [x] Add the read-only action to one product view. Keep the helper optional
   at build time and runtime. Reuse the existing calculation and ledger checks.
+  *16 Dec 2026: **Explain locally**, at the foot of Planner's "How was this
+  calculated?", built on its trace ([local.vala](apps/planner/src/local.vala)).
+  The helper client and the answer sheet are [Models' client](apps/models/client/),
+  compiled into Planner; Models itself is needed only at run time. Enabled only on
+  the unchanged example economy while the helper reports no isolation.*
 - [ ] Test the worked example, unknown capacity, zero stock, a changed period,
   invalid ledger, unsupported claims and a model that returns malformed text.
+  *Done so far: the worked example, unknown capacity, references to unknown
+  figures and numbers of the model's own (`/explain-locally`), and a helper that
+  is busy, stops, times out or writes malformed events (the helper client's test).
+  Still to do: zero stock, a changed period and an invalid ledger.*
 - [ ] Compare plan files, ledger hashes, proposals and signed export inputs
   before and after success, failure and cancellation. Require identical results.
 - [ ] Compare the model with a plain explanation built directly from the same

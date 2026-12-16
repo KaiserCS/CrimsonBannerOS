@@ -49,6 +49,10 @@ public class Explanation : Object {
     public GenericArray<SourceReport> sources = new GenericArray<SourceReport> ();
     /// The plain explanation, a sentence at a time.
     public GenericArray<string> sentences = new GenericArray<string> ();
+    /// What the sentences say about limits, as yes or no (facts a local model is given with the figures).
+    public bool at_own_capacity;
+    public bool plan_short_of_labour;
+    public bool plan_held_by_other_capacity;
 
     public TraceStep? step (string id) {
         for (int i = 0; i < steps.length; i++) if (steps[i].id == id) return steps[i];
@@ -166,6 +170,12 @@ namespace Explain {
             amount (p.gross_output, u), amount (p.final_demand, u), amount (p.intermediate_use, u)));
         double shortfall = p.gross_output - p.proposed;
         bool whole = same (p.proposed, p.gross_output, p.gross_output);
+        e.at_own_capacity = !whole && p.capacity != null && same (p.proposed, (double) p.capacity, p.gross_output);
+        for (int i = 0; i < r.limits.length; i++) {
+            if (r.limits[i] == "labour") e.plan_short_of_labour = true;
+            else if (r.limits[i] != p.product.name + " capacity" && r.limits[i].has_suffix (" capacity"))
+                e.plan_held_by_other_capacity = true;
+        }
         if (p.capacity == null) e.sentences.add ("No council stated a capacity for it, so its own capacity sets no limit.");
         else {
             double cap = (double) p.capacity;
@@ -174,7 +184,7 @@ namespace Explain {
             else e.sentences.add ("That is more than the councils can make, %s, so no more than that can be made.".printf (amount (cap, u)));
         }
         if (whole) e.sentences.add ("Planner proposes %s, the whole need.".printf (amount (p.proposed, u)));
-        else if (p.capacity != null && same (p.proposed, (double) p.capacity, p.gross_output))
+        else if (e.at_own_capacity)
             e.sentences.add ("Planner proposes %s, at capacity: %s short of the need.".printf (amount (p.proposed, u), amount (shortfall, u)));
         else {
             e.sentences.add ("Planner proposes %s, %s under the need.".printf (amount (p.proposed, u), amount (shortfall, u)));

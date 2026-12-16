@@ -68,6 +68,18 @@ quota nobody gave is "not known", never 0, and where the figures can't say why a
 explanation says so rather than naming a cause. It reads the plan and changes nothing, and closes when the figures it
 explains change (`src/trace.vala`, `src/explain.vala`; the `/explain` test).
 
+**Explain locally** is a pilot of the [Local AI plan](../../LOCAL-AI-PLAN.md), at the foot of that window. With
+[Models](../models/README.md), llama.cpp and a model installed, a model on this computer puts the same figures in its
+own words, on Models' answer sheet in a serif. It's given the step-by-step figures by name and three yes or no facts
+(**What the model is given** lists them), never the product's name, its unit or the councils, and it sends nothing
+anywhere. Where it refers to a figure, Planner puts in its own; a finished answer that refers to a figure it wasn't
+given, or writes a number of its own, is set aside and Planner's explanation shown in its place. A reference that
+checks out doesn't make the sentence true, so the sheet says to check it against the steps. For now it works only on
+the example economy, unchanged: Models doesn't yet keep a model away from the network and your files, so a real
+plan's figures aren't given to one. Without Models it says how to get it, and nothing else changes. Closing the
+window stops the model (`src/local.vala`, `src/local-panel.vala`, `../models/client/`; the `/explain-locally` test and
+the helper client's test, against [a stand-in helper](test/fake-helper.py)).
+
 Where the document speaks of A.I., Planner uses these transparent methods instead, so that every quota can be
 explained to the council deciding it. Encrypting plan files is left for a later version.
 
@@ -122,4 +134,5 @@ tools/publish-app.sh apps/planner                                       # build,
 ```
 
 `--page NAME` (and `--period N`) starts on a page, `--explain PRODUCT` opens "How was this calculated?" for a
-product (by its ID), and `--screenshot FILE` draws the window (or that one) to a PNG, for CI.
+product (by its ID), `--explain-locally` with it asks the first local model at once (`CRIMSON_MODELS_HELPER` names a
+stand-in helper), and `--screenshot FILE` draws the window (or that one) to a PNG, for CI.

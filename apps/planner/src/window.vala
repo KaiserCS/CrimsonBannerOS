@@ -195,7 +195,11 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         var w = new ExplainWindow (this, r, Explain.product (plan, r, p));
         explaining = w;
         explained = r;
+        // a model on this computer, through Models, can put the same figures in its own words (a pilot)
+        var local = new LocalExplainPanel (plan, w.explanation);
+        w.extra.append (local);
         w.close_request.connect (() => {
+            local.stop ();
             if (explaining == w) { explaining = null; explained = null; }
             return false;
         });

@@ -255,6 +255,9 @@ Python window opens with the right provenance.
 
 - [ ] `client/answer.vala`, the sheet, independent of Models' window so Planner
   can use it; the Ask page around it.
+  *16 Dec 2026: [client/answer.vala](client/answer.vala) and the protocol client
+  [client/helper.vala](client/helper.vala) exist, used first by Planner's
+  **Explain locally**; the Ask page is still to come.*
 - [ ] Stop in place, Escape, Ctrl+Enter, incomplete and failure states, the
   no-runtime and no-model states, Copy.
 - [ ] Answers kept in memory until the window closes, at most 50, with Forget

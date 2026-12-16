@@ -10,7 +10,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the plan, its ledger and its arithmetic: no GTK, so the tests run anywhere
 model = files('src/plan.vala', 'src/ledger.vala', 'src/engine.vala', 'src/decisions.vala', 'src/csv.vala',
-              'src/example.vala', 'src/trace.vala')
+              'src/example.vala', 'src/trace.vala', 'src/local.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # detached signatures, for the councils' signed reports and capacity files, and the councils' signed decisions on the
@@ -21,6 +21,14 @@ model += [configure_file(input: get_option('tree') / 'apps/exchange/signed.vala'
 unit = executable('planner-unit', model, 'test/unit.vala', dependencies: base)
 test('the arithmetic, the ledger, decisions, the files and the earlier Planner\'s plans', unit,
   env: ['PLANNER_TEST_DIR=' + meson.current_source_dir() / 'test'])
+
+# Models' helper client (Explain locally, a pilot: LOCAL-AI-PLAN.md), copied as quota.vala is; Models itself is only
+# needed at run time, and only for that
+models_client = configure_file(input: get_option('tree') / 'apps/models/client/helper.vala', output: 'models-helper.vala',
+                               copy: true)
+helper_client = executable('planner-helper-client', models_client, 'test/helper-client.vala', dependencies: base)
+test('Models\' helper client, against a stand-in helper', helper_client,
+  env: ['PLANNER_TEST_DIR=' + meson.current_source_dir() / 'test'], timeout: 120)
 
 # Resources to Planner and back, where Resources is in the tree: its report and capacity files taken in, Planner's
 # quotas read back (copies of its model, renamed so they don't meet Planner's own example.vala)
@@ -44,8 +52,10 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-planner', model, theme, theme_resources, 'src/parts.vala', 'src/window.vala', 'src/simple.vala', 'src/explain.vala',
-    'src/main.vala', dependencies: base + [gtk], install: true)
+  answer_sheet = configure_file(input: tree / 'apps/models/client/answer.vala', output: 'models-answer.vala', copy: true)
+  executable('crimson-planner', model, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
+    'src/window.vala', 'src/simple.vala', 'src/explain.vala', 'src/local-panel.vala', 'src/main.vala',
+    dependencies: base + [gtk], install: true)
   install_data('crimson-planner.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-planner.png')
 endif

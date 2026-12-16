@@ -60,7 +60,10 @@ inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
   (16 Dec 2026: [trace.vala](src/trace.vala) and [explain.vala](src/explain.vala),
   from the simple view and the Plan page; the `/explain` test covers the
   LOCAL-AI-PLAN worked example, unknown capacity, labour scaling and the
-  example's sums. CI draws it as `planner-explain.png`.)
+  example's sums. CI draws it as `planner-explain.png`. Its foot holds the
+  [local AI pilot](../../LOCAL-AI-PLAN.md#3-pilot-planner-with-example-data),
+  **Explain locally**, for the example economy only: [local.vala](src/local.vala),
+  [local-panel.vala](src/local-panel.vala), drawn as `planner-explain-locally.png`.)
 - [ ] Call turnover relative to its target **relative scarcity**. Reserve
   **shadow price** for a marginal value from an actual optimisation model.
 - [ ] Under **Constraints**, show required, available and missing quantities,
