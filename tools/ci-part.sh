@@ -28,6 +28,13 @@ utility_targets() {
   meson compile -C utilities/build "$@"
 }
 
+# key_presser: shell/build/keys, which crimson-gtk/test/in-compositor.sh lets type into redstar-comp (the
+# accessibility tests drive programs with it); only that of the desktop, for the parts that don't build all of it
+key_presser() {
+  [ -f shell/build/build.ninja ] || { rm -rf shell/build; meson setup shell/build shell; }
+  meson compile -C shell/build keys
+}
+
 case "$PART" in
   gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas) ;;
   *) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
@@ -99,6 +106,7 @@ utilities)
   for s in playing playlist empty fullscreen; do draw video-$s $U/crimson-video --sample $s; done
   # Music: the shelf, an album, the deck, podcasts, adding one, the mini deck (sample albums, no sound or network)
   for s in shelf album deck podcasts add mini; do draw music-$s $U/crimson-music --sample $s; done
+  key_presser
   crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
     dbus-run-session -- python shell/test/office-accessibility.py utilities/build
   # Writer: the minutes on real pages (a word spelt wrong), the start page, find in a table, Save as; and light
@@ -136,6 +144,7 @@ software)
   model software
   software/build.sh
   utility_targets crimson-settings
+  key_presser
   crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- \
     python shell/test/app-accessibility.py utilities/build/crimson-settings software/build/crimson-software
   for p in explore crimson categories category installed updates updating search program package busy not-free aur-detail review narrow; do

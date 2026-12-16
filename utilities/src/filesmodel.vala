@@ -919,7 +919,7 @@ public class Transfer : Object {
 
     // Cross-device fallback. Verify the entire copy before removing anything.
     // Never enumerate the source again for deletion: new arrivals must survive.
-    internal async void checked_move (File src, File dst) throws Error {
+    public async void checked_move (File src, File dst) throws Error {
         copied = new GenericArray<Copied> ();
         yield copy_tree (src, dst);
         foreach (var entry in copied) {

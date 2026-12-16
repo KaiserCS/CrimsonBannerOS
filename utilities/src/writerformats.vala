@@ -41,7 +41,7 @@ public string wbytes_text (Bytes? b) {
 
 /// A plain zip writer: OpenDocument wants its first entry, the mimetype, stored and with no extra fields, so that
 /// its type is in the file's first bytes (libarchive adds fields of its own). Deflate through GLib's zlib.
-class WZip {
+public class WZip {
     private DataOutputStream out;
     private int64 at;
     private ByteArray central = new ByteArray ();
@@ -126,18 +126,18 @@ class WZip {
 
 // ── XML helpers ──
 
-Xml.Doc* wxml (string text) {
+public Xml.Doc* wxml (string text) {
     return Xml.Parser.read_memory (text, text.length, null, null,
         Xml.ParserOption.RECOVER | Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING);
 }
 
-const string WRITER_PAGE_FOOTER = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+public const string WRITER_PAGE_FOOTER = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>
 """;
 
 // Inspect XML elements by local name, including alternate prefixes and ancillary
 // parts. Run before the importer flattens revisions and field results into text.
-class WriterLoss : Object {
+public class WriterLoss : Object {
     bool comments;
     bool changes;
     bool fields;
@@ -210,21 +210,21 @@ class WriterLoss : Object {
 }
 
 /// An attribute by its local name, whatever its namespace.
-string? wattr (Xml.Node* n, string local) {
+public string? wattr (Xml.Node* n, string local) {
     for (Xml.Attr* a = n->properties; a != null; a = a->next)
         if (a->name == local) return a->children != null ? a->children->content : "";
     return null;
 }
 
 /// The first child element of that local name.
-Xml.Node* wchild (Xml.Node* n, string local) {
+public Xml.Node* wchild (Xml.Node* n, string local) {
     if (n == null) return null;
     for (Xml.Node* c = n->children; c != null; c = c->next) if (c->type == Xml.ElementType.ELEMENT_NODE && c->name == local) return c;
     return null;
 }
 
 /// The first element of that local name anywhere below.
-Xml.Node* wfind (Xml.Node* n, string local) {
+public Xml.Node* wfind (Xml.Node* n, string local) {
     if (n == null) return null;
     for (Xml.Node* c = n->children; c != null; c = c->next) {
         if (c->type != Xml.ElementType.ELEMENT_NODE) continue;
@@ -235,9 +235,9 @@ Xml.Node* wfind (Xml.Node* n, string local) {
     return null;
 }
 
-string wesc (string s) { return Markup.escape_text (s); }
+public string wesc (string s) { return Markup.escape_text (s); }
 
-int whex (string s) {
+public int whex (string s) {
     int v = 0;
     for (int i = 0; i < s.length && i < 8; i++) {
         int d = s[i].xdigit_value ();
@@ -289,20 +289,20 @@ public void wimage_points (WBlock b, double max_w, out double w, out double h) {
     if (w > max_w) { h *= max_w / w; w = max_w; }
 }
 
-string wimage_ext (string type) { return type == "image/jpeg" ? "jpg" : type == "image/gif" ? "gif" : "png"; }
+public string wimage_ext (string type) { return type == "image/jpeg" ? "jpg" : type == "image/gif" ? "gif" : "png"; }
 
-string wtype_of_name (string name) {
+public string wtype_of_name (string name) {
     var n = name.down ();
     return n.has_suffix (".jpg") || n.has_suffix (".jpeg") ? "image/jpeg" : n.has_suffix (".gif") ? "image/gif" : "image/png";
 }
 
-const string WFONT = "Noto Serif";
+public const string WFONT = "Noto Serif";
 
 // ══════════════════════ OpenDocument ══════════════════════
 
-const string ODF_NS = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" office:version=\"1.3\"";
+public const string ODF_NS = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" office:version=\"1.3\"";
 
-string odf_parent (WStyle s) {
+public string odf_parent (WStyle s) {
     switch (s) {
     case WStyle.H1: return "Heading_20_1";
     case WStyle.H2: return "Heading_20_2";
@@ -313,7 +313,7 @@ string odf_parent (WStyle s) {
     }
 }
 
-string odf_text_props (WRun r) {
+public string odf_text_props (WRun r) {
     var s = new StringBuilder ();
     if (r.bold) s.append (" fo:font-weight=\"bold\" style:font-weight-asian=\"bold\" style:font-weight-complex=\"bold\"");
     if (r.italic) s.append (" fo:font-style=\"italic\" style:font-style-asian=\"italic\" style:font-style-complex=\"italic\"");
@@ -328,7 +328,7 @@ string odf_text_props (WRun r) {
     return s.str;
 }
 
-class OdtWriter {
+public class OdtWriter {
     private WDoc d;
     private StringBuilder body = new StringBuilder ();
     private StringBuilder autos = new StringBuilder ();
@@ -533,7 +533,7 @@ class OdtWriter {
     }
 }
 
-string odt_styles (WDoc d) {
+public string odt_styles (WDoc d) {
     string page = d.letter ? "fo:page-width=\"21.59cm\" fo:page-height=\"27.94cm\"" : "fo:page-width=\"21cm\" fo:page-height=\"29.7cm\"";
     string footer = d.page_numbers ? "<style:footer><text:p text:style-name=\"Footer\"><text:page-number text:select-page=\"current\"/></text:p></style:footer>" : "";
     return """<?xml version="1.0" encoding="UTF-8"?>
@@ -588,13 +588,13 @@ public void odt_write (WDoc d, string path) throws Error {
 }
 
 /// What an ODF style says, its parents' included.
-class OdfStyle {
+public class OdfStyle {
     public string? parent;
     public HashTable<string, string> props = new HashTable<string, string> (str_hash, str_equal);
     public int outline;
 }
 
-class OdtReader {
+public class OdtReader {
     private WDoc d = new WDoc ();
     private HashTable<string, Bytes> files;
     private HashTable<string, OdfStyle> styles = new HashTable<string, OdfStyle> (str_hash, str_equal);
@@ -908,9 +908,9 @@ public WDoc odt_read (string path) throws Error {
 
 // ══════════════════════ Word ══════════════════════
 
-const string W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+public const string W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-class DocxWriter {
+public class DocxWriter {
     private WDoc d;
     private StringBuilder body = new StringBuilder ();
     public StringBuilder rels = new StringBuilder ();
@@ -1073,7 +1073,7 @@ class DocxWriter {
     }
 }
 
-string docx_styles () {
+public string docx_styles () {
     return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
 <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="%s" w:hAnsi="%s" w:cs="%s"/><w:sz w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
@@ -1089,7 +1089,7 @@ string docx_styles () {
 """.printf (WFONT, WFONT, WFONT);
 }
 
-string docx_numbering () {
+public string docx_numbering () {
     var s = new StringBuilder ("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
 """);
@@ -1144,7 +1144,7 @@ public void docx_write (WDoc d, string path) throws Error {
     zip.close ();
 }
 
-class DocxReader {
+public class DocxReader {
     private WDoc d = new WDoc ();
     private HashTable<string, Bytes> files;
     private HashTable<string, string> rels = new HashTable<string, string> (str_hash, str_equal);

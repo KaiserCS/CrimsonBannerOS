@@ -87,6 +87,11 @@ Record baselines before adopting budgets. Keep required checks even when they ex
 - [ ] Split the shared model list in [utilities/meson.build](utilities/meson.build)
   by consumer. Give each executable only its required sources and dependencies.
   Confirm that editing Writer leaves Calculator, Backup and Sheets untouched.
+  *Progress: the model and the shared app code are now compiled once, as the
+  `utilities-model` and `utilities-common` static libraries, instead of once per
+  program. A clean build fell from 2 min 44 s to 33 s on four cores (810 C
+  compile steps to 172). Editing Writer's model rebuilds in seconds but still
+  relinks every program. Splitting by consumer remains open.*
 - [ ] Split the large utilities and shell unit tests into named GLib tests and
   Meson suites. Reuse compiled models where practical. Run unit tests from the
   graphical build when available and retain separate model-only checks for dependency

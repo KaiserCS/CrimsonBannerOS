@@ -42,6 +42,7 @@ expect "the version" "VERSION" "$ALL"
 expect "the compositor, which the browser's self-test runs in" "compositor/src/output.c" "compositor browser"
 expect "Settings, which Software's accessibility test opens" "utilities/src/settings-power.vala" "utilities shell software"
 expect "the office accessibility test, which is the utilities'" "shell/test/office-accessibility.py" "shell utilities"
+expect "the key presser the accessibility tests type with" "shell/test/keys.c" "shell utilities software"
 expect "the desktop, which opens Files" "utilities/src/files.vala" "utilities shell"
 
 [ "$fails" = 0 ] && echo "check.sh --changed: all passed" || { echo "check.sh --changed: $fails failed"; exit 1; }

@@ -70,7 +70,7 @@ section browser     "unit desktop"            "Crimson Online (browser/)"       
 section gtk         "unit ui screenshot"      "GTK theme and login screen (crimson-gtk/, greeter/)" "$GTK_SHARED|^greeter/"
 section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|unit\.vala)$)"
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
-section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|^utilities/|^shell/test/office-accessibility\.py$"
+section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|^utilities/|^shell/test/(office-accessibility\.py|keys\.c)$"
 section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|^(shell/|utilities/)"
 section council     "unit screenshot"         "Council (apps/council)"                         "$GTK_SHARED|^apps/(council|exchange)/"
 section resources   "unit screenshot"         "Resources (apps/resources)"                     "$GTK_SHARED|^apps/(resources|exchange)/"
@@ -78,7 +78,7 @@ section planner     "unit screenshot"         "Planner (apps/planner)"          
 section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/'
 section archive     "unit screenshot"         "People's Archive (apps/archive)"                "$GTK_SHARED|^apps/archive/"
 section atlas       "unit screenshot"         "Atlas (apps/atlas)"                             "$GTK_SHARED|^apps/atlas/"
-section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/app-accessibility\.py$"
+section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
 section checks      "unit"                    "check.sh's selection of sections"              '^(check\.sh|tools/test-check-selection\.sh)$'
 section packaging   "static packages"         "Arch packaging"                                 '^(packaging/|iso/|install-arch\.sh$|tools/(repo|iso)\.sh$|installer/crimson-install-system$|\.github/scripts/iso-)'

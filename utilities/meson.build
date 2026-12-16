@@ -21,21 +21,25 @@ model = files('src/model.vala', 'src/media.vala', 'src/holidays.vala', 'src/game
               'src/messengermodel.vala', 'src/videomodel.vala',
               'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala',
               'src/panelsmodel.vala')
+# compiled once, and linked into every program and test below (each used to compile all of it again)
+model_lib = static_library('utilities-model', model, dependencies: base)
 
-unit = executable('utilities-unit', model, 'test/unit.vala', dependencies: base + [meson.get_compiler('vala').find_library('posix')])
+unit = executable('utilities-unit', 'test/unit.vala', link_with: model_lib,
+  dependencies: base + [meson.get_compiler('vala').find_library('posix')])
 test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit)
 
 # Sheets' model is tested independently of GTK and the legacy shell.
 sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/sheetsformats.vala', 'src/sheetsxlsx.vala', 'src/sheetschartmodel.vala')
-sheets_unit = executable('sheets-unit', model, sheets_model, 'test/sheets-unit.vala', dependencies: base)
+sheets_unit = executable('sheets-unit', sheets_model, 'test/sheets-unit.vala', link_with: model_lib, dependencies: base)
 test('native Sheets model and formulas', sheets_unit)
 
 # Backup's model and the backup itself (rsync into a folder standing for the drive, when rsync is installed)
 backup_model = files('src/backupmodel.vala', 'src/backuprun.vala', 'src/backuprestore.vala')
-backup_unit = executable('backup-unit', model, backup_model, 'test/backup-unit.vala', dependencies: base)
+backup_unit = executable('backup-unit', backup_model, 'test/backup-unit.vala', link_with: model_lib, dependencies: base)
 test('Backup: names, keeping old ones, rsync, settings, history, two real backups, and getting files back', backup_unit)
 
-slides_unit = executable('slides-unit', model, 'src/slidesmodel.vala', 'src/slidesodp.vala', 'test/slides-unit.vala', dependencies: base)
+slides_unit = executable('slides-unit', 'src/slidesmodel.vala', 'src/slidesodp.vala', 'test/slides-unit.vala', link_with: model_lib,
+  dependencies: base)
 test('native Slides document round trips', slides_unit)
 
 if get_option('app')
@@ -49,16 +53,21 @@ if get_option('app')
   # the shell's own app pictures, for each one's header
   pictures = gnome.compile_resources('utilities-resources', 'data/utilities.gresource.xml',
     source_dir: '../assets/apps', c_name: 'utilities')
-  common = [model, theme, theme_resources, pictures, 'src/common.vala']
+  posix = meson.get_compiler('vala').find_library('posix')
+  pixbuf = [dependency('gdk-pixbuf-2.0'), dependency('cairo'), dependency('pangocairo')]
+  # the theme and what every program shares, compiled once; the resources stay in each program, as nothing calls
+  # them by name and a static library's linker would leave them out
+  common_lib = static_library('utilities-common', theme, 'src/common.vala', link_with: model_lib,
+    dependencies: base + [gtk, posix] + pixbuf)
+  common = [theme_resources, pictures]
+  shared = [common_lib, model_lib]
   # the games' pictures (the ball, Mahjongg's tile sets), only in the games that draw them
   game_pictures = gnome.compile_resources('games-resources', 'data/games.gresource.xml', source_dir: 'data', c_name: 'games')
   paint_icons = gnome.compile_resources('paint-icons', 'data/paint.gresource.xml', source_dir: 'data', c_name: 'paint_icons')
   settings_picture = gnome.compile_resources('settings-picture', 'data/settings.gresource.xml', source_dir: 'data', c_name: 'settings_picture')
   game = ['src/play.vala']
-  posix = meson.get_compiler('vala').find_library('posix')
   # libxcrypt: Settings hashes a new password before AccountsService sees it
   crypt = meson.get_compiler('c').find_library('crypt')
-  pixbuf = [dependency('gdk-pixbuf-2.0'), dependency('cairo'), dependency('pangocairo')]
   foreach p : [['crimson-calculator', ['src/calculator.vala'], 'calculator'], ['crimson-clock', ['src/clock.vala'], 'clock'],
                ['crimson-notes', ['src/notes.vala'], 'notes'], ['crimson-voice-memos', ['src/voicememos.vala'], 'voicememos'],
                ['crimson-image-viewer', ['src/imageviewer.vala'], 'imageviewer'],
@@ -70,55 +79,55 @@ if get_option('app')
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
                ['crimson-task-manager', ['src/taskmanager.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala'], 'disks'],
                ['crimson-backup', [backup_model, 'src/backuprestorewindow.vala', 'src/backup.vala'], 'backup']]
-    executable(p[0], common, p[1], dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)
+    executable(p[0], common, p[1], link_with: shared, dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')
     install_data('../assets/apps' / p[2] + '.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
       rename: p[0] + '.png')
   endforeach
   # Terminal, on VTE (GNOME's terminal widget, LGPL-3.0-or-later): Arch's vte4
   vte = dependency('vte-2.91-gtk4', version: '>= 0.76')
-  executable('crimson-terminal', common, 'src/terminal.vala', dependencies: base + [gtk, posix, vte] + pixbuf, install: true)
+  executable('crimson-terminal', common, 'src/terminal.vala', link_with: shared, dependencies: base + [gtk, posix, vte] + pixbuf, install: true)
   install_data('crimson-terminal.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/terminal.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-terminal.png')
   # Files, on GIO (GLib's files, drives and network folders)
   executable('crimson-files', common, 'src/files.vala', 'src/fileswindow.vala', 'src/filesdialogs.vala',
-    dependencies: base + [gtk, posix] + pixbuf, install: true)
+    link_with: shared, dependencies: base + [gtk, posix] + pixbuf, install: true)
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
   # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history and
   # Ctrl+Alt+Delete's menu (the shell starts them; redstar-comp and redstar-wm put them above the taskbar)
-  executable('crimson-panels', common, 'src/panels.vala', dependencies: base + [gtk, dependency('gio-unix-2.0'), posix] + pixbuf,
+  executable('crimson-panels', common, 'src/panels.vala', link_with: shared, dependencies: base + [gtk, dependency('gio-unix-2.0'), posix] + pixbuf,
     install: true)
   # the administrator password prompt: the session's polkit authentication agent (libpolkit-agent-1, polkit's own)
   executable('crimson-polkit-agent', common, 'src/polkitagent.vala',
-    dependencies: base + [gtk, posix, dependency('polkit-gobject-1'), dependency('polkit-agent-1')],
+    link_with: shared, dependencies: base + [gtk, posix, dependency('polkit-gobject-1'), dependency('polkit-agent-1')],
     c_args: ['-DPOLKIT_AGENT_I_KNOW_API_IS_SUBJECT_TO_CHANGE'], install: true)
   # Studio, the native office suite's front door
-  executable('crimson-studio', common, 'src/studio.vala', dependencies: base + [gtk], install: true)
+  executable('crimson-studio', common, 'src/studio.vala', link_with: shared, dependencies: base + [gtk], install: true)
   install_data('crimson-studio.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/studio.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-studio.png')
   # Welcome, the first-run tour (its choices are the shell's, made through it)
-  executable('crimson-welcome', common, 'src/welcome.vala', 'src/shortcuts.vala', dependencies: base + [gtk], install: true)
+  executable('crimson-welcome', common, 'src/welcome.vala', 'src/shortcuts.vala', link_with: shared, dependencies: base + [gtk], install: true)
   # Wallpapers: online (Wallhaven, Openverse, over libsoup) and your own; the wallpaper itself is the shell's
-  executable('crimson-wallpaper', common, 'src/wallpaper.vala', dependencies: base + [gtk, dependency('libsoup-3.0')] + pixbuf,
+  executable('crimson-wallpaper', common, 'src/wallpaper.vala', link_with: shared, dependencies: base + [gtk, dependency('libsoup-3.0')] + pixbuf,
     install: true)
   install_data('crimson-wallpaper.desktop', install_dir: get_option('datadir') / 'applications')
   # Messenger: Crimson Banner's own network, computer to computer over Yggdrasil (packaging/network), sealed with
   # GNU Nettle; it runs in the background from sign-in, to receive and to hold messages for contacts who are away
-  executable('crimson-messenger', common, 'src/messenger.vala', dependencies: base + [gtk], install: true)
+  executable('crimson-messenger', common, 'src/messenger.vala', link_with: shared, dependencies: base + [gtk], install: true)
   install_data('crimson-messenger.desktop', install_dir: get_option('datadir') / 'applications')
   # Video, on GStreamer (playbin; GTK 4's own video sink when gst-plugin-gtk4 is installed, else an appsink)
   gst = [dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-app-1.0'), dependency('gstreamer-video-1.0')]
-  executable('crimson-video', common, 'src/video.vala', dependencies: base + [gtk] + pixbuf + gst, install: true)
+  executable('crimson-video', common, 'src/video.vala', link_with: shared, dependencies: base + [gtk] + pixbuf + gst, install: true)
   install_data('crimson-video.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/video.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-video.png')
   # Writer: documents on real pages; libspelling (on Enchant's dictionaries) for spelling
   executable('crimson-writer', common, 'src/writerview.vala', 'src/writer.vala',
-    dependencies: base + [gtk, dependency('libspelling-1')] + pixbuf,
+    link_with: shared, dependencies: base + [gtk, dependency('libspelling-1')] + pixbuf,
     install: true)
   install_data('crimson-writer.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/writer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
@@ -126,20 +135,20 @@ if get_option('app')
   install_data('crimson-writer.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Slides: native GTK editor, retaining the legacy .rsslides document format.
   executable('crimson-slides', common, 'src/office.vala', 'src/slidesmodel.vala', 'src/slidesodp.vala', 'src/slidesrender.vala', 'src/slides.vala',
-    dependencies: base + [gtk] + pixbuf, install: true)
+    link_with: shared, dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-slides.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-slides.png')
   install_data('crimson-slides.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Sheets: native GTK spreadsheet editor, supporting XLSX, CSV and TSV.
   executable('crimson-sheets', common, sheets_model, 'src/office.vala', 'src/sheetsgrid.vala', 'src/sheetschart.vala', 'src/sheets.vala',
-    dependencies: base + [gtk] + pixbuf, install: true)
+    link_with: shared, dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-sheets.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/sheets.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-sheets.png')
   # Music: albums from the Music folder, podcasts, audio CDs; GStreamer for the sound, libsoup for the feeds
   executable('crimson-music', common, 'src/musicparts.vala', 'src/music.vala',
-    dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,
+    link_with: shared, dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,
     install: true)
   install_data('crimson-music.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/cdplayer.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
