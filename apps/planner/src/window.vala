@@ -107,7 +107,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             bool csv = false;
             foreach (var f in list.get_files ()) {
                 var p = f.get_path ();
-                if (p == null) continue;
+                if (p == null || p.down ().has_suffix (".asc")) continue;      // a signature goes with its file
                 import_file (p);
                 csv |= p.down ().has_suffix (".csv");
             }
@@ -395,7 +395,68 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         }
         set.append (sg);
         col.append (set);
+
+        // the period calendar and the keys whose signed files are taken in: Resources follows the first, and the
+        // second says who may speak for a council
+        var cal = Crimson.panel (Gtk.Orientation.VERTICAL, 10);
+        cal.append (Crimson.kicker ("PERIODS AND SIGNED FILES"));
+        var cg = new Gtk.Grid ();
+        cg.column_spacing = 14;
+        cg.row_spacing = 8;
+        var start = text (plan.calendar.start, (v) => {
+            if (!is_iso_day (v)) { say ("Write the first day as a date, like 2026-07-01.", true); refresh (); return; }
+            plan.calendar.start = v; changed (true);
+        }, 120);
+        start.placeholder_text = "2026-07-01";
+        start.valign = Gtk.Align.CENTER;
+        cg.attach (cell ("Period 1 begins", false, true), 0, 0);
+        cg.attach (start, 1, 0);
+        cg.attach (muted ("The first day of period 1. Every council's period N is then the same weeks, and Resources closes its periods on them."), 2, 0);
+        cg.attach (cell ("Days in a period", false, true), 0, 1);
+        var days = number (plan.calendar.days, (v) => { plan.calendar.days = (int) double.max (Math.round (v ?? 30), 1); changed (true); });
+        days.valign = Gtk.Align.CENTER;
+        cg.attach (days, 1, 1);
+        var now_p = plan.calendar.period_of (new DateTime.now_local ().format ("%Y-%m-%d"));
+        cg.attach (muted (plan.calendar.is_set () && now_p > 0
+            ? "Today is in period %d, %s to %s.".printf (now_p, plan.calendar.period_start (now_p), plan.calendar.period_end (now_p))
+            : "Without a first day, periods are just numbers."), 2, 1);
+        var keys = new Gtk.Entry ();
+        var ks = new StringBuilder ();
+        for (int i = 0; i < s.trusted_keys.length; i++) { if (i > 0) ks.append (", "); ks.append (s.trusted_keys[i]); }
+        keys.text = ks.str;
+        keys.width_request = 320;
+        keys.placeholder_text = "Any signer";
+        keys.valign = Gtk.Align.CENTER;
+        Then save_keys = () => {
+            var list = new GenericArray<string> ();
+            foreach (var k in keys.text.split (",")) {
+                var f = k.replace (" ", "").up ();
+                if (f.length > 0) list.add (f);
+            }
+            for (int i = 0; i < list.length; i++)
+                if (!Regex.match_simple ("^([A-F0-9]{40}|[A-F0-9]{64})$", list[i])) {
+                    say ("%s isn't a full key fingerprint: it has 40 or 64 letters and digits (gpg --fingerprint shows it).".printf (list[i]), true);
+                    refresh (); return;
+                }
+            s.trusted_keys = list;
+            changed ();
+        };
+        keys.activate.connect (() => save_keys ());
+        var kf = new Gtk.EventControllerFocus ();
+        kf.leave.connect (() => save_keys ());
+        keys.add_controller (kf);
+        cg.attach (cell ("Trusted keys", false, true), 0, 2);
+        cg.attach (keys, 1, 2);
+        cg.attach (muted ("Fingerprints of the keys that sign councils' reports and capacity, separated by commas. Empty: any signed or unsigned file is taken in, and each shows who signed it, if anyone."), 2, 2);
+        cal.append (cg);
+        col.append (cal);
         return col;
+    }
+
+    private static bool is_iso_day (string v) {
+        if (!Regex.match_simple ("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", v)) return false;
+        var d = new DateTime.utc (int.parse (v.substring (0, 4)), int.parse (v.substring (5, 2)), int.parse (v.substring (8, 2)), 0, 0, 0);
+        return d != null && d.format ("%Y-%m-%d") == v;
     }
 
     // ── Councils ──
@@ -490,7 +551,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             "Each council reports, per product, what was made, what people took out of stock (sold or handed out) and what's left. Every report is recorded in the ledger as it's taken in.");
         var imp = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
         imp.append (Crimson.kicker ("TAKE IN REPORTS"));
-        imp.append (muted ("A CSV file, one line per council, period and product: %s. One file can hold many councils, as a region's does. Drop files on this window, choose them, or put them in %s and take them in from the list below.".printf (PlanCsv.REPORT_HEADER, inbox_folder ())));
+        imp.append (muted ("A CSV file, one line per council, period and product: %s, and lost if any was lost, spoilt or broken. One file can hold many councils, as a region's does. A capacity file (%s) from Resources sets what councils can make. A signature beside a file (the same name with .asc) is checked. Drop files on this window, choose them, or put them in %s and take them in from the list below.".printf (PlanCsv.REPORT_HEADER, PlanCsv.CAPACITY_HEADER, inbox_folder ())));
         var r1 = row ();
         var choose = Crimson.pill ("Choose report files…", true);
         choose.clicked.connect (() => choose_reports ());
@@ -552,27 +613,63 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         return col;
     }
 
-    /// Takes in a file: a plan opens, a CSV is read as councils' reports and recorded.
+    /// Takes in a file: a plan opens, a CSV is read as councils' reports and recorded, or as their capacity. A
+    /// signature beside it (FILE.asc) is checked first, and the plan's trusted keys decide whether it's taken in.
     internal void import_file (string file) {
         if (!FileUtils.test (file, FileTest.EXISTS)) { say ("There's no file %s.".printf (file), true); return; }
-        var name = Path.get_basename (file);
         if (file.down ().has_suffix (".json")) { open_file (file); period = plan.latest_period (); return; }
-        try {
-            string text;
-            FileUtils.get_contents (file, out text);
-            var res = PlanCsv.read_reports (plan, text, name);
+        string target = file.down ().has_suffix (".asc") ? file.substring (0, file.length - 4) : file;
+        import_checked.begin (target, (o, r) => { import_checked.end (r); refresh (); });
+    }
+
+    private async void import_checked (string file) {
+        var name = Path.get_basename (file);
+        string text;
+        try { FileUtils.get_contents (file, out text); }
+        catch (Error e) { say ("%s couldn't be read: %s".printf (name, e.message), true); return; }
+        string signer = "";
+        var sig_path = file + ".asc";
+        if (FileUtils.test (sig_path, FileTest.EXISTS)) {
+            try {
+                string sig;
+                FileUtils.get_contents (sig_path, out sig);
+                signer = yield Exchange.Signed.verify (text, sig);
+            } catch (Error e) {
+                say ("%s wasn't taken in: %s".printf (name, e.message), true);
+                return;
+            }
+        }
+        if (plan.settings.trusted_keys.length > 0 && (signer == "" || !Exchange.Signed.trusted (signer, plan.settings.trusted_keys))) {
+            say (signer == ""
+                ? "%s wasn't taken in: it isn't signed, and this plan only takes files signed by its trusted keys (Economy).".printf (name)
+                : "%s wasn't taken in: it's signed by %s, which isn't one of this plan's trusted keys (Economy).".printf (name, Exchange.Signed.spaced (signer)), true);
+            return;
+        }
+        var from = signer == "" ? name + " · unsigned" : "%s · signed by …%s".printf (name, signer.substring (signer.length - 8));
+        var first = text.replace ("\r", "").split ("\n");
+        string head = "";
+        foreach (var l in first) if (l.strip () != "" && !l.chug ().has_prefix ("#")) { head = l.down (); break; }
+        if (head.contains ("capacity") && !head.contains ("depleted")) {
+            var cap = PlanCsv.read_capacity (plan, text);
+            int n = PlanCsv.apply_capacity (plan, cap);
+            if (n > 0) changed ();
+            var took = "Set %d capacit%s from %s".printf (n, n == 1 ? "y" : "ies", from);
+            if (cap.problems.length == 0) say (took + ".");
+            else say (took + ", and left out %d line%s: %s".printf (cap.problems.length, cap.problems.length == 1 ? "" : "s", cap.problems[0]), true);
+            return;
+        }
+        {
+            var res = PlanCsv.read_reports (plan, text, from);
             int newest = period;
             for (int i = 0; i < res.reports.length; i++) { Ledger.record (plan, res.reports[i]); newest = int.max (newest, res.reports[i].period); }
             if (res.reports.length > 0) { period = newest; changed (); }
-            var took = "Took in %d report%s from %s".printf (res.reports.length, res.reports.length == 1 ? "" : "s", name);
+            var took = "Took in %d report%s from %s".printf (res.reports.length, res.reports.length == 1 ? "" : "s", from);
             if (res.problems.length == 0) say (took + ".");
             else {
                 var some = new StringBuilder ();
                 for (int i = 0; i < res.problems.length && i < 5; i++) { if (i > 0) some.append (" "); some.append (res.problems[i]); }
                 say (took + ", and left out %d line%s: %s%s".printf (res.problems.length, res.problems.length == 1 ? "" : "s", some.str, res.problems.length > 5 ? " …" : ""), true);
             }
-        } catch (Error e) {
-            say ("%s couldn't be read: %s".printf (name, e.message), true);
         }
     }
 
@@ -595,7 +692,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         var d = new Gtk.FileDialog ();
         d.title = "Choose the councils' reports";
         var filter = new Gtk.FileFilter ();
-        filter.name = "Council reports (CSV)";
+        filter.name = "Council reports and capacity (CSV)";
         filter.add_pattern ("*.csv");
         var filters = new ListStore (typeof (Gtk.FileFilter));
         filters.append (filter);
@@ -607,7 +704,6 @@ public class PlannerWindow : Gtk.ApplicationWindow {
                     var f = (File) files.get_item (i);
                     if (f.get_path () != null) import_file (f.get_path ());
                 }
-                if (files.get_n_items () > 0) refresh ();
             } catch (Error e) { /* cancelled */ }
         });
     }
@@ -654,7 +750,9 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             g.attach (cell ((p.change != null ? Engine.signed_percent ((double) p.change) : "first") + (p.major ? "\nMAJOR" : ""), true), 4, row_);
             g.attach (decision_cell (p), 5, row_);
             g.attach (cell ("%s  (%s)".printf (Engine.fmt (p.turnover), Engine.fmt (p.target_turnover)), true), 6, row_);
-            g.attach (cell (Engine.fmt (p.expected_demand), true), 7, row_);
+            var exp_text = Engine.fmt (p.expected_demand);
+            if (p.expected_losses > 0) exp_text += "\n+ %s lost".printf (Engine.fmt (p.expected_losses));
+            g.attach (cell (exp_text, true), 7, row_);
             g.attach (cell (Engine.fmt (p.final_demand), true), 8, row_);
             g.attach (capacity_bar (p), 9, row_);
             g.attach (cell (Engine.fmt (p.labour_value), true), 10, row_);

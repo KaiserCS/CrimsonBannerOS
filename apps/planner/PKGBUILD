@@ -20,6 +20,7 @@ prepare() {
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/exchange" "$srcdir/tree/apps/"
   cp -a "$CRIMSON_TREE/apps/planner" "$srcdir/tree/apps/"
+  cp -a "$CRIMSON_TREE/apps/resources" "$srcdir/tree/apps/"        # for the Resources-to-Planner test
   rm -rf "$srcdir/tree/apps/planner/build" "$srcdir/tree/apps/planner/build-model" "$srcdir/tree/crimson-gtk/build"
 }
 

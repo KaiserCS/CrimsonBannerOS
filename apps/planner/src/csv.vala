@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The plain files councils send and receive, readable in any spreadsheet:
-//   reports in:  council,period,product,produced,depleted,stock     (one file may hold many councils, as a region's)
+//   reports in:  council,period,product,produced,depleted,stock[,lost]   (one file may hold many councils, as a region's;
+//                the lost column is report version 2, from Resources)
+//   capacity in: council,period,product,capacity[,basis,note]      (what each council says it can make, from Resources)
 //   quotas out:  region,council,product,unit,quota                  (one file per council, and one for everything)
 // A product is named by its id or its name.
 namespace Planner {
@@ -12,6 +14,7 @@ public class ImportResult : Object {
 
 namespace PlanCsv {
     public const string REPORT_HEADER = "council,period,product,produced,depleted,stock";
+    public const string CAPACITY_HEADER = "council,period,product,capacity";
 
     /// Reads councils' reports. Unknown councils or products, and bad lines, are listed, not guessed at.
     public ImportResult read_reports (Plan plan, string text, string source) {
@@ -24,7 +27,7 @@ namespace PlanCsv {
         var names = new GenericArray<string> ();
         for (int i = 0; i < head.length; i++) names.add (head[i].strip ().down ());
         int c_c = col (names, "council"), c_p = col (names, "period"), c_pr = col (names, "product");
-        int c_made = col (names, "produced"), c_dep = col (names, "depleted"), c_st = col (names, "stock");
+        int c_made = col (names, "produced"), c_dep = col (names, "depleted"), c_st = col (names, "stock"), c_lost = col (names, "lost");
         if (c_c < 0 || c_p < 0 || c_pr < 0 || c_dep < 0 || c_st < 0) {
             res.problems.add ("The first line has to name the columns: " + REPORT_HEADER);
             return res;
@@ -47,9 +50,11 @@ namespace PlanCsv {
                 for (int k = 0; k < plan.products.length; k++)
                     if (plan.products[k].name.casefold () == prod_name.casefold ()) { product = plan.products[k]; break; }
             if (product == null) { res.problems.add ("Line %d: no product called \"%s\" (Economy lists them).".printf (i + 1, prod_name)); continue; }
-            double dep = 0, st = 0, made = 0;
-            if (!num (get (f, c_dep), out dep) || !num (get (f, c_st), out st) || !num (c_made < 0 ? "0" : get (f, c_made), out made)) {
-                res.problems.add ("Line %d: produced, depleted and stock have to be numbers, none below 0.".printf (i + 1));
+            double dep = 0, st = 0, made = 0, lost = 0;
+            var lost_text = c_lost < 0 || get (f, c_lost) == "" ? "0" : get (f, c_lost);
+            if (!num (get (f, c_dep), out dep) || !num (get (f, c_st), out st) || !num (c_made < 0 ? "0" : get (f, c_made), out made)
+                || !num (lost_text, out lost)) {
+                res.problems.add ("Line %d: produced, depleted, stock and lost have to be numbers, none below 0.".printf (i + 1));
                 continue;
             }
             Report? r = null;
@@ -62,10 +67,86 @@ namespace PlanCsv {
             }
             for (int k = r.lines.length - 1; k >= 0; k--) if (r.lines[k].product == product.id) r.lines.remove_index (k);
             var l = new ReportLine ();
-            l.product = product.id; l.produced = made; l.depleted = dep; l.stock = st;
+            l.product = product.id; l.produced = made; l.depleted = dep; l.stock = st; l.lost = lost;
             r.lines.add (l);
         }
         return res;
+    }
+
+    /// One capacity line read from a council's file.
+    public class CapacityLine : Object {
+        public string council;
+        public int period;
+        public string product;
+        public double capacity;
+        public string basis;
+        public string note;
+    }
+
+    public class CapacityResult : Object {
+        public GenericArray<CapacityLine> lines = new GenericArray<CapacityLine> ();
+        public GenericArray<string> problems = new GenericArray<string> ();
+    }
+
+    /// Reads what councils say they can make (Resources writes these when a period closes). apply_capacity then
+    /// puts the lines in the councils' capacity.
+    public CapacityResult read_capacity (Plan plan, string text) {
+        var res = new CapacityResult ();
+        var lines = text.replace ("\r\n", "\n").split ("\n");
+        int start = 0;
+        while (start < lines.length && (lines[start].strip () == "" || lines[start].chug ().has_prefix ("#"))) start++;
+        if (start >= lines.length) { res.problems.add ("The file is empty."); return res; }
+        var head = split (lines[start]);
+        var names = new GenericArray<string> ();
+        for (int i = 0; i < head.length; i++) names.add (head[i].strip ().down ());
+        int c_c = col (names, "council"), c_p = col (names, "period"), c_pr = col (names, "product"), c_cap = col (names, "capacity");
+        int c_b = col (names, "basis"), c_n = col (names, "note");
+        if (c_c < 0 || c_p < 0 || c_pr < 0 || c_cap < 0) {
+            res.problems.add ("The first line has to name the columns: " + CAPACITY_HEADER);
+            return res;
+        }
+        for (int i = start + 1; i < lines.length; i++) {
+            var raw = lines[i];
+            if (raw.strip () == "" || raw.chug ().has_prefix ("#")) continue;
+            var f = split (raw);
+            var council = plan.council_named (get (f, c_c), true);
+            if (council == null) { res.problems.add ("Line %d: no council called \"%s\" (add it in Councils first).".printf (i + 1, get (f, c_c))); continue; }
+            int period = 0;
+            if (!int.try_parse (get (f, c_p), out period) || period < 1) {
+                res.problems.add ("Line %d: the period has to be a whole number from 1 (got \"%s\").".printf (i + 1, get (f, c_p)));
+                continue;
+            }
+            var prod_name = get (f, c_pr);
+            Product? product = plan.product (prod_name);
+            if (product == null)
+                for (int k = 0; k < plan.products.length; k++)
+                    if (plan.products[k].name.casefold () == prod_name.casefold ()) { product = plan.products[k]; break; }
+            if (product == null) { res.problems.add ("Line %d: no product called \"%s\" (Economy lists them).".printf (i + 1, prod_name)); continue; }
+            double cap = 0;
+            if (!num (get (f, c_cap), out cap)) { res.problems.add ("Line %d: the capacity has to be a number, not below 0.".printf (i + 1)); continue; }
+            var l = new CapacityLine ();
+            l.council = council.name; l.period = period; l.product = product.id; l.capacity = cap;
+            l.basis = get (f, c_b); l.note = get (f, c_n);
+            res.lines.add (l);
+        }
+        return res;
+    }
+
+    /// Puts capacity lines into the councils' capacity: for each council and product, the latest period's line wins.
+    public int apply_capacity (Plan plan, CapacityResult cap) {
+        int applied = 0;
+        for (int i = 0; i < cap.lines.length; i++) {
+            var l = cap.lines[i];
+            bool later = false;
+            for (int k = 0; k < cap.lines.length; k++)
+                if (cap.lines[k].council == l.council && cap.lines[k].product == l.product && cap.lines[k].period > l.period) later = true;
+            if (later) continue;
+            var c = plan.council_named (l.council, true);
+            if (c == null) continue;
+            c.capacity.insert (l.product, l.capacity);
+            applied++;
+        }
+        return applied;
     }
 
     private int col (GenericArray<string> names, string name) {
@@ -81,14 +162,20 @@ namespace PlanCsv {
         var sorted = new GenericArray<Report> ();
         for (int i = 0; i < reports.length; i++) sorted.add (reports[i]);
         sorted.sort ((a, b) => a.period != b.period ? a.period - b.period : strcmp (a.council, b.council));
+        // the lost column only when there are losses, so version 1 files stay as they were
+        bool losses = false;
+        for (int i = 0; i < sorted.length; i++) for (int k = 0; k < sorted[i].lines.length; k++) if (sorted[i].lines[k].lost != 0) losses = true;
         var sb = new StringBuilder (REPORT_HEADER);
+        if (losses) sb.append (",lost");
         sb.append_c ('\n');
         for (int i = 0; i < sorted.length; i++) {
             var r = sorted[i];
             for (int k = 0; k < r.lines.length; k++) {
                 var l = r.lines[k];
-                sb.append ("%s,%d,%s,%s,%s,%s\n".printf (cell (r.council), r.period, cell (l.product),
+                sb.append ("%s,%d,%s,%s,%s,%s".printf (cell (r.council), r.period, cell (l.product),
                     Ledger.r (l.produced), Ledger.r (l.depleted), Ledger.r (l.stock)));
+                if (losses) sb.append_c (',').append (Ledger.r (l.lost));
+                sb.append_c ('\n');
             }
         }
         return sb.str;

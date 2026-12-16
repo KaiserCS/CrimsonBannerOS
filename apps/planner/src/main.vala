@@ -5,6 +5,8 @@
 //   crimson-planner --example            the example economy; nothing is saved
 //   crimson-planner --page NAME          start on a page: simple, howto, overview, economy, councils, reports, plan,
 //                                        quotas, ledger (with --period N: that period)
+//   crimson-planner --take-in FILE       take in councils' reports or capacity (CSV; a FILE.asc beside it is checked), as
+//                                        dropping the file on the window does; can be given more than once
 //   crimson-planner --screenshot FILE    draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-planner --light              light, whatever the desktop says (with --screenshot)
 using Planner;
@@ -13,14 +15,16 @@ int main (string[] args) {
     bool use_example = false, light = false;
     string? shot = null, file = null, start = null;
     int at_period = 0;
+    string[] take_in = {};
     for (int i = 1; i < args.length; i++) {
         if (args[i] == "--example") use_example = true;
         else if (args[i] == "--light") light = true;
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--page" && i + 1 < args.length) start = args[++i];
         else if (args[i] == "--period" && i + 1 < args.length) at_period = int.parse (args[++i]);
+        else if (args[i] == "--take-in" && i + 1 < args.length) take_in += args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-planner [FILE] [--example] [--page NAME] [--period N] [--screenshot FILE] [--light]\n");
+            print ("crimson-planner [FILE] [--example] [--page NAME] [--period N] [--take-in FILE] [--screenshot FILE] [--light]\n");
             return 0;
         }
         else if (!args[i].has_prefix ("-")) file = args[i];
@@ -31,6 +35,8 @@ int main (string[] args) {
         if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
         var win = new PlannerWindow (app, use_example ? null : file, !use_example);
         if (start != null || at_period > 0) win.sample (start ?? (win.simple ? "simple" : "overview"), at_period);
+        foreach (var f in take_in) win.import_file (f);
+        if (take_in.length > 0 && start == null) win.sample ("reports", 0);
         win.present ();
         if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
     });

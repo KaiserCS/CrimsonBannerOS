@@ -14,7 +14,13 @@ is set in Resources before the first movement. Step 2 followed on 16 Dec 2026: t
 differences with their reasons recorded together, the stocktake kept) and the Overview (the summary, the period
 line, and what needs attention with its next step). Step 3 the same day: equipment (condition, upkeep by days or
 by hours of running, a service log whose parts are `used` movements) and capacity (stated by the council from a
-period on, with the working equipment's figure as the guide). Next: step 4, periods for Planner.
+period on, with the working equipment's figure as the guide). Step 4 the same day: Planner's plan file carries the
+period calendar and Resources follows it (products, calendar, region); a period closes with Planner's report
+(version 2, with losses) and the council's capacity written as files and signed with GnuPG; Planner checks the
+signatures (against its trusted keys, if it lists any), takes in capacity files, and plans for expected losses;
+Planner's quotas come back into Resources, set against capacity and stock. Two things are simpler than designed
+here: the calendar is equal periods only (not each period's own dates), and Resources reads the plan file again
+when asked ("Follow the plan file again"), not on its own when the file changes. Next: step 5, requests to Council.
 
 Resources records and adds up. It doesn't decide: who gets a surplus, or whether a request is met, is decided as the
 organisation's rules say (in Council), and Resources keeps the decision's reference.
@@ -178,7 +184,7 @@ the things you keep"), with "Start from Planner's products" to take the catalogu
 | File | From → to | Contents |
 | --- | --- | --- |
 | `ashford-period-5.report.csv` + `.asc` | Resources → Planner | `council,period,product,produced,depleted,stock,lost`: Planner's report format version 2 (below), one line per linked product |
-| `ashford-period-5.capacity.csv` + `.asc` | Resources → Planner | `council,period,product,capacity,basis` (`equipment` or `stated`, and the reason). **Planner needs an import for this** (today capacity is typed in) |
+| `ashford-period-5.capacity.csv` + `.asc` | Resources → Planner | `council,period,product,capacity,basis,note` (`equipment` or `stated`, and the reason). Planner takes it in as it takes reports (built in step 4) |
 | Planner's quota CSV | Planner → Resources | `region,council,product,unit,quota`, as Planner already exports; shown against stock and capacity |
 | `R-2026-004.request` + signature | Resources → Council | a request as a proposal, like `apps/exchange`'s `.quota` record |
 | `ashford.items.csv` | either way | the catalogue, so councils in a region can share item names and units |
@@ -197,9 +203,11 @@ changes need their own worked example in its tests before they're used.
 
 - `apps/resources/src/store.vala` (no GTK, unit-tested): items, places, movements, stock by place and period,
   reversals, the ledger chain, and the file.
-- `src/period.vala`: a period's figures, Planner's report and capacity lines, closing and sealing.
+- `src/period.vala`: following the plan file, a period's checks, Planner's report and capacity lines, closing, and
+  quotas in.
 - `src/equipment.vala`: condition, upkeep due, capacity from equipment.
-- `src/exchange.vala`: CSVs in and out; signing and checking through `gpg` (as `apps/exchange/quota.vala`).
+- `apps/exchange/signed.vala`: detached signatures through `gpg`, shared by Resources (signing) and Planner
+  (checking), as `apps/exchange/quota.vala` is shared by Planner and Council.
 - `src/example.vala`: Ashford, from Planner's example economy (its five products, its capacity), with a few
   periods of movements, a machine out of service and one shortage, so the two apps can be shown together.
 - `src/window.vala` and the pages; `--example`, `--page NAME` and `--screenshot FILE` as Planner has them.

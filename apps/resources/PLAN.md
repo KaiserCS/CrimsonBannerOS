@@ -6,8 +6,13 @@ and can send a reconciled period report without rebuilding it in a spreadsheet.
 Start with [current behaviour](README.md) and the [suite guide](../PLANNING-SUITE.md).
 The [agreed design and answers](../../RESOURCES-PLAN.md#the-owners-answers-15-dec-2026)
 govern implementation. Steps 1–3 cover the movement ledger,
-stock, stocktakes, Overview, equipment, upkeep and capacity. Next implement
-period closing with Planner. The following enhancements are proposals.
+stock, stocktakes, Overview, equipment, upkeep and capacity. Step 4 (16 Dec 2026)
+covers [period closing with Planner](README.md#periods): the plan file's products and
+calendar followed, checks before closing, signed report (version 2) and capacity files,
+and quotas shown against capacity and stock. Next implement requests to Council.
+The following enhancements are proposals; in section 3, what step 4 doesn't yet do is
+an import preview before following a plan, corrected re-exports referencing the closing,
+and transfer reconciliation.
 
 ## 1. Equipment and capacity
 

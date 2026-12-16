@@ -352,6 +352,12 @@ public class Store : Object {
     public GenericArray<Machine> machines = new GenericArray<Machine> ();
     /// The capacity the council states for Planner, product by product, from a period on (equipment.vala).
     public GenericArray<Statement> capacity = new GenericArray<Statement> ();
+    /// The plan's products, as the plan file names them (period.vala): what an item can be linked to.
+    public GenericArray<PlanProduct> plan_products = new GenericArray<PlanProduct> ();
+    /// The periods closed, each with the report and capacity sent to Planner (period.vala).
+    public GenericArray<Closing> closings = new GenericArray<Closing> ();
+    /// The quotas taken in from Planner, period by period (period.vala).
+    public GenericArray<QuotaLine> quotas = new GenericArray<QuotaLine> ();
     /// Where it's saved; "" for the example.
     public string path = "";
 
@@ -443,6 +449,20 @@ public class Store : Object {
         return 0;
     }
 
+    public Closing? closing (int number) {
+        for (int i = 0; i < closings.length; i++) if (closings[i].period == number) return closings[i];
+        return null;
+    }
+
+    public bool is_closed (int number) { return number > 0 && closing (number) != null; }
+
+    /// Refuses a date in a closed period: its figures have gone to Planner.
+    private void open_for (string date) throws StoreError {
+        int p = period_of (date);
+        if (is_closed (p))
+            throw new StoreError.REFUSED ("Period %d is closed: its report has gone to Planner. Record it with today's date, and say in the note when it happened.".printf (p));
+    }
+
     public Period? period (int number) {
         for (int i = 0; i < periods.length; i++) if (periods[i].number == number) return periods[i];
         return null;
@@ -455,12 +475,18 @@ public class Store : Object {
         return periods[periods.length - 1].number;
     }
 
-    /// A calendar of equal periods (until Planner's plan file carries one: RESOURCES-PLAN.md, "Periods"). Movements
-    /// recorded before it are put in their periods; their seals change with them, so it's refused once there are any.
+    /// A calendar of equal periods, as the plan file gives it (period.vala, follow_plan). A movement's period comes
+    /// from its date, so a calendar can be set or corrected later; but not one that moves a period already closed.
     public void set_calendar (string first_day, int days, int count) throws StoreError {
         if (!is_date (first_day)) throw new StoreError.REFUSED ("Give the first day as 2026-07-01.");
         if (days < 1 || count < 1) throw new StoreError.REFUSED ("A period needs at least a day.");
-        if (movements.length > 0) throw new StoreError.REFUSED ("The calendar is set before the first movement: movements already recorded are sealed with their periods.");
+        for (int i = 0; i < closings.length; i++) {
+            int n = closings[i].period;
+            var was = period (n);
+            var start = add_days (first_day, (n - 1) * days);
+            if (was == null || n > count || was.start != start || was.end != add_days (start, days - 1))
+                throw new StoreError.REFUSED ("This calendar moves period %d, which is closed and sent to Planner. Ask the planners which calendar is right.".printf (n));
+        }
         periods = new GenericArray<Period> ();
         for (int n = 1; n <= count; n++) {
             var start = add_days (first_day, (n - 1) * days);
@@ -490,6 +516,7 @@ public class Store : Object {
         var date = e.date.length == 0 ? today () : e.date;
         if (!is_date (date)) throw new StoreError.REFUSED ("Give the date as 2026-12-15.");
         if (date > add_days (today (), 1)) throw new StoreError.REFUSED ("That date is still to come. Record it when it's happened.");
+        open_for (date);
         string from = e.from, to = e.to;
         if (e.kind == "counted") {
             if ((from.length > 0) == (to.length > 0)) throw new StoreError.REFUSED ("Say where it was counted, and whether more or less was found.");
@@ -555,6 +582,7 @@ public class Store : Object {
         }
         var d = date.length > 0 ? date : today ();
         if (d < m.date) d = m.date;
+        open_for (d);
         return seal (d, m.kind, m.item, m.quantity, m.to, m.from, m.workplace, m.purpose,
                      handler.strip ().length > 0 ? handler.strip () : m.handler, reason.strip (), number);
     }
@@ -600,7 +628,8 @@ public class Store : Object {
         double t = 0;
         for (int i = 0; i < movements.length; i++) {
             var m = movements[i];
-            if (m.item == item_id && m.kind == kind && m.period == period) t += m.sign () * m.quantity;
+            // the period from the date, by the calendar as it is now (the sealed number is the one it had then)
+            if (m.item == item_id && m.kind == kind && period_of (m.date) == period) t += m.sign () * m.quantity;
         }
         return t;
     }
@@ -687,6 +716,9 @@ public class Store : Object {
         b.set_member_name ("stocktakes"); b.begin_array (); for (int i = 0; i < stocktakes.length; i++) stocktakes[i].write (b); b.end_array ();
         b.set_member_name ("equipment"); b.begin_array (); for (int i = 0; i < machines.length; i++) machines[i].write (b); b.end_array ();
         b.set_member_name ("capacity"); b.begin_array (); for (int i = 0; i < capacity.length; i++) capacity[i].write (b); b.end_array ();
+        b.set_member_name ("plan-products"); b.begin_array (); for (int i = 0; i < plan_products.length; i++) plan_products[i].write (b); b.end_array ();
+        b.set_member_name ("closings"); b.begin_array (); for (int i = 0; i < closings.length; i++) closings[i].write (b); b.end_array ();
+        b.set_member_name ("quotas"); b.begin_array (); for (int i = 0; i < quotas.length; i++) quotas[i].write (b); b.end_array ();
         b.end_object ();
         var g = new Json.Generator ();
         g.pretty = true;
@@ -720,6 +752,9 @@ public class Store : Object {
         J.each (o, "stocktakes", (x) => s.stocktakes.add (Stocktake.read (x)));
         J.each (o, "equipment", (x) => s.machines.add (Machine.read (x)));
         J.each (o, "capacity", (x) => s.capacity.add (Statement.read (x)));
+        J.each (o, "plan-products", (x) => s.plan_products.add (PlanProduct.read (x)));
+        J.each (o, "closings", (x) => s.closings.add (Closing.read (x)));
+        J.each (o, "quotas", (x) => s.quotas.add (QuotaLine.read (x)));
         return s;
     }
 

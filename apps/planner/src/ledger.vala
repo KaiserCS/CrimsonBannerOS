@@ -58,7 +58,10 @@ namespace Ledger {
         for (int i = 0; i < lines.length; i++) {
             var l = lines[i];
             sb.append (l.product).append_c (',').append (r (l.produced)).append_c (',')
-              .append (r (l.depleted)).append_c (',').append (r (l.stock)).append_c ('\n');
+              .append (r (l.depleted)).append_c (',').append (r (l.stock));
+            // version 2's losses, only where there are any: version 1 reports already in a ledger still check out
+            if (l.lost != 0) sb.append_c (',').append (r (l.lost));
+            sb.append_c ('\n');
         }
         return sb.str;
     }

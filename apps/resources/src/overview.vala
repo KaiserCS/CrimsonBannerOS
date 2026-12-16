@@ -94,13 +94,17 @@ public bool counted_lately (Store s, string now = today ()) {
     return days_between (last.date, now) <= 30;
 }
 
-/// What needs attention, the most pressing first: a broken ledger, what's short, equipment out of service or needing
-/// repair, upkeep due, capacity stated above what's working, a count that's due, then surpluses.
+/// What needs attention, the most pressing first: a broken ledger, a period ready to close, what's short, equipment out of service or needing
+/// repair, upkeep due, capacity stated above what's working, quotas above capacity, a count that's due, then surpluses.
 public GenericArray<Attention> attention (Store s, string now = today ()) {
     var list = new GenericArray<Attention> ();
     int broken = s.broken_at ();
     if (broken > 0)
         list.add (new Attention ("chain", "", "The ledger was changed after it was recorded, at movement %d".printf (broken)));
+    int closable = next_to_close (s, now);
+    if (closable > 0)
+        list.add (new Attention ("close", "%d".printf (closable), "Period %d ended on %s: close it to send its report and capacity to Planner".printf (
+            closable, day_text (s.period (closable).end, now))));
     var items = s.active_items ();
     for (int i = 0; i < items.length; i++) {
         var it = items[i];
@@ -147,6 +151,18 @@ public GenericArray<Attention> attention (Store s, string now = today ()) {
         var unit = product_unit (s, products[i]);
         list.add (new Attention ("capacity", products[i], "%s: stated %s %s a period, but the working equipment can make about %s %s".printf (
             product_name (s, products[i]), quantity_text (st.amount), unit, quantity_text (Math.rint (can)), unit)));
+    }
+    // Planner's quotas for this period or the next, above what the council can make
+    int qp = latest_quota_period (s);
+    if (qp >= period && qp > 0) {
+        var qs = quotas_for (s, qp);
+        for (int i = 0; i < qs.length; i++) {
+            double can = capacity_for (s, qs[i].product, qp);
+            if (can < 0 || qs[i].amount <= can * 1.001) continue;
+            var unit = product_unit (s, qs[i].product);
+            list.add (new Attention ("quota", qs[i].product, "%s: Planner's quota for period %d is %s %s, more than the %s %s the council can make".printf (
+                qs[i].name, qp, quantity_text (qs[i].amount), unit, quantity_text (Math.rint (can)), unit)));
+        }
     }
     if (items.length > 0 && s.movements.length > 0 && !counted_lately (s, now)) {
         int cur = s.period_of (now);

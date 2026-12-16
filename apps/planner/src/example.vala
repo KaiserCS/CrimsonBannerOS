@@ -26,6 +26,8 @@ namespace Example {
     public Plan small_economy () {
         var plan = new Plan ();
         plan.name = "Example: a small economy";
+        plan.calendar.start = "2026-07-01";        // thirty-day periods, as Resources' Ashford keeps them
+        plan.calendar.days = 30;
         var produce = plan.add_product ("Produce", "t", 20);
         var power = plan.add_product ("Electricity", "MWh", 5);
         var steel = plan.add_product ("Steel", "t", 15);

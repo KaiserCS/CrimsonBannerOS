@@ -10,10 +10,11 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the items, places and ledger, the stocktake, equipment and capacity, and the Overview's words: no GTK, so the tests
 # run anywhere
-model = files('src/store.vala', 'src/stocktake.vala', 'src/equipment.vala', 'src/overview.vala', 'src/example.vala')
+model = files('src/store.vala', 'src/stocktake.vala', 'src/equipment.vala', 'src/overview.vala', 'src/period.vala',
+              'src/example.vala')
 
 unit = executable('resources-unit', model, 'test/unit.vala', dependencies: base)
-test('stock, reversals, the ledger chain, Planner\'s figures, stocktakes, equipment, capacity, the Overview and the file', unit)
+test('stock, reversals, the ledger chain, Planner\'s figures, stocktakes, equipment, capacity, periods, quotas, the Overview and the file', unit)
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
@@ -22,9 +23,11 @@ if get_option('app')
   # the project's folder)
   tree = get_option('tree')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  # detached signatures for a closed period's files (apps/exchange/signed.vala, copied as the theme is)
+  signed = configure_file(input: tree / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-resources', model, theme, theme_resources, 'src/window.vala', 'src/main.vala',
+  executable('crimson-resources', model, signed, theme, theme_resources, 'src/window.vala', 'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-resources.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-resources.png')

@@ -118,7 +118,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         show_page (store.items.length == 0 && store.places.length == 0 ? "setup" : "overview");
     }
 
-    private const string[] PLACES = { "overview", "Overview", "stock", "Stock", "record", "Record", "equipment", "Equipment" };
+    private const string[] PLACES = { "overview", "Overview", "stock", "Stock", "record", "Record", "equipment", "Equipment", "periods", "Periods" };
     private const string[] FOOT = { "setup", "Places and items", "history", "History" };
 
     private void build_nav () {
@@ -157,6 +157,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         case "history": content = history_page (); break;
         case "setup": content = setup_page (); break;
         case "councils": content = councils_page (); break;
+        case "periods": content = periods_page (); break;
         default: page = "overview"; content = overview_page (); break;
         }
         scroll.child = content;
@@ -215,7 +216,20 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         col.append (Crimson.kicker (kicker, true));
         col.append (Crimson.display (title));
         if (about != null) col.append (Crimson.muted (about));
-        if (message.length > 0) {
+        if (message.length > 90) {
+            // a longer message (a closing, a plan followed) reads as a sentence in a panel, not a squeezed pill
+            var p = Crimson.panel (Gtk.Orientation.HORIZONTAL, 12);
+            if (message_bad) {
+                var b = Crimson.badge ("Not done", true);
+                b.valign = Gtk.Align.START;
+                p.append (b);
+            }
+            var l = plain (message);
+            l.hexpand = true;
+            p.append (l);
+            col.append (p);
+            message = "";
+        } else if (message.length > 0) {
             var l = new Gtk.Label (message);
             l.wrap = true;
             l.xalign = 0;
@@ -365,7 +379,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         }
         int cur = store.current_period (now);
         int this_period = 0;
-        for (int i = 0; i < store.movements.length; i++) if (cur > 0 && store.movements[i].period == cur) this_period++;
+        for (int i = 0; i < store.movements.length; i++) if (cur > 0 && store.period_of (store.movements[i].date) == cur) this_period++;
         string moves_label = "Movements";
         if (cur > 0) moves_label = "Movements, period %d".printf (cur);
         col.append (Crimson.lcd ({ "Kinds of things", "Short", "More than needed", "Upkeep due", moves_label },
@@ -414,6 +428,16 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 var cap = flat ("State the capacity…");
                 cap.clicked.connect (() => show_page ("equipment", "capacity"));
                 r.append (cap);
+                break;
+            case "close":
+                var close = flat ("Close period %s…".printf (item_id));
+                close.clicked.connect (() => { per_shown = int.parse (item_id); show_page ("periods"); });
+                r.append (close);
+                break;
+            case "quota":
+                var q = flat ("See the quotas");
+                q.clicked.connect (() => show_page ("periods"));
+                r.append (q);
                 break;
             case "chain":
                 var hist = flat ("See the history");
@@ -743,6 +767,8 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         case "repair": return "Needs repair";
         case "upkeep": return "Upkeep due";
         case "capacity": return "Capacity";
+        case "close": return "Ready to close";
+        case "quota": return "Quota";
         default: return "More than needed";
         }
     }
@@ -1242,6 +1268,354 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         return p;
     }
 
+    // ── Periods ──
+
+    // the period shown, the closing being confirmed, and what was said about the last closing
+    private int per_shown = 0;
+    private bool per_confirm = false;
+    private string per_handler = "";
+
+    /// Where a closed period's files are written for the planners.
+    public static string outbox () { return Path.build_filename (folder (), "To Planner"); }
+
+    /// The example's closing, as CI draws it: period 5 being closed, or closed.
+    public void sample_close (bool done) {
+        per_shown = 5;
+        if (done) {
+            try {
+                var c = close_period (store, 5, "Logistics team");
+                if (persist) { save (); send_files (c); show_page ("periods"); return; }
+                say ("Period 5 is closed in this example. Nothing is written or signed, as the example isn't saved.");
+            } catch (StoreError e) { say (e.message, true); }
+        } else per_confirm = true;
+        show_page ("periods");
+    }
+
+    private Gtk.Widget periods_page () {
+        var now = today ();
+        int cur = store.current_period (now);
+        int ready = next_to_close (store, now);
+        if (per_shown == 0 || store.period (per_shown) == null) {
+            per_shown = ready > 0 ? ready : cur;
+            if (per_shown == 0 && store.periods.length > 0) per_shown = store.periods[0].number;
+        }
+        string headline;
+        if (store.periods.length == 0) headline = "No period calendar yet";
+        else if (ready > 0) headline = "Period %d is ready to close".printf (ready);
+        else if (cur > 0) headline = "Period %d · %s".printf (cur, period_status (store, cur, now).replace ("Open · ", ""));
+        else headline = "Periods";
+        var col = page_box ("Periods", headline,
+            "When a period is over, it's closed: what was made, handed out, held and lost, and what the council can make, are written as files for Planner and signed with your key. Nothing more can be recorded in a closed period.");
+
+        // the plan file this council follows
+        var plan = Crimson.panel ();
+        plan.append (Crimson.kicker ("The plan"));
+        if (store.plan_products.length == 0)
+            plan.append (Crimson.muted ("Follow the planners' plan file to take its products and its period calendar, so this council's periods are the same weeks as everyone's."));
+        else {
+            var line = new StringBuilder ("Following the plan %s".printf (Path.get_basename (store.plan_file)));
+            if (store.region.length > 0) line.append (" (%s)".printf (store.region));
+            line.append (": %d products".printf (store.plan_products.length));
+            if (store.periods.length > 0)
+                line.append (", periods of %d days from %s".printf (period_days (store, store.periods[0].number), day_text (store.periods[0].start, now)));
+            plan.append (plain (line.str + "."));
+        }
+        var follow = Crimson.pill (store.plan_products.length == 0 ? "Follow a plan file…" : "Follow the plan file again…");
+        follow.halign = Gtk.Align.START;
+        follow.clicked.connect (() => choose_plan ());
+        plan.append (follow);
+        col.append (plan);
+
+        if (store.periods.length == 0) return col;
+
+        // every period, with where it stands
+        var list = Crimson.panel ();
+        list.append (Crimson.kicker ("Periods"));
+        var grid = new Gtk.Grid ();
+        grid.column_spacing = 28;
+        grid.row_spacing = 2;
+        int gr = 0;
+        for (int i = 0; i < store.periods.length; i++) {
+            var p = store.periods[i];
+            if (p.start > now && p.number > cur + 1) continue;
+            var name = plain ("Period %d".printf (p.number), p.number == per_shown);
+            name.wrap = false;
+            name.valign = Gtk.Align.CENTER;
+            grid.attach (name, 0, gr);
+            var dates = caption ("%s – %s".printf (day_text (p.start, now), day_text (p.end, now)));
+            dates.wrap = false;
+            dates.valign = Gtk.Align.CENTER;
+            grid.attach (dates, 1, gr);
+            var status = caption (period_status (store, p.number, now));
+            status.wrap = false;
+            status.hexpand = true;
+            status.valign = Gtk.Align.CENTER;
+            grid.attach (status, 2, gr);
+            var see = flat (p.number == per_shown ? "Shown below" : "Show");
+            see.sensitive = p.number != per_shown;
+            int n = p.number;
+            see.clicked.connect (() => { per_shown = n; per_confirm = false; refresh (); });
+            grid.attach (see, 3, gr);
+            gr++;
+        }
+        list.append (grid);
+        col.append (list);
+
+        col.append (period_panel (per_shown, now));
+        col.append (quotas_panel (now));
+        return col;
+    }
+
+    private Gtk.Widget period_panel (int n, string now) {
+        var box = Crimson.panel ();
+        var c = store.closing (n);
+        box.append (Crimson.kicker (c != null ? "Period %d, as sent to Planner".printf (n) : "Period %d, for Planner".printf (n)));
+        // the report: as it was sent, or as it stands
+        string report = c != null ? c.report : report_csv (store, n);
+        var grid = new Gtk.Grid ();
+        grid.column_spacing = 22;
+        grid.row_spacing = 6;
+        string[] heads = { "Product", "Made", "Handed out", "Held at the end", "Lost", "Can make" };
+        for (int k = 0; k < heads.length; k++) grid.attach (Crimson.kicker (heads[k]), k, 0);
+        var caps = new HashTable<string, string> (str_hash, str_equal);
+        var cap_lines = (c != null ? c.capacity : capacity_csv (store, n)).split ("\n");
+        for (int i = 1; i < cap_lines.length; i++) {
+            var f = csv_split (cap_lines[i]);
+            if (f.length >= 5) caps.insert (f[2], f[3] + (f[4] == "equipment" ? " (equipment)" : ""));
+        }
+        var lines = report.split ("\n");
+        int rown = 1;
+        for (int i = 1; i < lines.length; i++) {
+            var f = csv_split (lines[i]);
+            if (f.length < 7) continue;
+            var pp = plan_product (store, f[2]);
+            string unit = pp != null ? pp.unit : product_unit (store, f[2]);
+            grid.attach (plain (pp != null ? pp.name : product_name (store, f[2])), 0, rown);
+            for (int k = 3; k <= 6; k++) {
+                double v = 0;
+                double.try_parse (f[k], out v);
+                var l = plain (k == 6 && v == 0 ? "—" : "%s %s".printf (quantity_text (v), unit));
+                l.wrap = false;
+                l.xalign = 1;
+                grid.attach (l, k - 2, rown);
+            }
+            var cap = caps.get (f[2]);
+            string cap_text = "—";
+            if (cap != null) {
+                var parts = cap.split (" ", 2);
+                double v = 0;
+                double.try_parse (parts[0], out v);
+                cap_text = "%s %s%s".printf (quantity_text (v), unit, parts.length > 1 ? " " + parts[1] : "");
+            }
+            var cl = caption (cap_text);
+            cl.wrap = false;
+            grid.attach (cl, 5, rown);
+            rown++;
+        }
+        if (rown == 1) box.append (caption ("No item counts towards a Planner product yet. Link items to the plan's products in Places and items."));
+        else box.append (grid);
+        box.append (caption ("Made and handed out are the period's movements; held is the stock on its last day; lost is what was spoilt, broken or missing. What workplaces used to make things isn't sent: Planner's input table already holds it. Can make is the capacity stated, or else what the working equipment can make."));
+
+        if (c != null) {
+            var said = new StringBuilder ("Closed %s by %s".printf (day_text (c.date, now), c.handler));
+            if (c.signer.length > 0) said.append (", signed by the key ending %s".printf (c.signer.substring (c.signer.length - 8)));
+            else if (c.folder.length > 0) said.append (", not signed");
+            said.append (".");
+            if (c.folder.length > 0) said.append (" The files are in %s.".printf (c.folder));
+            box.append (plain (said.str));
+            if (persist) {
+                var again = Crimson.pill (c.signer.length > 0 ? "Write the files again" : "Write and sign the files again");
+                again.halign = Gtk.Align.START;
+                again.clicked.connect (() => send_files (c));
+                box.append (again);
+            }
+            return box;
+        }
+
+        // what stands in the way, and what's worth knowing
+        var checks = period_checks (store, n, now);
+        bool blocked = false;
+        for (int i = 0; i < checks.length; i++) {
+            var r = row (10);
+            var b = Crimson.badge (checks[i].blocks ? "Before closing" : "Worth knowing");
+            b.width_request = 120;
+            r.append (b);
+            var t = plain (checks[i].text);
+            t.hexpand = true;
+            r.append (t);
+            box.append (r);
+            blocked |= checks[i].blocks;
+        }
+        if (blocked) return box;
+
+        if (!per_confirm) {
+            var close = Crimson.pill ("Close period %d…".printf (n), true);
+            close.halign = Gtk.Align.START;
+            close.clicked.connect (() => { per_confirm = true; refresh (); });
+            box.append (close);
+            return box;
+        }
+        var confirm = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
+        confirm.append (plain (persist
+            ? "Closing fixes period %d's figures as they are above, and writes its report and capacity to %s, signed with your OpenPGP key if you have one. Nothing more can be recorded in period %d: what turns up later is recorded with its own date and a note.".printf (n, outbox (), n)
+            : "Closing fixes period %d's figures as they are above. This is the example, so nothing is written or signed.".printf (n)));
+        var r2 = row (12);
+        string[] hs = store.handlers.data;
+        int hsel = 0;
+        for (int i = 0; i < hs.length; i++) if (hs[i] == per_handler) hsel = i;
+        var who = drop (hs, hsel);
+        r2.append (field ("Closed by", who));
+        var go = Crimson.pill ("Close period %d".printf (n), true);
+        go.valign = Gtk.Align.END;
+        var no = flat ("Not yet");
+        no.valign = Gtk.Align.END;
+        no.clicked.connect (() => { per_confirm = false; refresh (); });
+        go.clicked.connect (() => {
+            per_handler = hs[(int) who.selected];
+            Closing? done = null;
+            string words = persist ? "" : "Period %d is closed in this example. Nothing is written or signed, as the example isn't saved.".printf (n);
+            if (act (() => { done = close_period (store, n, per_handler); }, words)) {
+                per_confirm = false;
+                if (persist && done != null) send_files (done);
+            }
+        });
+        r2.append (go);
+        r2.append (no);
+        confirm.append (r2);
+        box.append (confirm);
+        return box;
+    }
+
+    /// Writes a closed period's files and signs them, saying what happened either way.
+    private void send_files (Closing c) {
+        string[] paths;
+        try { paths = write_period_files (store, c, outbox ()); }
+        catch (Error e) { say ("Period %d is closed, but its files couldn't be written: %s".printf (c.period, e.message), true); refresh (); return; }
+        save ();
+        // the paths go as strings: an array passed to an async method isn't kept for it
+        sign_files.begin (c, paths[0], paths[1], (o, r) => { sign_files.end (r); refresh (); });
+    }
+
+    private async void sign_files (Closing c, string report_path, string capacity_path) {
+        string signer = "";
+        string[] paths = { report_path, capacity_path };
+        try {
+            for (int i = 0; i < paths.length; i++) {
+                string text;
+                FileUtils.get_contents (paths[i], out text);
+                var sig = yield Exchange.Signed.sign (text);
+                FileUtils.set_contents (paths[i] + ".asc", sig);
+                if (i == 0) signer = yield Exchange.Signed.verify (text, sig);       // whose key it was
+            }
+        } catch (Error e) {
+            var why = e.message.has_suffix (".") ? e.message : e.message + ".";
+            say ("Period %d is closed and its files are in %s, but they aren't signed. %s Planner will show them as unsigned; Write and sign the files again tries once more.".printf (c.period, c.folder, why), true);
+            return;
+        }
+        c.signer = signer;
+        save ();
+        say ("Period %d is closed. Its report and capacity are in %s, signed by the key ending %s: send both files, with their .asc signatures, to the planners.".printf (
+            c.period, c.folder, signer.substring (signer.length - 8)));
+    }
+
+    private Gtk.Widget quotas_panel (string now) {
+        var box = Crimson.panel ();
+        int qp = latest_quota_period (store);
+        box.append (Crimson.kicker (qp > 0 ? "Planner's quotas, period %d".printf (qp) : "Planner's quotas"));
+        var take = Crimson.pill ("Take in a quota file…");
+        take.halign = Gtk.Align.START;
+        take.clicked.connect (() => choose_quotas ());
+        if (qp == 0) {
+            box.append (Crimson.muted ("When the councils have decided the quotas, Planner writes them as a file for each council. Take Ashford's in to see them against what it can make and what it holds.".replace ("Ashford", store.council)));
+            box.append (take);
+            return box;
+        }
+        var qs = quotas_for (store, qp);
+        var grid = new Gtk.Grid ();
+        grid.column_spacing = 22;
+        grid.row_spacing = 6;
+        string[] heads = { "Product", "Quota", "Can make", "Held now", "" };
+        for (int k = 0; k < heads.length; k++) grid.attach (Crimson.kicker (heads[k]), k, 0);
+        for (int i = 0; i < qs.length; i++) {
+            var q = qs[i];
+            var unit = q.unit.length > 0 ? q.unit : product_unit (store, q.product);
+            grid.attach (plain (q.name), 0, i + 1);
+            var a = plain ("%s %s".printf (quantity_text (q.amount), unit));
+            a.wrap = false;
+            a.xalign = 1;
+            grid.attach (a, 1, i + 1);
+            double can = capacity_for (store, q.product, qp);
+            var cl = plain (can < 0 ? "—" : "%s %s".printf (quantity_text (Math.rint (can)), unit));
+            cl.wrap = false;
+            cl.xalign = 1;
+            grid.attach (cl, 2, i + 1);
+            var hl = caption ("%s %s".printf (quantity_text (held (store, q.product)), unit));
+            hl.wrap = false;
+            hl.xalign = 1;
+            grid.attach (hl, 3, i + 1);
+            if (can >= 0 && q.amount > can * 1.001) {
+                var b = Crimson.badge ("Above capacity");
+                b.halign = Gtk.Align.START;
+                grid.attach (b, 4, i + 1);
+            }
+        }
+        box.append (grid);
+        box.append (caption ("From %s. A quota above what the council can make is for the council to raise with the planners: in its meeting, through Council.".printf (qs.length > 0 ? qs[0].source : "Planner")));
+        box.append (take);
+        return box;
+    }
+
+    private void choose_plan () {
+        var d = new Gtk.FileDialog ();
+        d.title = "Choose the plan file";
+        var filter = new Gtk.FileFilter ();
+        filter.name = "Planner plan files";
+        filter.add_pattern ("*.json");
+        var filters = new ListStore (typeof (Gtk.FileFilter));
+        filters.append (filter);
+        d.filters = filters;
+        d.open.begin (this, null, (o, res) => {
+            try {
+                var f = d.open.end (res);
+                var path = f.get_path ();
+                if (path == null) return;
+                string text;
+                FileUtils.get_contents (path, out text);
+                string words = "";
+                act (() => { words = follow_plan (store, text, path); });
+                if (words.length > 0) { say (words); refresh (); }
+            } catch (Error e) { /* cancelled, or unreadable: said by act when it's the file */ }
+        });
+    }
+
+    private void choose_quotas () {
+        var d = new Gtk.FileDialog ();
+        d.title = "Choose Planner's quota file";
+        var filter = new Gtk.FileFilter ();
+        filter.name = "Quota files (CSV)";
+        filter.add_pattern ("*.csv");
+        var filters = new ListStore (typeof (Gtk.FileFilter));
+        filters.append (filter);
+        d.filters = filters;
+        d.open.begin (this, null, (o, res) => {
+            try {
+                var f = d.open.end (res);
+                var path = f.get_path ();
+                if (path == null) return;
+                string text;
+                FileUtils.get_contents (path, out text);
+                var name = Path.get_basename (path);
+                int period = quota_period_from_name (name);
+                if (period == 0) period = int.max (store.current_period (), 1);
+                var r = read_quotas (store, text, period, name);
+                if (r.lines.length == 0) { say ("%s: %s".printf (name, r.problems[0]), true); refresh (); return; }
+                string words = "Took in %d quota%s for period %d from %s.".printf (r.lines.length, r.lines.length == 1 ? "" : "s", period, name);
+                if (r.problems.length > 0) words += " Left out %d line%s: %s".printf (r.problems.length, r.problems.length == 1 ? "" : "s", r.problems[0]);
+                act (() => { take_quotas (store, r); }, words);
+            } catch (Error e) { /* cancelled */ }
+        });
+    }
+
     // ── Stock ──
 
     private Gtk.Widget stock_page () {
@@ -1281,7 +1655,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         }
 
         int this_period = 0;
-        for (int i = 0; i < store.movements.length; i++) if (store.movements[i].period == cur && cur > 0) this_period++;
+        for (int i = 0; i < store.movements.length; i++) if (cur > 0 && store.period_of (store.movements[i].date) == cur) this_period++;
         var top = row (24);
         top.append (Crimson.lcd ({ "Kinds of things", "Short", "More than needed", cur > 0 ? "Movements, period %d".printf (cur) : "Movements" },
                                  { "%d".printf (items.length), "%d".printf (shorts), "%d".printf (surplus),
@@ -1705,7 +2079,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             var m = store.movements[i];
             if (it.length > 0 && m.item != it) continue;
             if (pl.length > 0 && m.from != pl && m.to != pl && m.workplace != pl) continue;
-            if (per > 0 && m.period != per) continue;
+            if (per > 0 && store.period_of (m.date) != per) continue;
             matching++;
             if (shown < 300) { list.append (movement_line (m, persist || store.path.length == 0)); shown++; }
         }

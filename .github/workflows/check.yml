@@ -339,11 +339,11 @@ jobs:
         run: |
           (cd apps/council && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
-      - name: Resources' stock, reversals, ledger chain, stocktakes, equipment and file (apps/resources)
+      - name: Resources' stock, reversals, ledger chain, stocktakes, equipment, periods, quotas and file (apps/resources)
         run: |
           (cd apps/resources && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
-      - name: Planner's arithmetic, ledger, decisions and files (apps/planner, Vala)
+      - name: Planner's arithmetic, ledger, decisions and files, and Resources' files taken in (apps/planner, Vala)
         run: |
           (cd apps/planner && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
 
@@ -392,11 +392,11 @@ jobs:
       - name: Resources built, and its pages drawn with the example (headless, inside redstar-comp)
         run: |
           apps/resources/build.sh
-          for page in overview stock item record count count-sheet count-check equipment equipment-upkeep equipment-capacity history setup councils; do
+          for page in overview stock item record count count-sheet count-check equipment equipment-upkeep equipment-capacity periods periods-close periods-closed history setup councils; do
             crimson-gtk/test/headless.sh resources-$page.png apps/resources/build/crimson-resources --example --page $page
           done
           crimson-gtk/test/headless.sh resources-stock-light.png apps/resources/build/crimson-resources --example --page stock --light
-          for f in overview stock item record count count-sheet count-check equipment equipment-upkeep equipment-capacity history setup councils stock-light; do
+          for f in overview stock item record count count-sheet count-check equipment equipment-upkeep equipment-capacity periods periods-close periods-closed history setup councils stock-light; do
             echo "---- screen.png (Resources-$f) ----"; base64 -w 0 resources-$f.png; echo; echo "---- end screen.png ----"
           done
 

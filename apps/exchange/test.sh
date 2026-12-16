@@ -14,3 +14,5 @@ valac --directory "$work" -o "$work/test" --pkg gio-2.0 --pkg json-glib-1.0 --pk
     planner/src/csv.vala planner/src/example.vala council/src/model.vala council/src/rules.vala \
     council/src/organization.vala council/src/minutes.vala exchange/quota.vala exchange/test.vala
 "$work/test"
+valac --directory "$work" -o "$work/test-signed" --pkg gio-2.0 -X -w exchange/signed.vala exchange/test-signed.vala
+"$work/test-signed"

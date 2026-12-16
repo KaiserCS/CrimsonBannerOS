@@ -19,12 +19,13 @@ Plan two (double[]? a = null) {
     return p;
 }
 
-void report (Plan p, int period, string council, string[] products, double[] figures) {
+void report (Plan p, int period, string council, string[] products, double[] figures, double[]? lost = null) {
     var r = new Report ();
     r.council = council; r.period = period; r.imported = "2026-01-%02dT00:00:00Z".printf (period);
     for (int i = 0; i < products.length; i++) {
         var l = new ReportLine ();
         l.product = products[i]; l.produced = figures[i * 3]; l.depleted = figures[i * 3 + 1]; l.stock = figures[i * 3 + 2];
+        if (lost != null) l.lost = lost[i];
         r.lines.add (l);
     }
     Ledger.record (p, r);
@@ -191,6 +192,84 @@ int main (string[] args) {
         assert (Ledger.verify (p).ok);
         var written = PlanCsv.write_reports (p, p.reports);
         assert (written == PlanCsv.write_reports (p, PlanCsv.read_reports (p, written, "x").reports));
+    });
+
+    Test.add_func ("/losses", () => {
+        // worked by hand: smoothing 0.5, no inputs, cover 0.5, correction over 2 periods
+        var p = two (new double[] { 0, 0, 0, 0 });
+        p.products[0].stock_cover = 0.5;
+        p.settings.smoothing = 0.5;
+        p.settings.correction_periods = 2;
+        report (p, 1, "C", GT, { 100, 100, 50, 0, 0, 0 });
+        report (p, 2, "C", GT, { 200, 200, 50, 0, 0, 0 });
+        var before = Engine.run (p).products[0].final_demand;
+        // the same periods with 10 and then 30 lost: expected losses 0.5·30 + 0.5·10 = 20, made good on top
+        var q2 = two (new double[] { 0, 0, 0, 0 });
+        q2.products[0].stock_cover = 0.5;
+        q2.settings.smoothing = 0.5;
+        q2.settings.correction_periods = 2;
+        report (q2, 1, "C", GT, { 110, 100, 50, 0, 0, 0 }, { 10, 0 });
+        report (q2, 2, "C", GT, { 230, 200, 50, 0, 0, 0 }, { 30, 0 });
+        assert (Ledger.verify (q2).ok);
+        var g = Engine.run (q2).products[0];
+        near (g.lost, 30, 1e-9, "lost this period");
+        near (g.expected_losses, 20, 1e-6, "expected losses");
+        near (g.expected_demand, 150, 1e-6, "demand is still what was used");
+        near (g.final_demand, before + 20, 1e-6, "losses made good");
+        // a report with no losses hashes as version 1 did
+        var plain = new Report ();
+        plain.council = "C"; plain.period = 1;
+        var l = new ReportLine ();
+        l.product = "grain"; l.produced = 1; l.depleted = 2; l.stock = 3;
+        plain.lines.add (l);
+        assert (Ledger.canonical (plain) == "C\n1\ngrain,1,2,3\n");
+        l.lost = 0.5;
+        assert (Ledger.canonical (plain) == "C\n1\ngrain,1,2,3,0.5\n");
+        // the lost column: read, written only when there are losses, and round trip
+        var csv = PlanCsv.REPORT_HEADER + ",lost\nC,3,grain,10,8,4,2\nC,3,tools,5,4,2,\n";
+        var rr = PlanCsv.read_reports (q2, csv, "v2.csv");
+        assert (rr.problems.length == 0);
+        near (rr.reports[0].line ("grain").lost, 2, 0, "lost read");
+        near (rr.reports[0].line ("tools").lost, 0, 0, "empty lost cell");
+        var w = PlanCsv.write_reports (q2, rr.reports);
+        assert (w.has_prefix (PlanCsv.REPORT_HEADER + ",lost\n"));
+        assert (!PlanCsv.write_reports (p, p.reports).contains ("lost"));
+        try {
+            var back = Plan.from_json (q2.to_json ());
+            near (back.reports[1].line ("grain").lost, 30, 0, "lost in the file");
+            assert (Ledger.verify (back).ok);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/capacity-import", () => {
+        var p = two ();
+        var csv = "council,period,product,capacity,basis,note\nC,4,grain,900,machines,\nC,5,Grain,950,stated,new mill\nC,5,tools,40,stated,\nC,5,bread,1,,\n";
+        var cap = PlanCsv.read_capacity (p, csv);
+        assert (cap.lines.length == 3 && cap.problems.length == 1);
+        assert (cap.lines[1].basis == "stated" && cap.lines[1].note == "new mill");
+        assert (PlanCsv.apply_capacity (p, cap) == 2);
+        near (p.councils ()[0].cap ("grain"), 950, 0, "the latest period wins");
+        near (p.councils ()[0].cap ("tools"), 40, 0, "tools");
+        assert (PlanCsv.read_capacity (p, "council,product\n").problems[0].contains (PlanCsv.CAPACITY_HEADER));
+    });
+
+    Test.add_func ("/calendar", () => {
+        var p = two ();
+        assert (!p.calendar.is_set () && p.calendar.period_of ("2026-07-01") == 0);
+        p.calendar.start = "2026-07-01"; p.calendar.days = 30;
+        assert (p.calendar.period_of ("2026-07-01") == 1);
+        assert (p.calendar.period_of ("2026-07-30") == 1);
+        assert (p.calendar.period_of ("2026-07-31") == 2);
+        assert (p.calendar.period_of ("2026-06-30") == 0);
+        assert (p.calendar.period_start (5) == "2026-10-29");
+        assert (p.calendar.period_end (5) == "2026-11-27");
+        p.settings.trusted_keys.add ("ABCD");
+        try {
+            var back = Plan.from_json (p.to_json ());
+            assert (back.calendar.start == "2026-07-01" && back.calendar.days == 30);
+            assert (back.settings.trusted_keys.length == 1 && back.settings.trusted_keys[0] == "ABCD");
+            assert (!two ().to_json ().contains ("calendar"));
+        } catch (Error e) { error ("%s", e.message); }
     });
 
     Test.add_func ("/decisions", () => {

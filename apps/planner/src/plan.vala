@@ -125,6 +125,8 @@ public class ReportLine : Object {
     public double depleted;
     /// Left in stock at the end of the period.
     public double stock;
+    /// Lost, spoilt or broken in the period (report version 2; version 1 reports have none).
+    public double lost;
 }
 
 /// One council's figures for one period, from its shops, stores and workplaces.
@@ -210,6 +212,42 @@ public class PlanSettings : Object {
     public double anomaly_threshold = 3.5;
     /// Hours of labour there are in a period, if known.
     public double? labour_available = null;
+    /// The OpenPGP fingerprints whose signed reports and capacity files this plan takes in. Empty: any valid
+    /// signature, or none, is taken (and shown as it is).
+    public GenericArray<string> trusted_keys = new GenericArray<string> ();
+}
+
+/// The plan's period calendar, so every council's period 5 is the same weeks (Resources follows it): period 1 begins
+/// on `start`, and each period is `days` long.
+public class Calendar : Object {
+    public string start = "";
+    public int days = 30;
+
+    public bool is_set () { return start.length == 10; }
+
+    private static DateTime? day (string iso) {
+        if (iso.length != 10) return null;
+        return new DateTime.utc (int.parse (iso.substring (0, 4)), int.parse (iso.substring (5, 2)), int.parse (iso.substring (8, 2)), 0, 0, 0);
+    }
+
+    public string period_start (int n) {
+        var d = day (start);
+        return d == null ? "" : d.add_days ((n - 1) * days).format ("%Y-%m-%d");
+    }
+
+    public string period_end (int n) {
+        var d = day (start);
+        return d == null ? "" : d.add_days (n * days - 1).format ("%Y-%m-%d");
+    }
+
+    /// The period a day falls in (0 before period 1, or without a calendar).
+    public int period_of (string iso) {
+        var d = day (iso);
+        var s = day (start);
+        if (d == null || s == null || days < 1) return 0;
+        var diff = (int) (d.difference (s) / TimeSpan.DAY);
+        return diff < 0 ? 0 : diff / days + 1;
+    }
 }
 
 public class Plan : Object {
@@ -222,6 +260,7 @@ public class Plan : Object {
     public GenericArray<LedgerEntry> ledger = new GenericArray<LedgerEntry> ();
     public GenericArray<QuotaDecision> decisions = new GenericArray<QuotaDecision> ();
     public PlanSettings settings = new PlanSettings ();
+    public Calendar calendar = new Calendar ();
 
     public double a (int i, int j) { var v = inputs[i][j]; return v != null ? (double) v : 0; }
     public void set_a (int i, int j, double v) { inputs[i][j] = v; }
@@ -391,6 +430,7 @@ public class Plan : Object {
                 b.begin_object ();
                 J.put (b, "product", l.product);
                 J.putd (b, "produced", l.produced); J.putd (b, "depleted", l.depleted); J.putd (b, "stock", l.stock);
+                if (l.lost != 0) J.putd (b, "lost", l.lost);
                 b.end_object ();
             }
             b.end_array ();
@@ -428,7 +468,20 @@ public class Plan : Object {
         J.putd (b, "correctionPeriods", s.correction_periods); J.putd (b, "majorShift", s.major_shift);
         J.puti (b, "quorum", s.quorum); J.putd (b, "anomalyThreshold", s.anomaly_threshold);
         J.putd (b, "labourAvailable", s.labour_available);
+        if (s.trusted_keys.length > 0) {
+            b.set_member_name ("trustedKeys");
+            b.begin_array ();
+            for (int i = 0; i < s.trusted_keys.length; i++) b.add_string_value (s.trusted_keys[i]);
+            b.end_array ();
+        }
         b.end_object ();
+        if (calendar.is_set ()) {
+            b.set_member_name ("calendar");
+            b.begin_object ();
+            J.put (b, "start", calendar.start);
+            J.puti (b, "days", calendar.days);
+            b.end_object ();
+        }
         b.end_object ();
         return J.to_text (b);
     }
@@ -492,6 +545,7 @@ public class Plan : Object {
                 var lo = ln.get_object ();
                 var l = new ReportLine ();
                 l.product = J.s (lo, "product"); l.produced = J.d (lo, "produced"); l.depleted = J.d (lo, "depleted"); l.stock = J.d (lo, "stock");
+                l.lost = J.d (lo, "lost");
                 r.lines.add (l);
             }
             plan.reports.add (r);
@@ -524,7 +578,12 @@ public class Plan : Object {
             s.correction_periods = J.d (so, "correctionPeriods", 2); s.major_shift = J.d (so, "majorShift", 0.10);
             s.quorum = J.i (so, "quorum", 3); s.anomaly_threshold = J.d (so, "anomalyThreshold", 3.5);
             s.labour_available = J.dn (so, "labourAvailable");
+            var keys = J.arr (so, "trustedKeys");
+            if (keys != null) foreach (var kn in keys.get_elements ())
+                if (kn.get_node_type () == Json.NodeType.VALUE && kn.get_value_type () == typeof (string)) s.trusted_keys.add (kn.get_string ());
         }
+        var co = J.obj (o, "calendar");
+        if (co != null) { plan.calendar.start = J.s (co, "start"); plan.calendar.days = int.max (J.i (co, "days", 30), 1); }
         plan.normalise ();
         return plan;
     }

@@ -211,7 +211,8 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
       || { crimson-gtk/test/headless.sh "$shot" apps/council/build/crimson-council --example --page meeting; rm -f "$shot"; exit 1; }
     rm -f "$shot"
   fi
-  # Resources (apps/resources): stock, the ledger chain, stocktakes, equipment and the file tested, and the window built
+  # Resources (apps/resources): stock, the ledger chain, stocktakes, equipment, periods, quotas and the file tested, and
+  # the window built
   if ! build_out="$(apps/resources/build.sh 2>&1)"; then
     printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
     echo "Resources didn't build"
@@ -223,11 +224,13 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
   fi
   if [ -x compositor/build/redstar-comp ]; then
     shot="$(mktemp --suffix=.png)"
-    crimson-gtk/test/headless.sh "$shot" apps/resources/build/crimson-resources --example --page record >/dev/null \
-      || { crimson-gtk/test/headless.sh "$shot" apps/resources/build/crimson-resources --example --page record; rm -f "$shot"; exit 1; }
+    for page in record periods; do
+      crimson-gtk/test/headless.sh "$shot" apps/resources/build/crimson-resources --example --page $page >/dev/null \
+        || { crimson-gtk/test/headless.sh "$shot" apps/resources/build/crimson-resources --example --page $page; rm -f "$shot"; exit 1; }
+    done
     rm -f "$shot"
   fi
-  # Planner (apps/planner): its arithmetic, ledger and files tested, and the window built
+  # Planner (apps/planner): its arithmetic, ledger and files tested (and Resources' files taken in), and the window built
   if ! build_out="$(apps/planner/build.sh 2>&1)"; then
     printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
     echo "Planner didn't build"
@@ -236,6 +239,15 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
   if ! out="$(meson test -C apps/planner/build --print-errorlogs 2>&1)"; then
     printf '%s\n' "$out" | tail -n 40
     exit 1
+  fi
+  # signed files between the apps (apps/exchange): Planner's quotas to Council, and Resources' period files to
+  # Planner, signed and checked with a throwaway key
+  if command -v gpg >/dev/null 2>&1; then
+    if ! out="$(sh apps/exchange/test.sh 2>&1)"; then
+      printf '%s\n' "$out" | tail -n 40
+      echo "The signed exchange between the apps failed"
+      exit 1
+    fi
   fi
   # People's Archive (apps/archive): books, the shelf and the sources tested (a stand-in server, no network)
   if pkg-config --exists libsoup-3.0 libxml-2.0 libarchive 2>/dev/null; then

@@ -23,9 +23,11 @@ The three steps follow the document's computational logging, sorting and executi
 
 **1. Logging.** Each local council reports, per product, what was made, what people took out of stock (sold or handed
 out: the period's final demand) and what's left in stock. A report is a CSV file
-(`council,period,product,produced,depleted,stock`); one file can hold a whole region's. Every report is sealed in the
+(`council,period,product,produced,depleted,stock`, and `lost` in version 2, the report Resources writes); one file can
+hold a whole region's. Every report is sealed in the
 **verification ledger** as it's taken in: a SHA-256 of its figures, chained to the entry before it. A report changed
-later no longer matches its entry, and an entry changed or removed breaks the chain.
+later no longer matches its entry, and an entry changed or removed breaks the chain. A version 2 report's losses are
+sealed only where there are any, so version 1 reports already in a ledger still check out.
 
 **2. Sorting.** For each product, across all councils:
 
@@ -34,7 +36,9 @@ later no longer matches its entry, and an entry changed or removed breaks the ch
 - **Expected demand** is depletion smoothed with the periods before (exponential smoothing,
   `E = α·depleted + (1 − α)·E_previous`): the document's "inference from previous entries".
 - **Final demand** = expected demand + (the stock to hold − the stock left) ÷ the correction periods. That's what's
-  needed next period, with short stock made up and surplus run down.
+  needed next period, with short stock made up and surplus run down. **Expected losses** (what was lost, spoilt or
+  broken, smoothed the same way) are added to it: what's lost has to be made as well. The Plan page shows them under
+  expected demand.
 
 **3. Execution.**
 
@@ -65,6 +69,14 @@ explained to the council deciding it. Encrypting plan files is left for a later 
   into, with the ledger and the decisions.
 - Reports can be dropped on the window, chosen with "Choose report files", or put in `~/Documents/Plans/Reports`. Reports → "Write a blank
   report form" writes one to fill in.
+- **Capacity** files from Resources (`council,period,product,capacity[,basis,note]`) are taken in the same ways: each
+  council's latest line per product becomes its capacity (Councils).
+- **Signatures:** a file with a signature beside it (`FILE.asc`, as Resources writes) is checked with GnuPG before it's
+  taken in, and a file changed after signing is refused. Economy → Trusted keys lists the fingerprints that may sign;
+  with any listed, unsigned files and other signers are refused. Each report shows who signed it, if anyone.
+- **Periods:** Economy → "Period 1 begins" and "Days in a period" give the plan a calendar (`"calendar": {"start",
+  "days"}` in the file), so every council's period N is the same weeks. Resources follows it from the plan file.
+- `crimson-planner --take-in FILE` takes in a report or capacity file as dropping it on the window does.
 - Quotas are exported to `~/Documents/Plans/Quotas/PLAN/period-N/`: everything in one file, and a file per council in
   its region's folder.
 

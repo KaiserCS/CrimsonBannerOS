@@ -181,7 +181,31 @@ namespace Example {
         add_stocktake (again, "2026-09-24", stores);
         add_stocktake (again, "2026-11-25", stores);
         try { add_equipment (again); } catch (StoreError e) { warning ("example equipment: %s", e.message); }
+        try { add_periods (again); } catch (StoreError e) { warning ("example periods: %s", e.message); }
         return again;
+    }
+
+    /// Planner's example plan followed (its products and calendar), periods 1 to 4 closed the day after each ended
+    /// (period 5 is ready to close), and Planner's quotas for period 6 taken in. Nothing is written or signed.
+    private void add_periods (Store st) throws StoreError {
+        string[,] products = { { "produce", "Produce", "t" }, { "electricity", "Electricity", "MWh" }, { "steel", "Steel", "t" },
+                               { "machinery", "Machinery", "units" }, { "clothing", "Clothing", "thousand garments" } };
+        for (int i = 0; i < 5; i++) {
+            var p = new PlanProduct ();
+            p.id = products[i, 0]; p.name = products[i, 1]; p.unit = products[i, 2];
+            p.cover = named (st, p.name).cover;
+            st.plan_products.add (p);
+        }
+        st.plan_file = "Example: a small economy";
+        for (int n = 1; n <= 4; n++) close_period (st, n, "Logistics team", add_days (st.period (n).end, 1));
+        var csv = "region,council,product,unit,quota\n" +
+                  "Northern Region,Ashford,Produce,t,4620\n" +
+                  "Northern Region,Ashford,Electricity,MWh,15400\n" +
+                  "Northern Region,Ashford,Steel,t,610\n" +
+                  "Northern Region,Ashford,Machinery,units,124\n" +
+                  "Northern Region,Ashford,Clothing,thousand garments,98\n" +
+                  "Northern Region,Brightwater,Produce,t,3900\n";
+        take_quotas (st, read_quotas (st, csv, 6, "quotas-period-6.csv"));
     }
 
     private Item named (Store st, string name) {

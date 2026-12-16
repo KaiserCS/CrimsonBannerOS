@@ -7,8 +7,9 @@ kept, and every movement in and out. One of Planner's sister apps; the design, a
 [RESOURCES-PLAN.md](../../RESOURCES-PLAN.md). Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`).
 GPL-3.0-or-later. It works offline, and nothing goes over the network.
 
-Built so far (steps 1 to 3 of the plan): the file, items, places, Record, Stock, History, the stocktake, the
-Overview, equipment, upkeep and capacity, and the example. Closing a period for Planner, and requests, come next.
+Built so far (steps 1 to 4 of the plan): the file, items, places, Record, Stock, History, the stocktake, the
+Overview, equipment, upkeep and capacity, periods closed for Planner with signed files, Planner's quotas, and the
+example. Requests to Council come next.
 
 ## What it keeps
 
@@ -20,8 +21,9 @@ Overview, equipment, upkeep and capacity, and the example. Closing a period for 
   organisation itself). Each movement names one. Use group labels and keep personal details
   out of notes. The ledger saves these entries even though Resources never totals them by
   handler. Review the file before sharing it under the [worker privacy rules](../../PRINCIPLES.md#12-a-workers-record-is-their-own).
-- **Periods:** Planner's calendar, so every council's period 5 is the same weeks. Until Planner's plan file carries
-  its calendar, the same one is set here, before the first movement.
+- **Periods:** Planner's calendar, taken from the plan file (Periods → "Follow a plan file…"), so every council's
+  period 5 is the same weeks. A movement's period comes from its date, so the calendar can be followed after
+  movements are recorded; but not one that would move a period already closed.
 - **Movements,** the ledger. Stock is never typed in: it's the sum of the movements.
 
 ## Recording
@@ -50,7 +52,8 @@ The first page says how the council stands in a sentence ("Ashford holds 12 kind
 more than it needs."), where it is in the period ("Period 6 · 11 days left · last counted 21 days ago"), and what
 needs attention, each line with its next step: a ledger changed after it was recorded (See the history), what's
 short (See it, Record what came in), equipment out of service or needing repair (Back in service), upkeep due
-(Record upkeep), capacity stated above what the working equipment can make (State the capacity), a stocktake due
+(Record upkeep), capacity stated above what the working equipment can make (State the capacity), a period over and
+ready to close (Close period N…), a quota from Planner above what the council can make (See the quotas), a stocktake due
 because nothing was counted this period (Count the stock), and what's more than needed. When nothing does: "Nothing needs attention. Stock was counted 3 days ago."
 
 ## Stocktake
@@ -79,6 +82,35 @@ product. A machine out of service counts nothing; one needing repair still count
 from the equipment's needs its reason (the harvest, a season, a skill), and the Overview says when the stated figure
 is above what the working equipment can make.
 
+## Periods
+
+**Following the plan:** "Follow a plan file…" reads a Planner plan file (`NAME.plan.json`) for its products (by id,
+name and unit, with their stock cover, which linked items then hold), its period calendar (enough periods to cover
+today and the next), and the council's region. What changed is said in a sentence, and what doesn't fit (an item
+linked to a product the plan doesn't have, a council the plan doesn't list) is said too, not guessed at.
+
+**Closing a period:** once a period is over, the Periods page shows what goes to Planner: per product, what was made,
+handed out, held on its last day and lost, and what the council can make. Checks come first: a period still running,
+an earlier period not closed, a ledger that doesn't hold together, or no item linked to the plan keeps it open; a
+period with no stocktake, products the plan doesn't have, or no capacity are worth knowing. "Close period N…" asks
+who is closing it, then fixes the figures, writes two files to `~/Documents/Resources/To Planner/`, and signs each
+with the person's own OpenPGP key (GnuPG, `FILE.asc` beside it):
+
+```
+ashford-period-5.report.csv     council,period,product,produced,depleted,stock,lost     (Planner's report, version 2)
+ashford-period-5.capacity.csv   council,period,product,capacity,basis,note              (stated, or from the equipment)
+```
+
+Nothing more can be recorded in a closed period: what turns up later is recorded with its own date and a note. If
+there's no key, or GnuPG can't sign, the files are kept unsigned and the page says so; "Write and sign the files
+again" tries once more. The closing keeps the files' text exactly as sent. Planner takes them in by dropping them on
+its window (see its README).
+
+**Quotas in:** "Take in a quota file…" reads Planner's quota file (`region,council,product,unit,quota`), keeps this
+council's lines (products matched by the plan's names), and takes the period from Planner's file name
+(`quotas-period-6.csv`). Each quota is shown against what the council can make and what it holds, and one above
+capacity is marked, for the council to raise with the planners.
+
 ## Stock
 
 Each item: how much is on hand and where, how long it lasts at the rate it was used and handed out over the last
@@ -88,7 +120,8 @@ its movements.
 
 ## The file
 
-One file per council, `~/Documents/Resources/NAME.resources.json`: open JSON, format `crimson-resources`, version 1.
+One file per council, `~/Documents/Resources/NAME.resources.json`: open JSON, format `crimson-resources`, version 1
+(the plan's products, closings and quotas were added in step 4; a file without them reads as before).
 
 ```json
 {
@@ -104,6 +137,10 @@ One file per council, `~/Documents/Resources/NAME.resources.json`: open JSON, fo
                   "last-upkeep": "2026-10-20", "hours": -1, "hours-at-upkeep": 0, "away": false,
                   "log": [{ "date": "2026-12-02", "kind": "out", "what": "Gearbox cracked", "hours": -1, "parts": [] }] }],
   "capacity": [{ "product": "steel", "period": 1, "amount": 760, "reason": "", "date": "2026-07-01" }],
+  "plan-products": [{ "id": "steel", "name": "Steel", "unit": "t", "cover": 0.5 }],
+  "closings": [{ "period": 4, "date": "2026-10-29", "handler": "Logistics team", "report": "council,period,…",
+                 "capacity": "council,period,…", "signer": "", "folder": "" }],
+  "quotas": [{ "period": 6, "product": "steel", "name": "Steel", "unit": "t", "amount": 610, "source": "quotas-period-6.csv" }],
   "movements": [{ "number": 1, "date": "2026-07-01", "kind": "received", "item": "I9", "quantity": 12000,
                   "from": "", "to": "L1", "workplace": "", "purpose": "", "handler": "Main store", "period": 1,
                   "note": "Opening stock", "reverses": 0, "previous": "", "hash": "…" }]
@@ -111,7 +148,8 @@ One file per council, `~/Documents/Resources/NAME.resources.json`: open JSON, fo
 ```
 
 A movement's seal is the SHA-256 of its fields, one a line in this order: number, date, kind, item, quantity (six
-decimals), from, to, workplace, purpose, handler, period, note, reverses, previous.
+decimals), from, to, workplace, purpose, handler, period, note, reverses, previous. The period sealed is the one the
+calendar gave when it was recorded; totals take the period from the date, by the calendar as it is now.
 
 ## Building
 
@@ -122,7 +160,8 @@ meson test -C apps/resources/build
 ```
 
 `--example` opens Ashford, from Planner's example economy, with five and a half periods of movements, a mistake put
-right, losses, a stocktake's differences, diesel below its floor and seed potatoes running short; nothing is saved.
-`--page overview|stock|item|record|count|count-sheet|count-check|equipment|equipment-upkeep|equipment-capacity|history|setup|councils`,
+right, losses, a stocktake's differences, diesel below its floor and seed potatoes running short, periods 1 to 4
+closed and period 5 ready to close, and Planner's quotas for period 6; nothing is saved or signed.
+`--page overview|stock|item|record|count|count-sheet|count-check|equipment|equipment-upkeep|equipment-capacity|periods|periods-close|periods-closed|history|setup|councils`,
 `--screenshot FILE` and `--light` are for CI's pictures (`count-check` fills the sheet with two differences;
 `equipment-upkeep` opens Spinning frame 2's upkeep with a part).

@@ -87,7 +87,10 @@ void stock_and_reversals () throws Error {
     try { s.add_item ("steel ", "t"); check (false, "a second steel"); } catch (StoreError e) { }
     try { s.add_item ("Ore", ""); check (false, "an item needs a unit"); } catch (StoreError e) { }
     try { s.add_place ("main STORE"); check (false, "a second main store"); } catch (StoreError e) { }
-    try { s.set_calendar ("2026-07-01", 30, 6); check (false, "the calendar is set before the first movement"); } catch (StoreError e) { }
+    // a calendar can be set after movements: a movement's period comes from its date
+    s.set_calendar ("2026-07-01", 3, 20);
+    near (s.total (steel.id, "received", 1) + s.total (steel.id, "received", 2) * 10, 4100, "periods from dates, under a new calendar");
+    s.set_calendar ("2026-07-01", 30, 6);
 }
 
 void chain () throws Error {
@@ -284,16 +287,18 @@ void overview () throws Error {
     var a = attention (s, now);
     string[] kinds = {};
     for (int i = 0; i < a.length; i++) kinds += a[i].kind;
-    check (string.joinv (",", kinds) == "short,short,out,repair,upkeep,upkeep,capacity,count,surplus", "what needs attention, in order: " + string.joinv (",", kinds));
-    check (a[1].text == "Seed potatoes: 4 t, lasts about three quarters of a period; it should hold 2 periods", a[1].text);
-    check (a[0].text == "Diesel: 2,100 l, below its floor of 3,000 l", a[0].text);
-    check (a[2].text == "Rolling mill 2 has been out of service since 2 Dec: 251 t of Steel a period less", a[2].text);
-    check (a[3].text == "Spinning frame 1 needs repair. A broken spindle: running, but slower", a[3].text);
-    check (a[4].text == "Turbine 2: upkeep due: 2,050 hours run since the last", a[4].text);
-    check (a[5].text == "Spinning frame 2: upkeep due today", a[5].text);
-    check (a[6].text == "Steel: stated 760 t a period, but the working equipment can make about 497 t", a[6].text);
-    check (a[7].text == "Stock hasn't been counted in period 6; last counted 20 days ago", a[7].text);
-    check (a[8].text == "Cotton fabric: 21,367 m, about 6 periods' worth; it should hold 1 period", a[8].text);
+    check (string.joinv (",", kinds) == "close,short,short,out,repair,upkeep,upkeep,capacity,quota,count,surplus", "what needs attention, in order: " + string.joinv (",", kinds));
+    check (a[0].text == "Period 5 ended on 27 Nov: close it to send its report and capacity to Planner" && a[0].item == "5", a[0].text);
+    check (a[2].text == "Seed potatoes: 4 t, lasts about three quarters of a period; it should hold 2 periods", a[2].text);
+    check (a[1].text == "Diesel: 2,100 l, below its floor of 3,000 l", a[1].text);
+    check (a[3].text == "Rolling mill 2 has been out of service since 2 Dec: 251 t of Steel a period less", a[3].text);
+    check (a[4].text == "Spinning frame 1 needs repair. A broken spindle: running, but slower", a[4].text);
+    check (a[5].text == "Turbine 2: upkeep due: 2,050 hours run since the last", a[5].text);
+    check (a[6].text == "Spinning frame 2: upkeep due today", a[6].text);
+    check (a[7].text == "Steel: stated 760 t a period, but the working equipment can make about 497 t", a[7].text);
+    check (a[8].text == "Electricity: Planner's quota for period 6 is 15,400 MWh, more than the 15,000 MWh the council can make", a[8].text);
+    check (a[9].text == "Stock hasn't been counted in period 6; last counted 20 days ago", a[9].text);
+    check (a[10].text == "Cotton fabric: 21,367 m, about 6 periods' worth; it should hold 1 period", a[10].text);
     // counted in period 5, so not due then
     check (counted_lately (s, "2026-11-26") && !counted_lately (s, now), "counted this period");
     // a broken chain comes first
@@ -394,6 +399,85 @@ void equipment () throws Error {
     check (machine (x, "E7").log.length == 3 && machine (x, "E7").log[0].parts.length == 1, "Lathe 1's upkeep, with its bearings");
 }
 
+void periods () throws Error {
+    var s = new Store ("Ashby");
+    s.set_calendar ("2026-07-01", 30, 3);
+    var store = s.add_place ("Main store");
+    var works = s.add_place ("Steelworks", "workplace");
+    var steel = s.add_item ("Steel", "t", "goods", "steel", 0.5);
+    var bolts = s.add_item ("Bolts", "units", "part");
+    s.record (entry ("2026-07-02", "received", steel, 100, null, store));
+    s.record (entry ("2026-07-05", "made", steel, 50, null, store, works));
+    s.record (entry ("2026-07-10", "handed-out", steel, 30, store, null));
+    s.record (entry ("2026-07-20", "lost", steel, 5, store, null, null, "rusted"));
+    s.record (entry ("2026-07-21", "received", bolts, 500, null, store));
+    check (report_csv (s, 1) == REPORT_HEADER + "\nAshby,1,steel,50,30,115,5\n", "the report: version 2, with losses");
+    check (capacity_csv (s, 1) == CAPACITY_HEADER + "\n", "no capacity, no lines");
+    state_capacity (s, "steel", 1, 200, "", "2026-07-01");
+    check (capacity_csv (s, 1) == CAPACITY_HEADER + "\nAshby,1,steel,200,stated,\n", "the capacity stated");
+    check (plain_number (0.1 + 0.2) == "0.3" && plain_number (2100) == "2100" && plain_number (1.5) == "1.5" && plain_number (-0.0000001) == "0",
+           "numbers as Planner reads them");
+
+    // closing
+    var early = period_checks (s, 1, "2026-07-15");
+    check (early.length > 0 && early[0].blocks && early[0].text.contains ("runs until"), "not over yet");
+    check (period_status (s, 1, "2026-07-15") == "Open · 15 days left", "open, with the days left");
+    check (period_status (s, 1, "2026-08-02") == "Ready to close", "ready");
+    check (next_to_close (s, "2026-08-02") == 1, "period 1 is next");
+    var c = close_period (s, 1, "", "2026-08-01");
+    check (c.report == report_csv (s, 1) && c.handler == DEFAULT_HANDLER && s.is_closed (1), "closed, with its report");
+    check (refused (s, entry ("2026-07-25", "received", steel, 1, null, store), "Period 1 is closed"), "nothing more in a closed period");
+    s.record (entry ("2026-08-02", "received", steel, 10, null, store, null, "found from July"));
+    try { s.reverse (1, "wrong", "", "2026-07-30"); check (false, "a reversal dated in a closed period"); } catch (StoreError e) { }
+    try { close_period (s, 1, "", "2026-08-02"); check (false, "closed twice"); } catch (StoreError e) { check (e.message.contains ("was closed"), "says it's closed"); }
+    try { close_period (s, 3, "", "2026-10-01"); check (false, "out of order"); } catch (StoreError e) { check (e.message.contains ("period 2 first"), "in order"); }
+    try { s.set_calendar ("2026-07-01", 15, 12); check (false, "a calendar that moves a closed period"); } catch (StoreError e) { }
+    s.set_calendar ("2026-07-01", 30, 8);
+    check (s.periods.length == 8, "a longer calendar that keeps period 1");
+    check (period_status (s, 1, "2026-08-02") == "Closed 1 Aug", "closed, in words");
+
+    // the plan file
+    var plan = """{"name":"West","products":[{"id":"steel","name":"Steel","unit":"t","stockCover":0.75},
+        {"id":"grain","name":"Grain","unit":"t","stockCover":0.3}],
+        "regions":[{"name":"Western Region","councils":[{"name":"ashby"}]}],"calendar":{"start":"2026-07-01","days":30}}""";
+    var words = follow_plan (s, plan, "/plans/west.plan.json", "2026-09-10");
+    check (s.region == "Western Region" && s.plan_products.length == 2 && steel.cover == 0.75, "the plan followed: region, products, cover");
+    check (words.contains ("2 products") && !words.contains ("isn't one of"), "what changed, in words");
+    check (s.periods.length == 4, "the calendar to the period after today's");
+    try { follow_plan (s, plan.replace ("2026-07-01", "2026-07-02"), "x", "2026-09-10"); check (false, "a plan calendar that moves period 1"); }
+    catch (StoreError e) { check (e.message.contains ("period 1"), "says which period"); }
+    check (s.plan_file == "/plans/west.plan.json", "a refused plan changes nothing");
+    try { follow_plan (s, "not json", "x"); check (false, "not a plan"); } catch (StoreError e) { }
+    var other = new Store ("Nowhere");
+    check (follow_plan (other, plan, "x", "2026-09-10").contains ("isn't one of the plan's councils"), "a council the plan doesn't have");
+    check (other.periods.length == 4, "today's period and the next");
+
+    // quotas
+    var q = "region,council,product,unit,quota\nWestern Region,Ashby,Steel,t,180\nWestern Region,Ashby,Bread,t,4\nWestern Region,Brook,Steel,t,90\n";
+    check (quota_period_from_name ("quotas-period-6.csv") == 6 && quota_period_from_name ("x.csv") == 0, "the period from the file name");
+    var r = read_quotas (s, q, 2, "quotas-period-2.csv");
+    check (r.lines.length == 1 && r.problems.length == 1 && r.others == 1 && r.lines[0].product == "steel", "this council's quotas, by the plan's names");
+    take_quotas (s, r);
+    take_quotas (s, read_quotas (s, q.replace ("180", "170"), 2, "again.csv"));
+    check (quotas_for (s, 2).length == 1 && quotas_for (s, 2)[0].amount == 170, "a period's quotas replaced");
+    near (capacity_for (s, "steel", 2), 200, "set against the capacity stated");
+    near (held (s, "steel"), 125, "and the stock held");
+    check (read_quotas (s, "a,b\n", 2, "x").problems[0].contains ("isn't a Planner quota file"), "not a quota file");
+
+    // the file keeps it all
+    var u = Store.from_json (s.to_json ());
+    check (u.closings.length == 1 && u.closing (1).report == c.report && u.quotas.length == 1 && u.plan_products.length == 2,
+           "closings, quotas and the plan's products read back");
+    check (refused (u, entry ("2026-07-25", "received", steel, 1, null, store), "closed"), "still closed after reading back");
+
+    // the example: periods 1 to 4 closed, 5 ready, quotas for 6
+    var x = Example.ashford ();
+    check (x.closings.length == 4 && next_to_close (x, "2026-12-16") == 5, "the example's periods");
+    check (report_csv (x, 5).contains ("\nAshford,5,produce,") && capacity_csv (x, 5).contains ("Ashford,5,steel,760,stated,"), "its period 5 files");
+    check (quotas_for (x, 6).length == 5 && latest_quota_period (x) == 6, "its quotas");
+    check (period_checks (x, 5, "2026-12-16").length == 0, "nothing in the way of period 5");
+}
+
 int main () {
     try {
         stock_and_reversals ();
@@ -404,6 +488,7 @@ int main () {
         stocktake ();
         overview ();
         equipment ();
+        periods ();
     } catch (Error e) {
         failures++;
         printerr ("FAIL: %s\n", e.message);

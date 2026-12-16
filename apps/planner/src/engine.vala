@@ -16,6 +16,10 @@ public class ProductResult : Object {
     public double produced;
     public double depleted;
     public double stock;
+    /// Lost, spoilt or broken in the period (version 2 reports).
+    public double lost;
+    /// Losses, smoothed like demand: what is expected to be lost next period, and so has to be made as well.
+    public double expected_losses;
     /// Depletion over the average stock held in the period (times the stock turned over).
     public double turnover;
     public double target_turnover;
@@ -110,7 +114,7 @@ namespace Engine {
             for (int i = 0; i < n; i++) {
                 var l = rep.line (plan.products[i].id);
                 if (l == null) continue;
-                a[i] += field == 0 ? l.produced : field == 1 ? l.depleted : l.stock;
+                a[i] += field == 0 ? l.produced : field == 1 ? l.depleted : field == 2 ? l.stock : l.lost;
             }
         }
         return a;
@@ -134,16 +138,23 @@ namespace Engine {
         var produced = sum (plan, t, 0);
         var depleted = sum (plan, t, 1);
         var stock = sum (plan, t, 2);
+        var lost = sum (plan, t, 3);
         int prev_period = int.MIN;
         for (int k = 0; k < periods.length; k++) if (periods[k] < t && periods[k] > prev_period) prev_period = periods[k];
         double[]? prev_stock = prev_period == int.MIN ? null : sum (plan, prev_period, 2);
 
         // ── 2. sorting: expected demand (smoothed), turnover and the stock correction → final demand ──
+        // losses are smoothed the same way, and made good on top of demand: what is lost has to be made too
         var expected = new double[n];
+        var expected_lost = new double[n];
         bool first = true;
         for (int k = 0; k < periods.length; k++) {
             var d = sum (plan, periods[k], 1);
-            for (int i = 0; i < n; i++) expected[i] = first ? d[i] : s.smoothing * d[i] + (1 - s.smoothing) * expected[i];
+            var g = sum (plan, periods[k], 3);
+            for (int i = 0; i < n; i++) {
+                expected[i] = first ? d[i] : s.smoothing * d[i] + (1 - s.smoothing) * expected[i];
+                expected_lost[i] = first ? g[i] : s.smoothing * g[i] + (1 - s.smoothing) * expected_lost[i];
+            }
             first = false;
         }
         var final_d = new double[n];
@@ -155,7 +166,7 @@ namespace Engine {
             double cover = double.max (plan.products[i].stock_cover, 1e-9);
             target[i] = 1 / cover;
             // stock at the start: the last period's end, or worked back from this one's figures
-            double start = prev_stock != null ? prev_stock[i] : double.max (0, stock[i] - produced[i] + depleted[i]);
+            double start = prev_stock != null ? prev_stock[i] : double.max (0, stock[i] - produced[i] + depleted[i] + lost[i]);
             double avg = (start + stock[i]) / 2;
             turnover[i] = avg > 0 ? depleted[i] / avg : depleted[i] > 0 ? double.INFINITY : 0;
             sig[i] = avg <= 0 && depleted[i] > 0 ? StockSignal.NO_STOCK
@@ -163,7 +174,7 @@ namespace Engine {
                 : turnover[i] < target[i] * (1 - s.turnover_band) ? StockSignal.LOW
                 : StockSignal.NORMAL;
             target_stock[i] = cover * expected[i];
-            final_d[i] = double.max (0, expected[i] + (target_stock[i] - stock[i]) / double.max (s.correction_periods, 1));
+            final_d[i] = double.max (0, expected[i] + expected_lost[i] + (target_stock[i] - stock[i]) / double.max (s.correction_periods, 1));
         }
 
         // ── 3. execution: Leontief's x = (I − A)⁻¹ d, labour values v = l (I − A)⁻¹ ──
@@ -202,6 +213,7 @@ namespace Engine {
             var r = new ProductResult ();
             r.product = p;
             r.produced = produced[i]; r.depleted = depleted[i]; r.stock = stock[i];
+            r.lost = lost[i]; r.expected_losses = expected_lost[i];
             r.turnover = turnover[i]; r.target_turnover = target[i]; r.sig = sig[i];
             r.expected_demand = expected[i]; r.target_stock = target_stock[i]; r.final_demand = final_d[i];
             r.gross_output = x[i]; r.intermediate_use = intermediate[i]; r.labour_value = v[i]; r.direct_labour = labour[i] * x[i];

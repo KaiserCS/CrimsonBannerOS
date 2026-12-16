@@ -28,5 +28,15 @@ The ledger hash identifies the report chain. It does not certify the calculation
 prove freshness or give the signer authority. Council rejects the same record a
 second time, even after reopening the organisation. A revised record needs fresh review.
 
+## Send a closed period's report and capacity to Planner
+
+Resources signs the two files it writes when a period closes (`NAME-period-N.report.csv` and
+`NAME-period-N.capacity.csv`), each with a detached armoured signature beside it (`.asc`), using
+the logistics team's default GnuPG key (`signed.vala`). Send all four files to the planners.
+Planner checks each signature before it takes the file in, and refuses a file changed after
+signing. If the planners list fingerprints under Economy → Trusted keys, only those keys are
+taken, and unsigned files are refused; with none listed, any file is taken and shows who signed
+it, if anyone. Agree on the fingerprint through a separate trusted channel, as for quotas.
+
 Run `sh apps/exchange/test.sh` at the repository root with both apps' build dependencies
-and GnuPG installed. The test uses a temporary keyring and the example economy.
+and GnuPG installed. The test uses a temporary keyring and the example economy, and also signs and checks a period file.

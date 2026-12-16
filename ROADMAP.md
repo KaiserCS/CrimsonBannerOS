@@ -153,14 +153,16 @@ See the [shared planning workflow](apps/PLANNING-SUITE.md) and implementation gu
 [Resources](apps/resources/PLAN.md), [Planner](apps/planner/PLAN.md) and [Council](apps/council/PLAN.md).
 
 [Resources](apps/resources/README.md) has items, places, movements, stock, ledger
-history, stocktakes, Overview, equipment, upkeep and capacity. [Signed quotas](apps/exchange/README.md) travel
+history, stocktakes, Overview, equipment, upkeep and capacity, and periods closed
+with signed report and capacity files for Planner, with quotas back. [Signed quotas](apps/exchange/README.md) travel
 from Planner to Council. Follow the [agreed design](RESOURCES-PLAN.md) in order.
 
 - [x] ~~Equipment, upkeep and stated capacity~~ (16 Dec 2026, [step 3](apps/resources/README.md#equipment), `8e3508e`).
 - [ ] Track shortages, trends and discrepancies across periods.
-- [ ] Put the common period calendar in Planner. Close periods in Resources and
+- [x] ~~Put the common period calendar in Planner. Close periods in Resources and
   exchange signed stock and capacity reports and approved quotas. Support version 2
-  losses, expected losses, capacity constraints and planned versus actual results.
+  losses, expected losses and capacity constraints~~ (16 Dec 2026, [step 4](apps/resources/README.md#periods)).
+- [ ] Show planned against actual results per period.
 - [ ] Preview imports, identify obsolete or duplicate records and retain version,
   origin, period and prior references. Compare scenarios and explain unmet targets.
 - [ ] Return signed decisions to Planner against the exact proposal, including
