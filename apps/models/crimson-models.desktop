@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Models
+GenericName=Local AI models
+Comment=Download GGUF files and ask a model on this computer
+Exec=crimson-models
+Icon=crimson-models
+Terminal=false
+Categories=Utility;
+Keywords=AI;llama;GGUF;local;chat;
+StartupWMClass=org.crimsonbanner.Models
+X-CrimsonBanner-App=true

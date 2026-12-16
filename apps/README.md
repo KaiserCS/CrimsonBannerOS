@@ -4,6 +4,9 @@ Programs published to the Crimson Banner tab of Software. So far: [Planner](plan
 tools), so they're installed on demand. Each app is a folder here; `tools/publish-app.sh` builds it, signs it and
 publishes it, without an OS release.
 
+[Models](models/README.md) is available from source and has a package recipe for
+the catalogue. Its model weights are separate, optional downloads.
+
 ```
 apps/planner/
   app.json        what Software shows (below)

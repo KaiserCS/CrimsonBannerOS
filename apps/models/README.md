@@ -1,0 +1,72 @@
+# Models
+
+Models is an optional GTK 4 app for managing single-file GGUF models and running
+individual prompts locally. It works independently of Planner and has no access
+to Planner through an application integration.
+
+![The model library with three Qwen downloads](screenshot-1.png)
+
+See the [Local AI integration plan](../../LOCAL-AI-PLAN.md) for the proposed Planner pilot.
+
+## Run from the checkout
+
+On an up-to-date Arch installation with the extra repository enabled, run
+these commands from the source root.
+
+```sh
+sudo pacman -S --needed gtk4 python python-gobject ca-certificates llama-cpp
+python3 -B apps/models/models.py
+```
+
+The library works without llama.cpp. **Ask locally** requires a current
+[llama-server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server)
+on PATH with Unix socket and offline support. No system service is required.
+To build the optional Arch package, run `CRIMSON_TREE="$PWD/../.." makepkg`
+inside `apps/models`. Distribution through Software requires separate publication.
+
+## Use a model
+
+1. Choose **Download** or **Import GGUF…**. Downloads contact Hugging Face and
+   its delivery hosts only on request. They can see your IP address and selected
+   file. **Pause** keeps the partial file. Resume after a restart, or discard
+   the partial file to free space. A server without range support restarts the
+   transfer. A blocked network read can delay cancellation until timeout.
+2. For import, choose a trusted, local, single-file GGUF v2 or v3 model. The
+   app copies it and checks its header. This cannot establish authenticity or
+   runtime compatibility. Verify its origin and digest separately.
+3. Choose **Use**, enter a prompt, then **Generate**. Each request starts a
+   fresh CPU process with a 4,096-token context. Limit threads and output tokens
+   to suit your machine. Model file size excludes runtime memory. Start small.
+4. **Stop** ends generation. **Clear** clears the visible prompt and response.
+   **Remove** deletes the library copy after confirmation. Imported originals
+   are unaffected.
+
+Models keeps files in `$XDG_DATA_HOME/crimson-models`, normally
+`~/.local/share/crimson-models`. Copy a complete GGUF to another computer for
+offline import. Keep enough free space for the file plus a 64 MiB reserve.
+
+## Provenance and privacy
+
+[The bundled catalogue](catalog.json) pins the official Qwen3 GGUF repositories
+by revision, filename, byte count and SHA-256. The selected weights are labelled
+Apache-2.0 by Qwen. Review the model cards and licence before redistribution.
+
+- [0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
+- [1.7B Q8_0](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF)
+- [4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF)
+
+The app verifies downloads against the installed catalogue before renaming a
+partial file. Trust depends on the source of the app and catalogue. Weights
+are downloaded separately. No model is executed automatically.
+
+The prompt goes to a private Unix socket in a temporary directory. The app
+requests offline inference, opens no TCP listener and saves no chat history.
+The process runs with your user privileges, without an OS sandbox. Use a
+trusted runtime and model. Check generated text against original sources.
+
+## Verify
+
+Run `python3 -B apps/models/test_models.py` from the repository root. The tests
+use memory fixtures and temporary directories without a model or network.
+For a manual check, interrupt and resume a download, launch the installed
+model offline, stop a response, then close the app and confirm the child exits.

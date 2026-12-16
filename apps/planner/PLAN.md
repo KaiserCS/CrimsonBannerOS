@@ -1,0 +1,91 @@
+# Planner implementation guide
+
+**Goal.** A planner can see what is missing, trace a proposed quantity to its
+inputs, compare alternatives and determine whether the enacted plan met needs.
+
+Read the [suite guide](../PLANNING-SUITE.md), [current behaviour](README.md)
+and [signed proposal contract](../exchange/README.md). Planner already calculates
+requirements, records decisions and exports proposals. The checklist below is
+proposed work. Preserve both simple and advanced views.
+
+## 1. Start with the period and next action
+
+- [ ] In [plan.vala](src/plan.vala) add a versioned calendar and stable product
+  mappings. Preview dates before applying them to a legacy plan. Test variable
+  period lengths, boundary dates, renamed products and reopening old files.
+- [ ] In [simple.vala](src/simple.vala) show the organisation, period, expected
+  versus received reports, outstanding decisions and a **Continue planning**
+  action. Link every warning to its source. Distinguish missing, stale, disputed
+  and explicitly zero reports. Show provisional calculations as provisional.
+- [ ] Derive the period stage from underlying records. Progress from draft through
+  collection, calculation, review, decision, execution, reconciliation and closure.
+  Flag incomplete or superseded revisions separately. Keep each product's state
+  distinct when only some proposals have decisions.
+- [ ] Guide setup through catalogue mapping, participating councils, calendar,
+  opening stock, capacity and needs. Save drafts. Permit manual use without
+  Resources and Council installed.
+
+**Check:** opening a partially reported period identifies the missing council
+and next action without requiring the advanced view. A missing report cannot
+silently reduce an estimate to zero.
+
+## 2. Make needs and supply comparable
+
+- [ ] In [csv.vala](src/csv.vala) and [ledger.vala](src/ledger.vala), accept
+  [version 2 reports and capacity](../../RESOURCES-PLAN.md#files-exchanged).
+  Six-column reports keep their original hashes and default losses to zero.
+  Preserve clearly marked unsigned manual imports. A bad signature must never
+  fall back to unsigned acceptance.
+- [ ] Add **Needs** with request ID, amount, unit, period due, accepted deliveries,
+  cancellations, outstanding balance, stockout duration and source. Separate
+  essential needs, recurring use, replacement, maintenance, reserves, expansion
+  and seasonal estimates from intermediate requirements.
+- [ ] Show how consumption, requests and forecasts overlap. Let users confirm
+  whether an outstanding request is already included before carrying it forward.
+  Smooth losses separately and add them once. Preserve the baseline forecast
+  and the reason for each override.
+- [ ] Preview changed stock, confirmed capacity and affected proposals before
+  committing imports. A new report makes dependent calculations stale.
+
+**Check:** 1,000 requested and 700 delivered leaves 300 outstanding even if
+inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
+
+## 3. Explain the calculation before asking for approval
+
+- [ ] Expose a calculation trace from [engine.vala](src/engine.vala). Reuse it in
+  [window.vala](src/window.vala) for **How was this calculated?** Show source
+  reports, expected demand, reserve correction, expected losses, intermediate
+  inputs, gross need, available capacity, labour adjustment and proposed target.
+  Include units, rounding and the mathematical details on demand.
+- [ ] Call turnover relative to its target **relative scarcity**. Reserve
+  **shadow price** for a marginal value from an actual optimisation model.
+- [ ] Under **Constraints**, show required, available and missing quantities,
+  affected products and feasible actions. Show every evidenced constraint.
+  Never infer the cause of an unexplained residual from one capacity figure.
+- [ ] Compare with the last enacted target. In [decisions.vala](src/decisions.vala)
+  match a returned decision to the exact proposal. Recalculate amendments and
+  check the existing major-shift quorum separately. Rejection retains the last
+  enacted quota where one exists. No signed decision can silently rewrite a plan.
+
+**Check:** cover the 90 → 85 t amendment and 80 t constraint in the
+[Ashford exercise](../PLANNING-SUITE.md#ashford-acceptance-exercise).
+Add worked arithmetic cases in [unit.vala](test/unit.vala) before changing the engine.
+
+## 4. Compare alternatives and close the period
+
+- [ ] Fork a scenario from a named revision. Adjust supply, labour, reserve,
+  delivery dates or production methods without writing to the official ledger.
+  Compare shortages, essential coverage, labour hours, energy and reserves.
+  Preserve assumptions when exporting a scenario for Council review.
+- [ ] Show approved, produced, accepted, required, lost and outstanding by product.
+  Record reasons for variances and compare forecast with actual requirements.
+  Explain denominators and leave undefined rates unavailable. Report essential
+  shortages separately. Never sum incompatible units into a coverage figure.
+- [ ] Carry unresolved requests once into the next period. Keep closed plans
+  inspectable. Require a linked correction and review before revising a close.
+
+**Later.** Trial alternative recipes manually before introducing optimisation.
+Model yield, recycling, quality, equipment, lead times, maintenance and investment.
+Compare results against fixed examples. Require explicit human approval of priority
+weights. Follow the [local AI pilot](../../LOCAL-AI-PLAN.md) only after deterministic
+explanations work. Planner must remain fully usable without Models.

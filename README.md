@@ -1,35 +1,72 @@
 # Crimson Banner OS
 
-**Found a security problem?** [Report it privately](SECURITY.md) before sharing details publicly.
+Crimson Banner OS is an Arch Linux desktop and distribution developed by the
+**Digital Infrastructure Committee of the Workers Party of America**. It brings
+everyday computing, communication, economic planning and collective decision-making
+into one desktop.
 
-A self-reliant Linux desktop and distribution, based on Arch Linux. The main parts are its own, and all of it is free
-software under the GPL:
+The project draws on the Marxist-Leninist principle of **self-reliance**. In practice,
+that means people should be able to keep working with their own records, maintain
+the software together and recover their systems if a supplier withdraws.
 
-| Part | What it is |
-|---|---|
-| **The desktop** (`shell/`) | Taskbar, Start menu, desktop, Task View and virtual desktops, Alt+Tab, Snap Assist, notifications, lock screen. Vala, GTK 4 |
-| **The apps** (`utilities/`, `software/`, `apps/`) | Settings, Files, Terminal and the rest below. Vala, GTK 4 |
-| **redstar-comp** (`compositor/`) | The Wayland compositor: window frames, snapping, shadows, virtual desktops, night light, and X11 programs through Xwayland. C, wlroots 0.20 |
-| **Crimson Online** (`browser/`) | The web browser: tabs, a content blocker, reader view, Save as PDF. C, GTK 4, WebKitGTK |
-| **The login screen** | Replaces SDDM, GDM or LightDM. Runs on greetd, inside redstar-comp |
-| **Software** | Installs more programs: our own catalogue, Arch's packages, the AUR (through yay), Flatpaks from Flathub, AppImages. Free software first; the rest is marked |
+[Install](#installing) · [Update](#updates) · [Recover a system](RECOVERY.md) ·
+[Contribute](#participation-and-governance) · [Roadmap](ROADMAP.md)
 
-Why it's built this way, and which dependencies it accepts, is set out in [PRINCIPLES.md](PRINCIPLES.md).
-How it looks (colour, type, icons, components, words, accessibility) is set out in [DESIGN.md](DESIGN.md).
+**Found a security problem?** [Report it privately](SECURITY.md). Keep sensitive details out of public issues.
+
+## Who it is for
+
+The project serves the Party, unions, workers’ cooperatives, schools, libraries,
+tenants’ groups and community organisations. A council can record decisions,
+a cooperative can track supplies and a library can keep a local collection of books.
+The desktop also supports individual work with documents, media and the web.
+
+Keeping older computers useful is a priority. Check the [hardware results](HARDWARE.md#published-results)
+before relying on a particular machine. See the [changelog](CHANGELOG.md) for releases
+and the [roadmap](ROADMAP.md) for work still being tested.
 
 ## The apps
 
-- **Office:** Writer (its own .cbdoc, OpenDocument and Word, on real pages), Sheets, Slides, Studio
-- **Media:** Music (albums, podcasts and audio CDs) and Video (GStreamer; the deck look after [CDPlayer](https://github.com/Kizarov3/CDPlayer) by Kizarov3, MIT), Paint, Screen Recorder, Voice Memos
-- **Online:** Crimson Online, [Messenger](MESSENGER.md) (signed and encrypted messages between computers, with optional offline holders)
-- **Games:** Blocks, Gems, Mahjongg, Ping Pong
-- **Utilities:** Files, Terminal, Calculator, Calendar, Camera, Clock, Notes, Image Viewer, Screenshot, Disks, Backup
-- **System:** Software, Task Manager, Settings:
-  - connections and devices: Wi-Fi & Network, Bluetooth, Displays, Sound, Printers, Power & battery;
-  - your account and system: Users, Region & keyboard, Date & time, Accessibility, Default apps, Startup apps;
-  - care: Software Updates, Diagnostics.
+### Organisation, planning and knowledge
 
-Programs installed on the system (from pacman, Flatpak or Software) appear in the Start menu next to these.
+Find these optional [applications](apps/README.md) in **Software → Crimson Banner**.
+They have their own release schedules. Availability depends on the published catalogue.
+
+| Application | What you can do |
+| --- | --- |
+| [Council](apps/council/README.md) | Set meeting rules, consider motions and record votes, decisions and minutes |
+| [Planner](apps/planner/README.md) | Trace proposed quotas back to council reports and compare them with local decisions |
+| [Resources](apps/resources/README.md) | Record movements between stores, take stock and review the ledger |
+| [People’s Archive](apps/archive/README.md) | Collect books and read downloaded works offline |
+| [Atlas](apps/atlas/README.md) | Explore local maps and save places |
+
+Planner can [send a signed proposal to Council](apps/exchange/README.md).
+Council considers it under its own rules. Recording the decision back in Planner
+is still manual. Signed return decisions and [stock and capacity reports](RESOURCES-PLAN.md)
+are planned.
+
+### Local AI models
+
+[Models](apps/models/README.md) is an optional app available from source. Download
+a verified Qwen GGUF or import a trusted local file. **Ask locally** uses llama.cpp
+on the CPU without a cloud account. It has no connection to Planner or its ledger.
+
+### Desktop and everyday work
+
+The **redstar-comp** Wayland compositor and GTK 4 shell provide Start, the taskbar,
+window snapping, virtual desktops, notifications and locking. Xwayland runs X11
+applications. The graphical login screen uses greetd.
+
+- **Office** — Write and edit documents in Writer, calculate in Sheets, prepare
+  presentations in Slides and reopen recent files in Studio.
+- **Communication** — Browse with the WebKitGTK-based Crimson Online or exchange
+  signed, encrypted messages with [Messenger](MESSENGER.md).
+- **Media** — Play albums, podcasts and audio CDs in Music. Use Video, Paint,
+  Camera, Image Viewer, Voice Memos, Screenshot and Screen Recorder.
+- **Utilities** — Files, Terminal, Calculator, Calendar, Clock, Notes, Disks and Backup.
+- **System** — Manage accounts, devices, accessibility and updates in Settings.
+  Install programs with Software and inspect running programs in Task Manager.
+- **Games** — Blocks, Gems, Mahjongg and Ping Pong.
 
 ### OpenDocument presentations
 
@@ -41,35 +78,74 @@ speaker notes, slide size and solid backgrounds. Check the layout before present
 may become rectangles, and charts, tables, animations, transitions and complex formatting may be
 lost. Keep the original for those features.
 
+## Self-reliance and software freedom
+
+The committee maintains the desktop, installer, applications and package recipes.
+The project shares infrastructure with Linux, Arch, GNOME, wlroots and other free
+software communities. Original code is GPL-3.0-or-later. The standard installation
+image includes non-free firmware so people can use existing equipment.
+
+The project controls official package signing. GitHub currently hosts source,
+release files and verification evidence required for stable publication. Building
+images can require access to package repositories. The [principles](PRINCIPLES.md)
+describe these dependencies, exceptions and [independence checks](PRINCIPLES.md#4-build-and-verify-without-the-platforms).
+
+Software lists free programs first and labels non-free or unknown licences.
+Its **Free software only** filter relies on package metadata, which can be wrong.
+Review the source and licence before installing third-party software.
+
+## Privacy and worker protections
+
+Ordinary local work requires no external account. [Project policy](PRINCIPLES.md#5-nothing-reports-home)
+prohibits telemetry, analytics and automatic crash reporting. Online searches,
+downloads, updates and messaging communicate with other systems. Third-party
+applications have their own data practices. Review diagnostic reports before sharing.
+
+Messenger can keep running after its window closes. Volunteer peers may relay
+traffic. Observers can infer timing and volume, and someone with access to your
+account can read local conversations. Read the [privacy and identity guide](MESSENGER.md)
+before exchanging sensitive information.
+
+The [worker privacy rules](PRINCIPLES.md#12-a-workers-record-is-their-own) prohibit
+individual productivity scores, rankings and personal time tracking in official
+applications. Planning receives aggregate data. Use group labels in Resources
+and check notes and exports for identifying details before sharing them.
+
 ## Installing
 
-The [Gate B hardware results](HARDWARE.md#published-results) cover the tested
-Ryzen 7 5700X / Radeon RX 7600 desktop only. Intel and laptop checks remain
-open. Run `crimson-hardware-report` to prepare a local test worksheet.
+**Back up your files and other operating systems first. The installer defaults to
+Erase the disk.** Check the target drive and every partition operation before confirming.
 
-**On a new computer: the installer ISOs** (being built; they'll be on [Releases](https://github.com/KaiserCS/CrimsonBannerOS/releases)).
-Each is a live Crimson Banner OS with an offline [installer](installer/README.md). Advanced partitioning opens Calamares. There are three, one per kernel:
+| Check | What to know |
+| --- | --- |
+| Hardware | The published desktop results cover a Ryzen 7 5700X and Radeon RX 7600. Older Intel and laptop testing remains open |
+| Processor and graphics | x86-64 with a KMS graphics driver for the desktop |
+| Storage | At least 20 GiB for the native target. Installing alongside another OS needs contiguous unallocated space |
+| Memory | A tested minimum has yet to be published |
+| Boot | Leave Secure Boot off. The native shared-disk layouts require UEFI and GPT |
+| Network | The live installer works offline. Downloads, network services and online updates require connectivity |
 
-| ISO | Kernel | For | Non-free parts |
-|---|---|---|---|
-| `crimson-banner-VERSION-x86_64.iso` | Linux | most PCs | linux-firmware, CPU microcode, sound firmware |
-| `crimson-banner-libre-VERSION-x86_64.iso` | Linux-libre | hardware that works with free firmware | none |
-| `crimson-banner-mac-VERSION-x86_64.iso` | Linux for Intel Macs (t2linux) | T2 Macs (2018–2020) and older Intel Macs | as the first, plus Broadcom's wl Wi-Fi driver; T2 Macs' Wi-Fi firmware is copied from their own macOS |
+### Choose an installation method
 
-The Linux ISO comes first; the libre and Mac ones are put aside until later (their recipes are in `iso/`).
-[Verify the installer signature](#verify-an-installer-iso) before writing the ISO to a USB stick (`sudo dd if=crimson-banner-….iso of=/dev/sdX bs=4M status=progress`, or any image
-writer). Start the computer from it and choose **Install Crimson Banner OS**. `tools/iso.sh all` builds them on any
-Arch machine ([iso/README.md](iso/README.md)).
+- **New installation.** Check [Releases](https://github.com/KaiserCS/CrimsonBannerOS/releases)
+  for the standard Linux ISO **and its matching signature**. The
+  [26.12.6 handoff](SIGNING.md#26126-release-handoff) recorded the signature as
+  outstanding at that time. Check the actual release assets before proceeding.
+- **Existing Arch, CachyOS or EndeavourOS system.** Follow the
+  [local build instructions](INSTALLATION.md#install-on-an-existing-system).
+  `install-arch.sh` builds the selected checkout and configures pacman to trust
+  a local signing key. The official release signature does not cover this build.
+  Uninstalling keeps settings, the repository and the local signing key.
 
-An ISO over 2 GiB (GitHub's limit per file; the Linux one is 1.42 GiB) comes in parts: download every
-`….iso.partNN`, the `.parts.sha256` and `.sha256` files and a merge script from a trusted checkout into one folder, then run
-`sh merge-iso.sh` (Linux, macOS) or `merge-iso.ps1` (Windows: right-click, Run with PowerShell). It checks each
-part, joins them and checks the ISO (`tools/split-iso.sh` makes the parts).
+The standard Linux image includes hardware firmware and CPU microcode. The
+[Linux-libre and Intel Mac recipes](iso/README.md) are deferred. The libre recipe
+excludes the listed non-free firmware but retains Arch package sources. The Mac
+recipe adds hardware-specific support including Broadcom’s proprietary driver.
 
 ### Verify an installer ISO
 
 Download the matching `.iso.sig` from the same release. For a split download,
-join all parts first. The signature covers the complete ISO. SHA-256 checks
+[join all parts first](INSTALLATION.md#prepare-an-installer-usb). The signature covers the complete ISO. SHA-256 checks
 detect damaged downloads but anyone replacing the image could replace its
 checksum too. **If the signature is missing or verification fails, stop.**
 Older releases and testing builds may have no signature.
@@ -88,256 +164,94 @@ GnuPG may warn about unknown trust in the empty keyring. The helper checks
 the primary fingerprint directly. Check the intended version separately,
 since an older authentic image can still have a valid signature.
 
-### Install on an existing system
-
-**On Arch, CachyOS or EndeavourOS** (the supported way):
-
-```bash
-git clone https://github.com/KaiserCS/CrimsonBannerOS.git
-cd CrimsonBannerOS
-./install-arch.sh               # build, sign and install the packages; run it again to update
-```
-
-Run it as yourself: it asks for your password when it needs one. It builds the packages from the source, signs them
-into Crimson Banner's own pacman repository (`/srv/crimson-banner`) and installs them with pacman. It then offers to
-switch the login screen to Crimson Banner's own. When it's done, sign out and choose **Crimson Banner OS**.
-
-| | |
-|---|---|
-| `./install-arch.sh --pull` | `git pull` first, then build and install |
-| `./install-arch.sh --extras` | also the optional programs: drives, users, video, screen reader, screenshots, recording |
-| `./install-arch.sh --login-screen` | switch to the login screen without asking |
-| `./install-arch.sh --uninstall` | remove everything (the previous login screen comes back) |
-
-**Elsewhere:** build it (below), then `sudo ./install-session.sh` adds it to your login screen as a session. It needs a
-graphics card with a KMS driver (`/dev/dri/card*`), as any Wayland desktop does.
-
-## The login screen
-
-```bash
-crimson-greeter-setup preview        # look at it in a window first (any password works, nothing starts)
-sudo crimson-greeter-setup enable    # use it from the next start
-sudo crimson-greeter-setup disable   # back to the previous login screen
-```
-
-If it ever fails to come up twice in a row, greetd's text login takes over until the next restart, so it can't
-lock you out. The reason is logged in `/var/cache/crimson-greeter/greeter.log`.
-
-### Keyboard and screen reader
-
-With Orca installed, press **F2** at the graphical login screen to start or
-stop the screen reader. The preview leaves your current reader alone.
-Use **Tab** and **Shift+Tab** to move between controls and **Enter** to
-submit. **Escape** clears the current answer and returns to the password
-prompt. After signing in, use **Super+Alt+S** to toggle the desktop reader.
-On the lock screen, **Escape** clears the password and keeps the session locked.
-
-| Desktop shortcut | Action |
-| --- | --- |
-| Super | Open Start with focus in Search |
-| Super+T | Focus Start on the taskbar, then use the arrows or Tab to move |
-| Super+B | Focus the first tray icon, or Quick Settings when the tray is empty |
-| Menu or Shift+F10 | Open actions for a focused app in a Start list, taskbar or tray |
-| Super+N | Open the sidebar with focus on Do Not Disturb |
-| F6 in the sidebar | Switch between notifications and Quick Settings |
-| Ctrl+F in Settings | Find a page, press Down to focus a result and Enter to reach its controls |
-| F6 in Settings | Switch between the selected page in the sidebar and its controls |
-| Ctrl+F in Software | Search for programs and packages, press Down to focus a result and Enter to see details |
-| F6 in Software | Move between the sidebar and page. In a build review, focus Cancel |
-| Escape in Software | Close a review or return from details to the result |
-| Ctrl+N in Writer | Start a blank document. Press F6 to focus the document |
-| F6 in Sheets | Move between the current cell and the formula bar. Press F2 in the grid to edit a cell |
-| F6 in Slides | Focus the slide. Use Left and Right to select an object, Enter to edit text and Escape to finish |
-| Tab or Shift+Tab | Move forward or back through controls |
-| Space | Toggle the focused switch or activate a button |
-| Ctrl+Alt+T or Super+Enter | Open Terminal |
-
-Super+T previously opened Terminal. Press Escape to close the sidebar or
-an app menu. Notifications announce the sender when the desktop is unlocked
-and Do Not Disturb is off. To read the message, open the sidebar.
-
-See [accessibility test results](HARDWARE.md#keyboard-and-orca) for the
-checks completed so far.
-
-## Screen sharing and screenshots
-
-See the [hardware results and real-call checklist](HARDWARE.md) for verification steps.
-
-For calls and streaming, use an app that supports the desktop portal.
-Select **Window** to share one application window, or **Monitor** to share
-everything on a display. Click **Share** to confirm or press Escape to cancel.
-The app decides which types it requests. If only monitors appear, cancel
-before sharing anything private. A window share includes its embedded content.
-Separate dialogs and other windows can stay hidden from the audience.
-Closing the selected window ends its capture.
-
-Locking the session stops active Wayland capture connections and blocks
-screenshots and window previews. Start a new share after unlocking.
-Previously delivered frames can remain visible in the receiving app.
-
-For local captures, use Print, Shift+Print, Screenshot or Screen Recorder.
-Ordinary apps and standalone `grim` or `wf-recorder` commands cannot request
-raw Wayland capture. The installed tools are allowed when launched by
-the corresponding desktop controls. The shell replaces its old automatic
-picker configuration on login. If you maintain a custom
-`~/.config/xdg-desktop-portal-wlr/RedStar`, check that it asks before sharing.
-
-The compositor restricts virtual keyboard and pointer access to keep apps
-from approving the picker. It trusts the installed Squeekboard keyboard.
-For automation, set `REDSTAR_TRUSTED_INPUT` to the absolute path of one
-trusted executable before starting the compositor. This permits that tool
-to send input throughout the session.
+After verification, [prepare the USB drive](INSTALLATION.md#prepare-an-installer-usb)
+and review the [disk layouts](installer/README.md). Advanced partitioning opens
+Calamares. Whole-disk encryption uses a separate unencrypted `/boot`, which
+limits snapshot recovery. Read the [recovery limits](installer/README.md#choices-and-recovery)
+before choosing a layout.
 
 ## Updates
 
-- **The system** (Settings → Software Updates). On Arch this goes straight to pacman: `checkupdates` lists the
-  updates, and installing runs `pacman -Syu` behind the password prompt. Other systems go through PackageKit.
-- **Crimson Banner OS itself:** on a system installed from the ISO, with the rest of the system: each release's
-  packages are published as the signed `[crimson-banner]` pacman repository (`tools/publish-os.sh`), so Software
-  Updates brings them. On a machine set up with `./install-arch.sh`: `./install-arch.sh --pull` (it builds your own
-  `[crimson-banner]`). `crimson-repo status` shows which you have.
-- **The update channel:** releases, or testing, which is builds of main before they're released (Settings → Software
-  Updates → Update channel, or `sudo crimson-repo channel testing`; `releases` goes back). Both are the same
-  `[crimson-banner]` repository on two servers. Testing gets each release too, so it never falls behind.
-- **Programs from Software:** its Installed page, with Update all.
+Run `crimson-repo status` and `crimson-repo channel` to identify your setup.
 
-### Space for updates
+- **ISO installation** — Use **Settings → Software Updates** for a full system
+  upgrade. Project packages arrive through the signed repository when published.
+- **Local build** — Review the checkout and rerun `./install-arch.sh`.
+  `--pull` follows the current branch and may bring in unreleased changes.
+- **Applications** — Check Software for program updates, including Crimson Banner
+  apps, Flatpaks and AppImages. Review AUR builds separately. Bulk updates exclude them.
 
-Software and Settings use pacman's `CheckSpace` for system upgrades. Pacman
-checks the download cache and installation filesystems. New ISO installations
-also enable this for terminal updates. On older systems, enable `CheckSpace`
-under `[options]` in `/etc/pacman.conf` for the same terminal checks.
+See [update channels](INSTALLATION.md#update-channels) and
+[space requirements](INSTALLATION.md#space-for-updates) before changing channels or
+upgrading a nearly full disk.
 
-With Crimson Banner's Snapper or Timeshift hook active, pacman checks again
-before and after snapshot creation, before changing packages. It reserves
-512 MiB on the root filesystem and asks for the estimated full replacement
-size plus 512 MiB on the filesystem holding `/usr`. The reserve is shared
-when these are on the same filesystem. This conservative estimate uses
-repository sizes and falls back to the installed size for local upgrades.
-It cannot predict every change made by installation scripts. If space runs
-short, free the amount shown on the named filesystem, then retry. Snapshots
-already created are kept.
+## Backups and recovery
 
-See [live ISO recovery](RECOVERY.md) for permanent Btrfs and ext4 restores from a text console.
+**Protect personal files separately from system snapshots.** Use Backup to
+choose a destination and **Get files back** to restore a file. Test a restore
+before relying on the drive. The [roadmap](ROADMAP.md) tracks remaining external
+drive and whole-home restore tests.
+
+Btrfs is the installer default. For a broken upgrade, consult [live ISO recovery](RECOVERY.md)
+before writing to disk. The standard procedure requires a working bootloader
+and `/boot` inside the root filesystem. It excludes separate `/boot` layouts.
 
 ### Recovery for an existing ext4 installation
 
-Once the update containing `crimson-ext4-recovery` is installed, you can enable
-system restore points without repartitioning. The first update that delivers
-the helper is unprotected. Keep a separate backup of personal files.
+[Enable Timeshift recovery](INSTALLATION.md#recovery-for-an-existing-ext4-installation)
+to create restore points before upgrades. The first update that delivers the
+helper is unprotected. Keep the snapshot drive available during upgrades.
 
-1. Install Timeshift if needed with `sudo pacman -Syu --needed timeshift`.
-   Open Timeshift, select **RSYNC**, and choose a trusted Linux filesystem
-   with room for a system copy. A separate drive also protects against disk
-   failure. The copy can contain system secrets. Choose an encrypted
-   destination if needed.
-2. Leave home directories excluded. Under **Filters**, add the exclusion
-   pattern `/var/lib/pacman/db.lck` so restoring won't bring back a package
-   manager lock. Save the settings.
-3. Run `sudo crimson-ext4-recovery enable`. This takes the first snapshot
-   before enabling automatic snapshots. Check `crimson-ext4-recovery status`
-   and `sudo timeshift --list`.
+## Accessibility
 
-Keep the selected drive connected during upgrades. A failed snapshot stops
-the transaction. Reconnect the drive or free space and retry. Review and
-remove older on-demand snapshots in Timeshift as needed. Running
-`sudo crimson-ext4-recovery disable` stops automatic snapshots and keeps
-the copies. Run enable again to confirm a new destination.
+With Orca installed, press **F2** at graphical login or **Super+Alt+S** on the
+desktop to toggle the screen reader. Press **Super** to search Start.
+See the [keyboard reference](ACCESSIBILITY.md) and [tested controls](HARDWARE.md#keyboard-and-orca).
 
-**If an update breaks the system**, boot a live ISO containing Timeshift,
-connect and unlock the snapshot drive, and open Timeshift. Select RSYNC,
-the snapshot drive, then the last working **Before pacman upgrade** snapshot
-or the initial recovery point. Choose Restore. Verify the installed root,
-boot and EFI partitions against `lsblk -f`. Leave personal files excluded.
-Review the proposed changes before confirming. Restoration overwrites system
-files, package versions and settings. Restart from the installed disk.
+## Screen sharing and screenshots
 
-## Publishing our own apps
+Choose **Window** in the sharing prompt to limit capture to one window. **Monitor**
+shares the entire display. Press **Escape** to cancel. Locking ends active Wayland
+capture, but previously delivered frames may remain visible. See the
+[sharing and capture guide](ACCESSIBILITY.md#screen-sharing-and-screenshots).
 
-Programs made for Crimson Banner OS are published to Software without an OS release. Each is a folder in `apps/`,
-and one command builds it, signs it and uploads it:
+## Participation and governance
 
-```bash
-tools/publish-app.sh apps/planner
-```
+Anyone can suggest a change, offer a patch or report a problem through
+[issues](https://github.com/KaiserCS/CrimsonBannerOS/issues), Messenger or in
+person. Describe the task, what happened and what would help. Hardware and
+accessibility reports are welcome. Remove personal details before sharing.
 
-Software checks the catalogue's signature against the project's key before showing anything. The details are in
-[apps/README.md](apps/README.md).
+Appointed maintainers or the committee head take up proposals for official
+inclusion. The head currently decides what enters the distribution and what
+the project signs. [Committee policy](PRINCIPLES.md#9-the-mass-line-suggestions-are-always-welcome)
+calls for a reasoned response and monthly review of outcomes. Anyone may
+maintain an independent fork under the applicable licences.
 
 ## Building and testing
 
-```bash
-sudo pacman -S --needed base-devel meson ninja vala wlroots0.20 xorg-xwayland xcb-util-wm \
-                        webkitgtk-6.0 gtk4 json-glib libsoup3 vte4 libarchive libxml2 libspelling nettle grim
-./check.sh                         # build everything and run every test: the authority on whether a change is good
-./check.sh --packages              # also build the Arch packages
-compositor/build.sh && shell/build.sh
-PATH="$PWD/compositor/build:$PATH" shell/build/crimson-shell   # the desktop in a window on your current one
-```
-
-`./check.sh` runs redstar-comp's tests headless, Crimson Online's unit tests and
-self-test, every Vala program's tests (the desktop's, the login screen's, the utilities', Software's and our apps'),
-draws each program headless inside redstar-comp, starts the desktop for real inside it, and runs the scripts' tests.
-It skips the parts whose libraries aren't installed, and says so. CI (`.github/workflows/check.yml`) runs the same
-checks on every push. It also builds the Arch packages, installs them with pacman, and publishes a test app end to
-end.
-
-**No network needed:** everything builds from the distribution's own packages; no language's package registry is
-used.
+Follow the [development guide](DEVELOPMENT.md) for dependencies, focused tests,
+project layout and release procedures. Run `./check.sh` from the repository root
+and review skipped components. [CI](.github/workflows/check.yml) selects jobs by
+change and includes additional integration checks.
 
 ## Versions
 
-See [signing key recovery and rotation](SIGNING.md) before changing release signers.
+Core releases use **YY.MM.N**. See [VERSION](VERSION), the [changelog](CHANGELOG.md)
+and the [release guide](DEVELOPMENT.md#versions). Optional apps are versioned independently.
 
-Releases are numbered **YY.MM.N**: the year, the month, then a fix number. `VERSION` holds the latest release, and
-`tools/version.sh` gives every part of the system the same version. A build after a release reads like
-`26.11.1+5.g1a2b3c4`: 5 commits later, at commit `1a2b3c4`. `tools/release.sh` makes a release: it sets
-`VERSION`, writes the [changelog](CHANGELOG.md), commits and signs the tag with the project key. Even `--no-check` requires a verified signature.
-Pushing a verified release tag triggers ISO builds for
-GitHub Releases. Then, on the computer with the project's signing key:
+## Documentation
 
-```bash
-tools/publish-os.sh                  # installed systems get the newest release as an update
-tools/publish-os.sh --tag v26.12.0   # or a particular one
-tools/publish-os.sh --testing        # main, as pushed, to the testing channel, whenever it's worth trying
-```
-
-It builds the packages from the release's tagged commit (in a temporary copy: nothing is checked out), signs them
-with the project's key and uploads the `[crimson-banner]` repository to the `os-x86_64` release, and to
-`os-testing-x86_64` too unless testing already has something newer. `--testing` builds `origin/main` the same way
-and uploads it to `os-testing-x86_64` only. The project's key
-is `8BCE A98F E6BB 2144 80D1  3B7B 566D CBDB 8C51 87D4` (since 26.12.3: the first one, `19E7 1BAC … 98BE ECA0`, was
-lost when the computer it was on was wiped, and is retired); the script won't sign a published release with another. The first time, it writes `software/crimson-banner.gpg` and `software/os-repo`: commit them,
-and ISOs built from then on turn updates on when they install (`crimson-repo enable os`; on a system installed
-before, run that once by hand).
-
-## Project layout
-
-| | |
-|---|---|
-| `shell/` | the desktop: crimson-shell and its services, with their tests |
-| `utilities/`, `software/` | the apps (Settings, Files, Terminal, Writer…) and Software, with their tests |
-| `greeter/`, `crimson-gtk/` | the login screen, and the GTK theme everything shares |
-| `compositor/`, `browser/` | redstar-comp and Crimson Online, each with its tests |
-| `assets/` | the wallpapers, sounds, app pictures and the login screen's background |
-| `packaging/` | the Arch packages (`arch/PKGBUILD`), sessions, login screen, PAM |
-| `installer/` | the installer: crimson-installer (GTK 4) and crimson-install-system, the part that runs as root, with their tests |
-| `iso/` | the installer ISOs: archiso profile, Calamares settings, the three variants, kernel recipes |
-| `apps/`, `software/` | our own apps for Software, and its catalogue and key |
-| `tools/` | releases, versions, the package repository, publishing apps |
-
-Internal names use the prefix `redstar`: `redstar-comp`, `redstar-online`, `redstaros-session`,
-`org.redstaros.Shell` and `~/.config/redstaros`.
+- [Development priorities](ROADMAP.md) · [Historical decisions](ROADMAP-ARCHIVE.md) · [Design guide](DESIGN.md)
+- [Installation and removal](INSTALLATION.md) · [Hardware reports](HARDWARE.md) · [Recovery](RECOVERY.md)
+- [Application catalogue](apps/README.md) · [Signing and key rotation](SIGNING.md) · [Security policy](SECURITY.md)
 
 ## Licence
 
 Copyright (C) 2026 The Crimson Banner OS contributors.
 
-Crimson Banner OS is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
-License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
-version (SPDX: `GPL-3.0-or-later`). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
-see [LICENSE](LICENSE) for the full text.
-
-It uses GTK 4 and GLib (LGPL-2.1-or-later), GStreamer (LGPL-2.1-or-later, linked dynamically), wlroots (MIT), WebKitGTK (LGPL/BSD) and other
-libraries under GPL-compatible licences; their own terms still apply to them. Music's and Video's look follows CDPlayer by Kizarov3 (MIT); its notice is in
-`utilities/NOTICE-music`.
+You may use, study, modify and redistribute the original project code under the
+[GNU General Public License, version 3 or later](LICENSE). It comes **without any warranty**.
+Third-party software, libraries, artwork and firmware retain their respective licences.
+Music and Video draw on [CDPlayer](https://github.com/Kizarov3/CDPlayer) by
+Kizarov3 under the MIT licence. See the [attribution notice](utilities/NOTICE-music).

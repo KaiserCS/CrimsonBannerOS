@@ -1,0 +1,72 @@
+# Resources implementation guide
+
+**Goal.** A storekeeper records a movement once, knows what can be allocated
+and can send a reconciled period report without rebuilding it in a spreadsheet.
+
+Start with [current behaviour](README.md) and the [suite guide](../PLANNING-SUITE.md).
+The [agreed design and answers](../../RESOURCES-PLAN.md#the-owners-answers-15-dec-2026)
+govern implementation. Steps 1–3 cover the movement ledger,
+stock, stocktakes, Overview, equipment, upkeep and capacity. Next implement
+period closing with Planner. The following enhancements are proposals.
+
+## 1. Equipment and capacity
+
+Keep [equipment.vala](src/equipment.vala) and the [existing capacity rules](README.md#equipment)
+as the baseline. The council states capacity. A difference of more than 10%
+from the equipment estimate requires an explanation.
+
+- [ ] Extend equipment records with hourly rates, energy requirements and shared
+  equipment reservations. Preserve historical IDs and old files.
+- [ ] Model overlapping downtime and prevent double-booking shared hours.
+- [ ] Distinguish theoretical, operational and sustainable capacity. Show material
+  and aggregate labour limits where known. Keep approved targets separate.
+
+**Check:** a mill rated at 2 t/hour over 40 hours with 8 hours of maintenance
+offers 64 t. Overlapping downtime counts once. A confirmed 55 t with a material
+shortage explanation survives reopening and is the figure sent to Planner.
+
+## 2. Stock available for allocation
+
+- [ ] Keep physical stock derived from movements. Represent reservations as
+  commitments. Separate reserved, emergency, quarantined and damaged quantities
+  without overlapping deductions. A loss already removed from stock cannot
+  also count as damaged stock on hand.
+- [ ] Show confirmed incoming and in-transit goods separately. Give transfers
+  stable references with dispatch, partial receipt, discrepancy and completion.
+  Only accepted quantities enter the receiving store. Replayed receipts add nothing.
+- [ ] In [window.vala](src/window.vala), preview balances before recording.
+  Add repeat-as-draft, batch entry and movement templates. Validate every line
+  against the running balance before committing a batch. Support location-based
+  counts with reasons for substantial discrepancies in [stocktake.vala](src/stocktake.vala).
+- [ ] Display average use, estimated reserve breach and exhaustion dates,
+  scheduled receipts and surpluses. Explain the time window and assumptions.
+  Distinguish no usage history from zero consumption. Consider barcode lookup
+  after IDs and units are stable.
+
+**Check:** run the [Ashford exercise](../PLANNING-SUITE.md#ashford-acceptance-exercise).
+A reservation changes availability without changing physical stock. Cancelling
+a batch leaves all balances unchanged. Corrections retain both movements.
+
+## 3. Period closing and requests
+
+- [ ] Read Planner's product definitions and calendar with an import preview.
+  Keep the existing standalone calendar usable. Resolve mismatches explicitly.
+  Never rewrite sealed movements to shift historical period boundaries.
+- [ ] Preview each linked product's totals and unlinked items. Use the
+  [movement mapping](README.md#recording). Keep production inputs, transfers,
+  losses, count corrections and final distribution distinct. Do not count a
+  receipt or a reservation as production.
+- [ ] Implement the [signed files](../../RESOURCES-PLAN.md#files-exchanged)
+  with Planner. Export stock and capacity separately. Verify round trips,
+  reference the closing revision and retain corrected exports. Display received
+  quotas against capacity without creating movements.
+- [ ] Submit a shortage or equipment request to Council with quantity, unit,
+  reason, due period and supporting references. Match the returned decision.
+  Approval authorises action. Only a recorded receipt changes physical stock.
+- [ ] Reconcile produced, dispatched, received, lost and still outstanding.
+  Carry unresolved transfers forward by ID. Preserve closed-period evidence.
+
+Extend [unit tests](test/unit.vala) and [Ashford](src/example.vala). Use group
+handlers, exclude personal notes from reports and prohibit totals by handler.
+Check legacy files, reversals, fractional units, interrupted saves, duplicates
+and tamper detection. Keep the workflow usable without network or AI.

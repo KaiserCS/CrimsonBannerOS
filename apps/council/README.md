@@ -1,5 +1,7 @@
 # Council
 
+[Implementation guide](PLAN.md) · [Shared planning workflow](../PLANNING-SUITE.md)
+
 Meetings and decisions for an organisation, as the organisation's own adopted rules say. Council facilitates the
 discussion, records what's decided, and enforces the rules the organisation has formally adopted. It adds no
 political or constitutional rules of its own. Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`).

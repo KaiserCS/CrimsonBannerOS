@@ -1,0 +1,13 @@
+{
+  "id": "models",
+  "name": "Models",
+  "summary": "Download GGUF models and run prompts locally with llama.cpp",
+  "description": "Choose a model, pause and resume downloads, or import a trusted GGUF file. Models checks catalogue downloads against a pinned SHA-256 digest. Ask locally uses a separately installed llama-server on the CPU. Each request starts a fresh session with no cloud fallback. Model weights are separate downloads with their own licences.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/models",
+  "categories": ["Utility"],
+  "icon": "icon.png",
+  "screenshots": ["screenshot-1.png"],
+  "package": "crimson-models"
+}

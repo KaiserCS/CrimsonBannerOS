@@ -1,5 +1,7 @@
 # Resources
 
+[Implementation guide](PLAN.md) · [Shared planning workflow](../PLANNING-SUITE.md)
+
 What a council has to plan with: what it holds (raw materials, finished goods, spare parts, consumables), where it's
 kept, and every movement in and out. One of Planner's sister apps; the design, and what comes next, is in
 [RESOURCES-PLAN.md](../../RESOURCES-PLAN.md). Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`).
@@ -15,7 +17,9 @@ Overview, equipment, upkeep and capacity, and the example. Closing a period for 
   and a floor below which it's short. Items are never deleted, only put away, so old movements keep their meaning.
 - **Places:** stores, warehouses, workplaces and canteens.
 - **Handlers:** who handles logistics, as the organisation names them (its logistics team, a store, or the
-  organisation itself). Each movement names one. Nothing is ever added up by handler (PRINCIPLES.md, 12).
+  organisation itself). Each movement names one. Use group labels and keep personal details
+  out of notes. The ledger saves these entries even though Resources never totals them by
+  handler. Review the file before sharing it under the [worker privacy rules](../../PRINCIPLES.md#12-a-workers-record-is-their-own).
 - **Periods:** Planner's calendar, so every council's period 5 is the same weeks. Until Planner's plan file carries
   its calendar, the same one is set here, before the first movement.
 - **Movements,** the ledger. Stock is never typed in: it's the sum of the movements.

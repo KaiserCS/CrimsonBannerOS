@@ -1,5 +1,7 @@
 # Planner
 
+[Implementation guide](PLAN.md) · [Shared planning workflow](../PLANNING-SUITE.md)
+
 Crimson Banner OS's planning app, in Software's Crimson Banner tab (`crimson-planner`). It's an advisory **Economic
 Planning Algorithm**, after *The Economic Structure*. It proposes quotas from what local councils report, and councils
 decide. Every figure is plain arithmetic that a council can trace back to the reports. Nothing goes over the network.

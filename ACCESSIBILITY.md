@@ -1,0 +1,68 @@
+# Keyboard access and screen sharing
+
+Use these controls on the [Crimson Banner desktop](README.md). For login screen setup and fallback, see the [installation guide](INSTALLATION.md#the-login-screen).
+
+## Keyboard and screen reader
+
+With Orca installed, press **F2** at the graphical login screen to start or
+stop the screen reader. The preview leaves your current reader alone.
+Use **Tab** and **Shift+Tab** to move between controls and **Enter** to
+submit. **Escape** clears the current answer and returns to the password
+prompt. After signing in, use **Super+Alt+S** to toggle the desktop reader.
+On the lock screen, **Escape** clears the password and keeps the session locked.
+
+| Desktop shortcut | Action |
+| --- | --- |
+| Super | Open Start with focus in Search |
+| Super+T | Focus Start on the taskbar, then use the arrows or Tab to move |
+| Super+B | Focus the first tray icon, or Quick Settings when the tray is empty |
+| Menu or Shift+F10 | Open actions for a focused app in a Start list, taskbar or tray |
+| Super+N | Open the sidebar with focus on Do Not Disturb |
+| F6 in the sidebar | Switch between notifications and Quick Settings |
+| Ctrl+F in Settings | Find a page, press Down to focus a result and Enter to reach its controls |
+| F6 in Settings | Switch between the selected page in the sidebar and its controls |
+| Ctrl+F in Software | Search for programs and packages, press Down to focus a result and Enter to see details |
+| F6 in Software | Move between the sidebar and page. In a build review, focus Cancel |
+| Escape in Software | Close a review or return from details to the result |
+| Ctrl+N in Writer | Start a blank document. Press F6 to focus the document |
+| F6 in Sheets | Move between the current cell and the formula bar. Press F2 in the grid to edit a cell |
+| F6 in Slides | Focus the slide. Use Left and Right to select an object, Enter to edit text and Escape to finish |
+| Tab or Shift+Tab | Move forward or back through controls |
+| Space | Toggle the focused switch or activate a button |
+| Ctrl+Alt+T or Super+Enter | Open Terminal |
+
+Super+T previously opened Terminal. Press Escape to close the sidebar or
+an app menu. Notifications announce the sender when the desktop is unlocked
+and Do Not Disturb is off. To read the message, open the sidebar.
+
+See [accessibility test results](HARDWARE.md#keyboard-and-orca) for the
+checks completed so far.
+
+## Screen sharing and screenshots
+
+See the [hardware results and real-call checklist](HARDWARE.md) for verification steps.
+
+For calls and streaming, use an app that supports the desktop portal.
+Select **Window** to share one application window, or **Monitor** to share
+everything on a display. Click **Share** to confirm or press Escape to cancel.
+The app decides which types it requests. If only monitors appear, cancel
+before sharing anything private. A window share includes its embedded content.
+Separate dialogs and other windows can stay hidden from the audience.
+Closing the selected window ends its capture.
+
+Locking the session stops active Wayland capture connections and blocks
+screenshots and window previews. Start a new share after unlocking.
+Previously delivered frames can remain visible in the receiving app.
+
+For local captures, use Print, Shift+Print, Screenshot or Screen Recorder.
+Ordinary apps and standalone `grim` or `wf-recorder` commands cannot request
+raw Wayland capture. The installed tools are allowed when launched by
+the corresponding desktop controls. The shell replaces its old automatic
+picker configuration on login. If you maintain a custom
+`~/.config/xdg-desktop-portal-wlr/RedStar`, check that it asks before sharing.
+
+The compositor restricts virtual keyboard and pointer access to keep apps
+from approving the picker. It trusts the installed Squeekboard keyboard.
+For automation, set `REDSTAR_TRUSTED_INPUT` to the absolute path of one
+trusted executable before starting the compositor. This permits that tool
+to send input throughout the session.

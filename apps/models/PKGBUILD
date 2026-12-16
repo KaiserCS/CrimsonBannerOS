@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+pkgname=crimson-models
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Download, import and run local GGUF models with llama.cpp'
+arch=(any)
+url='https://github.com/KaiserCS/CrimsonBannerOS'
+license=(GPL-3.0-or-later)
+depends=(python python-gobject 'gtk4>=4.12' ca-certificates)
+optdepends=('llama-cpp: local inference with a Unix socket capable llama-server')
+
+prepare() {
+  : "${CRIMSON_TREE:?Set CRIMSON_TREE to the Crimson Banner OS source checkout}"
+  mkdir -p "$srcdir/models/theme"
+  cp "$CRIMSON_TREE"/apps/models/{models.py,engine.py,test_models.py,catalog.json,icon.png,crimson-models.desktop} "$srcdir/models/"
+  cp "$CRIMSON_TREE"/crimson-gtk/data/{dark,light,base}.css "$srcdir/models/theme/"
+}
+
+check() {
+  python -B "$srcdir/models/test_models.py"
+}
+
+package() {
+  cd "$srcdir/models"
+  install -Dm644 -t "$pkgdir/usr/lib/crimson-models" engine.py models.py catalog.json
+  install -Dm644 -t "$pkgdir/usr/lib/crimson-models/theme" theme/*.css
+  install -Dm644 crimson-models.desktop "$pkgdir/usr/share/applications/crimson-models.desktop"
+  install -Dm644 icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/crimson-models.png"
+  mkdir -p "$pkgdir/usr/bin"
+  printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 -B /usr/lib/crimson-models/models.py "$@"' >"$pkgdir/usr/bin/crimson-models"
+  chmod 755 "$pkgdir/usr/bin/crimson-models"
+}
