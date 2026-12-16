@@ -7,6 +7,7 @@ if ! pkg-config --exists wlroots-0.20; then
 	echo "redstar-comp needs wlroots 0.20 (Arch/CachyOS: sudo pacman -S wlroots0.20)" >&2
 	exit 1
 fi
-[ -d build ] || meson setup build
+# a set-up build folder has build.ninja; one a failed setup left behind is set up again
+[ -f build/build.ninja ] || { rm -rf build; meson setup build; }
 meson compile -C build
 echo "built compositor/build/redstar-comp"

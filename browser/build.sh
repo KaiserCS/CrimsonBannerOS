@@ -7,7 +7,8 @@ if ! pkg-config --exists webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0; then
 	echo "Crimson Online needs WebKitGTK 6.0, GTK 4, json-glib and libsoup 3 (Arch/CachyOS: sudo pacman -S webkitgtk-6.0 gtk4 json-glib libsoup3)" >&2
 	exit 1
 fi
-[ -d build ] || meson setup build
+# a set-up build folder has build.ninja; one a failed setup left behind is set up again
+[ -f build/build.ninja ] || { rm -rf build; meson setup build; }
 meson compile -C build
 echo "built browser/build/redstar-online"
 if ! command -v gst-inspect-1.0 >/dev/null 2>&1 || ! gst-inspect-1.0 autoaudiosink >/dev/null 2>&1; then
