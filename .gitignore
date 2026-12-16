@@ -42,3 +42,8 @@ software/build-model/
 
 # ./check.sh: the last run's output and times
 /.check/
+apps/resources/build-model/
+apps/archive/build-model/
+apps/atlas/build-model/
+# tools/ci-part.sh: the pictures a part draws
+/screens/

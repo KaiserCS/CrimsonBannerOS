@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# One part of CI's Vala programs, as CI runs it (.github/workflows/check.yml, the "vala" job, one leg a part): built,
+# tested, driven and drawn headless inside redstar-comp, the pictures written to a folder rather than a log. Each part
+# is a check.sh section; .github/scripts/changes.sh picks the parts a push touched, and they run side by side.
+#   tools/ci-part.sh PART [FOLDER]     FOLDER defaults to screens/PART
+# Parts: gtk (the theme, the login screen, the gallery, redstar-comp's window frames), installer, utilities, shell,
+# software, council, resources, planner, exchange, archive, atlas. Needs what CI's Arch container installs, and builds
+# redstar-comp first if it isn't built.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas)}"
+OUT="${2:-screens/$PART}"
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+
+# draw NAME PROGRAM ARGS...: a picture of PROGRAM, headless inside redstar-comp, to FOLDER/NAME.png
+draw() { local name=$1; shift; crimson-gtk/test/headless.sh "$OUT/$name.png" "$@"; }
+# model DIR: a component's model built without GTK, and its tests
+model() {
+  [ -f "$1/build-model/build.ninja" ] || { rm -rf "$1/build-model"; meson setup "$1/build-model" "$1" -Dapp=false; }
+  meson compile -C "$1/build-model"
+  meson test -C "$1/build-model" --print-errorlogs
+}
+# utility_targets TARGET...: only these of the utilities, for the parts that open one (the desktop, Software)
+utility_targets() {
+  [ -f utilities/build/build.ninja ] || { rm -rf utilities/build; meson setup utilities/build utilities; }
+  meson compile -C utilities/build "$@"
+}
+
+case "$PART" in
+  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas) ;;
+  *) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
+esac
+# every part but the signed exchange is drawn inside redstar-comp
+[ "$PART" = exchange ] || [ -x compositor/build/redstar-comp ] || compositor/build.sh
+
+case "$PART" in
+gtk)
+  crimson-gtk/build.sh
+  greeter/build.sh
+  meson test -C crimson-gtk/build --print-errorlogs
+  meson test -C greeter/build --print-errorlogs
+  # the login screen's keyboard navigation and password privacy over AT-SPI
+  mkdir -p /usr/local/share/wayland-sessions
+  printf '[Desktop Entry]\nName=Test\nExec=true\nType=Application\n' > /usr/local/share/wayland-sessions/crimson-test.desktop
+  CRIMSON_TEST_XVFB=1 GTK_A11Y=atspi GSK_RENDERER=cairo timeout 45 xvfb-run -a dbus-run-session -- \
+    python greeter/test/accessibility.py greeter/build/crimson-login
+  unlink /usr/local/share/wayland-sessions/crimson-test.desktop
+  # the window frames redstar-comp draws (two windows, the second active), pictured with grim
+  compositor/test/frames-shot.sh "$OUT/frames.png"
+  # the theme folder read by GTK 4 and GTK 3 themselves (inside redstar-comp, for a display)
+  crimson-gtk/test/in-compositor.sh meson test -C crimson-gtk/build --print-errorlogs
+  greeter/test/run-screenshot.sh "$OUT/login.png"
+  # the gallery, dark and light; then as any other program gets it: GTK's installed "Crimson Banner" theme, none of
+  # our own styling; and a main menu and a drop-down drawn on their own
+  G=crimson-gtk/build/crimson-gtk-gallery
+  draw gallery-dark $G
+  draw gallery-light $G --light
+  cp -r crimson-gtk/build/theme-for-tests /usr/share/themes/CrimsonBanner
+  draw gallery-other $G --as-other-program
+  draw gallery-other-light $G --as-other-program --light
+  draw gallery-menu-window $G --as-other-program --menu "$OUT/gallery-menu.png"
+  draw gallery-menu-window2 $G --as-other-program --light --menu "$OUT/gallery-menu-light.png"
+  draw gallery-menu-window3 $G --menu "$OUT/gallery-menu-ours.png"
+  draw gallery-drop-window $G --dropdown "$OUT/gallery-dropdown.png"
+  draw gallery-drop-window2 $G --light --dropdown "$OUT/gallery-dropdown-light.png"
+  draw gallery-drop-window3 $G --as-other-program --dropdown "$OUT/gallery-dropdown-other.png"
+  ;;
+
+installer)
+  installer/build.sh
+  meson test -C installer/build --print-errorlogs
+  installer/test/ui-flow.sh installer/build
+  for page in region disk manual manual-review manual-change account review installing done failed; do
+    draw installer-$page installer/build/crimson-installer --sample $page
+  done
+  ;;
+
+utilities)
+  utilities/build.sh
+  meson test -C utilities/build --print-errorlogs
+  U=utilities/build
+  for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks studio sheets slides pong blocks mahjongg gems; do
+    draw util-$p $U/crimson-$p --sample
+    draw util-$p-light $U/crimson-$p --sample --light
+  done
+  # Settings' routes take encoded page names, including on a fresh start
+  for p in 'Wi-Fi%20%26%20Network' 'Software%20Updates' About 'Desktop%20%26%20Taskbar' Displays Users Account Printers Bluetooth 'Crimson%20Online'; do
+    draw "settings-${p//%20/-}" $U/crimson-settings --sample "crimson-settings:$p"
+  done
+  # Terminal: tabs and a split, the find bar, the profiles window, and light
+  for s in window find profiles; do draw term-$s $U/crimson-terminal --sample $s; done
+  draw term-light $U/crimson-terminal --sample window --light
+  # Messenger: its conversations, the members' directory, the network, and joining (sample people, no network)
+  for s in chats directory network first; do draw msg-$s $U/crimson-messenger --sample $s; done
+  draw msg-light $U/crimson-messenger --sample chats --light
+  # Video: playing, the playlist open, nothing open (Carry on watching), full screen (sample frames, no media)
+  for s in playing playlist empty fullscreen; do draw video-$s $U/crimson-video --sample $s; done
+  # Music: the shelf, an album, the deck, podcasts, adding one, the mini deck (sample albums, no sound or network)
+  for s in shelf album deck podcasts add mini; do draw music-$s $U/crimson-music --sample $s; done
+  crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
+    dbus-run-session -- python shell/test/office-accessibility.py utilities/build
+  # Writer: the minutes on real pages (a word spelt wrong), the start page, find in a table, Save as; and light
+  for s in doc start find save; do draw writer-$s $U/crimson-writer --sample $s; done
+  draw writer-light $U/crimson-writer --sample doc --light
+  # Wallpapers: found online (sample results, no network) and my own
+  for s in online local; do draw wall-$s $U/crimson-wallpaper --sample $s; done
+  draw wall-light $U/crimson-wallpaper --sample online --light
+  # the shell's panels (the sidebar, clipboard, power) and the password prompt (sample data)
+  for p in sidebar clipboard power; do draw panels-$p $U/crimson-panels $p --sample; done
+  draw panels-light $U/crimson-panels sidebar --sample --light
+  draw polkit $U/crimson-polkit-agent --sample
+  # Welcome: each of its pages
+  for s in hello look comfort browser shortcuts; do draw welcome-$s $U/crimson-welcome --sample $s; done
+  # Files: its views, the Trash, a search, renaming many, connecting, narrow, and light
+  for s in list grid columns split trash search rename connect narrow ask; do draw files-$s $U/crimson-files --sample $s; done
+  draw files-light $U/crimson-files --sample list --light
+  ;;
+
+shell)
+  # its services against its settings files and redstar-comp's lines; Start and the taskbar drawn; then crimson-shell
+  # for real inside redstar-comp, with Files and Calculator open, Alt+Tab held and Task View
+  shell/build.sh
+  meson test -C shell/build --print-errorlogs
+  utility_targets crimson-panels crimson-files crimson-calculator
+  XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" crimson-gtk/test/in-compositor.sh \
+    env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- python shell/test/accessibility.py \
+    shell/build/crimson-shell utilities/build/crimson-panels
+  XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" draw shell-start shell/build/crimson-shell
+  crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" "$PWD/shell/build/crimson-shell" \
+    "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
+  ;;
+
+software)
+  model software
+  software/build.sh
+  utility_targets crimson-settings
+  crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- \
+    python shell/test/app-accessibility.py utilities/build/crimson-settings software/build/crimson-software
+  for p in explore crimson categories category installed updates updating search program package busy not-free aur-detail review narrow; do
+    draw sw-$p software/build/crimson-software --sample $p
+  done
+  for p in detail explore updates; do draw sw-$p-light software/build/crimson-software --sample $p --light; done
+  ;;
+
+council)
+  model apps/council
+  apps/council/build.sh
+  C=apps/council/build/crimson-council
+  for page in overview meeting proposal rules members history; do draw council-$page $C --example --page $page; done
+  draw council-meeting-light $C --example --page meeting --light
+  draw council-agenda $C --example --page meeting --scroll 0.5
+  draw council-agenda-end $C --example --page meeting --scroll 1
+  draw council-minutes $C --example --page minutes --scroll 0.6
+  ;;
+
+resources)
+  model apps/resources
+  apps/resources/build.sh
+  for page in overview stock item record count count-sheet count-check equipment equipment-upkeep equipment-capacity periods periods-close periods-closed requests record-request history setup councils; do
+    draw resources-$page apps/resources/build/crimson-resources --example --page $page
+  done
+  draw resources-stock-light apps/resources/build/crimson-resources --example --page stock --light
+  ;;
+
+planner)
+  model apps/planner
+  apps/planner/build.sh
+  P=apps/planner/build/crimson-planner
+  for page in simple howto overview economy councils reports plan quotas ledger; do draw planner-$page $P --example --page $page; done
+  draw planner-simple-light $P --example --page simple --light
+  draw planner-plan-3 $P --example --page plan --period 3
+  draw planner-explain $P --example --page plan --period 4 --explain clothing
+  CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-explain-locally $P --example --page plan --period 4 \
+    --explain clothing --explain-locally
+  ;;
+
+exchange)
+  # Planner's quotas to Council, Council's decisions back, Resources' requests and periods, signed with a throwaway key
+  sh apps/exchange/test.sh
+  ;;
+
+archive)
+  model apps/archive
+  apps/archive/build.sh
+  for page in shelf find sources reader; do draw archive-$page apps/archive/build/crimson-archive --sample $page; done
+  draw archive-shelf-light apps/archive/build/crimson-archive --sample shelf --light
+  ;;
+
+atlas)
+  model apps/atlas
+  apps/atlas/build.sh
+  for page in map map-search map-street maps about; do draw atlas-$page apps/atlas/build/crimson-atlas --sample $page; done
+  draw atlas-map-day apps/atlas/build/crimson-atlas --sample map-street --palette day --light
+  ;;
+
+*) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
+esac
+echo "$PART: passed; $(find "$OUT" -name '*.png' | wc -l) pictures in $OUT"

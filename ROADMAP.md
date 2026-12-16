@@ -53,7 +53,7 @@ leave unrelated utilities and installer disk tests alone.
   Keep `--packages`, reject unknown options and provide a strict run that fails
   when required checks cannot run. *16 Dec 2026: with `--only KINDS` (also `disk`
   for the installer's loop disks) and `--strict`; see [Development](DEVELOPMENT.md#building-and-testing).*
-- [ ] Select tests by component and shared dependency. Give installer disk work
+- [x] Select tests by component and shared dependency. Give installer disk work
   its own selection rule. Exercise the rules with app-only, shared theme, exchange,
   installer backend, packaging and documentation changes. Run everything for unknown
   ranges, shared check infrastructure, tags, scheduled runs and full manual runs.
@@ -61,11 +61,15 @@ leave unrelated utilities and installer disk tests alone.
   shared dependencies, gives the loop-disk test its own `installer-disk` section, ignores
   documentation and runs everything for an unreadable range or a change to the checks;
   [tools/test-check-selection.sh](tools/test-check-selection.sh) exercises those cases.
-  CI's [change detector](.github/scripts/changes.sh) still selects whole jobs.*
+  CI's [change detector](.github/scripts/changes.sh) uses the same sections: the Vala
+  programs run as parallel parts, only those a push touched, and a `build.sh` change
+  no longer rebuilds the Arch packages.*
 - [ ] Move duplicated CI commands into repository scripts. Make exchange, portal,
   accessibility, greeter and publication checks available consistently. CI prepares
   dependencies, selects groups and collects results. Local checks must work offline
   under [Principles §4](PRINCIPLES.md#4-build-and-verify-without-the-platforms).
+  *16 Dec 2026: the Vala job's commands are [tools/ci-part.sh](tools/ci-part.sh), one
+  part at a time, runnable locally with CI's packages. The other jobs are still in YAML.*
 
 **Proposed feedback targets** for a prepared development machine or runner.
 Record baselines before adopting budgets. Keep required checks even when they exceed a target.
@@ -94,7 +98,9 @@ Record baselines before adopting budgets. Keep required checks even when they ex
 - [ ] Render changed screens on ordinary pushes and representative light and dark
   screens for theme changes. Generate the full gallery on scheduled, manual and
   release runs. Upload images as artifacts and capture failures without embedding
-  Base64 images in logs.
+  Base64 images in logs. *16 Dec 2026: the Vala parts draw only when touched and
+  upload their pictures as `screens-PART` artifacts; a theme change still redraws
+  every part, side by side.*
 - [ ] Batch compatible [headless renders](crimson-gtk/test/headless.sh) with isolated
   profiles. Keep fresh sessions for startup tests. Check exit status, image dimensions
   and GTK errors. Assert the intended UI state in interaction tests.

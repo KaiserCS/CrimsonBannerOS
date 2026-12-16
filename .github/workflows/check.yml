@@ -7,15 +7,16 @@ name: Check
 #                    behaviour tests on wlroots' virtual screen through Xwayland
 #   • browser        Crimson Online (GTK 4 + WebKitGTK, in an Arch Linux container): unit tests and the real
 #                    browser's self-test, headless inside redstar-comp
-#   • login          every Vala program (in an Arch Linux container): the login screen, the GTK theme, the desktop
-#                    (shell/), the utilities, Software and our apps, tested and drawn headless inside redstar-comp
-#                    (printed in the log)
+#   • vala           every Vala program (in an Arch Linux container), one leg a part side by side
+#                    (tools/ci-part.sh): the login screen and GTK theme, the installer, the utilities, the desktop
+#                    (shell/), Software and our apps, tested and drawn headless inside redstar-comp; the pictures
+#                    are each leg's artifact (screens-PART)
 #   • arch-packages  ./install-arch.sh: the Arch packages (packaging/arch) built, signed into our own pacman
 #                    repository (tools/repo.sh) and installed from it with pacman
 # The same checks run locally with ./check.sh.
 #
-# Only what a push touches is run (.github/scripts/changes.sh): a change to Settings builds and draws the Vala
-# programs, not the Arch packages; a change to the roadmap runs only the quick checks. Everything runs for a release
+# Only what a push touches is run (.github/scripts/changes.sh, by check.sh's sections): a change to Planner builds and
+# draws Planner, not the utilities or the Arch packages; a change to the roadmap runs only the quick checks. Everything runs for a release
 # tag, a manual run (Actions → Check → Run workflow), the weekly run, and any change to these checks.
 on:
   push:
@@ -36,7 +37,8 @@ jobs:
     outputs:
       compositor: ${{ steps.paths.outputs.compositor }}
       browser: ${{ steps.paths.outputs.browser }}
-      gtk: ${{ steps.paths.outputs.gtk }}
+      parts: ${{ steps.paths.outputs.parts }}
+      installer_disk: ${{ steps.paths.outputs.installer_disk }}
       packaging: ${{ steps.paths.outputs.packaging }}
       full: ${{ steps.paths.outputs.full }}
     steps:
@@ -99,7 +101,7 @@ jobs:
   installer-disks:
     name: The installer's disk work (crimson-install-system on loop disks)
     needs: changes
-    if: needs.changes.outputs.gtk == 'true'
+    if: needs.changes.outputs.installer_disk == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -171,10 +173,16 @@ jobs:
           REDSTAR_SELFTEST_SHOT="$PWD/online.png" browser/test/run-selftest.sh
           if [ -s online.png ]; then echo "---- screen.png (Online-window) ----"; base64 -w 0 online.png; echo; echo "---- end screen.png ----"; fi
 
-  login:
-    name: Login screen (Vala + GTK 4)
+  vala:
+    # one leg a part, side by side, each only when the push touched it (changes.sh, by check.sh's sections); the
+    # commands are tools/ci-part.sh's, which runs the same locally, and the pictures are each leg's artifact
+    name: Vala ${{ matrix.part }} (GTK 4, tested and drawn inside redstar-comp)
     needs: changes
-    if: needs.changes.outputs.gtk == 'true'
+    if: needs.changes.outputs.parts != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.parts) }}
     runs-on: ubuntu-latest
     container: archlinux:latest
     timeout-minutes: 20
@@ -187,271 +195,17 @@ jobs:
 
       - uses: actions/checkout@v5
 
-      - name: Builds
-        run: |
-          (cd compositor && meson setup build && meson compile -C build)
-          crimson-gtk/build.sh
-          greeter/build.sh
+      - name: Built, tested, driven and drawn (tools/ci-part.sh ${{ matrix.part }})
+        run: tools/ci-part.sh "${{ matrix.part }}" screens
 
-      - name: Unit tests (the GTK theme's style sheet; greetd, signing in, people and desktops)
-        run: |
-          meson test -C crimson-gtk/build --print-errorlogs
-          meson test -C greeter/build --print-errorlogs
-
-      - name: Login keyboard navigation and password privacy over AT-SPI
-        run: |
-          mkdir -p /usr/local/share/wayland-sessions
-          printf '[Desktop Entry]\nName=Test\nExec=true\nType=Application\n' >/usr/local/share/wayland-sessions/crimson-test.desktop
-          CRIMSON_TEST_XVFB=1 GTK_A11Y=atspi GSK_RENDERER=cairo timeout 45 xvfb-run -a dbus-run-session -- \
-            python greeter/test/accessibility.py greeter/build/crimson-login
-          unlink /usr/local/share/wayland-sessions/crimson-test.desktop
-
-      - name: The installer (installer/), tested, driven through every page and drawn
-        run: |
-          installer/build.sh
-          meson test -C installer/build --print-errorlogs
-          installer/test/ui-flow.sh installer/build
-          for page in region disk manual manual-review manual-change account review installing done failed; do
-            crimson-gtk/test/headless.sh installer-$page.png installer/build/crimson-installer --sample $page
-            echo "---- screen.png (Installer-$page) ----"; base64 -w 0 installer-$page.png; echo; echo "---- end screen.png ----"
-          done
-
-      - name: The utilities (utilities/, Vala), tested and drawn
-        run: |
-          utilities/build.sh
-          meson test -C utilities/build --print-errorlogs
-          # the desktop (shell/): its services against its settings files and redstar-comp's lines; Start and
-          # the taskbar drawn; then crimson-shell for real inside redstar-comp, with Files and Calculator open, Alt+Tab
-          # held and Task View
-          shell/build.sh
-          meson test -C shell/build --print-errorlogs
-          XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" crimson-gtk/test/in-compositor.sh \
-            env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- python shell/test/accessibility.py \
-            shell/build/crimson-shell utilities/build/crimson-panels
-          XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" crimson-gtk/test/headless.sh shell-start.png shell/build/crimson-shell
-          crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$PWD/shell-session.png" "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
-          for f in shell-start shell-session shell-session-switcher shell-session-taskview; do
-            echo "---- screen.png (Shell-$f) ----"; base64 -w 0 $f.png; echo; echo "---- end screen.png ----"
-          done
-          for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks studio sheets slides pong blocks mahjongg gems; do
-            crimson-gtk/test/headless.sh util-$p.png utilities/build/crimson-$p --sample
-            crimson-gtk/test/headless.sh util-$p-light.png utilities/build/crimson-$p --sample --light
-            for f in $p $p-light; do
-              echo "---- screen.png (Utility-$f) ----"; base64 -w 0 util-$f.png; echo; echo "---- end screen.png ----"
-            done
-          done
-          # GTK Settings routes accept encoded page names, including on a fresh start.
-          crimson-gtk/test/headless.sh settings-network.png utilities/build/crimson-settings --sample 'crimson-settings:Wi-Fi%20%26%20Network'
-          crimson-gtk/test/headless.sh settings-updates.png utilities/build/crimson-settings --sample 'crimson-settings:Software%20Updates'
-          crimson-gtk/test/headless.sh settings-about.png utilities/build/crimson-settings --sample 'crimson-settings:About'
-          crimson-gtk/test/headless.sh settings-desktop.png utilities/build/crimson-settings --sample 'crimson-settings:Desktop%20%26%20Taskbar'
-          for p in Displays Users Account Printers Bluetooth 'Crimson%20Online'; do
-            crimson-gtk/test/headless.sh "settings-$p.png" utilities/build/crimson-settings --sample "crimson-settings:$p"
-          done
-          for f in settings-network settings-updates settings-about settings-desktop settings-Displays settings-Users settings-Account \
-                   settings-Printers settings-Bluetooth 'settings-Crimson%20Online'; do
-            echo "---- screen.png (Utility-$f) ----"; base64 -w 0 "$f.png"; echo; echo "---- end screen.png ----"
-          done
-          # Terminal: tabs and a split, the find bar, the profiles window, and light
-          for s in window find profiles; do
-            crimson-gtk/test/headless.sh term-$s.png utilities/build/crimson-terminal --sample $s
-          done
-          crimson-gtk/test/headless.sh term-light.png utilities/build/crimson-terminal --sample window --light
-          for f in window find profiles light; do
-            echo "---- screen.png (Terminal-$f) ----"; base64 -w 0 term-$f.png; echo; echo "---- end screen.png ----"
-          done
-          # Messenger: its conversations, the members' directory, the network, and joining (sample people, no network)
-          for s in chats directory network first; do
-            crimson-gtk/test/headless.sh msg-$s.png utilities/build/crimson-messenger --sample $s
-            echo "---- screen.png (Messenger-$s) ----"; base64 -w 0 msg-$s.png; echo; echo "---- end screen.png ----"
-          done
-          crimson-gtk/test/headless.sh msg-light.png utilities/build/crimson-messenger --sample chats --light
-          echo "---- screen.png (Messenger-light) ----"; base64 -w 0 msg-light.png; echo; echo "---- end screen.png ----"
-          # Video: playing, the playlist open, nothing open (Carry on watching), full screen (no media: sample frames)
-          for s in playing playlist empty fullscreen; do
-            crimson-gtk/test/headless.sh video-$s.png utilities/build/crimson-video --sample $s
-            echo "---- screen.png (Video-$s) ----"; base64 -w 0 video-$s.png; echo; echo "---- end screen.png ----"
-          done
-          # Music: the shelf, an album open, the deck, podcasts, adding one, the mini deck (sample albums, no sound or network; always dark, as the deck was)
-          for s in shelf album deck podcasts add mini; do
-            crimson-gtk/test/headless.sh music-$s.png utilities/build/crimson-music --sample $s
-            echo "---- screen.png (Music-$s) ----"; base64 -w 0 music-$s.png; echo; echo "---- end screen.png ----"
-          done
-          crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
-            dbus-run-session -- python shell/test/office-accessibility.py utilities/build
-          # Writer: the minutes on real pages (with a word spelt wrong), the start page, find in a table, Save as; and light
-          for s in doc start find save; do
-            crimson-gtk/test/headless.sh writer-$s.png utilities/build/crimson-writer --sample $s
-            echo "---- screen.png (Writer-$s) ----"; base64 -w 0 writer-$s.png; echo; echo "---- end screen.png ----"
-          done
-          crimson-gtk/test/headless.sh writer-light.png utilities/build/crimson-writer --sample doc --light
-          echo "---- screen.png (Writer-light) ----"; base64 -w 0 writer-light.png; echo; echo "---- end screen.png ----"
-          # Wallpapers: found online (sample results, no network) and my own
-          for s in online local; do
-            crimson-gtk/test/headless.sh wall-$s.png utilities/build/crimson-wallpaper --sample $s
-            echo "---- screen.png (Wallpaper-$s) ----"; base64 -w 0 wall-$s.png; echo; echo "---- end screen.png ----"
-          done
-          crimson-gtk/test/headless.sh wall-light.png utilities/build/crimson-wallpaper --sample online --light
-          echo "---- screen.png (Wallpaper-light) ----"; base64 -w 0 wall-light.png; echo; echo "---- end screen.png ----"
-          # The shell's panels (the sidebar, clipboard, power) and the password prompt (sample data)
-          for p in sidebar clipboard power; do
-            crimson-gtk/test/headless.sh panels-$p.png utilities/build/crimson-panels $p --sample
-            echo "---- screen.png (Panels-$p) ----"; base64 -w 0 panels-$p.png; echo; echo "---- end screen.png ----"
-          done
-          crimson-gtk/test/headless.sh panels-light.png utilities/build/crimson-panels sidebar --sample --light
-          crimson-gtk/test/headless.sh polkit.png utilities/build/crimson-polkit-agent --sample
-          for f in panels-light polkit; do
-            echo "---- screen.png (Panels-$f) ----"; base64 -w 0 $f.png; echo; echo "---- end screen.png ----"
-          done
-          # Welcome: each of its pages
-          for s in hello look comfort browser shortcuts; do
-            crimson-gtk/test/headless.sh welcome-$s.png utilities/build/crimson-welcome --sample $s
-            echo "---- screen.png (Welcome-$s) ----"; base64 -w 0 welcome-$s.png; echo; echo "---- end screen.png ----"
-          done
-          # Files: its views, the Trash, a search, renaming many, connecting, narrow, and light
-          for s in list grid columns split trash search rename connect narrow ask; do
-            crimson-gtk/test/headless.sh files-$s.png utilities/build/crimson-files --sample $s
-          done
-          crimson-gtk/test/headless.sh files-light.png utilities/build/crimson-files --sample list --light
-          for f in list grid columns split trash search rename connect narrow ask light; do
-            echo "---- screen.png (Files-$f) ----"; base64 -w 0 files-$f.png; echo; echo "---- end screen.png ----"
-          done
-
-      - name: Software's rules (software/, Vala)
-        run: |
-          (cd software && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs -v | grep -E "^(ok|not ok|# )" || true)
-          (cd software && meson test -C build-model --print-errorlogs)
-
-      - name: Software's window, every page drawn on sample programs (software/, Vala)
-        run: |
-          software/build.sh
-          crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- \
-            python shell/test/app-accessibility.py utilities/build/crimson-settings software/build/crimson-software
-          for p in explore crimson categories category installed updates updating search program package busy not-free aur-detail review narrow; do
-            crimson-gtk/test/headless.sh sw-$p.png software/build/crimson-software --sample $p
-          done
-          crimson-gtk/test/headless.sh sw-detail-light.png software/build/crimson-software --sample detail --light
-          crimson-gtk/test/headless.sh sw-explore-light.png software/build/crimson-software --sample explore --light
-          crimson-gtk/test/headless.sh sw-updates-light.png software/build/crimson-software --sample updates --light
-          for f in explore crimson categories category installed updates updating search program package busy not-free aur-detail review narrow detail-light explore-light updates-light; do
-            echo "---- screen.png (Software-Vala-$f) ----"; base64 -w 0 sw-$f.png; echo; echo "---- end screen.png ----"
-          done
-
-      - name: Council's rules, votes, decisions and minutes (apps/council)
-        run: |
-          (cd apps/council && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
-
-      - name: Resources' stock, reversals, ledger chain, stocktakes, equipment, periods, quotas, requests and file (apps/resources)
-        run: |
-          (cd apps/resources && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
-
-      - name: Planner's arithmetic, ledger, decisions and files, and Resources' files taken in (apps/planner, Vala)
-        run: |
-          (cd apps/planner && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
-
-      - name: People's Archive's books, shelf and sources (apps/archive, Vala)
-        run: |
-          (cd apps/archive && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
-
-      - name: Atlas's map files, tiles, places and server (apps/atlas, Vala)
-        run: |
-          (cd apps/atlas && meson setup build-model -Dapp=false && meson compile -C build-model && meson test -C build-model --print-errorlogs)
-
-      - name: Atlas built, and its pages drawn on the example island (headless, inside redstar-comp)
-        run: |
-          apps/atlas/build.sh
-          for page in map map-search map-street maps about; do
-            crimson-gtk/test/headless.sh atlas-$page.png apps/atlas/build/crimson-atlas --sample $page
-          done
-          crimson-gtk/test/headless.sh atlas-map-day.png apps/atlas/build/crimson-atlas --sample map-street --palette day --light
-          for f in map map-search map-street maps about map-day; do
-            echo "---- screen.png (Atlas-$f) ----"; base64 -w 0 atlas-$f.png; echo; echo "---- end screen.png ----"
-          done
-
-      - name: People's Archive built, and its pages drawn with a sample shelf (headless, inside redstar-comp)
-        run: |
-          apps/archive/build.sh
-          for page in shelf find sources reader; do
-            crimson-gtk/test/headless.sh archive-$page.png apps/archive/build/crimson-archive --sample $page
-          done
-          crimson-gtk/test/headless.sh archive-shelf-light.png apps/archive/build/crimson-archive --sample shelf --light
-          for f in shelf find sources reader shelf-light; do
-            echo "---- screen.png (Archive-$f) ----"; base64 -w 0 archive-$f.png; echo; echo "---- end screen.png ----"
-          done
-
-      - name: Planner built, and its pages drawn with the example (headless, inside redstar-comp)
-        run: |
-          apps/planner/build.sh
-          for page in simple howto overview economy councils reports plan quotas ledger; do
-            crimson-gtk/test/headless.sh planner-$page.png apps/planner/build/crimson-planner --example --page $page
-          done
-          crimson-gtk/test/headless.sh planner-simple-light.png apps/planner/build/crimson-planner --example --page simple --light
-          crimson-gtk/test/headless.sh planner-plan-3.png apps/planner/build/crimson-planner --example --page plan --period 3
-          crimson-gtk/test/headless.sh planner-explain.png apps/planner/build/crimson-planner --example --page plan --period 4 --explain clothing
-          CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py crimson-gtk/test/headless.sh planner-explain-locally.png apps/planner/build/crimson-planner --example --page plan --period 4 --explain clothing --explain-locally
-          for f in simple howto overview economy councils reports plan quotas ledger simple-light plan-3 explain explain-locally; do
-            echo "---- screen.png (Planner-$f) ----"; base64 -w 0 planner-$f.png; echo; echo "---- end screen.png ----"
-          done
-
-      - name: Resources built, and its pages drawn with the example (headless, inside redstar-comp)
-        run: |
-          apps/resources/build.sh
-          for page in overview stock item record count count-sheet count-check equipment equipment-upkeep equipment-capacity periods periods-close periods-closed requests record-request history setup councils; do
-            crimson-gtk/test/headless.sh resources-$page.png apps/resources/build/crimson-resources --example --page $page
-          done
-          crimson-gtk/test/headless.sh resources-stock-light.png apps/resources/build/crimson-resources --example --page stock --light
-          for f in overview stock item record count count-sheet count-check equipment equipment-upkeep equipment-capacity periods periods-close periods-closed requests record-request history setup councils stock-light; do
-            echo "---- screen.png (Resources-$f) ----"; base64 -w 0 resources-$f.png; echo; echo "---- end screen.png ----"
-          done
-
-      - name: Council built, and its pages drawn with the example (headless, inside redstar-comp)
-        run: |
-          apps/council/build.sh
-          sh apps/exchange/test.sh
-          for page in overview meeting proposal rules members history; do
-            crimson-gtk/test/headless.sh council-$page.png apps/council/build/crimson-council --example --page $page
-          done
-          crimson-gtk/test/headless.sh council-meeting-light.png apps/council/build/crimson-council --example --page meeting --light
-          crimson-gtk/test/headless.sh council-agenda.png apps/council/build/crimson-council --example --page meeting --scroll 0.5
-          crimson-gtk/test/headless.sh council-agenda-end.png apps/council/build/crimson-council --example --page meeting --scroll 1
-          crimson-gtk/test/headless.sh council-minutes.png apps/council/build/crimson-council --example --page minutes --scroll 0.6
-          for f in overview meeting proposal rules members history meeting-light agenda agenda-end minutes; do
-            echo "---- screen.png (Council-$f) ----"; base64 -w 0 council-$f.png; echo; echo "---- end screen.png ----"
-          done
-
-      - name: The window frames redstar-comp draws (two windows, the second active), pictured with grim
-        run: |
-          compositor/test/frames-shot.sh frames.png
-          echo "---- screen.png (Frames) ----"; base64 -w 0 frames.png; echo; echo "---- end screen.png ----"
-
-      - name: The GTK theme folder, read by GTK 4 and GTK 3 themselves (inside redstar-comp, for a display)
-        run: crimson-gtk/test/in-compositor.sh meson test -C crimson-gtk/build --print-errorlogs
-
-      - name: The login screen drawn (headless, inside redstar-comp)
-        run: |
-          greeter/test/run-screenshot.sh login.png
-          echo "---- screen.png (Login-crimson-login) ----"
-          base64 -w 0 login.png; echo
-          echo "---- end screen.png ----"
-
-      - name: The GTK theme's gallery drawn, dark and light
-        run: |
-          crimson-gtk/test/headless.sh gallery-dark.png crimson-gtk/build/crimson-gtk-gallery
-          crimson-gtk/test/headless.sh gallery-light.png crimson-gtk/build/crimson-gtk-gallery --light
-          # and as any other program gets it: GTK's installed "Crimson Banner" theme, none of our own styling
-          cp -r crimson-gtk/build/theme-for-tests /usr/share/themes/CrimsonBanner
-          crimson-gtk/test/headless.sh gallery-other.png crimson-gtk/build/crimson-gtk-gallery --as-other-program
-          crimson-gtk/test/headless.sh gallery-other-light.png crimson-gtk/build/crimson-gtk-gallery --as-other-program --light
-          # a program's main menu (a popover menu) under the theme, drawn on its own
-          crimson-gtk/test/headless.sh gallery-menu-window.png crimson-gtk/build/crimson-gtk-gallery --as-other-program --menu "$PWD/gallery-menu.png"
-          crimson-gtk/test/headless.sh gallery-menu-window2.png crimson-gtk/build/crimson-gtk-gallery --as-other-program --light --menu "$PWD/gallery-menu-light.png"
-          crimson-gtk/test/headless.sh gallery-menu-window3.png crimson-gtk/build/crimson-gtk-gallery --menu "$PWD/gallery-menu-ours.png"
-          crimson-gtk/test/headless.sh gallery-drop-window.png crimson-gtk/build/crimson-gtk-gallery --dropdown "$PWD/gallery-dropdown.png"
-          crimson-gtk/test/headless.sh gallery-drop-window2.png crimson-gtk/build/crimson-gtk-gallery --light --dropdown "$PWD/gallery-dropdown-light.png"
-          crimson-gtk/test/headless.sh gallery-drop-window3.png crimson-gtk/build/crimson-gtk-gallery --as-other-program --dropdown "$PWD/gallery-dropdown-other.png"
-          for f in gallery-dark gallery-light gallery-other gallery-other-light gallery-menu gallery-menu-light gallery-menu-ours gallery-dropdown gallery-dropdown-light gallery-dropdown-other; do
-            echo "---- screen.png (GTK-$f) ----"; base64 -w 0 $f.png; echo; echo "---- end screen.png ----"
-          done
+      - name: The pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ matrix.part }}
+          path: screens/
+          if-no-files-found: ignore
+          retention-days: 14
 
   arch-packages:
     name: Arch packages and our pacman repository
