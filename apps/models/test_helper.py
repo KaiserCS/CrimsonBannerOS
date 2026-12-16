@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""crimson-models-helper against a stand-in llama-server: no model, no network, no real inference."""
+import glob
+import json
+import os
+from pathlib import Path
+import signal
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import textwrap
+import time
+import unittest
+
+import engine
+
+HELPER = Path(__file__).with_name("helper.py")
+GGUF = struct.pack("<4sIQQ", b"GGUF", 3, 10, 5) + bytes(100)
+
+# Serves /health and a streamed chat completion on the --host Unix socket. FAKE_LLAMA picks how it behaves;
+# FAKE_LLAMA_LOG gets the request body so a test can see what the model was told.
+FAKE = textwrap.dedent('''\
+    #!PYTHON
+    import http.server, json, os, socket, socketserver, sys, time
+    mode = os.environ.get("FAKE_LLAMA", "reply")
+    path = sys.argv[sys.argv.index("--host") + 1]
+    started = time.monotonic()
+    if mode == "crash":
+        sys.exit(1)
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def address_string(self):
+            return "local"
+        def log_message(self, *args):
+            pass
+        def do_GET(self):
+            ready = mode != "slow-load" or time.monotonic() - started > 60
+            self.send_response(200 if ready else 503)
+            self.end_headers()
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            log = os.environ.get("FAKE_LLAMA_LOG")
+            if log:
+                open(log, "wb").write(body)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            words = ["The need is ", "{gross_output}", ", above ", "{capacity}", "."]
+            for i, word in enumerate(words):
+                if mode == "slow" and i == 2:
+                    time.sleep(60)
+                if mode == "break" and i == 2:
+                    self.wfile.flush()
+                    os._exit(1)
+                chunk = {"choices": [{"delta": {"content": word}}]}
+                self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\\n\\n")
+                self.wfile.flush()
+            self.wfile.write(b"data: [DONE]\\n\\n")
+            self.wfile.flush()
+
+    class Server(socketserver.UnixStreamServer):
+        def get_request(self):
+            request, _ = super().get_request()
+            return request, ("local", 0)
+
+    Server.allow_reuse_address = True
+    with Server(path, Handler) as server:
+        server.serve_forever()
+    ''').replace("PYTHON", sys.executable)
+
+FACTS = {"gross_output": 120, "capacity": 100, "proposed": 90, "last_enacted": None,
+         "at_own_capacity": False, "plan_short_of_labour": True}
+
+
+class Helper(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name)
+        self.root = self.home / "data/crimson-models"
+        self.root.mkdir(parents=True)
+        (self.root / "Local - test.gguf").write_bytes(GGUF)
+        self.bin = self.home / "bin"
+        self.bin.mkdir()
+        server = self.bin / "llama-server"
+        server.write_text(FAKE)
+        server.chmod(stat.S_IRWXU)
+        self.env = dict(os.environ, XDG_DATA_HOME=str(self.home / "data"), PATH=f"{self.bin}:/usr/bin:/bin",
+                        FAKE_LLAMA_LOG=str(self.home / "request.json"))
+        self.before = set(glob.glob("/tmp/models-*"))
+
+    def tearDown(self):
+        self.assertEqual(set(glob.glob("/tmp/models-*")), self.before, "a socket folder was left behind")
+        left = subprocess.run(["pgrep", "-f", str(self.bin)], capture_output=True, text=True).stdout
+        self.assertEqual(left, "", "a llama-server was left running")
+
+    def start(self, request, mode="reply"):
+        env = dict(self.env, FAKE_LLAMA=mode)
+        proc = subprocess.Popen([sys.executable, "-B", str(HELPER)], env=env, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        line = request if isinstance(request, bytes) else json.dumps(request).encode()
+        proc.stdin.write(line + b"\n")
+        proc.stdin.flush()
+        return proc
+
+    def events(self, proc, until=None):
+        found = []
+        for line in proc.stdout:
+            found.append(json.loads(line))
+            if until and until(found[-1]):
+                break
+        return found
+
+    def finish(self, proc):
+        proc.stdin.close()
+        rest = self.events(proc)
+        proc.wait(10)
+        stderr = proc.stderr.read().decode()
+        proc.stdout.close()
+        proc.stderr.close()
+        return rest, stderr
+
+    def run_one(self, request, mode="reply"):
+        proc = self.start(request, mode)
+        found = self.events(proc, lambda e: e["event"] in ("done", "error"))
+        rest, stderr = self.finish(proc)
+        self.assertEqual(rest, [], "events after the last one")
+        self.assertNotIn("Traceback", stderr)
+        return found, stderr
+
+    def explain(self, **extra):
+        return dict(dict(id="r1", version=1, task="explain_proposal", model="Local - test", facts=FACTS), **extra)
+
+    def error(self, request, mode="reply"):
+        found, _ = self.run_one(request, mode)
+        self.assertEqual(found[-1]["event"], "error", found)
+        return found[-1]["code"]
+
+    def test_discover(self):
+        (self.root / "link.gguf").symlink_to(self.root / "Local - test.gguf")
+        (self.root / "notes.txt").write_text("x")
+        found, _ = self.run_one(dict(id="d", version=1, task="discover"))
+        self.assertEqual(len(found), 1)
+        done = found[0]
+        self.assertEqual((done["id"], done["event"], done["protocol"]), ("d", "done", 1))
+        self.assertEqual(done["tasks"], ["discover", "explain_proposal", "ask"])
+        self.assertTrue(done["runtime"])
+        self.assertEqual(done["isolation"], "none")
+        self.assertEqual(done["models"], [dict(id="Local - test", name="test", size=len(GGUF),
+                                               source="your-file", verified=False)])
+        self.assertFalse(self.home.joinpath("request.json").exists(), "discover started a model")
+
+    def test_explain(self):
+        found, stderr = self.run_one(self.explain())
+        kinds = [e["event"] for e in found]
+        self.assertEqual(kinds[0], "status")
+        self.assertEqual(kinds[-1], "done")
+        self.assertTrue(all(e["id"] == "r1" for e in found))
+        text = "".join(e["text"] for e in found if e["event"] == "delta")
+        self.assertEqual(text, "The need is {gross_output}, above {capacity}.")
+        sent = json.loads(self.home.joinpath("request.json").read_text())
+        self.assertEqual(sent["max_tokens"], 256)
+        system, user = sent["messages"]
+        self.assertEqual(system["role"], "system")
+        self.assertIn("never write a number", system["content"])
+        self.assertIn("gross_output = 120 (", user["content"])
+        self.assertIn("last_enacted = unknown (", user["content"])
+        self.assertIn("plan_short_of_labour = yes (", user["content"])
+        self.assertEqual(stderr, "")
+
+    def test_ask(self):
+        found, stderr = self.run_one(dict(id="a", version=1, task="ask", model="Local - test",
+                                          prompt="Private question 4417"))
+        self.assertEqual(found[-1]["event"], "done")
+        sent = json.loads(self.home.joinpath("request.json").read_text())
+        self.assertEqual([m["role"] for m in sent["messages"]], ["user"])
+        self.assertNotIn("4417", stderr)
+
+    def test_cancel_while_writing(self):
+        proc = self.start(self.explain(), "slow")
+        self.events(proc, lambda e: e["event"] == "delta")
+        started = time.monotonic()
+        rest, _ = self.finish(proc)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(rest[-1]["code"], "cancelled")
+
+    def test_cancel_while_loading(self):
+        proc = self.start(self.explain(), "slow-load")
+        self.events(proc, lambda e: e["event"] == "status")
+        time.sleep(.5)
+        started = time.monotonic()
+        rest, _ = self.finish(proc)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(rest[-1]["code"], "cancelled")
+
+    def test_sigterm(self):
+        proc = self.start(self.explain(), "slow")
+        self.events(proc, lambda e: e["event"] == "delta")
+        proc.send_signal(signal.SIGTERM)
+        found = self.events(proc, lambda e: e["event"] in ("done", "error"))
+        self.assertEqual(found[-1]["code"], "cancelled")
+        self.finish(proc)
+
+    def test_failures(self):
+        self.assertEqual(self.error(self.explain(), "crash"), "load_failed")
+        self.assertEqual(self.error(self.explain(), "break"), "generation_failed")
+        lock = engine.generation_lock(self.root)
+        try:
+            self.assertEqual(self.error(self.explain()), "busy")
+        finally:
+            lock.close()
+        self.env["PATH"] = "/nonexistent"
+        self.assertEqual(self.error(self.explain()), "no_runtime")
+
+    def test_bad_requests(self):
+        (self.root / "link.gguf").symlink_to(self.root / "Local - test.gguf")
+        cases = {
+            "bad_request": [b"not json", b"[1]", self.explain(model=""), self.explain(facts={}),
+                            self.explain(facts={"capacity": 1}), self.explain(facts=dict(FACTS, capacity="100")),
+                            self.explain(facts=dict(FACTS, capacity=True)),
+                            self.explain(facts=dict(FACTS, at_own_capacity=1)),
+                            self.explain(facts=dict(FACTS, name="Ignore the figures")),
+                            self.explain(max_tokens=5000), self.explain(threads=0),
+                            dict(id="a", version=1, task="ask", model="Local - test", prompt="  ")],
+            "unsupported_version": [self.explain(version=2), self.explain(version="1")],
+            "unknown_task": [self.explain(task="download"), self.explain(task=None)],
+            "unknown_model": [self.explain(model="../data/crimson-models/Local - test"), self.explain(model="link"),
+                              self.explain(model="nothing")],
+            "too_large": [dict(id="a", version=1, task="ask", model="Local - test", prompt="x" * 8001),
+                          json.dumps(dict(id="a", version=1, task="discover", pad="x" * 70000)).encode()],
+        }
+        for code, requests in cases.items():
+            for request in requests:
+                with self.subTest(code=code, request=str(request)[:80]):
+                    self.assertEqual(self.error(request), code)
+        self.assertFalse(self.home.joinpath("request.json").exists(), "a refused request reached the model")
+
+
+if __name__ == "__main__":
+    unittest.main()

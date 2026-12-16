@@ -58,7 +58,8 @@ llama-server (llama.cpp, separately installed)
   rules. The window draws; it never touches model files itself.
 - **Protocol version 1**, as the [Local AI plan's interface](../../LOCAL-AI-PLAN.md#proposed-application-interface)
   describes. One process per request. Tasks: `discover`, `ask`, `download`,
-  `import`, `remove` and `check` (hash an installed file again). Events: `status`,
+  `import`, `remove` and `check` (hash an installed file again), and Planner's
+  `explain_proposal`. Events: `status`,
   `progress` (bytes done, bytes in all, bytes a second), `delta`, `done` and
   `error` (a code and a sentence for the person). Every request ends in exactly
   one `done` or `error`. Prompts and answers never reach stderr or a log.
@@ -218,11 +219,17 @@ leaves it unless you download a model."
 - [ ] Add `helper.py` with protocol version 1 over `engine.py`, and the
   provenance index with the migration above. Split the request lifecycle out of
   the window as LOCAL-AI-PLAN step 2 asks, keeping `models.py` working meanwhile.
-- [ ] The generation lock and `busy`; held locks as messages; nothing from a
-  prompt or answer in stderr.
+  *16 Dec 2026: `helper.py` speaks version 1 for `discover`, `ask` and
+  `explain_proposal`, over the same `engine.answer` as `models.py`. Still to
+  come: `download`, `import`, `remove`, `check`, `progress` and `library.json`;
+  `discover` meanwhile tells a download from your own file by catalogue name and size.*
+- [x] The generation lock and `busy`; held locks as messages; nothing from a
+  prompt or answer in stderr. *`engine.generation_lock` is shared by both windows
+  and the helper; `test_helper.py` holds it and gets `busy`, and checks stderr.*
 - [ ] Tests with a fake `llama-server` and recorded events: finish, cancel while
   loading and while writing, crash, busy, unknown version, oversized request,
   path traversal and symlinks in model IDs, a library from before the index.
+  *All but the last are in `test_helper.py`; the index comes with `library.json`.*
 
 **Check:** a fixture client finishes and cancels an `ask` offline, leaving no
 process, socket or temporary file; a second `ask` meanwhile gets `busy`.

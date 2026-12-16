@@ -109,19 +109,28 @@ On 16 Dec 2026 the owner chose to rebuild the Models window in Vala as the
 helper's first client, so the protocol is proven before Planner depends on it.
 See [the Models plan](apps/models/PLAN.md).
 
-- [ ] Extract the request lifecycle from the GTK window. Share storage rules,
+- [x] Extract the request lifecycle from the GTK window. Share storage rules,
   locking, cancellation and process cleanup between the window and helper.
-- [ ] Validate model IDs against installed files. Reject path traversal, symlinks,
+  *16 Dec 2026: [the helper](apps/models/helper.py) and the window both answer
+  through `engine.answer`, which takes the shared generation lock.*
+- [x] Validate model IDs against installed files. Reject path traversal, symlinks,
   invalid fields and unknown tasks. Pass only the selected facts to inference.
+  *Facts are an allowlist of Planner's step IDs, each a number, null or a yes/no flag.*
 - [ ] Restrict the runtime to the selected model, required libraries and private
   working directory. Deny external networking and unrelated user files.
   Test those restrictions before enabling organisational data.
-- [ ] Exercise missing binaries, incompatible versions, crashes, concurrent
+- [x] Exercise missing binaries, incompatible versions, crashes, concurrent
   requests, client exit and cancellation during loading and generation.
+  *[test_helper.py](apps/models/test_helper.py) does, against a stand-in
+  llama-server. A llama-server too old for Unix sockets fails like a crash, with `load_failed`.*
 
 **Ready when** a fixture client can finish or cancel a request offline without
 leaving a process, socket or prompt file behind. If isolation is unavailable,
 keep organisational integration disabled and explain why.
+
+Runtime isolation is not built yet: it needs a sandbox such as bubblewrap,
+a new dependency to record under the principles first. Until then the helper's
+`discover` reports `"isolation": "none"`, and clients use example data only.
 
 ### 3. Pilot Planner with example data
 

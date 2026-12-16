@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """User-owned GGUF storage and a single, offline llama.cpp request."""
+import fcntl
 import hashlib
 import http.client
 import json
@@ -22,6 +23,10 @@ BLOCK = 1024 * 1024
 
 class Cancelled(Exception):
     pass
+
+
+class Busy(Exception):
+    """Another answer is being written, by this window, another one or a planning app: one at a time."""
 
 
 def check(stop):
@@ -150,12 +155,30 @@ class LocalConnection(http.client.HTTPConnection):
         self.sock.connect(self.path)
 
 
-def answer(model, prompt, stop, emit, status, threads=2, tokens=512):
+def generation_lock(root=None):
+    """One answer at a time for this user, across Models and the helper. Raises Busy rather than waiting."""
+    root = Path(root or ROOT)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock = (root / ".generate.lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise Busy("Another answer is being written. Wait for it to finish, or stop it.") from None
+    return lock
+
+
+def answer(model, prompt, stop, emit, status, threads=2, tokens=512, system=None):
     binary = shutil.which("llama-server")
     if not binary:
         raise ValueError("Install llama.cpp with llama-server to run a model.")
     with model.open("rb") as stream:
         header(stream)
+    with generation_lock():
+        _answer(binary, model, prompt, stop, emit, status, threads, tokens, system)
+
+
+def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system):
     # A private socket, never an open TCP port. Ignore inherited server options.
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LLAMA_", "HF_"))}
     with tempfile.TemporaryDirectory(prefix="models-", dir="/tmp") as folder:
@@ -195,7 +218,9 @@ def answer(model, prompt, stop, emit, status, threads=2, tokens=512):
                         client.close()
                     stop.wait(.2)
                 status("Generating locally…")
-                body = {"messages": [{"role": "user", "content": prompt}],
+                messages = [{"role": "system", "content": system}] if system else []
+                messages.append({"role": "user", "content": prompt})
+                body = {"messages": messages,
                         "max_tokens": tokens, "stream": True,
                         "chat_template_kwargs": {"enable_thinking": False}}
                 client.request("POST", "/v1/chat/completions", json.dumps(body),

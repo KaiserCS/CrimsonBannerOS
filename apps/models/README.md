@@ -65,9 +65,23 @@ requests offline inference, opens no TCP listener and saves no chat history.
 The process runs with your user privileges, without an OS sandbox. Use a
 trusted runtime and model. Check generated text against original sources.
 
+## The helper
+
+`crimson-models-helper` is how other apps use a model: Planner's **Explain
+locally** pilot is its first client. It reads one JSON request on standard input
+and writes events as JSON lines on standard output, as the [Local AI plan's
+interface](../../LOCAL-AI-PLAN.md#proposed-application-interface) describes;
+[helper.py](helper.py) lists its tasks and error codes. It answers with the same
+engine as the window, and only one answer is written at a time between them:
+a second request gets `busy` rather than waiting. A client keeps standard input
+open while it waits; closing it stops the answer. The helper contacts no host,
+writes nothing of a request to standard error and runs without an OS sandbox,
+which it reports as `"isolation": "none"`.
+
 ## Verify
 
-Run `python3 -B apps/models/test_models.py` from the repository root. The tests
-use memory fixtures and temporary directories without a model or network.
+Run `python3 -B apps/models/test_models.py` and `python3 -B apps/models/test_helper.py`
+from the repository root. The tests use memory fixtures, temporary directories
+and a stand-in llama-server, without a model or network.
 For a manual check, interrupt and resume a download, launch the installed
 model offline, stop a response, then close the app and confirm the child exits.
