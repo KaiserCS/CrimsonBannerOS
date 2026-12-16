@@ -137,9 +137,10 @@ async void download_test () throws Error {
 
 async void opds_test () throws Error {
     var stand = new Stand ((url, msg) => {
-        var body = url.contains ("query=marx") ? FEED
-            : url.has_suffix ("/ebooks/61.opds") ? FEED.replace ("4041", "61")
-            : "<feed xmlns=\"http://www.w3.org/2005/Atom\"/>";
+        string body;
+        if (url.contains ("query=marx")) body = FEED;
+        else if (url.has_suffix ("/ebooks/61.opds")) body = FEED.replace ("4041", "61");
+        else body = "<feed xmlns=\"http://www.w3.org/2005/Atom\"/>";
         Stand.reply (msg, 200, "application/atom+xml", body.data);
     });
     var net = new Net (stand.base_url);

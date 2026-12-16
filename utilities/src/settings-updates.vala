@@ -173,8 +173,9 @@ private class PackageUpdates : Gtk.Box {
                     if (results && line.strip () != "") lines += line.strip ();
                 }
             }
-            summary.label = lines.length == 0 ? "The system is up to date."
-                          : lines.length == 1 ? "1 update is waiting." : "%d updates are waiting.".printf (lines.length);
+            if (lines.length == 0) summary.label = "The system is up to date.";
+            else if (lines.length == 1) summary.label = "1 update is waiting.";
+            else summary.label = "%d updates are waiting.".printf (lines.length);
             int shown = 0;
             foreach (var line in lines) {
                 if (shown++ == 60) { list.append (package_line ("…and %d more.".printf (lines.length - 60))); break; }

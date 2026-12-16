@@ -474,7 +474,9 @@ public class TileBoard : Gtk.Box {
         }
         int count = unread (app);
         if (count > 0) {
-            var badge = new Gtk.Label (t.size == Session.TileSize.SMALL ? "" : count > 99 ? "99+" : count.to_string ());
+            string shown = "";
+            if (t.size != Session.TileSize.SMALL) shown = count > 99 ? "99+" : count.to_string ();
+            var badge = new Gtk.Label (shown);
             badge.add_css_class ("tile-badge");
             if (t.size == Session.TileSize.SMALL) badge.add_css_class ("dot");
             badge.halign = Gtk.Align.END;

@@ -497,7 +497,9 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             while (c != null) { var n = c.get_next_sibling (); grid.remove (c); c = n; }
             if (q.text.strip () != "") remember (q.text);
         }
-        status.label = fresh ? (q.text.strip () == "" ? "Loading popular wallpapers…" : "Searching %s for “%s”…".printf (wall_source_name (q.source), q.text.strip ())) : "Loading more…";
+        if (!fresh) status.label = "Loading more…";
+        else if (q.text.strip () == "") status.label = "Loading popular wallpapers…";
+        else status.label = "Searching %s for “%s”…".printf (wall_source_name (q.source), q.text.strip ());
         more.visible = false;
         WallPage page;
         if (sample) page = sample_page ();

@@ -83,7 +83,7 @@ async void two_backups (string tmp) throws Error {
 
     // a half-made backup is cleared away by the next one; a backup deletes, read-only folders and all
     DirUtils.create_with_parents (Path.build_filename (mine, "2026-12-11 15.00" + BACKUP_PARTIAL), 0755);
-    yield delete_tree (b1);
+    yield delete_backup_tree (b1);
     yes (!FileUtils.test (b1, FileTest.EXISTS), "a backup with a read-only folder deleted");
     var third = yield run.run ();
     yes (third.ok, "the third backup worked");

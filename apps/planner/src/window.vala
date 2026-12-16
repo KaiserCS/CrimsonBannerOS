@@ -837,7 +837,10 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
     /// Which council decides, and its votes (the votes only where a major shift is waiting, unless always).
     internal Gtk.Widget who_decides (bool always_votes) {
-        var line = flow ();
+        // a plain row: a FlowBox here was allocated a narrower width than it was measured for, wrapped into three
+        // lines in one line's height, and drew the vote boxes over the text below
+        var line = row (12);
+        line.halign = Gtk.Align.START;
         var by = new Gtk.Entry ();
         by.text = decided_by;
         by.placeholder_text = "e.g. Northern Regional Council";
@@ -1062,7 +1065,9 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             g.attach (b, 2, i + 1);
             g.attach (cell (d != null && d.value != null ? Engine.fmt ((double) d.value) + " " + p.unit : "–", true, true), 3, i + 1);
             g.attach (cell (d != null ? d.decided_by : ""), 4, i + 1);
-            g.attach (cell (d == null ? "" : d.major ? "%d for, %d against (quorum %d)".printf (d.votes_for, d.votes_against, d.quorum) : "not needed"), 5, i + 1);
+            string votes = "";
+            if (d != null) votes = d.major ? "%d for, %d against (quorum %d)".printf (d.votes_for, d.votes_against, d.quorum) : "not needed";
+            g.attach (cell (votes), 5, i + 1);
         }
         sum.append (g);
         col.append (sum);

@@ -683,8 +683,11 @@ class PanelWindow : Gtk.ApplicationWindow {
         empty_box (agenda);
         var today = new DateTime.now_local ();
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        var heading = new Gtk.Label (Panels.same_day (chosen, today) ? "Today"
-            : Panels.same_day (chosen, today.add_days (1)) ? "Tomorrow" : Panels.long_date (chosen));
+        string day;
+        if (Panels.same_day (chosen, today)) day = "Today";
+        else if (Panels.same_day (chosen, today.add_days (1))) day = "Tomorrow";
+        else day = Panels.long_date (chosen);
+        var heading = new Gtk.Label (day);
         heading.add_css_class ("tile-title");
         heading.xalign = 0;
         heading.hexpand = true;

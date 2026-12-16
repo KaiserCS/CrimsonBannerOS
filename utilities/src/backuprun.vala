@@ -95,7 +95,7 @@ public class BackupRun : Object {
 
         // a half-made backup from before (the drive was unplugged, the computer was turned off) goes
         var names = list_names (folder);
-        foreach (var n in names) if (n.has_suffix (BACKUP_PARTIAL)) yield delete_tree (Path.build_filename (folder, n));
+        foreach (var n in names) if (n.has_suffix (BACKUP_PARTIAL)) yield delete_backup_tree (Path.build_filename (folder, n));
         names = backup_names (list_names (folder));
 
         // room first: when the drive is 90% full, the oldest go
@@ -116,11 +116,11 @@ public class BackupRun : Object {
         say (0, previous == null ? "Copying your files for the first time… this one takes longest." : "Copying what changed…");
         int code = yield run_rsync (args);
         if (cancellable.is_cancelled ()) {
-            yield delete_tree (partial);
+            yield delete_backup_tree (partial);
             return failed (r, "The backup was stopped.");
         }
         if (!rsync_worked (code)) {
-            yield delete_tree (partial);
+            yield delete_backup_tree (partial);
             return failed (r, rsync_error (code));
         }
         if (code == 23) r.message = "Some files couldn't be read, and weren't backed up.";
@@ -136,7 +136,7 @@ public class BackupRun : Object {
 
         say (100, "Tidying up old backups…");
         foreach (var n in backups_to_thin (list_names (folder), new DateTime.now_local ()))
-            yield delete_tree (Path.build_filename (folder, n));
+            yield delete_backup_tree (Path.build_filename (folder, n));
         r.ok = true;
         r.finished = new DateTime.now_local ().to_unix ();
         return r;
@@ -156,7 +156,7 @@ public class BackupRun : Object {
             var oldest = oldest_removable (list_names (folder));
             if (oldest == null) return;
             say (0, "“%s” is nearly full: removing the oldest backup…".printf (drive_name));
-            yield delete_tree (Path.build_filename (folder, oldest));
+            yield delete_backup_tree (Path.build_filename (folder, oldest));
         }
     }
 
@@ -261,15 +261,15 @@ public bool space (string path, out uint64 free, out uint64 size) {
 }
 
 /// Deletes a backup: its folders made writable first, as rsync keeps a read-only folder read-only.
-public async void delete_tree (string path) {
+public async void delete_backup_tree (string path) {
     Posix.Stat st;
     if (Posix.lstat (path, out st) != 0) return;
     if (Posix.S_ISDIR (st.st_mode)) {
         Posix.chmod (path, (st.st_mode & 07777) | Posix.S_IRWXU);
-        foreach (var n in list_names (path)) yield delete_tree (Path.build_filename (path, n));
+        foreach (var n in list_names (path)) yield delete_backup_tree (Path.build_filename (path, n));
         DirUtils.remove (path);
         // a large backup takes a while to delete: let the window breathe
-        Idle.add (delete_tree.callback, Priority.LOW);
+        Idle.add (delete_backup_tree.callback, Priority.LOW);
         yield;
     } else FileUtils.unlink (path);
 }

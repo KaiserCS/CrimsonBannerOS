@@ -1466,7 +1466,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         pods.save ();
         checking = false;
         fill_shows ();
-        pod_status.label = added > 0 ? (added == 1 ? "1 new episode" : "%d new episodes".printf (added)) : "Nothing new";
+        if (added <= 0) pod_status.label = "Nothing new";
+        else if (added == 1) pod_status.label = "1 new episode";
+        else pod_status.label = "%d new episodes".printf (added);
     }
 
     private void auto_downloads (Podcast p) {
@@ -1967,7 +1969,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         foreach (var b in tab_pods) { if (name == "podcasts") b.add_css_class ("on"); else b.remove_css_class ("on"); }
         if (name == "podcasts") fill_shows ();
         if (name == "deck") fill_booklet ();
-        title = name == "podcasts" ? "Music — Podcasts" : queue.playing != null ? "Music — " + (album_now != null ? album_now.title : queue.playing.title) : "Music";
+        if (name == "podcasts") title = "Music — Podcasts";
+        else if (queue.playing != null) title = "Music — " + (album_now != null ? album_now.title : queue.playing.title);
+        else title = "Music";
     }
 
     private void update_time () {
@@ -2015,7 +2019,11 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         foreach (var l in artists) {
             var what = l.get_data<string> ("what");
             if (what == "album-artist") l.label = album_now != null ? album_now.artist + (album_now.year > 0 ? " · %d".printf (album_now.year) : "") : "Open the shelf, or drop songs here";
-            else if (what == "artist-album") l.label = t != null ? (t.album != "" && t.album != t.artist ? "%s · %s".printf (t.artist, t.album) : t.artist) : "Pick an album, or a podcast";
+            else if (what == "artist-album") {
+                if (t == null) l.label = "Pick an album, or a podcast";
+                else if (t.album != "" && t.album != t.artist) l.label = "%s · %s".printf (t.artist, t.album);
+                else l.label = t.artist;
+            }
             else l.label = t != null ? t.artist : "";
         }
         foreach (var l in lcd_tracks) l.label = queue.track_text ();

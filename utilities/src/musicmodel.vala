@@ -245,7 +245,10 @@ public class PlayQueue : Object {
         int[] o = {};
         for (int i = 0; i < tracks.length; i++) o += i;
         if (shuffle && o.length > 1) {
-            var r = seed != 0 ? new Rand.with_seed (seed) : new Rand ();
+            // if/else, not ?:, which valac 0.56.16 refuses for a Rand ("duplicating `Rand' instance")
+            Rand r;
+            if (seed != 0) r = new Rand.with_seed (seed);
+            else r = new Rand ();
             for (int i = o.length - 1; i > 0; i--) { int j = r.int_range (0, i + 1); int t = o[i]; o[i] = o[j]; o[j] = t; }
             if (first >= 0 && first < tracks.length) {
                 int at = 0;

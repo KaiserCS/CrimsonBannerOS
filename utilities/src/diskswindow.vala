@@ -177,7 +177,10 @@ class DisksWindow : Gtk.ApplicationWindow {
                     space = " · %s free of %s".printf (drive_size (fi.get_attribute_uint64 ("filesystem::free")), drive_size (fi.get_attribute_uint64 ("filesystem::size")));
                 } catch (Error e) { }
             }
-            var where = sel.swap ? " · swap" : sel.mount_point != null ? " · open at " + sel.mount_point + space : sel.has_filesystem ? " · not open" : "";
+            string where = "";
+            if (sel.swap) where = " · swap";
+            else if (sel.mount_point != null) where = " · open at " + sel.mount_point + space;
+            else if (sel.has_filesystem) where = " · not open";
             var pi = Crimson.muted ("%s · %s · %s".printf (sel.device, sel.fs_type.length > 0 ? sel.fs_type : "no filesystem", drive_size (sel.size)) + where);
             pi.add_css_class ("caption");
             detail.append (pi);

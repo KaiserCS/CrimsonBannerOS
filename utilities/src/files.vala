@@ -750,7 +750,9 @@ public class Pane : Object {
 
     private void watch () {
         if (monitor != null) { monitor.cancel (); monitor = null; }
-        string? dir = is_folder_place (location) ? location : (location == TRASH ? Path.build_filename (trash_home (), "files") : null);
+        string? dir = null;
+        if (is_folder_place (location)) dir = location;
+        else if (location == TRASH) dir = Path.build_filename (trash_home (), "files");
         if (dir == null || hub.sample) return;
         try {
             monitor = File.new_for_path (dir).monitor_directory (FileMonitorFlags.WATCH_MOVES, null);

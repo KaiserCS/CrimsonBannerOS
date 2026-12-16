@@ -765,7 +765,9 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
                     var dt = info.get_modification_date_time ();
                     if (dt != null) when = video_when_text (dt.to_unix (), now.to_unix ());
                 } catch (Error e) { }
-            } else when = shown == 0 ? "Today, 18:40" : shown == 1 ? "Yesterday" : "%d Nov".printf (13 - shown * 3);
+            } else if (shown == 0) when = "Today, 18:40";
+            else if (shown == 1) when = "Yesterday";
+            else when = "%d Nov".printf (13 - shown * 3);
             var w = text (when, "caption dim-label", 1);
             w.width_request = 120;
             h.append (w);
@@ -866,7 +868,8 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         doc_name.label = name;
         title = (view.modified ? "● " : "") + name + " — Writer";
         var where = path != null ? Path.get_dirname (path).replace (Environment.get_home_dir (), "~") : "";
-        var fmt = path != null ? (format_name (path) == "" ? "Writer document (.cbdoc)" : format_name (path) + " (%s)".printf (wfile_ext (path))) : "";
+        string fmt = "";
+        if (path != null) fmt = format_name (path) == "" ? "Writer document (.cbdoc)" : format_name (path) + " (%s)".printf (wfile_ext (path));
         string[] bits = {};
         if (import_loss != "") bits += "Save a copy to protect " + import_loss;
         bits += view.modified ? "Edited" : saved_note;
@@ -1196,7 +1199,9 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
 
     private void update_find_count () {
         int n = view.match_count;
-        find_count.label = find_entry.text == "" ? "" : n == 0 ? "Not found" : "%d of %d".printf (view.match_cur + 1, n);
+        if (find_entry.text == "") find_count.label = "";
+        else if (n == 0) find_count.label = "Not found";
+        else find_count.label = "%d of %d".printf (view.match_cur + 1, n);
     }
 
     // ── keeping in step ──
@@ -1213,7 +1218,10 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         st_page.label = "Page %d of %d".printf (view.caret_page (), view.pages);
         string lang = checker != null && checker.get_language () != null ? lang_name (checker.get_language ()) : "English";
         int bad = spelling_on ? view.misspelt_count () : 0;
-        st_spell.label = !spelling_on ? "Spelling off" : bad == 0 ? lang : bad == 1 ? lang + " · 1 spelling" : "%s · %d spellings".printf (lang, bad);
+        if (!spelling_on) st_spell.label = "Spelling off";
+        else if (bad == 0) st_spell.label = lang;
+        else if (bad == 1) st_spell.label = lang + " · 1 spelling";
+        else st_spell.label = "%s · %d spellings".printf (lang, bad);
         st_paper.label = view.doc.letter ? "US Letter" : "A4";
     }
 

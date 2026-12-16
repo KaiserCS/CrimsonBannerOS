@@ -22,6 +22,132 @@ def snake(name):
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower()
 
 
+# valac 0.56 frees a nested conditional's owned value (a call, a concatenation, `new`) before it's used when the
+# outer conditional's other branch is unowned (a literal, a variable, a field, null): the text comes out as garbage.
+# `a ? "x" : b ? s.printf () : "y"` is wrong; if/else, or an owned branch at the top, is right.
+COND_TOK = re.compile(r'"""(?:.|\n)*?"""|@?"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|//[^\n]*|/\*(?:.|\n)*?\*/|\?\?'
+                      r'|\s\?\s|\s:\s|[()\[\]{},;]|[^"\'()\[\]{},;?:/\s]+|\S|\s+?(?=\s[?:]\s)|\s+')
+
+
+def is_op(tok, op):
+    return len(tok) == 3 and tok[1] == op and not tok[0].strip() and not tok[2].strip()
+
+
+def split_cond(toks):
+    depth, q = 0, None
+    for i, (s, _) in enumerate(toks):
+        depth += 1 if s in "([{" else -1 if s in ")]}" else 0
+        if depth == 0 and is_op(s, "?"):
+            q = i
+            break
+    if q is None:
+        return None
+    depth, nest = 0, 0
+    for j in range(q + 1, len(toks)):
+        s = toks[j][0]
+        depth += 1 if s in "([{" else -1 if s in ")]}" else 0
+        if depth == 0 and is_op(s, "?"):
+            nest += 1
+        elif depth == 0 and is_op(s, ":"):
+            if nest == 0:
+                return toks[:q], toks[q + 1:j], toks[j + 1:]
+            nest -= 1
+    return None
+
+
+def unwrap(toks):
+    toks = [x for x in toks if x[0].strip()]
+    while len(toks) >= 2 and toks[0][0] == "(" and toks[-1][0] == ")":
+        depth = 0
+        for i, (s, _) in enumerate(toks):
+            depth += 1 if s == "(" else -1 if s == ")" else 0
+            if depth == 0 and i < len(toks) - 1:
+                return toks
+        toks = toks[1:-1]
+    return toks
+
+
+def branch(toks):
+    """'cond', 'value' (a number or a boolean: nothing to free), 'owned' or 'unowned'."""
+    toks = unwrap(toks)
+    if split_cond(toks):
+        return "cond"
+    text = " ".join('"S"' if s.startswith(('"', '@"')) else s for s, _ in toks)
+    if (not toks or re.fullmatch(r"-?[0-9][0-9.xXa-fA-FuUlL]*|true|false", text)
+            or re.search(r"\(\s*(?:double|float|int|uint|int64|uint64|long)\s*\)| [*/%] ", text)):
+        return "value"
+    if text.startswith("new ") or "(" in text or " + " in text or ('"S"' in text and len(toks) > 1 and "??" not in text):
+        return "owned"
+    return "unowned"
+
+
+def kinds_in(toks):
+    toks = unwrap(toks)
+    c = split_cond(toks)
+    return {branch(toks)} if not c else kinds_in(c[1]) | kinds_in(c[2])
+
+
+def check_cond(toks, found):
+    toks = unwrap(toks)
+    c = split_cond(toks)
+    if not c or "value" in kinds_in(toks):
+        return
+    direct = [branch(c[1]), branch(c[2])]
+    nested_owned = any(k == "cond" and "owned" in kinds_in(b) for k, b in zip(direct, c[1:]))
+    if nested_owned and "unowned" in direct and "owned" not in direct:
+        found.append(toks[0][1])
+    for b in c[1:]:
+        check_cond(b, found)
+
+
+def runs(toks):
+    """Each expression between separators; a grouping parenthesis keeps its contents, a call's and an index's become
+    runs of their own (an index stays as `[ ]`, which is unowned)."""
+    stack, grouping, prev = [[]], [], ""
+    for tok in toks:
+        s = tok[0]
+        if not s.strip() or s.startswith(("//", "/*")):
+            continue
+        if s in "([{":
+            grouping.append((s, s == "(" and (prev == "" or prev.strip() in ("?", ":", "=", "(", ",", "+", "return", "&&", "||", "!", "==", "!=", "??"))))
+            stack.append([])
+        elif s in ")]}":
+            inner = stack.pop() if len(stack) > 1 else []
+            opened, group = grouping.pop() if grouping else ("(", False)
+            if group and not any(x[0] in (",", ";") for x in inner):
+                stack[-1] += [("(", tok[1])] + inner + [(")", tok[1])]
+            else:
+                yield from separate(inner)
+                stack[-1] += [("[", tok[1]), ("]", tok[1])] if opened == "[" else [("(", tok[1]), (")", tok[1])]
+        else:
+            stack[-1].append(tok)
+        prev = s
+    for s in stack:
+        yield from separate(s)
+
+
+def separate(run):
+    cur = []
+    for tok in run:
+        if tok[0] in (",", ";") or tok[0].strip() in ("=", "+=", "return"):
+            if cur:
+                yield cur
+            cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        yield cur
+
+
+def nested_conditionals(path, text):
+    found = []
+    for run in runs([(m.group(0), m.start()) for m in COND_TOK.finditer(text)]):
+        check_cond(run, found)
+    for off in sorted(set(found)):
+        say(path, text.count("\n", 0, off) + 1,
+            "a nested ?: builds a string while another branch is a literal or a variable: valac frees it too early, use if/else")
+
+
 files = []
 for d in dirs:
     for base, _, names in os.walk(os.path.join(root, d)):
@@ -68,6 +194,7 @@ for f in files:
         # `sealed` became a keyword
         if re.search(r"\b(var|string|int|bool) sealed\b", code):
             say(f, i, "`sealed` is a keyword")
+    nested_conditionals(f, text)
     # a property's own setter or getter against a method of that name
     for cls in re.finditer(r"^(?:public |private |internal )?(?:abstract )?class (\w+)[^{]*\{", text, re.M):
         start = cls.end()

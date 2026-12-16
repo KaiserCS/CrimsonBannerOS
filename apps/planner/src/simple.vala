@@ -22,10 +22,11 @@ public class SimplePages : Object {
 
         // 1 · the reports
         int reporting = r.councils_reporting.length, all = plan.councils ().length;
-        var s1 = step ("1", "Hand in the councils' reports",
-            all == 0 ? "There are no councils in this plan yet. Add them in the advanced view, under Councils."
-            : reporting == all ? "All %d councils have reported for period %d.".printf (all, period)
-            : "%d of %d councils have reported for period %d. Still to come: %s.".printf (reporting, all, period, PlannerWindow.join (r.councils_missing)));
+        string reported;
+        if (all == 0) reported = "There are no councils in this plan yet. Add them in the advanced view, under Councils.";
+        else if (reporting == all) reported = "All %d councils have reported for period %d.".printf (all, period);
+        else reported = "%d of %d councils have reported for period %d. Still to come: %s.".printf (reporting, all, period, PlannerWindow.join (r.councils_missing));
+        var s1 = step ("1", "Hand in the councils' reports", reported);
         s1.append (PlannerWindow.muted ("A report is a spreadsheet file (CSV) saying, for each product, how much was made, how much people took, and how much is left. You can also drop report files on this window."));
         var actions = row ();
         var choose = Crimson.pill ("Choose report files", true);
@@ -114,9 +115,10 @@ public class SimplePages : Object {
         default: how = "What's in stock and what people take are in balance."; break;
         }
         box.append (plain (how));
-        string change = p.change != null
-            ? (Math.fabs ((double) p.change) < 0.0005 ? "the same as last time" : Engine.signed_percent ((double) p.change) + " on last time")
-            : "the first quota for it";
+        string change;
+        if (p.change == null) change = "the first quota for it";
+        else if (Math.fabs ((double) p.change) < 0.0005) change = "the same as last time";
+        else change = Engine.signed_percent ((double) p.change) + " on last time";
         box.append (plain ("Planner suggests making %s %s (%s).".printf (Engine.fmt (p.proposed), u, change), true));
         if (r.limited (p) && p.gross_output - p.proposed > p.gross_output * 1e-6)
             box.append (plain ("That's %s %s less than is needed: %s can't stretch further.".printf (Engine.fmt (p.gross_output - p.proposed), u, PlannerWindow.join (r.limits, " and "))));

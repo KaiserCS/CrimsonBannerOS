@@ -1201,9 +1201,12 @@ public class Window : Gtk.ApplicationWindow {
         n.xalign = 0;
         n.ellipsize = Pango.EllipsizeMode.END;
         t.append (n);
-        string how = i.source == Source.ARCH ? "Arch · updates with the system" : i.source == Source.AUR ? "AUR · community-built"
-                   : i.source == Source.FLATPAK ? "Flatpak · " + (i.installed_where ?? "your account")
-                   : i.source == Source.APPIMAGE ? "AppImage · ~/Applications" : "Crimson Banner · signed";
+        string how;
+        if (i.source == Source.ARCH) how = "Arch · updates with the system";
+        else if (i.source == Source.AUR) how = "AUR · community-built";
+        else if (i.source == Source.FLATPAK) how = "Flatpak · " + (i.installed_where ?? "your account");
+        else if (i.source == Source.APPIMAGE) how = "AppImage · ~/Applications";
+        else how = "Crimson Banner · signed";
         var w = Crimson.muted (how + (i.installed_version != null ? " · " + i.installed_version : ""));
         w.add_css_class ("caption");
         w.xalign = 0;
@@ -2242,10 +2245,11 @@ public class Window : Gtk.ApplicationWindow {
 
         // the system
         var sb = busy.lookup (key_of (system_item));
-        string sys_note = !pacman_here () && !sample ? "This system doesn't use pacman: its own update tool keeps it up to date."
-            : system_error != null ? "Couldn't look: " + system_error
-            : system.length == 0 ? "Arch's packages, the kernel and Crimson Banner OS itself: up to date."
-            : "Arch updates everything together, so these %d packages are installed as one.".printf (system.length);
+        string sys_note;
+        if (!pacman_here () && !sample) sys_note = "This system doesn't use pacman: its own update tool keeps it up to date.";
+        else if (system_error != null) sys_note = "Couldn't look: " + system_error;
+        else if (system.length == 0) sys_note = "Arch's packages, the kernel and Crimson Banner OS itself: up to date.";
+        else sys_note = "Arch updates everything together, so these %d packages are installed as one.".printf (system.length);
         var sys_rows = new GenericArray<string> ();
         foreach (var u in system) sys_rows.add (u.name + "\t" + u.from + "  →  " + u.to);
         col.append (update_row ("system", system.length, "The system", sys_note, sb,

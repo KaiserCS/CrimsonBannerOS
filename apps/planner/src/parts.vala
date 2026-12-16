@@ -67,18 +67,6 @@ public Gtk.Box row (int spacing = 8) {
     return new Gtk.Box (Gtk.Orientation.HORIZONTAL, spacing);
 }
 
-/// A row that wraps onto the next line when it runs out of room.
-public Gtk.FlowBox flow () {
-    var f = new Gtk.FlowBox ();
-    f.selection_mode = Gtk.SelectionMode.NONE;
-    f.homogeneous = false;
-    f.column_spacing = 8;
-    f.row_spacing = 8;
-    f.max_children_per_line = 12;
-    f.halign = Gtk.Align.START;
-    return f;
-}
-
 public Gtk.Label plain (string text, bool strong = false) {
     var l = new Gtk.Label (text);
     l.wrap = true;

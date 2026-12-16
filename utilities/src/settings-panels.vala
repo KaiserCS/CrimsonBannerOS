@@ -334,10 +334,10 @@ internal partial class SettingsWindow {
         var idle = panel ("When I’m away");
         if (ready) {
             var inhibitors = this.values.lookup ("IdleInhibitors") ?? "";
-            var detail = this.values.lookup ("SessionManagesIdle") == "false"
-                ? "Your host desktop manages the screen and sleep timers for this session."
-                : (inhibitors == "" ? "Video playback can keep the screen on."
-                    : "Keeping the screen on right now: " + inhibitors + ".");
+            string detail;
+            if (this.values.lookup ("SessionManagesIdle") == "false") detail = "Your host desktop manages the screen and sleep timers for this session.";
+            else if (inhibitors == "") detail = "Video playback can keep the screen on.";
+            else detail = "Keeping the screen on right now: " + inhibitors + ".";
             var notice = Crimson.muted (detail);
             notice.xalign = 0;
             notice.wrap = true;
