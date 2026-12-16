@@ -105,6 +105,10 @@ from written instructions. Publish only measured hardware recommendations.
 
 ### 2. Implement the optional helper
 
+On 16 Dec 2026 the owner chose to rebuild the Models window in Vala as the
+helper's first client, so the protocol is proven before Planner depends on it.
+See [the Models plan](apps/models/PLAN.md).
+
 - [ ] Extract the request lifecycle from the GTK window. Share storage rules,
   locking, cancellation and process cleanup between the window and helper.
 - [ ] Validate model IDs against installed files. Reject path traversal, symlinks,

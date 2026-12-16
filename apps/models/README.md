@@ -7,6 +7,7 @@ to Planner through an application integration.
 ![The model library with three Qwen downloads](screenshot-1.png)
 
 See the [Local AI integration plan](../../LOCAL-AI-PLAN.md) for the proposed Planner pilot.
+The window is being rebuilt in Vala over a helper process; see [the design and steps](PLAN.md).
 
 ## Run from the checkout
 
