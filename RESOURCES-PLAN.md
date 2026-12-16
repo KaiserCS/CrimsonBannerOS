@@ -10,7 +10,9 @@ follows those answers.
 **Status (15 Dec 2026):** step 1 is built in [`apps/resources`](apps/resources/README.md): the file, items, places,
 handlers, Record, Stock (with an item's own page), History (the sealed ledger, corrections by reversal) and the
 Ashford example, with unit tests. Until Planner's plan file carries the period calendar (step 4), the same calendar
-is set in Resources before the first movement. Next: step 2, the stocktake and the Overview.
+is set in Resources before the first movement. Step 2 followed on 16 Dec 2026: the stocktake (a blind count sheet,
+differences with their reasons recorded together, the stocktake kept) and the Overview (the summary, the period
+line, and what needs attention with its next step). Next: step 3, equipment, upkeep and capacity.
 
 Resources records and adds up. It doesn't decide: who gets a surplus, or whether a request is met, is decided as the
 organisation's rules say (in Council), and Resources keeps the decision's reference.

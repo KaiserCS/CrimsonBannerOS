@@ -171,7 +171,30 @@ namespace Example {
                 warning ("example, in date order: %s %s on %s: %s", m.kind, first.item_name (m.item), m.date, err.message);
             }
         }
+        // the stocktakes: one in period 3 that found everything as recorded, and period 5's, whose two differences
+        // are the `counted` movements above
+        var stores = new GenericArray<string> ();
+        stores.add (again.places[0].id);
+        stores.add (again.places[1].id);
+        add_stocktake (again, "2026-09-24", stores);
+        add_stocktake (again, "2026-11-25", stores);
         return again;
+    }
+
+    private void add_stocktake (Store st, string date, GenericArray<string> places) {
+        var t = new Stocktake ();
+        t.date = date;
+        t.places = places;
+        t.lines = count_sheet (st, places, date).length;
+        t.handler = "Main store";
+        for (int i = 0; i < st.movements.length; i++) {
+            var m = st.movements[i];
+            if (m.kind != "counted" || m.date != date) continue;
+            t.differences++;
+            if (t.first == 0) t.first = m.number;
+            t.last = m.number;
+        }
+        st.stocktakes.add (t);
     }
 }
 

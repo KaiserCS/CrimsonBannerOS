@@ -107,7 +107,7 @@ public string kind_verb (string kind) {
     }
 }
 
-/// Whether a kind takes from a place, adds to one, or both. "counted" takes one or the other: found more, or fewer.
+/// Whether a kind takes from a place, adds to one, or both. "counted" takes one or the other: found more, or less.
 public bool kind_takes (string kind) { return kind in new string[] { "used", "handed-out", "sent", "lost", "moved" }; }
 public bool kind_adds (string kind) { return kind in new string[] { "received", "made", "moved" }; }
 
@@ -346,6 +346,8 @@ public class Store : Object {
     public GenericArray<Place> places = new GenericArray<Place> ();
     public GenericArray<Period> periods = new GenericArray<Period> ();
     public GenericArray<Movement> movements = new GenericArray<Movement> ();
+    /// The stocktakes: when, which places, how many lines and differences (the differences are `counted` movements).
+    public GenericArray<Stocktake> stocktakes = new GenericArray<Stocktake> ();
     /// Where it's saved; "" for the example.
     public string path = "";
 
@@ -678,6 +680,7 @@ public class Store : Object {
         b.set_member_name ("places"); b.begin_array (); for (int i = 0; i < places.length; i++) places[i].write (b); b.end_array ();
         b.set_member_name ("items"); b.begin_array (); for (int i = 0; i < items.length; i++) items[i].write (b); b.end_array ();
         b.set_member_name ("movements"); b.begin_array (); for (int i = 0; i < movements.length; i++) movements[i].write (b); b.end_array ();
+        b.set_member_name ("stocktakes"); b.begin_array (); for (int i = 0; i < stocktakes.length; i++) stocktakes[i].write (b); b.end_array ();
         b.end_object ();
         var g = new Json.Generator ();
         g.pretty = true;
@@ -708,6 +711,7 @@ public class Store : Object {
         J.each (o, "places", (x) => s.places.add (Place.read (x)));
         J.each (o, "items", (x) => s.items.add (Item.read (x)));
         J.each (o, "movements", (x) => s.movements.add (Movement.read (x)));
+        J.each (o, "stocktakes", (x) => s.stocktakes.add (Stocktake.read (x)));
         return s;
     }
 
@@ -734,8 +738,8 @@ public class Store : Object {
         var sb = new StringBuilder ();
         if (m.reverses > 0) sb.append ("Put right %d: ".printf (m.reverses));
         if (m.kind == "counted") {
-            sb.append ("Counted %s %s %s %s at %s".printf (quantity_text (m.quantity), unit, m.to.length > 0 ? "more" : "fewer",
-                       item_name (m.item), place_name (m.to.length > 0 ? m.to : m.from)));
+            sb.append ("Counted %s %s of %s %s than recorded at %s".printf (quantity_text (m.quantity), unit, item_name (m.item),
+                       m.to.length > 0 ? "more" : "less", place_name (m.to.length > 0 ? m.to : m.from)));
         } else {
             sb.append ("%s %s %s of %s".printf (kind_verb (m.kind), quantity_text (m.quantity), unit, item_name (m.item)));
             if (m.from.length > 0 && m.to.length > 0) sb.append (" from %s to %s".printf (place_name (m.from), place_name (m.to)));

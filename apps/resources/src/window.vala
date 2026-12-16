@@ -37,6 +37,14 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
     private int hist_period = 0;
     private string undo_open = "";
 
+    // the stocktake under way: which stage, the places chosen, the sheet with what's typed in it
+    private string count_stage = "choose";
+    private GenericArray<string> count_places = new GenericArray<string> ();
+    private GenericArray<CountLine> count_lines = new GenericArray<CountLine> ();
+    private GenericArray<string> count_text = new GenericArray<string> ();
+    private bool count_show_recorded = false;
+    private string count_handler = "";
+
     public static string folder () {
         var docs = Environment.get_user_special_dir (UserDirectory.DOCUMENTS) ?? Path.build_filename (Environment.get_home_dir (), "Documents");
         return Path.build_filename (docs, "Resources");
@@ -107,10 +115,10 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             new Gtk.CallbackAction (() => { show_page ("record"); return true; })));
         add_controller (keys);
 
-        show_page (store.items.length == 0 && store.places.length == 0 ? "setup" : "stock");
+        show_page (store.items.length == 0 && store.places.length == 0 ? "setup" : "overview");
     }
 
-    private const string[] PLACES = { "stock", "Stock", "record", "Record" };
+    private const string[] PLACES = { "overview", "Overview", "stock", "Stock", "record", "Record" };
     private const string[] FOOT = { "setup", "Places and items", "history", "History" };
 
     private void build_nav () {
@@ -127,7 +135,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         for (int i = 0; i < list.length; i += 2) {
             var id = list[i];
             var b = Crimson.nav (list[i + 1]);
-            if (page == id || (page == "item" && id == "stock")) b.add_css_class ("on");
+            if (page == id || ((page == "item" || page == "count") && id == "stock")) b.add_css_class ("on");
             b.clicked.connect (() => { selected = ""; show_page (id); });
             box.append (b);
         }
@@ -141,11 +149,13 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         Gtk.Widget content;
         switch (id) {
         case "item": content = item_page (); break;
+        case "stock": content = stock_page (); break;
+        case "count": content = count_page (); break;
         case "record": content = record_page (); break;
         case "history": content = history_page (); break;
         case "setup": content = setup_page (); break;
         case "councils": content = councils_page (); break;
-        default: page = "stock"; content = stock_page (); break;
+        default: page = "overview"; content = overview_page (); break;
         }
         scroll.child = content;
     }
@@ -330,6 +340,379 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         return box;
     }
 
+
+    // ── Overview ──
+
+    private Gtk.Widget overview_page () {
+        var now = today ();
+        var items = store.active_items ();
+        if (items.length == 0) return stock_page ();
+        var needs = attention (store, now);
+        string headline;
+        if (needs.length == 0) headline = "Nothing needs attention";
+        else if (needs.length == 1) headline = "1 thing needs attention";
+        else headline = "%d things need attention".printf (needs.length);
+        var col = page_box ("Overview", headline, summary (store, now));
+        col.append (plain (period_line (store, now)));
+
+        int shorts = 0, surplus = 0;
+        for (int i = 0; i < items.length; i++) {
+            var st = store.standing (items[i], now);
+            if (st == Standing.SHORT) shorts++;
+            else if (st == Standing.SURPLUS) surplus++;
+        }
+        int cur = store.current_period (now);
+        int this_period = 0;
+        for (int i = 0; i < store.movements.length; i++) if (cur > 0 && store.movements[i].period == cur) this_period++;
+        col.append (Crimson.lcd ({ "Kinds of things", "Short", "More than needed", cur > 0 ? "Movements, period %d".printf (cur) : "Movements" },
+                                 { "%d".printf (items.length), "%d".printf (shorts), "%d".printf (surplus),
+                                   "%d".printf (cur > 0 ? this_period : store.movements.length) }));
+
+        var p = Crimson.panel ();
+        p.append (Crimson.kicker ("Needs attention"));
+        for (int i = 0; i < needs.length; i++) {
+            var a = needs[i];
+            var r = row (12);
+            string word = a.kind == "short" ? "Short" : a.kind == "count" ? "Count due" : a.kind == "chain" ? "Changed" : "More than needed";
+            var badge = Crimson.badge (word);
+            badge.width_request = 132;
+            r.append (badge);
+            var text = plain (a.text);
+            text.hexpand = true;
+            r.append (text);
+            string item_id = a.item;
+            switch (a.kind) {
+            case "short":
+                var see = flat ("See it");
+                see.clicked.connect (() => show_page ("item", item_id));
+                r.append (see);
+                var came = flat ("Record what came in");
+                came.clicked.connect (() => { rec_kind = "received"; rec_item = item_id; show_page ("record"); });
+                r.append (came);
+                break;
+            case "count":
+                var count = flat ("Count the stock…");
+                count.clicked.connect (() => start_count ());
+                r.append (count);
+                break;
+            case "chain":
+                var hist = flat ("See the history");
+                hist.clicked.connect (() => show_page ("history"));
+                r.append (hist);
+                break;
+            default:
+                var see = flat ("See it");
+                see.clicked.connect (() => show_page ("item", item_id));
+                r.append (see);
+                break;
+            }
+            p.append (r);
+        }
+        if (needs.length == 0) {
+            var last = last_count (store);
+            p.append (Crimson.muted (last != null ? "Nothing needs attention. Stock was counted %s.".printf (ago_words (last.date, now))
+                                                  : "Nothing needs attention."));
+        }
+        col.append (p);
+
+        var lately = Crimson.panel ();
+        lately.append (Crimson.kicker ("Recorded lately"));
+        for (int i = store.movements.length - 1; i >= 0 && i >= store.movements.length - 5; i--)
+            lately.append (movement_line (store.movements[i], false));
+        if (store.movements.length == 0) lately.append (Crimson.muted ("Nothing recorded yet. Record what you hold to begin: each thing as it came in."));
+        col.append (lately);
+
+        var actions = row (10);
+        var rec = Crimson.pill ("Record", true);
+        rec.tooltip_text = "Record something coming in or going out (Ctrl+R)";
+        rec.clicked.connect (() => show_page ("record"));
+        actions.append (rec);
+        var count = Crimson.pill ("Count the stock…");
+        count.clicked.connect (() => start_count ());
+        actions.append (count);
+        col.append (actions);
+        return col;
+    }
+
+    private static Gtk.Button flat (string label) {
+        var b = new Gtk.Button.with_label (label);
+        b.add_css_class ("flat");
+        b.valign = Gtk.Align.CENTER;
+        return b;
+    }
+
+    // ── Stocktake ──
+
+    /// Starts a stocktake: the places to count, chosen as the stores holding anything.
+    public void start_count () {
+        count_stage = "choose";
+        count_places = new GenericArray<string> ();
+        var places = places_to_count (store);
+        for (int i = 0; i < places.length; i++) if (places[i].kind != "workplace") count_places.add (places[i].id);
+        count_lines = new GenericArray<CountLine> ();
+        count_text = new GenericArray<string> ();
+        show_page ("count");
+    }
+
+    private void make_sheet () {
+        count_lines = count_sheet (store, count_places);
+        count_text = new GenericArray<string> ();
+        for (int i = 0; i < count_lines.length; i++) count_text.add ("");
+        count_stage = "sheet";
+    }
+
+    /// For the pictures CI draws: a sheet made (1), or counted with two differences and on to checking them (2).
+    public void sample_count (int stage) {
+        start_count ();
+        make_sheet ();
+        if (stage >= 2) {
+            for (int i = 0; i < count_lines.length; i++) {
+                var l = count_lines[i];
+                double found = l.expected;
+                if (store.item_name (l.item) == "Lubricating oil") found = l.expected - 15;
+                if (store.item_name (l.item) == "Spare bearings") found = l.expected + 2;
+                count_text[i] = quantity_text (found);
+                l.counted = found;
+            }
+            count_lines[0].counted = -1;
+            count_text[0] = "";
+            count_stage = "check";
+        }
+        show_page ("count");
+    }
+
+    private bool in_count (string place_id) {
+        for (int i = 0; i < count_places.length; i++) if (count_places[i] == place_id) return true;
+        return false;
+    }
+
+    private Gtk.Widget count_page () {
+        if (count_stage == "sheet") return count_sheet_page ();
+        if (count_stage == "check") return count_check_page ();
+        var now = today ();
+        var col = page_box ("Stocktake", "Count the stores",
+            "Choose the places to count. The sheet lists what's kept at each, place by place, in the order you'd walk it. Differences are recorded with their reasons, and stock then matches what was found.");
+        var p = Crimson.panel ();
+        p.append (Crimson.kicker ("Places to count"));
+        var offered = places_to_count (store);
+        for (int i = 0; i < offered.length; i++) {
+            var pl = offered[i];
+            var r = row (12);
+            var c = new Gtk.CheckButton.with_label (pl.name);
+            c.active = in_count (pl.id);
+            c.width_request = 260;
+            string id = pl.id;
+            c.toggled.connect (() => {
+                if (c.active && !in_count (id)) count_places.add (id);
+                else if (!c.active) for (int k = 0; k < count_places.length; k++) if (count_places[k] == id) { count_places.remove_index (k); break; }
+            });
+            r.append (c);
+            r.append (Crimson.badge (place_kind_words (pl.kind)));
+            var last = last_count (store, pl.id);
+            r.append (caption (last != null ? "Last counted %s".printf (ago_words (last.date, now)) : "Not counted yet"));
+            p.append (r);
+        }
+        if (offered.length == 0) p.append (Crimson.muted ("Nothing is kept anywhere yet: record what came in first."));
+        col.append (p);
+        var actions = row (10);
+        var go = Crimson.pill ("Make the count sheet", true);
+        go.clicked.connect (() => {
+            if (count_places.length == 0) { say ("Choose at least one place to count.", true); refresh (); return; }
+            make_sheet ();
+            show_page ("count");
+        });
+        actions.append (go);
+        var cancel = Crimson.pill ("Cancel");
+        cancel.clicked.connect (() => show_page ("stock"));
+        actions.append (cancel);
+        col.append (actions);
+        return col;
+    }
+
+    private Gtk.Widget count_sheet_page () {
+        var col = page_box ("Stocktake", "Count sheet",
+            "Type what you find. A line left empty isn't counted. What's recorded is hidden unless you show it, so the count isn't steered by it.");
+        var opts = row (16);
+        var show = new Gtk.CheckButton.with_label ("Show what's recorded");
+        show.active = count_show_recorded;
+        show.toggled.connect (() => { count_show_recorded = show.active; refresh (); });
+        opts.append (show);
+        var print_b = Crimson.pill ("Save the sheet to print");
+        print_b.clicked.connect (() => {
+            var path = Path.build_filename (folder (), "%s-count-%s.csv".printf (file_stem (store.council), today ()));
+            try {
+                DirUtils.create_with_parents (folder (), 0755);
+                FileUtils.set_contents (path, count_sheet_csv (store, count_lines, count_show_recorded));
+                say ("Saved as %s: open it in Spreadsheet to print it.".printf (path));
+            } catch (Error e) { say ("Couldn't save the sheet: " + e.message, true); }
+            refresh ();
+        });
+        opts.append (print_b);
+        col.append (opts);
+
+        var entries = new GenericArray<Gtk.Entry> ();
+        string place = "";
+        Gtk.Grid? grid = null;
+        int r = 0;
+        for (int i = 0; i < count_lines.length; i++) {
+            var l = count_lines[i];
+            if (l.place != place) {
+                place = l.place;
+                var panel = Crimson.panel ();
+                panel.append (Crimson.kicker (store.place_name (place)));
+                grid = new Gtk.Grid ();
+                grid.column_spacing = 24;
+                grid.row_spacing = 6;
+                panel.append (grid);
+                col.append (panel);
+                r = 0;
+            }
+            var name = plain (store.item_name (l.item));
+            name.width_request = 260;
+            grid.attach (name, 0, r);
+            int c = 1;
+            if (count_show_recorded) {
+                var rec = caption ("recorded %s".printf (amount (l.item, l.expected)));
+                rec.width_request = 200;
+                grid.attach (rec, c++, r);
+            }
+            var e = entry ("Counted", count_text[i], 130);
+            e.input_purpose = Gtk.InputPurpose.NUMBER;
+            int index = i;
+            e.changed.connect (() => {
+                count_text[index] = e.text;
+                double v = -1;
+                if (e.text.strip ().length == 0 || !parse_quantity (e.text, out v) || v < 0) v = -1;
+                count_lines[index].counted = v;
+            });
+            grid.attach (e, c++, r);
+            grid.attach (caption (unit_of (l.item)), c, r);
+            entries.add (e);
+            r++;
+        }
+        // Enter goes down the sheet, as a pen would
+        for (int i = 0; i < entries.length; i++) {
+            int next = i + 1;
+            if (next < entries.length) entries[i].activate.connect (() => entries[next].grab_focus ());
+        }
+        if (count_lines.length == 0) col.append (Crimson.muted ("Nothing has been kept at these places."));
+        col.append (caption ("Something found that isn't on the sheet: record it with Counted it, on the Record page."));
+
+        var actions = row (10);
+        var check_b = Crimson.pill ("Check the counts", true);
+        check_b.clicked.connect (() => {
+            for (int i = 0; i < count_lines.length; i++) {
+                double v = 0;
+                if (count_text[i].strip ().length > 0 && !(parse_quantity (count_text[i], out v) && v >= 0)) {
+                    say ("%s at %s: type the count as a number, like 40 or 2,100.".printf (store.item_name (count_lines[i].item), store.place_name (count_lines[i].place)), true);
+                    refresh ();
+                    return;
+                }
+            }
+            int counted = 0;
+            for (int i = 0; i < count_lines.length; i++) if (count_lines[i].is_counted ()) counted++;
+            if (counted == 0) { say ("Type at least one count. Lines left empty aren't counted.", true); refresh (); return; }
+            count_stage = "check";
+            show_page ("count");
+        });
+        if (entries.length > 0) entries[entries.length - 1].activate.connect (() => check_b.clicked ());
+        actions.append (check_b);
+        var back = Crimson.pill ("Change the places");
+        back.clicked.connect (() => { count_stage = "choose"; show_page ("count"); });
+        actions.append (back);
+        col.append (actions);
+        if (entries.length > 0) Idle.add (() => { entries[0].grab_focus (); return Source.REMOVE; });
+        return col;
+    }
+
+    private Gtk.Widget count_check_page () {
+        int counted = 0, differing = 0;
+        for (int i = 0; i < count_lines.length; i++) {
+            if (count_lines[i].is_counted ()) counted++;
+            if (count_lines[i].differs ()) differing++;
+        }
+        string title;
+        if (differing == 0) title = "Everything matches";
+        else if (differing == 1) title = "1 difference";
+        else title = "%d differences".printf (differing);
+        var about = new StringBuilder ("%d of %d lines counted".printf (counted, count_lines.length));
+        about.append (differing == 0 ? "; each matches what's recorded." : ". Say why each differs: it's recorded with the difference, and stock then matches the count.");
+        var col = page_box ("Stocktake", title, about.str);
+
+        var reasons = new GenericArray<Gtk.Entry> ();
+        if (differing > 0) {
+            var p = Crimson.panel ();
+            var grid = new Gtk.Grid ();
+            grid.column_spacing = 20;
+            grid.row_spacing = 8;
+            string[] heads = { "Item", "Where", "Recorded", "Counted", "Difference", "Why" };
+            for (int c = 0; c < heads.length; c++) grid.attach (Crimson.kicker (heads[c]), c, 0);
+            int r = 1;
+            for (int i = 0; i < count_lines.length; i++) {
+                var l = count_lines[i];
+                if (!l.differs ()) continue;
+                grid.attach (plain (store.item_name (l.item)), 0, r);
+                grid.attach (caption (store.place_name (l.place)), 1, r);
+                grid.attach (plain (amount (l.item, l.expected)), 2, r);
+                grid.attach (plain (amount (l.item, l.counted)), 3, r);
+                var d = l.difference ();
+                grid.attach (Crimson.badge ("%s %s".printf (amount (l.item, Math.fabs (d)), d > 0 ? "more" : "less")), 4, r);
+                var why = entry (d > 0 ? "e.g. found behind the racks" : "e.g. spoilt, miscounted before", l.reason, 300);
+                var line = l;
+                why.changed.connect (() => { line.reason = why.text; });
+                grid.attach (why, 5, r);
+                reasons.add (why);
+                r++;
+            }
+            p.append (grid);
+            col.append (p);
+        }
+
+        var who = row (10);
+        var by = caption ("Counted by");
+        by.wrap = false;
+        who.append (by);
+        string[] handler_labels = {};
+        int h_sel = 0;
+        for (int i = 0; i < store.handlers.length; i++) {
+            handler_labels += store.handlers[i];
+            if (store.handlers[i] == count_handler) h_sel = i;
+        }
+        var handler = drop (handler_labels, h_sel);
+        who.append (handler);
+        col.append (who);
+
+        var actions = row (10);
+        string go_label = "Record the count";
+        if (differing == 1) go_label = "Record the difference";
+        else if (differing > 1) go_label = "Record %d differences".printf (differing);
+        var go = Crimson.pill (go_label, true);
+        go.clicked.connect (() => {
+            count_handler = store.handlers[(int) handler.selected];
+            Stocktake? t = null;
+            if (act (() => { t = record_count (store, count_lines, count_handler); }) && t != null) {
+                if (t.differences == 0) say ("Counted: %d lines, all as recorded.".printf (t.lines));
+                else say ("Counted: %d lines; %d %s recorded, and stock now matches the count.".printf (
+                    t.lines, t.differences, t.differences == 1 ? "difference" : "differences"));
+                count_stage = "choose";
+                count_lines = new GenericArray<CountLine> ();
+                show_page ("overview");
+            }
+        });
+        for (int i = 0; i < reasons.length; i++) {
+            int next = i + 1;
+            if (next < reasons.length) reasons[i].activate.connect (() => reasons[next].grab_focus ());
+            else reasons[i].activate.connect (() => go.clicked ());
+        }
+        actions.append (go);
+        var back = Crimson.pill ("Back to the sheet");
+        back.clicked.connect (() => { count_stage = "sheet"; show_page ("count"); });
+        actions.append (back);
+        col.append (actions);
+        if (reasons.length > 0) Idle.add (() => { reasons[0].grab_focus (); return Source.REMOVE; });
+        return col;
+    }
+
     // ── Stock ──
 
     private Gtk.Widget stock_page () {
@@ -377,6 +760,10 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         var sp = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         sp.hexpand = true;
         top.append (sp);
+        var count = Crimson.pill ("Count the stock…");
+        count.valign = Gtk.Align.CENTER;
+        count.clicked.connect (() => start_count ());
+        top.append (count);
         var rec = Crimson.pill ("Record", true);
         rec.valign = Gtk.Align.CENTER;
         rec.tooltip_text = "Record something coming in or going out (Ctrl+R)";
@@ -613,7 +1000,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         if (rec_kind == "counted") {
             to_drop = drop (place_labels, index_of_place (places, rec_to.length > 0 ? rec_to : rec_from), true);
             second.append (field ("Counted at", to_drop));
-            found = drop ({ "More than recorded", "Fewer than recorded" }, rec_more ? 0 : 1);
+            found = drop ({ "More than recorded", "Less than recorded" }, rec_more ? 0 : 1);
             second.append (field ("Found", found));
         } else {
             if (kind_takes (rec_kind)) {

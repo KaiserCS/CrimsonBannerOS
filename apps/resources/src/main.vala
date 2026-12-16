@@ -2,7 +2,8 @@
 // crimson-resources: what a council has to plan with, kept as a ledger (README.md).
 //   crimson-resources [FILE]              open a council's file (otherwise the last one opened)
 //   crimson-resources --example           Ashford, from Planner's example economy; nothing is saved
-//   crimson-resources --page NAME         start on a page: stock, item (the first short item), record, history, setup, councils
+//   crimson-resources --page NAME         start on a page: overview, stock, item (the first short item), record, history, setup,
+//                                         councils, count (a stocktake), count-sheet, count-check (counted, with two differences)
 //   crimson-resources --screenshot FILE   draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-resources --scroll SHARE      scrolled down that share of the page, 0 to 1 (with --screenshot)
 //   crimson-resources --light             light, whatever the desktop says (with --screenshot)
@@ -66,7 +67,10 @@ int main (string[] args) {
                     if (store.standing (store.items[i]) == Standing.SHORT) sel = store.items[i].id;
                 if (sel == "" && store.items.length > 0) sel = store.items[0].id;
             }
-            win.show_page (start, sel);
+            if (start == "count") win.start_count ();
+            else if (start == "count-sheet") win.sample_count (1);
+            else if (start == "count-check") win.sample_count (2);
+            else win.show_page (start, sel);
         }
         win.present ();
         if (scroll > 0) win.scroll_to (scroll);

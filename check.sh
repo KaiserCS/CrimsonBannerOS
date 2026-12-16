@@ -210,7 +210,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
       || { crimson-gtk/test/headless.sh "$shot" apps/council/build/crimson-council --example --page meeting; rm -f "$shot"; exit 1; }
     rm -f "$shot"
   fi
-  # Resources (apps/resources): stock, reversals, the ledger chain and the file tested, and the window built
+  # Resources (apps/resources): stock, reversals, the ledger chain, stocktakes and the file tested, and the window built
   if ! build_out="$(apps/resources/build.sh 2>&1)"; then
     printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
     echo "Resources didn't build"

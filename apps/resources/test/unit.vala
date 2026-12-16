@@ -79,7 +79,7 @@ void stock_and_reversals () throws Error {
     s.record (entry ("2026-07-09", "counted", steel, 2, null, store, null, "2 more found"));
     s.record (entry ("2026-07-09", "counted", steel, 1, store, null, null, "1 fewer"));
     near (s.on_hand (steel.id, store.id), 51, "counted both ways");
-    check (s.describe (s.movements[s.movements.length - 1]) == "Counted 1 t fewer Steel at Main store", "a count in words");
+    check (s.describe (s.movements[s.movements.length - 1]) == "Counted 1 t of Steel less than recorded at Main store", "a count in words");
     check (s.describe (s.movements[2]) == "Used 20 t of Steel from Main store, for Machine shop", "a use in words");
     check (s.describe (fix) == "Put right 5: Received 400 t of Steel from Main store", "a reversal in words");
 
@@ -203,6 +203,100 @@ void the_file () throws Error {
     DirUtils.remove (dir);
 }
 
+void stocktake () throws Error {
+    var s = new Store ("Testville");
+    s.set_calendar ("2026-07-01", 30, 6);
+    var store = s.add_place ("Main store");
+    var yard = s.add_place ("Yard", "warehouse");
+    var shop = s.add_place ("Machine shop", "workplace");
+    s.add_place ("Empty shed");
+    var steel = s.add_item ("Steel", "t");
+    var oil = s.add_item ("Oil", "l");
+    var bolts = s.add_item ("Bolts", "units", "part");
+    s.record (entry ("2026-07-02", "received", steel, 100, null, store));
+    s.record (entry ("2026-07-02", "received", oil, 40, null, store));
+    s.record (entry ("2026-07-02", "received", bolts, 500, null, yard));
+    s.record (entry ("2026-07-03", "moved", oil, 40, store, shop));
+    s.record (entry ("2026-07-03", "received", steel, 5, null, shop));
+
+    var to_count = places_to_count (s);
+    check (to_count.length == 3 && to_count[0] == store && to_count[1] == yard && to_count[2] == shop,
+           "stores first, then workplaces; an empty shed isn't offered");
+    var ids = new GenericArray<string> ();
+    ids.add (store.id);
+    ids.add (yard.id);
+    var sheet = count_sheet (s, ids, "2026-07-10");
+    // store order: the store's items by name (oil listed though none is left there), then the yard's
+    check (sheet.length == 3, "three lines (%d)".printf (sheet.length));
+    check (sheet[0].place == store.id && sheet[0].item == oil.id && sheet[0].expected == 0, "oil, none left at the store, still listed");
+    check (sheet[1].item == steel.id && sheet[1].expected == 100, "steel at the store");
+    check (sheet[2].place == yard.id && sheet[2].item == bolts.id && sheet[2].expected == 500, "bolts in the yard");
+    check (count_sheet_csv (s, sheet) == "place,item,unit,counted\nMain store,Oil,l,\nMain store,Steel,t,\nYard,Bolts,units,\n", "the sheet as CSV");
+
+    // nothing typed: refused
+    try { record_count (s, sheet, "", "2026-07-10"); check (false, "an empty count"); }
+    catch (StoreError e) { check (e.message.contains ("at least one count"), "an empty count says so"); }
+    // a difference without its reason: refused, and nothing recorded
+    sheet[1].counted = 97;
+    sheet[2].counted = 500;
+    int before = s.movements.length;
+    try { record_count (s, sheet, "", "2026-07-10"); check (false, "a difference needs its reason"); }
+    catch (StoreError e) { check (e.message == "Say why Steel at Main store differs: 3 t less than recorded.", "asks why, in words: " + e.message); }
+    check (s.movements.length == before && s.stocktakes.length == 0, "nothing recorded when a line is refused");
+    sheet[1].reason = "3 t rusted through, scrapped";
+    var t = record_count (s, sheet, "Main store", "2026-07-10");
+    check (t.lines == 2 && t.differences == 1 && t.places.length == 2, "two lines counted, one differed");
+    check (s.movements.length == before + 1 && t.first == before + 1 && t.last == before + 1, "only the difference is a movement");
+    var m = s.movements[s.movements.length - 1];
+    check (m.kind == "counted" && m.from == store.id && m.quantity == 3 && m.note == "3 t rusted through, scrapped", "fewer: taken from the store");
+    near (s.on_hand (steel.id, store.id), 97, "the store now holds what was counted");
+    check (last_count (s) == t && last_count (s, yard.id) == t && last_count (s, shop.id) == null, "when each place was last counted");
+
+    // found more, and a sheet that went stale
+    var again = count_sheet (s, ids, "2026-07-12");
+    again[2].counted = 510;
+    again[2].reason = "A box found behind the racks";
+    s.record (entry ("2026-07-11", "handed-out", steel, 7, store, null));
+    again[1].counted = 90;
+    try { record_count (s, again, "", "2026-07-12"); check (false, "a stale sheet"); }
+    catch (StoreError e) { check (e.message.contains ("changed since the sheet was made"), "a stale sheet says so"); }
+    again = count_sheet (s, ids, "2026-07-12");
+    again[2].counted = 510;
+    again[2].reason = "A box found behind the racks";
+    var t2 = record_count (s, again, "", "2026-07-12");
+    check (t2.differences == 1 && s.movements[s.movements.length - 1].to == yard.id, "more: added to the yard");
+    near (s.on_hand (bolts.id), 510, "bolts after the count");
+    check (s.broken_at () == 0, "the counts are sealed in the chain");
+
+    // the file keeps the stocktakes
+    var u = Store.from_json (s.to_json ());
+    check (u.stocktakes.length == 2 && u.stocktakes[0].places[1] == yard.id && u.stocktakes[0].differences == 1
+           && u.stocktakes[0].handler == "Main store", "stocktakes read back");
+}
+
+void overview () throws Error {
+    var s = Example.ashford ();
+    var now = "2026-12-15";
+    check (summary (s, now) == "Ashford holds 12 kinds of things. 2 are short and 1 is more than it needs.", "the summary: " + summary (s, now));
+    check (period_line (s, now) == "Period 6 · 12 days left · last counted 20 days ago", "the period line: " + period_line (s, now));
+    check (s.stocktakes.length == 2 && s.stocktakes[1].differences == 2, "the example's stocktakes");
+    var a = attention (s, now);
+    string[] kinds = {};
+    for (int i = 0; i < a.length; i++) kinds += a[i].kind;
+    check (string.joinv (",", kinds) == "short,short,count,surplus", "what needs attention, in order: " + string.joinv (",", kinds));
+    check (a[1].text == "Seed potatoes: 4 t, lasts about three quarters of a period; it should hold 2 periods", a[1].text);
+    check (a[0].text == "Diesel: 2,100 l, below its floor of 3,000 l", a[0].text);
+    check (a[2].text == "Stock hasn't been counted in period 6; last counted 20 days ago", a[2].text);
+    check (a[3].text == "Cotton fabric: 21,367 m, about 6 periods' worth; it should hold 1 period", a[3].text);
+    // counted in period 5, so not due then
+    check (counted_lately (s, "2026-11-26") && !counted_lately (s, now), "counted this period");
+    // a broken chain comes first
+    s.movements[3].quantity += 1;
+    check (attention (s, now)[0].kind == "chain", "a changed ledger first");
+    check (ago_words ("2026-12-15", now) == "today" && ago_words ("2026-12-14", now) == "yesterday" && days_between ("2026-11-25", now) == 20, "days");
+    check (period_line (new Store ("New"), now) == "Not counted yet", "a new council's line");
+}
+
 int main () {
     try {
         stock_and_reversals ();
@@ -210,6 +304,8 @@ int main () {
         planner_figures ();
         words ();
         the_file ();
+        stocktake ();
+        overview ();
     } catch (Error e) {
         failures++;
         printerr ("FAIL: %s\n", e.message);
