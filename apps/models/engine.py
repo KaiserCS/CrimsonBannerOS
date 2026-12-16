@@ -144,6 +144,64 @@ def import_file(root, source, stop, progress):
     return target
 
 
+# ── keeping a model away from the network and the user's files (LOCAL-AI-PLAN.md step 2) ──
+# llama-server runs inside bubblewrap: no network (not even loopback), no other process, no environment, and of the
+# filesystem only the system's programs and libraries (read-only), the one model file (read-only) and a private
+# folder for its socket. CRIMSON_MODELS_SANDBOX=off turns this off, for diagnosis and the protocol tests; discover
+# then says so.
+SANDBOX_MODEL = "/run/model/model.gguf"
+SANDBOX_FOLDER = "/run/llama"
+_isolation = None
+
+
+def _system_binds():
+    args = ["--ro-bind", "/usr", "/usr"]
+    for name in ("bin", "sbin", "lib", "lib64", "lib32"):
+        path = "/" + name
+        if os.path.islink(path):
+            args += ["--symlink", os.readlink(path), path]
+        elif os.path.isdir(path):
+            args += ["--ro-bind", path, path]
+    for path in ("/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d"):
+        args += ["--ro-bind-try", path, path]
+    return args
+
+
+def sandbox(binary, folder, model=None):
+    """The command that runs binary in the sandbox, with folder as its working folder at SANDBOX_FOLDER and model,
+    if given, at SANDBOX_MODEL. A program outside /usr has its own folder too, read-only."""
+    args = [shutil.which("bwrap"), "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+            "--setenv", "PATH", "/usr/bin", *_system_binds(), "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+            "--bind", str(folder), SANDBOX_FOLDER, "--chdir", SANDBOX_FOLDER]
+    if model is not None:
+        args += ["--ro-bind", str(Path(model).absolute()), SANDBOX_MODEL]
+    real = os.path.realpath(binary)
+    if not real.startswith("/usr/"):
+        args += ["--ro-bind", os.path.dirname(real), os.path.dirname(real)]
+    return args + ["--", real]
+
+
+def isolation():
+    """"bubblewrap" when llama-server will run in the sandbox (bwrap is installed and a trial run in it worked),
+    otherwise "none". Tried once per process; the trial runs `true`, never a model."""
+    global _isolation
+    if os.environ.get("CRIMSON_MODELS_SANDBOX") == "off":
+        return "none"
+    if _isolation is None:
+        _isolation = "none"
+        true = shutil.which("true")
+        if shutil.which("bwrap") and true:
+            with tempfile.TemporaryDirectory(prefix="models-", dir="/tmp") as folder:
+                try:
+                    trial = subprocess.run(sandbox(true, folder), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                           stderr=subprocess.DEVNULL, timeout=10)
+                    if trial.returncode == 0:
+                        _isolation = "bubblewrap"
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+    return _isolation
+
+
 class LocalConnection(http.client.HTTPConnection):
     def __init__(self, path):
         super().__init__("localhost", timeout=300)
@@ -168,23 +226,27 @@ def generation_lock(root=None):
     return lock
 
 
-def answer(model, prompt, stop, emit, status, threads=2, tokens=512, system=None):
+def answer(model, prompt, stop, emit, status, threads=2, tokens=512, system=None, schema=None, context=4096):
+    """Stream one answer. schema: a JSON schema the answer must follow (llama.cpp's grammar keeps it to it)."""
     binary = shutil.which("llama-server")
     if not binary:
         raise ValueError("Install llama.cpp with llama-server to run a model.")
     with model.open("rb") as stream:
         header(stream)
     with generation_lock():
-        _answer(binary, model, prompt, stop, emit, status, threads, tokens, system)
+        _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, schema, context)
 
 
-def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system):
+def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, schema, context):
     # A private socket, never an open TCP port. Ignore inherited server options.
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LLAMA_", "HF_"))}
     with tempfile.TemporaryDirectory(prefix="models-", dir="/tmp") as folder:
         path = folder + "/local.sock"
-        cmd = [binary, "-m", str(model.absolute()), "--host", path, "--offline",
-               "-t", str(threads), "-c", "4096", "-np", "1", "-ngl", "0"]
+        if isolation() == "bubblewrap":
+            cmd = sandbox(binary, folder, model) + ["-m", SANDBOX_MODEL, "--host", SANDBOX_FOLDER + "/local.sock"]
+        else:
+            cmd = [binary, "-m", str(model.absolute()), "--host", path]
+        cmd += ["--offline", "-t", str(threads), "-c", str(context), "-np", "1", "-ngl", "0"]
         with subprocess.Popen(cmd, env=env, cwd=folder, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
             # Stop even when blocked waiting for the first token.
@@ -223,6 +285,8 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system):
                 body = {"messages": messages,
                         "max_tokens": tokens, "stream": True,
                         "chat_template_kwargs": {"enable_thinking": False}}
+                if schema is not None:
+                    body["response_format"] = {"type": "json_object", "schema": schema}
                 client.request("POST", "/v1/chat/completions", json.dumps(body),
                                {"Content-Type": "application/json"})
                 with client.getresponse() as response:

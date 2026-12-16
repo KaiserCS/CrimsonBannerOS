@@ -103,8 +103,20 @@ class Models(unittest.TestCase):
                 engine.answer(self.target, "hello", self.stop, print, print)
 
     def test_local_request(self):
+        self.local_request("none")
+
+    def test_sandboxed_request(self):
+        args = self.local_request("bubblewrap")
+        self.assertEqual(args[:2], ["/usr/bin/llama-server", "--unshare-all"])
+        self.assertIn("--clearenv", args)
+        self.assertEqual(args[args.index("-m") + 1], engine.SANDBOX_MODEL)
+        self.assertEqual(args[args.index(str(self.target.absolute())) + 1], engine.SANDBOX_MODEL)
+        self.assertNotIn(str(Path.home()), [a for a in args if a != str(self.target.absolute())])
+
+    def local_request(self, isolation):
         self.target.write_bytes(DATA)
         with patch("engine.shutil.which", return_value="/usr/bin/llama-server"), \
+                patch("engine.isolation", return_value=isolation), \
                 patch("engine.subprocess.Popen") as launch, patch("engine.LocalConnection") as conn:
             process = launch.return_value.__enter__.return_value
             process.poll.return_value = None
@@ -123,6 +135,7 @@ class Models(unittest.TestCase):
             self.assertEqual(json.loads(client.request.call_args.args[2])["messages"][0]["content"], "private prompt")
             self.assertEqual(text, ["Hello"])
             process.kill.assert_called_once()
+            return args
 
 
 if __name__ == "__main__":

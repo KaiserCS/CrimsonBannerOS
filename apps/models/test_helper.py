@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import socket
 import stat
 import struct
 import subprocess
@@ -44,6 +45,7 @@ FAKE = textwrap.dedent('''\
             log = os.environ.get("FAKE_LLAMA_LOG")
             if log:
                 open(log, "wb").write(body)
+                open(log + ".args", "w").write(json.dumps(sys.argv))
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
@@ -70,6 +72,70 @@ FAKE = textwrap.dedent('''\
         server.serve_forever()
     ''').replace("PYTHON", sys.executable)
 
+# Run inside the sandbox, this one answers with what it could reach: SECRET is a file in the user's home, PORT a
+# listener on the loopback, and the model it was given.
+PROBE = textwrap.dedent('''\
+    #!PYTHON
+    import http.server, json, os, socket, socketserver, sys
+    path = sys.argv[sys.argv.index("--host") + 1]
+    model = sys.argv[sys.argv.index("-m") + 1]
+
+    def reach():
+        found = []
+        try:
+            open("SECRET").read()
+            found.append("secret")
+        except OSError:
+            pass
+        try:
+            socket.create_connection(("127.0.0.1", PORT), 2).close()
+            found.append("network")
+        except OSError:
+            pass
+        try:
+            open("HOME/written", "w").write("x")     # the test looks for it in the real home
+        except OSError:
+            pass
+        if set(os.environ) - {"PATH", "PWD", "SHLVL", "_", "LC_CTYPE"}:
+            found.append("environment " + ",".join(sorted(os.environ)))
+        if not open(model, "rb").read(4) == b"GGUF":
+            found.append("no model")
+        return " ".join(found) or "nothing"
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def address_string(self):
+            return "local"
+        def log_message(self, *args):
+            pass
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            chunk = {"choices": [{"delta": {"content": reach()}}]}
+            self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\\n\\ndata: [DONE]\\n\\n")
+            self.wfile.flush()
+
+    class Server(socketserver.UnixStreamServer):
+        def get_request(self):
+            request, _ = super().get_request()
+            return request, ("local", 0)
+
+    with Server(path, Handler) as server:
+        server.serve_forever()
+    ''').replace("PYTHON", sys.executable)
+
+PLAN = {"settings": {"smoothing": 0.5, "turnover_band": 0.25, "correction_periods": 2, "labour_available": None,
+                     "labour_required": 410.5, "labour_scale": 1},
+        "councils_reporting": 3, "councils_missing": 1, "limits": ["labour", "P2"],
+        "products": [{"ref": "P1", "name": "Grain", "unit": "tonnes", "signal": "rapid", "stock_cover": 0.5,
+                      "stock": 4, "depleted": 40, "capacity": None, "proposed": 52},
+                     {"ref": "P2", "name": "Bread", "unit": "loaves", "signal": "normal", "stock_cover": 0.25,
+                      "stock": 900, "capacity": 3000, "proposed": 3000}]}
+
 FACTS = {"gross_output": 120, "capacity": 100, "proposed": 90, "last_enacted": None,
          "at_own_capacity": False, "plan_short_of_labour": True}
 
@@ -88,7 +154,7 @@ class Helper(unittest.TestCase):
         server.write_text(FAKE)
         server.chmod(stat.S_IRWXU)
         self.env = dict(os.environ, XDG_DATA_HOME=str(self.home / "data"), PATH=f"{self.bin}:/usr/bin:/bin",
-                        FAKE_LLAMA_LOG=str(self.home / "request.json"))
+                        FAKE_LLAMA_LOG=str(self.home / "request.json"), CRIMSON_MODELS_SANDBOX="off")
         self.before = set(glob.glob("/tmp/models-*"))
 
     def tearDown(self):
@@ -145,7 +211,7 @@ class Helper(unittest.TestCase):
         self.assertEqual(len(found), 1)
         done = found[0]
         self.assertEqual((done["id"], done["event"], done["protocol"]), ("d", "done", 1))
-        self.assertEqual(done["tasks"], ["discover", "explain_proposal", "ask"])
+        self.assertEqual(done["tasks"], ["discover", "explain_proposal", "advise_plan", "suggest_changes", "ask"])
         self.assertTrue(done["runtime"])
         self.assertEqual(done["isolation"], "none")
         self.assertEqual(done["models"], [dict(id="Local - test", name="test", size=len(GGUF),
@@ -177,6 +243,68 @@ class Helper(unittest.TestCase):
         sent = json.loads(self.home.joinpath("request.json").read_text())
         self.assertEqual([m["role"] for m in sent["messages"]], ["user"])
         self.assertNotIn("4417", stderr)
+
+    def plan_task(self, task, **extra):
+        return dict(dict(id="p", version=1, task=task, model="Local - test", facts=PLAN), **extra)
+
+    def sent(self):
+        return (json.loads(self.home.joinpath("request.json").read_text()),
+                json.loads(self.home.joinpath("request.json.args").read_text()))
+
+    def test_advise_plan(self):
+        found, stderr = self.run_one(self.plan_task("advise_plan", question="Why is bread held back? 7731"))
+        self.assertEqual(found[-1]["event"], "done")
+        body, args = self.sent()
+        self.assertEqual(args[args.index("-c") + 1], "8192")
+        self.assertNotIn("response_format", body)
+        system, user = body["messages"]
+        self.assertIn("never write a number", system["content"])
+        text = user["content"]
+        self.assertIn('P1 "Grain", in "tonnes": signal=rapid (selling out fast), stock_cover=0.5, depleted=40, stock=4,', text)
+        self.assertIn("capacity=unknown", text)
+        self.assertIn("plan.labour_available = unknown (", text)
+        self.assertIn("plan.councils_missing = 1 (", text)
+        self.assertIn("What holds the whole plan back: labour, {P2}'s capacity.", text)
+        self.assertTrue(text.endswith("The planner asks: Why is bread held back? 7731"))
+        self.assertNotIn("7731", stderr)
+        self.run_one(self.plan_task("advise_plan"))
+        self.assertIn("needs the planner's attention", self.sent()[0]["messages"][1]["content"])
+
+    def test_suggest_changes(self):
+        found, _ = self.run_one(self.plan_task("suggest_changes"))
+        self.assertEqual(found[-1]["event"], "done")
+        body, _ = self.sent()
+        self.assertEqual(body["max_tokens"], 768)
+        schema = body["response_format"]["schema"]
+        self.assertEqual(body["response_format"]["type"], "json_object")
+        item = schema["properties"]["suggestions"]["items"]
+        self.assertEqual(schema["properties"]["suggestions"]["maxItems"], 5)
+        self.assertEqual(item["properties"]["product"]["enum"], ["P1", "P2", ""])
+        self.assertEqual(item["properties"]["setting"]["enum"],
+                         ["stock_cover", "smoothing", "turnover_band", "correction_periods"])
+        self.assertIn("capacity, labour", body["messages"][0]["content"])
+
+    def test_bad_plans(self):
+        def plan(**change):
+            return dict(PLAN, **change)
+
+        def product(**change):
+            return dict(PLAN, products=[dict(PLAN["products"][0], **change)])
+        cases = {
+            "bad_request": [plan(products=[]), plan(ledger=[]), plan(settings={"quorum": 3}),
+                            plan(settings={"smoothing": "0.5"}), plan(limits=["Bread"]), plan(councils_missing=-1),
+                            product(ref="P7"), product(name=""), product(name="x" * 61), product(name="a\nb"),
+                            product(unit=None), product(signal="calm"), product(council="North"),
+                            product(stock=float("inf")), product(stock=True)],
+            "too_large": [plan(products=[dict(PLAN["products"][0], ref=f"P{i + 1}") for i in range(31)])],
+        }
+        for code, facts in cases.items():
+            for f in facts:
+                with self.subTest(code=code, facts=str(f)[:100]):
+                    self.assertEqual(self.error(self.plan_task("suggest_changes", facts=f)), code)
+        self.assertEqual(self.error(self.plan_task("advise_plan", question="x" * 501)), "too_large")
+        self.assertEqual(self.error(self.plan_task("advise_plan", question=5)), "bad_request")
+        self.assertFalse(self.home.joinpath("request.json").exists(), "a refused plan reached the model")
 
     def test_cancel_while_writing(self):
         proc = self.start(self.explain(), "slow")
@@ -236,6 +364,44 @@ class Helper(unittest.TestCase):
                 with self.subTest(code=code, request=str(request)[:80]):
                     self.assertEqual(self.error(request), code)
         self.assertFalse(self.home.joinpath("request.json").exists(), "a refused request reached the model")
+
+
+class Sandbox(Helper):
+    """llama-server in bubblewrap: no network, none of the user's files, no environment, only its model."""
+
+    def setUp(self):
+        super().setUp()
+        self.env.pop("CRIMSON_MODELS_SANDBOX")
+        if engine.isolation() != "bubblewrap":
+            self.skipTest("bubblewrap isn't installed, or can't make a sandbox here")
+        secret = self.home / "secret.txt"
+        secret.write_text("private")
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        self.addCleanup(listener.close)
+        probe = PROBE.replace("SECRET", str(secret)).replace("PORT", str(listener.getsockname()[1]))
+        (self.bin / "llama-server").write_text(probe.replace("HOME", str(self.home)))
+
+    def test_discover(self):
+        found, _ = self.run_one(dict(id="d", version=1, task="discover"))
+        self.assertEqual(found[0]["isolation"], "bubblewrap")
+
+    def test_reaches_nothing(self):
+        found, _ = self.run_one(self.explain())
+        self.assertEqual(found[-1]["event"], "done", found)
+        self.assertEqual("".join(e["text"] for e in found if e["event"] == "delta"), "nothing")
+        self.assertFalse((self.home / "written").exists())
+
+    def test_turned_off(self):
+        self.env["CRIMSON_MODELS_SANDBOX"] = "off"
+        found, _ = self.run_one(self.explain())
+        self.assertIn("secret", "".join(e["text"] for e in found if e["event"] == "delta"))
+        (self.home / "written").unlink(missing_ok=True)
+
+    # the protocol tests are Helper's, against the ordinary stand-in
+    test_explain = test_ask = test_advise_plan = test_suggest_changes = test_bad_plans = None
+    test_cancel_while_writing = test_cancel_while_loading = test_sigterm = test_failures = test_bad_requests = None
 
 
 if __name__ == "__main__":

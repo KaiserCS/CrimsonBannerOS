@@ -6,7 +6,7 @@ pkgdesc='Download, import and run local GGUF models with llama.cpp'
 arch=(any)
 url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
-depends=(python python-gobject 'gtk4>=4.12' ca-certificates)
+depends=(python python-gobject 'gtk4>=4.12' ca-certificates bubblewrap)
 optdepends=('llama-cpp: local inference with a Unix socket capable llama-server')
 
 prepare() {
