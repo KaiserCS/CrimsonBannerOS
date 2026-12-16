@@ -74,11 +74,27 @@ own words, on Models' answer sheet in a serif. It's given the step-by-step figur
 (**What the model is given** lists them), never the product's name, its unit or the councils, and it sends nothing
 anywhere. Where it refers to a figure, Planner puts in its own; a finished answer that refers to a figure it wasn't
 given, or writes a number of its own, is set aside and Planner's explanation shown in its place. A reference that
-checks out doesn't make the sentence true, so the sheet says to check it against the steps. For now it works only on
-the example economy, unchanged: Models doesn't yet keep a model away from the network and your files, so a real
-plan's figures aren't given to one. Without Models it says how to get it, and nothing else changes. Closing the
-window stops the model (`src/local.vala`, `src/local-panel.vala`, `../models/client/`; the `/explain-locally` test and
-the helper client's test, against [a stand-in helper](test/fake-helper.py)).
+checks out doesn't make the sentence true, so the sheet says to check it against the steps. It works on any plan
+where Models keeps the model in its sandbox, with no network and none of your files (bubblewrap); without the
+sandbox, only on the example economy, unchanged, and it says why. Without Models it says how to get it, and nothing
+else changes. Closing the window stops the model (`src/local.vala`, `src/local-panel.vala`, `../models/client/`; the
+`/explain-locally` test and the helper client's test, against [a stand-in helper](test/fake-helper.py)).
+
+**Copilot** (advanced view) is the same model as an optional hands-on planner and advisor, under the same rules
+([Local AI plan](../../LOCAL-AI-PLAN.md#planners-copilot)). It reads this period's figures for the whole plan: each
+product's name, unit and figures, and the plan's settings, never the councils' names, their reports or the ledger
+(**What the model is given** shows it all). **Ask about this plan** answers a question, or says what needs attention,
+with Planner's figures put in where it refers to them; an answer that refers to anything else or writes a number of
+its own is set aside. **Suggest changes** drafts up to five changes to the plan's own planning choices: a product's
+stock cover, the smoothing, the normal turnover band and the correction periods. It can't draft anything the
+councils state (capacity, labour, what each product takes), their reports, the rules they decide by (major shift,
+quorum), decisions, signatures or the ledger. Planner checks each draft (a product it was given, a value it takes, a
+real change, a reason that refers only to figures it was given), works out on a copy of the plan what it would do to
+this period's proposals, and shows that beside it. The planner applies a draft or dismisses it, one at a time, and can
+undo what they applied; an applied change is the planner's own, as one made by hand is. Answers and drafts are marked
+out of date when the plan or the period changes some other way. Without Models, a model, llama.cpp or the sandbox,
+the page says what's missing (`src/copilot.vala`, `src/copilot-page.vala`; the `/copilot` test; CI draws
+`planner-copilot.png` and `planner-copilot-drafts.png` with the stand-in helper).
 
 Where the document speaks of A.I., Planner uses these transparent methods instead, so that every quota can be
 explained to the council deciding it. Encrypting plan files is left for a later version.

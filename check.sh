@@ -380,6 +380,8 @@ sec_planner() {
   if with_comp screenshot "Planner drawn"; then
     shot "the plan page drawn" apps/planner/build/crimson-planner --example --page plan
     shot "How was this calculated? drawn" apps/planner/build/crimson-planner --example --page plan --period 4 --explain clothing
+    CRIMSON_MODELS_HELPER="$PWD/apps/planner/test/fake-helper.py" shot "the copilot drawn, with a stand-in helper" \
+      apps/planner/build/crimson-planner --example --page copilot --copilot --scroll 1
   fi
 }
 

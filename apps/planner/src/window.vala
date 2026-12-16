@@ -118,13 +118,15 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
         build_nav ();
         show_page (simple ? "simple" : "overview");
+        // closing the window stops a model the copilot asked
+        close_request.connect (() => { if (copilot != null) copilot.stop (); return false; });
     }
 
     // ── pages ──
 
     private const string[] SIMPLE_PAGES = { "simple", "This period", "howto", "How it works" };
     private const string[] ADVANCED_PAGES = { "overview", "Overview", "economy", "Economy", "councils", "Councils",
-                                              "reports", "Reports", "plan", "Plan", "quotas", "Quotas", "ledger", "Ledger" };
+                                              "reports", "Reports", "plan", "Plan", "copilot", "Copilot", "quotas", "Quotas", "ledger", "Ledger" };
 
     internal void build_nav () {
         Gtk.Widget? c;
@@ -161,12 +163,27 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         case "plan": content = plan_page (); break;
         case "quotas": content = quotas_page (); break;
         case "ledger": content = ledger_page (); break;
+        case "copilot": content = copilot_page (); break;
         case "simple": content = simple_pages.this_period (); break;
         case "howto": content = simple_pages.how_it_works (); break;
         default: content = overview_page (); break;
         }
         scroll.child = content;
         close_stale_explanation ();
+        if (copilot != null) copilot.plan_changed ();
+    }
+
+    /// The copilot's page keeps its answers and drafts while the window is open (copilot-page.vala).
+    internal CopilotPanel? copilot = null;
+
+    private Gtk.Widget copilot_page () {
+        var col = page_box ("COPILOT", "Copilot",
+            "A model on this computer reads this period's figures, answers your questions about them and drafts changes to the plan's own settings for you to check. It changes nothing until you apply a change, and it never changes what the councils state, their reports, their decisions or the ledger. The councils decide.");
+        if (copilot == null) copilot = new CopilotPanel (this);
+        var parent = copilot.get_parent ();
+        if (parent != null) ((Gtk.Box) parent).remove (copilot);
+        col.append (copilot);
+        return col;
     }
 
     /// Scrolled down a share of the page, for the pictures CI draws (as Council and Resources do).
@@ -234,6 +251,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     internal void changed (bool rebuild = false) {
         result_ = null;
         close_stale_explanation ();
+        if (copilot != null) copilot.plan_changed ();
         save_plan ();
         if (rebuild) refresh ();
     }

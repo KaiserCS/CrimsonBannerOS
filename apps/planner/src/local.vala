@@ -48,9 +48,20 @@ namespace Local {
         public bool ok { get { return problems.length == 0; } }
     }
 
+    /// A reference's figure as Planner shows it, or null when it isn't one.
+    public delegate string? Shown (string id);
+
     /// raw: the model's words so far. finished: the whole answer, so it's checked; while it's being written, an
     /// unfinished {reference at the end is held back rather than shown half-typed.
     public Rendered render (string raw, Explanation e, bool finished) {
+        return render_with (raw, (id) => {
+            var step = e.step (id);
+            return step == null ? null : step.shown ();
+        }, finished);
+    }
+
+    /// The same for any figures (the copilot's, copilot.vala): shown puts in Planner's figure for a reference.
+    public Rendered render_with (string raw, Shown shown, bool finished) {
         var r = new Rendered ();
         var b = new StringBuilder ();
         bool own_number = false;
@@ -71,12 +82,12 @@ namespace Local {
                 break;
             }
             string id = raw.substring (open + 1, close - open - 1).strip ();
-            var step = e.step (id);
-            if (step == null) {
+            var figure = shown (id);
+            if (figure == null) {
                 unknown.add ("{" + id + "}");
                 b.append ("[?]");
             } else {
-                b.append (step.shown ());
+                b.append (figure);
                 r.references++;
             }
             i = close + 1;

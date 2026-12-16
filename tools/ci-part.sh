@@ -183,6 +183,9 @@ planner)
   draw planner-explain $P --example --page plan --period 4 --explain clothing
   CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-explain-locally $P --example --page plan --period 4 \
     --explain clothing --explain-locally
+  CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-copilot $P --example --page copilot --copilot
+  CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-copilot-drafts $P --example --page copilot \
+    --copilot --scroll 1
   ;;
 
 exchange)

@@ -29,8 +29,34 @@ if request["task"] == "discover":
         sys.exit(1)
     models = [] if mode == "no-models" else [
         dict(id="Qwen3-0.6B-Q8_0", name="Qwen3 0.6B Q8_0", size=639446688, source="qwen", verified=True)]
-    send("done", protocol=2 if mode == "new-protocol" else 1, tasks=["discover", "explain_proposal", "ask"],
-         runtime=mode != "no-runtime", isolation="sandbox" if mode == "isolated" else "none", models=models)
+    tasks = ["discover", "explain_proposal", "ask"]
+    if mode != "pilot-only":
+        tasks[2:2] = ["advise_plan", "suggest_changes"]
+    send("done", protocol=2 if mode == "new-protocol" else 1, tasks=tasks,
+         runtime=mode != "no-runtime", isolation="bubblewrap" if mode == "isolated" else "none", models=models)
+    sys.exit(0)
+
+# the copilot's: an answer about the example economy, and drafts for it (two that check out, one that doesn't)
+if request["task"] == "advise_plan":
+    words = ["{P5} is the one to watch: its proposal is held at {P5.capacity}, ",
+             "below the need of {P5.gross_output}. ",
+             "{P3} sells out quickly (turnover {P3.turnover} against {P3.target_turnover}), so check its stock cover."]
+elif request["task"] == "suggest_changes":
+    words = [json.dumps({"suggestions": [
+        {"product": "P3", "setting": "stock_cover", "to": 0.8,
+         "why": "{P3} turns over at {P3.turnover}, above its target of {P3.target_turnover}: shops run short."},
+        {"product": "", "setting": "correction_periods", "to": 3,
+         "why": "Making up gaps over {plan.correction_periods} swings the proposals hard; a longer spell is gentler."},
+        {"product": "P5", "setting": "capacity", "to": 900, "why": "More capacity would meet the need."}]})]
+    words = [words[0][i:i + 40] for i in range(0, len(words[0]), 40)]
+else:
+    words = None
+if words is not None and mode not in ("busy", "slow", "exit"):
+    send("status", text="Loading the model…")
+    send("status", text="Generating locally…")
+    for word in words:
+        send("delta", text=word)
+    send("done", words=len(" ".join(words).split()))
     sys.exit(0)
 
 words = {

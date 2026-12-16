@@ -1,9 +1,11 @@
 # Local AI integration plan
 
-**Status — proposed.** [Models](apps/models/README.md) runs independently today.
-The first integration will help someone understand one product in
-[Planner](apps/planner/README.md). No other application needs to adopt AI for
-this work to succeed.
+**Status — proposed, except [Planner's copilot](#planners-copilot), which the
+owner adopted on 16 Dec 2026.** [Models](apps/models/README.md) runs independently
+today. The first integration helps someone understand one product in
+[Planner](apps/planner/README.md); the copilot reads the whole plan and drafts
+changes to its settings. No other application needs to adopt AI for this work
+to succeed.
 
 **Success means** a council member can check an explanation against the original
 figures, reject it and carry on working offline. Removing Models must leave the
@@ -14,14 +16,16 @@ same plan, calculations, votes, exports and recovery options available.
 | Available in the source tree | Still to establish |
 | --- | --- |
 | GTK 4 library, three pinned Qwen3 downloads, resume and SHA-256 checks | Arch installation, upgrade and removal on a clean machine |
-| Local GGUF import with a header check | Provenance for imported files, practical memory limits and runtime isolation |
+| Local GGUF import with a header check | Provenance for imported files and practical memory limits |
 | CPU inference through llama.cpp, streaming, cancellation and a temporary Unix socket | A versioned interface usable by Vala applications |
 | Offline fixtures and a successful local Qwen3 0.6B smoke test | Accuracy on real planning questions, accessibility and older hardware performance |
+| Runtime isolation with bubblewrap (16 Dec 2026) | Isolation tested on the reference desktop and an older laptop |
 
-The [engine](apps/models/engine.py) starts a fresh process for each prompt.
-The socket is private, but the process runs with the user's privileges. Local
-execution alone does not protect files from a compromised runtime. Use synthetic
-data until the isolation and privacy checks below pass.
+The [engine](apps/models/engine.py) starts a fresh process for each prompt, on a
+private socket. Since 16 Dec 2026 that process runs in a bubblewrap sandbox with
+no network, no environment and none of the user's files but the model. Local
+execution alone does not protect files from a compromised runtime: where the
+sandbox can't be made, clients keep to synthetic data and say why.
 
 ## First use case — explain a proposed quantity
 
@@ -34,7 +38,10 @@ data until the isolation and privacy checks below pass.
 4. Offer **Stop** and **Clear**. Discard the response if the plan, product or
    period changes. Closing the view cancels the request.
 5. Keep decisions in Planner and Council. Generated text cannot modify a record,
-   propose a binding quantity, sign an exchange file or cast a vote.
+   propose a binding quantity, sign an exchange file or cast a vote. *Amended by
+   the owner on 16 Dec 2026 for [Planner's copilot](#planners-copilot): it may
+   draft a change to the plan's own settings, which takes effect only when a
+   person applies it.*
 
 ### Worked example
 
@@ -116,9 +123,16 @@ See [the Models plan](apps/models/PLAN.md).
 - [x] Validate model IDs against installed files. Reject path traversal, symlinks,
   invalid fields and unknown tasks. Pass only the selected facts to inference.
   *Facts are an allowlist of Planner's step IDs, each a number, null or a yes/no flag.*
-- [ ] Restrict the runtime to the selected model, required libraries and private
+- [x] Restrict the runtime to the selected model, required libraries and private
   working directory. Deny external networking and unrelated user files.
   Test those restrictions before enabling organisational data.
+  *16 Dec 2026: [engine.py](apps/models/engine.py) runs llama-server in bubblewrap
+  (no network, not even loopback; no environment; `/usr` and the model read-only;
+  a private socket folder). `discover` reports `"bubblewrap"` only after a trial
+  run in the sandbox works. [test_helper.py](apps/models/test_helper.py)'s
+  `Sandbox` tests check from inside it that a file in the home folder, a loopback
+  listener and the environment are out of reach. Still to do: the same on the
+  reference desktop and an older laptop.*
 - [x] Exercise missing binaries, incompatible versions, crashes, concurrent
   requests, client exit and cancellation during loading and generation.
   *[test_helper.py](apps/models/test_helper.py) does, against a stand-in
@@ -128,9 +142,10 @@ See [the Models plan](apps/models/PLAN.md).
 leaving a process, socket or prompt file behind. If isolation is unavailable,
 keep organisational integration disabled and explain why.
 
-Runtime isolation is not built yet: it needs a sandbox such as bubblewrap,
-a new dependency to record under the principles first. Until then the helper's
-`discover` reports `"isolation": "none"`, and clients use example data only.
+bubblewrap is recorded in the [dependency register](PRINCIPLES.md#dependency-register).
+Where it is missing or can't make a sandbox (some systems forbid unprivileged
+user namespaces), `discover` reports `"isolation": "none"` and clients keep to
+the example economy.
 
 ### 3. Pilot Planner with example data
 
@@ -139,8 +154,9 @@ a new dependency to record under the principles first. Until then the helper's
   *16 Dec 2026: **Explain locally**, at the foot of Planner's "How was this
   calculated?", built on its trace ([local.vala](apps/planner/src/local.vala)).
   The helper client and the answer sheet are [Models' client](apps/models/client/),
-  compiled into Planner; Models itself is needed only at run time. Enabled only on
-  the unchanged example economy while the helper reports no isolation.*
+  compiled into Planner; Models itself is needed only at run time. Enabled on any
+  plan when the helper reports isolation; otherwise on the unchanged example
+  economy only.*
 - [ ] Test the worked example, unknown capacity, zero stock, a changed period,
   invalid ledger, unsupported claims and a model that returns malformed text.
   *Done so far: the worked example, unknown capacity, references to unknown
@@ -156,6 +172,57 @@ a new dependency to record under the principles first. Until then the helper's
 **Ready when** the committee has reviewed the evidence, privacy limits and
 maintenance cost. If the deterministic explanation is as useful, keep it and
 defer broader rollout. Removing the helper must restore ordinary operation.
+
+### Planner's copilot
+
+**Adopted by the owner on 16 Dec 2026**, ahead of the pilot's review, as an
+optional hands-on planner and advisor in Planner only. The owner chose: the
+model drafts changes and a person applies them; bubblewrap isolation, so it can
+read real plans; Planner first, Council and Resources later.
+
+**What it does.** On Planner's **Copilot** page (advanced view), a model on this
+computer reads the period's figures for the whole plan. **Ask about this plan**
+answers a question, or says what needs attention. **Suggest changes** drafts up
+to five changes. Both go through the helper's `advise_plan` and
+`suggest_changes` tasks.
+
+**What it may draft.** Only the plan's own planning choices: a product's stock
+cover, and the plan's smoothing, normal turnover band and correction periods,
+each within the bounds Planner takes. It never drafts what the councils state
+(capacity, labour, what each product takes), their reports, the rules they
+decide by (major shift, quorum, anomaly threshold), trusted keys, decisions,
+signatures, exports or the ledger. The councils still decide every quota.
+
+**How a draft becomes a change.** llama.cpp's grammar holds the answer to a
+JSON schema. Planner then checks each draft: a product it was given, a setting
+it may draft, a value Planner takes, a real change, given once, and a reason
+that refers only to figures it was given. It works out on a copy of the plan
+what the change would do to this period's proposals and shows that beside the
+draft. The planner applies or dismisses each draft, one at a time, and can undo
+what they applied. An applied change is the planner's own, saved as any edit is.
+Drafts and answers are marked out of date when the plan or period changes some
+other way.
+
+**Data review.** The model is given each product by reference (P1, P2…) with
+its name, unit, signal and the period's figures; the plan's settings and labour
+totals; the number of councils that have and haven't reported; and what holds
+the plan back. It is never given the councils' names, their reports, the
+ledger, decisions, notes or anyone's name. Product names are plan data, not
+personal data. They are treated as untrusted text, and the model is told so.
+Nothing is written anywhere but the helper's standard output. Real plans are
+read only inside the sandbox. Plans are limited to 30 products, to fit the
+model's context.
+
+**Checked so far** (16 Dec 2026): the helper's validation, prompts and schema
+([test_helper.py](apps/models/test_helper.py)); Planner's facts, references,
+draft checks, previews, apply and undo (the `/copilot` test); and the page,
+drawn with a stand-in helper (`planner-copilot.png`, `planner-copilot-drafts.png`).
+
+- [ ] Try it with Qwen3 models on the [reference desktop and an older laptop](HARDWARE.md).
+  Record how often drafts are set aside, time to first token and memory.
+- [ ] Check keyboard use, Orca, light and dark appearance and small windows.
+- [ ] Ask volunteers whether the answers and drafts helped them check the plan,
+  and where they misled them. Collect no automatic usage data.
 
 ### 4. Expand only after the pilot
 

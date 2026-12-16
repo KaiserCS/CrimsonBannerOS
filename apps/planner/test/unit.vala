@@ -3,6 +3,8 @@
 // ledger, the files councils send, the councils' decisions, and a plan written by the earlier (C#) Planner.
 using Planner;
 
+bool near_enough (double a, double b) { return Math.fabs (a - b) <= 1e-9 * double.max (1, Math.fabs (b)); }
+
 /// Two sectors: A = [[0.2, 0.3], [0.4, 0.1]], labour [1, 2].
 Plan two (double[]? a = null) {
     var p = new Plan ();
@@ -509,6 +511,88 @@ int main (string[] args) {
         try { copy.save (path); copy = Plan.load (path); } catch (Error err) { error ("%s", err.message); }
         FileUtils.unlink (path);
         assert (Local.allowed (copy, "none"));
+    });
+
+    Test.add_func ("/copilot", () => {
+        var plan = Example.small_economy ();
+        var r = Engine.run (plan);
+        var c = new Copilot.Context (plan, r);
+        assert (c.fits);
+
+        // the products by reference, with their figures; the settings; never a council's name
+        var products = c.facts.get_array_member ("products");
+        assert (products.get_length () == plan.products.length);
+        var first = products.get_object_element (0);
+        assert (first.get_string_member ("ref") == "P1" && first.get_string_member ("name") == plan.products[0].name);
+        assert (first.get_double_member ("stock_cover") == plan.products[0].stock_cover);
+        assert (c.facts.get_object_member ("settings").get_double_member ("smoothing") == plan.settings.smoothing);
+        var given = c.facts_text ();
+        var councils = plan.councils ();
+        for (int i = 0; i < councils.length; i++) assert (!given.contains (councils[i].name));
+        foreach (var m in c.facts.get_members ())
+            assert (m == "settings" || m == "products" || m == "limits" || m.has_prefix ("councils_"));
+
+        // references read back as Planner's figures
+        assert (c.shown ("P1") == plan.products[0].name);
+        assert (c.shown ("P1.stock") == Engine.fmt (r.products[0].stock) + " " + plan.products[0].unit);
+        assert (c.shown ("plan.turnover_band") == "±25%");
+        assert (c.shown ("P99") == null && c.shown ("P1.weather") == null && c.shown ("plan.quorum") == null);
+        assert (c.shown ("P01") == null && c.shown ("P0") == null);
+        var answer = c.render ("{P1} has {P1.stock} left.", true);
+        assert (answer.ok && answer.text == "%s has %s left.".printf (c.shown ("P1"), c.shown ("P1.stock")));
+        assert (!c.render ("{P1} has 40 left.", true).ok);
+
+        // a draft that checks out is previewed on a copy, and the plan is untouched until it's applied
+        string before = plan.to_json ();
+        var d = Copilot.parse ("""{"suggestions": [
+            {"product": "P1", "setting": "stock_cover", "to": 1.5, "why": "{P1} sells out: turnover {P1.turnover}."},
+            {"product": "", "setting": "correction_periods", "to": 3, "why": "Gaps are made up over {plan.correction_periods}."},
+            {"product": "P2", "setting": "capacity", "to": 10, "why": "More."},
+            {"product": "P9", "setting": "stock_cover", "to": 1, "why": "x"},
+            {"product": "P2", "setting": "stock_cover", "to": 40, "why": "x"},
+            {"product": "P2", "setting": "stock_cover", "to": %s, "why": "x"},
+            {"product": "P1", "setting": "stock_cover", "to": 2, "why": "again"},
+            {"product": "P2", "setting": "smoothing", "to": 0.7, "why": "x"},
+            {"product": "P3", "setting": "stock_cover", "to": 0.9, "why": "Hold 3 periods."},
+            {"product": "", "setting": "smoothing", "to": 0.9, "why": ""},
+            {"product": "", "setting": "turnover_band", "to": "wide", "why": "x"}
+        ]}""".printf (Engine.fixed (plan.products[1].stock_cover, 6)), c);
+        assert (plan.to_json () == before);
+        if (d.changes.length != 2) error ("kept %d: %s", d.changes.length, string.joinv (" | ", d.set_aside.data));
+        assert (d.set_aside.length == 9);
+        var more = d.changes[0];
+        assert (more.product_id == plan.products[0].id && more.from == plan.products[0].stock_cover && more.to == 1.5);
+        assert (more.title () == "Hold more %s in stock".printf (plan.products[0].name));
+        assert (more.why.contains (plan.products[0].name) && !more.why.contains ("{"));
+        assert (more.effects.length > 0);
+        var mine = more.effects[0];
+        assert (mine.product == plan.products[0].name && mine.after > mine.before);
+        assert (d.changes[1].title () == "Make up stock gaps more slowly");
+        assert (d.set_aside[0].contains ("may not change"));
+
+        // applied, the plan changes as the preview said; undone, it's as it was
+        assert (more.apply (plan));
+        assert (plan.products[0].stock_cover == 1.5);
+        assert (near_enough (Engine.run (plan).products[0].proposed, mine.after));
+        assert (c.stale (plan));
+        assert (!more.apply (plan));
+        assert (more.undo (plan));
+        assert (plan.to_json () == before);
+        // a change drafted from a value that has since moved isn't applied
+        plan.products[0].stock_cover = 0.9;
+        assert (!more.apply (plan));
+        plan.products[0].stock_cover = more.from;
+
+        foreach (var bad in new string[] { "", "not json", "[1]", "{\"changes\": []}" }) {
+            var nothing = Copilot.parse (bad, c);
+            assert (nothing.changes.length == 0 && nothing.set_aside.length == 1);
+        }
+        assert (Copilot.parse ("{\"suggestions\": []}", c).set_aside.length == 0);
+
+        // a plan too big for the copilot says so
+        var big = new Plan ();
+        for (int i = 0; i < Copilot.MAX_PRODUCTS + 1; i++) big.add_product ("P%d".printf (i), "t", 1);
+        assert (!new Copilot.Context (big, Engine.run (big)).fits);
     });
 
     Test.add_func ("/words", () => {

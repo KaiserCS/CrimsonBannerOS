@@ -205,8 +205,12 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   *16 Dec 2026: Planner's deterministic "How was this calculated?", the
   `crimson-models-helper` and Planner's read-only **Explain locally** on the example
   economy are built and tested; see [the plan's progress](LOCAL-AI-PLAN.md#2-implement-the-optional-helper).
-  Still open: qualifying the Models package, isolating the runtime, the remaining
-  Planner cases, the before-and-after comparison and the volunteer review.*
+  Later the same day the owner adopted [Planner's copilot](LOCAL-AI-PLAN.md#planners-copilot):
+  on a **Copilot** page the model answers questions about the whole plan and drafts
+  changes to its own settings, each checked, previewed and applied or dismissed by the
+  planner. llama-server now runs in a bubblewrap sandbox, so real plans can be read.
+  Still open: qualifying the Models package, hardware and accessibility checks, the
+  remaining Planner cases, the before-and-after comparison and the volunteer review.*
 
 - [ ] **Desktop.** Extend Start search with local providers for settings, recent
   files, contacts, calendar, calculations, actions and software. Keep indexing optional.

@@ -64,6 +64,13 @@ inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
   [local AI pilot](../../LOCAL-AI-PLAN.md#3-pilot-planner-with-example-data),
   **Explain locally**, for the example economy only: [local.vala](src/local.vala),
   [local-panel.vala](src/local-panel.vala), drawn as `planner-explain-locally.png`.)
+- [x] An optional copilot, adopted by the owner on 16 Dec 2026: a model on this
+  computer answers questions about the plan and drafts changes to its own settings
+  (stock cover, smoothing, turnover band, correction periods), each checked,
+  previewed and applied or dismissed by the planner. See the
+  [Local AI plan](../../LOCAL-AI-PLAN.md#planners-copilot). ([copilot.vala](src/copilot.vala),
+  [copilot-page.vala](src/copilot-page.vala), the `/copilot` test; CI draws
+  `planner-copilot.png` and `planner-copilot-drafts.png`.)
 - [ ] Call turnover relative to its target **relative scarcity**. Reserve
   **shadow price** for a marginal value from an actual optimisation model.
 - [ ] Under **Constraints**, show required, available and missing quantities,
