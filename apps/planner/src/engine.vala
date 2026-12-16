@@ -75,6 +75,8 @@ public class PlanResult : Object {
     public double? labour_available;
     /// Labour the proposals take (under labour_required when capacity or labour can't meet the whole need).
     public double labour_proposed;
+    /// What the whole plan was multiplied by to fit the labour available (1: labour didn't limit it).
+    public double labour_scale = 1;
     /// What held the proposals under the need: products at their capacity, or labour. Empty: nothing.
     public GenericArray<string> limits = new GenericArray<string> ();
     public bool fits { get { return limits.length == 0; } }
@@ -100,6 +102,7 @@ public class PlanResult : Object {
 /// The share of the plan that fits, and what limited it.
 public class Fitted : Object {
     public double[] output;
+    public double labour_scale = 1;
     public GenericArray<string> limits = new GenericArray<string> ();
 }
 
@@ -207,6 +210,7 @@ namespace Engine {
         }
         var fitted = fit (plan, ia, final_d, capacity, labour);
         res.limits = fitted.limits;
+        res.labour_scale = fitted.labour_scale;
 
         for (int i = 0; i < n; i++) {
             var p = plan.products[i];
@@ -283,6 +287,7 @@ namespace Engine {
             double k = (double) avail / dot (labour, x);
             for (int j = 0; j < n; j++) x[j] *= k;
             f.limits.add ("labour");
+            f.labour_scale = k;
         }
         for (int j = 0; j < n; j++) x[j] = double.max (0, x[j]);
         f.output = x;

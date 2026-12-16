@@ -10,7 +10,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the plan, its ledger and its arithmetic: no GTK, so the tests run anywhere
 model = files('src/plan.vala', 'src/ledger.vala', 'src/engine.vala', 'src/decisions.vala', 'src/csv.vala',
-              'src/example.vala')
+              'src/example.vala', 'src/trace.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # detached signatures, for the councils' signed reports and capacity files, and the councils' signed decisions on the
@@ -44,7 +44,7 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-planner', model, theme, theme_resources, 'src/parts.vala', 'src/window.vala', 'src/simple.vala',
+  executable('crimson-planner', model, theme, theme_resources, 'src/parts.vala', 'src/window.vala', 'src/simple.vala', 'src/explain.vala',
     'src/main.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-planner.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-planner.png')

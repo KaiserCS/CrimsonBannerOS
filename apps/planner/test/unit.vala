@@ -381,6 +381,80 @@ int main (string[] args) {
         } catch (Error e) { error ("%s", e.message); }
     });
 
+    // How was this calculated? (trace.vala): the worked example of LOCAL-AI-PLAN.md, figures nobody gave, and the
+    // example economy's sums added up again
+    Test.add_func ("/explain", () => {
+        var plan = new Plan ();
+        plan.add_product ("Steel", "t", 1);
+        var r = new PlanResult ();
+        r.period = 2;
+        var p = new ProductResult ();
+        p.product = plan.products[0];
+        p.final_demand = 100; p.intermediate_use = 20; p.gross_output = 120; p.capacity = 100; p.proposed = 90;
+        r.products.add (p);
+        var e = Explain.product (plan, r, p);
+        var all = e.summary ();
+        foreach (var want in new string[] { "It needs 120 t: 100 t for people next period and 20 t",
+                                            "more than the councils can make, 100 t, so no more than that can be made.",
+                                            "Planner proposes 90 t, 30 t under the need.", "That is 10 t below its capacity.",
+                                            "These figures alone don't show why.", "first quota needs a quorum" })
+            if (!all.contains (want)) error ("missing \"%s\" in: %s", want, all);
+        // a cause is never made up: labour, transport or another input isn't named when the plan doesn't show it
+        foreach (var never in new string[] { "because", "labour available", "transport" })
+            if (all.contains (never)) error ("unsupported \"%s\" in: %s", never, all);
+        // the plan's own limits are named, but not as this product's cause
+        r.limits.add ("labour");
+        all = Explain.product (plan, r, p).summary ();
+        assert (all.contains ("held back by the labour available, which can lower this proposal too, but these figures don't show by how much"));
+        assert (!all.contains ("don't show why"));
+
+        // capacity and an earlier quota nobody gave stay unknown, never 0
+        p.capacity = null; p.proposed = 120;
+        e = Explain.product (plan, r, p);
+        assert (e.step ("capacity").value == null);
+        assert (e.step ("capacity").shown () == "not known");
+        assert (e.step ("last_enacted").value == null && e.step ("change").value == null);
+        all = e.summary ();
+        assert (all.contains ("No council stated a capacity for it, so its own capacity sets no limit."));
+        assert (all.contains ("Planner proposes 120 t, the whole need."));
+        assert (!all.contains ("0 t below"));
+
+        // the example economy: each step's sum adds up, and clothing is at its capacity
+        var ex = Example.small_economy ();
+        var res = Engine.run (ex, 4);
+        for (int i = 0; i < res.products.length; i++) {
+            var q = res.products[i];
+            var t = Explain.product (ex, res, q);
+            near ((double) t.step ("gross_output").value, (double) t.step ("final_demand").value + (double) t.step ("intermediate_use").value,
+                  q.gross_output * 1e-6, q.product.id + ": need = final demand + other sectors' use");
+            double sum = (double) t.step ("expected_demand").value + (double) t.step ("expected_losses").value
+                       + (double) t.step ("stock_correction").value;
+            near ((double) t.step ("final_demand").value, double.max (0, sum), 1e-6, q.product.id + ": final demand");
+            near ((double) t.step ("target_stock").value, q.product.stock_cover * q.expected_demand, 1e-6, q.product.id + ": target stock");
+        }
+        // the period's figures are the councils' reports added up, and each report is shown
+        var cl = Explain.product (ex, res, res.find ("clothing"));
+        assert (cl.sources.length == res.councils_reporting.length);
+        double made = 0;
+        for (int i = 0; i < cl.sources.length; i++) made += cl.sources[i].produced;
+        near (made, (double) cl.step ("produced").value, 1e-6, "made = the reports added up");
+        assert (cl.step ("labour_scale") == null);              // labour didn't limit the example
+
+        // labour short: the factor the whole plan is scaled by is a step of its own
+        var lp = two ();
+        report (lp, 1, "C", GT, { 100, 100, 50, 100, 100, 50 });
+        lp.settings.labour_available = Engine.run (lp).labour_required / 2;
+        var lr = Engine.run (lp);
+        var lt = Explain.product (lp, lr, lr.products[0]);
+        near ((double) lt.step ("labour_scale").value, 0.5, 1e-9, "scaled to labour");
+        assert (lt.step ("labour_scale").shown () == "× 0.5");
+        assert (lt.summary ().contains ("held back by the labour available"));
+
+        var clothing = cl.summary ();
+        if (!clothing.contains ("at capacity")) error ("clothing: %s", clothing);
+        assert (clothing.contains ("major shift") || clothing.contains ("first quota"));
+    });
+
     Test.add_func ("/words", () => {
         assert (Engine.fmt (12345.6) == "12,346");
         assert (Engine.fmt (12.34) == "12.3");

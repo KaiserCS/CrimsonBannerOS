@@ -122,6 +122,7 @@ public class SimplePages : Object {
         box.append (plain ("Planner suggests making %s %s (%s).".printf (Engine.fmt (p.proposed), u, change), true));
         if (r.limited (p) && p.gross_output - p.proposed > p.gross_output * 1e-6)
             box.append (plain ("That's %s %s less than is needed: %s can't stretch further.".printf (Engine.fmt (p.gross_output - p.proposed), u, PlannerWindow.join (r.limits, " and "))));
+        box.append (w.how_button (p));
         if (p.major)
             box.append (plain ("This is a big change, so it needs at least %d councils' votes in favour, and more for than against.".printf (plan.settings.quorum)));
 

@@ -166,6 +166,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         default: content = overview_page (); break;
         }
         scroll.child = content;
+        close_stale_explanation ();
     }
 
     /// Scrolled down a share of the page, for the pictures CI draws (as Council and Resources do).
@@ -183,6 +184,43 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         Idle.add (() => { scroll.vadjustment.value = v; return Source.REMOVE; });
     }
 
+    /// "How was this calculated?" open now (one at a time), and the figures it explains: it closes when they change,
+    /// as it would otherwise explain figures that no longer stand.
+    internal ExplainWindow? explaining = null;
+    private PlanResult? explained = null;
+
+    internal ExplainWindow explain (ProductResult p) {
+        if (explaining != null) explaining.close ();
+        var r = result ();
+        var w = new ExplainWindow (this, r, Explain.product (plan, r, p));
+        explaining = w;
+        explained = r;
+        w.close_request.connect (() => {
+            if (explaining == w) { explaining = null; explained = null; }
+            return false;
+        });
+        w.present ();
+        return w;
+    }
+
+    private void close_stale_explanation () {
+        if (explaining != null && (explained != result_ || explaining.explanation.period != period)) explaining.close ();
+    }
+
+    /// The button that opens it, named for its product.
+    internal Gtk.Button how_button (ProductResult p, string text = "How was this calculated?") {
+        var b = flat (text);
+        b.halign = Gtk.Align.START;
+        b.tooltip_text = "How %s's proposal was worked out".printf (p.product.name);
+        b.update_property (Gtk.AccessibleProperty.LABEL, "How %s's proposal was calculated".printf (p.product.name), -1);
+        string id = p.product.id;
+        b.clicked.connect (() => {
+            var now = result ().find (id);
+            if (now != null) explain (now);
+        });
+        return b;
+    }
+
     internal PlanResult result () {
         if (result_ == null || result_.period != period) result_ = Engine.run (plan, period);
         return result_;
@@ -191,6 +229,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     /// After any change: the figures are worked out again, and the plan saved.
     internal void changed (bool rebuild = false) {
         result_ = null;
+        close_stale_explanation ();
         save_plan ();
         if (rebuild) refresh ();
     }
@@ -774,7 +813,11 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         for (int i = 0; i < r.products.length; i++) {
             var p = r.products[i];
             int row_ = i + 1;
-            g.attach (cell ("%s\n%s".printf (p.product.name, p.product.unit), false, true), 0, row_);
+            var named = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+            named.valign = Gtk.Align.CENTER;
+            named.append (cell ("%s\n%s".printf (p.product.name, p.product.unit), false, true));
+            named.append (how_button (p, "How?"));
+            g.attach (named, 0, row_);
             var sig = Crimson.badge (signal_word (p.sig), p.sig == StockSignal.RAPID || p.sig == StockSignal.NO_STOCK);
             sig.halign = Gtk.Align.START;
             sig.valign = Gtk.Align.CENTER;

@@ -60,6 +60,14 @@ sealed only where there are any, so version 1 reports already in a ledger still 
 - **Down to councils:** enacted quotas are shared among the local councils in proportion to their capacity, region by
   region. They're exported as one CSV per council, ready for its workplaces.
 
+**How was this calculated?** Every product, in the simple view and on the Plan page (**How?**), opens a window that
+explains its proposal from its own figures: first in a few sentences, then step by step (what was reported, what
+people will need, what has to be made, what fits, and the change from the last enacted quota), each figure with the
+sum that gives it, and each council's report it was added up from. Nothing is guessed. A capacity or an earlier
+quota nobody gave is "not known", never 0, and where the figures can't say why a proposal is below what fits, the
+explanation says so rather than naming a cause. It reads the plan and changes nothing, and closes when the figures it
+explains change (`src/trace.vala`, `src/explain.vala`; the `/explain` test).
+
 Where the document speaks of A.I., Planner uses these transparent methods instead, so that every quota can be
 explained to the council deciding it. Encrypting plan files is left for a later version.
 
@@ -113,4 +121,5 @@ meson test -C apps/planner/build                                        # the en
 tools/publish-app.sh apps/planner                                       # build, sign and publish it to Software
 ```
 
-`--page NAME` (and `--period N`) starts on a page, and `--screenshot FILE` draws the window to a PNG, for CI.
+`--page NAME` (and `--period N`) starts on a page, `--explain PRODUCT` opens "How was this calculated?" for a
+product (by its ID), and `--screenshot FILE` draws the window (or that one) to a PNG, for CI.

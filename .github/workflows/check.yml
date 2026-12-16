@@ -385,7 +385,8 @@ jobs:
           done
           crimson-gtk/test/headless.sh planner-simple-light.png apps/planner/build/crimson-planner --example --page simple --light
           crimson-gtk/test/headless.sh planner-plan-3.png apps/planner/build/crimson-planner --example --page plan --period 3
-          for f in simple howto overview economy councils reports plan quotas ledger simple-light plan-3; do
+          crimson-gtk/test/headless.sh planner-explain.png apps/planner/build/crimson-planner --example --page plan --period 4 --explain clothing
+          for f in simple howto overview economy councils reports plan quotas ledger simple-light plan-3 explain; do
             echo "---- screen.png (Planner-$f) ----"; base64 -w 0 planner-$f.png; echo; echo "---- end screen.png ----"
           done
 

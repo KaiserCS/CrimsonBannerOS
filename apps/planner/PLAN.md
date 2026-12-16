@@ -52,11 +52,15 @@ inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
 
 ## 3. Explain the calculation before asking for approval
 
-- [ ] Expose a calculation trace from [engine.vala](src/engine.vala). Reuse it in
+- [x] Expose a calculation trace from [engine.vala](src/engine.vala). Reuse it in
   [window.vala](src/window.vala) for **How was this calculated?** Show source
   reports, expected demand, reserve correction, expected losses, intermediate
   inputs, gross need, available capacity, labour adjustment and proposed target.
   Include units, rounding and the mathematical details on demand.
+  (16 Dec 2026: [trace.vala](src/trace.vala) and [explain.vala](src/explain.vala),
+  from the simple view and the Plan page; the `/explain` test covers the
+  LOCAL-AI-PLAN worked example, unknown capacity, labour scaling and the
+  example's sums. CI draws it as `planner-explain.png`.)
 - [ ] Call turnover relative to its target **relative scarcity**. Reserve
   **shadow price** for a marginal value from an actual optimisation model.
 - [ ] Under **Constraints**, show required, available and missing quantities,
