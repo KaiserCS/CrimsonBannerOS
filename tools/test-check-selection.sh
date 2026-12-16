@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# check.sh --changed: which sections a change selects (ROADMAP.md, P1). Each case gives changed files, through
+# CHECK_FILES in place of git's, and the sections that must run; any other section running is a failure too.
+# Run by ./check.sh.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+GTK="gtk installer utilities shell council resources planner archive atlas software"
+fails=0
+
+expect() {  # expect WHAT "FILES..." "SECTIONS..."
+  local what=$1 files want got
+  files=$(printf '%s\n' $2)
+  want=$(printf '%s\n' $3 | sed '/^$/d' | sort | tr '\n' ' ')
+  got=$(CHECK_FILES="$files" ./check.sh --changed --list | grep -E '^[a-z-]+  ' | cut -d' ' -f1 | sort | tr '\n' ' ')
+  if [ "$got" = "$want" ]; then
+    echo "ok: $what"
+  else
+    echo "FAIL: $what"; echo "  want: $want"; echo "  got:  $got"
+    fails=$((fails + 1))
+  fi
+}
+
+ALL=$(./check.sh --list | grep -E '^[a-z-]+  ' | cut -d' ' -f1 | tr '\n' ' ')
+
+expect "one app: Council's window" "apps/council/src/window.vala" "council exchange"
+expect "one app: Planner, whose tests take in Resources' files" "apps/planner/src/engine.vala" "planner exchange"
+expect "Resources, read by Planner's tests" "apps/resources/src/store.vala" "resources planner exchange"
+expect "the shared theme" "crimson-gtk/theme.vala" "$GTK"
+expect "the signed exchange" "apps/exchange/signed.vala" "council resources planner exchange"
+expect "Models' client, compiled into Planner" "apps/models/client/helper.vala" "models planner"
+expect "the installer's window, not its disk work" "installer/src/window.vala" "installer"
+expect "the installer's disk work" "installer/crimson-install-system" "installer-disk packaging"
+expect "the loop-disk test" "installer/test/backend.sh" "installer-disk"
+expect "packaging" "packaging/arch/PKGBUILD" "version packaging"
+expect "an app's package" "apps/planner/PKGBUILD" "planner exchange publishing"
+expect "documentation alone, in an app too" "README.md ROADMAP.md apps/planner/README.md apps/models/PLAN.md" ""
+expect "documentation outside a component" "README.md ROADMAP.md DESIGN.md" ""
+expect "the principles, documentation that is checked" "PRINCIPLES.md" "principles"
+expect "the checks themselves" "check.sh" "$ALL"
+expect "the version" "VERSION" "$ALL"
+expect "the compositor, which the browser's self-test runs in" "compositor/src/output.c" "compositor browser"
+expect "the desktop, which opens Files" "utilities/src/files.vala" "utilities shell"
+
+[ "$fails" = 0 ] && echo "check.sh --changed: all passed" || { echo "check.sh --changed: $fails failed"; exit 1; }

@@ -39,3 +39,6 @@ apps/planner/build-model/
 # Software (software/: tools/../build.sh, and the model-only build check.sh and CI make)
 software/build/
 software/build-model/
+
+# ./check.sh: the last run's output and times
+/.check/

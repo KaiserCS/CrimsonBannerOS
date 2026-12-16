@@ -15,13 +15,25 @@ sudo pacman -S --needed base-devel meson ninja vala wlroots0.20 xorg-xwayland xc
                         git python gnupg rsync gstreamer gst-plugins-base-libs polkit wayland-protocols
 ./check.sh                         # run checks supported by installed dependencies
 ./check.sh --packages              # also build the Arch packages
+./check.sh --quick                 # the static and consistency checks, in seconds
+./check.sh --changed               # the sections your branch and working tree touch
 compositor/build.sh && shell/build.sh
 PATH="$PWD/compositor/build:$PATH" shell/build/crimson-shell   # the desktop in a window on your current one
 ```
 
-Run `./check.sh` for the local desktop, application and script checks. It reports
-components skipped for missing dependencies. Use `./check.sh --packages` for Arch
-package builds. [CI](.github/workflows/check.yml) selects jobs by change and adds
+Run `./check.sh` for the local desktop, application and script checks. Plain
+`./check.sh` is the authoritative run. It reports every check it skips, with the
+reason, and `--strict` turns those skips into a failure. A failing section stops at
+its first failure while the others run on. Each failure shows its output and the
+command that repeats it. Every check's outcome and time go to `.check/summary.tsv`,
+which keeps the last run only.
+
+To check less while you work, `--list` shows the sections and their checks.
+`--app NAME` runs one section, and `--changed [RANGE]` runs those whose files
+changed. `--only KINDS` selects static, unit, desktop, ui, screenshot or disk
+checks; `--quick` means `--only static`. The installer's loop-disk test, which needs root,
+is its own section, `installer-disk`. `--help` describes them. Use
+`./check.sh --packages` for Arch package builds. [CI](.github/workflows/check.yml) selects jobs by change and adds
 checks such as accessibility, portal integration and signed record exchange.
 
 Prepare the required packages before working offline. ISO construction can fetch

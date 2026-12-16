@@ -42,17 +42,26 @@ leave unrelated utilities and installer disk tests alone.
 - [ ] Record elapsed time, failures and skipped checks with reasons. Show the command
   to repeat a failure. Capture output on the first attempt and print it on failure.
   Measure clean and incremental builds separately on the same machine.
+  *16 Dec 2026: [check.sh](check.sh) does all but the last: `.check/summary.tsv`
+  has each check's outcome, time and repeat command. Clean and incremental timings
+  on a prepared machine are still to be recorded.*
 - [ ] Index Vala files, namespaces and functions once per compilation group in
   [the linter](tools/lint-vala.py). Include the installer. Check known collisions
   and valid fixtures before comparing diagnostics and timing across the tree.
-- [ ] Keep plain `./check.sh` as the authoritative local run. Add `--list`, `--quick`,
+- [x] Keep plain `./check.sh` as the authoritative local run. Add `--list`, `--quick`,
   `--changed`, `--app NAME` and selectable unit, desktop, UI and screenshot groups.
   Keep `--packages`, reject unknown options and provide a strict run that fails
-  when required checks cannot run.
+  when required checks cannot run. *16 Dec 2026: with `--only KINDS` (also `disk`
+  for the installer's loop disks) and `--strict`; see [Development](DEVELOPMENT.md#building-and-testing).*
 - [ ] Select tests by component and shared dependency. Give installer disk work
   its own selection rule. Exercise the rules with app-only, shared theme, exchange,
   installer backend, packaging and documentation changes. Run everything for unknown
   ranges, shared check infrastructure, tags, scheduled runs and full manual runs.
+  *16 Dec 2026, locally: `./check.sh --changed` selects sections by their paths and
+  shared dependencies, gives the loop-disk test its own `installer-disk` section, ignores
+  documentation and runs everything for an unreadable range or a change to the checks;
+  [tools/test-check-selection.sh](tools/test-check-selection.sh) exercises those cases.
+  CI's [change detector](.github/scripts/changes.sh) still selects whole jobs.*
 - [ ] Move duplicated CI commands into repository scripts. Make exchange, portal,
   accessibility, greeter and publication checks available consistently. CI prepares
   dependencies, selects groups and collects results. Local checks must work offline
