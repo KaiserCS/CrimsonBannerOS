@@ -62,10 +62,12 @@ inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
 - [ ] Under **Constraints**, show required, available and missing quantities,
   affected products and feasible actions. Show every evidenced constraint.
   Never infer the cause of an unexplained residual from one capacity figure.
-- [ ] Compare with the last enacted target. In [decisions.vala](src/decisions.vala)
+- [x] Compare with the last enacted target. In [decisions.vala](src/decisions.vala)
   match a returned decision to the exact proposal. Recalculate amendments and
   check the existing major-shift quorum separately. Rejection retains the last
   enacted quota where one exists. No signed decision can silently rewrite a plan.
+  (16 Dec 2026: `take_answer` and `from_answers`, the `/council-answers` test and
+  `apps/exchange/test.sh`. The 80 t constraint from the Ashford exercise is still to do.)
 
 **Check:** cover the 90 → 85 t amendment and 80 t constraint in the
 [Ashford exercise](../PLANNING-SUITE.md#ashford-acceptance-exercise).

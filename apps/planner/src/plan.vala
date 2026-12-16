@@ -197,6 +197,37 @@ public class QuotaDecision : Object {
     public string when = "";
 }
 
+/// A signed proposal this plan sent to councils: what a returned decision has to answer.
+public class ExportedProposal : Object {
+    public string reference = "";
+    public int period;
+    public string product = "";
+    public double amount;
+    public string when = "";
+}
+
+/// A council's signed decision on one of the plan's proposals (apps/exchange/records.vala), as it was taken in.
+/// One council's decision counts as one council, however its members voted.
+public class CouncilAnswer : Object {
+    public string reference = "";
+    public string proposal = "";
+    public string council = "";
+    public string motion = "";
+    public string decision_id = "";
+    public int period;
+    public string product = "";
+    public string outcome = "";
+    public double amount;
+    public double proposed;
+    public string how = "";
+    public int rules_version;
+    public string signer = "";
+    public string date = "";
+    public string taken = "";
+    /// The reference of the answer that replaced this one, or "".
+    public string superseded_by = "";
+}
+
 public class PlanSettings : Object {
     /// How much a new period's figures count against what came before (exponential smoothing, 0–1).
     public double smoothing = 0.5;
@@ -259,6 +290,8 @@ public class Plan : Object {
     public GenericArray<Report> reports = new GenericArray<Report> ();
     public GenericArray<LedgerEntry> ledger = new GenericArray<LedgerEntry> ();
     public GenericArray<QuotaDecision> decisions = new GenericArray<QuotaDecision> ();
+    public GenericArray<ExportedProposal> exports = new GenericArray<ExportedProposal> ();
+    public GenericArray<CouncilAnswer> answers = new GenericArray<CouncilAnswer> ();
     public PlanSettings settings = new PlanSettings ();
     public Calendar calendar = new Calendar ();
 
@@ -461,6 +494,34 @@ public class Plan : Object {
             b.end_object ();
         }
         b.end_array ();
+        if (exports.length > 0) {
+            b.set_member_name ("exports");
+            b.begin_array ();
+            for (int i = 0; i < exports.length; i++) {
+                var x = exports[i];
+                b.begin_object ();
+                J.put (b, "reference", x.reference); J.puti (b, "period", x.period); J.put (b, "product", x.product);
+                J.putd (b, "amount", x.amount); J.put (b, "when", x.when);
+                b.end_object ();
+            }
+            b.end_array ();
+        }
+        if (answers.length > 0) {
+            b.set_member_name ("answers");
+            b.begin_array ();
+            for (int i = 0; i < answers.length; i++) {
+                var a = answers[i];
+                b.begin_object ();
+                J.put (b, "reference", a.reference); J.put (b, "proposal", a.proposal); J.put (b, "council", a.council);
+                J.put (b, "motion", a.motion); J.put (b, "decision", a.decision_id); J.puti (b, "period", a.period);
+                J.put (b, "product", a.product); J.put (b, "outcome", a.outcome); J.putd (b, "amount", a.amount);
+                J.putd (b, "proposed", a.proposed); J.put (b, "how", a.how); J.puti (b, "rulesVersion", a.rules_version);
+                J.put (b, "signer", a.signer); J.put (b, "date", a.date); J.put (b, "taken", a.taken);
+                J.put (b, "supersededBy", a.superseded_by);
+                b.end_object ();
+            }
+            b.end_array ();
+        }
         var s = settings;
         b.set_member_name ("settings");
         b.begin_object ();
@@ -570,6 +631,27 @@ public class Plan : Object {
             d.votes_for = J.i (dobj, "votesFor"); d.votes_against = J.i (dobj, "votesAgainst"); d.quorum = J.i (dobj, "quorum");
             d.note = J.s (dobj, "note"); d.when = J.s (dobj, "when");
             plan.decisions.add (d);
+        }
+        var xs = J.arr (o, "exports");
+        if (xs != null) foreach (var n in xs.get_elements ()) {
+            if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+            var xo = n.get_object ();
+            var x = new ExportedProposal ();
+            x.reference = J.s (xo, "reference"); x.period = J.i (xo, "period"); x.product = J.s (xo, "product");
+            x.amount = J.d (xo, "amount"); x.when = J.s (xo, "when");
+            plan.exports.add (x);
+        }
+        var ans = J.arr (o, "answers");
+        if (ans != null) foreach (var n in ans.get_elements ()) {
+            if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+            var ao = n.get_object ();
+            var a = new CouncilAnswer ();
+            a.reference = J.s (ao, "reference"); a.proposal = J.s (ao, "proposal"); a.council = J.s (ao, "council");
+            a.motion = J.s (ao, "motion"); a.decision_id = J.s (ao, "decision"); a.period = J.i (ao, "period");
+            a.product = J.s (ao, "product"); a.outcome = J.s (ao, "outcome"); a.amount = J.d (ao, "amount");
+            a.proposed = J.d (ao, "proposed"); a.how = J.s (ao, "how"); a.rules_version = J.i (ao, "rulesVersion");
+            a.signer = J.s (ao, "signer"); a.date = J.s (ao, "date"); a.taken = J.s (ao, "taken"); a.superseded_by = J.s (ao, "supersededBy");
+            plan.answers.add (a);
         }
         var so = J.obj (o, "settings");
         if (so != null) {

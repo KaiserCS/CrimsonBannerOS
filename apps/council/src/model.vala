@@ -225,12 +225,14 @@ public class Ruleset : Object {
         if (!voting)
             return "Version %d: decisions are made by %s. Proposals and discussion are recorded; no member vote is held.".printf (
                 version, authority.length > 0 ? authority : "(no one named yet)");
-        string q = quorum_kind == "none" ? "no quorum"
-            : quorum_kind == "count" ? "a quorum of %d eligible members present".printf (quorum_count)
-            : "a quorum of %s of the electorate present".printf (percent (quorum_fraction));
-        string t = threshold == "simple" ? "a simple majority (more for than against)"
-            : threshold == "absolute" ? "an absolute majority (more than half the electorate)"
-            : "a supermajority of %s".printf (percent (super_fraction));
+        // if/else, not nested ?: — Vala frees a printf result mixed with literals in a nested conditional too early
+        string q, t;
+        if (quorum_kind == "none") q = "no quorum";
+        else if (quorum_kind == "count") q = "a quorum of %d eligible members present".printf (quorum_count);
+        else q = "a quorum of %s of the electorate present".printf (percent (quorum_fraction));
+        if (threshold == "simple") t = "a simple majority (more for than against)";
+        else if (threshold == "absolute") t = "an absolute majority (more than half the electorate)";
+        else t = "a supermajority of %s".printf (percent (super_fraction));
         string tie_s = tie == "fails" ? "a tie fails" : tie == "casting" ? "a tie goes to the chair's casting vote" : "a tie is voted again";
         return "Version %d: decided by vote, with %s and %s; abstentions %s; %s; ballots open%s%s.".printf (
             version, q, t, abstentions_count ? "count toward the total" : "don't count", tie_s,
@@ -269,6 +271,9 @@ public class Amendment : Object {
     public string status = "proposed";
     public string vote_id = "";
     public string decision_id = "";
+    /// For a motion from another app (Planner's quota, a Resources request): the amount as amended, in the
+    /// motion's unit; −1 for a wording-only amendment. A binding amount is never read out of the wording.
+    public double amount = -1;
 
     public Amendment (string id) {
         this.id = id;
@@ -278,6 +283,7 @@ public class Amendment : Object {
         b.begin_object ();
         J.put (b, "id", id); J.put (b, "author", author); J.put (b, "wording", wording); J.put (b, "reason", reason);
         J.put (b, "status", status); J.put (b, "vote_id", vote_id); J.put (b, "decision_id", decision_id);
+        if (amount >= 0) J.putd (b, "amount", amount);
         b.end_object ();
     }
 
@@ -285,7 +291,45 @@ public class Amendment : Object {
         var a = new Amendment (J.s (o, "id"));
         a.author = J.s (o, "author"); a.wording = J.s (o, "wording"); a.reason = J.s (o, "reason");
         a.status = J.s (o, "status", "proposed"); a.vote_id = J.s (o, "vote_id"); a.decision_id = J.s (o, "decision_id");
+        a.amount = J.d (o, "amount", -1);
         return a;
+    }
+}
+
+/// Where a motion came from when another app sent it, signed: its terms as figures, so the decision can go back as
+/// figures, matched to that exact record.
+public class MotionSource : Object {
+    /// Exchange.Decision.PLANNER or Exchange.Decision.RESOURCES.
+    public string kind = "";
+    /// The SHA-256 of the signed record (its reference), and who signed it.
+    public string reference = "";
+    public string signer = "";
+    /// The plan's name, or the council that sent the request: who the decision goes back to.
+    public string issuer = "";
+    /// The request's own number (R-2026-001), or "" for a quota.
+    public string number = "";
+    public int period;
+    public string item = "";
+    public string name = "";
+    public string unit = "";
+    public double amount;
+    /// The references of the decision records signed and sent back, oldest first.
+    public GenericArray<string> returned = new GenericArray<string> ();
+
+    public void write (Json.Builder b) {
+        b.begin_object ();
+        J.put (b, "kind", kind); J.put (b, "reference", reference); J.put (b, "signer", signer); J.put (b, "issuer", issuer);
+        J.put (b, "number", number); J.puti (b, "period", period); J.put (b, "item", item); J.put (b, "name", name);
+        J.put (b, "unit", unit); J.putd (b, "amount", amount); J.put_strs (b, "returned", returned);
+        b.end_object ();
+    }
+
+    public static MotionSource read (Json.Object o) {
+        var s = new MotionSource ();
+        s.kind = J.s (o, "kind"); s.reference = J.s (o, "reference"); s.signer = J.s (o, "signer"); s.issuer = J.s (o, "issuer");
+        s.number = J.s (o, "number"); s.period = J.i (o, "period"); s.item = J.s (o, "item"); s.name = J.s (o, "name");
+        s.unit = J.s (o, "unit"); s.amount = J.d (o, "amount"); s.returned = J.strs (o, "returned");
+        return s;
     }
 }
 
@@ -304,6 +348,8 @@ public class Proposal : Object {
     public GenericArray<HistoryEntry> history = new GenericArray<HistoryEntry> ();
     public string vote_id = "";
     public string decision_id = "";
+    /// Set when another app sent the motion (signed); null for one typed in, or imported before step 5.
+    public MotionSource? source = null;
 
     public Proposal (string id) {
         this.id = id;
@@ -316,6 +362,14 @@ public class Proposal : Object {
     public Amendment? amendment (string aid) {
         for (int x = 0; x < amendments.length; x++) if (amendments[x].id == aid) return amendments[x];
         return null;
+    }
+
+    /// The amount the motion stands at: as proposed, or as the last adopted amendment with an amount made it.
+    public double amount_now () {
+        if (source == null) return -1;
+        double v = source.amount;
+        for (int x = 0; x < amendments.length; x++) if (amendments[x].status == "adopted" && amendments[x].amount >= 0) v = amendments[x].amount;
+        return v;
     }
 
     /// Amendments still to decide: the motion itself waits for them.
@@ -334,6 +388,7 @@ public class Proposal : Object {
         J.put (b, "id", id); J.put (b, "title", title); J.put (b, "author", author); J.put (b, "resolution", resolution);
         J.put (b, "original", original); J.put (b, "explanation", explanation); J.put_strs (b, "documents", documents);
         J.put (b, "status", status); J.put (b, "vote_id", vote_id); J.put (b, "decision_id", decision_id);
+        if (source != null) { b.set_member_name ("source"); source.write (b); }
         b.set_member_name ("amendments");
         b.begin_array ();
         for (int x = 0; x < amendments.length; x++) amendments[x].write (b);
@@ -355,6 +410,8 @@ public class Proposal : Object {
         var st = J.s (o, "status", "draft");
         p.status = st in PROPOSAL_STATUSES ? st : "draft";
         p.vote_id = J.s (o, "vote_id"); p.decision_id = J.s (o, "decision_id");
+        var so = J.obj (o, "source");
+        if (so != null) p.source = MotionSource.read (so);
         var am = J.arr (o, "amendments");
         if (am != null) foreach (var n in am.get_elements ()) if (n.get_node_type () == Json.NodeType.OBJECT) p.amendments.add (Amendment.read (n.get_object ()));
         var h = J.arr (o, "history");

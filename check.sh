@@ -211,7 +211,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
       || { crimson-gtk/test/headless.sh "$shot" apps/council/build/crimson-council --example --page meeting; rm -f "$shot"; exit 1; }
     rm -f "$shot"
   fi
-  # Resources (apps/resources): stock, the ledger chain, stocktakes, equipment, periods, quotas and the file tested, and
+  # Resources (apps/resources): stock, the ledger chain, stocktakes, equipment, periods, quotas, requests and the file tested, and
   # the window built
   if ! build_out="$(apps/resources/build.sh 2>&1)"; then
     printf '%s\n' "$build_out" | grep -E "error|Error|FAILED" | head -n 30
@@ -224,7 +224,7 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
   fi
   if [ -x compositor/build/redstar-comp ]; then
     shot="$(mktemp --suffix=.png)"
-    for page in record periods; do
+    for page in record periods requests; do
       crimson-gtk/test/headless.sh "$shot" apps/resources/build/crimson-resources --example --page $page >/dev/null \
         || { crimson-gtk/test/headless.sh "$shot" apps/resources/build/crimson-resources --example --page $page; rm -f "$shot"; exit 1; }
     done
@@ -240,8 +240,8 @@ if pkg-config --exists gtk4 json-glib-1.0 2>/dev/null && command -v valac >/dev/
     printf '%s\n' "$out" | tail -n 40
     exit 1
   fi
-  # signed files between the apps (apps/exchange): Planner's quotas to Council, and Resources' period files to
-  # Planner, signed and checked with a throwaway key
+  # signed files between the apps (apps/exchange): Planner's quotas to Council, Council's decisions back to Planner and
+  # Resources, Resources' requests to Council and its period files to Planner, signed and checked with a throwaway key
   if command -v gpg >/dev/null 2>&1; then
     if ! out="$(sh apps/exchange/test.sh 2>&1)"; then
       printf '%s\n' "$out" | tail -n 40

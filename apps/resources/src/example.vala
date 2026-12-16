@@ -140,6 +140,8 @@ namespace Example {
                     go (counted, "counted", thread, 12, null, store, null, "", "Main store", "A box of 12 found behind the fabric");
                 }
             }
+            // the first delivery against the bearings request (add_requests), agreed in November
+            go ("2026-12-01", "received", bearings, 20, null, store, null, "R-2026-001", "Main store", "The first delivery; the rest promised for January");
             // diesel ends below its floor: 2,100 l
             go ("2026-12-14", "used", diesel, s.on_hand (diesel.id, store.id) - 2100, store, null, farms, "", "Logistics team", "Ploughing before the frost");
         } catch (StoreError e) {
@@ -182,6 +184,7 @@ namespace Example {
         add_stocktake (again, "2026-11-25", stores);
         try { add_equipment (again); } catch (StoreError e) { warning ("example equipment: %s", e.message); }
         try { add_periods (again); } catch (StoreError e) { warning ("example periods: %s", e.message); }
+        try { add_requests (again); } catch (Error e) { warning ("example requests: %s", e.message); }
         return again;
     }
 
@@ -206,6 +209,33 @@ namespace Example {
                   "Northern Region,Ashford,Clothing,thousand garments,98\n" +
                   "Northern Region,Brightwater,Produce,t,3900\n";
         take_quotas (st, read_quotas (st, csv, 6, "quotas-period-6.csv"));
+    }
+
+    /// Three requests to Ashford's Council: spare bearings agreed, amended to 30 of the 40 asked, with 20 come in;
+    /// a gearbox for the rolling mill, sent and waiting; and seed potatoes, asked today and not sent. The decision is
+    /// taken in through the same path as a signed one, with no signature: the example signs nothing.
+    private void add_requests (Store st) throws Error {
+        var shop = st.places[5].id;
+        var works = st.places[4].id;
+        var bearings = named (st, "Spare bearings");
+        var gearbox = st.add_item ("Rolling mill gearbox", "units", "part", "", 0);
+        var seed = named (st, "Seed potatoes");
+
+        var b = ask_for (st, bearings.id, 40, "2026-11-30", shop, "The lathes and spinning frames wear through them faster since the second shift started", "2026-11-03");
+        var x = request_record (st, b);
+        request_sent (st, b, x, "2026-11-03");
+        var d = new Exchange.Decision ();
+        d.issuer = st.council; d.answers = Exchange.Decision.RESOURCES; d.recipient = st.council; d.proposal = x.reference ();
+        d.motion = "P-2026-014"; d.decision_id = "D-2026-009"; d.period = x.period; d.item = bearings.id; d.name = bearings.name;
+        d.unit = bearings.unit; d.outcome = "adopted"; d.amount = 30; d.proposed = 40; d.how = "vote"; d.rules_version = 1;
+        d.date = "2026-11-10";
+        take_request_decision (st, d, "example: not signed");
+        // its first 20 came in on 1 December (recorded with the other movements, in date order)
+
+        var g = ask_for (st, gearbox.id, 1, "2027-01-15", works, "The rolling mill's gearbox cracked; the mill is out of service until it's replaced", "2026-12-03");
+        request_sent (st, g, request_record (st, g), "2026-12-03");
+
+        ask_for (st, seed.id, 30, "2027-02-15", st.places[2].id, "Seed for the spring planting: the stock runs out before February", "2026-12-14");
     }
 
     private Item named (Store st, string name) {

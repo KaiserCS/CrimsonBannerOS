@@ -14,6 +14,9 @@ model = files('src/model.vala', 'src/rules.vala', 'src/organization.vala', 'src/
                 'src/example.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
+# signed requests from Resources and decisions sent back (records.vala), and the detached signing they use
+model += [configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
+          configure_file(input: get_option('tree') / 'apps/exchange/records.vala', output: 'records.vala', copy: true)]
 
 unit = executable('council-unit', model, 'test/unit.vala', dependencies: base)
 test('rules, votes, decisions, minutes, the audit chain and the file', unit)

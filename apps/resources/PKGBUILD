@@ -18,7 +18,7 @@ prepare() {
   rm -rf "$srcdir/tree"
   mkdir -p "$srcdir/tree/apps"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
-  cp -a "$CRIMSON_TREE/apps/exchange" "$srcdir/tree/apps/"         # signed.vala
+  cp -a "$CRIMSON_TREE/apps/exchange" "$srcdir/tree/apps/"         # signed.vala, records.vala
   cp -a "$CRIMSON_TREE/apps/resources" "$srcdir/tree/apps/"
   rm -rf "$srcdir/tree/apps/resources/build" "$srcdir/tree/apps/resources/build-model" "$srcdir/tree/crimson-gtk/build"
 }

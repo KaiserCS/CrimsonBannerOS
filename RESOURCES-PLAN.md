@@ -20,7 +20,12 @@ period calendar and Resources follows it (products, calendar, region); a period 
 signatures (against its trusted keys, if it lists any), takes in capacity files, and plans for expected losses;
 Planner's quotas come back into Resources, set against capacity and stock. Two things are simpler than designed
 here: the calendar is equal periods only (not each period's own dates), and Resources reads the plan file again
-when asked ("Follow the plan file again"), not on its own when the file changes. Next: step 5, requests to Council.
+when asked ("Follow the plan file again"), not on its own when the file changes. Step 5 the same day: requests
+(R-2026-001) signed for Council, which takes them in as motions, amended by amount and decided under its own rules,
+and signs its decision back. Resources matches the decision to the exact request, and only receipts recorded
+against the request change stock; what's still to come is worked out from them. Council also signs decisions back to
+Planner, which keeps them beside the proposal; the planners record them, each council one vote, under the plan's own
+quorum ([exchange](apps/exchange/README.md#send-a-decision-back)).
 
 Resources records and adds up. It doesn't decide: who gets a surplus, or whether a request is met, is decided as the
 organisation's rules say (in Council), and Resources keeps the decision's reference.

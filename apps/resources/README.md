@@ -7,9 +7,9 @@ kept, and every movement in and out. One of Planner's sister apps; the design, a
 [RESOURCES-PLAN.md](../../RESOURCES-PLAN.md). Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`).
 GPL-3.0-or-later. It works offline, and nothing goes over the network.
 
-Built so far (steps 1 to 4 of the plan): the file, items, places, Record, Stock, History, the stocktake, the
-Overview, equipment, upkeep and capacity, periods closed for Planner with signed files, Planner's quotas, and the
-example. Requests to Council come next.
+Built so far (steps 1 to 5 of the plan): the file, items, places, Record, Stock, History, the stocktake, the
+Overview, equipment, upkeep and capacity, periods closed for Planner with signed files, Planner's quotas, requests to
+Council with its signed decisions, and the example.
 
 ## What it keeps
 
@@ -25,6 +25,7 @@ example. Requests to Council come next.
   period 5 is the same weeks. A movement's period comes from its date, so the calendar can be followed after
   movements are recorded; but not one that would move a period already closed.
 - **Movements,** the ledger. Stock is never typed in: it's the sum of the movements.
+- **Requests:** what was asked of the council's Council, and its decision as it came back (see Requests).
 
 ## Recording
 
@@ -111,6 +112,32 @@ council's lines (products matched by the plan's names), and takes the period fro
 (`quotas-period-6.csv`). Each quota is shown against what the council can make and what it holds, and one above
 capacity is marked, for the council to raise with the planners.
 
+## Requests
+
+A request asks the council's Council for more of something. It records:
+
+- the item and the amount;
+- the day it's needed by;
+- the workplace it's for;
+- the reason, which goes to Council exactly as written, so say what it's for, not who asked.
+
+Requests are numbered by year (R-2026-001). "Ask for more…" beside a shortage on the Overview starts one for that
+item. **Send to Council…** signs it with your OpenPGP key and writes `~/Documents/Resources/To Council/NUMBER.request`.
+Council takes it in as a motion and decides it under its adopted rules; Resources decides nothing.
+
+**Take in Council's decision…** checks the signed `.decision` file. It's refused if:
+
+- it's for another council;
+- it doesn't answer a request this file sent, exactly as sent;
+- it's been taken in before;
+- it's a second decision that doesn't say it replaces the first;
+- it isn't signed by one of **The council's keys**, when any are listed.
+
+An agreement changes no stock. What comes in is recorded with **Something came in**, choosing the request under
+**Against request**. What's still to come is worked out from those receipts, less any that were put right, and
+the request is met once everything agreed has come in. The Overview shows agreed requests with something still to
+come, and requests not sent yet.
+
 ## Stock
 
 Each item: how much is on hand and where, how long it lasts at the rate it was used and handed out over the last
@@ -121,7 +148,8 @@ its movements.
 ## The file
 
 One file per council, `~/Documents/Resources/NAME.resources.json`: open JSON, format `crimson-resources`, version 1
-(the plan's products, closings and quotas were added in step 4; a file without them reads as before).
+(the plan's products, closings and quotas were added in step 4, requests and the council's keys in step 5; a file
+without them reads as before).
 
 ```json
 {
@@ -141,6 +169,11 @@ One file per council, `~/Documents/Resources/NAME.resources.json`: open JSON, fo
   "closings": [{ "period": 4, "date": "2026-10-29", "handler": "Logistics team", "report": "council,period,…",
                  "capacity": "council,period,…", "signer": "", "folder": "" }],
   "quotas": [{ "period": 6, "product": "steel", "name": "Steel", "unit": "t", "amount": 610, "source": "quotas-period-6.csv" }],
+  "requests": [{ "number": "R-2026-001", "date": "2026-11-03", "item": "I13", "quantity": 40, "needed-by": "2026-11-30",
+                 "workplace": "L6", "reason": "…", "state": "agreed", "reference": "…", "sent-on": "2026-11-03",
+                 "decision": "…", "signer": "…", "motion": "P-2026-014", "decision-id": "D-2026-009", "agreed": 30,
+                 "how": "vote", "decided-on": "2026-11-10" }],
+  "council-keys": [],
   "movements": [{ "number": 1, "date": "2026-07-01", "kind": "received", "item": "I9", "quantity": 12000,
                   "from": "", "to": "L1", "workplace": "", "purpose": "", "handler": "Main store", "period": 1,
                   "note": "Opening stock", "reverses": 0, "previous": "", "hash": "…" }]

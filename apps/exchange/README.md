@@ -1,4 +1,9 @@
-# Send a proposed quota to Council
+# Signed records between Planner, Council and Resources
+
+Each record is a short list of text lines with a detached OpenPGP signature, checked locally with GnuPG.
+Nothing goes over the network: send the files over a channel the councils trust.
+
+## Send a proposed quota to Council
 
 Use one signed file per product so the council can decide each motion under its own rules.
 The file is readable by anyone who receives it. Share it over an appropriate channel.
@@ -10,16 +15,17 @@ The file is readable by anyone who receives it. Share it over an appropriate cha
 2. In Planner's advanced view, open **Plan**, find the undecided product and choose
    **Export for Council**. Review the exact amount and unit, sign and choose a new
    filename. Planner checks the report ledger and leaves the decision open.
-3. In Council, open **Proposals** and choose **Import from Planner**. Select the
+3. In Council, open **Proposals** and choose **Import from Planner or Resources**. Select the
    `.quota` file. Council verifies the signature locally. Check the full signing
    fingerprint against the agreed one and the figures against the current plan.
    Cancel if the key is unfamiliar, the proposal is obsolete or the plan is unclear.
 4. **Submit proposal** creates a pending motion. Council records the fingerprint,
    ledger reference and SHA-256 digest of the proposal. Keep the original signed file
    for later verification. The organisation file stores the motion and references.
-5. Use Council's usual meeting or authority process. Recording the decision back in
-   Planner is still manual. Council member votes and Planner's council quorum are
-   different counts.
+5. Use Council's usual meeting or authority process. A quota from Planner is amended by
+   its amount (the motion's page asks for the figure), never by rewording it, so the
+   decision goes back as a number. Council member votes and Planner's council quorum are
+   different counts. See [Send a decision back](#send-a-decision-back).
 
 The version 1 record has eight newline-terminated UTF-8 lines. They hold the format
 identifier, plan name, period, product ID, product name, unit, quantity and report
@@ -27,6 +33,74 @@ ledger hash. An ASCII-armoured detached OpenPGP signature follows in the same fi
 The ledger hash identifies the report chain. It does not certify the calculation,
 prove freshness or give the signer authority. Council rejects the same record a
 second time, even after reopening the organisation. A revised record needs fresh review.
+
+## Send a decision back
+
+When a motion that came from Planner or Resources is adopted, rejected or withdrawn, its page
+in Council offers **Sign the decision for Planner** (or **for Resources**). Council shows the
+decision in words, signs it with the secretary's default GnuPG key and saves a `.decision`
+file. Send it to whoever sent the motion. The motion keeps the decision's reference. Council
+can sign the same decision again for a lost file. If the decision changes later, the new
+record names the reference of the one it replaces.
+
+- **Planner:** drop the file on the window, or run `crimson-planner --take-in FILE`. Planner
+  checks the signature and asks before keeping the decision. A decision is refused if it's
+  meant for another plan, if it doesn't answer a proposal this plan exported, or if it's been
+  taken in already. It's also refused if it's signed by a key that isn't trusted, or if it's a
+  second decision from the same council that doesn't name the first. The decision changes no
+  quota. It appears beside the proposal in **Plan**. **Record the councils' decision** then
+  records what the councils decided. Each council counts as one vote, however its members
+  voted. That record still has to meet the plan's own quorum for a major shift.
+- **Resources:** on **Requests**, choose **Take in Council's decision…**. The same checks
+  apply, against the requests this council sent. Keys listed under **The council's keys** are
+  the only ones accepted. With none listed, any valid signature is accepted and its key is
+  shown. An agreement changes no stock.
+
+The decision record (`Crimson Council decision 1`) has 18 newline-terminated UTF-8 lines:
+
+1. the format identifier;
+2. the organisation that decided;
+3. what it answers (`planner-quota` or `resources-request`);
+4. who it's for (the plan's name, or the council keeping the Resources file);
+5. the SHA-256 reference of the signed record it answers;
+6. Council's motion and decision numbers (two lines);
+7. the period;
+8. the product or item ID, its name and its unit (three lines);
+9. the outcome (`adopted`, `rejected` or `withdrawn`);
+10. the amount decided, and the amount proposed (two lines);
+11. how it was decided (`vote` or `authority`), and the rules version (two lines);
+12. the reference of an earlier decision it replaces, or an empty line;
+13. the date.
+
+The record carries no names, ballots or attendance. Its reference is the SHA-256 of those lines
+(`records.vala`).
+
+## Ask Council for more from Resources
+
+On **Requests**, **Ask** writes a request down: the item, the amount, the day it's needed by,
+the workplace it's for and the reason. The reason goes to Council exactly as written, so say
+what the item is for, not who asked. **Send to Council…** signs the request with your default
+GnuPG key and writes it to `~/Documents/Resources/To Council/R-2026-001.request`. In Council,
+**Import from Planner or Resources…** opens it as a motion, and the council's own adopted rules
+decide it. A request is amended by its amount, as a quota is.
+
+Once the decision comes back, receipts are recorded against the request with **Something came
+in**, **Against request**. Whatever is still to come is worked out from those receipts. Only a
+receipt changes stock. The request record (`Crimson Resources request 1`) has 13 lines:
+
+1. the format identifier;
+2. the council;
+3. the request number;
+4. the period;
+5. the item ID, its name and its unit (three lines);
+6. the quantity;
+7. the day it's needed by;
+8. the workplace;
+9. the reason;
+10. the linked Planner product;
+11. the date.
+
+The signed quota record (version 1) is unchanged.
 
 ## Send a closed period's report and capacity to Planner
 
@@ -38,5 +112,12 @@ signing. If the planners list fingerprints under Economy → Trusted keys, only 
 taken, and unsigned files are refused; with none listed, any file is taken and shows who signed
 it, if anyone. Agree on the fingerprint through a separate trusted channel, as for quotas.
 
-Run `sh apps/exchange/test.sh` at the repository root with both apps' build dependencies
-and GnuPG installed. The test uses a temporary keyring and the example economy, and also signs and checks a period file.
+Run `sh apps/exchange/test.sh` at the repository root with the apps' build dependencies
+and GnuPG installed. The test uses a temporary keyring and the example economy. It covers:
+
+- a quota sent to Council, amended from 90 t to 85 t and adopted, with the decision signed and
+  taken in by Planner;
+- a Resources request decided and taken in by Resources, with 600 of 750 t received;
+- refusals for a replay, another recipient, a changed record and a decision for a proposal
+  that was never sent;
+- a signed and checked period file.

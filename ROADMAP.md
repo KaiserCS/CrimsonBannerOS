@@ -154,8 +154,9 @@ See the [shared planning workflow](apps/PLANNING-SUITE.md) and implementation gu
 
 [Resources](apps/resources/README.md) has items, places, movements, stock, ledger
 history, stocktakes, Overview, equipment, upkeep and capacity, and periods closed
-with signed report and capacity files for Planner, with quotas back. [Signed quotas](apps/exchange/README.md) travel
-from Planner to Council. Follow the [agreed design](RESOURCES-PLAN.md) in order.
+with signed report and capacity files for Planner, with quotas back, and signed requests
+to Council. [Signed quotas](apps/exchange/README.md) travel from Planner to Council, and
+Council's signed decisions travel back to Planner and Resources. Follow the [agreed design](RESOURCES-PLAN.md) in order.
 
 - [x] ~~Equipment, upkeep and stated capacity~~ (16 Dec 2026, [step 3](apps/resources/README.md#equipment), `8e3508e`).
 - [ ] Track shortages, trends and discrepancies across periods.
@@ -165,9 +166,12 @@ from Planner to Council. Follow the [agreed design](RESOURCES-PLAN.md) in order.
 - [ ] Show planned against actual results per period.
 - [ ] Preview imports, identify obsolete or duplicate records and retain version,
   origin, period and prior references. Compare scenarios and explain unmet targets.
-- [ ] Return signed decisions to Planner against the exact proposal, including
+- [x] ~~Return signed decisions to Planner against the exact proposal, including
   amendments and recounts. Preserve Planner's separate quorum of councils.
-  Send resource requests to Council and record decisions back in Resources.
+  Send resource requests to Council and record decisions back in Resources~~
+  (16 Dec 2026, [step 5](apps/exchange/README.md#send-a-decision-back): Council's
+  `/figures-back`, Planner's `/council-answers`, Resources' `requests` tests and
+  `apps/exchange/test.sh`).
 - [ ] Exercise one complete offline period with the Ashford example, including
   cancellation, repeated imports, a correction and reopening saved files.
 

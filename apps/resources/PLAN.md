@@ -9,7 +9,9 @@ govern implementation. Steps 1–3 cover the movement ledger,
 stock, stocktakes, Overview, equipment, upkeep and capacity. Step 4 (16 Dec 2026)
 covers [period closing with Planner](README.md#periods): the plan file's products and
 calendar followed, checks before closing, signed report (version 2) and capacity files,
-and quotas shown against capacity and stock. Next implement requests to Council.
+and quotas shown against capacity and stock. Step 5 (16 Dec 2026) covers
+[requests to Council](README.md#requests): signed requests, Council's signed decisions
+matched to them, and receipts recorded against them.
 The following enhancements are proposals; in section 3, what step 4 doesn't yet do is
 an import preview before following a plan, corrected re-exports referencing the closing,
 and transfer reconciliation.
@@ -68,6 +70,8 @@ a batch leaves all balances unchanged. Corrections retain both movements.
 - [ ] Submit a shortage or equipment request to Council with quantity, unit,
   reason, due period and supporting references. Match the returned decision.
   Approval authorises action. Only a recorded receipt changes physical stock.
+  (Step 5 does all of this except supporting references. It asks for a due date,
+  and the record carries the period the request was made in.)
 - [ ] Reconcile produced, dispatched, received, lost and still outstanding.
   Carry unresolved transfers forward by ID. Preserve closed-period evidence.
 

@@ -285,8 +285,82 @@ public class Organization : Object {
                 throw new IOError.EXISTS ("This proposal is already recorded as " + p.id + ".");
         var motion = propose ("Period %d · %s".printf (q.period, q.name), "OpenPGP " + q.signer,
                               q.resolution (), ref_line + "\nLedger " + q.ledger);
+        var s = new MotionSource ();
+        s.kind = Exchange.Decision.PLANNER; s.reference = q.reference (); s.signer = q.signer; s.issuer = q.plan;
+        s.period = q.period; s.item = q.product; s.name = q.name; s.unit = q.unit; s.amount = q.amount;
+        motion.source = s;
         record ("Planner quota submitted", motion.id + " " + ref_line + " signed by " + q.signer);
         return motion;
+    }
+
+    /// A council's signed request from Resources, as a motion; decided under the organisation's rules like any other.
+    public Proposal submit_request (Exchange.Request r) throws Error {
+        if (r.signer == "") throw new IOError.INVALID_DATA ("Verify the request's signature first.");
+        if (broken_at () != 0) throw new IOError.INVALID_DATA ("Check the organisation's audit history first.");
+        var reference = r.reference ();
+        foreach (var p in proposals)
+            if (p.source != null && p.source.reference == reference)
+                throw new IOError.EXISTS ("This request is already recorded as " + p.id + ".");
+        var motion = propose ("%s · %s %s".printf (r.number, r.council, r.name), "OpenPGP " + r.signer, r.resolution (),
+                              "Resources request " + reference);
+        var s = new MotionSource ();
+        s.kind = Exchange.Decision.RESOURCES; s.reference = reference; s.signer = r.signer; s.issuer = r.council;
+        s.number = r.number; s.period = r.period; s.item = r.item; s.name = r.name; s.unit = r.unit; s.amount = r.quantity;
+        motion.source = s;
+        record ("Resources request submitted", "%s %s from %s, reference %s, signed by %s".printf (motion.id, r.number, r.council, reference, r.signer));
+        return motion;
+    }
+
+    /// An amendment to the amount of a motion another app sent: its wording is written from the figure, and the
+    /// figure itself is kept, so the decision goes back as a number, never read out of words.
+    public Amendment amend_amount (Proposal p, string author, double amount, string reason) throws CouncilError {
+        if (p.source == null) throw new CouncilError.REFUSED ("Only a motion sent by Planner or Resources has an amount to amend.");
+        if (amount < 0 || amount.is_nan () || amount.is_infinity () != 0) throw new CouncilError.REFUSED ("The amount has to be a number, 0 or more.");
+        if (amount == p.amount_now ()) throw new CouncilError.REFUSED ("The motion already stands at %s %s.".printf (amount.to_string (), p.source.unit));
+        var wording = "%s\nAs amended: %s %s (%s %s proposed)".printf (p.original, amount.to_string (), p.source.unit,
+                                                                        p.source.amount.to_string (), p.source.unit);
+        var a = amend_wording (p, author, wording, reason);
+        a.amount = amount;
+        return a;
+    }
+
+    /// The decision on a motion another app sent, as the record that goes back to it; signing is the window's.
+    /// Only a final outcome goes back: adopted, rejected or withdrawn.
+    public Exchange.Decision decision_record (Proposal p, string date) throws Error {
+        if (p.source == null)
+            throw new CouncilError.REFUSED ("%s wasn't sent by Planner or Resources with its figures (or was imported before decisions could go back): tell them the outcome by hand.".printf (p.id));
+        if (!(p.status in new string[] { "adopted", "rejected", "withdrawn" }))
+            throw new CouncilError.REFUSED ("%s is %s: only an adoption, a rejection or a withdrawal goes back.".printf (p.id, p.status));
+        var d = new Exchange.Decision ();
+        d.issuer = name; d.answers = p.source.kind; d.recipient = p.source.issuer; d.proposal = p.source.reference;
+        d.motion = p.id; d.period = p.source.period; d.item = p.source.item; d.name = p.source.name; d.unit = p.source.unit;
+        d.outcome = p.status; d.proposed = p.source.amount; d.date = date;
+        d.amount = p.status == "adopted" ? p.amount_now () : p.source.amount;
+        var dec = decision (p.decision_id);
+        if (p.status != "withdrawn") {
+            if (dec == null) throw new CouncilError.REFUSED ("%s has no recorded decision.".printf (p.id));
+            d.decision_id = dec.id; d.how = dec.how; d.rules_version = dec.ruleset_version;
+        } else d.rules_version = rules.version;
+        // a different record on the same motion replaces the last one sent
+        // (the same record again, if nothing changed since it was signed)
+        int n = p.source.returned.length;
+        if (n > 0) {
+            var last = p.source.returned[n - 1];
+            d.supersedes = n > 1 ? p.source.returned[n - 2] : "";
+            if (d.reference () != last) d.supersedes = last;
+        }
+        d.body ();
+        return d;
+    }
+
+    /// A signed decision record went back: kept with the motion and in the audit history.
+    public void decision_returned (Proposal p, Exchange.Decision d) throws Error {
+        var reference = d.reference ();
+        if (p.source == null) return;
+        for (int i = 0; i < p.source.returned.length; i++) if (p.source.returned[i] == reference) return;
+        p.source.returned.add (reference);
+        p.log ("Decision record signed for %s: %s".printf (p.source.issuer, d.outcome));
+        record ("decision returned", "%s: %s to %s, reference %s".printf (p.id, d.outcome, p.source.issuer, reference));
     }
 
     public Proposal propose (string title, string author, string resolution, string explanation) {
@@ -312,6 +386,13 @@ public class Organization : Object {
     }
 
     public Amendment amend (Proposal p, string author, string wording, string reason) throws CouncilError {
+        if (p.source != null)
+            throw new CouncilError.REFUSED ("%s came from %s with its figures: amend its amount, so the decision goes back as a number.".printf (
+                p.id, p.source.kind == Exchange.Decision.PLANNER ? "Planner" : "Resources"));
+        return amend_wording (p, author, wording, reason);
+    }
+
+    private Amendment amend_wording (Proposal p, string author, string wording, string reason) throws CouncilError {
         if (!p.open) throw new CouncilError.REFUSED ("%s is %s: it can't be amended.".printf (p.id, p.status));
         if (wording.strip ().length == 0) throw new CouncilError.REFUSED ("An amendment needs the motion's wording as amended.");
         var a = new Amendment ("%s/A%d".printf (p.id, p.amendments.length + 1));

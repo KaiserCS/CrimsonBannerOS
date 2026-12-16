@@ -168,6 +168,15 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         scroll.child = content;
     }
 
+    /// Scrolled down a share of the page, for the pictures CI draws (as Council and Resources do).
+    public void scroll_to (double share) {
+        Timeout.add (600, () => {
+            var a = scroll.vadjustment;
+            a.value = (a.upper - a.page_size) * share;
+            return Source.REMOVE;
+        });
+    }
+
     internal void refresh () {
         var v = scroll.vadjustment.value;
         show_page (page);
@@ -618,6 +627,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     internal void import_file (string file) {
         if (!FileUtils.test (file, FileTest.EXISTS)) { say ("There's no file %s.".printf (file), true); return; }
         if (file.down ().has_suffix (".json")) { open_file (file); period = plan.latest_period (); return; }
+        if (file.down ().has_suffix (".decision")) { take_decision.begin (file, (o, r) => { take_decision.end (r); refresh (); }); return; }
         string target = file.down ().has_suffix (".asc") ? file.substring (0, file.length - 4) : file;
         import_checked.begin (target, (o, r) => { import_checked.end (r); refresh (); });
     }
@@ -673,6 +683,30 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         }
     }
 
+    /// Takes in a council's signed decision on a proposal this plan exported. It's checked (signature, this plan,
+    /// the exact proposal, trusted key, not seen before) and shown before it's kept; it changes no quota: the
+    /// planners record the decision, with the councils' answers beside the proposal.
+    private async void take_decision (string file) {
+        var name = Path.get_basename (file);
+        try {
+            string text;
+            FileUtils.get_contents (file, out text);
+            var d = yield Exchange.Decision.verify (text);
+            if (d.answers == Exchange.Decision.PLANNER && d.recipient == plan.name) {
+                int answer = yield Crimson.ask (this, "Take in this decision?",
+                    d.summary () + "\n\nSigned by " + Exchange.Signed.spaced (d.signer) + ". It's kept beside the proposal; no quota changes until it's recorded in Plan.",
+                    { "Cancel", "Take it in" }, 0, 1, false);
+                if (answer != 1) return;
+            }
+            var a = Decisions.take_answer (plan, d, d.signer);
+            period = a.period;
+            changed ();
+            say ("Took in %s's decision on period %d, %s: %s.".printf (a.council, a.period, d.name, a.outcome));
+        } catch (Error e) {
+            say ("%s wasn't taken in: %s".printf (name, e.message), true);
+        }
+    }
+
     internal void write_form () {
         DirUtils.create_with_parents (inbox_folder (), 0755);
         int next = plan.latest_period () + 1;
@@ -692,8 +726,9 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         var d = new Gtk.FileDialog ();
         d.title = "Choose the councils' reports";
         var filter = new Gtk.FileFilter ();
-        filter.name = "Council reports and capacity (CSV)";
+        filter.name = "Council reports, capacity (CSV) and decisions";
         filter.add_pattern ("*.csv");
+        filter.add_pattern ("*.decision");
         var filters = new ListStore (typeof (Gtk.FileFilter));
         filters.append (filter);
         d.filters = filters;
@@ -895,6 +930,8 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             size_t written;
             yield stream.write_all_async (data.data, Priority.DEFAULT, null, out written);
             yield stream.close_async ();
+            Decisions.exported (plan, q);
+            changed ();
         } catch (IOError.EXISTS e) {
             yield Crimson.tell (this, "Choose a new name", "A signed proposal cannot replace an existing file.");
         } catch (Error e) {
@@ -926,6 +963,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         send.halign = Gtk.Align.START;
         send.clicked.connect (() => export_proposal.begin (p.product.id));
         s.append (send);
+        answers_cell (s, p);
         show_refusal (s, p.product.id);
         var buttons = row (4);
         var ok = Crimson.pill ("Ratify");
@@ -947,6 +985,39 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         am.append (amount); am.append (amend);
         s.append (am);
         return s;
+    }
+
+    /// The councils' signed decisions on a proposal, and a button to record what they come to (each council one
+    /// vote). Recording still goes through the plan's own rules: a major shift needs its quorum.
+    private void answers_cell (Gtk.Box s, ProductResult p) {
+        var list = Decisions.answers (plan, period, p.product.id);
+        if (list.length == 0) return;
+        for (int i = 0; i < list.length; i++) {
+            var a = list[i];
+            string what;
+            if (a.outcome == "adopted") what = "%s %s".printf (Engine.fmt (a.amount), p.product.unit);
+            else what = a.outcome;
+            string how = "withdrawn";
+            if (a.how != "") how = "by " + a.how;
+            var l = new Gtk.Label ("%s: %s (%s)".printf (a.council, what, how));
+            l.add_css_class ("caption");
+            l.wrap = true;
+            l.xalign = 0;
+            s.append (l);
+        }
+        var f = Decisions.from_answers (plan, period, p);
+        if (f.why_not != null) { s.append (muted (f.why_not)); return; }
+        var take = Crimson.pill ("Record the councils' decision");
+        take.halign = Gtk.Align.START;
+        take.clicked.connect (() => {
+            var who = new StringBuilder ();
+            for (int i = 0; i < list.length; i++) { if (who.len > 0) who.append (", "); who.append (list[i].council); }
+            var err = Decisions.decide (plan, period, p, f.status, f.value, who.str, f.votes_for, f.votes_against, f.note);
+            if (err != null) refused.insert (p.product.id, err);
+            else { refused.remove (p.product.id); changed (); }
+            refresh ();
+        });
+        s.append (take);
     }
 
     internal Gtk.Widget period_picker () {

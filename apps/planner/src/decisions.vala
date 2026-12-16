@@ -58,6 +58,109 @@ namespace Decisions {
         return null;
     }
 
+    /// Keeps a signed proposal's reference, so a council's decision can be matched to exactly what was sent.
+    public void exported (Plan plan, Exchange.Quota q) throws Error {
+        var reference = q.reference ();
+        for (int i = 0; i < plan.exports.length; i++) if (plan.exports[i].reference == reference) return;
+        var x = new ExportedProposal ();
+        x.reference = reference; x.period = q.period; x.product = q.product; x.amount = q.amount; x.when = now_iso ();
+        plan.exports.add (x);
+    }
+
+    /// Takes in a council's signed decision on one of this plan's proposals, given the key that signed it
+    /// (Exchange.Decision.verify's signer). It's refused, in words, unless it's for this plan, answers a proposal the
+    /// plan sent, and is new; a later decision from the same council replaces an earlier one only when it says so.
+    /// Nothing is enacted here: the planners record the decision themselves (from_answers helps).
+    public CouncilAnswer take_answer (Plan plan, Exchange.Decision d, string signer) throws Error {
+        if (d.answers != Exchange.Decision.PLANNER) throw new IOError.INVALID_DATA ("This decision answers a Resources request, not a Planner proposal.");
+        if (d.recipient != plan.name) throw new IOError.INVALID_DATA ("This decision is for the plan “%s”, not “%s”.".printf (d.recipient, plan.name));
+        if (signer == "") throw new IOError.INVALID_DATA ("Check the decision's signature first.");
+        var reference = d.reference ();
+        for (int i = 0; i < plan.answers.length; i++)
+            if (plan.answers[i].reference == reference) throw new IOError.EXISTS ("%s's decision on %s was already taken in on %s.".printf (d.issuer, d.motion, plan.answers[i].taken.substring (0, 10)));
+        ExportedProposal? sent = null;
+        for (int i = 0; i < plan.exports.length; i++) if (plan.exports[i].reference == d.proposal) sent = plan.exports[i];
+        if (sent == null) throw new IOError.NOT_FOUND ("This answers a proposal this plan has no record of sending (period %d, %s). Check it came from this plan.".printf (d.period, d.name));
+        if (sent.period != d.period || sent.product != d.item || Math.fabs (sent.amount - d.proposed) > 1e-9)
+            throw new IOError.INVALID_DATA ("The decision's period, product or amount proposed doesn't match the proposal it names.");
+        if (!Exchange.Signed.trusted (signer, plan.settings.trusted_keys))
+            throw new IOError.PERMISSION_DENIED ("It's signed by %s, which isn't one of this plan's trusted keys (Economy).".printf (Exchange.Signed.spaced (signer)));
+        CouncilAnswer? replaced = null;
+        for (int i = 0; i < plan.answers.length; i++) {
+            var a = plan.answers[i];
+            if (a.superseded_by != "" || a.proposal != d.proposal || a.council != d.issuer) continue;
+            if (d.supersedes != a.reference)
+                throw new IOError.INVALID_DATA ("%s already sent a decision on this proposal, and this one doesn't say it replaces it. Ask them which stands.".printf (d.issuer));
+            replaced = a;
+        }
+        if (d.supersedes != "" && replaced == null)
+            throw new IOError.INVALID_DATA ("This decision replaces one this plan hasn't taken in. Take in the earlier one first, or ask %s.".printf (d.issuer));
+        var n = new CouncilAnswer ();
+        n.reference = reference; n.proposal = d.proposal; n.council = d.issuer; n.motion = d.motion; n.decision_id = d.decision_id;
+        n.period = d.period; n.product = d.item; n.outcome = d.outcome; n.amount = d.amount; n.proposed = d.proposed;
+        n.how = d.how; n.rules_version = d.rules_version; n.signer = signer; n.date = d.date; n.taken = now_iso ();
+        if (replaced != null) replaced.superseded_by = reference;
+        plan.answers.add (n);
+        return n;
+    }
+
+    /// The councils' decisions standing on a product's proposals for a period (replaced ones left out).
+    public GenericArray<CouncilAnswer> answers (Plan plan, int period, string product) {
+        var list = new GenericArray<CouncilAnswer> ();
+        for (int i = 0; i < plan.answers.length; i++) {
+            var a = plan.answers[i];
+            if (a.period == period && a.product == product && a.superseded_by == "") list.add (a);
+        }
+        return list;
+    }
+
+    /// What the councils' decisions come to: the amount most adopted it, as Planner's decision, each council one
+    /// vote. Null, with why, when they don't come to one figure.
+    public class FromAnswers : Object {
+        public DecisionStatus status;
+        public double value;
+        public int votes_for;
+        public int votes_against;
+        public string note = "";
+        public string? why_not = null;
+    }
+
+    public FromAnswers from_answers (Plan plan, int period, ProductResult r) {
+        var f = new FromAnswers ();
+        var list = answers (plan, period, r.product.id);
+        var amounts = new GenericArray<double?> ();
+        var counts = new GenericArray<int?> ();
+        var councils = new StringBuilder ();
+        for (int i = 0; i < list.length; i++) {
+            var a = list[i];
+            if (councils.len > 0) councils.append (", ");
+            councils.append ("%s %s (%s)".printf (a.council, a.outcome, a.motion));
+            if (a.outcome == "rejected") { f.votes_against++; continue; }
+            if (a.outcome != "adopted") continue;
+            int k = 0;
+            for (; k < amounts.length; k++) if (Math.fabs ((double) amounts[k] - a.amount) < 1e-9) break;
+            if (k == amounts.length) { amounts.add (a.amount); counts.add (0); }
+            counts[k] = (int) counts[k] + 1;
+        }
+        f.note = "From the councils' signed decisions: " + councils.str;
+        if (amounts.length == 0) {
+            f.why_not = list.length == 0 ? "No council has sent its decision yet." : "No council adopted it.";
+            if (f.votes_against > 0 && list.length > 0) { f.status = DecisionStatus.REJECTED; f.why_not = null; }
+            return f;
+        }
+        int best = 0;
+        bool tie = false;
+        for (int k = 1; k < amounts.length; k++) {
+            if ((int) counts[k] > (int) counts[best]) { best = k; tie = false; }
+            else if ((int) counts[k] == (int) counts[best]) tie = true;
+        }
+        if (tie) { f.why_not = "Councils adopted different amounts, as many for each: decide here which stands."; return f; }
+        f.value = (double) amounts[best];
+        f.votes_for = (int) counts[best];
+        f.status = Math.fabs (f.value - r.proposed) < 1e-9 ? DecisionStatus.RATIFIED : DecisionStatus.AMENDED;
+        return f;
+    }
+
     public bool is_major (Plan plan, double value, double? last) {
         return last == null || (double) last <= 0 || Math.fabs ((value - (double) last) / (double) last) > plan.settings.major_shift;
     }

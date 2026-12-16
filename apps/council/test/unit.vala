@@ -173,6 +173,71 @@ int main (string[] args) {
         } catch (Error e) { error ("%s", e.message); }
     });
 
+    Test.add_func ("/figures-back", () => {
+        // the suite's exercise: a proposal of 90 t amended to 85 t, the amendment decided first and on its own
+        try {
+            Meeting m;
+            var org = committee (out m);
+            var p = org.propose ("Period 6 · Steel", "OpenPGP ABCD", "Plan “West”, period 6\nProduct “Steel” (steel)\nProposed quota: 90 t", "");
+            try { org.decision_record (p, "2026-12-16"); assert_not_reached (); } catch (Error e) { }     // typed in: no figures to send
+            var s = new MotionSource ();
+            s.kind = Exchange.Decision.PLANNER; s.reference = string.nfill (64, 'a'); s.issuer = "West"; s.period = 6;
+            s.item = "steel"; s.name = "Steel"; s.unit = "t"; s.amount = 90;
+            p.source = s;
+            try { org.amend (p, "Ben", "85 t instead", ""); assert_not_reached (); } catch (CouncilError e) { assert (e.message.contains ("amount")); }
+            var a = org.amend_amount (p, "Ben", 85, "The mill is down a shift");
+            assert (a.amount == 85 && a.wording.has_suffix ("As amended: 85 t (90 t proposed)"));
+            try { org.decision_record (p, "2026-12-16"); assert_not_reached (); } catch (Error e) { }     // still open
+            var va = org.start_vote (m, a.id, "open");
+            cast_all (org, va, { "Ana", "Ben", "Cai" }, "for");
+            org.close_vote (va);
+            assert (p.amount_now () == 85 && p.open);                                    // the amendment alone adopts nothing
+            try { org.decision_record (p, "2026-12-16"); assert_not_reached (); } catch (Error e) { }
+            var vm = org.start_vote (m, p.id, "open");
+            cast_all (org, vm, { "Ana", "Ben", "Cai", "Dee" }, "for");
+            org.close_vote (vm);
+            var d = org.decision_record (p, "2026-12-16");
+            assert (d.outcome == "adopted" && d.amount == 85 && d.proposed == 90 && d.amended && d.how == "vote");
+            assert (d.recipient == "West" && d.proposal == s.reference && d.motion == p.id && d.supersedes == "");
+            var text = d.body ();
+            assert (!text.contains ("Ana") && !text.contains ("Ben"));                   // no names, no ballots
+            org.decision_returned (p, d);
+            org.decision_returned (p, d);
+            assert (s.returned.length == 1 && org.decision_record (p, "2026-12-16").supersedes == "");   // the same record again
+            assert (org.decision_record (p, "2026-12-17").supersedes == s.returned[0]);                 // a different one replaces it
+            var again = Organization.from_json (org.to_json ());
+            var rp = again.proposal (p.id);
+            assert (rp.source != null && rp.source.returned.length == 1 && rp.amount_now () == 85 && rp.amendments[0].amount == 85);
+            assert (again.broken_at () == 0);
+            // rejected: goes back with the amount proposed
+            var q = org.propose ("Period 6 · Bread", "OpenPGP ABCD", "x", "");
+            var qs = new MotionSource ();
+            qs.kind = Exchange.Decision.RESOURCES; qs.reference = string.nfill (64, 'b'); qs.issuer = "Ashford"; qs.number = "R-2026-001";
+            qs.item = "I3"; qs.name = "Bread"; qs.unit = "t"; qs.amount = 4;
+            q.source = qs;
+            var vq = org.start_vote (m, q.id, "open");
+            cast_all (org, vq, { "Ana", "Ben", "Cai" }, "against");
+            org.close_vote (vq);
+            var dq = org.decision_record (q, "2026-12-16");
+            assert (dq.outcome == "rejected" && dq.amount == 4 && dq.answers == Exchange.Decision.RESOURCES);
+            // a recount that changes the result goes back as a new record, naming the one it replaces
+            var w = org.propose ("Period 6 · Bricks", "OpenPGP ABCD", "y", "");
+            var ws = new MotionSource ();
+            ws.kind = Exchange.Decision.PLANNER; ws.reference = string.nfill (64, 'c'); ws.issuer = "West"; ws.period = 6;
+            ws.item = "bricks"; ws.name = "Bricks"; ws.unit = "t"; ws.amount = 12;
+            w.source = ws;
+            var vs = org.start_vote (m, w.id, "secret");
+            org.set_secret_count (vs, 3, 1, 1, 5);
+            org.close_vote (vs);
+            var first = org.decision_record (w, "2026-12-16");
+            assert (first.outcome == "adopted" && first.how == "vote");
+            org.decision_returned (w, first);
+            org.recount (vs, 1, 3, 1, "two ballots misread");
+            var second = org.decision_record (w, "2026-12-16");
+            assert (w.status == "rejected" && second.outcome == "rejected" && second.supersedes == first.reference ());
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
     Test.add_func ("/authority", () => {
         try {
             var org = new Organization ("Digital Infrastructure Committee");

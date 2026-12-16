@@ -5,7 +5,8 @@
 //   crimson-resources --page NAME         start on a page: overview, stock, item (the first short item), record, history, setup,
 //                                         councils, count (a stocktake), count-sheet, count-check (counted, with two differences),
 //                                         equipment, equipment-upkeep (an upkeep being recorded), equipment-capacity,
-//                                         periods, periods-close (period 5's closing confirmed), periods-closed
+//                                         periods, periods-close (period 5's closing confirmed), periods-closed, requests,
+//                                         record-request (a receipt against the agreed request)
 //   crimson-resources --screenshot FILE   draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-resources --scroll SHARE      scrolled down that share of the page, 0 to 1 (with --screenshot)
 //   crimson-resources --light             light, whatever the desktop says (with --screenshot)
@@ -76,6 +77,7 @@ int main (string[] args) {
             else if (start == "equipment-capacity") win.show_page ("equipment", "capacity");
             else if (start == "periods-close") win.sample_close (false);
             else if (start == "periods-closed") win.sample_close (true);
+            else if (start == "record-request") win.sample_receipt ();
             else win.show_page (start, sel);
         }
         win.present ();

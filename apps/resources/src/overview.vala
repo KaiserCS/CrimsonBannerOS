@@ -5,7 +5,7 @@ namespace Resources {
 
 /// Something that needs attention, and what it's about.
 public class Attention : Object {
-    /// "chain", "short", "count", "surplus"
+    /// "chain", "close", "short", "out", "repair", "upkeep", "capacity", "quota", "request", "ask", "count", "surplus"
     public string kind = "";
     public string item = "";
     public string text = "";
@@ -95,7 +95,8 @@ public bool counted_lately (Store s, string now = today ()) {
 }
 
 /// What needs attention, the most pressing first: a broken ledger, a period ready to close, what's short, equipment out of service or needing
-/// repair, upkeep due, capacity stated above what's working, quotas above capacity, a count that's due, then surpluses.
+/// repair, upkeep due, capacity stated above what's working, quotas above capacity, agreed requests still to come and
+/// requests not sent, a count that's due, then surpluses.
 public GenericArray<Attention> attention (Store s, string now = today ()) {
     var list = new GenericArray<Attention> ();
     int broken = s.broken_at ();
@@ -163,6 +164,21 @@ public GenericArray<Attention> attention (Store s, string now = today ()) {
             list.add (new Attention ("quota", qs[i].product, "%s: Planner's quota for period %d is %s %s, more than the %s %s the council can make".printf (
                 qs[i].name, qp, quantity_text (qs[i].amount), unit, quantity_text (Math.rint (can)), unit)));
         }
+    }
+    // requests: agreed and still to come, then asked and not sent
+    for (int i = 0; i < s.requests.length; i++) {
+        var r = s.requests[i];
+        double due = outstanding (s, r);
+        if (due <= 0) continue;
+        var it = s.item (r.item);
+        list.add (new Attention ("request", r.number, "%s: Council agreed %s %s of %s; %s %s still to come".printf (
+            r.number, quantity_text (r.agreed), it != null ? it.unit : "", s.item_name (r.item), quantity_text (due), it != null ? it.unit : "")));
+    }
+    for (int i = 0; i < s.requests.length; i++) {
+        var r = s.requests[i];
+        if (r.state != "asked") continue;
+        list.add (new Attention ("ask", r.number, "%s, for %s %s of %s, hasn't been sent to Council".printf (
+            r.number, quantity_text (r.quantity), s.item (r.item) != null ? s.item (r.item).unit : "", s.item_name (r.item))));
     }
     if (items.length > 0 && s.movements.length > 0 && !counted_lately (s, now)) {
         int cur = s.period_of (now);

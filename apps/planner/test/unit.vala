@@ -31,6 +31,15 @@ void report (Plan p, int period, string council, string[] products, double[] fig
     Ledger.record (p, r);
 }
 
+/// A council's decision on Planner's quota q, as Council's decision_record would write it.
+Exchange.Decision answer_from (Plan plan, Exchange.Quota q, string council, string outcome, double amount) throws Error {
+    var d = new Exchange.Decision ();
+    d.issuer = council; d.answers = Exchange.Decision.PLANNER; d.recipient = plan.name; d.proposal = q.reference ();
+    d.motion = "P-1"; d.decision_id = "D-1"; d.period = 4; d.item = "clothing"; d.name = q.name; d.unit = q.unit;
+    d.outcome = outcome; d.amount = amount; d.proposed = q.amount; d.how = "vote"; d.rules_version = 1; d.date = "2026-08-01";
+    return d;
+}
+
 void near (double got, double want, double tol, string what) {
     if (Math.fabs (got - want) > tol) error ("%s: got %.10g, expected %.10g", what, got, want);
 }
@@ -286,6 +295,69 @@ int main (string[] args) {
         near ((double) Decisions.find (plan, 4, "steel").value, (double) steel.last_enacted, 1e-6, "rejected: the last quota");
         // an amendment far from the last quota is a major shift too
         assert (Decisions.decide (plan, 4, steel, DecisionStatus.AMENDED, (double) steel.last_enacted * 2, "Council").contains ("major shift"));
+    });
+
+    // a council's signed decision back on an exported proposal: matched to it exactly, never enacted by itself, and
+    // each council one vote however its members voted (the signature itself is checked in apps/exchange/test.sh)
+    Test.add_func ("/council-answers", () => {
+        try {
+            var plan = Example.small_economy ();
+            var r = Engine.run (plan, 4);
+            var clothing = r.find ("clothing");
+            var q = Decisions.proposal (plan, 4, "clothing");
+            var ashford = answer_from (plan, q, "Ashford", "adopted", q.amount - 5);
+            try { Decisions.take_answer (plan, ashford, "FPR"); error ("a decision on a proposal never sent taken in"); }
+            catch (IOError.NOT_FOUND e) {}
+            Decisions.exported (plan, q);
+            Decisions.exported (plan, q);
+            assert (plan.exports.length == 1);
+            try { Decisions.take_answer (plan, ashford, ""); error ("unsigned decision taken in"); }
+            catch (IOError.INVALID_DATA e) {}
+            var elsewhere = answer_from (plan, q, "Ashford", "adopted", 1);
+            elsewhere.recipient = "Another plan";
+            try { Decisions.take_answer (plan, elsewhere, "FPR"); error ("another plan's decision taken in"); }
+            catch (IOError.INVALID_DATA e) {}
+            var changed = answer_from (plan, q, "Ashford", "adopted", 1);
+            changed.proposed = q.amount + 1;
+            try { Decisions.take_answer (plan, changed, "FPR"); error ("a different amount proposed accepted"); }
+            catch (IOError.INVALID_DATA e) {}
+            plan.settings.trusted_keys.add ("OTHER");
+            try { Decisions.take_answer (plan, ashford, "FPR"); error ("untrusted key accepted"); }
+            catch (IOError.PERMISSION_DENIED e) {}
+            plan.settings.trusted_keys.remove_index (0);
+            var a = Decisions.take_answer (plan, ashford, "FPR");
+            assert (a.outcome == "adopted" && a.council == "Ashford" && plan.answers.length == 1);
+            try { Decisions.take_answer (plan, ashford, "FPR"); error ("replayed decision taken in twice"); }
+            catch (IOError.EXISTS e) {}
+            assert (plan.answers.length == 1 && Decisions.find (plan, 4, "clothing") == null);
+
+            // one council adopting: one vote, not its members' count; the major shift still needs the plan's quorum
+            var f = Decisions.from_answers (plan, 4, clothing);
+            assert (f.why_not == null && f.status == DecisionStatus.AMENDED && f.votes_for == 1);
+            near (f.value, q.amount - 5, 1e-9, "the amended amount");
+            assert (Decisions.decide (plan, 4, clothing, f.status, f.value, "Ashford", f.votes_for, f.votes_against, f.note).contains ("quorum"));
+
+            // a later decision from the same council has to say it replaces the first
+            var again = answer_from (plan, q, "Ashford", "adopted", q.amount);
+            try { Decisions.take_answer (plan, again, "FPR"); error ("a second decision without supersedes accepted"); }
+            catch (IOError.INVALID_DATA e) {}
+            again.supersedes = ashford.reference ();
+            Decisions.take_answer (plan, again, "FPR");
+            assert (Decisions.answers (plan, 4, "clothing").length == 1);
+            assert (Decisions.take_answer (plan, answer_from (plan, q, "Brook", "adopted", q.amount), "FPR2").outcome == "adopted");
+            assert (Decisions.take_answer (plan, answer_from (plan, q, "Carrow", "rejected", q.amount), "FPR3").outcome == "rejected");
+            f = Decisions.from_answers (plan, 4, clothing);
+            assert (f.status == DecisionStatus.RATIFIED && f.votes_for == 2 && f.votes_against == 1);
+            Decisions.take_answer (plan, answer_from (plan, q, "Dunmore", "adopted", q.amount), "FPR4");
+            f = Decisions.from_answers (plan, 4, clothing);
+            assert (f.votes_for == 3 && f.note.contains ("Carrow rejected"));
+            assert (Decisions.decide (plan, 4, clothing, f.status, f.value, "Ashford, Brook, Carrow, Dunmore", f.votes_for, f.votes_against, f.note) == null);
+            near ((double) Decisions.find (plan, 4, "clothing").value, q.amount, 1e-9, "recorded from the councils");
+
+            var back = Plan.from_json (plan.to_json ());
+            assert (back.exports.length == 1 && back.exports[0].reference == q.reference ());
+            assert (back.answers.length == 5 && back.answers[0].superseded_by == again.reference () && back.answers[4].signer == "FPR4");
+        } catch (Error e) { error ("%s", e.message); }
     });
 
     Test.add_func ("/quotas", () => {

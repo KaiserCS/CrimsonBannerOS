@@ -280,14 +280,14 @@ void stocktake () throws Error {
 void overview () throws Error {
     var s = Example.ashford ();
     var now = "2026-12-15";
-    check (summary (s, now) == "Ashford holds 12 kinds of things. 2 are short and 1 is more than it needs. Upkeep is due on 2 machines.",
+    check (summary (s, now) == "Ashford holds 13 kinds of things. 2 are short and 1 is more than it needs. Upkeep is due on 2 machines.",
            "the summary: " + summary (s, now));
     check (period_line (s, now) == "Period 6 · 12 days left · last counted 20 days ago", "the period line: " + period_line (s, now));
     check (s.stocktakes.length == 2 && s.stocktakes[1].differences == 2, "the example's stocktakes");
     var a = attention (s, now);
     string[] kinds = {};
     for (int i = 0; i < a.length; i++) kinds += a[i].kind;
-    check (string.joinv (",", kinds) == "close,short,short,out,repair,upkeep,upkeep,capacity,quota,count,surplus", "what needs attention, in order: " + string.joinv (",", kinds));
+    check (string.joinv (",", kinds) == "close,short,short,out,repair,upkeep,upkeep,capacity,quota,request,ask,count,surplus", "what needs attention, in order: " + string.joinv (",", kinds));
     check (a[0].text == "Period 5 ended on 27 Nov: close it to send its report and capacity to Planner" && a[0].item == "5", a[0].text);
     check (a[2].text == "Seed potatoes: 4 t, lasts about three quarters of a period; it should hold 2 periods", a[2].text);
     check (a[1].text == "Diesel: 2,100 l, below its floor of 3,000 l", a[1].text);
@@ -297,8 +297,10 @@ void overview () throws Error {
     check (a[6].text == "Spinning frame 2: upkeep due today", a[6].text);
     check (a[7].text == "Steel: stated 760 t a period, but the working equipment can make about 497 t", a[7].text);
     check (a[8].text == "Electricity: Planner's quota for period 6 is 15,400 MWh, more than the 15,000 MWh the council can make", a[8].text);
-    check (a[9].text == "Stock hasn't been counted in period 6; last counted 20 days ago", a[9].text);
-    check (a[10].text == "Cotton fabric: 21,367 m, about 6 periods' worth; it should hold 1 period", a[10].text);
+    check (a[9].text == "R-2026-001: Council agreed 30 units of Spare bearings; 10 units still to come", a[9].text);
+    check (a[10].text == "R-2026-003, for 30 t of Seed potatoes, hasn't been sent to Council", a[10].text);
+    check (a[11].text == "Stock hasn't been counted in period 6; last counted 20 days ago", a[11].text);
+    check (a[12].text == "Cotton fabric: 21,367 m, about 6 periods' worth; it should hold 1 period", a[12].text);
     // counted in period 5, so not due then
     check (counted_lately (s, "2026-11-26") && !counted_lately (s, now), "counted this period");
     // a broken chain comes first
@@ -478,6 +480,112 @@ void periods () throws Error {
     check (period_checks (x, 5, "2026-12-16").length == 0, "nothing in the way of period 5");
 }
 
+/// A decision as Council's decision_record writes it, on the request record x.
+Exchange.Decision decision_on (Exchange.Request x, string outcome, double amount) throws Error {
+    var d = new Exchange.Decision ();
+    d.issuer = x.council; d.answers = Exchange.Decision.RESOURCES; d.recipient = x.council; d.proposal = x.reference ();
+    d.motion = "P-2026-020"; d.decision_id = outcome == "withdrawn" ? "" : "D-2026-011"; d.period = x.period; d.item = x.item;
+    d.name = x.name; d.unit = x.unit; d.outcome = outcome; d.amount = amount; d.proposed = x.quantity;
+    d.how = outcome == "withdrawn" ? "" : "authority"; d.rules_version = 2; d.date = "2026-08-10";
+    return d;
+}
+
+bool request_refused (Store s, Exchange.Decision d, string signer, string words) {
+    try { take_request_decision (s, d, signer); return false; }
+    catch (Error e) {
+        if (!e.message.contains (words)) printerr ("  refused with: %s\n", e.message);
+        return e.message.contains (words);
+    }
+}
+
+// Requests (step 5): asked, sent as a signed record, Council's decision matched to it exactly, and receipts
+// against it: 75 t agreed, 60 t received, 15 t still to come, worked out once from the receipts (Ashford exercise 3)
+void requests () throws Error {
+    var s = new Store ("Testville");
+    s.set_calendar ("2026-07-01", 30, 6);
+    var store = s.add_place ("Main store");
+    var works = s.add_place ("Steelworks", "workplace");
+    var steel = s.add_item ("Steel", "t", "goods", "steel", 0.5);
+    try { ask_for (s, steel.id, 0, "", "", "More", "2026-08-01"); check (false, "nothing asked for"); } catch (StoreError e) {}
+    try { ask_for (s, steel.id, 5, "", "", " ", "2026-08-01"); check (false, "no reason"); } catch (StoreError e) {}
+    try { ask_for (s, steel.id, 5, "2026-07-01", "", "More", "2026-08-01"); check (false, "needed before it's asked"); } catch (StoreError e) {}
+    var r = ask_for (s, steel.id, 75, "2026-08-20", works.id, "The new rolling line", "2026-08-01");
+    check (r.number == "R-2026-001" && r.state == "asked" && next_request_number (s, "2026-09-01") == "R-2026-002", "numbered by year");
+    var x = request_record (s, r);
+    check (x.council == "Testville" && x.period == 2 && x.name == "Steel" && x.unit == "t" && x.for_whom == "Steelworks" && x.product == "steel",
+           "the request's record");
+    check (!x.body ().contains (DEFAULT_HANDLER), "no handler in the record");
+    check (Exchange.Request.parse (x.body ()).reference () == x.reference (), "the record reads back as written");
+    // a decision before it was sent matches nothing
+    check (request_refused (s, decision_on (x, "adopted", 75), "FPR", "no record of sending"), "not sent: no match");
+    request_sent (s, r, x, "2026-08-02");
+    request_sent (s, r, request_record (s, r), "2026-08-05");
+    check (r.state == "sent" && r.sent_on == "2026-08-02" && r.reference == x.reference (), "sent once; signing it again keeps it");
+    try { withdraw_request (s, r); check (false, "withdrawn here after it was sent"); } catch (StoreError e) {}
+
+    var planner = decision_on (x, "adopted", 75);
+    planner.answers = Exchange.Decision.PLANNER;
+    check (request_refused (s, planner, "FPR", "Planner"), "a Planner decision");
+    var elsewhere = decision_on (x, "adopted", 75);
+    elsewhere.recipient = "Brightwater";
+    check (request_refused (s, elsewhere, "FPR", "for Brightwater"), "another council's decision");
+    var changed = decision_on (x, "adopted", 75);
+    changed.proposed = 80;
+    check (request_refused (s, changed, "FPR", "doesn't match"), "a different amount asked for");
+    check (request_refused (s, decision_on (x, "adopted", 75), "", "signature"), "unsigned");
+    s.council_keys.add ("COUNCILKEY");
+    check (request_refused (s, decision_on (x, "adopted", 75), "OTHERKEY", "isn't one of the council's keys"), "an untrusted key");
+    var agreed = decision_on (x, "adopted", 75);
+    take_request_decision (s, agreed, "COUNCILKEY");
+    check (r.state == "agreed" && r.agreed == 75 && r.motion == "P-2026-020" && r.how == "authority" && r.signer == "COUNCILKEY", "agreed");
+    check (request_refused (s, agreed, "COUNCILKEY", "already taken in"), "the same decision twice");
+    check (request_refused (s, decision_on (x, "rejected", 75), "COUNCILKEY", "doesn't say it replaces"), "a second decision that doesn't say so");
+    // an agreement changes no stock: only receipts do
+    near (s.on_hand (steel.id), 0, "agreed, nothing in yet");
+    near (outstanding (s, r), 75, "all still to come");
+    var e = entry ("2026-08-12", "received", steel, 60, null, store);
+    e.purpose = r.number;
+    var m = s.record (e);
+    var other = entry ("2026-08-12", "received", steel, 5, null, store);
+    s.record (other);
+    near (received_for (s, r), 60, "only receipts against it count");
+    near (outstanding (s, r), 15, "15 t still to come");
+    check (request_state (s, r) == "agreed" && requests_to_receive (s).length == 1, "not met yet");
+    check (request_words (s, r, "2026-08-13") == "Agreed: 15 t still to come", request_words (s, r, "2026-08-13"));
+    // reopening counts the same, once
+    var back = Store.from_json (s.to_json ());
+    var rb = find_request (back, r.number);
+    check (rb != null && rb.reference == r.reference && rb.decision == agreed.reference () && back.council_keys.length == 1, "the file keeps it");
+    near (outstanding (back, rb), 15, "reopened: still 15 t");
+    check (request_refused (back, agreed, "COUNCILKEY", "already taken in"), "replayed after reopening");
+    // putting a receipt right brings it back; the rest coming in meets it
+    s.reverse (m.number, "Counted twice", "", "2026-08-13");
+    near (outstanding (s, r), 75, "the receipt put right");
+    e.quantity = 75; e.date = "2026-08-14";
+    s.record (e);
+    check (request_state (s, r) == "met" && outstanding (s, r) == 0 && requests_to_receive (s).length == 0, "met");
+    // a later decision that names the earlier one replaces it
+    var amended = decision_on (x, "adopted", 60);
+    amended.supersedes = agreed.reference ();
+    take_request_decision (s, amended, "COUNCILKEY");
+    check (r.agreed == 60 && request_state (s, r) == "met", "replaced by a later decision");
+    // refused and withdrawn
+    var r2 = ask_for (s, steel.id, 10, "", "", "Spare", "2026-08-15");
+    var x2 = request_record (s, r2);
+    request_sent (s, r2, x2);
+    take_request_decision (s, decision_on (x2, "rejected", 10), "COUNCILKEY");
+    check (r2.state == "refused" && outstanding (s, r2) == 0, "refused");
+    try { request_record (s, r2); check (false, "a refused request sent again"); } catch (Error err) {}
+    var r3 = ask_for (s, steel.id, 3, "", "", "Spare", "2026-08-15");
+    withdraw_request (s, r3);
+    check (r3.state == "withdrawn" && request_words (s, r3) == "Withdrawn before it was sent", "withdrawn before sending");
+    // the example's: agreed and partly in, waiting, not sent
+    var ex = Example.ashford ();
+    check (ex.requests.length == 3 && request_state (ex, ex.requests[0]) == "agreed" && ex.requests[1].state == "sent" && ex.requests[2].state == "asked",
+           "the example's requests");
+    near (outstanding (ex, ex.requests[0]), 10, "the example's bearings still to come");
+}
+
 int main () {
     try {
         stock_and_reversals ();
@@ -489,6 +597,7 @@ int main () {
         overview ();
         equipment ();
         periods ();
+        requests ();
     } catch (Error e) {
         failures++;
         printerr ("FAIL: %s\n", e.message);

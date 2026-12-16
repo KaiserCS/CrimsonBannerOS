@@ -7,7 +7,7 @@ discussion, records what's decided, and enforces the rules the organisation has 
 political or constitutional rules of its own. Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`).
 GPL-3.0-or-later. It works offline, and nothing goes over the network.
 
-[Exchange a signed quota proposal between Planner and Council](../exchange/README.md).
+[Exchange signed quotas, requests and decisions with Planner and Resources](../exchange/README.md).
 
 ## What it keeps
 
@@ -32,6 +32,12 @@ GPL-3.0-or-later. It works offline, and nothing goes over the network.
   6. Close the meeting. Closing writes the minutes.
 - **Proposals.** Each proposal has a number (P-2026-001) and an author. It records the exact resolution, the explanation,
   documents and status. The status is draft, submitted, under discussion, amended, adopted, rejected, withdrawn or deferred. Amendments are recorded on their own, linked to the motion, and are decided first, each with its own outcome.
+- **Motions from Planner and Resources.** **Import from Planner or Resources…** opens a signed quota (`.quota`) or
+  request (`.request`), checks its signature and shows it before it's submitted. The motion keeps its figures: the
+  period, the product or item, its unit, the amount proposed and who signed it. It's amended by its amount, never by
+  rewording, and decided under the rules like any other motion. Once it's adopted, rejected or withdrawn, **Sign the
+  decision for Planner** (or Resources) writes a signed `.decision` file. That file carries the outcome as figures,
+  with no names, ballots or attendance.
 - **Votes.** Every member chooses For, Against or Abstain. An open ballot keeps each voter's choice. A secret ballot keeps only
   the count and the number of ballots given out. When a vote begins, it fixes its electorate, its rules and who is present. Without quorum, a vote decides
   nothing. Recounts and challenges are recorded with the vote.

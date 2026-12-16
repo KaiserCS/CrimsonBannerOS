@@ -27,6 +27,9 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
     private string rec_handler = "";
     private string rec_date = "";
     private bool rec_more = true;
+    // the request a receipt is recorded against ("" for none), and the item an "Ask for more" starts from
+    private string rec_request = "";
+    private string req_item = "";
 
     // Stock's and History's filters
     private string stock_search = "";
@@ -118,7 +121,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         show_page (store.items.length == 0 && store.places.length == 0 ? "setup" : "overview");
     }
 
-    private const string[] PLACES = { "overview", "Overview", "stock", "Stock", "record", "Record", "equipment", "Equipment", "periods", "Periods" };
+    private const string[] PLACES = { "overview", "Overview", "stock", "Stock", "record", "Record", "equipment", "Equipment", "requests", "Requests", "periods", "Periods" };
     private const string[] FOOT = { "setup", "Places and items", "history", "History" };
 
     private void build_nav () {
@@ -158,6 +161,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         case "setup": content = setup_page (); break;
         case "councils": content = councils_page (); break;
         case "periods": content = periods_page (); break;
+        case "requests": content = requests_page (); break;
         default: page = "overview"; content = overview_page (); break;
         }
         scroll.child = content;
@@ -407,6 +411,19 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 var came = flat ("Record what came in");
                 came.clicked.connect (() => { rec_kind = "received"; rec_item = item_id; show_page ("record"); });
                 r.append (came);
+                var more = flat ("Ask for more…");
+                more.clicked.connect (() => { req_item = item_id; show_page ("requests"); });
+                r.append (more);
+                break;
+            case "request":
+                var got = flat ("Record what came in");
+                got.clicked.connect (() => receive_against (item_id));
+                r.append (got);
+                break;
+            case "ask":
+                var send = flat ("See requests");
+                send.clicked.connect (() => show_page ("requests"));
+                r.append (send);
                 break;
             case "count":
                 var count = flat ("Count the stock…");
@@ -769,6 +786,8 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         case "capacity": return "Capacity";
         case "close": return "Ready to close";
         case "quota": return "Quota";
+        case "request": return "Still to come";
+        case "ask": return "Not sent";
         default: return "More than needed";
         }
     }
@@ -1616,6 +1635,221 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         });
     }
 
+    // ── Requests ──
+
+    /// Where a request's signed record is written for the council's Council.
+    public static string to_council () { return Path.build_filename (folder (), "To Council"); }
+
+    /// For the pictures CI draws: a receipt being recorded against the example's agreed request.
+    public void sample_receipt () {
+        var waiting = requests_to_receive (store);
+        if (waiting.length > 0) receive_against (waiting[0].number); else show_page ("requests");
+    }
+
+    private void receive_against (string number) {
+        var rq = find_request (store, number);
+        if (rq == null) return;
+        rec_kind = "received"; rec_item = rq.item; rec_request = number;
+        show_page ("record");
+    }
+
+    private Gtk.Widget requests_page () {
+        var now = today ();
+        var col = page_box ("Requests", "Asking Council for more",
+            "A request goes to %s's Council, signed, and is decided there as its adopted rules say. Its decision comes back signed and is kept with the request. An agreement changes no stock: what comes in is recorded against the request, and what's still to come is worked out from that.".printf (store.council));
+        var items = store.active_items ();
+        if (items.length == 0) { col.append (Crimson.muted ("Add the things you keep first (Places and items).")); return col; }
+
+        var ask = Crimson.panel ();
+        ask.append (Crimson.kicker ("Ask for more"));
+        var first = row (14);
+        first.valign = Gtk.Align.START;
+        string[] labels = {};
+        int sel = 0;
+        for (int i = 0; i < items.length; i++) {
+            labels += "%s (%s)".printf (items[i].name, items[i].unit);
+            if (items[i].id == req_item) sel = i;
+        }
+        var item_drop = drop (labels, sel, true);
+        item_drop.width_request = 280;
+        first.append (field ("What", item_drop));
+        var qty = entry ("How much", "", 120);
+        first.append (field ("Amount", qty));
+        var by = entry ("2027-01-15", "", 130);
+        first.append (field ("Needed by", by));
+        var workplaces = store.active_places ("workplace");
+        string[] for_labels = { "—" };
+        for (int i = 0; i < workplaces.length; i++) for_labels += workplaces[i].name;
+        var for_drop = drop (for_labels, 0);
+        first.append (field ("For", for_drop));
+        ask.append (first);
+        var reason = entry ("What it's for, and why now", "", 560);
+        ask.append (field ("Why", reason));
+        ask.append (caption ("The reason goes to Council as written: say what it's for, not who asked."));
+        var go = Crimson.pill ("Ask", true);
+        go.halign = Gtk.Align.START;
+        go.clicked.connect (() => {
+            double q;
+            if (!parse_quantity (qty.text, out q)) { say ("Type how much, as a number: 40, 2,100 or 12.5.", true); refresh (); return; }
+            var it = items[(int) item_drop.selected];
+            var wp = for_drop.selected > 0 ? workplaces[(int) for_drop.selected - 1].id : "";
+            Request? r = null;
+            req_item = it.id;
+            if (act (() => { r = ask_for (store, it.id, q, by.text.strip (), wp, reason.text); }))
+                { say ("%s is written down. Send it to Council when it's ready: it's signed with your OpenPGP key.".printf (r.number)); refresh (); }
+        });
+        ask.append (go);
+        col.append (ask);
+
+        var list = Crimson.panel ();
+        list.append (Crimson.kicker (store.requests.length == 1 ? "1 request" : "%d requests".printf (store.requests.length)));
+        if (store.requests.length == 0) list.append (Crimson.muted ("No requests yet. When something is short, ask for more here, or from the Overview."));
+        var grid = new Gtk.Grid ();
+        grid.column_spacing = 18;
+        grid.row_spacing = 8;
+        string[] heads = { "Request", "What", "For", "Needed by", "Where it stands", "" };
+        for (int k = 0; k < heads.length; k++) grid.attach (Crimson.kicker (heads[k]), k, 0);
+        int row_at = 1;
+        for (int i = store.requests.length - 1; i >= 0; i--, row_at++) {
+            var r = store.requests[i];
+            var st = request_state (store, r);
+            grid.attach (plain (r.number, true), 0, row_at);
+            var what = plain ("%s %s of %s".printf (quantity_text (r.quantity), unit_of (r.item), store.item_name (r.item)));
+            what.max_width_chars = 30;
+            grid.attach (what, 1, row_at);
+            grid.attach (caption (r.workplace.length > 0 ? store.place_name (r.workplace) : "—"), 2, row_at);
+            grid.attach (caption (r.needed_by.length > 0 ? day_text (r.needed_by, now) : "—"), 3, row_at);
+            var stands = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+            // if/else, not nested ?: (an owned string mixed with literals is freed too early)
+            string word;
+            if (st == "asked") word = "Not sent";
+            else if (st == "sent") word = "With Council";
+            else word = st.substring (0, 1).up () + st.substring (1);
+            var badge = Crimson.badge (word, st == "refused" || st == "asked");
+            badge.halign = Gtk.Align.START;
+            stands.append (badge);
+            var words = caption (request_words (store, r, now));
+            words.max_width_chars = 40;
+            stands.append (words);
+            if (r.decision.length > 0)
+                stands.append (caption ("%s, %s, %s".printf (r.motion, r.how == "vote" ? "by vote" : r.how == "authority" ? "by the named authority" : "withdrawn", day_text (r.decided_on, now))));
+            grid.attach (stands, 4, row_at);
+            var acts = row (6);
+            var number = r.number;
+            if (st == "asked" || st == "sent") {
+                var send = flat (st == "asked" ? "Send to Council…" : "Sign again…");
+                send.clicked.connect (() => send_request.begin (number, (o, res) => { send_request.end (res); refresh (); }));
+                acts.append (send);
+            }
+            if (st == "asked") {
+                var w = flat ("Withdraw");
+                w.clicked.connect (() => act (() => { withdraw_request (store, find_request (store, number)); }, "%s is withdrawn. It wasn't sent.".printf (number)));
+                acts.append (w);
+            }
+            if (st == "agreed") {
+                var got = flat ("Record what came in");
+                got.clicked.connect (() => receive_against (number));
+                acts.append (got);
+            }
+            grid.attach (acts, 5, row_at);
+        }
+        if (store.requests.length > 0) list.append (grid);
+        var take = Crimson.pill ("Take in Council's decision…");
+        take.halign = Gtk.Align.START;
+        take.clicked.connect (() => choose_decision ());
+        list.append (take);
+        col.append (list);
+
+        var keys = Crimson.panel ();
+        keys.append (Crimson.kicker ("The council's keys"));
+        if (store.council_keys.length == 0)
+            keys.append (Crimson.muted ("Any valid signature is taken in, and its key shown. Add the fingerprint of the key Council signs its decisions with, checked with its secretary, to take in only those."));
+        for (int i = 0; i < store.council_keys.length; i++) {
+            var kr = row (10);
+            var k = plain (Exchange.Signed.spaced (store.council_keys[i]));
+            k.selectable = true;
+            kr.append (k);
+            var fpr = store.council_keys[i];
+            var rm = flat ("Remove");
+            rm.clicked.connect (() => act (() => { for (int j = 0; j < store.council_keys.length; j++) if (store.council_keys[j] == fpr) { store.council_keys.remove_index (j); break; } }));
+            kr.append (rm);
+            keys.append (kr);
+        }
+        var kr2 = row (10);
+        var key = entry ("Fingerprint (40 hex digits)", "", 420);
+        kr2.append (key);
+        var add = flat ("Add the key");
+        add.clicked.connect (() => {
+            var f = key.text.replace (" ", "").up ();
+            if (!Regex.match_simple ("^[0-9A-F]{40}([0-9A-F]{24})?$", f)) { say ("A fingerprint is 40 hex digits (64 for a new key), as gpg shows it.", true); refresh (); return; }
+            act (() => { store.council_keys.add (f); }, "The council's key is added: decisions signed by other keys are refused.");
+        });
+        kr2.append (add);
+        keys.append (kr2);
+        col.append (keys);
+        return col;
+    }
+
+    /// Signs a request and writes it for Council (To Council/R-2026-001.request); an unsigned request isn't sent.
+    private async void send_request (string number) {
+        var r = find_request (store, number);
+        if (r == null) return;
+        try {
+            var x = request_record (store, r);
+            int answer = yield Crimson.ask (this, "Send %s to Council?".printf (r.number),
+                x.resolution () + "\n\nIt's signed with your default OpenPGP key and written to %s, to send to %s's Council. Anyone with the file can read it.".printf (to_council (), store.council),
+                { "Cancel", "Sign and write" }, 0, 1, false);
+            if (answer != 1) return;
+            var data = yield x.sign ();
+            DirUtils.create_with_parents (to_council (), 0755);
+            var path = Path.build_filename (to_council (), r.number + ".request");
+            FileUtils.set_contents (path, data);
+            act (() => { request_sent (store, r, x); }, "%s is signed and written to %s: send it to the Council's secretary.".printf (r.number, path));
+        } catch (Error e) {
+            var why = e.message.has_suffix (".") ? e.message : e.message + ".";
+            say ("%s wasn't sent: %s Council takes in only signed requests.".printf (number, why), true);
+        }
+    }
+
+    private void choose_decision () {
+        var d = new Gtk.FileDialog ();
+        d.title = "Choose Council's decision";
+        var filter = new Gtk.FileFilter ();
+        filter.name = "Council decisions";
+        filter.add_pattern ("*.decision");
+        var filters = new ListStore (typeof (Gtk.FileFilter));
+        filters.append (filter);
+        d.filters = filters;
+        d.open.begin (this, null, (o, res) => {
+            try {
+                var f = d.open.end (res);
+                if (f.get_path () != null) take_decision.begin (f.get_path (), (o2, r2) => { take_decision.end (r2); refresh (); });
+            } catch (Error e) { /* cancelled */ }
+        });
+    }
+
+    /// Checks a decision (signature, this council, the exact request, the council's keys, not seen before), shows it,
+    /// and keeps it with the request.
+    private async void take_decision (string path) {
+        var name = Path.get_basename (path);
+        try {
+            string text;
+            FileUtils.get_contents (path, out text);
+            var d = yield Exchange.Decision.verify (text);
+            if (d.answers == Exchange.Decision.RESOURCES && d.recipient == store.council) {
+                int answer = yield Crimson.ask (this, "Take in this decision?",
+                    d.summary () + "\n\nSigned by %s. It's kept with the request; nothing is received until it's recorded.".printf (Exchange.Signed.spaced (d.signer)),
+                    { "Cancel", "Take it in" }, 0, 1, false);
+                if (answer != 1) return;
+            }
+            Request? r = null;
+            act (() => { r = take_request_decision (store, d, d.signer); });
+            if (r != null) say ("%s: %s.".printf (r.number, request_words (store, r)));
+        } catch (Error e) {
+            say ("%s wasn't taken in: %s".printf (name, e.message), true);
+        }
+    }
+
     // ── Stock ──
 
     private Gtk.Widget stock_page () {
@@ -1927,6 +2161,20 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             for_labels += workplaces[i].name;
             if (workplaces[i].id == rec_workplace) for_sel = i + 1;
         }
+        // a receipt against an agreed request: what's still to come is worked out from these
+        var to_receive = requests_to_receive (store);
+        Gtk.DropDown? req_drop = null;
+        if (rec_kind == "received" && to_receive.length > 0) {
+            string[] req_labels = { "—" };
+            int req_sel = 0;
+            for (int i = 0; i < to_receive.length; i++) {
+                var rq = to_receive[i];
+                req_labels += "%s · %s, %s %s to come".printf (rq.number, store.item_name (rq.item), quantity_text (outstanding (store, rq)), unit_of (rq.item));
+                if (rq.number == rec_request) req_sel = i + 1;
+            }
+            req_drop = drop (req_labels, req_sel);
+            second.append (field ("Against request", req_drop));
+        }
         Gtk.DropDown? for_drop = null;
         if (rec_kind == "used" || rec_kind == "handed-out" || rec_kind == "made") {
             for_drop = drop (for_labels, for_sel);
@@ -1987,6 +2235,12 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             if (for_drop != null && for_drop.selected > 0) e.workplace = workplaces[(int) for_drop.selected - 1].id;
             rec_workplace = e.workplace;
             e.purpose = purpose.text;
+            rec_request = "";
+            if (req_drop != null && req_drop.selected > 0) {
+                var rq = to_receive[(int) req_drop.selected - 1];
+                if (rq.item != e.item) { say ("%s is for %s: choose that item, or no request.".printf (rq.number, store.item_name (rq.item)), true); refresh (); return; }
+                e.purpose = rq.number;
+            }
             e.note = note.text;
             e.handler = store.handlers[(int) handler.selected];
             rec_handler = e.handler;

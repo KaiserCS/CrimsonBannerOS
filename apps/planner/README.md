@@ -66,7 +66,8 @@ explained to the council deciding it. Encrypting plan files is left for a later 
 ## Files
 
 - Plans are saved after every change to `~/Documents/Plans/NAME.plan.json`: the one file every report is compiled
-  into, with the ledger and the decisions.
+  into, with the ledger, the decisions, the proposals exported (`exports`) and the councils' decisions taken in
+  (`answers`).
 - Reports can be dropped on the window, chosen with "Choose report files", or put in `~/Documents/Plans/Reports`. Reports → "Write a blank
   report form" writes one to fill in.
 - **Capacity** files from Resources (`council,period,product,capacity[,basis,note]`) are taken in the same ways: each
@@ -76,7 +77,13 @@ explained to the council deciding it. Encrypting plan files is left for a later 
   with any listed, unsigned files and other signers are refused. Each report shows who signed it, if anyone.
 - **Periods:** Economy → "Period 1 begins" and "Days in a period" give the plan a calendar (`"calendar": {"start",
   "days"}` in the file), so every council's period N is the same weeks. Resources follows it from the plan file.
-- `crimson-planner --take-in FILE` takes in a report or capacity file as dropping it on the window does.
+- **Councils' decisions:** "Export for Council…" writes a signed `.quota` file, and the plan keeps its reference.
+  When a council sends back its signed decision (`.decision`, from Council), dropping it on the window checks it.
+  The decision is kept beside the proposal in Plan only if it's for this plan and answers a proposal the plan
+  exported. It's refused if it's been taken in before, if a trusted key didn't sign it, or if it's a second decision
+  from the same council that doesn't name the first. It enacts nothing. "Record the councils' decision" records the
+  amount most councils adopted, each council one vote, and the plan's quorum still applies to a major shift.
+- `crimson-planner --take-in FILE` takes in a report, capacity or decision file as dropping it on the window does.
 - Quotas are exported to `~/Documents/Plans/Quotas/PLAN/period-N/`: everything in one file, and a file per council in
   its region's folder.
 

@@ -358,6 +358,10 @@ public class Store : Object {
     public GenericArray<Closing> closings = new GenericArray<Closing> ();
     /// The quotas taken in from Planner, period by period (period.vala).
     public GenericArray<QuotaLine> quotas = new GenericArray<QuotaLine> ();
+    /// The requests to the council's Council, and its decisions (requests.vala).
+    public GenericArray<Request> requests = new GenericArray<Request> ();
+    /// The fingerprints of the keys the council's decisions are signed with; empty takes any valid signature.
+    public GenericArray<string> council_keys = new GenericArray<string> ();
     /// Where it's saved; "" for the example.
     public string path = "";
 
@@ -719,6 +723,8 @@ public class Store : Object {
         b.set_member_name ("plan-products"); b.begin_array (); for (int i = 0; i < plan_products.length; i++) plan_products[i].write (b); b.end_array ();
         b.set_member_name ("closings"); b.begin_array (); for (int i = 0; i < closings.length; i++) closings[i].write (b); b.end_array ();
         b.set_member_name ("quotas"); b.begin_array (); for (int i = 0; i < quotas.length; i++) quotas[i].write (b); b.end_array ();
+        b.set_member_name ("requests"); b.begin_array (); for (int i = 0; i < requests.length; i++) requests[i].write (b); b.end_array ();
+        b.set_member_name ("council-keys"); b.begin_array (); for (int i = 0; i < council_keys.length; i++) b.add_string_value (council_keys[i]); b.end_array ();
         b.end_object ();
         var g = new Json.Generator ();
         g.pretty = true;
@@ -755,6 +761,10 @@ public class Store : Object {
         J.each (o, "plan-products", (x) => s.plan_products.add (PlanProduct.read (x)));
         J.each (o, "closings", (x) => s.closings.add (Closing.read (x)));
         J.each (o, "quotas", (x) => s.quotas.add (QuotaLine.read (x)));
+        J.each (o, "requests", (x) => s.requests.add (Request.read (x)));
+        if (o.has_member ("council-keys") && o.get_member ("council-keys").get_node_type () == Json.NodeType.ARRAY)
+            foreach (var n in o.get_array_member ("council-keys").get_elements ())
+                if (n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () == typeof (string)) s.council_keys.add (n.get_string ());
         return s;
     }
 

@@ -13,8 +13,10 @@ model = files('src/plan.vala', 'src/ledger.vala', 'src/engine.vala', 'src/decisi
               'src/example.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
-# detached signatures, for the councils' signed reports and capacity files (copied as quota.vala is)
-signed = configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true)
+# detached signatures, for the councils' signed reports and capacity files, and the councils' signed decisions on the
+# plan's proposals (records.vala; copied as quota.vala is)
+model += [configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
+          configure_file(input: get_option('tree') / 'apps/exchange/records.vala', output: 'records.vala', copy: true)]
 
 unit = executable('planner-unit', model, 'test/unit.vala', dependencies: base)
 test('the arithmetic, the ledger, decisions, the files and the earlier Planner\'s plans', unit,
@@ -24,9 +26,9 @@ test('the arithmetic, the ledger, decisions, the files and the earlier Planner\'
 # quotas read back (copies of its model, renamed so they don't meet Planner's own example.vala)
 fs = import('fs')
 res_src = get_option('tree') / 'apps/resources/src'
-if fs.exists(res_src / 'period.vala')
+if fs.exists(res_src / 'requests.vala')
   res_model = []
-  foreach f : ['store', 'stocktake', 'equipment', 'overview', 'period', 'example']
+  foreach f : ['store', 'stocktake', 'equipment', 'overview', 'period', 'requests', 'example']
     res_model += [configure_file(input: res_src / f + '.vala', output: 'resources-' + f + '.vala', copy: true)]
   endforeach
   round_trip = executable('planner-resources', model, res_model, 'test/resources.vala', dependencies: base)
@@ -42,7 +44,7 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-planner', model, signed, theme, theme_resources, 'src/parts.vala', 'src/window.vala', 'src/simple.vala',
+  executable('crimson-planner', model, theme, theme_resources, 'src/parts.vala', 'src/window.vala', 'src/simple.vala',
     'src/main.vala', dependencies: base + [gtk], install: true)
   install_data('crimson-planner.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-planner.png')

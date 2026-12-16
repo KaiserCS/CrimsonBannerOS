@@ -586,10 +586,19 @@ public class CouncilWindow : Gtk.ApplicationWindow {
 
     // ── proposals ──
 
-    private async void import_quota () {
+    /// Opens a signed record another app sent: Planner's quota or a Resources request. Its signature is checked and
+    /// its terms shown before it's submitted; submitting leaves the decision open, under the organisation's rules.
+    private async void import_signed () {
         try {
             var dialog = new Gtk.FileDialog ();
-            dialog.title = "Open a signed Planner proposal";
+            dialog.title = "Open a signed proposal from Planner or Resources";
+            var filter = new Gtk.FileFilter ();
+            filter.name = "Planner quotas and Resources requests";
+            filter.add_pattern ("*.quota");
+            filter.add_pattern ("*.request");
+            var filters = new ListStore (typeof (Gtk.FileFilter));
+            filters.append (filter);
+            dialog.filters = filters;
             var file = yield dialog.open (this, null);
             var stream = yield file.read_async ();
             uint8[] data = new uint8[65537];
@@ -597,26 +606,98 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             yield stream.read_all_async (data, Priority.DEFAULT, null, out count);
             yield stream.close_async ();
             if (count > 65536 || !((string) data).validate ((ssize_t) count))
-                throw new IOError.INVALID_DATA ("Choose a UTF-8 quota file up to 64 KiB.");
+                throw new IOError.INVALID_DATA ("Choose a UTF-8 signed file up to 64 KiB.");
             data[count] = 0;
-            var q = yield Exchange.Quota.verify ((string) data);
+            var text = (string) data;
+            string check = "\n\nCompare the full fingerprint with the sender's through a separate trusted channel. Submission leaves the decision open.";
+            if (text.has_prefix (Exchange.Request.HEADER + "\n")) {
+                var r = yield Exchange.Request.verify (text);
+                int answer = yield Crimson.ask (this, "Submit this request to %s?".printf (org.name),
+                    r.resolution () + "\n\nSigning key\n" + r.signer + check, { "Cancel", "Submit request" }, 0, 1, true);
+                if (answer != 1) return;
+                act (() => { org.submit_request (r); }, "Resources request submitted for consideration.");
+                return;
+            }
+            var q = yield Exchange.Quota.verify (text);
             int answer = yield Crimson.ask (this, "Submit this proposal to %s?".printf (org.name),
-                q.resolution () + "\n\nSigning key\n" + q.signer +
-                "\n\nCompare the full fingerprint with the authorised planner through a separate trusted channel. Submission leaves the decision open.",
-                { "Cancel", "Submit proposal" }, 0, 1, true);
+                q.resolution () + "\n\nSigning key\n" + q.signer + check, { "Cancel", "Submit proposal" }, 0, 1, true);
             if (answer != 1) return;
             act (() => { org.submit_quota (q); }, "Planner quota submitted for consideration.");
         } catch (Error e) {
-            if (!(e is Gtk.DialogError.DISMISSED)) yield Crimson.tell (this, "Couldn't import the quota", e.message);
+            if (!(e is Gtk.DialogError.DISMISSED)) yield Crimson.tell (this, "Couldn't import it", e.message);
         }
+    }
+
+    /// Signs the decision on a motion another app sent and saves it, to go back to that app; the record's
+    /// reference is kept with the motion. It carries figures and the outcome only: no names, ballots or attendance.
+    private async void sign_decision (Proposal p) {
+        try {
+            var d = org.decision_record (p, today ());
+            var to = p.source.kind == Exchange.Decision.PLANNER ? "Planner" : "Resources";
+            int answer = yield Crimson.ask (this, "Sign this decision for %s?".printf (to),
+                d.summary () + "\n\nIt goes back to %s, matched to the record it answers%s. Uses your default GnuPG signing key; anyone with the file can read it.".printf (
+                    p.source.issuer, d.supersedes != "" ? ", and replaces the decision record sent before" : ""),
+                { "Cancel", "Sign decision" }, 0, 1, true);
+            if (answer != 1) return;
+            var dialog = new Gtk.FileDialog ();
+            dialog.title = "Save the signed decision";
+            dialog.initial_name = "%s-%s.decision".printf (p.id, d.reference ().substring (0, 12));
+            var file = yield dialog.save (this, null);
+            var data = yield d.sign ();
+            var stream = yield file.create_async (FileCreateFlags.PRIVATE, Priority.DEFAULT, null);
+            size_t written;
+            yield stream.write_all_async (data.data, Priority.DEFAULT, null, out written);
+            yield stream.close_async ();
+            act (() => { org.decision_returned (p, d); }, "Signed and saved: send %s to %s.".printf (file.get_basename (), p.source.issuer));
+        } catch (IOError.EXISTS e) {
+            yield Crimson.tell (this, "Choose a new name", "A signed decision cannot replace an existing file.");
+        } catch (Error e) {
+            if (!(e is Gtk.DialogError.DISMISSED)) yield Crimson.tell (this, "Couldn't sign the decision", e.message);
+        }
+    }
+
+    /// Where a motion came from, as figures: what the decision going back answers.
+    private Gtk.Widget source_panel (Proposal p) {
+        var s = p.source;
+        var box = Crimson.panel ();
+        var planner = s.kind == Exchange.Decision.PLANNER;
+        box.append (Crimson.kicker (planner ? "Sent by Planner, signed" : "Sent by Resources, signed"));
+        var g = new Gtk.Grid ();
+        g.column_spacing = 18;
+        g.row_spacing = 4;
+        string[] keys = { planner ? "Plan" : "Council", "Period", planner ? "Product" : "Item", "Proposed", "Stands at", "Signed by" };
+        string from = s.issuer, period = "no calendar";
+        if (s.number != "") from = s.issuer + " · " + s.number;
+        if (s.period > 0) period = s.period.to_string ();
+        string[] values = { from, period,
+                            "%s (%s)".printf (s.name, s.item), "%s %s".printf (s.amount.to_string (), s.unit),
+                            "%s %s".printf (p.amount_now ().to_string (), s.unit), s.signer };
+        for (int i = 0; i < keys.length; i++) {
+            var k = Crimson.muted (keys[i]);
+            k.xalign = 0;
+            g.attach (k, 0, i);
+            var v = plain (values[i]);
+            v.selectable = true;
+            g.attach (v, 1, i);
+        }
+        box.append (g);
+        if (s.returned.length > 0)
+            box.append (Crimson.muted ("Decision record%s signed and sent back: %d. The last: %s.".printf (s.returned.length == 1 ? "" : "s", s.returned.length, s.returned[s.returned.length - 1].substring (0, 16))));
+        if (p.status in new string[] { "adopted", "rejected", "withdrawn" }) {
+            var b = Crimson.pill ("Sign the decision for %s…".printf (planner ? "Planner" : "Resources"), true);
+            b.halign = Gtk.Align.START;
+            b.clicked.connect (() => sign_decision.begin (p));
+            box.append (b);
+        } else box.append (Crimson.muted ("Once it's decided (adopted or rejected) or withdrawn, the decision is signed here and goes back as figures."));
+        return box;
     }
 
     private Gtk.Widget proposals_page () {
         var col = page_box ("Proposals", "Proposals and motions", "Each has a number, its author, the exact resolution, and its history. They're decided in meetings, amendments first.");
         var add = Crimson.panel ();
-        var load_quota = Crimson.pill ("Import from Planner…");
+        var load_quota = Crimson.pill ("Import from Planner or Resources…");
         load_quota.halign = Gtk.Align.START;
-        load_quota.clicked.connect (() => import_quota.begin ());
+        load_quota.clicked.connect (() => import_signed.begin ());
         add.append (load_quota);
         add.append (Crimson.kicker ("Submit a proposal"));
         var title = entry ("Title", "", 420);
@@ -674,6 +755,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         }));
         w.append (attach);
         col.append (w);
+        if (p.source != null) col.append (source_panel (p));
 
         var am = Crimson.panel ();
         am.append (Crimson.kicker ("Amendments"));
@@ -687,7 +769,29 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             am.append (quoted (a.wording));
             if (a.reason.length > 0) am.append (Crimson.muted (a.reason));
         }
-        if (p.open) {
+        if (p.open && p.source != null) {
+            // a motion sent with figures is amended by its amount, so the decision goes back as a number
+            var by = entry ("Moved by", org.recorder);
+            var r = row ();
+            r.valign = Gtk.Align.END;
+            r.append (labelled ("Moved by", by));
+            var amount = entry ("Amount (%s)".printf (p.source.unit), "", 120);
+            amount.input_purpose = Gtk.InputPurpose.NUMBER;
+            r.append (labelled ("Amend the amount to, in %s".printf (p.source.unit), amount));
+            var why = entry ("Why (optional)", "", 320);
+            r.append (labelled ("Why", why));
+            var move = Crimson.pill ("Move it", true);
+            move.valign = Gtk.Align.END;
+            move.clicked.connect (() => {
+                var bt = by.text; var yt = why.text;
+                double v = 0;
+                if (!double.try_parse (amount.text.strip (), out v)) { say ("Give the amended amount as a number, in %s.".printf (p.source.unit), true); refresh (); return; }
+                act (() => { org.amend_amount (p, bt, v, yt); }, "Amendment moved: it's decided before the motion.");
+            });
+            r.append (move);
+            am.append (r);
+        }
+        if (p.open && p.source == null) {
             var by = entry ("Moved by", org.recorder);
             Gtk.TextBuffer wording;
             am.append (labelled ("Move an amendment: the whole resolution as it would read", form_area (p.resolution, 80, out wording)));
@@ -703,6 +807,8 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             });
             r.append (move);
             am.append (r);
+        }
+        if (p.open) {
             var st = row ();
             foreach (var s in new string[] { "withdrawn", "deferred" }) {
                 var sb = Crimson.pill (s == "withdrawn" ? "Withdraw it" : "Defer it");
