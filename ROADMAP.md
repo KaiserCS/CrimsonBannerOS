@@ -44,7 +44,8 @@ leave unrelated utilities and installer disk tests alone.
   Measure clean and incremental builds separately on the same machine.
   *16 Dec 2026: [check.sh](check.sh) does all but the last: `.check/summary.tsv`
   has each check's outcome, time and repeat command. Clean and incremental timings
-  on a prepared machine are still to be recorded.*
+  on a prepared machine are still to be recorded; so far only utilities, in a
+  four-core cloud container (below).*
 - [ ] Index Vala files, namespaces and functions once per compilation group in
   [the linter](tools/lint-vala.py). Include the installer. Check known collisions
   and valid fixtures before comparing diagnostics and timing across the tree.
@@ -87,11 +88,12 @@ Record baselines before adopting budgets. Keep required checks even when they ex
 - [ ] Split the shared model list in [utilities/meson.build](utilities/meson.build)
   by consumer. Give each executable only its required sources and dependencies.
   Confirm that editing Writer leaves Calculator, Backup and Sheets untouched.
-  *Progress: the model and the shared app code are now compiled once, as the
+  *16 Dec 2026: the model and the shared app code are now compiled once, as the
   `utilities-model` and `utilities-common` static libraries, instead of once per
   program. A clean build fell from 2 min 44 s to 33 s on four cores (810 C
   compile steps to 172). Editing Writer's model rebuilds in seconds but still
-  relinks every program. Splitting by consumer remains open.*
+  relinks every program. In CI the utilities part fell from 9.9 to 5.6 minutes
+  ([run](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49856413901)). Splitting by consumer remains open.*
 - [ ] Split the large utilities and shell unit tests into named GLib tests and
   Meson suites. Reuse compiled models where practical. Run unit tests from the
   graphical build when available and retain separate model-only checks for dependency
@@ -200,6 +202,11 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] **Local AI pilot.** Follow the [integration plan](LOCAL-AI-PLAN.md).
   Qualify Models and isolate the runtime before testing a read-only explanation
   in Planner. Compare it with a deterministic summary before expanding to other apps.
+  *16 Dec 2026: Planner's deterministic "How was this calculated?", the
+  `crimson-models-helper` and Planner's read-only **Explain locally** on the example
+  economy are built and tested; see [the plan's progress](LOCAL-AI-PLAN.md#2-implement-the-optional-helper).
+  Still open: qualifying the Models package, isolating the runtime, the remaining
+  Planner cases, the before-and-after comparison and the volunteer review.*
 
 - [ ] **Desktop.** Extend Start search with local providers for settings, recent
   files, contacts, calendar, calculations, actions and software. Keep indexing optional.
