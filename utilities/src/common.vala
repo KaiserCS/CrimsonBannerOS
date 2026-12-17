@@ -271,6 +271,20 @@ private void add_css () {
         .high-contrast .agenda-paper label { color: white; }
         .high-contrast list.agenda-page { background: none; }
         .high-contrast .desk-calendar calendar > grid > label.day-number:selected { box-shadow: inset 0 0 0 2px #FFD700; }
+        /* Camera: a camera body. The viewfinder sits in a metal bezel with a leatherette band; the shutter is the
+           deck's glossy key; the recent photos are prints with a white border, deeper at the foot. */
+        .camera-bezel { padding: 10px; border-radius: 16px;
+            background-image: linear-gradient(to bottom, #3C3C42, #18181B 30%, #0E0E10 70%, #26262B);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -1px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.7),
+                0 6px 14px rgba(0, 0, 0, 0.35); }
+        .camera-bezel .camera-frame { border-radius: 8px;
+            box-shadow: 0 0 0 2px #0A0A0B, 0 0 0 3px rgba(255, 255, 255, 0.14), inset 0 2px 8px rgba(0, 0, 0, 0.8); }
+        .camera-deck .capture-go { border-radius: 10px; padding: 12px 18px; font-size: 15px; font-weight: 600; }
+        .camera-prints .thumb { border-radius: 2px; padding: 5px 5px 14px; background-color: #FBFAF6; background-image: none;
+            border: none; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 4px 10px rgba(0, 0, 0, 0.28); }
+        .camera-prints .thumb:hover { background-color: #FFFFFF; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 6px 14px rgba(0, 0, 0, 0.36); }
+        .high-contrast .camera-bezel { background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast .camera-prints .thumb { background: black; box-shadow: none; border: 1px solid white; }
         /* Calculator's sizes */
         .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; }
         .calc-key.fn { font-size: 15px; }
