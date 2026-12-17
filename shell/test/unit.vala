@@ -1140,6 +1140,88 @@ void live_tests () {
     } catch (Error e) { yes (false, "notes: " + e.message); }
 }
 
+/// A forecast as Weather keeps it (apps/weather/README.md, "Files"): two days from <day0>, hourly, and "current".
+string cached_forecast (string name, int64 day0, int64 fetched) {
+    var hours = new StringBuilder ();
+    var temps = new StringBuilder ();
+    var codes = new StringBuilder ();
+    for (int h = 0; h < 48; h++) {
+        if (h > 0) { hours.append (","); temps.append (","); codes.append (","); }
+        hours.append ((day0 + h * 3600).to_string ());
+        temps.append ((h - 20).to_string ());              // −20° at midnight … 27° the next evening
+        codes.append (h < 24 ? "3" : "71");
+    }
+    return """{"Fetched":%lld,"Place":{"Name":"%s","Latitude":53.8,"Longitude":-1.55},"Forecast":{
+      "current":{"time":%lld,"temperature_2m":4.2,"weather_code":61},
+      "hourly":{"time":[%s],"temperature_2m":[%s],"weather_code":[%s]},
+      "daily":{"time":[%lld,%lld],"temperature_2m_max":[7.4,9],"temperature_2m_min":[-2.6,1],"weather_code":[61,3]}}}"""
+      .printf (fetched, name, fetched, hours.str, temps.str, codes.str, day0, day0 + 86400);
+}
+
+void more_live_tests () {
+    try {
+        var dir = DirUtils.make_tmp ("live-more-XXXXXX");
+        // Weather's last forecast: "current" while it's fresh, else the hour we're in; today's high and low
+        var cache = Path.build_filename (dir, "weather");
+        DirUtils.create (cache, 0700);
+        int64 day0 = 1797000000;
+        int64 now = day0 + 10 * 3600 + 120;                     // 10:02 on the first day
+        FileUtils.set_contents (Path.build_filename (cache, "forecast-53.80_-1.55.json"), cached_forecast ("Leeds", day0, now - 600));
+        var w = Session.Live.weather (cache, null, now, "en_GB.UTF-8");
+        yes (w != null && w.kicker == "Leeds" && w.big == "4°" && w.small == "Light rain, 7° / −3°",
+             "the weather tile: now and today, " + (w != null ? w.big + " / " + w.small : "none"));
+        w = Session.Live.weather (cache, null, now + 5 * 3600, "en_GB.UTF-8");
+        yes (w != null && w.big == "−5°" && w.small.has_prefix ("Overcast"), "an older forecast: the hour we're in, " + (w != null ? w.big + " " + w.small : "none"));
+        w = Session.Live.weather (cache, null, now, "en_US.UTF-8");
+        yes (w != null && w.big == "40°" && w.small == "Light rain, 45° / 27°", "Fahrenheit where Weather uses it");
+        w = Session.Live.weather (cache, """{"Temperature":"celsius"}""", now, "en_US.UTF-8");
+        yes (w != null && w.big.has_prefix ("4°"), "Weather's own choice of degrees first");
+        File.new_for_path (Path.build_filename (cache, "forecast-53.80_-1.55.json")).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 100, FileQueryInfoFlags.NONE);
+        FileUtils.set_contents (Path.build_filename (cache, "forecast-51.51_-0.13.json"), cached_forecast ("London", day0, now - 600));
+        yes (Session.Live.weather (cache, null, now, "en_GB").kicker == "London", "the newest forecast, without a place shown");
+        yes (Session.Live.weather (cache, """{"Shown":"53.80_-1.55"}""", now, "en_GB").kicker == "Leeds", "the place Weather showed last");
+        yes (Session.Live.weather (cache, """{"Shown":"../x"}""", now, "en_GB").kicker == "London", "a strange Shown is ignored");
+        yes (Session.Live.weather (cache, null, day0 + 3 * 86400, "en_GB") == null, "nothing from a forecast that's over");
+        yes (Session.Live.weather (Path.build_filename (dir, "none"), null, now, "en_GB") == null, "nothing without Weather");
+
+        // memory in use (GLib writes sizes with a no-break space)
+        var m = Session.Live.memory ("MemTotal:       16000000 kB\nMemFree:  1000000 kB\nMemAvailable:   12000000 kB\n");
+        yes (m != null && m.big == "25% in use" && m.small == "4.1\u00a0GB of 16.4\u00a0GB" && (m.progress - 0.25).abs () < 0.001,
+             "the task manager tile: " + (m != null ? m.big + " / " + m.small : "none"));
+        yes (Session.Live.memory ("nonsense") == null && Session.Live.memory ("MemTotal: 10 kB\nMemAvailable: 20 kB") == null,
+             "nothing from what can't be read");
+        var d = Session.Live.free_space ("Home folder", 120000000000, 500000000000);
+        yes (d != null && d.big == "120.0\u00a0GB" && d.small == "free of 500.0\u00a0GB" && (d.progress - 0.76).abs () < 0.001,
+             "the disks tile: " + (d != null ? d.big : "none"));
+        yes (Session.Live.free_space ("Home folder", 1, 0) == null, "nothing from a drive with no size");
+
+        // the newest capture, by its time, not its name
+        var shots = Path.build_filename (dir, "Screenshots");
+        DirUtils.create (shots, 0755);
+        FileUtils.set_contents (Path.build_filename (shots, "Screenshot 2026-12-01 09-00-00.png"), "");
+        FileUtils.set_contents (Path.build_filename (shots, "Zebra.png"), "");
+        FileUtils.set_contents (Path.build_filename (shots, "notes.txt"), "");
+        FileUtils.set_contents (Path.build_filename (shots, ".hidden.png"), "");
+        File.new_for_path (Path.build_filename (shots, "Zebra.png")).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 100, FileQueryInfoFlags.NONE);
+        var c = Session.Live.newest_capture ("Screenshot", shots, { ".png" }, new DateTime.now_utc ().to_unix (), true);
+        yes (c != null && c.big == "Screenshot 2026-12-01 09-00-00" && c.picture.has_suffix ("09-00-00.png") && c.small == "just now",
+             "the screenshot tile: the newest picture, " + (c != null ? c.big + " / " + c.small : "none"));
+        yes (Session.Live.newest_capture ("Memo", shots, { ".ogg" }, 0) == null
+             && Session.Live.newest_capture ("Memo", "/nonexistent", { ".ogg" }, 0) == null, "none without one");
+        yes (Session.Live.newest_capture ("Memo", shots, { ".PNG" }, 0) == null && Session.Live.ends_with ("A.PNG", { ".png" }),
+             "suffixes given in lower case match any case");
+
+        // the document opened last, of an app's kinds
+        var nine = new DateTime.local (2026, 12, 10, 9, 0, 0).to_unix ();
+        Session.RecentFile[] recent = { new Session.RecentFile ("/d/Minutes.odt", "Minutes.odt", nine + 60),
+                                        new Session.RecentFile ("/d/Budget.xlsx", "Budget.xlsx", nine),
+                                        new Session.RecentFile ("/d/old.ods.xlsx", "Older.xlsx", nine - 60) };
+        var doc = Session.Live.latest_document (recent, { ".xlsx", ".csv" }, nine + 3 * 3600);
+        yes (doc != null && doc.big == "Budget" && doc.kicker == "Last opened" && doc.small == "3 h ago" && doc.picture == null, "the sheets tile: the last workbook");
+        yes (Session.Live.latest_document (recent, { ".odp" }, 0) == null, "none of its kind, none");
+    } catch (Error e) { yes (false, "more live tiles: " + e.message); }
+}
+
 Variant udisks_props (string[] pairs_kv, Variant[] values) {
     var b = new VariantBuilder (new VariantType ("a{sv}"));
     for (int i = 0; i < pairs_kv.length; i++) b.add ("{sv}", pairs_kv[i], values[i]);
@@ -1347,6 +1429,7 @@ int main (string[] args) {
     recent_tests ();
     tiles_tests ();
     live_tests ();
+    more_live_tests ();
     tray_tests ();
     lock_password_tests ();
     session_env_tests ();

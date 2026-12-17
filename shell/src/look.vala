@@ -241,6 +241,8 @@ namespace Look {
             button.tile.accent:hover { background-image: linear-gradient(160deg, #DE2148, #A80E27); }
             button.tile > overlay { padding: 8px 9px 6px 9px; }
             button.tile.small > overlay { padding: 0; }
+            button.tile.picture > overlay { padding: 0; }
+            button.tile .live-shade { padding: 14px 9px 6px 9px; background-image: linear-gradient(to bottom, alpha(#000000, 0), alpha(#000000, 0.72)); }
             button.tile .tile-name { font-size: 11.5px; font-weight: 500; color: #FFFFFF; }
             button.tile .live-kicker { font-size: 11px; font-weight: 500; color: alpha(#FFFFFF, 0.72); }
             button.tile .live-big { font-size: 14px; font-weight: 600; color: #FFFFFF; }
@@ -251,7 +253,7 @@ namespace Look {
             button.tile.accent .tile-badge { background-color: #FFFFFF; color: #9A0B22; }
             button.tile .tile-badge.dot { min-width: 8px; min-height: 8px; padding: 0; border-radius: 4px; margin: 4px; }
             progressbar.live-progress > trough { min-height: 3px; background-color: alpha(#FFFFFF, 0.14); border-radius: 2px; }
-            progressbar.live-progress > trough > progress { min-height: 3px; background-color: #E8264A; border-radius: 2px; }
+            progressbar.live-progress > trough > progress { min-height: 3px; margin: 0; background-color: #E8264A; border-radius: 2px; }
             button.group-name { padding: 2px 4px; min-height: 0; font-size: 13px; font-weight: 600; color: alpha(@fg, 0.8); }
             entry.group-entry { min-height: 26px; font-size: 13px; }
             .new-group { border: 1px dashed alpha(@fg, 0.3); border-radius: 6px; color: alpha(@fg, 0.6); font-size: 12px; }

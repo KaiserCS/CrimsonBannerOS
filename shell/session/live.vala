@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What Start's live tiles say, from what's already on this computer: the calendar's events (events.json, which the
-// sidebar and Calendar keep), the newest note (Notes keeps each as a .txt file). Without GTK, so the tests can check it.
+// sidebar and Calendar keep), the newest note (Notes keeps each as a .txt file), Weather's last forecast (it keeps one
+// per place, so nothing is fetched here), the memory in use, the home folder's free space, the newest screenshot,
+// photo, recording and voice memo, and the documents opened lately. Without GTK, so the tests can check it.
 namespace Session {
 
 namespace Live {
@@ -145,6 +147,212 @@ namespace Live {
         if (s == "") return null;
         if (s.char_count () > max) s = s.substring (0, s.index_of_nth_char (max - 1)).strip () + "…";
         return s;
+    }
+
+    /// What a live tile shows: a line above (the kicker), a heading, a line or a paragraph under it, a bar (0–1, or
+    /// -1 for none), and a picture filling the tile (a file's path, or null).
+    public class Face : Object {
+        public string kicker = "";
+        public string big = "";
+        public string small = "";
+        public double progress = -1;
+        public string? picture = null;
+        public bool accent = false;
+
+        public Face (string kicker, string big = "", string small = "") { this.kicker = kicker; this.big = big; this.small = small; }
+    }
+
+    public delegate bool NameFilter (string name);
+
+    /// The newest file in <dir> (not in its folders) whose name <wanted> accepts, or null; its time in <when>.
+    public string? newest_in (string dir, NameFilter wanted, out int64 when) {
+        string? newest = null;
+        when = 0;
+        try {
+            var d = Dir.open (dir);
+            string? name;
+            while ((name = d.read_name ()) != null) {
+                if (name.has_prefix (".") || !wanted (name)) continue;
+                var path = Path.build_filename (dir, name);
+                Posix.Stat st;
+                if (Posix.stat (path, out st) != 0 || !Posix.S_ISREG (st.st_mode)) continue;
+                int64 m = (int64) st.st_mtime;
+                if (newest == null || m > when || (m == when && strcmp (path, newest) > 0)) { newest = path; when = m; }
+            }
+        } catch (FileError e) { return null; }
+        return newest;
+    }
+
+    /// Whether <name> ends with one of <suffixes>, in any case.
+    public bool ends_with (string name, string[] suffixes) {
+        var n = name.down ();
+        foreach (var s in suffixes) if (n.has_suffix (s)) return true;
+        return false;
+    }
+
+    /// A file's name without its last extension: "Memo 2026-12-02 19-04-05.ogg" → "Memo 2026-12-02 19-04-05".
+    public string bare_name (string path) {
+        var b = Path.get_basename (path);
+        var dot = b.last_index_of_char ('.');
+        return dot > 0 ? b.substring (0, dot) : b;
+    }
+
+    /// The newest file a capture app made, as a tile: what it is, its name, how long ago; or null when there's none.
+    /// With <picture>, the file is the tile's picture.
+    public Face? newest_capture (string kicker, string dir, string[] suffixes, int64 now, bool picture = false) {
+        int64 when;
+        var path = newest_in (dir, (n) => ends_with (n, suffixes), out when);
+        if (path == null) return null;
+        var f = new Face (kicker, bare_name (path), Recent.ago (when, now));
+        if (picture) f.picture = path;
+        return f;
+    }
+
+    /// The document opened most lately (of <recent>, newest first) whose name ends with one of <suffixes>, or null:
+    /// its name without the extension, and when. With <picture>, the file is the tile's picture.
+    public Face? latest_document (RecentFile[] recent, string[] suffixes, int64 now, string kicker = "Last opened",
+                                  bool picture = false) {
+        foreach (var r in recent) {
+            if (r.folder || !ends_with (r.path, suffixes)) continue;
+            var f = new Face (kicker, bare_name (r.name), Recent.ago (r.when, now));
+            if (picture) f.picture = r.path;
+            return f;
+        }
+        return null;
+    }
+
+    /// The memory in use, from /proc/meminfo's lines (what MemAvailable doesn't leave): "26% in use", "4.2 GB of
+    /// 15.5 GB", and the share in use as the bar.
+    public Face? memory (string meminfo) {
+        int64 total = -1, available = -1;
+        foreach (var line in meminfo.split ("\n")) {
+            var parts = line.split (":", 2);
+            if (parts.length != 2) continue;
+            var kb = int64.parse (parts[1].strip ().split (" ")[0]);
+            if (parts[0] == "MemTotal") total = kb;
+            else if (parts[0] == "MemAvailable") available = kb;
+        }
+        if (total <= 0 || available < 0 || available > total) return null;
+        var used = total - available;
+        var f = new Face ("Memory", "%d%% in use".printf ((int) Math.round (100.0 * used / total)),
+                          "%s of %s".printf (format_size (used * 1024), format_size (total * 1024)));
+        f.progress = (double) used / total;
+        return f;
+    }
+
+    /// A drive's free space: "120.5 GB", "free of 500.1 GB", and the share in use as the bar.
+    public Face? free_space (string kicker, uint64 free, uint64 size) {
+        if (size == 0 || free > size) return null;
+        var f = new Face (kicker, format_size (free), "free of " + format_size (size));
+        f.progress = (double) (size - free) / size;
+        return f;
+    }
+
+    /// Weather's last forecast (crimson-weather keeps one per place in <cache_dir>, apps/weather/README.md "Files"):
+    /// the place shown last (<settings_json>'s "Shown"), else the one fetched most lately. The place, the temperature
+    /// at <now>, the conditions and today's high and low ("Light rain, 7° / −1°"). Degrees as Weather shows them: its "Temperature" setting,
+    /// else <locale>'s (Weather.Units.for_locale). Null with no forecast, or
+    /// one too old to say anything about today. Nothing is fetched.
+    public Face? weather (string cache_dir, string? settings_json, int64 now, string? locale) {
+        string? shown = null, unit = null;
+        if (settings_json != null) {
+            try {
+                var p = new Json.Parser ();
+                p.load_from_data (settings_json);
+                var root = p.get_root ();
+                if (root != null && root.get_node_type () == Json.NodeType.OBJECT) {
+                    var o = root.get_object ();
+                    shown = o.get_string_member_with_default ("Shown", "");
+                    unit = o.get_string_member_with_default ("Temperature", "");
+                }
+            } catch (Error e) { }
+        }
+        string? path = null;
+        if (shown != null && shown != "" && !("/" in shown)) {
+            path = Path.build_filename (cache_dir, "forecast-" + shown + ".json");
+            if (!FileUtils.test (path, FileTest.IS_REGULAR)) path = null;
+        }
+        if (path == null) {
+            int64 when = 0;
+            path = newest_in (cache_dir, (n) => n.has_prefix ("forecast-") && n.has_suffix (".json"), out when);
+        }
+        if (path == null) return null;
+        var units = Weather.Units.for_locale (locale);
+        if (unit == "fahrenheit") units.temp = Weather.TempUnit.FAHRENHEIT;
+        else if (unit == "celsius") units.temp = Weather.TempUnit.CELSIUS;
+        try {
+            var p = new Json.Parser ();
+            p.load_from_file (path);
+            var root = p.get_root ();
+            if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return null;
+            var o = root.get_object ();
+            var fetched = o.get_int_member_with_default ("Fetched", 0);
+            if (!o.has_member ("Forecast") || o.get_member ("Forecast").get_node_type () != Json.NodeType.OBJECT) return null;
+            var fc = o.get_object_member ("Forecast");
+            string place = "Weather";
+            if (o.has_member ("Place") && o.get_member ("Place").get_node_type () == Json.NodeType.OBJECT)
+                place = o.get_object_member ("Place").get_string_member_with_default ("Name", "Weather");
+            // today: the last day that began by now, and not over
+            var daily = section (fc, "daily");
+            int day = daily != null ? at_or_before (daily, now, 86400) : -1;
+            if (day < 0) return null;
+            double high = number (daily, "temperature_2m_max", day), low = number (daily, "temperature_2m_min", day);
+            // now: the server's "current" while it's fresh, else the hour we're in
+            double temp = double.NAN;
+            int code = -1;
+            var current = section (fc, "current");
+            if (current != null && now - fetched < 3600 && now >= fetched) {
+                temp = current.has_member ("temperature_2m") ? current.get_double_member ("temperature_2m") : double.NAN;
+                code = current.has_member ("weather_code") ? (int) current.get_int_member ("weather_code") : -1;
+            } else {
+                var hourly = section (fc, "hourly");
+                int h = hourly != null ? at_or_before (hourly, now, 3600) : -1;
+                if (h >= 0) { temp = number (hourly, "temperature_2m", h); code = (int) number (hourly, "weather_code", h, -1); }
+            }
+            if (code < 0) code = (int) number (daily, "weather_code", day, -1);
+            var words = code >= 0 ? Weather.Conditions.words (code) : "";
+            if (words == "No description") words = "";
+            var f = new Face (place, !temp.is_nan () ? units.temperature (temp) : "", words);
+            if (!high.is_nan () && !low.is_nan ()) {
+                var range = "%s / %s".printf (units.temperature (high), units.temperature (low));
+                f.small = f.small != "" ? f.small + ", " + range : range;
+            }
+            if (f.big == "" && f.small == "") return null;
+            return f;
+        } catch (Error e) { return null; }
+    }
+
+    private Json.Object? section (Json.Object fc, string name) {
+        if (!fc.has_member (name) || fc.get_member (name).get_node_type () != Json.NodeType.OBJECT) return null;
+        return fc.get_object_member (name);
+    }
+
+    /// The index of the last of <o>'s "time"s (Unix seconds) at or before <now>, when <now> is within <length> of it.
+    private int at_or_before (Json.Object o, int64 now, int64 length) {
+        if (!o.has_member ("time") || o.get_member ("time").get_node_type () != Json.NodeType.ARRAY) return -1;
+        var times = o.get_array_member ("time");
+        int found = -1;
+        for (uint i = 0; i < times.get_length (); i++) {
+            var n = times.get_element (i);
+            if (n.get_value_type () != typeof (int64) && n.get_value_type () != typeof (double)) continue;
+            int64 t = n.get_value_type () == typeof (int64) ? n.get_int () : (int64) n.get_double ();
+            if (t <= now) found = (int) i;
+        }
+        if (found < 0) return -1;
+        var n = times.get_element (found);
+        int64 t = n.get_value_type () == typeof (int64) ? n.get_int () : (int64) n.get_double ();
+        return now - t < length ? found : -1;
+    }
+
+    private double number (Json.Object o, string member, int i, double otherwise = double.NAN) {
+        if (!o.has_member (member) || o.get_member (member).get_node_type () != Json.NodeType.ARRAY) return otherwise;
+        var a = o.get_array_member (member);
+        if (i < 0 || i >= a.get_length ()) return otherwise;
+        var n = a.get_element (i);
+        if (n.get_node_type () != Json.NodeType.VALUE) return otherwise;
+        if (n.get_value_type () == typeof (int64)) return (double) n.get_int ();
+        if (n.get_value_type () == typeof (double)) return n.get_double ();
+        return otherwise;
     }
 }
 
