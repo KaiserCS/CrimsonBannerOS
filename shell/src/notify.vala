@@ -118,15 +118,21 @@ public class Toast : Gtk.Window {
         showing = n.id;
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         box.add_css_class ("toast");
+        // the program's picture and name, as the sidebar heads its notifications
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        var app = new Gtk.Label (n.app != "" ? n.app : n.entry != "" ? n.entry : "Notification");
+        var sender = n.app != "" ? n.app : n.entry != "" ? n.entry : "Notification";
+        var icon = Icons.app (desk.app_of_note (n), 18, n.entry != "" ? n.entry : null, sender);
+        icon.valign = Gtk.Align.CENTER;
+        top.append (icon);
+        var app = new Gtk.Label (sender);
         app.add_css_class ("toast-app");
         app.xalign = 0;
         app.hexpand = true;
         app.ellipsize = Pango.EllipsizeMode.END;
         top.append (app);
         var close_button = new Gtk.Button.from_icon_name ("window-close-symbolic");
-        close_button.add_css_class ("flat");
+        close_button.add_css_class ("toast-close");
+        close_button.valign = Gtk.Align.CENTER;
         close_button.tooltip_text = "Dismiss";
         close_button.update_property (Gtk.AccessibleProperty.LABEL, "Dismiss " + Session.Notes.row_title_of (n), -1);
         close_button.clicked.connect (() => { var x = desk.notes.find (showing); if (x != null) desk.notifier.gone (x, NotifyServer.DISMISSED); else hide_toast (); });

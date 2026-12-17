@@ -129,8 +129,8 @@ public string long_date (DateTime d, bool year = false) {
 /// When a notification came: its time today, else its day ("Tue 8 Dec").
 public string when (int64 seconds, DateTime now, bool clock24) {
     var t = new DateTime.from_unix_local (seconds);
-    if (same_day (t, now)) return t.format (clock24 ? "%H:%M" : "%l:%M %p").strip ();
-    return t.format ("%a %e %b").replace ("  ", " ");
+    if (same_day (t, now)) return t.format (clock24 ? "%H:%M" : "%-l:%M %p");
+    return t.format ("%a %-e %b");
 }
 
 /// A copied text as the clipboard's list shows it: no carriage returns, trimmed, at most 220 characters.
