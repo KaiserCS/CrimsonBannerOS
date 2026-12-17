@@ -147,6 +147,15 @@ public string[] camera_devices (string dev = "/dev") {
     return names.data;
 }
 
+/// A camera's name as its driver gives it (/sys/class/video4linux/video0/name: "Integrated Camera"), else its device.
+public string camera_name (string device, string sys = "/sys/class/video4linux") {
+    string name;
+    try { FileUtils.get_contents (Path.build_filename (sys, Path.get_basename (device), "name"), out name); }
+    catch (Error e) { return device; }
+    name = name.strip ();
+    return name.length > 0 ? name : device;
+}
+
 // ── the calendar ──
 
 /// One event, as the shell's CalendarStore keeps it: date yyyy-MM-dd, time HH:mm or "" (all day).

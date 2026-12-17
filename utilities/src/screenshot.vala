@@ -8,77 +8,85 @@ int main (string[] args) {
 }
 
 class ShotWindow : Gtk.ApplicationWindow {
-    private Gtk.DropDown mode = choice ({ "The whole screen", "An area I select" });
+    private int mode = 0;                       // 0 the whole screen, 1 an area I select
     private Gtk.DropDown delay = choice ({ "Now", "In 3 seconds", "In 5 seconds", "In 10 seconds" });
-    private Gtk.Label status = status_line ();
-    private Gtk.Box after = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+    private CaptureDeck deck;
+    private Gtk.Label status;
     private Gtk.Picture preview = new Gtk.Picture ();
     private Gtk.Stack shown = new Gtk.Stack ();
+    private RecentStrip recent;
     private Gtk.Button take;
     private string? file;
 
     public ShotWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Screenshot");
-        set_default_size (720, 560);
+        set_default_size (820, 580);
         var b = body ();
         Gtk.Box actions;
         b.append (header ("screenshot", "Screenshot", out actions));
-        var show = Crimson.pill ("Show in Files");
+        var show = CaptureDeck.deck_button ("Show in Files");
         show.clicked.connect (() => show_folder (this, screenshots_folder ()));
         actions.append (show);
 
-        var top = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
-        top.append (form_row ("Take", mode));
-        top.append (form_row ("When", delay));
-        take = Crimson.pill ("Take screenshot", true);
-        take.halign = Gtk.Align.START;
+        deck = new CaptureDeck ("Size", "--", "Take screenshot");
+        status = deck.status;
+        take = deck.go;
         take.clicked.connect (() => shoot.begin ());
-        top.append (take);
-        top.append (status);
-        var copy = Crimson.pill ("Copy");
-        copy.clicked.connect (copy_picture);
-        var save = Crimson.pill ("Save as…");
-        save.clicked.connect (save_as);
-        var open = Crimson.pill ("Open");
-        open.clicked.connect (() => { if (file != null) open_file (this, file); });
-        after.append (copy); after.append (save); after.append (open);
-        after.visible = false;
-        top.append (after);
-        b.append (top);
+        deck.add_modes ("Take", { "Whole screen", "An area" }, 0, (i) => mode = i);
+        deck.add_option ("When", delay);
+        deck.add_hint ("Saved in Pictures/Screenshots.");
+        deck.add_hint ("Print takes the whole screen at once, Shift+Print the active window.");
 
-        var panel = Crimson.panel ();
-        panel.margin_top = 14;
-        panel.vexpand = true;
-        panel.overflow = Gtk.Overflow.HIDDEN;
         preview.content_fit = Gtk.ContentFit.CONTAIN;
-        preview.vexpand = true;
+        preview.margin_start = 12; preview.margin_end = 12; preview.margin_top = 12; preview.margin_bottom = 12;
         shown.add_named (Crimson.empty_state ("camera-photo-symbolic", "No screenshot yet",
-            "Choose what to take and when, then press Take screenshot. It's saved in Pictures/Screenshots."), "empty");
+            "Choose what to take and when, then press Take screenshot."), "empty");
         shown.add_named (preview, "picture");
-        shown.vexpand = true;
-        panel.append (shown);
-        b.append (panel);
-        var hint = Crimson.muted ("Print takes the whole screen at once, Shift+Print the active window.");
-        hint.add_css_class ("caption");
-        hint.margin_top = 10;
-        b.append (hint);
+        deck.set_stage (shown);
+        deck.add_take_action ("Copy", copy_picture);
+        deck.add_take_action ("Save as…", save_as);
+        deck.add_take_action ("Open", () => { if (file != null) open_file (this, file); });
+        recent = deck.add_recent ("Recent", "Screenshots you take are shown here.");
+        recent.picked.connect ((f) => show_take (f, false));
+        b.append (deck);
         child = b;
 
         if (sample) {
-            preview.paintable = Gdk.Texture.for_pixbuf (sample_picture (1280, 800, 0.6));
+            var pb = sample_picture (1280, 800, 0.6);
+            preview.paintable = Gdk.Texture.for_pixbuf (pb);
             shown.visible_child_name = "picture";
-            status.label = "Saved as Screenshot 2026-12-02 19-30-12.png in Pictures/Screenshots.";
-            after.visible = true;
+            deck.readout.label = "1280×800";
+            status.label = "Saved as Screenshot 2026-12-02 19-30-12.png.";
+            deck.take_actions_shown = true;
+            foreach (var h in new double[] { 0.6, 0.08, 0.32, 0.75 }) recent.add (sample_picture (240, 150, h), null);
         } else {
             shown.visible_child_name = "empty";
             if (screenshot_command ("x.png", null, on_path) == null) status.label = screenshot_missing ();
+            fill_recent ();
         }
+    }
+
+    private void fill_recent () {
+        recent.fill (screenshots_folder (), (n) => n.has_suffix (".png"));
+    }
+
+    /// Puts a screenshot on the stage, and makes it the one Copy, Save as and Open act on.
+    private void show_take (string f, bool fresh) {
+        Gdk.Texture? t = null;
+        try { t = Gdk.Texture.from_filename (f); } catch (Error e) { status.label = "Couldn't open %s.".printf (Path.get_basename (f)); return; }
+        file = f;
+        preview.paintable = t;
+        shown.visible_child_name = "picture";
+        deck.readout.label = "%d×%d".printf (t.width, t.height);
+        deck.take_actions_shown = true;
+        var name = Path.get_basename (f);
+        status.label = fresh ? "Saved as %s.".printf (name) : name;
     }
 
     private async void shoot () {
         uint[] waits = { 0, 3, 5, 10 };
         uint wait = waits[delay.selected];
-        bool area = mode.selected == 1;
+        bool area = mode == 1;
         var target = Path.build_filename (screenshots_folder (), screenshot_name (new DateTime.now_local ()));
         var temp = Path.build_filename (Environment.get_tmp_dir (), "crimson-shot-%s.png".printf (Uuid.string_random ()));
         var app = application;
@@ -107,13 +115,9 @@ class ShotWindow : Gtk.ApplicationWindow {
         take.sensitive = true;
         app.release ();
         if (error != null) { status.label = error; return; }
-        file = target;
         play_shutter ();
-        preview.paintable = null;
-        try { preview.paintable = Gdk.Texture.from_filename (target); } catch (Error e) { }
-        shown.visible_child_name = "picture";
-        status.label = "Saved as %s in Pictures/Screenshots.".printf (Path.get_basename (target));
-        after.visible = true;
+        show_take (target, true);
+        fill_recent ();
     }
 
     /// The camera sound: the shell's, in its sound theme; else freedesktop's "screen-capture" through canberra-gtk-play.
