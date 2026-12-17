@@ -169,10 +169,16 @@ namespace Look {
             .taskbar .date, .taskbar .small { font-size: 11px; font-weight: 400; opacity: 0.75; }
             .taskbar .unread-dot { background-color: @accent; border-radius: 4px; min-width: 7px; min-height: 7px; margin: 0; padding: 0; }
             window.crimson-toast { background: none; }
-            window.crimson-toast .toast { background-color: rgba(28, 28, 32, 0.96); border: 1px solid rgba(255, 255, 255, 0.12);
-                                          border-radius: 10px; padding: 10px 12px 12px 14px; color: #FFFFFF; }
-            window.crimson-toast .toast-app { font-size: 12px; opacity: 0.7; }
+            /* the pop-up follows the theme as the sidebar it belongs to does: its buttons are the theme's */
+            window.crimson-toast .toast { background-color: @menu; border: 1px solid @border; border-radius: 12px; padding: 14px;
+                                          color: @fg; }
+            window.crimson-toast .toast-app { font-size: 12px; color: @muted; }
             window.crimson-toast .toast-title { font-weight: 600; }
+            /* a 28 px square whose cross sits on the padding's edge, so it doesn't make the top row taller */
+            window.crimson-toast button.toast-close { min-width: 28px; min-height: 28px; padding: 0; margin: -6px -6px -6px 0;
+                                                      border: none; border-radius: 6px; background: none; box-shadow: none;
+                                                      color: @fg; opacity: 0.7; }
+            window.crimson-toast button.toast-close:hover { background-color: @hover; opacity: 1; }
             popover.taskbar-tip > contents { background-color: rgba(28, 28, 32, 0.96); padding: 6px 10px; border-radius: 6px;
                                              border: 1px solid rgba(255, 255, 255, 0.12); }
             popover.taskbar-tip label { font-size: 12px; font-weight: 400; color: #ffffff; }
