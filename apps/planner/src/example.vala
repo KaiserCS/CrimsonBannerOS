@@ -110,6 +110,12 @@ namespace Example {
             Needs.add_update (need, 4, got[k, 1], 0, "example", day (120));
         }
 
+        // periods 1 to 3 closed by the joint regional councils; period 4, with its recount, is still open
+        for (int period = 1; period <= 3; period++) {
+            try { Closings.close (plan, period, "Joint regional councils", day (30 * period + 12)); }
+            catch (Error e) { critical ("the example's period %d: %s", period, e.message); }
+        }
+
         // labour there is: a little more than the fourth period's plan needs
         var fourth = Engine.run (plan, 4);
         plan.settings.labour_available = Math.rint (fourth.labour_required * 1.06 / 1000) * 1000;

@@ -10,6 +10,10 @@ public class PeriodPages : Object {
 
     public PeriodPages (PlannerWindow w) { this.w = w; }
 
+    /// Whether the reopening form is showing, for the period it's for.
+    private int reopening;
+    private string reopen_reason = "";
+
     private static Gtk.Label muted (string text) { return PlannerWindow.muted (text); }
 
     // ── Needs ──
@@ -78,6 +82,9 @@ public class PeriodPages : Object {
                 delivered.update_property (Gtk.AccessibleProperty.LABEL, "%s delivered to the end of period %d".printf (n.id, t), -1);
                 var cancelled = number (n.cancelled_by (t), (v) => set_totals (n, n.delivered_by (t), v ?? 0), 90);
                 cancelled.update_property (Gtk.AccessibleProperty.LABEL, "%s cancelled to the end of period %d".printf (n.id, t), -1);
+                bool open = !Closings.is_closed (plan, t);
+                delivered.sensitive = open;
+                cancelled.sensitive = open;
                 g.attach (delivered, 5, row);
                 g.attach (cancelled, 6, row);
                 double o = n.outstanding (t);
@@ -94,7 +101,10 @@ public class PeriodPages : Object {
             g.attach (usual, 10, row);
         }
         list.append (wide (g));
-        list.append (muted ("Delivered and cancelled are what the request had by the end of period %d. Change them here when a council tells you by other means; the change is kept as made by hand.".printf (t)));
+        if (Closings.is_closed (plan, t))
+            list.append (muted ("Delivered and cancelled are what the request had by the end of period %d. The period is closed, so they're as it was closed with: reopen it in Results to correct them.".printf (t)));
+        else
+            list.append (muted ("Delivered and cancelled are what the request had by the end of period %d. Change them here when a council tells you by other means; the change is kept as made by hand.".printf (t)));
         col.append (list);
         return col;
     }
@@ -109,6 +119,8 @@ public class PeriodPages : Object {
 
     private void set_totals (Need n, double delivered, double cancelled) {
         int t = w.period;
+        var closed = Closings.refused (w.plan, t);
+        if (closed != null) { w.say (closed, true); w.refresh (); return; }
         if (delivered + cancelled > n.amount * (1 + 1e-9)) {
             w.say ("%s: more delivered and cancelled (%s) than was asked for (%s).".printf (n.id, Engine.fmt (delivered + cancelled), Engine.fmt (n.amount)), true);
             w.refresh ();
@@ -166,6 +178,8 @@ public class PeriodPages : Object {
             int d = 0;
             if (id == "") { w.say ("Give the request its reference.", true); w.refresh (); return; }
             if (councils.length == 0 || plan.products.length == 0) { w.say ("Add councils and products first.", true); w.refresh (); return; }
+            var closed = Closings.refused (plan, int.max (w.period, 1));
+            if (closed != null) { w.say (closed + " Add the need in an open period.", true); w.refresh (); return; }
             var named = councils[(int) council.selected].name;
             if (Needs.find (plan, named, id) != null) { w.say ("%s already has a need %s.".printf (named, id), true); w.refresh (); return; }
             if (!double.try_parse (amount.text.strip (), out a) || a <= 0 || !a.is_finite ()) { w.say ("The amount has to be a number above 0.", true); w.refresh (); return; }
@@ -237,8 +251,123 @@ public class PeriodPages : Object {
         else how = "Point at a quota to see how it came to stand. ";
         panel.append (muted (how + "Where a quota is above what the councils can make, the gap is shown beside what they can make and the decision stands as it was made: resolving it is a new decision, in a later period."));
         col.append (panel);
+        col.append (closing_panel (t));
         return col;
     }
+
+    // ── closing the period ──
+
+    private Gtk.Widget closing_panel (int t) {
+        var plan = w.plan;
+        var box = Crimson.panel (Gtk.Orientation.VERTICAL, 10);
+        var c = Closings.standing (plan, t);
+        box.append (Crimson.kicker (c != null ? "PERIOD %d IS CLOSED".printf (t) : "CLOSING PERIOD %d".printf (t), c == null));
+        var broken = Closings.verify (plan);
+        for (int i = 0; i < broken.length; i++) box.append (plain (broken[i]));
+
+        if (c != null) {
+            box.append (plain ("Closed on %s by %s. Its reports, decisions and needs can't change: a recount or a correction is taken in after reopening it.".printf (
+                local_date (c.when), c.by)));
+            if (c.revises != "") {
+                box.append (plain ("Closed again after a correction: %s".printf (c.reason)));
+                if (c.changes == "") box.append (muted ("Nothing in its figures changed."));
+                else foreach (var line in c.changes.split ("\n")) box.append (plain ("• " + line));
+            }
+            var drift = Closings.differences (plan, c.figures, Closings.figures (plan, t));
+            if (drift.length > 0) {
+                box.append (plain ("Since it closed, these figures read differently (capacity and the plan's products can change; a closed period's reports and decisions can't):"));
+                for (int i = 0; i < drift.length; i++) box.append (plain ("• " + drift[i]));
+            }
+            if (Closings.last_closed (plan) != t) {
+                box.append (muted ("To correct it, reopen the later periods first, from period %d back.".printf (Closings.last_closed (plan))));
+                return box;
+            }
+            if (reopening != t) {
+                var open = Crimson.pill ("Reopen to correct…");
+                open.halign = Gtk.Align.START;
+                open.clicked.connect (() => { reopening = t; w.refresh (); });
+                box.append (open);
+                return box;
+            }
+            var why = new Gtk.Entry ();
+            why.placeholder_text = "Ashford's recount of steel, signed 20 Dec";
+            why.text = reopen_reason;
+            why.hexpand = true;
+            why.changed.connect (() => { reopen_reason = why.text; });
+            var who = new Gtk.Entry ();
+            who.text = w.decided_by;
+            who.placeholder_text = "The planning committee";
+            who.changed.connect (() => { w.decided_by = who.text.strip (); });
+            var r = row (10);
+            r.append (labelled ("What's being corrected", why));
+            r.append (labelled ("Reopened by", who));
+            var go = Crimson.pill ("Reopen period %d".printf (t), true);
+            go.valign = Gtk.Align.END;
+            var no = Crimson.pill ("Not now");
+            no.valign = Gtk.Align.END;
+            no.clicked.connect (() => { reopening = 0; w.refresh (); });
+            go.clicked.connect (() => {
+                try {
+                    Closings.reopen (plan, t, who.text, why.text);
+                    reopening = 0; reopen_reason = "";
+                    w.say ("Period %d is reopened. Take in the correction, then close it again: the closing records what changed.".printf (t));
+                    w.changed (true);
+                } catch (Error e) { w.say (e.message, true); w.refresh (); }
+            });
+            r.append (go);
+            r.append (no);
+            box.append (wide (r));
+            box.append (muted ("The closing stays on record. Reopening says who and why; closing it again records the correction and what changed."));
+            return box;
+        }
+
+        var old = Closings.revising (plan, t);
+        if (old != null) {
+            var last = Closings.latest (plan, t);
+            box.append (plain ("Reopened on %s by %s: %s".printf (local_date (last.when), last.by, last.reason)));
+            var changes = Closings.differences (plan, old.figures, Closings.figures (plan, t));
+            if (changes.length == 0) box.append (muted ("Nothing has changed since it was closed on %s.".printf (local_date (old.when))));
+            else {
+                box.append (plain ("Changed since it was closed on %s, and recorded when it's closed again:".printf (local_date (old.when))));
+                for (int i = 0; i < changes.length; i++) box.append (plain ("• " + changes[i]));
+            }
+        }
+        var checks = Closings.checks (plan, t);
+        bool blocked = false;
+        for (int i = 0; i < checks.length; i++) {
+            var r = row (10);
+            var b = Crimson.badge (checks[i].blocks ? "BEFORE CLOSING" : "WORTH KNOWING", checks[i].blocks);
+            b.valign = Gtk.Align.START;
+            r.append (b);
+            var text = plain (checks[i].text);
+            text.hexpand = true;
+            r.append (text);
+            box.append (r);
+            blocked |= checks[i].blocks;
+        }
+        if (blocked) return box;
+        var who = new Gtk.Entry ();
+        who.text = w.decided_by;
+        who.placeholder_text = "The planning committee";
+        who.width_request = 260;
+        who.changed.connect (() => { w.decided_by = who.text.strip (); });
+        var r = row (10);
+        r.append (labelled ("Closed by (a council or committee)", who));
+        var close = Crimson.pill ("Close period %d".printf (t), true);
+        close.valign = Gtk.Align.END;
+        close.clicked.connect (() => {
+            try {
+                Closings.close (plan, t, who.text);
+                w.say ("Period %d is closed. Its figures are sealed as they stand; a recount or correction needs it reopened.".printf (t));
+                w.changed (true);
+            } catch (Error e) { w.say (e.message, true); w.refresh (); }
+        });
+        r.append (close);
+        box.append (r);
+        box.append (muted ("Closing seals the period's figures above, with each council's report, the quota decided for period %d and every need's delivered and cancelled. Nothing more is taken in for it afterwards.".printf (t + 1)));
+        return box;
+    }
+
 }
 
 }

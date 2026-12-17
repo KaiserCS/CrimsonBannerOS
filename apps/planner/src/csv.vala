@@ -44,6 +44,8 @@ namespace PlanCsv {
                 res.problems.add ("Line %d: the period has to be a whole number from 1 (got \"%s\").".printf (i + 1, get (f, c_p)));
                 continue;
             }
+            var closed = Closings.refused (plan, period);
+            if (closed != null) { res.problems.add ("Line %d: %s".printf (i + 1, closed)); continue; }
             var prod_name = get (f, c_pr);
             Product? product = plan.product (prod_name);
             if (product == null)

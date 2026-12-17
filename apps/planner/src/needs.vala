@@ -198,6 +198,8 @@ namespace Needs {
                 p.problems.add ("Line %d: the period and the period it's due have to be whole numbers from 1.".printf (at));
                 continue;
             }
+            var closed = Closings.refused (plan, l.period);
+            if (closed != null) { p.problems.add ("Line %d: %s".printf (at, closed)); continue; }
             if (!PlanCsv.num (PlanCsv.get (f, c_a), out l.amount) || !PlanCsv.num (PlanCsv.get (f, c_del), out l.delivered)
                 || !PlanCsv.num (PlanCsv.get (f, c_can), out l.cancelled) || l.amount <= 0) {
                 p.problems.add ("Line %d: the amount has to be a number above 0, and delivered and cancelled numbers from 0.".printf (at));

@@ -108,8 +108,11 @@ Add worked arithmetic cases in [unit.vala](test/unit.vala) before changing the e
   shortages separately. Never sum incompatible units into a coverage figure.
 - [ ] Carry unresolved requests once into the next period. Keep closed plans
   inspectable. Require a linked correction and review before revising a close.
-  *17 Dec 2026: carrying once is done (`/needs`, `/ashford`); closing a period
-  and revising a close are not.*
+  *17 Dec 2026: done: carrying once (`/needs`, `/ashford`); closing a period,
+  sealed and inspectable, and revising a close by reopening it with a named
+  correction, then recording what changed (`src/closing.vala`, `/closing`).
+  The review is the list of changes shown before closing again, not a separate
+  sign-off.*
 
 **Later.** Trial alternative recipes manually before introducing optimisation.
 Model yield, recycling, quality, equipment, lead times, maintenance and investment.

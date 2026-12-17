@@ -178,6 +178,7 @@ planner)
   apps/planner/build.sh
   P=apps/planner/build/crimson-planner
   for page in simple howto overview economy councils reports needs plan quotas results ledger; do draw planner-$page $P --example --page $page; done
+  draw planner-results-closed $P --example --page results --period 3 --scroll 1
   draw planner-simple-light $P --example --page simple --light
   draw planner-plan-3 $P --example --page plan --period 3
   draw planner-explain $P --example --page plan --period 4 --explain clothing

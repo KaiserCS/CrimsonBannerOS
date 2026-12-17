@@ -11,7 +11,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 # the plan, its ledger and its arithmetic: no GTK, so the tests run anywhere
 model = files('src/plan.vala', 'src/ledger.vala', 'src/engine.vala', 'src/decisions.vala', 'src/csv.vala',
               'src/example.vala', 'src/trace.vala', 'src/local.vala', 'src/copilot.vala',
-              'src/needs.vala', 'src/results.vala')
+              'src/needs.vala', 'src/results.vala', 'src/closing.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # detached signatures, for the councils' signed reports and capacity files, and the councils' signed decisions on the

@@ -201,7 +201,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] Exercise one complete offline period with the Ashford example, including
   cancellation, repeated imports, a correction and reopening saved files.
   *17 Dec 2026: Planner's part is the `/ashford` test (see the
-  [suite guide](apps/PLANNING-SUITE.md#ashford-acceptance-exercise)).*
+  [suite guide](apps/PLANNING-SUITE.md#ashford-acceptance-exercise)). A
+  correction to a closed period, by reopening it, is the `/closing` test.*
 
 ## P3 — Improve daily work
 

@@ -72,6 +72,60 @@ void near (double got, double want, double tol, string what) {
 
 const string[] GT = { "grain", "tools" };
 
+// Closing a period (PLAN.md 4): sealed as it stood, nothing more taken in for it, reopened only with a correction
+void closing () throws Error {
+    var plan = ashford_plan ();
+    string head = "council,period,product,produced,depleted,stock,lost\n";
+    assert (!Closings.can_close (plan, 1));                                            // nothing reported
+    take_report (plan, head + "Ashford,1,steel,80,60,35,5\n");
+    take_report (plan, head + "Ashford,3,steel,70,60,45,0\n");
+    assert (!Closings.can_close (plan, 3));                                            // in order
+    try { Closings.close (plan, 1, " "); error ("closed by nobody"); } catch (Error e) {}
+    var c1 = Closings.close (plan, 1, "The planning committee", "2026-08-01T10:00:00Z");
+    assert (Closings.is_closed (plan, 1) && c1.figures.contains ("product,steel,made,80\n") && c1.figures.contains ("council,Ashford,reported,yes\n"));
+    // nothing more for a closed period: a recount, a decision, a need's figures
+    var recount = PlanCsv.read_reports (plan, head + "Ashford,1,steel,90,60,35,5\n", "recount.csv");
+    assert (recount.reports.length == 0 && recount.problems[0].contains ("closed on 1 Aug 2026 by The planning committee"));
+    var r1 = Engine.run (plan, 1);
+    assert (Decisions.decide (plan, 1, r1.products[0], DecisionStatus.RATIFIED, null, "Ashford").contains ("closed"));
+    var late_need = Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,1,R-1,steel,t,5,2,0,0\n", "x");
+    assert (late_need.changes == 0 && late_need.problems[0].contains ("closed"));
+    // a council missing for the period keeps it open
+    take_report (plan, head + "Ashford,2,steel,75,65,45,0\n");
+    var other = new Council ();
+    other.name = "Brightwater";
+    plan.regions[0].councils.add (other);
+    assert (!Closings.can_close (plan, 2));
+    plan.regions[0].councils.remove_index (1);
+    var r2 = Engine.run (plan, 2);
+    assert (Decisions.decide (plan, 2, r2.products[0], DecisionStatus.REJECTED, null, "Ashford") == null);
+    Closings.close (plan, 2, "The planning committee");
+    assert (Closings.differences (plan, Closings.standing (plan, 2).figures, Closings.figures (plan, 2)).length == 0);
+    // reopened from the latest, with who and why
+    try { Closings.reopen (plan, 1, "The planning committee", "A recount"); error ("reopened out of order"); } catch (Error e) {}
+    try { Closings.reopen (plan, 2, "The planning committee", " "); error ("reopened without a reason"); } catch (Error e) {}
+    Closings.reopen (plan, 2, "The planning committee", "Ashford's recount of steel");
+    assert (!Closings.is_closed (plan, 2) && Closings.revising (plan, 2) != null);
+    var again = PlanCsv.read_reports (plan, head + "Ashford,2,steel,79,65,49,0\n", "recount.csv");
+    assert (again.problems.length == 0);
+    Ledger.record (plan, again.reports[0]);
+    var c2 = Closings.close (plan, 2, "The planning committee");
+    assert (c2.revises != "" && c2.reason == "Ashford's recount of steel");
+    assert (c2.changes.contains ("Steel, made: 75 → 79") && c2.changes.contains ("Steel, handed out") == false);
+    assert (Closings.verify (plan).length == 0 && Ledger.verify (plan).ok);
+    // kept in the plan file; a changed record, or a report slipped in after the close, shows
+    var copy = reopen (plan);
+    assert (Closings.is_closed (copy, 1) && Closings.is_closed (copy, 2) && copy.closings.length == 4 && Closings.verify (copy).length == 0);
+    copy.closings[0].by = "Someone else";
+    assert (Closings.verify (copy).length == 1 && Closings.verify (copy)[0].contains ("broken at entry 1"));
+    var slipped = reopen (plan);
+    var sneaky = PlanCsv.read_reports (ashford_plan (), head + "Ashford,2,steel,99,65,49,0\n", "x").reports[0];
+    Ledger.record (slipped, sneaky);
+    assert (Closings.verify (slipped)[0].contains ("after the period closed"));
+    // closing period 3 now: its turn has come
+    assert (Closings.can_close (plan, 3));
+}
+
 int main (string[] args) {
     Test.init (ref args);
 
@@ -760,6 +814,9 @@ int main (string[] args) {
         assert (Ledger.verify (copy).ok);
     });
 
+    Test.add_func ("/closing", () => {
+        try { closing (); } catch (Error e) { error ("%s", e.message); }
+    });
     Test.add_func ("/words", () => {
         assert (Engine.fmt (12345.6) == "12,346");
         assert (Engine.fmt (12.34) == "12.3");

@@ -611,6 +611,12 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         if (name == c.name) return;
         var other = plan.council_named (name, true);
         if (other != null && other != c) return;
+        for (int i = 0; i < plan.reports.length; i++)
+            if (plan.reports[i].council == c.name && Closings.is_closed (plan, plan.reports[i].period)) {
+                say ("%s has reports in closed periods, which keep the name they were closed with. Add a council under the new name instead.".printf (c.name), true);
+                refresh ();
+                return;
+            }
         // reports keep their council: they're renamed with it, and the ledger records them again
         var reports = new GenericArray<Report> ();
         for (int i = plan.reports.length - 1; i >= 0; i--)
@@ -1120,7 +1126,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         int at = 0;
         int latest = plan.latest_period ();
         for (int i = 0; i < periods.length; i++) {
-            items += periods[i] == latest ? "%d (latest)".printf (periods[i]) : periods[i].to_string ();
+            items += "%d%s%s".printf (periods[i], periods[i] == latest ? " (latest)" : "", Closings.is_closed (plan, periods[i]) ? " · closed" : "");
             if (periods[i] == period) at = i;
         }
         var box = new Gtk.DropDown.from_strings (items);

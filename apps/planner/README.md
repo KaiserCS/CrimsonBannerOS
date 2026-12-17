@@ -54,6 +54,18 @@ can make with any part of the quota above that, what was delivered on needs and 
 still owed and councils yet to report are listed first. Nothing is added up across products, whose units differ, and
 a quota above capacity is shown, not rewritten.
 
+**Closing a period.** At the bottom of the Results page, a period whose councils have all reported is closed by
+the council or committee named. Periods close in order. Closing seals the period's figures as they stand: each
+council's report, every product's quota that stood and the one decided for the next period, and every need's
+delivered and cancelled. After that, a recount, a decision or a need's figures for the period are refused, and the
+period picker marks it closed. Products left undecided keep their last enacted quota, which the page mentions
+first. A council with reports in a closed period can't be renamed. To correct a close, the latest closed period is
+reopened by a named group, saying what's being corrected. Closing it again records that correction and every figure
+that changed ("Steel, made: 75 → 79"), and the earlier closing stays on record. Closings and reopenings are kept in
+order in the plan file (`"closings"`), each sealed with the one before, as the ledger is. A record changed afterwards,
+or a report that got into the ledger for a closed period, is shown on the page. Figures that can still change after a
+close, such as capacity, are listed against what they were at the close.
+
 **3. Execution.**
 
 - **Need:** Leontief's input–output model, `x = (I − A)⁻¹ d`. A says how much of each product making one unit of

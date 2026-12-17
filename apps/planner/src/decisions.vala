@@ -32,6 +32,8 @@ namespace Decisions {
     /// Records a decision; returns why it can't be recorded, or null.
     public string? decide (Plan plan, int period, ProductResult r, DecisionStatus status, double? amended_to,
                            string decided_by, int votes_for = 0, int votes_against = 0, string note = "") {
+        var closed = Closings.refused (plan, period);
+        if (closed != null) return closed;
         if (decided_by.strip () == "") return "Write which council is deciding (the box above the products) first.";
         if (status == DecisionStatus.PROPOSED) return "A decision ratifies, amends or rejects.";
         double? value = status == DecisionStatus.RATIFIED ? (double?) r.proposed

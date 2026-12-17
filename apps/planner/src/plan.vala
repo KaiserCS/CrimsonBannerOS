@@ -294,6 +294,8 @@ public class Plan : Object {
     public GenericArray<CouncilAnswer> answers = new GenericArray<CouncilAnswer> ();
     /// What councils have asked for that isn't met yet (needs.vala).
     public GenericArray<Need> needs = new GenericArray<Need> ();
+    /// Periods closed and reopened, in order (closing.vala).
+    public GenericArray<PeriodRecord> closings = new GenericArray<PeriodRecord> ();
     public PlanSettings settings = new PlanSettings ();
     public Calendar calendar = new Calendar ();
 
@@ -525,6 +527,7 @@ public class Plan : Object {
             b.end_array ();
         }
         Needs.write (b, this);
+        Closings.write (b, this);
         var s = settings;
         b.set_member_name ("settings");
         b.begin_object ();
@@ -657,6 +660,7 @@ public class Plan : Object {
             plan.answers.add (a);
         }
         Needs.read_plan (o, plan);
+        Closings.read_plan (o, plan);
         var so = J.obj (o, "settings");
         if (so != null) {
             var s = plan.settings;
