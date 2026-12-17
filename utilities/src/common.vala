@@ -198,6 +198,9 @@ private void add_css () {
            band and a blue rule across the top) that keep their colours in both themes */
         .memos-deck .raised-key { border-radius: 10px; font-weight: 600; }
         .memos-deck .capture-go { padding: 12px 18px; font-size: 15px; }
+        .cassette-well { border-radius: 14px; padding: 8px 8px 8px; background-color: alpha(@fg, 0.035);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        .high-contrast .cassette-well { background: none; box-shadow: none; }
         list.cassette-labels { background-color: transparent; }
         list.cassette-labels > row { margin: 4px 6px 6px 4px; padding: 7px 8px 3px; border-radius: 3px; color: #2A2823;
             border-left: 4px solid transparent;

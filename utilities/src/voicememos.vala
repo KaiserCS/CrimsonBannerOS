@@ -16,6 +16,7 @@ class MemosWindow : Gtk.ApplicationWindow {
     private Gtk.Button record;
     private Gtk.Button play;
     private CaptureDeck deck;
+    private Cassette tape = new Cassette ();
     private Gtk.Label time;
     private Gtk.Label status;
     private Gtk.ListBox list = new Gtk.ListBox ();
@@ -57,12 +58,15 @@ class MemosWindow : Gtk.ApplicationWindow {
         deck.add_css_class ("memos-deck");
         time.get_parent ().add_css_class ("lcd-glass");
         to_key (record);
+        // the tape in the deck under the Record key: the chosen memo, or the one being recorded
+        deck.add_option (null, tape);
         deck.add_hint ("Memos are kept in Music/Voice Memos.");
         deck.add_hint ("Double-click a memo to play it.");
 
         list.selection_mode = Gtk.SelectionMode.SINGLE;
         list.add_css_class ("cassette-labels");
         list.row_activated.connect (() => start_playing ());
+        list.row_selected.connect (() => { if (rec == null || !rec.running) label_tape (); });
         var scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.child = list;
@@ -93,6 +97,23 @@ class MemosWindow : Gtk.ApplicationWindow {
         b.add_css_class ("raised-key");
     }
 
+    private static string memo_title (string file) {
+        var name = Path.get_basename (file);
+        var dot = name.last_index_of (".");
+        return dot > 0 ? name.substring (0, dot) : name;
+    }
+
+    // the tape's label: the chosen memo's name and when it was made; a blank tape when there's none
+    private void label_tape () {
+        var f = selected ();
+        if (f == null) { tape.title = "Blank tape"; tape.subtitle = ""; return; }
+        tape.title = memo_title (f);
+        try {
+            var when = File.new_for_path (f).query_info ("time::modified", FileQueryInfoFlags.NONE).get_modification_date_time ();
+            tape.subtitle = when != null ? when.to_local ().format ("%-d %b, %H:%M") : "";
+        } catch (Error e) { tape.subtitle = ""; }
+    }
+
     private void fill (string? select = null) {
         files = new GenericArray<string> ();
         foreach (var f in newest_files (folder, (n) => n.has_suffix (".ogg") || n.has_suffix (".opus") || n.has_suffix (".oga"))) files.add (f);
@@ -106,6 +127,7 @@ class MemosWindow : Gtk.ApplicationWindow {
         if (chosen != null) list.select_row (chosen);
         list_stack.visible_child_name = files.length == 0 ? "empty" : "list";
         deck.take_actions_shown = files.length > 0;
+        label_tape ();
     }
 
     private string? selected () {
@@ -125,6 +147,9 @@ class MemosWindow : Gtk.ApplicationWindow {
             if (tick != 0) { GLib.Source.remove (tick); tick = 0; }
             deck.set_go_label ("Record");
             record.remove_css_class ("latched");
+            tape.live = false;
+            tape.turning = false;
+            tape.run = 0;
             time.label = "0:00";
             int64 size = 0;
             try { size = File.new_for_path (file).query_info (FileAttribute.STANDARD_SIZE, FileQueryInfoFlags.NONE).get_size (); } catch (Error e) { }
@@ -138,8 +163,20 @@ class MemosWindow : Gtk.ApplicationWindow {
         rec = r;
         deck.set_go_label ("Stop");
         record.add_css_class ("latched");
+        tape.title = memo_title (file);
+        tape.subtitle = "recording";
+        tape.run = 0;
+        tape.live = true;
+        tape.turning = true;
         status.label = "Recording…";
-        tick = Timeout.add (250, () => { if (rec != null && rec.running) time.label = duration_text (get_monotonic_time () - rec.started); return GLib.Source.CONTINUE; });
+        tick = Timeout.add (250, () => {
+            if (rec != null && rec.running) {
+                var ran = get_monotonic_time () - rec.started;
+                time.label = duration_text (ran);
+                tape.run = ran / (30.0 * 60 * 1000000);   // a side of a C-60 is half an hour
+            }
+            return GLib.Source.CONTINUE;
+        });
     }
 
     private void stop_recording () { status.label = "Finishing…"; if (rec != null) rec.stop (); }
@@ -149,7 +186,7 @@ class MemosWindow : Gtk.ApplicationWindow {
         if (f == null || gst == null || (rec != null && rec.running)) return;
         if (player != null) player.stop (300);
         var p = new Run ();
-        p.ended.connect ((code) => { if (player == p) { play.label = "Play"; play.remove_css_class ("latched"); } });
+        p.ended.connect ((code) => { if (player == p) { play.label = "Play"; play.remove_css_class ("latched"); tape.turning = false; } });
         string uri;
         try { uri = Filename.to_uri (f); } catch (Error e) { return; }
         string[] play_argv = { gst, "-q", "playbin", "uri=" + uri };
@@ -157,6 +194,7 @@ class MemosWindow : Gtk.ApplicationWindow {
         player = p;
         play.label = "Stop";
         play.add_css_class ("latched");
+        tape.turning = true;
     }
 
     private void rename_memo (Gtk.Widget near) {
