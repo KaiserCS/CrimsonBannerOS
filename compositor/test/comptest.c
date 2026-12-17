@@ -46,7 +46,7 @@ static int get_cardinals(Window w, Atom prop, long *out, int max)
 	return cnt;
 }
 
-/* waits (up to ~3 s) until the property has at least n values */
+/* waits until the property has at least n values */
 static int wait_cardinals(Window w, Atom prop, long *out, int n)
 {
 	/* up to 10 s: a busy machine can take a while to give Xwayland's first window its frame */
@@ -62,6 +62,31 @@ static void where(Window w, int *x, int *y, unsigned *ww, unsigned *hh)
 	Window r, c; int gx, gy; unsigned bw, dep;
 	XGetGeometry(d, w, &r, &gx, &gy, ww, hh, &bw, &dep);
 	XTranslateCoordinates(d, w, root, 0, 0, x, y, &c);
+}
+
+/* Where an X window got stuck when a check timed out, for the intermittent failures on CI: whether the X server
+ * has it mapped, whether redstar-comp's window manager took it (WM_STATE), its frame extents and where it is. */
+static void stuck(Window w, const char *what)
+{
+	XWindowAttributes a;
+	Window rt, parent, *kids = NULL;
+	unsigned nk = 0;
+	XGetWindowAttributes(d, w, &a);
+	XQueryTree(d, w, &rt, &parent, &kids, &nk);
+	if (kids) XFree(kids);
+	long st = -1;
+	Atom type; int fmt; unsigned long n, after; unsigned char *data = NULL;   /* WM_STATE is of type WM_STATE */
+	if (XGetWindowProperty(d, w, A("WM_STATE"), 0, 2, False, AnyPropertyType, &type, &fmt, &n, &after, &data) == Success && data) {
+		if (n > 0) st = ((long *)data)[0];
+		XFree(data);
+	}
+	long ext[4] = { -1, -1, -1, -1 };
+	get_cardinals(w, A("_NET_FRAME_EXTENTS"), ext, 4);
+	int x, y; unsigned ww, hh;
+	where(w, &x, &y, &ww, &hh);
+	printf("  (%s 0x%lx: map state %d, parent %s, WM_STATE %s %ld, extents %ld %ld %ld %ld, at %d,%d %ux%u)\n", what,
+		(unsigned long)w, a.map_state, parent == root ? "root" : "a frame", st >= 0 ? "set" : "unset", st,
+		ext[0], ext[1], ext[2], ext[3], x, y, ww, hh);
 }
 
 static Window make(int x, int y, int w, int h, const char *type, int mapped)
@@ -118,6 +143,10 @@ int main(void)
 		if (get_cardinals(root, A("_NET_WORKAREA"), wa, 4) >= 4 && wa[3] == sh - 48) { got = 1; break; }
 		pump(20);
 	}
+	if (!got) {
+		printf("  (_NET_WORKAREA %ld %ld %ld %ld)\n", wa[0], wa[1], wa[2], wa[3]);
+		stuck(dock, "the dock");
+	}
 	check(got, "_NET_WORKAREA leaves out the taskbar's strut");
 	int dx, dy; unsigned dw, dh;
 	where(dock, &dx, &dy, &dw, &dh);
@@ -127,26 +156,7 @@ int main(void)
 	Window w = make(0, 0, 400, 300, NULL, 1);
 	long ext[4] = {0};
 	int framed = wait_cardinals(w, A("_NET_FRAME_EXTENTS"), ext, 4) && ext[2] >= 20 && ext[0] >= 1;
-	if (!framed) {
-		/* where it got stuck, for an intermittent failure on CI */
-		XWindowAttributes wa_;
-		Window rt, parent, *kids = NULL;
-		unsigned nk = 0;
-		XGetWindowAttributes(d, w, &wa_);
-		XQueryTree(d, w, &rt, &parent, &kids, &nk);
-		if (kids) XFree(kids);
-		long st[2] = { -1, -1 };
-		int has_state = 0;
-		{
-			Atom type; int fmt; unsigned long n, after; unsigned char *data = NULL;   /* WM_STATE is of type WM_STATE */
-			if (XGetWindowProperty(d, w, A("WM_STATE"), 0, 2, False, AnyPropertyType, &type, &fmt, &n, &after, &data) == Success && data) {
-				if (n > 0) { st[0] = ((long *)data)[0]; has_state = 1; }
-				XFree(data);
-			}
-		}
-		printf("  (window 0x%lx: map state %d, parent %s, WM_STATE %s %ld, extents %ld %ld %ld %ld)\n", (unsigned long)w,
-			wa_.map_state, parent == root ? "root" : "a frame", has_state > 0 ? "set" : "unset", st[0], ext[0], ext[1], ext[2], ext[3]);
-	}
+	if (!framed) stuck(w, "a normal window");
 	check(framed, "a normal window gets a title bar (_NET_FRAME_EXTENTS)");
 	pump(200);
 	int x, y; unsigned ww, hh;
@@ -229,11 +239,12 @@ int main(void)
 	/* the desktop window: full screen, no title bar */
 	Window desk = make(100, 100, 300, 200, "_NET_WM_WINDOW_TYPE_DESKTOP", 1);
 	ok = 0;
-	for (int i = 0; i < 150 && !ok; i++) {
+	for (int i = 0; i < 500 && !ok; i++) {   /* up to 10 s, like the first window's frame */
 		pump(20);
 		where(desk, &x, &y, &ww, &hh);
 		ok = x == 0 && y == 0 && (int)ww == sw && (int)hh == sh;
 	}
+	if (!ok) stuck(desk, "the desktop window");
 	check(ok, "the desktop window covers the screen");
 	long dext[4] = { -1, -1, -1, -1 };
 	get_cardinals(desk, A("_NET_FRAME_EXTENTS"), dext, 4);
