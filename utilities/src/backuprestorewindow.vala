@@ -142,11 +142,11 @@ class RestoreWindow : Gtk.Window {
         bar.visible = false;
         words.append (bar);
         foot.append (words);
-        open_b = Crimson.pill ("Open in Files");
+        open_b = raised_key ("Open in Files");
         open_b.tooltip_text = "This folder as it was then, in Files";
         open_b.clicked.connect (() => show_folder (this, Path.build_filename (backup_path (), rel)));
         foot.append (open_b);
-        restore = Crimson.pill ("Restore", true);
+        restore = raised_key ("Restore", true);
         restore.clicked.connect (() => do_restore.begin ());
         foot.append (restore);
         b.append (foot);
@@ -245,7 +245,7 @@ class RestoreWindow : Gtk.Window {
     private void update_buttons () {
         if (busy) return;
         int n = (int) files.get_selected_rows ().length ();
-        restore.label = n == 0 ? (rel == "" ? "RESTORE EVERYTHING" : "RESTORE THIS FOLDER") : "RESTORE";
+        restore.label = n == 0 ? (rel == "" ? "Restore everything" : "Restore this folder") : "Restore";
         restore.sensitive = chosen >= 0 && (n > 0 || shown.length > 0);
         var when = chosen >= 0 ? backup_when (backup_time (names[chosen]).to_unix (), new DateTime.now_local (), clock24) : "";
         status.label = n == 0 ? "As it was %s. Choose files to put back, or restore the whole folder.".printf (when)
