@@ -158,7 +158,7 @@ public class LockScreen : Gtk.ApplicationWindow {
     private void tick () {
         var now = new DateTime.now_local ();
         bool h24 = desk.settings.clock_24h;
-        clock.label = now.format (h24 ? "%H:%M" : "%l:%M").strip ();
+        clock.label = now.format (h24 ? "%H:%M" : "%-l:%M");          // "-": no figure space before 1–9
         ampm.label = h24 ? "" : now.format ("%p");
         ampm.visible = !h24;
         date.label = Session.Live.long_date (now);

@@ -258,7 +258,7 @@ public class LoginWindow : Gtk.ApplicationWindow {
 
     private void update_clock () {
         var now = new DateTime.now_local ();
-        clock.label = now.format ("%l:%M").strip ();
+        clock.label = now.format ("%-l:%M");          // "-": no figure space before 1–9
         ampm.label = now.format ("%p");
         date.label = long_date (now);
     }

@@ -1313,6 +1313,10 @@ int main (string[] args) {
         var now = new DateTime.local (2026, 12, 9, 15, 0, 0);
         eq (Panels.when (new DateTime.local (2026, 12, 9, 9, 5, 0).to_unix (), now, true), "09:05", "today: its time");
         eq (Panels.when (new DateTime.local (2026, 12, 8, 9, 5, 0).to_unix (), now, true).has_suffix ("8 Dec").to_string (), "true", "before: its day");
+        // GLib pads a single-digit hour or day with a figure space (U+2007), which strip () leaves: a digit-wide gap
+        var morning = Panels.when (new DateTime.local (2026, 12, 9, 9, 5, 0).to_unix (), now, false);
+        yes (morning.has_prefix ("9:05") && !("\u2007" in morning), "a 12-hour time has no padding before its hour");
+        yes (!("\u2007" in Panels.when (new DateTime.local (2026, 12, 8, 9, 5, 0).to_unix (), now, true)), "nor a day before 10");
         eq (Panels.preview ("  a\r\nb  "), "a\nb", "trimmed, no carriage returns");
         yes (Panels.preview (string.nfill (300, 'x')).char_count () == 221, "long copies end in an ellipsis");
         eq (Panels.volume_of ("Volume: front-left: 42598 /  65% / -11.23 dB,   front-right: 42598 /  65% / -11.23 dB").to_string (), "65", "pactl's volume");
