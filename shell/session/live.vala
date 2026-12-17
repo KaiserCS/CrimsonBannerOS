@@ -162,6 +162,11 @@ namespace Live {
         public string sky = "";
         public int code = -1;               // the WMO weather code
         public bool night = false;
+        /// Weather's: the coming hours, for a large tile ("3 PM", "4°", their codes, whether it's night then).
+        public string[] hours = {};
+        public string[] hour_temps = {};
+        public int[] hour_codes = {};
+        public bool[] hour_nights = {};
 
         public Face (string kicker, string big = "", string small = "") { this.kicker = kicker; this.big = big; this.small = small; }
     }
@@ -257,7 +262,7 @@ namespace Live {
     /// at <now>, the conditions and today's high and low ("Light rain, 7° / −1°"). Degrees as Weather shows them: its "Temperature" setting,
     /// else <locale>'s (Weather.Units.for_locale). Null with no forecast, or
     /// one too old to say anything about today. Nothing is fetched.
-    public Face? weather (string cache_dir, string? settings_json, int64 now, string? locale) {
+    public Face? weather (string cache_dir, string? settings_json, int64 now, string? locale, bool clock_24h = false) {
         string? shown = null, unit = null;
         if (settings_json != null) {
             try {
@@ -331,8 +336,35 @@ namespace Live {
             f.code = code;
             f.night = night;
             f.sky = sky_class (code, night);
+            coming_hours (f, fc, now, units, clock_24h);
             return f;
         } catch (Error e) { return null; }
+    }
+
+    /// The four hours after the one we're in, from the forecast's "hourly", named on the place's own clock (its
+    /// "utc_offset_seconds"); fewer when the forecast ends sooner.
+    private void coming_hours (Face f, Json.Object fc, int64 now, Weather.Units units, bool clock_24h) {
+        var hourly = section (fc, "hourly");
+        if (hourly == null || !hourly.has_member ("time") || hourly.get_member ("time").get_node_type () != Json.NodeType.ARRAY) return;
+        var offset = fc.has_member ("utc_offset_seconds") ? fc.get_int_member ("utc_offset_seconds") : 0;
+        var times = hourly.get_array_member ("time");
+        string[] hours = {}, temps = {};
+        int[] codes = {};
+        bool[] nights = {};
+        for (uint i = 0; i < times.get_length () && hours.length < 4; i++) {
+            var t = (int64) number (hourly, "time", (int) i);
+            var temp = number (hourly, "temperature_2m", (int) i);
+            if (t <= now || temp.is_nan ()) continue;
+            var hour = new DateTime.from_unix_utc (t + offset).get_hour ();
+            hours += clock_24h ? "%02d:00".printf (hour) : "%d %s".printf (hour % 12 == 0 ? 12 : hour % 12, hour < 12 ? "AM" : "PM");
+            temps += units.temperature (temp);
+            codes += (int) number (hourly, "weather_code", (int) i, -1);
+            nights += number (hourly, "is_day", (int) i, 1) == 0;
+        }
+        f.hours = hours;
+        f.hour_temps = temps;
+        f.hour_codes = codes;
+        f.hour_nights = nights;
     }
 
     /// The Weather tile's sky for a WMO code, by day or night: "sky-clear-day", "sky-rain-night"; "" when unknown.

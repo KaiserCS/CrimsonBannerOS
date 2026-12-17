@@ -9,23 +9,40 @@ namespace Shell {
 public class SkyArt : Gtk.DrawingArea {
     private Weather.Sky sky;
     private bool night;
+    private bool mini;
 
-    public SkyArt (int code, bool night) {
+    /// The whole tile's sky; or, <mini>, a small picture of one hour's (the large tile's coming hours): the same
+    /// things, centred in <size> pixels, without the glows, stars and pane, which want room.
+    public SkyArt (int code, bool night, int mini = 0) {
         this.sky = Weather.Conditions.sky (code);
         this.night = night;
-        hexpand = vexpand = true;
+        this.mini = mini > 0;
+        if (this.mini) {
+            set_content_width (mini);
+            set_content_height (mini);
+            halign = Gtk.Align.CENTER;
+        } else {
+            hexpand = vexpand = true;
+        }
         can_target = false;
         set_draw_func (draw);
     }
 
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
-        // the unit: the tile's height on a wide tile; less on a square one, so the words keep their room
-        double u = w >= 1.8 * h ? h : h > 120 ? h * 0.6 : h * 0.78;
+        // the unit: the tile's height on a wide tile; less on a square one, so the words keep their room; a large
+        // tile's sky is bigger, above its coming hours
+        double u = w >= 1.8 * h ? h : h > 120 ? h * 0.64 : h * 0.78;
         double cx = w - 0.30 * u, cy = 0.28 * u;     // where the sky's main thing sits
+        if (mini) {
+            // the things span about 0.6 of the unit: fit them to the square
+            u = double.min (w, h) / 0.62;
+            cx = w / 2.0 + 0.03 * u;
+            cy = h / 2.0 - 0.07 * u;
+        }
         switch (sky) {
         case Weather.Sky.CLEAR:
-            if (night) { stars (cr, w, h); moon (cr, cx, cy, 0.20 * u); }
-            else sun (cr, cx, cy, 0.19 * u);
+            if (night) { stars (cr, w, h); moon (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.26 * u : 0.20 * u); }
+            else sun (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.25 * u : 0.19 * u);
             break;
         case Weather.Sky.FEW_CLOUDS:
         case Weather.Sky.PARTLY_CLOUDY:
@@ -44,7 +61,7 @@ public class SkyArt : Gtk.DrawingArea {
         case Weather.Sky.DRIZZLE:
         case Weather.Sky.RAIN:
         case Weather.Sky.SHOWERS:
-            rain (cr, cx - 0.06 * u, cy + 0.20 * u, 0.40 * u, sky == Weather.Sky.DRIZZLE ? 4 : 6);
+            rain (cr, cx - 0.06 * u, cy + 0.20 * u, 0.40 * u, (sky == Weather.Sky.DRIZZLE ? 4 : 6) - (mini ? 2 : 0));
             cloud (cr, cx - 0.06 * u, cy + 0.02 * u, 0.56 * u, Shade.DARK);
             break;
         case Weather.Sky.FREEZING:
@@ -60,19 +77,24 @@ public class SkyArt : Gtk.DrawingArea {
         default:
             break;
         }
-        pane (cr, w, h);
+        if (!mini) pane (cr, w, h);
     }
 
     // ── the sky's things ──
 
-    /// A sun: a wide warm glow, a soft halo, then the disc, lit from the top left.
-    private void sun (Cairo.Context cr, double x, double y, double r) {
+    /// The sun's glow, across the whole tile.
+    private void paint_glow (Cairo.Context cr, double x, double y, double r) {
         var glow = new Cairo.Pattern.radial (x, y, r * 0.6, x, y, r * 3.4);
         glow.add_color_stop_rgba (0, 1.0, 0.86, 0.50, 0.55);
         glow.add_color_stop_rgba (0.35, 1.0, 0.78, 0.40, 0.18);
         glow.add_color_stop_rgba (1, 1.0, 0.78, 0.40, 0);
         cr.set_source (glow);
         cr.paint ();
+    }
+
+    /// A sun: a wide warm glow, a soft halo, then the disc, lit from the top left.
+    private void sun (Cairo.Context cr, double x, double y, double r) {
+        if (!mini) paint_glow (cr, x, y, r);
         var disc = new Cairo.Pattern.radial (x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
         disc.add_color_stop_rgb (0, 1.0, 0.98, 0.86);
         disc.add_color_stop_rgb (0.55, 1.0, 0.82, 0.32);
@@ -93,7 +115,7 @@ public class SkyArt : Gtk.DrawingArea {
         halo.add_color_stop_rgba (0, 0.80, 0.86, 1.0, 0.28);
         halo.add_color_stop_rgba (1, 0.80, 0.86, 1.0, 0);
         cr.set_source (halo);
-        cr.paint ();
+        if (!mini) cr.paint ();
         var disc = new Cairo.Pattern.radial (x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r * 1.05);
         disc.add_color_stop_rgb (0, 0.99, 0.98, 0.93);
         disc.add_color_stop_rgb (0.7, 0.86, 0.85, 0.80);
@@ -116,9 +138,11 @@ public class SkyArt : Gtk.DrawingArea {
 
     /// A few stars, each a small point with a soft glow, below the moon and clear of the words.
     private void stars (Cairo.Context cr, int w, int h) {
+        if (mini) return;
         double[] at = { 0.70, 0.92, 0.80, 0.78, 0.76, 0.58, 0.88, 0.64, 0.95, 0.46, 0.60, 0.12 };     // x, y as shares
         for (int i = 0; i + 1 < at.length; i += 2) {
-            double x = at[i] * w, y = at[i + 1] * h, r = i % 4 == 0 ? 3.0 : 2.2;
+            // on a large tile, only in its top half: the coming hours are below
+            double x = at[i] * w, y = (h > 120 ? 0.04 + at[i + 1] * 0.5 : at[i + 1]) * h, r = i % 4 == 0 ? 3.0 : 2.2;
             var s = new Cairo.Pattern.radial (x, y, 0, x, y, r);
             s.add_color_stop_rgba (0, 1, 1, 1, 0.95);
             s.add_color_stop_rgba (0.3, 0.92, 0.95, 1, 0.6);
@@ -199,7 +223,7 @@ public class SkyArt : Gtk.DrawingArea {
             g.add_color_stop_rgba (1, 0.86, 0.95, 1.0, 0.95);
             cr.move_to (dx, dy);
             cr.line_to (dx - len * 0.35, dy + len);
-            cr.set_line_width (2.2);
+            cr.set_line_width (mini ? 1.3 : 2.2);
             cr.set_line_cap (Cairo.LineCap.ROUND);
             cr.set_source (g);
             cr.stroke ();
@@ -249,7 +273,7 @@ public class SkyArt : Gtk.DrawingArea {
         glow.add_color_stop_rgba (0, 1.0, 0.90, 0.50, 0.45);
         glow.add_color_stop_rgba (1, 1.0, 0.90, 0.50, 0);
         cr.set_source (glow);
-        cr.paint ();
+        if (!mini) cr.paint ();
         cr.move_to (x + size * 0.10, y);
         cr.line_to (x - size * 0.22, y + size * 0.52);
         cr.line_to (x + size * 0.02, y + size * 0.52);

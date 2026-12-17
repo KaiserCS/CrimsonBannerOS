@@ -1183,6 +1183,15 @@ void more_live_tests () {
         yes (Session.Live.weather (cache, """{"Shown":"../x"}""", now, "en_GB").kicker == "London", "a strange Shown is ignored");
         yes (Session.Live.weather (cache, null, day0 + 3 * 86400, "en_GB") == null, "nothing from a forecast that's over");
         yes (Session.Live.weather (Path.build_filename (dir, "none"), null, now, "en_GB") == null, "nothing without Weather");
+        // the coming hours, for a large tile: after the one we're in, on the place's clock
+        w = Session.Live.weather (cache, """{"Shown":"53.80_-1.55"}""", now, "en_GB");
+        yes (w.hours.length == 4 && w.hours[0] == new DateTime.from_unix_utc (day0 + 11 * 3600).format ("%-l %p").up ()
+             && w.hour_temps[0] == "−9°" && w.hour_codes[0] == 3 && !w.hour_nights[0],
+             "the coming hours: " + string.joinv (", ", w.hours) + " / " + string.joinv (", ", w.hour_temps));
+        yes (Session.Live.weather (cache, """{"Shown":"53.80_-1.55"}""", now, "en_GB", true).hours[3] ==
+             new DateTime.from_unix_utc (day0 + 14 * 3600).format ("%H:00"), "on a 24-hour clock");
+        yes (Session.Live.weather (cache, """{"Shown":"53.80_-1.55"}""", day0 + 47 * 3600 + 60, "en_GB").hours.length == 0,
+             "none past the forecast's end");
         // its sky: from the conditions, by day or night ("is_day", now or in the hour we're in)
         w = Session.Live.weather (cache, """{"Shown":"53.80_-1.55"}""", now, "en_GB");
         yes (w.sky == "sky-rain-day" && w.code == 61, "the weather tile's sky: " + w.sky);

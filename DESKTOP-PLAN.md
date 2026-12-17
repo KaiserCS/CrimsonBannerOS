@@ -112,7 +112,8 @@ opened last (`session/live.vala`; the pictures are scaled once and kept while th
 The Weather tile wears its sky: a colour for clear, cloudy, overcast, fog, rain, snow and storm, by day and by night
 (`look.vala`, `sky-…`), and the sky painted on it, skeuomorphic rather than a line icon (`src/skyart.vala`): a glowing
 sun, a cratered moon among stars, clouds lit from above with shadows under them, glassy rain, soft snow, mist and a
-lightning bolt, under a glassy sheen with an inner shadow and shadowed words. Nothing moves. Drag a tile to move it (before another,
+lightning bolt, under a glassy sheen with an inner shadow and shadowed words. A large Weather tile also shows the next four hours
+along its foot, each with its own small sky and temperature, in a sunken glass well. Nothing moves. Drag a tile to move it (before another,
 to a group's end by its heading, or to "Drop here for a new group"); its right button resizes it, turns it live or not,
 moves it to a new group or unpins it; a group's heading renames it. Start is as big as you drag it (its top and right
 edges; StartWidth, StartHeight), 884 × 600 at first on a screen 1200 wide or more, and the button beside the search

@@ -248,8 +248,12 @@ namespace Look {
             button.tile.sky { border-color: alpha(#000000, 0.45);
                               box-shadow: inset 0 1px alpha(#FFFFFF, 0.38), inset 0 -1px alpha(#000000, 0.30), 0 2px 5px alpha(#000000, 0.35); }
             button.tile.sky label { text-shadow: 0 1px 2px alpha(#000000, 0.55); }
+            button.tile.sky.large .live-big { font-size: 44px; }
+            button.tile .live-hours { padding: 6px 2px 5px 2px; border-radius: 7px; background-color: alpha(#000000, 0.20);
+                                      box-shadow: inset 0 1px 3px alpha(#000000, 0.45), 0 1px alpha(#FFFFFF, 0.18); }
+            button.tile .live-hour { font-size: 10.5px; color: alpha(#FFFFFF, 0.80); }
+            button.tile .live-hour-temp { font-size: 12.5px; font-weight: 600; color: #FFFFFF; }
             button.tile.sky .live-big { font-size: 24px; font-weight: 300; }
-            button.tile.sky.large .live-big { font-size: 34px; }
             button.tile.sky-clear-day { background-image: linear-gradient(160deg, #1C5AA6, #3E8ED6); }
             button.tile.sky-clear-night { background-image: linear-gradient(160deg, #0D1838, #24305E); }
             button.tile.sky-cloudy-day { background-image: linear-gradient(160deg, #2C629C, #7393B0); }
