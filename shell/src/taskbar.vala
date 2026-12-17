@@ -344,7 +344,10 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar.orientation = v ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
         bar.width_request = v ? HEIGHT : -1;
         bar.height_request = v ? -1 : HEIGHT;
-        if (!sample) set_default_size (v ? HEIGHT : 1280, v ? 720 : HEIGHT);
+        // only before it's shown: GTK 4 resizes a shown window to its default size whenever that is set, which left
+        // the bar 1280 px wide on a wider screen after any settings change; once shown, redstar-comp sizes it (without
+        // it, the window is resized when the edge changes)
+        if (!sample && (!get_mapped () || (changed && !desk.comp.connected))) set_default_size (v ? HEIGHT : 1280, v ? 720 : HEIGHT);
 
         // Start: opens away from the edge, GAP clear of the taskbar, lined up with the bar's start
         switch (edge) {

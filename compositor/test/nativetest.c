@@ -545,10 +545,26 @@ int main(void)
 			dn = snprintf(dock, sizeof dock, "role\tdock\t%d\tcomptest-dock\t0\t48\t0\t0\n", (int)getpid());
 			if (write(ipc, dock, (size_t)dn) < 0) return 1;
 			check(dock_sized(48, 720, 2000), "and moved to the right, down the screen again");
+			/* a taskbar that took its edge's size and then picks a smaller one of its own (GTK 4 does when its default
+			 * size is set again, as the shell did on every settings change) is told the edge's size again, and again
+			 * after it took that size once more */
+			struct wl_buffer *full = make_buffer(48, 720), *part = make_buffer(48, 300);
+			for (int round = 0; round < 2; round++) {
+				wl_surface_attach(s6, full, 0, 0);
+				wl_surface_commit(s6);
+				wl_display_roundtrip(dpy);
+				dock_w = dock_h = -1;
+				wl_surface_attach(s6, part, 0, 0);
+				wl_surface_commit(s6);
+				check(dock_sized(48, 720, 2000), round == 0 ? "a taskbar that shrinks itself is given its whole edge back"
+					: "and given it back again the next time it shrinks");
+			}
 			xdg_toplevel_destroy(t6);
 			xdg_surface_destroy(x6);
 			wl_surface_destroy(s6);
 			wl_buffer_destroy(b6);
+			wl_buffer_destroy(full);
+			wl_buffer_destroy(part);
 			wl_display_roundtrip(dpy);
 		}
 		/* Red Star opens its app windows as children of the desktop: they are ordinary windows (taskbar, Alt+Tab) */
