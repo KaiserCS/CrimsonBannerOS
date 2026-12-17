@@ -215,6 +215,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private string? subtitle_path;
 
     private Gtk.Overlay stage = new Gtk.Overlay ();
+    private Gtk.Box bezel = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);     // the set's case round the screen
+    private Gtk.Box glass = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);     // the screen's curve and sheen, over the picture
     private Gtk.Picture picture = new Gtk.Picture ();
     private Gtk.Box empty_view = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 28);
     private Gtk.Box recent_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
@@ -292,7 +294,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         build_actions ();
         var middle = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         middle.vexpand = true;
-        middle.append (stage);
+        bezel.add_css_class ("video-bezel");
+        bezel.append (stage);
+        middle.append (bezel);
         middle.append (list_reveal);
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         root.append (middle);
@@ -334,20 +338,42 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         var p = new Gtk.CssProvider ();
         p.load_from_string ("""
             window.video-window { background-color: #09090A; }
-            .video-stage { background-color: #000000; }
-            .video-face { background-color: #141417; border-top: 1px solid @rule; padding: 8px 16px 12px; }
+            .video-stage { background-color: #000000; border-radius: 10px; }
+            .video-bezel { padding: 14px 16px 16px; background-color: #1B1B1E;
+                background-image: linear-gradient(to bottom, #2C2C31, #17171A 60%, #111113); }
+            .video-bezel > .video-stage { box-shadow: 0 0 0 1px #000000, 0 0 0 3px #26262B, 0 1px 0 3px rgba(255, 255, 255, 0.08); }
+            .video-bezel.full { padding: 0; background: none; }
+            .video-bezel.full > .video-stage { border-radius: 0; box-shadow: none; }
+            .video-glass { border-radius: 10px;
+                background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 38%);
+                box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55), inset 0 2px 6px rgba(0, 0, 0, 0.6); }
+            .video-face { background-color: #141417; border-top: 1px solid #000000; padding: 8px 16px 12px;
+                background-image: linear-gradient(to bottom, #1E1E22, #121215);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.07); }
             .video-face.floating { background-color: rgba(20, 20, 23, 0.88); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 12px 18px 14px; }
             .video-time { font-size: 12px; color: @muted; font-feature-settings: "tnum"; }
-            .video-lcd { background-color: #0C0C0E; border: 1px solid @panel_border; border-radius: 8px; padding: 4px 12px; }
+            .video-lcd { border-radius: 8px; padding: 4px 12px; }
             .video-lcd .lcd-label { font-size: 9px; color: @muted; text-shadow: none; }
             .video-lcd .lcd-digits { font-size: 18px; }
             .video-flag { font-size: 9px; font-weight: bold; letter-spacing: 0.6px; color: #3A2A2C; }
             .video-flag.on { color: #F02028; }
-            button.deck-key { min-width: 46px; min-height: 40px; padding: 0; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.133);
-                              background-image: linear-gradient(#2A2A2F, #18181B); color: #DCDCE3; }
-            button.deck-key:hover { background-image: linear-gradient(#34343A, #1E1E22); }
+            button.deck-key { min-width: 46px; min-height: 40px; padding: 0; border-radius: 10px; border: none;
+                              background-image: linear-gradient(#3A3A40, #26262B 55%, #1C1C20); color: #DCDCE3;
+                              box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), 0 0 0 1px #000000, 0 2px #000000, 0 3px 7px rgba(0, 0, 0, 0.55); }
+            button.deck-key:hover { background-image: linear-gradient(#44444B, #2C2C31 55%, #202024); }
+            button.deck-key:active { background-image: linear-gradient(#18181B, #222226); transform: translateY(1px);
+                              box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 0 0 1px #000000, 0 1px rgba(255, 255, 255, 0.06); }
             button.deck-key.small { min-width: 40px; min-height: 34px; border-radius: 9px; font-size: 11px; font-weight: bold; }
-            button.deck-key.main { min-width: 58px; min-height: 48px; border-radius: 12px; border: none; background-image: none; background-color: @accent; color: #FFFFFF; }
+            button.deck-key.main { min-width: 58px; min-height: 48px; border-radius: 12px; border: none; background-color: @accent; color: #FFFFFF;
+                              background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
+                              box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.40), 0 3px 9px alpha(@accent, 0.40); }
+            button.deck-key.main:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
+                              box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45), 0 0 10px alpha(@accent, 0.55); }
+            .high-contrast .video-bezel, .high-contrast .video-face { background: black; box-shadow: none; }
+            .high-contrast .video-bezel > .video-stage { box-shadow: 0 0 0 1px white; }
+            .high-contrast .video-glass { background: none; box-shadow: none; }
+            .high-contrast button.deck-key { background: black; border: 1px solid white; box-shadow: none; transform: none; }
+            .high-contrast button.deck-key.main { border: 2px solid white; }
             menubutton.pill > button { background-color: @card; border: 1px solid @border; border-radius: 999px; padding: 5px 12px; min-height: 16px; font-size: 11px; font-weight: bold; }
             menubutton.pill > button:hover { background-color: @hover; }
             menubutton.pill.on > button { background-color: @accent_soft; border-color: @accent; color: @accent_text; }
@@ -405,6 +431,10 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         picture.content_fit = Gtk.ContentFit.CONTAIN;
         picture.can_shrink = true;
         stage.child = picture;
+        stage.overflow = Gtk.Overflow.HIDDEN;
+        glass.add_css_class ("video-glass");
+        glass.can_target = false;
+        stage.add_overlay (glass);
 
         // nothing open: the place to drop videos, and where each was left
         empty_view.halign = Gtk.Align.CENTER;
@@ -565,6 +595,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         open.clicked.connect (() => open_files.begin ());
         face_left.append (open);
         var lcd = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
+        lcd.add_css_class ("lcd-glass");
         lcd.add_css_class ("video-lcd");
         lcd.valign = Gtk.Align.CENTER;
         lcd.append (lcd_column ("Track", lcd_track));
@@ -919,6 +950,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         fs_slot.visible = on;
         fs_top.visible = on;
         face_slot.visible = !on;
+        if (on) bezel.add_css_class ("full"); else bezel.remove_css_class ("full");
+        glass.visible = !on;
         pills.visible = !on;
         face_left.visible = !on;
         fs_left.visible = on;

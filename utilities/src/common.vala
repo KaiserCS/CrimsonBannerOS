@@ -116,7 +116,7 @@ public Gtk.DropDown choice (string[] words, int width = 200) {
 public Gtk.Button raised_key (string label, bool accent = false) {
     var b = new Gtk.Button.with_label (label);
     b.add_css_class ("raised-key");
-    b.add_css_class ("deck-key");
+    b.add_css_class ("word-key");
     if (accent) b.add_css_class ("accent");
     return b;
 }
@@ -296,7 +296,7 @@ private void add_css () {
         /* Task Manager and Disks: an instrument panel, dials with their figures under glass */
         .instrument .instrument-lcd { padding: 6px 12px; border-radius: 8px; }
         .instrument .lcd-digits { font-size: 18px; }
-        .tm-key, .disks-key, .deck-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
+        .tm-key, .disks-key, .word-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
         .disks-lcd, .backup-lcd { min-width: 120px; padding: 8px 14px; }
         .backup-lcd .lcd-digits { font-size: 20px; }
         .disks-lcd .lcd-digits { font-size: 20px; }
