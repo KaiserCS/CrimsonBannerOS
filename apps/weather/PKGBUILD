@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Weather, for Software's Crimson Banner tab (tools/publish-app.sh builds it).
+# It's built on Crimson Banner's GTK theme (crimson-gtk/), so it's built from the source tree:
+# tools/publish-app.sh sets $CRIMSON_TREE to it; by hand: CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
+pkgname=crimson-weather
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Weather: forecasts for the places you follow, from Open-Meteo (Crimson Banner OS)'
+arch=(x86_64 aarch64)
+url='https://github.com/KaiserCS/CrimsonBannerOS'
+license=(GPL-3.0-or-later)
+depends=(gtk4 json-glib glib2 libsoup3 cairo)
+makedepends=(vala meson ninja)
+
+prepare() {
+  : "${CRIMSON_TREE:?Weather is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
+  # the parts of the tree Weather is built from, laid out as in it
+  rm -rf "$srcdir/tree"
+  mkdir -p "$srcdir/tree/apps"
+  cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
+  cp -a "$CRIMSON_TREE/apps/weather" "$srcdir/tree/apps/"
+  rm -rf "$srcdir/tree/apps/weather/build" "$srcdir/tree/apps/weather/build-model" "$srcdir/tree/crimson-gtk/build"
+}
+
+build() {
+  cd "$srcdir/tree/apps/weather"
+  meson setup build --prefix=/usr --buildtype=release
+  meson compile -C build
+}
+
+check() {
+  meson test -C "$srcdir/tree/apps/weather/build" --print-errorlogs
+}
+
+package() {
+  meson install -C "$srcdir/tree/apps/weather/build" --destdir "$pkgdir"
+}

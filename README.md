@@ -40,6 +40,7 @@ They have their own release schedules. Availability depends on the published cat
 | [People’s Archive](apps/archive/README.md) | Collect books and read downloaded works offline |
 | [Atlas](apps/atlas/README.md) | Explore local maps and save places |
 | [News](apps/news/README.md) | Follow sites' news feeds and read them as text, without the sites watching |
+| [Weather](apps/weather/README.md) | Follow the forecast for your places, from Open-Meteo |
 
 Planner can [send a signed proposal to Council](apps/exchange/README.md).
 Council considers it under its own rules. Recording the decision back in Planner
