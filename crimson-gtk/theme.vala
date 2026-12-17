@@ -79,8 +79,11 @@ public class Theme : Object {
         var map = new HashTable<string, string> (str_hash, str_equal);
         try {
             var re = new Regex ("@define-color\\s+([a-z_]+)\\s+([^;]+);");
+            // the match info reads the text as it steps through the matches: the text has to outlive it (a
+            // temporary freed after match () left next () reading freed memory)
+            var text = resource (mode == Mode.DARK ? "dark.css" : "light.css");
             MatchInfo m;
-            if (re.match (resource (mode == Mode.DARK ? "dark.css" : "light.css"), 0, out m))
+            if (re.match (text, 0, out m))
                 do { map.insert (m.fetch (1), m.fetch (2).strip ()); } while (m.next ());
         } catch (RegexError e) { critical ("crimson-gtk: %s", e.message); }
         return map;

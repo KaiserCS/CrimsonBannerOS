@@ -91,7 +91,9 @@ if get_option('app')
   install_data('../assets/apps/terminal.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-terminal.png')
   # Files, on GIO (GLib's files, drives and network folders)
-  executable('crimson-files', common, 'src/files.vala', 'src/fileswindow.vala', 'src/filesdialogs.vala',
+  # the view switcher's icons, drawn on the line-icon grid (DESIGN.md, "Line icons"): no theme has a columns view
+  files_icons = gnome.compile_resources('files-icons', 'data/files.gresource.xml', source_dir: 'data', c_name: 'files_icons')
+  executable('crimson-files', common, 'src/files.vala', 'src/fileswindow.vala', 'src/filesdialogs.vala', files_icons,
     link_with: shared, dependencies: base + [gtk, posix] + pixbuf, install: true)
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',

@@ -35,7 +35,9 @@ Use the tokens by name (`@accent`, `@fg` and the rest in GTK CSS), never a raw h
 | `ShellDangerBrush` | `#E81123` | destructive actions, a window's close button on hover |
 | Menus and flyouts | `#1C1C20` at 96%, white 15% edge | every menu, drop-down and flyout |
 | Taskbar | `#16161A` at 92%, white 18% top edge | the taskbar, always dark |
-| LCD readout | `#F02028` digits on `#0C0C0E` glass | figures that matter (sizes, counts, totals) |
+| LCD readout | `#F02028` digits on `#0C0C0E` glass (`lcd_glass`, `lcd_edge`, `lcd_label`, `lcd_digit`, `lcd_text`), the same in both themes | figures that matter (sizes, counts, totals) |
+| Warning | `#D99A1E` (`#A86A00` on light) | something to look at soon, never the accent: a drive nearly full, a copy under way |
+| Tag colours | rose `#D65DB1`, amber, green, blue, violet, orange, teal (`tag_rose` … `tag_teal`, darker on light) | the person's own tags in Files; none is the default accent, so a tag never reads as selected |
 
 The person can swap the accent for Blue `#0078D4`, Green `#107C10`, Orange `#D83B01`, Purple `#744DA9`, Teal `#00828A` or Gray `#5D5A58`. Design so any of them works: never write "red" or "crimson" in a label, and keep the brand mark on `RedStarBrush`.
 

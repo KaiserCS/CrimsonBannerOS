@@ -33,26 +33,37 @@ public void files_css () {
     css.load_from_string ("""
         .fm-side { border-right: 1px solid @rule; padding: 18px 10px 14px 10px; }
         .fm-side button.nav { padding: 6px 10px; }
-        .fm-side button.nav.on { box-shadow: inset 3px 0 @accent; background-color: @accent_soft; }
+        .fm-side button.nav.on { box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); background-color: @accent_soft; }
         .fm-side .group { margin: 14px 10px 4px 10px; }
-        .fm-side .note { font-size: 11px; color: @muted; }
+        .fm-side .note { font-size: 11px; color: @muted; font-feature-settings: "tnum"; }
         .fm-side button.eject { padding: 2px; min-height: 0; min-width: 0; }
+        .fm-side.rail { padding: 14px 6px; }
+        .fm-side.rail button.nav { padding: 8px; }
+        .fm-side.rail .group { margin: 10px 0 2px 0; min-height: 1px; background-color: @rule; }
         progressbar.fill > trough, progressbar.fill > trough > progress { min-height: 4px; }
-        progressbar.fill.full > trough > progress { background-color: #D99A1E; }
+        progressbar.fill > trough > progress { background-color: @muted; }
+        progressbar.fill.full > trough > progress { background-color: @warning; }
         .fm-tabs { padding: 8px 14px 0 14px; border-bottom: 1px solid @rule; }
         .fm-tabs box.tab { border-radius: 8px 8px 0 0; color: @muted; }
-        .fm-tabs box.tab.on { background-color: @hover; color: @fg; box-shadow: inset 0 -2px @accent; }
+        .fm-tabs box.tab.on { color: @fg; box-shadow: inset 0 -2px @accent; }
         .fm-tabs box.tab button.tab-select { border: none; background: none; box-shadow: none; padding: 5px 6px 5px 14px;
                                              min-height: 0; color: inherit; }
         .fm-tabs box.tab button.tab-close { padding: 1px; margin-right: 6px; min-height: 0; min-width: 0; }
-        .fm-tools { padding: 10px 14px 8px 14px; }
-        button.circle { border-radius: 999px; padding: 6px; min-width: 22px; min-height: 22px; background-color: @field; border: 1px solid @border; }
-        .crumbs, .seg { background-color: @field; border: 1px solid @border; border-radius: 999px; padding: 3px; }
-        .crumbs button, .seg button { border: none; background: none; border-radius: 999px; padding: 4px 11px; min-height: 0; color: @muted; font-weight: 600; font-size: 12.5px; }
-        .crumbs button:hover, .seg button:hover { background-color: @hover; color: @fg; }
-        .crumbs button.here, .seg button.on { background-color: @accent; color: #FFFFFF; }
+        .fm-tools { padding: 10px 14px 6px 14px; }
+        button.circle, menubutton.circle > button { border-radius: 8px; padding: 6px; min-width: 18px; min-height: 18px;
+                                                    background: none; border: 1px solid transparent; box-shadow: none; }
+        button.circle:hover, menubutton.circle > button:hover { background-color: @hover; }
+        button.circle:disabled { opacity: 0.45; }
+        .crumbs button { border: none; background: none; box-shadow: none; border-radius: 6px; padding: 4px 6px; min-height: 0;
+                         color: @muted; font-size: 13px; }
+        .crumbs button:hover { background-color: @hover; color: @fg; }
+        .crumbs button.here { color: @fg; font-weight: 600; }
         .crumbs .sep { color: alpha(@muted, 0.6); }
-        .crumbs entry { border: none; background: none; min-height: 0; padding: 2px 10px; }
+        .crumbs entry { min-height: 0; padding: 2px 10px; }
+        .seg { background-color: @field; border: 1px solid @border; border-radius: 9px; padding: 2px; }
+        .seg button { border: none; background: none; box-shadow: none; border-radius: 7px; padding: 3px 7px; min-height: 0; color: @muted; }
+        .seg button:hover { background-color: @hover; color: @fg; }
+        .seg button.on { background-color: @accent_soft; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); color: @fg; }
         button.kchip { border-radius: 999px; padding: 2px 12px; min-height: 0; border: 1px solid @panel_border; background: none; color: @muted; font-size: 12px; font-weight: 600; }
         button.kchip:hover { background-color: @hover; }
         button.kchip.on { background-color: @hover; border-color: @border; color: @fg; }
@@ -63,44 +74,51 @@ public void files_css () {
         .pane-bar { background-color: @panel; border: 1px solid @panel_border; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
         .fm-pane columnview, .fm-pane columnview > listview, .fm-pane gridview, .fm-pane listview.miller,
         .fm-pane scrolledwindow, .fm-pane scrolledwindow > viewport { background-color: transparent; }
-        columnview > header > button { font-size: 11px; font-weight: bold; letter-spacing: 0.6px; color: @muted; padding: 4px 10px; }
-        columnview > listview > row { border-radius: 8px; }
+        .fm-pane columnview > header { border-bottom: 1px solid @rule; margin-bottom: 4px; }
+        .fm-pane columnview > header > button { font-size: 12px; font-weight: normal; color: @muted; padding: 4px 10px 6px 10px;
+                                                background: none; border: none; box-shadow: none; border-radius: 0; }
+        .fm-pane columnview > header > button:hover { color: @fg; }
+        columnview > listview > row { border-radius: 6px; }
         columnview > listview > row > cell { padding: 6px 10px; }
         columnview > listview > row:selected, gridview > child:selected, listview.miller > row:selected {
-            background-color: alpha(@accent, 0.22); box-shadow: inset 0 0 0 1px @accent; color: @fg; }
+            background-color: @accent_soft; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); color: @fg; }
+        columnview > listview > row:selected .muted { color: @fg; }
         gridview > child { border-radius: 12px; padding: 10px 6px; }
         gridview > child:hover, listview.miller > row:hover { background-color: @hover; }
         listview.miller > row { border-radius: 6px; padding: 5px 8px; }
         .miller-col { border-right: 1px solid @rule; }
         .tile-pic { border-radius: 12px; background-color: @field; }
         .tile-pic picture { border-radius: 8px; }
+        .figures { font-feature-settings: "tnum"; }
         .dim { opacity: 0.6; }
-        .k-folder { color: #D9566B; } .k-doc { color: #4F86E8; } .k-sheet { color: #2FA56A; } .k-slides { color: #D9613A; }
-        .k-pdf { color: #E0464F; } .k-picture { color: #D99A1E; } .k-audio { color: #9A62E0; } .k-video { color: #C2477E; }
-        .k-code { color: #3AA6B9; } .k-other { color: #8A8F98; }
+        .star { color: @fg; }
         .tagdot { font-size: 9px; }
-        .t-0 { color: #C8102E; } .t-1 { color: #D99A1E; } .t-2 { color: #2FA56A; } .t-3 { color: #4F86E8; }
-        .t-4 { color: #9A62E0; } .t-5 { color: #D9613A; } .t-6 { color: #3AA6B9; }
-        button.tag { border-radius: 999px; padding: 2px 6px 2px 10px; min-height: 0; font-size: 12px; background-color: transparent; border: 1px solid; }
-        button.tag.t-0 { background-color: alpha(#C8102E, 0.2); border-color: #C8102E; color: @fg; }
-        button.tag.t-1 { background-color: alpha(#D99A1E, 0.18); border-color: #D99A1E; color: @fg; }
-        button.tag.t-2 { background-color: alpha(#2FA56A, 0.18); border-color: #2FA56A; color: @fg; }
-        button.tag.t-3 { background-color: alpha(#4F86E8, 0.18); border-color: #4F86E8; color: @fg; }
-        button.tag.t-4 { background-color: alpha(#9A62E0, 0.18); border-color: #9A62E0; color: @fg; }
-        button.tag.t-5 { background-color: alpha(#D9613A, 0.18); border-color: #D9613A; color: @fg; }
-        button.tag.t-6 { background-color: alpha(#3AA6B9, 0.18); border-color: #3AA6B9; color: @fg; }
+        .t-0 { color: @tag_rose; } .t-1 { color: @tag_amber; } .t-2 { color: @tag_green; } .t-3 { color: @tag_blue; }
+        .t-4 { color: @tag_violet; } .t-5 { color: @tag_orange; } .t-6 { color: @tag_teal; }
+        button.tag { border-radius: 999px; padding: 2px 6px 2px 10px; min-height: 0; font-size: 12px; background-color: transparent; border: 1px solid; color: @fg; }
+        button.tag.t-0 { background-color: alpha(@tag_rose, 0.18); border-color: @tag_rose; }
+        button.tag.t-1 { background-color: alpha(@tag_amber, 0.18); border-color: @tag_amber; }
+        button.tag.t-2 { background-color: alpha(@tag_green, 0.18); border-color: @tag_green; }
+        button.tag.t-3 { background-color: alpha(@tag_blue, 0.18); border-color: @tag_blue; }
+        button.tag.t-4 { background-color: alpha(@tag_violet, 0.18); border-color: @tag_violet; }
+        button.tag.t-5 { background-color: alpha(@tag_orange, 0.18); border-color: @tag_orange; }
+        button.tag.t-6 { background-color: alpha(@tag_teal, 0.18); border-color: @tag_teal; }
         menubutton.add-tag > button { border-radius: 999px; padding: 2px 10px; min-height: 0; font-size: 12px; border: 1px dashed @border; background: none; color: @muted; }
-        .fm-shelf { margin: 10px 14px 0 14px; padding: 10px 14px; border-radius: 12px; background-color: alpha(@accent, 0.10); border: 1px dashed alpha(@accent, 0.55); }
-        .fm-shelf.drop { background-color: alpha(@accent, 0.22); }
-        .shelf-item { border-radius: 999px; padding: 3px 4px 3px 10px; background-color: @field; border: 1px solid @border; }
+        .fm-shelf { margin: 8px 14px 0 14px; padding: 8px 10px 8px 14px; border-radius: 12px 12px 0 0; background-color: @panel;
+                    border: 1px solid @panel_border; border-bottom: none; }
+        .fm-shelf.drop { background-color: @accent_soft; border: 1px dashed @accent; border-bottom: none; }
+        .shelf-item { border-radius: 999px; padding: 2px 4px 2px 10px; background-color: @field; border: 1px solid @border; }
         .shelf-item button { padding: 1px; min-height: 0; min-width: 0; }
-        .fm-status { margin: 10px 14px 12px 14px; padding: 8px 14px; border-radius: 10px; background-color: rgba(12, 12, 14, 0.94); border: 1px solid rgba(0, 0, 0, 0.6); }
-        .fm-status .words { color: #E8E8EC; font-size: 11px; font-weight: bold; letter-spacing: 0.6px; }
+        .fm-status { margin: 10px 14px 12px 14px; padding: 7px 16px; border-radius: 12px; background-color: @lcd_glass; border: 1px solid @lcd_edge; }
+        .fm-status.joined { margin-top: 0; border-radius: 0 0 12px 12px; }
+        .fm-status .words { color: @lcd_text; font-size: 12.5px; }
         .fm-status .lcd-digits { font-size: 17px; }
-        .fm-status progressbar > trough { background-color: rgba(255, 255, 255, 0.12); }
-        .fm-status button { color: #E8E8EC; }
+        .fm-status .lcd-rule { min-width: 1px; min-height: 18px; background-color: alpha(@lcd_text, 0.12); }
+        .fm-status progressbar > trough { background-color: alpha(@lcd_text, 0.12); min-width: 60px; }
+        .fm-status progressbar > trough > progress { background-color: @lcd_digit; }
+        .fm-status button { color: @lcd_text; }
         .dot { font-size: 10px; }
-        .dot.ready { color: #38A169; } .dot.busy { color: #D99A1E; } .dot.problem { color: #E81123; }
+        .dot.ready { color: alpha(@lcd_text, 0.35); } .dot.busy { color: @warning; } .dot.problem { color: @danger; }
         .fm-details { border-left: 1px solid @rule; background-color: @panel; }
         .preview { border-radius: 12px; background-color: @field; border: 1px solid @panel_border; }
         .preview-text { font-family: monospace; font-size: 10.5px; color: alpha(@fg, 0.8); }
@@ -109,6 +127,8 @@ public void files_css () {
         .det-version button { padding: 2px 8px; min-height: 0; }
         .fm-empty .title { font-size: 16px; font-weight: 600; }
         .danger-text { color: @danger; }
+        button.pill.danger { background-color: @danger; border-color: transparent; color: #FFFFFF; }
+        button.pill.danger:disabled { opacity: 0.45; }
         .term-help { font-family: monospace; font-size: 12.5px; }
         .pkg-name { font-family: monospace; font-weight: 600; }
     """);
@@ -617,9 +637,9 @@ public class Pane : Object {
             if (loc == TRASH || loc == RECENT) list.sort_by_column (col_mod, Gtk.SortType.DESCENDING);
             else if (!is_folder_place (was) && was != "") apply_sort ();
             setting_sort = false;
-            if (loc == SEARCH || loc == RECENT || loc == STARRED || loc.has_prefix (TAG)) { col_kind.title = "IN"; col_mod.title = loc == RECENT ? "USED" : "MODIFIED"; }
-            else if (loc == TRASH) { col_kind.title = "WAS IN"; col_mod.title = "DELETED"; }
-            else { col_kind.title = "KIND"; col_mod.title = "MODIFIED"; }
+            if (loc == SEARCH || loc == RECENT || loc == STARRED || loc.has_prefix (TAG)) { col_kind.title = "In"; col_mod.title = loc == RECENT ? "Used" : "Modified"; }
+            else if (loc == TRASH) { col_kind.title = "Was in"; col_mod.title = "Deleted"; }
+            else { col_kind.title = "Kind"; col_mod.title = "Modified"; }
         }
         load.begin (select);
     }
@@ -818,7 +838,8 @@ public class Pane : Object {
             var r = Crimson.pill ("Restore");
             r.action_name = "win.restore";
             bar.append (r);
-            var e = Crimson.pill ("Empty Trash", true);
+            var e = Crimson.pill ("Empty Trash");
+            e.add_css_class ("danger");          // it destroys: the danger colour, not the accent (DESIGN.md)
             e.action_name = "win.empty-trash";
             e.sensitive = n > 0;
             bar.append (e);
@@ -924,7 +945,7 @@ public class Pane : Object {
         list.show_column_separators = false;
         list.enable_rubberband = true;
         list.reorderable = false;
-        col_name = column ("NAME", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.NAME)), false,
+        col_name = column ("Name", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.NAME)), false,
             () => {
                 var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
                 var img = new Gtk.Image ();
@@ -940,19 +961,19 @@ public class Pane : Object {
                 row.append (tags);
                 var star = new Gtk.Image.from_icon_name ("starred-symbolic");
                 star.pixel_size = 12;
-                star.add_css_class ("t-1");
+                star.add_css_class ("star");
                 row.append (star);
                 return row;
             }, (w, e) => name_cell ((Gtk.Box) w, e, 18));
-        col_kind = column ("KIND", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.KIND)), false,
+        col_kind = column ("Kind", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.KIND)), false,
             () => muted_label (), (w, e) => {
                 var l = (Gtk.Label) w;
                 if (e.place != null && location != SEARCH) l.label = place_text (e.place, hub.home);
-                else if (e.place != null) l.label = e.place == search_root ? "Here" : e.place.substring (int.min (search_root.length + 1, e.place.length));
+                else if (e.place != null) l.label = e.place == search_root ? "Here" : e.place.substring (int.min (search_root.length + 1, e.place.length)).replace ("/", " › ");
                 else l.label = kind_name (e.kind) + (e.is_link ? " (link)" : "");
             });
-        col_size = column ("SIZE", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.SIZE)), false,
-            () => muted_label (), (w, e) => {
+        col_size = column ("Size", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.SIZE)), false,
+            () => muted_label (true), (w, e) => {
                 var l = (Gtk.Label) w;
                 if (!e.is_dir) { l.label = file_size_text (e.size); return; }
                 if (e.items >= 0) { l.label = items_text (e.items); return; }
@@ -962,8 +983,8 @@ public class Pane : Object {
                     count_items.begin (e.path, hub.store.show_hidden, null, (o, r) => { e.items = count_items.end (r); e.changed (); });
                 }
             });
-        col_mod = column ("MODIFIED", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.MODIFIED)), false,
-            () => muted_label (), (w, e) => { ((Gtk.Label) w).label = when_text (e.modified); });
+        col_mod = column ("Modified", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.MODIFIED)), false,
+            () => muted_label (true), (w, e) => { ((Gtk.Label) w).label = when_text (e.modified); });
         col_kind.fixed_width = 170;
         col_size.fixed_width = 100;
         col_mod.fixed_width = 150;
@@ -986,10 +1007,12 @@ public class Pane : Object {
         list.activate.connect ((pos) => open_at (pos));
     }
 
-    private Gtk.Widget muted_label () {
+    /// A quiet cell; figures (sizes, times) in tabular digits, so a column of them lines up.
+    private Gtk.Widget muted_label (bool figures = false) {
         var l = new Gtk.Label ("");
         l.xalign = 0;
         l.add_css_class ("muted");
+        if (figures) l.add_css_class ("figures");
         l.ellipsize = Pango.EllipsizeMode.END;
         return l;
     }
@@ -1107,7 +1130,7 @@ public class Pane : Object {
         if (hub.store.is_starred (e.path)) {
             var s = new Gtk.Image.from_icon_name ("starred-symbolic");
             s.pixel_size = 10;
-            s.add_css_class ("t-1");
+            s.add_css_class ("star");
             tags.append (s);
         }
         foreach (var tg in hub.store.tags_of (e.path)) {
@@ -1167,7 +1190,7 @@ public class Pane : Object {
             row.append (tags);
             var star = new Gtk.Image.from_icon_name ("starred-symbolic");
             star.pixel_size = 10;
-            star.add_css_class ("t-1");
+            star.add_css_class ("star");
             row.append (star);
             var more = new Gtk.Image.from_icon_name ("go-next-symbolic");
             more.pixel_size = 12;
