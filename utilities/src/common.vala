@@ -137,9 +137,53 @@ private void add_css () {
     css_added = true;
     var css = new Gtk.CssProvider ();
     css.load_from_string ("""
-        .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; }
-        .calc-key.fn { background-color: @hover; font-size: 15px; }
+        /* Calculator: a desk calculator (DESIGN.md, "Calculator"). Raised keys on a sunk tray that press in, the
+           display under glass, and the history on a paper till roll that keeps its colours in both themes. The
+           keys are made of the theme's own backdrop with light from above, so they follow dark and light. */
+        .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; border: none;
+            background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32),
+                0 3px 6px rgba(0, 0, 0, 0.22);
+            text-shadow: 0 1px alpha(@backdrop_top, 0.7); transition: none; }
+        .calc-key:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+        .calc-key:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 1px alpha(@fg, 0.08);
+            transform: translateY(1px); }
+        .calc-key.fn { background-color: mix(@backdrop_top, @fg, 0.10); font-size: 15px; }
         .calc-key.op { color: @accent_text; font-size: 21px; }
+        .calc-key.accent { background-color: @accent; color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45),
+                0 3px 8px alpha(@accent, 0.40); }
+        .calc-key.accent:hover { background-color: shade(@accent, 1.08); }
+        .calc-key.accent:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45); }
+        .calc-keys { padding: 8px; border-radius: 14px; background-color: alpha(@fg, 0.035);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        .calc-lcd { border: none; border-radius: 10px; padding: 12px 16px 10px;
+            background-color: #0C0C0E;
+            background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 42%),
+                linear-gradient(to bottom, #0A0A0C, #131317);
+            box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000000, 0 1px alpha(@fg, 0.10); }
+        .calc-lcd .lcd-digits { text-shadow: 0 0 10px rgba(240, 32, 40, 0.70), 0 0 2px rgba(240, 32, 40, 0.5); }
+        .calc-tools .pill { background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.08));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.28); }
+        .calc-tools .pill.on { color: @accent_text; background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.35); }
+        list.calc-tape { border-radius: 3px; background-color: #FBF8EF; color: #2A2823;
+            background-image: linear-gradient(to bottom, rgba(70, 50, 20, 0.12), rgba(70, 50, 20, 0) 10px);
+            box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25), 0 3px 8px rgba(0, 0, 0, 0.20); }
+        list.calc-tape > row { padding: 2px 4px; border-bottom: 1px dashed rgba(70, 60, 40, 0.30); background: none; }
+        list.calc-tape > row:hover { background-color: rgba(70, 50, 20, 0.06); }
+        list.calc-tape label { color: #2A2823; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
+        list.calc-tape label.dim-label { color: #6B6350; opacity: 1; }
+        .high-contrast .calc-key, .high-contrast .calc-key.accent, .high-contrast .calc-tools .pill, .high-contrast .calc-keys,
+        .high-contrast .calc-lcd { background-image: none; box-shadow: none; text-shadow: none; transform: none; }
+        .high-contrast .calc-key.accent { background-color: black; border: 2px solid white; }
+        .high-contrast list.calc-tape { background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast list.calc-tape label, .high-contrast list.calc-tape label.dim-label { color: white; }
         .calc-keys.dense .calc-key { min-height: 40px; font-size: 16px; }
         .calc-keys.dense .calc-key.fn { font-size: 14px; }
         .calc-keys.dense .calc-key.op { font-size: 19px; }
