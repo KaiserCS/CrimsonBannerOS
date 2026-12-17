@@ -44,8 +44,10 @@ if get_option('app')
   # our apps' pictures and the default avatar (data/shell.gresource.xml)
   pictures = gnome.compile_resources('shell-resources', 'data/shell.gresource.xml',
     source_dir: ['../assets/apps', '../assets'], c_name: 'shell')
+  # Weather's pictures, drawn on Start's Weather tile (apps/weather/src/glyph.vala: cairo, no GTK)
+  weather_glyph = configure_file(input: '../apps/weather/src/glyph.vala', output: 'weather-glyph.vala', copy: true)
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
-  executable('crimson-shell', session, theme, theme_resources, pictures, built,
+  executable('crimson-shell', session, theme, theme_resources, pictures, built, weather_glyph,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
     'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/tray.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/sign.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)

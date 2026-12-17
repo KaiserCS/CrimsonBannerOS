@@ -242,6 +242,25 @@ namespace Look {
             button.tile > overlay { padding: 8px 9px 6px 9px; }
             button.tile.small > overlay { padding: 0; }
             button.tile.picture > overlay { padding: 0; }
+            /* the Weather tile's skies: darker at the top left, under the words */
+            button.tile.sky > overlay { padding: 0; }
+            button.tile.sky:hover { filter: brightness(1.1); }
+            button.tile.sky .live-big { font-size: 24px; font-weight: 300; }
+            button.tile.sky.large .live-big { font-size: 34px; }
+            button.tile.sky-clear-day { background-image: linear-gradient(160deg, #1C5AA6, #3E8ED6); }
+            button.tile.sky-clear-night { background-image: linear-gradient(160deg, #0D1838, #24305E); }
+            button.tile.sky-cloudy-day { background-image: linear-gradient(160deg, #2C629C, #7393B0); }
+            button.tile.sky-cloudy-night { background-image: linear-gradient(160deg, #17203D, #39415E); }
+            button.tile.sky-overcast-day { background-image: linear-gradient(160deg, #47505B, #707A85); }
+            button.tile.sky-overcast-night { background-image: linear-gradient(160deg, #252A32, #3C424C); }
+            button.tile.sky-fog-day { background-image: linear-gradient(160deg, #50575E, #737980); }
+            button.tile.sky-fog-night { background-image: linear-gradient(160deg, #292D32, #464B51); }
+            button.tile.sky-rain-day { background-image: linear-gradient(160deg, #1D3B57, #3C6886); }
+            button.tile.sky-rain-night { background-image: linear-gradient(160deg, #0E1C2B, #21374B); }
+            button.tile.sky-snow-day { background-image: linear-gradient(160deg, #3A5672, #6A86A2); }
+            button.tile.sky-snow-night { background-image: linear-gradient(160deg, #1B283A, #384A60); }
+            button.tile.sky-storm-day { background-image: linear-gradient(160deg, #2A1F3F, #564066); }
+            button.tile.sky-storm-night { background-image: linear-gradient(160deg, #150E23, #342744); }
             button.tile .live-shade { padding: 14px 9px 6px 9px; background-image: linear-gradient(to bottom, alpha(#000000, 0), alpha(#000000, 0.72)); }
             button.tile .tile-name { font-size: 11.5px; font-weight: 500; color: #FFFFFF; }
             button.tile .live-kicker { font-size: 11px; font-weight: 500; color: alpha(#FFFFFF, 0.72); }

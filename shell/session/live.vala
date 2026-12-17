@@ -158,6 +158,10 @@ namespace Live {
         public double progress = -1;
         public string? picture = null;
         public bool accent = false;
+        /// Weather's: the sky it shows (a CSS class, "sky-rain-night"), drawn behind the words; "" for none.
+        public string sky = "";
+        public int code = -1;               // the WMO weather code
+        public bool night = false;
 
         public Face (string kicker, string big = "", string small = "") { this.kicker = kicker; this.big = big; this.small = small; }
     }
@@ -300,14 +304,20 @@ namespace Live {
             // now: the server's "current" while it's fresh, else the hour we're in
             double temp = double.NAN;
             int code = -1;
+            bool night = false;
             var current = section (fc, "current");
             if (current != null && now - fetched < 3600 && now >= fetched) {
                 temp = current.has_member ("temperature_2m") ? current.get_double_member ("temperature_2m") : double.NAN;
                 code = current.has_member ("weather_code") ? (int) current.get_int_member ("weather_code") : -1;
+                night = current.has_member ("is_day") && current.get_int_member ("is_day") == 0;
             } else {
                 var hourly = section (fc, "hourly");
                 int h = hourly != null ? at_or_before (hourly, now, 3600) : -1;
-                if (h >= 0) { temp = number (hourly, "temperature_2m", h); code = (int) number (hourly, "weather_code", h, -1); }
+                if (h >= 0) {
+                    temp = number (hourly, "temperature_2m", h);
+                    code = (int) number (hourly, "weather_code", h, -1);
+                    night = number (hourly, "is_day", h, 1) == 0;
+                }
             }
             if (code < 0) code = (int) number (daily, "weather_code", day, -1);
             var words = code >= 0 ? Weather.Conditions.words (code) : "";
@@ -318,8 +328,28 @@ namespace Live {
                 f.small = f.small != "" ? f.small + ", " + range : range;
             }
             if (f.big == "" && f.small == "") return null;
+            f.code = code;
+            f.night = night;
+            f.sky = sky_class (code, night);
             return f;
         } catch (Error e) { return null; }
+    }
+
+    /// The Weather tile's sky for a WMO code, by day or night: "sky-clear-day", "sky-rain-night"; "" when unknown.
+    /// Clouds, rain, snow and the rest share a few looks (look.vala has one for each).
+    public string sky_class (int code, bool night) {
+        string kind;
+        switch (Weather.Conditions.sky (code)) {
+            case Weather.Sky.CLEAR: kind = "clear"; break;
+            case Weather.Sky.FEW_CLOUDS: case Weather.Sky.PARTLY_CLOUDY: kind = "cloudy"; break;
+            case Weather.Sky.OVERCAST: kind = "overcast"; break;
+            case Weather.Sky.FOG: kind = "fog"; break;
+            case Weather.Sky.DRIZZLE: case Weather.Sky.RAIN: case Weather.Sky.SHOWERS: kind = "rain"; break;
+            case Weather.Sky.FREEZING: case Weather.Sky.SNOW: case Weather.Sky.SNOW_SHOWERS: kind = "snow"; break;
+            case Weather.Sky.STORM: kind = "storm"; break;
+            default: return "";
+        }
+        return "sky-%s-%s".printf (kind, night ? "night" : "day");
     }
 
     private Json.Object? section (Json.Object fc, string name) {

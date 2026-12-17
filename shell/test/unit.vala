@@ -1183,6 +1183,16 @@ void more_live_tests () {
         yes (Session.Live.weather (cache, """{"Shown":"../x"}""", now, "en_GB").kicker == "London", "a strange Shown is ignored");
         yes (Session.Live.weather (cache, null, day0 + 3 * 86400, "en_GB") == null, "nothing from a forecast that's over");
         yes (Session.Live.weather (Path.build_filename (dir, "none"), null, now, "en_GB") == null, "nothing without Weather");
+        // its sky: from the conditions, by day or night ("is_day", now or in the hour we're in)
+        w = Session.Live.weather (cache, """{"Shown":"53.80_-1.55"}""", now, "en_GB");
+        yes (w.sky == "sky-rain-day" && w.code == 61, "the weather tile's sky: " + w.sky);
+        FileUtils.set_contents (Path.build_filename (cache, "forecast-53.80_-1.55.json"),
+                                cached_forecast ("Leeds", day0, now - 600).replace ("\"weather_code\":61}", "\"weather_code\":61,\"is_day\":0}"));
+        yes (Session.Live.weather (cache, """{"Shown":"53.80_-1.55"}""", now, "en_GB").sky == "sky-rain-night", "at night");
+        yes (Session.Live.sky_class (0, false) == "sky-clear-day" && Session.Live.sky_class (2, true) == "sky-cloudy-night"
+             && Session.Live.sky_class (45, false) == "sky-fog-day" && Session.Live.sky_class (67, false) == "sky-snow-day"
+             && Session.Live.sky_class (99, true) == "sky-storm-night" && Session.Live.sky_class (3, false) == "sky-overcast-day"
+             && Session.Live.sky_class (42, false) == "", "a look for each kind of weather, none for a code Weather doesn't know");
 
         // memory in use (GLib writes sizes with a no-break space)
         var m = Session.Live.memory ("MemTotal:       16000000 kB\nMemFree:  1000000 kB\nMemAvailable:   12000000 kB\n");

@@ -103,6 +103,47 @@ public class NowPlaying : Object {
     }
 }
 
+/// The Weather tile's sky: Weather's own picture for the conditions (apps/weather/src/glyph.vala), large and faint,
+/// rising past the tile's top right corner; a glow behind the sun on a clear day, a few stars on a clear night. The
+/// colours behind it are the tile's CSS (look.vala, "sky-…"). Still: nothing moves.
+public class SkyArt : Gtk.DrawingArea {
+    private Weather.Sky sky;
+    private bool night;
+
+    public SkyArt (int code, bool night) {
+        this.sky = Weather.Conditions.sky (code);
+        this.night = night;
+        hexpand = vexpand = true;
+        can_target = false;
+        set_draw_func (draw);
+    }
+
+    private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
+        double size = h * 1.3;
+        double x = w - size * 0.74, y = -size * 0.24;
+        double cx = x + size / 2, cy = y + size / 2;
+        if (sky == Weather.Sky.CLEAR && !night) {
+            var glow = new Cairo.Pattern.radial (cx, cy, 0, cx, cy, size * 0.62);
+            glow.add_color_stop_rgba (0, 1.0, 0.93, 0.70, 0.50);
+            glow.add_color_stop_rgba (0.45, 1.0, 0.85, 0.55, 0.16);
+            glow.add_color_stop_rgba (1, 1.0, 0.85, 0.55, 0);
+            cr.set_source (glow);
+            cr.paint ();
+        } else if (sky == Weather.Sky.CLEAR) {
+            // a few stars below the moon, clear of the words, placed by the tile's size so they stay put
+            double[] stars = { 0.70, 0.92, 0.80, 0.78, 0.76, 0.58, 0.88, 0.64, 0.95, 0.46 };    // x, y as shares
+            cr.set_source_rgba (1, 1, 1, 0.6);
+            for (int i = 0; i + 1 < stars.length; i += 2) {
+                cr.arc (stars[i] * w, stars[i + 1] * h, i % 4 == 0 ? 1.3 : 0.9, 0, 2 * Math.PI);
+                cr.fill ();
+            }
+        }
+        if (sky == Weather.Sky.CLEAR && !night) cr.set_source_rgba (1, 0.96, 0.84, 0.55);     // the sun, warm
+        else cr.set_source_rgba (1, 1, 1, night ? 0.20 : 0.26);
+        Weather.Glyph.draw (cr, sky, night, x, y, size);
+    }
+}
+
 public class TileBoard : Gtk.Box {
     public const int GAP = 4;               // between tiles
     public const int GROUP_GAP = 28;        // between columns of groups
@@ -578,7 +619,17 @@ public class TileBoard : Gtk.Box {
                 lw.hexpand = true;
             }
             col.set_size_request (px (t.size.cols ()) - 34, -1);
-            o.child = col;
+            Gtk.Widget? art = face.sky != "" ? new SkyArt (face.code, face.night) : null;
+            if (art != null) {
+                // the sky fills the tile to its edges, so the words keep the tile's padding as margins
+                b.add_css_class ("sky");
+                b.add_css_class (face.sky);
+                o.child = art;
+                col.margin_top = 8; col.margin_start = 9; col.margin_end = 9;
+                o.add_overlay (col);
+            } else {
+                o.child = col;
+            }
             if (face.progress >= 0) {
                 var bar = new Gtk.ProgressBar ();
                 bar.fraction = double.min (1, face.progress);
@@ -592,6 +643,7 @@ public class TileBoard : Gtk.Box {
             var corner = Icons.glyph (app, 20);
             corner.halign = Gtk.Align.END;
             corner.valign = Gtk.Align.END;
+            if (art != null) { corner.margin_end = 9; corner.margin_bottom = 6; }
             o.add_overlay (corner);
         }
         int count = unread (app);
