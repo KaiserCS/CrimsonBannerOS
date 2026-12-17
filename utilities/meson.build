@@ -69,11 +69,11 @@ if get_option('app')
   # libxcrypt: Settings hashes a new password before AccountsService sees it
   crypt = meson.get_compiler('c').find_library('crypt')
   foreach p : [['crimson-calculator', ['src/calculator.vala'], 'calculator'], ['crimson-clock', ['src/clock.vala'], 'clock'],
-               ['crimson-notes', ['src/notes.vala'], 'notes'], ['crimson-voice-memos', ['src/voicememos.vala'], 'voicememos'],
+               ['crimson-notes', ['src/notes.vala'], 'notes'], ['crimson-voice-memos', ['src/voicememos.vala', 'src/capturedeck.vala'], 'voicememos'],
                ['crimson-image-viewer', ['src/imageviewer.vala'], 'imageviewer'],
-               ['crimson-paint', ['src/paint.vala', paint_icons], 'paint'], ['crimson-camera', ['src/camera.vala'], 'camera'],
-               ['crimson-screenshot', ['src/screenshot.vala', 'src/capture.vala'], 'screenshot'],
-               ['crimson-screen-recorder', ['src/screenrecorder.vala', 'src/capture.vala'], 'recorder'],
+               ['crimson-paint', ['src/paint.vala', paint_icons], 'paint'], ['crimson-camera', ['src/camera.vala', 'src/capturedeck.vala'], 'camera'],
+               ['crimson-screenshot', ['src/screenshot.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'screenshot'],
+               ['crimson-screen-recorder', ['src/screenrecorder.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'recorder'],
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],

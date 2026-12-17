@@ -8,15 +8,19 @@ int main (string[] args) {
 }
 
 class RecorderWindow : Gtk.ApplicationWindow {
-    private Gtk.DropDown mode = choice ({ "The whole screen", "An area I select" });
+    private int mode = 0;                       // 0 the whole screen, 1 an area I select
+    private Gtk.ToggleButton[] modes;
     private Gtk.CheckButton mic = new Gtk.CheckButton.with_label ("Record the microphone too");
+    private CaptureDeck deck;
     private Gtk.Button go;
-    private Gtk.Label time = new Gtk.Label ("0:00");
-    private Gtk.Label status = status_line ();
-    private Gtk.Box after = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+    private Gtk.Label time;
+    private Gtk.Label status;
+    private Gtk.ListBox list = new Gtk.ListBox ();
+    private Gtk.Stack list_stack = new Gtk.Stack ();
+    private string[] files = {};
     private Run? rec;
-    private string? last;
     private uint tick;
+    private string folder = recordings_folder ();
 
     private static string? tool () { return on_path ("wf-recorder"); }
 
@@ -26,45 +30,66 @@ class RecorderWindow : Gtk.ApplicationWindow {
 
     public RecorderWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Screen Recorder");
-        set_default_size (500, 420);
+        set_default_size (820, 540);
+        if (sample) {
+            try {
+                folder = DirUtils.make_tmp ("recordings-sample-XXXXXX");
+                foreach (var n in new string[] { "Recording 2026-12-02 19-04-05.mp4", "Committee walkthrough.mp4", "Installer on the old laptop.mp4" })
+                    FileUtils.set_contents (Path.build_filename (folder, n), string.nfill (4096 * (n.length % 9 + 4), 'x'));
+            } catch (Error e) { }
+        }
         var b = body ();
-        b.spacing = 12;
         Gtk.Box actions;
         b.append (header ("recorder", "Screen Recorder", out actions));
-        var show = Crimson.pill ("Show in Files");
-        show.clicked.connect (() => show_folder (this, recordings_folder ()));
+        var show = CaptureDeck.deck_button ("Show in Files");
+        show.clicked.connect (() => show_folder (this, folder));
         actions.append (show);
-        b.append (form_row ("Record", mode));
-        b.append (mic);
 
-        // the big key and the running time on the deck's display, as in Voice Memos
-        var deck = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        go = Crimson.pill ("Start recording", true);
-        go.add_css_class ("large");
-        go.valign = Gtk.Align.CENTER;
+        deck = new CaptureDeck ("Time", "0:00", "Start recording");
+        go = deck.go;
+        time = deck.readout;
+        status = deck.status;
         go.clicked.connect (() => { if (rec != null && rec.running) stop (); else start.begin (); });
-        deck.append (go);
-        var lcd = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        lcd.add_css_class ("lcd");
-        lcd.hexpand = true;
-        time.add_css_class ("lcd-digits");
-        time.xalign = 1;
-        lcd.append (time);
-        deck.append (lcd);
+        modes = deck.add_modes ("Record", { "Whole screen", "An area" }, 0, (i) => mode = i);
+        deck.add_option ("Sound", mic);
+        deck.add_hint ("Saved in Videos/Recordings. While it records you can minimise this window; open it again from the taskbar to stop.");
+
+        list.selection_mode = Gtk.SelectionMode.SINGLE;
+        list.add_css_class ("navigation-sidebar");
+        list.row_activated.connect (() => play_selected ());
+        var scroll = new Gtk.ScrolledWindow ();
+        scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        scroll.child = list;
+        list_stack.add_named (scroll, "list");
+        list_stack.add_named (Crimson.empty_state ("media-record-symbolic", "No recordings yet",
+            "Choose what to record, then press Start recording. Each recording is listed here."), "empty");
+        deck.set_stage (list_stack);
+        deck.add_take_action ("Play", play_selected);
         b.append (deck);
-        b.append (status);
-        var play = Crimson.pill ("Play");
-        play.clicked.connect (() => { if (last != null) open_file (this, last); });
-        after.append (play);
-        after.visible = false;
-        b.append (after);
         child = b;
         close_request.connect (() => { if (rec != null) rec.stop (); return false; });
 
-        var exe = tool ();
-        if (sample) status.label = "Saved in Videos/Recordings with wf-recorder.";
-        else if (exe == null) { status.label = missing (); go.sensitive = false; }
-        else status.label = "Saved in Videos/Recordings with %s.".printf (Path.get_basename (exe));
+        fill ();
+        if (!sample && tool () == null) { status.label = missing (); go.sensitive = false; }
+    }
+
+    private void fill (string? select = null) {
+        files = newest_files (folder, (n) => n.has_suffix (".mp4") || n.has_suffix (".mkv") || n.has_suffix (".webm"));
+        Gtk.Widget? c;
+        while ((c = list.get_first_child ()) != null) list.remove (c);
+        Gtk.ListBoxRow? chosen = null;
+        for (int i = 0; i < files.length; i++) {
+            list.append (take_list_row (files[i]));
+            if (files[i] == select || (select == null && i == 0)) chosen = list.get_row_at_index (i);
+        }
+        if (chosen != null) list.select_row (chosen);
+        list_stack.visible_child_name = files.length == 0 ? "empty" : "list";
+        deck.take_actions_shown = files.length > 0;
+    }
+
+    private void play_selected () {
+        var r = list.get_selected_row ();
+        if (r != null && r.get_index () < files.length) open_file (this, files[r.get_index ()]);
     }
 
     private async void start () {
@@ -72,7 +97,7 @@ class RecorderWindow : Gtk.ApplicationWindow {
         if (exe == null) { status.label = missing (); return; }
         var screen = screen_area ();
         Area? area = null;
-        if (mode.selected == 1) {
+        if (mode == 1) {
             var app = application;
             app.hold ();
             visible = false;
@@ -99,18 +124,17 @@ class RecorderWindow : Gtk.ApplicationWindow {
             if (error != null) { status.label = error; return; }
             if (area == null) { status.label = "Cancelled."; return; }
         }
-        var file = Path.build_filename (recordings_folder (), recording_name (new DateTime.now_local ()));
-        DirUtils.create_with_parents (recordings_folder (), 0755);
+        var file = Path.build_filename (folder, recording_name (new DateTime.now_local ()));
+        DirUtils.create_with_parents (folder, 0755);
         string[] argv = { exe };
         foreach (var a in recorder_args (file, area, mic.active)) argv += a;
         var r = new Run ();
         r.ended.connect ((code) => finished (r, file, code));
         if (!r.start (argv, "recorder.log")) { status.label = "Couldn't start " + Path.get_basename (exe) + "."; return; }
         rec = r;
-        go.label = "STOP RECORDING";
-        status.label = "Recording… this window can be minimised; open it again from the taskbar to stop.";
-        after.visible = false;
-        mode.sensitive = false;
+        deck.set_go_label ("Stop recording");
+        status.label = "Recording…";
+        foreach (var m in modes) m.sensitive = false;
         mic.sensitive = false;
         tick = Timeout.add (250, () => {
             if (rec != null && rec.running) time.label = duration_text (get_monotonic_time () - rec.started);
@@ -125,17 +149,16 @@ class RecorderWindow : Gtk.ApplicationWindow {
 
     private void finished (Run r, string file, int code) {
         if (tick != 0) { GLib.Source.remove (tick); tick = 0; }
-        go.label = "START RECORDING";
-        mode.sensitive = true;
+        deck.set_go_label ("Start recording");
+        foreach (var m in modes) m.sensitive = true;
         mic.sensitive = true;
         time.label = "0:00";
         int64 size = 0;
         try { size = File.new_for_path (file).query_info (FileAttribute.STANDARD_SIZE, FileQueryInfoFlags.NONE).get_size (); }
         catch (Error e) { }
         if (size > 0) {
-            last = file;
             status.label = "Saved %s (%s).".printf (Path.get_basename (file), duration_text (get_monotonic_time () - r.started));
-            after.visible = true;
+            fill (file);
             tell (application, "Recording saved", Path.get_basename (file));
         } else status.label = "The recording didn't work (exit code %d); details in ~/.config/redstaros/recorder.log.".printf (code);
     }

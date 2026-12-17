@@ -326,6 +326,12 @@ int main (string[] args) {
             foreach (var n in new string[] { "video1", "video0", "null" }) FileUtils.set_contents (Path.build_filename (dev, n), "");
             var cams = camera_devices (dev);
             yes (cams.length == 2 && cams[0].has_suffix ("/video0"), "the video devices, in order");
+            var sys = DirUtils.make_tmp ("sys-XXXXXX");
+            DirUtils.create_with_parents (Path.build_filename (sys, "video0"), 0755);
+            FileUtils.set_contents (Path.build_filename (sys, "video0", "name"), "Integrated Camera: Integrated C\n");
+            eq (camera_name ("/dev/video0", sys), "Integrated Camera: Integrated C", "a camera by its driver's name");
+            eq (camera_name ("/dev/video1", sys), "/dev/video1", "else by its device");
+            try { new Subprocess.newv ({ "rm", "-rf", sys }, SubprocessFlags.NONE).wait (); } catch (Error e) { }
             try { new Subprocess.newv ({ "rm", "-rf", dev }, SubprocessFlags.NONE).wait (); } catch (Error e) { }
         } catch (Error e) { error (e.message); }
     });
