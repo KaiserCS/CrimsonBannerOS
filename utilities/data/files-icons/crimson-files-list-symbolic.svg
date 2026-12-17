@@ -1,3 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <g fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7h11M9 12h11M9 17h11M4.5 7h.5M4.5 12h.5M4.5 17h.5"/></g>
+  <g fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H20"/><path d="M9 12H20"/><path d="M9 17H20"/></g>
+  <g fill="#000"><circle cx="4.75" cy="7" r="1.25"/><circle cx="4.75" cy="12" r="1.25"/><circle cx="4.75" cy="17" r="1.25"/></g>
 </svg>
