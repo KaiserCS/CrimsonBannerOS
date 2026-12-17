@@ -3,7 +3,8 @@
 // screenshot camera, from a freedesktop sound theme (the Sound Theme Specification) chosen in Settings → Sound. The
 // two that come with the system (Modern Minimal UI, the default, and Crimson Banner's chimes) are installed in
 // /usr/share/sounds by the package. They play with paplay, pw-play, gst-play-1.0 or ffplay (aplay for WAV). Off until
-// Settings turns them on (the file sounds-on, as the C# shell kept it).
+// Settings turns them on (the file sounds-on, as the C# shell kept it). The start-up sound waits until the sound
+// server has an output (play_when_ready).
 namespace Session.Sounds {
 
     public const string DEFAULT_THEME = "modern-minimal-ui";
@@ -117,6 +118,59 @@ namespace Session.Sounds {
         if (!force && !enabled ()) return false;
         var f = file_for (event, theme (s));
         return f != null && play_file (f);
+    }
+
+    /// Whether `pactl list short sinks` lists somewhere to play: any sink but PulseAudio's stand-in, auto_null.
+    public bool has_output (string sinks) {
+        foreach (var line in sinks.split ("\n")) {
+            var f = line.split ("\t");
+            if (f.length >= 2 && f[1].strip () != "" && f[1].strip () != "auto_null") return true;
+        }
+        return false;
+    }
+
+    /// Whether the sound server has an output yet; true when there's no pactl to ask.
+    private async bool output_ready () {
+        if (Environment.find_program_in_path ("pactl") == null) return true;
+        var cancel = new Cancellable ();
+        var guard = Timeout.add_seconds (3, () => { cancel.cancel (); return Source.REMOVE; });
+        try {
+            var p = new Subprocess (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE,
+                                    "pactl", "list", "short", "sinks");
+            string? text;
+            yield p.communicate_utf8_async (null, cancel, out text, null);
+            Source.remove (guard);
+            return p.get_successful () && has_output (text ?? "");
+        } catch (Error e) {
+            if (!cancel.is_cancelled ()) Source.remove (guard);
+            return false;
+        }
+    }
+
+    /// The start-up sound. The desktop is up before the sound server has found the sound card (PipeWire and
+    /// WirePlumber start with the session), and a sound played then goes nowhere, so this waits until there's an
+    /// output, for up to wait_ms, then plays. Says in the session log when nothing could play.
+    public async bool play_when_ready (Settings s, string event, int wait_ms = 15000) {
+        if (!enabled ()) return false;
+        var f = file_for (event, theme (s));
+        if (f == null) {
+            message ("sounds: the sound theme %s has no %s sound", theme (s), event);
+            return false;
+        }
+        var until = get_monotonic_time () + (int64) wait_ms * 1000;
+        while (!(yield output_ready ())) {
+            if (get_monotonic_time () >= until) {
+                message ("sounds: no sound output after %d s; playing the %s sound anyway", wait_ms / 1000, event);
+                break;
+            }
+            Timeout.add (500, play_when_ready.callback);
+            yield;
+        }
+        if (!play_file (f)) {
+            message ("sounds: no player for %s (paplay, pw-play, gst-play-1.0 or ffplay)", f);
+            return false;
+        }
+        return true;
     }
 
     /// GTK's and GNOME's sound settings follow ours, so other programs' sounds (through libcanberra) match.
