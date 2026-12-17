@@ -1357,12 +1357,17 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         bool lines = (e.kind == FileKind.TEXT || e.kind == FileKind.CODE) && e.size > 0 && e.size < 2 * 1024 * 1024;
         var pv = preview_box (tx != null || lines ? 176 : 96);
         if (tx != null) {
-            // an image drawn at a fixed size keeps the well's height (a picture would ask for the texture's own)
-            var pic = new Gtk.Image.from_paintable (tx);
-            pic.pixel_size = 160;
-            pic.valign = Gtk.Align.CENTER;
-            pic.vexpand = true;
-            pv.append (pic);
+            // the picture lies over a fixed-height space, so its own size can't stretch the well
+            var room = new Gtk.Overlay ();
+            var space = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            space.height_request = 176;
+            room.child = space;
+            var pic = new Gtk.Picture.for_paintable (tx);
+            pic.content_fit = Gtk.ContentFit.CONTAIN;
+            pic.can_shrink = true;
+            pic.margin_start = 8; pic.margin_end = 8; pic.margin_top = 8; pic.margin_bottom = 8;
+            room.add_overlay (pic);
+            pv.append (room);
         } else if (lines) {
             var l = new Gtk.Label ("");
             l.add_css_class ("preview-text");
