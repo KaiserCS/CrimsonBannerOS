@@ -5,13 +5,29 @@
 // steer what's playing.
 using Utility;
 
-/// A CD, drawn: silver, its label (the album's cover), the hole. It turns while `spinning` (and animations are on).
+/// A CD, drawn from its playing side as one looks in life: the hole, the clear hub with its stacking ring, the bright
+/// mirror band with the disc's code etched in it, the recorded area (darker, a rainbow where the light falls across
+/// its spiral of pits, faint rings between the songs), the unrecorded mirror beyond it and the clear rim. The light
+/// and its rainbow stay where they are while the disc turns, as they do; the etched code turns with it, which is how
+/// a turning disc is seen. It turns while `spinning` (and animations are on).
 class Disc : Gtk.Widget {
     private double angle;
     private uint tick;
     private int64 last_frame;
+    private Gdk.Texture? face;      // the still part, drawn once for each size
+    private int face_px;
     public bool spinning { get; set; }
     public int size { get; set; default = 240; }
+
+    // the parts, as fractions of the radius (a 120 mm disc: the 15 mm hole, the stacking ring, the 46 mm data start)
+    const double HOLE = 0.125;
+    const double STACK = 0.285;
+    const double MIRROR = 0.31;
+    const double DATA = 0.40;
+    const double DATA_END = 0.86;   // where the music ends; past it, mirror again
+    const double RIM = 0.975;
+    const double[] GAPS = { 0.47, 0.545, 0.62, 0.69, 0.765, 0.82 };   // between the songs
+    const string CODE = "CRIMSON BANNER  \u00b7  CBM 0001-1  \u00b7  MADE IN COMMON  \u00b7  01  \u00b7  ";
 
     public Disc (int size) {
         Object (size: size);
@@ -19,6 +35,7 @@ class Disc : Gtk.Widget {
         halign = Gtk.Align.CENTER;
         valign = Gtk.Align.CENTER;
         notify["spinning"].connect (turn);
+        notify["scale-factor"].connect (() => { face = null; queue_draw (); });
         // Reduce motion: a still disc, and no drawing it again every frame
         var s = Gtk.Settings.get_default ();
         if (s != null) s.notify["gtk-enable-animations"].connect (turn);
@@ -59,54 +76,133 @@ class Disc : Gtk.Widget {
     public override void snapshot (Gtk.Snapshot s) {
         float w = get_width (), h = get_height ();
         float d = float.min (w, h), r = d / 2;
+        if (d < 1) return;
+        int px = (int) Math.ceil (d * get_scale_factor ());
+        if (face == null || face_px != px) { face = draw_face (px); face_px = px; }
+        Graphene.Rect all = { { (w - d) / 2, (h - d) / 2 }, { d, d } };
+        s.append_texture (face, all);
+        if (r < 60) return;   // the code's too small to see on a small disc
+        // the code etched in the mirror band, turning with the disc
         Graphene.Point centre = { w / 2, h / 2 };
         s.save ();
         s.translate (centre);
         s.rotate ((float) angle);
-        Graphene.Rect all = { { -r, -r }, { d, d } };
-        var cr = s.append_cairo (all);
-        // the silver, with light caught in wedges so it can be seen to turn
-        var g = new Cairo.Pattern.radial (0, 0, r * 0.2, 0, 0, r);
-        g.add_color_stop_rgb (0, 0.86, 0.87, 0.90);
-        g.add_color_stop_rgb (0.6, 0.74, 0.75, 0.79);
-        g.add_color_stop_rgb (1, 0.62, 0.64, 0.68);
-        cr.arc (0, 0, r, 0, 2 * Math.PI);
-        cr.set_source (g);
-        cr.fill ();
-        for (int i = 0; i < 6; i++) {
-            double a = i * Math.PI / 3;
-            cr.move_to (0, 0);
-            cr.arc (0, 0, r * 0.98, a, a + Math.PI / 9);
-            cr.close_path ();
-            cr.set_source_rgba (1, 1, 1, i % 2 == 0 ? 0.13 : 0.06);
-            cr.fill ();
-        }
-        cr.arc (0, 0, r, 0, 2 * Math.PI);
-        cr.set_source_rgba (0, 0, 0, 0.25);
-        cr.set_line_width (1);
-        cr.stroke ();
-        // the label area: black, the art is on the case's square, not the disc
-        float lr = r * 0.44f;
-        Graphene.Rect lab = { { -lr, -lr }, { 2 * lr, 2 * lr } };
-        var c2 = s.append_cairo (lab);
-        c2.arc (0, 0, lr, 0, 2 * Math.PI);
-        c2.set_source_rgb (0.06, 0.06, 0.07);
-        c2.fill ();
-        c2.arc (0, 0, lr, 0, 2 * Math.PI);
-        c2.set_source_rgba (1, 1, 1, 0.08);
-        c2.set_line_width (1);
-        c2.stroke ();
-        // the clear ring and the hole
-        float hr = r * 0.13f;
-        Graphene.Rect hole = { { -hr * 1.6f, -hr * 1.6f }, { hr * 3.2f, hr * 3.2f } };
-        var c3 = s.append_cairo (hole);
-        c3.arc (0, 0, hr * 1.5, 0, 2 * Math.PI);
-        c3.set_source_rgba (1, 1, 1, 0.35);
-        c3.fill ();
-        c3.arc (0, 0, hr, 0, 2 * Math.PI);
-        c3.set_source_rgb (0.07, 0.07, 0.08);
-        c3.fill ();
+        float br = (float) (DATA * r);
+        Graphene.Rect band = { { -br, -br }, { 2 * br, 2 * br } };
+        var cr = s.append_cairo (band);
+        etch (cr, r);
         s.restore ();
+    }
+
+    /// The code round the mirror band, a letter at a time, faint and grey as etching is.
+    private static void etch (Cairo.Context cr, double r) {
+        double mid = (MIRROR + DATA) / 2 * r, band = (DATA - MIRROR) * r;
+        cr.select_font_face ("Sans", Cairo.FontSlant.NORMAL, Cairo.FontWeight.NORMAL);
+        cr.set_font_size (band * 0.62);
+        Cairo.TextExtents e;
+        Cairo.FontExtents fe;
+        cr.font_extents (out fe);
+        // spaced to go once round
+        double total = 0;
+        unichar c;
+        for (int i = 0; CODE.get_next_char (ref i, out c);) { cr.text_extents (c.to_string (), out e); total += e.x_advance; }
+        double stretch = 2 * Math.PI * mid / total;
+        double a = 0;
+        cr.set_source_rgba (0.22, 0.23, 0.26, 0.55);
+        for (int i = 0; CODE.get_next_char (ref i, out c);) {
+            var ch = c.to_string ();
+            cr.text_extents (ch, out e);
+            double step = e.x_advance * stretch / mid;
+            cr.save ();
+            cr.rotate (a + step / 2);
+            cr.move_to (-e.x_advance / 2, -mid + (fe.ascent - fe.descent) / 2);
+            cr.show_text (ch);
+            cr.restore ();
+            a += step;
+        }
+    }
+
+    /// The disc as the light falls on it, px across: worked out a point at a time, four samples to each pixel.
+    private static Gdk.Texture draw_face (int px) {
+        var surf = new Cairo.ImageSurface (Cairo.Format.ARGB32, px, px);
+        int stride = surf.get_stride ();
+        unowned uint8[] data = surf.get_data ();
+        double half = px / 2.0;
+        for (int y = 0; y < px; y++) {
+            for (int x = 0; x < px; x++) {
+                double sr = 0, sg = 0, sb = 0, sa = 0;
+                for (int k = 0; k < 4; k++) {
+                    double fx = (x + 0.25 + 0.5 * (k % 2) - half) / half;
+                    double fy = (y + 0.25 + 0.5 * (k / 2) - half) / half;
+                    double cr, cg, cb, ca;
+                    shade (fx, fy, 1.0 / half, out cr, out cg, out cb, out ca);
+                    sr += cr * ca; sg += cg * ca; sb += cb * ca; sa += ca;
+                }
+                int o = y * stride + x * 4;   // ARGB32, premultiplied: B, G, R, A in memory here
+                data[o] = (uint8) (sb / 4 * 255).clamp (0, 255);
+                data[o + 1] = (uint8) (sg / 4 * 255).clamp (0, 255);
+                data[o + 2] = (uint8) (sr / 4 * 255).clamp (0, 255);
+                data[o + 3] = (uint8) (sa / 4 * 255).clamp (0, 255);
+            }
+        }
+        surf.mark_dirty ();
+        var bytes = new Bytes (data[0:stride * px]);
+        return new Gdk.MemoryTexture (px, px, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, bytes, stride);
+    }
+
+    /// One point of the disc (x and y from -1 to 1, its centre 0; `pixel`, a pixel's width there): its colour and
+    /// how much it covers what's behind. The light comes from the upper left.
+    internal static void shade (double x, double y, double pixel, out double r, out double g, out double b, out double a) {
+        double p = Math.sqrt (x * x + y * y);
+        r = g = b = a = 0;
+        if (p >= 1 || p <= HOLE) return;
+        double phi = Math.atan2 (y, x);
+        const double LIGHT = -0.75 * Math.PI;
+        double towards = Math.cos (phi - LIGHT);              // 1 facing the light, -1 away
+        // the room in the mirror: lighter towards the light, and a soft highlight
+        double hx = x + 0.42, hy = y + 0.46;
+        double glint = Math.exp (-(hx * hx + hy * hy) / 0.10);
+        if (p < MIRROR) {
+            // clear polycarbonate: what's behind shows through, a little greyed
+            r = g = 0.90; b = 0.93; a = 0.10 + 0.08 * Math.fabs (towards);
+            if (p > 0.2 && p < 0.275) a += 0.08;                     // the frosted clamping ring
+            if (Math.fabs (p - STACK) < 1.2 * pixel) {                    // the stacking ring, a ridge: lit on one side
+                double lit = 0.5 + 0.5 * towards;
+                r = g = b = lit; a = 0.55;
+            }
+            if (p - HOLE < 1.2 * pixel) { r = g = b = 0.5; a = 0.4; }  // the hole's moulded edge
+            return;
+        }
+        if (p > RIM) {
+            r = g = 0.88; b = 0.91; a = 0.45;
+            if (1 - p < 1.2 * pixel) { r = g = b = 0.25; a = 0.5; }    // the edge, so the disc stands off a light page
+            return;
+        }
+        a = 1;
+        bool recorded = p >= DATA && p < DATA_END;
+        // bare aluminium behind the plastic: a mirror of the room, cool grey
+        double v = recorded ? 0.64 + 0.07 * towards : 0.80 + 0.09 * towards;
+        r = v; g = v + 0.01; b = v + 0.035;
+        if (recorded) {
+            // the gaps between the songs, faint rings
+            foreach (double gap in GAPS)
+                if (Math.fabs (p - gap) < 0.7 * pixel) { r -= 0.03; g -= 0.03; b -= 0.03; }
+            // the rainbow: the spiral of pits splits the light into a bow-tie of colour along the light's line
+            double off = Math.remainder (phi - LIGHT, Math.PI);       // -π/2…π/2 from the line
+            double lobe = Math.exp (-off * off / (2 * 0.28 * 0.28));
+            double hue = (0.10 + 2.3 * (p - DATA) + 0.9 * off) % 1.0;
+            if (hue < 0) hue += 1;
+            float sr, sg, sb;
+            Gtk.hsv_to_rgb ((float) (0.83 * hue), 0.62f, 1.0f, out sr, out sg, out sb);
+            double strength = 0.58 * lobe * (towards > 0 ? 1.0 : 0.75);
+            r = r * (1 - strength) + sr * strength;
+            g = g * (1 - strength) + sg * strength;
+            b = b * (1 - strength) + sb * strength;
+        } else if (Math.fabs (p - DATA_END) < 0.8 * pixel || Math.fabs (p - DATA) < 0.8 * pixel) {
+            r -= 0.08; g -= 0.08; b -= 0.08;                           // the music's edges
+        }
+        r += 0.28 * glint; g += 0.28 * glint; b += 0.28 * glint;
+        r = r.clamp (0, 1); g = g.clamp (0, 1); b = b.clamp (0, 1);
     }
 }
 
