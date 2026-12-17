@@ -39,6 +39,7 @@ They have their own release schedules. Availability depends on the published cat
 | [Resources](apps/resources/README.md) | Record movements between stores, take stock and review the ledger |
 | [People’s Archive](apps/archive/README.md) | Collect books and read downloaded works offline |
 | [Atlas](apps/atlas/README.md) | Explore local maps and save places |
+| [News](apps/news/README.md) | Follow sites' news feeds and read them as text, without the sites watching |
 
 Planner can [send a signed proposal to Council](apps/exchange/README.md).
 Council considers it under its own rules. Recording the decision back in Planner

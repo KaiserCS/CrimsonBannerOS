@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later  News's icon: two pages of a newspaper with a crimson masthead, on the graphite tile. branding/README.md -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2A2F"/><stop offset="1" stop-color="#0C0C0E"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#tile)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="53.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/>
+  <rect x="72" y="48" width="132" height="150" rx="10" fill="#6E6E78"/>
+  <rect x="54" y="62" width="132" height="150" rx="10" fill="#F2F2F5"/>
+  <rect x="70" y="80" width="100" height="18" rx="4" fill="#C8102E"/>
+  <rect x="70" y="112" width="44" height="42" rx="4" fill="#B4B4BC"/>
+  <g stroke="#B4B4BC" stroke-width="7" stroke-linecap="round">
+    <line x1="128" y1="116" x2="168" y2="116"/><line x1="128" y1="133" x2="168" y2="133"/><line x1="128" y1="150" x2="158" y2="150"/>
+    <line x1="74" y1="174" x2="166" y2="174"/><line x1="74" y1="191" x2="146" y2="191"/>
+  </g>
+</svg>
