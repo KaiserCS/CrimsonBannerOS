@@ -114,7 +114,8 @@ from written instructions. Publish only measured hardware recommendations.
 
 On 16 Dec 2026 the owner chose to rebuild the Models window in Vala as the
 helper's first client, so the protocol is proven before Planner depends on it.
-See [the Models plan](apps/models/PLAN.md).
+See [the Models plan](apps/models/PLAN.md). On 17 Dec 2026 that window was built:
+Models 0.2.0 does everything through the helper, downloads and imports included.
 
 - [x] Extract the request lifecycle from the GTK window. Share storage rules,
   locking, cancellation and process cleanup between the window and helper.

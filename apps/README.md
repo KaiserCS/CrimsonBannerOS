@@ -1,11 +1,11 @@
 # Crimson Banner OS apps
 
-Programs published to the Crimson Banner tab of Software. So far: [Planner](planner/README.md), [People's Archive](archive/README.md), [Atlas](atlas/README.md), [Council](council/README.md) and [Resources](resources/README.md). They don't belong in every install (large or specialised
+Programs published to the Crimson Banner tab of Software. So far: [Planner](planner/README.md), [People's Archive](archive/README.md), [Atlas](atlas/README.md), [Council](council/README.md), [Resources](resources/README.md) and [Models](models/README.md). They don't belong in every install (large or specialised
 tools), so they're installed on demand. Each app is a folder here; `tools/publish-app.sh` builds it, signs it and
 publishes it, without an OS release.
 
-[Models](models/README.md) is available from source and has a package recipe for
-the catalogue. Its model weights are separate, optional downloads.
+Models' model weights are separate, optional downloads, made from the app, never
+part of its package.
 
 ```
 apps/planner/

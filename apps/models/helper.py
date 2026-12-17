@@ -20,9 +20,20 @@ Tasks (version 1):
                     smoothing, the turnover band, the correction periods), as JSON that a schema holds the model to.
                     The client checks each one, previews it, and a person applies it or not.
   ask               a person's own question, as Models' Ask page sends it.
+  download          a model from the catalogue, by its ID: progress events while it comes, then its SHA-256 is
+                    checked against the publisher's before it joins the library. Cancelling pauses it: the partial
+                    file stays, and the next download of the same model carries on from it.
+  import            a GGUF file of the person's own (path): copied into the library, never checked against anything.
+  remove            an installed model (model), or a paused download's partial file (model and partial: true).
+  check             hash an installed model again and record whether it matches the publisher's digest.
+
+discover also lists the catalogue (each model's partial download, if any), the drive's free space, the computer's
+memory and its cores, as facts for the window to show. Every installed model carries its provenance from
+library.json (PLAN.md, "Provenance index").
 
 Error codes: bad_request, unsupported_version, unknown_task, unknown_model, no_runtime, busy, too_large,
-load_failed, generation_failed, cancelled and internal.
+load_failed, generation_failed, exists, download_failed, import_failed, check_failed, cancelled and
+internal.
 """
 import json
 import math
@@ -31,11 +42,14 @@ import shutil
 import signal
 import sys
 import threading
+import time
+from pathlib import Path
 
 import engine
 
 PROTOCOL = 1
-TASKS = ("discover", "explain_proposal", "advise_plan", "suggest_changes", "ask")
+TASKS = ("discover", "explain_proposal", "advise_plan", "suggest_changes", "ask", "download", "import", "remove",
+         "check")
 MAX_REQUEST = 64 * 1024
 MAX_PROMPT = 8000
 
@@ -157,15 +171,69 @@ def installed(root):
     return found
 
 
-def describe(path):
-    """A model as discover lists it: where it came from, and whether a publisher's digest matched."""
+def describe(path, index=None):
+    """A model as discover lists it: its name, where it came from, and whether a publisher's digest matched."""
+    root = path.parent
+    known = engine.provenance(root, path, index)
+    entry = engine.catalogue_entry(path.stem)
+    if known["source"] == "qwen" and entry is not None:
+        name = entry.get("title") or path.stem
+    else:
+        name = path.stem[len("Local - "):] if path.stem.startswith("Local - ") else path.stem
+    model = dict(id=path.stem, name=name, size=path.stat().st_size, source=known["source"], verified=known["matched"])
+    for key in ("sha256", "added", "original"):
+        if known[key]:
+            model[key] = known[key]
+    return model
+
+
+def catalogue(root):
+    """The models that can be downloaded, each with what's already here of it."""
+    listed = []
     for entry in engine.CATALOG:
-        if entry["name"] == path.name and path.stat().st_size == entry["size"]:
-            name, quant = path.stem.rsplit("-", 1)
-            return dict(id=path.stem, name=name.replace("-", " ") + " " + quant, size=path.stat().st_size,
-                        source="qwen", verified=True)
-    stem = path.stem[len("Local - "):] if path.stem.startswith("Local - ") else path.stem
-    return dict(id=path.stem, name=stem, size=path.stat().st_size, source="your-file", verified=False)
+        stem = entry["name"][:-len(".gguf")]
+        part = root / (stem + ".part")
+        target = root / entry["name"]
+        url = entry["url"]
+        revision = url.split("/resolve/", 1)[1].split("/", 1)[0] if "/resolve/" in url else ""
+        listed.append(dict(id=stem, name=entry.get("title") or stem, quant=entry.get("quant", ""),
+                           about=entry.get("about", ""), licence=entry.get("licence", ""), size=entry["size"],
+                           sha256=entry["sha256"], url=url, revision=revision,
+                           partial=part.stat().st_size if part.is_file() and not part.is_symlink() else 0,
+                           installed=target.is_file() and not target.is_symlink()))
+    return listed
+
+
+def memory():
+    try:
+        with open("/proc/meminfo") as stream:
+            for line in stream:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
+class Progress:
+    """progress events, at most four a second (and always the last), with the rate a download is coming at."""
+
+    def __init__(self, out, total):
+        self.out, self.total = out, total
+        self.sent = 0.0
+        self.samples = []
+
+    def __call__(self, stage, fraction):
+        now = time.monotonic()
+        done = int(fraction * self.total)
+        stage = {"Downloading": "downloading", "Checking SHA-256": "checking", "Importing": "importing"}.get(stage, stage)
+        self.samples = [(t, d) for t, d in self.samples if now - t < 4 and d <= done] + [(now, done)]
+        if now - self.sent < 0.25 and done < self.total:
+            return
+        self.sent = now
+        first_t, first_d = self.samples[0]
+        rate = (done - first_d) / (now - first_t) if now - first_t > 0.5 else 0
+        self.out.send("progress", stage=stage, done=done, total=self.total, rate=int(rate))
 
 
 def model_path(root, model_id):
@@ -294,9 +362,15 @@ def run(request, out, stop):
         raise RequestError("unknown_task", "This helper doesn't know that task.")
     root = engine.ROOT
     if task == "discover":
-        models = [describe(p) for p in installed(root)] if root.is_dir() else []
+        index = engine.load_index(root) if root.is_dir() else {}
+        models = [describe(p, index) for p in installed(root)] if root.is_dir() else []
+        free = shutil.disk_usage(root if root.is_dir() else root.parent if root.parent.is_dir() else Path.home()).free
         out.send("done", protocol=PROTOCOL, tasks=list(TASKS), runtime=bool(shutil.which("llama-server")),
-                 isolation=engine.isolation(), models=models)
+                 isolation=engine.isolation(), models=models, catalog=catalogue(root), free=free, memory=memory(),
+                 cores=os.cpu_count() or 1)
+        return
+    if task in ("download", "import", "remove", "check"):
+        library(task, request, root, out, stop)
         return
     path = model_path(root, request.get("model"))
     threads = number_in(request, "threads", 1, max(1, os.cpu_count() or 1), min(2, os.cpu_count() or 1))
@@ -345,6 +419,69 @@ def run(request, out, stop):
         code = "load_failed" if not words else "generation_failed"
         raise RequestError(code, str(error)) from None
     out.send("done", words=len("".join(words).split()))
+
+
+def library(task, request, root, out, stop):
+    """download, import, remove and check: the library's files, each under its own lock."""
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        if task == "download":
+            model_id = request.get("model")
+            entry = engine.catalogue_entry(model_id) if isinstance(model_id, str) and "/" not in model_id else None
+            if entry is None:
+                raise RequestError("unknown_model", "That model isn't in the catalogue.")
+            out.send("status", text="Downloading " + (entry.get("title") or model_id) + "…")
+            try:
+                path = engine.download(root, entry, stop, Progress(out, entry["size"]))
+            except FileExistsError as error:
+                raise RequestError("exists", str(error)) from None
+            except engine.Cancelled:
+                raise RequestError("cancelled", "Paused. Resume carries on from here.") from None
+            except ValueError as error:
+                raise RequestError("download_failed", str(error)) from None
+            except OSError:
+                raise RequestError("download_failed", "Couldn't reach Hugging Face. Check the connection, then "
+                                   "Resume carries on from where it stopped.") from None
+            out.send("done", model=describe(path))
+        elif task == "import":
+            source = request.get("path")
+            if not isinstance(source, str) or not os.path.isabs(source):
+                raise RequestError("bad_request", "Give the file's full path.")
+            source = Path(source)
+            size = source.stat().st_size if source.is_file() else 0
+            out.send("status", text="Copying " + source.name + "…")
+            try:
+                path = engine.import_file(root, source, stop, Progress(out, size))
+            except FileExistsError as error:
+                raise RequestError("exists", str(error)) from None
+            except engine.Cancelled:
+                raise RequestError("cancelled", "Stopped. Nothing was added.") from None
+            except (ValueError, OSError) as error:
+                message = str(error) if isinstance(error, ValueError) else "Couldn't read that file."
+                raise RequestError("import_failed", message) from None
+            out.send("done", model=describe(path))
+        elif task == "remove":
+            model_id = request.get("model")
+            if request.get("partial") is True:
+                entry = engine.catalogue_entry(model_id) if isinstance(model_id, str) and "/" not in model_id else None
+                part = root / (model_id + ".part") if entry else None
+                if part is None or not part.is_file() or part.is_symlink():
+                    raise RequestError("unknown_model", "There's no paused download of that model.")
+                engine.remove(root, part)
+            else:
+                engine.remove(root, model_path(root, model_id))
+            out.send("done")
+        else:
+            path = model_path(root, request.get("model"))
+            try:
+                matched = engine.check_again(root, path, stop, Progress(out, path.stat().st_size))
+            except engine.Cancelled:
+                raise RequestError("cancelled", "Stopped.") from None
+            except ValueError as error:
+                raise RequestError("check_failed", str(error)) from None
+            out.send("done", model=describe(path), matched=matched)
+    except engine.Busy as error:
+        raise RequestError("busy", str(error)) from None
 
 
 def read_request(stream):

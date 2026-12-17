@@ -211,12 +211,18 @@ class Helper(unittest.TestCase):
         self.assertEqual(len(found), 1)
         done = found[0]
         self.assertEqual((done["id"], done["event"], done["protocol"]), ("d", "done", 1))
-        self.assertEqual(done["tasks"], ["discover", "explain_proposal", "advise_plan", "suggest_changes", "ask"])
+        self.assertEqual(done["tasks"], ["discover", "explain_proposal", "advise_plan", "suggest_changes", "ask",
+                                         "download", "import", "remove", "check"])
         self.assertTrue(done["runtime"])
         self.assertEqual(done["isolation"], "none")
         self.assertEqual(done["models"], [dict(id="Local - test", name="test", size=len(GGUF),
                                                source="your-file", verified=False)])
         self.assertFalse(self.home.joinpath("request.json").exists(), "discover started a model")
+        self.assertEqual([e["id"] for e in done["catalog"]], [e["name"][:-5] for e in engine.CATALOG])
+        self.assertTrue(all(e["partial"] == 0 and not e["installed"] and len(e["revision"]) == 40
+                            for e in done["catalog"]))
+        self.assertGreater(done["free"], 0)
+        self.assertGreaterEqual(done["cores"], 1)
 
     def test_explain(self):
         found, stderr = self.run_one(self.explain())
@@ -353,7 +359,7 @@ class Helper(unittest.TestCase):
                             self.explain(max_tokens=5000), self.explain(threads=0),
                             dict(id="a", version=1, task="ask", model="Local - test", prompt="  ")],
             "unsupported_version": [self.explain(version=2), self.explain(version="1")],
-            "unknown_task": [self.explain(task="download"), self.explain(task=None)],
+            "unknown_task": [self.explain(task="train"), self.explain(task=None)],
             "unknown_model": [self.explain(model="../data/crimson-models/Local - test"), self.explain(model="link"),
                               self.explain(model="nothing")],
             "too_large": [dict(id="a", version=1, task="ask", model="Local - test", prompt="x" * 8001),
@@ -364,6 +370,147 @@ class Helper(unittest.TestCase):
                 with self.subTest(code=code, request=str(request)[:80]):
                     self.assertEqual(self.error(request), code)
         self.assertFalse(self.home.joinpath("request.json").exists(), "a refused request reached the model")
+
+
+class Library(unittest.TestCase):
+    """download, import, remove and check, run in this process with the network replaced."""
+
+    def setUp(self):
+        import hashlib
+        import io
+        import threading
+        from unittest.mock import patch
+        import helper
+        self.helper, self.io, self.threading, self.patch = helper, io, threading, patch
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name)
+        self.root = self.home / "crimson-models"
+        self.entry = dict(name="Tiny-1B-Q8_0.gguf", title="Tiny 1B", quant="Q8_0", licence="Apache-2.0",
+                          about="A test model.", size=len(GGUF), sha256=hashlib.sha256(GGUF).hexdigest(),
+                          url="https://invalid.example/resolve/" + "a" * 40 + "/Tiny-1B-Q8_0.gguf")
+        p1 = patch.object(engine, "ROOT", self.root)
+        p2 = patch.object(engine, "CATALOG", [self.entry])
+        p1.start(); p2.start()
+        self.addCleanup(p1.stop); self.addCleanup(p2.stop)
+
+    def reply(self, data, start=None):
+        response = self.io.BytesIO(data)
+        response.status = 200 if start is None else 206
+        response.headers = {"Content-Range": f"bytes {start}-{len(GGUF)-1}/{len(GGUF)}"}
+        return response
+
+    def run_task(self, request, response=None, stop=None):
+        out = self.io.StringIO()
+        request = dict(dict(id="L", version=1), **request)
+        sender = self.helper.Output("L")
+        with self.patch.object(sys, "stdout", out):
+            ctx = self.patch.object(engine, "fetch", return_value=response) if response is not None else None
+            if ctx:
+                ctx.start()
+            try:
+                self.helper.run(request, sender, stop or self.threading.Event())
+            except self.helper.RequestError as error:
+                sender.send("error", code=error.code, message=str(error))
+            finally:
+                if ctx:
+                    ctx.stop()
+        return [json.loads(line) for line in out.getvalue().splitlines()]
+
+    def discover(self):
+        return self.run_task(dict(task="discover"))[-1]
+
+    def test_download_and_provenance(self):
+        found = self.run_task(dict(task="download", model="Tiny-1B-Q8_0"), self.reply(GGUF))
+        self.assertEqual(found[0]["event"], "status")
+        self.assertIn("progress", [e["event"] for e in found])
+        done = found[-1]
+        self.assertEqual(done["event"], "done", found)
+        self.assertEqual((done["model"]["name"], done["model"]["source"], done["model"]["verified"]),
+                         ("Tiny 1B", "qwen", True))
+        index = json.loads((self.root / "library.json").read_text())["models"]["Tiny-1B-Q8_0.gguf"]
+        self.assertEqual((index["source"], index["matched"], index["sha256"]), ("qwen", True, self.entry["sha256"]))
+        listed = self.discover()
+        self.assertEqual([m["id"] for m in listed["models"]], ["Tiny-1B-Q8_0"])
+        self.assertTrue(listed["catalog"][0]["installed"])
+        again = self.run_task(dict(task="download", model="Tiny-1B-Q8_0"), self.reply(GGUF))
+        self.assertEqual(again[-1]["code"], "exists")
+
+    def test_pause_and_resume(self):
+        stop = self.threading.Event()
+        response = self.reply(GGUF)
+        real = response.read
+
+        def read(n=-1):
+            if response.tell() >= 40:
+                stop.set()
+            return real(min(n, 40) if n and n > 0 else n)
+        response.read = read
+        found = self.run_task(dict(task="download", model="Tiny-1B-Q8_0"), response, stop)
+        self.assertEqual(found[-1]["code"], "cancelled")
+        self.assertIn("Resume", found[-1]["message"])
+        self.assertEqual(self.discover()["catalog"][0]["partial"], 40)
+        found = self.run_task(dict(task="download", model="Tiny-1B-Q8_0"), self.reply(GGUF[40:], 40))
+        self.assertEqual(found[-1]["event"], "done", found)
+        self.assertFalse((self.root / "Tiny-1B-Q8_0.part").exists())
+
+    def test_discard_partial(self):
+        self.root.mkdir(parents=True)
+        (self.root / "Tiny-1B-Q8_0.part").write_bytes(GGUF[:40])
+        self.assertEqual(self.run_task(dict(task="remove", model="Tiny-1B-Q8_0", partial=True))[-1]["event"], "done")
+        self.assertFalse((self.root / "Tiny-1B-Q8_0.part").exists())
+        self.assertEqual(self.run_task(dict(task="remove", model="Tiny-1B-Q8_0", partial=True))[-1]["code"],
+                         "unknown_model")
+
+    def test_busy(self):
+        self.root.mkdir(parents=True)
+        with engine.library_lock(self.root, "Tiny-1B-Q8_0.gguf"):
+            found = self.run_task(dict(task="download", model="Tiny-1B-Q8_0"), self.reply(GGUF))
+        self.assertEqual(found[-1]["code"], "busy")
+
+    def test_import_remove_check(self):
+        source = self.home / "somewhere private" / "My Model.gguf"
+        source.parent.mkdir()
+        source.write_bytes(GGUF)
+        done = self.run_task(dict(task="import", path=str(source)))[-1]
+        self.assertEqual(done["event"], "done", done)
+        model = done["model"]
+        self.assertEqual((model["id"], model["name"], model["source"], model["verified"], model["original"]),
+                         ("Local - My Model", "My Model", "your-file", False, "My Model.gguf"))
+        self.assertNotIn("somewhere private", (self.root / "library.json").read_text())
+        self.assertEqual(self.run_task(dict(task="import", path=str(source)))[-1]["code"], "exists")
+        self.assertEqual(self.run_task(dict(task="import", path="relative.gguf"))[-1]["code"], "bad_request")
+        checked = self.run_task(dict(task="check", model="Local - My Model"))[-1]
+        self.assertEqual((checked["event"], checked["matched"]), ("done", False))
+        self.assertEqual(self.run_task(dict(task="remove", model="Local - My Model"))[-1]["event"], "done")
+        self.assertEqual(self.discover()["models"], [])
+        self.assertNotIn("Local - My Model.gguf", (self.root / "library.json").read_text())
+
+    def test_check_finds_a_changed_file(self):
+        self.run_task(dict(task="download", model="Tiny-1B-Q8_0"), self.reply(GGUF))
+        path = self.root / "Tiny-1B-Q8_0.gguf"
+        self.assertTrue(self.run_task(dict(task="check", model="Tiny-1B-Q8_0"))[-1]["matched"])
+        path.write_bytes(GGUF[:-1] + b"x")
+        checked = self.run_task(dict(task="check", model="Tiny-1B-Q8_0"))[-1]
+        self.assertEqual((checked["matched"], checked["model"]["verified"]), (False, False))
+        self.assertFalse(self.discover()["models"][0]["verified"])
+
+    def test_library_from_before_the_index(self):
+        self.root.mkdir(parents=True)
+        (self.root / "Tiny-1B-Q8_0.gguf").write_bytes(GGUF)
+        (self.root / "Local - old.gguf").write_bytes(GGUF)
+        (self.root / "renamed.gguf").write_bytes(GGUF + b"x")
+        models = {m["id"]: m for m in self.discover()["models"]}
+        self.assertEqual((models["Tiny-1B-Q8_0"]["source"], models["Tiny-1B-Q8_0"]["verified"]), ("qwen", True))
+        self.assertEqual((models["Local - old"]["source"], models["Local - old"]["name"]), ("your-file", "old"))
+        self.assertEqual((models["renamed"]["source"], models["renamed"]["verified"]), ("your-file", False))
+        self.assertFalse((self.root / "library.json").exists(), "discover wrote to the library")
+
+    def test_bad_ids(self):
+        for model in ("../Tiny-1B-Q8_0", "Tiny-1B-Q8_0/../x", 5, None):
+            self.assertEqual(self.run_task(dict(task="download", model=model), self.reply(GGUF))[-1]["code"],
+                             "unknown_model")
+            self.assertIn(self.run_task(dict(task="remove", model=model))[-1]["code"], ("unknown_model", "bad_request"))
 
 
 class Sandbox(Helper):

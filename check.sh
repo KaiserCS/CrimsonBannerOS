@@ -62,7 +62,7 @@ GTK_SHARED='^(crimson-gtk/|vapi/|assets/)'
 section version     "static"                  "Version (VERSION, tools/version.sh)"            '^(VERSION$|tools/(version|release|test-version)\.sh$|packaging/arch/PKGBUILD$)'
 section greeter-scripts "static unit"         "Login screen scripts (packaging/greeter)"       '^(packaging/greeter/|tools/test-greeter\.sh$)'
 section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
-section models      "unit"                    "Models (apps/models)"                           '^apps/models/'
+section models      "unit screenshot"         "Models (apps/models)"                           "$GTK_SHARED|^apps/models/"
 section principles  "static unit"             "Principles and the network's settings"         '^(PRINCIPLES\.md$|tools/test-principles\.sh$|packaging/network/)'
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
 section compositor  "desktop"                 "Wayland compositor (compositor/)"               '^compositor/'
@@ -274,8 +274,17 @@ sec_publishing() {
 }
 
 sec_models() {
+  # the helper is Python's standard library: its tests run anywhere, before the window's build
   check unit "downloads, imports and answers (test_models.py)" python3 -B apps/models/test_models.py
   check unit "the helper against a stand-in llama-server (test_helper.py)" python3 -B apps/models/test_helper.py
+  requires "$GTK_NEEDS" gtk_ok || return 0
+  build_and_test "Models" apps/models || return 0
+  if with_comp screenshot "Models drawn"; then
+    CRIMSON_MODELS_HELPER="$PWD/apps/models/test/fake-helper.py" shot "the library drawn, with a stand-in helper" \
+      apps/models/build/crimson-models --page library
+    CRIMSON_MODELS_HELPER="$PWD/apps/models/test/fake-helper.py" shot "answers drawn, with a stand-in helper" \
+      apps/models/build/crimson-models --page ask --sample answers
+  fi
 }
 
 sec_principles() {
