@@ -357,12 +357,24 @@ private void add_css () {
         .viewer-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
         .game-bar { padding: 10px 14px; border-bottom: 1px solid @rule; }
         .viewer-tools button { padding: 5px 9px; min-height: 0; }
-        .viewer-tools .zoom { min-width: 52px; }
-        .viewer-stage { background-color: #1A1A1A; }
+        .viewer-tools .zoom { min-width: 56px; padding: 3px 8px 2px; border-radius: 6px; margin: 0 4px; }
+        .viewer-tools .zoom .lcd-digits { font-size: 14px; }
+        .viewer-stage { background-color: #23262A;
+            background-image: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.30)),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0px, rgba(255, 255, 255, 0.018) 2px, rgba(0, 0, 0, 0.03) 2px, rgba(0, 0, 0, 0.03) 4px); }
+        .high-contrast .viewer-stage { background: black; }
         .viewer-hint { color: #B0B0B0; font-size: 16px; }
-        .viewer-strip { background-color: #141414; padding: 6px; }
-        .viewer-strip button { padding: 0; border-radius: 4px; border: 2px solid transparent; background-color: #2A2A2A; }
-        .viewer-strip button.on { border-color: @accent; }
+        .viewer-strip { background-color: #17130E;
+            background-image: repeating-linear-gradient(to right, transparent 0px, transparent 7px, #D9D2BF 7px, #D9D2BF 15px, transparent 15px, transparent 22px),
+                repeating-linear-gradient(to right, transparent 0px, transparent 7px, #D9D2BF 7px, #D9D2BF 15px, transparent 15px, transparent 22px);
+            background-size: 100% 6px, 100% 6px; background-position: 0 0, 0 100%; background-repeat: no-repeat;
+            background-clip: padding-box; border-top: 4px solid #17130E; border-bottom: 4px solid #17130E; padding: 10px 6px; }
+        .viewer-strip button { padding: 0; border-radius: 1px; border: 2px solid transparent; background-color: #2A2520; opacity: 0.82; }
+        .viewer-strip button:hover { opacity: 1; }
+        .viewer-strip button.on { border-color: @accent; opacity: 1; box-shadow: 0 0 8px alpha(@accent, 0.55); }
+        .high-contrast .viewer-strip { background: black; }
+        .high-contrast .viewer-strip button { opacity: 1; box-shadow: none; }
+        .high-contrast .viewer-strip button.on { border-color: #FFD700; }
         .viewer-status { padding: 5px 12px; border-top: 1px solid @rule; }
         .camera-frame { background-color: #000000; border-radius: 12px; }
         .camera-frame .title { color: #FFFFFF; font-size: 17px; font-weight: 600; }
