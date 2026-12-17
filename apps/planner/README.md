@@ -12,7 +12,8 @@ decide. Every figure is plain arithmetic that a council can trace back to the re
 
 Planner opens in its **simple view**, for anyone. One page, "This period", goes through a period in the order it
 happens: hand in the councils' reports, check what stands out, decide each product (agree, change or reject Planner's
-figure), and send each council its share. "How it works" explains the process without the arithmetic. The
+figure), send each council its share, and close the period. A closed period shows what was reported and decided,
+with nothing left to change; correcting it is done in the advanced view. "How it works" explains the process without the arithmetic. The
 **advanced view** has every figure, table and setting described below. The switch is at the bottom of the sidebar,
 and Planner remembers the choice (`~/.config/crimson-planner/view`). Decisions made in either view are the same
 decisions.

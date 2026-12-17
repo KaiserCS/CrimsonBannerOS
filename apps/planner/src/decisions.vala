@@ -11,6 +11,8 @@ namespace Decisions {
             throw new IOError.INVALID_DATA ("Check the period and resolve any ledger errors before signing.");
         if (find (plan, period, product) != null)
             throw new IOError.EXISTS ("This proposal has already been decided.");
+        var closed = Closings.refused (plan, period);
+        if (closed != null) throw new IOError.INVALID_DATA (closed);
         var result = Engine.run (plan, period);
         if (!result.productive) throw new IOError.INVALID_DATA ("Resolve the plan's input requirements first.");
         foreach (var p in result.products) {
@@ -177,8 +179,12 @@ namespace Decisions {
         return Engine.decision (plan, period, product_id);
     }
 
-    public void remove (Plan plan, QuotaDecision d) {
+    /// Takes a decision back, so the product can be decided again; returns why it can't be, or null.
+    public string? remove (Plan plan, QuotaDecision d) {
+        var closed = Closings.refused (plan, d.period);
+        if (closed != null) return closed;
         for (int i = plan.decisions.length - 1; i >= 0; i--) if (plan.decisions[i] == d) plan.decisions.remove_index (i);
+        return null;
     }
 }
 

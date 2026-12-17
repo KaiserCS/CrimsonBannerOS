@@ -369,6 +369,13 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         return s;
     }
 
+    /// Takes a decision back so it can be decided again, unless its period is closed.
+    internal void take_back (QuotaDecision d) {
+        var refused = Decisions.remove (plan, d);
+        if (refused != null) { say (refused, true); refresh (); return; }
+        changed (true);
+    }
+
     internal static string join (GenericArray<string> list, string and = ", ") {
         var sb = new StringBuilder ();
         for (int i = 0; i < list.length; i++) { if (i > 0) sb.append (and); sb.append (list[i]); }
@@ -847,14 +854,22 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             col.append (in_panel (muted ("The ledger doesn't check out (Ledger): some reports may have been changed. Recount before deciding.")));
 
         var dec = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
-        dec.append (Crimson.kicker ("THE COUNCIL DECIDING", true));
-        dec.append (who_decides (true));
-        dec.append (muted ("Ratify, amend or reject each proposal below. Major shifts need %d votes in favour, and more for than against.".printf (plan.settings.quorum)));
-        var all = Crimson.pill ("Ratify every proposal that isn't a major shift");
-        all.halign = Gtk.Align.START;
-        all.clicked.connect (() => ratify_small ("Ratified %d proposal%s.", "Say which council decides first."));
-        dec.append (all);
-        col.append (dec);
+        var closed = Closings.refused (plan, period);
+        if (closed != null) {
+            dec.append (Crimson.kicker ("PERIOD %d IS CLOSED".printf (period)));
+            dec.append (muted (closed + " Its decisions are as it was closed with."));
+            col.append (dec);
+        }
+        else {
+            dec.append (Crimson.kicker ("THE COUNCIL DECIDING", true));
+            dec.append (who_decides (true));
+            dec.append (muted ("Ratify, amend or reject each proposal below. Major shifts need %d votes in favour, and more for than against.".printf (plan.settings.quorum)));
+            var all = Crimson.pill ("Ratify every proposal that isn't a major shift");
+            all.halign = Gtk.Align.START;
+            all.clicked.connect (() => ratify_small ("Ratified %d proposal%s.", "Say which council decides first."));
+            dec.append (all);
+            col.append (dec);
+        }
 
         var box = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
         box.append (Crimson.kicker ("PER PRODUCT"));
@@ -1048,10 +1063,19 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             l.wrap = true;
             l.xalign = 0;
             s.append (l);
+            if (Closings.is_closed (plan, period)) return s;
             var again = flat ("Decide again");
             again.halign = Gtk.Align.START;
-            again.clicked.connect (() => { Decisions.remove (plan, d); changed (true); });
+            again.clicked.connect (() => { take_back (d); });
             s.append (again);
+            return s;
+        }
+        if (Closings.is_closed (plan, period)) {
+            var l = new Gtk.Label ("Not decided; the period is closed, so the last enacted quota stands");
+            l.add_css_class ("caption");
+            l.wrap = true;
+            l.xalign = 0;
+            s.append (l);
             return s;
         }
         var send = flat ("Export for Council…");

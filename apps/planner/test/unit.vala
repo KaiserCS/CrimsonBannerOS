@@ -101,6 +101,9 @@ void closing () throws Error {
     assert (Decisions.decide (plan, 2, r2.products[0], DecisionStatus.REJECTED, null, "Ashford") == null);
     Closings.close (plan, 2, "The planning committee");
     assert (Closings.differences (plan, Closings.standing (plan, 2).figures, Closings.figures (plan, 2)).length == 0);
+    // a closed period's decision can't be taken back, nor a proposal for it sent
+    assert (Decisions.remove (plan, Decisions.find (plan, 2, "steel")).contains ("closed") && Decisions.find (plan, 2, "steel") != null);
+    try { Decisions.proposal (plan, 1, "steel"); error ("a proposal for a closed period"); } catch (IOError.INVALID_DATA e) {}
     // reopened from the latest, with who and why
     try { Closings.reopen (plan, 1, "The planning committee", "A recount"); error ("reopened out of order"); } catch (Error e) {}
     try { Closings.reopen (plan, 2, "The planning committee", " "); error ("reopened without a reason"); } catch (Error e) {}
