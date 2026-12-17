@@ -16,7 +16,6 @@ class MemosWindow : Gtk.ApplicationWindow {
     private Gtk.Button record;
     private Gtk.Button play;
     private CaptureDeck deck;
-    private VintageMic mic = new VintageMic ();
     private Gtk.Label time;
     private Gtk.Label status;
     private Gtk.ListBox list = new Gtk.ListBox ();
@@ -58,8 +57,6 @@ class MemosWindow : Gtk.ApplicationWindow {
         deck.add_css_class ("memos-deck");
         time.get_parent ().add_css_class ("lcd-glass");
         to_key (record);
-        // the microphone on the desk, under the Record key; its lamp lights while recording
-        deck.add_option (null, mic);
         deck.add_hint ("Memos are kept in Music/Voice Memos.");
         deck.add_hint ("Double-click a memo to play it.");
 
@@ -128,7 +125,6 @@ class MemosWindow : Gtk.ApplicationWindow {
             if (tick != 0) { GLib.Source.remove (tick); tick = 0; }
             deck.set_go_label ("Record");
             record.remove_css_class ("latched");
-            mic.live = false;
             time.label = "0:00";
             int64 size = 0;
             try { size = File.new_for_path (file).query_info (FileAttribute.STANDARD_SIZE, FileQueryInfoFlags.NONE).get_size (); } catch (Error e) { }
@@ -142,7 +138,6 @@ class MemosWindow : Gtk.ApplicationWindow {
         rec = r;
         deck.set_go_label ("Stop");
         record.add_css_class ("latched");
-        mic.live = true;
         status.label = "Recording…";
         tick = Timeout.add (250, () => { if (rec != null && rec.running) time.label = duration_text (get_monotonic_time () - rec.started); return GLib.Source.CONTINUE; });
     }
