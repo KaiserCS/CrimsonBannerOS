@@ -51,6 +51,33 @@ namespace Tasks {
         return list.data;
     }
 
+    /// The pins after the pinned button for program `key` (a TaskItem's key) is dragged to be the to-th pinned
+    /// button. Places count only pins with a button, as build () makes them: a pin whose program is gone keeps its
+    /// place among the rest, ready for the program's return, and the moved program's repeated pins go. Unchanged
+    /// when the key has no pinned button or `to` is out of range.
+    public string[] move_pin (string[] pins, Apps apps, string key, int to) {
+        string[] ids = {};          // each pin's program, "" where it's gone
+        int[] shown = {};           // the pins with a button, in order
+        for (int i = 0; i < pins.length; i++) {
+            var app = apps.find (pins[i]);
+            var id = app != null ? app.id : "";
+            if (id != "" && !(id in ids)) shown += i;
+            ids += id;
+        }
+        int from = -1;
+        for (int s = 0; s < shown.length; s++) if (ids[shown[s]] == key) from = s;
+        if (from < 0 || to < 0 || to >= shown.length || to == from) return pins;
+        // beside the pin now in its place: before it when going left, after it when going right
+        int beside = shown[to];
+        string[] next = {};
+        for (int i = 0; i < pins.length; i++) {
+            if (i == beside && to < from) next += pins[shown[from]];
+            if (ids[i] != key) next += pins[i];
+            if (i == beside && to > from) next += pins[shown[from]];
+        }
+        return next;
+    }
+
     /// What a click on a button does: "launch" (nothing open), "activate" (its window, not the active one),
     /// "minimize" (its window is the active one), or "choose" (several windows: a list to pick from).
     public string click_action (TaskItem t, uint64 active) {

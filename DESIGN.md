@@ -156,6 +156,7 @@ Things move only because the person did something, and they answer at once. Noth
 | Peek (resting on Show desktop) | after 500 ms; ends the moment the pointer leaves |
 | Tooltips | the default; 900 ms on desktop icons so they don't pop up while dragging |
 | Snap preview | shows as soon as the pointer reaches an edge or corner, goes on release |
+| Dragging a pinned taskbar button | lifts once it moves past the drag threshold; the other pins slide aside in 150 ms; let go and it settles in 200 ms; Esc puts it back |
 | A press that confirms a choice (a calendar day) | scales to 94% while held |
 
 "Reduce motion" in Settings turns off every animation; build anything that moves so it can be switched off without losing information. When work takes time, say what is happening in words ("Asking the Mapsforge server what it has…") and show progress with figures, not a spinner alone.

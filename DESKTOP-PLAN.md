@@ -224,6 +224,15 @@ Task View button and Taskbar settings. While a menu is up the buttons aren't reb
 the taskbar active, and the rebuild took the menu's button away: the first right-click did nothing), and no tooltip
 or preview covers it. A button's tooltip could show a freed string, a box with "0001" in it; fixed.
 
+Pinned buttons can be dragged into another order (17 Dec 2026). Hold one and move it along the pins: it lifts (8%
+bigger, 2 px up, on a lighter plate) and follows the pointer, and the other pins slide aside in 150 ms to show where
+it will go. Let go and it settles there in 200 ms, the order is saved (PinnedApps) and every taskbar shows it; Esc
+puts it back. It can't leave the pins, giving a little at either end. A pin whose program is gone keeps its place
+among the rest. From the keyboard, the button's menu has Move pin left and Move pin right, which slide the same way.
+Reduce motion puts the buttons in place at once; the held one still follows the pointer. A click is still a click: the
+drag starts only past GTK's drag threshold, and then the button doesn't open its program. The row is
+`src/taskrow.vala` (laid out as the box it replaces was, right to left too), the new order `Tasks.move_pin`.
+
 The lock and sign-in clocks with 12-hour time (11 Dec 2026): AM and PM sit after the digits, smaller, and an invisible
 copy of them on the left keeps the digits themselves in the middle of the screen (they had moved left by the width of
 "PM"). Start against the C# shell's (11 Dec 2026): search, the rail and its tabs, the tiles, Recent, Pin to Start and
