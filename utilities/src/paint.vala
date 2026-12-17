@@ -364,6 +364,47 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
 
     private delegate void Action ();
 
+    /// A colour in use as a round well of paint: the colour button keeps the colour, and this shows it as a circle and
+    /// opens the same chooser.
+    private Gtk.Button colour_well (int i) {
+        var source = colours[i];
+        var b = new Gtk.Button ();
+        b.add_css_class ("paint-well");
+        b.halign = Gtk.Align.CENTER;
+        b.tooltip_text = source.title;
+        b.update_property (Gtk.AccessibleProperty.LABEL, source.title, -1);
+        var drop = new Gtk.DrawingArea ();
+        drop.set_size_request (36, 36);
+        drop.can_target = false;
+        drop.set_draw_func ((area, cr, w, h) => {
+            double r = double.min (w, h) / 2.0, cx = w / 2.0, cy = h / 2.0;
+            cr.arc (cx, cy, r, 0, 2 * Math.PI);
+            Gdk.cairo_set_source_rgba (cr, source.rgba);
+            cr.fill ();
+            var shine = new Cairo.Pattern.radial (cx - r * 0.35, cy - r * 0.4, 0, cx - r * 0.35, cy - r * 0.4, r * 0.8);
+            shine.add_color_stop_rgba (0, 1, 1, 1, 0.45);
+            shine.add_color_stop_rgba (1, 1, 1, 1, 0);
+            cr.set_source (shine);
+            cr.arc (cx, cy, r, 0, 2 * Math.PI);
+            cr.fill ();
+            cr.arc (cx, cy, r - 0.5, 0, 2 * Math.PI);
+            cr.set_source_rgba (0, 0, 0, 0.3);
+            cr.set_line_width (1);
+            cr.stroke ();
+        });
+        b.child = drop;
+        source.notify["rgba"].connect (() => drop.queue_draw ());
+        b.clicked.connect (() => {
+            var dialog = new Gtk.ColorDialog ();
+            dialog.title = source.title;
+            dialog.with_alpha = false;
+            dialog.choose_rgba.begin (this, source.rgba, null, (o, res) => {
+                try { source.rgba = dialog.choose_rgba.end (res); } catch (Error e) { }   // dismissed
+            });
+        });
+        return b;
+    }
+
     /// The wooden palette: the two colours in use and the swap, then the colour wheel and its brightness.
     private Gtk.Widget palette_of_paints () {
         var palette = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
@@ -373,10 +414,8 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             var well = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
             var label = new Gtk.Label ("Colour %d".printf (i + 1));
             label.add_css_class ("caption");
-            colours[i].halign = Gtk.Align.CENTER;          // a circle, not stretched to its label's width
-            well.append (colours[i]);
+            well.append (colour_well (i));
             well.append (label);
-            colours[i].add_css_class ("paint-dab");
             now.append (well);
         }
         var swap = new Gtk.Button.from_icon_name ("object-flip-horizontal-symbolic");
@@ -457,9 +496,9 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             .paint-tray { padding: 8px; border-radius: 12px; background-color: rgba(0, 0, 0, 0.22);
                 box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); }
             .paint-tray button.paint-tool { padding: 0; border-radius: 8px; min-width: 38px; min-height: 38px; }
-            .paint-tray button.paint-tool:checked, .paint-tray button.paint-tool.on {
-                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04)); color: @accent_text;
-                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38), inset 0 0 0 1px alpha(@accent, 0.70);
+            .paint-tray button.paint-tool:checked, .paint-tray button.paint-tool.on, .paint-settings button:active {
+                background-image: linear-gradient(to bottom, #DDD0B3, #E9DFC8); color: @accent;
+                box-shadow: inset 0 2px 4px rgba(50, 30, 10, 0.45), 0 0 0 1px rgba(50, 30, 10, 0.60), inset 0 0 0 1px alpha(@accent, 0.75);
                 transform: translateY(1px); }
             .paint-settings { padding: 4px 2px; }
             .paint-palette { padding: 12px; border-radius: 16px; background-color: #C89A64;
@@ -472,14 +511,26 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             .paint-wheel:focus-visible { outline: 2px solid #2E1F10; outline-offset: 2px; border-radius: 999px; }
             scale.paint-brightness trough { min-height: 8px; border-radius: 4px; background-color: #222222;
                 background-image: linear-gradient(to right, #000000, #FFFFFF); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6); }
-            scale.paint-brightness highlight { background: none; }
+            scale.paint-brightness highlight { background: none; border: none; padding: 0; margin: 0; min-width: 0; min-height: 0; }
             .paint-palette scale.paint-brightness slider { min-width: 16px; min-height: 16px; margin: -5px; border-radius: 999px; background-color: #F3EEE1; background-image: linear-gradient(#FFFFFF, #E4DCC8);
                 border: 1px solid rgba(40, 25, 10, 0.7); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
-            .paint-palette colorbutton.paint-dab > button { border-radius: 999px; padding: 2px; min-height: 0; min-width: 0;
-                background: rgba(255, 255, 255, 0.35); border: none;
-                box-shadow: inset 0 1px 2px rgba(60, 35, 10, 0.5), 0 1px rgba(255, 255, 255, 0.35); }
-            .paint-palette colorbutton.paint-dab > button colorswatch { border-radius: 999px; min-width: 36px; min-height: 36px; margin: 0;
-                box-shadow: inset 0 3px 3px -1px rgba(255, 255, 255, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.35); }
+            .paint-palette button.paint-well { border-radius: 999px; padding: 3px; min-height: 0; min-width: 0; border: none;
+                background: rgba(255, 255, 255, 0.35); box-shadow: inset 0 1px 2px rgba(60, 35, 10, 0.5), 0 1px rgba(255, 255, 255, 0.35); }
+            .paint-palette button.paint-well:hover { background-color: rgba(255, 255, 255, 0.55); }
+            .paint-palette button.paint-well:focus-visible { outline: 2px solid #2E1F10; outline-offset: 1px; }
+            /* the taboret's keys and fields in ivory, to sit with the wood in both themes */
+            .paint-tray button.paint-tool, .paint-settings button, .paint-settings spinbutton, .paint-settings dropdown > button {
+                color: #2E1F10; border: none; background-color: #F3EDDF;
+                background-image: linear-gradient(to bottom, #FFFCF4, #F1E9D6 55%, #E2D6BC);
+                box-shadow: inset 0 1px #FFFFFF, 0 0 0 1px rgba(50, 30, 10, 0.60), 0 2px rgba(50, 30, 10, 0.45), 0 3px 5px rgba(0, 0, 0, 0.30); }
+            .paint-tray button.paint-tool:hover, .paint-settings button:hover, .paint-settings dropdown > button:hover {
+                background-image: linear-gradient(to bottom, #FFFFFA, #F6EFDF 55%, #E9DEC6); }
+            .paint-settings spinbutton { padding: 0; }
+            .paint-settings spinbutton > text { color: #2E1F10; background: none; padding: 0 8px; }
+            .paint-settings spinbutton > button { box-shadow: inset 1px 0 rgba(50, 30, 10, 0.25); border-radius: 0; background-image: none;
+                background-color: transparent; }
+            .paint-settings spinbutton > button:hover { background-color: rgba(50, 30, 10, 0.08); }
+            .paint-settings dropdown > button label, .paint-settings button label { color: #2E1F10; }
             .paint-desk { background-color: #23262A;
                 background-image: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.30)),
                     repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0px, rgba(255, 255, 255, 0.018) 2px, rgba(0, 0, 0, 0.03) 2px, rgba(0, 0, 0, 0.03) 4px); }
@@ -488,6 +539,9 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             .high-contrast .paint-settings label, .high-contrast .paint-palette label, .high-contrast .paint-palette button.flat { color: white; text-shadow: none; }
             .high-contrast .paint-desk { background: black; }
             .high-contrast .paint-canvas { box-shadow: 0 0 0 1px white; }
+            .high-contrast .paint-tray button.paint-tool, .high-contrast .paint-settings button, .high-contrast .paint-settings spinbutton,
+            .high-contrast .paint-settings dropdown > button { background: black; color: white; box-shadow: none; border: 1px solid white; }
+            .high-contrast .paint-settings spinbutton > text, .high-contrast .paint-settings button label { color: white; }
             .high-contrast .paint-tray button.paint-tool:checked { background-image: none; border: 2px solid #FFD700; box-shadow: none; transform: none; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
