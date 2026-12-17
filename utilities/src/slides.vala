@@ -147,6 +147,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     public SlidesWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Slides");
         set_default_size (1320, 820);
+        add_css_class ("deck-look");
         Office.install_css ();
         var css = new Gtk.CssProvider ();
         css.load_from_string ("""
