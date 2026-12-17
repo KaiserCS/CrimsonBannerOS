@@ -17,6 +17,7 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | Super+T | Focus Start on the taskbar, then use the arrows or Tab to move |
 | Super+B | Focus the first tray icon, or Quick Settings when the tray is empty |
 | Menu or Shift+F10 | Open actions for a focused app in a Start list, taskbar or tray |
+| Menu or Shift+F10 in Music | Open a focused song's menu (Play next, Add to Up next) or an episode's (Mark as heard) |
 | Super+N | Open the sidebar with focus on Do Not Disturb |
 | F6 in the sidebar | Switch between notifications and Quick Settings |
 | Ctrl+F in Settings | Find a page, press Down to focus a result and Enter to reach its controls |
