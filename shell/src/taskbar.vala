@@ -1104,8 +1104,8 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 }
 
-/// Start as the banner: the desktop's banner, small, hanging from the taskbar's top edge on a short rod, a white
-/// star on the crimson cloth. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
+/// Start as the banner: the desktop's banner, small, hanging from the taskbar's top edge, a gold star on crimson
+/// cloth with a gold stitch inside its edge. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
 /// 150 ms (at once with Reduce motion). Settings → Desktop & Taskbar can make it the round badge instead.
 public class Banner : Gtk.DrawingArea {
     private unowned Session.Settings settings;
@@ -1168,34 +1168,71 @@ public class Banner : Gtk.DrawingArea {
         double x0 = 0;
         cr.translate (w / 2.0 - 22, 0);
 
-        // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it
+        // the keyboard on it: an accent rod along the taskbar's top edge (the cloth hangs from the edge itself)
         if (has_visible_focus ()) {
             var a = Gdk.RGBA ();
             a.parse (settings.accent);
             cr.set_source_rgba (a.red, a.green, a.blue, 1);
-        } else if (_open) cr.set_source_rgb (0x6E / 255.0, 0x6E / 255.0, 0x78 / 255.0);
-        else cr.set_source_rgb (0x55 / 255.0, 0x55 / 255.0, 0x5E / 255.0);
-        Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
-        cr.fill ();
+            Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
+            cr.fill ();
+        }
 
-        // the cloth, a swallowtail at the foot, hanging from the rod (only its length eases)
+        // the cloth, a swallowtail at the foot (only its length eases): sewn crimson with a gold stitch inside its
+        // edge and a gold star, casting a soft shadow on the taskbar, as in the skeuomorphic mockup
         cr.save ();
-        cr.translate (x0 + 9, 2);
+        cr.translate (x0 + 9, 0);
         cr.scale (1, hang);
+        for (int i = 3; i >= 1; i--) {
+            cr.save ();
+            cr.translate (0, i * 0.8);
+            cloth (cr);
+            cr.set_source_rgba (0, 0, 0, 0.16);
+            cr.fill ();
+            cr.restore ();
+        }
         cloth (cr);
         var g = new Cairo.Pattern.linear (0, 0, 26, 0);
-        g.add_color_stop_rgb (0, 0xA0 / 255.0, 0x0B / 255.0, 0x1F / 255.0);
-        g.add_color_stop_rgb (0.45, 0xD8 / 255.0, 0x24 / 255.0, 0x3C / 255.0);
-        g.add_color_stop_rgb (1, 0xA8 / 255.0, 0x0C / 255.0, 0x22 / 255.0);
+        g.add_color_stop_rgb (0, 0x8A / 255.0, 0x0A / 255.0, 0x1E / 255.0);
+        g.add_color_stop_rgb (0.40, 0xD8 / 255.0, 0x14 / 255.0, 0x2F / 255.0);
+        g.add_color_stop_rgb (0.70, 0xB3 / 255.0, 0x0E / 255.0, 0x26 / 255.0);
+        g.add_color_stop_rgb (1, 0x7A / 255.0, 0x07 / 255.0, 0x18 / 255.0);
         cr.set_source (g);
+        cr.fill_preserve ();
+        // a fold of light down the cloth, and the shade under the rod
+        var fold = new Cairo.Pattern.linear (0, 0, 0, 38);
+        fold.add_color_stop_rgba (0, 0, 0, 0, 0.35);
+        fold.add_color_stop_rgba (0.12, 0, 0, 0, 0.0);
+        fold.add_color_stop_rgba (1, 0, 0, 0, 0.10);
+        cr.set_source (fold);
         cr.fill_preserve ();
         if (shine > 0.001) { cr.set_source_rgba (1, 1, 1, shine); cr.fill_preserve (); }
         cr.new_path ();
+        // the stitch, 3 points in from the edge
+        cr.move_to (3, 3);
+        cr.line_to (23, 3);
+        cr.line_to (23, 33.2);
+        cr.line_to (13, 27.6);
+        cr.line_to (3, 33.2);
+        cr.close_path ();
+        cr.restore ();
+        cr.save ();
+        cr.set_source_rgba (1, 220 / 255.0, 160 / 255.0, 0.55);
+        cr.set_line_width (1);
+        double[] dash = { 2.0, 2.0 };
+        cr.set_dash (dash, 0);
+        cr.stroke ();
         cr.restore ();
 
-        // the star rides down with the cloth (it isn't stretched with it)
-        cr.set_source_rgb (1, 1, 1);
-        Icons.star (cr, x0 + 14.5, 9.5 + (hang - 1) * 15.24, 15);
+        // the star rides down with the cloth (it isn't stretched with it): gold, with a dark crimson edge under it
+        double sy = 9.5 + (hang - 1) * 15.24;
+        cr.set_source_rgb (0x5A / 255.0, 0, 0x10 / 255.0);
+        Icons.star (cr, x0 + 14.5, sy + 1, 15);
+        cr.fill ();
+        var gold = new Cairo.Pattern.linear (0, sy, 0, sy + 15);
+        gold.add_color_stop_rgb (0, 0xFF / 255.0, 0xF1 / 255.0, 0xC8 / 255.0);
+        gold.add_color_stop_rgb (1, 0xF2 / 255.0, 0xC9 / 255.0, 0x6A / 255.0);
+        cr.set_source (gold);
+        Icons.star (cr, x0 + 14.5, sy, 15);
         cr.fill ();
     }
 
