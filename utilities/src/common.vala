@@ -140,6 +140,14 @@ private void add_css () {
         .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; }
         .calc-key.fn { background-color: @hover; font-size: 15px; }
         .calc-key.op { color: @accent_text; font-size: 21px; }
+        .calc-keys.dense .calc-key { min-height: 40px; font-size: 16px; }
+        .calc-keys.dense .calc-key.fn { font-size: 14px; }
+        .calc-keys.dense .calc-key.op { font-size: 19px; }
+        .calc-wide .lcd-digits { font-size: 40px; }
+        .calc-wide .calc-key { font-size: 20px; }
+        .calc-wide .calc-key.fn { font-size: 16px; }
+        .calc-history-result { font-size: 17px; font-weight: 600; }
+        .lcd-readout { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
         .big-time { font-size: 56px; font-weight: 300; font-feature-settings: "tnum"; }
         .notes-editor, .notes-editor text { font-size: 15px; }
         .notes-editor { border-radius: 10px; padding: 14px; }

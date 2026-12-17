@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What Calculator, Clock, Notes and Voice Memos keep and work out, apart from their windows (so the tests need no
-// screen): the calculator's arithmetic, times as a clock shows them, the notes on disk, and the recording pipeline.
+// What Clock, Notes and Voice Memos keep and work out, apart from their windows (so the tests need no screen): times
+// as a clock shows them, the notes on disk, and the recording pipeline. The calculator's is in calcmodel.vala.
 namespace Utility {
 
 /// The folder the shell keeps its things in: ~/.config/redstaros (its internal name).
@@ -8,90 +8,6 @@ public string config_dir () {
     var d = Path.build_filename (Environment.get_user_config_dir (), "redstaros");
     DirUtils.create_with_parents (d, 0755);
     return d;
-}
-
-// ───────── Calculator ─────────
-
-/// A four-function calculator: chained operations (2 + 3 + … works out each as the next operator comes).
-public class Calc : Object {
-    public string display { get; private set; default = "0"; }
-    /// What's waiting for the next number ("12 ×"), or "".
-    public string pending { get; private set; default = ""; }
-    private double accumulator;
-    private string op = "";
-    private bool start_new = true;
-
-    public static double parse (string s) {
-        double v;
-        return double.try_parse (s, out v) ? v : 0;
-    }
-
-    /// As .NET's "G15": 15 significant figures, no trailing zeros, a point (not the locale's comma).
-    public static string format (double v) {
-        if (v.is_nan () || v.is_infinity () != 0) return "Error";
-        char[] buf = new char[64];
-        return v.format (buf, "%.15g").replace ("e+", "E+").replace ("e-", "E-");
-    }
-
-    public static string sign (string op) {
-        switch (op) {
-        case "-": return "−";
-        case "*": return "×";
-        case "/": return "÷";
-        default: return op;
-        }
-    }
-
-    public void digit (string d) {
-        var current = display;
-        if (current == "Error") { current = "0"; start_new = true; }
-        if (start_new || current == "0") {
-            display = d == "." ? "0." : d;
-            start_new = false;
-        } else if (d != "." || !current.contains (".")) display = current + d;
-    }
-
-    public void apply_op (string o) {
-        if (op != "" && !start_new) evaluate ();
-        accumulator = parse (display);
-        op = o;
-        start_new = true;
-        pending = format (accumulator) + " " + sign (o);
-    }
-
-    public void equals () {
-        evaluate ();
-        op = "";
-        start_new = true;
-        pending = "";
-    }
-
-    private void evaluate () {
-        var right = parse (display);
-        double result;
-        switch (op) {
-        case "+": result = accumulator + right; break;
-        case "-": result = accumulator - right; break;
-        case "*": result = accumulator * right; break;
-        case "/": result = accumulator / right; break;
-        default: result = right; break;
-        }
-        display = format (result);
-        accumulator = result.is_finite () ? result : 0;
-    }
-
-    /// CE: this number only.
-    public void clear_entry () { display = "0"; start_new = true; }
-
-    /// C: everything.
-    public void clear_all () { display = "0"; accumulator = 0; op = ""; start_new = true; pending = ""; }
-
-    public void backspace () {
-        if (start_new) return;
-        var t = display;
-        display = t.length <= 1 || t == "Error" ? "0" : t.substring (0, t.length - 1);
-        if (display == "-" || display == "") display = "0";
-    }
 }
 
 // ───────── Clock ─────────
