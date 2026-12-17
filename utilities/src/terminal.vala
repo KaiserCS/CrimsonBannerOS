@@ -48,6 +48,7 @@ private void term_css () {
             box-shadow: inset 0 -2px @accent, inset 0 1px alpha(@fg, 0.10); }
         .term-tabs > header tab:hover { background-color: @hover; }
         .term-pane { border: 2px solid #000000; border-radius: 12px; background-color: #000000; }
+        .term-pane vte-terminal { padding: 10px 14px 8px; }            /* the text clear of the screen's rounded corners */
         .term-pane.active { border-color: alpha(@accent, 0.75); }
         .term-pane.rang { border-color: @accent; }
         .term-glass { border-radius: 10px;
