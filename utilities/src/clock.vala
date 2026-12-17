@@ -54,37 +54,56 @@ class ClockWindow : Gtk.ApplicationWindow {
             add_lap (62400000);
             add_lap (125100000);
             sw_before = 187250000;                          // 3:07.25, paused
-            sw_start.label = "RESUME";
+            sw_start.label = "Resume";
             update ();
         }
     }
 
     private int64 elapsed () { return sw_before + (sw_since != 0 ? get_monotonic_time () - sw_since : 0); }
 
+    // the deck's raised keys (DESIGN.md, "Deck keys"), in sentence case
     private Gtk.Button key (string text, bool main) {
-        var k = Crimson.pill (text, main);
-        k.add_css_class ("large");
+        var k = new Gtk.Button.with_label (text);
+        k.add_css_class ("raised-key");
+        k.add_css_class ("clock-key");
+        if (main) k.add_css_class ("accent");
         k.width_request = 110;
         return k;
     }
 
+    // a time on the LCD under glass, with its name in the display's small capitals
+    private Gtk.Widget readout (string name, Gtk.Label time) {
+        var lcd = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        lcd.add_css_class ("lcd");
+        lcd.add_css_class ("lcd-glass");
+        lcd.add_css_class ("clock-lcd");
+        var n = new Gtk.Label (name.up ());
+        n.add_css_class ("lcd-label");
+        n.xalign = 0;
+        time.add_css_class ("lcd-digits");
+        time.add_css_class ("huge");
+        time.xalign = 0.5f;
+        lcd.append (n);
+        lcd.append (time);
+        return lcd;
+    }
+
     private Gtk.Widget stopwatch_page () {
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
-        sw_label.add_css_class ("big-time");
-        page.append (sw_label);
+        page.append (readout ("Stopwatch", sw_label));
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         row.halign = Gtk.Align.CENTER;
         sw_start = key ("Start", true);
         sw_start.clicked.connect (() => {
-            if (sw_since != 0) { sw_before = elapsed (); sw_since = 0; sw_start.label = "RESUME"; }
-            else { sw_since = get_monotonic_time (); sw_start.label = "PAUSE"; }
+            if (sw_since != 0) { sw_before = elapsed (); sw_since = 0; sw_start.label = "Resume"; }
+            else { sw_since = get_monotonic_time (); sw_start.label = "Pause"; }
         });
         var lap = key ("Lap", false);
         lap.clicked.connect (() => { if (sw_since != 0) add_lap (elapsed ()); });
         var reset = key ("Reset", false);
         reset.clicked.connect (() => {
             sw_before = 0; sw_since = 0; last_lap = 0; laps_count = 0;
-            sw_start.label = "START";
+            sw_start.label = "Start";
             Gtk.Widget? c;
             while ((c = laps.get_first_child ()) != null) laps.remove (c);
             laps_stack.visible_child_name = "empty";
@@ -96,17 +115,15 @@ class ClockWindow : Gtk.ApplicationWindow {
         k.margin_top = 6;
         page.append (k);
         laps.selection_mode = Gtk.SelectionMode.NONE;
-        laps.add_css_class ("boxed-list");
+        // the laps print on a till roll, newest at the top
+        laps.add_css_class ("till-roll");
         var scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.child = laps;
         laps_stack.add_named (Crimson.empty_state ("alarm-symbolic", "No laps yet", "Press Lap while the stopwatch runs to mark a split."), "empty");
         laps_stack.add_named (scroll, "laps");
         laps_stack.vexpand = true;
-        var panel = Crimson.panel ();
-        panel.append (laps_stack);
-        panel.vexpand = true;
-        page.append (panel);
+        page.append (laps_stack);
         return page;
     }
 
@@ -134,8 +151,7 @@ class ClockWindow : Gtk.ApplicationWindow {
     private Gtk.Widget timer_page () {
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
         page.halign = Gtk.Align.CENTER;
-        timer_label.add_css_class ("big-time");
-        page.append (timer_label);
+        page.append (readout ("Timer", timer_label));
         minutes.value = 5;
         inputs.halign = Gtk.Align.CENTER;
         inputs.append (minutes);
@@ -154,20 +170,20 @@ class ClockWindow : Gtk.ApplicationWindow {
             if (timer_running) {                          // pause
                 timer_left = timer_end - get_monotonic_time ();
                 timer_running = false; timer_paused = true;
-                timer_start.label = "RESUME";
+                timer_start.label = "Resume";
                 return;
             }
             var left = timer_paused && timer_left > 0 ? timer_left : chosen ();
             if (left <= 0) return;
             timer_end = get_monotonic_time () + left;
             timer_running = true; timer_paused = false;
-            timer_start.label = "PAUSE";
+            timer_start.label = "Pause";
             inputs.sensitive = false;
         });
         var reset = key ("Reset", false);
         reset.clicked.connect (() => {
             timer_running = false; timer_paused = false; timer_left = 0;
-            timer_start.label = "START";
+            timer_start.label = "Start";
             inputs.sensitive = true;
             update ();
         });
@@ -187,7 +203,7 @@ class ClockWindow : Gtk.ApplicationWindow {
             var left = timer_end - get_monotonic_time ();
             if (left <= 0) {
                 timer_running = false;
-                timer_start.label = "START";
+                timer_start.label = "Start";
                 inputs.sensitive = true;
                 timer_label.label = "00:00";
                 tell (application, "Timer", "Time is up!");
