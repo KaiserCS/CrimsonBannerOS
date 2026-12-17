@@ -343,6 +343,68 @@ namespace Look {
             popover.menu > contents { padding: 4px; }
             popover.menu button { padding: 6px 10px; }
             popover.menu .heading { font-weight: 700; }
+
+            /* The desktop on the deck (DESIGN.md, "Deck keys"), as the restyled apps are: the taskbar a bar of smoked glass
+               with a sheen along its top, the window in front pressed into it and its run bar a lit lamp; Start a raised
+               panel of the theme's plastic with its search sunk, its tabs as keys in a sunk tray and the chosen row pressed
+               in; the tiles glazed; the lock screen's field sunk glass and its keys glossy domes; the switcher, Task View
+               and the pop-ups as raised glass. */
+            .taskbar { background-color: rgba(18, 18, 22, 0.90);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.20));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 2px rgba(255, 255, 255, 0.05), 0 -1px rgba(0, 0, 0, 0.55); }
+            .taskbar button:hover { background-color: rgba(255, 255, 255, 0.10);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.0));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.35); }
+            .taskbar button.active { background-color: rgba(0, 0, 0, 0.28); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); }
+            .taskbar button.active .runbar { box-shadow: 0 0 6px alpha(@accent, 0.90), 0 0 2px alpha(@accent, 0.90); }
+            .taskbar button.running .runbar { box-shadow: 0 0 4px rgba(255, 255, 255, 0.45); }
+            .taskbar .unread-dot { background-image: radial-gradient(ellipse at 50% 15%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 55%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.25)); box-shadow: 0 0 6px alpha(@accent, 0.80); }
+            .taskbar menubutton.start > button:hover, .taskbar menubutton.start > button:checked { background: none; box-shadow: none; }
+            .start-panel, .start-menu-inline { border: none; background-color: @menu;
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 30%, rgba(0, 0, 0, 0.04)); }
+            .start-panel { box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.50); }
+            .start-menu-inline { box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 10px 30px rgba(0, 0, 0, 0.55); }
+            entry.start-search { border: none; background-color: alpha(@fg, 0.04);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px alpha(@fg, 0.07); }
+            entry.start-search:focus-within { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), inset 0 0 0 1px alpha(@accent, 0.85); outline: none; }
+            .start-tabs { background-color: alpha(@fg, 0.035);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+            .start-tabs button.section:checked { color: @accent_text; background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
+            .start-rail row:selected, .start-list row:selected, .start-list row.tophit, .start-list row.tophit:selected {
+                background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.60); }
+            .keycap { border: none; padding: 1px 7px 2px; background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.30); }
+            .glyph-plate { box-shadow: inset 0 1px rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.45); }
+            button.tile { box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -1px rgba(0, 0, 0, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.35); }
+            button.tile > overlay { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.0) 45%); }
+            button.tile:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.40); }
+            .start-foot { border-top: none; box-shadow: inset 0 1px rgba(0, 0, 0, 0.35), inset 0 2px alpha(@fg, 0.06); }
+            .start-foot .avatar { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 3px rgba(0, 0, 0, 0.35); }
+            .lock-entry { border: none; background-color: rgba(10, 10, 12, 0.70);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.03));
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.70), inset 0 0 0 1px rgba(0, 0, 0, 0.60), 0 1px rgba(255, 255, 255, 0.18); }
+            button.lock-go, button.lock-power { background-image: radial-gradient(ellipse at 50% 15%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 55%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.25));
+                box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.45); }
+            button.lock-go { border-radius: 999px; box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px shade(@accent, 0.45), 0 2px 8px alpha(@accent, 0.50); }
+            .lock-clock { text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55); }
+            .switch-frame, .desk-sign, popover.task-preview > contents, popover.taskbar-tip > contents {
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.0) 40%);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.50); }
+            .switch-tile.chosen, button.deskcard.current { box-shadow: 0 0 10px alpha(@accent, 0.45); }
+            window.crimson-toast .toast { border: none;
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.04));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45); }
+            .high-contrast .taskbar, .high-contrast .start-panel, .high-contrast .start-menu-inline, .high-contrast entry.start-search,
+            .high-contrast .start-tabs, .high-contrast .keycap, .high-contrast button.tile, .high-contrast .lock-entry,
+            .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, .high-contrast window.crimson-toast .toast {
+                background-image: none; box-shadow: none; }
+            .high-contrast .taskbar button.active, .high-contrast .start-tabs button.section:checked, .high-contrast .start-rail row:selected,
+            .high-contrast .start-list row:selected { background-image: none; box-shadow: none; border: 2px solid #FFD700; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     }
