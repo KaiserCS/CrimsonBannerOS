@@ -174,6 +174,15 @@ The taskbar's settings (11 Dec 2026): the Task View button can be hidden (TaskVi
 listed (TaskbarAllDesktops), and resting the pointer on Show desktop for half a second peeks at the desktop
 (PeekDesktop), as in the C# shell.
 
+The taskbar's position (17 Dec 2026): Settings → Desktop & Taskbar → Taskbar position puts it along the bottom, the
+top, the left or the right of every screen (TaskbarPosition; `session/taskbaredge.vala`), and it moves at once. Down a
+side it is a 56 px column: Start at the top, the program buttons below (a pin is dragged up and down, and its menu says
+Move pin up or down), the network, volume, battery and a short clock at the foot, then Show desktop. Start, menus,
+previews, tooltips and tray menus open away from the edge; Start is resized by the edges facing away from it. The run
+bars sit on the side nearest the screen's edge, and the banner always hangs straight down from its rod. The shell
+sends the strut for its edge in the dock role; redstar-comp puts the taskbar along that edge (also when it first
+appears) and the sidebar below a taskbar at the top. The desktop's icons start clear of it.
+
 Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
 windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the
 desktop's name for a moment (a new `sign` role in redstar-comp: centred, and it never takes the keyboard); and

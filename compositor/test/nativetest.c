@@ -72,6 +72,14 @@ static void panel_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t 
 	panel_w = w; panel_h = h;
 }
 static const struct xdg_toplevel_listener panel_listener = { .configure = panel_configure, .close = top_close };
+/* the taskbar's own sizes, as it's moved from edge to edge */
+static int dock_w = -1, dock_h = -1;
+static void dock_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h, struct wl_array *states)
+{
+	(void)d; (void)t; (void)states;
+	dock_w = w; dock_h = h;
+}
+static const struct xdg_toplevel_listener dock_listener = { .configure = dock_configure, .close = top_close };
 
 static void deco_configure(void *d, struct zxdg_toplevel_decoration_v1 *z, uint32_t mode)
 {
@@ -176,6 +184,14 @@ static bool wait_for(bool *flag, bool value, int ms)
 	double end = now_ms() + ms;
 	while (now_ms() < end && *flag != value) wait_line("\x01never", NULL, 0, 50);
 	return *flag == value;
+}
+
+/* waits up to ms for the taskbar to be told w × h */
+static bool dock_sized(int w, int h, int ms)
+{
+	double end = now_ms() + ms;
+	while (now_ms() < end && !(dock_w == w && dock_h == h)) wait_line("\x01never", NULL, 0, 50);
+	return dock_w == w && dock_h == h;
 }
 
 static void cmd(const char *verb, unsigned long long id)
@@ -500,6 +516,39 @@ int main(void)
 			xdg_surface_destroy(x4);
 			wl_surface_destroy(s4);
 			wl_buffer_destroy(b4);
+			wl_display_roundtrip(dpy);
+		}
+		/* the shell's taskbar on each edge (Settings' taskbar position): the strut in its dock role names the edge,
+		 * and it's put along it, as deep as the strut, across or down the whole screen; a new role moves it */
+		{
+			char dock[256];
+			int dn = snprintf(dock, sizeof dock, "role\tdock\t%d\tcomptest-dock\t48\t0\t0\t0\n", (int)getpid());
+			if (write(ipc, dock, (size_t)dn) < 0) return 1;
+			struct wl_surface *s6 = wl_compositor_create_surface(compositor);
+			struct xdg_surface *x6 = xdg_wm_base_get_xdg_surface(wm, s6);
+			configured = false;
+			xdg_surface_add_listener(x6, &surf_listener, NULL);
+			struct xdg_toplevel *t6 = xdg_surface_get_toplevel(x6);
+			xdg_toplevel_add_listener(t6, &dock_listener, NULL);
+			xdg_toplevel_set_title(t6, "comptest-dock");
+			wl_surface_commit(s6);
+			for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+			struct wl_buffer *b6 = make_buffer(48, 200);
+			wl_surface_attach(s6, b6, 0, 0);
+			wl_surface_commit(s6);
+			check(!wait_line("comptest-dock", NULL, 0, 600), "the taskbar isn't listed on itself");
+			check(dock_sized(48, 720, 2000), "a taskbar at the left runs down the whole screen, as wide as its strut");
+			if (!(dock_w == 48 && dock_h == 720)) printf("  (it was told %dx%d)\n", dock_w, dock_h);
+			dn = snprintf(dock, sizeof dock, "role\tdock\t%d\tcomptest-dock\t0\t0\t48\t0\n", (int)getpid());
+			if (write(ipc, dock, (size_t)dn) < 0) return 1;
+			check(dock_sized(1280, 48, 2000), "moved to the top, it runs across the screen, as deep as its strut");
+			dn = snprintf(dock, sizeof dock, "role\tdock\t%d\tcomptest-dock\t0\t48\t0\t0\n", (int)getpid());
+			if (write(ipc, dock, (size_t)dn) < 0) return 1;
+			check(dock_sized(48, 720, 2000), "and moved to the right, down the screen again");
+			xdg_toplevel_destroy(t6);
+			xdg_surface_destroy(x6);
+			wl_surface_destroy(s6);
+			wl_buffer_destroy(b6);
 			wl_display_roundtrip(dpy);
 		}
 		/* Red Star opens its app windows as children of the desktop: they are ordinary windows (taskbar, Alt+Tab) */

@@ -20,7 +20,7 @@ session = [holidays] + files('session/paths.vala', 'session/settings.vala', 'ses
                 'session/recent.vala', 'session/jumplist.vala', 'session/tiles.vala', 'session/live.vala', 'session/tray.vala', 'session/lockpassword.vala',
                 'session/cliphistory.vala', 'session/sessionenv.vala', 'session/drives.vala', 'session/background.vala', 'session/fileops.vala',
                 'session/lookandfeel.vala', 'session/sounds.vala', 'session/net.vala', 'session/netaddr.c',
-                'session/diagnostics.vala', 'session/browserdata.vala', 'session/browserimport.vala')
+                'session/diagnostics.vala', 'session/browserdata.vala', 'session/browserimport.vala', 'session/taskbaredge.vala')
 
 # where the wallpapers are installed (session/paths.vala)
 add_project_arguments('-DCRIMSON_DATADIR="' + (get_option('prefix') / get_option('datadir')) + '"', language: 'c')

@@ -401,14 +401,18 @@ void shell_settings_tests () {
     yes (shared.check ("UiFont", "Inter") == null && shared.check ("UiFont", "Comic Sans") != null && shared.check ("UiFont", "") == null,
          "a font that's installed, or the theme's");
     yes (shared.check ("NightLightKelvin", "1000") != null && shared.check ("NightLightKelvin", "4000") == null, "night light's range");
+    yes (all.lookup ("TaskbarPosition") == "bottom" && shared.check ("TaskbarPosition", "left") == null
+         && shared.check ("TaskbarPosition", "middle") != null, "the taskbar's position: the bottom at first, the four edges only");
     try {
         yes (shared.set ("Clock24h", "true") && shared.set ("UiFontSize", "16") && shared.set ("UiScale", "1.5")
-             && shared.set ("Accent", "#107c10") && shared.set ("UiFont", "") && shared.set ("TaskbarPin.files", "false"),
+             && shared.set ("Accent", "#107c10") && shared.set ("UiFont", "") && shared.set ("TaskbarPin.files", "false")
+             && shared.set ("TaskbarPosition", "top"),
              "changes made");
         yes (!shared.set ("Theme", "Purple"), "a refused one changes nothing");
         var again = new Session.Settings (tmp);
         yes (again.clock_24h && again.get_int ("UiFontSize") == 16 && again.ui_scale == 1.5 && again.accent == "#107C10",
              "and saved with the types the C# shell uses (true, 16, 1.5; the accent in capitals)");
+        yes (again.taskbar_edge == Session.TaskbarEdge.TOP, "the taskbar's new edge, as the desktop reads it");
         yes (again.get_optional ("UiFont") == null && !("files" in again.pinned_apps) && "online" in again.pinned_apps,
              "an emptied choice as unset, and the pin taken off");
         yes (shared.set_night_hours ("22:30", "06:15") && !shared.set_night_hours ("25:00", "06:00")
@@ -711,6 +715,33 @@ void screen_tests () {
     yes (Session.Tasks.on_screen (ws.all (), "HDMI-A-1", false, bars, true).length == 3, "or every window everywhere");
     yes (Session.Comp.role_line ("dock", 42, "Taskbar", 0, 0, 0, 56, "HDMI-A-1") == "role\tdock\t42\tTaskbar\t0\t0\t0\t56\tHDMI-A-1",
          "a dock's role names its screen");
+}
+
+void taskbar_edge_tests () {
+    yes (Session.TaskbarEdge.parse ("top") == Session.TaskbarEdge.TOP && Session.TaskbarEdge.parse ("Left") == Session.TaskbarEdge.LEFT
+         && Session.TaskbarEdge.parse ("right") == Session.TaskbarEdge.RIGHT, "TaskbarPosition: top, left and right");
+    yes (Session.TaskbarEdge.parse ("bottom") == Session.TaskbarEdge.BOTTOM && Session.TaskbarEdge.parse (null) == Session.TaskbarEdge.BOTTOM
+         && Session.TaskbarEdge.parse ("middle") == Session.TaskbarEdge.BOTTOM, "the bottom, unset, or anything else");
+    foreach (var name in Session.TASKBAR_EDGES) yes (Session.TaskbarEdge.parse (name).to_name () == name, "its name back: " + name);
+    yes (Session.TaskbarEdge.LEFT.vertical () && Session.TaskbarEdge.RIGHT.vertical () && !Session.TaskbarEdge.TOP.vertical ()
+         && !Session.TaskbarEdge.BOTTOM.vertical (), "a column at the sides, a row at the top and bottom");
+    // the room it keeps, in the role line's order (left, right, top, bottom): one edge only
+    int[] expect = { 0, 0, 0, 56,   0, 0, 56, 0,   56, 0, 0, 0,   0, 56, 0, 0 };
+    for (int e = 0; e < 4; e++) {
+        int l, r, t, b;
+        ((Session.TaskbarEdge) e).struts (56, out l, out r, out t, out b);
+        yes (l == expect[e * 4] && r == expect[e * 4 + 1] && t == expect[e * 4 + 2] && b == expect[e * 4 + 3],
+             "the room kept at the " + Session.TASKBAR_EDGES[e]);
+    }
+    int l, r, t, b;
+    Session.TaskbarEdge.LEFT.struts (56, out l, out r, out t, out b);
+    yes (Session.Comp.role_line ("dock", 42, "Taskbar", l, r, t, b, "eDP-1") == "role\tdock\t42\tTaskbar\t56\t0\t0\t0\teDP-1",
+         "a taskbar at the left keeps a left strut in its role");
+    // Start is resized by the edges facing away from the taskbar
+    yes (Session.TaskbarEdge.BOTTOM.start_grows_up () && !Session.TaskbarEdge.TOP.start_grows_up ()
+         && !Session.TaskbarEdge.LEFT.start_grows_up () && !Session.TaskbarEdge.RIGHT.start_grows_up (), "Start's top is free only above a bottom taskbar");
+    yes (Session.TaskbarEdge.RIGHT.start_grows_left () && !Session.TaskbarEdge.LEFT.start_grows_left ()
+         && !Session.TaskbarEdge.BOTTOM.start_grows_left (), "its left edge only beside a taskbar at the right");
 }
 
 void snap_assist_tests () {
@@ -1329,6 +1360,7 @@ int main (string[] args) {
     clip_tests ();
     thumb_tests ();
     screen_tests ();
+    taskbar_edge_tests ();
     snap_assist_tests ();
     dbus_description_tests ();
     apps_tests ();

@@ -163,6 +163,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                                                        "RunAutostart", "BrowserShowBookmarksBar", "BrowserRestoreSession",
                                                        "BrowserSaveHistory", "BrowserBlockTrackers", "LockOnScreenOff"})
                     values.insert (key, "true");
+                values.insert ("TaskbarPosition", "bottom");
                 foreach (string key in new string[] {"Clock24h", "TaskbarAllDesktops", "TaskbarAllScreens", "AltTabAllDesktops", "DoNotDisturb",
                                                        "HighContrast", "LargeCursor", "NightLight", "StyleOtherApps"})
                     values.insert (key, "false");
@@ -455,6 +456,10 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             }
             break;
         case "Desktop & Taskbar":
+            if (values.contains ("TaskbarPosition")) {
+                section ("Taskbar position");
+                taskbar_position ();
+            }
             section ("Taskbar");
             add_toggle ("TaskbarLabels", "Show window titles next to taskbar icons");
             add_toggle ("TaskbarPreviews", "Show window previews when I point at a taskbar button");
@@ -633,6 +638,100 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         Gtk.Settings.get_default ().gtk_enable_animations = values.lookup ("ReduceMotion") != "true";
         if (values.lookup ("HighContrast") == "true") add_css_class ("high-contrast");
         else remove_css_class ("high-contrast");
+    }
+
+    /// Which edge of the screen the taskbar runs along: four small screens, each with the taskbar on its edge and
+    /// Start's banner at its end, as the Theme tiles show the themes. The change applies at once.
+    private void taskbar_position () {
+        string[] edges = { "bottom", "top", "left", "right" };
+        string[] names = { "Bottom", "Top", "Left", "Right" };
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        row.homogeneous = true;
+        Gtk.ToggleButton? first = null;
+        string now = (values.lookup ("TaskbarPosition") ?? "bottom").down ();
+        for (int i = 0; i < edges.length; i++) {
+            string edge = edges[i];
+            var button = new Gtk.ToggleButton ();
+            if (first == null) first = button;
+            else button.set_group (first);
+            var tile = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+            var screen = new Gtk.DrawingArea ();
+            screen.add_css_class ("settings-edge");
+            screen.set_content_height (58);
+            screen.hexpand = true;
+            screen.set_draw_func ((area, cr, w, h) => draw_taskbar_on (cr, w, h, edge));
+            tile.append (screen);
+            var caption = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
+            caption.halign = Gtk.Align.CENTER;
+            var tick = new Gtk.Image.from_icon_name ("object-select-symbolic");
+            caption.append (tick);
+            caption.append (new Gtk.Label (names[i]));
+            tile.append (caption);
+            button.add_css_class ("settings-theme");
+            button.child = tile;
+            button.tooltip_text = "Taskbar at the %s".printf (edge);
+            button.update_property (Gtk.AccessibleProperty.LABEL, "Taskbar at the %s".printf (edge), -1);
+            button.active = now == edge;
+            tick.visible = button.active;
+            button.toggled.connect (() => {
+                tick.visible = button.active;
+                if (button.active) change.begin ("TaskbarPosition", edge);
+            });
+            row.append (button);
+        }
+        group.append (row);
+    }
+
+    /// A small screen's taskbar: the desktop's dark band along `edge`, a hairline on its inner side, Start's crimson
+    /// banner hanging from its first end and a few buttons after it. The screen itself is the tile's wallpaper.
+    private static void draw_taskbar_on (Cairo.Context cr, int w, int h, string edge) {
+        const double DEPTH = 9;
+        bool vertical = edge == "left" || edge == "right";
+        double bx = edge == "right" ? w - DEPTH : 0, by = edge == "bottom" ? h - DEPTH : 0;
+        double bw = vertical ? DEPTH : w, bh = vertical ? h : DEPTH;
+        // the screen's corners are rounded (5 px, as the tile): the band is clipped to them
+        double r = 5;
+        cr.new_sub_path ();
+        cr.arc (w - r, r, r, -Math.PI / 2, 0);
+        cr.arc (w - r, h - r, r, 0, Math.PI / 2);
+        cr.arc (r, h - r, r, Math.PI / 2, Math.PI);
+        cr.arc (r, r, r, Math.PI, 3 * Math.PI / 2);
+        cr.close_path ();
+        cr.clip ();
+        cr.set_source_rgba (22 / 255.0, 22 / 255.0, 26 / 255.0, 0.92);
+        cr.rectangle (bx, by, bw, bh);
+        cr.fill ();
+        cr.set_source_rgba (1, 1, 1, 0.18);
+        switch (edge) {
+            case "top": cr.rectangle (0, DEPTH - 1, w, 1); break;
+            case "left": cr.rectangle (DEPTH - 1, 0, 1, h); break;
+            case "right": cr.rectangle (w - DEPTH, 0, 1, h); break;
+            default: cr.rectangle (0, h - DEPTH, w, 1); break;
+        }
+        cr.fill ();
+        // Start: the banner always hangs straight down from its rod, whichever edge the taskbar is on
+        double sx = vertical ? bx + DEPTH / 2 : 6, sy = vertical ? 2 : by;
+        cr.set_source_rgb (0x55 / 255.0, 0x55 / 255.0, 0x5E / 255.0);
+        cr.rectangle (sx - 3.5, sy, 7, 1);
+        cr.fill ();
+        cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
+        cr.move_to (sx - 2.5, sy + 0.5);
+        cr.line_to (sx + 2.5, sy + 0.5);
+        cr.line_to (sx + 2.5, sy + 7.5);
+        cr.line_to (sx, sy + 6);
+        cr.line_to (sx - 2.5, sy + 7.5);
+        cr.close_path ();
+        cr.fill ();
+        // three buttons after it, and the clock at the far end
+        cr.set_source_rgba (1, 1, 1, 0.55);
+        for (int k = 0; k < 3; k++) {
+            double at = 15 + k * 7;
+            if (vertical) cr.rectangle (bx + DEPTH / 2 - 2, at, 4, 4);
+            else cr.rectangle (at, by + DEPTH / 2 - 2, 4, 4);
+        }
+        if (vertical) cr.rectangle (bx + DEPTH / 2 - 2.5, h - 8, 5, 3);
+        else cr.rectangle (w - 14, by + DEPTH / 2 - 1.5, 9, 3);
+        cr.fill ();
     }
 
     private void add_choice (string key, string label, string[] names, string[] options) {

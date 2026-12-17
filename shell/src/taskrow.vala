@@ -3,7 +3,8 @@
 // movable. Hold a pinned button and drag it: it lifts and follows the pointer along the pins, and the others slide
 // aside to show where it will go. Let go and it settles into the gap (Esc puts it back). A button can also be drawn
 // away from its place and eased back (remember ()), so a pin moved from its menu slides there too. With Reduce
-// motion the buttons take their places at once; the held one still follows the pointer.
+// motion the buttons take their places at once; the held one still follows the pointer. On a taskbar down the side of
+// the screen (vertical) the row is a column, and a pin is dragged up and down it.
 namespace Shell {
 
 public class TaskRow : Gtk.Widget {
@@ -18,6 +19,13 @@ public class TaskRow : Gtk.Widget {
 
     /// How many of the first buttons are pinned, and can be moved among themselves.
     public int pinned { get; set; default = 0; }
+
+    /// Laid out top to bottom (a taskbar at the left or right of the screen), not along a line.
+    private bool _vertical = false;
+    public bool vertical {
+        get { return _vertical; }
+        set { if (_vertical == value) return; _vertical = value; queue_resize (); }
+    }
 
     /// A pinned button was dropped in another place: the from-th pinned button is to be the to-th.
     public signal void moved (int from, int to);
@@ -95,7 +103,9 @@ public class TaskRow : Gtk.Widget {
 
     private static Glide? glide (Gtk.Widget c) { return c.get_data<Glide> ("task-glide"); }
 
-    // ── laid out as a horizontal box, each button drawn where its glide has it ──
+    // ── laid out as a box along the row (across, or down when vertical), each button drawn where its glide has it ──
+
+    private Gtk.Orientation along { get { return _vertical ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL; } }
 
     protected override void measure (Gtk.Orientation orientation, int for_size, out int minimum, out int natural,
                                      out int minimum_baseline, out int natural_baseline) {
@@ -106,25 +116,35 @@ public class TaskRow : Gtk.Widget {
             if (!c.should_layout ()) continue;
             int m, nat;
             c.measure (orientation, -1, out m, out nat, null, null);
-            if (orientation == Gtk.Orientation.HORIZONTAL) { minimum += m; natural += nat; n++; }
+            if (orientation == along) { minimum += m; natural += nat; n++; }
             else { minimum = int.max (minimum, m); natural = int.max (natural, nat); }
         }
         if (n > 1) { minimum += SPACING * (n - 1); natural += SPACING * (n - 1); }
     }
 
-    // places and glides run from the row's start (its right edge, right to left), as a box's do
-    private bool rtl { get { return get_direction () == Gtk.TextDirection.RTL; } }
+    // places and glides run from the row's start (its right edge, right to left; its top in a column), as a box's do
+    private bool rtl { get { return !_vertical && get_direction () == Gtk.TextDirection.RTL; } }
+
+    /// A transform to `at` along the row and `across` it (the row's length is `length`, the button's `size`).
+    private Gsk.Transform to_place (double at, double across, int length, int size) {
+        double main = rtl ? length - at - size : at;
+        return new Gsk.Transform ().translate (_vertical ? Graphene.Point () { x = (float) across, y = (float) main }
+                                                         : Graphene.Point () { x = (float) main, y = (float) across });
+    }
 
     protected override void size_allocate (int width, int height, int baseline) {
         bool fresh = remembered != null && remembered_at != generation;
+        // along the row (x, w: across, or down a column) and across it (thick)
+        int length = _vertical ? height : width, thick = _vertical ? width : height;
         int x = 0;
         for (var c = get_first_child (); c != null; c = c.get_next_sibling ()) {
             if (!c.should_layout ()) continue;
             int m, w;
-            c.measure (Gtk.Orientation.HORIZONTAL, -1, out m, out w, null, null);
+            c.measure (along, -1, out m, out w, null, null);
+            int cw = _vertical ? thick : w, chh = _vertical ? w : thick;
             var g = glide (c);
             if (g == null) {
-                c.allocate (w, height, baseline, new Gsk.Transform ().translate ({ rtl ? width - x - w : x, 0 }));
+                c.allocate (cw, chh, _vertical ? -1 : baseline, to_place (x, 0, length, w));
                 x += w + SPACING;
                 continue;
             }
@@ -140,14 +160,14 @@ public class TaskRow : Gtk.Widget {
                 }
             }
             double s = 1 + LIFT_SCALE * g.lift.value;
-            double at = x + g.x.value;
-            var t = new Gsk.Transform ().translate ({ (float) (rtl ? width - at - w : at), (float) (-LIFT_RISE * g.lift.value) });
+            // lifted: higher on a row; in a column it only grows (rising would move it along the column)
+            var t = to_place (x + g.x.value, _vertical ? 0 : -LIFT_RISE * g.lift.value, length, w);
             if (s != 1) {
-                t = t.translate ({ w / 2.0f, height / 2.0f });
+                t = t.translate ({ cw / 2.0f, chh / 2.0f });
                 t = t.scale ((float) s, (float) s);
-                t = t.translate ({ -w / 2.0f, -height / 2.0f });
+                t = t.translate ({ -cw / 2.0f, -chh / 2.0f });
             }
-            c.allocate (w, height, baseline, t);
+            c.allocate (cw, chh, _vertical ? -1 : baseline, t);
             x += w + SPACING;
         }
         if (fresh) { remembered = null; lead = null; tick (); }
@@ -191,7 +211,7 @@ public class TaskRow : Gtk.Widget {
             lift (pressed);
             pressed = null;
         }
-        follow (rtl ? -dx : dx);
+        follow (_vertical ? dy : rtl ? -dx : dx);
     }
 
     private void lift (Gtk.Widget button) {
@@ -346,7 +366,8 @@ private class Tween {
     }
 }
 
-/// One button's drawing away from its place: x across, and how lifted (0 to 1); and its place, from the layout.
+/// One button's drawing away from its place: x along the row (down it in a column), and how lifted (0 to 1); and its
+/// place and width along the row, from the layout.
 private class Glide {
     public Tween x = new Tween ();
     public Tween lift = new Tween ();

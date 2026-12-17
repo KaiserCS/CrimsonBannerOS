@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Start: the search box across the top; on the left Recent, the programs used lately that aren't pinned and the files
 // and folders opened lately, and "All apps"; on the right the pinned apps as tiles in named groups (src/tiles.vala),
-// live ones saying what's new. Start is as big as you make it: drag its top or right edge, or the full-screen button
-// beside the search box fills the screen above the taskbar, the tiles in as many columns as fit. "All apps" swaps
+// live ones saying what's new. Start is as big as you make it: drag the edges facing away from the taskbar (its top
+// and right with the taskbar at the bottom), or the full-screen button beside the search box fills the screen beside
+// the taskbar, the tiles in as many columns as fit. "All apps" swaps
 // Recent and the tiles for every program: a rail of kinds with how many in each, the list from A to Z, and a switch
 // between Crimson Banner's own apps, the Linux programs installed on this computer, or both. Typing searches
 // everything at once: sums, our apps, Linux programs, Settings' pages, files and folders, and the web, in groups, the
@@ -30,7 +31,7 @@ public class StartMenu : Gtk.Widget {
     private const string ALL = "__all";
     private const int MAX_RECENT = 4;           // apps, and as many files
     private const int SIDE = 198;               // Recent's column
-    private const int EDGE = 8;                 // how near Start's top or right edge a drag resizes it
+    private const int EDGE = 8;                 // how near one of Start's free edges a drag resizes it
     /// Our own apps' kinds, in the rail's order.
     public const string[] GROUPS = { "Office", "Media", "Games", "Online", "Utilities", "System" };
 
@@ -55,13 +56,13 @@ public class StartMenu : Gtk.Widget {
     private int screen_h = 600;
     private int cur_w = 0;
     private int cur_h = 0;
-    private int grab_x = 0;                     // while resizing: how far in from the right edge, down from the top
+    private int grab_x = 0;                     // while resizing: how far in from the edge across, and the one up or down
     private int grab_y = 0;
-    private bool grab_top = false;
-    private bool grab_right = false;
-    private double bottom_x = 0;                // while resizing: Start's bottom-left corner on its holder (whose
-                                                // bottom it is, once the holder has grown)
-    private double bottom_y = 0;
+    private bool grab_v = false;                // dragged by its free top or bottom edge
+    private bool grab_h = false;                // by its free left or right edge
+    private double fixed_x = 0;                 // while resizing: the corner that stays, on Start's holder (the
+                                                // holder's own far side, once it has grown)
+    private double fixed_y = 0;
     private Gtk.Widget? holder = null;
     private int want_w = 0;                     // the size the pointer asks for, applied once a frame
     private int want_h = 0;
@@ -246,29 +247,43 @@ public class StartMenu : Gtk.Widget {
         return all;
     }
 
-    // ── resizing: drag the top or the right edge ──
+    // ── resizing: drag an edge facing away from the taskbar (the top or the right, with it at the bottom) ──
+
+    /// The screen's edge the taskbar is on: Start is resized by the edges facing away from it (TaskbarEdge).
+    public Session.TaskbarEdge edge { get; set; default = Session.TaskbarEdge.BOTTOM; }
+
+    /// Whether (x, y) is near Start's free edge up or down (v) and across (h).
+    private void near_edges (double x, double y, out bool v, out bool h) {
+        v = !full.active && (edge.start_grows_up () ? y < EDGE : y > get_height () - EDGE);
+        h = !full.active && (edge.start_grows_left () ? x < EDGE : x > get_width () - EDGE);
+    }
 
     private void resizing () {
         var hover = new Gtk.EventControllerMotion ();
         hover.motion.connect ((x, y) => {
-            bool t = !full.active && y < EDGE, r = !full.active && x > get_width () - EDGE;
-            set_cursor_from_name (t && r ? "ne-resize" : t ? "n-resize" : r ? "e-resize" : null);
+            bool v, h;
+            near_edges (x, y, out v, out h);
+            string ns = edge.start_grows_up () ? "n" : "s", ew = edge.start_grows_left () ? "w" : "e";
+            set_cursor_from_name (v && h ? ns + ew + "-resize" : v ? ns + "-resize" : h ? ew + "-resize" : null);
         });
         hover.leave.connect (() => set_cursor_from_name (null));
         add_controller (hover);
         var drag = new Gtk.GestureDrag ();
         drag.propagation_phase = Gtk.PropagationPhase.CAPTURE;
         drag.drag_begin.connect ((x, y) => {
-            grab_top = !full.active && y < EDGE;
-            grab_right = !full.active && x > get_width () - EDGE;
-            if (!grab_top && !grab_right) { drag.set_state (Gtk.EventSequenceState.DENIED); return; }
+            near_edges (x, y, out grab_v, out grab_h);
+            if (!grab_v && !grab_h) { drag.set_state (Gtk.EventSequenceState.DENIED); return; }
             drag.set_state (Gtk.EventSequenceState.CLAIMED);
-            grab_x = get_width () - (int) x;
-            grab_y = (int) y;
-            // hold the popup at its tallest while the top moves (see the taskbar's holder)
-            holder = (grab_top && (get_native () is Gtk.Popover)) ? get_parent () : null;
-            if (holder != null) holder.set_size_request (-1, screen_h);
-            on_holder (0, get_height (), out bottom_x, out bottom_y);
+            bool up = edge.start_grows_up (), left = edge.start_grows_left ();
+            grab_x = left ? (int) x : get_width () - (int) x;
+            grab_y = up ? (int) y : get_height () - (int) y;
+            // an edge whose growth would move the popup (its top, or its left): the popup held at its largest that
+            // way while it moves (see the taskbar's holder)
+            bool hold_v = grab_v && up, hold_h = grab_h && left;
+            holder = ((hold_v || hold_h) && (get_native () is Gtk.Popover)) ? get_parent () : null;
+            if (holder != null) holder.set_size_request (hold_h ? screen_w : -1, hold_v ? screen_h : -1);
+            // the corner that stays put: the one opposite the edges it's resized by
+            on_holder (left ? get_width () : 0, up ? get_height () : 0, out fixed_x, out fixed_y);
         });
         drag.drag_update.connect ((dx, dy) => {
             double sx, sy, hx, hy;
@@ -277,8 +292,12 @@ public class StartMenu : Gtk.Widget {
             // on it lags the size by a frame or two, so measured there each step undid the last (Start jumped up
             // and down under a still pointer).
             on_holder (sx + dx, sy + dy, out hx, out hy);
-            want_w = grab_right ? (int) (hx - bottom_x) + grab_x : cur_w;
-            want_h = grab_top ? (holder != null ? holder.get_height () : (int) bottom_y) - (int) hy + grab_y : cur_h;
+            bool up = edge.start_grows_up (), left = edge.start_grows_left ();
+            // once the holder has grown, Start sits against its far side
+            double fx = left && holder != null ? holder.get_width () : fixed_x;
+            double fy = up && holder != null ? holder.get_height () : fixed_y;
+            want_w = grab_h ? (int) (left ? fx - hx : hx - fx) + grab_x : cur_w;
+            want_h = grab_v ? (int) (up ? fy - hy : hy - fy) + grab_y : cur_h;
             // at most once a frame
             if (resize_tick == 0) resize_tick = add_tick_callback (() => {
                 resize_tick = 0;
@@ -287,12 +306,12 @@ public class StartMenu : Gtk.Widget {
             });
         });
         drag.drag_end.connect (() => {
-            if (!grab_top && !grab_right) return;
+            if (!grab_v && !grab_h) return;
             if (resize_tick != 0) { remove_tick_callback (resize_tick); resize_tick = 0; size_to (want_w, want_h); }
             desk.settings.set_int ("StartWidth", cur_w);
             desk.settings.set_int ("StartHeight", cur_h);
             try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
-            grab_top = grab_right = false;
+            grab_v = grab_h = false;
             if (holder != null) { holder.set_size_request (-1, -1); holder = null; }
         });
         add_controller (drag);

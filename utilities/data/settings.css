@@ -16,3 +16,10 @@ button.settings-swatch:checked { background: none; }
 .settings-suggestion textview, .settings-suggestion textview text { background: transparent; }
 .settings-network { padding: 4px 0; }
 .settings-network image { -gtk-icon-size: 16px; }
+/* the taskbar position tiles: a small screen (the wallpaper) whose taskbar is drawn on it */
+.settings-edge {
+    background-image: url("resource:///org/redstaros/settings/settings-desktop.jpg");
+    background-size: cover;
+    background-position: center;
+    border-radius: 5px;
+}

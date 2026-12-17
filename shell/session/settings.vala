@@ -131,6 +131,8 @@ public class Settings : Object {
     public bool clock_24h { get { return get_bool ("Clock24h", false); } }
     /// Every taskbar shows every screen's windows (else each shows the windows on its own screen).
     public bool taskbar_all_screens { get { return get_bool ("TaskbarAllScreens", false); } }
+    /// The screen's edge the taskbar runs along (TaskbarPosition: bottom, top, left or right).
+    public TaskbarEdge taskbar_edge { get { return TaskbarEdge.parse (get_string ("TaskbarPosition", "bottom")); } }
     public bool taskbar_labels { get { return get_bool ("TaskbarLabels", true); } }
     public string theme { owned get { return get_string ("Theme", "Dark"); } }
     public string accent { owned get { return get_string ("Accent", "#C8102E"); } }

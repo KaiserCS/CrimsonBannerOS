@@ -145,6 +145,7 @@ public class Desktop : Gtk.ApplicationWindow {
                 });
         }
         show_wallpaper (path);
+        fill ();
     }
 
     private void show_wallpaper (string? path) {
@@ -212,7 +213,12 @@ public class Desktop : Gtk.ApplicationWindow {
         if (w <= 0 || h <= 0 || mirror != null) return;
         int cw, ch, ic;
         layout.cell_size (out cw, out ch, out ic);
-        int rows = int.max (1, (h - 2 * PAD - Taskbar.HEIGHT) / ch), cols = int.max (1, (w - 2 * PAD) / cw);
+        // the icons start clear of the taskbar, on whichever edge it is
+        var edge = desk.settings.taskbar_edge;
+        icons.margin_start = PAD + (edge == Session.TaskbarEdge.LEFT ? Taskbar.HEIGHT : 0);
+        icons.margin_top = PAD + (edge == Session.TaskbarEdge.TOP ? Taskbar.HEIGHT : 0);
+        int across = edge.vertical () ? Taskbar.HEIGHT : 0, down = edge.vertical () ? 0 : Taskbar.HEIGHT;
+        int rows = int.max (1, (h - 2 * PAD - down) / ch), cols = int.max (1, (w - 2 * PAD - across) / cw);
         if (rows == last_rows && cols == last_cols) return;
         last_rows = rows; last_cols = cols;
         Gtk.Widget? c;
