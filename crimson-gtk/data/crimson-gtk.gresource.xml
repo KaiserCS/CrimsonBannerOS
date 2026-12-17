@@ -2,6 +2,7 @@
 <gresources>
   <gresource prefix="/org/redstaros/crimson-gtk">
     <file>base.css</file>
+    <file>deck.css</file>
     <file>base-gtk3.css</file>
     <file>dark-surfaces.css</file>
     <file>popovers.css</file>

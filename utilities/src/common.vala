@@ -193,48 +193,6 @@ private void add_css () {
         list.till-roll > row:selected { background-color: rgba(70, 50, 20, 0.10); box-shadow: inset 3px 0 @accent; }
         list.till-roll label { color: #2A2823; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
         list.till-roll label.dim-label, list.till-roll label.muted { color: #6B6350; opacity: 1; }
-        /* A whole window on the deck (DESIGN.md, "Deck keys"), for the apps restyled after the first: mark the window
-           .deck-look and its pills become raised keys (.accent the glossy one, .on pressed in with an accent edge),
-           .deck-seg a sunk tray of keys, .deck-sunk a well, .deck-raised a raised panel and .deck-dome a glossy
-           round (avatars, badges, lamps). Made of the theme's own backdrop, so it follows dark and light. */
-        window.deck-look button.pill, window.deck-look menubutton.pill > button, window.deck-look .deck-seg > button, window.deck-look button.deck-key {
-            border: none; color: @fg; text-shadow: 0 1px alpha(@backdrop_top, 0.7); transition: none;
-            background-color: mix(@backdrop_top, @fg, 0.04);
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
-        window.deck-look button.pill:hover, window.deck-look menubutton.pill > button:hover, window.deck-look .deck-seg > button:hover, window.deck-look button.deck-key:hover {
-            background-color: mix(@backdrop_top, @fg, 0.04);
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
-        window.deck-look button.pill:active, window.deck-look .deck-seg > button:active, window.deck-look button.deck-key:active {
-            background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 1px alpha(@fg, 0.08); transform: translateY(1px); }
-        window.deck-look button.pill.on, window.deck-look .deck-seg > button.on, window.deck-look button.deck-key:checked, window.deck-look button.deck-key.on {
-            color: @accent_text; background-color: mix(@backdrop_top, @fg, 0.04);
-            background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
-        window.deck-look button.pill.accent, window.deck-look button.deck-key.accent { background-color: @accent; color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
-        window.deck-look button.pill.accent:hover, window.deck-look button.deck-key.accent:hover { background-color: shade(@accent, 1.08); }
-        window.deck-look button.pill.accent:active, window.deck-look button.deck-key.accent:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45), 0 0 10px alpha(@accent, 0.55); }
-        window.deck-look button.pill:disabled, window.deck-look button.deck-key:disabled { opacity: 0.45; }
-        window.deck-look .deck-seg { padding: 4px; border-radius: 999px; border: none; background-color: alpha(@fg, 0.035);
-            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
-        window.deck-look .deck-seg > button { border-radius: 999px; margin: 0 1px; }
-        window.deck-look .deck-sunk { border: none; background-color: alpha(@fg, 0.035);
-            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
-        window.deck-look .deck-raised { border: none; background-color: mix(@backdrop_top, @fg, 0.035);
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.05));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.18); }
-        window.deck-look .deck-dome { background-image: radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 55%),
-                linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.25));
-            box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.35); }
-        .high-contrast window.deck-look button.pill, .high-contrast window.deck-look menubutton.pill > button, .high-contrast window.deck-look .deck-seg > button,
-        .high-contrast window.deck-look button.deck-key, .high-contrast window.deck-look .deck-seg, .high-contrast window.deck-look .deck-sunk, .high-contrast window.deck-look .deck-raised {
-            background-image: none; box-shadow: none; text-shadow: none; transform: none; border: 1px solid white; }
-        .high-contrast window.deck-look button.pill.on, .high-contrast window.deck-look .deck-seg > button.on, .high-contrast window.deck-look button.deck-key:checked { border: 2px solid #FFD700; }
-        .high-contrast window.deck-look .deck-dome { background-image: none; box-shadow: none; }
         .high-contrast .raised-key, .high-contrast .lit-pill, .high-contrast .key-tray, .high-contrast .lcd-glass {
             background-image: none; box-shadow: none; text-shadow: none; transform: none; }
         .high-contrast .raised-key.accent { background-color: black; border: 2px solid white; }
