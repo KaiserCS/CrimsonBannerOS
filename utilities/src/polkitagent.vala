@@ -141,6 +141,7 @@ class AuthDialog : Gtk.ApplicationWindow {
 
     public AuthDialog (Gtk.Application app, string action_id, string message, string[] users, string details, bool sample) {
         Object (application: app, title: "Authentication required");
+        add_css_class ("deck-look");
         this.users = users;
         this.sample = sample;
         resizable = false;
@@ -152,6 +153,7 @@ class AuthDialog : Gtk.ApplicationWindow {
         var lock_icon = new Gtk.Image.from_icon_name ("system-lock-screen-symbolic");
         lock_icon.pixel_size = 20;
         lock_icon.add_css_class ("auth-lock");
+        lock_icon.add_css_class ("deck-dome");
         head.append (lock_icon);
         var heading = new Gtk.Label ("Authentication required");
         heading.add_css_class ("h2");
@@ -195,9 +197,12 @@ class AuthDialog : Gtk.ApplicationWindow {
         var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         buttons.halign = Gtk.Align.END;
         ok.add_css_class ("suggested-action");
+        ok.add_css_class ("deck-key");
+        ok.add_css_class ("accent");
         ok.clicked.connect (attempt);
         buttons.append (ok);
         var cancel = new Gtk.Button.with_label ("Cancel");
+        cancel.add_css_class ("deck-key");
         cancel.clicked.connect (() => end (false));
         buttons.append (cancel);
         b.append (buttons);

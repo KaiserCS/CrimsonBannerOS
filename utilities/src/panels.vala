@@ -1196,17 +1196,28 @@ void add_panel_css () {
     var css = new Gtk.CssProvider ();
     css.load_from_string ("""
         window.crimson-panel { background-color: @menu; background-image: none; border: 1px solid @border; border-radius: 14px; }
-        window.crimson-panel .tile { padding: 10px 12px; border-radius: 12px; background-color: @panel; border: 1px solid @panel_border; }
+        /* on the deck (DESIGN.md, "Deck keys"): each tile a raised panel, the toggles and pills raised keys that stay
+           pressed in with an accent edge while on, today a glossy dome, the count a glossy badge, the cover in a sunk
+           well and the player's keys round raised keys */
+        window.crimson-panel .tile { padding: 10px 12px; border-radius: 14px; border: none;
+                background-color: mix(@backdrop_top, @fg, 0.035);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25); }
         window.crimson-panel .panel-date { font-size: 20px; font-weight: 600; }
         window.crimson-panel button.next { padding: 2px 0; margin-top: -6px; min-height: 0; background: none; box-shadow: none;
                                            color: alpha(@fg, 0.7); }
         window.crimson-panel button.next:hover { color: @fg; }
         window.crimson-panel button:focus-visible, window.crimson-panel switch:focus-visible,
         window.crimson-panel scale:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-        window.crimson-panel button.pill { padding: 6px 10px; min-height: 0; border-radius: 999px; font-size: 12px;
-                                           background-color: @panel; border: 1px solid @panel_border; }
-        window.crimson-panel button.pill:hover { background-color: @hover; }
-        window.crimson-panel button.pill.on { background-color: alpha(@accent, 0.16); border-color: @accent; }
+        window.crimson-panel button.pill { padding: 6px 10px; min-height: 0; border-radius: 999px; font-size: 12px; border: none;
+                background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+        window.crimson-panel button.pill:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+        window.crimson-panel button.pill:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); }
+        window.crimson-panel button.pill.on { background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
         window.crimson-panel button.pill.on image { color: @accent_text; }
         window.crimson-panel button.pill .chevron { -gtk-icon-size: 12px; opacity: 0.6; }
         /* a notification's row: its text in line with the program's picture above it, the highlight out in the margin;
@@ -1225,16 +1236,35 @@ void add_panel_css () {
         window.crimson-panel button.day .num { min-width: 26px; min-height: 26px; border-radius: 999px; }
         window.crimson-panel button.day:hover .num { background-color: @hover; }
         window.crimson-panel button.day.other { opacity: 0.35; }
-        window.crimson-panel button.day.today .num { background-color: @accent; color: #FFFFFF; font-weight: bold; }
+        window.crimson-panel button.day.today .num { background-color: @accent; color: #FFFFFF; font-weight: bold; text-shadow: 0 -1px rgba(0, 0, 0, 0.35);
+                background-image: radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 55%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.25));
+                box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.35); }
         window.crimson-panel button.day.chosen .num { box-shadow: inset 0 0 0 1.5px @accent; }
         window.crimson-panel button.day .dot { font-size: 8px; margin-top: -2px; color: @accent; }
         window.crimson-panel .event-mark { min-width: 3px; border-radius: 2px; background-color: @accent; }
         window.crimson-panel .clip { border-radius: 8px; background-color: alpha(@fg, 0.06); }
         window.crimson-panel .link-button { color: @accent_text; padding: 0 4px; }
         window.crimson-panel .count { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px;
-                                      background-color: @accent; color: #FFFFFF; }
-        window.crimson-panel .cover { border-radius: 8px; background-color: alpha(@fg, 0.08); }
-        window.crimson-panel button.media { min-width: 28px; min-height: 28px; padding: 4px; }
+                                      background-color: @accent; color: #FFFFFF;
+                background-image: radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 55%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.25));
+                box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.35); }
+        window.crimson-panel .cover { border-radius: 8px;
+                background-color: alpha(@fg, 0.035);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        window.crimson-panel button.media { min-width: 28px; min-height: 28px; padding: 4px; border-radius: 999px; border: none;
+                background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+        window.crimson-panel button.media:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+        window.crimson-panel button.media:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); }
+        window.crimson-panel entry { border: none;
+                background-color: alpha(@fg, 0.035);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        .high-contrast window.crimson-panel .tile, .high-contrast window.crimson-panel button.pill, .high-contrast window.crimson-panel button.media,
+        .high-contrast window.crimson-panel .cover, .high-contrast window.crimson-panel entry { background-image: none; box-shadow: none; border: 1px solid white; }
+        .high-contrast window.crimson-panel button.pill.on { border: 2px solid #FFD700; }
+        .high-contrast window.crimson-panel button.day.today .num, .high-contrast window.crimson-panel .count { background-image: none; box-shadow: none; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 }
