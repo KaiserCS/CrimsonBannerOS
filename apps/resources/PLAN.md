@@ -67,6 +67,10 @@ a batch leaves all balances unchanged. Corrections retain both movements.
   with Planner. Export stock and capacity separately. Verify round trips,
   reference the closing revision and retain corrected exports. Display received
   quotas against capacity without creating movements.
+  *17 Dec 2026: the report, capacity and needs files are signed at each close,
+  and quotas are shown against capacity (`periods`, `needs_file`,
+  `apps/exchange/test.sh`). Still to do: corrected exports and a reference to
+  the closing revision.*
 - [ ] Submit a shortage or equipment request to Council with quantity, unit,
   reason, due period and supporting references. Match the returned decision.
   Approval authorises action. Only a recorded receipt changes physical stock.

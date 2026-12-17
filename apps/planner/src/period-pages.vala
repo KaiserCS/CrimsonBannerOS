@@ -165,13 +165,14 @@ public class PeriodPages : Object {
             double a = 0;
             int d = 0;
             if (id == "") { w.say ("Give the request its reference.", true); w.refresh (); return; }
-            if (Needs.find (plan, id) != null) { w.say ("There's already a need %s.".printf (id), true); w.refresh (); return; }
             if (councils.length == 0 || plan.products.length == 0) { w.say ("Add councils and products first.", true); w.refresh (); return; }
+            var named = councils[(int) council.selected].name;
+            if (Needs.find (plan, named, id) != null) { w.say ("%s already has a need %s.".printf (named, id), true); w.refresh (); return; }
             if (!double.try_parse (amount.text.strip (), out a) || a <= 0 || !a.is_finite ()) { w.say ("The amount has to be a number above 0.", true); w.refresh (); return; }
             if (!int.try_parse (due.text.strip (), out d) || d < 1) { w.say ("The period it's due has to be a whole number from 1.", true); w.refresh (); return; }
             var n = new Need ();
             n.id = id;
-            n.council = councils[(int) council.selected].name;
+            n.council = named;
             n.product = plan.products[(int) product.selected].id;
             n.amount = a;
             n.raised = int.max (w.period, 1);

@@ -73,8 +73,11 @@ namespace Needs {
         return false;
     }
 
-    public Need? find (Plan plan, string id) {
-        for (int i = 0; i < plan.needs.length; i++) if (plan.needs[i].id == id) return plan.needs[i];
+    /// A council's request by its reference. References are the council's own (Resources numbers each council's
+    /// requests R-2026-001 on), so two councils can each have an R-2026-001.
+    public Need? find (Plan plan, string council, string id) {
+        for (int i = 0; i < plan.needs.length; i++)
+            if (plan.needs[i].id == id && plan.needs[i].council.casefold () == council.casefold ()) return plan.needs[i];
         return null;
     }
 
@@ -170,12 +173,13 @@ namespace Needs {
             l.line = at;
             l.id = PlanCsv.get (f, c_r);
             if (l.id == "") { p.problems.add ("Line %d: the request has no reference.".printf (at)); continue; }
-            bool twice = false;
-            for (int k = 0; k < seen.length; k++) if (seen[k] == l.id) twice = true;
-            if (twice) { p.problems.add ("Line %d: %s is in the file twice; the first is kept.".printf (at, l.id)); continue; }
             var council = plan.council_named (PlanCsv.get (f, c_c), true);
             if (council == null) { p.problems.add ("Line %d: no council called \"%s\" (add it in Councils first).".printf (at, PlanCsv.get (f, c_c))); continue; }
             l.council = council.name;
+            string key = l.council + "\n" + l.id;
+            bool twice = false;
+            for (int k = 0; k < seen.length; k++) if (seen[k] == key) twice = true;
+            if (twice) { p.problems.add ("Line %d: %s's %s is in the file twice; the first is kept.".printf (at, l.council, l.id)); continue; }
             var prod_name = PlanCsv.get (f, c_pr);
             Product? product = plan.product (prod_name);
             if (product == null)
@@ -209,11 +213,11 @@ namespace Needs {
                 if (!known_kind (l.kind)) { p.problems.add ("Line %d: \"%s\" isn't a kind of need (%s).".printf (at, l.kind, string.joinv (", ", KINDS))); continue; }
             }
             if (c_n >= 0) l.note = PlanCsv.get (f, c_n);
-            seen.add (l.id);
+            seen.add (key);
 
-            var held = find (plan, l.id);
+            var held = find (plan, l.council, l.id);
             if (held == null) { p.added.add (l); continue; }
-            if (held.council != l.council || held.product != l.product || !same (held.amount, l.amount) || held.due != l.due) {
+            if (held.product != l.product || !same (held.amount, l.amount) || held.due != l.due) {
                 p.problems.add ("Line %d: %s differs from the request held (%s %s of %s, due in period %d). A changed request needs a new reference.".printf (
                     at, l.id, Engine.fmt (held.amount), product.unit, product.name, held.due));
                 continue;
@@ -255,7 +259,7 @@ namespace Needs {
         }
         for (int i = 0; i < p.updated.length; i++) {
             var l = p.updated[i];
-            var n = find (plan, l.id);
+            var n = find (plan, l.council, l.id);
             if (n != null) add_update (n, l.period, l.delivered, l.cancelled, p.source, when);
         }
         return p.changes;

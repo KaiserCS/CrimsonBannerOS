@@ -477,7 +477,10 @@ void periods () throws Error {
     check (x.closings.length == 4 && next_to_close (x, "2026-12-16") == 5, "the example's periods");
     check (report_csv (x, 5).contains ("\nAshford,5,produce,") && capacity_csv (x, 5).contains ("Ashford,5,steel,760,stated,"), "its period 5 files");
     check (quotas_for (x, 6).length == 5 && latest_quota_period (x) == 6, "its quotas");
-    check (period_checks (x, 5, "2026-12-16").length == 0, "nothing in the way of period 5");
+    var x5 = period_checks (x, 5, "2026-12-16");
+    check (x5.length == 1 && !x5[0].blocks && x5[0].text.has_prefix ("R-2026-001 isn't sent to Planner: Spare bearings"),
+           "nothing in the way of period 5; the bearings agreed in it aren't Planner's");
+    check (!has_needs (needs_csv (x, 5)), "the example sends Planner no needs");
 }
 
 /// A decision as Council's decision_record writes it, on the request record x.
@@ -586,6 +589,82 @@ void requests () throws Error {
     near (outstanding (ex, ex.requests[0]), 10, "the example's bearings still to come");
 }
 
+// Needs to Planner: what Council agreed goes to Planner when a period closes, delivered and cancelled as totals to
+// date, the amount and due period kept as first sent; a request for an item Planner doesn't plan is said, not sent
+void needs_file () throws Error {
+    var s = new Store ("Testville");
+    s.set_calendar ("2026-07-01", 30, 6);
+    var store = s.add_place ("Main store");
+    var steel = s.add_item ("Steel", "t", "goods", "steel", 0.5);
+    var ore = s.add_item ("Iron ore", "t", "material");
+    var pp = new PlanProduct ();
+    pp.id = "steel"; pp.name = "Steel"; pp.unit = "t"; pp.cover = 0.5;
+    s.plan_products.add (pp);
+    var r = ask_for (s, steel.id, 75, "2026-08-20", "", "The new rolling line", "2026-08-01");
+    var x = request_record (s, r);
+    request_sent (s, r, x, "2026-08-01");
+    var agreed = decision_on (x, "adopted", 75);
+    take_request_decision (s, agreed, "FPR");
+    var o = ask_for (s, ore.id, 10, "", "", "For the furnace", "2026-08-01");
+    var ox = request_record (s, o);
+    request_sent (s, o, ox, "2026-08-01");
+    take_request_decision (s, decision_on (ox, "adopted", 10), "FPR");
+    // a request asked but not decided isn't Planner's yet
+    var waiting = ask_for (s, steel.id, 5, "", "", "Spare", "2026-08-02");
+    request_sent (s, waiting, request_record (s, waiting), "2026-08-02");
+    var e = entry ("2026-08-12", "received", steel, 60, null, store);
+    e.purpose = r.number;
+    s.record (e);
+    var late = entry ("2026-09-02", "received", steel, 5, null, store);       // in period 3: not period 2's
+    late.purpose = r.number;
+    s.record (late);
+
+    var checks = period_checks (s, 2, "2026-09-03");
+    bool said = false;
+    for (int i = 0; i < checks.length; i++) if (checks[i].text.contains ("R-2026-002") && checks[i].text.contains ("Iron ore")) said = !checks[i].blocks;
+    check (said, "a request for an item Planner doesn't plan is said, and doesn't stop the closing");
+    var c2 = close_period (s, 2, "", "2026-09-03");
+    check (c2.needs == NEEDS_HEADER + "\nTestville,2,R-2026-001,steel,t,75,2,60,0\n", c2.needs);
+    check (r.planner_amount == 75 && r.planner_due == 2 && o.planner_due == 0 && waiting.planner_due == 0, "first terms kept");
+    check (needs_words (s, c2.needs)[0] == "R-2026-001: 75 t of Steel, due in period 2; 60 delivered", needs_words (s, c2.needs)[0]);
+
+    // Council cuts it to 65 in period 3, which has had 5 more: 10 cancelled, the amount and due period as first sent
+    var cut = decision_on (x, "adopted", 65);
+    cut.supersedes = agreed.reference (); cut.date = "2026-09-05";
+    take_request_decision (s, cut, "FPR");
+    var c3 = close_period (s, 3, "", "2026-10-01");
+    check (c3.needs.contains ("\nTestville,3,R-2026-001,steel,t,75,2,65,10\n"), c3.needs);
+    // withdrawn later: what hasn't come in is cancelled
+    var gone = decision_on (x, "withdrawn", 0);
+    gone.supersedes = cut.reference (); gone.date = "2026-10-03";
+    take_request_decision (s, gone, "FPR");
+    var c4 = close_period (s, 4, "", "2026-10-31");
+    check (c4.needs.contains ("\nTestville,4,R-2026-001,steel,t,75,2,65,10\n"), c4.needs);
+
+    // the files: three when a request went, two when none did; kept exactly as sent after reopening
+    var dir = DirUtils.make_tmp ("needs-XXXXXX");
+    var paths = write_period_files (s, c2, dir);
+    check (paths.length == 3 && paths[2].has_suffix ("testville-period-2.needs.csv"), "the needs file written");
+    string text;
+    FileUtils.get_contents (paths[2], out text);
+    check (text == c2.needs, "written as kept");
+    var none = new Store ("Quiet");
+    none.set_calendar ("2026-07-01", 30, 6);
+    var q = none.add_item ("Steel", "t", "goods", "steel", 0.5);
+    none.record (entry ("2026-07-03", "made", q, 1, null, none.add_place ("Store")));
+    var cq = close_period (none, 1, "", "2026-08-01");
+    check (!has_needs (cq.needs) && write_period_files (none, cq, dir).length == 2, "no needs file without a request");
+    foreach (var f in paths) FileUtils.remove (f);
+    FileUtils.remove (Path.build_filename (dir, "quiet-period-1.report.csv"));
+    FileUtils.remove (Path.build_filename (dir, "quiet-period-1.capacity.csv"));
+    DirUtils.remove (dir);
+    var back = Store.from_json (s.to_json ());
+    var rb = find_request (back, r.number);
+    check (rb.planner_amount == 75 && rb.planner_due == 2 && back.closing (2).needs == c2.needs, "reopened as it was");
+    // an older file, closed before there were needs files, still opens
+    check (Store.from_json (s.to_json ().replace ("\"needs\"", "\"old-needs\"")).closing (2).needs == "", "older closings open");
+}
+
 int main () {
     try {
         stock_and_reversals ();
@@ -598,6 +677,7 @@ int main () {
         equipment ();
         periods ();
         requests ();
+        needs_file ();
     } catch (Error e) {
         failures++;
         printerr ("FAIL: %s\n", e.message);

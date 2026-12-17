@@ -188,7 +188,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] Show planned against actual results per period.
   *17 Dec 2026: Planner's Results page and Needs, carried once
   ([README](apps/planner/README.md#how-a-plan-is-worked-out), `/needs`, `/ashford`).
-  Open: variance reasons, Resources writing needs files.*
+  Resources writes the needs file at each close (`needs_file` test, `apps/exchange/test.sh`).
+  Open: variance reasons.*
 - [ ] Preview imports, identify obsolete or duplicate records and retain version,
   origin, period and prior references. Compare scenarios and explain unmet targets.
 - [x] ~~Return signed decisions to Planner against the exact proposal, including

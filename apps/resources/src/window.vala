@@ -1324,7 +1324,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         else if (cur > 0) headline = "Period %d · %s".printf (cur, period_status (store, cur, now).replace ("Open · ", ""));
         else headline = "Periods";
         var col = page_box ("Periods", headline,
-            "When a period is over, it's closed: what was made, handed out, held and lost, and what the council can make, are written as files for Planner and signed with your key. Nothing more can be recorded in a closed period.");
+            "When a period is over, it's closed: what was made, handed out, held and lost, what the council can make, and the requests Council agreed, are written as files for Planner and signed with your key. Nothing more can be recorded in a closed period.");
 
         // the plan file this council follows
         var plan = Crimson.panel ();
@@ -1434,6 +1434,12 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         if (rown == 1) box.append (caption ("No item counts towards a Planner product yet. Link items to the plan's products in Places and items."));
         else box.append (grid);
         box.append (caption ("Made and handed out are the period's movements; held is the stock on its last day; lost is what was spoilt, broken or missing. What workplaces used to make things isn't sent: Planner's input table already holds it. Can make is the capacity stated, or else what the working equipment can make."));
+        var needs = needs_words (store, c != null ? c.needs : needs_csv (store, n));
+        if (needs.length > 0) {
+            box.append (plain ("Requests Council agreed, for Planner to plan for:"));
+            for (int i = 0; i < needs.length; i++) box.append (plain ("• " + needs[i]));
+            box.append (caption ("Delivered is what came in against the request by the period's end; cancelled is what Council no longer agrees to. Planner keeps a request to the amount and period it was first sent with."));
+        }
 
         if (c != null) {
             var said = new StringBuilder ("Closed %s by %s".printf (day_text (c.date, now), c.handler));
@@ -1476,7 +1482,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         }
         var confirm = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
         confirm.append (plain (persist
-            ? "Closing fixes period %d's figures as they are above, and writes its report and capacity to %s, signed with your OpenPGP key if you have one. Nothing more can be recorded in period %d: what turns up later is recorded with its own date and a note.".printf (n, outbox (), n)
+            ? "Closing fixes period %d's figures as they are above, and writes its report, capacity and any agreed requests to %s, signed with your OpenPGP key if you have one. Nothing more can be recorded in period %d: what turns up later is recorded with its own date and a note.".printf (n, outbox (), n)
             : "Closing fixes period %d's figures as they are above. This is the example, so nothing is written or signed.".printf (n)));
         var r2 = row (12);
         string[] hs = store.handlers.data;
@@ -1512,12 +1518,13 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         catch (Error e) { say ("Period %d is closed, but its files couldn't be written: %s".printf (c.period, e.message), true); refresh (); return; }
         save ();
         // the paths go as strings: an array passed to an async method isn't kept for it
-        sign_files.begin (c, paths[0], paths[1], (o, r) => { sign_files.end (r); refresh (); });
+        sign_files.begin (c, paths[0], paths[1], paths.length > 2 ? paths[2] : "", (o, r) => { sign_files.end (r); refresh (); });
     }
 
-    private async void sign_files (Closing c, string report_path, string capacity_path) {
+    private async void sign_files (Closing c, string report_path, string capacity_path, string needs_path) {
         string signer = "";
         string[] paths = { report_path, capacity_path };
+        if (needs_path.length > 0) paths += needs_path;
         try {
             for (int i = 0; i < paths.length; i++) {
                 string text;
@@ -1533,8 +1540,9 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         }
         c.signer = signer;
         save ();
-        say ("Period %d is closed. Its report and capacity are in %s, signed by the key ending %s: send both files, with their .asc signatures, to the planners.".printf (
-            c.period, c.folder, signer.substring (signer.length - 8)));
+        say ("Period %d is closed. Its %s in %s, signed by the key ending %s: send %s, with their .asc signatures, to the planners.".printf (
+            c.period, needs_path.length > 0 ? "report, capacity and needs are" : "report and capacity are", c.folder,
+            signer.substring (signer.length - 8), needs_path.length > 0 ? "all three files" : "both files"));
     }
 
     private Gtk.Widget quotas_panel (string now) {

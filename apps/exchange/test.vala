@@ -125,6 +125,60 @@ async void decisions_back () throws Error {
     assert (org.broken_at () == 0 && rp.source.returned.length == 1 && p.source.returned.length == 1);
 }
 
+/// Needs to Planner (RESOURCES-PLAN.md, "Files exchanged"): a request Council agreed goes into the needs file Resources
+/// writes when it closes a period, signed; Planner checks the signature and takes it in, adding what's still owed to
+/// the plan once. The next period's file brings it up to date; a changed file is refused.
+async void needs_to_planner () throws Error {
+    string fpr = Environment.get_variable ("TEST_FINGERPRINT");
+    var s = new Resources.Store ("Ashford");
+    s.set_calendar ("2026-07-01", 30, 6);
+    var store = s.add_place ("Main store");
+    var steel = s.add_item ("Steel", "t", "goods", "steel", 0.5);
+    var req = Resources.ask_for (s, steel.id, 75, "2026-11-20", "", "The new rolling line", "2026-10-29");
+    var x = Resources.request_record (s, req);
+    Resources.request_sent (s, req, x, "2026-10-29");
+    var d = new Exchange.Decision ();
+    d.issuer = s.council; d.answers = Exchange.Decision.RESOURCES; d.recipient = s.council; d.proposal = x.reference ();
+    d.motion = "P-2026-030"; d.decision_id = "D-2026-020"; d.period = x.period; d.item = steel.id; d.name = "Steel"; d.unit = "t";
+    d.outcome = "adopted"; d.amount = 75; d.proposed = 75; d.how = "authority"; d.rules_version = 1; d.date = "2026-10-30";
+    Resources.take_request_decision (s, d, fpr);
+    var e = new Resources.Entry ();
+    e.date = "2026-11-02"; e.kind = "received"; e.item = steel.id; e.quantity = 60; e.to = store.id; e.purpose = req.number;
+    s.record (e);
+    var c5 = Resources.close_period (s, 5, "", "2026-11-28");
+    var dir = DirUtils.make_tmp ("needs-XXXXXX");
+    var paths = Resources.write_period_files (s, c5, dir);
+    assert (paths.length == 3);
+    string text;
+    FileUtils.get_contents (paths[2], out text);
+    var sig = yield Exchange.Signed.sign (text);
+
+    // Planner: the signature first, then the file
+    var plan = Planner.Example.small_economy ();
+    plan.needs = new GenericArray<Planner.Need> ();       // the example's own R-2026-001 for Ashford is another request
+    assert ((yield Exchange.Signed.verify (text, sig)) == fpr);
+    try { yield Exchange.Signed.verify (text.replace (",60,", ",0,"), sig); error ("a changed needs file accepted"); }
+    catch (Error err) {}
+    var preview = Planner.Needs.read (plan, text, Path.get_basename (paths[2]));
+    assert (preview.added.length == 1 && preview.problems.length == 0);
+    Planner.Needs.apply (plan, preview);
+    var need = Planner.Needs.find (plan, "Ashford", req.number);
+    assert (need.council == "Ashford" && need.product == "steel" && need.amount == 75 && need.due == 5 && need.raised == 5);
+    assert (need.outstanding (5) == 15 && need.counts_for (5));
+    // the same file again changes nothing
+    assert (Planner.Needs.read (plan, text, "again").changes == 0);
+    // the rest comes in in period 6: brought up to date, nothing owed
+    e.date = "2026-12-01"; e.quantity = 15;
+    s.record (e);
+    var c6 = Resources.close_period (s, 6, "", "2026-12-28");
+    var p6 = Planner.Needs.read (plan, c6.needs, "ashford-period-6.needs.csv");
+    assert (p6.updated.length == 1 && p6.problems.length == 0);
+    Planner.Needs.apply (plan, p6);
+    assert (need.outstanding (6) == 0 && need.outstanding (5) == 15);
+    foreach (var f in paths) FileUtils.remove (f);
+    DirUtils.remove (dir);
+}
+
 int main () {
     if (Environment.get_variable ("TEST_FINGERPRINT") == null) return 2;
     var loop = new MainLoop ();
@@ -132,10 +186,13 @@ int main () {
         try { exercise.end (r); } catch (Error e) { error ("%s", e.message); }
         decisions_back.begin ((o2, r2) => {
             try { decisions_back.end (r2); } catch (Error e) { error ("%s", e.message); }
-            loop.quit ();
+            needs_to_planner.begin ((o3, r3) => {
+                try { needs_to_planner.end (r3); } catch (Error e) { error ("%s", e.message); }
+                loop.quit ();
+            });
         });
     });
     loop.run ();
-    print ("Signed Planner to Council exchange, and decisions back to Planner and Resources, passed.\n");
+    print ("Signed Planner to Council exchange, decisions back to Planner and Resources, and needs to Planner, passed.\n");
     return 0;
 }

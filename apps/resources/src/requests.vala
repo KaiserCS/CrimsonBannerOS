@@ -33,6 +33,10 @@ public class Request : Object {
     public double agreed;
     public string how = "";
     public string decided_on = "";
+    /// What Planner was first told of it in a needs file (period.vala): the amount and the period it's due. Fixed
+    /// from then on, as Planner holds a request to its first terms; 0 until a closing sends it.
+    public double planner_amount;
+    public int planner_due;
 
     public void write (Json.Builder b) {
         b.begin_object ();
@@ -41,6 +45,7 @@ public class Request : Object {
         J.put (b, "reference", reference); J.put (b, "sent-on", sent_on); J.put (b, "decision", decision); J.put (b, "signer", signer);
         J.put (b, "motion", motion); J.put (b, "decision-id", decision_id); J.putd (b, "agreed", agreed); J.put (b, "how", how);
         J.put (b, "decided-on", decided_on);
+        if (planner_due > 0) { J.putd (b, "planner-amount", planner_amount); J.puti (b, "planner-due", planner_due); }
         b.end_object ();
     }
 
@@ -53,6 +58,7 @@ public class Request : Object {
         r.reference = J.s (o, "reference"); r.sent_on = J.s (o, "sent-on"); r.decision = J.s (o, "decision"); r.signer = J.s (o, "signer");
         r.motion = J.s (o, "motion"); r.decision_id = J.s (o, "decision-id"); r.agreed = J.d (o, "agreed"); r.how = J.s (o, "how");
         r.decided_on = J.s (o, "decided-on");
+        r.planner_amount = J.d (o, "planner-amount"); r.planner_due = J.i (o, "planner-due");
         return r;
     }
 }
@@ -153,6 +159,16 @@ public double received_for (Store s, Request r) {
     for (int i = 0; i < s.movements.length; i++) {
         var m = s.movements[i];
         if (m.kind == "received" && m.item == r.item && m.purpose == r.number) sum += m.sign () * m.quantity;
+    }
+    return sum;
+}
+
+/// What's come in against a request by the end of a day (receipts dated on or before it, less any put right).
+public double received_by (Store s, Request r, string end) {
+    double sum = 0;
+    for (int i = 0; i < s.movements.length; i++) {
+        var m = s.movements[i];
+        if (m.kind == "received" && m.item == r.item && m.purpose == r.number && m.date <= end) sum += m.sign () * m.quantity;
     }
     return sum;
 }

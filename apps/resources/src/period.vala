@@ -7,6 +7,8 @@ namespace Resources {
 
 public const string REPORT_HEADER = "council,period,product,produced,depleted,stock,lost";
 public const string CAPACITY_HEADER = "council,period,product,capacity,basis,note";
+/// Planner's needs file, version 1 (apps/planner/src/needs.vala): delivered and cancelled are totals to date.
+public const string NEEDS_HEADER = "council,period,request,product,unit,amount,due,delivered,cancelled";
 
 /// A product of the plan, as its file names it: what an item can be linked to.
 public class PlanProduct : Object {
@@ -36,6 +38,8 @@ public class Closing : Object {
     public string handler = "";
     public string report = "";
     public string capacity = "";
+    /// The needs file as sent, or "" when no request went to Planner (and in files closed before there was one).
+    public string needs = "";
     /// The fingerprint of the key that signed the files, or "" (not signed).
     public string signer = "";
     /// Where the files were written, or "" (the example writes none).
@@ -46,14 +50,14 @@ public class Closing : Object {
     public void write (Json.Builder b) {
         b.begin_object ();
         J.puti (b, "period", period); J.put (b, "date", date); J.put (b, "handler", handler); J.put (b, "report", report);
-        J.put (b, "capacity", capacity); J.put (b, "signer", signer); J.put (b, "folder", folder);
+        J.put (b, "capacity", capacity); J.put (b, "needs", needs); J.put (b, "signer", signer); J.put (b, "folder", folder);
         b.end_object ();
     }
 
     public static Closing read (Json.Object o) {
         var x = new Closing ();
         x.period = J.i (o, "period"); x.date = J.s (o, "date"); x.handler = J.s (o, "handler"); x.report = J.s (o, "report");
-        x.capacity = J.s (o, "capacity"); x.signer = J.s (o, "signer"); x.folder = J.s (o, "folder");
+        x.capacity = J.s (o, "capacity"); x.needs = J.s (o, "needs"); x.signer = J.s (o, "signer"); x.folder = J.s (o, "folder");
         return x;
     }
 }
@@ -190,6 +194,8 @@ public GenericArray<Check> period_checks (Store s, int n, string now = today ())
     bool counted = false;
     for (int i = 0; i < s.stocktakes.length; i++) if (p.holds (s.stocktakes[i].date)) counted = true;
     if (!counted) list.add (new Check ("Nothing was counted in period %d, so the stock is what's recorded, not what's on the shelves.".printf (n), false));
+    var left = needs_left_out (s, n);
+    for (int i = 0; i < left.length; i++) list.add (new Check (left[i], false));
     if (capacity_products (s).length == 0)
         list.add (new Check ("No capacity is stated or worked out from equipment, so Planner shares quotas without it.", false));
     return list;
@@ -255,6 +261,112 @@ public string capacity_csv (Store s, int n) {
     return sb.str;
 }
 
+// ── needs: what Council agreed, for Planner to plan for ──
+
+/// The period a day falls in, counting on past the calendar's end at the same length; 0 without a calendar.
+private int period_for (Store s, string date) {
+    int p = s.period_of (date);
+    if (p > 0 || s.periods.length == 0) return p;
+    var first = s.periods[0];
+    if (date < first.start) return 1;
+    int days = days_between (first.start, first.end) + 1;
+    return 1 + days_between (first.start, date) / days;
+}
+
+/// Whether a request goes in period n's needs file: Council agreed it by the period's end and its item counts towards
+/// a Planner product, or Planner was already told of it (so a later withdrawal reaches Planner as a cancellation).
+private bool goes_to_planner (Store s, Request r, int n, string end) {
+    var it = s.item (r.item);
+    if (it == null || it.product.length == 0) return false;
+    if (r.planner_due > 0) return true;
+    return r.state == "agreed" && r.agreed > 0 && r.decided_on.length > 0 && r.decided_on <= end;
+}
+
+/// One request's line as it stands at the end of period n. The amount and due period are what Planner was first
+/// told, or else what Council agreed and the period of the day it's needed by (the next period without one).
+/// Delivered is what came in by the period's end; cancelled is what Council no longer agrees to and hasn't come in.
+private class NeedFigures {
+    public double amount;
+    public int due;
+    public double delivered;
+    public double cancelled;
+}
+
+private NeedFigures need_figures (Store s, Request r, int n, string end) {
+    var f = new NeedFigures ();
+    f.amount = r.planner_due > 0 ? r.planner_amount : r.agreed;
+    f.due = r.planner_due;
+    if (f.due == 0) f.due = r.needed_by.length > 0 ? period_for (s, r.needed_by) : n + 1;
+    if (f.due < 1) f.due = n + 1;
+    f.delivered = double.min (f.amount, double.max (0, received_by (s, r, end)));
+    double agreed = r.state == "agreed" ? r.agreed : 0;
+    f.cancelled = double.max (0, f.amount - double.max (agreed, f.delivered));
+    return f;
+}
+
+/// Planner's needs file for period n: one line per request Council agreed whose item counts towards a Planner
+/// product, as it stood at the period's end. The reason isn't sent: it's Council's to read, and could name people.
+public string needs_csv (Store s, int n) {
+    var p = s.period (n);
+    var sb = new StringBuilder (NEEDS_HEADER);
+    sb.append_c ('\n');
+    if (p == null) return sb.str;
+    for (int i = 0; i < s.requests.length; i++) {
+        var r = s.requests[i];
+        if (!goes_to_planner (s, r, n, p.end)) continue;
+        var it = s.item (r.item);
+        var f = need_figures (s, r, n, p.end);
+        sb.append ("%s,%d,%s,%s,%s,%s,%d,%s,%s\n".printf (cell (s.council), n, cell (r.number), cell (it.product), cell (it.unit),
+            plain_number (f.amount), f.due, plain_number (f.delivered), plain_number (f.cancelled)));
+    }
+    return sb.str;
+}
+
+/// A needs file's lines in words: "R-2026-001: 30 units of steel, due in period 6; 20 delivered".
+public GenericArray<string> needs_words (Store s, string text) {
+    var list = new GenericArray<string> ();
+    var lines = text.split ("\n");
+    for (int i = 1; i < lines.length; i++) {
+        if (lines[i].strip () == "") continue;
+        var f = csv_split (lines[i]);
+        if (f.length < 9) continue;
+        var pp = plan_product (s, f[3]);
+        var said = new StringBuilder ("%s: %s %s of %s, due in period %s".printf (f[2], quantity_text (double.parse (f[5])), f[4],
+            pp != null ? pp.name : f[3], f[6]));
+        double del = double.parse (f[7]), can = double.parse (f[8]);
+        if (del > 0) said.append ("; %s delivered".printf (quantity_text (del)));
+        if (can > 0) said.append ("; %s cancelled".printf (quantity_text (can)));
+        list.add (said.str);
+    }
+    return list;
+}
+
+/// Whether a needs file has any request in it.
+public bool has_needs (string text) { return text.strip ().contains ("\n"); }
+
+/// Requests agreed in period n that won't reach Planner, or that Planner will refuse, in words, for the checks before
+/// closing it.
+public GenericArray<string> needs_left_out (Store s, int n) {
+    var list = new GenericArray<string> ();
+    var p = s.period (n);
+    if (p == null) return list;
+    for (int i = 0; i < s.requests.length; i++) {
+        var r = s.requests[i];
+        var it = s.item (r.item);
+        // said once: when the period it was agreed in closes
+        if (it == null || r.planner_due > 0 || r.state != "agreed" || !p.holds (r.decided_on)) continue;
+        if (it.product.length == 0) {
+            list.add ("%s isn't sent to Planner: %s doesn't count towards a Planner product.".printf (r.number, it.name));
+            continue;
+        }
+        var pp = plan_product (s, it.product);
+        if (pp != null && pp.unit.casefold () != it.unit.casefold ())
+            list.add ("%s is in %s, but Planner plans %s in %s, so it will refuse the request. Make the item's unit the plan's.".printf (
+                r.number, it.unit, pp.name, pp.unit));
+    }
+    return list;
+}
+
 /// Closes a period: its report and capacity are fixed as they are now, and nothing more can be recorded in it.
 public Closing close_period (Store s, int n, string handler, string now = today ()) throws StoreError {
     var checks = period_checks (s, n, now);
@@ -265,6 +377,15 @@ public Closing close_period (Store s, int n, string handler, string now = today 
     c.handler = handler.strip ().length > 0 ? handler.strip () : (s.handlers.length > 0 ? s.handlers[0] : DEFAULT_HANDLER);
     c.report = report_csv (s, n);
     c.capacity = capacity_csv (s, n);
+    c.needs = needs_csv (s, n);
+    // what Planner is told of a request first stays its terms
+    var p = s.period (n);
+    for (int i = 0; i < s.requests.length; i++) {
+        var r = s.requests[i];
+        if (r.planner_due > 0 || !goes_to_planner (s, r, n, p.end)) continue;
+        var f = need_figures (s, r, n, p.end);
+        r.planner_amount = f.amount; r.planner_due = f.due;
+    }
     s.closings.add (c);
     return c;
 }
@@ -272,8 +393,10 @@ public Closing close_period (Store s, int n, string handler, string now = today 
 /// The files a closed period is sent as: "ashford-period-5.report.csv" and "ashford-period-5.capacity.csv".
 public string report_file (Store s, Closing c) { return "%s-period-%d.report.csv".printf (file_stem (s.council), c.period); }
 public string capacity_file (Store s, Closing c) { return "%s-period-%d.capacity.csv".printf (file_stem (s.council), c.period); }
+public string needs_file (Store s, Closing c) { return "%s-period-%d.needs.csv".printf (file_stem (s.council), c.period); }
 
-/// Writes a closed period's files into a folder; gives their paths (report first).
+/// Writes a closed period's files into a folder; gives their paths: the report, the capacity, and the needs when any
+/// request went to Planner.
 public string[] write_period_files (Store s, Closing c, string folder) throws Error {
     DirUtils.create_with_parents (folder, 0755);
     var report = Path.build_filename (folder, report_file (s, c));
@@ -281,7 +404,10 @@ public string[] write_period_files (Store s, Closing c, string folder) throws Er
     FileUtils.set_contents (report, c.report);
     FileUtils.set_contents (cap, c.capacity);
     c.folder = folder;
-    return { report, cap };
+    if (!has_needs (c.needs)) return { report, cap };
+    var needs = Path.build_filename (folder, needs_file (s, c));
+    FileUtils.set_contents (needs, c.needs);
+    return { report, cap, needs };
 }
 
 /// A period in a few words: "Closed 28 Nov, signed", "Ready to close", "Open · 12 days left".

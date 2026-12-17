@@ -139,7 +139,8 @@ explained to the council deciding it. Encrypting plan files is left for a later 
   than asked for, its kind isn't known, its amount, product or due period changed (a changed request needs a new
   reference), it gives other figures for a period already held, or a running total falls. Lines already held are
   duplicates, and a snapshot older than one held is obsolete; neither changes anything. Needs are kept in the plan
-  file (`"needs"`), with where each figure came from. Resources doesn't write this file yet.
+  file (`"needs"`), with where each figure came from. A reference is the council's own: two councils can each have
+  an R-2026-001. Resources writes this file when a council closes a period (see its README).
 - `crimson-planner --take-in FILE` takes in a report, capacity, needs or decision file as dropping it on the window does.
 - Quotas are exported to `~/Documents/Plans/Quotas/PLAN/period-N/`: everything in one file, and a file per council in
   its region's folder.

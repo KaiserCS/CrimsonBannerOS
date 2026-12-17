@@ -100,7 +100,17 @@ with the person's own OpenPGP key (GnuPG, `FILE.asc` beside it):
 ```
 ashford-period-5.report.csv     council,period,product,produced,depleted,stock,lost     (Planner's report, version 2)
 ashford-period-5.capacity.csv   council,period,product,capacity,basis,note              (stated, or from the equipment)
+ashford-period-5.needs.csv      council,period,request,product,unit,amount,due,delivered,cancelled   (when Council agreed any)
 ```
+
+**Needs to Planner:** the needs file has a line for each request Council agreed by the period's end whose item counts
+towards a Planner product, so the planners plan for it. The amount is what Council agreed. It's due in the period of
+the day it's needed by, or the next period if no day was given. Delivered is what came in against it by the period's
+end. Once a request has been sent, its amount and due period stay as they were first sent, which is how Planner holds
+it. If Council later cuts the amount or withdraws the request, whatever hasn't come in is sent as cancelled. The
+request's reason isn't sent: it's for Council, and it could name people. A request for an item that isn't linked to
+a Planner product is mentioned before closing the period it was agreed in, and isn't sent. The Periods page lists the
+requests going to Planner.
 
 Nothing more can be recorded in a closed period: what turns up later is recorded with its own date and a note. If
 there's no key, or GnuPG can't sign, the files are kept unsigned and the page says so; "Write and sign the files

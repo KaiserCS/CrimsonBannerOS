@@ -633,7 +633,7 @@ int main (string[] args) {
         var first = Needs.read (plan, file, "needs.csv");
         assert (first.added.length == 1 && first.problems.length == 0);
         Needs.apply (plan, first);
-        var n = Needs.find (plan, "R-2026-001");
+        var n = Needs.find (plan, "Ashford", "R-2026-001");
         near (n.outstanding (1), 300, 1e-9, "1,000 − 700");
         double base_demand = Engine.run (plan).products[0].final_demand - 300;
         near (Engine.run (plan).products[0].needs, 300, 1e-9, "added once");
@@ -682,9 +682,17 @@ int main (string[] args) {
         near (n.outstanding (2), 100, 1e-9, "brought up to date");
         near (n.outstanding (1), 300, 1e-9, "period 1 still as it was");
 
+        // a reference is the council's own: another council's R-2026-001 is another need
+        var other = new Council ();
+        other.name = "Brightwater";
+        plan.regions[0].councils.add (other);
+        var theirs = Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nBrightwater,2,R-2026-001,steel,t,40,3,0,0\nBrightwater,2,R-2026-001,steel,t,40,3,0,0\n", "brightwater.csv");
+        assert (theirs.added.length == 1 && theirs.problems.length == 1 && theirs.problems[0].contains ("twice"));
+        Needs.apply (plan, theirs);
+        assert (Needs.find (plan, "Brightwater", "R-2026-001").amount == 40 && Needs.find (plan, "Ashford", "R-2026-001").amount == 1000);
         // kept in the plan file
         var copy = reopen (plan);
-        var cn = Needs.find (copy, "R-2026-001");
+        var cn = Needs.find (copy, "Ashford", "R-2026-001");
         assert (cn != null && cn.updates.length == 2 && cn.amount == 1000 && cn.due == 2 && cn.updates[1].source == "x");
         near (Engine.run (copy, 2).products[0].needs, Engine.run (plan, 2).products[0].needs, 1e-9, "the same after reopening");
     });
@@ -748,7 +756,7 @@ int main (string[] args) {
         Needs.apply (copy, Needs.read (copy, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,3,R-2026-006,steel,t,20,3,5,0\n", "x"));
         near (Results.period (copy, 3).rows[0].outstanding, 15, 1e-9, "15 t still owed on the new request");
         Needs.apply (copy, Needs.read (copy, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,4,R-2026-006,steel,t,20,3,5,15\n", "x"));
-        assert (Needs.find (copy, "R-2026-006").outstanding (4) == 0);
+        assert (Needs.find (copy, "Ashford", "R-2026-006").outstanding (4) == 0);
         assert (Ledger.verify (copy).ok);
     });
 
