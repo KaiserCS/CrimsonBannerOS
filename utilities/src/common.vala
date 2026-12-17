@@ -149,8 +149,47 @@ private void add_css () {
         .calc-history-result { font-size: 17px; font-weight: 600; }
         .lcd-readout { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
         .big-time { font-size: 56px; font-weight: 300; font-feature-settings: "tnum"; }
-        .notes-editor, .notes-editor text { font-size: 15px; }
-        .notes-editor { border-radius: 10px; padding: 14px; }
+        /* Notes: paper cards on the desk and a ruled notepad under a stitched binding (DESIGN.md, "Notepad"); the paper
+           keeps its colours in both themes, as the LCD's glass does, and the binding is the accent's leather */
+        list.note-cards { background: transparent; }
+        .note-cards > row { margin: 3px 6px 7px 2px; padding: 8px 10px 9px 10px; border-radius: 3px;
+            border-left: 4px solid transparent; color: #2A2823;
+            background-image: linear-gradient(to bottom, #FBF7EA, #F0E9D4);
+            box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 3px 7px rgba(0, 0, 0, 0.22); }
+        .note-cards > row:hover { background-image: linear-gradient(to bottom, #FFFCF3, #F4EEDB); }
+        .note-cards > row:selected, .note-cards > row:selected:hover { border-left-color: @accent; color: #1E1D19;
+            background-image: linear-gradient(to bottom, #FFFDF6, #F6F0DF);
+            box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 5px 14px rgba(0, 0, 0, 0.34); }
+        .note-cards > row label { color: #2A2823; }
+        .note-cards > row label.muted { color: #675F4D; }
+        .note-cards > row image { color: @accent; }
+        .notepad { border-radius: 7px 7px 3px 3px; background-color: #F6F0DC;
+            box-shadow: 0 2px 0 -1px #E2D8BE, 0 4px 0 -2px #D3C8AB, 0 6px 0 -3px #C4B898, 0 12px 26px rgba(0, 0, 0, 0.42); }
+        .notepad-binding { padding: 0 8px; border-radius: 7px 7px 0 0;
+            background-image: linear-gradient(to bottom, shade(@accent, 0.92), shade(@accent, 0.62) 55%, shade(@accent, 0.46));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.28), inset 0 -2px rgba(0, 0, 0, 0.35); }
+        .notepad-stitch { margin: 5px 0; padding: 1px 0;
+            border-top: 1px dashed rgba(255, 255, 255, 0.42); border-bottom: 1px dashed rgba(255, 255, 255, 0.42); }
+        .notepad-binding button { color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45); padding: 3px 10px; min-height: 0; }
+        .notepad-binding button:hover { background-color: rgba(255, 255, 255, 0.16); }
+        .notepad-binding button:active { background-color: rgba(0, 0, 0, 0.22); }
+        .notepad-binding label { color: rgba(255, 255, 255, 0.82); font-size: 12px; text-shadow: 0 -1px rgba(0, 0, 0, 0.45); }
+        .notepad-binding button label { color: #FFFFFF; font-size: inherit; }
+        .notepad-page { background-image: linear-gradient(to bottom, rgba(70, 50, 20, 0.20), rgba(70, 50, 20, 0) 12px); }
+        .notepad-page, .notepad-page > viewport { background-color: transparent; }
+        .notes-editor, .notes-editor > text { background-color: transparent; color: #22303F; caret-color: #22303F;
+            font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 16px; }
+        .notes-editor > text > selection { background-color: alpha(@accent, 0.26); color: #22303F; }
+        .notes-editor:disabled > text { color: alpha(#22303F, 0.5); }
+        .note-ribbon { color: @accent; }
+        .notepad-foot { color: #756C58; font-family: "Noto Serif", "DejaVu Serif", serif; font-style: italic; font-size: 12px;
+            padding: 3px 18px 9px; border-top: 1px solid rgba(110, 154, 204, 0.42); }
+        .high-contrast .note-cards > row, .high-contrast .notepad { background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast .note-cards > row label, .high-contrast .note-cards > row label.muted, .high-contrast .notepad-foot,
+        .high-contrast .notes-editor > text { color: white; caret-color: white; }
+        .high-contrast .note-cards > row:selected { border-left: 4px solid #FFD700; }
+        .high-contrast .notepad-binding { background: black; box-shadow: none; border-bottom: 1px solid white; }
+        .high-contrast .notepad-page { background: none; }
         .undo-bar { padding: 6px 12px; border-radius: 10px; background-color: @card; }
         .viewer-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
         .game-bar { padding: 10px 14px; border-bottom: 1px solid @rule; }

@@ -89,7 +89,7 @@ Spacing runs on 2-point steps: 2, 4, 6, 8, 10, 12, 14, 16, 18, 24. Inside a pane
 | Small selections (desktop icons, list rows) | 6 | 2–6 |
 | The snap preview | 10, inset 6 from the zone | none |
 
-Depth comes from lighter plastic and a hairline, not shadows. A panel is the backdrop plus 5.5% white with a 1-point white 9% edge; a pressed or sunk area goes darker (`ShellFieldBrush`). The compositor adds a soft shadow under whole windows (Settings → Desktop & Taskbar can turn it off); nothing inside a window casts one. Translucent overlays (Snap Assist, flyouts) fall back to solid graphite when there is no compositor or "Opaque popups" is on.
+Depth comes from lighter plastic and a hairline, not shadows. A panel is the backdrop plus 5.5% white with a 1-point white 9% edge; a pressed or sunk area goes darker (`ShellFieldBrush`). The compositor adds a soft shadow under whole windows (Settings → Desktop & Taskbar can turn it off); nothing inside a window casts one, except the deliberately skeuomorphic pieces: the Weather tile's painted sky and Notes' notepad (Components). Translucent overlays (Snap Assist, flyouts) fall back to solid graphite when there is no compositor or "Opaque popups" is on.
 
 ## Icons
 
@@ -134,6 +134,7 @@ Reach for these before making anything new; they are classes in `crimson-gtk/dat
 | Tabs | GTK's stack switcher, restyled | 14 regular, muted; the chosen one semibold over a 3-point accent bar | a window's two or three views (Clock, Wallpapers) |
 | App header | `AppHeader` (`AppId`, `Heading`, `Subtitle`) | the app's picture at 30, its name 17 semibold; the app's own actions on the right | the top of a small app: Calculator, Clock, Calendar, Camera, Notes, Voice Memos, Screenshot, Screen Recorder, Disks |
 | Empty state | a centred stack: line icon at 22–28 (55%), a semibold line, a caption | quiet, inside the panel it stands for | an empty list or preview: say what goes here and how to put it there |
+| Notepad | `RuledPage`, `NoteRibbon` (`utilities/src/notepaper.vala`), `.notepad` and `.note-cards` (`utilities/src/common.vala`) | skeuomorphic: cream paper with blue rules under each laid-out line and a double red margin, the first line set as a bold serif heading, under a stitched binding in the accent's leather (`shade(@accent)`), a few sheets' edges and a shadow below; a ribbon in the accent hangs from the binding while the note is pinned; the list is paper index cards, the open one marked by an accent edge. The paper keeps its colours in both themes, as the LCD's glass does; high contrast turns it black with white edges | Notes only |
 | Capture deck | `CaptureDeck` (`utilities/src/capturedeck.vala`) | the stage (the take, the camera or a list of takes) with its actions and the status under it and the newest takes below; a column of 232 on the right with the readout (`Border.lcd`), the one main button, what to capture as `.on` pills and the options; under 640 wide the column moves under the stage | apps that capture something: Screenshot, Screen Recorder, Voice Memos, Camera |
 
 **Button order.** The action comes first and Cancel last, at the right of the row: `Save`, `Cancel`; `Erase and format`, `Cancel`. The main action is `Button.primary` (or `.danger` when it destroys something), Cancel is plain and answers Esc. Close-only dialogs have one button, Close.

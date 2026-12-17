@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Notes: plain text notes that save as you type, with search, pinning, and delete with undo. Every note is a .txt
-// file in ~/.config/redstaros/notes, so other programs can edit them too.
+// file in ~/.config/redstaros/notes, so other programs can edit them too. The notes lie on the desk as paper cards, and
+// the open one is a ruled notepad under a stitched binding in the accent, with a ribbon when it's pinned (notepaper.vala).
 using Utility;
 
 int main (string[] args) {
@@ -23,7 +24,8 @@ class NotesWindow : Gtk.ApplicationWindow {
     private Gtk.Stack list_stack = new Gtk.Stack ();
     private Gtk.Label empty_title = new Gtk.Label ("");
     private Gtk.Label empty_text = new Gtk.Label ("");
-    private Gtk.TextView editor = new Gtk.TextView ();
+    private RuledPage editor = new RuledPage ();
+    private NoteRibbon ribbon = new NoteRibbon ();
     private Gtk.Button pin;
     private Gtk.Label status = new Gtk.Label ("");
     private Gtk.Label words = new Gtk.Label ("");
@@ -38,10 +40,11 @@ class NotesWindow : Gtk.ApplicationWindow {
             try { dir = DirUtils.make_tmp ("notes-sample-XXXXXX"); } catch (Error e) { dir = Environment.get_tmp_dir (); }
             store = new NoteStore (dir);
             try {
-                var a = store.create (); store.save (a, "Meeting with the committee\nAgenda: the next release, the hardware checklist, and Atlas's layers.");
-                a.pinned = true;
                 var b = store.create (); store.save (b, "Shopping\nBread, rice, onions, tea");
                 var c = store.create (); store.save (c, "Ideas for the reading room\nA serif that reads well at night; bookmarks by chapter.");
+                // the newest, so it's the one open: pinned, with lines enough to wrap
+                var a = store.create (); store.save (a, "Meeting with the committee\nAgenda: the next release, the hardware checklist, and Atlas's layers.\n\n1. Release: the installer's recovery step is tested on two laptops.\n2. Hardware: the checklist goes to the branches on Friday.");
+                a.pinned = true;
             } catch (Error e) { }
         } else {
             store = new NoteStore ();
@@ -66,7 +69,7 @@ class NotesWindow : Gtk.ApplicationWindow {
         count.margin_top = 12; count.margin_bottom = 6; count.margin_start = 4;
         left.append (count);
         list.selection_mode = Gtk.SelectionMode.SINGLE;
-        list.add_css_class ("navigation-sidebar");
+        list.add_css_class ("note-cards");
         list.row_selected.connect ((row) => {
             if (refreshing || row == null) return;
             flush ();
@@ -92,11 +95,19 @@ class NotesWindow : Gtk.ApplicationWindow {
         list_stack.vexpand = true;
         left.append (list_stack);
 
-        // the note
+        // the note: a notepad, its binding holding the note's actions, the ruled page below, the counts at its foot
         var right = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         right.hexpand = true;
         right.margin_start = 10;
-        var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        var pad = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        pad.add_css_class ("notepad");
+        pad.vexpand = true;
+        pad.overflow = Gtk.Overflow.HIDDEN;
+        var binding = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        binding.add_css_class ("notepad-binding");
+        var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        bar.add_css_class ("notepad-stitch");
+        bar.hexpand = true;
         pin = new Gtk.Button.with_label ("Pin");
         pin.add_css_class ("flat");
         pin.clicked.connect (() => {
@@ -108,15 +119,14 @@ class NotesWindow : Gtk.ApplicationWindow {
         var del = new Gtk.Button.with_label ("Delete");
         del.add_css_class ("flat");
         del.clicked.connect (delete_note);
-        status.add_css_class ("caption");
-        status.add_css_class ("muted");
         status.hexpand = true;
         status.xalign = 1;
+        status.margin_end = 6;
         bar.append (pin); bar.append (del); bar.append (status);
-        right.append (bar);
-        editor.wrap_mode = Gtk.WrapMode.WORD_CHAR;
+        binding.append (bar);
+        pad.append (binding);
         editor.add_css_class ("notes-editor");
-        editor.left_margin = 14; editor.right_margin = 14; editor.top_margin = 14; editor.bottom_margin = 14;
+        editor.update_property (Gtk.AccessibleProperty.LABEL, "Note", -1);
         editor.buffer.changed.connect (() => {
             if (loading || current == null) return;
             dirty = true;
@@ -127,10 +137,19 @@ class NotesWindow : Gtk.ApplicationWindow {
         });
         var es = new Gtk.ScrolledWindow ();
         es.vexpand = true;
+        es.hscrollbar_policy = Gtk.PolicyType.NEVER;
         es.child = editor;
-        es.add_css_class ("panel");
-        es.overflow = Gtk.Overflow.HIDDEN;
-        right.append (es);
+        es.add_css_class ("notepad-page");
+        var page = new Gtk.Overlay ();
+        page.child = es;
+        ribbon.margin_end = 26;
+        ribbon.tooltip_text = "Pinned";
+        page.add_overlay (ribbon);
+        pad.append (page);
+        words.add_css_class ("notepad-foot");
+        words.xalign = 1;
+        pad.append (words);
+        right.append (pad);
         var undo_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         undo_row.add_css_class ("undo-bar");
         var gone = new Gtk.Label ("Note deleted.");
@@ -143,11 +162,6 @@ class NotesWindow : Gtk.ApplicationWindow {
         undo.child = undo_row;
         undo.reveal_child = false;
         right.append (undo);
-        words.add_css_class ("caption");
-        words.add_css_class ("muted");
-        words.xalign = 0;
-        words.margin_start = 4;
-        right.append (words);
 
         var cols = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         cols.vexpand = true;
@@ -215,7 +229,13 @@ class NotesWindow : Gtk.ApplicationWindow {
         empty_title.label = q.length > 0 ? "No matching notes" : "No notes yet";
         empty_text.label = q.length > 0 ? "Try other words, or clear the search." : "Press New note (Ctrl+N) and start typing; notes save as you go.";
         count.label = q.length > 0 ? "%d MATCHING".printf (shown.length) : "%d NOTE%s".printf (store.notes.length, store.notes.length == 1 ? "" : "S");
-        pin.label = current != null && current.pinned ? "Unpin" : "Pin";
+        show_pinned ();
+    }
+
+    private void show_pinned () {
+        bool on = current != null && current.pinned;
+        pin.label = on ? "Unpin" : "Pin";
+        ribbon.visible = on;
     }
 
     private void load_editor () {
@@ -223,7 +243,7 @@ class NotesWindow : Gtk.ApplicationWindow {
         editor.buffer.text = current != null ? current.text : "";
         loading = false;
         editor.sensitive = current != null;
-        pin.label = current != null && current.pinned ? "Unpin" : "Pin";
+        show_pinned ();
         status.label = "";
         update_words ();
     }
