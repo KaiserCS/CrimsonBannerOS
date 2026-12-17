@@ -103,47 +103,6 @@ public class NowPlaying : Object {
     }
 }
 
-/// The Weather tile's sky: Weather's own picture for the conditions (apps/weather/src/glyph.vala), large and faint,
-/// rising past the tile's top right corner; a glow behind the sun on a clear day, a few stars on a clear night. The
-/// colours behind it are the tile's CSS (look.vala, "sky-…"). Still: nothing moves.
-public class SkyArt : Gtk.DrawingArea {
-    private Weather.Sky sky;
-    private bool night;
-
-    public SkyArt (int code, bool night) {
-        this.sky = Weather.Conditions.sky (code);
-        this.night = night;
-        hexpand = vexpand = true;
-        can_target = false;
-        set_draw_func (draw);
-    }
-
-    private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
-        double size = h * 1.3;
-        double x = w - size * 0.74, y = -size * 0.24;
-        double cx = x + size / 2, cy = y + size / 2;
-        if (sky == Weather.Sky.CLEAR && !night) {
-            var glow = new Cairo.Pattern.radial (cx, cy, 0, cx, cy, size * 0.62);
-            glow.add_color_stop_rgba (0, 1.0, 0.93, 0.70, 0.50);
-            glow.add_color_stop_rgba (0.45, 1.0, 0.85, 0.55, 0.16);
-            glow.add_color_stop_rgba (1, 1.0, 0.85, 0.55, 0);
-            cr.set_source (glow);
-            cr.paint ();
-        } else if (sky == Weather.Sky.CLEAR) {
-            // a few stars below the moon, clear of the words, placed by the tile's size so they stay put
-            double[] stars = { 0.70, 0.92, 0.80, 0.78, 0.76, 0.58, 0.88, 0.64, 0.95, 0.46 };    // x, y as shares
-            cr.set_source_rgba (1, 1, 1, 0.6);
-            for (int i = 0; i + 1 < stars.length; i += 2) {
-                cr.arc (stars[i] * w, stars[i + 1] * h, i % 4 == 0 ? 1.3 : 0.9, 0, 2 * Math.PI);
-                cr.fill ();
-            }
-        }
-        if (sky == Weather.Sky.CLEAR && !night) cr.set_source_rgba (1, 0.96, 0.84, 0.55);     // the sun, warm
-        else cr.set_source_rgba (1, 1, 1, night ? 0.20 : 0.26);
-        Weather.Glyph.draw (cr, sky, night, x, y, size);
-    }
-}
-
 public class TileBoard : Gtk.Box {
     public const int GAP = 4;               // between tiles
     public const int GROUP_GAP = 28;        // between columns of groups

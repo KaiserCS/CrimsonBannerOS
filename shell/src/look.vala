@@ -245,6 +245,9 @@ namespace Look {
             /* the Weather tile's skies: darker at the top left, under the words */
             button.tile.sky > overlay { padding: 0; }
             button.tile.sky:hover { filter: brightness(1.1); }
+            button.tile.sky { border-color: alpha(#000000, 0.45);
+                              box-shadow: inset 0 1px alpha(#FFFFFF, 0.38), inset 0 -1px alpha(#000000, 0.30), 0 2px 5px alpha(#000000, 0.35); }
+            button.tile.sky label { text-shadow: 0 1px 2px alpha(#000000, 0.55); }
             button.tile.sky .live-big { font-size: 24px; font-weight: 300; }
             button.tile.sky.large .live-big { font-size: 34px; }
             button.tile.sky-clear-day { background-image: linear-gradient(160deg, #1C5AA6, #3E8ED6); }
