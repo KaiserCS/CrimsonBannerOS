@@ -165,6 +165,7 @@ struct view {
 	int desk;                           /* the virtual desktop it's on, from 0; -1: on every desktop */
 	char screen[64];                    /* the screen the shell was last told it's on */
 	char dock_output[64];               /* a shell's taskbar or desktop: the screen it was given (none: where it is) */
+	int dock_refused_w, dock_refused_h; /* a taskbar's own smaller size, already answered once with its edge's */
 	struct timespec fade_start;
 	uint32_t drawn;                     /* commits of its surface: a picture of it is out of date when this moved */
 	bool thumb_layers;                  /* its last picture had more than one surface (video in a sub-surface…):
@@ -1591,6 +1592,19 @@ static void xdg_commit(struct wl_listener *l, void *data)
 	}
 	if (!v->mapped) return;
 	struct wlr_box g = t->base->geometry;
+	if (!v->x11 && v->kind == K_DOCK && (v->strut[0] || v->strut[1] || v->strut[2] || v->strut[3]) &&
+		(g.width != v->w || g.height != v->h) && g.width > 0 && t->current.width == v->w && t->current.height == v->h &&
+		(g.width != v->dock_refused_w || g.height != v->dock_refused_h)) {
+		/* a taskbar that took its edge's size and then picked a smaller one of its own (GTK 4 resizes a window to
+		 * its default size whenever that is set again) would leave the rest of the edge bare: it's told the edge's
+		 * size again, once for each size it picks, so a client that insists isn't configured over and over */
+		v->dock_refused_w = g.width;
+		v->dock_refused_h = g.height;
+		wlr_xdg_toplevel_set_size(t, v->w, v->h);
+		view_update_decorations(v);
+		return;
+	}
+	if (v->kind == K_DOCK && g.width == v->w && g.height == v->h) v->dock_refused_w = v->dock_refused_h = 0;
 	if (!v->maximized && !v->fullscreen && (g.width != v->w || g.height != v->h) && g.width > 0) {
 		/* the client picked its own size (or finished a resize) */
 		if (v->server->grab == G_RESIZE && v->server->grab_view == v && (v->server->grab_edges & WLR_EDGE_LEFT))
