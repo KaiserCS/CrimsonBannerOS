@@ -753,6 +753,10 @@ int main (string[] args) {
             FileUtils.set_contents (file, """{ "fontSize": 99 }""");
             yes (TermSettings.load (file).default_profile.font_size == 40, "an older file's size, kept in range");
             yes (TermSettings.load (Path.build_filename (dir, "none.json")).profiles.length == 1, "no file: one default profile");
+            yes (term_scheme (new TermProfile ().scheme).phosphor && term_scheme ("Green Phosphor").phosphor
+                 && !term_scheme ("Crimson Banner").phosphor && !term_scheme ("Green on Black").phosphor,
+                 "a new profile on the amber phosphor; the other schemes plain screens");
+            yes (s.find ("Server").scheme == "Crimson Banner", "a saved profile without a scheme keeps the theme's");
             // where it opens
             var p = new TermProfile ();
             eq (term_start_dir (p, "/tmp", "/", "/home/x"), "/tmp", "the folder asked for");

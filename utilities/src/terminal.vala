@@ -54,8 +54,18 @@ private void term_css () {
             background-image: linear-gradient(165deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 34%),
                 radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.14));
             box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.30), inset 0 2px 5px rgba(0, 0, 0, 0.45); }
+        .term-pane.phosphor .term-glass {
+            background-image: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.13) 2px, rgba(0, 0, 0, 0.13) 3px),
+                linear-gradient(165deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 34%),
+                radial-gradient(ellipse at center, rgba(92, 255, 138, 0.06), rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.38));
+            box-shadow: inset 0 0 40px rgba(92, 255, 138, 0.10), inset 0 0 14px rgba(0, 0, 0, 0.55), inset 0 2px 5px rgba(0, 0, 0, 0.5); }
+        .term-pane.phosphor.amber .term-glass {
+            background-image: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.13) 2px, rgba(0, 0, 0, 0.13) 3px),
+                linear-gradient(165deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 34%),
+                radial-gradient(ellipse at center, rgba(255, 184, 64, 0.07), rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.38));
+            box-shadow: inset 0 0 40px rgba(255, 184, 64, 0.10), inset 0 0 14px rgba(0, 0, 0, 0.55), inset 0 2px 5px rgba(0, 0, 0, 0.5); }
         .high-contrast .term-tabs > header, .high-contrast .term-tabs > stack { background-image: none; box-shadow: none; }
-        .high-contrast .term-glass { background: none; box-shadow: none; }
+        .high-contrast .term-glass, .high-contrast .term-pane.phosphor .term-glass { background: none; box-shadow: none; }
         .high-contrast .term-pane { border-color: white; }
         .term-find { padding: 6px 10px; border-top: 1px solid @rule; }
         .term-help { font-family: monospace; font-size: 12.5px; }
@@ -501,6 +511,9 @@ public class TermWindow : Gtk.ApplicationWindow {
         if (s.follows_theme) cursor.parse (accent);
         else cursor = rgba (s.cursor >= 0 ? (uint32) s.cursor : fg);
         p.term.set_color_cursor (cursor);
+        // a phosphor scheme's screen: scan lines and the phosphor's glow under the glass
+        if (s.phosphor) p.frame.add_css_class ("phosphor"); else p.frame.remove_css_class ("phosphor");
+        if (s.name == "Amber Phosphor") p.frame.add_css_class ("amber"); else p.frame.remove_css_class ("amber");
         p.term.cursor_shape = prof.cursor_shape == "Bar" ? Vte.CursorShape.IBEAM : prof.cursor_shape == "Underline" ? Vte.CursorShape.UNDERLINE : Vte.CursorShape.BLOCK;
         p.term.cursor_blink_mode = prof.cursor_blink ? Vte.CursorBlinkMode.ON : Vte.CursorBlinkMode.OFF;
         p.term.scrollback_lines = prof.scrollback;

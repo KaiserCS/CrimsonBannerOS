@@ -9,7 +9,7 @@ public class TermProfile : Object {
     public string name = "Default";
     public string font_family = "";                 // empty: the first of DEFAULT_FONTS that's there
     public double font_size = 14;
-    public string scheme = "Crimson Banner";
+    public string scheme = "Amber Phosphor";         // a new profile's; a saved one keeps its own
     public string cursor_shape = "Block";           // Block, Underline or Bar
     public bool cursor_blink = true;
     public string command = "";                     // empty: the person's shell
@@ -31,7 +31,7 @@ public class TermProfile : Object {
 public const string DEFAULT_FONTS = "JetBrains Mono, Cascadia Mono, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, Ubuntu Mono, monospace";
 
 /// A colour scheme: the 16 ANSI colours and the foreground, background and cursor (0xRRGGBB); none for the one that
-/// follows Crimson Banner's own theme.
+/// follows Crimson Banner's own theme. A phosphor scheme also draws the screen as a CRT's (scan lines and its glow).
 public class TermScheme : Object {
     public string name;
     public uint32[]? ansi;
@@ -39,6 +39,7 @@ public class TermScheme : Object {
     public uint32 bg;
     public int64 cursor = -1;
     public bool follows_theme { get { return ansi == null; } }
+    public bool phosphor { get { return name.has_suffix (" Phosphor"); } }
     public TermScheme (string name, uint32[]? ansi, uint32 fg, uint32 bg, int64 cursor = -1) {
         this.name = name; this.ansi = ansi; this.fg = fg; this.bg = bg; this.cursor = cursor;
     }
@@ -59,12 +60,24 @@ private const uint32[] SOLARIZED = {
 private const uint32[] TANGO = { 0x2E3436, 0xCC0000, 0x4E9A06, 0xC4A000, 0x3465A4, 0x75507B, 0x06989A, 0xD3D7CF, 0x555753, 0xEF2929, 0x8AE234, 0xFCE94F, 0x729FCF, 0xAD7FA8, 0x34E2E2, 0xEEEEEC };
 private const uint32[] DRACULA = { 0x21222C, 0xFF5555, 0x50FA7B, 0xF1FA8C, 0xBD93F9, 0xFF79C6, 0x8BE9FD, 0xF8F8F2, 0x6272A4, 0xFF6E6E, 0x69FF94, 0xFFFFA5, 0xD6ACFF, 0xFF92DF, 0xA4FFFF, 0xFFFFFF };
 private const uint32[] GRUVBOX = { 0x282828, 0xCC241D, 0x98971A, 0xD79921, 0x458588, 0xB16286, 0x689D6A, 0xA89984, 0x928374, 0xFB4934, 0xB8BB26, 0xFABD2F, 0x83A598, 0xD3869B, 0x8EC07C, 0xEBDBB2 };
+// The phosphor screens, as cool-retro-term draws them but kept legible: each ANSI colour drawn 45% of the way to the
+// phosphor, so the hues still tell apart, on a screen tinted by it
+private const uint32[] AMBER = {
+    0x30220C, 0xF99061, 0xB6CA6B, 0xF8C126, 0xA4B0A4, 0xE0A39E, 0xA2C796, 0xFFB840,
+    0x72511D, 0xFFA777, 0xCED280, 0xFDD159, 0xC0BFA9, 0xECB5A4, 0xC1D2A0, 0xFFD183
+};
+private const uint32[] PHOSPHOR_GREEN = {
+    0x102E18, 0xB0B082, 0x6DEA8D, 0xAFE147, 0x5BD0C5, 0x97C3BF, 0x59E7B8, 0x5CFF8A,
+    0x28713D, 0xB6C798, 0x84F2A2, 0xB4F17A, 0x76DFCA, 0xA3D5C5, 0x78F2C1, 0x95FFB3
+};
 private const uint32[] NORD = { 0x3B4252, 0xBF616A, 0xA3BE8C, 0xEBCB8B, 0x81A1C1, 0xB48EAD, 0x88C0D0, 0xE5E9F0, 0x4C566A, 0xBF616A, 0xA3BE8C, 0xEBCB8B, 0x81A1C1, 0xB48EAD, 0x8FBCBB, 0xECEFF4 };
 
 /// The schemes, the theme's own first.
 public GenericArray<TermScheme> term_schemes () {
     var l = new GenericArray<TermScheme> ();
     l.add (new TermScheme ("Crimson Banner", null, 0, 0));
+    l.add (new TermScheme ("Amber Phosphor", AMBER, 0xFFB840, 0x140D05, 0xFFC860));
+    l.add (new TermScheme ("Green Phosphor", PHOSPHOR_GREEN, 0x5CFF8A, 0x061209, 0x7CFFA0));
     l.add (new TermScheme ("Crimson Dark", TERM_DARK, 0xE6E6E6, 0x1C1C1C));
     l.add (new TermScheme ("Crimson Light", TERM_LIGHT, 0x1A1A1A, 0xFFFFFF));
     l.add (new TermScheme ("Solarized Dark", SOLARIZED, 0x839496, 0x002B36, 0x93A1A1));
