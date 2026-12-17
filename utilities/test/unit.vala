@@ -1184,6 +1184,23 @@ int main (string[] args) {
         var loose = loose_album ({ "/x/One - Song.mp3", "/y/Two - Other.mp3" });
         eq (loose.title + "|" + loose.artist + "|" + loose.tracks[1].number.to_string (), "Loaded tracks|Various artists|2", "loose tracks, in the order given");
 
+        // two discs: in one folder (CD1-01, CD2-01), or a folder each (Album/CD1, Album/Disc 2)
+        var d1 = track_from_path ("/m/Music/Artist/Album/CD1-02 Second.flac");
+        var d2 = track_from_path ("/m/Music/Artist/Album/Disc 2/01 - Song B.flac");
+        eq ("%d %d|%d %d %s %s %s".printf (d1.disc, d1.number, d2.disc, d2.number, d2.title, d2.artist, d2.album), "1 2|2 1 Song B Artist Album", "a disc from the name or its folder");
+        var two = group_albums ({ "/m/Music/Band/Live/CD2-01 Song B.flac", "/m/Music/Band/Live/CD1-02 Song A.flac",
+                                  "/m/Music/Band/Live/CD2-02 Encore.flac", "/m/Music/Band/Live/CD1-01 Intro.flac" }, (d) => null);
+        var order = new StringBuilder ();
+        foreach (var t in two[0].tracks) order.append (t.title + ",");
+        eq (order.str, "Intro,Song A,Song B,Encore,", "two discs in one folder: the first, then the second");
+        var split = group_albums ({ "/m/Music/Band/Live/CD2/01 Song B.flac", "/m/Music/Band/Live/CD1/01 Intro.flac" }, (d) => null);
+        eq ("%d %s %s %s %s".printf (split.length, split[0].title, split[0].artist, split[0].tracks[0].title, track_label (split[0].tracks[1], 1, split[0].multi_disc ())),
+            "1 Live Band Intro 2-01", "a folder per disc: one album");
+        var own = group_albums ({ "/m/Music/CD1/01 a.flac" }, (d) => null);
+        eq (own[0].title + " " + track_label (own[0].tracks[0], 0, own[0].multi_disc ()), "CD1 1", "a CD1 folder in the Music folder is an album of its own");
+        var guest = group_albums ({ "/m/Music/Singer - Record/01 - Opening.flac", "/m/Music/Singer - Record/02 - Singer feat. Guest - Duet.flac" }, (d) => null);
+        eq (guest[0].artist, "Singer", "a guest on one song leaves the album its artist's");
+
         string tmp = "";
         try { tmp = DirUtils.make_tmp ("music-XXXXXX"); } catch (Error e) { error (e.message); }
         var dir = Path.build_filename (tmp, "Band", "Record");
@@ -1200,7 +1217,20 @@ int main (string[] args) {
         yes (find_cover (Path.build_filename (dir, "none")) == null, "no folder, no cover");
         var files = music_files_in (tmp);
         eq (files.length.to_string () + Path.get_basename (files[0]), "101 a.mp3", "the library leaves out hidden files and Podcasts");
-        Posix.system ("rm -rf '%s'".printf (tmp));
+        // music on another drive, linked in; a link back up doesn't loop, and a folder linked twice is read once
+        string other = "";
+        try { other = DirUtils.make_tmp ("music-other-XXXXXX"); } catch (Error e) { error (e.message); }
+        DirUtils.create_with_parents (Path.build_filename (other, "Elsewhere"), 0755);
+        try { FileUtils.set_contents (Path.build_filename (other, "Elsewhere", "01 o.mp3"), ""); } catch (Error e) { error (e.message); }
+        FileUtils.symlink (Path.build_filename (other, "Elsewhere"), Path.build_filename (tmp, "Elsewhere"));
+        FileUtils.symlink (tmp, Path.build_filename (dir, "up"));
+        FileUtils.symlink (dir, Path.build_filename (tmp, "Record again"));
+        var linked = music_files_in (tmp);
+        string[] names = {};
+        foreach (var f in linked) names += Path.get_basename (f);
+        eq ("%d %s".printf (linked.length, string.joinv (",", names).contains ("01 o.mp3") ? "o" : "-"), "2 o", "links followed, each folder once");
+        eq (music_files_in (tmp, 1).length.to_string (), "1", "no more than the most asked for");
+        Posix.system ("rm -rf '%s' '%s'".printf (tmp, other));
     });
 
     Test.add_func ("/music/queue", () => {
@@ -1237,6 +1267,49 @@ int main (string[] args) {
         var empty = new PlayQueue ();
         empty.load (new GenericArray<Track> ());
         eq (empty.track_text () + (empty.next () == null ? " none" : ""), "--/-- none", "nothing loaded");
+
+        // tags read while the disc plays: their order, and the song playing kept
+        var tagged = new GenericArray<Track> ();
+        string[] named = { "Alpha", "Mid", "Zeta" };
+        int[] tag_numbers = { 2, 3, 1 };
+        for (int i = 0; i < 3; i++) { var t = new Track (); t.title = named[i]; t.path = "/m/" + named[i] + ".flac"; tagged.add (t); }
+        var tq = new PlayQueue ();
+        tq.load (tagged, 0);
+        for (int i = 0; i < 3; i++) tagged[i].number = tag_numbers[i];
+        tq.sort_tracks ();
+        var after = tq.next ();
+        eq ("%s %s %s %s".printf (tagged[0].title, tq.track_text (), after.title, tq.previous ().title), "Zeta 03/03 Mid Alpha", "in tag order, the song playing kept");
+        var sq = new PlayQueue ();
+        sq.shuffle = true;
+        var mixed = new GenericArray<Track> ();
+        for (int i = 0; i < 4; i++) { var t = new Track (); t.title = "s%d".printf (i); t.number = 4 - i; mixed.add (t); }
+        sq.load (mixed, 1, 7);
+        Track[] before = {};
+        foreach (var i in sq.order) before += mixed[i];
+        sq.sort_tracks ();
+        Track[] now_order = {};
+        foreach (var i in sq.order) now_order += mixed[i];
+        yes (before[0] == now_order[0] && before[1] == now_order[1] && before[3] == now_order[3] && sq.current.title == "s1", "shuffled: the same order and song after sorting");
+
+        // songs that won't play are skipped, until each has failed
+        var bad = new PlayQueue ();
+        bad.load (list, 0);
+        var f1 = bad.after_failure ();
+        var f2 = bad.after_failure ();
+        bad.played ();
+        var f3 = bad.after_failure ();
+        eq (f1.title + f2.title + f3.title, "t1t2t3", "a failed song skipped, the count forgotten once one plays");
+        var f4 = bad.after_failure ();
+        var f5 = bad.after_failure ();
+        var f6 = bad.after_failure ();
+        var f7 = bad.after_failure ();
+        eq ((f4 != null ? f4.title : "-") + (f5 == null && f6 == null && f7 == null ? " stop" : " more"), "t4 stop", "every song on the disc failed: stop");
+        var single = new GenericArray<Track> ();
+        single.add (list[0]);
+        var one_q = new PlayQueue ();
+        one_q.repeat = "all";
+        one_q.load (single, 0);
+        yes (one_q.after_failure () == null, "one song that won't play, repeating: stop");
     });
 
     Test.add_func ("/music/podcasts", () => {
@@ -1259,6 +1332,9 @@ int main (string[] args) {
         eq (rss_date ("Sun, 30 Nov 2026 23:15:00 EST").to_string (), new DateTime.utc (2026, 12, 1, 4, 15, 0).to_unix ().to_string (), "a US zone");
         eq (rss_date ("nonsense").to_string (), "0", "not a date");
         yes (parse_feed ("<html><body>no</body></html>", "x") == null, "not a feed");
+        var local = parse_feed (feed.replace ("https://o.example/2.m4a", "file:///home/someone/secret.m4a"), "https://o.example/feed");
+        eq (local.episodes.length.to_string () + " " + local.episodes[0].title, "1 Ep. 1", "an episode that isn't on the web is left out");
+        yes (web_address ("HTTPS://a.example/x") && !web_address ("file:///x") && !web_address ("cdda://1"), "web addresses only");
 
         var kept = new Podcast ();
         kept.feed = p.feed;
@@ -1298,6 +1374,10 @@ int main (string[] args) {
         eq ("%d %s %s %s".printf (s2.podcasts.length, s2.index, s2.podcasts[0].find ("e2").position.to_string (), s2.podcasts[0].auto_download ? "auto" : "by hand"), "1 https://my.example 60000 by hand", "kept");
         var c = s2.counts ();
         eq ("%d %d %d".printf (c[0], c[1], c[2]), "2 1 1", "new, in progress, downloaded");
+        var mine = s2.episodes_of (s2.podcasts[0]);
+        var owners = s2.owners ();
+        eq ("%d %s %s %d".printf (mine.length, mine[0].title, owners.lookup (mine[2]) == s2.podcasts[0] ? "theirs" : "?", s2.episodes_of (null).length), "3 Ep. 3 theirs 3",
+            "one podcast's episodes, newest first, and whose each is");
         eq (episode_day (new DateTime.now_local ().to_unix (), new DateTime.now_local ().to_unix ()), "today", "today");
         Posix.system ("rm -rf '%s'".printf (tmp));
     });

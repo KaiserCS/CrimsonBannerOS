@@ -60,6 +60,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
     private Gtk.Label shelf_count = new Gtk.Label ("");
     private Gtk.Box album_page = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 24);
     private Gtk.ListBox booklet = new Gtk.ListBox ();
+    private Gtk.ListBox? album_list;        // the open album's songs
     private Gtk.Label booklet_head = new Gtk.Label ("");
     private Gtk.Label booklet_title = new Gtk.Label ("");
     private Gtk.Label deck_status = new Gtk.Label ("");
@@ -70,6 +71,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
     private Gtk.Box chips = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.Label pod_status = new Gtk.Label ("");
     private string episode_filter = "new";
+    private int episodes_shown = EPISODES_SHOWN;
+    private bool filling_shows;
     private Podcast? show_now;
     private Gtk.Button[] tab_albums = {};
     private Gtk.Button[] tab_pods = {};
@@ -89,6 +92,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
     private GenericArray<Gtk.Scale> seeks = new GenericArray<Gtk.Scale> ();
     private GenericArray<Gtk.Scale> volumes = new GenericArray<Gtk.Scale> ();
     private GenericArray<Gtk.Label> volume_texts = new GenericArray<Gtk.Label> ();
+    private GenericArray<Gtk.Button> mute_keys = new GenericArray<Gtk.Button> ();
     private bool syncing;
     private int64 sample_time = 102000;
     private int64 last_saved;
@@ -104,7 +108,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
     public MusicWindow (Gtk.Application app, bool sample, string page) {
         Object (application: app, title: "Music");
         this.sample = sample;
-        set_default_size (1100, 700);
+        set_default_size (1180, 720);    // room for the deck's three columns; narrower puts the case away, then the booklet
         add_css_class ("music-window");
         // the deck is dark, whatever the theme, as it always was
         Crimson.Mode mode;
@@ -120,6 +124,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         pages.add_named (build_deck (), "deck");
         pages.add_named (build_podcasts (), "podcasts");
         pages.vexpand = true;
+        pages.hhomogeneous = false;     // the window as narrow as the page showing allows, not the widest page
         pages.transition_type = Gtk.StackTransitionType.CROSSFADE;
         pages.transition_duration = 120;
         faceplate = build_faceplate ();
@@ -153,15 +158,23 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             player = new MusicPlayer ();
             if (player.problem != null) status_text = player.problem;
             player.ended.connect (on_ended);
-            player.failed.connect ((why) => { status_text = "Can't play this: " + why; refresh (); });
-            player.changed.connect (() => { var t = queue.playing; if (t != null && player.length_ms > 0) t.length = player.length_ms; refresh (); });
+            player.failed.connect (on_failed);
+            player.changed.connect (() => {
+                var t = queue.playing;
+                if (t != null && player.length_ms > 0) t.length = player.length_ms;
+                if (player.playing) queue.played ();
+                refresh ();
+                // playing, paused and stopped, for the shell, media keys and remotes that listen rather than ask
+                if (mpris != null) mpris.changed ();
+            });
             player.tags.connect (on_tags);
             player.set_volume (volume_pct, muted);
             mpris = new Mpris (this);
             Timeout.add (250, () => { tick (); return GLib.Source.CONTINUE; });
             load_library.begin ();
-            if (pods.podcasts.length > 0 && new DateTime.now_utc ().to_unix () - pods.checked > 86400)
-                Timeout.add_seconds (8, () => { check_all.begin (); return GLib.Source.REMOVE; });
+            // feeds once a day while Music runs, as the Add a podcast window says: soon after it starts, then hourly
+            Timeout.add_seconds (8, () => { check_when_due (); return GLib.Source.REMOVE; });
+            Timeout.add_seconds (3600, () => { check_when_due (); return GLib.Source.CONTINUE; });
             foreach (var p in pods.podcasts) if (p.image != "") fetch_image.begin (p.image);
             show_page ("shelf");
         }
@@ -342,9 +355,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var m = new Gtk.Button ();
         m.add_css_class ("flat");
         m.child = glyph ("audio-volume-high-symbolic", 16);
-        m.tooltip_text = "Mute (U)";
         m.clicked.connect (toggle_mute);
         m.valign = Gtk.Align.CENTER;
+        mute_keys.add (m);
         row.append (m);
         var v = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 100, 1);
         v.add_css_class ("music-volume");
@@ -425,13 +438,14 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         head.append (tabs (true));
         search.placeholder_text = "Find an album, artist or song";
-        search.width_request = 320;
+        search.width_request = 220;
         search.search_changed.connect (() => shelf.invalidate_filter ());
         head.append (search);
         shelf_count.add_css_class ("caption");
         shelf_count.add_css_class ("dim-label");
         shelf_count.hexpand = true;
         shelf_count.xalign = 0;
+        shelf_count.ellipsize = Pango.EllipsizeMode.END;
         head.append (shelf_count);
         if (has_cd_drive () || sample) {
             var cd = Crimson.pill ("Audio CD");
@@ -603,6 +617,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             v.append (ar);
             b.child = v;
             b.set_data<Album> ("album", a);
+            b.set_data<Gtk.Label> ("title", t);
+            b.set_data<Gtk.Label> ("artist", ar);
             b.tooltip_text = "%s — %s · %s".printf (a.title, a.artist, a.summary ());
             var album = a;
             b.clicked.connect (() => open_album (album));
@@ -610,6 +626,21 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         }
         shelf_count.label = albums.length == 0 ? "" : "%d albums · %d songs%s".printf (albums.length, songs, len > 0 ? " · " + video_total_text (len) : "");
         shelf_or_empty.visible_child_name = albums.length > 0 ? "albums" : "empty";
+    }
+
+    /// An album's tile once its tags are read: their title and artist in place of the folder's.
+    private void refresh_tile (Album a) {
+        for (var c = shelf.get_first_child (); c != null; c = c.get_next_sibling ()) {
+            var b = ((Gtk.FlowBoxChild) c).child;
+            if (b.get_data<Album> ("album") != a) continue;
+            var t = b.get_data<Gtk.Label> ("title");
+            var ar = b.get_data<Gtk.Label> ("artist");
+            if (t != null) t.label = a.title;
+            if (ar != null) ar.label = a.artist;
+            b.tooltip_text = "%s — %s · %s".printf (a.title, a.artist, a.summary ());
+            break;
+        }
+        shelf.invalidate_filter ();
     }
 
     /// Covers that arrived: on the tiles, the album page and the discs.
@@ -635,15 +666,19 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         shelf_or_empty.visible_child_name = "loading";
         var root = music_folder ();
         GenericArray<Album>? found = null;
+        bool cut = false;
         SourceFunc back = load_library.callback;
         new Thread<void*> ("library", () => {
-            found = group_albums (music_files_in (root));
+            var files = music_files_in (root);
+            cut = files.length >= MUSIC_MAX_FILES;
+            found = group_albums (files);
             Idle.add ((owned) back);
             return null;
         });
         yield;
         albums = found ?? new GenericArray<Album> ();
         fill_shelf ();
+        if (cut) shelf_count.label += " · the first %s songs of your Music folder".printf (MUSIC_MAX_FILES.to_string ());
         find_inside_covers.begin ();
         // the album last on the deck, ready where it was
         if (album_now == null && last_album != "") {
@@ -672,6 +707,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         for (int i = case_covers.length - 1; i >= 0; i--) if (case_covers[i].get_data<Album> ("album") != null) case_covers.remove_index (i);
         var c = album_page.get_first_child ();
         while (c != null) { var n = c.get_next_sibling (); album_page.remove (c); c = n; }
+        album_list = null;
         if (a == null) return;
         var left = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         left.width_request = 380;
@@ -725,6 +761,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var list = new Gtk.ListBox ();
         list.add_css_class ("music-list");
         list.selection_mode = Gtk.SelectionMode.NONE;
+        album_list = list;
         for (int i = 0; i < a.tracks.length; i++) list.append (track_row (a, i, true));
         list.row_activated.connect ((r) => load_album (a, r.get_index (), true));
         var scroll = new Gtk.ScrolledWindow ();
@@ -740,8 +777,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var t = a.tracks[i];
         var r = new Gtk.ListBoxRow ();
         var h = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        var n = text ((t.number > 0 ? t.number : i + 1).to_string (), "dim-label");
-        n.width_chars = 3;
+        var n = text (track_label (t, i, a.multi_disc ()), "dim-label");
+        n.width_chars = 4;
         h.append (n);
         var name = text (t.title);
         name.hexpand = true;
@@ -750,14 +787,47 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         h.append (text (t.length > 0 ? video_time_text (t.length) : "", "dim-label", 1));
         r.child = h;
         if (album_now == a && queue.playing == t) r.add_css_class ("now");
-        // right-click: play it next
-        var menu = new Gtk.GestureClick ();
-        menu.button = Gdk.BUTTON_SECONDARY;
-        var track = t;
-        menu.pressed.connect ((n_press, x, y) => { queue.put_next (track); status_text = "“%s” plays next.".printf (track.title); refresh (); });
-        r.add_controller (menu);
-        r.tooltip_text = "Double-click to play; right-click to play it next";
+        row_menu (r, t);
+        r.tooltip_text = "Click to play it; right-click, or press the Menu key, to play it next";
         return r;
+    }
+
+    /// A row's menu, by right-click, the Menu key or Shift+F10: Play next for a song, Mark as heard for an episode.
+    private void row_menu (Gtk.Widget row, Object item) {
+        var click = new Gtk.GestureClick ();
+        click.button = Gdk.BUTTON_SECONDARY;
+        click.pressed.connect ((n, x, y) => show_menu (row, item, (int) x, (int) y));
+        row.add_controller (click);
+        var keys = new Gtk.ShortcutController ();
+        keys.add_shortcut (new Gtk.Shortcut (Gtk.ShortcutTrigger.parse_string ("Menu|<Shift>F10"),
+            new Gtk.CallbackAction ((w, args) => { show_menu (row, item, w.get_width () / 2, w.get_height () / 2); return true; })));
+        row.add_controller (keys);
+    }
+
+    private void show_menu (Gtk.Widget row, Object item, int x, int y) {
+        var m = new GLib.Menu ();
+        var ep = item as Episode;
+        if (item is Track) {
+            m.append ("Play next", "win.track-next");
+            m.append ("Add to Up next", "win.track-last");
+        } else if (ep != null) {
+            m.append (ep.heard ? "Mark as not heard" : "Mark as heard", "win.ep-heard");
+            if (ep.file != null) m.append ("Delete the downloaded file", "win.ep-delete");
+        }
+        set_data<Object> ("menu-item", item);
+        // one menu a row, kept until the row goes: taking a closed menu off its row right away can crash GTK
+        // (gdk_surface_request_motion, seen on GTK 4.14 under X11)
+        var pop = row.get_data<Gtk.PopoverMenu> ("menu");
+        if (pop == null) {
+            pop = new Gtk.PopoverMenu.from_model (m);
+            pop.set_parent (row);
+            pop.has_arrow = false;
+            row.set_data<Gtk.PopoverMenu> ("menu", pop);
+            unowned Gtk.PopoverMenu kept = pop;
+            row.destroy.connect (() => kept.unparent ());
+        } else pop.menu_model = m;
+        pop.pointing_to = { x, y, 1, 1 };
+        pop.popup ();
     }
 
     /// Titles, artists, numbers and lengths from the songs' own tags, read by GStreamer's discoverer.
@@ -768,8 +838,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         try { disc_reader = new Gst.PbUtils.Discoverer (5 * Gst.SECOND); } catch (Error e) { return; }
         var by_uri = new HashTable<string, Track> (str_hash, str_equal);
         foreach (var t in a.tracks) if (t.path.has_prefix ("/")) by_uri.insert (File.new_for_path (t.path).get_uri (), t);
-        int left = (int) by_uri.size ();
-        if (left == 0) return;
+        if (by_uri.size () == 0) return;
+        var album_artists = new HashTable<Track, string> (direct_hash, direct_equal);
         SourceFunc back = read_tags.callback;
         bool waiting = true;
         disc_reader.discovered.connect ((info, err) => {
@@ -785,6 +855,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
                     if (tags.get_string (Gst.Tags.ARTIST, out s) && s.strip () != "") t.artist = s.strip ();
                     if (tags.get_string (Gst.Tags.ALBUM, out s) && s.strip () != "") t.album = s.strip ();
                     if (tags.get_uint (Gst.Tags.TRACK_NUMBER, out n) && n > 0 && n < 1000) t.number = (int) n;
+                    if (tags.get_uint (Gst.Tags.ALBUM_VOLUME_NUMBER, out n) && n > 0 && n < 100) t.disc = (int) n;
+                    if (tags.get_string (Gst.Tags.ALBUM_ARTIST, out s) && s.strip () != "") album_artists.insert (t, s.strip ());
                     Gst.DateTime? dt = null;
                     if (tags.get_date_time (Gst.Tags.DATE_TIME, out dt) && dt != null && dt.has_year ()) a.year = dt.get_year ();
                     if (a.cover == null && a.get_data<Gdk.Texture> ("embedded") == null) {
@@ -793,7 +865,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
                     }
                 }
             }
-            left--;
         });
         disc_reader.finished.connect (() => { if (waiting) { waiting = false; Idle.add ((owned) back); } });
         disc_reader.start ();
@@ -805,11 +876,39 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         string? artist_tag = a.tracks.length > 0 ? a.tracks[0].artist : null;
         foreach (var t in a.tracks) { if (t.album != album_tag) album_tag = null; if (t.artist != artist_tag) artist_tag = null; }
         if (album_tag != null && album_tag != LOOSE_TRACKS) a.title = album_tag;
-        if (artist_tag != null) a.artist = artist_tag;
+        // the album artist tag, when the songs carry one and agree (a guest on one song leaves the album its artist's)
+        string? album_artist = null;
+        bool agree = true;
+        foreach (var t in a.tracks) {
+            var v = album_artists.lookup (t);
+            if (v == null) continue;
+            if (album_artist == null) album_artist = v; else if (v != album_artist) agree = false;
+        }
+        if (album_artist != null && agree) a.artist = album_artist;
+        else if (artist_tag != null) a.artist = artist_tag;
+        if (folder_album (a)) put_in_order (a);
+        refresh_tile (a);
         if (album_view == a && pages.visible_child_name == "album") fill_album_page ();
         if (album_now == a) fill_booklet ();
         refresh_covers ();
         refresh ();
+    }
+
+    /// An album from a folder (not files opened together, a CD or a podcast), whose songs go in their tagged order.
+    private static bool folder_album (Album a) {
+        return !a.key.has_prefix ("loaded:") && a.key != "cdda" && !a.key.has_prefix ("podcast:") && !a.key.has_prefix ("sample-");
+    }
+
+    /// The album's songs by disc and number now their tags are read. On the deck, what plays next follows the new
+    /// order; a disc started from its start a moment ago starts again from its real first song.
+    private void put_in_order (Album a) {
+        if (album_now != a || queue.tracks != a.tracks) { sort_tracks (a.tracks); return; }
+        var was = queue.playing;
+        bool from_start = !queue.shuffle && queue.pos == 0 && was != null && was == queue.current;
+        queue.sort_tracks ();
+        if (!from_start || a.tracks.length == 0 || a.tracks[0] == was || queue.playing != was) return;
+        if (!deck_loaded ()) { queue.jump (0); return; }
+        if (deck_position () < 10000) { queue.jump (0); start (queue.playing, 0); }
     }
 
     // ── the deck ──
@@ -820,6 +919,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         deck_status.add_css_class ("music-status");
         deck_status.valign = Gtk.Align.CENTER;
+        deck_status.ellipsize = Pango.EllipsizeMode.END;
+        deck_status.max_width_chars = 60;
         head.append (deck_status);
         var name = text ("MUSIC", "music-kicker");
         name.hexpand = true;
@@ -842,8 +943,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         head.append (open);
         page.append (head);
 
-        var cols = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
-        cols.vexpand = true;
         // the disc in its case
         var left = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         left.width_request = 330;
@@ -862,7 +961,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         ca.set_data<string> ("what", "album-artist");
         artists.add (ca);
         left.append (ca);
-        cols.append (left);
         // the faceplate
         var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         card.add_css_class ("music-card");
@@ -901,7 +999,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         bottom.append (key ("media-eject-symbolic", "Open the tray: stop, and take the disc out (E)", eject, true));
         inner.append (bottom);
         card.append (inner);
-        cols.append (card);
         // the booklet
         var book = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         book.add_css_class ("music-card");
@@ -941,7 +1038,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         cl.clicked.connect (eject);
         acts.append (cl);
         book.append (acts);
-        cols.append (book);
+        // in a narrow window the case goes first, then the booklet
+        var cols = new SideColumns (left, card, book, 18, false);
+        cols.vexpand = true;
         page.append (cols);
         return page;
     }
@@ -967,15 +1066,13 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             box.append (text ("%s — %s".printf (t.title, t.artist), "dim-label"));
         }
         if (shown == 0) box.append (text ("Nothing after this one.", "dim-label"));
-        box.append (text ("Right-click a song in the booklet or an album to put it next.", "caption dim-label"));
+        box.append (text ("Right-click a song in the booklet or an album, or press the Menu key on it, to put it next.", "caption dim-label"));
         pop.child = box;
     }
 
     // ── the bottom faceplate ──
 
     private Gtk.Box build_faceplate () {
-        var f = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 20);
-        f.add_css_class ("music-face");
         var left = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         left.width_request = 300;
         var db = new Gtk.Button ();
@@ -999,12 +1096,10 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         artists.add (a);
         names.append (a);
         left.append (names);
-        f.append (left);
         var mid = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         mid.hexpand = true;
         mid.append (transport (true, true));
         mid.append (seek_row (true));
-        f.append (mid);
         var right = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         right.width_request = 220;
         right.valign = Gtk.Align.CENTER;
@@ -1014,7 +1109,12 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var v = volume_row (110);
         v.halign = Gtk.Align.END;
         right.append (v);
-        f.append (right);
+        // in a narrow window the display and volume go first (the deck has them), then the song's name
+        var cols = new SideColumns (left, mid, right, 20, true);
+        var f = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        f.add_css_class ("music-face");
+        cols.hexpand = true;
+        f.append (cols);
         return f;
     }
 
@@ -1102,6 +1202,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         pod_status.add_css_class ("dim-label");
         pod_status.hexpand = true;
         pod_status.xalign = 0;
+        pod_status.ellipsize = Pango.EllipsizeMode.END;
         head.append (pod_status);
         var check = Crimson.pill ("Check for new");
         check.clicked.connect (() => check_all.begin ());
@@ -1121,8 +1222,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         show_list.add_css_class ("music-list");
         show_list.selection_mode = Gtk.SelectionMode.SINGLE;
         show_list.row_selected.connect ((r) => {
-            if (r == null) return;
+            if (r == null || filling_shows) return;
             show_now = r.get_data<Podcast> ("podcast");
+            episodes_shown = EPISODES_SHOWN;
             fill_episodes ();
         });
         var ss = new Gtk.ScrolledWindow ();
@@ -1194,7 +1296,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             show_list.append (r);
             if (p == show_now) pick = r;
         }
+        filling_shows = true;
         if (pick != null) show_list.select_row (pick);
+        filling_shows = false;
         int total = pods.fresh_total ();
         foreach (var b in tab_pods) b.label = total > 0 ? "Podcasts · %d new".printf (total) : "Podcasts";
         if (!checking) pod_status.label = pods.podcasts.length == 0 ? "" :
@@ -1230,7 +1334,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             d.lines = 2;
             d.ellipsize = Pango.EllipsizeMode.END;
             v.append (d);
-            var auto = new Gtk.CheckButton.with_label ("Download new episodes by themselves (the newest %d kept)".printf (AUTO_KEEP));
+            var auto = new Gtk.CheckButton.with_label ("Download the newest %d episodes by themselves".printf (AUTO_KEEP));
             auto.active = p.auto_download;
             var pod = p;
             auto.toggled.connect (() => { pod.auto_download = auto.active; pods.save (); if (auto.active) auto_downloads (pod); });
@@ -1244,15 +1348,16 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         }
         var counts = new int[] { 0, 0, 0, 0 };
         var list = new GenericArray<Episode> ();
-        foreach (var e in pods.all_episodes ()) {
-            if (p != null && pods.podcast_of (e) != p) continue;
+        int more = 0;
+        foreach (var e in pods.episodes_of (p)) {
             counts[3]++;
             if (e.fresh && !e.heard) counts[0]++;
             if (e.in_progress) counts[1]++;
             if (e.file != null) counts[2]++;
             bool keep = episode_filter == "all" || (episode_filter == "new" && e.fresh && !e.heard) ||
                         (episode_filter == "progress" && e.in_progress) || (episode_filter == "downloaded" && e.file != null);
-            if (keep && list.length < 200) list.add (e);
+            if (!keep) continue;
+            if (list.length < episodes_shown) list.add (e); else more++;
         }
         string[] ids = { "new", "progress", "downloaded", "all" };
         string[] names = { "New", "In progress", "Downloaded", "All" };
@@ -1261,7 +1366,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             b.add_css_class ("chip");
             if (episode_filter == ids[i]) b.add_css_class ("on");
             var id = ids[i];
-            b.clicked.connect (() => { episode_filter = id; fill_episodes (); });
+            b.clicked.connect (() => { episode_filter = id; episodes_shown = EPISODES_SHOWN; fill_episodes (); });
             chips.append (b);
         }
         if (list.length == 0) {
@@ -1271,11 +1376,28 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             episode_list.append (none);
         }
         int64 now = new DateTime.now_utc ().to_unix ();
-        foreach (var e in list) episode_list.append (episode_row (e, now));
+        var owners = pods.owners ();
+        dl_rows.remove_all ();
+        foreach (var e in list) episode_list.append (episode_row (e, owners.lookup (e), now));
+        if (more > 0) {
+            var b = Crimson.pill ("Show %d more".printf (int.min (more, EPISODES_SHOWN)));
+            b.halign = Gtk.Align.CENTER;
+            b.margin_top = 4; b.margin_bottom = 10;
+            b.clicked.connect (() => { episodes_shown += EPISODES_SHOWN; fill_episodes (); });
+            episode_list.append (b);
+        }
     }
 
-    private Gtk.Widget episode_row (Episode e, int64 now) {
-        var p = pods.podcast_of (e);
+    /// A downloading episode's row, so its progress moves without the list being made again (which would also take
+    /// the keyboard's focus away from it).
+    private class DownloadRow : Object {
+        public Gtk.Label meta;
+        public Gtk.ProgressBar bar;
+        public string before;           // the line's words before "downloading n%"
+    }
+    private HashTable<Episode, DownloadRow> dl_rows = new HashTable<Episode, DownloadRow> (direct_hash, direct_equal);
+
+    private Gtk.Widget episode_row (Episode e, Podcast? p, int64 now) {
         var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         box.add_css_class ("episode");
         box.margin_bottom = 6;
@@ -1291,7 +1413,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         if (e.length > 0) bits.append (" · " + video_total_text (e.length));
         var dl = progress.lookup (e);
         double got = dl != null ? (double) dl : -1;
-        if (dl != null) bits.append (" · downloading %d%%".printf ((int) (got * 100)));
+        var before = bits.str;
+        if (dl != null) bits.append (got >= 0 ? " · downloading %d%%".printf ((int) (got * 100)) : " · downloading");
         else if (e.heard) bits.append (" · heard");
         else if (e.in_progress) bits.append (" · left at " + video_time_text (e.position));
         else if (e.fresh) bits.append (" · new");
@@ -1312,9 +1435,10 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         bar.add_css_class ("thin-bar");
         bar.width_request = 220;
         bar.halign = Gtk.Align.START;
-        bar.fraction = dl != null ? got : (e.length > 0 ? (double) e.position / e.length : 0.0);
+        bar.fraction = dl != null ? double.max (0, got) : (e.length > 0 ? (double) e.position / e.length : 0.0);
         bar.visible = dl != null || e.in_progress;
         v.append (bar);
+        if (dl != null) { var d = new DownloadRow (); d.meta = meta; d.bar = bar; d.before = before; dl_rows.insert (e, d); }
         box.append (v);
         var acts = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         acts.valign = Gtk.Align.CENTER;
@@ -1333,29 +1457,36 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         play.clicked.connect (() => play_episode (ep));
         acts.append (play);
         box.append (acts);
-        // right-click: mark it, or delete its file
-        var menu = new Gtk.GestureClick ();
-        menu.button = Gdk.BUTTON_SECONDARY;
-        menu.pressed.connect ((n, x, y) => {
-            var m = new GLib.Menu ();
-            m.append (ep.heard ? "Mark as not heard" : "Mark as heard", "win.ep-heard");
-            if (ep.file != null) m.append ("Delete the downloaded file", "win.ep-delete");
-            set_data<Episode> ("menu-episode", ep);
-            var pop = new Gtk.PopoverMenu.from_model (m);
-            pop.set_parent (box);
-            pop.pointing_to = { (int) x, (int) y, 1, 1 };
-            pop.has_arrow = false;
-            pop.closed.connect (() => { Idle.add (() => { pop.unparent (); return GLib.Source.REMOVE; }); });
-            pop.popup ();
-        });
-        box.add_controller (menu);
-        return box;
+        // right-click, the Menu key or Shift+F10: mark it, or delete its file
+        var row = new Gtk.ListBoxRow ();
+        row.activatable = false;
+        row.child = box;
+        row_menu (row, ep);
+        return row;
     }
 
     private void episode_actions () {
+        var next_one = new SimpleAction ("track-next", null);
+        next_one.activate.connect (() => {
+            var t = get_data<Object> ("menu-item") as Track;
+            if (t == null) return;
+            queue.put_next (t);
+            status_text = "“%s” plays next.".printf (t.title);
+            refresh ();
+        });
+        add_action (next_one);
+        var last_one = new SimpleAction ("track-last", null);
+        last_one.activate.connect (() => {
+            var t = get_data<Object> ("menu-item") as Track;
+            if (t == null) return;
+            queue.put_last (t);
+            status_text = "“%s” is in Up next.".printf (t.title);
+            refresh ();
+        });
+        add_action (last_one);
         var heard = new SimpleAction ("ep-heard", null);
         heard.activate.connect (() => {
-            var e = get_data<Episode> ("menu-episode");
+            var e = get_data<Object> ("menu-item") as Episode;
             if (e == null) return;
             e.heard = !e.heard;
             e.fresh = false;
@@ -1366,7 +1497,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         add_action (heard);
         var del = new SimpleAction ("ep-delete", null);
         del.activate.connect (() => {
-            var e = get_data<Episode> ("menu-episode");
+            var e = get_data<Object> ("menu-item") as Episode;
             if (e == null || e.file == null) return;
             FileUtils.remove (e.file);
             e.file = null;
@@ -1447,6 +1578,10 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         fill_shows ();
     }
 
+    private void check_when_due () {
+        if (pods.podcasts.length > 0 && new DateTime.now_utc ().to_unix () - pods.checked > 86400) check_all.begin ();
+    }
+
     public async void check_all () {
         if (checking || sample) return;
         checking = true;
@@ -1496,16 +1631,15 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             var output = yield part.replace_async (null, false, FileCreateFlags.REPLACE_DESTINATION, Priority.LOW, cancel);
             int64 done = 0;
             int64 shown = 0;
+            if (total <= 0) progress.insert (e, -1.0);      // its size unknown: what has come so far
             while (true) {
                 var chunk = yield input.read_bytes_async (65536, Priority.LOW, cancel);
                 if (chunk.get_size () == 0) break;
                 yield output.write_bytes_async (chunk, Priority.LOW, cancel);
                 done += chunk.get_size ();
-                if (total > 0) {
-                    progress.insert (e, (double) done / total);
-                    var now = get_monotonic_time ();
-                    if (now - shown > 500000) { shown = now; fill_episodes (); }
-                }
+                if (total > 0) progress.insert (e, (double) done / total);
+                var now = get_monotonic_time ();
+                if (now - shown > 500000) { shown = now; show_progress (e, done); }
             }
             yield output.close_async (Priority.LOW, null);
             FileUtils.rename (target + ".part", target);
@@ -1520,10 +1654,27 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         fill_episodes ();
     }
 
+    /// A download's progress on its row, if the row is in the list.
+    private void show_progress (Episode e, int64 done) {
+        var row = dl_rows.lookup (e);
+        var got = progress.lookup (e);
+        if (row == null || got == null) return;
+        double f = (double) got;
+        if (f >= 0) {
+            row.meta.label = row.before + " · downloading %d%%".printf ((int) (f * 100));
+            row.bar.fraction = f;
+        } else {
+            row.meta.label = row.before + " · downloading, " + format_size ((uint64) done);
+            row.bar.pulse ();
+        }
+    }
+
     private void play_episode (Episode e) {
         var p = pods.podcast_of (e);
+        bool here = e.file != null && FileUtils.test (e.file, FileTest.IS_REGULAR);
+        if (!here && !web_address (e.url)) { pod_status.label = "“%s” isn't on the web, so Music won't open it.".printf (e.title); return; }
         var t = new Track ();
-        t.path = e.file != null && FileUtils.test (e.file, FileTest.IS_REGULAR) ? e.file : e.url;
+        t.path = here ? e.file : e.url;
         t.title = e.title;
         t.artist = p != null ? p.title : "";
         t.album = p != null ? p.title : "";
@@ -1573,7 +1724,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         rs.min_content_height = 260;
         rs.hscrollbar_policy = Gtk.PolicyType.NEVER;
         var found = text ("", "caption dim-label");
-        var auto = new Gtk.CheckButton.with_label ("Download new episodes by themselves (the newest %d kept)".printf (AUTO_KEEP));
+        var auto = new Gtk.CheckButton.with_label ("Download the newest %d episodes by themselves".printf (AUTO_KEEP));
         auto.active = true;
         Act search_now = () => { };
         if (pods.index_on) {
@@ -1681,7 +1832,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             pending = Timeout.add (450, () => { pending = 0; search_now (); return GLib.Source.REMOVE; });
         });
         opml.clicked.connect (() => import_opml.begin (w, said));
-        export.clicked.connect (() => export_opml.begin (w));
+        export.clicked.connect (() => export_opml.begin (w, said));
         if (sample && as_main) {
             find.text = "tenants";
             var hits = new GenericArray<IndexHit> ();
@@ -1764,17 +1915,23 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
                 if (why == null) ok++;
             }
             said.label = feeds.length == 0 ? "That list has no podcasts in it." : "Added %d of %d.".printf (ok, feeds.length);
-        } catch (Error e) { }
+        } catch (Error e) {
+            if (!(e is Gtk.DialogError.DISMISSED || e is Gtk.DialogError.CANCELLED)) said.label = "Couldn't read that list: %s.".printf (e.message);
+        }
     }
 
-    private async void export_opml (Gtk.Window parent) {
+    private async void export_opml (Gtk.Window parent, Gtk.Label said) {
         var d = new Gtk.FileDialog ();
         d.title = "Export your podcasts";
         d.initial_name = "podcasts.opml";
         try {
             var file = yield d.save (parent, null);
-            if (file != null && file.get_path () != null) FileUtils.set_contents (file.get_path (), make_opml (pods.podcasts));
-        } catch (Error e) { }
+            if (file == null || file.get_path () == null) return;
+            FileUtils.set_contents (file.get_path (), make_opml (pods.podcasts));
+            said.label = "Saved your %d podcasts to %s.".printf (pods.podcasts.length, file.get_basename ());
+        } catch (Error e) {
+            if (!(e is Gtk.DialogError.DISMISSED || e is Gtk.DialogError.CANCELLED)) said.label = "Couldn't save the list: %s.".printf (e.message);
+        }
     }
 
     // ── playing ──
@@ -1807,6 +1964,27 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var n = queue.after_end ();
         if (n == null) { player.stop (); refresh (); if (mpris != null) mpris.changed (); return; }
         start (n, 0);
+    }
+
+    /// A song that can't play (a damaged file, a podcast's site gone) is skipped, said on the deck; Music stops only
+    /// once every song, or ten in a row, have failed.
+    private void on_failed (string why) {
+        var t = queue.playing;
+        var name = t != null ? t.title : "this";
+        var n = queue.after_failure ();
+        if (n == null) {
+            status_text = "Can't play “%s”: %s".printf (name, why);
+            refresh ();
+            if (mpris != null) mpris.changed ();
+            return;
+        }
+        // after the bus message that told it, not inside it
+        Idle.add (() => {
+            start (n, 0);
+            status_text = "Skipped “%s”: %s".printf (name, why);
+            refresh ();
+            return GLib.Source.REMOVE;
+        });
     }
 
     private void on_tags (Gst.TagList list) {
@@ -2037,6 +2215,12 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         foreach (var v in volumes) v.set_value (volume_pct);
         syncing = false;
         foreach (var l in volume_texts) l.label = muted ? "Muted" : "%d%%".printf (volume_pct);
+        foreach (var m in mute_keys) {
+            ((Gtk.Image) m.child).icon_name = muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic";
+            m.tooltip_text = muted ? "Unmute (U)" : "Mute (U)";
+            m.update_property (Gtk.AccessibleProperty.LABEL, "Mute", -1);
+            m.update_state (Gtk.AccessibleState.PRESSED, muted ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
+        }
         deck_status.label = status_text != null ? status_text : "";
         deck_status.visible = status_text != null;
         string source = "";
@@ -2049,17 +2233,17 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         deck_source.label = source;
         update_time ();
         refresh_discs ();
-        // the playing row, wherever a list of the disc shows
-        foreach (var list in new Gtk.ListBox[] { booklet }) {
-            int i = 0;
-            var c = list.get_first_child ();
-            while (c != null) {
-                if (album_now != null && i < album_now.tracks.length && album_now.tracks[i] == t) c.add_css_class ("now"); else c.remove_css_class ("now");
-                i++;
-                c = c.get_next_sibling ();
-            }
-        }
+        // the playing row, wherever a list of the disc shows: the booklet, and the album page when it's that album
+        mark_playing (booklet, album_now, t);
+        if (album_list != null) mark_playing (album_list, album_view == album_now ? album_view : null, t);
         if (pages.visible_child_name != "podcasts") show_page_title ();
+    }
+
+    private void mark_playing (Gtk.ListBox list, Album? a, Track? t) {
+        int i = 0;
+        for (var c = list.get_first_child (); c != null; c = c.get_next_sibling (), i++) {
+            if (a != null && t != null && i < a.tracks.length && a.tracks[i] == t) c.add_css_class ("now"); else c.remove_css_class ("now");
+        }
     }
 
     private void show_page_title () {
@@ -2109,7 +2293,16 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         last_album = jtext (o, "album") ?? "";
     }
 
+    private uint save_pending;
+
+    /// Kept a moment after the last change: a volume slider dragged writes the file once, not at every step.
+    private void save_memory_soon () {
+        if (save_pending != 0) Source.remove (save_pending);
+        save_pending = Timeout.add (700, () => { save_pending = 0; save_memory (); return GLib.Source.REMOVE; });
+    }
+
     private void save_memory () {
+        if (save_pending != 0) { Source.remove (save_pending); save_pending = 0; }
         if (sample) return;
         var b = new Json.Builder ();
         b.begin_object ();
@@ -2142,7 +2335,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         volume_pct = clamp_int (pct, 0, 100);
         muted = false;
         if (player != null) player.set_volume (volume_pct, muted);
-        save_memory ();
+        save_memory_soon ();
         refresh ();
         if (mpris != null) mpris.changed ();
     }

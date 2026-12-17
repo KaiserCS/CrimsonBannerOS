@@ -7,6 +7,7 @@ namespace Utility {
 public const string[] MUSIC_EXTENSIONS = { ".mp3", ".flac", ".wav", ".m4a", ".opus", ".aac", ".ogg", ".aif", ".aiff", ".wv",
                                           ".ape", ".wma", ".mka", ".oga" };
 public const string UNKNOWN_ARTIST = "Unknown artist";
+public const int MUSIC_MAX_FILES = 50000;     // the most songs the shelf reads from the Music folder
 public const string LOOSE_TRACKS = "Loose tracks";
 private const string[] COVER_NAMES = { "cover", "folder", "front", "albumart", "album", "art" };
 private const string[] COVER_EXTS = { ".jpg", ".jpeg", ".png", ".webp", ".bmp" };
@@ -24,13 +25,14 @@ public class Track : Object {
     public string artist = UNKNOWN_ARTIST;
     public string album = "";
     public int number;
+    public int disc;                // 0 when the album has one disc, or it isn't known
     public int64 length;            // ms; 0 until known
     public string? podcast;         // an episode: its podcast's feed
     public string? episode;         // and its id there
 
     public Track copy () {
         var t = new Track ();
-        t.path = path; t.title = title; t.artist = artist; t.album = album; t.number = number; t.length = length;
+        t.path = path; t.title = title; t.artist = artist; t.album = album; t.number = number; t.disc = disc; t.length = length;
         t.podcast = podcast; t.episode = episode;
         return t;
     }
@@ -46,6 +48,8 @@ public class Album : Object {
     public GenericArray<Track> tracks = new GenericArray<Track> ();
 
     public int64 length () { int64 t = 0; foreach (var x in tracks) t += x.length; return t; }
+    /// More than one disc: CD1 and CD2 in the names, folders or tags.
+    public bool multi_disc () { foreach (var x in tracks) if (x.disc > 1) return true; return false; }
     public bool lengths_known () { foreach (var x in tracks) if (x.length <= 0) return false; return tracks.length > 0; }
 
     /// "11 songs · 41 min" (the time once every length is known).
@@ -61,12 +65,45 @@ private bool music_root (string folder) {
 }
 
 private Regex? numbered_re;
+private Regex? disc_folder_re;
 
-/// A track's number, title, artist and album as far as its path tells them: Artist/Album/01 - Title.flac,
-/// Artist - Album/03. Title.mp3, Mix/07 Artist - Title.ogg, CD1-02 Title.flac, Title.opus …
+/// A folder that holds one disc of an album (CD1, CD 2, Disc 3, Disk4): its number, else 0.
+public int disc_folder (string name) {
+    if (disc_folder_re == null) {
+        try { disc_folder_re = new Regex ("^\\s*(?:cd|disc|disk)\\s*(\\d{1,2})\\s*$", RegexCompileFlags.CASELESS); }
+        catch (Error e) { }
+    }
+    MatchInfo? m = null;
+    if (disc_folder_re != null && disc_folder_re.match (name, 0, out m) && m != null) return int.parse (m.fetch (1));
+    return 0;
+}
+
+/// The disc a song's folder holds when it sits inside an album's (Album/CD2/…), else 0. A CD1 folder straight in
+/// the Music folder is an album of its own.
+private int disc_of_folder (string dir) {
+    int n = disc_folder (Path.get_basename (dir));
+    var above = Path.get_dirname (dir);
+    return n > 0 && above != dir && !music_root (Path.get_basename (above).down ()) ? n : 0;
+}
+
+/// The folder an album is kept by: the song's own, or the one above it when that's a disc's folder (Album/CD2/…).
+public string album_folder (string path) {
+    var dir = Path.get_dirname (path);
+    return disc_of_folder (dir) > 0 ? Path.get_dirname (dir) : dir;
+}
+
+/// The artist an "Artist - Album" folder names, or null.
+public string? folder_artist (string folder) {
+    var name = Path.get_basename (folder);
+    int dash = name.index_of (" - ");
+    return dash > 0 ? name.substring (0, dash).strip () : null;
+}
+
+/// A track's number, disc, title, artist and album as far as its path tells them: Artist/Album/01 - Title.flac,
+/// Artist - Album/03. Title.mp3, Mix/07 Artist - Title.ogg, CD1-02 Title.flac, Album/CD2/01 Title.flac, Title.opus …
 public Track track_from_path (string path) {
     if (numbered_re == null) {
-        try { numbered_re = new Regex ("^\\s*(?:(?:cd|disc)\\s*\\d+\\s*[-._ ]\\s*)?(\\d{1,3})(?:\\s*[-._)]\\s*|\\s+)(.+)$", RegexCompileFlags.CASELESS); }
+        try { numbered_re = new Regex ("^\\s*(?:(?:cd|disc|disk)\\s*(\\d+)\\s*[-._ ]\\s*)?(\\d{1,3})(?:\\s*[-._)]\\s*|\\s+)(.+)$", RegexCompileFlags.CASELESS); }
         catch (Error e) { }
     }
     var t = new Track ();
@@ -76,10 +113,20 @@ public Track track_from_path (string path) {
     var name = (dot > 0 ? base_name.substring (0, dot) : base_name).replace ("_", " ").strip ();
     MatchInfo? m = null;
     if (numbered_re != null && numbered_re.match (name, 0, out m) && m != null) {
-        int n = int.parse (m.fetch (1));
-        if (n < 200) { t.number = n; name = m.fetch (2).strip (); }
+        int n = int.parse (m.fetch (2));
+        if (n < 200) {
+            // every group fetched before name changes: the match reads the string it was given
+            var d = m.fetch (1);
+            var title = m.fetch (3).strip ();
+            t.number = n;
+            if (d != null && d != "") t.disc = int.parse (d);
+            name = title;
+        }
     }
     var dir = Path.get_dirname (path);
+    // Album/CD2/01 Title.flac: the disc's folder, then the album's
+    int disc = disc_of_folder (dir);
+    if (disc > 0) { t.disc = disc; dir = Path.get_dirname (dir); }
     var album = Path.get_basename (dir);
     var parent = Path.get_basename (Path.get_dirname (dir));
     if (dir == "." || dir == "/") album = "";
@@ -124,7 +171,7 @@ public GenericArray<Album> group_albums (string[] files, CoverFinder? cover = nu
     var dirs = new GenericArray<string> ();
     foreach (var f in files) {
         if (!music_file (f)) continue;
-        var d = Path.get_dirname (f);
+        var d = album_folder (f);
         var list = by_dir.lookup (d);
         if (list == null) { list = new GenericArray<Track> (); by_dir.insert (d, list); dirs.add (d); }
         list.add (track_from_path (f));
@@ -132,23 +179,40 @@ public GenericArray<Album> group_albums (string[] files, CoverFinder? cover = nu
     var albums = new GenericArray<Album> ();
     foreach (var d in dirs) {
         var tracks = by_dir.lookup (d);
-        tracks.sort ((a, b) => {
-            int na = a.number == 0 ? int.MAX : a.number, nb = b.number == 0 ? int.MAX : b.number;
-            if (na != nb) return na < nb ? -1 : 1;
-            return Path.get_basename (a.path).down ().collate (Path.get_basename (b.path).down ());
-        });
+        sort_tracks (tracks);
         var a = new Album ();
         a.key = d;
         a.title = tracks[0].album;
         string? only = tracks[0].artist;
         foreach (var t in tracks) if (t.artist != only) { only = null; break; }
-        a.artist = only ?? "Various artists";
+        // songs with a guest on some: the "Artist - Album" folder still says whose album it is
+        a.artist = only ?? folder_artist (d) ?? "Various artists";
         a.cover = cover != null ? cover (d) : find_cover (d);
+        // a two-disc album with its cover in a disc's folder
+        var first_dir = Path.get_dirname (tracks[0].path);
+        if (a.cover == null && first_dir != d) a.cover = cover != null ? cover (first_dir) : find_cover (first_dir);
         a.tracks = tracks;
         albums.add (a);
     }
     sort_albums (albums);
     return albums;
+}
+
+/// An album's order: by disc, then number (unnumbered last), then file name.
+public int compare_tracks (Track a, Track b) {
+    int da = int.max (1, a.disc), db = int.max (1, b.disc);
+    if (da != db) return da < db ? -1 : 1;
+    int na = a.number == 0 ? int.MAX : a.number, nb = b.number == 0 ? int.MAX : b.number;
+    if (na != nb) return na < nb ? -1 : 1;
+    return Path.get_basename (a.path).down ().collate (Path.get_basename (b.path).down ());
+}
+
+public void sort_tracks (GenericArray<Track> tracks) { tracks.sort (compare_tracks); }
+
+/// The number a list shows for a song: 4, or 2-04 on a two-disc album.
+public string track_label (Track t, int index, bool multi_disc) {
+    int n = t.number > 0 ? t.number : index + 1;
+    return multi_disc ? "%d-%02d".printf (int.max (1, t.disc), n) : n.to_string ();
 }
 
 public void sort_albums (GenericArray<Album> albums) {
@@ -165,23 +229,27 @@ public string music_folder () {
     return Environment.get_user_special_dir (UserDirectory.MUSIC) ?? Path.build_filename (Environment.get_home_dir (), "Music");
 }
 
-/// Every music file under a folder (hidden ones and the Podcasts folder left out), at most `max`.
-public string[] music_files_in (string root, int max = 50000) {
+/// Every music file under a folder (hidden ones and the Podcasts folder left out), at most `max`. Links are
+/// followed (music kept on another drive and linked in), each real folder read once, so a link back up can't loop.
+public string[] music_files_in (string root, int max = MUSIC_MAX_FILES) {
     string[] found = {};
+    var seen = new HashTable<string, bool> (str_hash, str_equal);
     var stack = new GenericArray<string> ();
     stack.add (root);
     while (stack.length > 0 && found.length < max) {
         var dir = stack[stack.length - 1];
         stack.remove_index (stack.length - 1);
+        var real = Posix.realpath (dir) ?? dir;
+        if (seen.contains (real)) continue;
+        seen.add (real);
         try {
             var d = Dir.open (dir);
             string? n;
-            while ((n = d.read_name ()) != null) {
+            while ((n = d.read_name ()) != null && found.length < max) {
                 if (n.has_prefix (".")) continue;
                 var p = Path.build_filename (dir, n);
-                if (FileUtils.test (p, FileTest.IS_SYMLINK)) continue;
                 if (FileUtils.test (p, FileTest.IS_DIR)) { if (!(dir == root && n == "Podcasts")) stack.add (p); }
-                else if (music_file (n)) found += p;
+                else if (music_file (n) && FileUtils.test (p, FileTest.IS_REGULAR)) found += p;
             }
         } catch (Error e) { }
     }
@@ -232,12 +300,41 @@ public class PlayQueue : Object {
     public bool shuffle;
     public GenericArray<Track> next_up = new GenericArray<Track> ();  // put next by hand: played before the disc goes on
     public Track? playing;                                             // what's playing now (a disc track or one put next)
+    public int failures;                                               // songs that couldn't play, one after another
 
     public void load (GenericArray<Track> list, int start = 0, uint32 seed = 0) {
         tracks = list;
         next_up = new GenericArray<Track> ();
+        failures = 0;
         make_order (start, seed);
         playing = current;
+    }
+
+    /// Puts the disc's tracks in their proper order once their tags are read, keeping what's playing and what
+    /// comes after it: in the disc's new order, or the same shuffled order.
+    public void sort_tracks () {
+        Track[] was = {};
+        foreach (var i in order) was += tracks[i];
+        Track? now = index >= 0 ? tracks[index] : null;
+        Utility.sort_tracks (tracks);
+        var at = new HashTable<Track, int> (direct_hash, direct_equal);
+        for (int i = 0; i < tracks.length; i++) at.insert (tracks[i], i);
+        int[] o = {};
+        if (shuffle) foreach (var t in was) o += at.lookup (t);
+        else for (int i = 0; i < tracks.length; i++) o += i;
+        order = o;
+        if (now != null) for (int i = 0; i < order.length; i++) if (order[i] == at.lookup (now)) pos = i;
+    }
+
+    /// A song played: whatever failed before it is forgotten.
+    public void played () { failures = 0; }
+
+    /// The song that couldn't play is skipped: the next (moving on even when repeating one), or null once every song
+    /// on the disc, or ten in a row, have failed.
+    public Track? after_failure () {
+        failures++;
+        if (failures >= int.min (10, tracks.length + next_up.length)) return null;
+        return advance (repeat != "off");
     }
 
     /// The play order; shuffled, the chosen track comes first and the rest in a fixed random order.
