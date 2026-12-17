@@ -64,6 +64,10 @@ public class CaptureDeck : Gtk.Widget {
         column.add_css_class ("capture-column");
         var lcd = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         lcd.add_css_class ("lcd");
+        // the deck's skeuomorphic pieces (DESIGN.md, "Deck keys"): the readout under glass, the main button the
+        // glossy key that stays down while it runs, the modes lit pills, the take's actions raised keys, the
+        // recent takes prints
+        lcd.add_css_class ("lcd-glass");
         readout_name = new Gtk.Label (readout_label.up ());
         readout_name.add_css_class ("lcd-label");
         readout_name.xalign = 1;
@@ -75,7 +79,8 @@ public class CaptureDeck : Gtk.Widget {
         lcd.append (readout);
         column.append (lcd);
         go = deck_button (go_label, true);
-        go.add_css_class ("large");
+        go.remove_css_class ("pill");
+        go.add_css_class ("raised-key");
         go.add_css_class ("capture-go");
         go.margin_top = 12;
         column.append (go);
@@ -115,7 +120,8 @@ public class CaptureDeck : Gtk.Widget {
 
     /// An action on the take (Copy, Play, Delete), in the row under the stage.
     public Gtk.Button add_take_action (string label, owned ActionFunc act) {
-        var b = deck_button (label);
+        var b = new Gtk.Button.with_label (label);
+        b.add_css_class ("raised-key");
         b.clicked.connect (() => act ());
         take_row.append (b);
         return b;
@@ -133,6 +139,12 @@ public class CaptureDeck : Gtk.Widget {
     /// The main button's words, as what pressing it now does (Record, Stop).
     public void set_go_label (string label) { go.label = label; }
 
+    /// Something is running (recording, a countdown): the main key stays down.
+    public bool running {
+        get { return go.has_css_class ("latched"); }
+        set { if (value) go.add_css_class ("latched"); else go.remove_css_class ("latched"); }
+    }
+
     /// A choice of what to capture, as pills of which one is on; `changed` gets the new one's index.
     public Gtk.ToggleButton[] add_modes (string label, string[] modes, int active, owned ModeFunc changed) {
         var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
@@ -142,6 +154,7 @@ public class CaptureDeck : Gtk.Widget {
         for (int i = 0; i < modes.length; i++) {
             var t = new Gtk.ToggleButton.with_label (modes[i]);
             t.add_css_class ("pill");
+            t.add_css_class ("lit-pill");
             t.hexpand = true;
             if (first == null) first = t; else t.group = first;
             int me = i;
@@ -187,6 +200,7 @@ public class CaptureDeck : Gtk.Widget {
     /// The newest takes, as pictures in a row under the stage.
     public RecentStrip add_recent (string label, string empty) {
         var strip = new RecentStrip (label, empty);
+        strip.add_css_class ("capture-prints");
         strip.margin_top = 14;
         main.append (strip);
         return strip;

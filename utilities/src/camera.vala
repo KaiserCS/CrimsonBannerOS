@@ -66,13 +66,7 @@ class CameraWindow : Gtk.ApplicationWindow {
             deck.set_go_label (video_mode ? "Start recording" : "Take picture");
             if (timer_option != null) timer_option.visible = !video_mode;
         });
-        // a camera body (DESIGN.md, "Deck keys"): the time under glass, a glossy shutter key that stays down while
-        // a video records, lit pills for the mode, the viewfinder in a metal bezel, the photos as prints
-        deck.add_css_class ("camera-deck");
-        deck.readout.get_parent ().add_css_class ("lcd-glass");
-        shoot.remove_css_class ("pill");
-        shoot.add_css_class ("raised-key");
-        foreach (var m in modes) m.add_css_class ("lit-pill");
+        // a camera body (DESIGN.md, "Deck keys"): the deck's keys and glass, and the viewfinder in a metal bezel
         deck.add_option ("Camera", device);
         timer_option = deck.add_option ("Timer", timer);
         live.toggled.connect (on_live);
@@ -113,7 +107,6 @@ class CameraWindow : Gtk.ApplicationWindow {
         bezel.append (frame_box);
         deck.set_stage (bezel, false);
         strip = deck.add_recent ("Recent photos", "Pictures you take are saved in Pictures and shown here.");
-        strip.add_css_class ("camera-prints");
         strip.picked.connect ((f) => open_file (this, f));
         b.append (deck);
         child = b;
@@ -264,7 +257,7 @@ class CameraWindow : Gtk.ApplicationWindow {
         rec_time.label = deck.readout.label = "0:00";
         badge.visible = true;
         deck.set_go_label ("Stop recording");
-        shoot.add_css_class ("latched");
+        deck.running = true;
         foreach (var m in modes) m.sensitive = false;
         rec_timer = Timeout.add (250, () => {
             rec_time.label = deck.readout.label = duration_text (get_monotonic_time () - rec_start);
@@ -279,7 +272,7 @@ class CameraWindow : Gtk.ApplicationWindow {
         badge.visible = false;
         if (p == null) return;
         deck.set_go_label ("Start recording");
-        shoot.remove_css_class ("latched");
+        deck.running = false;
         deck.readout.label = "0:00";
         foreach (var m in modes) m.sensitive = true;
         try {
