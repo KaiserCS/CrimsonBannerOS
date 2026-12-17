@@ -371,7 +371,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         "#3D8FD1", "Cerulean blue", "#2A3F9E", "Ultramarine", "#6C3F99", "Dioxazine violet", "#C2387A", "Quinacridone magenta",
         "#26384A", "Prussian blue" };
 
-    /// The wooden palette: the two colours in use and the swap, then the paints laid out round its edge.
+    /// The wooden palette: the two colours in use and the swap, then the paints in rows.
     private Gtk.Widget palette_of_paints () {
         var palette = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         palette.add_css_class ("paint-palette");
@@ -380,6 +380,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             var well = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
             var label = new Gtk.Label ("Colour %d".printf (i + 1));
             label.add_css_class ("caption");
+            colours[i].halign = Gtk.Align.CENTER;          // a circle, not stretched to its label's width
             well.append (colours[i]);
             well.append (label);
             colours[i].add_css_class ("paint-dab");
@@ -409,7 +410,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             dab.add_css_class ("paint-blob");
             dab.tooltip_text = name + ": click for colour 1, right-click for colour 2";
             dab.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
-            dab.set_size_request (34, 26);
+            dab.set_size_request (32, 32);
             var paint = new Gtk.DrawingArea ();
             paint.set_draw_func ((area, cr, w, h) => blob (cr, w, h, rgba));
             paint.can_target = false;
@@ -425,33 +426,24 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         return palette;
     }
 
-    /// A dab of paint as it sits on a palette: an uneven blob, glossy where the light catches it.
+    /// A dab of paint on the palette: a round drop filling its key, glossy where the light catches it.
     private static void blob (Cairo.Context cr, int w, int h, Gdk.RGBA c) {
-        double cx = w / 2.0, cy = h / 2.0, r = double.min (w, h) / 2.0 - 1;
-        blob_path (cr, cx + 0.6, cy + 1.2, r);
+        double r = double.min (w, h) / 2.0 - 1, cx = w / 2.0, cy = h / 2.0;
+        cr.arc (cx + 0.5, cy + 1, r, 0, 2 * Math.PI);
         cr.set_source_rgba (0, 0, 0, 0.28);
         cr.fill ();
-        blob_path (cr, cx, cy, r);
+        cr.arc (cx, cy, r, 0, 2 * Math.PI);
         Gdk.cairo_set_source_rgba (cr, c);
         cr.fill_preserve ();
-        cr.set_source_rgba (0, 0, 0, 0.18);
+        cr.set_source_rgba (0, 0, 0, 0.2);
         cr.set_line_width (0.8);
         cr.stroke ();
-        var shine = new Cairo.Pattern.radial (cx - r * 0.35, cy - r * 0.35, 0, cx - r * 0.35, cy - r * 0.35, r * 0.7);
+        var shine = new Cairo.Pattern.radial (cx - r * 0.35, cy - r * 0.4, 0, cx - r * 0.35, cy - r * 0.4, r * 0.75);
         shine.add_color_stop_rgba (0, 1, 1, 1, 0.55);
         shine.add_color_stop_rgba (1, 1, 1, 1, 0);
         cr.set_source (shine);
-        cr.arc (cx - r * 0.35, cy - r * 0.35, r * 0.7, 0, 2 * Math.PI);
+        cr.arc (cx, cy, r, 0, 2 * Math.PI);
         cr.fill ();
-    }
-
-    private static void blob_path (Cairo.Context cr, double cx, double cy, double r) {
-        cr.new_path ();
-        for (int k = 0; k < 12; k++) {
-            double a = k * Math.PI / 6, wobble = 1 + 0.08 * Math.sin (k * 2.3);
-            cr.line_to (cx + Math.cos (a) * r * 1.12 * wobble, cy + Math.sin (a) * r * 0.92 * wobble);
-        }
-        cr.close_path ();
     }
 
     private Gtk.Box icon_label (string icon, string label) {
@@ -496,10 +488,8 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
                 box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38), inset 0 0 0 1px alpha(@accent, 0.70);
                 transform: translateY(1px); }
             .paint-settings { padding: 4px 2px; }
-            .paint-palette { padding: 14px 14px 16px; border-radius: 46px 70px 38px 58px; background-color: #C89A64;
-                background-image: radial-gradient(circle, #2E1F12 0px, #3D2918 9px, rgba(0, 0, 0, 0.35) 11px, rgba(0, 0, 0, 0) 13px),
-                    linear-gradient(160deg, #DDB27C, #C2925C 45%, #A87A45);
-                background-size: 26px 26px, 100% 100%; background-position: 92% 10%, 0 0; background-repeat: no-repeat;
+            .paint-palette { padding: 12px; border-radius: 16px; background-color: #C89A64;
+                background-image: linear-gradient(160deg, #DDB27C, #C2925C 45%, #A87A45);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 -2px 4px rgba(60, 35, 10, 0.40), 0 0 0 1px rgba(40, 25, 10, 0.6),
                     0 4px 10px rgba(0, 0, 0, 0.45); }
             .paint-palette label { color: #2E1F10; }
@@ -509,10 +499,10 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             button.paint-blob:hover { background-color: rgba(255, 255, 255, 0.20); }
             button.paint-blob:active { transform: translateY(1px); }
             button.paint-blob:focus-visible { outline: 2px solid #2E1F10; outline-offset: 1px; }
-            .paint-palette colorbutton.paint-dab > button { border-radius: 999px; padding: 3px; min-height: 0;
-                background: rgba(255, 255, 255, 0.25); border: none;
+            .paint-palette colorbutton.paint-dab > button { border-radius: 999px; padding: 2px; min-height: 0; min-width: 0;
+                background: rgba(255, 255, 255, 0.35); border: none;
                 box-shadow: inset 0 1px 2px rgba(60, 35, 10, 0.5), 0 1px rgba(255, 255, 255, 0.35); }
-            .paint-palette colorbutton.paint-dab > button colorswatch { border-radius: 999px; min-width: 34px; min-height: 26px;
+            .paint-palette colorbutton.paint-dab > button colorswatch { border-radius: 999px; min-width: 36px; min-height: 36px; margin: 0;
                 box-shadow: inset 0 3px 3px -1px rgba(255, 255, 255, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.35); }
             .paint-desk { background-color: #23262A;
                 background-image: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.30)),
