@@ -145,10 +145,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         layout.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
 
         var options = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        options.margin_start = 12;
-        options.margin_end = 12;
-        options.margin_top = 8;
-        options.margin_bottom = 8;
+        options.add_css_class ("paint-bench");          // the wood runs the bar's width, the palette part of it
         tool_label.add_css_class ("heading");
         options.append (tool_label);
         options.append (width_control);
@@ -387,8 +384,8 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
 
     private static bool css_added;
 
-    /// Paint's own look (DESIGN.md, "Deck keys"): the tools as raised keys in a wooden tray, the colours as dabs on a
-    /// wooden palette, the picture as a canvas on the easel's dark felt. The wood keeps its colours in both themes.
+    /// Paint's own look (DESIGN.md, "Deck keys"): the tools as raised keys in a wooden tray, the colours as dabs on the
+    /// wooden bench of the options bar, the picture as a canvas on the easel's dark felt. The wood keeps its colours in both themes.
     private static void paint_css () {
         if (css_added) return;
         css_added = true;
@@ -402,12 +399,14 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
                 background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04)); color: @accent_text;
                 box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38), inset 0 0 0 1px alpha(@accent, 0.70);
                 transform: translateY(1px); }
-            .paint-palette { padding: 5px 16px 5px 20px; border-radius: 26px 999px 999px 26px; background-color: #B98A57;
-                background-image: linear-gradient(170deg, #D2A672, #B4834F 45%, #9C6E3F);
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), inset 0 -2px 3px rgba(60, 35, 10, 0.35), 0 0 0 1px rgba(60, 35, 10, 0.55),
-                    0 3px 8px rgba(0, 0, 0, 0.30); }
-            .paint-palette label, .paint-palette button.flat { color: #2E1F10; }
-            .paint-palette button.flat:hover { background-color: rgba(255, 255, 255, 0.18); }
+            .paint-bench { padding: 8px 12px; background-color: #B98A57;
+                background-image: linear-gradient(to bottom, #D2A672, #B4834F 50%, #9C6E3F);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), inset 0 -1px rgba(60, 35, 10, 0.55); }
+            .paint-bench > label, .paint-bench label.caption, .paint-bench button.flat { color: #2E1F10; }
+            .paint-bench label.heading { color: #2E1F10; text-shadow: 0 1px rgba(255, 255, 255, 0.30); }
+            .paint-bench button.flat:hover { background-color: rgba(255, 255, 255, 0.18); }
+            .paint-bench checkbutton label { color: #2E1F10; }
+            .paint-palette { padding: 0 4px; }
             .paint-palette colorbutton.paint-dab > button { border-radius: 999px; padding: 3px; min-height: 0;
                 background: rgba(255, 255, 255, 0.25); border: none;
                 box-shadow: inset 0 1px 2px rgba(60, 35, 10, 0.5), 0 1px rgba(255, 255, 255, 0.35); }
@@ -417,8 +416,8 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
                 background-image: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.30)),
                     repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0px, rgba(255, 255, 255, 0.018) 2px, rgba(0, 0, 0, 0.03) 2px, rgba(0, 0, 0, 0.03) 4px); }
             .paint-canvas { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 2px 3px rgba(0, 0, 0, 0.40), 0 10px 24px rgba(0, 0, 0, 0.45); }
-            .high-contrast .paint-tray, .high-contrast .paint-palette { background: black; box-shadow: none; border: 1px solid white; }
-            .high-contrast .paint-palette label, .high-contrast .paint-palette button.flat { color: white; }
+            .high-contrast .paint-tray, .high-contrast .paint-bench { background: black; box-shadow: none; border: 1px solid white; }
+            .high-contrast .paint-bench label, .high-contrast .paint-bench button.flat { color: white; text-shadow: none; }
             .high-contrast .paint-desk { background: black; }
             .high-contrast .paint-canvas { box-shadow: 0 0 0 1px white; }
             .high-contrast .paint-tray button.paint-tool:checked { border: 2px solid #FFD700; box-shadow: none; transform: none; }
