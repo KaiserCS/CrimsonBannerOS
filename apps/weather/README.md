@@ -55,7 +55,8 @@ telemetry; nothing is fetched while Weather is closed.
 The coordinates in a file's name are rounded to two decimals, as they're sent. Each file is written in one step (a
 new file renamed over the old), so a failed write leaves the old one; a `places.json` that can't be read is kept as
 `places.json.unreadable` rather than overwritten. Other programs may read the forecast files (metric units,
-`timeformat=unixtime`, the place's own time zone); only Weather writes them. Removing Weather's package leaves all
+`timeformat=unixtime`, the place's own time zone); only Weather writes them. Start's Weather tile reads the
+place shown last (or the forecast fetched most lately) and never fetches one itself. Removing Weather's package leaves all
 three in place.
 
 ## Building

@@ -104,7 +104,11 @@ unchanged (it reads StartSection "both" as its own apps).
 Windows 10 had them: graphite, small, medium, wide or large, in named groups packed six cells wide, the groups in as
 many columns as Start is wide, Recent in a column on the left. Live tiles say what's new from what's already on the
 computer: Calendar the next events (events.json, crimson-red), Files the last file opened, Notes the newest note, CD
-Player what's playing (MPRIS), and any tile its app's notifications as a count. Drag a tile to move it (before another,
+Player what's playing (MPRIS), and any tile its app's notifications as a count. Since 17 Dec 2026 also Weather the
+place it showed last (its own cached forecast, so Start fetches nothing), Task Manager the memory in use, Disks the
+home folder's free space, Screenshot and Camera the newest picture filling the tile, Screen Recorder and Voice Memos
+the newest recording, Writer, Sheets and Slides the document of theirs opened last, and Image Viewer the picture
+opened last (`session/live.vala`; the pictures are scaled once and kept while the file is unchanged). Drag a tile to move it (before another,
 to a group's end by its heading, or to "Drop here for a new group"); its right button resizes it, turns it live or not,
 moves it to a new group or unpins it; a group's heading renames it. Start is as big as you drag it (its top and right
 edges; StartWidth, StartHeight), 884 × 600 at first on a screen 1200 wide or more, and the button beside the search
