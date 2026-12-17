@@ -715,6 +715,8 @@ void screen_tests () {
     yes (Session.Tasks.on_screen (ws.all (), "HDMI-A-1", false, bars, true).length == 3, "or every window everywhere");
     yes (Session.Comp.role_line ("dock", 42, "Taskbar", 0, 0, 0, 56, "HDMI-A-1") == "role\tdock\t42\tTaskbar\t0\t0\t0\t56\tHDMI-A-1",
          "a dock's role names its screen");
+    yes (Session.Comp.role_line ("dock", 42, "Taskbar", 0, 0, 0, 48, "", 8) == "role\tdock\t42\tTaskbar\t0\t0\t0\t48\t\t8",
+         "a taskbar reaching 8 above its strut (Start's banner) keeps the screen's place, empty");
 }
 
 void taskbar_edge_tests () {

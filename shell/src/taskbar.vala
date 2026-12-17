@@ -9,6 +9,9 @@
 namespace Shell {
 
 public class Taskbar : Gtk.ApplicationWindow {
+    /// How far Start's banner hangs above a taskbar at the foot, over the windows' edge, as the mockup's does (the
+    /// window is this much taller than the space redstar-comp keeps for it; its input region leaves the strip to them)
+    public const int OVERHANG = 8;
     public const int HEIGHT = 48;            // the skeuomorphic mockup's taskbar (slimmer than the C# shell's 56); a column's width
     public const string TITLE = "Crimson Banner taskbar";
     private const string TOKEN = "crimson-taskbar";
@@ -25,6 +28,10 @@ public class Taskbar : Gtk.ApplicationWindow {
     /// The screen's edge it runs along (applied by place_on_edge, from TaskbarPosition).
     private Session.TaskbarEdge edge = Session.TaskbarEdge.BOTTOM;
     private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+    // the bar under a clear strip as tall as the banner's overhang (none on the other edges, or without redstar-comp)
+    private Gtk.Box frame = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    private Gtk.Box strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private int lift = 0;
     private Gtk.Box start_holder = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
     private Gtk.Box status_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
@@ -263,8 +270,10 @@ public class Taskbar : Gtk.ApplicationWindow {
             child = stage;
             sample_windows ();
         } else {
+            frame.append (strip);
+            frame.append (bar);
             place_on_edge ();
-            child = bar;
+            child = frame;
         }
 
         desk.comp.windows.changed.connect (() => {
@@ -312,11 +321,20 @@ public class Taskbar : Gtk.ApplicationWindow {
         rebuild ();
     }
 
-    /// The dock role: the room it keeps on its edge of its screen (redstar-comp puts it there).
+    // the strip above the bar where Start's banner hangs takes no clicks: they go to the windows under it
+    public override void size_allocate (int width, int height, int baseline) {
+        base.size_allocate (width, height, baseline);
+        var surface = get_surface ();
+        if (surface == null || sample) return;
+        int top = lift > 0 && height > lift ? lift : 0;
+        surface.set_input_region (new Cairo.Region.rectangle ({ 0, top, width, height - top }));
+    }
+
+        /// The dock role: the room it keeps on its edge of its screen (redstar-comp puts it there).
     private void send_role () {
         int l, r, t, b;
         edge.struts (HEIGHT, out l, out r, out t, out b);
-        desk.comp.role ("dock", bar_title, l, r, t, b, screen);
+        desk.comp.role ("dock", bar_title, l, r, t, b, screen, lift);
     }
 
     // ── which edge of the screen ──
@@ -344,10 +362,17 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar.orientation = v ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
         bar.width_request = v ? HEIGHT : -1;
         bar.height_request = v ? -1 : HEIGHT;
+        // Start's banner hangs above a taskbar at the foot; the window reaches that far up only under redstar-comp,
+        // which keeps the strip out of the space it reserves (the CI picture draws it over its own desktop)
+        bool hangs = edge == Session.TaskbarEdge.BOTTOM;
+        banner.lift = hangs ? OVERHANG : 0;
+        lift = hangs && !sample && desk.comp.connected ? OVERHANG : 0;
+        strip.height_request = lift;
+        strip.visible = lift > 0;
         // only before it's shown: GTK 4 resizes a shown window to its default size whenever that is set, which left
         // the bar 1280 px wide on a wider screen after any settings change; once shown, redstar-comp sizes it (without
         // it, the window is resized when the edge changes)
-        if (!sample && (!get_mapped () || (changed && !desk.comp.connected))) set_default_size (v ? HEIGHT : 1280, v ? 720 : HEIGHT);
+        if (!sample && (!get_mapped () || (changed && !desk.comp.connected))) set_default_size (v ? HEIGHT : 1280, v ? 720 : HEIGHT + lift);
 
         // Start: opens away from the edge, GAP clear of the taskbar, lined up with the bar's start
         switch (edge) {
@@ -1120,13 +1145,28 @@ public class Banner : Gtk.DrawingArea {
 
     public bool hovered { get { return _hovered; } set { _hovered = value; ease (); } }
     public bool open { get { return _open; } set { _open = value; ease (); } }
+    /// How far above the taskbar it hangs (Taskbar.OVERHANG at the foot): it's drawn past its own top by that much,
+    /// and a little larger, so the cloth still reaches as far down the bar.
+    public int lift {
+        get { return _lift; }
+        set { _lift = value; set_content_width (44 + value); queue_draw (); }
+    }
+    private int _lift = 0;
 
     public Banner (Session.Settings settings) {
         this.settings = settings;
         set_content_width (44);
         set_content_height (Taskbar.HEIGHT);
         valign = Gtk.Align.FILL;
-        set_draw_func (draw);
+    }
+
+    // drawn here rather than with a draw func, whose picture is clipped to the widget: the banner reaches above it
+    public override void snapshot (Gtk.Snapshot snap) {
+        int w = get_width (), h = get_height ();
+        if (w <= 0 || h <= 0) return;
+        int up = settings.start_banner ? _lift : 0;
+        var cr = snap.append_cairo (Graphene.Rect ().init (0, -up, w, h + up));
+        draw (cr, w, h);
     }
 
     private void target (out double h, out double s) {
@@ -1162,11 +1202,14 @@ public class Banner : Gtk.DrawingArea {
         });
     }
 
-    private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
+    private void draw (Cairo.Context cr, int w, int h) {
         if (!settings.start_banner) { badge (cr, w, h); return; }
-        // drawn in the C# shell's units: the cloth (38 px, 46 open) fits the 48 px taskbar
-        double x0 = 0;
-        cr.translate (w / 2.0 - 22, 0);
+        // drawn in the C# shell's units: the cloth (38 px, 46 open) fits the 48 px taskbar; lifted above it, the rod
+        // rides that far up and the whole banner is scaled so its foot still comes as far down the bar
+        double x0 = 0, k = 1 + _lift / 48.0;
+        cr.translate (w / 2.0, -_lift);
+        cr.scale (k, k);
+        cr.translate (-22, 0);
 
         // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it
         if (has_visible_focus ()) {

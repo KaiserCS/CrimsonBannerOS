@@ -166,6 +166,7 @@ struct view {
 	char screen[64];                    /* the screen the shell was last told it's on */
 	char dock_output[64];               /* a shell's taskbar or desktop: the screen it was given (none: where it is) */
 	int dock_refused_w, dock_refused_h; /* a taskbar's own smaller size, already answered once with its edge's */
+	int dock_overhang;                  /* a taskbar at the foot: how far above its strut it reaches (Start's banner) */
 	struct timespec fade_start;
 	uint32_t drawn;                     /* commits of its surface: a picture of it is out of date when this moved */
 	bool thumb_layers;                  /* its last picture had more than one surface (video in a sub-surface…):
@@ -3248,8 +3249,11 @@ static bool token_take(struct view *v, const char *title)
 
 /* ── roles: the shell's own windows when it runs natively on Wayland (no X11 window types there) ──
  *   role <desktop|dock|notification|dialog|bare|normal|lock> <pid> <title> <strut left> <right> <top> <bottom> [screen]
- *                                                   (a dock with a screen, its output's name: along that screen's foot;
- *                                                   a desktop with one: covering that screen)
+ *        [overhang]                                 (a dock with a screen, its output's name: along that screen's foot;
+ *                                                   a desktop with one: covering that screen; a dock at the foot with an
+ *                                                   overhang is that much taller than its strut, reaching above the
+ *                                                   space it keeps, where Start's banner hangs over windows, its input
+ *                                                   region leaving the rest of that strip to them)
  *   role panel <pid> <title> <right edge> <centre> 0 0   one of the shell's panels (crimson-panels sends its
  *                                                   own): no frame, not on the taskbar, above windows, its right
  *                                                   edge at the taskbar button it belongs to and just above the
@@ -3259,7 +3263,7 @@ static bool token_take(struct view *v, const char *title)
  *   role sign <pid> <title> 0 0 0 0                 like a centred panel, but it doesn't take the keyboard (the
  *                                                   desktop's name for a moment after switching)
  * The first native window of that process with that title gets the role (before or after it appears). */
-struct shell_role { bool used, bare, panel; enum kind kind; int pid; char title[256]; uint32_t strut[4]; int anchor, centre; char output[64]; };
+struct shell_role { bool used, bare, panel; enum kind kind; int pid; char title[256]; uint32_t strut[4]; int anchor, centre; char output[64]; int overhang; };
 #define MAX_ROLES 24
 static struct shell_role roles[MAX_ROLES];
 
@@ -3283,7 +3287,7 @@ static void dock_place(struct view *v)
 	if (o) wlr_output_layout_get_box(v->server->layout, o, &ob);
 	else ob = output_box_for(v);
 	if (ob.width <= 0) return;
-	if (st[3]) { v->x = ob.x; v->w = ob.width; v->h = (int)st[3]; v->y = ob.y + ob.height - v->h; }
+	if (st[3]) { v->x = ob.x; v->w = ob.width; v->h = (int)st[3] + v->dock_overhang; v->y = ob.y + ob.height - v->h; }
 	else if (st[2]) { v->x = ob.x; v->y = ob.y; v->w = ob.width; v->h = (int)st[2]; }
 	else if (st[0]) { v->x = ob.x; v->y = ob.y; v->w = (int)st[0]; v->h = ob.height; }
 	else { v->w = (int)st[1]; v->x = ob.x + ob.width - v->w; v->y = ob.y; v->h = ob.height; }
@@ -3318,6 +3322,7 @@ static void role_apply(struct view *v, struct shell_role *r)
 	}
 	/* a taskbar's or a desktop's screen (none: where it is) */
 	if (r->kind == K_DOCK || r->kind == K_DESKTOP) snprintf(v->dock_output, sizeof v->dock_output, "%s", r->output);
+	v->dock_overhang = r->kind == K_DOCK ? r->overhang : 0;
 	if (changed) {
 		shell_gone(v);
 		v->kind = r->kind;
@@ -3396,6 +3401,9 @@ static void role_command(struct server *s, char *arg, bool owner)
 	snprintf(r->title, sizeof r->title, "%s", f[2]);
 	for (int i = 0; i < 4; i++) r->strut[i] = f[3 + i] ? (uint32_t)strtoul(f[3 + i], NULL, 10) : 0;
 	snprintf(r->output, sizeof r->output, "%s", f[7] ? f[7] : "");
+	/* a taskbar's overhang above its strut at the foot (Start's banner), at most 64 */
+	r->overhang = f[8] ? atoi(f[8]) : 0;
+	if (r->overhang < 0 || r->overhang > 64 || k != K_DOCK) r->overhang = 0;
 	/* a panel reserves no space: its first number is where it goes */
 	r->anchor = panel ? (int)r->strut[0] : 0;
 	r->centre = panel ? (int)r->strut[1] : 0;
