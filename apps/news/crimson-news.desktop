@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=News
+GenericName=News reader
+Comment=Read the news from the sites you follow, without the sites watching
+Exec=crimson-news
+Icon=crimson-news
+Terminal=false
+Categories=Network;News;Feed;
+Keywords=news;feed;rss;atom;reader;articles;headlines;opml;
+StartupWMClass=crimson-news
+X-CrimsonBanner-App=true
