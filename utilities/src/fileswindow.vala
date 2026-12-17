@@ -77,6 +77,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         this.hub = hub;
         set_default_size (1280, 800);
         files_css ();
+        Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
         actions ();
         notify["default-width"].connect (() => fit_to (default_width));
@@ -293,8 +294,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         string[] ids = { "list", "grid", "columns" };
         string[] keys = { "Ctrl+1", "Ctrl+2", "Ctrl+3" };
         for (int i = 0; i < 3; i++) {
-            var b = new Gtk.Button ();
-            b.child = view_icon (ids[i]);
+            var b = new Gtk.Button.from_icon_name ("crimson-files-%s-symbolic".printf (ids[i]));
             b.tooltip_text = "%s (%s)".printf (labels[i], keys[i]);
             b.update_property (Gtk.AccessibleProperty.LABEL, labels[i], -1);
             b.action_name = "win.view";
@@ -302,8 +302,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             seg.append (b);
             view_btns += b;
         }
-        split_btn = new Gtk.Button ();
-        split_btn.child = view_icon ("split");
+        split_btn = new Gtk.Button.from_icon_name ("crimson-files-split-symbolic");
         split_btn.tooltip_text = "Two folders side by side (F3)";
         split_btn.update_property (Gtk.AccessibleProperty.LABEL, "Side by side", -1);
         split_btn.action_name = "win.split";
@@ -318,15 +317,6 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         menu.menu_model = main_menu ();
         row.append (menu);
         return row;
-    }
-
-    /// A view switcher icon, read straight from Files' resources (a -symbolic.svg, so it takes the text colour).
-    /// The display's icon theme is left alone: adding a resource path to it changes how every other icon is found.
-    private Gtk.Image view_icon (string id) {
-        var uri = "resource:///org/redstaros/files/icons/scalable/actions/crimson-files-%s-symbolic.svg".printf (id);
-        var img = new Gtk.Image.from_gicon (new FileIcon (File.new_for_uri (uri)));
-        img.pixel_size = 16;
-        return img;
     }
 
     private Gtk.Widget build_shelf () {
