@@ -141,7 +141,7 @@ namespace Look {
             .taskbar button:active, .taskbar button:checked { background-color: rgba(255, 255, 255, 0.086); }
             .taskbar menubutton.start > button { padding: 0; margin: 0; background: none; box-shadow: none; border-radius: 0; }
             .taskbar menubutton.start > button:hover, .taskbar menubutton.start > button:checked { background: none; }
-            .taskbar button.task { padding: 0 9px; min-height: 44px; min-width: 26px; }
+            .taskbar button.task { padding: 0 8px; min-height: 40px; min-width: 26px; }
             .taskbar button.task-view { padding: 0; min-width: 0; }
             .taskbar .runbar { min-height: 3px; min-width: 0; border-radius: 2px; background-color: transparent; }
             .taskbar button.running .runbar { min-width: 6px; background-color: rgba(255, 255, 255, 0.6); }
@@ -152,7 +152,7 @@ namespace Look {
             .taskbar button:focus-visible, .start-body button:focus-visible, .start-body row:focus-visible {
                 outline: 2px solid currentColor; outline-offset: -3px; }
             /* as tall as the task buttons, so their highlights line up; its padding is the row's margins (taskbar.vala) */
-            .taskbar button.status-area { padding: 0; min-height: 44px; }
+            .taskbar button.status-area { padding: 0; min-height: 40px; }
             .lock-scrim { background-color: rgba(8, 8, 10, 0.62); }
             .lock-clock { font-size: 88px; font-weight: 300; color: #ffffff; font-feature-settings: "tnum"; }
             .lock-ampm { font-size: 34px; font-weight: 400; color: #ffffff; }
@@ -349,8 +349,8 @@ namespace Look {
                panel of the theme's plastic with its search sunk, its tabs as keys in a sunk tray and the chosen row pressed
                in; the tiles glazed; the lock screen's field sunk glass and its keys glossy domes; the switcher, Task View
                and the pop-ups as raised glass. */
-            .taskbar { background-color: rgba(18, 18, 22, 0.90);
-                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.20));
+            .taskbar { background-color: rgba(16, 16, 20, 0.60);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.12));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 2px rgba(255, 255, 255, 0.05), 0 -1px rgba(0, 0, 0, 0.55); }
             .taskbar button:hover { background-color: rgba(255, 255, 255, 0.10);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.0));

@@ -9,7 +9,7 @@
 namespace Shell {
 
 public class Taskbar : Gtk.ApplicationWindow {
-    public const int HEIGHT = 56;            // the C# shell's taskbar (Taskbar.axaml), and its sizes below; a column's width
+    public const int HEIGHT = 48;            // the skeuomorphic mockup's taskbar (slimmer than the C# shell's 56); a column's width
     public const string TITLE = "Crimson Banner taskbar";
     private const string TOKEN = "crimson-taskbar";
     private const int GAP = 8;
@@ -102,14 +102,14 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_button.popover = start_popover;
         bar.append (start_button);
 
-        // Task View: the open windows and the virtual desktops (Super+Tab); as the C# shell had it, a 44 px square
+        // Task View: the open windows and the virtual desktops (Super+Tab); a 40 px square
         // beside Start with the glyph at 20 px in its middle
         var view = view_button;
         view.visible = desk.settings.get_bool ("TaskViewButton", true);
         view.add_css_class ("task-view");
         set_tip (view, "Task View (Super+Tab)");
         view.update_property (Gtk.AccessibleProperty.LABEL, "Task View", -1);
-        view.set_size_request (44, 44);
+        view.set_size_request (40, 40);
         view.valign = Gtk.Align.CENTER;
         view.halign = Gtk.Align.CENTER;
         var glyph = new Gtk.DrawingArea ();
@@ -599,7 +599,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     private Gtk.Widget button_for (Session.TaskItem t) {
-        // as the C# shell's: 44 px high, the 26 px icon in its middle, the run bar laid over the side nearest the
+        // 40 px high, the 26 px icon in its middle, the run bar laid over the side nearest the
         // screen's edge (its foot on a taskbar at the bottom)
         var b = new Gtk.Button ();
         b.add_css_class ("task");
@@ -929,7 +929,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     private void tick () {
         var now = new DateTime.now_local ();
         // "-": no padding (GLib pads a single-digit hour and day with a figure space, which strip () leaves); in a
-        // column, 56 px wide, without AM/PM or the weekday (the tooltip has the whole date)
+        // column, 48 px wide, without AM/PM or the weekday (the tooltip has the whole date)
         bool v = edge.vertical ();
         var t = now.format (desk.settings.clock_24h ? "%H:%M" : v ? "%-l:%M" : "%-l:%M %p");
         if (last_time != t) {
@@ -1164,7 +1164,7 @@ public class Banner : Gtk.DrawingArea {
 
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
         if (!settings.start_banner) { badge (cr, w, h); return; }
-        // drawn in the C# shell's units, on a taskbar as tall as its (56 px)
+        // drawn in the C# shell's units: the cloth (38 px, 46 open) fits the 48 px taskbar
         double x0 = 0;
         cr.translate (w / 2.0 - 22, 0);
 
