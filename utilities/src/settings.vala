@@ -39,6 +39,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     public SettingsWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "System Settings", default_width: 1040, default_height: 700);
+        add_css_class ("deck-look");
+        add_css_class ("settings-window");
         this.sample = sample;
         var styles = new Gtk.CssProvider ();
         styles.load_from_resource ("/org/redstaros/settings/settings.css");
@@ -383,6 +385,19 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                     }
                     cr.arc (width / 2.0, height / 2.0, 12, 0, 2 * Math.PI);
                     Gdk.cairo_set_source_rgba (cr, rgba);
+                    cr.fill_preserve ();
+                    // a drop of glossy enamel: a shine across the top and a darker rim underneath
+                    var shade = new Cairo.Pattern.linear (0, height / 2.0 - 12, 0, height / 2.0 + 12);
+                    shade.add_color_stop_rgba (0, 1, 1, 1, 0.0);
+                    shade.add_color_stop_rgba (0.55, 1, 1, 1, 0.0);
+                    shade.add_color_stop_rgba (1, 0, 0, 0, 0.28);
+                    cr.set_source (shade);
+                    cr.fill ();
+                    var shine = new Cairo.Pattern.radial (width / 2.0, height / 2.0 - 7, 1, width / 2.0, height / 2.0 - 5, 9);
+                    shine.add_color_stop_rgba (0, 1, 1, 1, 0.65);
+                    shine.add_color_stop_rgba (1, 1, 1, 1, 0.0);
+                    cr.set_source (shine);
+                    cr.arc (width / 2.0, height / 2.0, 12, 0, 2 * Math.PI);
                     cr.fill ();
                     if (swatch.active) {
                         cr.set_source_rgb (1, 1, 1);
