@@ -207,18 +207,25 @@ public void files_css () {
         window.files-window gridview > child:selected { background-color: alpha(@accent, 0.08); background-image: none;
             box-shadow: inset 0 0 0 2px alpha(@accent, 0.70); }
 
-        /* the Shelf is a tray sunk into the window, its files raised chips in it */
-        window.files-window .fm-shelf { border: none; border-radius: 14px; margin-bottom: 8px; padding: 10px 12px 10px 16px;
-            background-color: mix(@backdrop_top, @fg, 0.02);
-            background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.06) 30%, rgba(0, 0, 0, 0.0));
-            box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.45),
-                0 0 0 3px mix(@backdrop_top, @fg, 0.07), 0 0 0 4px rgba(0, 0, 0, 0.40), 0 -1px 0 4px alpha(@fg, 0.10), 0 3px 6px 4px rgba(0, 0, 0, 0.25); }
-        window.files-window .fm-shelf.drop { background-color: @accent_soft;
-            box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.45), inset 0 0 0 2px @accent, 0 0 0 3px mix(@backdrop_top, @fg, 0.07), 0 0 0 4px rgba(0, 0, 0, 0.40); }
+        /* the Shelf is a shelf: a recessed back wall in the theme's colours, and a ledge along its foot that the
+           files and its keys stand on, each casting a shadow on the wall behind */
+        window.files-window .fm-shelf { border: none; border-radius: 6px 6px 3px 3px; margin-bottom: 8px; padding: 14px 14px 18px 16px;
+            background-color: mix(@backdrop_top, black, 0.18);
+            background-image:
+                linear-gradient(to bottom, rgba(0, 0, 0, 0.35), alpha(white, 0.10) 1px, mix(@backdrop_top, @fg, 0.24) 2px, mix(@backdrop_top, @fg, 0.17) 9px,
+                    alpha(white, 0.35) 9px, rgba(0, 0, 0, 0.22) 10px, rgba(0, 0, 0, 0.40) 17px, rgba(0, 0, 0, 0.7) 17px, rgba(0, 0, 0, 0.7) 18px),
+                linear-gradient(to bottom, rgba(0, 0, 0, 0.0), rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.20)),
+                linear-gradient(to bottom, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.0) 18px);
+            background-size: 100% 18px, 100% 100%, 100% 100%; background-position: 0 100%, 0 0, 0 0; background-repeat: no-repeat;
+            box-shadow: inset 8px 0 8px -5px rgba(0, 0, 0, 0.45), inset -8px 0 8px -5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+                0 0 0 1px alpha(@fg, 0.06), 0 5px 8px rgba(0, 0, 0, 0.30); }
+        window.files-window .fm-shelf.drop { background-color: @accent_soft; }
         window.files-window .fm-shelf label.heading { font-size: 15px; letter-spacing: 0.5px; }
-        window.files-window .fm-shelf .shelf-item { border: none; background-color: mix(@backdrop_top, @fg, 0.04);
+        window.files-window .fm-shelf .shelf-item { border: none; border-radius: 5px 5px 2px 2px; padding-top: 6px; padding-bottom: 6px;
+            background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 4px 3px -1px rgba(0, 0, 0, 0.55), 5px -3px 8px rgba(0, 0, 0, 0.30); }
+        window.files-window .fm-shelf button.pill { box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 4px 3px -1px rgba(0, 0, 0, 0.45), 5px -3px 8px rgba(0, 0, 0, 0.25); }
 
         /* the status is a counter under glass, in a dark bezel */
         window.files-window .fm-status { border: none; background-image: linear-gradient(to bottom, alpha(white, 0.07), alpha(white, 0.0) 45%, alpha(black, 0.10));

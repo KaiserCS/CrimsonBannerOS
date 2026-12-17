@@ -333,6 +333,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         shelf_sub.wrap = true;
         words.append (shelf_sub);
         shelf.append (words);
+        shelf_items.valign = Gtk.Align.END;
         shelf_scroll.child = shelf_items;
         shelf_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         shelf_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
@@ -350,7 +351,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         shelf_actions.append (shelf_move);
         shelf_actions.append (shelf_copy);
         shelf_actions.append (clear);
-        shelf_actions.valign = Gtk.Align.CENTER;
+        shelf_actions.valign = Gtk.Align.END;      // they stand on the shelf's ledge, with the files
         shelf.append (shelf_actions);
         var drop = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK);
         drop.enter.connect ((x, y) => { shelf.add_css_class ("drop"); return Gdk.DragAction.LINK; });
