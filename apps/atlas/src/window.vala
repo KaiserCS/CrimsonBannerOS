@@ -89,6 +89,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     public AtlasWindow (Gtk.Application app, MapStore store, bool offline = false) {
         Object (application: app, title: "Atlas");
         set_default_size (1220, 820);
+        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
         this.store = store;
         this.offline = offline;
         settings = offline ? new AtlasSettings () : AtlasSettings.load ();

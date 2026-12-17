@@ -77,6 +77,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
     public ArchiveWindow (Gtk.Application app, Library lib, bool offline = false) {
         Object (application: app, title: "People's Archive");
         set_default_size (1180, 800);
+        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
         this.lib = lib;
         this.offline = offline;
         settings = offline ? new ArchiveSettings () : ArchiveSettings.load ();

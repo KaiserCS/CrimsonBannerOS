@@ -48,6 +48,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     public PlannerWindow (Gtk.Application app, string? file, bool save = true) {
         Object (application: app, title: "Planner");
         set_default_size (1240, 820);
+        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
         autosave = save;
         simple_pages = new SimplePages (this);
         period_pages = new PeriodPages (this);

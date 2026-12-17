@@ -29,6 +29,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         this.org = org;
         this.persist = persist;
         set_default_size (1240, 860);
+        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         side.width_request = 230;
