@@ -287,7 +287,9 @@ private void add_css () {
         /* Task Manager and Disks: an instrument panel, dials with their figures under glass */
         .instrument .instrument-lcd { padding: 6px 12px; border-radius: 8px; }
         .instrument .lcd-digits { font-size: 18px; }
-        .tm-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
+        .tm-key, .disks-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
+        .disks-lcd { min-width: 120px; padding: 8px 14px; }
+        .disks-lcd .lcd-digits { font-size: 20px; }
         /* Calculator's sizes */
         .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; }
         .calc-key.fn { font-size: 15px; }
