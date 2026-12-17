@@ -163,6 +163,7 @@ class CalcWindow : Gtk.ApplicationWindow {
     private Gtk.Widget make_lcd () {
         var lcd = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         lcd.add_css_class ("lcd");
+        lcd.add_css_class ("calc-lcd");
         lcd.margin_bottom = 12;
         pending.add_css_class ("lcd-label");
         pending.xalign = 1;
@@ -214,6 +215,7 @@ class CalcWindow : Gtk.ApplicationWindow {
     // Scientific's angle unit, 2nd and hyp
     private Gtk.Widget make_tools () {
         tools.margin_bottom = 8;
+        tools.add_css_class ("calc-tools");
         angle_button.add_css_class ("pill");
         angle_button.tooltip_text = "Angle unit: degrees, radians or gradians";
         angle_button.clicked.connect (() => {
@@ -529,7 +531,8 @@ class CalcWindow : Gtk.ApplicationWindow {
         top.append (clear_history);
         panel.append (top);
         history_list.selection_mode = Gtk.SelectionMode.NONE;
-        history_list.add_css_class ("boxed-list");
+        // the history is a paper till roll (DESIGN.md, "Calculator")
+        history_list.add_css_class ("calc-tape");
         history_list.update_property (Gtk.AccessibleProperty.LABEL, "History", -1);
         history_list.row_activated.connect ((r) => {
             var e = store.entries[r.get_index ()];
