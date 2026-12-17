@@ -137,53 +137,87 @@ private void add_css () {
     css_added = true;
     var css = new Gtk.CssProvider ();
     css.load_from_string ("""
-        /* Calculator: a desk calculator (DESIGN.md, "Calculator"). Raised keys on a sunk tray that press in, the
-           display under glass, and the history on a paper till roll that keeps its colours in both themes. The
-           keys are made of the theme's own backdrop with light from above, so they follow dark and light. */
-        .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; border: none;
+        /* The skeuomorphic deck, for the apps restyled one by one (DESIGN.md, "Deck keys"): Calculator, Clock and
+           Voice Memos. Raised keys lit from above sit in a sunk tray and press in while held; a key that stays down
+           while something runs (Record, Play) is .latched. The keys are made of the theme's own backdrop, so they
+           follow dark and light. The display is the LCD under glass; the paper till roll keeps its colours in both
+           themes, as Notes' paper does. High contrast flattens all of it. */
+        .raised-key { border: none; padding: 7px 18px;
             background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32),
                 0 3px 6px rgba(0, 0, 0, 0.22);
-            text-shadow: 0 1px alpha(@backdrop_top, 0.7); transition: none; }
-        .calc-key:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
-        .calc-key:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
+            color: @fg; text-shadow: 0 1px alpha(@backdrop_top, 0.7); transition: none; }
+        .raised-key:hover { background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+        .raised-key:active, .raised-key.latched { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 1px alpha(@fg, 0.08);
             transform: translateY(1px); }
-        .calc-key.fn { background-color: mix(@backdrop_top, @fg, 0.10); font-size: 15px; }
-        .calc-key.op { color: @accent_text; font-size: 21px; }
-        .calc-key.accent { background-color: @accent; color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
+        .raised-key:disabled { opacity: 0.45; }
+        .raised-key.fn { background-color: mix(@backdrop_top, @fg, 0.10); }
+        .raised-key.accent { background-color: @accent; color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45),
                 0 3px 8px alpha(@accent, 0.40); }
-        .calc-key.accent:hover { background-color: shade(@accent, 1.08); }
-        .calc-key.accent:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45); }
-        .calc-keys { padding: 8px; border-radius: 14px; background-color: alpha(@fg, 0.035);
+        .raised-key.accent:hover { background-color: shade(@accent, 1.08); }
+        .raised-key.accent:active, .raised-key.accent.latched { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45), 0 0 10px alpha(@accent, 0.55); }
+        .key-tray { padding: 8px; border-radius: 14px; background-color: alpha(@fg, 0.035);
             box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
-        .calc-lcd { border: none; border-radius: 10px; padding: 12px 16px 10px;
+        .lcd-glass { border: none; border-radius: 10px; padding: 12px 16px 10px;
             background-color: #0C0C0E;
             background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 42%),
                 linear-gradient(to bottom, #0A0A0C, #131317);
             box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000000, 0 1px alpha(@fg, 0.10); }
-        .calc-lcd .lcd-digits { text-shadow: 0 0 10px rgba(240, 32, 40, 0.70), 0 0 2px rgba(240, 32, 40, 0.5); }
-        .calc-tools .pill { background-color: mix(@backdrop_top, @fg, 0.04);
+        .lcd-glass .lcd-digits { text-shadow: 0 0 10px rgba(240, 32, 40, 0.70), 0 0 2px rgba(240, 32, 40, 0.5); }
+        .lcd-glass .lcd-digits.huge { font-size: 54px; }
+        .lit-pill { background-color: mix(@backdrop_top, @fg, 0.04); border-color: transparent;
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.08));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.28); }
-        .calc-tools .pill.on { color: @accent_text; background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+        .lit-pill.on { color: @accent_text; background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.35); }
-        list.calc-tape { border-radius: 3px; background-color: #FBF8EF; color: #2A2823;
+        list.till-roll { border-radius: 3px; background-color: #FBF8EF; color: #2A2823;
             background-image: linear-gradient(to bottom, rgba(70, 50, 20, 0.12), rgba(70, 50, 20, 0) 10px);
             box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25), 0 3px 8px rgba(0, 0, 0, 0.20); }
-        list.calc-tape > row { padding: 2px 4px; border-bottom: 1px dashed rgba(70, 60, 40, 0.30); background: none; }
-        list.calc-tape > row:hover { background-color: rgba(70, 50, 20, 0.06); }
-        list.calc-tape label { color: #2A2823; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
-        list.calc-tape label.dim-label { color: #6B6350; opacity: 1; }
-        .high-contrast .calc-key, .high-contrast .calc-key.accent, .high-contrast .calc-tools .pill, .high-contrast .calc-keys,
-        .high-contrast .calc-lcd { background-image: none; box-shadow: none; text-shadow: none; transform: none; }
-        .high-contrast .calc-key.accent { background-color: black; border: 2px solid white; }
-        .high-contrast list.calc-tape { background: black; box-shadow: none; border: 1px solid white; }
-        .high-contrast list.calc-tape label, .high-contrast list.calc-tape label.dim-label { color: white; }
+        list.till-roll > row { padding: 2px 4px; border-bottom: 1px dashed rgba(70, 60, 40, 0.30); background: none; }
+        list.till-roll > row:hover { background-color: rgba(70, 50, 20, 0.06); }
+        list.till-roll > row:selected { background-color: rgba(70, 50, 20, 0.10); box-shadow: inset 3px 0 @accent; }
+        list.till-roll label { color: #2A2823; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
+        list.till-roll label.dim-label, list.till-roll label.muted { color: #6B6350; opacity: 1; }
+        .high-contrast .raised-key, .high-contrast .lit-pill, .high-contrast .key-tray, .high-contrast .lcd-glass {
+            background-image: none; box-shadow: none; text-shadow: none; transform: none; }
+        .high-contrast .raised-key.accent { background-color: black; border: 2px solid white; }
+        .high-contrast .raised-key.latched, .high-contrast .lit-pill.on { border: 2px solid #FFD700; }
+        .high-contrast list.till-roll { background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast list.till-roll label, .high-contrast list.till-roll label.dim-label,
+        .high-contrast list.till-roll label.muted { color: white; }
+        /* Clock's keys and displays */
+        .clock-key { border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 600; }
+        .clock-lcd { min-width: 300px; padding: 10px 18px 12px; }
+        /* Voice Memos: the record key and the take keys, and the memos as cassette labels (cream card, an accent
+           band and a blue rule across the top) that keep their colours in both themes */
+        .memos-deck .raised-key { border-radius: 10px; font-weight: 600; }
+        .memos-deck .capture-go { padding: 12px 18px; font-size: 15px; }
+        list.cassette-labels { background-color: transparent; }
+        list.cassette-labels > row { margin: 4px 6px 6px 4px; padding: 7px 8px 3px; border-radius: 3px; color: #2A2823;
+            border-left: 4px solid transparent;
+            background-image: linear-gradient(to bottom, alpha(@accent, 0.85), alpha(@accent, 0.85) 3px, transparent 3px,
+                    transparent 6px, rgba(60, 100, 170, 0.45) 6px, rgba(60, 100, 170, 0.45) 7px, transparent 7px),
+                linear-gradient(to bottom, #FBF7EA, #F0E9D4);
+            box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 3px 7px rgba(0, 0, 0, 0.22); }
+        list.cassette-labels > row:hover { background-color: transparent; }
+        list.cassette-labels > row:selected, list.cassette-labels > row:selected:hover { border-left-color: @accent;
+            background-color: transparent; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 5px 14px rgba(0, 0, 0, 0.34); }
+        list.cassette-labels label { color: #2A2823; }
+        list.cassette-labels label.heading { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 13px; }
+        list.cassette-labels label.muted { color: #675F4D; }
+        .high-contrast list.cassette-labels > row { background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast list.cassette-labels > row:selected { border-left: 4px solid #FFD700; }
+        .high-contrast list.cassette-labels label, .high-contrast list.cassette-labels label.muted { color: white; }
+        /* Calculator's sizes */
+        .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; }
+        .calc-key.fn { font-size: 15px; }
+        .calc-key.op { color: @accent_text; font-size: 21px; }
         .calc-keys.dense .calc-key { min-height: 40px; font-size: 16px; }
         .calc-keys.dense .calc-key.fn { font-size: 14px; }
         .calc-keys.dense .calc-key.op { font-size: 19px; }
@@ -192,7 +226,6 @@ private void add_css () {
         .calc-wide .calc-key.fn { font-size: 16px; }
         .calc-history-result { font-size: 17px; font-weight: 600; }
         .lcd-readout { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
-        .big-time { font-size: 56px; font-weight: 300; font-feature-settings: "tnum"; }
         /* Notes: paper cards on the desk and a ruled notepad under a stitched binding (DESIGN.md, "Notepad"); the paper
            keeps its colours in both themes, as the LCD's glass does, and the binding is the accent's leather */
         list.note-cards { background: transparent; }

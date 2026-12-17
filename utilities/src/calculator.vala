@@ -163,7 +163,7 @@ class CalcWindow : Gtk.ApplicationWindow {
     private Gtk.Widget make_lcd () {
         var lcd = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         lcd.add_css_class ("lcd");
-        lcd.add_css_class ("calc-lcd");
+        lcd.add_css_class ("lcd-glass");
         lcd.margin_bottom = 12;
         pending.add_css_class ("lcd-label");
         pending.xalign = 1;
@@ -215,8 +215,8 @@ class CalcWindow : Gtk.ApplicationWindow {
     // Scientific's angle unit, 2nd and hyp
     private Gtk.Widget make_tools () {
         tools.margin_bottom = 8;
-        tools.add_css_class ("calc-tools");
         angle_button.add_css_class ("pill");
+        angle_button.add_css_class ("lit-pill");
         angle_button.tooltip_text = "Angle unit: degrees, radians or gradians";
         angle_button.clicked.connect (() => {
             calc.angle = calc.angle.next ();
@@ -229,6 +229,7 @@ class CalcWindow : Gtk.ApplicationWindow {
         hyp.tooltip_text = "Hyperbolic functions";
         foreach (var t in new Gtk.ToggleButton[] { second, hyp }) {
             t.add_css_class ("pill");
+            t.add_css_class ("lit-pill");
             t.toggled.connect (() => {
                 if (t.active) t.add_css_class ("on"); else t.remove_css_class ("on");
                 relabel ();
@@ -334,6 +335,7 @@ class CalcWindow : Gtk.ApplicationWindow {
     private Gtk.Grid keypad (string[] layout, bool dense) {
         var keys = new Gtk.Grid ();
         keys.add_css_class ("calc-keys");
+        keys.add_css_class ("key-tray");
         if (dense) keys.add_css_class ("dense");
         keys.row_homogeneous = true;
         keys.column_homogeneous = true;
@@ -344,6 +346,7 @@ class CalcWindow : Gtk.ApplicationWindow {
             var does = layout[i + 1];
             var key = new Gtk.Button.with_label (layout[i]);
             key.add_css_class ("calc-key");
+            key.add_css_class ("raised-key");
             key.can_focus = false;
             var kind = layout[i + 5];
             if (kind == "fn" || kind == "op") key.add_css_class (kind);
@@ -531,8 +534,8 @@ class CalcWindow : Gtk.ApplicationWindow {
         top.append (clear_history);
         panel.append (top);
         history_list.selection_mode = Gtk.SelectionMode.NONE;
-        // the history is a paper till roll (DESIGN.md, "Calculator")
-        history_list.add_css_class ("calc-tape");
+        // the history is a paper till roll (DESIGN.md, "Deck keys")
+        history_list.add_css_class ("till-roll");
         history_list.update_property (Gtk.AccessibleProperty.LABEL, "History", -1);
         history_list.row_activated.connect ((r) => {
             var e = store.entries[r.get_index ()];
