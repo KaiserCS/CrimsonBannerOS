@@ -40,22 +40,23 @@ class GemsWindow : Gtk.ApplicationWindow {
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         bar.add_css_class ("game-bar");
-        var again = key_free (Crimson.pill ("New game"));
+        var again = game_key ("New game", true);
         again.tooltip_text = "F2";
         again.clicked.connect (new_game);
-        var hint_button = key_free (Crimson.pill ("Hint"));
+        var hint_button = game_key ("Hint");
         hint_button.tooltip_text = "H";
         hint_button.clicked.connect (show_hint);
-        score.add_css_class ("h2");
         best.add_css_class ("caption");
         best.hexpand = true;
         best.xalign = 0;
-        bar.append (again); bar.append (hint_button); bar.append (score); bar.append (best);
+        bar.append (again); bar.append (hint_button); bar.append (score_lcd ("Points", score)); bar.append (best);
         root.append (bar);
         board.hexpand = true;
         board.vexpand = true;
         board.set_draw_func (draw);
-        root.append (board);
+        var case_ = cabinet (board);
+        case_.margin_start = 12; case_.margin_end = 12; case_.margin_top = 12; case_.margin_bottom = 12;
+        root.append (case_);
         child = root;
 
         var drag = new Gtk.GestureDrag ();
@@ -97,7 +98,7 @@ class GemsWindow : Gtk.ApplicationWindow {
 
     private void refresh () {
         scores.best ("GemsBest", game.score);
-        score.label = "%s points".printf (grouped (game.score));
+        score.label = grouped (game.score);
         best.label = "%d moves  ·  best %s".printf (game.moves, grouped (scores.number ("GemsBest")));
         board.queue_draw ();
     }

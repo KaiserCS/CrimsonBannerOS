@@ -57,6 +57,38 @@ public Gtk.Button key_free (Gtk.Button b) {
     return b;
 }
 
+/// One of the deck's raised keys (DESIGN.md, "Deck keys") that leaves the keyboard to the game.
+public Gtk.Button game_key (string label, bool accent = false) {
+    return key_free (Utility.raised_key (label, accent));
+}
+
+/// A score under LCD glass: its name small over the figure, which stays an ordinary label for screen readers.
+public Gtk.Box score_lcd (string name, Gtk.Label value) {
+    var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    box.add_css_class ("lcd-glass");
+    box.add_css_class ("game-lcd");
+    box.valign = Gtk.Align.CENTER;
+    var l = new Gtk.Label (name.up ());
+    l.add_css_class ("lcd-label");
+    l.xalign = 0;
+    value.add_css_class ("lcd-digits");
+    value.xalign = 1;
+    box.append (l);
+    box.append (value);
+    return box;
+}
+
+/// The board in an arcade cabinet's bezel, sunk into the window.
+public Gtk.Box cabinet (Gtk.Widget board) {
+    var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    box.add_css_class ("game-cabinet");
+    box.hexpand = true;
+    box.vexpand = true;
+    box.overflow = Gtk.Overflow.HIDDEN;
+    box.append (board);
+    return box;
+}
+
 /// A picture built in, as a cairo surface made once.
 public Cairo.ImageSurface? resource_surface (string path) {
     try {

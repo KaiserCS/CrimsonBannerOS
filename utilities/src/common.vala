@@ -355,7 +355,26 @@ private void add_css () {
         .high-contrast .notepad-page { background: none; }
         .undo-bar { padding: 6px 12px; border-radius: 10px; background-color: @card; }
         .viewer-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
-        .game-bar { padding: 10px 14px; border-bottom: 1px solid @rule; }
+        .game-bar { padding: 10px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.06));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.06); }
+        .game-cabinet { padding: 10px; border-radius: 16px; background-color: #151518;
+            background-image: linear-gradient(to bottom, #2C2C31, #16161A 55%, #0F0F11);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.35); }
+        .game-cabinet > * { border-radius: 8px; background-color: @backdrop_top;
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px #000000, 0 1px 0 1px rgba(255, 255, 255, 0.06); }
+        .game-lcd { padding: 6px 12px 5px; border-radius: 8px; }
+        .game-lcd .lcd-label { font-size: 9px; color: #8A8A92; text-shadow: none; }
+        .game-lcd .lcd-digits { font-size: 24px; }
+        .game-bar .game-lcd { padding: 3px 10px 2px; }
+        .game-bar .game-lcd .lcd-digits { font-size: 17px; }
+        .game-baize { background-color: #1F4A33;
+            background-image: radial-gradient(ellipse at center, #2C6646, #1A3F2B 70%, #12301F),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 1px, rgba(0, 0, 0, 0.03) 1px, rgba(0, 0, 0, 0.03) 3px); }
+        .high-contrast .game-bar { background-image: none; box-shadow: none; }
+        .high-contrast .game-cabinet { background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast .game-cabinet > * { box-shadow: none; }
+        .high-contrast .game-baize { background: black; }
         .viewer-tools button { padding: 5px 9px; min-height: 0; }
         .viewer-tools .zoom { min-width: 56px; padding: 3px 8px 2px; border-radius: 6px; margin: 0 4px; }
         .viewer-tools .zoom .lcd-digits { font-size: 14px; }
