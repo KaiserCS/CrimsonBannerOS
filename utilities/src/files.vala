@@ -90,6 +90,7 @@ public void files_css () {
         .tile-pic { border-radius: 12px; background-color: @field; }
         .tile-pic picture { border-radius: 8px; }
         .figures { font-feature-settings: "tnum"; }
+        .fm-pane *:drop(active) { outline: none; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); background-color: @accent_soft; border-radius: 6px; }
         .dim { opacity: 0.6; }
         .star { color: @fg; }
         .tagdot { font-size: 9px; }
@@ -912,7 +913,7 @@ public class Pane : Object {
             var li = (Gtk.ListItem) o;
             var w = setup ();
             // Only the name cell's icon starts a file drag; other cells remain selection surfaces.
-            wire (w, li, null, title == "NAME" ? w.get_first_child () : null);
+            wire (w, li, null, title == "Name" ? w.get_first_child () : null);
             li.child = w;
         });
         f.bind.connect ((o) => {
