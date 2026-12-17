@@ -12,6 +12,10 @@ class CalendarWindow : Gtk.ApplicationWindow {
     private EventStore store;
     private Gtk.Calendar month = new Gtk.Calendar ();
     private Gtk.Label date_label = new Gtk.Label ("");
+    // the tear-off page of a desk block calendar: the month on a band, the day's number, the weekday
+    private Gtk.Label page_month = new Gtk.Label ("");
+    private Gtk.Label page_day = new Gtk.Label ("");
+    private Gtk.Label page_weekday = new Gtk.Label ("");
     private Gtk.ListBox list = new Gtk.ListBox ();
     private Gtk.Stack list_stack = new Gtk.Stack ();
     private Gtk.Entry title_entry = new Gtk.Entry ();
@@ -38,7 +42,9 @@ class CalendarWindow : Gtk.ApplicationWindow {
         var b = body ();
         Gtk.Box actions;
         b.append (header ("calendar", "Calendar", out actions));
-        var today = Crimson.pill ("Today");
+        var today = new Gtk.Button.with_label ("Today");
+        today.add_css_class ("raised-key");
+        today.add_css_class ("cal-key");
         today.tooltip_text = "Go to today";
         today.clicked.connect (() => { month.select_day (new DateTime.now_local ()); });
         actions.append (today);
@@ -50,19 +56,39 @@ class CalendarWindow : Gtk.ApplicationWindow {
 
         var cols = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
         cols.vexpand = true;
-        var left = Crimson.panel ();
+        // a desk calendar (DESIGN.md, "Deck keys"): the month on a paper pad under a ringed binding
+        var left = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        left.add_css_class ("desk-calendar");
         left.valign = Gtk.Align.START;
+        var binding = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        binding.add_css_class ("desk-calendar-binding");
+        left.append (binding);
         left.append (month);
         cols.append (left);
 
         var right = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
         right.hexpand = true;
+        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 16);
+        var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        page.add_css_class ("day-page");
+        page.overflow = Gtk.Overflow.HIDDEN;
+        page.valign = Gtk.Align.START;
+        page_month.add_css_class ("day-page-month");
+        page_day.add_css_class ("day-page-number");
+        page_weekday.add_css_class ("day-page-weekday");
+        page.append (page_month); page.append (page_day); page.append (page_weekday);
+        top.append (page);
         date_label.add_css_class ("h1");
         date_label.xalign = 0;
         date_label.wrap = true;
-        right.append (date_label);
+        date_label.hexpand = true;
+        date_label.valign = Gtk.Align.CENTER;
+        top.append (date_label);
+        right.append (top);
         list.selection_mode = Gtk.SelectionMode.SINGLE;
-        list.add_css_class ("navigation-sidebar");
+        // the day's events on a ruled agenda page, under a red margin
+        list.add_css_class ("agenda-page");
+        list.vexpand = true;
         list.row_selected.connect ((r) => {
             delete_button.sensitive = r != null && r.get_index () < shown.length && !shown[r.get_index ()].holiday;
         });
@@ -73,10 +99,12 @@ class CalendarWindow : Gtk.ApplicationWindow {
         list_stack.add_named (Crimson.empty_state ("x-office-calendar-symbolic", "Nothing on this day",
             "Type a title below, with a time if it has one, and press Add."), "empty");
         list_stack.vexpand = true;
-        var panel = Crimson.panel ();
-        panel.vexpand = true;
-        panel.append (list_stack);
-        right.append (panel);
+        var paper = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        paper.add_css_class ("agenda-paper");
+        paper.vexpand = true;
+        paper.overflow = Gtk.Overflow.HIDDEN;
+        paper.append (list_stack);
+        right.append (paper);
 
         var add_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         title_entry.placeholder_text = "New event";
@@ -86,7 +114,10 @@ class CalendarWindow : Gtk.ApplicationWindow {
         time_entry.tooltip_text = "Time (optional), as hours:minutes";
         time_entry.width_chars = 6;
         time_entry.activate.connect (add);
-        var add_button = Crimson.pill ("Add", true);
+        var add_button = new Gtk.Button.with_label ("Add");
+        add_button.add_css_class ("raised-key");
+        add_button.add_css_class ("accent");
+        add_button.add_css_class ("cal-key");
         add_button.clicked.connect (add);
         add_row.append (title_entry); add_row.append (time_entry); add_row.append (add_button);
         right.append (add_row);
@@ -133,15 +164,19 @@ class CalendarWindow : Gtk.ApplicationWindow {
     private void refresh () {
         var d = selected ();
         date_label.label = Panels.long_date (d, true);
+        page_month.label = d.format ("%B").up ();
+        page_day.label = d.get_day_of_month ().to_string ();
+        page_weekday.label = d.format ("%A");
         shown = store.on (date_key (d));
         Gtk.Widget? c;
         while ((c = list.get_first_child ()) != null) list.remove (c);
         foreach (var e in shown) {
             var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-            r.margin_top = 6; r.margin_bottom = 6; r.margin_start = 6; r.margin_end = 6;
+            r.margin_start = 8; r.margin_end = 8;
+            r.valign = Gtk.Align.CENTER;
             var t = new Gtk.Label (e.time.length > 0 ? e.time : e.holiday ? "Holiday" : "All day");
             t.add_css_class (e.time.length > 0 ? "heading" : "caption");
-            t.width_request = 56;
+            t.width_request = 52;
             t.xalign = 0;
             var n = new Gtk.Label (e.title);
             n.xalign = 0;

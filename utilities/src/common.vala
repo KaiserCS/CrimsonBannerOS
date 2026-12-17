@@ -217,6 +217,60 @@ private void add_css () {
         .high-contrast list.cassette-labels > row { background: black; box-shadow: none; border: 1px solid white; }
         .high-contrast list.cassette-labels > row:selected { border-left: 4px solid #FFD700; }
         .high-contrast list.cassette-labels label, .high-contrast list.cassette-labels label.muted { color: white; }
+        /* Calendar: a desk calendar. The month on a paper pad under a binding in the accent's leather with metal
+           rings; the chosen day ringed in the accent as if with a pen, busy days washed; the day as the tear-off
+           page of a block calendar; the events on a ruled agenda page with a red margin. Paper keeps its colours
+           in both themes, as the notepad's does. */
+        .desk-calendar { border-radius: 4px 4px 3px 3px; background-color: #FBF8EF;
+            background-image: linear-gradient(to bottom, rgba(70, 50, 20, 0.10), rgba(70, 50, 20, 0) 14px);
+            box-shadow: 0 2px 0 -1px #E9E1CB, 0 4px 0 -2px #DAD0B4, 0 10px 22px rgba(0, 0, 0, 0.38); }
+        .desk-calendar-binding { min-height: 18px; border-radius: 4px 4px 0 0;
+            background-image: radial-gradient(circle, #1A1410 0, #1A1410 2.5px, transparent 3px),
+                linear-gradient(to bottom, shade(@accent, 0.92), shade(@accent, 0.62) 55%, shade(@accent, 0.46));
+            background-size: 22px 18px, 100% 100%; background-position: 4px 3px, 0 0;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.28), inset 0 -2px rgba(0, 0, 0, 0.35); }
+        .desk-calendar calendar { padding: 6px 10px 10px; color: #2A2823; }
+        .desk-calendar calendar > header { border-bottom: 1px solid rgba(110, 154, 204, 0.55); }
+        .desk-calendar calendar > header > label { color: #2A2823; font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 15px; }
+        .desk-calendar calendar > header > button { color: #675F4D; }
+        .desk-calendar calendar > header > button:hover { background-color: rgba(70, 50, 20, 0.08); }
+        .desk-calendar calendar > grid > label.day-name { color: #8E2A30; font-size: 11px; font-weight: bold; }
+        .desk-calendar calendar > grid > label.day-number { color: #2A2823; font-family: "Noto Serif", "DejaVu Serif", serif; }
+        .desk-calendar calendar > grid > label.day-number.other-month { color: rgba(42, 40, 35, 0.35); }
+        .desk-calendar calendar > grid > label.day-number:checked { background-color: alpha(@accent, 0.14); color: #2A2823; font-weight: bold; }
+        .desk-calendar calendar > grid > label.day-number:selected { background-color: transparent; color: shade(@accent, 0.8);
+            font-weight: bold; box-shadow: inset 0 0 0 2px @accent; }
+        .day-page { min-width: 96px; border-radius: 4px; background-color: #FBF8EF;
+            box-shadow: 0 2px 0 -1px #E9E1CB, 0 4px 0 -2px #DAD0B4, 0 6px 0 -3px #CBBF9F, 0 10px 18px rgba(0, 0, 0, 0.35); }
+        .day-page-month { padding: 4px 8px; color: #FFFFFF; font-size: 11px; font-weight: bold; letter-spacing: 1px;
+            background-image: linear-gradient(to bottom, shade(@accent, 1.05), shade(@accent, 0.70));
+            text-shadow: 0 -1px rgba(0, 0, 0, 0.4); }
+        .day-page-number { color: #2A2823; font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 44px; font-weight: bold;
+            margin-top: -2px; }
+        .day-page-weekday { color: #675F4D; font-size: 11px; margin-bottom: 6px; }
+        .agenda-paper { border-radius: 4px; background-color: #FBF8EF;
+            background-image: linear-gradient(to right, transparent 62px, rgba(219, 84, 92, 0.55) 62px, rgba(219, 84, 92, 0.55) 63px,
+                transparent 63px, transparent 65px, rgba(219, 84, 92, 0.55) 65px, rgba(219, 84, 92, 0.55) 66px, transparent 66px);
+            box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 6px 16px rgba(0, 0, 0, 0.28); }
+        .agenda-paper label { color: #2A2823; }
+        .agenda-paper label.caption, .agenda-paper label.muted, .agenda-paper .dim-label { color: #675F4D; opacity: 1; }
+        .agenda-paper image { color: #8A8170; }
+        list.agenda-page { background-color: transparent;
+            background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 35px,
+                rgba(110, 154, 204, 0.50) 35px, rgba(110, 154, 204, 0.50) 36px); }
+        list.agenda-page > row { min-height: 36px; padding: 0; background: none; }
+        list.agenda-page > row:hover { background-color: rgba(70, 50, 20, 0.05); }
+        list.agenda-page > row:selected { background-color: alpha(@accent, 0.14); }
+        list.agenda-page label { font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 14px; }
+        list.agenda-page label.heading, list.agenda-page label.caption { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 12px; }
+        .cal-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
+        .high-contrast .desk-calendar, .high-contrast .day-page, .high-contrast .agenda-paper {
+            background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast .desk-calendar-binding, .high-contrast .day-page-month { background: none; border-bottom: 1px solid white; }
+        .high-contrast .desk-calendar calendar, .high-contrast .desk-calendar calendar label, .high-contrast .day-page label,
+        .high-contrast .agenda-paper label { color: white; }
+        .high-contrast list.agenda-page { background: none; }
+        .high-contrast .desk-calendar calendar > grid > label.day-number:selected { box-shadow: inset 0 0 0 2px #FFD700; }
         /* Calculator's sizes */
         .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; }
         .calc-key.fn { font-size: 15px; }
