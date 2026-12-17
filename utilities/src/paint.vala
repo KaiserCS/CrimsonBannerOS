@@ -364,14 +364,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
 
     private delegate void Action ();
 
-    /// Artists' paints, by name, for the palette: click one for colour 1, right-click it for colour 2.
-    private const string[] PAINTS = { "#141414", "Ivory black", "#F7F3EA", "Titanium white", "#8A8A86", "Payne's grey",
-        "#C8102E", "Cadmium red", "#E8641E", "Cadmium orange", "#F2C230", "Cadmium yellow", "#C68A2E", "Yellow ochre",
-        "#8B4A2B", "Burnt sienna", "#5A3E2B", "Raw umber", "#4E7A2C", "Sap green", "#13866F", "Viridian",
-        "#3D8FD1", "Cerulean blue", "#2A3F9E", "Ultramarine", "#6C3F99", "Dioxazine violet", "#C2387A", "Quinacridone magenta",
-        "#26384A", "Prussian blue" };
-
-    /// The wooden palette: the two colours in use and the swap, then the paints in rows.
+    /// The wooden palette: the two colours in use and the swap, then the colour wheel and its brightness.
     private Gtk.Widget palette_of_paints () {
         var palette = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         palette.add_css_class ("paint-palette");
@@ -398,52 +391,33 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         });
         now.append (swap);
         palette.append (now);
-        var paints = new Gtk.Grid ();
-        paints.row_spacing = 6;
-        paints.column_spacing = 8;
-        paints.halign = Gtk.Align.CENTER;
-        for (int i = 0; i < PAINTS.length / 2; i++) {
-            var rgba = Gdk.RGBA ();
-            rgba.parse (PAINTS[i * 2]);
-            string name = PAINTS[i * 2 + 1];
-            var dab = new Gtk.Button ();
-            dab.add_css_class ("paint-blob");
-            dab.tooltip_text = name + ": click for colour 1, right-click for colour 2";
-            dab.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
-            dab.set_size_request (32, 32);
-            var paint = new Gtk.DrawingArea ();
-            paint.set_draw_func ((area, cr, w, h) => blob (cr, w, h, rgba));
-            paint.can_target = false;
-            dab.child = paint;
-            dab.clicked.connect (() => colours[0].rgba = rgba);
-            var second = new Gtk.GestureClick ();
-            second.button = Gdk.BUTTON_SECONDARY;
-            second.pressed.connect (() => colours[1].rgba = rgba);
-            dab.add_controller (second);
-            paints.attach (dab, i % 4, i / 4);
-        }
-        palette.append (paints);
+        // the colour wheel, and under it its brightness; both follow colour 1 when it's chosen another way
+        var wheel = new ColourWheel ();
+        wheel.halign = Gtk.Align.CENTER;
+        var light = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 1, 0.01);
+        light.draw_value = false;
+        light.add_css_class ("paint-brightness");
+        light.tooltip_text = "Brightness";
+        light.update_property (Gtk.AccessibleProperty.LABEL, "Brightness", -1);
+        bool following = false;
+        wheel.picked.connect ((c, second) => colours[second ? 1 : 0].rgba = c);
+        light.value_changed.connect (() => {
+            if (following) return;
+            wheel.brightness = light.get_value ();
+            wheel.queue_draw ();
+            colours[0].rgba = wheel.colour ();
+        });
+        colours[0].notify["rgba"].connect (() => {
+            following = true;
+            wheel.show_colour (colours[0].rgba);
+            light.set_value (wheel.brightness);
+            following = false;
+        });
+        wheel.show_colour (colours[0].rgba);
+        light.set_value (wheel.brightness);
+        palette.append (wheel);
+        palette.append (light);
         return palette;
-    }
-
-    /// A dab of paint on the palette: a round drop filling its key, glossy where the light catches it.
-    private static void blob (Cairo.Context cr, int w, int h, Gdk.RGBA c) {
-        double r = double.min (w, h) / 2.0 - 1, cx = w / 2.0, cy = h / 2.0;
-        cr.arc (cx + 0.5, cy + 1, r, 0, 2 * Math.PI);
-        cr.set_source_rgba (0, 0, 0, 0.28);
-        cr.fill ();
-        cr.arc (cx, cy, r, 0, 2 * Math.PI);
-        Gdk.cairo_set_source_rgba (cr, c);
-        cr.fill_preserve ();
-        cr.set_source_rgba (0, 0, 0, 0.2);
-        cr.set_line_width (0.8);
-        cr.stroke ();
-        var shine = new Cairo.Pattern.radial (cx - r * 0.35, cy - r * 0.4, 0, cx - r * 0.35, cy - r * 0.4, r * 0.75);
-        shine.add_color_stop_rgba (0, 1, 1, 1, 0.55);
-        shine.add_color_stop_rgba (1, 1, 1, 1, 0);
-        cr.set_source (shine);
-        cr.arc (cx, cy, r, 0, 2 * Math.PI);
-        cr.fill ();
     }
 
     private Gtk.Box icon_label (string icon, string label) {
@@ -495,10 +469,12 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             .paint-palette label { color: #2E1F10; }
             .paint-palette button.flat { color: #2E1F10; }
             .paint-palette button.flat:hover { background-color: rgba(255, 255, 255, 0.18); }
-            button.paint-blob { padding: 0; min-height: 0; min-width: 0; border: none; background: none; box-shadow: none; border-radius: 999px; }
-            button.paint-blob:hover { background-color: rgba(255, 255, 255, 0.20); }
-            button.paint-blob:active { transform: translateY(1px); }
-            button.paint-blob:focus-visible { outline: 2px solid #2E1F10; outline-offset: 1px; }
+            .paint-wheel:focus-visible { outline: 2px solid #2E1F10; outline-offset: 2px; border-radius: 999px; }
+            scale.paint-brightness trough { min-height: 8px; border-radius: 4px; background-color: #222222;
+                background-image: linear-gradient(to right, #000000, #FFFFFF); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6); }
+            scale.paint-brightness highlight { background: none; }
+            .paint-palette scale.paint-brightness slider { min-width: 16px; min-height: 16px; margin: -5px; border-radius: 999px; background-color: #F3EEE1; background-image: linear-gradient(#FFFFFF, #E4DCC8);
+                border: 1px solid rgba(40, 25, 10, 0.7); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
             .paint-palette colorbutton.paint-dab > button { border-radius: 999px; padding: 2px; min-height: 0; min-width: 0;
                 background: rgba(255, 255, 255, 0.35); border: none;
                 box-shadow: inset 0 1px 2px rgba(60, 35, 10, 0.5), 0 1px rgba(255, 255, 255, 0.35); }
