@@ -11,7 +11,7 @@ TEST_FINGERPRINT=$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" 
 export TEST_FINGERPRINT
 valac --directory "$work" -o "$work/test" --pkg gio-2.0 --pkg json-glib-1.0 --pkg pangocairo -X -lm -X -w \
     planner/src/plan.vala planner/src/ledger.vala planner/src/engine.vala planner/src/decisions.vala \
-    planner/src/csv.vala planner/src/example.vala council/src/model.vala council/src/rules.vala \
+    planner/src/csv.vala planner/src/example.vala planner/src/needs.vala council/src/model.vala council/src/rules.vala \
     council/src/organization.vala council/src/minutes.vala exchange/quota.vala exchange/signed.vala \
     exchange/records.vala resources/src/store.vala resources/src/stocktake.vala resources/src/equipment.vala \
     resources/src/overview.vala resources/src/period.vala resources/src/requests.vala exchange/test.vala
