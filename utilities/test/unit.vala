@@ -963,6 +963,32 @@ int main (string[] args) {
         m2.forget (a);
         eq (m2.recent ().length.to_string (), "0", "forgotten");
         eq (video_when_text (1764900000, 1764900000 + 3600), new DateTime.from_unix_local (1764900000).get_day_of_year () == new DateTime.from_unix_local (1764903600).get_day_of_year () ? "today" : "yesterday", "when, in words");
+
+        // thumbnails: where the specification keeps them, which frame, and how big
+        eq (video_thumb_file ("/home/ana/Videos/Harbour at dusk.mkv", "large", "/c"), "/c/thumbnails/large/" +
+            Checksum.compute_for_string (ChecksumType.MD5, "file:///home/ana/Videos/Harbour%20at%20dusk.mkv") + ".png", "a thumbnail's place: the MD5 of the URI");
+        eq (video_thumb_file ("/v/a.mp4", "normal", "/c").replace (Checksum.compute_for_string (ChecksumType.MD5, "file:///v/a.mp4"), "#"),
+            "/c/thumbnails/normal/#.png", "and its size's folder");
+        var c = Path.build_filename (tmp, "Intro.webm");
+        try { File.new_for_path (c).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 1764900000, FileQueryInfoFlags.NONE); }
+        catch (Error e) { error (e.message); }
+        eq (video_modified (c).to_string () + " " + video_modified ("/none.mp4").to_string (), "1764900000 -1", "when a video was changed, to the second");
+        var times = video_thumb_times (600000);
+        eq ("%lld %lld %lld".printf (times[0], times[1], times[2]), "60000 200000 400000", "a tenth of the way in, then a third, then two thirds");
+        eq (video_thumb_times (0).length.to_string () + video_thumb_times (-1)[0].to_string (), "10", "the start, when the length isn't known");
+        int tw, th;
+        int[] sizes = { 1920, 1080, 720, 1280, 320, 180, 100, 60, 4000, 10, 0, 0 };
+        string fits = "";
+        for (int i = 0; i < sizes.length; i += 2) { video_thumb_fit (sizes[i], sizes[i + 1], 256, out tw, out th); fits += "%dx%d ".printf (tw, th); }
+        eq (fits.strip (), "256x144 144x256 256x144 100x60 256x1 256x256", "made to fit, the shape kept; a small one as it is");
+        uint8[] black = new uint8[4 * 3 * 3];
+        eq (video_frame_variety (black, 3, 3, 12, 4).to_string (), "0", "a black frame doesn't vary");
+        uint8[] halves = new uint8[2 * 8];     // two rows of two RGB pixels, two bytes of padding each
+        for (int i = 0; i < 6; i++) halves[i] = 255;
+        halves[6] = 7; halves[7] = 7;          // padding, not counted
+        eq ("%.0f".printf (video_frame_variety (halves, 2, 2, 8, 3)), "16256", "white over black: well above the flat mark");
+        yes (video_frame_variety (halves, 2, 2, 8, 3) > VIDEO_FRAME_FLAT && video_frame_variety (black, 4, 4, 12, 3) == 0,
+             "a frame's variety, and none from too few bytes");
         Posix.system ("rm -rf '%s'".printf (tmp));
     });
 

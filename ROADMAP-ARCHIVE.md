@@ -299,7 +299,9 @@ upkeep, not self-reliance).
     - [x] ~~Video~~ (5 Dec 2026, crimson-video): on GStreamer in place of libVLC, to the design agreed on the
           canvas: the deck's faceplate, the playlist beside the picture, "Carry on watching" with where each video was
           left, subtitles and the sound's language from the video's own tracks, full screen with floating controls.
-          To come: thumbnails in the playlist and a preview picture on the seek bar.
+          Thumbnails in the playlist and "Carry on watching" (17 Dec 2026), made by `crimson-video --thumbnail` into
+          the freedesktop.org thumbnail cache (`utilities/test/video-thumbnail.sh`). To come: a preview picture on
+          the seek bar.
     - [x] ~~Music~~ (5 Dec 2026, crimson-music, was CD Player): to the design agreed on the canvas: the shelf of
           albums first with the deck's faceplate along the bottom, an album open with its disc halfway out of the
           case, the deck (the disc spinning in its case, the LCD, the booklet) from the faceplate's disc, and a mini
