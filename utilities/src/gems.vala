@@ -40,22 +40,23 @@ class GemsWindow : Gtk.ApplicationWindow {
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         bar.add_css_class ("game-bar");
-        var again = key_free (Crimson.pill ("New game"));
+        var again = game_key ("New game", true);
         again.tooltip_text = "F2";
         again.clicked.connect (new_game);
-        var hint_button = key_free (Crimson.pill ("Hint"));
+        var hint_button = game_key ("Hint");
         hint_button.tooltip_text = "H";
         hint_button.clicked.connect (show_hint);
-        score.add_css_class ("h2");
         best.add_css_class ("caption");
         best.hexpand = true;
         best.xalign = 0;
-        bar.append (again); bar.append (hint_button); bar.append (score); bar.append (best);
+        bar.append (again); bar.append (hint_button); bar.append (score_lcd ("Points", score)); bar.append (best);
         root.append (bar);
         board.hexpand = true;
         board.vexpand = true;
         board.set_draw_func (draw);
-        root.append (board);
+        var case_ = cabinet (board);
+        case_.margin_start = 12; case_.margin_end = 12; case_.margin_top = 12; case_.margin_bottom = 12;
+        root.append (case_);
         child = root;
 
         var drag = new Gtk.GestureDrag ();
@@ -97,7 +98,7 @@ class GemsWindow : Gtk.ApplicationWindow {
 
     private void refresh () {
         scores.best ("GemsBest", game.score);
-        score.label = "%s points".printf (grouped (game.score));
+        score.label = grouped (game.score);
         best.label = "%d moves  ·  best %s".printf (game.moves, grouped (scores.number ("GemsBest")));
         board.queue_draw ();
     }
@@ -215,7 +216,7 @@ class GemsWindow : Gtk.ApplicationWindow {
                 int k = game.board[x, y];
                 if (k < 0) continue;
                 double scale = vanish[x * N + y] ? double.max (0, vanish_t) : 1;
-                gem (cr, k, ox + (x + 0.5) * cell, oy + (y + 0.5 - drop[x * N + y]) * cell, cell * 0.38 * scale);
+                gem (cr, k, ox + (x + 0.5) * cell, oy + (y + 0.5 - drop[x * N + y]) * cell, cell * 0.38 * scale, cell * 0.38, area.get_scale_factor ());
             }
         cr.restore ();
         cr.set_line_width (3);
@@ -275,88 +276,229 @@ class GemsWindow : Gtk.ApplicationWindow {
         cr.close_path ();
     }
 
-    private static void shade (Cairo.Context cr, string hex, double t, double alpha = 1) {
-        var c = Gdk.RGBA ();
-        c.parse (hex);
-        double r = c.red, g = c.green, b = c.blue;
-        if (t > 0) { r += (1 - r) * t; g += (1 - g) * t; b += (1 - b) * t; }
-        else { r *= 1 + t; g *= 1 + t; b *= 1 + t; }
-        cr.set_source_rgba (r, g, b, alpha);
+    /// The light, from the top left and in front: what the facets are shaded by.
+    private const double LX = -0.42;
+    private const double LY = -0.62;
+    private const double LZ = 0.66;
+
+    /// The stones drawn once at the size they're shown, one picture a kind, so a board of them moves smoothly.
+    private static Cairo.ImageSurface?[] made = new Cairo.ImageSurface?[6];
+    private static double made_r;
+    private static int made_scale;
+
+    /// A cut stone at (cx, cy), r across the middle: from the pictures above when it's whole, drawn afresh while it
+    /// shrinks away.
+    private static void gem (Cairo.Context cr, int kind, double cx, double cy, double r, double full_r, int dpi) {
+        if (r <= 0.5) return;
+        if (full_r != made_r || dpi != made_scale) { made = new Cairo.ImageSurface?[6]; made_r = full_r; made_scale = dpi; }
+        if (made[kind] == null) {
+            int px = (int) Math.ceil (full_r * 2.6 * dpi);
+            var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, px, px);
+            var c = new Cairo.Context (surface);
+            c.translate (px / 2.0, px / 2.0);
+            c.scale (full_r * dpi, full_r * dpi);
+            stone (c, kind);
+            made[kind] = surface;
+        }
+        double k = r / full_r;
+        cr.save ();
+        cr.translate (cx, cy);
+        cr.scale (k / dpi, k / dpi);
+        cr.set_source_surface (made[kind], -made[kind].get_width () / 2.0, -made[kind].get_height () / 2.0);
+        cr.paint ();
+        cr.restore ();
     }
 
-    /// A cut stone: its crown's facets shaded by how they face a light at the top left, the table on top, a glint.
-    private static void gem (Cairo.Context cr, int kind, double cx, double cy, double r) {
-        if (r <= 0.5) return;
+    /// A colour of the stone, lighter (t > 0, towards white) or darker (t < 0), as Cairo stop values.
+    private static void tone (string hex, double t, out double r, out double g, out double b) {
+        var c = Gdk.RGBA ();
+        c.parse (hex);
+        r = c.red; g = c.green; b = c.blue;
+        if (t > 0) { r += (1 - r) * t; g += (1 - g) * t; b += (1 - b) * t; }
+        else { r *= 1 + t; g *= 1 + t; b *= 1 + t; }
+    }
+
+    /// How brightly a facet facing (nx, ny) and tilted by slope (0 flat, 1 steep) catches the light: diffuse light, a
+    /// sharp highlight towards the eye, and light coming back out from the facets underneath.
+    private static double lit (double nx, double ny, double slope, int seed) {
+        double len = Math.sqrt (nx * nx + ny * ny);
+        if (len > 0) { nx /= len; ny /= len; }
+        double x = nx * slope, y = ny * slope, z = 1.0;
+        double n = Math.sqrt (x * x + y * y + z * z);
+        x /= n; y /= n; z /= n;
+        double diffuse = double.max (0, x * LX + y * LY + z * LZ);
+        // the light reflected about the facet, against the eye straight in front
+        double d = x * LX + y * LY + z * LZ;
+        double rz = 2 * d * z - LZ;
+        double spec = Math.pow (double.max (0, rz), 24);
+        // what the pavilion sends back: light and dark in turn, as a cut stone scatters it
+        double back = ((seed * 7 + 3) % 5) / 4.0 - 0.5;
+        return (diffuse - 0.5) * 1.45 + spec * 1.6 + back * 0.6;
+    }
+
+    private static void fan (Cairo.Context cr, double ax, double ay, double bx, double by, double cx, double cy) {
+        cr.move_to (ax, ay); cr.line_to (bx, by); cr.line_to (cx, cy); cr.close_path ();
+    }
+
+    /// One cut stone at unit size: its shadow and the coloured light it throws, a body that deepens towards the
+    /// edge, the crown's facets (star, bezel and upper girdle) each shaded by the light, the pavilion's reflections
+    /// seen through the table, a soft highlight, the light coming out at the bottom right, and glints.
+    private static void stone (Cairo.Context cr, int kind) {
         var col = PALETTE[kind];
         var g = girdle (kind);
         int n = g.length / 2;
         double ts = kind == 1 ? 0.55 : kind == 2 ? 0.5 : kind == 3 ? 0.42 : 0.52;
         double[] table = new double[g.length];
         for (int i = 0; i < n; i++) { table[i * 2] = g[i * 2] * ts; table[i * 2 + 1] = g[i * 2 + 1] * ts - 0.04; }
-        cr.save ();
-        cr.translate (cx, cy);
-        cr.scale (r, r);
+        double r, gr, b;
         cr.set_line_join (Cairo.LineJoin.ROUND);
-        // a soft shadow, then the body
-        cr.set_source_rgba (0, 0, 0, 0.27);
-        poly (cr, g, 1.02, 0.05, 0.08);
+
+        // the shadow, softened in layers, and the stone's colour thrown through it onto the board
+        for (int i = 0; i < 4; i++) {
+            cr.set_source_rgba (0, 0, 0, 0.09);
+            poly (cr, g, 0.98 + i * 0.04, 0.06 + i * 0.015, 0.11 + i * 0.02);
+            cr.fill ();
+        }
+        tone (col, 0.25, out r, out gr, out b);
+        var pool = new Cairo.Pattern.radial (0.3, 0.42, 0, 0.3, 0.42, 1.05);
+        pool.add_color_stop_rgba (0, r, gr, b, 0.45);
+        pool.add_color_stop_rgba (1, r, gr, b, 0);
+        cr.set_source (pool);
+        cr.arc (0.3, 0.42, 1.05, 0, 2 * Math.PI);
         cr.fill ();
-        shade (cr, col, -0.45);
+
+        // the body: bright in the middle, deep at the edge, where the light has gone furthest through the stone
+        var body = new Cairo.Pattern.radial (0.1, 0.12, 0.05, 0, 0.05, 1.15);
+        tone (col, 0.12, out r, out gr, out b); body.add_color_stop_rgb (0, r, gr, b);
+        tone (col, -0.3, out r, out gr, out b); body.add_color_stop_rgb (0.55, r, gr, b);
+        tone (col, -0.72, out r, out gr, out b); body.add_color_stop_rgb (1, r, gr, b);
+        cr.set_source (body);
         poly (cr, g);
         cr.fill ();
-        // the crown's facets
-        cr.set_line_width (0.025);
+
+        // the crown: each side of the table fans out to the girdle in five facets round a star point
+        cr.set_line_width (0.012);
         for (int i = 0; i < n; i++) {
             int j = (i + 1) % n;
-            double mx = (g[i * 2] + g[j * 2]) / 2, my = (g[i * 2 + 1] + g[j * 2 + 1]) / 2;
-            double len = Math.sqrt (mx * mx + my * my);
-            double face = len > 0 ? (mx * -0.55 + my * -0.83) / len : 0;
-            double t = (0.5 + 0.5 * face + (i % 2 == 0 ? 0.06 : -0.06)).clamp (0, 1);
-            shade (cr, col, t > 0.5 ? (t - 0.5) * 0.9 : -(0.5 - t) * 0.9);
-            cr.move_to (g[i * 2], g[i * 2 + 1]);
-            cr.line_to (g[j * 2], g[j * 2 + 1]);
-            cr.line_to (table[j * 2], table[j * 2 + 1]);
-            cr.line_to (table[i * 2], table[i * 2 + 1]);
-            cr.close_path ();
-            cr.fill_preserve ();
-            cr.set_source_rgba (1, 1, 1, 0.27);
-            cr.stroke ();
+            double gix = g[i * 2], giy = g[i * 2 + 1], gjx = g[j * 2], gjy = g[j * 2 + 1];
+            double tix = table[i * 2], tiy = table[i * 2 + 1], tjx = table[j * 2], tjy = table[j * 2 + 1];
+            double gmx = (gix + gjx) / 2, gmy = (giy + gjy) / 2;
+            double spx = ((tix + tjx) / 2 + gmx) / 2, spy = ((tiy + tjy) / 2 + gmy) / 2;
+            double[,] tri = {
+                { tix, tiy, tjx, tjy, spx, spy, 0.30 },    // the star
+                { tjx, tjy, gjx, gjy, spx, spy, 0.62 },    // the bezel, in two
+                { gix, giy, tix, tiy, spx, spy, 0.62 },
+                { gjx, gjy, gmx, gmy, spx, spy, 0.95 },    // the upper girdle, in two
+                { gmx, gmy, gix, giy, spx, spy, 0.95 }
+            };
+            for (int f = 0; f < 5; f++) {
+                double mx = (tri[f, 0] + tri[f, 2] + tri[f, 4]) / 3, my = (tri[f, 1] + tri[f, 3] + tri[f, 5]) / 3;
+                double t = lit (mx, my, tri[f, 6], i * 5 + f).clamp (-0.85, 0.9);
+                tone (col, t, out r, out gr, out b);
+                cr.set_source_rgba (r, gr, b, 0.94);
+                fan (cr, tri[f, 0], tri[f, 1], tri[f, 2], tri[f, 3], tri[f, 4], tri[f, 5]);
+                cr.fill_preserve ();
+                cr.set_source_rgba (1, 1, 1, 0.06 + (t > 0.4 ? 0.22 : 0));
+                cr.stroke ();
+            }
         }
-        // the table, brighter towards the light
+
+        // the table, and through it the pavilion's facets meeting at the culet
         double minx = 9, miny = 9, maxx = -9, maxy = -9;
         for (int i = 0; i < n; i++) {
             minx = double.min (minx, table[i * 2]); maxx = double.max (maxx, table[i * 2]);
             miny = double.min (miny, table[i * 2 + 1]); maxy = double.max (maxy, table[i * 2 + 1]);
         }
-        var c = Gdk.RGBA ();
-        c.parse (col);
-        var grad = new Cairo.Pattern.linear (minx + (maxx - minx) * 0.1, miny, minx + (maxx - minx) * 0.9, maxy);
-        grad.add_color_stop_rgb (0, c.red + (1 - c.red) * 0.42, c.green + (1 - c.green) * 0.42, c.blue + (1 - c.blue) * 0.42);
-        grad.add_color_stop_rgb (0.6, c.red + (1 - c.red) * 0.08, c.green + (1 - c.green) * 0.08, c.blue + (1 - c.blue) * 0.08);
-        grad.add_color_stop_rgb (1, c.red, c.green, c.blue);
-        cr.set_source (grad);
+        var top = new Cairo.Pattern.linear (minx, miny, maxx, maxy);
+        tone (col, 0.38, out r, out gr, out b); top.add_color_stop_rgb (0, r, gr, b);
+        tone (col, -0.05, out r, out gr, out b); top.add_color_stop_rgb (0.55, r, gr, b);
+        tone (col, -0.35, out r, out gr, out b); top.add_color_stop_rgb (1, r, gr, b);
+        cr.set_source (top);
         poly (cr, table);
-        cr.fill_preserve ();
-        cr.set_source_rgba (1, 1, 1, 0.43);
-        cr.set_line_width (0.03);
+        cr.fill ();
+        double cx0 = 0.04, cy0 = 0.02;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            double mx = (table[i * 2] + table[j * 2]) / 2, my = (table[i * 2 + 1] + table[j * 2 + 1]) / 2;
+            fan (cr, cx0, cy0, table[i * 2], table[i * 2 + 1], mx, my);
+            cr.set_source_rgba (0, 0, 0, i % 2 == 0 ? 0.34 : 0.1);
+            cr.fill ();
+            fan (cr, cx0, cy0, mx, my, table[j * 2], table[j * 2 + 1]);
+            cr.set_source_rgba (1, 1, 1, i % 3 == 0 ? 0.3 : 0.06);
+            cr.fill ();
+        }
+        tone (col, -0.45, out r, out gr, out b);
+        cr.set_source_rgba (r, gr, b, 0.55);
+        poly (cr, table, 0.32, cx0 * 0.68, cy0 * 0.68);
+        cr.fill ();
+        cr.set_source_rgba (1, 1, 1, 0.5);
+        cr.set_line_width (0.022);
+        poly (cr, table);
         cr.stroke ();
         if (kind == 2) {                              // the emerald cut's steps
-            cr.set_source_rgba (1, 1, 1, 0.31);
-            cr.set_line_width (0.025);
-            poly (cr, table, 0.62, 0, -0.015);
+            cr.set_source_rgba (1, 1, 1, 0.3);
+            cr.set_line_width (0.018);
+            poly (cr, table, 0.72, 0, -0.01);
+            cr.stroke ();
+            poly (cr, g, 0.78, 0, -0.03);
             cr.stroke ();
         }
-        // the girdle's edge, and a glint where the light strikes
-        shade (cr, col, -0.65);
-        cr.set_line_width (0.045);
+
+        // inside the outline: a soft highlight at the top left, and the light coming back out at the bottom right
+        cr.save ();
+        poly (cr, g);
+        cr.clip ();
+        var shine = new Cairo.Pattern.radial (-0.38, -0.5, 0, -0.38, -0.5, 0.62);
+        shine.add_color_stop_rgba (0, 1, 1, 1, 0.55);
+        shine.add_color_stop_rgba (0.5, 1, 1, 1, 0.12);
+        shine.add_color_stop_rgba (1, 1, 1, 1, 0);
+        cr.set_source (shine);
+        cr.paint ();
+        tone (col, 0.55, out r, out gr, out b);
+        var glow = new Cairo.Pattern.radial (0.42, 0.55, 0, 0.42, 0.55, 0.7);
+        glow.add_color_stop_rgba (0, r, gr, b, 0.5);
+        glow.add_color_stop_rgba (1, r, gr, b, 0);
+        cr.set_source (glow);
+        cr.paint ();
+        cr.restore ();
+
+        // the girdle's edge: dark, catching the light along the top left
+        tone (col, -0.78, out r, out gr, out b);
+        cr.set_source_rgb (r, gr, b);
+        cr.set_line_width (0.04);
         poly (cr, g);
         cr.stroke ();
-        double gx = minx * 0.45 - 0.02, gy = miny * 0.45 + 0.02, s = 0.12;
-        cr.set_source_rgba (1, 1, 1, 0.75);
-        cr.move_to (gx, gy - s); cr.line_to (gx + s * 0.18, gy - s * 0.18); cr.line_to (gx + s, gy); cr.line_to (gx + s * 0.18, gy + s * 0.18);
-        cr.line_to (gx, gy + s); cr.line_to (gx - s * 0.18, gy + s * 0.18); cr.line_to (gx - s, gy); cr.line_to (gx - s * 0.18, gy - s * 0.18);
+        cr.set_line_width (0.022);
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            double mx = (g[i * 2] + g[j * 2]) / 2, my = (g[i * 2 + 1] + g[j * 2 + 1]) / 2;
+            double len = Math.sqrt (mx * mx + my * my);
+            double facing = len > 0 ? (mx * LX + my * LY) / len / Math.sqrt (LX * LX + LY * LY) : 0;
+            if (facing <= 0.2) continue;
+            cr.set_source_rgba (1, 1, 1, 0.65 * facing);
+            cr.move_to (g[i * 2], g[i * 2 + 1]);
+            cr.line_to (g[j * 2], g[j * 2 + 1]);
+            cr.stroke ();
+        }
+
+        // glints: a star where the light strikes the table's corner, and a spark at the far side
+        glint (cr, minx * 0.62, miny * 0.62 + 0.02, 0.3, 0.95);
+        glint (cr, maxx * 0.8, maxy * 0.5 + 0.12, 0.13, 0.55);
+    }
+
+    /// A four-pointed sparkle with a glow round it.
+    private static void glint (Cairo.Context cr, double x, double y, double s, double alpha) {
+        var halo = new Cairo.Pattern.radial (x, y, 0, x, y, s * 0.6);
+        halo.add_color_stop_rgba (0, 1, 1, 1, alpha * 0.8);
+        halo.add_color_stop_rgba (1, 1, 1, 1, 0);
+        cr.set_source (halo);
+        cr.arc (x, y, s * 0.6, 0, 2 * Math.PI);
+        cr.fill ();
+        cr.set_source_rgba (1, 1, 1, alpha);
+        double w = s * 0.09;
+        cr.move_to (x, y - s); cr.line_to (x + w, y - w); cr.line_to (x + s, y); cr.line_to (x + w, y + w);
+        cr.line_to (x, y + s); cr.line_to (x - w, y + w); cr.line_to (x - s, y); cr.line_to (x - w, y - w);
         cr.close_path ();
         cr.fill ();
-        cr.restore ();
     }
 }

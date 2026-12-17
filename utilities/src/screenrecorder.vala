@@ -55,7 +55,8 @@ class RecorderWindow : Gtk.ApplicationWindow {
         deck.add_hint ("Saved in Videos/Recordings. While it records you can minimise this window; open it again from the taskbar to stop.");
 
         list.selection_mode = Gtk.SelectionMode.SINGLE;
-        list.add_css_class ("navigation-sidebar");
+        // the recordings as tape labels, as Voice Memos' memos are
+        list.add_css_class ("cassette-labels");
         list.row_activated.connect (() => play_selected ());
         var scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -133,6 +134,7 @@ class RecorderWindow : Gtk.ApplicationWindow {
         if (!r.start (argv, "recorder.log")) { status.label = "Couldn't start " + Path.get_basename (exe) + "."; return; }
         rec = r;
         deck.set_go_label ("Stop recording");
+        deck.running = true;
         status.label = "Recording…";
         foreach (var m in modes) m.sensitive = false;
         mic.sensitive = false;
@@ -150,6 +152,7 @@ class RecorderWindow : Gtk.ApplicationWindow {
     private void finished (Run r, string file, int code) {
         if (tick != 0) { GLib.Source.remove (tick); tick = 0; }
         deck.set_go_label ("Start recording");
+        deck.running = false;
         foreach (var m in modes) m.sensitive = true;
         mic.sensitive = true;
         time.label = "0:00";

@@ -20,6 +20,7 @@ class Stage : Gtk.Widget {
     public bool fill;               // fitting enlarges small pictures too
     public double sx;
     public double sy;               // scrolled, in drawn pixels, when the picture is larger than the stage
+    public bool mounted = true;     // a fitted picture is shown as a print on a white mount; not in full screen
     public signal void changed ();
 
     private double drag_x;
@@ -56,6 +57,10 @@ class Stage : Gtk.Widget {
     }
 
     public bool sideways { get { return rot % 180 != 0; } }
+    /// The white border of a mounted print, and the room left round it for its shadow.
+    private const double MOUNT = 10;
+    private const double ROOM = 28;
+    private double inset { get { return mounted ? MOUNT + ROOM : 2; } }
     private double shown_w { get { return texture == null ? 0 : (sideways ? texture.height : texture.width) * zoom; } }
     private double shown_h { get { return texture == null ? 0 : (sideways ? texture.width : texture.height) * zoom; } }
 
@@ -72,7 +77,7 @@ class Stage : Gtk.Widget {
     }
 
     public void refit () {
-        if (texture != null && fit) zoom = fit_zoom (texture.width, texture.height, rot, get_width () - 4, get_height () - 4, fill);
+        if (texture != null && fit) zoom = fit_zoom (texture.width, texture.height, rot, get_width () - 2 * inset, get_height () - 2 * inset, fill);
         clamp ();
         queue_draw ();
         changed ();
@@ -113,6 +118,7 @@ class Stage : Gtk.Widget {
         double x0, y0;
         origin (out x0, out y0);
         float w = (float) (texture.width * zoom), h = (float) (texture.height * zoom);
+        if (mounted && shown_w <= get_width () && shown_h <= get_height ()) mount (s, x0, y0);
         s.save ();
         Graphene.Point centre = { (float) (x0 + shown_w / 2), (float) (y0 + shown_h / 2) };
         s.translate (centre);
@@ -122,6 +128,29 @@ class Stage : Gtk.Widget {
         rect.init (-w / 2, -h / 2, w, h);
         s.append_scaled_texture (texture, zoom >= 2 ? Gsk.ScalingFilter.NEAREST : Gsk.ScalingFilter.TRILINEAR, rect);
         s.restore ();
+    }
+
+    /// A print's white mount and its shadow on the felt, behind a picture that fits; high contrast draws a white edge only.
+    private void mount (Gtk.Snapshot s, double x0, double y0) {
+        var box = Graphene.Rect ();
+        box.init ((float) (x0 - MOUNT), (float) (y0 - MOUNT), (float) (shown_w + 2 * MOUNT), (float) (shown_h + 2 * MOUNT));
+        var outline = Gsk.RoundedRect ();
+        outline.init_from_rect (box, 2);
+        var root = get_root () as Gtk.Widget;
+        if (root != null && root.has_css_class ("high-contrast")) {
+            var edge = Gdk.RGBA ();
+            edge.parse ("white");
+            float[] widths = { 2, 2, 2, 2 };
+            Gdk.RGBA[] colours = { edge, edge, edge, edge };
+            s.append_border (outline, widths, colours);
+            return;
+        }
+        var shade = Gdk.RGBA ();
+        shade.parse ("rgba(0, 0, 0, 0.55)");
+        s.append_outset_shadow (outline, shade, 0, 6, 2, 14);
+        var paper = Gdk.RGBA ();
+        paper.parse ("#FBFAF6");
+        s.append_color (paper, box);
     }
 }
 
@@ -170,7 +199,7 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
         strip.add_css_class ("viewer-strip");
         strip_scroll.child = strip;
         strip_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
-        strip_scroll.height_request = 88;
+        strip_scroll.height_request = 100;
         strip_scroll.visible = false;
         root.append (strip_scroll);
 
@@ -241,9 +270,13 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
         t.append (tool ("", "Actual size (0)", "actual", "100%"));
         t.append (tool ("zoom-out-symbolic", "Zoom out (-)", "zoomout"));
         t.append (tool ("zoom-in-symbolic", "Zoom in (+)", "zoomin"));
-        zoom_label.add_css_class ("caption");
-        zoom_label.add_css_class ("zoom");
-        t.append (zoom_label);
+        zoom_label.add_css_class ("lcd-digits");
+        var readout = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        readout.add_css_class ("lcd-glass");
+        readout.add_css_class ("zoom");
+        readout.valign = Gtk.Align.CENTER;
+        readout.append (zoom_label);
+        t.append (readout);
         t.append (gap ());
         slide_button = tool ("media-playback-start-symbolic", "Start or stop the slideshow (S)", "slideshow", "Slideshow");
         t.append (slide_button);
@@ -567,6 +600,8 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
         full = !full;
         if (full) fullscreen (); else unfullscreen ();
         tools.visible = !full;
+        stage.mounted = !full;
+        stage.refit ();
         status_bar.visible = !full;
         show_strip ();
     }

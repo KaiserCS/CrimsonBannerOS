@@ -34,16 +34,16 @@ class MahjonggWindow : Gtk.ApplicationWindow {
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         bar.add_css_class ("game-bar");
-        var deal = key_free (Crimson.pill ("New board"));
+        var deal = game_key ("New board", true);
         deal.tooltip_text = "F2";
         deal.clicked.connect (new_game);
-        var hint = key_free (Crimson.pill ("Hint"));
+        var hint = game_key ("Hint");
         hint.tooltip_text = "H";
         hint.clicked.connect (show_hint);
-        var undo = key_free (Crimson.pill ("Undo"));
+        var undo = game_key ("Undo");
         undo.tooltip_text = "Ctrl+Z";
         undo.clicked.connect (() => { game.undo (); changed (); });
-        var shuffle = key_free (Crimson.pill ("Shuffle"));
+        var shuffle = game_key ("Shuffle");
         shuffle.tooltip_text = "Deal the tiles that are left again";
         shuffle.clicked.connect (() => { game.shuffle (); changed (); });
         set_box.tooltip_text = "Tiles";
@@ -57,6 +57,7 @@ class MahjonggWindow : Gtk.ApplicationWindow {
         board.hexpand = true;
         board.vexpand = true;
         board.set_draw_func (draw);
+        board.add_css_class ("game-baize");
         root.append (board);
         child = root;
 

@@ -28,17 +28,15 @@ class BlocksWindow : Gtk.ApplicationWindow {
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         well.hexpand = true;
         well.vexpand = true;
-        well.margin_start = 16; well.margin_top = 16; well.margin_bottom = 16;
         well.set_draw_func (draw_well);
-        root.append (well);
+        var case_ = cabinet (well);
+        case_.margin_start = 16; case_.margin_top = 16; case_.margin_bottom = 16;
+        root.append (case_);
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         side.width_request = 160;
         side.margin_start = 14; side.margin_end = 16; side.margin_top = 16; side.margin_bottom = 16;
-        side.append (Crimson.kicker ("Score"));
-        score.add_css_class ("h1");
-        score.xalign = 0;
-        side.append (score);
+        side.append (score_lcd ("Score", score));
         foreach (var l in new Gtk.Label[] { info, best }) { l.add_css_class ("caption"); l.xalign = 0; side.append (l); }
         var k = Crimson.kicker ("Next");
         k.margin_top = 12;
@@ -46,11 +44,11 @@ class BlocksWindow : Gtk.ApplicationWindow {
         next.height_request = 80;
         next.set_draw_func (draw_next);
         side.append (next);
-        var again = key_free (Crimson.pill ("New game"));
+        var again = game_key ("New game", true);
         again.tooltip_text = "F2";
         again.clicked.connect (new_game);
         side.append (again);
-        var pause = key_free (Crimson.pill ("Pause"));
+        var pause = game_key ("Pause");
         pause.tooltip_text = "P";
         pause.clicked.connect (toggle_pause);
         side.append (pause);

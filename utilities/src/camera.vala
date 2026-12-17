@@ -66,6 +66,7 @@ class CameraWindow : Gtk.ApplicationWindow {
             deck.set_go_label (video_mode ? "Start recording" : "Take picture");
             if (timer_option != null) timer_option.visible = !video_mode;
         });
+        // a camera body (DESIGN.md, "Deck keys"): the deck's keys and glass, and the viewfinder in a metal bezel
         deck.add_option ("Camera", device);
         timer_option = deck.add_option ("Timer", timer);
         live.toggled.connect (on_live);
@@ -95,7 +96,16 @@ class CameraWindow : Gtk.ApplicationWindow {
         badge.append (rec_time);
         badge.visible = false;
         frame_box.add_overlay (badge);
-        deck.set_stage (frame_box, false);
+        // the viewfinder's marks over the picture: corner brackets and the focus circle
+        var marks = new Gtk.DrawingArea ();
+        marks.can_target = false;
+        marks.set_draw_func (draw_marks);
+        frame_box.add_overlay (marks);
+        var bezel = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        bezel.add_css_class ("camera-bezel");
+        frame_box.vexpand = true;
+        bezel.append (frame_box);
+        deck.set_stage (bezel, false);
         strip = deck.add_recent ("Recent photos", "Pictures you take are saved in Pictures and shown here.");
         strip.picked.connect ((f) => open_file (this, f));
         b.append (deck);
@@ -114,6 +124,24 @@ class CameraWindow : Gtk.ApplicationWindow {
             set_unavailable ("No camera found", "Plug in a webcam, or check that the built-in one is switched on, then open Camera again.");
         else status.label = "Camera ready.";
         fill_strip ();
+    }
+
+    // corner brackets a twelfth of the way in and a small circle at the centre, in white over the picture
+    private static void draw_marks (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
+        if (w < 80 || h < 60) return;
+        double inset = double.min (w, h) / 12.0, arm = double.min (w, h) / 14.0;
+        cr.set_line_width (2);
+        cr.set_line_cap (Cairo.LineCap.ROUND);
+        cr.set_source_rgba (1, 1, 1, 0.7);
+        double[] xs = { inset, w - inset }, ys = { inset, h - inset };
+        foreach (var x in xs) foreach (var y in ys) {
+            double dx = x < w / 2 ? arm : -arm, dy = y < h / 2 ? arm : -arm;
+            cr.move_to (x, y + dy); cr.line_to (x, y); cr.line_to (x + dx, y);
+        }
+        cr.stroke ();
+        cr.set_line_width (1.5);
+        cr.arc (w / 2.0, h / 2.0, arm * 0.6, 0, 2 * Math.PI);
+        cr.stroke ();
     }
 
     private void set_unavailable (string title, string text) {
@@ -229,6 +257,7 @@ class CameraWindow : Gtk.ApplicationWindow {
         rec_time.label = deck.readout.label = "0:00";
         badge.visible = true;
         deck.set_go_label ("Stop recording");
+        deck.running = true;
         foreach (var m in modes) m.sensitive = false;
         rec_timer = Timeout.add (250, () => {
             rec_time.label = deck.readout.label = duration_text (get_monotonic_time () - rec_start);
@@ -243,6 +272,7 @@ class CameraWindow : Gtk.ApplicationWindow {
         badge.visible = false;
         if (p == null) return;
         deck.set_go_label ("Start recording");
+        deck.running = false;
         deck.readout.label = "0:00";
         foreach (var m in modes) m.sensitive = true;
         try {

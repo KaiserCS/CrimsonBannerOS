@@ -272,32 +272,53 @@ class BackupWindow : Gtk.ApplicationWindow {
         if (part != null && part.mount_point != null) {
             uint64 free, size;
             if (space (part.mount_point, out free, out size)) {
-                var bar = new Gtk.ProgressBar ();
-                bar.fraction = (double) (size - free) / size;
-                bar.margin_top = 8;
-                card.append (bar);
+                // how full the drive is on a dial, with what's used under glass (DESIGN.md, "Deck keys")
+                var meter = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
+                meter.margin_top = 8;
+                var dial = new Gauge ("DRIVE", 88);
+                dial.fraction = (double) (size - free) / size;
+                dial.warn_from = 0.9;
+                meter.append (dial);
+                var lcd = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+                lcd.add_css_class ("lcd");
+                lcd.add_css_class ("lcd-glass");
+                lcd.add_css_class ("backup-lcd");
+                lcd.valign = Gtk.Align.CENTER;
+                var ln = new Gtk.Label ("USED");
+                ln.add_css_class ("lcd-label");
+                ln.xalign = 1;
+                var lv = new Gtk.Label (drive_size (size - free));
+                lv.add_css_class ("lcd-digits");
+                lv.xalign = 1;
+                lcd.append (ln);
+                lcd.append (lv);
+                meter.append (lcd);
                 var room = new Gtk.Label ("%s of %s used on “%s”%s".printf (drive_size (size - free), drive_size (size), settings.drive_name,
                                           drive_full (free, size) ? ": the oldest backups are removed to make room" : ""));
                 room.add_css_class ("caption");
                 room.xalign = 0;
-                card.append (room);
+                room.wrap = true;
+                room.hexpand = true;
+                room.valign = Gtk.Align.CENTER;
+                meter.append (room);
+                card.append (meter);
             }
         }
 
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         row.margin_top = 8;
         if (st == BackupState.RUNNING) {
-            var stop = Crimson.pill ("Stop");
+            var stop = raised_key ("Stop");
             stop.clicked.connect (stop_backup);
             row.append (stop);
         } else {
-            var now_b = Crimson.pill ("Back up now", st != BackupState.LOCKED);
+            var now_b = raised_key ("Back up now", st != BackupState.LOCKED);
             now_b.sensitive = part != null && !part.locked && !busy;
             if (part == null) now_b.tooltip_text = "Plug in “%s” first".printf (settings.drive_name);
             now_b.clicked.connect (start_backup);
             row.append (now_b);
         }
-        var back = Crimson.pill ("Get files back…");
+        var back = raised_key ("Get files back…");
         back.clicked.connect (get_files_back);
         row.append (back);
         card.append (row);
@@ -339,7 +360,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         words.append (l);
         words.append (Crimson.muted (text));
         r.append (words);
-        var b = Crimson.pill (button);
+        var b = raised_key (button);
         b.valign = Gtk.Align.CENTER;
         b.clicked.connect (() => act ());
         r.append (b);
@@ -354,7 +375,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         pw.show_peek_icon = true;
         pw.placeholder_text = "Password for “%s”".printf (settings.drive_name);
         pw.width_request = 280;
-        var go = Crimson.pill ("Unlock and back up", true);
+        var go = raised_key ("Unlock and back up", true);
         go.sensitive = false;
         pw.changed.connect (() => go.sensitive = pw.text != "" && !busy);
         go.clicked.connect (() => unlock_and_back_up.begin (pw.text));
@@ -388,7 +409,7 @@ class BackupWindow : Gtk.ApplicationWindow {
             their.add (d);
             list.append (drive_row (d, p, fit));
         }
-        var use = Crimson.pill ("Use this drive", true);
+        var use = raised_key ("Use this drive", true);
         use.sensitive = false;
         list.row_selected.connect ((row) => {
             picked = row != null ? parts[row.get_index ()] : null;
@@ -640,8 +661,8 @@ class BackupWindow : Gtk.ApplicationWindow {
         var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         buttons.halign = Gtk.Align.END;
         buttons.margin_top = 8;
-        var go = Crimson.pill ("Unlock", true);
-        var cancel = Crimson.pill ("Cancel");
+        var go = raised_key ("Unlock", true);
+        var cancel = raised_key ("Cancel");
         go.clicked.connect (() => { answer = pw.text; dlg.close (); });
         pw.activate.connect (() => { if (pw.text != "") { answer = pw.text; dlg.close (); } });
         cancel.clicked.connect (() => dlg.close ());
@@ -791,7 +812,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         fill_list ();
         var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         buttons.margin_top = 8;
-        var add = Crimson.pill ("Leave out a folder…");
+        var add = raised_key ("Leave out a folder…");
         add.hexpand = true;
         add.halign = Gtk.Align.START;
         add.clicked.connect (() => {
@@ -817,7 +838,7 @@ class BackupWindow : Gtk.ApplicationWindow {
                 } catch (Error e) { }
             });
         });
-        var close = Crimson.pill ("Done", true);
+        var close = raised_key ("Done", true);
         close.clicked.connect (() => dlg.close ());
         buttons.append (add);
         buttons.append (close);
@@ -906,7 +927,7 @@ class BackupWindow : Gtk.ApplicationWindow {
             row.append (words);
             list.append (row);
         }
-        var go = Crimson.pill ("Restore my files", true);
+        var go = raised_key ("Restore my files", true);
         go.sensitive = false;
         list.row_selected.connect ((r) => {
             set_chosen = r != null ? sets[r.get_index ()] : null;
@@ -924,7 +945,7 @@ class BackupWindow : Gtk.ApplicationWindow {
             var l = Crimson.muted ("“%s” is encrypted. Unlock it to look for backups on it.".printf (backup_drive_name (d, p)));
             l.hexpand = true;
             row.append (l);
-            var u = Crimson.pill ("Unlock…");
+            var u = raised_key ("Unlock…");
             var dd = d;
             var pp = p;
             u.clicked.connect (() => unlock_to_look.begin (dd, pp));
@@ -981,7 +1002,7 @@ class BackupWindow : Gtk.ApplicationWindow {
                 var more = apps_back.length > 8 ? " and %d more".printf (apps_back.length - 8) : "";
                 card.append (Crimson.muted ("%d %s you had %s installed here: %s%s.".printf (apps_back.length, apps_back.length == 1 ? "app" : "apps",
                     apps_back.length == 1 ? "isn't" : "aren't", string.joinv (", ", few), more)));
-                var inst = Crimson.pill (apps_back.length == 1 ? "Install it" : "Install them", true);
+                var inst = raised_key (apps_back.length == 1 ? "Install it" : "Install them", true);
                 inst.halign = Gtk.Align.START;
                 inst.sensitive = !busy;
                 inst.clicked.connect (() => install_apps.begin ());
@@ -989,7 +1010,7 @@ class BackupWindow : Gtk.ApplicationWindow {
             }
         }
         if (set_chosen != null) {
-            var keep = Crimson.pill ("Back up to “%s” from now on".printf (set_chosen.drive));
+            var keep = raised_key ("Back up to “%s” from now on".printf (set_chosen.drive));
             keep.halign = Gtk.Align.START;
             keep.margin_top = 8;
             keep.clicked.connect (() => keep_backing_up.begin ());

@@ -29,7 +29,7 @@ class DisksWindow : Gtk.ApplicationWindow {
         var b = body ();
         Gtk.Box actions;
         b.append (header ("disks", "Disks", out actions));
-        var refresh = Crimson.pill ("Refresh");
+        var refresh = key ("Refresh");
         refresh.tooltip_text = "Look for drives again";
         refresh.clicked.connect (() => reload.begin ());
         actions.append (refresh);
@@ -147,21 +147,36 @@ class DisksWindow : Gtk.ApplicationWindow {
         clear_detail ();
         var d = selected_disk ();
         if (d == null) return;
+        // the drive's name and details, and its size on a readout under glass (DESIGN.md, "Deck keys")
+        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
+        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        words.hexpand = true;
+        words.valign = Gtk.Align.CENTER;
         var title = new Gtk.Label (d.name);
         title.add_css_class ("h1");
         title.xalign = 0;
-        detail.append (title);
+        title.wrap = true;
+        words.append (title);
         var info = Crimson.muted ("%s · %s".printf (drive_size (d.size), d.device) + (d.removable ? " · removable" : "")
                                   + (d.in_use_by_system ? " · the computer runs from this drive" : ""));
         info.add_css_class ("caption");
-        detail.append (info);
+        info.xalign = 0;
+        info.wrap = true;
+        words.append (info);
+        head.append (words);
+        head.append (readout ("Size", drive_size (d.size)));
+        detail.append (head);
         if (part == null && d.parts.length > 0) part = d.parts[0];
         if (part != null) {
             bool still = false;
             foreach (var p in d.parts) if (p.block == part.block) { part = p; still = true; }
             if (!still) part = d.parts.length > 0 ? d.parts[0] : null;
         }
-        detail.append (bar (d));
+        // the partitions' bar, sunk into the window like a keypad's tray
+        var tray = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        tray.add_css_class ("key-tray");
+        tray.append (bar (d));
+        detail.append (tray);
 
         if (part != null) {
             var sel = part;
@@ -171,10 +186,15 @@ class DisksWindow : Gtk.ApplicationWindow {
             t.margin_top = 6;
             detail.append (t);
             string space = "";
+            double full = -1;
+            uint64 free_bytes = 0;
             if (sel.mount_point != null) {
                 try {
                     var fi = File.new_for_path (sel.mount_point).query_filesystem_info ("filesystem::free,filesystem::size");
-                    space = " · %s free of %s".printf (drive_size (fi.get_attribute_uint64 ("filesystem::free")), drive_size (fi.get_attribute_uint64 ("filesystem::size")));
+                    free_bytes = fi.get_attribute_uint64 ("filesystem::free");
+                    var whole = fi.get_attribute_uint64 ("filesystem::size");
+                    space = " · %s free of %s".printf (drive_size (free_bytes), drive_size (whole));
+                    if (whole > 0) full = 1.0 - (double) free_bytes / whole;
                 } catch (Error e) { }
             }
             string where = "";
@@ -184,6 +204,19 @@ class DisksWindow : Gtk.ApplicationWindow {
             var pi = Crimson.muted ("%s · %s · %s".printf (sel.device, sel.fs_type.length > 0 ? sel.fs_type : "no filesystem", drive_size (sel.size)) + where);
             pi.add_css_class ("caption");
             detail.append (pi);
+            // an open partition: how full it is on a dial, with what's free under glass
+            if (full >= 0) {
+                var meter = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
+                meter.add_css_class ("instrument");
+                var dial = new Gauge ("FULL", 96);
+                dial.fraction = full;
+                dial.warn_from = 0.9;
+                meter.append (dial);
+                var free_lcd = readout ("Free", drive_size (free_bytes));
+                free_lcd.valign = Gtk.Align.CENTER;
+                meter.append (free_lcd);
+                detail.append (meter);
+            }
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
             if (sel.has_filesystem && sel.mount_point == null)
                 row.append (act ("Open", true, () => open_part.begin (sel)));
@@ -207,8 +240,34 @@ class DisksWindow : Gtk.ApplicationWindow {
 
     private delegate void Act ();
 
+    // the deck's raised keys, in sentence case
+    private static Gtk.Button key (string text) {
+        var b = new Gtk.Button.with_label (text);
+        b.add_css_class ("raised-key");
+        b.add_css_class ("disks-key");
+        return b;
+    }
+
+    // a figure under glass with its name in the display's small capitals
+    private static Gtk.Box readout (string name, string value) {
+        var lcd = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        lcd.add_css_class ("lcd");
+        lcd.add_css_class ("lcd-glass");
+        lcd.add_css_class ("disks-lcd");
+        lcd.valign = Gtk.Align.START;
+        var n = new Gtk.Label (name.up ());
+        n.add_css_class ("lcd-label");
+        n.xalign = 1;
+        var v = new Gtk.Label (value);
+        v.add_css_class ("lcd-digits");
+        v.xalign = 1;
+        lcd.append (n);
+        lcd.append (v);
+        return lcd;
+    }
+
     private Gtk.Widget act (string text, bool enabled, owned Act what) {
-        var b = Crimson.pill (text);
+        var b = key (text);
         b.sensitive = enabled && !busy;
         b.halign = Gtk.Align.START;
         b.clicked.connect (() => what ());

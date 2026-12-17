@@ -112,6 +112,15 @@ public Gtk.DropDown choice (string[] words, int width = 200) {
     return d;
 }
 
+/// One of the deck's raised keys (DESIGN.md, "Deck keys"), in sentence case; accent: the main one.
+public Gtk.Button raised_key (string label, bool accent = false) {
+    var b = new Gtk.Button.with_label (label);
+    b.add_css_class ("raised-key");
+    b.add_css_class ("word-key");
+    if (accent) b.add_css_class ("accent");
+    return b;
+}
+
 /// A status line under the controls.
 public Gtk.Label status_line () {
     var l = new Gtk.Label ("");
@@ -194,10 +203,10 @@ private void add_css () {
         /* Clock's keys and displays */
         .clock-key { border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 600; }
         .clock-lcd { min-width: 300px; padding: 10px 18px 12px; }
-        /* Voice Memos: the record key and the take keys, and the memos as cassette labels (cream card, an accent
-           band and a blue rule across the top) that keep their colours in both themes */
-        .memos-deck .raised-key { border-radius: 10px; font-weight: 600; }
-        .memos-deck .capture-go { padding: 12px 18px; font-size: 15px; }
+        /* The capture deck's keys (Screenshot, Screen Recorder, Voice Memos, Camera), and the memos and recordings
+           as cassette labels (cream card, an accent band and a blue rule across the top) in both themes */
+        .capture-deck .raised-key { border-radius: 10px; font-weight: 600; }
+        .capture-deck .capture-go { padding: 12px 18px; font-size: 15px; }
         .cassette-well { border-radius: 14px; padding: 8px 8px 8px; background-color: alpha(@fg, 0.035);
             box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
         .high-contrast .cassette-well { background: none; box-shadow: none; }
@@ -217,6 +226,80 @@ private void add_css () {
         .high-contrast list.cassette-labels > row { background: black; box-shadow: none; border: 1px solid white; }
         .high-contrast list.cassette-labels > row:selected { border-left: 4px solid #FFD700; }
         .high-contrast list.cassette-labels label, .high-contrast list.cassette-labels label.muted { color: white; }
+        /* Calendar: a desk calendar. The month on a paper pad under a binding in the accent's leather with metal
+           rings; the chosen day ringed in the accent as if with a pen, busy days washed; the day as the tear-off
+           page of a block calendar; the events on a ruled agenda page with a red margin. Paper keeps its colours
+           in both themes, as the notepad's does. */
+        .desk-calendar { border-radius: 4px 4px 3px 3px; background-color: #FBF8EF;
+            background-image: linear-gradient(to bottom, rgba(70, 50, 20, 0.10), rgba(70, 50, 20, 0) 14px);
+            box-shadow: 0 2px 0 -1px #E9E1CB, 0 4px 0 -2px #DAD0B4, 0 10px 22px rgba(0, 0, 0, 0.38); }
+        .desk-calendar-binding { min-height: 18px; border-radius: 4px 4px 0 0;
+            background-image: radial-gradient(circle, #1A1410 0, #1A1410 2.5px, transparent 3px),
+                linear-gradient(to bottom, shade(@accent, 0.92), shade(@accent, 0.62) 55%, shade(@accent, 0.46));
+            background-size: 22px 18px, 100% 100%; background-position: 4px 3px, 0 0;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.28), inset 0 -2px rgba(0, 0, 0, 0.35); }
+        .desk-calendar calendar { padding: 6px 10px 10px; color: #2A2823; }
+        .desk-calendar calendar > header { border-bottom: 1px solid rgba(110, 154, 204, 0.55); }
+        .desk-calendar calendar > header > label { color: #2A2823; font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 15px; }
+        .desk-calendar calendar > header > button { color: #675F4D; }
+        .desk-calendar calendar > header > button:hover { background-color: rgba(70, 50, 20, 0.08); }
+        .desk-calendar calendar > grid > label.day-name { color: #8E2A30; font-size: 11px; font-weight: bold; }
+        .desk-calendar calendar > grid > label.day-number { color: #2A2823; font-family: "Noto Serif", "DejaVu Serif", serif; }
+        .desk-calendar calendar > grid > label.day-number.other-month { color: rgba(42, 40, 35, 0.35); }
+        .desk-calendar calendar > grid > label.day-number:checked { background-color: alpha(@accent, 0.14); color: #2A2823; font-weight: bold; }
+        .desk-calendar calendar > grid > label.day-number:selected { background-color: transparent; color: shade(@accent, 0.8);
+            font-weight: bold; box-shadow: inset 0 0 0 2px @accent; }
+        .day-page { min-width: 96px; border-radius: 4px; background-color: #FBF8EF;
+            box-shadow: 0 2px 0 -1px #E9E1CB, 0 4px 0 -2px #DAD0B4, 0 6px 0 -3px #CBBF9F, 0 10px 18px rgba(0, 0, 0, 0.35); }
+        .day-page-month { padding: 4px 8px; color: #FFFFFF; font-size: 11px; font-weight: bold; letter-spacing: 1px;
+            background-image: linear-gradient(to bottom, shade(@accent, 1.05), shade(@accent, 0.70));
+            text-shadow: 0 -1px rgba(0, 0, 0, 0.4); }
+        .day-page-number { color: #2A2823; font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 44px; font-weight: bold;
+            margin-top: -2px; }
+        .day-page-weekday { color: #675F4D; font-size: 11px; margin-bottom: 6px; }
+        .agenda-paper { border-radius: 4px; background-color: #FBF8EF;
+            background-image: linear-gradient(to right, transparent 62px, rgba(219, 84, 92, 0.55) 62px, rgba(219, 84, 92, 0.55) 63px,
+                transparent 63px, transparent 65px, rgba(219, 84, 92, 0.55) 65px, rgba(219, 84, 92, 0.55) 66px, transparent 66px);
+            box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 6px 16px rgba(0, 0, 0, 0.28); }
+        .agenda-paper label { color: #2A2823; }
+        .agenda-paper label.caption, .agenda-paper label.muted, .agenda-paper .dim-label { color: #675F4D; opacity: 1; }
+        .agenda-paper image { color: #8A8170; }
+        list.agenda-page { background-color: transparent;
+            background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 35px,
+                rgba(110, 154, 204, 0.50) 35px, rgba(110, 154, 204, 0.50) 36px); }
+        list.agenda-page > row { min-height: 36px; padding: 0; background: none; }
+        list.agenda-page > row:hover { background-color: rgba(70, 50, 20, 0.05); }
+        list.agenda-page > row:selected { background-color: alpha(@accent, 0.14); }
+        list.agenda-page label { font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 14px; }
+        list.agenda-page label.heading, list.agenda-page label.caption { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 12px; }
+        .cal-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
+        .high-contrast .desk-calendar, .high-contrast .day-page, .high-contrast .agenda-paper {
+            background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast .desk-calendar-binding, .high-contrast .day-page-month { background: none; border-bottom: 1px solid white; }
+        .high-contrast .desk-calendar calendar, .high-contrast .desk-calendar calendar label, .high-contrast .day-page label,
+        .high-contrast .agenda-paper label { color: white; }
+        .high-contrast list.agenda-page { background: none; }
+        .high-contrast .desk-calendar calendar > grid > label.day-number:selected { box-shadow: inset 0 0 0 2px #FFD700; }
+        /* Camera: a camera body. The viewfinder sits in a metal bezel with a leatherette band; the shutter is the
+           deck's glossy key; recent takes (here and in Screenshot) are prints with a white border, deeper at the foot. */
+        .camera-bezel { padding: 10px; border-radius: 16px;
+            background-image: linear-gradient(to bottom, #3C3C42, #18181B 30%, #0E0E10 70%, #26262B);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -1px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.7),
+                0 6px 14px rgba(0, 0, 0, 0.35); }
+        .camera-bezel .camera-frame { border-radius: 8px;
+            box-shadow: 0 0 0 2px #0A0A0B, 0 0 0 3px rgba(255, 255, 255, 0.14), inset 0 2px 8px rgba(0, 0, 0, 0.8); }
+        .capture-prints .thumb { border-radius: 2px; padding: 5px 5px 14px; background-color: #FBFAF6; background-image: none;
+            border: none; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 4px 10px rgba(0, 0, 0, 0.28); }
+        .capture-prints .thumb:hover { background-color: #FFFFFF; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 6px 14px rgba(0, 0, 0, 0.36); }
+        .high-contrast .camera-bezel { background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast .capture-prints .thumb { background: black; box-shadow: none; border: 1px solid white; }
+        /* Task Manager and Disks: an instrument panel, dials with their figures under glass */
+        .instrument .instrument-lcd { padding: 6px 12px; border-radius: 8px; }
+        .instrument .lcd-digits { font-size: 18px; }
+        .tm-key, .disks-key, .word-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
+        .disks-lcd, .backup-lcd { min-width: 120px; padding: 8px 14px; }
+        .backup-lcd .lcd-digits { font-size: 20px; }
+        .disks-lcd .lcd-digits { font-size: 20px; }
         /* Calculator's sizes */
         .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; }
         .calc-key.fn { font-size: 15px; }
@@ -272,14 +355,45 @@ private void add_css () {
         .high-contrast .notepad-page { background: none; }
         .undo-bar { padding: 6px 12px; border-radius: 10px; background-color: @card; }
         .viewer-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
-        .game-bar { padding: 10px 14px; border-bottom: 1px solid @rule; }
+        .game-bar { padding: 10px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.06));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.06); }
+        .game-cabinet { padding: 10px; border-radius: 16px; background-color: #151518;
+            background-image: linear-gradient(to bottom, #2C2C31, #16161A 55%, #0F0F11);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.35); }
+        .game-cabinet > * { border-radius: 8px; background-color: @backdrop_top;
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px #000000, 0 1px 0 1px rgba(255, 255, 255, 0.06); }
+        .game-lcd { padding: 6px 12px 5px; border-radius: 8px; }
+        .game-lcd .lcd-label { font-size: 9px; color: #8A8A92; text-shadow: none; }
+        .game-lcd .lcd-digits { font-size: 24px; }
+        .game-bar .game-lcd { padding: 3px 10px 2px; }
+        .game-bar .game-lcd .lcd-digits { font-size: 17px; }
+        .game-baize { background-color: #1F4A33;
+            background-image: radial-gradient(ellipse at center, #2C6646, #1A3F2B 70%, #12301F),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 1px, rgba(0, 0, 0, 0.03) 1px, rgba(0, 0, 0, 0.03) 3px); }
+        .high-contrast .game-bar { background-image: none; box-shadow: none; }
+        .high-contrast .game-cabinet { background: black; box-shadow: none; border: 1px solid white; }
+        .high-contrast .game-cabinet > * { box-shadow: none; }
+        .high-contrast .game-baize { background: black; }
         .viewer-tools button { padding: 5px 9px; min-height: 0; }
-        .viewer-tools .zoom { min-width: 52px; }
-        .viewer-stage { background-color: #1A1A1A; }
+        .viewer-tools .zoom { min-width: 56px; padding: 3px 8px 2px; border-radius: 6px; margin: 0 4px; }
+        .viewer-tools .zoom .lcd-digits { font-size: 14px; }
+        .viewer-stage { background-color: #23262A;
+            background-image: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.30)),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0px, rgba(255, 255, 255, 0.018) 2px, rgba(0, 0, 0, 0.03) 2px, rgba(0, 0, 0, 0.03) 4px); }
+        .high-contrast .viewer-stage { background: black; }
         .viewer-hint { color: #B0B0B0; font-size: 16px; }
-        .viewer-strip { background-color: #141414; padding: 6px; }
-        .viewer-strip button { padding: 0; border-radius: 4px; border: 2px solid transparent; background-color: #2A2A2A; }
-        .viewer-strip button.on { border-color: @accent; }
+        .viewer-strip { background-color: #17130E;
+            background-image: repeating-linear-gradient(to right, transparent 0px, transparent 7px, #D9D2BF 7px, #D9D2BF 15px, transparent 15px, transparent 22px),
+                repeating-linear-gradient(to right, transparent 0px, transparent 7px, #D9D2BF 7px, #D9D2BF 15px, transparent 15px, transparent 22px);
+            background-size: 100% 6px, 100% 6px; background-position: 0 0, 0 100%; background-repeat: no-repeat;
+            background-clip: padding-box; border-top: 4px solid #17130E; border-bottom: 4px solid #17130E; padding: 10px 6px; }
+        .viewer-strip button { padding: 0; border-radius: 1px; border: 2px solid transparent; background-color: #2A2520; opacity: 0.82; }
+        .viewer-strip button:hover { opacity: 1; }
+        .viewer-strip button.on { border-color: @accent; opacity: 1; box-shadow: 0 0 8px alpha(@accent, 0.55); }
+        .high-contrast .viewer-strip { background: black; }
+        .high-contrast .viewer-strip button { opacity: 1; box-shadow: none; }
+        .high-contrast .viewer-strip button.on { border-color: #FFD700; }
         .viewer-status { padding: 5px 12px; border-top: 1px solid @rule; }
         .camera-frame { background-color: #000000; border-radius: 12px; }
         .camera-frame .title { color: #FFFFFF; font-size: 17px; font-weight: 600; }

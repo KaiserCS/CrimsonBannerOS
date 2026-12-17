@@ -53,11 +53,7 @@ class MemosWindow : Gtk.ApplicationWindow {
         time = deck.readout;
         status = deck.status;
         record.clicked.connect (() => { if (rec != null && rec.running) stop_recording (); else start_recording (); });
-        // a tape recorder (DESIGN.md, "Deck keys"): the time under glass, raised keys that stay down while they
-        // run, and the memos as cassette labels
-        deck.add_css_class ("memos-deck");
-        time.get_parent ().add_css_class ("lcd-glass");
-        to_key (record);
+        // a tape recorder (DESIGN.md, "Deck keys"): the deck's keys and glass, and the memos as cassette labels
         // the tape in the deck under the Record key: the chosen memo, or the one being recorded
         deck.add_option (null, tape);
         deck.add_hint ("Memos are kept in Music/Voice Memos.");
@@ -77,8 +73,7 @@ class MemosWindow : Gtk.ApplicationWindow {
         play = deck.add_take_action ("Play", () => { if (player != null && player.running) player.stop (500); else start_playing (); });
         Gtk.Button? rename = null;
         rename = deck.add_take_action ("Rename…", () => rename_memo ((Gtk.Widget) rename));
-        var del = deck.add_take_action ("Delete", delete_memo);
-        foreach (var k in new Gtk.Button[] { play, rename, del }) to_key (k);
+        deck.add_take_action ("Delete", delete_memo);
         b.append (deck);
         child = b;
         close_request.connect (() => {
@@ -90,11 +85,6 @@ class MemosWindow : Gtk.ApplicationWindow {
 
         fill ();
         if (gst == null && !sample) { status.label = MISSING; record.sensitive = false; play.sensitive = false; }
-    }
-
-    private static void to_key (Gtk.Button b) {
-        b.remove_css_class ("pill");
-        b.add_css_class ("raised-key");
     }
 
     private static string memo_title (string file) {
@@ -146,7 +136,7 @@ class MemosWindow : Gtk.ApplicationWindow {
         r.ended.connect ((code) => {
             if (tick != 0) { GLib.Source.remove (tick); tick = 0; }
             deck.set_go_label ("Record");
-            record.remove_css_class ("latched");
+            deck.running = false;
             tape.live = false;
             tape.turning = false;
             tape.run = 0;
@@ -162,7 +152,7 @@ class MemosWindow : Gtk.ApplicationWindow {
         if (!r.start (argv, "voice-memos.log")) { status.label = "Couldn't start GStreamer."; return; }
         rec = r;
         deck.set_go_label ("Stop");
-        record.add_css_class ("latched");
+        deck.running = true;
         tape.title = memo_title (file);
         tape.subtitle = "recording";
         tape.run = 0;

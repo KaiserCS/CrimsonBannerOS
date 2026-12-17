@@ -59,7 +59,7 @@ class PongWindow : Gtk.ApplicationWindow {
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         bar.add_css_class ("game-bar");
-        var newgame = key_free (Crimson.pill ("New game"));
+        var newgame = game_key ("New game", true);
         newgame.tooltip_text = "F1";
         newgame.clicked.connect (new_game);
         bar.append (newgame);
@@ -72,7 +72,9 @@ class PongWindow : Gtk.ApplicationWindow {
         field.hexpand = true;
         field.vexpand = true;
         field.set_draw_func (draw);
-        root.append (field);
+        var case_ = cabinet (field);
+        case_.margin_start = 12; case_.margin_end = 12; case_.margin_top = 12; case_.margin_bottom = 12;
+        root.append (case_);
         child = root;
 
         mode.notify["selected"].connect (() => { vs_ai = mode.selected == 1; new_game (); });
