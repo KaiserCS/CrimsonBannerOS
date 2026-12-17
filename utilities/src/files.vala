@@ -134,17 +134,17 @@ public void files_css () {
         .pkg-name { font-family: monospace; font-weight: 600; }
 
         /* The office (DESIGN.md, "Deck keys"): manila folder tabs over the open folder, ivory keys in a sunk tray, a
-           brass label holder on the place in use, folders as manila jackets and files as sheets of paper, a walnut
-           in-tray for the Shelf and a glass counter for the status. Paper, manila, brass and wood keep their
+           brass label holder on the place in use, folders as manila jackets and files as sheets of paper, a sunk
+           tray for the Shelf and a glass counter for the status. Paper, manila and brass keep their
            colours in both themes. */
         window.files-window .fm-tabs { padding: 10px 14px 0 14px; border-bottom: none;
-            box-shadow: inset 0 -4px #D3B06C, inset 0 -5px rgba(90, 60, 20, 0.55); }
+            box-shadow: inset 0 -4px #EEDCAA, inset 0 -5px rgba(120, 90, 30, 0.35); }
         window.files-window .fm-tabs box.tab { margin-top: 4px; margin-right: -2px; border-radius: 9px 9px 0 0; color: #5B4421;
-            background-color: #CFAE6E; background-image: linear-gradient(to bottom, #D9BB7F, #C8A462);
-            box-shadow: inset 0 1px rgba(255, 245, 220, 0.55), inset 1px 0 rgba(255, 245, 220, 0.25), 0 0 0 1px rgba(90, 60, 20, 0.55); }
-        window.files-window .fm-tabs box.tab.on { margin-top: 0; color: #2E1F0B; background-color: #E6C98B;
-            background-image: linear-gradient(to bottom, #F1DAA4, #E3C482 70%, #D3B06C);
-            box-shadow: inset 0 1px rgba(255, 250, 235, 0.8), 0 0 0 1px rgba(90, 60, 20, 0.6), 0 -2px 4px rgba(0, 0, 0, 0.18); }
+            background-color: #E2CE98; background-image: linear-gradient(to bottom, #EADAAC, #DCC690);
+            box-shadow: inset 0 1px rgba(255, 250, 235, 0.7), 0 0 0 1px rgba(120, 90, 30, 0.40); }
+        window.files-window .fm-tabs box.tab.on { margin-top: 0; color: #2E1F0B; background-color: #F3E4B8;
+            background-image: linear-gradient(to bottom, #FBF0D2, #F2E2B4 70%, #EEDCAA);
+            box-shadow: inset 0 1px rgba(255, 250, 235, 0.8), 0 0 0 1px rgba(120, 90, 30, 0.45), 0 -2px 4px rgba(0, 0, 0, 0.15); }
         window.files-window .fm-tabs box.tab button.tab-select { font-weight: 600; }
         window.files-window .fm-tabs box.tab button.tab-close { color: inherit; }
         window.files-window .fm-tabs box.tab button.tab-close:hover { background-color: rgba(90, 60, 20, 0.18); }
@@ -168,11 +168,11 @@ public void files_css () {
             box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.08); }
 
         window.files-window button.kchip { border: none; border-radius: 7px 7px 3px 3px; padding: 2px 12px; color: #5B4421;
-            background-color: #D4B576; background-image: linear-gradient(to bottom, #DEC48C, #CBA965);
-            box-shadow: inset 0 1px rgba(255, 245, 220, 0.55), 0 0 0 1px rgba(90, 60, 20, 0.50), 0 1px 2px rgba(0, 0, 0, 0.25); }
-        window.files-window button.kchip:hover { background-image: linear-gradient(to bottom, #E6CE98, #D4B371); }
-        window.files-window button.kchip.on { color: #2E1F0B; background-image: linear-gradient(to bottom, #F3DFAE, #E5C887);
-            box-shadow: inset 0 1px rgba(255, 250, 235, 0.8), 0 0 0 1px rgba(90, 60, 20, 0.6), 0 0 0 2px alpha(@accent, 0.55); }
+            background-color: #E8D7A6; background-image: linear-gradient(to bottom, #F0E2B8, #E2CF98);
+            box-shadow: inset 0 1px rgba(255, 250, 235, 0.7), 0 0 0 1px rgba(120, 90, 30, 0.40), 0 1px 2px rgba(0, 0, 0, 0.25); }
+        window.files-window button.kchip:hover { background-image: linear-gradient(to bottom, #F5E9C6, #E8D7A6); }
+        window.files-window button.kchip.on { color: #2E1F0B; background-image: linear-gradient(to bottom, #FCF3DA, #F3E4B8);
+            box-shadow: inset 0 1px rgba(255, 250, 235, 0.8), 0 0 0 1px rgba(120, 90, 30, 0.45), 0 0 0 2px alpha(@accent, 0.55); }
 
         /* the place in use sits in a brass label holder */
         window.files-window .fm-side button.nav.on { color: #2A1E0C; border-radius: 6px; background-color: #F6EEDA;
@@ -200,21 +200,19 @@ public void files_css () {
             box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 3px 6px rgba(0, 0, 0, 0.35); }
         window.files-window .tile-pic.photo picture { border-radius: 0; }
         window.files-window .tile-pic.folder { border-radius: 0 6px 6px 6px; background-color: transparent;
-            background-image: linear-gradient(to bottom, #E2C17E, #D4AE64), linear-gradient(to bottom, #CFA85C, #C49B50);
+            background-image: linear-gradient(to bottom, #F2DFAC, #E6CC8C), linear-gradient(to bottom, #E4CC90, #D9BD7A);
             background-size: 100% 84%, 46% 100%; background-position: 0 100%, 0 0; background-repeat: no-repeat;
             box-shadow: none; }
-        window.files-window .tile-pic.folder image { color: rgba(110, 75, 20, 0.55); margin-top: 12px; }
+        window.files-window .tile-pic.folder image { color: rgba(120, 85, 25, 0.45); margin-top: 12px; }
         window.files-window gridview > child { border-radius: 10px; }
         window.files-window gridview > child:selected { background-color: alpha(@accent, 0.08); background-image: none;
             box-shadow: inset 0 0 0 2px alpha(@accent, 0.70); }
 
-        /* the Shelf is a walnut in-tray, with the files on it as slips of paper */
-        window.files-window .fm-shelf { border: none; border-radius: 12px 12px 0 0; background-color: #4A3221;
-            background-image: linear-gradient(to bottom, #5C3E28, #432C1C 60%, #3A2617);
-            box-shadow: inset 0 1px rgba(255, 220, 170, 0.25), inset 0 0 0 1px rgba(0, 0, 0, 0.45); }
-        window.files-window .fm-shelf.drop { background-image: linear-gradient(to bottom, #6C4A30, #523621); box-shadow: inset 0 0 0 2px @accent; }
-        window.files-window .fm-shelf label.heading { color: #FFF6E6; text-shadow: 0 1px rgba(0, 0, 0, 0.5); }
-        window.files-window .fm-shelf label.caption { color: #E2CFB2; }
+        /* the Shelf is a tray sunk into the window, in the theme's own colours, with its files as slips of paper */
+        window.files-window .fm-shelf { border: none; border-radius: 12px 12px 0 0; background-color: alpha(@fg, 0.05);
+            background-image: none;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.08); }
+        window.files-window .fm-shelf.drop { background-color: @accent_soft; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), inset 0 0 0 2px @accent; }
         window.files-window .fm-shelf .shelf-item { border: none; border-radius: 3px; color: #2E1F10; background-color: #FBF7EC;
             background-image: linear-gradient(to bottom, #FFFDF7, #F1E9D6);
             box-shadow: 0 0 0 1px rgba(50, 30, 10, 0.45), 0 2px 3px rgba(0, 0, 0, 0.35); }
@@ -223,7 +221,7 @@ public void files_css () {
         window.files-window .fm-shelf .shelf-item label.caption { color: #6E5D45; }
         window.files-window .fm-shelf button.pill { border: none; color: #2E1F10; background-color: #F3EDDF;
             background-image: linear-gradient(to bottom, #FFFCF4, #F1E9D6 55%, #E2D6BC);
-            box-shadow: inset 0 1px #FFFFFF, 0 0 0 1px rgba(30, 15, 5, 0.70), 0 2px rgba(30, 15, 5, 0.55), 0 3px 5px rgba(0, 0, 0, 0.35); }
+            box-shadow: inset 0 1px #FFFFFF, 0 0 0 1px rgba(50, 30, 10, 0.55), 0 2px rgba(50, 30, 10, 0.40), 0 3px 4px rgba(0, 0, 0, 0.25); }
         window.files-window .fm-shelf button.pill:active { transform: translateY(1px); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(30, 15, 5, 0.70); }
 
         /* the status is a counter under glass, in a dark bezel */
@@ -259,7 +257,7 @@ public void files_css () {
             background: black; color: white; box-shadow: none; border: 1px solid white; transform: none; }
         .high-contrast window.files-window .fm-tabs box.tab.on, .high-contrast window.files-window .seg button.on,
         .high-contrast window.files-window button.kchip.on { border: 2px solid #FFD700; }
-        .high-contrast window.files-window .fm-shelf label, .high-contrast window.files-window .fm-shelf image,
+        .high-contrast window.files-window .fm-shelf .shelf-item label, .high-contrast window.files-window .fm-shelf .shelf-item image,
         .high-contrast window.files-window .fm-side button.nav.on image, .high-contrast window.files-window .tile-pic image,
         .high-contrast window.files-window .fm-details button.pill label { color: white; text-shadow: none; }
     """);
