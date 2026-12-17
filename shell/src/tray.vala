@@ -5,6 +5,8 @@
 namespace Shell {
 
 public class TrayIcons : Gtk.Box {
+    /// Where the icons' menus open: away from the screen's edge the taskbar is on.
+    public Gtk.PositionType menu_side = Gtk.PositionType.TOP;
     private const int SIZE = 18;
     private Session.Tray tray = new Session.Tray ();
     private HashTable<string, Gtk.Button> buttons = new HashTable<string, Gtk.Button> (str_hash, str_equal);
@@ -118,7 +120,7 @@ public class TrayIcons : Gtk.Box {
             b.insert_action_group ("tray", group);
             var pop = new Gtk.PopoverMenu.from_model_full (model, Gtk.PopoverMenuFlags.NESTED);
             pop.has_arrow = false;
-            pop.position = Gtk.PositionType.TOP;
+            pop.position = menu_side;
             pop.set_parent (b);
             pop.closed.connect (() => Idle.add (() => { pop.unparent (); return Source.REMOVE; }));
             pop.popup ();

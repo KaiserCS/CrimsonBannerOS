@@ -186,6 +186,18 @@ namespace Look {
             popover.taskbar-tip label { font-size: 12px; font-weight: 400; color: #ffffff; }
             .taskbar button.show-desktop { min-width: 14px; padding: 0; margin-left: 6px; margin-right: -8px; border-radius: 0;
                                            border-left: 1px solid rgba(255, 255, 255, 0.18); }
+            /* on another edge (TaskbarPosition): the hairline on the side facing the screen; down a side, a column
+               with its padding at the foot, Show desktop a sliver across it, the run bars upright */
+            .taskbar.edge-top { border-top: none; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
+            .taskbar.edge-left { border-top: none; border-right: 1px solid rgba(255, 255, 255, 0.18); padding: 0 0 8px 0; }
+            .taskbar.edge-right { border-top: none; border-left: 1px solid rgba(255, 255, 255, 0.18); padding: 0 0 8px 0; }
+            .taskbar.vertical button.show-desktop { min-width: 0; min-height: 14px; margin: 6px 0 -8px 0; border-left: none;
+                                                    border-top: 1px solid rgba(255, 255, 255, 0.18); }
+            .taskbar.vertical .runbar { min-width: 3px; min-height: 0; }
+            .taskbar.vertical button.running .runbar { min-width: 3px; min-height: 6px; }
+            .taskbar.vertical button.running.many .runbar { min-height: 12px; }
+            .taskbar.vertical button.active .runbar { min-width: 3px; min-height: 20px; }
+            .taskbar.vertical .time { font-size: 13px; }
 
             popover.start-menu > contents { padding: 0; background: none; border: none; box-shadow: none; }
             /* Start follows the theme, as its words (@fg) do; CI's picture of it (start-menu-inline) is the same plastic */

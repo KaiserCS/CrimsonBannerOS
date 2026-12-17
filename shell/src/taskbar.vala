@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The taskbar: Start, the pinned and running programs (session/tasks.vala; the pins can be dragged into another
 // order, taskrow.vala), and one button for the network, the volume, the battery and the clock that opens the sidebar
-// (crimson-panels). redstar-comp gives it the "dock" role: along the bottom of the screen, keeping its height free of
-// windows. Each screen has its own (Desk.sync_taskbars): the first has the tray, and each shows the windows on its
-// own screen (TaskbarAllScreens: every window).
+// (crimson-panels). redstar-comp gives it the "dock" role: along one edge of the screen (TaskbarPosition: the bottom,
+// the top, the left or the right), keeping its depth free of windows. Down the side of the screen it is a column of the
+// same buttons, Start at the top and the clock at the foot; Start, menus, previews and tooltips open away from the
+// edge it is on. Each screen has its own (Desk.sync_taskbars): the first has the tray, and each shows the windows on
+// its own screen (TaskbarAllScreens: every window).
 namespace Shell {
 
 public class Taskbar : Gtk.ApplicationWindow {
-    public const int HEIGHT = 56;            // the C# shell's taskbar (Taskbar.axaml), and its sizes below
+    public const int HEIGHT = 56;            // the C# shell's taskbar (Taskbar.axaml), and its sizes below; a column's width
     public const string TITLE = "Crimson Banner taskbar";
     private const string TOKEN = "crimson-taskbar";
     private const int GAP = 8;
@@ -20,6 +22,13 @@ public class Taskbar : Gtk.ApplicationWindow {
     public bool first { get; construct; }
     private string token;
     private string bar_title;
+    /// The screen's edge it runs along (applied by place_on_edge, from TaskbarPosition).
+    private Session.TaskbarEdge edge = Session.TaskbarEdge.BOTTOM;
+    private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+    private Gtk.Box start_holder = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
+    private Gtk.Box status_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private Gtk.Box clock = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private TaskRow tasks;               // the program buttons; the pinned ones can be dragged into another order
     /// Super held a moment: the first nine buttons show the number that opens them (Super+1…9), as in the C# shell
     private Gtk.Label[] badges = {};
@@ -66,9 +75,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar_title = first ? TITLE : TITLE + " (" + screen + ")";
         add_css_class ("crimson-taskbar");
 
-        var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
         bar.add_css_class ("taskbar");
-        bar.height_request = HEIGHT;
 
         // Start: the banner
         start_button.add_css_class ("start");
@@ -81,20 +88,15 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_button.add_controller (hover);
         start_button.update_property (Gtk.AccessibleProperty.LABEL, "Start", -1);
         set_tip (start_button, "Start");
-        start_button.direction = Gtk.ArrowType.UP;
         start = new StartMenu (desk, () => start_popover.popdown ());
-        // Start sits at the bottom of a holder that it stretches to its tallest while its top edge is dragged, so
-        // the popup surface keeps still under the pointer and only the panel drawn in it changes
-        var start_holder = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        start.valign = Gtk.Align.END;
-        start.vexpand = true;
+        // Start sits at the far end of a holder from the edge it is resized by (its foot when its top is dragged);
+        // the holder is stretched to its largest while that edge is dragged, so the popup surface keeps still under
+        // the pointer and only the panel drawn in it changes (place_on_edge aligns it)
         start.add_css_class ("start-panel");
         start_holder.append (start);
         start_popover.child = start_holder;
         start_popover.has_arrow = false;
         start_popover.add_css_class ("start-menu");
-        start_popover.halign = Gtk.Align.START;
-        start_popover.set_offset (0, -GAP);       // GAP clear of the taskbar, as from the screen's left edge
         start_popover.show.connect (() => { fit_start (); start.opened (); banner.open = true; });
         start_popover.closed.connect (() => banner.open = false);
         start_button.popover = start_popover;
@@ -109,6 +111,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         view.update_property (Gtk.AccessibleProperty.LABEL, "Task View", -1);
         view.set_size_request (44, 44);
         view.valign = Gtk.Align.CENTER;
+        view.halign = Gtk.Align.CENTER;
         var glyph = new Gtk.DrawingArea ();
         glyph.set_content_width (20);
         glyph.set_content_height (20);
@@ -140,13 +143,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         tasks.released.connect (() => {
             if (rebuild_waiting && menu_up == null) { rebuild_waiting = false; rebuild_soon (); }
         });
-        var scroll = new Gtk.ScrolledWindow ();
-        scroll.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
-        scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
-        scroll.hexpand = true;
         scroll.child = tasks;
-        tasks.valign = Gtk.Align.CENTER;
-        tasks.margin_start = 6;
         bar.append (scroll);
 
         // other programs' icons (Discord, Steam…), left of the status
@@ -155,29 +152,26 @@ public class Taskbar : Gtk.ApplicationWindow {
         // the network, volume and battery and the clock: one button, opening the sidebar
         // the gaps are each widget's start margin, not the box's spacing: an empty battery box (no battery) kept a
         // gap of its own
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        row.append (net_icon);
-        volume_icon.margin_start = 10;
-        row.append (volume_icon);
-        bat.margin_start = 10;
+        // across: the icons, then the clock; in a column the network and volume side by side, the battery under
+        // them and the clock at the foot (the spacing is place_on_edge's)
+        var row = status_row;
+        var glyphs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        glyphs.halign = Gtk.Align.CENTER;
+        glyphs.append (net_icon);
+        glyphs.append (volume_icon);
+        row.append (glyphs);
         bat.visible = false;
+        bat.halign = Gtk.Align.CENTER;
         bat.append (battery_icon);
         bat.append (battery_text);
         battery_text.add_css_class ("small");
         row.append (bat);
-        var clock = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         clock.valign = Gtk.Align.CENTER;
-        time.xalign = 1;
         time.add_css_class ("time");
-        date.xalign = 1;
         date.add_css_class ("date");
         clock.append (time);
         clock.append (date);
-        clock.margin_start = 10;
         row.append (clock);
-        // the button's padding is the row's margins (12 each side, so the icons and the clock sit evenly in its
-        // highlight): the unread dot is laid over the right one, where it takes no room from the clock
-        row.margin_start = row.margin_end = 12;
         // the unread dot: notifications came since the sidebar was last opened (7 px, the accent, by the clock's
         // top right); the clock doesn't move when it comes
         unread_dot.add_css_class ("unread-dot");
@@ -233,36 +227,43 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (!sample) {
             var right = new Gtk.GestureClick ();
             right.button = Gdk.BUTTON_SECONDARY;
-            right.pressed.connect ((n, x, y) => { right.set_state (Gtk.EventSequenceState.CLAIMED); bar_menu (bar, x); });
+            right.pressed.connect ((n, x, y) => { right.set_state (Gtk.EventSequenceState.CLAIMED); bar_menu (bar, x, y); });
             bar.add_controller (right);
         }
 
         if (sample) {
             // CI's picture: a screen's worth, with Start open above the bar
             set_default_size (1280, 720);
+            place_on_edge ();
             var stage = new Gtk.Overlay ();
             var backdrop = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
             backdrop.add_css_class ("crimson-desktop");
             backdrop.add_css_class ("plain");
-            backdrop.vexpand = true;
-            var column = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-            column.append (backdrop);
-            column.append (bar);
-            stage.child = column;
+            backdrop.vexpand = backdrop.hexpand = true;
+            // the bar on its edge of the screen, Start open beside it
+            bool v = edge.vertical ();
+            var screen_box = new Gtk.Box (v ? Gtk.Orientation.HORIZONTAL : Gtk.Orientation.VERTICAL, 0);
+            bool bar_first = edge == Session.TaskbarEdge.TOP || edge == Session.TaskbarEdge.LEFT;
+            if (bar_first) screen_box.append (bar);
+            screen_box.append (backdrop);
+            if (!bar_first) screen_box.append (bar);
+            stage.child = screen_box;
             var inline_start = new StartMenu (desk, () => {});
             inline_start.add_css_class ("start-menu-inline");
-            inline_start.halign = Gtk.Align.START;
-            inline_start.valign = Gtk.Align.END;
-            inline_start.margin_start = GAP;
-            inline_start.margin_bottom = HEIGHT + GAP;
-            inline_start.fit (1280 - 2 * GAP, 600);
+            inline_start.halign = edge == Session.TaskbarEdge.RIGHT ? Gtk.Align.END : Gtk.Align.START;
+            inline_start.valign = edge == Session.TaskbarEdge.BOTTOM ? Gtk.Align.END : Gtk.Align.START;
+            inline_start.margin_start = GAP + (edge == Session.TaskbarEdge.LEFT ? HEIGHT : 0);
+            inline_start.margin_end = GAP + (edge == Session.TaskbarEdge.RIGHT ? HEIGHT : 0);
+            inline_start.margin_top = GAP + (edge == Session.TaskbarEdge.TOP ? HEIGHT : 0);
+            inline_start.margin_bottom = GAP + (edge == Session.TaskbarEdge.BOTTOM ? HEIGHT : 0);
+            inline_start.fit (1280 - 2 * GAP - (v ? HEIGHT : 0), 600);
             inline_start.opened ();
             banner.open = true;
             stage.add_overlay (inline_start);
             child = stage;
             sample_windows ();
         } else {
-            set_default_size (1280, HEIGHT);
+            place_on_edge ();
             child = bar;
         }
 
@@ -293,7 +294,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     /// Placed by redstar-comp (the role), then shown. Its title names it to redstar-comp first (a token), so the
     /// desktop can give it the keyboard (Start from the Super key); the real title follows, which the role matches.
     public void show_taskbar () {
-        if (desk.comp.connected) desk.comp.role ("dock", bar_title, 0, 0, 0, HEIGHT, screen);
+        if (desk.comp.connected) send_role ();
         else if (!sample) title = bar_title;
         rebuild ();
         tick ();
@@ -307,8 +308,91 @@ public class Taskbar : Gtk.ApplicationWindow {
     public void move_to (string screen) {
         if (this.screen == screen) return;
         this.screen = screen;
-        if (desk.comp.connected) desk.comp.role ("dock", bar_title, 0, 0, 0, HEIGHT, screen);
+        if (desk.comp.connected) send_role ();
         rebuild ();
+    }
+
+    /// The dock role: the room it keeps on its edge of its screen (redstar-comp puts it there).
+    private void send_role () {
+        int l, r, t, b;
+        edge.struts (HEIGHT, out l, out r, out t, out b);
+        desk.comp.role ("dock", bar_title, l, r, t, b, screen);
+    }
+
+    // ── which edge of the screen ──
+
+    /// Where its popups open: away from the screen's edge, into the screen.
+    private Gtk.PositionType away () {
+        switch (edge) {
+            case Session.TaskbarEdge.TOP: return Gtk.PositionType.BOTTOM;
+            case Session.TaskbarEdge.LEFT: return Gtk.PositionType.RIGHT;
+            case Session.TaskbarEdge.RIGHT: return Gtk.PositionType.LEFT;
+            default: return Gtk.PositionType.TOP;
+        }
+    }
+
+    /// Lays the bar out for its edge (TaskbarPosition): a row along the top or bottom, a column down a side. Called
+    /// when it's made and when the setting changes; redstar-comp is then told the room it keeps.
+    private bool place_on_edge () {
+        var now = desk.settings.taskbar_edge;
+        bool changed = now != edge || bar.get_first_child () == null || !bar.has_css_class ("edge-" + now.to_name ());
+        edge = now;
+        bool v = edge.vertical ();
+        foreach (var name in Session.TASKBAR_EDGES) bar.remove_css_class ("edge-" + name);
+        bar.add_css_class ("edge-" + edge.to_name ());
+        if (v) bar.add_css_class ("vertical"); else bar.remove_css_class ("vertical");
+        bar.orientation = v ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
+        bar.width_request = v ? HEIGHT : -1;
+        bar.height_request = v ? -1 : HEIGHT;
+        if (!sample) set_default_size (v ? HEIGHT : 1280, v ? 720 : HEIGHT);
+
+        // Start: opens away from the edge, GAP clear of the taskbar, lined up with the bar's start
+        switch (edge) {
+            case Session.TaskbarEdge.TOP: start_button.direction = Gtk.ArrowType.DOWN; start_popover.set_offset (0, GAP); break;
+            case Session.TaskbarEdge.LEFT: start_button.direction = Gtk.ArrowType.RIGHT; start_popover.set_offset (GAP, GAP); break;
+            case Session.TaskbarEdge.RIGHT: start_button.direction = Gtk.ArrowType.LEFT; start_popover.set_offset (-GAP, GAP); break;
+            default: start_button.direction = Gtk.ArrowType.UP; start_popover.set_offset (0, -GAP); break;
+        }
+        start_popover.halign = Gtk.Align.START;
+        start_popover.valign = Gtk.Align.START;
+        start.edge = edge;
+        start.valign = edge.start_grows_up () ? Gtk.Align.END : Gtk.Align.START;
+        start.vexpand = edge.start_grows_up ();
+        start.halign = edge.start_grows_left () ? Gtk.Align.END : Gtk.Align.START;
+        start.hexpand = edge.start_grows_left ();
+
+        scroll.hscrollbar_policy = v ? Gtk.PolicyType.NEVER : Gtk.PolicyType.EXTERNAL;
+        scroll.vscrollbar_policy = v ? Gtk.PolicyType.EXTERNAL : Gtk.PolicyType.NEVER;
+        scroll.hexpand = !v;
+        scroll.vexpand = v;
+        tasks.vertical = v;
+        tasks.valign = v ? Gtk.Align.START : Gtk.Align.CENTER;
+        tasks.halign = v ? Gtk.Align.FILL : Gtk.Align.START;
+        tasks.margin_start = v ? 0 : 6;
+        tasks.margin_top = v ? 6 : 0;
+        if (tray != null) {
+            tray.orientation = v ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
+            tray.valign = v ? Gtk.Align.END : Gtk.Align.CENTER;
+            tray.halign = Gtk.Align.CENTER;
+            tray.menu_side = away ();
+        }
+
+        // the status button: a row of icons and the clock, or in a column a short stack of them
+        status_row.orientation = v ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
+        status_row.spacing = v ? 4 : 0;
+        // the button's padding is the row's margins (12 each side across, so the icons and the clock sit evenly in
+        // its highlight): the unread dot is laid over the end one, where it takes no room from the clock
+        status_row.margin_start = status_row.margin_end = v ? 4 : 12;
+        status_row.margin_top = status_row.margin_bottom = v ? 8 : 0;
+        volume_icon.margin_start = v ? 8 : 10;
+        bat.margin_start = v ? 0 : 10;
+        battery_text.visible = !v;                 // the tooltip still has the percentage
+        clock.margin_start = v ? 0 : 10;
+        clock.margin_top = v ? 2 : 0;
+        time.xalign = date.xalign = v ? 0.5f : 1;
+        status.valign = v ? Gtk.Align.END : Gtk.Align.CENTER;
+        if (changed) { last_time = ""; tick (); }
+        return changed;
     }
 
     // ── Start ──
@@ -322,6 +406,14 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     /// Settings changed: the pins, and the banner or the badge.
     public void settings_changed () {
+        // moved to another edge: laid out again, and redstar-comp moves it there and fits the windows around it
+        if (place_on_edge ()) {
+            if (start_popover.visible) start_popover.popdown ();
+            if (menu_up != null) menu_up.popdown ();
+            close_preview ();
+            tip_hide ();
+            if (desk.comp.connected) send_role ();
+        }
         view_button.visible = desk.settings.get_bool ("TaskViewButton", true);
         rebuild ();
         set_tip (start_button, "Start");
@@ -335,7 +427,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         var surface = get_surface ();
         var display = get_display ();
         Gdk.Monitor? m = surface != null ? display.get_monitor_at_surface (surface) : null;
-        int width = m != null ? m.geometry.width - 2 * GAP : 750;
+        int width = m != null ? m.geometry.width - 2 * GAP - (edge.vertical () ? HEIGHT : 0) : 750;
         start.fit (width, height > 0 ? height : 600);
     }
 
@@ -457,16 +549,14 @@ public class Taskbar : Gtk.ApplicationWindow {
         pop.autohide = false;
         pop.can_focus = false;
         pop.add_css_class ("task-preview");
-        pop.position = Gtk.PositionType.TOP;
+        pop.position = away ();
         pop.child = row;
         var keep = new Gtk.EventControllerMotion ();
         keep.enter.connect (() => cancel_preview_hide ());
         keep.leave.connect (() => hide_preview_soon ());
         row.add_controller (keep);
         pop.set_parent (b);
-        Graphene.Rect r;
-        int y = b.compute_bounds (this, out r) ? (int) r.origin.y : 0;
-        pop.set_offset (0, -(GAP + y));
+        clear_of_bar (pop, b);
         preview = pop;
         preview_for = b;
         preview_key = t.key;
@@ -506,20 +596,25 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     private Gtk.Widget button_for (Session.TaskItem t) {
-        // as the C# shell's: 44 px high, the 26 px icon in its middle, the run bar laid over its foot
+        // as the C# shell's: 44 px high, the 26 px icon in its middle, the run bar laid over the side nearest the
+        // screen's edge (its foot on a taskbar at the bottom)
         var b = new Gtk.Button ();
         b.add_css_class ("task");
-        b.valign = Gtk.Align.CENTER;
+        b.valign = b.halign = Gtk.Align.CENTER;
         var stack = new Gtk.Overlay ();
         var icon = Icons.app (t.app, 26, t.windows.length > 0 ? t.windows[0].app_id : null, t.name);
         icon.halign = icon.valign = Gtk.Align.CENTER;
         stack.child = icon;
-        var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        bar.add_css_class ("runbar");
-        bar.halign = Gtk.Align.CENTER;
-        bar.valign = Gtk.Align.END;
-        bar.margin_bottom = 2;
-        stack.add_overlay (bar);
+        var run = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        run.add_css_class ("runbar");
+        run.halign = edge == Session.TaskbarEdge.LEFT ? Gtk.Align.START : edge == Session.TaskbarEdge.RIGHT ? Gtk.Align.END : Gtk.Align.CENTER;
+        run.valign = edge == Session.TaskbarEdge.TOP ? Gtk.Align.START : edge == Session.TaskbarEdge.BOTTOM ? Gtk.Align.END : Gtk.Align.CENTER;
+        // 2 px in from the button's edge
+        run.margin_bottom = edge == Session.TaskbarEdge.BOTTOM ? 2 : 0;
+        run.margin_top = edge == Session.TaskbarEdge.TOP ? 2 : 0;
+        run.margin_start = edge == Session.TaskbarEdge.LEFT ? 2 : 0;
+        run.margin_end = edge == Session.TaskbarEdge.RIGHT ? 2 : 0;
+        stack.add_overlay (run);
         if (badges.length < 9) {
             var badge = new Gtk.Label ((badges.length + 1).to_string ());
             badge.add_css_class ("task-number");
@@ -631,7 +726,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         pop.has_arrow = false;
         pop.add_css_class ("menu");
         pop.set_parent (b);
-        pop.position = Gtk.PositionType.TOP;
+        pop.position = away ();
         pop.closed.connect (() => Idle.add (() => { pop.unparent (); return Source.REMOVE; }));
         return pop;
     }
@@ -766,13 +861,21 @@ public class Taskbar : Gtk.ApplicationWindow {
             // the keyboard's way to do what dragging a pin does (left and right as on the screen)
             int at = -1;
             for (int i = 0; i < tasks.pinned && i < items.length; i++) if (items[i] == t) at = i;
-            bool rtl = tasks.get_direction () == Gtk.TextDirection.RTL;
-            int left = rtl ? at + 1 : at - 1, right = rtl ? at - 1 : at + 1;
-            // (chevrons, not Snap's arrows; GTK mirrors them right to left, so they're chosen by what they show)
-            if (at >= 0 && left >= 0 && left < tasks.pinned)
-                menu_item (box, pop, "Move pin left", rtl ? "pan-end-symbolic" : "pan-start-symbolic", () => move_pin (id, left));
-            if (at >= 0 && right >= 0 && right < tasks.pinned)
-                menu_item (box, pop, "Move pin right", rtl ? "pan-start-symbolic" : "pan-end-symbolic", () => move_pin (id, right));
+            if (edge.vertical ()) {
+                // in a column: up and down it
+                if (at > 0)
+                    menu_item (box, pop, "Move pin up", "pan-up-symbolic", () => move_pin (id, at - 1));
+                if (at >= 0 && at + 1 < tasks.pinned)
+                    menu_item (box, pop, "Move pin down", "pan-down-symbolic", () => move_pin (id, at + 1));
+            } else {
+                bool rtl = tasks.get_direction () == Gtk.TextDirection.RTL;
+                int left = rtl ? at + 1 : at - 1, right = rtl ? at - 1 : at + 1;
+                // (chevrons, not Snap's arrows; GTK mirrors them right to left, so they're chosen by what they show)
+                if (at >= 0 && left >= 0 && left < tasks.pinned)
+                    menu_item (box, pop, "Move pin left", rtl ? "pan-end-symbolic" : "pan-start-symbolic", () => move_pin (id, left));
+                if (at >= 0 && right >= 0 && right < tasks.pinned)
+                    menu_item (box, pop, "Move pin right", rtl ? "pan-start-symbolic" : "pan-end-symbolic", () => move_pin (id, right));
+            }
         }
         if (t.windows.length > 0) {
             rule (box);
@@ -790,9 +893,15 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     /// The taskbar's own menu (the right button on its empty part), as Windows' and the C# shell's: Task Manager,
     /// Show desktop (or the windows again), and the taskbar's settings.
-    private void bar_menu (Gtk.Widget at, double x) {
+    private void bar_menu (Gtk.Widget at, double x, double y) {
         var pop = popover_at (at);
-        pop.set_pointing_to ({ (int) x, 0, 1, 1 });
+        // from the pointer, at the bar's edge facing the screen
+        switch (edge) {
+            case Session.TaskbarEdge.TOP: pop.set_pointing_to ({ (int) x, at.get_height () - 1, 1, 1 }); break;
+            case Session.TaskbarEdge.LEFT: pop.set_pointing_to ({ at.get_width () - 1, (int) y, 1, 1 }); break;
+            case Session.TaskbarEdge.RIGHT: pop.set_pointing_to ({ 0, (int) y, 1, 1 }); break;
+            default: pop.set_pointing_to ({ (int) x, 0, 1, 1 }); break;
+        }
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         menu_item (box, pop, "Task Manager", null, () => desk.open_app ("taskmgr"),
                    new ThemedIcon.from_names ({ "utilities-system-monitor-symbolic", "org.gnome.SystemMonitor-symbolic",
@@ -812,13 +921,18 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     // ── the status and the clock ──
 
+    private string last_time = "";
+
     private void tick () {
         var now = new DateTime.now_local ();
-        // "-": no padding (GLib pads a single-digit hour and day with a figure space, which strip () leaves)
-        var t = now.format (desk.settings.clock_24h ? "%H:%M" : "%-l:%M %p");
-        if (time.label != t) {
+        // "-": no padding (GLib pads a single-digit hour and day with a figure space, which strip () leaves); in a
+        // column, 56 px wide, without AM/PM or the weekday (the tooltip has the whole date)
+        bool v = edge.vertical ();
+        var t = now.format (desk.settings.clock_24h ? "%H:%M" : v ? "%-l:%M" : "%-l:%M %p");
+        if (last_time != t) {
+            last_time = t;
             time.label = t;
-            date.label = now.format ("%a %-e %b");
+            date.label = now.format (v ? "%-e %b" : "%a %-e %b");
             clock_tip = Session.Live.long_date (now, true);
             tip ();
         }
@@ -870,7 +984,6 @@ public class Taskbar : Gtk.ApplicationWindow {
             tip_pop.can_focus = false;
             tip_pop.can_target = false;
             tip_pop.add_css_class ("taskbar-tip");
-            tip_pop.position = Gtk.PositionType.TOP;
             tip_label.xalign = 0;
             tip_label.max_width_chars = 60;
             tip_label.wrap = true;
@@ -881,12 +994,25 @@ public class Taskbar : Gtk.ApplicationWindow {
             if (tip_pop.get_parent () != null) tip_pop.unparent ();
             tip_pop.set_parent (w);
         }
-        // its foot GAP above the taskbar's top, however far down the taskbar the widget sits
-        Graphene.Rect r;
-        int y = w.compute_bounds (this, out r) ? (int) r.origin.y : 0;
-        tip_pop.set_offset (0, -(GAP + y));
+        tip_pop.position = away ();
+        clear_of_bar (tip_pop, w);
         tip_owner = w;
         tip_pop.popup ();
+    }
+
+    /// A popover on one of the bar's widgets, opening away from the screen's edge: GAP clear of the taskbar's far
+    /// side, however deep in the taskbar the widget sits (GTK's own would cover the button, or touch the bar).
+    private void clear_of_bar (Gtk.Popover pop, Gtk.Widget w) {
+        Graphene.Rect r;
+        if (!w.compute_bounds (this, out r)) r = Graphene.Rect ().init (0, 0, 0, 0);
+        int x = (int) r.origin.x, y = (int) r.origin.y;
+        int right = get_width () - (int) (r.origin.x + r.size.width), below = get_height () - (int) (r.origin.y + r.size.height);
+        switch (edge) {
+            case Session.TaskbarEdge.TOP: pop.set_offset (0, GAP + int.max (0, below)); break;
+            case Session.TaskbarEdge.LEFT: pop.set_offset (GAP + int.max (0, right), 0); break;
+            case Session.TaskbarEdge.RIGHT: pop.set_offset (-(GAP + x), 0); break;
+            default: pop.set_offset (0, -(GAP + y)); break;
+        }
     }
 
     private void tip_hide () {
@@ -938,8 +1064,9 @@ public class Taskbar : Gtk.ApplicationWindow {
         } catch (Error e) { volume = -1; }
     }
 
-    /// Where a panel goes (crimson-panels --at, --height): its right edge GAP in from the screen's right, and the
-    /// height from the gap under the screen's top to the gap over the taskbar, in the compositor's (logical) units.
+    /// Where a panel goes (crimson-panels --at, --height): its right edge GAP in from the screen's right (or by a
+    /// taskbar at a side), and the height from the gap under the screen's top to the gap over the taskbar, in the
+    /// compositor's (logical) units.
     public void panel_place (out int anchor, out int height) {
         anchor = 0;
         height = 0;
@@ -952,8 +1079,12 @@ public class Taskbar : Gtk.ApplicationWindow {
         }
         if (m == null) return;
         var g = m.geometry;
-        anchor = g.x + g.width - GAP;
-        height = g.height - HEIGHT - 2 * GAP;
+        // beside a taskbar at the right, GAP clear of it; beside one at the left, by its clock (the right edge
+        // just past the taskbar, which redstar-comp turns into the panel's left edge GAP clear of it); across the top
+        // or bottom, a band less tall
+        if (edge == Session.TaskbarEdge.LEFT) anchor = g.x + HEIGHT + GAP + 1;
+        else anchor = g.x + g.width - GAP - (edge == Session.TaskbarEdge.RIGHT ? HEIGHT : 0);
+        height = g.height - 2 * GAP - (edge.vertical () ? 0 : HEIGHT);
     }
 
     // ── CI's picture ──

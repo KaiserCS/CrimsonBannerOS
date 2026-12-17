@@ -386,6 +386,7 @@ static bool positions_get(struct view *v, struct wlr_box *box);
 static void positions_put(struct view *v);
 static void fade_in(struct view *v);
 static bool roles_check(struct view *v);
+static void dock_place(struct view *v);
 static void set_custom_mode(struct wlr_output *wo, struct wlr_output_state *st, int w, int h, int mhz);
 static void never_zero_hz(struct wlr_output *wo);
 static bool child_of_desktop(struct view *v);
@@ -796,6 +797,18 @@ static struct wlr_box workarea_on(struct server *s, struct wlr_output *o)
 static struct wlr_box workarea_for(struct view *v)
 {
 	return workarea_on(v->server, output_for_view(v));
+}
+
+/* Which edge of a screen the shell's taskbar on it runs along, as the struts count them: 0 left, 1 right, 2 top,
+ * 3 bottom (3 when there's none). */
+static int dock_edge_on(struct server *s, struct wlr_output *o)
+{
+	struct view *v;
+	wl_list_for_each(v, &s->views, link) {
+		if (!v->mapped || v->x11 || v->kind != K_DOCK || output_for_view(v) != o) continue;
+		for (int i = 0; i < 4; i++) if (v->strut[i]) return i;
+	}
+	return 3;
 }
 
 static void set_cursor(struct server *s, const char *name)
@@ -1273,6 +1286,7 @@ static void view_place(struct view *v, bool has_position)
 		v->y = wa.y + (wa.height - v->h) / 2;
 		return;
 	}
+	struct wlr_output *panel_on = NULL;
 	if (v->panel) {
 		/* a panel: on the screen of the taskbar button it belongs to (its anchor), else the pointer's */
 		struct wlr_output *o = v->anchor > 0 ? wlr_output_layout_output_at(s->layout, v->anchor - 1, s->cursor->y) : NULL;
@@ -1284,7 +1298,8 @@ static void view_place(struct view *v, bool has_position)
 				if (v->anchor - 1 >= ob.x && v->anchor - 1 < ob.x + ob.width) { o = lo->output; break; }
 			}
 		}
-		wa = workarea_on(s, o ? o : output_at_cursor(s));
+		panel_on = o ? o : output_at_cursor(s);
+		wa = workarea_on(s, panel_on);
 	}
 	if (v->kind == K_NOTIFY && !v->x11 && !v->panel) {
 		/* the shell's notification: in the bottom right corner, just above the taskbar (it grows upwards) */
@@ -1294,14 +1309,17 @@ static void view_place(struct view *v, bool has_position)
 		return;
 	}
 	if (v->panel) {
-		/* a panel: its right edge at the taskbar button it belongs to (centred without one), just above the taskbar */
+		/* a panel: its right edge at the taskbar button it belongs to (centred without one), just above the taskbar;
+		 * just below it when the taskbar is at the top; beside one at a side, at the foot, where its clock is (a
+		 * right edge inside the taskbar at the left puts it GAP clear of that taskbar) */
 		int gap = S(8);
 		if (v->w > wa.width - 2 * gap) v->w = wa.width - 2 * gap;
 		if (v->h > wa.height - 2 * gap) v->h = wa.height - 2 * gap;
 		v->x = v->anchor > 0 ? v->anchor - v->w : wa.x + (wa.width - v->w) / 2;
 		if (v->x + v->w > wa.x + wa.width - gap) v->x = wa.x + wa.width - gap - v->w;
 		if (v->x < wa.x + gap) v->x = wa.x + gap;
-		v->y = v->anchor > 0 ? wa.y + wa.height - gap - v->h : wa.y + (wa.height - v->h) / 2;
+		bool from_top = dock_edge_on(s, panel_on) == 2;
+		v->y = v->anchor <= 0 ? wa.y + (wa.height - v->h) / 2 : from_top ? wa.y + gap : wa.y + wa.height - gap - v->h;
 		return;
 	}
 	int top = deco_top(v);
@@ -1581,7 +1599,7 @@ static void xdg_commit(struct wl_listener *l, void *data)
 			v->y += v->h - g.height;
 		v->w = g.width;
 		v->h = g.height;
-		/* a panel (and the shell's notification) grows upwards from the taskbar */
+		/* a panel (and the shell's notification) grows away from the taskbar */
 		if (v->panel || (v->kind == K_NOTIFY && !v->x11)) view_place(v, false);
 		wlr_scene_node_set_position(&v->tree->node, v->x - deco_side(v), v->y - deco_top(v));
 		popups_follow(v);
@@ -1601,8 +1619,10 @@ static void xdg_map(struct wl_listener *l, void *data)
 	if (!token_take(v, v->xdg->title)) view_set_title(v, v->xdg->title);
 	if (roles_check(v)) {
 		/* one of the shell's own windows with a role (its desktop, running natively on Wayland); a frameless one
-		 * still gets the state it asked for (the lock screen and slide show are full-screen) */
-		view_place(v, false);
+		 * still gets the state it asked for (the lock screen and slide show are full-screen); a taskbar goes along
+		 * its edge, not where a window would */
+		if (v->kind == K_DOCK && (v->strut[0] || v->strut[1] || v->strut[2] || v->strut[3])) dock_place(v);
+		else view_place(v, false);
 		view_map(v, v->xdg->base->surface);
 		if (v->kind == K_UTILITY && v->xdg->requested.maximized) view_set_maximized(v, true);
 		if (v->kind == K_UTILITY && v->xdg->requested.fullscreen) view_set_fullscreen(v, true);
@@ -3237,16 +3257,22 @@ static int view_pid(struct view *v)
 	return (int)pid;
 }
 
-/* a shell's taskbar: along the bottom of the screen it was given (or the one it's on) */
+/* a shell's taskbar: along the edge of the screen it was given (or the one it's on) that its strut names — the
+ * bottom, the top, the left or the right (Settings' taskbar position), as deep as the strut */
 static void dock_place(struct view *v)
 {
-	if (v->x11 || v->kind != K_DOCK || !v->strut[3]) return;
+	if (v->x11 || v->kind != K_DOCK) return;
+	const uint32_t *st = v->strut;
+	if (!st[0] && !st[1] && !st[2] && !st[3]) return;
 	struct wlr_box ob = {0};
 	struct wlr_output *o = output_named(v->server, v->dock_output);
 	if (o) wlr_output_layout_get_box(v->server->layout, o, &ob);
 	else ob = output_box_for(v);
 	if (ob.width <= 0) return;
-	v->x = ob.x; v->w = ob.width; v->h = (int)v->strut[3]; v->y = ob.y + ob.height - v->h;
+	if (st[3]) { v->x = ob.x; v->w = ob.width; v->h = (int)st[3]; v->y = ob.y + ob.height - v->h; }
+	else if (st[2]) { v->x = ob.x; v->y = ob.y; v->w = ob.width; v->h = (int)st[2]; }
+	else if (st[0]) { v->x = ob.x; v->y = ob.y; v->w = (int)st[0]; v->h = ob.height; }
+	else { v->w = (int)st[1]; v->x = ob.x + ob.width - v->w; v->y = ob.y; v->h = ob.height; }
 	if (v->mapped && v->tree) view_apply_geometry(v);
 }
 

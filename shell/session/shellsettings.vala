@@ -39,6 +39,7 @@ public class ShellSettings : Object {
         { "TaskViewButton", Kind.BOOL, "true", "" },
         { "TaskbarAllDesktops", Kind.BOOL, "false", "" },
         { "TaskbarAllScreens", Kind.BOOL, "false", "" },
+        { "TaskbarPosition", Kind.TEXT, "bottom", "bottom|top|left|right" },
         { "AltTabAllDesktops", Kind.BOOL, "false", "" },
         { "StartBanner", Kind.BOOL, "true", "" },
         { "TaskbarLabels", Kind.BOOL, "true", "" },
@@ -78,7 +79,7 @@ public class ShellSettings : Object {
     /// Settings' pages and the words that find them (the C# shell's SettingsLauncher.PageDirectory).
     public const string[] PAGES = {
         "Appearance\ttheme dark light accent colour color font",
-        "Desktop & Taskbar\ttaskbar pinned labels desktop icons virtual desktops task view",
+        "Desktop & Taskbar\ttaskbar pinned labels desktop icons virtual desktops task view position top left right bottom move",
         "Wallpapers\tbackground picture slideshow wallpaper search download",
         "Wi-Fi & Network\twifi wi-fi internet ethernet wired airplane network vpn hidden",
         "Sound\tvolume speaker headphones microphone audio output input",
