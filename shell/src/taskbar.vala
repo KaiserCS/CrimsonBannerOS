@@ -147,7 +147,7 @@ public class Taskbar : Gtk.ApplicationWindow {
 
         // the network, volume and battery and the clock: one button, opening the sidebar
         // the gaps are each widget's start margin, not the box's spacing: an empty battery box (no battery) kept a
-        // gap of its own; the unread dot is right of the clock, so the icons and the clock are evenly spaced
+        // gap of its own
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         row.append (net_icon);
         volume_icon.margin_start = 10;
@@ -166,23 +166,27 @@ public class Taskbar : Gtk.ApplicationWindow {
         date.add_css_class ("date");
         clock.append (time);
         clock.append (date);
+        clock.margin_start = 10;
+        row.append (clock);
+        // the button's padding is the row's margins (12 each side, so the icons and the clock sit evenly in its
+        // highlight): the unread dot is laid over the right one, where it takes no room from the clock
+        row.margin_start = row.margin_end = 12;
         // the unread dot: notifications came since the sidebar was last opened (7 px, the accent, by the clock's
-        // top right); its place is kept, so the clock doesn't move when it comes
+        // top right); the clock doesn't move when it comes
         unread_dot.add_css_class ("unread-dot");
         unread_dot.halign = Gtk.Align.END;
         unread_dot.valign = Gtk.Align.START;
-        unread_dot.margin_top = 5;
+        unread_dot.margin_top = 7;
+        unread_dot.margin_end = 3;
         unread_dot.opacity = 0;
         unread_dot.can_target = false;
-        unread_dot.margin_start = 3;
-        clock.margin_start = 10;
-        var clock_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        clock_row.append (clock);
-        clock_row.append (unread_dot);
-        row.append (clock_row);
+        var holder = new Gtk.Overlay ();
+        holder.child = row;
+        holder.add_overlay (unread_dot);
         status.update_property (Gtk.AccessibleProperty.LABEL, "Quick Settings and notifications", -1);
-        status.child = row;
-        status.add_css_class ("status");
+        status.child = holder;
+        // not "status": that's crimson-gtk's status well, whose bold, spaced capitals the clock would inherit
+        status.add_css_class ("status-area");
         status.valign = Gtk.Align.CENTER;
         status.clicked.connect (() => desk.panel ("sidebar", this));
         var scrollwheel = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL);
@@ -783,10 +787,11 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     private void tick () {
         var now = new DateTime.now_local ();
-        var t = now.format (desk.settings.clock_24h ? "%H:%M" : "%l:%M %p").strip ();
+        // "-": no padding (GLib pads a single-digit hour and day with a figure space, which strip () leaves)
+        var t = now.format (desk.settings.clock_24h ? "%H:%M" : "%-l:%M %p");
         if (time.label != t) {
             time.label = t;
-            date.label = now.format ("%a %e %b").replace ("  ", " ");
+            date.label = now.format ("%a %-e %b");
             clock_tip = Session.Live.long_date (now, true);
             tip ();
         }

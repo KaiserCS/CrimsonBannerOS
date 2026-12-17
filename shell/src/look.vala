@@ -150,7 +150,8 @@ namespace Look {
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
             .taskbar button:focus-visible, .start-body button:focus-visible, .start-body row:focus-visible {
                 outline: 2px solid currentColor; outline-offset: -3px; }
-            .taskbar button.status { padding: 0 10px; min-height: 40px; }
+            /* as tall as the task buttons, so their highlights line up; its padding is the row's margins (taskbar.vala) */
+            .taskbar button.status-area { padding: 0; min-height: 44px; }
             .lock-scrim { background-color: rgba(8, 8, 10, 0.62); }
             .lock-clock { font-size: 88px; font-weight: 300; color: #ffffff; font-feature-settings: "tnum"; }
             .lock-ampm { font-size: 34px; font-weight: 400; color: #ffffff; }
