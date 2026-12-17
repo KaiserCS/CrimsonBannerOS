@@ -204,7 +204,14 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
                 background-image: linear-gradient(to right, rgba(60, 40, 10, 0.16), rgba(60, 40, 10, 0) 14px);
                 box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45); }
             .liner-notes label { color: #2A2620; }
-            .liner-notes button.pill label { color: #DCDCE3; }
+            window.music-window .liner-notes button.pill { background-color: #FBF7EC; color: #2A2620;
+                              background-image: linear-gradient(to bottom, #FFFDF6, #EFE7D2);
+                              font-family: "DejaVu Serif", "Liberation Serif", serif; font-weight: bold; letter-spacing: 0.4px;
+                              box-shadow: inset 0 1px #FFFFFF, 0 0 0 1px rgba(70, 55, 30, 0.38), 0 1px 2px rgba(60, 40, 10, 0.25); }
+            window.music-window .liner-notes button.pill:hover { background-image: linear-gradient(to bottom, #FFFFFA, #F3ECDA); }
+            window.music-window .liner-notes button.pill:active { background-image: linear-gradient(to bottom, #E6DCC3, #EFE7D2);
+                              box-shadow: inset 0 1px 3px rgba(60, 40, 10, 0.35), 0 0 0 1px rgba(70, 55, 30, 0.45); }
+            .liner-notes button.pill label { color: #2A2620; }
             .liner-notes .music-kicker, .liner-notes .dim-label { color: #7A6E58; opacity: 1; }
             .liner-notes .heading { font-family: "DejaVu Serif", "Liberation Serif", serif; font-size: 17px; }
             .liner-notes .music-list row { border-bottom: 1px solid rgba(70, 55, 30, 0.12); border-radius: 0; }
@@ -261,7 +268,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             .high-contrast .liner-notes label, .high-contrast .liner-notes .dim-label { color: white; }
             .high-contrast .jewel-case { box-shadow: none; border: 1px solid white; }
             .high-contrast .case-sheen { background: none; }
-            .high-contrast button.deck-key, .high-contrast window.music-window button.pill { background: black; border: 1px solid white; box-shadow: none; transform: none; }
+            .high-contrast button.deck-key, .high-contrast window.music-window button.pill, .high-contrast window.music-window .liner-notes button.pill { background: black; border: 1px solid white; box-shadow: none; transform: none; }
             .high-contrast button.deck-key.on { border: 2px solid #FFD700; }
             .high-contrast button.deck-key.main { border: 2px solid white; }
             button.deck-key.small { min-width: 36px; min-height: 30px; border-radius: 8px; }
