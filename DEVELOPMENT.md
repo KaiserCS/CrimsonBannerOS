@@ -12,7 +12,7 @@ Additional components and integration checks need further tools. The
 ```bash
 sudo pacman -S --needed base-devel meson ninja vala wlroots0.20 xorg-xwayland xcb-util-wm \
                         webkitgtk-6.0 gtk4 json-glib libsoup3 vte4 libarchive libxml2 libspelling nettle grim \
-                        git python gnupg rsync gstreamer gst-plugins-base-libs polkit wayland-protocols
+                        git python gnupg rsync gstreamer gst-plugins-base-libs gst-plugins-base polkit wayland-protocols
 ./check.sh                         # run checks supported by installed dependencies
 ./check.sh --packages              # also build the Arch packages
 ./check.sh --quick                 # the static and consistency checks, in seconds

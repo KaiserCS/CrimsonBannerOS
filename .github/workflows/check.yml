@@ -189,7 +189,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs gst-plugins-base json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim python-gobject xorg-server-xvfb xorg-xauth xdotool dbus
 

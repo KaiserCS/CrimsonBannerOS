@@ -2,13 +2,15 @@
 // Video: films, recordings and clips, on GStreamer (playbin): the picture, then the deck's faceplate under it (the
 // seek bar; Open and the deck's display; previous, play and next; the volume; speed, repeat, subtitles, the sound's
 // language, the playlist and full screen). The playlist opens beside the picture; with nothing open, a place to drop
-// videos and "Carry on watching", where each was left. In full screen the controls float over the picture while the
-// pointer moves. The picture comes through GTK 4's own video sink when it's installed (gst-plugin-gtk4), else as
-// frames copied from an appsink.
+// videos and "Carry on watching", where each was left. Both show each video's thumbnail (videothumbs.vala). In full
+// screen the controls float over the picture while the pointer moves. The picture comes through GTK 4's own video
+// sink when it's installed (gst-plugin-gtk4), else as frames copied from an appsink.
 //   crimson-video [FILE…] [--sample [playing|playlist|empty|fullscreen]] [--screenshot FILE]
+//   crimson-video --thumbnail VIDEO      its thumbnail made, for the window (videothumbs.vala)
 using Utility;
 
 int main (string[] args) {
+    if (args.length == 3 && args[1] == "--thumbnail") return make_video_thumbnail (args[2]);
     string page = "playing";
     string[] rest = {};
     bool sample = false;
@@ -208,6 +210,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private Player? player;
     private VideoList list = new VideoList ();
     private VideoMemory memory = new VideoMemory (VideoMemory.default_file ());
+    private VideoThumbs thumbs = new VideoThumbs ();
     private string? subtitle_file_for;          // the video the loaded subtitle file goes with
     private string? subtitle_path;
 
@@ -281,6 +284,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         add_css_class ("video-window");
         if (!sample) memory.load ();
         else { memory.volume = 80; memory.subtitles = true; }
+        thumbs.sample = sample;
 
         build_stage ();
         build_face ();
@@ -1079,9 +1083,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             var p = list.paths[i];
             var r = new Gtk.ListBoxRow ();
             var h = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-            var thumb = new Gtk.Image.from_icon_name ("video-x-generic-symbolic");
-            thumb.add_css_class ("video-thumb");
-            h.append (thumb);
+            h.append (new VideoThumb (thumbs, p, 64, 36));
             var v = new Gtk.Box (Gtk.Orientation.VERTICAL, 1);
             v.hexpand = true;
             var name = new Gtk.Label (Path.get_basename (p));
@@ -1119,10 +1121,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             var b = new Gtk.Button ();
             b.add_css_class ("flat");
             var h = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-            var thumb = new Gtk.Image.from_icon_name ("video-x-generic-symbolic");
-            thumb.add_css_class ("video-thumb");
-            thumb.set_size_request (72, 40);
-            h.append (thumb);
+            h.append (new VideoThumb (thumbs, x.path, 72, 40));
             var v = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
             v.hexpand = true;
             var name = new Gtk.Label (Path.get_basename (x.path));
@@ -1158,11 +1157,13 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         string[] names = { "Meeting of the tenants’ union.mp4", "Harbour at dusk.mkv", "The long strike (1979).mkv",
                            "Workshop - printing leaflets.webm", "Councils, part 2.mp4" };
         int64[] lengths = { 2292000, 2606000, 3891000, 1300000, 785000 };
+        double[] hues = { 0.08, 0.75, 0.0, 0.35, 0.55 };       // the second, playing, as the picture
         string[] paths = {};
-        foreach (var n in names) {
-            var p = Path.build_filename (dir, n);
+        for (int i = 0; i < names.length; i++) {
+            var p = Path.build_filename (dir, names[i]);
             try { FileUtils.set_contents (p, ""); } catch (Error e) { }
             paths += p;
+            thumbs.put (p, Gdk.Texture.for_pixbuf (sample_picture (256, 144, hues[i])));
         }
         memory.file = Path.build_filename (dir, "video.json");
         int64 now = new DateTime.now_utc ().to_unix ();

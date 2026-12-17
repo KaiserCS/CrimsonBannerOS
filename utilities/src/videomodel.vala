@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Video's model: the playlist and where it is, repeating, the speeds, times as the deck shows them, the videos it
 // can open, what it remembers between times (volume, speed, repeat, the playlist panel) and where each video was
-// left, for "Carry on watching" (on this computer only).
+// left, for "Carry on watching" (on this computer only), and where its thumbnails are kept and which frame makes one.
 namespace Utility {
 
 public const string[] VIDEO_EXTENSIONS = { ".mp4", ".m4v", ".mkv", ".webm", ".avi", ".mov", ".wmv", ".flv", ".mpg",
@@ -300,6 +300,63 @@ public class VideoMemory : Object {
         foreach (var x in places) if (list.length < max && FileUtils.test (x.path, FileTest.IS_REGULAR)) list.add (x);
         return list;
     }
+}
+
+// ── thumbnails ──
+
+/// The biggest side of a thumbnail, in pixels: the freedesktop.org specification's "large".
+public const int VIDEO_THUMB_SIZE = 256;
+/// A frame that varies less than this (the variance of its colour bytes) is too flat to show: black between
+/// scenes, a fade, a blank card. GNOME's Totem uses the same mark.
+public const double VIDEO_FRAME_FLAT = 256.0;
+
+/// Where a video's thumbnail is kept, as the freedesktop.org thumbnail specification has it, so that Files shows
+/// the same picture: ~/.cache/thumbnails/large/, named by the MD5 of the video's URI.
+public string video_thumb_file (string path, string size = "large", string? cache = null) {
+    var uri = File.new_for_path (path).get_uri ();
+    return Path.build_filename (cache ?? Environment.get_user_cache_dir (), "thumbnails", size,
+                                Checksum.compute_for_string (ChecksumType.MD5, uri) + ".png");
+}
+
+/// When a file was last changed, in whole seconds (the thumbnail's Thumb::MTime), or -1 when it can't be read.
+public int64 video_modified (string path) {
+    try {
+        var info = File.new_for_path (path).query_info (FileAttribute.TIME_MODIFIED, FileQueryInfoFlags.NONE);
+        if (!info.has_attribute (FileAttribute.TIME_MODIFIED)) return -1;
+        return (int64) info.get_attribute_uint64 (FileAttribute.TIME_MODIFIED);
+    } catch (Error e) { return -1; }
+}
+
+/// Where in a video to look for its picture, in ms: a tenth of the way in (past most opening titles), then a third,
+/// then two thirds; the start, when its length isn't known.
+public int64[] video_thumb_times (int64 length_ms) {
+    if (length_ms <= 0) return { 0 };
+    return { length_ms / 10, length_ms / 3, length_ms * 2 / 3 };
+}
+
+/// A frame's size made to fit in a square of `box` pixels, its shape kept (and at least a pixel each way).
+public void video_thumb_fit (int width, int height, int box, out int w, out int h) {
+    if (width <= 0 || height <= 0) { w = h = box; return; }
+    if (width <= box && height <= box) { w = width; h = height; return; }
+    if (width >= height) { w = box; h = int.max (1, (int) Math.round ((double) height * box / width)); }
+    else { h = box; w = int.max (1, (int) Math.round ((double) width * box / height)); }
+}
+
+/// How much a frame varies: the variance of its colour bytes (alpha, and the padding at the ends of rows, left
+/// out). Black, white or a single colour scores 0.
+public double video_frame_variety (uint8[] pixels, int width, int height, int stride, int channels) {
+    if (width <= 0 || height <= 0 || channels < 3 || pixels.length < (height - 1) * stride + width * channels) return 0;
+    double sum = 0, squares = 0;
+    int64 n = 0;
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            int at = y * stride + x * channels;
+            for (int c = 0; c < 3; c++) { double v = pixels[at + c]; sum += v; squares += v * v; }
+            n += 3;
+        }
+    }
+    double mean = sum / n;
+    return squares / n - mean * mean;
 }
 
 /// When a place was left, as the list says it: today, yesterday, Tuesday, 26 November.
