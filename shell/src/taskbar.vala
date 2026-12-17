@@ -1104,8 +1104,8 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 }
 
-/// Start as the banner: the desktop's banner, small, hanging from the taskbar's top edge, a gold star on crimson
-/// cloth with a gold stitch inside its edge. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
+/// Start as the banner: the desktop's banner, small, hanging from the taskbar's top edge on a short rod, a white
+/// star on crimson cloth with a gold stitch inside its edge. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
 /// 150 ms (at once with Reduce motion). Settings → Desktop & Taskbar can make it the round badge instead.
 public class Banner : Gtk.DrawingArea {
     private unowned Session.Settings settings;
@@ -1168,19 +1168,20 @@ public class Banner : Gtk.DrawingArea {
         double x0 = 0;
         cr.translate (w / 2.0 - 22, 0);
 
-        // the keyboard on it: an accent rod along the taskbar's top edge (the cloth hangs from the edge itself)
+        // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it
         if (has_visible_focus ()) {
             var a = Gdk.RGBA ();
             a.parse (settings.accent);
             cr.set_source_rgba (a.red, a.green, a.blue, 1);
-            Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
-            cr.fill ();
-        }
+        } else if (_open) cr.set_source_rgb (0x6E / 255.0, 0x6E / 255.0, 0x78 / 255.0);
+        else cr.set_source_rgb (0x55 / 255.0, 0x55 / 255.0, 0x5E / 255.0);
+        Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
+        cr.fill ();
 
         // the cloth, a swallowtail at the foot (only its length eases): sewn crimson with a gold stitch inside its
-        // edge and a gold star, casting a soft shadow on the taskbar, as in the skeuomorphic mockup
+        // edge and a white star, casting a soft shadow on the taskbar, as in the skeuomorphic mockup
         cr.save ();
-        cr.translate (x0 + 9, 0);
+        cr.translate (x0 + 9, 2);
         cr.scale (1, hang);
         for (int i = 3; i >= 1; i--) {
             cr.save ();
@@ -1223,15 +1224,12 @@ public class Banner : Gtk.DrawingArea {
         cr.stroke ();
         cr.restore ();
 
-        // the star rides down with the cloth (it isn't stretched with it): gold, with a dark crimson edge under it
+        // the star rides down with the cloth (it isn't stretched with it): white, over a faint dark edge
         double sy = 9.5 + (hang - 1) * 15.24;
-        cr.set_source_rgb (0x5A / 255.0, 0, 0x10 / 255.0);
+        cr.set_source_rgba (0x5A / 255.0, 0, 0x10 / 255.0, 0.6);
         Icons.star (cr, x0 + 14.5, sy + 1, 15);
         cr.fill ();
-        var gold = new Cairo.Pattern.linear (0, sy, 0, sy + 15);
-        gold.add_color_stop_rgb (0, 0xFF / 255.0, 0xF1 / 255.0, 0xC8 / 255.0);
-        gold.add_color_stop_rgb (1, 0xF2 / 255.0, 0xC9 / 255.0, 0x6A / 255.0);
-        cr.set_source (gold);
+        cr.set_source_rgb (1, 1, 1);
         Icons.star (cr, x0 + 14.5, sy, 15);
         cr.fill ();
     }
