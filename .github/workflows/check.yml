@@ -189,7 +189,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs gst-plugins-base json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim python-gobject xorg-server-xvfb xorg-xauth xdotool dbus
 
@@ -297,6 +297,12 @@ jobs:
           pacman -Sy --noconfirm crimson-atlas
           test -x /usr/bin/crimson-atlas && test -f /usr/share/applications/crimson-atlas.desktop
           pacman -Rns --noconfirm crimson-atlas
+          # News, the same way
+          sudo -u builder -H tools/publish-app.sh --local apps/news
+          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/news/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='news'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-news'}], a"
+          pacman -Sy --noconfirm crimson-news
+          test -x /usr/bin/crimson-news && test -f /usr/share/applications/crimson-news.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-news.png
+          pacman -Rns --noconfirm crimson-news
           # Weather, the same way
           sudo -u builder -H tools/publish-app.sh --local apps/weather
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/weather/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='weather'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-weather'}], a"

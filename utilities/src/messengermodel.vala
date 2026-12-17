@@ -852,7 +852,7 @@ public string chat_time (int64 time, int64 now) {
     var n = new DateTime.from_unix_local (now);
     if (t.get_year () == n.get_year () && t.get_day_of_year () == n.get_day_of_year ()) return t.format ("%H:%M");
     if (now - time < 6 * 86400) return t.format ("%a %H:%M");
-    return t.format ("%e %b").strip ();
+    return t.format ("%-e %b");
 }
 
 }

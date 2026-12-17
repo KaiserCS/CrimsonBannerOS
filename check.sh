@@ -78,6 +78,7 @@ section planner     "unit screenshot"         "Planner (apps/planner)"          
 section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/'
 section archive     "unit screenshot"         "People's Archive (apps/archive)"                "$GTK_SHARED|^apps/archive/"
 section atlas       "unit screenshot"         "Atlas (apps/atlas)"                             "$GTK_SHARED|^apps/atlas/"
+section news        "unit screenshot"         "News (apps/news)"                               "$GTK_SHARED|^apps/news/"
 section weather     "unit screenshot"         "Weather (apps/weather)"                         "$GTK_SHARED|^apps/weather/"
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
@@ -248,6 +249,8 @@ GTK_NEEDS="it needs Vala, GTK 4, json-glib and meson — Arch/CachyOS: pacman -S
 gtk_ok() { has_pkgs gtk4 json-glib-1.0 && has valac meson; }
 WEB_NEEDS="it needs libsoup3, libxml2 and libarchive — Arch/CachyOS: pacman -S libsoup3 libxml2 libarchive"
 web_ok() { gtk_ok && has_pkgs libsoup-3.0 libxml-2.0 libarchive; }
+FEEDS_NEEDS="it needs libsoup3 and libxml2 — Arch/CachyOS: pacman -S libsoup3 libxml2"
+feeds_ok() { gtk_ok && has_pkgs libsoup-3.0 libxml-2.0; }
 
 # ── the checks, section by section ──
 sec_version() {
@@ -410,6 +413,12 @@ sec_atlas() {
   requires "$WEB_NEEDS" web_ok || return 0
   build_and_test "Atlas" apps/atlas || return 0
   with_comp screenshot "Atlas drawn" && shot "the map drawn" apps/atlas/build/crimson-atlas --sample map
+}
+
+sec_news() {
+  requires "$FEEDS_NEEDS" feeds_ok || return 0
+  build_and_test "News" apps/news || return 0
+  with_comp screenshot "News drawn" && shot "the articles drawn" apps/news/build/crimson-news --sample unread
 }
 
 sec_weather() {

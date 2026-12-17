@@ -310,11 +310,19 @@ public class Desk : Gtk.Application {
     public void open_note (Session.Note n) {
         if (notifier == null) return;
         if (n.has_default ()) { notifier.invoke (n, "default"); return; }
-        Session.App? app = null;
-        if (n.entry != "") app = apps.find ("app:" + n.entry);
-        if (app == null && n.app != "") foreach (var a in apps.all ()) if (a.name.down () == n.app.down ()) { app = a; break; }
+        var app = app_of_note (n);
         if (app != null) Session.Apps.launch (app);
         notifier.gone (n, NotifyServer.DISMISSED);
+    }
+
+    /// The program a notification came from: by its desktop-entry hint, else by the name it gave.
+    public Session.App? app_of_note (Session.Note n) {
+        if (n.entry != "") {
+            var app = apps.find ("app:" + n.entry);
+            if (app != null) return app;
+        }
+        if (n.app != "") foreach (var a in apps.all ()) if (a.name.down () == n.app.down ()) return a;
+        return null;
     }
 
     /// Settings at a page (Start's search, the account in Start's foot).
@@ -384,6 +392,13 @@ public class Desk : Gtk.Application {
         foreach (var p in settings.pinned_apps) { if (p == id) was = true; else pins += p; }
         if (!was) pins += id;
         settings.set_strv ("PinnedApps", pins);
+        save_settings ();
+        foreach (var t in taskbars ()) t.rebuild ();
+    }
+
+    /// A pinned button dragged (or moved from its menu) to be the to-th pinned button.
+    public void move_taskbar_pin (string id, int to) {
+        settings.set_strv ("PinnedApps", Session.Tasks.move_pin (settings.pinned_apps, apps, id, to));
         save_settings ();
         foreach (var t in taskbars ()) t.rebuild ();
     }

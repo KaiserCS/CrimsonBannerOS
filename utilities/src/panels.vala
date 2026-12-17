@@ -978,6 +978,7 @@ class PanelWindow : Gtk.ApplicationWindow {
                 var t = new Gtk.Label (own_line ? (subject != "" ? subject : titles[i]) : texts[i]);
                 t.xalign = 0;
                 t.hexpand = true;
+                t.valign = Gtk.Align.BASELINE_FILL;        // the smaller time on the same line as its first line
                 if (own_line) {
                     t.add_css_class ("tile-title");
                     t.ellipsize = Pango.EllipsizeMode.END;
@@ -992,7 +993,7 @@ class PanelWindow : Gtk.ApplicationWindow {
                 line.append (t);
                 var w = new Gtk.Label (Panels.when (whens[i], now, clock24));
                 w.add_css_class ("caption");
-                w.valign = Gtk.Align.START;
+                w.valign = Gtk.Align.BASELINE_FILL;
                 line.append (w);
                 row.append (line);
                 if (own_line && texts[i] != "") {
@@ -1208,10 +1209,13 @@ void add_panel_css () {
         window.crimson-panel button.pill.on { background-color: alpha(@accent, 0.16); border-color: @accent; }
         window.crimson-panel button.pill.on image { color: @accent_text; }
         window.crimson-panel button.pill .chevron { -gtk-icon-size: 12px; opacity: 0.6; }
-        window.crimson-panel button.note { padding: 4px 6px; border-radius: 8px; background: none; border: none; box-shadow: none;
-                                           min-height: 0; font-weight: normal; }
+        /* a notification's row: its text in line with the program's picture above it, the highlight out in the margin;
+           its cross under the count (4 px of its 24 out in the margin the same way) and level with the row's first line */
+        window.crimson-panel button.note { padding: 4px 6px; margin-left: -6px; border-radius: 8px; background: none; border: none;
+                                           box-shadow: none; min-height: 0; font-weight: normal; }
         window.crimson-panel button.note:hover { background-color: @hover; }
-        window.crimson-panel button.dismiss { min-width: 24px; min-height: 24px; padding: 2px; opacity: 0.55; }
+        window.crimson-panel button.dismiss { min-width: 24px; min-height: 24px; padding: 0; margin: 2px -4px 0 0; border: none;
+                                              opacity: 0.55; }
         window.crimson-panel button.dismiss:hover { opacity: 1; }
         window.crimson-panel button.session { padding: 6px 0; }
         window.crimson-panel .tile-title { font-weight: 600; }

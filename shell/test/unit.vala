@@ -295,6 +295,25 @@ void tasks_tests () {
     comp.handle ("on-desktop\t4294967299\t0");
     t = Session.Tasks.build (pins, comp.windows.all (), apps, comp.desktops);
     yes (t[2].windows.length == 2 && Session.Tasks.click_action (t[2], 4294967297) == "choose", "several windows: a list to choose from");
+
+    // dragging a pinned button: places count the buttons; a gone program's pin stays put, a repeat goes
+    var inkscape = "linux:" + fixture ("applications/org.inkscape.Inkscape.desktop");
+    pins = { "files", "online", "gone-app", "files", inkscape };
+    var moved = Session.Tasks.move_pin (pins, apps, "files", 2);
+    yes (string.joinv (",", moved) == "online,gone-app,%s,files".printf (inkscape),
+         "dragged to the end: after the last button, the repeat gone (" + string.joinv (",", moved) + ")");
+    moved = Session.Tasks.move_pin (pins, apps, inkscape, 0);
+    yes (string.joinv (",", moved) == "%s,files,online,gone-app,files".printf (inkscape), "dragged to the front: before the first button");
+    moved = Session.Tasks.move_pin (pins, apps, "online", 0);
+    yes (string.joinv (",", moved) == "online,files,gone-app,files,%s".printf (inkscape), "one place left (another's repeat kept)");
+    t = Session.Tasks.build (moved, {}, apps, null);
+    yes (t.length == 3 && t[0].key == "online" && t[1].key == "files", "and built in that order");
+    var was = string.joinv (",", pins);
+    yes (string.joinv (",", Session.Tasks.move_pin (pins, apps, "files", 0)) == was
+         && string.joinv (",", Session.Tasks.move_pin (pins, apps, "files", 3)) == was
+         && string.joinv (",", Session.Tasks.move_pin (pins, apps, "gone-app", 0)) == was
+         && string.joinv (",", Session.Tasks.move_pin (pins, apps, "htop", 1)) == was,
+         "nowhere new, out of range, or not pinned: the pins as they were");
 }
 
 void status_tests () {

@@ -6,6 +6,7 @@
 namespace Utility {
 
 public const int AUTO_KEEP = 3;               // the newest episodes downloaded by themselves, when asked for
+public const int EPISODES_SHOWN = 200;        // episodes listed at a time; Show more adds as many again
 public const string DEFAULT_INDEX = "https://gpodder.net";
 
 public class Episode : Object {
@@ -43,6 +44,12 @@ public class Podcast : Object {
 }
 
 // ── reading a feed ──
+
+/// An address on the web (https:// or http://), the only kind a feed's episodes may come from.
+public bool web_address (string url) {
+    var l = url.strip ().down ();
+    return l.has_prefix ("https://") || l.has_prefix ("http://");
+}
 
 private bool xml_named (Xml.Node* n, string name) {
     return n != null && n->type == Xml.ElementType.ELEMENT_NODE && n->name == name;
@@ -153,7 +160,8 @@ public Podcast? parse_feed (string xml, string feed_url) {
         if (enc == null) continue;
         var e = new Episode ();
         e.url = enc->get_prop ("url") ?? "";
-        if (e.url == "") continue;
+        // a feed is someone else's: its episodes come from the web, never a file or anything else on this computer
+        if (!web_address (e.url)) continue;
         e.type = enc->get_prop ("type") ?? "";
         e.size = int64.parse (enc->get_prop ("length") ?? "0");
         e.title = xml_text (xml_child (it, "title"));
@@ -451,6 +459,22 @@ public class PodcastStore : Object {
     public Podcast? podcast_of (Episode e) {
         foreach (var p in podcasts) foreach (var x in p.episodes) if (x == e) return p;
         return null;
+    }
+
+    /// Each episode's podcast, for lists that ask it of many (podcast_of reads every episode each time).
+    public HashTable<Episode, Podcast> owners () {
+        var t = new HashTable<Episode, Podcast> (direct_hash, direct_equal);
+        foreach (var p in podcasts) foreach (var e in p.episodes) t.insert (e, p);
+        return t;
+    }
+
+    /// One podcast's episodes, or (null) every podcast's, newest first.
+    public GenericArray<Episode> episodes_of (Podcast? p) {
+        if (p == null) return all_episodes ();
+        var list = new GenericArray<Episode> ();
+        foreach (var e in p.episodes) list.add (e);
+        list.sort ((a, b) => a.date > b.date ? -1 : a.date < b.date ? 1 : 0);
+        return list;
     }
 
     /// Counts for the filter chips: new, in progress, downloaded.

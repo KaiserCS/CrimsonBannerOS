@@ -18,18 +18,31 @@ class Disc : Gtk.Widget {
         set_size_request (size, size);
         halign = Gtk.Align.CENTER;
         valign = Gtk.Align.CENTER;
-        notify["spinning"].connect (() => {
-            if (spinning && tick == 0) {
-                last_frame = 0;
-                tick = add_tick_callback ((w, clock) => {
-                    var now = clock.get_frame_time ();
-                    if (last_frame != 0 && animations ()) angle = (angle + (now - last_frame) / 1000000.0 * 90.0) % 360.0;   // a turn in 4 s
-                    last_frame = now;
-                    queue_draw ();
-                    return GLib.Source.CONTINUE;
-                });
-            } else if (!spinning && tick != 0) { remove_tick_callback (tick); tick = 0; }
-        });
+        notify["spinning"].connect (turn);
+        // Reduce motion: a still disc, and no drawing it again every frame
+        var s = Gtk.Settings.get_default ();
+        if (s != null) s.notify["gtk-enable-animations"].connect (turn);
+    }
+
+    /// Turns while it's spinning and animations are on; otherwise asks for no frames at all.
+    private void turn () {
+        bool on = spinning && animations ();
+        if (on && tick == 0) {
+            last_frame = 0;
+            tick = add_tick_callback ((w, clock) => {
+                var now = clock.get_frame_time ();
+                if (last_frame != 0) angle = (angle + (now - last_frame) / 1000000.0 * 90.0) % 360.0;   // a turn in 4 s
+                last_frame = now;
+                queue_draw ();
+                return GLib.Source.CONTINUE;
+            });
+        } else if (!on && tick != 0) { remove_tick_callback (tick); tick = 0; }
+    }
+
+    public override void dispose () {
+        var s = Gtk.Settings.get_default ();
+        if (s != null) SignalHandler.disconnect_by_data (s, this);
+        base.dispose ();
     }
 
     private bool animations () {
@@ -94,6 +107,84 @@ class Disc : Gtk.Widget {
         c3.set_source_rgb (0.07, 0.07, 0.08);
         c3.fill ();
         s.restore ();
+    }
+}
+
+/// Three columns side by side, the middle one taking the room left; when the window is too narrow for all three,
+/// a side column is put away (`end_first`: the end one first), so the window can be made as narrow as the middle.
+/// The side columns are given their minimum widths. Used by the deck (the case, the faceplate, the booklet) and
+/// the faceplate along the bottom (the song, the keys, the display and volume).
+class SideColumns : Gtk.Widget {
+    private Gtk.Widget start;
+    private Gtk.Widget middle;
+    private Gtk.Widget end;
+    private int spacing;
+    private bool end_first;
+
+    public SideColumns (Gtk.Widget start, Gtk.Widget middle, Gtk.Widget end, int spacing, bool end_first) {
+        this.start = start; this.middle = middle; this.end = end;
+        this.spacing = spacing;
+        this.end_first = end_first;
+        start.set_parent (this);
+        middle.set_parent (this);
+        end.set_parent (this);
+    }
+
+    private int min_width (Gtk.Widget w) {
+        if (!w.visible) return 0;
+        int min, nat, mb, nb;
+        w.measure (Gtk.Orientation.HORIZONTAL, -1, out min, out nat, out mb, out nb);
+        return min;
+    }
+
+    public override Gtk.SizeRequestMode get_request_mode () { return Gtk.SizeRequestMode.CONSTANT_SIZE; }
+
+    public override void measure (Gtk.Orientation o, int for_size, out int min, out int nat, out int min_base, out int nat_base) {
+        min = 0; nat = 0; min_base = -1; nat_base = -1;
+        if (o == Gtk.Orientation.HORIZONTAL) {
+            // as narrow as the middle; as wide as all three would like
+            int m, n, mb, nb;
+            middle.measure (o, -1, out m, out n, out mb, out nb);
+            min = m;
+            nat = n;
+            foreach (var w in new Gtk.Widget[] { start, end }) {
+                if (!w.visible) continue;
+                w.measure (o, -1, out m, out n, out mb, out nb);
+                nat += n + spacing;
+            }
+            return;
+        }
+        foreach (var w in new Gtk.Widget[] { start, middle, end }) {
+            if (!w.visible) continue;
+            int m, n, mb, nb;
+            w.measure (o, -1, out m, out n, out mb, out nb);
+            min = int.max (min, m);
+            nat = int.max (nat, n);
+        }
+    }
+
+    public override void size_allocate (int width, int height, int baseline) {
+        int sw = min_width (start), mw = min_width (middle), ew = min_width (end);
+        // which side columns fit beside the middle, the one that goes first put away first
+        bool all = width >= sw + mw + ew + (sw > 0 ? spacing : 0) + (ew > 0 ? spacing : 0);
+        bool show_start = all || (!end_first ? false : width >= sw + mw + spacing);
+        bool show_end = all || (end_first ? false : width >= mw + ew + spacing);
+        if (sw == 0) show_start = false;
+        if (ew == 0) show_end = false;
+        start.set_child_visible (show_start);
+        end.set_child_visible (show_end);
+        int x = 0;
+        int mid = width - (show_start ? sw + spacing : 0) - (show_end ? ew + spacing : 0);
+        if (show_start) { start.allocate (sw, height, -1, new Gsk.Transform ()); x = sw + spacing; }
+        middle.allocate (int.max (mw, mid), height, -1, new Gsk.Transform ().translate ({ x, 0 }));
+        if (show_end) end.allocate (ew, height, -1, new Gsk.Transform ().translate ({ width - ew, 0 }));
+    }
+
+    public override void dispose () {
+        if (start.get_parent () == this) start.unparent ();
+        if (middle.get_parent () == this) middle.unparent ();
+        if (end.get_parent () == this) end.unparent ();
+        base.dispose ();
     }
 }
 
@@ -405,15 +496,23 @@ class Mpris : Object {
         }, (c, name) => { }, (c, name) => { });
     }
 
-    /// Tells listeners (PropertiesChanged) what changed: playing, the track, the volume.
+    private string? last_sent;
+
+    /// Tells listeners (PropertiesChanged) what changed: playing, the track, the volume. The same again isn't sent.
     public void changed () {
         if (conn == null) return;
-        var b = new VariantBuilder (new VariantType ("a{sv}"));
-        b.add ("{sv}", "PlaybackStatus", new Variant.string (player.playback_status));
         Variant md = player.metadata;
+        var status = player.playback_status;
+        var vol = new Variant.double (player.volume);
+        var seek = new Variant.boolean (player.can_seek);
+        var now = "%s %s %s %s".printf (status, md.print (false), vol.print (false), seek.print (false));
+        if (now == last_sent) return;
+        last_sent = now;
+        var b = new VariantBuilder (new VariantType ("a{sv}"));
+        b.add ("{sv}", "PlaybackStatus", new Variant.string (status));
         b.add ("{sv}", "Metadata", md);
-        b.add ("{sv}", "Volume", new Variant.double (player.volume));
-        b.add ("{sv}", "CanSeek", new Variant.boolean (player.can_seek));
+        b.add ("{sv}", "Volume", vol);
+        b.add ("{sv}", "CanSeek", seek);
         try {
             conn.emit_signal (null, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "PropertiesChanged",
                 new Variant ("(sa{sv}as)", "org.mpris.MediaPlayer2.Player", b, new VariantBuilder (new VariantType ("as"))));

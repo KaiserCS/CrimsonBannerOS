@@ -148,9 +148,11 @@ namespace Look {
             .taskbar button.running.many .runbar { min-width: 12px; }
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
+            .taskbar button.task.held { background-color: rgba(255, 255, 255, 0.22); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
             .taskbar button:focus-visible, .start-body button:focus-visible, .start-body row:focus-visible {
                 outline: 2px solid currentColor; outline-offset: -3px; }
-            .taskbar button.status { padding: 0 10px; min-height: 40px; }
+            /* as tall as the task buttons, so their highlights line up; its padding is the row's margins (taskbar.vala) */
+            .taskbar button.status-area { padding: 0; min-height: 44px; }
             .lock-scrim { background-color: rgba(8, 8, 10, 0.62); }
             .lock-clock { font-size: 88px; font-weight: 300; color: #ffffff; font-feature-settings: "tnum"; }
             .lock-ampm { font-size: 34px; font-weight: 400; color: #ffffff; }
@@ -169,10 +171,16 @@ namespace Look {
             .taskbar .date, .taskbar .small { font-size: 11px; font-weight: 400; opacity: 0.75; }
             .taskbar .unread-dot { background-color: @accent; border-radius: 4px; min-width: 7px; min-height: 7px; margin: 0; padding: 0; }
             window.crimson-toast { background: none; }
-            window.crimson-toast .toast { background-color: rgba(28, 28, 32, 0.96); border: 1px solid rgba(255, 255, 255, 0.12);
-                                          border-radius: 10px; padding: 10px 12px 12px 14px; color: #FFFFFF; }
-            window.crimson-toast .toast-app { font-size: 12px; opacity: 0.7; }
+            /* the pop-up follows the theme as the sidebar it belongs to does: its buttons are the theme's */
+            window.crimson-toast .toast { background-color: @menu; border: 1px solid @border; border-radius: 12px; padding: 14px;
+                                          color: @fg; }
+            window.crimson-toast .toast-app { font-size: 12px; color: @muted; }
             window.crimson-toast .toast-title { font-weight: 600; }
+            /* a 28 px square whose cross sits on the padding's edge, so it doesn't make the top row taller */
+            window.crimson-toast button.toast-close { min-width: 28px; min-height: 28px; padding: 0; margin: -6px -6px -6px 0;
+                                                      border: none; border-radius: 6px; background: none; box-shadow: none;
+                                                      color: @fg; opacity: 0.7; }
+            window.crimson-toast button.toast-close:hover { background-color: @hover; opacity: 1; }
             popover.taskbar-tip > contents { background-color: rgba(28, 28, 32, 0.96); padding: 6px 10px; border-radius: 6px;
                                              border: 1px solid rgba(255, 255, 255, 0.12); }
             popover.taskbar-tip label { font-size: 12px; font-weight: 400; color: #ffffff; }
@@ -180,9 +188,10 @@ namespace Look {
                                            border-left: 1px solid rgba(255, 255, 255, 0.18); }
 
             popover.start-menu > contents { padding: 0; background: none; border: none; box-shadow: none; }
-            .start-panel, .start-menu-inline { border-radius: 14px; background-color: rgba(28, 28, 32, 0.96); }
-            .start-panel { border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
-            .start-menu-inline { background-color: @menu; border: 1px solid @panel_border; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+            /* Start follows the theme, as its words (@fg) do; CI's picture of it (start-menu-inline) is the same plastic */
+            .start-panel, .start-menu-inline { border-radius: 14px; background-color: @menu; border: 1px solid @border; }
+            .start-panel { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+            .start-menu-inline { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
             .start-search { min-height: 40px; font-size: 14px; border-radius: 10px; padding: 0 12px; }
             .start-head { font-size: 13px; font-weight: 600; color: alpha(@fg, 0.72); margin-left: 4px; }
             .start-title { font-size: 15px; font-weight: 600; }

@@ -119,9 +119,13 @@ if get_option('app')
   # GNU Nettle; it runs in the background from sign-in, to receive and to hold messages for contacts who are away
   executable('crimson-messenger', common, 'src/messenger.vala', link_with: shared, dependencies: base + [gtk], install: true)
   install_data('crimson-messenger.desktop', install_dir: get_option('datadir') / 'applications')
-  # Video, on GStreamer (playbin; GTK 4's own video sink when gst-plugin-gtk4 is installed, else an appsink)
+  # Video, on GStreamer (playbin; GTK 4's own video sink when gst-plugin-gtk4 is installed, else an appsink); its
+  # thumbnails made by itself (crimson-video --thumbnail), into the freedesktop.org thumbnail cache
   gst = [dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-app-1.0'), dependency('gstreamer-video-1.0')]
-  executable('crimson-video', common, 'src/video.vala', link_with: shared, dependencies: base + [gtk] + pixbuf + gst, install: true)
+  video = executable('crimson-video', common, 'src/video.vala', 'src/videothumbs.vala', link_with: shared,
+    dependencies: base + [gtk] + pixbuf + gst, install: true)
+  test('Video: a thumbnail from a real video, as the freedesktop.org specification has it', find_program('test/video-thumbnail.sh'),
+    args: [video], timeout: 60)
   install_data('crimson-video.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/video.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-video.png')

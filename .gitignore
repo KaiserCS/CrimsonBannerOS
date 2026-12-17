@@ -45,6 +45,7 @@ software/build-model/
 apps/resources/build-model/
 apps/archive/build-model/
 apps/atlas/build-model/
+apps/news/build-model/
 apps/weather/build-model/
 # tools/ci-part.sh: the pictures a part draws
 /screens/
