@@ -10,7 +10,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the plan, its ledger and its arithmetic: no GTK, so the tests run anywhere
 model = files('src/plan.vala', 'src/ledger.vala', 'src/engine.vala', 'src/decisions.vala', 'src/csv.vala',
-              'src/example.vala', 'src/trace.vala', 'src/local.vala', 'src/copilot.vala')
+              'src/example.vala', 'src/trace.vala', 'src/local.vala', 'src/copilot.vala',
+              'src/needs.vala', 'src/results.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # detached signatures, for the councils' signed reports and capacity files, and the councils' signed decisions on the
@@ -54,7 +55,7 @@ if get_option('app')
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
   answer_sheet = configure_file(input: tree / 'apps/models/client/answer.vala', output: 'models-answer.vala', copy: true)
   executable('crimson-planner', model, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
-    'src/window.vala', 'src/simple.vala', 'src/explain.vala', 'src/local-panel.vala', 'src/copilot-page.vala',
+    'src/window.vala', 'src/simple.vala', 'src/explain.vala', 'src/local-panel.vala', 'src/copilot-page.vala', 'src/period-pages.vala',
     'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-planner.desktop', install_dir: get_option('datadir') / 'applications')

@@ -29,6 +29,8 @@ public class ProductResult : Object {
     public double target_stock;
     /// What people need of it next period: expected demand, plus or minus the stock correction.
     public double final_demand;
+    /// Outstanding needs due by the period planned, added to final demand once (needs.vala).
+    public double needs;
     /// What has to be made to meet final demand and every other sector's use of it (Leontief).
     public double gross_output;
     /// The part of the gross output other sectors use up.
@@ -165,6 +167,7 @@ namespace Engine {
         var target = new double[n];
         var target_stock = new double[n];
         var sig = new StockSignal[n];
+        var needs = new double[n];
         for (int i = 0; i < n; i++) {
             double cover = double.max (plan.products[i].stock_cover, 1e-9);
             target[i] = 1 / cover;
@@ -177,7 +180,9 @@ namespace Engine {
                 : turnover[i] < target[i] * (1 - s.turnover_band) ? StockSignal.LOW
                 : StockSignal.NORMAL;
             target_stock[i] = cover * expected[i];
-            final_d[i] = double.max (0, expected[i] + expected_lost[i] + (target_stock[i] - stock[i]) / double.max (s.correction_periods, 1));
+            needs[i] = Needs.added (plan, plan.products[i].id, t);
+            final_d[i] = double.max (0, expected[i] + expected_lost[i] + (target_stock[i] - stock[i]) / double.max (s.correction_periods, 1))
+                + needs[i];
         }
 
         // ── 3. execution: Leontief's x = (I − A)⁻¹ d, labour values v = l (I − A)⁻¹ ──
@@ -219,7 +224,7 @@ namespace Engine {
             r.produced = produced[i]; r.depleted = depleted[i]; r.stock = stock[i];
             r.lost = lost[i]; r.expected_losses = expected_lost[i];
             r.turnover = turnover[i]; r.target_turnover = target[i]; r.sig = sig[i];
-            r.expected_demand = expected[i]; r.target_stock = target_stock[i]; r.final_demand = final_d[i];
+            r.expected_demand = expected[i]; r.target_stock = target_stock[i]; r.final_demand = final_d[i]; r.needs = needs[i];
             r.gross_output = x[i]; r.intermediate_use = intermediate[i]; r.labour_value = v[i]; r.direct_labour = labour[i] * x[i];
             r.capacity = capacity[i];
             r.proposed = fitted.output[i];

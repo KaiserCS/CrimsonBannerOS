@@ -5,7 +5,7 @@
 //   crimson-planner --example            the example economy; nothing is saved
 //   crimson-planner --page NAME          start on a page: simple, howto, overview, economy, councils, reports, plan,
 //                                        quotas, ledger (with --period N: that period)
-//   crimson-planner --take-in FILE       take in councils' reports or capacity (CSV; a FILE.asc beside it is checked), or
+//   crimson-planner --take-in FILE       take in councils' reports, capacity or needs (CSV; a FILE.asc beside it is checked), or
 //                                        a council's signed decision (.decision), as dropping the file on the window does;
 //                                        can be given more than once
 //   crimson-planner --explain PRODUCT    open "How was this calculated?" for a product (its ID); with --screenshot, that

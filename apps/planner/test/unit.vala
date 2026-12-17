@@ -5,6 +5,30 @@ using Planner;
 
 bool near_enough (double a, double b) { return Math.fabs (a - b) <= 1e-9 * double.max (1, Math.fabs (b)); }
 
+/// The Ashford exercise's plan: one product, steel in tonnes, and the Ashford council (no capacity stated).
+Plan ashford_plan () {
+    var p = new Plan ();
+    p.name = "Ashford";
+    p.add_product ("Steel", "t", 15);
+    var r = new Region ();
+    r.name = "Ashford region";
+    var c = new Council ();
+    c.name = "Ashford";
+    r.councils.add (c);
+    p.regions.add (r);
+    return p;
+}
+
+void take_report (Plan p, string csv) {
+    var res = PlanCsv.read_reports (p, csv, "report.csv");
+    if (res.problems.length > 0) error ("%s", res.problems[0]);
+    for (int i = 0; i < res.reports.length; i++) Ledger.record (p, res.reports[i]);
+}
+
+Plan reopen (Plan p) {
+    try { return Plan.from_json (p.to_json ()); } catch (Error e) { error ("%s", e.message); }
+}
+
 /// Two sectors: A = [[0.2, 0.3], [0.4, 0.1]], labour [1, 2].
 Plan two (double[]? a = null) {
     var p = new Plan ();
@@ -431,7 +455,9 @@ int main (string[] args) {
                   q.gross_output * 1e-6, q.product.id + ": need = final demand + other sectors' use");
             double sum = (double) t.step ("expected_demand").value + (double) t.step ("expected_losses").value
                        + (double) t.step ("stock_correction").value;
-            near ((double) t.step ("final_demand").value, double.max (0, sum), 1e-6, q.product.id + ": final demand");
+            var owed = t.step ("outstanding_needs");
+            near ((double) t.step ("final_demand").value, double.max (0, sum) + (owed == null ? 0 : (double) owed.value), 1e-6,
+                  q.product.id + ": final demand");
             near ((double) t.step ("target_stock").value, q.product.stock_cover * q.expected_demand, 1e-6, q.product.id + ": target stock");
         }
         // the period's figures are the councils' reports added up, and each report is shown
@@ -441,6 +467,10 @@ int main (string[] args) {
         for (int i = 0; i < cl.sources.length; i++) made += cl.sources[i].produced;
         near (made, (double) cl.step ("produced").value, 1e-6, "made = the reports added up");
         assert (cl.step ("labour_scale") == null);              // labour didn't limit the example
+        // the example's produce: Dunmore's 150 t still owed, carried into period 5's plan once
+        var produce = Explain.product (ex, res, res.find ("produce"));
+        near ((double) produce.step ("outstanding_needs").value, 150, 1e-9, "Dunmore's request");
+        assert (cl.step ("outstanding_needs") == null);         // none for clothing
 
         // labour short: the factor the whole plan is scaled by is a step of its own
         var lp = two ();
@@ -593,6 +623,133 @@ int main (string[] args) {
         var big = new Plan ();
         for (int i = 0; i < Copilot.MAX_PRODUCTS + 1; i++) big.add_product ("P%d".printf (i), "t", 1);
         assert (!new Copilot.Context (big, Engine.run (big)).fits);
+    });
+
+    Test.add_func ("/needs", () => {
+        var plan = ashford_plan ();
+        take_report (plan, "council,period,product,produced,depleted,stock,lost\nAshford,1,steel,80,60,35,5\n");
+        // 1,000 asked for, 700 delivered: 300 outstanding, however often it's taken in
+        string file = "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,1,R-2026-001,steel,t,1000,2,700,0\n";
+        var first = Needs.read (plan, file, "needs.csv");
+        assert (first.added.length == 1 && first.problems.length == 0);
+        Needs.apply (plan, first);
+        var n = Needs.find (plan, "R-2026-001");
+        near (n.outstanding (1), 300, 1e-9, "1,000 − 700");
+        double base_demand = Engine.run (plan).products[0].final_demand - 300;
+        near (Engine.run (plan).products[0].needs, 300, 1e-9, "added once");
+        var again = Needs.read (plan, file, "needs.csv");
+        assert (again.duplicates.length == 1 && again.changes == 0);
+        Needs.apply (plan, again);
+        near (Engine.run (plan).products[0].final_demand, base_demand + 300, 1e-9, "not 1,300");
+        // the explanation has a step for it, and adds it once
+        var r = Engine.run (plan);
+        var e = Explain.product (plan, r, r.products[0]);
+        near ((double) e.step ("outstanding_needs").value, 300, 1e-9, "the step");
+        assert (e.step ("final_demand").how.contains ("+ outstanding needs"));
+        // confirmed as part of the usual use: not added again
+        n.in_forecast = true;
+        near (Engine.run (plan).products[0].needs, 0, 1e-9, "in the forecast");
+        n.in_forecast = false;
+        // not due by the period planned: not yet
+        var later = Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,1,R-2026-002,steel,t,50,9,0,0\n", "x");
+        Needs.apply (plan, later);
+        near (Engine.run (plan).products[0].needs, 300, 1e-9, "due later");
+
+        // what isn't taken in, and why
+        string bad = "council,period,request,product,unit,amount,due,delivered,cancelled,kind\n"
+            + "Nowhere,1,R-9,steel,t,1,2,0,0,\n"              // no such council
+            + "Ashford,1,R-10,glass,t,1,2,0,0,\n"             // no such product
+            + "Ashford,1,R-11,steel,kg,1000,2,0,0,\n"         // the wrong unit
+            + "Ashford,1,R-12,steel,t,10,2,8,5,\n"            // more delivered and cancelled than asked for
+            + "Ashford,1,R-13,steel,t,0,2,0,0,\n"             // nothing asked for
+            + "Ashford,1,R-14,steel,t,5,2,0,0,whim\n"         // not a kind of need
+            + "Ashford,1,R-2026-001,steel,t,1200,2,700,0,\n"  // the terms changed
+            + "Ashford,1,R-2026-001,steel,t,1000,2,750,0,\n"  // twice in a file
+            + ",1,,steel,t,5,2,0,0,\n";                       // no reference
+        var refused = Needs.read (plan, bad, "bad.csv");
+        if (refused.problems.length != 9 || refused.changes != 0) error ("%s", string.joinv (" | ", refused.problems.data));
+        assert (refused.problems[2].contains ("kg") && refused.problems[2].contains ("Convert"));
+        // the same period with different figures, and running totals going down, are left for a person to correct
+        var differ = Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,1,R-2026-001,steel,t,1000,2,650,0\n", "x");
+        assert (differ.problems.length == 1 && differ.problems[0].contains ("by hand"));
+        take_report (plan, "council,period,product,produced,depleted,stock,lost\nAshford,2,steel,80,60,35,0\n");
+        var down = Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,2,R-2026-001,steel,t,1000,2,600,0\n", "x");
+        assert (down.problems.length == 1 && down.problems[0].contains ("never fall"));
+        // an older snapshot than the one held is obsolete
+        Needs.apply (plan, Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,2,R-2026-001,steel,t,1000,2,900,0\n", "x"));
+        var old = Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,1,R-2026-001,steel,t,1000,2,700,0\n", "x");
+        assert (old.duplicates.length == 1);
+        near (n.outstanding (2), 100, 1e-9, "brought up to date");
+        near (n.outstanding (1), 300, 1e-9, "period 1 still as it was");
+
+        // kept in the plan file
+        var copy = reopen (plan);
+        var cn = Needs.find (copy, "R-2026-001");
+        assert (cn != null && cn.updates.length == 2 && cn.amount == 1000 && cn.due == 2 && cn.updates[1].source == "x");
+        near (Engine.run (copy, 2).products[0].needs, Engine.run (plan, 2).products[0].needs, 1e-9, "the same after reopening");
+    });
+
+    // PLANNING-SUITE.md's Ashford acceptance exercise, Planner's part: steel, in tonnes, over periods 1 to 3
+    Test.add_func ("/ashford", () => {
+        var plan = ashford_plan ();
+        // 1–2. Resources' report: made 80, used 20 as an input (not here: an input is no final use), handed out 60,
+        // lost 5, closing stock 35 (the 10 reserved is still physical stock)
+        take_report (plan, "council,period,product,produced,depleted,stock,lost\nAshford,1,steel,80,60,35,5\n");
+        var r1 = Engine.run (plan, 1).products[0];
+        near (r1.depleted, 60, 1e-9, "final use is what was handed out");
+        near (r1.stock, 35, 1e-9, "physical stock");
+        near (r1.expected_demand, 60, 1e-9, "no reservation counted as a second withdrawal");
+        near (r1.expected_losses, 5, 1e-9, "losses on their own");
+
+        // 3. the next period: 75 t required against 60 t delivered leaves 15 t, carried once
+        take_report (plan, "council,period,product,produced,depleted,stock,lost\nAshford,2,steel,70,65,40,0\n");
+        string needs = "council,period,request,product,unit,amount,due,delivered,cancelled,kind\nAshford,2,R-2026-004,steel,t,75,2,60,0,essential\n";
+        Needs.apply (plan, Needs.read (plan, needs, "ashford-period-2.needs.csv"));
+        var r2 = Engine.run (plan, 2);
+        near (r2.products[0].needs, 15, 1e-9, "15 t outstanding");
+        double demand = r2.products[0].final_demand;
+        Needs.apply (plan, Needs.read (plan, needs, "ashford-period-2.needs.csv"));       // a duplicate import
+        near (Engine.run (plan, 2).products[0].final_demand, demand, 1e-9, "carried once");
+        var unit = Needs.read (plan, needs.replace (",t,75", ",kg,75000").replace ("R-2026-004", "R-2026-005"), "x");
+        assert (unit.changes == 0 && unit.problems.length == 1);                          // a conflicting unit
+        assert (r2.products[0].capacity == null);                                         // a missing capacity report: unknown, not 0
+        var review2 = Results.period (plan, 2);
+        near (review2.rows[0].outstanding, 15, 1e-9, "owed at the end of period 2");
+        assert (review2.essential_short.length == 1 && review2.essential_short[0].has_prefix ("R-2026-004: 15 t of Steel"));
+        assert (review2.rows[0].capacity == null && review2.rows[0].capacity_gap () == 0);
+        assert (review2.rows[0].made_share () == null);                                   // no quota: no share
+
+        // 4. a controlled proposal of 90 t, amended by the council to 85 t; then a capacity of 80 t
+        var controlled = new ProductResult ();
+        controlled.product = plan.products[0];
+        controlled.proposed = 90;
+        controlled.major = false;
+        assert (Decisions.decide (plan, 2, controlled, DecisionStatus.AMENDED, 85, "Ashford", 3, 0) == null);
+        plan.council_named ("Ashford").capacity.insert ("steel", 80);
+        take_report (plan, "council,period,product,produced,depleted,stock,lost\nAshford,3,steel,78,70,48,0\n");
+        Needs.apply (plan, Needs.read (plan, needs.replace ("Ashford,2,", "Ashford,3,").replace (",60,0,", ",75,0,"), "ashford-period-3.needs.csv"));
+        var review3 = Results.period (plan, 3);
+        var row = review3.rows[0];
+        near ((double) row.quota, 85, 1e-9, "the amended quota stood in period 3");
+        assert (row.quota_how == "Amended in period 2.");
+        near (row.capacity_gap (), 5, 1e-9, "5 t above capacity");
+        near ((double) row.made_share (), 78.0 / 85, 1e-9, "made against the quota");
+        near (row.delivered, 15, 1e-9, "the last 15 t delivered in period 3");
+        assert (row.outstanding == 0 && review3.essential_short.length == 0);
+        // the gap is shown, and the decision isn't rewritten
+        near ((double) Decisions.find (plan, 2, "steel").value, 85, 1e-9, "the decision stands");
+
+        // 5. reopened, everything is as it was; a cancellation closes what's left
+        var copy = reopen (plan);
+        var again = Results.period (copy, 3).rows[0];
+        near ((double) again.quota, 85, 1e-9, "after reopening");
+        near (again.capacity_gap (), 5, 1e-9, "after reopening");
+        near (Results.period (copy, 2).rows[0].outstanding, 15, 1e-9, "period 2 unchanged");
+        Needs.apply (copy, Needs.read (copy, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,3,R-2026-006,steel,t,20,3,5,0\n", "x"));
+        near (Results.period (copy, 3).rows[0].outstanding, 15, 1e-9, "15 t still owed on the new request");
+        Needs.apply (copy, Needs.read (copy, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,4,R-2026-006,steel,t,20,3,5,15\n", "x"));
+        assert (Needs.find (copy, "R-2026-006").outstanding (4) == 0);
+        assert (Ledger.verify (copy).ok);
     });
 
     Test.add_func ("/words", () => {

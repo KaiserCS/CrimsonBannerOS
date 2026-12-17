@@ -70,8 +70,8 @@ namespace Copilot {
                 o.set_string_member ("signal", signal_word (p.sig));
                 o.set_double_member ("stock_cover", p.product.stock_cover);
                 string[] keys = { "produced", "depleted", "stock", "lost", "turnover", "target_turnover",
-                                  "expected_demand", "gross_output", "capacity", "proposed", "last_enacted",
-                                  "change", "labour_value" };
+                                  "expected_demand", "needs", "gross_output", "capacity", "proposed",
+                                  "last_enacted", "change", "labour_value" };
                 foreach (var key in keys) put (o, key, figure (p, key));
                 products.add_object_element (o);
             }
@@ -108,6 +108,7 @@ namespace Copilot {
             case "turnover": return p.turnover;
             case "target_turnover": return p.target_turnover;
             case "expected_demand": return p.expected_demand;
+            case "needs": return p.needs;
             case "gross_output": return p.gross_output;
             case "capacity": return p.capacity;
             case "proposed": return p.proposed;
@@ -121,7 +122,7 @@ namespace Copilot {
 
         private static bool known_figure (string key) {
             string[] keys = { "produced", "depleted", "stock", "lost", "turnover", "target_turnover", "expected_demand",
-                              "gross_output", "capacity", "proposed", "last_enacted", "change", "labour_value",
+                              "needs", "gross_output", "capacity", "proposed", "last_enacted", "change", "labour_value",
                               "stock_cover" };
             foreach (var k in keys) if (k == key) return true;
             return false;

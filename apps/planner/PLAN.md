@@ -40,8 +40,13 @@ silently reduce an estimate to zero.
   cancellations, outstanding balance, stockout duration and source. Separate
   essential needs, recurring use, replacement, maintenance, reserves, expansion
   and seasonal estimates from intermediate requirements.
+  *17 Dec 2026: done apart from stockout duration ([needs.vala](src/needs.vala),
+  the Needs page, the `/needs` test). Needs are final demand only; intermediate
+  requirements stay with the input–output step.*
 - [ ] Show how consumption, requests and forecasts overlap. Let users confirm
   whether an outstanding request is already included before carrying it forward.
+  *17 Dec 2026: the confirmation is the Needs page's "In usual use"; the overlap
+  isn't shown yet, and overrides keep no baseline.*
   Smooth losses separately and add them once. Preserve the baseline forecast
   and the reason for each override.
 - [ ] Preview changed stock, confirmed capacity and affected proposals before
@@ -94,11 +99,17 @@ Add worked arithmetic cases in [unit.vala](test/unit.vala) before changing the e
   Compare shortages, essential coverage, labour hours, energy and reserves.
   Preserve assumptions when exporting a scenario for Council review.
 - [ ] Show approved, produced, accepted, required, lost and outstanding by product.
+  *17 Dec 2026: the Results page ([results.vala](src/results.vala), `/ashford`)
+  shows the quota that stood, made, made ÷ quota, lost, capacity and its gap,
+  delivered and outstanding, with essential shortages first. Variance reasons and
+  forecast against actual requirements are still to do.*
   Record reasons for variances and compare forecast with actual requirements.
   Explain denominators and leave undefined rates unavailable. Report essential
   shortages separately. Never sum incompatible units into a coverage figure.
 - [ ] Carry unresolved requests once into the next period. Keep closed plans
   inspectable. Require a linked correction and review before revising a close.
+  *17 Dec 2026: carrying once is done (`/needs`, `/ashford`); closing a period
+  and revising a close are not.*
 
 **Later.** Trial alternative recipes manually before introducing optimisation.
 Model yield, recycling, quality, equipment, lead times, maintenance and investment.

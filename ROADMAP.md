@@ -186,6 +186,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   exchange signed stock and capacity reports and approved quotas. Support version 2
   losses, expected losses and capacity constraints~~ (16 Dec 2026, [step 4](apps/resources/README.md#periods)).
 - [ ] Show planned against actual results per period.
+  *17 Dec 2026: Planner's Results page and Needs, carried once
+  ([README](apps/planner/README.md#how-a-plan-is-worked-out), `/needs`, `/ashford`).
+  Open: variance reasons, Resources writing needs files.*
 - [ ] Preview imports, identify obsolete or duplicate records and retain version,
   origin, period and prior references. Compare scenarios and explain unmet targets.
 - [x] ~~Return signed decisions to Planner against the exact proposal, including
@@ -196,6 +199,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   `apps/exchange/test.sh`).
 - [ ] Exercise one complete offline period with the Ashford example, including
   cancellation, repeated imports, a correction and reopening saved files.
+  *17 Dec 2026: Planner's part is the `/ashford` test (see the
+  [suite guide](apps/PLANNING-SUITE.md#ashford-acceptance-exercise)).*
 
 ## P3 — Improve daily work
 

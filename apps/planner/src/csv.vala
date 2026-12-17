@@ -149,12 +149,12 @@ namespace PlanCsv {
         return applied;
     }
 
-    private int col (GenericArray<string> names, string name) {
+    public int col (GenericArray<string> names, string name) {
         for (int i = 0; i < names.length; i++) if (names[i] == name) return i;
         return -1;
     }
 
-    private string get (GenericArray<string> f, int c) {
+    public string get (GenericArray<string> f, int c) {
         return c >= 0 && c < f.length ? f[c].strip () : "";
     }
 
@@ -225,7 +225,7 @@ namespace PlanCsv {
         return s.length == 0 ? "unnamed" : s;
     }
 
-    private bool num (string s, out double v) {
+    public bool num (string s, out double v) {
         v = 0;
         if (s.strip () == "") return false;
         if (!double.try_parse (s.strip (), out v)) return false;

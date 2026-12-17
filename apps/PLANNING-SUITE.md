@@ -105,6 +105,14 @@ Use product `steel`, tonnes and two consecutive periods.
    decision and verify the effective revision remains unchanged. Repeat with
    cancellation, a broken signature and a corrected stocktake.
 
+**Where it stands (17 Dec 2026).** Planner's part is the `/ashford` test in
+[apps/planner/test/unit.vala](planner/test/unit.vala): steps 1–3 in full, the
+85 t amended quota standing against 80 t capacity with the 5 t gap shown, the
+decision unchanged after reopening, and a cancellation closing a need. Still to
+cover: the amendment leaving the main motion undecided (Council's part), the
+gap resolved in a reviewed revision, a broken signature and a corrected stocktake
+in the same exercise.
+
 Extend this example with delayed deliveries, breakdowns, poor harvests and
 surpluses only as the corresponding features land. Keep routine tests small.
 

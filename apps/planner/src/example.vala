@@ -94,6 +94,22 @@ namespace Example {
             Decisions.decide (plan, 3, third.products[i], DecisionStatus.RATIFIED, null, "Joint regional councils", 5, 1);
         for (int i = 0; i < plan.decisions.length; i++) plan.decisions[i].when = day (100);
 
+        // two councils' requests (Needs): machinery for Ashford, met in full by period 4, and produce for Dunmore,
+        // only partly delivered, so 150 t is carried into the plan for period 5
+        string[] ids_n = { "R-2026-001", "R-2026-002" };
+        string[] who = { "Ashford", "Dunmore" };
+        string[] what = { machines.id, produce.id };
+        double[] asked = { 12, 400 };
+        double[,] got = { { 5, 12 }, { 100, 250 } };       // delivered by the end of periods 3 and 4
+        for (int k = 0; k < 2; k++) {
+            var need = new Need ();
+            need.id = ids_n[k]; need.council = who[k]; need.product = what[k]; need.amount = asked[k];
+            need.raised = 3; need.due = 4; need.kind = "essential";
+            plan.needs.add (need);
+            Needs.add_update (need, 3, got[k, 0], 0, "example", day (90));
+            Needs.add_update (need, 4, got[k, 1], 0, "example", day (120));
+        }
+
         // labour there is: a little more than the fourth period's plan needs
         var fourth = Engine.run (plan, 4);
         plan.settings.labour_available = Math.rint (fourth.labour_required * 1.06 / 1000) * 1000;

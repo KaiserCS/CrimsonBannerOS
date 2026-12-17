@@ -190,6 +190,7 @@ the things you keep"), with "Start from Planner's products" to take the catalogu
 | --- | --- | --- |
 | `ashford-period-5.report.csv` + `.asc` | Resources → Planner | `council,period,product,produced,depleted,stock,lost`: Planner's report format version 2 (below), one line per linked product |
 | `ashford-period-5.capacity.csv` + `.asc` | Resources → Planner | `council,period,product,capacity,basis,note` (`equipment` or `stated`, and the reason). Planner takes it in as it takes reports (built in step 4) |
+| `ashford-period-5.needs.csv` + `.asc` | Resources → Planner | `council,period,request,product,unit,amount,due,delivered,cancelled[,kind,note]`, delivered and cancelled as totals to date (needs file version 1). Planner reads it; Resources doesn't write it yet |
 | Planner's quota CSV | Planner → Resources | `region,council,product,unit,quota`, as Planner already exports; shown against stock and capacity |
 | `R-2026-004.request` + signature | Resources → Council | a request as a proposal, like `apps/exchange`'s `.quota` record |
 | `ashford.items.csv` | either way | the catalogue, so councils in a region can share item names and units |

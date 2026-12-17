@@ -126,9 +126,25 @@ namespace Explain {
             "(%s − %s) ÷ %s: the gap to the stock it should hold, closed over %s periods.".printf (
                 Engine.fmt (p.target_stock), Engine.fmt (p.stock), Engine.fmt (periods), Engine.fmt (periods))));
         string floor = p.expected_demand + p.expected_losses + stock_correction < 0 ? ", which comes out below zero, so 0" : "";
-        e.steps.add (new TraceStep ("final_demand", "Final demand", p.final_demand, u,
-            "Expected demand + expected losses + stock correction: %s + %s + %s%s.".printf (
-                Engine.fmt (p.expected_demand), Engine.fmt (p.expected_losses), Engine.fmt (stock_correction), floor)));
+        // a step of its own only where there are needs, so plans without any explain as before
+        if (p.needs > 0) {
+            int count = 0;
+            for (int i = 0; i < plan.needs.length; i++) {
+                var nd = plan.needs[i];
+                if (nd.product == p.product.id && !nd.in_forecast && nd.counts_for (r.period)) count++;
+            }
+            e.steps.add (new TraceStep ("outstanding_needs", "Outstanding needs", p.needs, u,
+                "%s still to be delivered at the end of period %d against %s due by period %d (Needs), counted once.".printf (
+                    Engine.fmt (p.needs), r.period, count == 1 ? "1 request" : "%d requests".printf (count), r.period + 1)));
+            e.steps.add (new TraceStep ("final_demand", "Final demand", p.final_demand, u,
+                "Expected demand + expected losses + stock correction%s + outstanding needs: %s + %s + %s + %s.".printf (
+                    floor == "" ? "" : " (at least 0)", Engine.fmt (p.expected_demand), Engine.fmt (p.expected_losses),
+                    Engine.fmt (stock_correction), Engine.fmt (p.needs))));
+        } else {
+            e.steps.add (new TraceStep ("final_demand", "Final demand", p.final_demand, u,
+                "Expected demand + expected losses + stock correction: %s + %s + %s%s.".printf (
+                    Engine.fmt (p.expected_demand), Engine.fmt (p.expected_losses), Engine.fmt (stock_correction), floor)));
+        }
         e.steps.add (new TraceStep ("intermediate_use", "Other sectors' use", p.intermediate_use, u,
             "What the other sectors use of it to make their own products, at the full need (from the input table)."));
         e.steps.add (new TraceStep ("gross_output", "Need", p.gross_output, u,

@@ -35,6 +35,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     private Gtk.Label file_line = new Gtk.Label ("");
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
     private SimplePages simple_pages;
+    private PeriodPages period_pages;
 
     public static string plans_folder () {
         var docs = Environment.get_user_special_dir (UserDirectory.DOCUMENTS) ?? Path.build_filename (Environment.get_home_dir (), "Documents");
@@ -49,6 +50,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         set_default_size (1240, 820);
         autosave = save;
         simple_pages = new SimplePages (this);
+        period_pages = new PeriodPages (this);
         plan = new Plan ();
         if (!save) { plan = Example.small_economy (); path = null; }
         else if (file != null && FileUtils.test (file, FileTest.EXISTS)) open_file (file, true);
@@ -126,7 +128,8 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
     private const string[] SIMPLE_PAGES = { "simple", "This period", "howto", "How it works" };
     private const string[] ADVANCED_PAGES = { "overview", "Overview", "economy", "Economy", "councils", "Councils",
-                                              "reports", "Reports", "plan", "Plan", "copilot", "Copilot", "quotas", "Quotas", "ledger", "Ledger" };
+                                              "reports", "Reports", "needs", "Needs", "plan", "Plan", "copilot", "Copilot", "quotas", "Quotas",
+                                              "results", "Results", "ledger", "Ledger" };
 
     internal void build_nav () {
         Gtk.Widget? c;
@@ -164,6 +167,8 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         case "quotas": content = quotas_page (); break;
         case "ledger": content = ledger_page (); break;
         case "copilot": content = copilot_page (); break;
+        case "needs": content = period_pages.needs_page (); break;
+        case "results": content = period_pages.results_page (); break;
         case "simple": content = simple_pages.this_period (); break;
         case "howto": content = simple_pages.how_it_works (); break;
         default: content = overview_page (); break;
@@ -720,6 +725,22 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         var first = text.replace ("\r", "").split ("\n");
         string head = "";
         foreach (var l in first) if (l.strip () != "" && !l.chug ().has_prefix ("#")) { head = l.down (); break; }
+        if (head.contains ("request") && head.contains ("amount")) {
+            var preview = Needs.read (plan, text, from);
+            if (preview.changes > 0 && autosave) {
+                var more = new StringBuilder (preview.summary () + ".");
+                for (int i = 0; i < preview.problems.length && i < 4; i++) more.append ("\n\n" + preview.problems[i]);
+                if (preview.problems.length > 4) more.append ("\n\n…and %d more.".printf (preview.problems.length - 4));
+                int answer = yield Crimson.ask (this, "Take in %s?".printf (name), more.str, { "Cancel", "Take them in" }, 0, 1, false);
+                if (answer != 1) return;
+            }
+            int n = Needs.apply (plan, preview);
+            if (n > 0) changed ();
+            var took = "From %s: %s".printf (from, preview.summary ());
+            if (preview.problems.length == 0) say (took + ".");
+            else say (took + ". " + preview.problems[0], true);
+            return;
+        }
         if (head.contains ("capacity") && !head.contains ("depleted")) {
             var cap = PlanCsv.read_capacity (plan, text);
             int n = PlanCsv.apply_capacity (plan, cap);

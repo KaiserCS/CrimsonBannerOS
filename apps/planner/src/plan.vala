@@ -292,6 +292,8 @@ public class Plan : Object {
     public GenericArray<QuotaDecision> decisions = new GenericArray<QuotaDecision> ();
     public GenericArray<ExportedProposal> exports = new GenericArray<ExportedProposal> ();
     public GenericArray<CouncilAnswer> answers = new GenericArray<CouncilAnswer> ();
+    /// What councils have asked for that isn't met yet (needs.vala).
+    public GenericArray<Need> needs = new GenericArray<Need> ();
     public PlanSettings settings = new PlanSettings ();
     public Calendar calendar = new Calendar ();
 
@@ -522,6 +524,7 @@ public class Plan : Object {
             }
             b.end_array ();
         }
+        Needs.write (b, this);
         var s = settings;
         b.set_member_name ("settings");
         b.begin_object ();
@@ -653,6 +656,7 @@ public class Plan : Object {
             a.signer = J.s (ao, "signer"); a.date = J.s (ao, "date"); a.taken = J.s (ao, "taken"); a.superseded_by = J.s (ao, "supersededBy");
             plan.answers.add (a);
         }
+        Needs.read_plan (o, plan);
         var so = J.obj (o, "settings");
         if (so != null) {
             var s = plan.settings;

@@ -38,7 +38,21 @@ sealed only where there are any, so version 1 reports already in a ledger still 
 - **Final demand** = expected demand + (the stock to hold − the stock left) ÷ the correction periods. That's what's
   needed next period, with short stock made up and surplus run down. **Expected losses** (what was lost, spoilt or
   broken, smoothed the same way) are added to it: what's lost has to be made as well. The Plan page shows them under
-  expected demand.
+  expected demand. **Outstanding needs** (below) are added after that, once.
+
+**Needs.** The Needs page keeps what councils have asked for, by request: its reference, council, product, amount,
+the period it's due and its kind (essential, recurring, replacement, maintenance, reserve, expansion or seasonal),
+with what's been delivered and cancelled against it to the end of each period. What's still owed is the amount less
+both. A need counts in the plan for period t + 1 when it's known by the end of period t, due by t + 1 and still owed,
+and isn't ticked **In usual use** (part of what people already take out, which expected demand counts). Delivered and
+cancelled are running totals, so taking the same file in again changes nothing: 1,000 asked for and 700 delivered
+adds 300, never 1,300. "How was this calculated?" shows it as its own step.
+
+**Planned against actual.** The Results page shows, for a period, each product's quota that stood in it (decided the
+period before, and how), what was made, made ÷ quota (left blank without a quota), what was lost, what the councils
+can make with any part of the quota above that, what was delivered on needs and what's still owed. Essential needs
+still owed and councils yet to report are listed first. Nothing is added up across products, whose units differ, and
+a quota above capacity is shown, not rewritten.
 
 **3. Execution.**
 
@@ -119,7 +133,14 @@ explained to the council deciding it. Encrypting plan files is left for a later 
   exported. It's refused if it's been taken in before, if a trusted key didn't sign it, or if it's a second decision
   from the same council that doesn't name the first. It enacts nothing. "Record the councils' decision" records the
   amount most councils adopted, each council one vote, and the plan's quorum still applies to a major shift.
-- `crimson-planner --take-in FILE` takes in a report, capacity or decision file as dropping it on the window does.
+- **Needs** files (`council,period,request,product,unit,amount,due,delivered,cancelled[,kind,note]`, version 1;
+  delivered and cancelled are totals to date) are taken in the same ways, after a preview. A line is refused, with the
+  reason, if its council or product isn't in the plan, its unit isn't the product's, more is delivered and cancelled
+  than asked for, its kind isn't known, its amount, product or due period changed (a changed request needs a new
+  reference), it gives other figures for a period already held, or a running total falls. Lines already held are
+  duplicates, and a snapshot older than one held is obsolete; neither changes anything. Needs are kept in the plan
+  file (`"needs"`), with where each figure came from. Resources doesn't write this file yet.
+- `crimson-planner --take-in FILE` takes in a report, capacity, needs or decision file as dropping it on the window does.
 - Quotas are exported to `~/Documents/Plans/Quotas/PLAN/period-N/`: everything in one file, and a file per council in
   its region's folder.
 
