@@ -396,6 +396,13 @@ public class Desk : Gtk.Application {
         foreach (var t in taskbars ()) t.rebuild ();
     }
 
+    /// A pinned button dragged (or moved from its menu) to be the to-th pinned button.
+    public void move_taskbar_pin (string id, int to) {
+        settings.set_strv ("PinnedApps", Session.Tasks.move_pin (settings.pinned_apps, apps, id, to));
+        save_settings ();
+        foreach (var t in taskbars ()) t.rebuild ();
+    }
+
     /// Start's tiles (and StartPins beside them, for the C# shell) hold Start's keys (Session.Apps.start_key).
     public Session.Tiles start_tiles () {
         return Session.Tiles.load (settings.get_strv ("StartTiles"), settings.has ("StartPins") ? settings.start_pins : null);

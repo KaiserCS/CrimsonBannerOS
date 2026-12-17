@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The taskbar: Start, the pinned and running programs (session/tasks.vala), and one button for the network, the
-// volume, the battery and the clock that opens the sidebar (crimson-panels). redstar-comp gives it the "dock" role:
-// along the bottom of the screen, keeping its height free of windows. Each screen has its own (Desk.sync_taskbars):
-// the first has the tray, and each shows the windows on its own screen (TaskbarAllScreens: every window).
+// The taskbar: Start, the pinned and running programs (session/tasks.vala; the pins can be dragged into another
+// order, taskrow.vala), and one button for the network, the volume, the battery and the clock that opens the sidebar
+// (crimson-panels). redstar-comp gives it the "dock" role: along the bottom of the screen, keeping its height free of
+// windows. Each screen has its own (Desk.sync_taskbars): the first has the tray, and each shows the windows on its
+// own screen (TaskbarAllScreens: every window).
 namespace Shell {
 
 public class Taskbar : Gtk.ApplicationWindow {
@@ -19,7 +20,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     public bool first { get; construct; }
     private string token;
     private string bar_title;
-    private Gtk.Box tasks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+    private TaskRow tasks;               // the program buttons; the pinned ones can be dragged into another order
     /// Super held a moment: the first nine buttons show the number that opens them (Super+1…9), as in the C# shell
     private Gtk.Label[] badges = {};
     private bool numbers_on = false;
@@ -133,6 +134,12 @@ public class Taskbar : Gtk.ApplicationWindow {
         view.clicked.connect (() => desk.toggle_task_view ());
         bar.append (view);
 
+        tasks = new TaskRow (desk.settings);
+        // a pin dropped in another place: saved, and every taskbar shows the new order
+        tasks.moved.connect ((from, to) => { if (from < items.length) desk.move_taskbar_pin (items[from].key, to); });
+        tasks.released.connect (() => {
+            if (rebuild_waiting && menu_up == null) { rebuild_waiting = false; rebuild_soon (); }
+        });
         var scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
         scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -212,6 +219,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar.append (show);
         var navigation = new Gtk.EventControllerKey ();
         navigation.key_pressed.connect ((key, code, mods) => {
+            if (key == Gdk.Key.Escape && tasks.cancel ()) return true;      // a pin being dragged goes back
             if (start_popover.visible || menu_up != null) return false;
             if (key == Gdk.Key.Escape && was_active != 0) {
                 desk.comp.activate (was_active);
@@ -358,7 +366,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     public void rebuild () {
-        if (menu_up != null) { rebuild_waiting = true; return; }
+        if (menu_up != null || tasks.busy) { rebuild_waiting = true; return; }
         var windows = sample ? desk.comp.windows.all ()
             : Session.Tasks.on_screen (desk.comp.windows.all (), screen, first, desk.taskbar_screens (), desk.settings.taskbar_all_screens);
         // the desktop in use's windows (Settings → Desktop & Taskbar can list every desktop's)
@@ -369,16 +377,24 @@ public class Taskbar : Gtk.ApplicationWindow {
         close_preview ();
         var focused = tasks.get_focus_child ();
         string? keep = focused != null ? focused.get_data<string> ("task-key") : null;
-        Gtk.Widget? c;
-        while ((c = tasks.get_first_child ()) != null) tasks.remove (c);
+        tasks.clear ();
         badges = {};
+        int pins = 0;
         foreach (var t in items) {
+            if (t.pinned) pins++;
             var b = button_for (t);
             tasks.append (b);
             b.set_data<string> ("task-key", t.key);
             if (keep != null && keep == t.key) b.grab_focus ();
             if (showing != "" && t.key == showing && t.running) Idle.add (() => { open_preview (t, b); return Source.REMOVE; });
         }
+        tasks.pinned = pins;
+    }
+
+    /// A pin moved from its menu: it slides to its new place, as a dragged one settles there.
+    private void move_pin (string key, int to) {
+        tasks.remember (key);
+        desk.move_taskbar_pin (key, to);
     }
 
     // ── previews: rest the pointer on a running program's button and its windows appear above it ──
@@ -430,7 +446,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     private void open_preview (Session.TaskItem t, Gtk.Widget b) {
-        if (menu_up != null) return;               // not over a menu
+        if (menu_up != null || tasks.busy) return;   // not over a menu, nor while a pin is dragged
         close_preview ();
         if (!b.get_mapped () || t.windows.length == 0) return;
         tip_hide ();
@@ -687,6 +703,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     /// The right button, as Windows' and the C# shell's: the program's recent files; for one window, restore or
     /// minimise it, snap it, fill the screen, move it to another desktop; open another; pin or unpin; close.
     private void task_menu (Session.TaskItem t, Gtk.Widget b) {
+        if (tasks.busy) return;                    // not while a pin is dragged
         var pop = popover_at (b);
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var head = new Gtk.Label (t.name);
@@ -746,6 +763,16 @@ public class Taskbar : Gtk.ApplicationWindow {
             var id = app.id;
             bool pinned = desk.is_taskbar_pinned (id);
             menu_item (box, pop, pinned ? "Unpin from taskbar" : "Pin to taskbar", "view-pin-symbolic", () => desk.toggle_taskbar_pin (id));
+            // the keyboard's way to do what dragging a pin does (left and right as on the screen)
+            int at = -1;
+            for (int i = 0; i < tasks.pinned && i < items.length; i++) if (items[i] == t) at = i;
+            bool rtl = tasks.get_direction () == Gtk.TextDirection.RTL;
+            int left = rtl ? at + 1 : at - 1, right = rtl ? at - 1 : at + 1;
+            // (chevrons, not Snap's arrows; GTK mirrors them right to left, so they're chosen by what they show)
+            if (at >= 0 && left >= 0 && left < tasks.pinned)
+                menu_item (box, pop, "Move pin left", rtl ? "pan-end-symbolic" : "pan-start-symbolic", () => move_pin (id, left));
+            if (at >= 0 && right >= 0 && right < tasks.pinned)
+                menu_item (box, pop, "Move pin right", rtl ? "pan-start-symbolic" : "pan-end-symbolic", () => move_pin (id, right));
         }
         if (t.windows.length > 0) {
             rule (box);
@@ -835,7 +862,7 @@ public class Taskbar : Gtk.ApplicationWindow {
 
     private void tip_show (Gtk.Widget w) {
         var text = w.get_data<string> ("crimson-tip");
-        if (text == null || text == "" || !w.get_mapped () || menu_up != null) return;
+        if (text == null || text == "" || !w.get_mapped () || menu_up != null || tasks.busy) return;
         if (tip_pop == null) {
             tip_pop = new Gtk.Popover ();
             tip_pop.has_arrow = false;

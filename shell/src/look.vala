@@ -148,6 +148,7 @@ namespace Look {
             .taskbar button.running.many .runbar { min-width: 12px; }
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
+            .taskbar button.task.held { background-color: rgba(255, 255, 255, 0.22); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
             .taskbar button:focus-visible, .start-body button:focus-visible, .start-body row:focus-visible {
                 outline: 2px solid currentColor; outline-offset: -3px; }
             /* as tall as the task buttons, so their highlights line up; its padding is the row's margins (taskbar.vala) */
