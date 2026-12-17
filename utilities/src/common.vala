@@ -284,6 +284,10 @@ private void add_css () {
         .capture-prints .thumb:hover { background-color: #FFFFFF; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 6px 14px rgba(0, 0, 0, 0.36); }
         .high-contrast .camera-bezel { background: black; box-shadow: none; border: 1px solid white; }
         .high-contrast .capture-prints .thumb { background: black; box-shadow: none; border: 1px solid white; }
+        /* Task Manager and Disks: an instrument panel, dials with their figures under glass */
+        .instrument .instrument-lcd { padding: 6px 12px; border-radius: 8px; }
+        .instrument .lcd-digits { font-size: 18px; }
+        .tm-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
         /* Calculator's sizes */
         .calc-key { min-height: 52px; border-radius: 10px; font-size: 18px; padding: 0; }
         .calc-key.fn { font-size: 15px; }

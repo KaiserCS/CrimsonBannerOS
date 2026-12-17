@@ -12,6 +12,10 @@ class TaskWindow : Gtk.ApplicationWindow {
     private Gtk.Label cpu_label = new Gtk.Label ("--");
     private Gtk.Label mem_label = new Gtk.Label ("--");
     private Gtk.Label up_label = new Gtk.Label ("--");
+    // an instrument panel (DESIGN.md, "Deck keys"): dials for the processor and the memory, each with its figure
+    // under glass, and how long the computer has been on as a readout
+    private Gauge cpu_gauge = new Gauge ("CPU");
+    private Gauge mem_gauge = new Gauge ("MEMORY");
     private Gtk.SearchEntry filter = new Gtk.SearchEntry ();
     private Gtk.DropDown sort = choice ({ "Memory", "CPU", "Name" }, 130);
     private Gtk.ListBox list = new Gtk.ListBox ();
@@ -28,7 +32,7 @@ class TaskWindow : Gtk.ApplicationWindow {
 
     public TaskWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Task Manager");
-        set_default_size (680, 560);
+        set_default_size (680, 660);
         this.sample = sample;
         var b = body ();
         Gtk.Box actions;
@@ -36,9 +40,9 @@ class TaskWindow : Gtk.ApplicationWindow {
 
         var cards = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         cards.homogeneous = true;
-        cards.append (card ("Processor", cpu_label));
-        cards.append (card ("Memory", mem_label));
-        cards.append (card ("On for", up_label));
+        cards.append (card ("Processor", cpu_label, cpu_gauge));
+        cards.append (card ("Memory", mem_label, mem_gauge));
+        cards.append (card ("On for", up_label, null));
         b.append (cards);
 
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -48,14 +52,18 @@ class TaskWindow : Gtk.ApplicationWindow {
         filter.search_changed.connect (fill);
         sort.tooltip_text = "Sort by";
         sort.notify["selected"].connect (fill);
-        end = Crimson.pill ("End task", true);
+        end = new Gtk.Button.with_label ("End task");
+        end.add_css_class ("raised-key");
+        end.add_css_class ("accent");
+        end.add_css_class ("tm-key");
         end.sensitive = false;
         end.clicked.connect (end_selected);
         row.append (filter); row.append (sort); row.append (end);
         b.append (row);
 
         list.selection_mode = Gtk.SelectionMode.SINGLE;
-        list.add_css_class ("navigation-sidebar");
+        // the programs print on a till roll
+        list.add_css_class ("till-roll");
         list.row_selected.connect ((r) => {
             selected_pid = r != null && r.get_index () < shown.length ? shown[r.get_index ()].pid : -1;
             end.sensitive = r != null;
@@ -81,12 +89,29 @@ class TaskWindow : Gtk.ApplicationWindow {
         close_request.connect (() => { if (timer != 0) { GLib.Source.remove (timer); timer = 0; } return false; });
     }
 
-    private Gtk.Box card (string title, Gtk.Label value) {
-        var c = Crimson.panel (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.Box card (string title, Gtk.Label value, Gauge? gauge) {
+        var c = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+        c.add_css_class ("instrument");
         c.append (Crimson.kicker (title));
-        value.add_css_class ("h1");
-        value.xalign = 0;
-        c.append (value);
+        var lcd = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        lcd.add_css_class ("lcd");
+        lcd.add_css_class ("lcd-glass");
+        lcd.add_css_class ("instrument-lcd");
+        value.add_css_class ("lcd-digits");
+        value.xalign = 1;
+        value.ellipsize = Pango.EllipsizeMode.START;
+        lcd.append (value);
+        if (gauge != null) {
+            c.append (gauge);
+            c.append (lcd);
+        } else {
+            // no dial for time: the readout stands in the middle of the space a dial and its figure take
+            var middle = new Gtk.CenterBox ();
+            middle.orientation = Gtk.Orientation.VERTICAL;
+            middle.height_request = 120 + 8 + 34;
+            middle.center_widget = lcd;
+            c.append (middle);
+        }
         return c;
     }
 
@@ -126,7 +151,11 @@ class TaskWindow : Gtk.ApplicationWindow {
             parse_cpu_line (stat.split ("\n")[0], out busy, out total);
         } catch (Error e) { }
         uint64 d_total = total > cpu_total ? total - cpu_total : 0;
-        if (cpu_total > 0 && d_total > 0) cpu_label.label = "%d %%".printf ((int) Math.round (100.0 * (busy - cpu_busy) / d_total));
+        if (cpu_total > 0 && d_total > 0) {
+            double share = (double) (busy - cpu_busy) / d_total;
+            cpu_label.label = "%d %%".printf ((int) Math.round (100.0 * share));
+            cpu_gauge.fraction = share;
+        }
         all = read_processes ();
         var seen = new HashTable<int, uint64?> (direct_hash, direct_equal);
         foreach (var p in all) {
@@ -144,7 +173,10 @@ class TaskWindow : Gtk.ApplicationWindow {
             string mem, up;
             FileUtils.get_contents ("/proc/meminfo", out mem);
             int64 used, whole;
-            if (parse_meminfo (mem, out used, out whole)) mem_label.label = memory_text (used, whole);
+            if (parse_meminfo (mem, out used, out whole)) {
+                mem_label.label = memory_text (used, whole);
+                mem_gauge.fraction = whole > 0 ? (double) used / whole : 0;
+            }
             FileUtils.get_contents ("/proc/uptime", out up);
             up_label.label = uptime_text (double.parse (up.split (" ")[0]));
         } catch (Error e) { }
@@ -153,7 +185,9 @@ class TaskWindow : Gtk.ApplicationWindow {
 
     private void fill_sample () {
         cpu_label.label = "12 %";
+        cpu_gauge.fraction = 0.12;
         mem_label.label = "5.8 / 15.5 GB";
+        mem_gauge.fraction = 5.8 / 15.5;
         up_label.label = "3h 41m";
         all = new GenericArray<Proc> ();
         string[] names = { "crimson-online", "crimson-shell", "redstar-comp", "crimson-atlas", "Xwayland", "pipewire", "crimson-notes", "wireplumber", "systemd", "dbus-broker" };
