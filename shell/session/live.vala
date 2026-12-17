@@ -158,6 +158,15 @@ namespace Live {
         public double progress = -1;
         public string? picture = null;
         public bool accent = false;
+        /// Weather's: the sky it shows (a CSS class, "sky-rain-night"), drawn behind the words; "" for none.
+        public string sky = "";
+        public int code = -1;               // the WMO weather code
+        public bool night = false;
+        /// Weather's: the coming hours, for a large tile ("3 PM", "4°", their codes, whether it's night then).
+        public string[] hours = {};
+        public string[] hour_temps = {};
+        public int[] hour_codes = {};
+        public bool[] hour_nights = {};
 
         public Face (string kicker, string big = "", string small = "") { this.kicker = kicker; this.big = big; this.small = small; }
     }
@@ -253,7 +262,7 @@ namespace Live {
     /// at <now>, the conditions and today's high and low ("Light rain, 7° / −1°"). Degrees as Weather shows them: its "Temperature" setting,
     /// else <locale>'s (Weather.Units.for_locale). Null with no forecast, or
     /// one too old to say anything about today. Nothing is fetched.
-    public Face? weather (string cache_dir, string? settings_json, int64 now, string? locale) {
+    public Face? weather (string cache_dir, string? settings_json, int64 now, string? locale, bool clock_24h = false) {
         string? shown = null, unit = null;
         if (settings_json != null) {
             try {
@@ -300,14 +309,20 @@ namespace Live {
             // now: the server's "current" while it's fresh, else the hour we're in
             double temp = double.NAN;
             int code = -1;
+            bool night = false;
             var current = section (fc, "current");
             if (current != null && now - fetched < 3600 && now >= fetched) {
                 temp = current.has_member ("temperature_2m") ? current.get_double_member ("temperature_2m") : double.NAN;
                 code = current.has_member ("weather_code") ? (int) current.get_int_member ("weather_code") : -1;
+                night = current.has_member ("is_day") && current.get_int_member ("is_day") == 0;
             } else {
                 var hourly = section (fc, "hourly");
                 int h = hourly != null ? at_or_before (hourly, now, 3600) : -1;
-                if (h >= 0) { temp = number (hourly, "temperature_2m", h); code = (int) number (hourly, "weather_code", h, -1); }
+                if (h >= 0) {
+                    temp = number (hourly, "temperature_2m", h);
+                    code = (int) number (hourly, "weather_code", h, -1);
+                    night = number (hourly, "is_day", h, 1) == 0;
+                }
             }
             if (code < 0) code = (int) number (daily, "weather_code", day, -1);
             var words = code >= 0 ? Weather.Conditions.words (code) : "";
@@ -318,8 +333,55 @@ namespace Live {
                 f.small = f.small != "" ? f.small + ", " + range : range;
             }
             if (f.big == "" && f.small == "") return null;
+            f.code = code;
+            f.night = night;
+            f.sky = sky_class (code, night);
+            coming_hours (f, fc, now, units, clock_24h);
             return f;
         } catch (Error e) { return null; }
+    }
+
+    /// The four hours after the one we're in, from the forecast's "hourly", named on the place's own clock (its
+    /// "utc_offset_seconds"); fewer when the forecast ends sooner.
+    private void coming_hours (Face f, Json.Object fc, int64 now, Weather.Units units, bool clock_24h) {
+        var hourly = section (fc, "hourly");
+        if (hourly == null || !hourly.has_member ("time") || hourly.get_member ("time").get_node_type () != Json.NodeType.ARRAY) return;
+        var offset = fc.has_member ("utc_offset_seconds") ? fc.get_int_member ("utc_offset_seconds") : 0;
+        var times = hourly.get_array_member ("time");
+        string[] hours = {}, temps = {};
+        int[] codes = {};
+        bool[] nights = {};
+        for (uint i = 0; i < times.get_length () && hours.length < 4; i++) {
+            var t = (int64) number (hourly, "time", (int) i);
+            var temp = number (hourly, "temperature_2m", (int) i);
+            if (t <= now || temp.is_nan ()) continue;
+            var hour = new DateTime.from_unix_utc (t + offset).get_hour ();
+            hours += clock_24h ? "%02d:00".printf (hour) : "%d %s".printf (hour % 12 == 0 ? 12 : hour % 12, hour < 12 ? "AM" : "PM");
+            temps += units.temperature (temp);
+            codes += (int) number (hourly, "weather_code", (int) i, -1);
+            nights += number (hourly, "is_day", (int) i, 1) == 0;
+        }
+        f.hours = hours;
+        f.hour_temps = temps;
+        f.hour_codes = codes;
+        f.hour_nights = nights;
+    }
+
+    /// The Weather tile's sky for a WMO code, by day or night: "sky-clear-day", "sky-rain-night"; "" when unknown.
+    /// Clouds, rain, snow and the rest share a few looks (look.vala has one for each).
+    public string sky_class (int code, bool night) {
+        string kind;
+        switch (Weather.Conditions.sky (code)) {
+            case Weather.Sky.CLEAR: kind = "clear"; break;
+            case Weather.Sky.FEW_CLOUDS: case Weather.Sky.PARTLY_CLOUDY: kind = "cloudy"; break;
+            case Weather.Sky.OVERCAST: kind = "overcast"; break;
+            case Weather.Sky.FOG: kind = "fog"; break;
+            case Weather.Sky.DRIZZLE: case Weather.Sky.RAIN: case Weather.Sky.SHOWERS: kind = "rain"; break;
+            case Weather.Sky.FREEZING: case Weather.Sky.SNOW: case Weather.Sky.SNOW_SHOWERS: kind = "snow"; break;
+            case Weather.Sky.STORM: kind = "storm"; break;
+            default: return "";
+        }
+        return "sky-%s-%s".printf (kind, night ? "night" : "day");
     }
 
     private Json.Object? section (Json.Object fc, string name) {
