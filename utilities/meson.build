@@ -69,7 +69,7 @@ if get_option('app')
   # libxcrypt: Settings hashes a new password before AccountsService sees it
   crypt = meson.get_compiler('c').find_library('crypt')
   foreach p : [['crimson-calculator', ['src/calculator.vala'], 'calculator'], ['crimson-clock', ['src/clock.vala'], 'clock'],
-               ['crimson-notes', ['src/notes.vala', 'src/notepaper.vala'], 'notes'], ['crimson-voice-memos', ['src/voicememos.vala', 'src/capturedeck.vala'], 'voicememos'],
+               ['crimson-notes', ['src/notes.vala', 'src/notepaper.vala'], 'notes'], ['crimson-voice-memos', ['src/voicememos.vala', 'src/capturedeck.vala', 'src/microphone.vala'], 'voicememos'],
                ['crimson-image-viewer', ['src/imageviewer.vala'], 'imageviewer'],
                ['crimson-paint', ['src/paint.vala', paint_icons], 'paint'], ['crimson-camera', ['src/camera.vala', 'src/capturedeck.vala'], 'camera'],
                ['crimson-screenshot', ['src/screenshot.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'screenshot'],
