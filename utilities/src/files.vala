@@ -209,7 +209,7 @@ public void files_css () {
 
         /* the Shelf is a shelf: a recessed back wall in the theme's colours, and a ledge along its foot that the
            files and its keys stand on, each casting a shadow on the wall behind */
-        window.files-window .fm-shelf { border: none; border-radius: 6px 6px 3px 3px; margin-bottom: 8px; padding: 14px 14px 18px 16px;
+        window.files-window .fm-shelf { border: none; border-radius: 6px 6px 3px 3px; margin-bottom: 8px; padding: 14px 14px 26px 16px;
             background-color: mix(@backdrop_top, black, 0.18);
             background-image:
                 linear-gradient(to bottom, rgba(0, 0, 0, 0.35), alpha(white, 0.10) 1px, mix(@backdrop_top, @fg, 0.24) 2px, mix(@backdrop_top, @fg, 0.17) 9px,
