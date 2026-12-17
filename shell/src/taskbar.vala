@@ -9,9 +9,9 @@
 namespace Shell {
 
 public class Taskbar : Gtk.ApplicationWindow {
-    /// How far Start's banner hangs above a taskbar at the foot, over the windows' edge, as the mockup's does (the
+    /// How far Start's banner rises above a taskbar at the foot, over the windows' edge, as the mockup's does (the
     /// window is this much taller than the space redstar-comp keeps for it; its input region leaves the strip to them)
-    public const int OVERHANG = 8;
+    public const int OVERHANG = 5;
     public const int HEIGHT = 48;            // the skeuomorphic mockup's taskbar (slimmer than the C# shell's 56); a column's width
     public const string TITLE = "Crimson Banner taskbar";
     private const string TOKEN = "crimson-taskbar";
@@ -262,7 +262,7 @@ public class Taskbar : Gtk.ApplicationWindow {
             inline_start.margin_start = GAP + (edge == Session.TaskbarEdge.LEFT ? HEIGHT : 0);
             inline_start.margin_end = GAP + (edge == Session.TaskbarEdge.RIGHT ? HEIGHT : 0);
             inline_start.margin_top = GAP + (edge == Session.TaskbarEdge.TOP ? HEIGHT : 0);
-            inline_start.margin_bottom = GAP + (edge == Session.TaskbarEdge.BOTTOM ? HEIGHT : 0);
+            inline_start.margin_bottom = GAP + (edge == Session.TaskbarEdge.BOTTOM ? HEIGHT + banner.lift : 0);
             inline_start.fit (1280 - 2 * GAP - (v ? HEIGHT : 0), 600);
             inline_start.opened ();
             banner.open = true;
@@ -379,7 +379,7 @@ public class Taskbar : Gtk.ApplicationWindow {
             case Session.TaskbarEdge.TOP: start_button.direction = Gtk.ArrowType.DOWN; start_popover.set_offset (0, GAP); break;
             case Session.TaskbarEdge.LEFT: start_button.direction = Gtk.ArrowType.RIGHT; start_popover.set_offset (GAP, GAP); break;
             case Session.TaskbarEdge.RIGHT: start_button.direction = Gtk.ArrowType.LEFT; start_popover.set_offset (-GAP, GAP); break;
-            default: start_button.direction = Gtk.ArrowType.UP; start_popover.set_offset (0, -GAP); break;
+            default: start_button.direction = Gtk.ArrowType.UP; start_popover.set_offset (0, -GAP - banner.lift); break;
         }
         start_popover.halign = Gtk.Align.START;
         start_popover.valign = Gtk.Align.START;
@@ -1204,27 +1204,31 @@ public class Banner : Gtk.DrawingArea {
 
     private void draw (Cairo.Context cr, int w, int h) {
         if (!settings.start_banner) { badge (cr, w, h); return; }
-        // drawn in the C# shell's units: the cloth (38 px, 46 open) fits the 48 px taskbar; lifted above it, the rod
-        // rides that far up and the whole banner is scaled so its foot still comes as far down the bar
+        // drawn in the C# shell's units: the cloth (38 px, 46 open) fits the 48 px taskbar; lifted above it, the cloth
+        // starts that far up and the whole banner is scaled so its foot still comes as far down the bar
         double x0 = 0, k = 1 + _lift / 48.0;
         cr.translate (w / 2.0, -_lift);
         cr.scale (k, k);
         cr.translate (-22, 0);
 
-        // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it
-        if (has_visible_focus ()) {
-            var a = Gdk.RGBA ();
-            a.parse (settings.accent);
-            cr.set_source_rgba (a.red, a.green, a.blue, 1);
-        } else if (_open) cr.set_source_rgb (0x6E / 255.0, 0x6E / 255.0, 0x78 / 255.0);
-        else cr.set_source_rgb (0x55 / 255.0, 0x55 / 255.0, 0x5E / 255.0);
-        Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
-        cr.fill ();
+        // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it; a
+        // banner rising above the taskbar has none but the accent one, for the keyboard, its cloth from the top
+        bool focus = has_visible_focus ();
+        if (_lift == 0 || focus) {
+            if (focus) {
+                var a = Gdk.RGBA ();
+                a.parse (settings.accent);
+                cr.set_source_rgba (a.red, a.green, a.blue, 1);
+            } else if (_open) cr.set_source_rgb (0x6E / 255.0, 0x6E / 255.0, 0x78 / 255.0);
+            else cr.set_source_rgb (0x55 / 255.0, 0x55 / 255.0, 0x5E / 255.0);
+            Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
+            cr.fill ();
+        }
 
         // the cloth, a swallowtail at the foot (only its length eases): sewn crimson with a gold stitch inside its
         // edge and a white star, casting a soft shadow on the taskbar, as in the skeuomorphic mockup
         cr.save ();
-        cr.translate (x0 + 9, 2);
+        cr.translate (x0 + 9, _lift > 0 ? 0 : 2);
         cr.scale (1, hang);
         for (int i = 3; i >= 1; i--) {
             cr.save ();
