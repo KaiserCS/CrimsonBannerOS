@@ -5,7 +5,7 @@
 # Run by ./check.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-GTK="gtk installer utilities shell council resources planner archive atlas software"
+GTK="gtk installer utilities shell council resources planner archive atlas software models"
 fails=0
 
 expect() {  # expect WHAT "FILES..." "SECTIONS..."

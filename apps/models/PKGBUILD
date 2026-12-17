@@ -1,34 +1,39 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Models, for Software's Crimson Banner tab (tools/publish-app.sh builds it).
+# Its window is built on Crimson Banner's GTK theme (crimson-gtk/), so it's built from the source tree:
+# tools/publish-app.sh sets $CRIMSON_TREE to it; by hand: CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
 pkgname=crimson-models
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc='Download, import and run local GGUF models with llama.cpp'
-arch=(any)
+pkgdesc='Models: download, add and ask local GGUF models with llama.cpp, on this computer (Crimson Banner OS)'
+arch=(x86_64 aarch64)
 url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
-depends=(python python-gobject 'gtk4>=4.12' ca-certificates bubblewrap)
-optdepends=('llama-cpp: local inference with a Unix socket capable llama-server')
+depends=(gtk4 json-glib glib2 python ca-certificates bubblewrap)
+makedepends=(vala meson ninja)
+optdepends=('llama-cpp: asking a model, with a llama-server that serves a Unix socket')
 
 prepare() {
-  : "${CRIMSON_TREE:?Set CRIMSON_TREE to the Crimson Banner OS source checkout}"
-  mkdir -p "$srcdir/models/theme"
-  cp "$CRIMSON_TREE"/apps/models/{models.py,engine.py,helper.py,test_models.py,test_helper.py,catalog.json,icon.png,crimson-models.desktop} "$srcdir/models/"
-  cp "$CRIMSON_TREE"/crimson-gtk/data/{dark,light,base}.css "$srcdir/models/theme/"
+  : "${CRIMSON_TREE:?Models is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
+  # the parts of the tree Models is built from, laid out as in it
+  rm -rf "$srcdir/tree"
+  mkdir -p "$srcdir/tree/apps"
+  cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
+  cp -a "$CRIMSON_TREE/apps/models" "$srcdir/tree/apps/"
+  rm -rf "$srcdir/tree/apps/models/build" "$srcdir/tree/apps/models/build-model" "$srcdir/tree/crimson-gtk/build"
+}
+
+build() {
+  cd "$srcdir/tree/apps/models"
+  meson setup build --prefix=/usr --buildtype=release
+  meson compile -C build
 }
 
 check() {
-  python -B "$srcdir/models/test_models.py"
-  python -B "$srcdir/models/test_helper.py"
+  # the helper's tests that need bubblewrap's sandbox skip themselves where a build root can't make one
+  meson test -C "$srcdir/tree/apps/models/build" --print-errorlogs
 }
 
 package() {
-  cd "$srcdir/models"
-  install -Dm644 -t "$pkgdir/usr/lib/crimson-models" engine.py helper.py models.py catalog.json
-  install -Dm644 -t "$pkgdir/usr/lib/crimson-models/theme" theme/*.css
-  install -Dm644 crimson-models.desktop "$pkgdir/usr/share/applications/crimson-models.desktop"
-  install -Dm644 icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/crimson-models.png"
-  mkdir -p "$pkgdir/usr/bin"
-  printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 -B /usr/lib/crimson-models/models.py "$@"' >"$pkgdir/usr/bin/crimson-models"
-  printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 -B /usr/lib/crimson-models/helper.py "$@"' >"$pkgdir/usr/bin/crimson-models-helper"
-  chmod 755 "$pkgdir/usr/bin/crimson-models" "$pkgdir/usr/bin/crimson-models-helper"
+  meson install -C "$srcdir/tree/apps/models/build" --destdir "$pkgdir"
 }

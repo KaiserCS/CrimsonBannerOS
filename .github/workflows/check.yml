@@ -311,6 +311,17 @@ jobs:
           pacman -Sy --noconfirm crimson-council
           pacman -Q crimson-council | grep -q -- "$v-2"
           pacman -Rns --noconfirm crimson-council
+          # Models (a Vala window over a Python helper): installed, its helper answers discover, and removing it
+          # leaves the person's models where they were (LOCAL-AI-PLAN.md, step 1)
+          sudo -u builder -H tools/publish-app.sh --local apps/models
+          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/models/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='models'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-models'}], a"
+          pacman -Sy --noconfirm crimson-models
+          test -x /usr/bin/crimson-models && test -x /usr/bin/crimson-models-helper && test -f /usr/share/applications/crimson-models.desktop
+          ! pacman -Ql crimson-models | grep -q models.py
+          mkdir -p /tmp/models-home/crimson-models && printf 'GGUF\003\0\0\0' > "/tmp/models-home/crimson-models/Local - kept.gguf"
+          echo '{"version":1,"id":"ci","task":"discover"}' | XDG_DATA_HOME=/tmp/models-home crimson-models-helper | python3 -c "import json,sys; e=json.loads(sys.stdin.readline()); assert e['event']=='done' and len(e['catalog'])==3, e"
+          pacman -Rns --noconfirm crimson-models
+          test -f "/tmp/models-home/crimson-models/Local - kept.gguf"
           crimson-apps-repo disable
           # leave the tree as it was (publishing writes the shell's copy of the catalogue and the key)
           sudo -u builder git checkout -- software/catalog.json software/crimson-banner.gpg

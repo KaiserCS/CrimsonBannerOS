@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import time
 import threading
+import datetime
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
@@ -62,7 +63,7 @@ def space(root, needed):
         raise ValueError("Free space for the model plus at least 64 MiB, then retry.")
 
 
-def copy(source, dest, size, offset, stop, progress):
+def copy(source, dest, size, offset, stop, progress, digest=None):
     with dest.open("ab" if offset else "wb") as output:
         while offset < size:
             check(stop)
@@ -70,6 +71,8 @@ def copy(source, dest, size, offset, stop, progress):
             if not chunk:
                 raise ValueError("Transfer interrupted. Retry to continue the download.")
             check(stop)
+            if digest is not None:
+                digest.update(chunk)
             output.write(chunk)
             offset += len(chunk)
             progress(offset / size)
@@ -93,6 +96,13 @@ def verify(path, entry, stop, progress):
 
 
 def download(root, entry, stop, progress):
+    with library_lock(root, entry["name"]):
+        target = _download(root, entry, stop, progress)
+        record(root, target.name, source="qwen", sha256=entry["sha256"], matched=True)
+        return target
+
+
+def _download(root, entry, stop, progress):
     target = root / entry["name"]
     part = target.with_suffix(".part")
     if part.is_symlink():
@@ -132,16 +142,142 @@ def import_file(root, source, stop, progress):
     size = source.stat().st_size
     space(root, size)
     target = root / ("Local - " + source.stem + ".gguf")
-    if target.exists():
-        raise FileExistsError("That name is already in your library.")
-    with tempfile.TemporaryDirectory(dir=root) as folder, source.open("rb") as stream:
-        header(stream)
-        stream.seek(0)
-        temp = Path(folder) / "import"
-        copy(stream, temp, size, 0, stop, lambda f: progress("Importing", f))
-        check(stop)
-        temp.replace(target)
+    with library_lock(root, target.name):
+        if target.exists():
+            raise FileExistsError("That name is already in your library.")
+        digest = hashlib.sha256()
+        with tempfile.TemporaryDirectory(dir=root) as folder, source.open("rb") as stream:
+            header(stream)
+            stream.seek(0)
+            temp = Path(folder) / "import"
+            copy(stream, temp, size, 0, stop, lambda f: progress("Importing", f), digest)
+            check(stop)
+            temp.replace(target)
+        # the original file's base name, never its folder (PLAN.md, "Provenance index")
+        record(root, target.name, source="your-file", sha256=digest.hexdigest(), matched=False, original=source.name)
     return target
+
+
+# ── the library: one lock per file, and where each model came from (PLAN.md, "Provenance index") ──
+INDEX = "library.json"
+
+
+class library_lock:
+    """Held while a file in the library is written: a second download, import or removal of the same file gets Busy
+    at once. The lock files are kept in .locks, hidden."""
+
+    def __init__(self, root, name):
+        folder = Path(root) / ".locks"
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.path = folder / name
+        self.name = name
+
+    def __enter__(self):
+        self.file = self.path.open("a")
+        try:
+            fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            self.file.close()
+            raise Busy("That model is being downloaded or changed already. Wait for it to finish.") from None
+        return self
+
+    def __exit__(self, *_):
+        self.file.close()
+
+
+def catalogue_entry(model_id):
+    """The catalogue's entry for a model ID (a file name without .gguf), or None."""
+    for entry in CATALOG:
+        if entry["name"] == f"{model_id}.gguf":
+            return entry
+    return None
+
+
+def load_index(root):
+    try:
+        data = json.loads((Path(root) / INDEX).read_text())
+        models = data.get("models") if isinstance(data, dict) else None
+        return {k: v for k, v in models.items() if isinstance(v, dict)} if isinstance(models, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_index(root, models):
+    path = Path(root) / INDEX
+    temp = path.with_name(INDEX + ".tmp")
+    with temp.open("w") as stream:
+        json.dump({"format": 1, "models": models}, stream, indent=2, ensure_ascii=False)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    temp.replace(path)
+
+
+def _change_index(root, change):
+    with (Path(root) / ".library.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        models = load_index(root)
+        change(models)
+        _save_index(root, models)
+
+
+def record(root, name, source, sha256, matched, original=None, added=None):
+    entry = dict(source=source, sha256=sha256, matched=matched, added=added or datetime.date.today().isoformat())
+    if original:
+        entry["original"] = Path(original).name
+    _change_index(root, lambda models: models.__setitem__(name, entry))
+
+
+def forget(root, name):
+    _change_index(root, lambda models: models.pop(name, None))
+
+
+def provenance(root, path, index=None):
+    """Where an installed file came from: the index's entry, or for a library from before the index, a file with a
+    catalogue name and the catalogue's size is a verified download (downloads were checked before being renamed) and
+    anything else is your own file, unchecked."""
+    index = load_index(root) if index is None else index
+    known = index.get(path.name)
+    size = path.stat().st_size
+    entry = catalogue_entry(path.stem)
+    if known and known.get("source") in ("qwen", "your-file"):
+        result = dict(source=known["source"], matched=bool(known.get("matched")), sha256=known.get("sha256") or "",
+                      added=known.get("added") or "", original=known.get("original") or "")
+        if result["source"] == "qwen" and (entry is None or size != entry["size"]):
+            result["matched"] = False
+        return result
+    if entry is not None and size == entry["size"]:
+        return dict(source="qwen", matched=True, sha256=entry["sha256"], added="", original="")
+    return dict(source="your-file", matched=False, sha256="", added="", original="")
+
+
+def check_again(root, path, stop, progress):
+    """Hash an installed file again and keep the result in the index. A catalogue file matches when its digest is the
+    publisher's; your own file has nothing to match, so the new digest is only recorded."""
+    with library_lock(root, path.name):
+        digest = hashlib.sha256()
+        size = path.stat().st_size
+        with path.open("rb") as stream:
+            header(stream)
+            stream.seek(0)
+            while chunk := stream.read(BLOCK):
+                check(stop)
+                digest.update(chunk)
+                progress("Checking SHA-256", stream.tell() / max(1, size))
+        old = provenance(root, path)
+        entry = catalogue_entry(path.stem)
+        matched = old["source"] == "qwen" and entry is not None and digest.hexdigest() == entry["sha256"]
+        record(root, path.name, source=old["source"], sha256=digest.hexdigest(), matched=matched,
+               original=old["original"] or None, added=old["added"] or None)
+        return matched
+
+
+def remove(root, path):
+    """Delete an installed model, or a download's partial file, and its line in the index."""
+    with library_lock(root, path.name if path.suffix == ".gguf" else path.with_suffix(".gguf").name):
+        path.unlink()
+        if path.suffix == ".gguf":
+            forget(root, path.name)
 
 
 # ── keeping a model away from the network and the user's files (LOCAL-AI-PLAN.md step 2) ──

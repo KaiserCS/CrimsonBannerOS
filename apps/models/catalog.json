@@ -1,18 +1,30 @@
 [
   {
     "name": "Qwen3-0.6B-Q8_0.gguf",
+    "title": "Qwen3 0.6B",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "about": "The smallest: 0.6 billion parameters, Q8_0. Quick on most computers, and the best one to try first.",
     "size": 639446688,
     "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
     "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf"
   },
   {
     "name": "Qwen3-1.7B-Q8_0.gguf",
+    "title": "Qwen3 1.7B",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "about": "1.7 billion parameters, Q8_0. Steadier answers, a little slower.",
     "size": 1834426016,
     "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
     "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf"
   },
   {
     "name": "Qwen3-4B-Q4_K_M.gguf",
+    "title": "Qwen3 4B",
+    "quant": "Q4_K_M",
+    "licence": "Apache-2.0",
+    "about": "The largest: 4 billion parameters, Q4_K_M. The best answers here, and needs the most memory.",
     "size": 2497280256,
     "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
     "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf"

@@ -12,6 +12,11 @@ public class ModelInfo : Object {
     /// "qwen" (a download checked against the publisher's digest) or "your-file".
     public string source = "";
     public bool verified;
+    /// From the library's provenance index, where it has them: the file's SHA-256, the day it was added (YYYY-MM-DD),
+    /// and for your own file its original base name.
+    public string sha256 = "";
+    public string added = "";
+    public string original = "";
 }
 
 /// What discover says: what the helper can do, and with which models.
@@ -53,10 +58,19 @@ public class Discovery : Object {
                 m.size = o.has_member ("size") ? o.get_int_member ("size") : 0;
                 m.source = o.has_member ("source") ? (o.get_string_member ("source") ?? "") : "";
                 m.verified = o.has_member ("verified") && o.get_boolean_member ("verified");
+                m.sha256 = text_of (o, "sha256");
+                m.added = text_of (o, "added");
+                m.original = text_of (o, "original");
                 if (m.id != "") d.models.add (m);
             });
         }
         return d;
+    }
+
+    /// A string member, or "" when it's missing or not a string.
+    public static string text_of (Json.Object o, string key) {
+        if (!o.has_member (key) || o.get_member (key).get_value_type () != typeof (string)) return "";
+        return o.get_string_member (key) ?? "";
     }
 }
 
@@ -89,6 +103,9 @@ namespace Helper {
 public class Request : Object {
     public signal void status (string text);
     public signal void delta (string text);
+    /// download, import and check: stage ("downloading", "checking", "importing"), bytes done, bytes in all, and
+    /// bytes a second (0 until it's known).
+    public signal void progress (string stage, int64 done, int64 total, int64 rate);
     public signal void done (Json.Object ev);
     public signal void failed (string code, string message);
 
@@ -158,7 +175,7 @@ public class Request : Object {
                 return;
             }
             if (line.length > MAX_LINE || !take (line)) {
-                if (!finished) end_failed ("bad_event", "Models' helper answered in a way Planner doesn't understand.");
+                if (!finished) end_failed ("bad_event", "Models' helper answered in a way this app doesn't understand.");
                 stop_helper ();
                 return;
             }
@@ -185,6 +202,13 @@ public class Request : Object {
             if (!ev.has_member ("text") || ev.get_member ("text").get_value_type () != typeof (string)) return false;
             if (kind == "status") status (ev.get_string_member ("text"));
             else delta (ev.get_string_member ("text"));
+            return true;
+        }
+        if (kind == "progress") {
+            foreach (var key in new string[] { "done", "total", "rate" })
+                if (!ev.has_member (key) || ev.get_member (key).get_value_type () != typeof (int64)) return false;
+            progress (Discovery.text_of (ev, "stage"), ev.get_int_member ("done"), ev.get_int_member ("total"),
+                      ev.get_int_member ("rate"));
             return true;
         }
         if (kind == "done") { end (); done (ev); return true; }

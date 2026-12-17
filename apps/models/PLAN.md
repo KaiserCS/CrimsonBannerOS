@@ -4,13 +4,14 @@
 computer and where each came from, get one safely, ask it a question, and
 always tell the model's words from their own and from the figures they rely on.
 
-**Status (16 Dec 2026) — design agreed, nothing built.** The owner chose to
+**Status (17 Dec 2026) — built, awaiting desktop checks.** The owner chose to
 rebuild the window in Vala over a Python helper (option B below) on 16 Dec 2026,
 and answered the design's two questions the same day: the window keeps its
 answers until it closes, and a download carries on after the window closes
-([the answers](#the-owners-answers-16-dec-2026)).
-[Current behaviour](README.md) is the PyGObject window in `models.py` over
-`engine.py`. The [Local AI plan](../../LOCAL-AI-PLAN.md) governs privacy, the
+([the answers](#the-owners-answers-16-dec-2026)). On 17 Dec 2026 the owner asked
+for it to be built: the Vala window replaced the PyGObject one in `models.py`
+(version 0.2.0), and the [README](README.md) describes it. What's left is
+checked on real hardware: the notifications, Orca, and an upgrade on Arch. The [Local AI plan](../../LOCAL-AI-PLAN.md) governs privacy, the
 helper's protocol and the Planner pilot; this page governs the Models app.
 Treat unchecked items as proposals.
 
@@ -216,35 +217,41 @@ leaves it unless you download a model."
 
 ### 1. The helper and its protocol
 
-- [ ] Add `helper.py` with protocol version 1 over `engine.py`, and the
+- [x] Add `helper.py` with protocol version 1 over `engine.py`, and the
   provenance index with the migration above. Split the request lifecycle out of
   the window as LOCAL-AI-PLAN step 2 asks, keeping `models.py` working meanwhile.
   *16 Dec 2026: `helper.py` speaks version 1 for `discover`, `ask` and
   `explain_proposal`, over the same `engine.answer` as `models.py`. Still to
   come: `download`, `import`, `remove`, `check`, `progress` and `library.json`;
-  `discover` meanwhile tells a download from your own file by catalogue name and size.*
+  `discover` meanwhile tells a download from your own file by catalogue name and size.
+  17 Dec 2026: all of those, with the catalogue, free space, memory and cores in
+  `discover`, and a lock per library file (`engine.library_lock`).*
 - [x] The generation lock and `busy`; held locks as messages; nothing from a
   prompt or answer in stderr. *`engine.generation_lock` is shared by both windows
   and the helper; `test_helper.py` holds it and gets `busy`, and checks stderr.*
-- [ ] Tests with a fake `llama-server` and recorded events: finish, cancel while
+- [x] Tests with a fake `llama-server` and recorded events: finish, cancel while
   loading and while writing, crash, busy, unknown version, oversized request,
   path traversal and symlinks in model IDs, a library from before the index.
-  *All but the last are in `test_helper.py`; the index comes with `library.json`.*
+  *All in `test_helper.py`; the library's tasks run in its process with the
+  network replaced (`Library`): download, pause and resume, busy, import, remove,
+  check, a changed file, and a library from before the index.*
 
 **Check:** a fixture client finishes and cancels an `ask` offline, leaving no
 process, socket or temporary file; a second `ask` meanwhile gets `busy`.
 
 ### 2. The Library in Vala
 
-- [ ] Meson build, the sidebar window and the Library page as designed, on the
-  helper; `src/library.vala` unit tested without GTK.
-- [ ] Downloads on their rows with figures, pause and resume, discard, import by
+- [x] Meson build, the sidebar window and the Library page as designed, on the
+  helper; `src/library.vala` unit tested without GTK (`test/unit.vala`).
+- [x] Downloads on their rows with figures, pause and resume, discard, import by
   choosing or dropping, remove, check again, details.
-- [ ] Headless pictures in `check.sh` and CI (library, downloading, empty, light).
-
-- [ ] Downloads after the window closes: the application held open, the
+- [x] Headless pictures in `check.sh` and CI (library, downloading, empty, light).
+  *`tools/ci-part.sh models`, with `test/fake-helper.py` describing the library.*
+- [x] Downloads after the window closes: the application held open, the
   notification sent at once and updated, Pause and Open Models from it, quitting
   when the last download ends, and logging out treated as a pause.
+  *17 Dec 2026: built (`src/downloads.vala`, `ModelsApp`); not yet seen on a
+  desktop session, where the notification server is.*
 
 **Check:** a download paused and resumed across a restart arrives verified; the
 window stays usable throughout; closing the window mid-download keeps it going,
@@ -253,17 +260,20 @@ Python window opens with the right provenance.
 
 ### 3. Ask and the answer sheet
 
-- [ ] `client/answer.vala`, the sheet, independent of Models' window so Planner
+- [x] `client/answer.vala`, the sheet, independent of Models' window so Planner
   can use it; the Ask page around it.
   *16 Dec 2026: [client/answer.vala](client/answer.vala) and the protocol client
   [client/helper.vala](client/helper.vala) exist, used first by Planner's
-  **Explain locally**; the Ask page is still to come.*
-- [ ] Stop in place, Escape, Ctrl+Enter, incomplete and failure states, the
+  **Explain locally**; the Ask page is still to come. 17 Dec 2026: `src/ask-page.vala`.*
+- [x] Stop in place, Escape, Ctrl+Enter, incomplete and failure states, the
   no-runtime and no-model states, Copy.
-- [ ] Answers kept in memory until the window closes, at most 50, with Forget
+- [x] Answers kept in memory until the window closes, at most 50, with Forget
   answers; each question sent on its own.
 - [ ] Pictures of an answer, a stopped answer and a missing runtime; Orca hears
-  the model's name before its answer.
+  the model's name before its answer. *The pictures are drawn (`models-ask`,
+  `models-ask-stopped`, `models-ask-missing`, and `models-asking` through the real
+  helper); the announcement is made with `Gtk.Accessible.announce`, still to be
+  heard with Orca.*
 
 **Check:** stopping mid-answer marks it incomplete and leaves no process; closing
 the window while it writes stops it; after asking, forgetting and closing,
@@ -271,11 +281,14 @@ nothing of any question or answer remains on disk.
 
 ### 4. Retire the Python window
 
-- [ ] Remove `models.py`; PKGBUILD installs the Vala window and the helper and
+- [x] Remove `models.py`; PKGBUILD installs the Vala window and the helper and
   drops `python-gobject`; Meson, `app.json`, the README and `screenshot-1.png`
   follow; `check.sh` and CI build and draw it.
 - [ ] Clean install, upgrade from the Python window and removal on Arch, with
   and without llama.cpp; models survive removal (LOCAL-AI-PLAN step 1).
+  *CI's Arch packages job installs 0.2.0 without llama.cpp, asks its helper, and
+  checks a model survives removal. The upgrade from 0.1.0 and a run with
+  llama.cpp are still to be done on a real install.*
 
 **Check:** a second maintainer installs, uses and removes it from the README alone.
 

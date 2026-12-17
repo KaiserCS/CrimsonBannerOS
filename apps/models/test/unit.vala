@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Models' library and words without GTK: discover read, each model listed once, the sentences, and the answers kept
+// in memory.
+using Models;
+
+Json.Object parse (string text) {
+    var p = new Json.Parser ();
+    try { p.load_from_data (text); } catch (Error e) { assert_not_reached (); }
+    return p.get_root ().get_object ();
+}
+
+const string DISCOVER = """{"id":"d","event":"done","protocol":1,"tasks":["discover","ask","download"],"runtime":true,
+ "isolation":"bubblewrap","free":62700000000,"memory":15600000000,"cores":8,
+ "models":[{"id":"Qwen3-0.6B-Q8_0","name":"Qwen3 0.6B","size":639446688,"source":"qwen","verified":true,
+            "sha256":"9465","added":"2026-12-16"},
+           {"id":"Local - mistral","name":"mistral","size":4100000000,"source":"your-file","verified":false,
+            "added":"2026-12-16","original":"mistral.gguf"}],
+ "catalog":[{"id":"Qwen3-0.6B-Q8_0","name":"Qwen3 0.6B","quant":"Q8_0","licence":"Apache-2.0","about":"Small.",
+             "size":639446688,"sha256":"9465","url":"https://x/resolve/abc/Qwen3-0.6B-Q8_0.gguf","revision":"abc",
+             "partial":0,"installed":true},
+            {"id":"Qwen3-1.7B-Q8_0","name":"Qwen3 1.7B","quant":"Q8_0","licence":"Apache-2.0","about":"Steadier.",
+             "size":1834426016,"sha256":"061b","url":"u","revision":"r","partial":700000000,"installed":false},
+            {"id":"Qwen3-4B-Q4_K_M","name":"Qwen3 4B","size":"not a number","partial":0},
+            {"name":"no id"}, 5]}""";
+
+void test_discover () {
+    var lib = Library.from_event (parse (DISCOVER));
+    assert (lib != null);
+    assert (lib.runtime);
+    assert (lib.free == 62700000000 && lib.memory == 15600000000 && lib.cores == 8);
+    assert (lib.models.length == 2);
+    assert (lib.catalog.length == 3);
+    assert (lib.entry ("Qwen3-4B-Q4_K_M").size == 0);
+    var m = lib.model ("Local - mistral");
+    assert (m.original == "mistral.gguf" && m.added == "2026-12-16");
+    // each model once: the installed one isn't offered again
+    var offered = lib.to_download ();
+    assert (offered.length == 2);
+    assert (offered[0].id == "Qwen3-1.7B-Q8_0");
+    assert (Library.from_event (parse ("""{"event":"done","protocol":2}""")) == null);
+    // a helper from before the catalogue still gives a library
+    var old = Library.from_event (parse ("""{"event":"done","protocol":1,"models":[]}"""));
+    assert (old != null && old.catalog.length == 0 && old.cores == 1);
+}
+
+void test_words () {
+    assert (Words.size (639446688) == "639 MB");
+    assert (Words.size (1834426016) == "1.8 GB");
+    assert (Words.size (512) == "512 bytes");
+    assert (Words.licence ("Apache-2.0") == "Apache 2.0 licence");
+    assert (Words.date ("2026-12-16") == "16 December 2026");
+    assert (Words.date ("nonsense") == "");
+    var lib = Library.from_event (parse (DISCOVER));
+    var q = lib.model ("Qwen3-0.6B-Q8_0");
+    assert (Words.provenance (q, lib.entry (q.id)) == "From Qwen, and matches the SHA-256 they published. Apache 2.0 licence, Q8_0.");
+    assert (Words.badge (q) == "Verified");
+    q.verified = false;
+    assert (Words.badge (q) == "Doesn't match");
+    assert (Words.provenance (q, null).contains ("no longer matches"));
+    var mine = lib.model ("Local - mistral");
+    assert (Words.provenance (mine, null) == "Added from your own file, mistral.gguf, on 16 December 2026. No publisher's digest to check it against, so only use it if you trust where it came from.");
+    assert (Words.badge (mine) == "Your file");
+    mine.original = "";
+    mine.added = "";
+    assert (Words.provenance (mine, null).has_prefix ("Added from your own file. No publisher's"));
+    var e = lib.entry ("Qwen3-1.7B-Q8_0");
+    assert (Words.offer (e, false) == "Steadier. 700 MB of 1.8 GB downloaded so far.");
+    assert (Words.offer (e, true) == "Steadier.");
+    assert (Words.progress ("downloading", 1100000000, 2500000000, 4200000) == "1.1 GB of 2.5 GB · 4.2 MB a second · about 6 minutes left");
+    assert (Words.progress ("downloading", 0, 2500000000, 0) == "0 bytes of 2.5 GB");
+    assert (Words.progress ("checking", 50, 100, 0) == "Checking it against the published SHA-256… 50%");
+    assert (Words.time_left (100, 1000) == "less than a minute left");
+    assert (Words.time_left (3600 * 1000 + 600 * 1000, 1000) == "about 1 hour 10 minutes left");
+    assert (Words.time_left (100, 0) == "");
+    assert (Words.count_words ("  Stock on hand\nlets supply ") == 5);
+    assert (Words.answer_caption (64, 14.2, 87) == "64 words in 14 seconds · 6.1 tokens a second");
+    assert (Words.answer_caption (6, 0.01, 7) == "6 words in less than a second");
+}
+
+void test_answer () {
+    var a = new Answer ("q", "Qwen3 0.6B", "Why?");
+    assert (a.who ().has_prefix ("Loading Qwen3 0.6B…"));
+    assert (a.badge () == null);
+    a.add ("Stock ");
+    a.add ("on hand");
+    assert (a.state == AnswerState.WRITING);
+    assert (a.who () == "Qwen3 0.6B is writing on this computer… 3 words");
+    a.finish (AnswerState.STOPPED);
+    assert (a.shown () == "Stock on hand…");
+    assert (a.badge () == "Incomplete");
+    assert (a.note () == "You stopped this answer after 3 words. What's there is unfinished.");
+    assert (a.who ().has_prefix ("Written by Qwen3 0.6B on this computer at "));
+    var f = new Answer ("q", "Qwen3 0.6B", "Why?");
+    f.finish (AnswerState.FAILED, "Install llama.cpp.");
+    assert (f.badge () == "Not answered" && f.note () == "Install llama.cpp." && f.shown () == "");
+    var d = new Answer ("q", "Qwen3 0.6B", "Why?");
+    d.add ("Fine.");
+    d.finish (AnswerState.DONE);
+    assert (d.shown () == "Fine." && d.badge () == null);
+    assert (d.announcement () == "Answer from Qwen3 0.6B, 1 word");
+}
+
+void test_answers_kept () {
+    var kept = new Answers ();
+    int gone = 0;
+    kept.removed.connect (() => gone++);
+    for (int i = 0; i < Answers.LIMIT + 3; i++) kept.add (new Answer ("q", "Q", "question %d".printf (i)));
+    assert (kept.list.length == Answers.LIMIT);
+    assert (kept.dropped == 3 && gone == 3);
+    assert (kept.list[0].question == "question 3");
+    kept.forget ();
+    assert (kept.list.length == 0 && kept.dropped == 0 && gone == Answers.LIMIT + 3);
+}
+
+int main (string[] args) {
+    Test.init (ref args);
+    Test.add_func ("/models/discover", test_discover);
+    Test.add_func ("/models/words", test_words);
+    Test.add_func ("/models/answer", test_answer);
+    Test.add_func ("/models/answers-kept", test_answers_kept);
+    return Test.run ();
+}
