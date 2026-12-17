@@ -226,6 +226,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] **Accessibility and consistency.** Add a shortcut reference and conflict checks.
   Review keyboard traversal, scaling, contrast and reduced motion. Finish visual
   passes for Files, Notes, Calendar, Clock and Task Manager against [Design](DESIGN.md).
+  *17 Dec 2026: Files' pass is done: one filled accent, kinds by shape with tag colours
+  and the LCD readout as theme tokens, the Shelf as a tray over the copy strip (which shows
+  the selection and Shelf counts), an icon rail in narrow windows. Not yet tried on hardware.*
 - [ ] **Files and notifications.** Unify Open With, defaults, previews, recent files,
   conflict handling and undo where safe. Add notification history, per-app controls,
   scheduled quiet hours and capture indicators. Show permissions the system can enforce.

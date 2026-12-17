@@ -141,7 +141,7 @@ public string group_name (KindGroup g) {
     }
 }
 
-/// The picture a kind is drawn with (a symbolic icon, coloured by kind_class).
+/// The picture a kind is drawn with (a symbolic icon in the text's colour: kinds differ by shape, DESIGN.md).
 public string kind_icon (FileKind k) {
     switch (k) {
     case FileKind.FOLDER: return "folder-symbolic";

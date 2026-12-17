@@ -1,0 +1,8 @@
+<gresources>
+  <gresource prefix="/org/redstaros/files/icons">
+    <file alias="scalable/actions/crimson-files-list-symbolic.svg">files-icons/crimson-files-list-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-files-grid-symbolic.svg">files-icons/crimson-files-grid-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-files-columns-symbolic.svg">files-icons/crimson-files-columns-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-files-split-symbolic.svg">files-icons/crimson-files-split-symbolic.svg</file>
+  </gresource>
+</gresources>

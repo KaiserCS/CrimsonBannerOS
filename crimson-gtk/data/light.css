@@ -17,3 +17,19 @@
 @define-color entry_bg #FFFFFF;
 @define-color entry_border rgba(0, 0, 0, 0.17);
 @define-color menu rgba(255, 255, 255, 0.98);
+/* a state that needs a look soon, not now: a drive nearly full, a copy under way (never the accent) */
+@define-color warning #A86A00;
+/* the LCD readout: dark glass and red digits in both themes (DESIGN.md, "LCD readout") */
+@define-color lcd_glass rgba(12, 12, 14, 0.94);
+@define-color lcd_edge rgba(0, 0, 0, 0.6);
+@define-color lcd_label rgba(196, 20, 28, 0.70);
+@define-color lcd_digit #F02028;
+@define-color lcd_text #E8E8EC;
+/* the person's tags, darkened for a light page */
+@define-color tag_rose #B23E92;
+@define-color tag_amber #A86A00;
+@define-color tag_green #1F8653;
+@define-color tag_blue #2F68C8;
+@define-color tag_violet #7B45C2;
+@define-color tag_orange #B8471F;
+@define-color tag_teal #1F8595;

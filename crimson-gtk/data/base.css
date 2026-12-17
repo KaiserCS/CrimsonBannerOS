@@ -90,9 +90,9 @@ button.nav.on { background-color: @card; font-weight: 600; }
 .status { background-color: @field; border: 1px solid @border; border-radius: 999px; padding: 6px 14px; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; }
 
 /* the display: dark glass with red digits, in both themes */
-.lcd { background-color: rgba(12, 12, 14, 0.94); border: 1px solid rgba(0, 0, 0, 0.6); border-radius: 8px; padding: 10px 16px; }
-.lcd-label { color: rgba(196, 20, 28, 0.70); font-size: 10px; font-weight: bold; letter-spacing: 1px; }
-.lcd-digits { color: #F02028; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 26px; font-weight: bold; text-shadow: 0 0 8px rgba(196, 20, 28, 0.8); }
+.lcd { background-color: @lcd_glass; border: 1px solid @lcd_edge; border-radius: 8px; padding: 10px 16px; }
+.lcd-label { color: @lcd_label; font-size: 10px; font-weight: bold; letter-spacing: 1px; }
+.lcd-digits { color: @lcd_digit; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 26px; font-weight: bold; text-shadow: 0 0 8px rgba(196, 20, 28, 0.8); }
 
 /* ── fields ── */
 entry, spinbutton {
