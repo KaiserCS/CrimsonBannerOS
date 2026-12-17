@@ -912,6 +912,11 @@ void sounds_tests () {
         yes (Session.Sounds.file_for ("notify", "a", dirs) == Path.build_filename (dir, "freedesktop/stereo/bell.oga"), "freedesktop's last");
         yes (Session.Sounds.file_for ("camera", "a", dirs) == null && Session.Sounds.file_for ("startup", "../a", dirs) == null, "none, and no climbing out");
     } catch (Error e) { yes (false, "sound themes: " + e.message); }
+    // the start-up sound waits for a sound card (pactl list short sinks)
+    yes (!Session.Sounds.has_output ("") && !Session.Sounds.has_output ("0\tauto_null\tmodule-null-sink.c\ts16le 2ch 44100Hz\tIDLE\n"),
+         "no output yet: nothing, or only PulseAudio's stand-in");
+    yes (Session.Sounds.has_output ("47\talsa_output.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts32le 2ch 48000Hz\tSUSPENDED\n"),
+         "a sound card's output");
     // Modern Minimal UI as the package installs it
     string[] packaged = { Path.build_filename (Environment.get_variable ("SHELL_DATA") ?? "data", "..", "..", "packaging", "sounds") };
     foreach (var e in new string[] { "startup", "login", "notify", "error", "camera" }) {

@@ -160,8 +160,8 @@ use Wayland or Xwayland; then it becomes `redstar-comp -- crimson-shell`.
 Settings as they change (11 Dec 2026), as the C# shell applied them: the pointer and the keyboard's layouts reach
 redstar-comp at once (`cursor`, `keymap`); with "Style other programs" (on in a Crimson Banner session) GTK's
 settings.ini, GNOME's settings and qt6ct follow light or dark, the accent, the themes, the pointer and the font
-(`session/lookandfeel.vala`); and the sounds (`session/sounds.vala`, freedesktop sound themes) play at start-up, for
-notifications (not with Do not disturb, or a program's suppress-sound), and through PlaySound and PreviewSound.
+(`session/lookandfeel.vala`); and the sounds (`session/sounds.vala`, freedesktop sound themes) play at start-up (once the sound
+server has an output), for notifications (not with Do not disturb, or a program's suppress-sound), and through PlaySound and PreviewSound.
 
 Every method of `org.redstaros.Shell` (11 Dec 2026): what Settings still asked only the C# shell for is in the new
 desktop too, as the C# shell did it: keyboard layouts (and the sign-in screen's, through localectl), the network's

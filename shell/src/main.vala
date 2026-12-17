@@ -94,7 +94,7 @@ public class Desk : Gtk.Application {
                 desk_sign.show_for (d);
             });
             if (Session.ShellSettings.is_session ()) {
-                Session.Sounds.play (settings, "startup");
+                Session.Sounds.play_when_ready.begin (settings, "startup");
                 idle.send.connect ((l) => comp.send (l));
                 idle.lock_screen.connect (() => session_action ("lock"));
                 idle.suspend.connect (() => suspend ());
