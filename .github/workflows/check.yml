@@ -297,6 +297,12 @@ jobs:
           pacman -Sy --noconfirm crimson-atlas
           test -x /usr/bin/crimson-atlas && test -f /usr/share/applications/crimson-atlas.desktop
           pacman -Rns --noconfirm crimson-atlas
+          # Weather, the same way
+          sudo -u builder -H tools/publish-app.sh --local apps/weather
+          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/weather/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='weather'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-weather'}], a"
+          pacman -Sy --noconfirm crimson-weather
+          test -x /usr/bin/crimson-weather && test -f /usr/share/applications/crimson-weather.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-weather.png
+          pacman -Rns --noconfirm crimson-weather
           # Council (Vala + GTK 4): built from the tree (it's built on crimson-gtk), its tests run by makepkg
           sudo -u builder -H tools/publish-app.sh --local apps/council
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/council/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='council'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-council'}], a"

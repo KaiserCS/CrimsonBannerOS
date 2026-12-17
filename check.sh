@@ -78,6 +78,7 @@ section planner     "unit screenshot"         "Planner (apps/planner)"          
 section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/'
 section archive     "unit screenshot"         "People's Archive (apps/archive)"                "$GTK_SHARED|^apps/archive/"
 section atlas       "unit screenshot"         "Atlas (apps/atlas)"                             "$GTK_SHARED|^apps/atlas/"
+section weather     "unit screenshot"         "Weather (apps/weather)"                         "$GTK_SHARED|^apps/weather/"
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
 section checks      "unit"                    "check.sh's selection of sections"              '^(check\.sh|tools/test-check-selection\.sh)$'
@@ -409,6 +410,13 @@ sec_atlas() {
   requires "$WEB_NEEDS" web_ok || return 0
   build_and_test "Atlas" apps/atlas || return 0
   with_comp screenshot "Atlas drawn" && shot "the map drawn" apps/atlas/build/crimson-atlas --sample map
+}
+
+sec_weather() {
+  requires "$GTK_NEEDS" gtk_ok || return 0
+  needs_pkgs libsoup-3.0 || return 0
+  build_and_test "Weather" apps/weather || return 0
+  with_comp screenshot "Weather drawn" && shot "the example week drawn" apps/weather/build/crimson-weather --sample place
 }
 
 sec_software() {

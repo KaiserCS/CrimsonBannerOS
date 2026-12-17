@@ -1,0 +1,2 @@
+option('app', type: 'boolean', value: true, description: 'Build the window (GTK 4); off: only the model and its tests')
+option('tree', type: 'string', value: '../..', description: 'The Crimson Banner OS source tree (for crimson-gtk)')

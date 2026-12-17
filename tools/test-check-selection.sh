@@ -5,7 +5,7 @@
 # Run by ./check.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-GTK="gtk installer utilities shell council resources planner archive atlas software models"
+GTK="gtk installer utilities shell council resources planner archive atlas weather software models"
 fails=0
 
 expect() {  # expect WHAT "FILES..." "SECTIONS..."
@@ -44,5 +44,7 @@ expect "Settings, which Software's accessibility test opens" "utilities/src/sett
 expect "the office accessibility test, which is the utilities'" "shell/test/office-accessibility.py" "shell utilities"
 expect "the key presser the accessibility tests type with" "shell/test/keys.c" "shell utilities software"
 expect "the desktop, which opens Files" "utilities/src/files.vala" "utilities shell"
+expect "one app: Weather's forecast" "apps/weather/src/forecast.vala" "weather"
+expect "Weather's package" "apps/weather/PKGBUILD" "weather publishing"
 
 [ "$fails" = 0 ] && echo "check.sh --changed: all passed" || { echo "check.sh --changed: $fails failed"; exit 1; }

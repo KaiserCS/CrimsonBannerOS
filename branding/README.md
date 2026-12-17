@@ -12,6 +12,7 @@ licence, GPL-3.0-or-later.
 | `src/app-planner.svg` | Planner (`apps/planner`): a plan's columns rising to a crimson target line |
 | `src/app-archive.svg` | People's Archive (`apps/archive`): an open book with a crimson ribbon |
 | `src/app-atlas.svg` | Atlas (`apps/atlas`): a folded map with a road, a river and a crimson pin |
+| `src/app-weather.svg` | Weather (`apps/weather`): a crimson sun behind a cloud, the icon theme's weather picture |
 | `src/wallpaper-banner.svg` | **Banner**, the default wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`), and, blurred and dimmed, the login screen's backdrop |
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |
 | `src/wallpaper-deck.svg` | **Deck**: plain graphite with one red line of light, like Music's panel |
