@@ -167,6 +167,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                     values.insert (key, "true");
                 values.insert ("TaskbarPosition", "bottom");
                 values.insert ("TaskbarOpacity", "60");
+                values.insert ("AltTabStyle", "standard");
                 foreach (string key in new string[] {"Clock24h", "TaskbarAllDesktops", "TaskbarAllScreens", "AltTabAllDesktops", "DoNotDisturb",
                                                        "HighContrast", "LargeCursor", "NightLight", "StyleOtherApps"})
                     values.insert (key, "false");
@@ -491,6 +492,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             add_toggle ("SnapAssist", "Suggest another window when I snap a window");
             if (values.contains ("StartBanner")) {
                 add_toggle ("AltTabAllDesktops", "Include windows from all desktops in Alt+Tab");
+                if (values.contains ("AltTabStyle"))
+                    add_choice ("AltTabStyle", "Alt+Tab shows windows as", {"A row", "A stack"}, {"standard", "stack"});
                 add_toggle ("StartBanner", "Show the banner on the Start button");
                 add_toggle ("PeekDesktop", "Peek at the desktop when I point at Show desktop");
                 add_toggle ("WindowShadows", "Draw shadows under windows after the next sign-in");

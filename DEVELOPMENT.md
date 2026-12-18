@@ -50,6 +50,12 @@ apps/resources/build.sh
 meson test -C apps/resources/build --print-errorlogs
 ```
 
+To look at Task View, Alt+Tab and Snap Assist without wlroots 0.20, `shell/test/shots.sh OUT` runs the built
+desktop under Xvfb with `shell/test/fake-comp.py` playing redstar-comp's socket. It announces the windows in
+`shell/test/fixtures/windows/*.json`, uses the apps' screenshots as their pictures, and writes PNGs to OUT. It
+covers states the in-session test doesn't reach, such as the Stack style, high contrast and keyboard focus. It needs
+Xvfb, ImageMagick, openbox and Pillow, and isn't part of `./check.sh`.
+
 For disk and VM coverage, see [installer tests](installer/README.md#testing-changes)
 and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux recipe.
 

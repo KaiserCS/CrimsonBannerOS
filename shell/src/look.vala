@@ -312,24 +312,10 @@ namespace Look {
             .start-foot button.footer, .start-foot menubutton.footer > button { padding: 6px 12px; background: none; border: none; box-shadow: none; }
             .start-foot button.footer:hover, .start-foot menubutton.footer > button:hover,
             .start-foot menubutton.footer > button:checked { background-color: alpha(@fg, 0.08); }
-            window.crimson-switcher { background-color: transparent; background-image: none; }
             .switch-frame { background-color: rgba(24, 24, 28, 0.88); border-radius: 14px; padding: 14px; color: #FFFFFF;
                             border: 1px solid rgba(255, 255, 255, 0.08); }
-            .switch-tile { margin: 6px; border-radius: 10px; padding: 8px; background-color: rgba(255, 255, 255, 0.157);
-                           border: 2px solid transparent; font-size: 12px; }
-            .switch-tile.chosen { border-color: @accent; background-color: rgba(255, 255, 255, 0.22); }
-            .switch-tile.minimized image { opacity: 0.6; }
             .snap-heading { font-size: 15px; font-weight: 600; }
-            .switch-frame button.snap-card { background-image: none; box-shadow: none; color: inherit; min-height: 0; }
-            .switch-frame button.snap-card:hover, .switch-frame button.snap-card:focus-visible { border-color: @accent; background-color: rgba(255, 255, 255, 0.22); }
 
-            window.crimson-taskview { background-color: rgba(20, 20, 23, 0.90); background-image: none; color: #FFFFFF; }
-            .tv-heading { font-size: 20px; font-weight: 600; }
-            .tv-empty { font-size: 14px; color: #969AA0; }
-            button.viewcard { margin: 10px; padding: 8px 10px 10px 10px; border-radius: 10px; background: none; border: none;
-                              box-shadow: none; color: #FFFFFF; }
-            button.viewcard:hover, button.viewcard:focus-visible { background-color: rgba(255, 255, 255, 0.10); }
-            button.viewcard:focus-visible { outline: 2px solid @accent; }
             .tv-picture { border-radius: 6px; background-color: rgba(255, 255, 255, 0.133); }
             .task-number { min-width: 8px; min-height: 16px; padding: 0 4px; margin-bottom: -2px; border-radius: 4px; background: rgba(244,244,246,0.95); color: #16161A; font-size: 10.5px; font-weight: bold; }
             popover.task-preview > contents { padding: 6px; border-radius: 10px; background-color: #1E1E23;
@@ -353,20 +339,101 @@ namespace Look {
             button.cardclose { min-width: 28px; min-height: 28px; padding: 0; border-radius: 6px; background: none;
                                border: none; box-shadow: none; color: #FFFFFF; opacity: 0.75; }
             button.cardclose:hover { background-color: @accent; opacity: 1; }
-            button.cardclose.ondesk { min-width: 24px; min-height: 24px; background-color: rgba(0, 0, 0, 0.55); }
-            .tv-strip { background-color: rgba(0, 0, 0, 0.20); border-top: 1px solid rgba(255, 255, 255, 0.10);
-                        padding: 16px 24px 20px 24px; }
-            button.deskcard { padding: 6px 6px 8px 6px; border-radius: 10px; background: none; border: 2px solid transparent;
-                              box-shadow: none; color: #FFFFFF; font-size: 12.5px; }
-            button.deskcard:hover { background-color: rgba(255, 255, 255, 0.08); }
-            button.deskcard.current { border-color: alpha(@accent, 0.75); }
-            button.deskcard.shown { background-color: rgba(255, 255, 255, 0.10); }
-            button.deskcard:focus-visible { border-color: #ffffff; }
-            button.deskcard.drop { border-color: @accent; background-color: alpha(@accent, 0.25); }
+            /* Task View, Alt+Tab and Snap Assist (DESIGN.md, "The desktop": the multiviewer). Always dark, as the taskbar
+               is: a window is a monitor in a raised graphite bezel (WindowCard), its picture sunk under it and a label
+               strip below with a tally lamp lit in the accent for the window that was in front; the desktops raised
+               keys in a sunk tray, the one shown pressed in with an accent edge, the one in use with its lamp lit. */
+            window.crimson-taskview { background-color: rgba(14, 14, 17, 0.94); color: #FFFFFF;
+                background-image: radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 70%); }
+            .tv-stage { margin: 36px 64px 18px 64px; }
+            .tv-heading { font-size: 21px; font-weight: 600; }
+            .tv-count { font-size: 13px; color: #969AA0; }
+            .tv-empty-icon { opacity: 0.55; }
+            .tv-empty-title { font-size: 15px; font-weight: 600; }
+            .tv-empty-caption { font-size: 13px; color: #969AA0; }
+            .tv-hints { font-size: 12px; color: #969AA0; margin-bottom: 14px; }
+            .tv-hints .keycap { color: #E9E9EE; font-size: 11.5px; font-weight: 600; border-radius: 5px; background-color: #34343A;
+                background-image: linear-gradient(to bottom, #45454C, #2C2C32);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px rgba(0, 0, 0, 0.35); }
+            button.wcard-body { padding: 7px 7px 0 7px; min-height: 0; min-width: 0; border: none; border-radius: 12px; color: #FFFFFF;
+                background-color: #222227; background-image: linear-gradient(to bottom, #36363D, #1F1F24 60%, #18181C);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), inset 0 -1px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.65), 0 6px 18px rgba(0, 0, 0, 0.45); }
+            button.wcard-body:hover { background-image: linear-gradient(to bottom, #41414A, #26262C 60%, #1D1D22); }
+            button.wcard-body:active { background-image: linear-gradient(to bottom, #1D1D22, #26262B);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(0, 0, 0, 0.65); }
+            button.wcard-body:focus-visible, button.dkey:focus-visible { outline: 2px solid @accent; outline-offset: 3px; }
+            .wcard-screen { border-radius: 6px; background-color: #0A0A0C;
+                box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.80), 0 0 0 1px rgba(0, 0, 0, 0.70), 0 1px rgba(255, 255, 255, 0.08); }
+            .wcard-strip { min-height: 38px; padding: 0 6px 0 8px; }
+            .wcard-title { font-size: 13px; font-weight: 600; text-shadow: 0 -1px rgba(0, 0, 0, 0.80); }
+            .wcard-note { font-size: 12px; color: #969AA0; }
+            .tally { min-width: 9px; min-height: 9px; border-radius: 999px; background-color: #2E1015;
+                background-image: radial-gradient(circle at 40% 35%, #4A2228, #22090D);
+                box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.70), 0 1px rgba(255, 255, 255, 0.08); }
+            .tally.on { background-color: @accent; background-image: radial-gradient(circle at 40% 32%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 40%);
+                box-shadow: 0 0 6px 1px alpha(@accent, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.50); }
+            button.wcard-close { min-width: 26px; min-height: 26px; padding: 0; border: none; border-radius: 999px; color: #FFFFFF; opacity: 0;
+                background-color: #34343A; background-image: linear-gradient(to bottom, #4A4A52, #2A2A30);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.60), 0 2px 2px rgba(0, 0, 0, 0.40); }
+            .wcard:hover button.wcard-close, .wcard:focus-within button.wcard-close,
+            .dkey-wrap:hover button.wcard-close, .dkey-wrap:focus-within button.wcard-close { opacity: 1; }
+            button.wcard-close:hover { background-image: none; background-color: #E81123; }
+            button.wcard-close:focus-visible { opacity: 1; outline: 2px solid @accent; outline-offset: 2px; }
+            button.wcard-close.ondesk { min-width: 22px; min-height: 22px; }
+            .wcard.source button.wcard-body { padding: 6px; border-radius: 10px; }
+            .wcard.source.chosen button.wcard-body { background-image: linear-gradient(to bottom, #1D1D22, #26262B);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.60), inset 0 0 0 2px alpha(@accent, 0.90), 0 0 12px alpha(@accent, 0.35); }
+            .wcard-badge { -gtk-icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.70); }
+            .tv-tray { margin: 0 24px 22px 24px; padding: 14px 16px 12px 16px; border-radius: 16px; background-color: rgba(0, 0, 0, 0.36);
+                box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(0, 0, 0, 0.50), 0 1px rgba(255, 255, 255, 0.07); }
+            button.dkey { padding: 7px 7px 0 7px; min-height: 0; border: none; border-radius: 12px; color: #FFFFFF;
+                background-color: #2C2C32; background-image: linear-gradient(to bottom, #3A3A41, #24242A);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.60), 0 3px 4px rgba(0, 0, 0, 0.45); }
+            button.dkey:hover { background-image: linear-gradient(to bottom, #45454D, #2A2A31); }
+            button.dkey.shown, button.dkey:active { background-image: linear-gradient(to bottom, #1D1D22, #26262B);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.60), inset 0 0 0 1px alpha(@accent, 0.85), 0 0 10px alpha(@accent, 0.28); }
+            button.dkey.drop { background-image: none; background-color: alpha(@accent, 0.30); }
+            .dkey-label { min-height: 34px; padding: 0 4px 0 6px; }
+            .dkey-name { font-size: 12.5px; font-weight: 600; }
+            .dkey-count { font-size: 12px; color: #969AA0; font-feature-settings: "tnum"; }
             .tv-mini { border-radius: 6px; background-color: #2A2A2F; }
-            .tv-mini.plain { background-image: radial-gradient(ellipse at 30% 20%, #6E0F1E, #2A0B11 60%, #120709); }
+            .tv-mini.plain { background-image: radial-gradient(ellipse at 30% 20%, shade(@accent, 0.55), shade(@accent, 0.22) 60%, #120709); }
             .tv-more { font-weight: 600; }
-            .tv-new { border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.25); }
+            .tv-new { border-radius: 6px; color: #C9C9CF; background-color: rgba(0, 0, 0, 0.18);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.50), inset 0 0 0 1px rgba(0, 0, 0, 0.40); }
+            window.crimson-switcher { background-color: transparent; background-image: none; color: #FFFFFF; }
+            window.crimson-switcher.stack { background-color: rgba(8, 8, 10, 0.55); }
+            .switch-frame.sw-standard { padding: 14px 14px 0 14px; border-radius: 16px; background-color: rgba(20, 20, 24, 0.96); }
+            .sw-bus { padding: 10px; border-radius: 12px; background-color: rgba(0, 0, 0, 0.38);
+                box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.60), inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.07); }
+            .sw-fade.start { border-radius: 12px 0 0 12px; background-image: linear-gradient(to right, rgba(10, 10, 12, 0.95), rgba(10, 10, 12, 0)); }
+            .sw-fade.end { border-radius: 0 12px 12px 0; background-image: linear-gradient(to left, rgba(10, 10, 12, 0.95), rgba(10, 10, 12, 0)); }
+            .sw-readout { min-height: 52px; padding: 0 6px; }
+            .sw-title { font-size: 15px; font-weight: 600; }
+            .sw-where, .sw-pos { font-size: 13px; color: #969AA0; }
+            .sw-pos { font-feature-settings: "tnum"; }
+            .sw-readout.pill { min-height: 44px; padding: 0 18px; border-radius: 999px; background-color: rgba(20, 20, 24, 0.92);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.60), 0 6px 18px rgba(0, 0, 0, 0.50); }
+            button.stack-card { padding: 0; min-height: 0; border: none; border-radius: 10px 10px 0 0; color: #DDDDE2; background-color: #1C1C1F;
+                background-image: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.70), 0 30px 60px rgba(0, 0, 0, 0.55); }
+            .stack-bar { min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; border-radius: 10px 10px 0 0;
+                border-top: 2px solid transparent; background-image: linear-gradient(to bottom, #3A3A40, #232328); }
+            button.stack-card.chosen .stack-bar { border-top-color: @accent; color: #FFFFFF; }
+            .stack-screen { border-radius: 0; background-color: #0A0A0C; }
+            .stack-dim { background-color: #000000; }
+            .snap-card button.wcard-body { padding: 6px 6px 0 6px; }
+            window.high-contrast.crimson-taskview, window.high-contrast.crimson-switcher.stack { background-color: #000000; background-image: none; }
+            .high-contrast button.wcard-body, .high-contrast button.dkey, .high-contrast .tv-tray, .high-contrast button.wcard-close,
+            .high-contrast .tv-hints .keycap, .high-contrast .sw-bus, .high-contrast .sw-readout.pill, .high-contrast .wcard-screen,
+            .high-contrast button.stack-card, .high-contrast .stack-bar, .high-contrast .tally, .high-contrast .tv-new {
+                background-color: #000000; background-image: none; box-shadow: none; border: 1px solid #FFFFFF; }
+            .high-contrast .tally.on { background-color: #FFD700; border-color: #FFD700; }
+            .high-contrast button.dkey.shown, .high-contrast .wcard.source.chosen button.wcard-body, .high-contrast button.stack-card.chosen,
+            .high-contrast button.dkey.drop { border: 2px solid #FFD700; }
+            .high-contrast button.wcard-body:focus-visible, .high-contrast button.dkey:focus-visible { outline-color: #FFD700; }
+            .high-contrast .tv-count, .high-contrast .tv-hints, .high-contrast .dkey-count, .high-contrast .wcard-note,
+            .high-contrast .sw-where, .high-contrast .sw-pos, .high-contrast .tv-empty-caption { color: #FFFFFF; }
+            .high-contrast .sw-fade { background-image: none; }
             .dim { opacity: 0.7; }
             .small { font-size: 11px; }
             popover.menu > contents { padding: 4px; }
@@ -456,7 +523,6 @@ namespace Look {
             .switch-frame, .desk-sign, popover.task-preview > contents, popover.taskbar-tip > contents {
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.0) 40%);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.50); }
-            .switch-tile.chosen, button.deskcard.current { box-shadow: 0 0 10px alpha(@accent, 0.45); }
             window.crimson-toast .toast { border: none;
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.04));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45); }

@@ -42,6 +42,7 @@ public class ShellSettings : Object {
         { "TaskbarPosition", Kind.TEXT, "bottom", "bottom|top|left|right" },
         { "TaskbarOpacity", Kind.INT, "60", "" },
         { "AltTabAllDesktops", Kind.BOOL, "false", "" },
+        { "AltTabStyle", Kind.TEXT, "standard", "standard|stack" },
         { "StartBanner", Kind.BOOL, "true", "" },
         { "TaskbarLabels", Kind.BOOL, "true", "" },
         { "Clock24h", Kind.BOOL, "false", "" },

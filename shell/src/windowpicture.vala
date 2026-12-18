@@ -17,6 +17,14 @@ public class WindowPicture : Gtk.Box {
     private uint drawn = 0;
     private bool asking = false;
     private uint timer = 0;
+    private Gtk.Box base_box;
+
+    /// Take the window's own shape once its picture comes, fitted inside width × height, rather than keeping the
+    /// whole box (Alt+Tab's Stack style, where each window stands at its own shape).
+    public bool own_shape { get; set; default = false; }
+
+    /// A new picture came.
+    public signal void updated ();
 
     public WindowPicture (Desk desk, Session.Win w, int width, int height, Gtk.Widget icon, uint every = 1000) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
@@ -30,7 +38,7 @@ public class WindowPicture : Gtk.Box {
         overflow = Gtk.Overflow.HIDDEN;
         // the size is this box's, whatever the picture's shape: the picture is laid over it, so a window taller than
         // the card is fitted into it rather than making the card taller
-        var base_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        base_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         base_box.set_size_request (width, height);
         icon.halign = icon.valign = Gtk.Align.CENTER;
         icon.vexpand = true;
@@ -72,6 +80,11 @@ public class WindowPicture : Gtk.Box {
             layers.add_overlay (picture);
         }
         picture.paintable = texture;
+        if (own_shape && pw > 0 && ph > 0) {
+            double k = double.min ((double) width / pw, (double) height / ph);
+            base_box.set_size_request (int.max (1, (int) (pw * k)), int.max (1, (int) (ph * k)));
+        }
+        updated ();
     }
 }
 
