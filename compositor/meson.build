@@ -97,6 +97,12 @@ foreach name, spec : client_protocols
 endforeach
 
 executable('redstar-comp',
-  ['redstar-comp.c', 'nested.c', version_h] + protocol_src,
+  ['redstar-comp.c', 'nested.c', 'titlebar.c', version_h] + protocol_src,
   dependencies: [wlroots, wayland_server, wayland_client, xkbcommon, xcb, xcb_icccm, cairo, cairo_ft, fontconfig, libdrm, pixman, math],
   install: true)
+
+# The title bars drawn to a picture (dark and light, in use and not, hovered, maximised), with titlebar.c alone: the
+# look can be checked without wlroots, and the test fails if a bar isn't drawn or its corners aren't rounded.
+titlebar_shot = executable('titlebar-shot', ['test/titlebar-shot.c', 'titlebar.c'],
+  dependencies: [cairo, cairo_ft, fontconfig, math])
+test('title bars', titlebar_shot, args: [meson.current_build_dir() / 'titlebars.png'])

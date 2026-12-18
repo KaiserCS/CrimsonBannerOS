@@ -297,6 +297,8 @@ public class Comp : Object {
     /// Global shortcuts come here (and not to the window with the keyboard) while on.
     public void take_shortcuts (bool on) { send ("shortcuts\t" + (on ? "on" : "off")); }
     public void accent (string hex) { send ("accent\t" + hex); }
+    /// The title bars follow the theme: dark or light.
+    public void theme (bool dark) { send ("theme\t" + (dark ? "dark" : "light")); }
     /// Every window nearly see-through (Show desktop's peek).
     public void peek (bool on) { send ("peek\t" + (on ? "on" : "off")); }
     public void switcher_end () { send ("switcher-end"); }

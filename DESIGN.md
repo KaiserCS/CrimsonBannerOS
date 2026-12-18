@@ -47,7 +47,7 @@ Rules:
 - Text on the accent is white. Text on graphite is the default foreground, or `ShellMutedBrush` when secondary.
 - Errors use words and `ShellDangerBrush` for the destructive action, not the accent; with a crimson accent the two must not be confused.
 - The compositor receives the accent too (snap previews, active title bars): don't hard-code crimson in C either.
-- A window's title bar (redstar-comp): the red star on the left in `RedStarBrush`'s red (dimmed by half when the window isn't active), then the title; the accent's 2-point rule along the top of the active window; the buttons 46 wide, quiet until hovered, then filling their slot edge to edge (`ShellHoverBrush`, close `ShellDangerBrush`). GTK programs' own controls (`crimson-gtk/`) do the same.
+- A window's title bar (redstar-comp, drawn by `compositor/titlebar.c`, which `compositor/test/titlebar-shot.c` draws to a picture without wlroots): 38 points of brushed metal lit from above, dark or light with the theme (the shell sends `theme\tlight|dark`), the sides and foot of the frame the bar's foot colour; its top corners rounded 10 points unless it's maximised; the accent's 2-point rule along the top of the active window, glossy towards the middle; the red star on the left in `RedStarBrush`'s red with a shadow under it (dimmed by half when the window isn't active), then the title in Noto Sans semibold 13, engraved; the buttons raised keycaps, 28 by 22 in 32-point slots 8 points in from the right, lighter while the pointer is on one, Close then in the danger red. GTK programs' own controls (`crimson-gtk/`) follow the deck look.
 
 ## Type
 

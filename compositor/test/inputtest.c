@@ -407,10 +407,10 @@ int main(void)
 	if (deco_mgr) {
 		move_to(600, 210); button(true); button(false); settle(60); button(true); button(false);
 		check(wait_for(&maximized, true, 1000), "double-clicking the title bar maximises");
-		click_at(1280 - 46 - 23, 16);                            /* maximise button of the maximised frame */
+		click_at(1280 - 8 - 32 - 16, 18);                       /* maximise keycap of the maximised frame (titlebar.c's slots) */
 		check(wait_for(&maximized, false, 1000), "the maximise button restores it");
 		settle(200);
-		click_at(437 + 406 - 23, 194 + 16);                      /* close button of the restored frame */
+		click_at(437 + 406 - 8 - 16, 194 + 16);                  /* close keycap of the restored frame */
 		check(wait_for(&closed, true, 1000), "the close button asks the window to close");
 	}
 
