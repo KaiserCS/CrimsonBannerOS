@@ -1086,15 +1086,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         volume = -1;
         muted = false;
         if (sample) { volume = 50; return; }
-        try {
-            string text;
-            var p = new Subprocess.newv ({ "pactl", "get-sink-volume", "@DEFAULT_SINK@" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-            yield p.communicate_utf8_async (null, null, out text, null);
-            volume = Session.Status.parse_volume (text ?? "");
-            p = new Subprocess.newv ({ "pactl", "get-sink-mute", "@DEFAULT_SINK@" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-            yield p.communicate_utf8_async (null, null, out text, null);
-            muted = Session.Status.parse_mute (text ?? "");
-        } catch (Error e) { volume = -1; }
+        yield desk.read_volume (out volume, out muted);
     }
 
     /// Where a panel goes (crimson-panels --at, --height): its right edge GAP in from the screen's right (or by a

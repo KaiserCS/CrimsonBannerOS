@@ -441,11 +441,39 @@ public class Desk : Gtk.Application {
         else start_program ({ "crimson-panels", name, "--at", anchor.to_string () });
     }
 
-    /// Volume up (positive), down, or 0 to mute or unmute.
+    /// Volume up (positive), down, or 0 to mute or unmute; then the volume sign shows the new level.
     public void step_volume (int delta) {
-        if (delta == 0) start_program ({ "pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle" });
-        else start_program ({ "pactl", "set-sink-volume", "@DEFAULT_SINK@", "%s%d%%".printf (delta > 0 ? "+" : "-", delta.abs ()) });
-        Timeout.add (150, () => { foreach (var t in taskbars ()) t.refresh_status (); return Source.REMOVE; });
+        step_volume_async.begin (delta);
+    }
+
+    private async void step_volume_async (int delta) {
+        string[] argv = delta == 0 ? new string[] { "pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle" }
+            : new string[] { "pactl", "set-sink-volume", "@DEFAULT_SINK@", "%s%d%%".printf (delta > 0 ? "+" : "-", delta.abs ()) };
+        try {
+            var p = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
+            yield p.wait_async ();
+        } catch (Error e) { warning ("could not start pactl: %s", e.message); }
+        foreach (var t in taskbars ()) t.refresh_status ();
+        int vol; bool muted;
+        yield read_volume (out vol, out muted);
+        if (vol < 0) return;
+        if (volume_sign == null) volume_sign = new VolumeSign (this);
+        volume_sign.show_level (vol, muted);
+    }
+
+    /// The default output's volume (0–100, or -1 when pactl can't say) and whether it's muted.
+    public async void read_volume (out int volume, out bool muted) {
+        volume = -1;
+        muted = false;
+        try {
+            string text;
+            var p = new Subprocess.newv ({ "pactl", "get-sink-volume", "@DEFAULT_SINK@" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
+            yield p.communicate_utf8_async (null, null, out text, null);
+            volume = Session.Status.parse_volume (text ?? "");
+            p = new Subprocess.newv ({ "pactl", "get-sink-mute", "@DEFAULT_SINK@" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
+            yield p.communicate_utf8_async (null, null, out text, null);
+            muted = Session.Status.parse_mute (text ?? "");
+        } catch (Error e) { volume = -1; }
     }
 
     /// Every window on this desktop minimised, or (again) back.
@@ -690,6 +718,7 @@ public class Desk : Gtk.Application {
     private Switcher? switcher = null;
     private TaskView? task_view = null;
     private DesktopSign? desk_sign = null;
+    private VolumeSign? volume_sign = null;
 
     /// Calendar's reminders: an event with a time, when it comes (within ten minutes), once.
     private void remind () {

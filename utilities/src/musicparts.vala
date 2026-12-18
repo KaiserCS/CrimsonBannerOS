@@ -206,6 +206,47 @@ class Disc : Gtk.Widget {
     }
 }
 
+/// One child, no larger than max_width × max_height and centred in any room beyond that, as the deck is in a
+/// maximised window: past its size the faceplate and the booklet only grew emptier, the controls a strip across the
+/// middle of a screen-wide panel. Smaller than that, the child is given the whole of it.
+class DeckClamp : Gtk.Widget {
+    private Gtk.Widget child;
+    private int max_width;
+    private int max_height;
+
+    public DeckClamp (Gtk.Widget child, int max_width, int max_height) {
+        this.child = child;
+        this.max_width = max_width;
+        this.max_height = max_height;
+        child.set_parent (this);
+    }
+
+    public override Gtk.SizeRequestMode get_request_mode () { return child.get_request_mode (); }
+
+    public override void measure (Gtk.Orientation o, int for_size, out int min, out int nat, out int min_base, out int nat_base) {
+        int cap = o == Gtk.Orientation.HORIZONTAL ? max_width : max_height;
+        int other = o == Gtk.Orientation.HORIZONTAL ? max_height : max_width;
+        child.measure (o, for_size < 0 ? -1 : int.min (for_size, other), out min, out nat, out min_base, out nat_base);
+        nat = int.max (min, int.min (nat, cap));
+        min_base = nat_base = -1;
+    }
+
+    public override void size_allocate (int width, int height, int baseline) {
+        int w = int.max (int.min (width, max_width), 0), h = int.max (int.min (height, max_height), 0);
+        int mw, nw, mh, nh, b1, b2;
+        child.measure (Gtk.Orientation.HORIZONTAL, -1, out mw, out nw, out b1, out b2);
+        w = int.min (int.max (w, mw), width);
+        child.measure (Gtk.Orientation.VERTICAL, w, out mh, out nh, out b1, out b2);
+        h = int.min (int.max (h, mh), height);
+        child.allocate (w, h, -1, new Gsk.Transform ().translate ({ (width - w) / 2, (height - h) / 2 }));
+    }
+
+    public override void dispose () {
+        if (child.get_parent () == this) child.unparent ();
+        base.dispose ();
+    }
+}
+
 /// Three columns side by side, the middle one taking the room left; when the window is too narrow for all three,
 /// a side column is put away (`end_first`: the end one first), so the window can be made as narrow as the middle.
 /// The side columns are given their minimum widths. Used by the deck (the case, the faceplate, the booklet) and

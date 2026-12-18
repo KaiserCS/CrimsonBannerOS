@@ -982,6 +982,11 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     // ── the deck ──
 
+    // the most room the deck takes: a little more than at the window's first size (1180 × 720), its faceplate
+    // about 680 wide and the booklet room for about twenty songs before it scrolls
+    private const int DECK_MAX_WIDTH = 1360;
+    private const int DECK_MAX_HEIGHT = 780;
+
     private Gtk.Widget build_deck () {
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         page.margin_start = 20; page.margin_end = 20; page.margin_top = 14; page.margin_bottom = 10;
@@ -1113,7 +1118,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var cols = new SideColumns (left, card, book, 18, false);
         cols.vexpand = true;
         page.append (cols);
-        return page;
+        // in a large or maximised window the deck stays its own size, in the middle, rather than stretching
+        return new DeckClamp (page, DECK_MAX_WIDTH, DECK_MAX_HEIGHT);
     }
 
     private void fill_booklet () {
