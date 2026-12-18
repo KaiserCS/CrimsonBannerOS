@@ -207,3 +207,30 @@ def pen(x1, y1, x2, y2):
             + rect(4, -7, l * 0.68, 5, 2.5, "#FFFFFF", extra=' fill-opacity="0.25"')
             + '</g>')
 
+
+
+def graticule(cx, cy, r, tilt=22, turn=15, lons=range(-75, 90, 30), lats=(-60, -30, 30, 60)):
+    """A globe's meridians and parallels as one path, its pole tipped <tilt> degrees towards the viewer, the far
+    side left out; and the equator as a path of its own."""
+    t = math.radians(tilt)
+
+    def proj(lat, lon):
+        la, lo = math.radians(lat), math.radians(lon + turn)
+        x, y, z = math.cos(la) * math.sin(lo), math.sin(la), math.cos(la) * math.cos(lo)
+        y, z = y * math.cos(t) - z * math.sin(t), y * math.sin(t) + z * math.cos(t)
+        return cx + r * x, cy - r * y, z
+
+    def poly(pts):
+        runs, run = [], []
+        for x, y, z in pts:
+            if z > 0:
+                run.append(f"{x:.1f} {y:.1f}")
+            elif run:
+                runs.append(run)
+                run = []
+        runs.append(run)
+        return "".join("M " + " L ".join(s) + " " for s in runs if len(s) > 1)
+
+    grid = "".join(poly([proj(la, lo) for la in range(-90, 91, 3)]) for lo in lons)
+    grid += "".join(poly([proj(la, lo) for lo in range(-180, 181, 3)]) for la in lats)
+    return grid, poly([proj(0, lo) for lo in range(-180, 181, 3)])

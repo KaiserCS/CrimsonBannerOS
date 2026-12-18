@@ -13,7 +13,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from deck_art import (RED, INK, block, circle, gear, key, lamp, lift, lines, monitor, page, page_sheet, path, pen,  # noqa: E402
+from deck_art import (RED, INK, block, circle, gear, graticule, key, lamp, lift, lines, monitor, page, page_sheet, path, pen,  # noqa: E402
                       rect, reel, screen, segs, tick_ring)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -150,12 +150,11 @@ APPS = {
              "url(#red)", "#5E0614", 1.5),
         path("M 110 120 L 198 120 Q 214 120 214 136 L 214 156 L 94 156 L 94 136 Q 94 120 110 120 Z", "url(#sheen)"))),
 
-    "online": ("a porcelain globe with a crimson equator", lift(
-        circle(128, 128, 80, "url(#ball)", "#000000", 1.5),
-        '<ellipse cx="128" cy="128" rx="36" ry="80" fill="none" stroke="#8E8E98" stroke-width="6"/>',
-        '<line x1="128" y1="48" x2="128" y2="208" stroke="#8E8E98" stroke-width="6"/>',
-        '<path d="M 48 128 A 80 22 0 0 0 208 128" fill="none" stroke="url(#red)" stroke-width="14" stroke-linecap="round"/>',
-        '<ellipse cx="102" cy="84" rx="30" ry="16" fill="#FFFFFF" fill-opacity="0.7" transform="rotate(-30 102 84)"/>')),
+    "online": ("a globe of dark glass in a chrome ring, its meridians fine silver and its equator crimson", lift(
+        circle(128, 128, 86, "url(#chrome)", "#000000", 1.5), circle(128, 128, 80, "url(#lens)", "#000000", 1.5),
+        path(graticule(128, 128, 80)[0], "none", "#C4C4CC", 2.2, ' stroke-opacity="0.7"'),
+        path(graticule(128, 128, 80)[1], "none", RED, 4.5),
+        path("M 66 100 A 66 66 0 0 1 190 100 Q 128 80 66 100 Z", "#FFFFFF", extra=' fill-opacity="0.18"'))),
 
     "paint": ("a maple palette with wells of paint and a brush, its paint crimson", lift(
         path("M 128 44 C 190 44 222 82 214 124 C 208 156 172 150 160 168 C 148 188 168 214 124 214 C 70 214 38 176 38 128 C 38 80 76 44 128 44 Z",
