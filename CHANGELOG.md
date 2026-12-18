@@ -2,6 +2,30 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 26.12.7 (not released yet)
+
+- **Desktop.** Move the taskbar to any screen edge, adjust its opacity and drag pinned
+  apps into a different order. Task View fits window previews to the screen. In Settings,
+  choose a row or a stack of windows for Alt+Tab. Start search lists built-in apps and
+  Settings ahead of other programs.
+- **Backup.** Choose an external drive for hourly backups while it’s connected.
+  Use **Get files back** to browse earlier copies. If a file has changed, Backup restores
+  the older copy alongside it. After reinstalling, choose **Restore from a backup** in
+  Welcome to recover your home folder. Test a restore before relying on a new backup.
+- **Unpack.** Search inside compressed files and extract a selection of files and folders
+  or the whole archive into a new folder. The original archive stays untouched.
+- **Music and Video.** Album covers now appear on the Albums shelf, and seeking in Music
+  no longer ends the song early. Video shows thumbnails in the playlist and **Carry on
+  watching**. During fullscreen playback, the controls fade when the pointer rests.
+  Move the pointer or pause to bring them back.
+- **Everyday tools.** Calculator adds history and Scientific, Engineering and Financial
+  modes. Press Ctrl+H for history or Alt+1 through Alt+4 to switch modes. Paint adds a
+  colour wheel alongside the palette.
+- **Appearance.** The login screen, installer, desktop and built-in apps share a new
+  look with raised controls and redesigned icons. High contrast removes the gloss and
+  shadows. System file pickers for uploads, Open and Save follow the Crimson Banner
+  theme. Apps that draw their own pickers can look different.
+
 ## 26.12.6 (2026-12-15)
 
 - **Installation.** The native installer defaults to Btrfs and offers ext4 and XFS. Whole-disk

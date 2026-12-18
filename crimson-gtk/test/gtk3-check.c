@@ -14,6 +14,35 @@ static void on_error(GtkCssProvider *p, GtkCssSection *s, const GError *e, gpoin
 	problems++;
 }
 
+/* Test the computed colour, including the rules imported from GTK's own theme. */
+static void check_selected_place(GtkCssProvider *provider, const char *file) {
+	GtkWidgetPath *path = gtk_widget_path_new();
+	const char *nodes[] = { "filechooser", "placessidebar", "viewport", "list", "row" };
+	for (guint i = 0; i < G_N_ELEMENTS(nodes); i++) {
+		int pos = gtk_widget_path_append_type(path, GTK_TYPE_WIDGET);
+		gtk_widget_path_iter_set_object_name(path, pos, nodes[i]);
+	}
+	gtk_widget_path_iter_add_class(path, -1, "sidebar-row");
+	gtk_widget_path_iter_add_class(path, -1, "activatable");
+	GtkStyleContext *row = gtk_style_context_new();
+	gtk_style_context_set_path(row, path);
+	gtk_style_context_add_provider(row, GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	GdkRGBA accent;
+	GtkStateFlags states[] = { 0, GTK_STATE_FLAG_PRELIGHT, GTK_STATE_FLAG_PRELIGHT | GTK_STATE_FLAG_ACTIVE,
+	                           GTK_STATE_FLAG_BACKDROP };
+	for (guint i = 0; i < G_N_ELEMENTS(states); i++) {
+		GdkRGBA *bg = NULL;
+		gtk_style_context_get(row, GTK_STATE_FLAG_SELECTED | states[i], "background-color", &bg, NULL);
+		if (!bg || !gtk_style_context_lookup_color(row, "accent_soft", &accent) || !gdk_rgba_equal(bg, &accent)) {
+			fprintf(stderr, "%s: selected place lost the accent (state %u)\n", file, states[i]);
+			problems++;
+		}
+		if (bg) gdk_rgba_free(bg);
+	}
+	g_object_unref(row);
+	gtk_widget_path_unref(path);
+}
+
 int main(int argc, char **argv) {
 	if (argc < 2) { fprintf(stderr, "usage: gtk3-check THEME-FOLDER\n"); return 2; }
 	if (!gtk_init_check(&argc, &argv)) {
@@ -30,7 +59,7 @@ int main(int argc, char **argv) {
 		if (!gtk_css_provider_load_from_path(p, path, &err)) {
 			fprintf(stderr, "%s: %s\n", path, err ? err->message : "not read");
 			problems++;
-		}
+		} else check_selected_place(p, path);
 		g_clear_error(&err);
 		g_object_unref(p);
 		printf("read %s\n", path);

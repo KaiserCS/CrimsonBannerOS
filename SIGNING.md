@@ -235,15 +235,12 @@ printf '%s  %s\n' a6ee8ec28189f1a7a37a276a13e8a7b0af400db05d5f18dfcdd895956ac923
 Follow [installer ISO signatures](#installer-iso-signatures) above to sign offline,
 publish the detached signature and verify a clean download.
 
-On the authorised Arch x86_64 package publisher, use a clean checkout of
-`main` containing `0b944db`. The helper takes the package sources from the
-signed tag. Running the helper from the tagged checkout would use the old gate.
+On 18 Dec 2026 the [stable database](https://github.com/KaiserCS/CrimsonBannerOS/releases/download/os-x86_64/crimson-banner.db)
+had SHA-256 `32f6673aa0e9cd1b3ba76ca00aae02ab44228b157b1b75139b7d76b0310598b2`.
+Its signature and the detached signatures of the six 26.12.6-1 packages verified
+against the project key ending in `8C5187D4`. The downloaded packages matched
+the SHA-256 checksums in that database. The stable channel moves with each update.
 
-```bash
-git merge-base --is-ancestor 0b944db HEAD && tools/publish-os.sh --tag v26.12.6
-```
-
-The signed stable database checked on 15 Dec still contained the 26.12.4
-desktop packages. Verify the new database and package signatures and test a
-full upgrade from that version on a disposable installation. Record the
+The database checked on 15 Dec still contained the 26.12.4 desktop packages.
+Test a full upgrade from that version on a disposable installation. Record the
 installed versions, reboot and graphical login before closing the task.

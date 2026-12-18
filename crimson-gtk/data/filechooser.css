@@ -19,6 +19,8 @@ filechooser placessidebar row {
 }
 filechooser placessidebar row:hover, filechooser columnview > listview > row:hover,
 filechooser treeview.view:hover { background-color: @hover; }
+/* GTK 3 gives an activatable selected place a blue fill on hover, in a popup and when unfocused. */
+filechooser placessidebar row.sidebar-row.activatable:selected,
 filechooser placessidebar list > row:selected, filechooser columnview > listview > row:selected,
 filechooser treeview.view:selected {
   background-color: @accent_soft;

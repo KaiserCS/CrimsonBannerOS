@@ -20,10 +20,11 @@ passed. The [release gate](tools/release-gate.py) now checks both recovery jobs.
   [tested digest](SIGNING.md#26126-release-handoff) on 15 Dec. Complete
   [offline signing](SIGNING.md#installer-iso-signatures), upload the detached signature
   and verify a fresh download.
-- [ ] **Deliver the signed update.** On 15 Dec the [stable repository](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/os-x86_64)
-  still served 26.12.4. Recheck the baseline and publish from the signed tag using
-  the corrected gate on main. Verify upgrade, reboot and graphical login from 26.12.4.
-  The tagged CI run covered 26.12.5.
+- [ ] **Verify the installed update.** On 18 Dec the [stable repository](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/os-x86_64)
+  served 26.12.6-1. The database signature and all six 26.12.6 package signatures
+  and checksums [verified](SIGNING.md#26126-release-handoff). Use 26.12.6 as the
+  upgrade baseline for 26.12.7. The earlier upgrade from 26.12.4 still needs a
+  reboot and graphical login test. The 26.12.6 tagged run covered 26.12.5.
 
 ## P1 — Shorten the development cycle
 

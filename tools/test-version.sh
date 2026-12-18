@@ -166,6 +166,20 @@ for n in 2 3 4 5; do
 done
 cd "$repo"
 
+# The signed release can enter main through the second parent of a merge, as v26.12.6 did.
+upgrade="$SRC/.github/scripts/upgrade-test.sh"
+git switch -q -c release-side HEAD~1
+git commit -q --allow-empty -m "release on a side branch"
+git tag -a -m release v26.11.1
+git tag v26.11.2-rc1
+git switch -q -
+eq "exclude an unmerged release" "$(bash "$upgrade" --previous-tag)" v26.11.0
+git merge -q --no-ff -m "bring the release into main" release-side
+eq "upgrade from the release on the merged branch" "$(bash "$upgrade" --previous-tag)" v26.11.1
+git commit -q --allow-empty -m "candidate"
+git tag -a -m candidate v26.11.2
+eq "exclude the candidate's own tag" "$(bash "$upgrade" --previous-tag v26.11.2)" v26.11.1
+
 # the order: releases, and development builds between them, the same for pacman as for sort -V
 order=(1.3.0 26.11.0 26.11.0.r2.gaaaaaaa 26.11.0.r10.gbbbbbbb 26.11.1 26.12.0 27.1.0)
 sorted="$(printf '%s\n' "${order[@]}" | sort -V | tr '\n' ' ')"

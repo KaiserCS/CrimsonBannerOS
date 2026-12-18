@@ -4,8 +4,18 @@
 set -euo pipefail
 
 previous_tag() {
-  # On a release tag, exclude the candidate itself. Between releases use the latest tag.
-  git describe --first-parent --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "${1}^"
+  # A release may have reached main through either parent of a merge.
+  # Use the newest reachable release version, excluding the build under test.
+  local candidate tag
+  candidate=$(git rev-parse --verify "${1}^{commit}")
+  while read -r tag; do
+    [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+    [[ $(git rev-parse --verify "refs/tags/$tag^{commit}") != "$candidate" ]] || continue
+    echo "$tag"
+    return 0
+  done < <(git tag --list 'v[0-9]*' --merged "$candidate" --sort=-version:refname)
+  echo "No earlier release found for $candidate" >&2
+  return 1
 }
 
 if [[ ${1:-} == --previous-tag ]]; then previous_tag "${2:-HEAD}"; exit; fi
