@@ -452,7 +452,14 @@ public class StartMenu : Gtk.Widget {
         face.overflow = Gtk.Overflow.HIDDEN;
         face.set_size_request (36, 36);
         face.valign = Gtk.Align.CENTER;
-        face.append (avatar);
+        // under a glossy dome's highlight, as the deck's avatars are (look.vala, .avatar-gloss)
+        var domed = new Gtk.Overlay ();
+        domed.child = avatar;
+        var gloss = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        gloss.add_css_class ("avatar-gloss");
+        gloss.can_target = false;
+        domed.add_overlay (gloss);
+        face.append (domed);
         me.append (face);
         user.ellipsize = Pango.EllipsizeMode.END;
         user.max_width_chars = 28;

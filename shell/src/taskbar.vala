@@ -140,7 +140,12 @@ public class Taskbar : Gtk.ApplicationWindow {
             cr.line_to (21, 16.5);
             cr.stroke ();
         });
-        view.child = glyph;
+        // on a plate as big as the apps' 26 px icons beside it (look.vala, .tv-plate)
+        var plate = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        plate.add_css_class ("tv-plate");
+        plate.halign = plate.valign = Gtk.Align.CENTER;
+        plate.append (glyph);
+        view.child = plate;
         view.clicked.connect (() => desk.toggle_task_view ());
         bar.append (view);
 
