@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="8" height="44" viewBox="0 0 8 44" preserveAspectRatio="none">
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later. The light theme's sheen: brighter at the top of the tab strip,
+       fading into the frame, with a white edge. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="8" height="44" fill="url(#g)"/>
+  <rect width="8" height="1" fill="#FFFFFF" fill-opacity="0.9"/>
+</svg>

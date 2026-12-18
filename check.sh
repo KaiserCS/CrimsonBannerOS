@@ -446,6 +446,7 @@ sec_sounds() {
 
 sec_packaging() {
   check static "the PKGBUILDs, repository, ISO and live scripts parse" bash -c 'bash -n packaging/arch/PKGBUILD && bash -n tools/repo.sh && bash -n install-arch.sh && bash -n tools/iso.sh && for f in iso/pkgs/*/PKGBUILD .github/scripts/iso-*.sh installer/crimson-install-system; do bash -n "$f" || exit 1; done && for f in crimson-live-cleanup crimson-install crimson-install-advanced crimson-os-release crimson-live-test; do sh -n "iso/profile/airootfs/usr/local/bin/$f" || exit 1; done'
+  check static "the Firefox theme and its policies (packaging/firefox/test.sh)" packaging/firefox/test.sh
   if selected packages; then
     if ! has makepkg && [ "$LIST" = 0 ]; then
       skip "the Arch packages" "building them needs makepkg, on an Arch-based system"

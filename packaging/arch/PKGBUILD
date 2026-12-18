@@ -16,10 +16,13 @@ license=(GPL-3.0-or-later)
 makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs libspelling libarchive
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
              webkitgtk-6.0 gtk4 json-glib libsoup3 libxml2 gnupg gstreamer glib2
-             polkit)
+             polkit python)
 source=("$pkgbase-$pkgver.tar.gz")
 # tools/repo.sh makes the tarball from this tree, so there is no upstream checksum to pin
 sha256sums=(SKIP)
+# the Firefox theme's add-on file, named by the theme's version (packaging/firefox/theme/manifest.json): Firefox
+# installs it again when the name in its policy changes
+_fxtheme=crimson-banner-theme-1.0.xpi
 
 build() {
   cd "$pkgbase-$pkgver"
@@ -33,6 +36,8 @@ build() {
   # the login screen, in Vala and GTK 4 (greeter/)
   arch-meson greeter "$srcdir/login"
   meson compile -C "$srcdir/login"
+  # the Firefox theme (packaging/firefox): the signed add-on when there is one for this version, unsigned otherwise
+  python3 -I packaging/firefox/build-xpi.py "$srcdir/$_fxtheme"
   # the installer, in Vala and GTK 4 (installer/), on the live ISO only
   arch-meson installer "$srcdir/installer"
   meson compile -C "$srcdir/installer"
@@ -144,6 +149,14 @@ package_crimson-banner-shell() {
   ln -s camera.wav "$snd/stereo/camera-shutter.wav"
   ln -s camera.wav "$snd/stereo/screen-capture.wav"
   install -Dm644 packaging/crimson-banner.pam "$pkgdir/etc/pam.d/crimson-banner"
+  # the Firefox theme, for Arch's Firefox, through its distribution folder (an administrator's own
+  # /etc/firefox/policies/policies.json takes its place), and for Flathub's, which reads its policies and the add-on
+  # from this Flatpak extension folder as /app/etc/firefox (packaging/firefox/README.md)
+  install -Dm644 "$srcdir/$_fxtheme" "$pkgdir/usr/share/crimson-banner/firefox/$_fxtheme"
+  install -Dm644 packaging/firefox/policies.json "$pkgdir/usr/lib/firefox/distribution/policies.json"
+  local fx="$pkgdir/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/$CARCH/stable"
+  install -Dm644 packaging/firefox/policies-flatpak.json "$fx/policies/policies.json"
+  install -Dm644 "$srcdir/$_fxtheme" "$fx/$_fxtheme"
   # the Crimson Banner network (Messenger): Yggdrasil's settings, written before it starts, and on at boot
   install -Dm755 packaging/network/crimson-network-setup "$pkgdir/usr/lib/crimson-banner/crimson-network-setup"
   install -Dm644 packaging/network/network.conf "$pkgdir/usr/share/crimson-banner/network/network.conf"
