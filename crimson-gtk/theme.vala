@@ -43,7 +43,7 @@ public class Theme : Object {
 
     /// The whole style sheet for a theme and an accent: the tokens, the accent and what's made from it, then the
     /// components. Public for the tests, which check GTK reads every line of it.
-    public static string css_for (Mode mode, string accent) {
+    public static string css_for (Mode mode, string accent, bool deck = true) {
         var a = is_colour (accent) ? accent : DEFAULT_ACCENT;
         var sb = new StringBuilder ();
         sb.append (resource (mode == Mode.DARK ? "dark.css" : "light.css"));
@@ -58,8 +58,9 @@ public class Theme : Object {
             sb.append (":root { --accent-bg-color: %s; --accent-fg-color: #FFFFFF; --accent-color: %s; }\n".printf (
                 a, mode == Mode.DARK ? "mix(%s, #FFFFFF, 0.45)".printf (a) : a));
         sb.append (resource ("base.css"));
+        sb.append (resource ("filechooser.css"));
         // the deck look, for a window that asks for it (.deck-look): ours only, not GTK 4's theme folder
-        sb.append (resource ("deck.css"));
+        if (deck) sb.append (resource ("deck.css"));
         return sb.str;
     }
 
@@ -73,6 +74,7 @@ public class Theme : Object {
         sb.append (mode == Mode.DARK ? "@define-color accent_text mix(@accent, #FFFFFF, 0.45);\n" : "@define-color accent_text @accent;\n");
         sb.append ("@define-color brand %s;\n@define-color danger %s;\n".printf (BRAND, DANGER));
         sb.append (resource ("base-gtk3.css"));
+        sb.append (resource ("filechooser.css"));
         return sb.str;
     }
 
@@ -188,6 +190,7 @@ public class Theme : Object {
         sb.append (resource ("dark-surfaces.css"));
         sb.append ("}\n");
         sb.append (with_variables (resource ("base.css")));
+        sb.append (with_variables (resource ("filechooser.css")));
         // popovers last, in plain colours: light, then dark under the media query (they don't see the variables)
         sb.append (with_colours (resource ("popovers.css"), Mode.LIGHT, accent));
         sb.append ("@media (prefers-color-scheme: dark) {\n");
@@ -212,9 +215,11 @@ public class Theme : Object {
         FileUtils.set_contents (Path.build_filename (dir, "index.theme"),
             "[Desktop Entry]\nType=X-GNOME-Metatheme\nName=Crimson Banner\nComment=Crimson Banner OS: graphite, with one accent\nEncoding=UTF-8\n\n"
             + "[X-GNOME-Metatheme]\nGtkTheme=CrimsonBanner\nIconTheme=CrimsonBanner\n# accent: %s\n".printf (accent));
-        // gtk.css answers both: GTK 4.20 and later pick dark by media query; gtk-dark.css is for older GTK, and for
-        // GTK_THEME=CrimsonBanner:dark
-        FileUtils.set_contents (Path.build_filename (dir, "gtk-4.0", "gtk.css"), head + gtk4_sheet (accent));
+        // GTK before 4.20 rejects @media. It picks a separate sheet for each mode.
+        var light = Gtk.get_minor_version () >= 20 ? gtk4_sheet (accent)
+            : "@import url(\"%s\");\n".printf (GTK4_LIGHT) + css_for (Mode.LIGHT, accent, false)
+              + with_colours (resource ("popovers.css"), Mode.LIGHT, accent);
+        FileUtils.set_contents (Path.build_filename (dir, "gtk-4.0", "gtk.css"), head + light);
         FileUtils.set_contents (Path.build_filename (dir, "gtk-4.0", "gtk-dark.css"),
             head + "@import url(\"%s\");\n".printf (GTK4_DARK) + css_for (Mode.DARK, accent));
         FileUtils.set_contents (Path.build_filename (dir, "gtk-3.0", "gtk.css"),

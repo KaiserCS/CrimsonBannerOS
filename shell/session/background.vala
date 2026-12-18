@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the desktop does in the background when it is the session, the parts without GTK or a bus (for the tests):
-// the system's updates (the C# shell's SystemUpdates) and the portal's set-up (its PortalSetup). src/background.vala
-// runs them.
+// the system's updates (the C# shell's SystemUpdates) and the portal's set-up (its PortalSetup).
 namespace Session {
 
 /// One package with an update waiting.
@@ -76,13 +75,13 @@ namespace Updates {
 }
 
 namespace Portal {
-    /// Screenshots and screen sharing for other apps (browsers, OBS, video calls) inside redstar-comp go through
-    /// xdg-desktop-portal, which hands them to xdg-desktop-portal-wlr.
-    public const string CONFIG = "# written by Crimson Banner OS: screenshots and screen sharing through xdg-desktop-portal-wlr (redstar-comp)\n" +
+    public const string OLD_CONFIG = "# written by Crimson Banner OS: screenshots and screen sharing through xdg-desktop-portal-wlr (redstar-comp)\n" +
         "[preferred]\n" +
         "default=gtk\n" +
         "org.freedesktop.impl.portal.Screenshot=wlr\n" +
         "org.freedesktop.impl.portal.ScreenCast=wlr\n";
+    // Keep uploads, Open and Save on the separate GTK 3 picker even if the default backend changes.
+    public const string CONFIG = OLD_CONFIG + "org.freedesktop.impl.portal.FileChooser=gtk\n";
     // Match the exact previous generated file when upgrading. Leave personal configs alone.
     public const string OLD_WLR_CONFIG = "# written by Crimson Banner OS: share the screen without a picker (slurp/wofi need layer-shell, which redstar-comp lacks)\n" +
         "[screencast]\nchooser_type=none\nmax_fps=60\n";
@@ -101,6 +100,22 @@ namespace Portal {
         "--column='Choose what to share' --width=650 --ok-label='Share') || exit 1; printf '%s\\n' \"$pick\"\n" +
         "max_fps=60\n";
 
+    // Only replace an exact copy of a previous generated file. Never follow personal links.
+    private int write_config (string path, string config, string[] old, bool create = true) {
+        if (FileUtils.test (path, FileTest.IS_SYMLINK)) return 0;
+        try {
+            if (FileUtils.test (path, FileTest.EXISTS)) {
+                if (!FileUtils.test (path, FileTest.IS_REGULAR)) return 0;
+                string previous;
+                size_t length;
+                FileUtils.get_contents (path, out previous, out length);
+                if (length != previous.length || !(previous in old)) return 0;
+            } else if (!create) return 0;
+            FileUtils.set_contents (path, config);
+            return 1;
+        } catch (FileError e) { return 0; }
+    }
+
     /// Prefer a desktop-specific picker. Other desktops keep their own portal settings.
     public int write_configs (string config_dir) {
         int wrote = 0;
@@ -108,23 +123,11 @@ namespace Portal {
         var wlr = Path.build_filename (config_dir, "xdg-desktop-portal-wlr");
         DirUtils.create_with_parents (dir, 0755);
         DirUtils.create_with_parents (wlr, 0755);
-        string[] files = { Path.build_filename (dir, "redstar-portals.conf"), Path.build_filename (dir, "redstaros-portals.conf"),
-                           Path.build_filename (wlr, "RedStar") };
-        for (int i = 0; i < files.length; i++) {
-            if (FileUtils.test (files[i], FileTest.EXISTS)) continue;
-            try { FileUtils.set_contents (files[i], i < 2 ? CONFIG : WLR_CONFIG); wrote++; } catch (FileError e) { }
-        }
-        foreach (var path in new string[] { files[2], Path.build_filename (wlr, "config") }) {
-            try {
-                string previous = "";
-                if (!FileUtils.test (path, FileTest.IS_SYMLINK) && FileUtils.test (path, FileTest.IS_REGULAR)
-                    && FileUtils.get_contents (path, out previous)
-                    && (previous == OLD_WLR_CONFIG || previous == MONITOR_CONFIG)) {
-                    FileUtils.set_contents (path, WLR_CONFIG);
-                    wrote++;
-                }
-            } catch (FileError e) { /* Leave unreadable configuration alone. */ }
-        }
+        foreach (var name in new string[] { "redstar-portals.conf", "redstaros-portals.conf" })
+            wrote += write_config (Path.build_filename (dir, name), CONFIG, { OLD_CONFIG });
+        string[] old = { OLD_WLR_CONFIG, MONITOR_CONFIG };
+        wrote += write_config (Path.build_filename (wlr, "RedStar"), WLR_CONFIG, old);
+        wrote += write_config (Path.build_filename (wlr, "config"), WLR_CONFIG, old, false);
         return wrote;
     }
 }

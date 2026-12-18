@@ -10,6 +10,8 @@ int main (string[] args) {
             foreach (var a in accents) {
                 var css = Crimson.Theme.css_for (m, a);
                 assert (css.contains ("@define-color accent ") && css.contains (".pill") && css.contains ("@define-color backdrop_top"));
+                assert (css.contains ("filechooser columnview"));
+                assert (Crimson.Theme.css_for_gtk3 (m, a).contains ("filechooser treeview.view"));
                 var problems = new GenericArray<string> ();
                 var p = new Gtk.CssProvider ();
                 p.parsing_error.connect ((section, error) => {
@@ -30,6 +32,7 @@ int main (string[] args) {
         assert (!sheet.contains ("@panel") && !sheet.contains ("@accent") && !sheet.contains ("@define-color"));
         assert (sheet.contains ("var(--cb-panel)") && sheet.contains ("@media (prefers-color-scheme: dark)"));
         assert (sheet.contains ("--cb-accent: #0078D4;"));
+        assert (sheet.contains ("filechooser columnview"));
         string soft, text;
         Crimson.Theme.accent_colours (Crimson.Mode.DARK, "#C8102E", out soft, out text);
         assert (soft == "rgba(200, 16, 46, 0.23)" && text == "#E17C8C");   // DESIGN.md's crimson text on dark

@@ -1332,7 +1332,27 @@ void drives_and_background_tests () {
         var dir = DirUtils.make_tmp ("portal-XXXXXX");
         yes (Session.Portal.write_configs (dir) == 3, "the portal's settings written");
         string got;
-        FileUtils.get_contents (Path.build_filename (dir, "xdg-desktop-portal", "redstar-portals.conf"), out got);
+        var current = Path.build_filename (dir, "xdg-desktop-portal", "redstar-portals.conf");
+        var alias = Path.build_filename (dir, "xdg-desktop-portal", "redstaros-portals.conf");
+        FileUtils.get_contents (current, out got);
+        var preferred = new KeyFile ();
+        preferred.load_from_file (current, KeyFileFlags.NONE);
+        yes (preferred.get_string ("preferred", "org.freedesktop.impl.portal.FileChooser") == "gtk" &&
+             preferred.get_string ("preferred", "org.freedesktop.impl.portal.Screenshot") == "wlr" &&
+             preferred.get_string ("preferred", "org.freedesktop.impl.portal.ScreenCast") == "wlr",
+             "GTK handles file pickers and wlr still handles screen capture");
+        FileUtils.set_contents (current, Session.Portal.OLD_CONFIG);
+        FileUtils.set_contents (alias, Session.Portal.OLD_CONFIG + "# personal settings\n");
+        yes (Session.Portal.write_configs (dir) == 1, "only update the unmodified desktop preferences");
+        string updated;
+        FileUtils.get_contents (current, out updated);
+        yes (updated == got, "existing sessions get the same file picker as new ones");
+        FileUtils.get_contents (alias, out updated);
+        yes (updated == Session.Portal.OLD_CONFIG + "# personal settings\n", "keep the person's portal settings");
+        FileUtils.unlink (alias);
+        FileUtils.symlink (alias + ".missing", alias);
+        yes (Session.Portal.write_configs (dir) == 0 && FileUtils.test (alias, FileTest.IS_SYMLINK),
+             "leave dangling portal configuration links alone");
         var legacy = Path.build_filename (dir, "xdg-desktop-portal-wlr", "config");
         var picker = Path.build_filename (dir, "xdg-desktop-portal-wlr", "RedStar");
         string config;

@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   The GTK 3 portal and in-process GTK 3/4 pickers share the same places and path bar.
+   GTK 3 draws files in a tree view, GTK 4 in a column view. */
+filechooser, filechooser stack.view, filechooser treeview.view,
+filechooser columnview.view, filechooser columnview > listview.view, filechooser placesview list {
+  background-color: @backdrop_bottom;
+  color: @fg;
+}
+filechooser placessidebar, filechooser placessidebar viewport, filechooser placessidebar list,
+filechooser box.view {
+  background-color: @backdrop_top;
+  border-color: @rule;
+  color: @fg;
+}
+filechooser placessidebar row {
+  margin: 2px 6px;
+  border-radius: 10px;
+  color: @fg;
+}
+filechooser placessidebar row:hover, filechooser columnview > listview > row:hover,
+filechooser treeview.view:hover { background-color: @hover; }
+filechooser placessidebar list > row:selected, filechooser columnview > listview > row:selected,
+filechooser treeview.view:selected {
+  background-color: @accent_soft;
+  color: @fg;
+}
+filechooser placessidebar row:selected { box-shadow: inset 3px 0 @accent; }
+filechooser placessidebar row:selected image { color: @accent_text; }
+/* GTK 3 paints the focus shadow once per cell. Keep the keyboard outline across the row. */
+filechooser treeview.view:selected:focus { box-shadow: none; outline-color: @accent_text; }
+filechooser columnview > listview > row:focus { outline-color: @accent_text; }
+filechooser columnview > header > button, filechooser treeview.view header button {
+  background: @backdrop_top;
+  color: @muted;
+  border: none;
+  border-bottom: 1px solid @rule;
+  border-radius: 0;
+  padding: 6px;
+  box-shadow: none;
+}
+filechooser columnview > header > button:hover, filechooser treeview.view header button:hover { color: @fg; }
+filechooser .path-bar button:checked, filechooser pathbar button:checked {
+  background: @accent_soft;
+  color: @fg;
+  border-color: @accent;
+}
+/* With server-side decorations the primary action sits below the picker. */
+filechooser + .dialog-action-box button.default, window.filechooser .dialog-action-area button.default {
+  background: @accent;
+  border-color: transparent;
+  color: white;
+  font-weight: 600;
+}
+filechooser + .dialog-action-box button.default:hover, window.filechooser .dialog-action-area button.default:hover {
+  background-color: shade(@accent, 1.08);
+}
+filechooser + .dialog-action-box button.default:disabled { opacity: 0.45; }

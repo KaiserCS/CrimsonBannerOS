@@ -12,7 +12,7 @@ public class Background : Object {
 
     /// Inside redstar-comp, once the desktop is up.
     public void start (bool session) {
-        portal (session);
+        if (session) portal ();
         if (desk.settings.get_bool ("ScreenReaderOn", false)) start_reader ();
         if (desk.settings.get_bool ("OnScreenKeyboardAuto", false)) keyboard_auto (true);
         if (session && desk.settings.get_bool ("AutoUpdateCheck", true))
@@ -23,9 +23,7 @@ public class Background : Object {
 
     // ── the portal ──
 
-    private void portal (bool session) {
-        Session.Portal.write_configs (Environment.get_user_config_dir ());
-        if (!session) return;
+    private void portal () {
         // the session's D-Bus and systemd services (the portal among them) start with this display's variables
         string[] vars = { "WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE" };
         run.begin (Environment.find_program_in_path ("dbus-update-activation-environment") != null

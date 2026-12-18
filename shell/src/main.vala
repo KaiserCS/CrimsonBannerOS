@@ -802,5 +802,8 @@ int main (string[] args) {
     // started on another desktop: inside redstar-comp, in a window there
     if (shot == null && !windows && Session.SessionEnv.should_nest ()) return start_session (args[0], true);
     Environment.set_variable ("XDG_CURRENT_DESKTOP", Environment.get_variable ("XDG_CURRENT_DESKTOP") ?? "RedStar", false);
+    // GTK can activate the portal for desktop settings as soon as it opens the display.
+    if (shot == null && !windows && Environment.get_variable ("REDSTAR_COMP_SOCKET") != null)
+        Session.Portal.write_configs (Environment.get_user_config_dir ());
     return new Shell.Desk (shot).run (pass);
 }

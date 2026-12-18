@@ -18,3 +18,16 @@ A program uses it by compiling `../crimson-gtk/theme.vala` (copied into its buil
 Vala won't compile a source from outside the project) and `../crimson-gtk/data/crimson-gtk.gresource.xml` with its
 own sources (see `greeter/meson.build`). `crimson-gtk-gallery` shows every part (`--light`, `--accent`,
 `--screenshot FILE`); CI prints it in both themes.
+
+## File pickers
+
+For uploads, Open and Save, the session selects `xdg-desktop-portal-gtk` through
+`org.freedesktop.impl.portal.FileChooser=gtk`. This opens a GTK 3 window in a separate process, so the
+requesting app's Libadwaita styles stay in that app. The desktop portal still handles access to selected files.
+`data/filechooser.css` covers this window and local GTK 3 and GTK 4 pickers that load the Crimson Banner theme.
+An app that draws a private picker controls its own appearance.
+
+The shell writes the RedStar and RedStarOS preferences under `$XDG_CONFIG_HOME/xdg-desktop-portal/` before
+GTK opens the display. It upgrades only unchanged generated files. To check a session, open a browser upload
+field with several files allowed, select two files, then try again and cancel. Check the filter, keyboard
+focus and the chosen accent in both light and dark modes.
