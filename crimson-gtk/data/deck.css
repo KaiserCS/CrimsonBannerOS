@@ -38,11 +38,11 @@ window.deck-look .deck-raised { border: none; background-color: mix(@backdrop_to
 window.deck-look .deck-dome { background-image: radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 55%),
         linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.25));
     box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.35); }
-.high-contrast window.deck-look button.pill, .high-contrast window.deck-look menubutton.pill > button, .high-contrast window.deck-look .deck-seg > button,
-.high-contrast window.deck-look button.deck-key, .high-contrast window.deck-look .deck-seg, .high-contrast window.deck-look .deck-sunk, .high-contrast window.deck-look .deck-raised {
+window.high-contrast.deck-look button.pill, window.high-contrast.deck-look menubutton.pill > button, window.high-contrast.deck-look .deck-seg > button,
+window.high-contrast.deck-look button.deck-key, window.high-contrast.deck-look .deck-seg, window.high-contrast.deck-look .deck-sunk, window.high-contrast.deck-look .deck-raised {
     background-image: none; box-shadow: none; text-shadow: none; transform: none; border: 1px solid white; }
-.high-contrast window.deck-look button.pill.on, .high-contrast window.deck-look .deck-seg > button.on, .high-contrast window.deck-look button.deck-key:checked { border: 2px solid #FFD700; }
-.high-contrast window.deck-look .deck-dome { background-image: none; box-shadow: none; }
+window.high-contrast.deck-look button.pill.on, window.high-contrast.deck-look .deck-seg > button.on, window.high-contrast.deck-look button.deck-key:checked { border: 2px solid #FFD700; }
+window.high-contrast.deck-look .deck-dome { background-image: none; box-shadow: none; }
 window.deck-look .panel, window.deck-look .card { border: none;
     background-color: mix(@backdrop_top, @fg, 0.035);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.05));
@@ -58,7 +58,7 @@ window.deck-look dropdown > button { border: none;
     background-color: mix(@backdrop_top, @fg, 0.04);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
-.high-contrast window.deck-look .panel, .high-contrast window.deck-look .card, .high-contrast window.deck-look button.nav.on,
-.high-contrast window.deck-look entry, .high-contrast window.deck-look spinbutton, .high-contrast window.deck-look dropdown > button {
+window.high-contrast.deck-look .panel, window.high-contrast.deck-look .card, window.high-contrast.deck-look button.nav.on,
+window.high-contrast.deck-look entry, window.high-contrast.deck-look spinbutton, window.high-contrast.deck-look dropdown > button {
     background-image: none; box-shadow: none; border: 1px solid white; }
-.high-contrast window.deck-look button.nav.on { border: 2px solid #FFD700; }
+window.high-contrast.deck-look button.nav.on { border: 2px solid #FFD700; }

@@ -1261,10 +1261,10 @@ void add_panel_css () {
         window.crimson-panel entry { border: none;
                 background-color: alpha(@fg, 0.035);
                 box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
-        .high-contrast window.crimson-panel .tile, .high-contrast window.crimson-panel button.pill, .high-contrast window.crimson-panel button.media,
-        .high-contrast window.crimson-panel .cover, .high-contrast window.crimson-panel entry { background-image: none; box-shadow: none; border: 1px solid white; }
-        .high-contrast window.crimson-panel button.pill.on { border: 2px solid #FFD700; }
-        .high-contrast window.crimson-panel button.day.today .num, .high-contrast window.crimson-panel .count { background-image: none; box-shadow: none; }
+        window.high-contrast.crimson-panel .tile, window.high-contrast.crimson-panel button.pill, window.high-contrast.crimson-panel button.media,
+        window.high-contrast.crimson-panel .cover, window.high-contrast.crimson-panel entry { background-image: none; box-shadow: none; border: 1px solid white; }
+        window.high-contrast.crimson-panel button.pill.on { border: 2px solid #FFD700; }
+        window.high-contrast.crimson-panel button.day.today .num, window.high-contrast.crimson-panel .count { background-image: none; box-shadow: none; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 }

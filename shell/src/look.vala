@@ -432,7 +432,7 @@ namespace Look {
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45); }
             .high-contrast .taskbar, .high-contrast .start-panel, .high-contrast .start-menu-inline, .high-contrast entry.start-search,
             .high-contrast .start-tabs, .high-contrast .keycap, .high-contrast button.tile, .high-contrast .lock-entry,
-            .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, .high-contrast window.crimson-toast .toast {
+            .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, window.high-contrast.crimson-toast .toast {
                 background-image: none; box-shadow: none; }
             .high-contrast .taskbar .runbar, .high-contrast .taskbar .tv-plate, .high-contrast .avatar-gloss, .high-contrast .recent-well,
             .high-contrast .start-foot button.footer, .high-contrast .start-foot menubutton.footer > button { background-image: none; box-shadow: none; }

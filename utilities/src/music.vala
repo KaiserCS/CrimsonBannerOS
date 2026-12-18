@@ -268,7 +268,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             .high-contrast .liner-notes label, .high-contrast .liner-notes .dim-label { color: white; }
             .high-contrast .jewel-case { box-shadow: none; border: 1px solid white; }
             .high-contrast .case-sheen { background: none; }
-            .high-contrast button.deck-key, .high-contrast window.music-window button.pill, .high-contrast window.music-window .liner-notes button.pill { background: black; border: 1px solid white; box-shadow: none; transform: none; }
+            .high-contrast button.deck-key, window.high-contrast.music-window button.pill, window.high-contrast.music-window .liner-notes button.pill { background: black; border: 1px solid white; box-shadow: none; transform: none; }
             .high-contrast button.deck-key.on { border: 2px solid #FFD700; }
             .high-contrast button.deck-key.main { border: 2px solid white; }
             button.deck-key.small { min-width: 36px; min-height: 30px; border-radius: 8px; }

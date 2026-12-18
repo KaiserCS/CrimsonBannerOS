@@ -236,14 +236,14 @@ public void files_css () {
         window.files-window .fm-details .preview { border: none; background-color: alpha(@fg, 0.035);
             box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 
-        .high-contrast window.files-window .fm-tabs box.tab, .high-contrast window.files-window button.kchip, .high-contrast window.files-window .seg button,
-        .high-contrast window.files-window button.circle, .high-contrast window.files-window menubutton.circle > button, .high-contrast window.files-window .fm-shelf,
-        .high-contrast window.files-window .fm-shelf .shelf-item, .high-contrast window.files-window .fm-shelf button.pill, .high-contrast window.files-window .fm-details button.pill,
-        .high-contrast window.files-window .fm-details menubutton.pill > button, .high-contrast window.files-window .fm-side button.nav.on, .high-contrast window.files-window .tile-pic,
-        .high-contrast window.files-window .fm-details .preview, .high-contrast window.files-window .seg, .high-contrast window.files-window .fm-status {
+        window.high-contrast.files-window .fm-tabs box.tab, window.high-contrast.files-window button.kchip, window.high-contrast.files-window .seg button,
+        window.high-contrast.files-window button.circle, window.high-contrast.files-window menubutton.circle > button, window.high-contrast.files-window .fm-shelf,
+        window.high-contrast.files-window .fm-shelf .shelf-item, window.high-contrast.files-window .fm-shelf button.pill, window.high-contrast.files-window .fm-details button.pill,
+        window.high-contrast.files-window .fm-details menubutton.pill > button, window.high-contrast.files-window .fm-side button.nav.on, window.high-contrast.files-window .tile-pic,
+        window.high-contrast.files-window .fm-details .preview, window.high-contrast.files-window .seg, window.high-contrast.files-window .fm-status {
             background: black; color: white; box-shadow: none; text-shadow: none; border: 1px solid white; transform: none; }
-        .high-contrast window.files-window .fm-tabs box.tab.on, .high-contrast window.files-window .seg button.on, .high-contrast window.files-window button.kchip.on,
-        .high-contrast window.files-window .fm-side button.nav.on { border: 2px solid #FFD700; }
+        window.high-contrast.files-window .fm-tabs box.tab.on, window.high-contrast.files-window .seg button.on, window.high-contrast.files-window button.kchip.on,
+        window.high-contrast.files-window .fm-side button.nav.on { border: 2px solid #FFD700; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 }
