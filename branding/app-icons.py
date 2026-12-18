@@ -154,8 +154,8 @@ APPS = {
         circle(128, 128, 86, "url(#chrome)", "#000000", 1.5), circle(128, 128, 80, "url(#lens)", "#000000", 1.5),
         path(graticule(128, 128, 80)[0], "none", "#C4C4CC", 2.2, ' stroke-opacity="0.7"'),
         path(graticule(128, 128, 80)[1], "none", RED, 4.5),
-        circle(156, 100, 14, "url(#glow-red)"),
-        path("M 156.0 91.0 L 158.1 97.1 L 164.6 97.2 L 159.4 101.1 L 161.3 107.3 L 156.0 103.6 L 150.7 107.3 L 152.6 101.1 L 147.4 97.2 L 153.9 97.1 Z", RED),  # the red star, marking a place
+        circle(128, 138, 14, "url(#glow-red)"),
+        path("M 128.0 129.0 L 130.1 135.1 L 136.6 135.2 L 131.4 139.1 L 133.3 145.3 L 128.0 141.6 L 122.7 145.3 L 124.6 139.1 L 119.4 135.2 L 125.9 135.1 Z", RED),  # the red star, marking a place
         path("M 66 100 A 66 66 0 0 1 190 100 Q 128 80 66 100 Z", "#FFFFFF", extra=' fill-opacity="0.18"'))),
 
     "paint": ("a maple palette with wells of paint and a brush, its paint crimson", lift(
