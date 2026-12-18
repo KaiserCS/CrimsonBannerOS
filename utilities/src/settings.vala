@@ -651,8 +651,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     private void apply_accessibility () {
         Gtk.Settings.get_default ().gtk_enable_animations = values.lookup ("ReduceMotion") != "true";
-        if (values.lookup ("HighContrast") == "true") add_css_class ("high-contrast");
-        else remove_css_class ("high-contrast");
+        Crimson.Theme.set_high_contrast (values.lookup ("HighContrast") == "true");
     }
 
     /// Which edge of the screen the taskbar runs along: four small screens, each with the taskbar on its edge and

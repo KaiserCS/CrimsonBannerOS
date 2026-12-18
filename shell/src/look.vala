@@ -398,7 +398,7 @@ namespace Look {
             .start-foot { border-top: none; box-shadow: inset 0 1px rgba(0, 0, 0, 0.35), inset 0 2px alpha(@fg, 0.06); }
             .start-foot .avatar { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 3px rgba(0, 0, 0, 0.35); }
             /* Settings and Power as raised keys of Start's plastic, pressed in while Power's menu is open */
-            .start-foot button.footer, .start-foot menubutton.footer > button { padding: 4px 12px; min-height: 0; border-radius: 8px; background-color: mix(@menu, @fg, 0.05);
+            .start-foot button.footer, .start-foot menubutton.footer > button { padding: 4px 14px; min-height: 0; border-radius: 999px; background-color: mix(@menu, @fg, 0.05);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(0, 0, 0, 0.08));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 2px rgba(0, 0, 0, 0.30); }
             .start-foot button.footer:hover, .start-foot menubutton.footer > button:hover { background-color: mix(@menu, @fg, 0.09); }

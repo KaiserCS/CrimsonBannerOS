@@ -131,6 +131,13 @@ progressbar.install progress { box-shadow: 0 0 6px rgba(200, 16, 46, 0.60); }
 .foot { border-top: none; background-color: rgba(255, 255, 255, 0.03);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.0));
     box-shadow: inset 0 1px rgba(0, 0, 0, 0.60), inset 0 2px rgba(255, 255, 255, 0.07); }
+.high-contrast button.primary, .high-contrast button.second, .high-contrast dropdown.field > button, .high-contrast entry.field,
+.high-contrast checkbutton.choice, .high-contrast .segments, .high-contrast .segments button:checked, .high-contrast .diskbar,
+.high-contrast .diskbar .boot, .high-contrast .diskbar .swap, .high-contrast .diskbar .root, .high-contrast progressbar.install trough,
+.high-contrast progressbar.install progress, .high-contrast levelbar.strength trough, .high-contrast levelbar.strength block.filled,
+.high-contrast .tip, .high-contrast .tip-dot, .high-contrast .warning, .high-contrast .foot { background-image: none; box-shadow: none; }
+.high-contrast checkbutton.choice, .high-contrast entry.field, .high-contrast button.second { border: 1px solid #FFFFFF; }
+.high-contrast checkbutton.choice:checked { border: 2px solid #FFD700; }
 """;
 
     // what the tips say while it copies
