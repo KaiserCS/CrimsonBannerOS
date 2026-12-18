@@ -37,33 +37,16 @@ public class SnapAssist : Gtk.Window {
         int n = int.min (wins.length, 12);
         flow.max_children_per_line = int.min (PER_LINE, int.max (1, n));
         flow.min_children_per_line = int.min (PER_LINE, int.max (1, n));
-        flow.row_spacing = 0;
-        flow.column_spacing = 0;
+        flow.row_spacing = 12;
+        flow.column_spacing = 12;
         for (int i = 0; i < n; i++) {
             var w = wins[i];
-            var card = new Gtk.Button ();
-            card.add_css_class ("switch-tile");
+            // the window as Task View shows it (WindowCard: its picture over its title), a little smaller
+            var card = new WindowCard (desk, w, WindowCard.Size.WALL, 196, false, false);
             card.add_css_class ("snap-card");
-            var inside = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
-            inside.valign = Gtk.Align.CENTER;
-            // its title with its icon, over a picture of it (WindowPicture: the icon until redstar-comp's picture
-            // comes, then kept up to date)
-            var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-            head.append (desk.window_icon (w, 16));
-            var l = new Gtk.Label (w.title);
-            l.xalign = 0;
-            l.hexpand = true;
-            l.ellipsize = Pango.EllipsizeMode.END;
-            l.max_width_chars = 18;
-            l.width_chars = 18;
-            head.append (l);
-            inside.append (head);
-            inside.append (new WindowPicture (desk, w, 176, 110, desk.window_icon (w, 48)));
-            if (w.minimized) card.add_css_class ("minimized");
-            card.child = inside;
-            card.tooltip_text = "Snap “%s” to the %s".printf (w.title, fill);
+            card.body.tooltip_text = "Snap “%s” to the %s".printf (w.title, fill);
             var id = w.id;
-            card.clicked.connect (() => choose (id));
+            card.body.clicked.connect (() => choose (id));
             flow.append (card);
         }
         frame.append (flow);

@@ -394,6 +394,15 @@ than the card's shape had made the card taller (Task View's cards came out uneve
 redstar-comp (a new question could take the turn of one about to be woken, whose answer then timed out); the turn
 now passes straight to the next question waiting.
 
+Task View and Alt+Tab redesigned (18 Dec 2026, proposal from the design review): a monitor wall that fits the screen,
+the window that was in front marked with a tally lamp, the desktops as keys in a tray below with a line of keycaps
+naming the keys (Enter, Delete, Menu, F2), and Alt+Tab one scrolling row with a readout ("2 of 6", and the desktop
+when it shows every desktop). Keyboard: Up and Down move between rows and into the tray, Delete closes the focused
+window, F2 renames a desktop, Menu or Shift+F10 opens a card's menu, and a closed menu gives focus back. Each card is
+one button named by its window's title, with "In front" or "Minimised" as its description; the chosen Alt+Tab card is
+marked selected. A new setting, AltTabStyle ("standard" or "stack"), shows Alt+Tab as a 3D stack of windows. Pictures
+come from `shell/test/shots.sh` (DEVELOPMENT.md), not yet from redstar-comp on hardware.
+
 ## Order of work
 
 Each step ends with something that runs and is tested. The C# shell stays the default until the new one has
@@ -432,7 +441,7 @@ follow DESIGN.md: graphite with one crimson signal, quiet until needed, plain wo
 | D2 | **Start as one list, search first.** *(Reversed 10 Dec 2026: the C# Start's rail and tabs are back, with search over everything.)* Drop the split into "Crimson Banner apps" and "Linux programs": every program sits under the job it does (Office, Media, Internet, Games, System…), with ours known by their icons. Pinned apps at the top, recent documents beside them. Typing searches at once (apps, Settings pages, documents, files), which `SearchIndex` already supports. | yes |
 | D3 | **The clock and notifications merged into a sidebar.** The time, the month and the day's events, what's playing, and the notifications grouped by program, the height of the screen. The bell leaves the taskbar, and unread notifications show as a crimson dot on the clock. Super+N opens it. | **done** (10 Dec 2026) |
 | D4 | **Live window pictures in Alt+Tab and Task View** on Wayland. redstar-comp hands the shell a small picture of each window (a new IPC command). On X11 they stay icons and titles, because pictures there need XComposite. | yes, Wayland first |
-| D5 | **Task View and Snap Assist share one surface:** the same thumbnails, the same keyboard handling, less code. | yes |
+| D5 | **Task View and Snap Assist share one surface:** the same thumbnails, the same keyboard handling, less code. | **done** (18 Dec 2026): Task View, Alt+Tab and Snap Assist use one window card (`src/windowcard.vala`) |
 | D6 | **The lock screen looks like the login screen** and is held by the compositor (above). | yes |
 | D7 | **Calmer notifications:** a toast groups repeats from one app ("3 new from Messenger"). Do not disturb can run on a schedule (quiet hours), and critical notifications always show. | yes |
 | D8 | **Keyboard everywhere**, as on Windows: Super+1…9 opens or switches to the pinned app in that place, Super+T moves into the taskbar, Super+B into the tray, and arrow keys move within each. GTK passes all of it to Orca, which Avalonia on Linux could not do well (ROADMAP 4). | yes |

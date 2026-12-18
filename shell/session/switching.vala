@@ -43,6 +43,41 @@ namespace Switching {
         return ((at + by) % count + count) % count;
     }
 
+    /// Task View's wall: how many columns make the windows' monitors largest when all n must fit in avail_w ×
+    /// avail_h without scrolling. Each monitor is a 16:10 picture inside a bezel of pad on its sides, plus strip
+    /// below it (its label); gap between monitors; no wider than max_w. card_w is a monitor's width, bezel
+    /// included. Up to five columns; with nothing to show, one column of max_w.
+    public int wall_columns (int n, int avail_w, int avail_h, int gap, int pad, int strip, int max_w, out int card_w) {
+        card_w = max_w;
+        if (n <= 0) return 1;
+        int best = 1;
+        double best_w = -1;
+        for (int c = 1; c <= int.min (n, 5); c++) {
+            int rows = (n + c - 1) / c;
+            double w = (double) (avail_w - gap * (c - 1)) / c;
+            double screen_h = (w - 2 * pad) * 10.0 / 16.0;
+            double tall = rows * (screen_h + strip + pad) + gap * (rows - 1);
+            if (tall > avail_h) {
+                // the height decides: as tall as the rows allow, and as wide as that makes it
+                screen_h = (double) (avail_h - gap * (rows - 1)) / rows - strip - pad;
+                w = screen_h * 16.0 / 10.0 + 2 * pad;
+            }
+            w = double.min (w, max_w);
+            if (w > best_w + 0.5) { best_w = w; best = c; }
+        }
+        card_w = int.max (120, (int) best_w);
+        return best;
+    }
+
+    /// Alt+Tab's Stack style: the windows from the front of the stack to the back, the chosen one (at) first and
+    /// then the ones after it, round the end, no more than depth of them.
+    public int[] stack_order (int at, int count, int depth) {
+        int[] r = {};
+        if (count <= 0) return r;
+        for (int i = 0; i < int.min (count, depth); i++) r += step (at, i, count);
+        return r;
+    }
+
     /// Task View's windows for a desktop: in the taskbar's order (when they were opened), those shown on every
     /// desktop included.
     public Win[] on_desktop (Windows windows, Desktops desktops, int desk) {

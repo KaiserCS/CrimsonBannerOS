@@ -230,6 +230,19 @@ void switching_tests () {
     yes (tv.length == 2 && tv[0].title == "Clock" && tv[1].title == "Music", "Task View: a desktop's windows, in the taskbar's order");
     var own = Session.Switching.only_on (comp.windows, comp.desktops, 1);
     yes (own.length == 1 && own[0].title == "Clock", "its own, for its picture");
+
+    int w;
+    yes (Session.Switching.wall_columns (6, 1280, 520, 22, 7, 38, 460, out w) == 3 && w > 300 && w <= 460,
+         "Task View's wall: six windows in three columns at 1440 x 900");
+    yes (Session.Switching.wall_columns (2, 1280, 520, 22, 7, 38, 460, out w) == 2 && w == 460, "two side by side, no wider than the cap");
+    yes (Session.Switching.wall_columns (1, 1280, 520, 22, 7, 38, 460, out w) == 1, "one alone");
+    int c12 = Session.Switching.wall_columns (12, 1280, 520, 22, 7, 38, 460, out w);
+    yes (c12 >= 4 && ((12 + c12 - 1) / c12) * ((w - 14) * 10 / 16 + 45) + 22 * ((12 + c12 - 1) / c12 - 1) <= 520,
+         "twelve all fit without scrolling");
+    yes (Session.Switching.wall_columns (0, 1280, 520, 22, 7, 38, 460, out w) == 1 && w == 460, "nothing open: one column");
+    var so = Session.Switching.stack_order (4, 6, 4);
+    yes (so.length == 4 && so[0] == 4 && so[1] == 5 && so[2] == 0 && so[3] == 1, "Stack: the chosen at the front, the next behind, round the end");
+    yes (Session.Switching.stack_order (0, 2, 7).length == 2 && Session.Switching.stack_order (0, 0, 7).length == 0, "no deeper than there are windows");
 }
 
 void desktops_tests () {
@@ -406,6 +419,8 @@ void shell_settings_tests () {
     yes (all.lookup ("TaskbarOpacity") == "60" && shared.check ("TaskbarOpacity", "30") == null && shared.check ("TaskbarOpacity", "100") == null
          && shared.check ("TaskbarOpacity", "29") != null && shared.check ("TaskbarOpacity", "101") != null
          && shared.check ("TaskbarOpacity", "half") != null, "the taskbar's opacity: 60% at first, 30 to 100 only");
+    yes (all.lookup ("AltTabStyle") == "standard" && shared.check ("AltTabStyle", "stack") == null
+         && shared.check ("AltTabStyle", "flip") != null, "Alt+Tab's style: the row at first, or the stack");
     try {
         yes (shared.set ("Clock24h", "true") && shared.set ("UiFontSize", "16") && shared.set ("UiScale", "1.5")
              && shared.set ("Accent", "#107c10") && shared.set ("UiFont", "") && shared.set ("TaskbarPin.files", "false")

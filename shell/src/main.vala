@@ -740,7 +740,9 @@ public class Desk : Gtk.Application {
         var list = Session.Switching.alt_tab (comp.windows, comp.desktops, settings.get_bool ("AltTabAllDesktops"));
         if (list.length == 0) { comp.switcher_end (); return; }
         if (task_view != null) task_view.finish ();
-        switcher = new Switcher (this, list, Session.Switching.start (list.length, backwards));
+        bool all = settings.get_bool ("AltTabAllDesktops");
+        switcher = new Switcher (this, list, Session.Switching.start (list.length, backwards),
+                                 settings.get_string ("AltTabStyle", "standard"), all);
         switcher.picked.connect ((w) => { comp.switcher_end (); end_switcher (true); });
         switcher.open ();
     }

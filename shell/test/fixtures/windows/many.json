@@ -1,0 +1,91 @@
+{
+  "desktops": 3,
+  "current": 0,
+  "active": 1,
+  "windows": [
+    {
+      "id": 1,
+      "app": "planner",
+      "title": "Winter school: supply plan",
+      "picture": "../../../../apps/planner/screenshot-1.png",
+      "desktop": 0
+    },
+    {
+      "id": 2,
+      "app": "resources",
+      "title": "Resources",
+      "picture": "../../../../apps/resources/screenshot-1.png",
+      "desktop": 1
+    },
+    {
+      "id": 3,
+      "app": "atlas",
+      "title": "Atlas",
+      "picture": "../../../../apps/atlas/screenshot-1.png",
+      "desktop": 2
+    },
+    {
+      "id": 4,
+      "app": "weather",
+      "title": "Weather",
+      "picture": "../../../../apps/weather/screenshot-1.png",
+      "desktop": 0
+    },
+    {
+      "id": 5,
+      "app": "council",
+      "title": "Council: general meeting, 14 November",
+      "picture": "../../../../apps/council/screenshot-1.png",
+      "desktop": 1
+    },
+    {
+      "id": 6,
+      "app": "news",
+      "title": "News",
+      "picture": "../../../../apps/news/screenshot-1.png",
+      "desktop": 2
+    },
+    {
+      "id": 7,
+      "app": "archive",
+      "title": "People's Archive",
+      "picture": "../../../../apps/archive/screenshot-1.png",
+      "desktop": 0
+    },
+    {
+      "id": 8,
+      "app": "models",
+      "title": "Models",
+      "picture": "../../../../apps/models/screenshot-1.png",
+      "desktop": 1
+    },
+    {
+      "id": 9,
+      "app": "planner",
+      "title": "Winter school: supply plan (2)",
+      "picture": "../../../../apps/planner/screenshot-1.png",
+      "desktop": 2
+    },
+    {
+      "id": 10,
+      "app": "resources",
+      "title": "Resources (2)",
+      "picture": "../../../../apps/resources/screenshot-1.png",
+      "desktop": 0
+    },
+    {
+      "id": 11,
+      "app": "atlas",
+      "title": "Atlas (2)",
+      "picture": "../../../../apps/atlas/screenshot-1.png",
+      "desktop": 1
+    },
+    {
+      "id": 12,
+      "app": "weather",
+      "title": "Weather (2)",
+      "picture": "../../../../apps/weather/screenshot-1.png",
+      "desktop": 2
+    }
+  ]
+}
