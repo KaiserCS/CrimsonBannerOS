@@ -81,6 +81,56 @@ levelbar.strength block.empty { background: none; }
 .step-line { font-size: 13px; color: #A2A5AB; }
 .step-line.done { color: rgba(255, 255, 255, 0.82); }
 .step-line.now { color: #FFFFFF; font-weight: 600; }
+
+/* On the deck, as the desktop and the login screen are (DESIGN.md, "Deck keys"): Next the glossy accent key, Back and
+   the other buttons raised dark keys that press in, the fields sunk, the menus raised keys, the choices raised panels
+   (the chosen one pressed in with an accent edge), the file systems keys in a sunk tray, the partition bar, the progress
+   and the strength gauge glossy in sunk troughs, the tips a raised panel, and the foot a raised bar. */
+button.primary { border-radius: 999px;
+    background-image: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.0) 60%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.22));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), inset 0 -1px 2px rgba(0, 0, 0, 0.30), 0 0 0 1px #6E0818, 0 2px 8px rgba(200, 16, 46, 0.45); }
+button.primary:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px #6E0818; }
+button.primary:disabled { background-image: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.40); }
+button.second, dropdown.field > button { border: none; background-color: #2C2C31;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.12));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 2px 2px rgba(0, 0, 0, 0.35); }
+button.second { border-radius: 999px; }
+button.second:hover, dropdown.field > button:hover { background-color: #36363C; }
+button.second:active, dropdown.field > button:checked { background-color: #1E1E22;
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.04));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(200, 16, 46, 0.60); }
+entry.field { border: none; background-color: rgba(0, 0, 0, 0.35);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), rgba(255, 255, 255, 0.02));
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px rgba(255, 255, 255, 0.08); }
+entry.field:focus-within { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), inset 0 0 0 1px #F08A99, 0 1px rgba(255, 255, 255, 0.08); }
+checkbutton.choice { border: none; background-color: rgba(255, 255, 255, 0.05);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.06));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 3px rgba(0, 0, 0, 0.30); }
+checkbutton.choice:checked { background-color: rgba(200, 16, 46, 0.10);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.04));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(200, 16, 46, 0.80), 0 1px rgba(255, 255, 255, 0.06); }
+.segments { border: none; background-color: rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.50), inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.07); }
+.segments button:checked {
+    background-image: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.0) 60%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.22));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px #6E0818, 0 1px 3px rgba(0, 0, 0, 0.45); }
+.diskbar { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.07); }
+.diskbar .boot, .diskbar .swap, .diskbar .root { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.18)); }
+.diskbar .root { background-color: #C8102E; }
+progressbar.install trough, levelbar.strength trough { background-color: rgba(0, 0, 0, 0.40);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.70), 0 1px rgba(255, 255, 255, 0.08); }
+progressbar.install progress, levelbar.strength block.filled {
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.0) 55%, rgba(0, 0, 0, 0.15)); }
+progressbar.install progress { box-shadow: 0 0 6px rgba(200, 16, 46, 0.60); }
+.tip { border: none; background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.0) 35%);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 4px 12px rgba(0, 0, 0, 0.35); }
+.tip-dot { min-height: 6px; min-width: 6px; border-radius: 999px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.60); }
+.tip-dot.on { min-width: 18px; box-shadow: 0 0 5px 1px rgba(200, 16, 46, 0.60);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.0) 60%); }
+.warning { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35); }
+.foot { border-top: none; background-color: rgba(255, 255, 255, 0.03);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.0));
+    box-shadow: inset 0 1px rgba(0, 0, 0, 0.60), inset 0 2px rgba(255, 255, 255, 0.07); }
 """;
 
     // what the tips say while it copies
