@@ -136,6 +136,10 @@ void search_tests () {
     yes (h.length >= 1 && h[0].title == "Crimson Online", "a word in the name");
     yes (Session.Search.apps (apps, "zzz").length == 0 && Session.Search.apps (apps, "  ").length == 0, "nothing for nothing");
     yes (Session.Search.score (apps[0], "crimson online") == 100, "the whole name counts most");
+    // "s": Steam's name starts with it (80), ours only hold it (40), yet ours come first
+    h = Session.Search.apps (apps, "s");
+    yes (h.length == 4 && h[0].title == "Crimson Online" && h[1].title == "Files" && h[2].title == "Steam" && h[3].title == "Inkscape",
+         "ours before any Linux program, however well it matches");
 
     string a;
     yes (Session.Search.calculate ("12*7", out a) && a == "84", "a sum");
