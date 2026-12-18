@@ -200,7 +200,7 @@ APPS = {
 
     "video": ("a crimson play triangle glowing on the key", lift(
         circle(128, 128, 76, "url(#glow-red)", extra=' opacity="0.5"'),
-        path("M 104 88 L 168 128 L 104 168 Z", "url(#red)", "#5E0614", 2))),
+        path("M 100 78 L 180 128 L 100 178 Z", "url(#red)", "#5E0614", 2))),
 
     "blocks": ("falling blocks, glossy, the falling piece crimson", lift(
         *[block(x, y) for x, y in ((40, 182), (74, 182), (108, 182), (176, 182), (176, 148), (40, 148), (74, 148))],
