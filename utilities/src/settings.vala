@@ -166,6 +166,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                                                        "BrowserSaveHistory", "BrowserBlockTrackers", "LockOnScreenOff"})
                     values.insert (key, "true");
                 values.insert ("TaskbarPosition", "bottom");
+                values.insert ("TaskbarOpacity", "60");
                 foreach (string key in new string[] {"Clock24h", "TaskbarAllDesktops", "TaskbarAllScreens", "AltTabAllDesktops", "DoNotDisturb",
                                                        "HighContrast", "LargeCursor", "NightLight", "StyleOtherApps"})
                     values.insert (key, "false");
@@ -476,6 +477,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 taskbar_position ();
             }
             section ("Taskbar");
+            if (values.contains ("TaskbarOpacity")) taskbar_opacity ();
             add_toggle ("TaskbarLabels", "Show window titles next to taskbar icons");
             add_toggle ("TaskbarPreviews", "Show window previews when I point at a taskbar button");
             add_toggle ("Clock24h", "Use a 24-hour clock");
@@ -652,6 +654,41 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private void apply_accessibility () {
         Gtk.Settings.get_default ().gtk_enable_animations = values.lookup ("ReduceMotion") != "true";
         Crimson.Theme.set_high_contrast (values.lookup ("HighContrast") == "true");
+    }
+
+    /// How solid the taskbar's smoked glass is, from 30% (the faintest that keeps its labels readable) to 100%. Saved a
+    /// moment after the slider stops, so dragging doesn't send every step; the taskbar follows as it's saved.
+    private uint opacity_later = 0;
+
+    private void taskbar_opacity () {
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        var text = new Gtk.Label ("Taskbar opacity");
+        text.xalign = 0;
+        row.append (text);
+        var level = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 30, 100, 5);
+        level.hexpand = true;
+        level.draw_value = false;
+        level.update_property (Gtk.AccessibleProperty.LABEL, "Taskbar opacity", -1);
+        int now = int.parse (values.lookup ("TaskbarOpacity") ?? "60");
+        level.set_value (now.clamp (30, 100));
+        row.append (level);
+        var percent = new Gtk.Label ("%d%%".printf ((int) level.get_value ()));
+        percent.width_chars = 5;
+        percent.xalign = 1;
+        row.append (percent);
+        level.value_changed.connect (() => {
+            int v = ((int) Math.round (level.get_value () / 5.0)) * 5;
+            percent.label = "%d%%".printf (v);
+            if (opacity_later != 0) Source.remove (opacity_later);
+            opacity_later = Timeout.add (350, () => {
+                opacity_later = 0;
+                if (values.lookup ("TaskbarOpacity") != v.to_string ()) change.begin ("TaskbarOpacity", v.to_string ());
+                return Source.REMOVE;
+            });
+        });
+        level.destroy.connect (() => { if (opacity_later != 0) { Source.remove (opacity_later); opacity_later = 0; } });
+        group.append (row);
+        group.append (Crimson.muted ("The taskbar is smoked glass. Lower lets more of the windows and wallpaper show through; high contrast always keeps it solid."));
     }
 
     /// Which edge of the screen the taskbar runs along: four small screens, each with the taskbar on its edge and

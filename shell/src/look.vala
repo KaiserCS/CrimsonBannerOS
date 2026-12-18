@@ -442,6 +442,24 @@ namespace Look {
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     }
+
+    private Gtk.CssProvider? glass = null;
+    private int glass_percent = -1;
+
+    /// How much of the taskbar's smoked glass shows (Settings → Desktop & Taskbar, TaskbarOpacity, 30–100%; 60 at
+    /// first). High contrast keeps its solid black.
+    public void taskbar_opacity (int percent) {
+        percent = percent.clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100);
+        if (percent == glass_percent) return;
+        glass_percent = percent;
+        if (glass == null) {
+            glass = new Gtk.CssProvider ();
+            Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), glass, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
+        }
+        // written out by hand: printf's %f would follow the locale and give "0,60"
+        var alpha = percent == 100 ? "1" : "0.%02d".printf (percent);
+        glass.load_from_string ("window:not(.high-contrast) .taskbar { background-color: rgba(16, 16, 20, %s); }".printf (alpha));
+    }
 }
 
 

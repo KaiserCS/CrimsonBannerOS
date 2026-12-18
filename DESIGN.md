@@ -34,7 +34,7 @@ Use the tokens by name (`@accent`, `@fg` and the rest in GTK CSS), never a raw h
 | `RedStarBrush` | `#C8102E`, always | the brand mark only, whatever the accent |
 | `ShellDangerBrush` | `#E81123` | destructive actions, a window's close button on hover |
 | Menus and flyouts | `#1C1C20` at 96%, white 15% edge | every menu, drop-down and flyout |
-| Taskbar | `#101014` at 60% (light smoked glass) with a sheen from the top, white 22% top edge, 48 px | the taskbar, always dark |
+| Taskbar | `#101014` at 60% (light smoked glass; Settings → Desktop & Taskbar → Taskbar opacity sets 30–100%, solid in high contrast) with a sheen from the top, white 22% top edge, 48 px | the taskbar, always dark |
 | LCD readout | `#F02028` digits on `#0C0C0E` glass (`lcd_glass`, `lcd_edge`, `lcd_label`, `lcd_digit`, `lcd_text`), the same in both themes | figures that matter (sizes, counts, totals) |
 | Warning | `#D99A1E` (`#A86A00` on light) | something to look at soon, never the accent: a drive nearly full, a copy under way |
 | Tag colours | rose `#D65DB1`, amber, green, blue, violet, orange, teal (`tag_rose` … `tag_teal`, darker on light) | the person's own tags in Files; none is the default accent, so a tag never reads as selected |
@@ -163,6 +163,7 @@ The deck is the skeuomorphic look every program of ours now wears: a piece of eq
 | On or chosen | pressed in with a 1-point accent edge and a faint accent glow; the text in `ShellAccentTextBrush` | `.on`, `:checked`, `.lit-pill.on` |
 | Sunk tray or well | darker, with an inner shadow from the top and a light lip below; holds a set of keys, a list or a field | `.key-tray`, `.deck-seg`, `.deck-sunk`, `stackswitcher.deck-tabs` |
 | Raised panel | a panel or card lifted the same way as a key, without the press | `.deck-raised`, panels and cards in `.deck-look` |
+| Slider | a raised round knob in a sunk groove, the part up to it lit in the accent | `scale` in `.deck-look` |
 | Glossy dome | a round with a highlight across its top: avatars, counts, lamps | `.deck-dome` |
 | LCD glass | red digits under glass: an inner shadow and a sheen | `.lcd-glass` |
 | Paper | cream paper that keeps its colours in both themes: Notes' notepad, the till roll, cassette labels, Calendar's pad | `RuledPage`, `list.till-roll`, `list.cassette-labels` |
@@ -205,7 +206,7 @@ High contrast flattens all of it: no gradients, shadows or glow, black with whit
 
 All in `shell/src/look.vala` unless named.
 
-- **Taskbar**: 48 px of light smoked glass, 60% opaque, with a sheen along its top. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. Task View's glyph sits on a glazed plate like the apps' icons.
+- **Taskbar**: 48 px of light smoked glass, 60% opaque unless the person sets Taskbar opacity (30–100%, `TaskbarOpacity`, `Look.taskbar_opacity ()`), with a sheen along its top. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. Task View's glyph sits on a glazed plate like the apps' icons.
 - **Start's banner**: a white star on crimson cloth with a gold stitch inside its edge. With the taskbar at the foot it rises 5 px (`Taskbar.OVERHANG`) above the bar, over the windows' edge, with no rod, and Start opens that much higher; redstar-comp makes the taskbar that much taller than the space it keeps, and the strip beside the banner takes no clicks. On the other edges it hangs from a short rod along the bar's edge.
 - **Start**: a raised panel with its search sunk, its tabs as keys in a sunk tray, the chosen row pressed in, its tiles glazed with a name too long for one line on two, Recent with nothing yet a sunk well, and Settings and Power as raised pill keys.
 - **The shell's panels**: each tile a raised panel, the toggles raised keys pressed in with an accent edge while on, today and the count as glossy domes, the cover sunk, the player's keys round raised keys. The switcher, Task View's pop-ups and the notifications are raised glass.
