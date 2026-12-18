@@ -4,7 +4,8 @@
  *   • the shell's shortcuts: Alt+Tab (open, next, commit on Alt release, Escape cancels), Super alone, Super+arrow,
  *     Ctrl+Alt+T, Print / Shift+Print, the volume keys, Ctrl+Alt+Delete, and none of it when the shell hasn't asked for them;
  *   • a menu closes when you click outside it and stays open when you click inside it;
- *   • title bar: double-click maximises, the maximise button restores, the close button closes.
+ *   • title bar: double-click maximises, the maximise button restores, the close button closes;
+ *   • a window that draws its own title bar and shadow, snapped: where the pointer lands in it, and its menus.
  * Run by run-tests.sh after nativetest. The two virtual-input protocols aren't in wayland-protocols, so their few
  * requests are declared here by hand (wlroots' virtual-keyboard-unstable-v1, wlr-virtual-pointer-unstable-v1).
  */
@@ -74,12 +75,26 @@ static uint32_t stamp(void) { return now_ms_u32 = (uint32_t)now_ms(); }
 
 /* ── xdg ── */
 static bool configured, maximized, closed, popup_done;
+static int conf_w, conf_h;                 /* the size the last configure asked for */
+static char last_line[1024];               /* the line wait_line found last */
 
 /* which surface the pointer is over, and which one got the last button press (a real client's view of a click) */
 static struct wl_surface *pointer_over, *pressed_on;
-static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)serial; (void)x; (void)y; pointer_over = s; }
+static double pointer_x, pointer_y;        /* where in that surface (surface-local) */
+static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s, wl_fixed_t x, wl_fixed_t y)
+{
+	(void)d; (void)p; (void)serial;
+	pointer_over = s;
+	pointer_x = wl_fixed_to_double(x);
+	pointer_y = wl_fixed_to_double(y);
+}
 static void ptr_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) { (void)d; (void)p; (void)serial; if (pointer_over == s) pointer_over = NULL; }
-static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)t; (void)x; (void)y; }
+static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y)
+{
+	(void)d; (void)p; (void)t;
+	pointer_x = wl_fixed_to_double(x);
+	pointer_y = wl_fixed_to_double(y);
+}
 static void ptr_button(void *d, struct wl_pointer *p, uint32_t serial, uint32_t t, uint32_t b, uint32_t state)
 {
 	(void)d; (void)p; (void)serial; (void)t; (void)b;
@@ -93,7 +108,8 @@ static void surf_configure(void *d, struct xdg_surface *s, uint32_t serial) { (v
 static const struct xdg_surface_listener surf_listener = { .configure = surf_configure };
 static void top_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h, struct wl_array *states)
 {
-	(void)d; (void)t; (void)w; (void)h;
+	(void)d; (void)t;
+	conf_w = w; conf_h = h;
 	maximized = false;
 	uint32_t *st;
 	wl_array_for_each(st, states) if (*st == XDG_TOPLEVEL_STATE_MAXIMIZED) maximized = true;
@@ -166,6 +182,7 @@ static bool take_line(const char *want)
 		if (!nl) break;
 		*nl = 0;
 		bool hit = strstr(ipcbuf + start, want) != NULL;
+		if (hit) snprintf(last_line, sizeof last_line, "%s", ipcbuf + start);
 		*nl = '\n';
 		start = (size_t)(nl - ipcbuf) + 1;
 		if (hit) {
@@ -412,6 +429,86 @@ int main(void)
 		settle(200);
 		click_at(437 + 406 - 8 - 16, 191 + 16);                  /* close keycap of the restored frame */
 		check(wait_for(&closed, true, 1000), "the close button asks the window to close");
+	}
+
+	/* ── a window that draws its own title bar (Firefox without "Native Titlebars", GNOME apps): its buffer has a
+	 *    shadow margin around the window, and set_window_geometry says where the window is inside it. Snapped to the
+	 *    left half (work area 1280×720 at 0,0), the window itself must start at the screen's corner: the pointer
+	 *    5 px in from it is 5 px into the window geometry, MARGIN + 5 px into the surface ── */
+	if (seat && deco_mgr) {
+		enum { MARGIN = 24 };
+		struct wl_pointer *ptr = wl_seat_get_pointer(seat);
+		wl_pointer_add_listener(ptr, &ptr_listener, NULL);
+		struct wl_surface *cs = wl_compositor_create_surface(compositor);
+		struct xdg_surface *cx = xdg_wm_base_get_xdg_surface(wm, cs);
+		xdg_surface_add_listener(cx, &surf_listener, NULL);
+		struct xdg_toplevel *ct = xdg_surface_get_toplevel(cx);
+		xdg_toplevel_add_listener(ct, &top_listener, NULL);
+		xdg_toplevel_set_app_id(ct, "comptest-csd");
+		xdg_toplevel_set_title(ct, "Self-drawn test");
+		struct zxdg_toplevel_decoration_v1 *cd = zxdg_decoration_manager_v1_get_toplevel_decoration(deco_mgr, ct);
+		zxdg_toplevel_decoration_v1_set_mode(cd, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+		configured = false;
+		wl_surface_commit(cs);
+		for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+		struct wl_buffer *cb = make_buffer(300 + 2 * MARGIN, 200 + 2 * MARGIN, 0xff2a8a3a);
+		xdg_surface_set_window_geometry(cx, MARGIN, MARGIN, 300, 200);
+		wl_surface_attach(cs, cb, 0, 0);
+		wl_surface_commit(cs);
+		bool listed = wait_line("comptest-csd\tSelf-drawn test", 2000);
+		check(listed, "a window that draws its own title bar appears");
+		unsigned long long id = listed ? strtoull(last_line + 7, NULL, 10) : 0;
+		if (id) {
+			char line[64];
+			configured = false;
+			snprintf(line, sizeof line, "left\t%llu\n", id);
+			ipc_send(line);
+			double end = now_ms() + 1000;
+			while (now_ms() < end && !(configured && conf_w == 640)) settle(20);
+			check(conf_w == 640 && conf_h == 720, "snapped left, it's asked for half the screen (640×720)");
+			struct wl_buffer *big = make_buffer(conf_w + 2 * MARGIN, conf_h + 2 * MARGIN, 0xff2a8a3a);
+			xdg_surface_set_window_geometry(cx, MARGIN, MARGIN, conf_w, conf_h);
+			wl_surface_attach(cs, big, 0, 0);
+			wl_surface_commit(cs);
+			settle(200);
+			move_to(1000, 650);                                   /* off the window, so moving in is an enter */
+			move_to(5, 5);
+			check(pointer_over == cs, "the pointer at the screen's corner is over the snapped window");
+			printf("     pointer at 5,5 lands at %.0f,%.0f in the surface (want %d,%d)\n", pointer_x, pointer_y, MARGIN + 5, MARGIN + 5);
+			check(pointer_over == cs && pointer_x == MARGIN + 5 && pointer_y == MARGIN + 5,
+			      "…5 px into the window, past its shadow margin (the window sits where it was snapped)");
+
+			/* its menus open where it asks, relative to the window geometry: a 100×80 menu at 10,10 covers
+			 * 10…110 × 10…90 on screen (shifted by the margin it would cover only up to 86 × 66) */
+			popup_done = false;
+			struct wl_surface *ms = wl_compositor_create_surface(compositor);
+			struct xdg_surface *mx = xdg_wm_base_get_xdg_surface(wm, ms);
+			xdg_surface_add_listener(mx, &surf_listener, NULL);
+			struct xdg_positioner *mp = xdg_wm_base_create_positioner(wm);
+			xdg_positioner_set_size(mp, 100, 80);
+			xdg_positioner_set_anchor_rect(mp, 10, 10, 1, 1);
+			xdg_positioner_set_anchor(mp, XDG_POSITIONER_ANCHOR_TOP_LEFT);
+			xdg_positioner_set_gravity(mp, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+			struct xdg_popup *mpp = xdg_surface_get_popup(mx, cx, mp);
+			xdg_popup_add_listener(mpp, &popup_listener, NULL);
+			configured = false;
+			wl_surface_commit(ms);
+			for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+			struct wl_buffer *mb = make_buffer(100, 80, 0xff555555);
+			wl_surface_attach(ms, mb, 0, 0);
+			wl_surface_commit(ms);
+			settle(200);
+			pressed_on = NULL;
+			click_at(100, 80);                                    /* near the menu's bottom-right corner */
+			check(pressed_on == ms, "its menu opens where it asked, not shifted by the shadow margin");
+			xdg_popup_destroy(mpp); xdg_surface_destroy(mx); wl_surface_destroy(ms); xdg_positioner_destroy(mp);
+			wl_buffer_destroy(mb);
+			wl_buffer_destroy(big);
+		}
+		xdg_toplevel_destroy(ct); xdg_surface_destroy(cx); wl_surface_destroy(cs);
+		wl_buffer_destroy(cb);
+		wl_pointer_destroy(ptr);
+		settle(100);
 	}
 
 	printf("%d passed, %d failed\n", passed, failed);

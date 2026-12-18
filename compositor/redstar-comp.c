@@ -716,15 +716,10 @@ static void view_update_decorations(struct view *v)
 	int side = deco_side(v), top = deco_top(v);
 	int fw = v->w + 2 * side, fh = v->h + top + side;
 
-	/* the client inside the frame (xdg: minus its own CSD shadow margin) */
-	if (v->content) {
-		int ox = 0, oy = 0;
-		if (!v->x11 && v->xdg) {
-			ox = -v->xdg->base->geometry.x;
-			oy = -v->xdg->base->geometry.y;
-		}
-		wlr_scene_node_set_position(&v->content->node, side + ox, top + oy);
-	}
+	/* the client inside the frame. An xdg window's content tree starts at its window geometry: wlroots' xdg scene
+	 * tree already moves the surface up and left by the geometry's offset (a self-drawn window's shadow margin), so
+	 * it isn't subtracted again here; doing so put such windows up and left of where they were placed or snapped */
+	if (v->content) wlr_scene_node_set_position(&v->content->node, side, top);
 
 	if (show) {
 		draw_titlebar(v);
@@ -1684,17 +1679,17 @@ static void popup_unconstrain(struct wlr_xdg_popup *popup)
 	struct view *v = view_from_xdg_toplevel(parent->toplevel);
 	if (!v || !v->tree) return;
 	struct wlr_box ob = output_box_for(v);
-	struct wlr_box box = { ob.x - v->x + v->xdg->base->geometry.x, ob.y - v->y + v->xdg->base->geometry.y, ob.width, ob.height };
+	struct wlr_box box = { ob.x - v->x, ob.y - v->y, ob.width, ob.height };   /* relative to the window geometry */
 	wlr_xdg_popup_unconstrain_from_box(popup, &box);
 }
 
-/* where the root window's surface starts, in layout coordinates (a popup's position is relative to it) */
+/* where the root window's geometry starts, in layout coordinates (a popup's position is relative to it, and its scene
+ * tree is placed from there) */
 static void popup_place_wrapper(struct popup *p)
 {
 	struct view *v = p->root;
 	if (!p->wrapper || !v || !v->mapped || !v->xdg) return;
-	struct wlr_box g = v->xdg->base->geometry;
-	wlr_scene_node_set_position(&p->wrapper->node, v->x - g.x, v->y - g.y);
+	wlr_scene_node_set_position(&p->wrapper->node, v->x, v->y);
 	/* a minimised window, or one on another workspace, takes its menus with it */
 	wlr_scene_node_set_enabled(&p->wrapper->node, !v->tree || v->tree->node.enabled);
 }
@@ -2669,7 +2664,6 @@ struct thumb {
 	uint8_t *px;                        /* premultiplied B, G, R, A */
 	int w, h;
 	double scale;                       /* picture pixels per layout pixel */
-	int gx, gy;                         /* where the client area starts, in the content tree */
 	struct wlr_renderer *renderer;
 	int surfaces;                       /* how many were drawn */
 };
@@ -2713,8 +2707,8 @@ static void thumb_buffer(struct wlr_scene_buffer *sb, int bx, int by, struct thu
 		&(pixman_box32_t){ 0, 0, dw, dh }) == PIXMAN_REGION_IN;
 
 	/* each picture pixel the surface covers: the average of the texture pixels under it (up to 4 × 4 samples) */
-	int x0 = (int)floor((bx - t->gx) * t->scale), y0 = (int)floor((by - t->gy) * t->scale);
-	int x1 = (int)ceil((bx - t->gx + dw) * t->scale), y1 = (int)ceil((by - t->gy + dh) * t->scale);
+	int x0 = (int)floor(bx * t->scale), y0 = (int)floor(by * t->scale);
+	int x1 = (int)ceil((bx + dw) * t->scale), y1 = (int)ceil((by + dh) * t->scale);
 	if (x0 < 0) x0 = 0;
 	if (y0 < 0) y0 = 0;
 	if (x1 > t->w) x1 = t->w;
@@ -2722,10 +2716,10 @@ static void thumb_buffer(struct wlr_scene_buffer *sb, int bx, int by, struct thu
 	double per_x = sw / dw / t->scale, per_y = sh / dh / t->scale;    /* texture pixels per picture pixel */
 	int nx = per_x > 4 ? 4 : per_x < 1 ? 1 : (int)per_x, ny = per_y > 4 ? 4 : per_y < 1 ? 1 : (int)per_y;
 	for (int py = y0; py < y1; py++) {
-		double ly = t->gy + (py + 0.5) / t->scale - by;                 /* layout pixels into the surface */
+		double ly = (py + 0.5) / t->scale - by;                 /* layout pixels into the surface */
 		if (ly < 0 || ly >= dh) continue;
 		for (int px = x0; px < x1; px++) {
-			double lx = t->gx + (px + 0.5) / t->scale - bx;
+			double lx = (px + 0.5) / t->scale - bx;
 			if (lx < 0 || lx >= dw) continue;
 			unsigned sum[4] = { 0, 0, 0, 0 }, n = 0;
 			for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
@@ -2789,7 +2783,6 @@ static void thumb_command(struct server *s, struct ipc_client *c, char *arg)
 	};
 	if (t.w < 1) t.w = 1;
 	if (t.h < 1) t.h = 1;
-	if (!v->x11 && v->xdg) { t.gx = v->xdg->base->geometry.x; t.gy = v->xdg->base->geometry.y; }
 	t.px = calloc((size_t)t.w * t.h, 4);
 	if (!t.px) { ipc_send(s, c, "thumb\t%llu\t-", (unsigned long long)id); return; }
 	thumb_walk(&v->content->node, 0, 0, &t);
