@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The shell's small apps, moved to Vala and GTK 4 (ROADMAP, 5), each its own program on Crimson Banner's GTK theme
 # (crimson-gtk/): Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder,
-# Calendar, Task Manager, Disks, Backup, Terminal, Files, Studio, Welcome, Wallpapers, Messenger, Video, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
+# Calendar, Task Manager, Disks, Backup, Terminal, Files, Unpack, Studio, Welcome, Wallpapers, Messenger, Video, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 vte4 json-glib meson ninja; at run time, as they're used: gstreamer
 # (Voice Memos), ffmpeg (Camera; Screen Recorder on X11), grim and wf-recorder (Screenshot and Screen Recorder on Wayland),
 # rsync (Backup), libsoup3 (Wallpapers' online search), libarchive's bsdtar (Files' archives), gvfs (Files' network folders and Trash on other drives), rclone (cloud drives)
@@ -13,7 +13,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         meson.get_compiler('vala').find_library('posix'),
         # GNU Nettle: Messenger's keys, signatures and sealing (vapi/)
         dependency('nettle', version: '>= 4.0'), dependency('hogweed', version: '>= 4.0'),
-        # libxml2: Music's podcast feeds and lists (OPML), Writer's documents; libarchive: Writer's .odt and .docx (zips)
+        # libxml2: Music's podcast feeds and lists (OPML), Writer's documents; libarchive: Unpack and Writer's .odt and .docx (zips)
         dependency('libxml-2.0'), dependency('libarchive')]
 add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
 model = files('src/model.vala', 'src/calcmodel.vala', 'src/media.vala', 'src/holidays.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
@@ -37,6 +37,10 @@ test('native Sheets model and formulas', sheets_unit)
 backup_model = files('src/backupmodel.vala', 'src/backuprun.vala', 'src/backuprestore.vala')
 backup_unit = executable('backup-unit', backup_model, 'test/backup-unit.vala', link_with: model_lib, dependencies: base)
 test('Backup: names, keeping old ones, rsync, settings, history, two real backups, and getting files back', backup_unit)
+
+unpack_model = files('src/unpackmodel.vala')
+unpack_unit = executable('unpack-unit', unpack_model, 'test/unpack-unit.vala', link_with: model_lib, dependencies: base)
+test('Unpack archives', unpack_unit)
 
 slides_unit = executable('slides-unit', 'src/slidesmodel.vala', 'src/slidesodp.vala', 'test/slides-unit.vala', link_with: model_lib,
   dependencies: base)
@@ -78,6 +82,7 @@ if get_option('app')
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
                ['crimson-task-manager', ['src/taskmanager.vala', 'src/gauge.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],
+               ['crimson-unpack', [unpack_model, 'src/unpack.vala', 'src/zipper.vala'], 'unpack'],
                ['crimson-backup', [backup_model, 'src/backuprestorewindow.vala', 'src/backup.vala', 'src/gauge.vala'], 'backup']]
     executable(p[0], common, p[1], link_with: shared, dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)
     install_data(p[0] + '.desktop', install_dir: get_option('datadir') / 'applications')

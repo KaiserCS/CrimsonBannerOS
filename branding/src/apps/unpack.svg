@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later  Unpack: a zip fastener with a crimson pull, on the graphite tile. branding/README.md -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2A2F"/><stop offset="1" stop-color="#0C0C0E"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#tile)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="53.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/>
+  <rect x="50" y="52" width="156" height="152" rx="18" fill="#DCDCE3"/>
+  <path d="M50 70Q50 52 68 52H188Q206 52 206 70V94H50Z" fill="#F2F2F5"/>
+  <path fill="#0C0C0E" d="M110 52h18v14h18v14h-18v14h18v14h-18v14h-18v-14h18V94h-18V80h18V66h-18Z"/>
+  <path fill="#C8102E" fill-rule="evenodd" d="M112 120h32l10 50q2 10-9 10h-34q-11 0-9-10Zm5 32v14h22v-14Z"/>
+</svg>

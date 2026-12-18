@@ -22,6 +22,7 @@
     <file alias="taskmgr.png">taskmgr.png</file>
     <file alias="disks.png">disks.png</file>
     <file alias="backup.png">backup.png</file>
+    <file>unpack.png</file>
     <file alias="terminal.png">terminal.png</file>
     <file alias="studio.png">studio.png</file>
     <file alias="writer.png">writer.png</file>

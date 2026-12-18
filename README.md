@@ -66,6 +66,8 @@ applications. The graphical login screen uses greetd.
 - **Media** — Play albums, podcasts and audio CDs in Music. Use Video, Paint,
   Camera, Image Viewer, Voice Memos, Screenshot and Screen Recorder.
 - **Utilities** — Files, Terminal, Calculator, Calendar, Clock, Notes, Disks and Backup.
+  Open a compressed file in **Unpack** to search its contents and extract selected
+  items or the whole archive into a new folder. The original stays untouched.
 - **System** — Manage accounts, devices, accessibility and updates in Settings.
   Install programs with Software and inspect running programs in Task Manager.
 - **Games** — Blocks, Gems, Mahjongg and Ping Pong.
