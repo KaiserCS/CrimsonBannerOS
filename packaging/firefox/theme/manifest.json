@@ -1,0 +1,91 @@
+{
+  "manifest_version": 2,
+  "name": "Crimson Banner",
+  "version": "1.0",
+  "description": "Crimson Banner OS's look for Firefox: graphite and smoked glass when the system is dark, soft grey and white when it is light. The accent comes from the system's own setting.",
+  "homepage_url": "https://github.com/KaiserCS/CrimsonBannerOS",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "firefox-theme@crimson-banner-os",
+      "strict_min_version": "128.0"
+    }
+  },
+  "theme": {
+    "images": {
+      "additional_backgrounds": ["sheen-light.svg"]
+    },
+    "properties": {
+      "additional_backgrounds_alignment": ["top"],
+      "additional_backgrounds_tiling": ["repeat-x"]
+    },
+    "colors": {
+      "frame": "#E8E8EC",
+      "frame_inactive": "#EEEEF1",
+      "tab_background_text": "#45464C",
+      "tab_background_separator": "rgba(0, 0, 0, 0.12)",
+      "tab_selected": "#F6F6F8",
+      "tab_text": "#1A1A1E",
+      "toolbar": "#F6F6F8",
+      "toolbar_text": "#1A1A1E",
+      "icons": "#3A3B40",
+      "toolbar_top_separator": "rgba(0, 0, 0, 0.09)",
+      "toolbar_bottom_separator": "rgba(0, 0, 0, 0.078)",
+      "toolbar_vertical_separator": "rgba(0, 0, 0, 0.12)",
+      "button_background_hover": "rgba(0, 0, 0, 0.063)",
+      "button_background_active": "rgba(0, 0, 0, 0.11)",
+      "toolbar_field": "#FFFFFF",
+      "toolbar_field_text": "#1A1A1E",
+      "toolbar_field_border": "rgba(0, 0, 0, 0.17)",
+      "toolbar_field_focus": "#FFFFFF",
+      "toolbar_field_text_focus": "#1A1A1E",
+      "popup": "#FFFFFF",
+      "popup_text": "#1A1A1E",
+      "popup_border": "rgba(0, 0, 0, 0.12)",
+      "sidebar": "#F6F6F8",
+      "sidebar_text": "#1A1A1E",
+      "sidebar_border": "rgba(0, 0, 0, 0.078)",
+      "ntp_background": "#F6F6F8",
+      "ntp_card_background": "#FFFFFF",
+      "ntp_text": "#1A1A1E"
+    }
+  },
+  "dark_theme": {
+    "images": {
+      "additional_backgrounds": ["sheen-dark.svg"]
+    },
+    "properties": {
+      "additional_backgrounds_alignment": ["top"],
+      "additional_backgrounds_tiling": ["repeat-x"]
+    },
+    "colors": {
+      "frame": "#0C0C0E",
+      "frame_inactive": "#141417",
+      "tab_background_text": "#D2D4D8",
+      "tab_background_separator": "rgba(255, 255, 255, 0.15)",
+      "tab_selected": "#1C1C1F",
+      "tab_text": "#FFFFFF",
+      "toolbar": "#1C1C1F",
+      "toolbar_text": "#FFFFFF",
+      "icons": "#E8E8EC",
+      "toolbar_top_separator": "rgba(255, 255, 255, 0.094)",
+      "toolbar_bottom_separator": "rgba(255, 255, 255, 0.086)",
+      "toolbar_vertical_separator": "rgba(255, 255, 255, 0.15)",
+      "button_background_hover": "rgba(255, 255, 255, 0.10)",
+      "button_background_active": "rgba(255, 255, 255, 0.14)",
+      "toolbar_field": "#141416",
+      "toolbar_field_text": "#FFFFFF",
+      "toolbar_field_border": "rgba(255, 255, 255, 0.165)",
+      "toolbar_field_focus": "#0C0C0E",
+      "toolbar_field_text_focus": "#FFFFFF",
+      "popup": "#1C1C20",
+      "popup_text": "#FFFFFF",
+      "popup_border": "rgba(255, 255, 255, 0.15)",
+      "sidebar": "#1C1C1F",
+      "sidebar_text": "#FFFFFF",
+      "sidebar_border": "rgba(255, 255, 255, 0.086)",
+      "ntp_background": "#09090A",
+      "ntp_card_background": "#1C1C1F",
+      "ntp_text": "#FFFFFF"
+    }
+  }
+}

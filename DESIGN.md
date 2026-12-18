@@ -105,6 +105,7 @@ There are two kinds, and no emoji anywhere in the interface.
 - Sources: `branding/app-icons.py` draws them with the materials in `branding/deck_art.py` into `branding/src/apps/*.svg` (Software's apps into `branding/src/app-*.svg`); `branding/render.py` renders them to `assets/apps/{id}.png` at 128 px and `apps/*/icon.png`.
 - An app without a picture gets its line icon, or its initial, white on the same key (`Icons.plate` in `shell/src/look.vala`).
 - **Other programs** follow the same rules through the **Crimson Banner icon theme** (`icons/CrimsonBanner`, `branding/icon-theme.py`): a program with a general job gets a drawing of it on the key; a program with a brand keeps its own mark. Never redraw another project's logo.
+- **Firefox** takes the house look through a theme of its own (`packaging/firefox`): the key's graphite and the taskbar's sheen on the tab strip when dark, soft grey and white when light. It names no accent, so Firefox uses the one chosen in Settings, which reaches it through GTK.
 
 **Line icons** label actions, menu items, settings and file kinds: the icon theme's symbolic icons, and our own drawn on the same grid where one is missing (the C# shell kept about 100 in `Icons.cs`).
 
