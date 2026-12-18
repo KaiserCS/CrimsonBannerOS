@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The shell's app icons, drawn as objects on the deck's glossy key (DESIGN.md, "Icons"; branding/README.md).
+
+    python3 branding/app-icons.py       writes branding/src/apps/*.svg and branding/src/app-*.svg (committed)
+    python3 branding/render.py          then renders them to assets/apps and apps/*/icon.png
+    python3 branding/icon-theme.py      and copies them into the icon theme
+
+Each picture is the thing the app is in its restyle (DESIGN.md, "Deck"): Calculator's keypad and red display,
+Clock's chrome face, Notes' cream notepad under the accent's leather, Voice Memos' cassette, Terminal's amber screen.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from deck_art import (RED, INK, block, circle, gear, key, lamp, lift, lines, monitor, page, page_sheet, path, pen,  # noqa: E402
+                      rect, reel, screen, segs, tick_ring)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "branding", "src")
+
+
+
+APPS = {
+    # ───────────── the utilities ─────────────
+    "calculator": ("a dark calculator: its keys raised, the red display under glass and the equals key in crimson", lift(
+        rect(54, 34, 148, 190, 22, "url(#plastic)", "#000000", 2),
+        rect(54, 34, 148, 190, 22, "url(#soft-sheen)"),
+        rect(68, 50, 120, 46, 9, "url(#glass)", "#000000", 1.5),
+        segs(116, 62, 4), rect(70, 52, 116, 16, 7, "url(#glare)"),
+        *[key(68 + c * 31, 108 + r * 28, 25, 22, 6, "url(#porcelain)" if c < 3 else "url(#silver)")
+          for r in range(4) for c in range(4) if not (r == 3 and c == 3)],
+        key(161, 192, 25, 22, 6, "url(#red)"))),
+
+    "clock": ("a chrome-rimmed clock face under glass, its second hand crimson", lift(
+        circle(128, 128, 90, "url(#chrome)", "#000000", 2),
+        circle(128, 128, 76, "url(#paper-w)", "#5A5A63", 2),
+        tick_ring(128, 128, 70),
+        path("M 128 128 L 128 76", "none", INK, 10), path("M 128 128 L 164 146", "none", INK, 10),
+        path("M 128 146 L 128 66", "none", RED, 4), circle(128, 128, 8, RED),
+        path("M 66 112 A 64 64 0 0 1 190 112 Q 128 92 66 112 Z", "#FFFFFF", extra=' fill-opacity="0.55"'))),
+
+    "notes": ("a cream notepad with blue rules and a red margin, bound in the accent's leather", lift(
+        rect(62, 52, 136, 172, 6, "#D8CFB4"), rect(58, 48, 136, 172, 6, "url(#paper)", "#000000", 1.5, ' stroke-opacity="0.35"'),
+        *[rect(64, y, 124, 2.5, 1, "#8DB2D8") for y in (102, 124, 146, 168, 190)],
+        rect(84, 74, 2.5, 140, 0, "#E0525F"), rect(89, 74, 2.5, 140, 0, "#E0525F"),
+        rect(96, 84, 70, 9, 4.5, "#3A3A42"),
+        rect(52, 32, 148, 42, 10, "url(#leather)", "#3C0410", 1.5),
+        rect(52, 32, 148, 42, 10, "url(#soft-sheen)"),
+        path("M 60 44 L 192 44", "none", "#F3C9CF", 2, ' stroke-dasharray="6 5" stroke-opacity="0.7"'),
+        path("M 160 70 L 160 150 L 170 140 L 180 150 L 180 70 Z", "url(#red)"))),
+
+    "terminal": ("a monitor's dark bezel round a screen of amber phosphor under curved glass, its power lamp crimson", lift(
+        rect(36, 44, 184, 148, 22, "url(#bezel)", "#000000", 2), rect(36, 44, 184, 148, 22, "url(#soft-sheen)"),
+        screen(52, 58, 152, 112, 16,
+               circle(128, 114, 90, "url(#glow-amber)", extra=' opacity="0.5"')
+               + path("M 72 92 L 96 112 L 72 132", "none", "#FFB347", 11)
+               + rect(108, 124, 44, 11, 3, "#FFB347")
+               + "".join(rect(54, y, 148, 1.5, 0, "#000000", extra=' fill-opacity="0.35"') for y in range(62, 168, 5))),
+        rect(100, 192, 56, 14, 0, "url(#steel)"), rect(76, 204, 104, 12, 6, "url(#steel)", "#000000", 1.5),
+        lamp(196, 182, 4))),
+
+    "files": ("a porcelain folder with papers in it and a crimson label", lift(
+        path("M 44 70 Q 44 58 56 58 L 104 58 L 118 72 L 200 72 Q 212 72 212 84 L 212 200 Q 212 212 200 212 L 56 212 Q 44 212 44 200 Z",
+             "url(#steel)", "#000000", 1.5),
+        rect(62, 82, 128, 90, 4, "url(#paper)", "#000000", 1, ' stroke-opacity="0.3"'),
+        rect(70, 90, 128, 84, 4, "url(#paper-w)", "#000000", 1, ' stroke-opacity="0.3"'),
+        path("M 40 112 Q 40 102 50 102 L 206 102 Q 216 102 216 112 L 212 200 Q 212 212 200 212 L 56 212 Q 44 212 44 200 Z",
+             "url(#porcelain)", "#000000", 1.5),
+        path("M 42 112 Q 42 104 50 104 L 206 104 Q 214 104 214 112 L 213 150 L 43 150 Z", "url(#soft-sheen)"),
+        rect(64, 124, 56, 14, 4, "url(#red)", "#5E0614", 1))),
+
+    "voicememos": ("a cassette with a cream label, its tape between two reels and a crimson record stripe", lift(
+        rect(34, 62, 188, 132, 14, "url(#plastic)", "#000000", 2), rect(34, 62, 188, 132, 14, "url(#soft-sheen)"),
+        rect(50, 74, 156, 82, 8, "url(#paper)"), rect(50, 74, 156, 16, 8, "url(#red)"), rect(50, 84, 156, 6, 0, "url(#red)"),
+        rect(78, 104, 100, 40, 20, "#141417", "#000000", 1.5),
+        reel(98, 124), reel(158, 124),
+        path("M 70 194 L 82 166 L 174 166 L 186 194 Z", "url(#bezel)"),
+        circle(102, 182, 5, INK), circle(154, 182, 5, INK))),
+
+    "calendar": ("a desk calendar: a cream pad under the accent's leather on chrome rings, one day ringed in crimson", lift(
+        rect(46, 58, 164, 158, 10, "url(#paper)", "#000000", 1.5, ' stroke-opacity="0.35"'),
+        *[rect(64 + c * 28, 104 + r * 26, 16, 14, 3, "#B9B2A0" if (r, c) != (1, 2) else "#3A3A42") for r in range(4) for c in range(5)],
+        circle(128, 137, 17, "none", RED, 5),
+        rect(42, 42, 172, 46, 12, "url(#leather)", "#3C0410", 1.5), rect(42, 42, 172, 46, 12, "url(#soft-sheen)"),
+        path("M 52 56 L 204 56", "none", "#F3C9CF", 2, ' stroke-dasharray="6 5" stroke-opacity="0.6"'),
+        rect(80, 30, 14, 36, 7, "url(#chrome-h)", "#000000", 1), rect(162, 30, 14, 36, 7, "url(#chrome-h)", "#000000", 1))),
+
+    "camera": ("a camera: chrome top, dark body, a glass lens and a crimson shutter button", lift(
+        path("M 92 74 L 104 54 L 152 54 L 164 74 Z", "url(#chrome)", "#000000", 1.5),
+        rect(34, 72, 188, 126, 18, "url(#plastic)", "#000000", 2),
+        rect(34, 72, 188, 34, 18, "url(#chrome)"), rect(34, 92, 188, 14, 0, "url(#chrome)"),
+        rect(34, 72, 188, 126, 18, "none", "#000000", 2),
+        *[rect(40 + i * 8, 112, 4, 80, 2, "#000000", extra=' fill-opacity="0.18"') for i in range(23)],
+        circle(128, 146, 48, "url(#chrome)", "#000000", 1.5), circle(128, 146, 38, "url(#bezel)"),
+        circle(128, 146, 29, "url(#lens)", "#000000", 1.5),
+        '<ellipse cx="118" cy="134" rx="10" ry="6" fill="#FFFFFF" fill-opacity="0.55" transform="rotate(-30 118 134)"/>',
+        rect(176, 56, 26, 16, 5, "url(#red)", "#4A0410", 1.5), rect(178, 57, 22, 6, 3, "#FFFFFF", extra=' fill-opacity="0.4"'),
+        rect(54, 82, 22, 12, 3, "url(#glass)"))),
+
+    "cdplayer": ("a disc in its jewel case, its hub crimson", lift(
+        rect(40, 40, 176, 176, 10, "#FFFFFF", "#000000", 1.5, ' fill-opacity="0.10"'),
+        rect(40, 40, 16, 176, 6, "url(#bezel)"),
+        circle(140, 128, 70, "url(#ball)", "#6E6E78", 1.5),
+        path("M 140 128 L 92 76 A 70 70 0 0 1 128 59 Z", "#FFFFFF", extra=' fill-opacity="0.55"'),
+        path("M 140 128 L 188 180 A 70 70 0 0 1 152 197 Z", "#FFFFFF", extra=' fill-opacity="0.45"'),
+        path("M 140 128 L 206 108 A 70 70 0 0 1 209 124 Z", "#9DB8E8", extra=' fill-opacity="0.45"'),
+        circle(140, 128, 26, "url(#red)", "#5E0614", 1.5), circle(140, 128, 10, "url(#glass)"),
+        rect(42, 42, 172, 80, 9, "url(#glare)", extra=' opacity="0.6"'))),
+
+    "disks": ("an open drive: a chrome platter, its arm and a crimson activity lamp", lift(
+        rect(48, 36, 160, 188, 16, "url(#steel)", "#000000", 2), rect(48, 36, 160, 188, 16, "url(#soft-sheen)"),
+        circle(128, 112, 62, "url(#chrome)", "#000000", 1.5),
+        circle(128, 112, 44, "none", "#FFFFFF", 1, ' stroke-opacity="0.5"'), circle(128, 112, 30, "none", "#000000", 1, ' stroke-opacity="0.2"'),
+        circle(128, 112, 13, "url(#steel)", "#000000", 1.5),
+        path("M 182 186 L 150 136", "none", "url(#plastic)", 9), circle(184, 190, 11, "url(#steel)", "#000000", 1.5),
+        circle(148, 132, 6, "#3A3A42"),
+        *[circle(x, y, 4, "#6E6E78") for x, y in ((62, 50), (194, 50), (62, 210), (194, 210))],
+        lamp(72, 196, 6))),
+
+    "gems": ("a cut ruby catching the light", lift(
+        path("M 80 64 L 176 64 L 216 108 L 128 212 L 40 108 Z", "#7E0A1C", "#3C0410", 2),
+        path("M 80 64 L 104 108 L 40 108 Z", "#E8243A"), path("M 176 64 L 152 108 L 216 108 Z", "#9A0B22"),
+        path("M 80 64 L 176 64 L 152 108 L 104 108 Z", "url(#red)"),
+        path("M 104 108 L 152 108 L 128 212 Z", RED), path("M 40 108 L 104 108 L 128 212 Z", "#E0293F"),
+        path("M 152 108 L 216 108 L 128 212 Z", "#8A0A20"),
+        path("M 92 70 L 128 70 L 112 96 Z", "#FFFFFF", extra=' fill-opacity="0.75"'),
+        circle(72, 98, 4, "#FFFFFF", extra=' fill-opacity="0.9"'))),
+
+    "imageviewer": ("a print on a white mount: sky, grey hills and a crimson sun", lift(
+        '<g transform="rotate(-4 128 128)">',
+        rect(40, 52, 176, 152, 6, "url(#paper-w)", "#000000", 1.5, ' stroke-opacity="0.4"'),
+        rect(56, 68, 144, 108, 2, "url(#sky)"),
+        circle(164, 100, 14, "url(#dome-red)"),
+        path("M 56 176 L 56 150 L 96 116 L 132 148 L 156 130 L 200 164 L 200 176 Z", "#6E6E78"),
+        path("M 56 176 L 56 162 L 104 140 L 150 162 L 200 154 L 200 176 Z", "#3A3A42"),
+        rect(56, 68, 144, 108, 2, "none", "#000000", 1, ' stroke-opacity="0.3"'),
+        '</g>')),
+
+    "mahjongg": ("two ivory tiles, the front one's circle crimson", lift(
+        rect(48, 52, 90, 120, 12, "#C9B98F"), rect(44, 46, 90, 120, 12, "url(#paper)", "#000000", 1.5, ' stroke-opacity="0.4"'),
+        circle(72, 76, 11, "#2F6B45"), circle(106, 136, 11, "#2F6B45"), circle(89, 106, 11, "#3A3A42"),
+        rect(122, 92, 90, 120, 12, "#C9B98F"), rect(118, 86, 90, 120, 12, "url(#paper)", "#000000", 1.5, ' stroke-opacity="0.4"'),
+        circle(163, 146, 30, "url(#red)", "#5E0614", 1.5), circle(163, 146, 16, "url(#paper)"), circle(163, 146, 7, RED),
+        rect(119, 87, 88, 40, 11, "url(#soft-sheen)"))),
+
+    "messenger": ("two glossy speech bubbles, yours in crimson", lift(
+        path("M 58 50 L 152 50 Q 170 50 170 68 L 170 116 Q 170 134 152 134 L 92 134 L 64 156 L 70 134 L 58 134 Q 40 134 40 116 L 40 68 Q 40 50 58 50 Z",
+             "url(#porcelain)", "#000000", 1.5),
+        path("M 58 52 L 152 52 Q 168 52 168 68 L 168 90 L 42 90 L 42 68 Q 42 52 58 52 Z", "url(#soft-sheen)"),
+        circle(78, 92, 8, "#6E6E78"), circle(105, 92, 8, "#6E6E78"), circle(132, 92, 8, "#6E6E78"),
+        path("M 110 118 L 198 118 Q 216 118 216 136 L 216 180 Q 216 198 198 198 L 190 198 L 196 218 L 168 198 L 110 198 Q 92 198 92 180 L 92 136 Q 92 118 110 118 Z",
+             "url(#red)", "#5E0614", 1.5),
+        path("M 110 120 L 198 120 Q 214 120 214 136 L 214 156 L 94 156 L 94 136 Q 94 120 110 120 Z", "url(#sheen)"))),
+
+    "online": ("a porcelain globe in a crimson orbit", lift(
+        circle(128, 128, 76, "url(#ball)", "#000000", 1.5),
+        '<ellipse cx="128" cy="128" rx="34" ry="76" fill="none" stroke="#8E8E98" stroke-width="4"/>',
+        '<line x1="128" y1="52" x2="128" y2="204" stroke="#8E8E98" stroke-width="4"/>',
+        '<ellipse cx="128" cy="102" rx="68" ry="12" fill="none" stroke="#8E8E98" stroke-width="4"/>',
+        '<ellipse cx="128" cy="154" rx="68" ry="12" fill="none" stroke="#8E8E98" stroke-width="4"/>',
+        '<line x1="52" y1="128" x2="204" y2="128" stroke="#8E8E98" stroke-width="4"/>',
+        '<ellipse cx="128" cy="128" rx="104" ry="34" fill="none" stroke="url(#red)" stroke-width="12" transform="rotate(-24 128 128)"/>',
+        '<ellipse cx="104" cy="84" rx="30" ry="16" fill="#FFFFFF" fill-opacity="0.7" transform="rotate(-30 104 84)"/>')),
+
+    "paint": ("a maple palette with wells of paint and a brush, its paint crimson", lift(
+        path("M 128 44 C 190 44 222 82 214 124 C 208 156 172 150 160 168 C 148 188 168 214 124 214 C 70 214 38 176 38 128 C 38 80 76 44 128 44 Z",
+             "url(#maple)", "#5A3A1A", 2),
+        circle(92, 172, 14, "#1B1B1F"),
+        circle(84, 98, 15, "url(#dome-red)"), circle(124, 78, 15, "url(#ball)"), circle(166, 92, 15, "#3A3A42"),
+        circle(70, 136, 14, "url(#amber)"),
+        pen(196, 64, 120, 148).replace("url(#plastic)", "url(#walnut)").replace("url(#brass)", "url(#chrome)").replace("url(#chrome)\" stroke", "#1B1B1F\" stroke", 1),
+        circle(122, 146, 7, RED))),
+
+    "pong": ("an arcade screen with two paddles and a crimson ball", lift(
+        rect(36, 44, 184, 168, 22, "url(#bezel)", "#000000", 2), rect(36, 44, 184, 168, 22, "url(#soft-sheen)"),
+        screen(52, 60, 152, 136, 16,
+               "".join(rect(126, y, 4, 10, 1, "#6E6E78") for y in range(68, 190, 18))
+               + rect(66, 90, 10, 44, 3, "#F2F2F5") + rect(180, 120, 10, 44, 3, "#F2F2F5")
+               + circle(150, 108, 22, "url(#glow-red)") + rect(143, 101, 14, 14, 3, RED)))),
+
+    "recorder": ("a monitor recording: a lit crimson record lamp on its screen", lift(
+        monitor(circle(128, 114, 36, "none", "#F2F2F5", 8, ' stroke-opacity="0.85"') + lamp(128, 114, 20)))),
+
+    "screenshot": ("chrome corner brackets round a print, a crimson sun on it", lift(
+        rect(78, 86, 100, 80, 4, "url(#paper-w)", "#000000", 1.5, ' stroke-opacity="0.4"'),
+        rect(86, 94, 84, 56, 2, "url(#sky)"),
+        path("M 86 150 L 86 136 L 112 116 L 136 134 L 150 124 L 170 140 L 170 150 Z", "#6E6E78"),
+        circle(150, 110, 9, "url(#dome-red)"),
+        *[path(d, "none", "url(#chrome-h)", 14) for d in (
+            "M 48 88 L 48 56 Q 48 48 56 48 L 88 48", "M 168 48 L 200 48 Q 208 48 208 56 L 208 88",
+            "M 208 168 L 208 200 Q 208 208 200 208 L 168 208", "M 88 208 L 56 208 Q 48 208 48 200 L 48 168")])),
+
+    "settings": ("a chrome gear round a crimson enamel dome", lift(
+        f'<path d="{gear(128, 128, 88, 68, 9)}" fill="url(#chrome)" stroke="#000000" stroke-width="2" stroke-linejoin="round"/>',
+        circle(128, 128, 46, "url(#steel)", "#000000", 1.5), circle(128, 128, 34, "url(#bezel)"),
+        circle(128, 128, 24, "url(#dome-red)", "#4A0410", 1.5),
+        '<ellipse cx="128" cy="118" rx="12" ry="6" fill="#FFFFFF" fill-opacity="0.7"/>')),
+
+    "taskmgr": ("a gauge: chrome bezel, black face, an amber band and a crimson needle", lift(
+        circle(128, 128, 90, "url(#chrome)", "#000000", 2), circle(128, 128, 76, "url(#glass)", "#000000", 1.5),
+        '<path d="M 182 182 A 76 76 0 0 0 202 128" fill="none" stroke="#D99A1E" stroke-width="12" transform="rotate(-20 128 128)"/>',
+        tick_ring(128, 128, 68, 12, 3, 5, "#DCDCE3"),
+        path("M 128 128 L 176 84", "none", RED, 7), circle(128, 128, 12, "url(#chrome)", "#000000", 1.5),
+        path("M 64 108 A 66 66 0 0 1 192 108 Q 128 88 64 108 Z", "#FFFFFF", extra=' fill-opacity="0.18"'))),
+
+    "video": ("a television set: a rounded screen under curved glass, a crimson play mark and chrome knobs", lift(
+        rect(30, 54, 196, 150, 20, "url(#plastic)", "#000000", 2), rect(30, 54, 196, 150, 20, "url(#soft-sheen)"),
+        screen(44, 68, 136, 122, 26, circle(112, 130, 60, "url(#glow-red)", extra=' opacity="0.5"')
+               + path("M 98 104 L 138 129 L 98 154 Z", "url(#red)", "#5E0614", 1.5)),
+        circle(204, 94, 11, "url(#chrome)", "#000000", 1.5), circle(204, 128, 11, "url(#chrome)", "#000000", 1.5),
+        *[rect(194, y, 20, 3, 1.5, "#000000", extra=' fill-opacity="0.5"') for y in (156, 164, 172, 180)],
+        rect(64, 204, 16, 12, 3, "url(#bezel)"), rect(176, 204, 16, 12, 3, "url(#bezel)"))),
+
+    "blocks": ("falling blocks, glossy, the falling piece crimson", lift(
+        *[block(x, y) for x, y in ((40, 182), (74, 182), (108, 182), (176, 182), (176, 148), (40, 148), (74, 148))],
+        *[block(x, y, "url(#red)") for x, y in ((108, 62), (142, 62), (176, 62), (142, 96))])),
+
+    # ───────────── the office and Software ─────────────
+    "writer": ("a page with a crimson heading and a fountain pen across it", lift(
+        page_sheet(56, 36, 136, 180),
+        rect(76, 62, 66, 12, 6, "url(#red)"), lines(76, [92, 112, 132, 152, 172], [96, 84, 96, 64, 80], 7),
+        pen(214, 98, 132, 206))),
+
+    "sheets": ("a sheet of cells, one crimson", lift(
+        page_sheet(48, 40, 160, 176),
+        rect(48, 40, 160, 28, 6, "url(#silver)"), rect(48, 40, 34, 176, 6, "url(#silver)"),
+        *[rect(48, y, 160, 2, 0, "#C4C4CC") for y in range(68, 216, 26)],
+        *[rect(x, 40, 2, 176, 0, "#C4C4CC") for x in (82, 124, 166)],
+        rect(126, 122, 39, 22, 2, "url(#red)"),
+        rect(124, 120, 43, 26, 3, "none", "#7E0A1C", 2))),
+
+    "slides": ("a screen on a chrome tripod showing bars, the tallest crimson", lift(
+        rect(48, 32, 160, 12, 6, "url(#chrome)", "#000000", 1.5),
+        rect(56, 42, 144, 110, 4, "url(#paper-w)", "#000000", 1.5, ' stroke-opacity="0.4"'),
+        rect(78, 110, 22, 30, 3, "url(#silver)"), rect(110, 92, 22, 48, 3, "url(#silver)"), rect(142, 66, 22, 74, 3, "url(#red)"),
+        path("M 128 152 L 128 196 M 128 196 L 94 224 M 128 196 L 162 224", "none", "url(#chrome-h)", 8))),
+
+    "studio": ("three pages fanned: a document, a sheet and a slide, the front one's heading crimson", lift(
+        f'<g transform="rotate(-12 128 128)">{page_sheet(64, 44, 120, 160)}{rect(80, 64, 88, 44, 4, "url(#silver)")}</g>',
+        f'<g transform="rotate(8 128 128)">{page_sheet(72, 44, 120, 160)}'
+        + "".join(rect(72, y, 120, 2, 0, "#C4C4CC") for y in range(70, 200, 22)) + '</g>',
+        page_sheet(66, 52, 124, 164),
+        rect(84, 74, 60, 12, 6, "url(#red)"), lines(84, [100, 120, 140, 160, 180], [88, 76, 88, 56, 72], 7))),
+
+    "software": ("a porcelain crate with a glossy crimson arrow coming down into it", lift(
+        path("M 128 112 L 210 146 L 128 180 L 46 146 Z", "url(#silver)", "#000000", 1.5),
+        path("M 46 146 L 128 180 L 128 228 L 46 194 Z", "url(#porcelain)", "#000000", 1.5),
+        path("M 210 146 L 128 180 L 128 228 L 210 194 Z", "url(#steel)", "#000000", 1.5),
+        path("M 110 30 L 146 30 L 146 96 L 172 96 L 128 150 L 84 96 L 110 96 Z", "url(#red)", "#5E0614", 2),
+        path("M 112 32 L 144 32 L 144 60 L 112 60 Z", "#FFFFFF", extra=' fill-opacity="0.35"'))),
+
+    # ───────────── our apps in Software (apps/*) ─────────────
+    "app-planner": ("a board of a plan's columns rising to a crimson target line", lift(
+        rect(36, 44, 184, 168, 14, "url(#paper-w)", "#000000", 1.5, ' stroke-opacity="0.4"'),
+        key(58, 140, 30, 54, 6, "url(#silver)"), key(102, 112, 30, 82, 6, "url(#silver)"), key(146, 86, 30, 108, 6, "url(#porcelain)"),
+        path("M 50 74 L 206 74", "none", RED, 6, ' stroke-dasharray="14 9"'),
+        lamp(190, 74, 8))),
+
+    "app-archive": ("an open book with a crimson ribbon", lift(
+        path("M 128 72 C 104 56 68 54 36 62 L 36 196 C 68 188 104 190 128 206 Z", "url(#paper)", "#000000", 1.5),
+        path("M 128 72 C 152 56 188 54 220 62 L 220 196 C 188 188 152 190 128 206 Z", "url(#paper)", "#000000", 1.5),
+        path("M 36 196 L 36 206 C 68 198 104 200 128 214 C 152 200 188 198 220 206 L 220 196 C 188 190 152 192 128 206 C 104 192 68 190 36 196 Z", "url(#leather)"),
+        lines(54, [88, 108, 128, 148], [56, 50, 56, 40], 6), lines(146, [88, 108, 128, 148], [56, 50, 56, 40], 6),
+        path("M 124 70 L 132 70 L 136 224 L 128 214 L 120 224 Z", "url(#red)"),
+        path("M 128 72 L 128 206", "none", "#000000", 2, ' stroke-opacity="0.25"'))),
+
+    "app-atlas": ("a folded map with a road and a river, and a crimson pin", lift(
+        path("M 36 72 L 96 52 L 160 72 L 220 52 L 220 184 L 160 204 L 96 184 L 36 204 Z", "url(#paper)", "#000000", 1.5),
+        path("M 96 52 L 160 72 L 160 204 L 96 184 Z", "#000000", extra=' fill-opacity="0.08"'),
+        path("M 160 72 L 220 52 L 220 184 L 160 204 Z", "#000000", extra=' fill-opacity="0.15"'),
+        path("M 40 150 C 80 130 110 170 150 140 S 200 110 216 120", "none", "#7FA6CC", 7),
+        path("M 60 196 L 110 100 L 210 76", "none", "#B9B2A0", 6),
+        path("M 128 160 C 128 160 98 128 98 104 A 30 30 0 0 1 158 104 C 158 128 128 160 128 160 Z", "url(#red)", "#5E0614", 2),
+        circle(128, 104, 10, "url(#ball)"))),
+
+    "app-news": ("a newspaper with a crimson masthead", lift(
+        rect(48, 44, 160, 172, 6, "#D8D2BE"), rect(40, 36, 160, 172, 6, "url(#paper)", "#000000", 1.5, ' stroke-opacity="0.4"'),
+        rect(54, 50, 132, 24, 3, "url(#red)"), rect(54, 82, 132, 3, 0, "#3A3A42"),
+        rect(54, 94, 62, 46, 3, "url(#steel)"), lines(124, [96, 110, 124, 138], [62, 54, 62, 48], 6),
+        lines(54, [152, 166, 180, 194], [132, 120, 132, 96], 6))),
+
+    "app-weather": ("a crimson sun behind a porcelain cloud", lift(
+        circle(98, 98, 60, "url(#glow-red)"), circle(98, 98, 40, "url(#dome-red)", "#5E0614", 1.5),
+        path("M 70 196 A 32 32 0 0 1 82 134 A 46 46 0 0 1 168 118 A 40 40 0 0 1 196 196 Z", "url(#porcelain)", "#000000", 1.5),
+        path("M 84 136 A 46 46 0 0 1 166 120 A 40 40 0 0 1 200 160 L 60 160 A 32 32 0 0 1 84 136 Z", "url(#soft-sheen)"))),
+
+    "app-models": ("three glossy layers stacked, the top one crimson: a model's layers", lift(
+        path("M 128 150 L 210 186 L 128 222 L 46 186 Z", "url(#steel)", "#000000", 1.5),
+        path("M 128 112 L 210 148 L 128 184 L 46 148 Z", "url(#porcelain)", "#000000", 1.5),
+        path("M 128 74 L 210 110 L 128 146 L 46 110 Z", "url(#red)", "#5E0614", 1.5),
+        path("M 128 80 L 196 110 L 128 104 L 60 110 Z", "#FFFFFF", extra=' fill-opacity="0.35"'),
+        path("M 128 38 L 210 74 L 128 110 L 46 74 Z", "url(#porcelain)", "#000000", 1.5),
+        path("M 128 58 L 168 74 L 128 90 L 88 74 Z", "url(#dome-red)"))),
+
+    "app-resources": ("boxes on walnut shelves, one crimson", lift(
+        rect(36, 104, 184, 12, 3, "url(#walnut)", "#2A160A", 1.5), rect(36, 196, 184, 12, 3, "url(#walnut)", "#2A160A", 1.5),
+        key(56, 62, 40, 42, 6, "url(#steel)"), key(104, 52, 48, 52, 6, "url(#red)"),
+        key(60, 152, 40, 44, 6, "url(#steel)"), key(108, 140, 50, 56, 6, "url(#porcelain)"), key(166, 160, 36, 36, 6, "url(#steel)"),
+        *[rect(x, y, 12, 6, 2, "#000000", extra=' fill-opacity="0.35"') for x, y in ((70, 70), (122, 60), (74, 160), (127, 148), (178, 168))])),
+
+    "app-council": ("a walnut table seen from above, seats round it and a crimson hand raised", lift(
+        '<ellipse cx="128" cy="138" rx="66" ry="42" fill="url(#walnut)" stroke="#2A160A" stroke-width="2"/>',
+        '<ellipse cx="128" cy="130" rx="56" ry="28" fill="#FFFFFF" fill-opacity="0.12"/>',
+        *[circle(x, y, 13, "url(#ball)", "#000000", 1) for x, y in ((50, 138), (206, 138), (84, 196), (128, 204), (172, 196), (84, 82), (172, 82))],
+        rect(120, 36, 16, 34, 8, "url(#red)", "#5E0614", 1.5), circle(128, 80, 15, "url(#dome-red)", "#4A0410", 1.5))),
+}
+
+
+def main():
+    for name, (what, body) in APPS.items():
+        out = os.path.join(SRC, name + ".svg") if name.startswith("app-") else os.path.join(SRC, "apps", name + ".svg")
+        with open(out, "w") as f:
+            f.write(page(body, what, who=f"The app icon {name.removeprefix('app-')}", src="branding/app-icons.py"))
+    print(f"branding/src: {len(APPS)} app icons")
+
+if __name__ == "__main__":
+    main()
