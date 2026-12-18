@@ -150,10 +150,12 @@ APPS = {
              "url(#red)", "#5E0614", 1.5),
         path("M 110 120 L 198 120 Q 214 120 214 136 L 214 156 L 94 156 L 94 136 Q 94 120 110 120 Z", "url(#sheen)"))),
 
-    "online": ("a globe of dark glass in a chrome ring, its meridians fine silver and its equator crimson", lift(
+    "online": ("a globe of dark glass in a chrome ring, its meridians fine silver, its equator crimson and a small red star on it", lift(
         circle(128, 128, 86, "url(#chrome)", "#000000", 1.5), circle(128, 128, 80, "url(#lens)", "#000000", 1.5),
         path(graticule(128, 128, 80)[0], "none", "#C4C4CC", 2.2, ' stroke-opacity="0.7"'),
         path(graticule(128, 128, 80)[1], "none", RED, 4.5),
+        circle(156, 100, 14, "url(#glow-red)"),
+        path("M 156.0 91.0 L 158.1 97.1 L 164.6 97.2 L 159.4 101.1 L 161.3 107.3 L 156.0 103.6 L 150.7 107.3 L 152.6 101.1 L 147.4 97.2 L 153.9 97.1 Z", RED),  # the red star, marking a place
         path("M 66 100 A 66 66 0 0 1 190 100 Q 128 80 66 100 Z", "#FFFFFF", extra=' fill-opacity="0.18"'))),
 
     "paint": ("a maple palette with wells of paint and a brush, its paint crimson", lift(
