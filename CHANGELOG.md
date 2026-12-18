@@ -2,7 +2,7 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
-## 26.12.7 (not released yet)
+## 26.12.7 (2026-12-18)
 
 - **Desktop.** Move the taskbar to any screen edge, adjust its opacity and drag pinned
   apps into a different order. Task View fits window previews to the screen. In Settings,
