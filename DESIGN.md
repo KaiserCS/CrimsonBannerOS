@@ -95,15 +95,15 @@ Depth comes from lighter plastic and a hairline, not shadows. A panel is the bac
 
 There are two kinds, and no emoji anywhere in the interface.
 
-**App icons** stand for an app wherever it appears: Start menu, taskbar, switcher, notifications, Settings, Software. Each is a drawn picture on the graphite tile.
+**App icons** stand for an app wherever it appears: Start menu, taskbar, switcher, notifications, Settings, Software. Each is an object standing on one of the deck's raised keys (see [Deck](#deck)): the thing the app is in its restyle, made of the deck's materials.
 
-- The tile: a gradient from `#2A2A2F` to `#0C0C0E`, corners of 54 on a 240 tile in a 256 canvas, and a white 12% rim.
-- The picture: a few bold shapes in light greys (`#F2F2F5`, `#DCDCE3`, `#B4B4BC`, `#6E6E78`), with ink `#0C0C0E` for holes and marks.
-- One crimson detail (`#C8102E`) per icon: the cursor, the record light, today, the ribbon.
-- It must still read at 20 px: no text, no thin lines, no more than four or five shapes.
-- Sources are SVG in `branding/src/apps/`; `branding/render.py` renders them to `assets/apps/{id}.png` at 128 px. Our Software apps keep theirs in `branding/src/app-*.svg`.
-- An app without a picture gets its line icon, or its initial, white on the same plate (`Icons.app` in `shell/src/look.vala`).
-- **Other programs** follow the same rules through the **Crimson Banner icon theme** (`icons/CrimsonBanner`, `branding/icon-theme.py`): a program with a general job gets a drawing of it on the tile; a program with a brand keeps its own mark, set at 64% on the tile (`AdaptiveIcons`). Never redraw another project's logo.
+- The key: graphite from `#404047` through `#2A2A2F` to `#0C0C0E`, a gloss over its upper half, a 1-point light rim inside a dark edge and a short shadow under it; corners of 54 on a 240 tile in a 256 canvas.
+- The object: one thing, lit from above with a sheen across its top and a soft shadow on the key, in a few materials: porcelain and chrome, cream paper, dark glass with a curved glare, the LCD's red, walnut and maple, brass, the accent's leather. Calculator is its keypad and red display, Clock a chrome face, Notes the notepad, Voice Memos a cassette, Terminal an amber screen.
+- One crimson signal (`#C8102E`) per icon, usually glossy or lit: the lamp, the needle, today, the ribbon, the equals key.
+- It must still read at 20 px: no text, one object of a few large parts, details that can vanish at small sizes without the object changing.
+- Sources: `branding/app-icons.py` draws them with the materials in `branding/deck_art.py` into `branding/src/apps/*.svg` (Software's apps into `branding/src/app-*.svg`); `branding/render.py` renders them to `assets/apps/{id}.png` at 128 px and `apps/*/icon.png`.
+- An app without a picture gets its line icon, or its initial, white on the same key (`Icons.plate` in `shell/src/look.vala`).
+- **Other programs** follow the same rules through the **Crimson Banner icon theme** (`icons/CrimsonBanner`, `branding/icon-theme.py`): a program with a general job gets a drawing of it on the key; a program with a brand keeps its own mark. Never redraw another project's logo.
 
 **Line icons** label actions, menu items, settings and file kinds: the icon theme's symbolic icons, and our own drawn on the same grid where one is missing (the C# shell kept about 100 in `Icons.cs`).
 

@@ -1,6 +1,6 @@
 [Icon Theme]
 Name=Crimson Banner
-Comment=Crimson Banner OS's app icons: every program on the same graphite tile
+Comment=Crimson Banner OS's app icons: every program as an object on the deck's glossy graphite key
 Inherits=Adwaita,breeze,hicolor
 Example=org.gnome.Nautilus
 Directories=scalable/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps

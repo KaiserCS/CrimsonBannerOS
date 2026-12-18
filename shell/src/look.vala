@@ -44,19 +44,36 @@ namespace Icons {
         return t.get_char (0).to_string ().up ();
     }
 
-    /// A letter, white, on the plate: rounded graphite, lighter at the top, with a fine light rim (a 240/256 tile).
+    /// A letter, white, on the plate: the deck's glossy graphite key the app icons stand on (branding/deck_art.py):
+    /// lit from the top with a gloss over its upper half, a fine light rim inside a dark edge (a 240/256 tile).
     public Gdk.Texture plate (string letter, int px) {
         var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, px, px);
         var cr = new Cairo.Context (surface);
-        double inner = px * 240.0 / 256, o = (px - inner) / 2, r = inner * 0.225;
-        rounded (cr, o + 0.5, o + 0.5, inner - 1, inner - 1, r);
+        double inner = px * 240.0 / 256, o = (px - inner) / 2, r = inner * 0.225, lw = double.max (1, px / 128.0);
+        rounded (cr, o, o, inner, inner, r);
         var g = new Cairo.Pattern.linear (0, o, 0, o + inner);
-        g.add_color_stop_rgb (0, 0x2A / 255.0, 0x2A / 255.0, 0x2F / 255.0);
+        g.add_color_stop_rgb (0, 0x40 / 255.0, 0x40 / 255.0, 0x47 / 255.0);
+        g.add_color_stop_rgb (0.45, 0x2A / 255.0, 0x2A / 255.0, 0x2F / 255.0);
         g.add_color_stop_rgb (1, 0x0C / 255.0, 0x0C / 255.0, 0x0E / 255.0);
         cr.set_source (g);
         cr.fill_preserve ();
-        cr.set_source_rgba (1, 1, 1, 0x1F / 255.0);
-        cr.set_line_width (double.max (1, px / 48.0));
+        var gloss = new Cairo.Pattern.linear (0, o, 0, o + inner);
+        gloss.add_color_stop_rgba (0, 1, 1, 1, 0.17);
+        gloss.add_color_stop_rgba (0.42, 1, 1, 1, 0.05);
+        gloss.add_color_stop_rgba (0.5, 1, 1, 1, 0);
+        cr.set_source (gloss);
+        cr.fill ();
+        rounded (cr, o + lw * 1.5, o + lw * 1.5, inner - lw * 3, inner - lw * 3, r - lw * 1.5);
+        var rim = new Cairo.Pattern.linear (0, o, 0, o + inner);
+        rim.add_color_stop_rgba (0, 1, 1, 1, 0.42);
+        rim.add_color_stop_rgba (0.18, 1, 1, 1, 0.10);
+        rim.add_color_stop_rgba (1, 1, 1, 1, 0.06);
+        cr.set_source (rim);
+        cr.set_line_width (lw * 2);
+        cr.stroke ();
+        rounded (cr, o + lw / 2, o + lw / 2, inner - lw, inner - lw, r - lw / 2);
+        cr.set_source_rgba (0, 0, 0, 0.75);
+        cr.set_line_width (lw);
         cr.stroke ();
         var layout = Pango.cairo_create_layout (cr);
         var font = Pango.FontDescription.from_string ("Sans Bold");

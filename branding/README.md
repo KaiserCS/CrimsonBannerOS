@@ -8,11 +8,14 @@ licence, GPL-3.0-or-later.
 |---|---|
 | `src/mark.svg` | **The mark:** a crimson swallowtail banner on a rod, with the star. The installer's logo, the boot menu, the Start button, the app icon |
 | `src/tile.svg` | the app icon's graphite tile (the mark goes on it) |
+| `app-icons.py`, `deck_art.py` | draw the app icons below (`src/apps/*.svg`, `src/app-*.svg`) and the icon theme's pictures from the deck's materials: run `python3 branding/app-icons.py` after changing one, then `render.py` and `icon-theme.py` |
 | `src/apps/*.svg` | **The shell's app icons**, one per app (`assets/apps/{id}.png`, shown wherever the app appears: Start menu, taskbar, switcher, notifications, Settings); Writer, Sheets and Slides also make Studio's three pictures |
 | `src/app-planner.svg` | Planner (`apps/planner`): a plan's columns rising to a crimson target line |
 | `src/app-archive.svg` | People's Archive (`apps/archive`): an open book with a crimson ribbon |
 | `src/app-atlas.svg` | Atlas (`apps/atlas`): a folded map with a road, a river and a crimson pin |
 | `src/app-news.svg` | News (`apps/news`): two pages of a newspaper with a crimson masthead |
+| `src/app-models.svg` | Models (`apps/models`): a model's layers stacked, the top one crimson |
+| `src/app-resources.svg` | Resources (`apps/resources`): boxes on walnut shelves, one crimson |
 | `src/app-weather.svg` | Weather (`apps/weather`): a crimson sun behind a cloud, the icon theme's weather picture |
 | `src/wallpaper-banner.svg` | **Banner**, the default wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`), and, blurred and dimmed, the login screen's backdrop |
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |
@@ -35,10 +38,11 @@ tools: run it again only after changing a source.
 - **Shapes:** panels with 12 px corners lifted off a backdrop, pill buttons, small spaced capitals for labels, and
   figures in red digits on a dark display (`crimson-gtk/data/base.css`, "Panels"; Music's own in
   `Styles/Deck.axaml`).
-- **App icons:** the graphite tile (`#2A2A2F` to `#0C0C0E`, a 12% white rim, corners of 54 on 240), a simple drawn
-  picture in light greys (`#F2F2F5`, `#DCDCE3`, `#B4B4BC`, `#6E6E78`), and one crimson detail. They must still read at
-  20 px, so shapes are bold and few. An app without a picture gets its line icon or initial, white on the same plate
-  (`AppIcons.Tile`).
+- **App icons** (DESIGN.md, "Icons"): an object on the deck's glossy graphite key (corners of 54 on 240, a gloss over
+  its upper half, a light rim inside a dark edge), lit from above with a soft shadow, in the deck's materials:
+  porcelain, chrome, cream paper, dark glass, the LCD's red, walnut, maple, brass and the accent's leather. One
+  crimson signal each. They must still read at 20 px, so each is one object of a few large parts. An app without a
+  picture gets its line icon or initial, white on the same key (`Icons.plate` in `shell/src/look.vala`).
 - **Line icons** (the icon theme's symbolic icons, and ours on the same grid): a 24 grid, 2-unit strokes with round caps and joins, corners rounded,
   drawn inside 2.5 to 21.5; they take the colour of the text around them.
 - **The mark** stands on its own; keep clear space of half its width around it, and don't recolour the banner.
@@ -52,10 +56,11 @@ ours, as Papirus or Kora do for theirs. It's the icon theme by default; Settings
 another, and GTK and Qt programs follow it.
 
 - **Programs with a general job** (file managers, terminals, text editors, PDF viewers, archive managers, music and
-  video players, settings, system monitors, mail, maps, scanners...) get a drawing of that job in the house style:
-  the graphite tile, light greys, one crimson detail. Where the shell has its own app for the job they share its
+  video players, settings, system monitors, mail, maps, scanners, keyboard and display settings, USB writers, card
+  and puzzle games...) get a drawing of that job in the house style:
+  an object on the glossy key, one crimson signal. Where the shell has its own app for the job they share its
   picture (Nautilus, Dolphin and Thunar look like Files). `branding/icon-theme.py` holds the drawings and the list of
-  program icon names (about 340, from GNOME, KDE, Xfce and others); each name is a link to its picture.
+  program icon names (about 400, from GNOME, KDE, Xfce and others); each name is a link to its picture.
 - **Programs with a brand of their own** (Firefox, Steam, LibreOffice, GIMP...) aren't redrawn: their marks are
   theirs. The shell sets each one's own icon on the same tile instead (the icon theme, `branding/icon-theme.py`), into
   your copy of the theme in `~/.local/share/icons/CrimsonBanner`, so every program in the Start menu and every
