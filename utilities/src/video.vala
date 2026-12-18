@@ -3,7 +3,7 @@
 // seek bar; Open and the deck's display; previous, play and next; the volume; speed, repeat, subtitles, the sound's
 // language, the playlist and full screen). The playlist opens beside the picture; with nothing open, a place to drop
 // videos and "Carry on watching", where each was left. Both show each video's thumbnail (videothumbs.vala). In full
-// screen the controls float over the picture while the pointer moves. The picture comes through GTK 4's own video
+// screen the controls fade away during playback when the pointer rests. The picture comes through GTK 4's own video
 // sink when it's installed (gst-plugin-gtk4), else as frames copied from an appsink.
 //   crimson-video [FILE…] [--sample [playing|playlist|empty|fullscreen]] [--screenshot FILE]
 //   crimson-video --thumbnail VIDEO      its thumbnail made, for the window (videothumbs.vala)
@@ -223,6 +223,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private Gtk.Box recent_list = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.Label notice = new Gtk.Label ("");
     private Gtk.Label sample_caption = new Gtk.Label ("");
+    private Gtk.Revealer fs_controls = new Gtk.Revealer ();
     private Gtk.Box fs_top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.Label fs_title = new Gtk.Label ("");
     private Gtk.Label fs_sub = new Gtk.Label ("");
@@ -265,7 +266,10 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private GLib.Menu audio_menu = new GLib.Menu ();
 
     private bool full;
-    private uint hide_timer;
+    private int64 hide_at;
+    private bool pointer_down;
+    private bool context_open;
+    private bool was_playing;
     private uint tick;
     private bool dragging;
     private int64 last_saved;
@@ -321,9 +325,11 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect (on_key);
         ((Gtk.Widget) root).add_controller (keys);
-        var motion = new Gtk.EventControllerMotion ();
-        motion.motion.connect ((x, y) => wake ());
-        ((Gtk.Widget) root).add_controller (motion);
+        // Observe input before the sliders, buttons and menus handle it, without claiming it.
+        var activity = new Gtk.EventControllerLegacy ();
+        activity.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        activity.event.connect (on_activity);
+        ((Gtk.Widget) root).add_controller (activity);
         close_request.connect (() => { remember_place (); memory.save (); if (player != null) player.stop (); if (tick > 0) Source.remove (tick); return false; });
 
         refresh_settings ();
@@ -515,12 +521,16 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         exit.valign = Gtk.Align.START;
         exit.clicked.connect (() => set_full (false));
         fs_top.append (exit);
-        fs_top.visible = false;
-        stage.add_overlay (fs_top);
+        var bars = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        bars.append (fs_top);
+        fs_slot.vexpand = true;
         fs_slot.valign = Gtk.Align.END;
         fs_slot.margin_start = 120; fs_slot.margin_end = 120; fs_slot.margin_bottom = 28;
-        fs_slot.visible = false;
-        stage.add_overlay (fs_slot);
+        bars.append (fs_slot);
+        fs_controls.child = bars;
+        fs_controls.transition_type = Gtk.RevealerTransitionType.CROSSFADE;
+        fs_controls.visible = false;
+        stage.add_overlay (fs_controls);
 
         // dropping videos (and a subtitle file) on it
         var target = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
@@ -560,7 +570,12 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         pop.set_parent (stage);
         pop.pointing_to = { (int) x, (int) y, 1, 1 };
         pop.has_arrow = false;
-        pop.closed.connect (() => Idle.add (() => { pop.unparent (); return GLib.Source.REMOVE; }));
+        context_open = true;
+        pop.closed.connect (() => {
+            context_open = false;
+            menu_changed ();
+            Idle.add (() => { pop.unparent (); return GLib.Source.REMOVE; });
+        });
         pop.popup ();
     }
 
@@ -612,6 +627,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         subs_pill_fs.add_css_class ("pill");
         speed_pill_fs.menu_model = speed_menu;
         subs_pill_fs.menu_model = subs_menu;
+        speed_pill_fs.notify["active"].connect (menu_changed);
+        subs_pill_fs.notify["active"].connect (menu_changed);
         speed_pill_fs.valign = Gtk.Align.CENTER; subs_pill_fs.valign = Gtk.Align.CENTER;
         fs_left.append (speed_pill_fs);
         fs_left.append (subs_pill_fs);
@@ -947,8 +964,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         face.unparent ();
         if (on) fs_slot.append (face); else face_slot.append (face);
         if (on) face.add_css_class ("floating"); else face.remove_css_class ("floating");
-        fs_slot.visible = on;
-        fs_top.visible = on;
+        fs_controls.visible = on;
+        pointer_down = false;
+        set_cursor (null);
         face_slot.visible = !on;
         if (on) bezel.add_css_class ("full"); else bezel.remove_css_class ("full");
         glass.visible = !on;
@@ -958,27 +976,64 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         sample_caption.margin_bottom = on ? 150 : 14;       // above the floating controls
         back_key.visible = on; ahead_key.visible = on;
         list_reveal.reveal_child = memory.show_list && !on;
+        stage.focusable = on;
+        if (on) stage.grab_focus ();
         wake ();
     }
 
-    /// The pointer moved, or a key: the controls show; in full screen they go again after 2.5 s.
+    private void menu_changed () {
+        // A popover can take the button release that follows the press on the video.
+        pointer_down = false;
+        wake ();
+    }
+
+    private bool on_activity (Gdk.Event event) {
+        if (!full) return false;
+        switch (event.get_event_type ()) {
+        case Gdk.EventType.BUTTON_PRESS:
+        case Gdk.EventType.TOUCH_BEGIN:
+            pointer_down = true;
+            break;
+        case Gdk.EventType.BUTTON_RELEASE:
+        case Gdk.EventType.TOUCH_END:
+        case Gdk.EventType.TOUCH_CANCEL:
+        case Gdk.EventType.GRAB_BROKEN:
+            pointer_down = false;
+            break;
+        case Gdk.EventType.MOTION_NOTIFY:
+        case Gdk.EventType.SCROLL:
+        case Gdk.EventType.KEY_PRESS:
+            break;
+        default: return false;
+        }
+        wake ();
+        return false;
+    }
+
+    /// Restore both bars immediately, even if a fade is still in progress.
     private void wake () {
         if (!full) return;
-        fs_slot.visible = true; fs_top.visible = true;
+        hide_at = get_monotonic_time () + 2500 * TimeSpan.MILLISECOND;
+        if (fs_controls.reveal_child) return;
+        fs_controls.transition_duration = 0;
+        fs_controls.reveal_child = true;
+        fs_controls.can_target = true;
         set_cursor (null);
-        if (hide_timer > 0) Source.remove (hide_timer);
-        hide_timer = Timeout.add (2500, () => {
-            hide_timer = 0;
-            if (full && !sample && (player == null || player.playing)) {
-                fs_slot.visible = false; fs_top.visible = false;
-                set_cursor (new Gdk.Cursor.from_name ("none", null));
-            }
-            return GLib.Source.REMOVE;
-        });
+    }
+
+    /// Share the playback clock so pointer motion only moves the deadline.
+    private void fade_if_idle () {
+        if (!full || !fs_controls.reveal_child || get_monotonic_time () < hide_at) return;
+        if (pointer_down || context_open || speed_pill_fs.active || subs_pill_fs.active || !player.playing) return;
+        // Keep shortcuts on the picture when the focused control disappears.
+        stage.grab_focus ();
+        fs_controls.transition_duration = Environment.get_variable ("REDSTAR_REDUCE_MOTION") == "1" ? 0 : 220;
+        fs_controls.can_target = false;
+        fs_controls.reveal_child = false;
+        set_cursor_from_name ("none");
     }
 
     private bool on_key (uint k, uint code, Gdk.ModifierType mods) {
-        wake ();
         bool shift = (mods & Gdk.ModifierType.SHIFT_MASK) != 0;
         bool ctrl = (mods & Gdk.ModifierType.CONTROL_MASK) != 0;
         if (ctrl) return false;
@@ -1020,6 +1075,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
 
     private void update_time () {
         if (player == null || list.current == null) return;
+        fade_if_idle ();
         int64 pos = player.position_ms (), len = player.length_ms;
         if (len > 0 && list.lengths.lookup (list.current) == null) { list.lengths.insert (list.current, len); fill_list (); }
         time_now.label = video_time_text (pos);
@@ -1034,6 +1090,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private void refresh () {
         bool open = list.current != null;
         bool playing = sample ? open : (player != null && player.playing);
+        if (playing != was_playing) { was_playing = playing; wake (); }
         empty_view.visible = !open;
         if (!open) fill_recent ();
         sample_caption.visible = sample && open && sample_caption.label != "";
