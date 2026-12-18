@@ -717,17 +717,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     /// Covers that arrived: on the tiles, the album page and the discs.
     private void refresh_covers () {
-        var c = shelf.get_first_child ();
-        while (c != null) {
-            var b = ((Gtk.FlowBoxChild) c).child;
-            var a = b.get_data<Album> ("album");
-            var v = b as Gtk.Button;
-            if (a != null && v != null) {
-                var pic = ((Gtk.Box) v.child).get_first_child () as Gtk.Image;
-                if (pic != null) pic.paintable = cover_of (a);
-            }
-            c = c.get_next_sibling ();
-        }
+        foreach (var pic in tile_pics)
+            pic.paintable = cover_of (pic.get_data<Album> ("album"));
         if (album_view != null && pages.visible_child_name == "album") fill_album_page ();
         refresh_discs ();
         if (pages.visible_child_name == "podcasts") fill_shows ();
