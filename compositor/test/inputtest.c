@@ -317,7 +317,7 @@ int main(void)
 	key(KEY_LEFTCTRL, true); key(KEY_LEFTALT, true); tap(KEY_DELETE); key(KEY_LEFTALT, false); key(KEY_LEFTCTRL, false);
 	check(wait_line("key\tpower-menu", 1000), "Ctrl+Alt+Delete opens the power menu");
 
-	/* ── a framed window to click on (centred: 400×300 on 1280×720 → client area at 440,226) ── */
+	/* ── a framed window to click on (centred: 400×300 on 1280×720 → client area at 440,229 under a 38 px title bar) ── */
 	struct wl_surface *ws = wl_compositor_create_surface(compositor);
 	struct xdg_surface *wx = xdg_wm_base_get_xdg_surface(wm, ws);
 	xdg_surface_add_listener(wx, &surf_listener, NULL);
@@ -337,7 +337,7 @@ int main(void)
 	wl_surface_commit(ws);
 	check(wait_line("comptest-input\tInput test", 2000), "the test window appears");
 	key(KEY_LEFTSHIFT, true); tap(KEY_SYSRQ); key(KEY_LEFTSHIFT, false);
-	check(wait_line("key\tscreenshot-window\t437,194 406x335", 1000), "Shift+Print sends the active window's frame (x,y w×h)");
+	check(wait_line("key\tscreenshot-window\t437,191 406x341", 1000), "Shift+Print sends the active window's frame (x,y w×h)");
 
 	/* ── a menu: open, click inside (stays), click outside (closes) ── */
 	struct wl_surface *ps = wl_compositor_create_surface(compositor);
@@ -357,9 +357,9 @@ int main(void)
 	wl_surface_attach(ps, pb, 0, 0);
 	wl_surface_commit(ps);
 	settle(200);
-	click_at(440 + 20 + 75, 226 + 20 + 50);                 /* inside the menu */
+	click_at(440 + 20 + 75, 229 + 20 + 50);                 /* inside the menu */
 	check(!wait_for(&popup_done, true, 400), "a click inside a menu leaves it open");
-	click_at(440 + 300, 226 + 250);                         /* on the window, outside the menu */
+	click_at(440 + 300, 229 + 250);                         /* on the window, outside the menu */
 	check(wait_for(&popup_done, true, 1000), "a click outside a menu closes it (popup_done)");
 	xdg_popup_destroy(pp); xdg_surface_destroy(px); wl_surface_destroy(ps); xdg_positioner_destroy(pos);
 	settle(200);
@@ -389,14 +389,14 @@ int main(void)
 		wl_surface_commit(ps);
 		settle(200);
 		pressed_on = NULL;
-		click_at(440 + 20 + 75, 226 + 280 + 30);                /* on the menu, inside the window */
+		click_at(440 + 20 + 75, 229 + 280 + 30);                /* on the menu, inside the window */
 		check(pressed_on == ps, "a menu takes clicks inside its window");
 		pressed_on = NULL;
-		click_at(440 + 20 + 75, 226 + 280 + 90);                /* on the menu, 70 px below the window */
+		click_at(440 + 20 + 75, 229 + 280 + 90);                /* on the menu, 70 px below the window */
 		check(pressed_on == ps, "…and below the window's bottom edge (not the frame's resize grip)");
 		check(!popup_done, "…which leaves it open");
 		pressed_on = NULL;
-		click_at(440 + 20 + 75, 226 + 300 + 2);                 /* on the window's bottom border, which runs under it */
+		click_at(440 + 20 + 75, 229 + 300 + 2);                 /* on the window's bottom border, which runs under it */
 		check(pressed_on == ps, "…and on the window's bottom border, which is under the menu");
 		xdg_popup_destroy(pp); xdg_surface_destroy(px); wl_surface_destroy(ps); xdg_positioner_destroy(pos);
 		wl_pointer_destroy(ptr);
@@ -407,10 +407,10 @@ int main(void)
 	if (deco_mgr) {
 		move_to(600, 210); button(true); button(false); settle(60); button(true); button(false);
 		check(wait_for(&maximized, true, 1000), "double-clicking the title bar maximises");
-		click_at(1280 - 46 - 23, 16);                            /* maximise button of the maximised frame */
+		click_at(1280 - 8 - 32 - 16, 18);                       /* maximise keycap of the maximised frame (titlebar.c's slots) */
 		check(wait_for(&maximized, false, 1000), "the maximise button restores it");
 		settle(200);
-		click_at(437 + 406 - 23, 194 + 16);                      /* close button of the restored frame */
+		click_at(437 + 406 - 8 - 16, 191 + 16);                  /* close keycap of the restored frame */
 		check(wait_for(&closed, true, 1000), "the close button asks the window to close");
 	}
 

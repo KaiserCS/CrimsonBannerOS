@@ -170,6 +170,7 @@ public class Desk : Gtk.Application {
         string accent;
         Crimson.Theme.from_settings (out mode, out accent);
         bool dark = mode == Crimson.Mode.DARK;
+        comp.theme (dark);    // the title bars redstar-comp draws (it ignores a theme it already has)
         var pointer = Session.LookAndFeel.cursor_line (settings);
         var keymap = Session.Keyboard.comp_line (settings) ?? "";
         var look = string.joinv ("\n", Session.LookAndFeel.gtk_keys (settings, dark, settings.get_optional ("GtkTheme"),

@@ -148,7 +148,15 @@ public class LoginWindow : Gtk.ApplicationWindow {
         card.add_css_class ("login-card");
         card.width_request = 360;
         card.halign = Gtk.Align.CENTER;
-        card.append (avatar);
+        // the picture under a glossy dome's highlight, as on the lock screen
+        var domed = new Gtk.Overlay ();
+        domed.halign = Gtk.Align.CENTER;
+        domed.child = avatar;
+        var gloss = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        gloss.add_css_class ("avatar-gloss");
+        gloss.can_target = false;
+        domed.add_overlay (gloss);
+        card.append (domed);
         card.append (name_label);
         card.append (user_box);
         card.append (answer);
@@ -518,6 +526,40 @@ button.signin { min-height: 26px; border-radius: 10px; }
 button.person, button.power { color: #FFFFFF; }
 button.person { padding: 8px; border-radius: 14px; font-size: 12px; }
 .bottom .dim { opacity: 0.8; }
+
+/* On the deck, as the lock screen is (DESIGN.md, "Deck keys"): the card raised smoked glass with a sheen, the fields
+   sunk glass, Sign in the glossy accent key, the picture and letters glossy domes, Sleep, Restart, Shut down, the
+   desktop's menu and the people raised glass keys. High contrast flattens it. */
+.login-card { border: none;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.0) 35%, rgba(0, 0, 0, 0.06));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 10px 30px rgba(0, 0, 0, 0.55); }
+.login-card entry { border: none; background-color: rgba(10, 10, 12, 0.70);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.03));
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.70), inset 0 0 0 1px rgba(0, 0, 0, 0.60), 0 1px rgba(255, 255, 255, 0.18); }
+.login-card entry:focus-within { outline: none;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.70), inset 0 0 0 1px alpha(@accent, 0.85), 0 1px rgba(255, 255, 255, 0.18); }
+button.signin { min-height: 34px; border: none; border-radius: 999px; color: #FFFFFF;
+    background-image: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.0) 60%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.22));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), inset 0 -1px 2px rgba(0, 0, 0, 0.30), 0 0 0 1px shade(@accent, 0.45), 0 2px 8px alpha(@accent, 0.45); }
+button.signin:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45); }
+.avatar { border: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.50), 0 3px 8px rgba(0, 0, 0, 0.45); }
+.avatar-gloss { border-radius: 9999px;
+    background-image: radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.50), rgba(255, 255, 255, 0.0) 50%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 55%, rgba(0, 0, 0, 0.22));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.30); }
+.letter { background-image: radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.0) 50%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 55%, rgba(0, 0, 0, 0.25));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 5px rgba(0, 0, 0, 0.40); }
+button.power, .bottom dropdown > button, button.person:hover, button.person:focus-visible { border: none; border-radius: 10px;
+    background-color: rgba(30, 30, 36, 0.55);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.10));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 4px rgba(0, 0, 0, 0.35); }
+button.power { padding: 6px 14px; }
+button.power:hover, .bottom dropdown > button:hover { background-color: rgba(50, 50, 58, 0.65); }
+button.power:active, .bottom dropdown > button:checked, button.person:active { background-color: rgba(0, 0, 0, 0.40);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.04));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px alpha(@accent, 0.60); }
+.high-contrast .login-card, .high-contrast .login-card entry, .high-contrast button.signin, .high-contrast .avatar,
+.high-contrast .avatar-gloss, .high-contrast .letter, .high-contrast button.power, .high-contrast .bottom dropdown > button,
+.high-contrast button.person { background-image: none; box-shadow: none; }
 """;
 }
 

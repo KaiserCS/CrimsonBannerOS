@@ -506,10 +506,10 @@ int main(void)
 				maximized_state = false;
 				cmd("maximize", id4);
 				wait_for(&maximized_state, true, 2000);
-				/* 720 high, minus the 40 px taskbar, minus the 32 px title bar */
-				check(maximized_state && conf_w == 1280 && conf_h == 720 - 40 - 32,
+				/* 720 high, minus the 40 px taskbar, minus the 38 px title bar */
+				check(maximized_state && conf_w == 1280 && conf_h == 720 - 40 - 38,
 					"a maximised window stops above the taskbar the desktop reserved");
-				if (!(conf_h == 720 - 40 - 32)) printf("  (it was told %dx%d)\n", conf_w, conf_h);
+				if (!(conf_h == 720 - 40 - 38)) printf("  (it was told %dx%d)\n", conf_w, conf_h);
 			} else check(false, "a maximised window stops above the taskbar the desktop reserved");
 			zxdg_toplevel_decoration_v1_destroy(d4);
 			xdg_toplevel_destroy(t4);

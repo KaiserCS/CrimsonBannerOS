@@ -6,7 +6,7 @@ namespace Installer {
 
 public class Rail : Gtk.Widget {
     public const string[] STEPS = { "Language and region", "Disk", "Your account", "Review", "Install" };
-    const int WIDTH = 248;
+    const int WIDTH = 276;          // wide enough that "Language and region" in bold stays on the cloth
     const double ROD_TOP = 26;
     const double CLOTH_X = 30;
     const double CLOTH_TOP = 31;
@@ -27,8 +27,8 @@ public class Rail : Gtk.Widget {
     public Rail () {
         add_css_class ("rail");
         rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        rows.margin_start = 48;
-        rows.margin_end = 4;
+        rows.margin_start = 46;
+        rows.margin_end = (int) CLOTH_X + 8;   // the labels end inside the cloth, not past its edge
         rows.hexpand = false;
         rows.margin_top = (int) ROW_TOP;
         rows.valign = Gtk.Align.START;
