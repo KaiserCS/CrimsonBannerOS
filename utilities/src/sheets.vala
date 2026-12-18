@@ -117,6 +117,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
     public SheetsWindow (Gtk.Application app,bool sample) {
         Object (application:app,title:"Untitled - Sheets");
         set_default_size (1180,720); set_size_request (780,460);
+        add_css_class ("deck-look");
         Office.install_css();
         var css = new Gtk.CssProvider ();
         css.load_from_string ("""

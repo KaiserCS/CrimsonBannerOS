@@ -187,7 +187,42 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var p = new Gtk.CssProvider ();
         p.load_from_string ("""
             window.music-window { background-color: #121214; }
-            .music-face { background-color: #141417; border-top: 1px solid @rule; padding: 10px 20px 12px; }
+            .music-face { background-color: #141417; border-top: 1px solid #000000; padding: 10px 20px 12px;
+                background-image: linear-gradient(to bottom, #1F1F23, #121215); box-shadow: inset 0 1px rgba(255, 255, 255, 0.07); }
+            .music-card.hifi { border: none; border-radius: 14px; background-color: #1B1B1E;
+                background-image: radial-gradient(circle, #9A9AA2 0px, #4A4A50 2px, #26262A 4px, rgba(0, 0, 0, 0) 5px),
+                    radial-gradient(circle, #9A9AA2 0px, #4A4A50 2px, #26262A 4px, rgba(0, 0, 0, 0) 5px),
+                    radial-gradient(circle, #9A9AA2 0px, #4A4A50 2px, #26262A 4px, rgba(0, 0, 0, 0) 5px),
+                    radial-gradient(circle, #9A9AA2 0px, #4A4A50 2px, #26262A 4px, rgba(0, 0, 0, 0) 5px),
+                    linear-gradient(to bottom, #2B2B30, #1A1A1D 45%, #141417);
+                background-size: 12px 12px, 12px 12px, 12px 12px, 12px 12px, 100% 100%;
+                background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0; padding: 8px;
+                background-origin: content-box, content-box, content-box, content-box, border-box;
+                background-repeat: no-repeat;
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px #000000, 0 4px 14px rgba(0, 0, 0, 0.5); }
+            .music-card.liner-notes { border: none; border-radius: 3px; background-color: #F6F1E3;
+                background-image: linear-gradient(to right, rgba(60, 40, 10, 0.16), rgba(60, 40, 10, 0) 14px);
+                box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45); }
+            .liner-notes label { color: #2A2620; }
+            window.music-window .liner-notes button.pill { background-color: #FBF7EC; color: #2A2620;
+                              background-image: linear-gradient(to bottom, #FFFDF6, #EFE7D2);
+                              font-family: "DejaVu Serif", "Liberation Serif", serif; font-weight: bold; letter-spacing: 0.4px;
+                              box-shadow: inset 0 1px #FFFFFF, 0 0 0 1px rgba(70, 55, 30, 0.38), 0 1px 2px rgba(60, 40, 10, 0.25); }
+            window.music-window .liner-notes button.pill:hover { background-image: linear-gradient(to bottom, #FFFFFA, #F3ECDA); }
+            window.music-window .liner-notes button.pill:active { background-image: linear-gradient(to bottom, #E6DCC3, #EFE7D2);
+                              box-shadow: inset 0 1px 3px rgba(60, 40, 10, 0.35), 0 0 0 1px rgba(70, 55, 30, 0.45); }
+            .liner-notes button.pill label { color: #2A2620; }
+            .liner-notes .music-kicker, .liner-notes .dim-label { color: #7A6E58; opacity: 1; }
+            .liner-notes .heading { font-family: "DejaVu Serif", "Liberation Serif", serif; font-size: 17px; }
+            .liner-notes .music-list row { border-bottom: 1px solid rgba(70, 55, 30, 0.12); border-radius: 0; }
+            .liner-notes .music-list row.now { background-color: rgba(70, 50, 20, 0.08); box-shadow: inset 3px 0 @accent; }
+            .liner-notes .music-list row:hover { background-color: rgba(70, 50, 20, 0.05); }
+            .jewel-case { border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.22); border-left: 7px solid #2C2C31;
+                box-shadow: inset 1px 0 rgba(255, 255, 255, 0.25), 0 2px 3px rgba(0, 0, 0, 0.5), 0 8px 16px rgba(0, 0, 0, 0.45); }
+            .jewel-case .cover { border-radius: 0; }
+            .case-sheen { background-image: linear-gradient(125deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.05) 38%,
+                rgba(255, 255, 255, 0) 39%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.07)); }
+            button.album-tile:hover .case-sheen { background-color: rgba(255, 255, 255, 0.06); }
             .music-card { background-color: #1A1A1D; border: 1px solid @panel_border; border-radius: 12px; }
             .music-seg { background-color: #1A1A1D; border: 1px solid @border; border-radius: 999px; padding: 3px; }
             .music-seg button { border: none; background: none; border-radius: 999px; padding: 4px 14px; min-height: 0; color: @muted; font-weight: 600; }
@@ -200,18 +235,42 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             button.album-tile { padding: 0; background: none; border: none; border-radius: 8px; }
             button.album-tile:hover picture { opacity: 0.88; }
             .album-tile-title { font-weight: 600; }
-            .music-lcd { background-color: #0C0C0E; border: 1px solid @panel_border; border-radius: 8px; padding: 4px 12px; }
+            .music-lcd { border-radius: 8px; padding: 4px 12px; }
             .music-lcd .lcd-label { font-size: 9px; color: @muted; text-shadow: none; }
             .music-lcd .lcd-digits { font-size: 22px; }
             .music-lcd.small { padding: 2px 10px; }
             .music-lcd.small .lcd-digits { font-size: 15px; }
             .music-flag { font-size: 9px; font-weight: bold; letter-spacing: 0.6px; color: #3A2A2C; }
             .music-flag.on { color: #F02028; }
-            button.deck-key { min-width: 44px; min-height: 38px; padding: 0; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.133);
-                              background-image: linear-gradient(#2A2A2F, #18181B); color: #DCDCE3; }
-            button.deck-key:hover { background-image: linear-gradient(#34343A, #1E1E22); }
-            button.deck-key.on { border-color: @accent; color: #FFFFFF; }
-            button.deck-key.main { min-width: 56px; min-height: 46px; border-radius: 12px; border: none; background-image: none; background-color: @accent; color: #FFFFFF; }
+            button.deck-key { min-width: 44px; min-height: 38px; padding: 0; border-radius: 10px; border: none;
+                              background-image: linear-gradient(#3A3A40, #26262B 55%, #1C1C20); color: #DCDCE3;
+                              box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), 0 0 0 1px #000000, 0 2px #000000, 0 3px 7px rgba(0, 0, 0, 0.55); }
+            button.deck-key:hover { background-image: linear-gradient(#44444B, #2C2C31 55%, #202024); }
+            button.deck-key:active, button.deck-key.on { background-image: linear-gradient(#18181B, #222226); transform: translateY(1px);
+                              box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 0 0 1px #000000, 0 1px rgba(255, 255, 255, 0.06); }
+            button.deck-key.on { color: #FFFFFF; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 0 0 1px #000000, inset 0 0 0 1px alpha(@accent, 0.7), 0 0 8px alpha(@accent, 0.35); }
+            button.deck-key.main { min-width: 56px; min-height: 46px; border-radius: 12px; border: none; background-color: @accent; color: #FFFFFF;
+                              background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
+                              box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.40), 0 3px 9px alpha(@accent, 0.40); }
+            button.deck-key.main:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
+                              box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45), 0 0 10px alpha(@accent, 0.55); }
+            window.music-window button.pill { border: none; background-color: #26262B; color: #DCDCE3;
+                              background-image: linear-gradient(#3A3A40, #26262B 55%, #1C1C20);
+                              box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px #000000, 0 2px #000000; }
+            window.music-window button.pill:hover { background-image: linear-gradient(#44444B, #2C2C31 55%, #202024); }
+            window.music-window button.pill:active { background-image: linear-gradient(#18181B, #222226); transform: translateY(1px);
+                              box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 0 0 1px #000000; }
+            window.music-window button.pill.accent { background-color: @accent; color: #FFFFFF;
+                              background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
+                              box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.40); }
+            .high-contrast .music-face, .high-contrast .music-card.hifi { background: black; box-shadow: none; border: 1px solid white; }
+            .high-contrast .music-card.liner-notes { background: black; box-shadow: none; border: 1px solid white; }
+            .high-contrast .liner-notes label, .high-contrast .liner-notes .dim-label { color: white; }
+            .high-contrast .jewel-case { box-shadow: none; border: 1px solid white; }
+            .high-contrast .case-sheen { background: none; }
+            .high-contrast button.deck-key, .high-contrast window.music-window button.pill, .high-contrast window.music-window .liner-notes button.pill { background: black; border: 1px solid white; box-shadow: none; transform: none; }
+            .high-contrast button.deck-key.on { border: 2px solid #FFD700; }
+            .high-contrast button.deck-key.main { border: 2px solid white; }
             button.deck-key.small { min-width: 36px; min-height: 30px; border-radius: 8px; }
             button.deck-key.small.main { min-width: 44px; min-height: 32px; border-radius: 9px; }
             button.case-button { padding: 4px; border-radius: 8px; background: none; border: none; }
@@ -312,6 +371,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     private Gtk.Box lcd (bool small) {
         var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, small ? 10 : 14);
+        box.add_css_class ("lcd-glass");
         box.add_css_class ("music-lcd");
         if (small) box.add_css_class ("small");
         box.valign = Gtk.Align.CENTER;
@@ -574,7 +634,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         const int GAP = 16;
         if (width <= 0) return;
         int cols = int.max (2, (width + GAP) / (150 + GAP));
-        int size = (width - (cols - 1) * GAP) / cols - 10;   // the tile is a few px wider than its cover
+        int size = (width - (cols - 1) * GAP) / cols - 18;   // the tile is wider than its cover by the case and its hinge
         // only the most: a fixed least would make the shelf's minimum width grow the window, which grows it again
         shelf.max_children_per_line = cols;
         if (size == tile_size) return;
@@ -604,7 +664,16 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             pic.add_css_class ("cover");
             pic.overflow = Gtk.Overflow.HIDDEN;
             pic.set_data<Album> ("album", a);
-            v.append (pic);
+            // in its jewel case: the hinge down the left, and the light on the plastic over the cover
+            var jewel = new Gtk.Overlay ();
+            jewel.halign = Gtk.Align.START;
+            jewel.add_css_class ("jewel-case");
+            jewel.child = pic;
+            var sheen = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            sheen.add_css_class ("case-sheen");
+            sheen.can_target = false;
+            jewel.add_overlay (sheen);
+            v.append (jewel);
             var t = text (a.title, "album-tile-title");
             t.ellipsize = Pango.EllipsizeMode.END;
             t.max_width_chars = 16;
@@ -964,6 +1033,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         // the faceplate
         var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         card.add_css_class ("music-card");
+        card.add_css_class ("hifi");
         card.hexpand = true;
         var inner = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         inner.vexpand = true;
@@ -1002,6 +1072,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         // the booklet
         var book = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         book.add_css_class ("music-card");
+        book.add_css_class ("liner-notes");
         book.width_request = 300;
         var bh = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         bh.margin_start = 14; bh.margin_end = 14; bh.margin_top = 14; bh.margin_bottom = 8;

@@ -76,6 +76,38 @@ public void add_css () {
         .stage.now { background-color: @accent_soft; border-color: alpha(@accent, 0.55); }
         .stage.next { color: alpha(@theme_fg_color, 0.5); }
         .warn-card { border-left: 3px solid #DD6B20; }
+
+        /* Software on the deck (DESIGN.md, "Deck keys"), as the apps restyled with it: the programs' cards, sources, chips and
+           pills as raised keys that press in, the chosen place, source or filter pressed in with an accent edge, the
+           hero a raised panel, the search sunk, the letter icons glossy tiles. Made of the theme's own backdrop, so it
+           follows dark and light. */
+        window.sw-window button.pill, window.sw-window button.card, window.sw-window button.src, window.sw-window button.chip { border: none; color: @fg;
+            background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+        window.sw-window button.card { border-radius: 14px; }
+        window.sw-window button.pill:hover, window.sw-window button.card:hover, window.sw-window button.src:hover, window.sw-window button.chip:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+        window.sw-window button.pill:active, window.sw-window button.card:active, window.sw-window button.src:active, window.sw-window button.chip:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); transform: translateY(1px); }
+        window.sw-window button.pill.on, window.sw-window button.src.on, window.sw-window button.chip.on, window.sw-window .sw-side button.nav.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
+        window.sw-window .sw-side button.nav { border: none; border-radius: 10px; }
+        window.sw-window button.pill.accent { background-color: @accent; color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
+        window.sw-window button.pill.accent:hover { background-color: shade(@accent, 1.08); }
+        window.sw-window button.pill:disabled { opacity: 0.45; }
+        window.sw-window .hero { border: none; border-radius: 16px; background-color: mix(@backdrop_top, @fg, 0.035);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.20); }
+        window.sw-window searchentry.pill-field, window.sw-window .status { border: none; background-color: alpha(@fg, 0.035);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        window.sw-window .letter-icon { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.0) 50%), linear-gradient(160deg, #4A4A54, #1E1E24);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.35); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+        window.sw-window .shot { border: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.30); }
+        .high-contrast window.sw-window button.pill, .high-contrast window.sw-window button.card, .high-contrast window.sw-window button.src, .high-contrast window.sw-window button.chip,
+        .high-contrast window.sw-window .hero, .high-contrast window.sw-window searchentry.pill-field, .high-contrast window.sw-window .status, .high-contrast window.sw-window .sw-side button.nav.on {
+            background-image: none; box-shadow: none; text-shadow: none; transform: none; border: 1px solid white; }
+        .high-contrast window.sw-window button.pill.on, .high-contrast window.sw-window button.src.on, .high-contrast window.sw-window button.chip.on, .high-contrast window.sw-window .sw-side button.nav.on { border: 2px solid #FFD700; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 }
@@ -223,6 +255,7 @@ public class Window : Gtk.ApplicationWindow {
     public Window (Gtk.Application app, string? sample_page) {
         Object (application: app, title: "Software");
         set_default_size (1120, 740);
+        add_css_class ("sw-window");
         system_item.id = "system";
         system_item.name = "The system";
         aur_item.id = "aur-updates";

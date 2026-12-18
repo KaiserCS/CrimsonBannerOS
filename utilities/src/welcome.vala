@@ -32,6 +32,7 @@ class WelcomeWindow : Gtk.ApplicationWindow {
         Object (application: app, title: "Welcome to Crimson Banner OS");
         this.sample = sample;
         set_default_size (780, 560);
+        add_css_class ("deck-look");
         welcome_css ();
         load_settings ();
 
@@ -89,11 +90,21 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             .welcome-title { font-size: 26px; font-weight: 700; }
             .welcome-big { font-size: 30px; font-weight: 700; }
             .welcome-text { font-size: 14px; }
-            .step-dot { min-width: 8px; min-height: 8px; border-radius: 4px; background-color: alpha(@fg, 0.25); }
-            .step-dot.on { min-width: 22px; background-color: @accent; }
-            button.theme-card { padding: 6px; border-radius: 12px; border: 2px solid transparent; background: none; }
-            button.theme-card.on { border-color: @accent; }
-            .theme-preview { border-radius: 8px; padding: 10px; min-width: 130px; min-height: 66px; }
+            /* on the deck (DESIGN.md, "Deck keys"): the steps as lamps, lit in the accent; the themes as raised keys pressed in
+               when chosen; the accent colours as glossy enamel; the shortcuts' keys as raised keycaps */
+            .step-dot { min-width: 9px; min-height: 9px; border-radius: 999px; background-color: alpha(@fg, 0.18);
+                box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55), 0 1px alpha(@fg, 0.08); }
+            .step-dot.on { min-width: 22px; background-color: @accent;
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.0) 60%);
+                box-shadow: 0 0 0 1px shade(@accent, 0.5), 0 0 8px alpha(@accent, 0.70); }
+            button.theme-card { padding: 8px; border-radius: 14px; border: none;
+                background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+            button.theme-card:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+            button.theme-card.on { background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
+            .theme-preview { border-radius: 8px; padding: 10px; min-width: 130px; min-height: 66px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.35); }
             .theme-preview.light { background-color: #F3F3F3; } .theme-preview.dark { background-color: #202020; }
             .theme-preview.system { background-image: linear-gradient(90deg, #F3F3F3 50%, #202020 50%); }
             .bar-strong { min-height: 10px; min-width: 80px; border-radius: 3px; }
@@ -102,10 +113,18 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             .system .bar-strong, .system .bar-soft { background-color: #8A8A8A; }
             .bar-soft { opacity: 0.4; } .bar-strong { opacity: 0.75; }
             .bar-accent { min-height: 14px; min-width: 46px; border-radius: 4px; background-color: @accent; margin-top: 8px; }
-            button.swatch { border-radius: 999px; padding: 4px; min-width: 36px; min-height: 36px; border: 2px solid transparent; background: none; }
+            button.swatch { border-radius: 999px; padding: 4px; min-width: 36px; min-height: 36px; border: 2px solid transparent; background: none; box-shadow: none; }
             button.swatch.on { border-color: @fg; }
-            .swatch-dot { border-radius: 999px; min-width: 28px; min-height: 28px; }
-            .key-cap { font-family: monospace; font-size: 12.5px; padding: 3px 8px; border-radius: 5px; border: 1px solid alpha(@fg, 0.3); }
+            .swatch-dot { border-radius: 999px; min-width: 28px; min-height: 28px;
+                background-image: radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 55%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.25));
+                box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.35); }
+            .key-cap { font-family: monospace; font-size: 12.5px; padding: 3px 9px 5px; border-radius: 6px; border: none;
+                background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+            .high-contrast button.theme-card, .high-contrast .key-cap, .high-contrast .swatch-dot, .high-contrast .step-dot { background-image: none; box-shadow: none; }
+            .high-contrast button.theme-card, .high-contrast .key-cap { border: 1px solid white; }
+            .high-contrast button.theme-card.on { border: 2px solid #FFD700; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
     }
@@ -338,8 +357,13 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             css.append (".accent-%d { background-color: %s; }\n".printf (i, parts[1]));
             var b = new Gtk.Button ();
             b.add_css_class ("swatch");
+            b.halign = Gtk.Align.CENTER;
+            b.valign = Gtk.Align.CENTER;
             var dot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
             dot.add_css_class ("swatch-dot");
+            dot.set_size_request (28, 28);              // round, however wide the row makes the button
+            dot.halign = Gtk.Align.CENTER;
+            dot.valign = Gtk.Align.CENTER;
             dot.add_css_class ("accent-%d".printf (i));
             b.child = dot;
             b.tooltip_text = parts[0];

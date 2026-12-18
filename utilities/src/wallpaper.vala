@@ -170,17 +170,33 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             .wall-seg { background-color: @field; border: 1px solid @border; border-radius: 999px; padding: 3px; }
             .wall-seg button { border: none; background: none; border-radius: 999px; padding: 4px 12px; min-height: 0; color: @muted; font-weight: 600; }
             .wall-seg button.on { background-color: @accent; color: #FFFFFF; }
-            button.wall-card { padding: 0; border-radius: 10px; border: 2px solid transparent; background-color: @field; }
-            button.wall-card.on { border-color: @accent; }
-            button.wall-card picture, button.wall-card overlay { border-radius: 8px; }
-            .wall-badge { background-color: rgba(0, 0, 0, 0.66); color: #FFFFFF; border-radius: 4px; padding: 1px 6px; font-size: 11px; margin: 6px; }
-            .wall-saved { background-color: rgba(16, 124, 16, 0.85); }
-            .wall-preview { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 14px; }
-            .wall-preview picture { border-radius: 8px; }
+            button.wall-card { padding: 7px; border-radius: 3px; border: none; background-color: #4A3424;
+                background-image: linear-gradient(135deg, #74513A, #3E2A1A 40%, #5E412A 68%, #33231A);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), inset 0 -1px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.6),
+                    0 3px 4px rgba(0, 0, 0, 0.35), 0 8px 16px rgba(0, 0, 0, 0.30); }
+            button.wall-card:hover { background-image: linear-gradient(135deg, #82593F, #47301E 40%, #694930 68%, #3A281D); }
+            button.wall-card.on { box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), inset 0 -1px rgba(0, 0, 0, 0.55),
+                    0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 0 4px @accent, 0 0 16px alpha(@accent, 0.55); }
+            button.wall-card overlay { border-radius: 0; }
+            button.wall-card picture { border-radius: 0; border: 5px solid #F3EEE1; }
+            .wall-badge { color: #2B2112; border-radius: 2px; padding: 1px 7px; font-size: 10.5px; font-weight: bold; margin: 10px;
+                background-image: linear-gradient(to bottom, #EED58C, #C9A24A 55%, #A88234);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.55), 0 0 0 1px rgba(60, 40, 10, 0.55), 0 1px 2px rgba(0, 0, 0, 0.4); }
+            .wall-saved { color: #FFFFFF; background-image: linear-gradient(to bottom, #3DA35A, #1D7A3A);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 40, 10, 0.6); }
+            .wall-preview { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 22px; }
+            .wall-preview > picture { border-radius: 0; border: 6px solid #F3EEE1; background-color: #F3EEE1; margin-bottom: 8px;
+                outline: 8px solid #5A3E28; outline-offset: 0;
+                box-shadow: 0 0 0 9px #1A120C, 0 10px 18px 6px rgba(0, 0, 0, 0.40); }
+            .high-contrast button.wall-card { background: black; box-shadow: none; border: 2px solid white; }
+            .high-contrast button.wall-card.on { border-color: #FFD700; }
+            .high-contrast button.wall-card picture, .high-contrast .wall-preview > picture { border-color: black; box-shadow: none; }
+            .high-contrast .wall-badge, .high-contrast .wall-saved { background: black; color: white; box-shadow: none; border: 1px solid white; }
             button.chip { border-radius: 999px; padding: 2px 10px; min-height: 0; font-size: 12.5px; }
             togglebutton.cat, button.cat { border-radius: 999px; padding: 3px 12px; min-height: 0; }
-            button.colour { border-radius: 999px; min-width: 22px; min-height: 22px; padding: 0; border: 1px solid alpha(@fg, 0.3); }
-            button.colour.on { box-shadow: 0 0 0 2px @accent; }
+            button.colour { border-radius: 999px; min-width: 22px; min-height: 22px; padding: 0; border: 1px solid alpha(@fg, 0.3);
+                box-shadow: inset 0 3px 3px -1px rgba(255, 255, 255, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.4); }
+            button.colour.on { box-shadow: inset 0 3px 3px -1px rgba(255, 255, 255, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.35), 0 0 0 2px @accent; }
         """);
         foreach (var hex in WALL_PALETTE) css.append ("button.c-%s { background: #%s; }\n".printf (hex, hex));
         var p = new Gtk.CssProvider ();
@@ -314,8 +330,8 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         grid.selection_mode = Gtk.SelectionMode.NONE;
         grid.homogeneous = true;
         grid.max_children_per_line = 8;
-        grid.column_spacing = 8;
-        grid.row_spacing = 8;
+        grid.column_spacing = 18;
+        grid.row_spacing = 18;
         grid.valign = Gtk.Align.START;
         more = Crimson.pill ("Load more");
         more.halign = Gtk.Align.CENTER;
@@ -725,8 +741,8 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         local_grid.selection_mode = Gtk.SelectionMode.NONE;
         local_grid.homogeneous = true;
         local_grid.max_children_per_line = 8;
-        local_grid.column_spacing = 8;
-        local_grid.row_spacing = 8;
+        local_grid.column_spacing = 18;
+        local_grid.row_spacing = 18;
         local_grid.valign = Gtk.Align.START;
         var scroll = new Gtk.ScrolledWindow ();
         scroll.child = local_grid;

@@ -39,6 +39,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         this.downloads = downloads;
         program = downloads.program;
         set_default_size (1040, 760);
+        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
         last_used = read_last ();
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);

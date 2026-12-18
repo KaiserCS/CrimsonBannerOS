@@ -20,6 +20,7 @@ class StudioWindow : Gtk.ApplicationWindow {
         Object (application: app, title: "Studio");
         this.sample = sample;
         set_default_size (860, 600);
+        add_css_class ("deck-look");
         studio_css ();
         var b = body ();
         Gtk.Box actions;
@@ -60,6 +61,7 @@ class StudioWindow : Gtk.ApplicationWindow {
         scroll.child = recent;
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         var frame = Crimson.panel ();
+        frame.add_css_class ("studio-well");
         frame.append (scroll);
         scroll.vexpand = true;
         var empty = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
@@ -87,12 +89,25 @@ class StudioWindow : Gtk.ApplicationWindow {
         css_added = true;
         var css = new Gtk.CssProvider ();
         css.load_from_string ("""
-            button.launchcard { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 14px 16px; }
-            button.launchcard:hover { background-color: @hover; border-color: @accent; }
+            /* Studio on the deck (DESIGN.md, "Deck keys"): the three new-file cards as large raised keys that press in, the
+               recent files in a sunk well with the chosen one pressed in with an accent edge */
+            button.launchcard { border: none; border-radius: 14px; padding: 14px 16px; background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 3px rgba(0, 0, 0, 0.32), 0 5px 10px rgba(0, 0, 0, 0.25); }
+            button.launchcard:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px alpha(@accent, 0.70), 0 3px rgba(0, 0, 0, 0.32), 0 5px 10px rgba(0, 0, 0, 0.25); }
+            button.launchcard:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); transform: translateY(2px); }
+            .studio-well { border: none; border-radius: 14px; background-color: alpha(@fg, 0.035);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
             .studio-recent { background-color: transparent; }
-            .studio-recent row { border-radius: 8px; padding: 6px 8px; }
-            .studio-recent row:selected { background-color: alpha(@accent, 0.22); box-shadow: inset 0 0 0 1px @accent; color: @fg; }
+            .studio-recent row { border-radius: 10px; padding: 6px 8px; margin: 2px 4px; }
+            .studio-recent row:selected { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70); }
             .k-writer { color: #4F86E8; } .k-sheets { color: #2FA56A; } .k-slides { color: #D9613A; }
+            .high-contrast button.launchcard, .high-contrast .studio-well, .high-contrast .studio-recent row:selected {
+                background-image: none; box-shadow: none; border: 1px solid white; transform: none; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
     }

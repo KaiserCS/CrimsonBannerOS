@@ -33,21 +33,45 @@ private void term_css () {
     term_css_added = true;
     var css = new Gtk.CssProvider ();
     css.load_from_string ("""
-        .term-tabs > header { padding: 4px 6px 0 6px; border-bottom: 1px solid @rule; }
+        .term-tabs > header { padding: 6px 8px 0 8px; border-bottom: none;
+            background-image: linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.10), mix(@backdrop_top, @fg, 0.07)); }
+        .term-tabs > stack { padding: 8px 12px 16px;
+            background-image: linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.07), mix(@backdrop_top, @fg, 0.04) 60%, mix(@backdrop_top, #000000, 0.10));
+            box-shadow: inset 0 -1px rgba(0, 0, 0, 0.30); }
         .term-tabs > header tab { padding: 4px 6px 4px 12px; min-height: 26px; }
         .term-tabs > header tab label { font-size: 13px; }
         .term-tabs > header tab button { padding: 2px; min-height: 18px; min-width: 18px; }
         .term-tabs > header .bell { color: @accent_text; }
         .term-tabs > header tab, .term-tabs > header tab:hover { box-shadow: none; }
-        .term-tabs > header tab:checked { box-shadow: inset 0 -2px @accent; }
+        .term-tabs > header tab { border-radius: 8px 8px 0 0; }
+        .term-tabs > header tab:checked { background-color: mix(@backdrop_top, @fg, 0.03);
+            box-shadow: inset 0 -2px @accent, inset 0 1px alpha(@fg, 0.10); }
         .term-tabs > header tab:hover { background-color: @hover; }
-        .term-pane { border: 1px solid transparent; }
-        .term-pane.active { border-color: alpha(@accent, 0.55); }
+        .term-pane { border: 2px solid #000000; border-radius: 12px; background-color: #000000; }
+        .term-pane vte-terminal { padding: 10px 14px 8px; }            /* the text clear of the screen's rounded corners */
+        .term-pane.active { border-color: alpha(@accent, 0.75); }
         .term-pane.rang { border-color: @accent; }
+        .term-glass { border-radius: 10px;
+            background-image: linear-gradient(165deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 34%),
+                radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.14));
+            box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.30), inset 0 2px 5px rgba(0, 0, 0, 0.45); }
+        .term-pane.phosphor .term-glass {
+            background-image: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.13) 2px, rgba(0, 0, 0, 0.13) 3px),
+                linear-gradient(165deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 34%),
+                radial-gradient(ellipse at center, rgba(92, 255, 138, 0.06), rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.38));
+            box-shadow: inset 0 0 40px rgba(92, 255, 138, 0.10), inset 0 0 14px rgba(0, 0, 0, 0.55), inset 0 2px 5px rgba(0, 0, 0, 0.5); }
+        .term-pane.phosphor.amber .term-glass {
+            background-image: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.13) 2px, rgba(0, 0, 0, 0.13) 3px),
+                linear-gradient(165deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 34%),
+                radial-gradient(ellipse at center, rgba(255, 184, 64, 0.07), rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.38));
+            box-shadow: inset 0 0 40px rgba(255, 184, 64, 0.10), inset 0 0 14px rgba(0, 0, 0, 0.55), inset 0 2px 5px rgba(0, 0, 0, 0.5); }
+        .high-contrast .term-tabs > header, .high-contrast .term-tabs > stack { background-image: none; box-shadow: none; }
+        .high-contrast .term-glass, .high-contrast .term-pane.phosphor .term-glass { background: none; box-shadow: none; }
+        .high-contrast .term-pane { border-color: white; }
         .term-find { padding: 6px 10px; border-top: 1px solid @rule; }
         .term-help { font-family: monospace; font-size: 12.5px; }
         .scheme-swatch { border-radius: 4px; min-width: 18px; min-height: 18px; }
-        paned > separator { min-width: 1px; min-height: 1px; background-color: @rule; }
+        .term-tabs paned > separator { min-width: 10px; min-height: 10px; background: none; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 }
@@ -64,7 +88,8 @@ private Gdk.RGBA rgba (uint32 c) {
 /// One terminal: VTE in a scrolled frame, the program it runs, and the profile it was opened with.
 public class TermPane : Object {
     public Vte.Terminal term = new Vte.Terminal ();
-    public Gtk.ScrolledWindow frame = new Gtk.ScrolledWindow ();
+    public Gtk.Overlay frame = new Gtk.Overlay ();                // the screen: the terminal under its glass
+    private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
     public TermProfile profile;
     public Pid pid;
     public bool rang;
@@ -72,8 +97,15 @@ public class TermPane : Object {
 
     public TermPane (TermProfile profile) {
         this.profile = profile;
-        frame.hscrollbar_policy = Gtk.PolicyType.NEVER;
-        frame.child = term;
+        scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        scroll.child = term;
+        frame.child = scroll;
+        frame.overflow = Gtk.Overflow.HIDDEN;
+        // the curve of the glass and its sheen, over the text and letting the pointer through
+        var glass = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        glass.add_css_class ("term-glass");
+        glass.can_target = false;
+        frame.add_overlay (glass);
         frame.add_css_class ("term-pane");
         frame.hexpand = true;
         frame.vexpand = true;
@@ -480,6 +512,9 @@ public class TermWindow : Gtk.ApplicationWindow {
         if (s.follows_theme) cursor.parse (accent);
         else cursor = rgba (s.cursor >= 0 ? (uint32) s.cursor : fg);
         p.term.set_color_cursor (cursor);
+        // a phosphor scheme's screen: scan lines and the phosphor's glow under the glass
+        if (s.phosphor) p.frame.add_css_class ("phosphor"); else p.frame.remove_css_class ("phosphor");
+        if (s.name == "Amber Phosphor") p.frame.add_css_class ("amber"); else p.frame.remove_css_class ("amber");
         p.term.cursor_shape = prof.cursor_shape == "Bar" ? Vte.CursorShape.IBEAM : prof.cursor_shape == "Underline" ? Vte.CursorShape.UNDERLINE : Vte.CursorShape.BLOCK;
         p.term.cursor_blink_mode = prof.cursor_blink ? Vte.CursorBlinkMode.ON : Vte.CursorBlinkMode.OFF;
         p.term.scrollback_lines = prof.scrollback;

@@ -559,6 +559,12 @@ int main(void)
 				check(dock_sized(48, 720, 2000), round == 0 ? "a taskbar that shrinks itself is given its whole edge back"
 					: "and given it back again the next time it shrinks");
 			}
+			/* at the foot with an overhang (Start's banner hanging over the edge), it's that much taller than the
+			 * space it keeps */
+			dn = snprintf(dock, sizeof dock, "role\tdock\t%d\tcomptest-dock\t0\t0\t0\t48\t\t8\n", (int)getpid());
+			if (write(ipc, dock, (size_t)dn) < 0) return 1;
+			check(dock_sized(1280, 56, 2000), "at the foot with an overhang, it reaches that far above its strut");
+			if (!(dock_w == 1280 && dock_h == 56)) printf("  (it was told %dx%d)\n", dock_w, dock_h);
 			xdg_toplevel_destroy(t6);
 			xdg_surface_destroy(x6);
 			wl_surface_destroy(s6);

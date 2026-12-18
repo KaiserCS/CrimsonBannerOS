@@ -52,6 +52,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
     public NewsWindow (Gtk.Application app, Store store, bool offline = false) {
         Object (application: app, title: "News");
         set_default_size (1240, 820);
+        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
         this.store = store;
         this.offline = offline;
         clock24 = Words.clock_24h ();

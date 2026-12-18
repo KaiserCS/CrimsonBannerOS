@@ -132,6 +132,118 @@ public void files_css () {
         button.pill.danger:disabled { opacity: 0.45; }
         .term-help { font-family: monospace; font-size: 12.5px; }
         .pkg-name { font-family: monospace; font-weight: 600; }
+
+        /* Files' deck (DESIGN.md, "Deck keys"), made of the theme's own backdrop like the other restyled apps' keys so
+           it follows dark and light: the tabs as raised pills with the open one pressed in, the toolbar and the
+           filters as raised keys in a sunk tray, the chosen ones pressed in with an accent edge, the place in use
+           pressed in the same way, folders and files as raised cards in the grid and pictures as prints, the Shelf a
+           sunk tray and the status under glass in a bezel. High contrast flattens it to black and white. */
+        window.files-window .fm-tabs { padding: 10px 14px 4px 14px; border-bottom: 1px solid @rule; }
+        window.files-window .fm-tabs box.tab { margin: 2px 4px 4px 0; border-radius: 999px; color: @muted;
+            background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+        window.files-window .fm-tabs box.tab.on { color: @fg;
+            background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30), 0 1px alpha(@fg, 0.08); }
+        window.files-window .fm-tabs box.tab button.tab-select { padding: 4px 6px 4px 16px; }
+        window.files-window .fm-tabs box.tab button.tab-close { border-radius: 999px; margin-right: 8px; }
+        window.files-window .fm-tabs box.tab button.tab-select { font-weight: 600; }
+        window.files-window .fm-tools { padding: 12px 14px 8px 14px; }
+
+        window.files-window .seg { padding: 4px; border-radius: 11px; border: none; background-color: alpha(@fg, 0.035);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        window.files-window .seg button, window.files-window button.circle, window.files-window menubutton.circle > button, window.files-window button.kchip,
+        window.files-window .fm-shelf button.pill, window.files-window .fm-details button.pill, window.files-window .fm-details menubutton.pill > button {
+            border: none; color: @fg; text-shadow: 0 1px alpha(@backdrop_top, 0.7);
+            background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+        window.files-window .seg button { border-radius: 7px; padding: 4px 8px; }
+        window.files-window button.circle { margin: 0 2px; }
+        window.files-window .seg button:hover, window.files-window button.circle:hover, window.files-window menubutton.circle > button:hover, window.files-window button.kchip:hover,
+        window.files-window .fm-shelf button.pill:hover, window.files-window .fm-details button.pill:hover, window.files-window .fm-details menubutton.pill > button:hover {
+            color: @fg; background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+        window.files-window .seg button.on, window.files-window button.kchip.on, window.files-window .fm-side button.nav.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
+        window.files-window .seg button.on { color: @accent_text; }
+        window.files-window .seg button:active, window.files-window button.circle:active, window.files-window button.kchip:active, window.files-window .fm-shelf button.pill:active,
+        window.files-window .fm-details button.pill:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); transform: translateY(1px); }
+        window.files-window button.circle:disabled, window.files-window .fm-details button.pill:disabled { opacity: 0.45; }
+        window.files-window .fm-tools searchentry.pill-field { border: none; background-color: alpha(@fg, 0.035);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        window.files-window button.kchip { border-radius: 999px; padding: 2px 12px; margin: 2px 1px 4px 1px; color: @muted; }
+        window.files-window .fm-shelf button.pill.accent, window.files-window .fm-details button.pill.accent { background-color: @accent; color: #FFFFFF;
+            text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
+        window.files-window .fm-shelf button.pill.accent:hover, window.files-window .fm-details button.pill.accent:hover { background-color: shade(@accent, 1.08); }
+
+        window.files-window .fm-side button.nav.on { border-radius: 8px; }
+        window.files-window .fm-side progressbar.fill > trough { min-height: 6px; border-radius: 3px; background-color: alpha(@fg, 0.08);
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px alpha(@fg, 0.08); }
+        window.files-window .fm-side progressbar.fill > trough > progress { min-height: 6px; border-radius: 3px;
+            background-image: linear-gradient(to bottom, alpha(white, 0.45), alpha(white, 0.0) 55%, alpha(black, 0.15)); }
+        window.files-window columnview > listview > row:selected, window.files-window listview.miller > row:selected {
+            background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
+
+        /* in the grid, folders and files are raised cards (a folder's with a tab), pictures are prints */
+        window.files-window .tile-pic { border-radius: 10px; margin: 2px 2px 6px 2px; background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
+        window.files-window .tile-pic.photo { border-radius: 2px; background-image: none; background-color: #FFFFFF;
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 3px 6px rgba(0, 0, 0, 0.35); }
+        window.files-window .tile-pic.photo picture { border-radius: 0; }
+        window.files-window .tile-pic.folder { border-radius: 2px 10px 10px 10px; background-color: transparent;
+            background-image: linear-gradient(to bottom, alpha(white, 0.14), alpha(white, 0.02) 55%, alpha(black, 0.08)),
+                linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.10), mix(@backdrop_top, @fg, 0.10)),
+                linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.16), mix(@backdrop_top, @fg, 0.12));
+            background-size: 100% 86%, 100% 86%, 44% 100%; background-position: 0 100%, 0 100%, 0 0; background-repeat: no-repeat;
+            box-shadow: none; }
+        window.files-window .tile-pic.folder image { margin-top: 10px; }
+        window.files-window gridview > child { border-radius: 12px; }
+        window.files-window gridview > child:selected { background-color: alpha(@accent, 0.08); background-image: none;
+            box-shadow: inset 0 0 0 2px alpha(@accent, 0.70); }
+
+        /* the Shelf is a shelf: a recessed back wall in the theme's colours, and a ledge along its foot that the
+           files and its keys stand on, each casting a shadow on the wall behind */
+        window.files-window .fm-shelf { border: none; border-radius: 6px 6px 3px 3px; margin-bottom: 8px; padding: 14px 14px 26px 16px;
+            background-color: mix(@backdrop_top, black, 0.18);
+            background-image:
+                linear-gradient(to bottom, rgba(0, 0, 0, 0.35), alpha(white, 0.10) 1px, mix(@backdrop_top, @fg, 0.24) 2px, mix(@backdrop_top, @fg, 0.17) 9px,
+                    alpha(white, 0.35) 9px, rgba(0, 0, 0, 0.22) 10px, rgba(0, 0, 0, 0.40) 17px, rgba(0, 0, 0, 0.7) 17px, rgba(0, 0, 0, 0.7) 18px),
+                linear-gradient(to bottom, rgba(0, 0, 0, 0.0), rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.20)),
+                linear-gradient(to bottom, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.0) 18px);
+            background-size: 100% 18px, 100% 100%, 100% 100%; background-position: 0 100%, 0 0, 0 0; background-repeat: no-repeat;
+            box-shadow: inset 8px 0 8px -5px rgba(0, 0, 0, 0.45), inset -8px 0 8px -5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+                0 0 0 1px alpha(@fg, 0.06), 0 5px 8px rgba(0, 0, 0, 0.30); }
+        window.files-window .fm-shelf.drop { background-color: @accent_soft; }
+        window.files-window .fm-shelf label.heading { font-size: 15px; letter-spacing: 0.5px; }
+        window.files-window .fm-shelf .shelf-item { border: none; border-radius: 5px 5px 2px 2px; padding-top: 6px; padding-bottom: 6px;
+            background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 4px 3px -1px rgba(0, 0, 0, 0.55), 5px -3px 8px rgba(0, 0, 0, 0.30); }
+        window.files-window .fm-shelf button.pill { box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 4px 3px -1px rgba(0, 0, 0, 0.45), 5px -3px 8px rgba(0, 0, 0, 0.25); }
+
+        /* the status is a counter under glass, in a dark bezel */
+        window.files-window .fm-status { border: none; background-image: linear-gradient(to bottom, alpha(white, 0.07), alpha(white, 0.0) 45%, alpha(black, 0.10));
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65), 0 0 0 2px #1A1A1A, 0 0 0 3px #3A3A3A, 0 1px 0 3px alpha(white, 0.10); }
+        window.files-window .fm-status.joined { margin-top: 8px; border-radius: 12px; }
+
+        /* the details: the preview in a sunk well */
+        window.files-window .fm-details .preview { border: none; background-color: alpha(@fg, 0.035);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+
+        .high-contrast window.files-window .fm-tabs box.tab, .high-contrast window.files-window button.kchip, .high-contrast window.files-window .seg button,
+        .high-contrast window.files-window button.circle, .high-contrast window.files-window menubutton.circle > button, .high-contrast window.files-window .fm-shelf,
+        .high-contrast window.files-window .fm-shelf .shelf-item, .high-contrast window.files-window .fm-shelf button.pill, .high-contrast window.files-window .fm-details button.pill,
+        .high-contrast window.files-window .fm-details menubutton.pill > button, .high-contrast window.files-window .fm-side button.nav.on, .high-contrast window.files-window .tile-pic,
+        .high-contrast window.files-window .fm-details .preview, .high-contrast window.files-window .seg, .high-contrast window.files-window .fm-status {
+            background: black; color: white; box-shadow: none; text-shadow: none; border: 1px solid white; transform: none; }
+        .high-contrast window.files-window .fm-tabs box.tab.on, .high-contrast window.files-window .seg button.on, .high-contrast window.files-window button.kchip.on,
+        .high-contrast window.files-window .fm-side button.nav.on { border: 2px solid #FFD700; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 }
@@ -1121,6 +1233,9 @@ public class Pane : Object {
         icon_into (img, e);
         var t = e.thumb as Gdk.Texture;
         if (t == null) hub.thumbs.want (e);
+        // the tile's paper: a manila jacket for a folder, a print for a picture, a sheet for the rest
+        if (e.kind == FileKind.FOLDER) frame.add_css_class ("folder"); else frame.remove_css_class ("folder");
+        if (t != null) frame.add_css_class ("photo"); else frame.remove_css_class ("photo");
         pic.paintable = t;
         pic.visible = t != null;
         img.visible = t == null;

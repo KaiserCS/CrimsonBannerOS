@@ -62,9 +62,17 @@ public class LockScreen : Gtk.ApplicationWindow {
         var path = desk.settings.avatar_path;
         if (path != null && FileUtils.test (path, FileTest.EXISTS)) face.set_file (path);
         else face.set_resource ("/org/redstaros/shell/avatar.png");
-        face.halign = Gtk.Align.CENTER;
-        face.margin_top = 56;
-        column.append (face);
+        // under a glossy dome's highlight, as the deck's avatars are (look.vala, .avatar-gloss)
+        var domed = new Gtk.Overlay ();
+        domed.child = face;
+        var gloss = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        gloss.add_css_class ("avatar-gloss");
+        gloss.add_css_class ("lock-face");
+        gloss.can_target = false;
+        domed.add_overlay (gloss);
+        domed.halign = Gtk.Align.CENTER;
+        domed.margin_top = 56;
+        column.append (domed);
         var name = new Gtk.Label (person ());
         name.add_css_class ("lock-name");
         column.append (name);

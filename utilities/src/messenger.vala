@@ -583,12 +583,14 @@ class MessengerWindow : Gtk.ApplicationWindow {
         this.net = net;
         this.store = net.store;
         set_default_size (980, 660);
+        add_css_class ("deck-look");
         messenger_css ();
         var b = body ();
         Gtk.Box actions;
         b.append (header ("messenger", "Messenger", out actions));
         seg = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
         seg.add_css_class ("msg-seg");
+        seg.add_css_class ("deck-seg");
         seg.valign = Gtk.Align.CENTER;
         foreach (var p in new string[] { "Chats", "Directory", "Network" }) {
             var btn = new Gtk.Button.with_label (p);
@@ -634,30 +636,48 @@ class MessengerWindow : Gtk.ApplicationWindow {
         for (int i = 0; i < AVATAR_COLOURS.length; i++) css.append (".av-%d { background-color: %s; }\n".printf (i, AVATAR_COLOURS[i]));
         var p = new Gtk.CssProvider ();
         p.load_from_string (css.str + """
-            .msg-seg { background-color: @field; border: 1px solid @border; border-radius: 999px; padding: 3px; margin-right: 8px; }
-            .msg-seg button { border: none; background: none; border-radius: 999px; padding: 4px 12px; min-height: 0; color: @muted; font-weight: 600; }
-            .msg-seg button.on { background-color: @accent; color: #FFFFFF; }
-            .msg-people { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; }
-            .msg-people row { padding: 8px 10px; border-radius: 8px; margin: 2px 4px; }
-            .msg-people row:selected { background-color: @accent_soft; color: @fg; }
-            .msg-avatar { border-radius: 999px; min-width: 36px; min-height: 36px; color: #FFFFFF; font-weight: 700; font-size: 13px; }
-            .msg-unread { background-color: @accent; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 700; }
-            .msg-chat { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; }
-            .msg-chat-head { padding: 12px 16px; border-bottom: 1px solid @rule; }
-            .msg-bubble { padding: 8px 12px; border-radius: 14px; background-color: @card; }
-            .msg-bubble.mine { background-color: @accent; color: #FFFFFF; }
-            .msg-bubble.mine .msg-meta { color: rgba(255, 255, 255, 0.78); }
+            /* Messenger on the deck (DESIGN.md, "Deck keys"): the pages as keys in a sunk tray, the people in a sunk well with
+               the chosen one pressed in, the conversation on a raised panel with its messages as glossy raised bubbles (yours
+               in the accent), avatars, the unread count and the network lamp as glossy domes, the box to write in sunk */
+            .msg-seg { margin-right: 8px; }
+            .msg-seg button { padding: 4px 14px; min-height: 0; font-weight: 600; }
+            .msg-people { border: none; border-radius: 14px; background-color: alpha(@fg, 0.035); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+            .msg-people row { padding: 8px 10px; border-radius: 10px; margin: 3px 5px; }
+            .msg-people row:selected { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.25); }
+            .msg-avatar { border-radius: 999px; min-width: 36px; min-height: 36px; color: #FFFFFF; font-weight: 700; font-size: 13px;
+                text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45); }
+            .msg-unread { background-color: @accent; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 700;
+                text-shadow: 0 -1px rgba(0, 0, 0, 0.35); }
+            .msg-chat { border: none; border-radius: 14px; background-color: mix(@backdrop_top, @fg, 0.035);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.18); }
+            .msg-chat-head { padding: 12px 16px; border-bottom: none; box-shadow: 0 1px rgba(0, 0, 0, 0.30), 0 2px alpha(@fg, 0.05); }
+            .msg-bubble { padding: 8px 12px; border-radius: 16px; background-color: mix(@backdrop_top, @fg, 0.07);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 50%, rgba(0, 0, 0, 0.06));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.30), 0 2px 3px rgba(0, 0, 0, 0.25); }
+            .msg-bubble.mine { background-color: @accent; color: #FFFFFF;
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 50%, rgba(0, 0, 0, 0.18));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.50), 0 2px 4px alpha(@accent, 0.35); }
+            .msg-bubble.mine .msg-meta { color: rgba(255, 255, 255, 0.80); }
             .msg-meta { font-size: 11px; color: @muted; }
-            .msg-compose { padding: 10px 12px; border-top: 1px solid @rule; }
+            .msg-compose { padding: 12px 12px; border-top: none; box-shadow: inset 0 1px rgba(0, 0, 0, 0.30), inset 0 2px alpha(@fg, 0.05); }
             .msg-compose textview, .msg-compose textview text { background-color: transparent; font-size: 14px; }
-            .msg-compose-box { background-color: @field; border: 1px solid @border; border-radius: 12px; padding: 8px 10px; }
-            .msg-code { font-family: monospace; font-size: 12px; background-color: @field; border: 1px solid @border; border-radius: 10px; padding: 10px; }
+            .msg-compose-box { border: none; border-radius: 14px; padding: 8px 10px; background-color: alpha(@fg, 0.035); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+            .msg-code { font-family: monospace; font-size: 12px; border: none; border-radius: 10px; padding: 10px; background-color: alpha(@fg, 0.035); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
             .msg-words { font-family: monospace; font-size: 16px; font-weight: 700; letter-spacing: 1px; }
-            .msg-dot { min-width: 9px; min-height: 9px; border-radius: 999px; background-color: #6B6B6B; }
-            .msg-dot.on { background-color: #2EA043; }
-            .msg-dot.off { background-color: #E81123; }
-            .msg-card { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 14px 16px; }
+            .msg-dot { min-width: 10px; min-height: 10px; border-radius: 999px; background-color: #6B6B6B; }
+            .msg-dot.on { background-color: #2EA043; box-shadow: 0 0 6px rgba(46, 160, 67, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.35); }
+            .msg-dot.off { background-color: #E81123; box-shadow: 0 0 6px rgba(232, 17, 35, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.35); }
+            .msg-card { border: none; border-radius: 14px; padding: 14px 16px; background-color: mix(@backdrop_top, @fg, 0.035);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.18); }
             .msg-group { font-weight: 700; color: @muted; margin-top: 8px; }
+            .high-contrast .msg-people, .high-contrast .msg-chat, .high-contrast .msg-bubble, .high-contrast .msg-compose-box,
+            .high-contrast .msg-code, .high-contrast .msg-card, .high-contrast .msg-people row:selected {
+                background-image: none; box-shadow: none; text-shadow: none; border: 1px solid white; }
+            .high-contrast .msg-people row:selected { border: 2px solid #FFD700; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
     }
@@ -805,6 +825,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
     private static Gtk.Widget avatar (Contact k, int size = 36) {
         var l = new Gtk.Label (initials (k.card.name));
         l.add_css_class ("msg-avatar");
+        l.add_css_class ("deck-dome");
         l.add_css_class ("av-%d".printf (colour_for (k.sign)));
         l.set_size_request (size, size);
         l.valign = Gtk.Align.CENTER;
@@ -846,7 +867,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
             prev.add_css_class ("caption");
             bot.append (prev);
             int u = k.unread_count ();
-            if (u > 0) { var badge = new Gtk.Label (u.to_string ()); badge.add_css_class ("msg-unread"); bot.append (badge); }
+            if (u > 0) { var badge = new Gtk.Label (u.to_string ()); badge.add_css_class ("msg-unread"); badge.add_css_class ("deck-dome"); bot.append (badge); }
             v.append (bot);
             h.append (v);
             r.child = h;
@@ -1167,6 +1188,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
         var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var dot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         dot.add_css_class ("msg-dot");
+        dot.add_css_class ("deck-dome");
         dot.valign = Gtk.Align.CENTER;
         bool up = net.addr != null && net.listening;
         dot.add_css_class (up ? "on" : "off");

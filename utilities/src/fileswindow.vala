@@ -76,6 +76,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         Object (application: app, title: "Files");
         this.hub = hub;
         set_default_size (1280, 800);
+        add_css_class ("files-window");
         files_css ();
         Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
@@ -332,6 +333,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         shelf_sub.wrap = true;
         words.append (shelf_sub);
         shelf.append (words);
+        shelf_items.valign = Gtk.Align.END;
         shelf_scroll.child = shelf_items;
         shelf_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         shelf_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
@@ -349,7 +351,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         shelf_actions.append (shelf_move);
         shelf_actions.append (shelf_copy);
         shelf_actions.append (clear);
-        shelf_actions.valign = Gtk.Align.CENTER;
+        shelf_actions.valign = Gtk.Align.END;      // they stand on the shelf's ledge, with the files
         shelf.append (shelf_actions);
         var drop = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK);
         drop.enter.connect ((x, y) => { shelf.add_css_class ("drop"); return Gdk.DragAction.LINK; });

@@ -58,6 +58,8 @@ public class Theme : Object {
             sb.append (":root { --accent-bg-color: %s; --accent-fg-color: #FFFFFF; --accent-color: %s; }\n".printf (
                 a, mode == Mode.DARK ? "mix(%s, #FFFFFF, 0.45)".printf (a) : a));
         sb.append (resource ("base.css"));
+        // the deck look, for a window that asks for it (.deck-look): ours only, not GTK 4's theme folder
+        sb.append (resource ("deck.css"));
         return sb.str;
     }
 

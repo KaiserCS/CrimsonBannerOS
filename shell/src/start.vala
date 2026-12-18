@@ -45,6 +45,7 @@ public class StartMenu : Gtk.Widget {
     private Gtk.Separator side_rule = new Gtk.Separator (Gtk.Orientation.VERTICAL);
     private Gtk.Label recent_head = new Gtk.Label ("Recent");
     private Gtk.Label recent_none = new Gtk.Label ("Apps and files you open will be here.");
+    private Gtk.Box recent_well = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
     private Gtk.ListBox recent_apps = new Gtk.ListBox ();
     private Gtk.ListBox recent_files = new Gtk.ListBox ();
     private Gtk.Box board_head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
@@ -181,11 +182,20 @@ public class StartMenu : Gtk.Widget {
         recent_head.add_css_class ("start-head");
         recent_head.margin_bottom = 6;
         side.append (recent_head);
+        // with nothing yet, a sunk well with a faint clock-and-page, so the column reads as a place things will go
         recent_none.add_css_class ("caption");
         recent_none.wrap = true;
-        recent_none.xalign = 0;
-        recent_none.margin_start = 4;
-        side.append (recent_none);
+        recent_none.justify = Gtk.Justification.CENTER;
+        recent_none.max_width_chars = 1;
+        recent_none.hexpand = true;
+        var none_pic = new Gtk.Image.from_icon_name ("document-open-recent-symbolic");
+        none_pic.pixel_size = 32;
+        none_pic.add_css_class ("recent-pic");
+        recent_well.add_css_class ("recent-well");
+        recent_well.valign = Gtk.Align.START;
+        recent_well.append (none_pic);
+        recent_well.append (recent_none);
+        side.append (recent_well);
         // the lists scroll, so Start can be made short
         var lists = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         foreach (var lb in new Gtk.ListBox[] { recent_apps, recent_files }) {
@@ -452,7 +462,14 @@ public class StartMenu : Gtk.Widget {
         face.overflow = Gtk.Overflow.HIDDEN;
         face.set_size_request (36, 36);
         face.valign = Gtk.Align.CENTER;
-        face.append (avatar);
+        // under a glossy dome's highlight, as the deck's avatars are (look.vala, .avatar-gloss)
+        var domed = new Gtk.Overlay ();
+        domed.child = avatar;
+        var gloss = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        gloss.add_css_class ("avatar-gloss");
+        gloss.can_target = false;
+        domed.add_overlay (gloss);
+        face.append (domed);
         me.append (face);
         user.ellipsize = Pango.EllipsizeMode.END;
         user.max_width_chars = 28;
@@ -875,7 +892,7 @@ public class StartMenu : Gtk.Widget {
         fill_small (recent_files, files);
         recent_apps.visible = apps.length > 0;
         recent_files.visible = files.length > 0;
-        recent_none.visible = apps.length == 0 && files.length == 0;
+        recent_well.visible = apps.length == 0 && files.length == 0;
     }
 
     /// GTK's list of files opened lately (every program adds to it): the newest that are still there.

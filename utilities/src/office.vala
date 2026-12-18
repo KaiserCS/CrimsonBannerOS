@@ -13,8 +13,6 @@ namespace Utility.Office {
             .office-tools { background-color: alpha(@fg, 0.03); border-top: 1px solid @rule; border-bottom: 1px solid @rule; padding: 5px 10px; }
             .office-strip { background-color: alpha(@fg, 0.02); border-bottom: 1px solid @rule; padding: 4px 14px; }
             .office-tools button.tool, .office-strip button.tool, .office-tools menubutton.tool > button, .office-strip menubutton.tool > button { min-width: 30px; min-height: 30px; padding: 0 4px; border-radius: 7px; }
-            .office-tools togglebutton.tool, .office-strip togglebutton.tool { min-width: 30px; min-height: 30px; padding: 0; border-radius: 7px; border: 1px solid transparent; background: none; }
-            .office-tools togglebutton.tool:checked, .office-strip togglebutton.tool:checked, .office-tools button.toggle.tool:checked, .office-strip button.toggle.tool:checked { border-color: @accent; background: none; box-shadow: none; }
             .office-tools menubutton.tool arrow, .office-strip menubutton.tool arrow { -gtk-icon-size: 0; min-width: 0; margin: 0; }
             .office-tools dropdown > button, .office-strip dropdown > button, .office-strip entry, .office-strip spinbutton { min-height: 30px; border-radius: 7px; }
             .office-strip spinbutton button { min-height: 26px; min-width: 20px; padding: 0; }
@@ -33,6 +31,50 @@ namespace Utility.Office {
             .office-tab.active label { color: @fg; }
             .office-tab button.tab-select { background: none; border: none; padding: 2px 4px; min-height: 26px; }
             .office-tab button.tab-close { min-height: 22px; min-width: 22px; padding: 0; }
+            .office-tabs { border-bottom: none; padding: 6px 10px 4px; box-shadow: inset 0 -1px @rule; }
+            .office-tab { border-bottom: none; border-radius: 999px; margin: 0 4px 2px 0; background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.36), 0 2px rgba(0, 0, 0, 0.30); }
+            .office-tab.active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
+            .office-tab button.tab-close { border-radius: 999px; }
+            /* on the deck (DESIGN.md, "Deck keys"): the tools as small raised keys on a raised bar, a format that is on
+               pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk,
+               the status line a raised foot. Made of the theme's own backdrop, so it follows dark and light. */
+            .office-tools { border: none; padding: 7px 10px 8px; background-color: mix(@backdrop_top, @fg, 0.03);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.06));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 1px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.18), 0 -1px rgba(0, 0, 0, 0.25); }
+            .office-strip { border: none; background-color: alpha(@fg, 0.03); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25), inset 0 -1px rgba(0, 0, 0, 0.20); }
+            .office-tools button.tool, .office-strip button.tool, .office-tools menubutton.tool > button, .office-strip menubutton.tool > button, .office-tools dropdown > button, .office-strip dropdown > button {
+                min-width: 30px; min-height: 28px; padding: 0 5px; margin: 1px 1px 3px; border: none; border-radius: 7px; color: @fg;
+                background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.36), 0 2px rgba(0, 0, 0, 0.30), 0 3px 4px rgba(0, 0, 0, 0.18); }
+            .office-tools button.tool:hover, .office-strip button.tool:hover, .office-tools menubutton.tool > button:hover, .office-strip menubutton.tool > button:hover, .office-tools dropdown > button:hover, .office-strip dropdown > button:hover {
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+            .office-tools button.tool:active, .office-strip button.tool:active, .office-tools menubutton.tool > button:active, .office-strip menubutton.tool > button:active, .office-tools dropdown > button:active, .office-strip dropdown > button:active, .office-tools button.tool:checked, .office-strip button.tool:checked {
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.04));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.36); transform: translateY(1px); }
+            .office-tools button.tool:checked, .office-strip button.tool:checked { color: @accent_text; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.75), 0 0 6px alpha(@accent, 0.30); }
+            .office-tools button.tool.accent, .office-strip button.tool.accent { color: @accent_text; box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px alpha(@accent, 0.75), 0 2px rgba(0, 0, 0, 0.30); }
+            .office-strip entry, .office-strip spinbutton { border: none; background-color: alpha(@fg, 0.04); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+            .office-sep { min-width: 2px; min-height: 22px; margin: 0 7px; background-color: transparent;
+                box-shadow: inset 1px 0 rgba(0, 0, 0, 0.40), inset -1px 0 alpha(@fg, 0.10); }
+            .office-side { border-right: none; background-color: alpha(@fg, 0.03); box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.22), inset -1px 0 rgba(0, 0, 0, 0.30); }
+            .office-side row { border-radius: 9px; margin: 2px 6px; }
+            .office-side row:selected { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70); }
+            .office-status { border-top: none; background-color: mix(@backdrop_top, @fg, 0.03);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 -1px rgba(0, 0, 0, 0.40); }
+            .high-contrast .office-tools, .high-contrast .office-strip, .high-contrast .office-side, .high-contrast .office-status, .high-contrast .office-tools button.tool,
+            .high-contrast .office-strip button.tool, .high-contrast .office-tools menubutton.tool > button, .high-contrast .office-tools dropdown > button,
+            .high-contrast .office-strip dropdown > button, .high-contrast .office-side row:selected {
+                background-image: none; box-shadow: none; transform: none; }
+            .high-contrast .office-tools button.tool, .high-contrast .office-strip button.tool, .high-contrast .office-tools menubutton.tool > button,
+            .high-contrast .office-tools dropdown > button, .high-contrast .office-strip dropdown > button { border: 1px solid white; }
+            .high-contrast .office-tools button.tool:checked, .high-contrast .office-strip button.tool:checked, .high-contrast .office-side row:selected { border: 2px solid #FFD700; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
     }

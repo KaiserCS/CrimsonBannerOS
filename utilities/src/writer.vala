@@ -85,6 +85,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         Object (application: app, title: "Writer");
         this.sample = sample;
         set_default_size (1180, 800);
+        add_css_class ("deck-look");
         add_css_class ("writer-window");
         writer_css ();
         checker = sample ? null : Spelling.Checker.get_default ();
@@ -145,8 +146,6 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             .writer-tools { background-color: alpha(@fg, 0.03); border-top: 1px solid @rule; border-bottom: 1px solid @rule; padding: 5px 10px; }
             .writer-strip { background-color: alpha(@fg, 0.02); border-bottom: 1px solid @rule; padding: 4px 14px; }
             .writer-tools button.tool, .writer-strip button.tool, .writer-tools menubutton.tool > button { min-width: 30px; min-height: 30px; padding: 0 4px; border-radius: 7px; }
-            .writer-tools togglebutton.tool { min-width: 30px; min-height: 30px; padding: 0; border-radius: 7px; border: 1px solid transparent; background: none; }
-            .writer-tools togglebutton.tool:checked, .writer-tools button.toggle.tool:checked { border-color: @accent; background: none; box-shadow: none; }
             .writer-sep { min-width: 1px; min-height: 20px; background-color: @rule; margin: 0 6px; }
             .writer-outline { border-right: 1px solid @rule; }
             .writer-outline row { border-radius: 6px; padding: 5px 8px; margin: 0 6px; }
@@ -157,6 +156,43 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             .template-sheet { background-color: #FFFFFF; border-radius: 4px; }
             .writer-recent row { border-radius: 8px; padding: 8px 8px; }
             .colour-line { min-height: 3px; border-radius: 1px; margin: 0 7px; }
+            /* on the deck (DESIGN.md, "Deck keys"): the tools as small raised keys on a raised bar, a format that is on
+               pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk,
+               the status line a raised foot. Made of the theme's own backdrop, so it follows dark and light. */
+            .writer-tools { border: none; padding: 7px 10px 8px; background-color: mix(@backdrop_top, @fg, 0.03);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.06));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 1px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.18), 0 -1px rgba(0, 0, 0, 0.25); }
+            .writer-strip { border: none; background-color: alpha(@fg, 0.03); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25), inset 0 -1px rgba(0, 0, 0, 0.20); }
+            .writer-tools button.tool, .writer-strip button.tool, .writer-tools menubutton.tool > button, .writer-strip menubutton.tool > button, .writer-tools dropdown > button, .writer-strip dropdown > button {
+                min-width: 30px; min-height: 28px; padding: 0 5px; margin: 1px 1px 3px; border: none; border-radius: 7px; color: @fg;
+                background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.36), 0 2px rgba(0, 0, 0, 0.30), 0 3px 4px rgba(0, 0, 0, 0.18); }
+            .writer-tools button.tool:hover, .writer-strip button.tool:hover, .writer-tools menubutton.tool > button:hover, .writer-strip menubutton.tool > button:hover, .writer-tools dropdown > button:hover, .writer-strip dropdown > button:hover {
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+            .writer-tools button.tool:active, .writer-strip button.tool:active, .writer-tools menubutton.tool > button:active, .writer-strip menubutton.tool > button:active, .writer-tools dropdown > button:active, .writer-strip dropdown > button:active, .writer-tools button.tool:checked, .writer-strip button.tool:checked {
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.04));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.36); transform: translateY(1px); }
+            .writer-tools button.tool:checked, .writer-strip button.tool:checked { color: @accent_text; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.75), 0 0 6px alpha(@accent, 0.30); }
+            .writer-tools button.tool.accent, .writer-strip button.tool.accent { color: @accent_text; box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px alpha(@accent, 0.75), 0 2px rgba(0, 0, 0, 0.30); }
+            .writer-strip entry, .writer-strip spinbutton { border: none; background-color: alpha(@fg, 0.04); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+            .writer-sep { min-width: 2px; min-height: 22px; margin: 0 7px; background-color: transparent;
+                box-shadow: inset 1px 0 rgba(0, 0, 0, 0.40), inset -1px 0 alpha(@fg, 0.10); }
+            .writer-outline { border-right: none; background-color: alpha(@fg, 0.03); box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.22), inset -1px 0 rgba(0, 0, 0, 0.30); }
+            .writer-outline row { border-radius: 9px; margin: 2px 6px; }
+            .writer-outline row:selected { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70); }
+            .writer-status { border-top: none; background-color: mix(@backdrop_top, @fg, 0.03);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 -1px rgba(0, 0, 0, 0.40); }
+            .high-contrast .writer-tools, .high-contrast .writer-strip, .high-contrast .writer-outline, .high-contrast .writer-status, .high-contrast .writer-tools button.tool,
+            .high-contrast .writer-strip button.tool, .high-contrast .writer-tools menubutton.tool > button, .high-contrast .writer-tools dropdown > button,
+            .high-contrast .writer-strip dropdown > button, .high-contrast .writer-outline row:selected {
+                background-image: none; box-shadow: none; transform: none; }
+            .high-contrast .writer-tools button.tool, .high-contrast .writer-strip button.tool, .high-contrast .writer-tools menubutton.tool > button,
+            .high-contrast .writer-tools dropdown > button, .high-contrast .writer-strip dropdown > button { border: 1px solid white; }
+            .high-contrast .writer-tools button.tool:checked, .high-contrast .writer-strip button.tool:checked, .high-contrast .writer-outline row:selected { border: 2px solid #FFD700; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
     }

@@ -45,6 +45,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
     public WeatherWindow (Gtk.Application app, PlaceList places, WeatherSettings settings, ForecastCache cache, bool sample = false) {
         Object (application: app, title: "Weather");
         set_default_size (1080, 780);
+        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
         this.places = places;
         this.settings = settings;
         this.cache = cache;

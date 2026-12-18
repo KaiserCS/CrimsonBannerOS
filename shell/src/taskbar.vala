@@ -9,7 +9,10 @@
 namespace Shell {
 
 public class Taskbar : Gtk.ApplicationWindow {
-    public const int HEIGHT = 56;            // the C# shell's taskbar (Taskbar.axaml), and its sizes below; a column's width
+    /// How far Start's banner rises above a taskbar at the foot, over the windows' edge, as the mockup's does (the
+    /// window is this much taller than the space redstar-comp keeps for it; its input region leaves the strip to them)
+    public const int OVERHANG = 5;
+    public const int HEIGHT = 48;            // the skeuomorphic mockup's taskbar (slimmer than the C# shell's 56); a column's width
     public const string TITLE = "Crimson Banner taskbar";
     private const string TOKEN = "crimson-taskbar";
     private const int GAP = 8;
@@ -25,6 +28,10 @@ public class Taskbar : Gtk.ApplicationWindow {
     /// The screen's edge it runs along (applied by place_on_edge, from TaskbarPosition).
     private Session.TaskbarEdge edge = Session.TaskbarEdge.BOTTOM;
     private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+    // the bar under a clear strip as tall as the banner's overhang (none on the other edges, or without redstar-comp)
+    private Gtk.Box frame = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    private Gtk.Box strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private int lift = 0;
     private Gtk.Box start_holder = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
     private Gtk.Box status_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
@@ -102,14 +109,14 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_button.popover = start_popover;
         bar.append (start_button);
 
-        // Task View: the open windows and the virtual desktops (Super+Tab); as the C# shell had it, a 44 px square
+        // Task View: the open windows and the virtual desktops (Super+Tab); a 40 px square
         // beside Start with the glyph at 20 px in its middle
         var view = view_button;
         view.visible = desk.settings.get_bool ("TaskViewButton", true);
         view.add_css_class ("task-view");
         set_tip (view, "Task View (Super+Tab)");
         view.update_property (Gtk.AccessibleProperty.LABEL, "Task View", -1);
-        view.set_size_request (44, 44);
+        view.set_size_request (40, 40);
         view.valign = Gtk.Align.CENTER;
         view.halign = Gtk.Align.CENTER;
         var glyph = new Gtk.DrawingArea ();
@@ -133,7 +140,12 @@ public class Taskbar : Gtk.ApplicationWindow {
             cr.line_to (21, 16.5);
             cr.stroke ();
         });
-        view.child = glyph;
+        // on a plate as big as the apps' 26 px icons beside it (look.vala, .tv-plate)
+        var plate = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        plate.add_css_class ("tv-plate");
+        plate.halign = plate.valign = Gtk.Align.CENTER;
+        plate.append (glyph);
+        view.child = plate;
         view.clicked.connect (() => desk.toggle_task_view ());
         bar.append (view);
 
@@ -255,7 +267,7 @@ public class Taskbar : Gtk.ApplicationWindow {
             inline_start.margin_start = GAP + (edge == Session.TaskbarEdge.LEFT ? HEIGHT : 0);
             inline_start.margin_end = GAP + (edge == Session.TaskbarEdge.RIGHT ? HEIGHT : 0);
             inline_start.margin_top = GAP + (edge == Session.TaskbarEdge.TOP ? HEIGHT : 0);
-            inline_start.margin_bottom = GAP + (edge == Session.TaskbarEdge.BOTTOM ? HEIGHT : 0);
+            inline_start.margin_bottom = GAP + (edge == Session.TaskbarEdge.BOTTOM ? HEIGHT + banner.lift : 0);
             inline_start.fit (1280 - 2 * GAP - (v ? HEIGHT : 0), 600);
             inline_start.opened ();
             banner.open = true;
@@ -263,8 +275,10 @@ public class Taskbar : Gtk.ApplicationWindow {
             child = stage;
             sample_windows ();
         } else {
+            frame.append (strip);
+            frame.append (bar);
             place_on_edge ();
-            child = bar;
+            child = frame;
         }
 
         desk.comp.windows.changed.connect (() => {
@@ -312,11 +326,20 @@ public class Taskbar : Gtk.ApplicationWindow {
         rebuild ();
     }
 
-    /// The dock role: the room it keeps on its edge of its screen (redstar-comp puts it there).
+    // the strip above the bar where Start's banner hangs takes no clicks: they go to the windows under it
+    public override void size_allocate (int width, int height, int baseline) {
+        base.size_allocate (width, height, baseline);
+        var surface = get_surface ();
+        if (surface == null || sample) return;
+        int top = lift > 0 && height > lift ? lift : 0;
+        surface.set_input_region (new Cairo.Region.rectangle ({ 0, top, width, height - top }));
+    }
+
+        /// The dock role: the room it keeps on its edge of its screen (redstar-comp puts it there).
     private void send_role () {
         int l, r, t, b;
         edge.struts (HEIGHT, out l, out r, out t, out b);
-        desk.comp.role ("dock", bar_title, l, r, t, b, screen);
+        desk.comp.role ("dock", bar_title, l, r, t, b, screen, lift);
     }
 
     // ── which edge of the screen ──
@@ -344,17 +367,24 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar.orientation = v ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
         bar.width_request = v ? HEIGHT : -1;
         bar.height_request = v ? -1 : HEIGHT;
+        // Start's banner hangs above a taskbar at the foot; the window reaches that far up only under redstar-comp,
+        // which keeps the strip out of the space it reserves (the CI picture draws it over its own desktop)
+        bool hangs = edge == Session.TaskbarEdge.BOTTOM;
+        banner.lift = hangs ? OVERHANG : 0;
+        lift = hangs && !sample && desk.comp.connected ? OVERHANG : 0;
+        strip.height_request = lift;
+        strip.visible = lift > 0;
         // only before it's shown: GTK 4 resizes a shown window to its default size whenever that is set, which left
         // the bar 1280 px wide on a wider screen after any settings change; once shown, redstar-comp sizes it (without
         // it, the window is resized when the edge changes)
-        if (!sample && (!get_mapped () || (changed && !desk.comp.connected))) set_default_size (v ? HEIGHT : 1280, v ? 720 : HEIGHT);
+        if (!sample && (!get_mapped () || (changed && !desk.comp.connected))) set_default_size (v ? HEIGHT : 1280, v ? 720 : HEIGHT + lift);
 
         // Start: opens away from the edge, GAP clear of the taskbar, lined up with the bar's start
         switch (edge) {
             case Session.TaskbarEdge.TOP: start_button.direction = Gtk.ArrowType.DOWN; start_popover.set_offset (0, GAP); break;
             case Session.TaskbarEdge.LEFT: start_button.direction = Gtk.ArrowType.RIGHT; start_popover.set_offset (GAP, GAP); break;
             case Session.TaskbarEdge.RIGHT: start_button.direction = Gtk.ArrowType.LEFT; start_popover.set_offset (-GAP, GAP); break;
-            default: start_button.direction = Gtk.ArrowType.UP; start_popover.set_offset (0, -GAP); break;
+            default: start_button.direction = Gtk.ArrowType.UP; start_popover.set_offset (0, -GAP - banner.lift); break;
         }
         start_popover.halign = Gtk.Align.START;
         start_popover.valign = Gtk.Align.START;
@@ -599,7 +629,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     private Gtk.Widget button_for (Session.TaskItem t) {
-        // as the C# shell's: 44 px high, the 26 px icon in its middle, the run bar laid over the side nearest the
+        // 40 px high, the 26 px icon in its middle, the run bar laid over the side nearest the
         // screen's edge (its foot on a taskbar at the bottom)
         var b = new Gtk.Button ();
         b.add_css_class ("task");
@@ -929,7 +959,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     private void tick () {
         var now = new DateTime.now_local ();
         // "-": no padding (GLib pads a single-digit hour and day with a figure space, which strip () leaves); in a
-        // column, 56 px wide, without AM/PM or the weekday (the tooltip has the whole date)
+        // column, 48 px wide, without AM/PM or the weekday (the tooltip has the whole date)
         bool v = edge.vertical ();
         var t = now.format (desk.settings.clock_24h ? "%H:%M" : v ? "%-l:%M" : "%-l:%M %p");
         if (last_time != t) {
@@ -1105,7 +1135,7 @@ public class Taskbar : Gtk.ApplicationWindow {
 }
 
 /// Start as the banner: the desktop's banner, small, hanging from the taskbar's top edge on a short rod, a white
-/// star on the crimson cloth. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
+/// star on crimson cloth with a gold stitch inside its edge. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
 /// 150 ms (at once with Reduce motion). Settings → Desktop & Taskbar can make it the round badge instead.
 public class Banner : Gtk.DrawingArea {
     private unowned Session.Settings settings;
@@ -1120,13 +1150,28 @@ public class Banner : Gtk.DrawingArea {
 
     public bool hovered { get { return _hovered; } set { _hovered = value; ease (); } }
     public bool open { get { return _open; } set { _open = value; ease (); } }
+    /// How far above the taskbar it hangs (Taskbar.OVERHANG at the foot): it's drawn past its own top by that much,
+    /// and a little larger, so the cloth still reaches as far down the bar.
+    public int lift {
+        get { return _lift; }
+        set { _lift = value; set_content_width (44 + value); queue_draw (); }
+    }
+    private int _lift = 0;
 
     public Banner (Session.Settings settings) {
         this.settings = settings;
         set_content_width (44);
         set_content_height (Taskbar.HEIGHT);
         valign = Gtk.Align.FILL;
-        set_draw_func (draw);
+    }
+
+    // drawn here rather than with a draw func, whose picture is clipped to the widget: the banner reaches above it
+    public override void snapshot (Gtk.Snapshot snap) {
+        int w = get_width (), h = get_height ();
+        if (w <= 0 || h <= 0) return;
+        int up = settings.start_banner ? _lift : 0;
+        var cr = snap.append_cairo (Graphene.Rect ().init (0, -up, w, h + up));
+        draw (cr, w, h);
     }
 
     private void target (out double h, out double s) {
@@ -1162,40 +1207,82 @@ public class Banner : Gtk.DrawingArea {
         });
     }
 
-    private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
+    private void draw (Cairo.Context cr, int w, int h) {
         if (!settings.start_banner) { badge (cr, w, h); return; }
-        // drawn in the C# shell's units, on a taskbar as tall as its (56 px)
-        double x0 = 0;
-        cr.translate (w / 2.0 - 22, 0);
+        // drawn in the C# shell's units: the cloth (38 px, 46 open) fits the 48 px taskbar; lifted above it, the cloth
+        // starts that far up and the whole banner is scaled so its foot still comes as far down the bar
+        double x0 = 0, k = 1 + _lift / 48.0;
+        cr.translate (w / 2.0, -_lift);
+        cr.scale (k, k);
+        cr.translate (-22, 0);
 
-        // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it
-        if (has_visible_focus ()) {
-            var a = Gdk.RGBA ();
-            a.parse (settings.accent);
-            cr.set_source_rgba (a.red, a.green, a.blue, 1);
-        } else if (_open) cr.set_source_rgb (0x6E / 255.0, 0x6E / 255.0, 0x78 / 255.0);
-        else cr.set_source_rgb (0x55 / 255.0, 0x55 / 255.0, 0x5E / 255.0);
-        Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
-        cr.fill ();
+        // the rod along the taskbar's top edge, lighter while Start is open, the accent with the keyboard on it; a
+        // banner rising above the taskbar has none but the accent one, for the keyboard, its cloth from the top
+        bool focus = has_visible_focus ();
+        if (_lift == 0 || focus) {
+            if (focus) {
+                var a = Gdk.RGBA ();
+                a.parse (settings.accent);
+                cr.set_source_rgba (a.red, a.green, a.blue, 1);
+            } else if (_open) cr.set_source_rgb (0x6E / 255.0, 0x6E / 255.0, 0x78 / 255.0);
+            else cr.set_source_rgb (0x55 / 255.0, 0x55 / 255.0, 0x5E / 255.0);
+            Icons.rounded (cr, x0 + 4, 0, 36, 3, 1.5);
+            cr.fill ();
+        }
 
-        // the cloth, a swallowtail at the foot, hanging from the rod (only its length eases)
+        // the cloth, a swallowtail at the foot (only its length eases): sewn crimson with a gold stitch inside its
+        // edge and a white star, casting a soft shadow on the taskbar, as in the skeuomorphic mockup
         cr.save ();
-        cr.translate (x0 + 9, 2);
+        cr.translate (x0 + 9, _lift > 0 ? 0 : 2);
         cr.scale (1, hang);
+        for (int i = 3; i >= 1; i--) {
+            cr.save ();
+            cr.translate (0, i * 0.8);
+            cloth (cr);
+            cr.set_source_rgba (0, 0, 0, 0.16);
+            cr.fill ();
+            cr.restore ();
+        }
         cloth (cr);
         var g = new Cairo.Pattern.linear (0, 0, 26, 0);
-        g.add_color_stop_rgb (0, 0xA0 / 255.0, 0x0B / 255.0, 0x1F / 255.0);
-        g.add_color_stop_rgb (0.45, 0xD8 / 255.0, 0x24 / 255.0, 0x3C / 255.0);
-        g.add_color_stop_rgb (1, 0xA8 / 255.0, 0x0C / 255.0, 0x22 / 255.0);
+        g.add_color_stop_rgb (0, 0x8A / 255.0, 0x0A / 255.0, 0x1E / 255.0);
+        g.add_color_stop_rgb (0.40, 0xD8 / 255.0, 0x14 / 255.0, 0x2F / 255.0);
+        g.add_color_stop_rgb (0.70, 0xB3 / 255.0, 0x0E / 255.0, 0x26 / 255.0);
+        g.add_color_stop_rgb (1, 0x7A / 255.0, 0x07 / 255.0, 0x18 / 255.0);
         cr.set_source (g);
+        cr.fill_preserve ();
+        // a fold of light down the cloth, and the shade under the rod
+        var fold = new Cairo.Pattern.linear (0, 0, 0, 38);
+        fold.add_color_stop_rgba (0, 0, 0, 0, 0.35);
+        fold.add_color_stop_rgba (0.12, 0, 0, 0, 0.0);
+        fold.add_color_stop_rgba (1, 0, 0, 0, 0.10);
+        cr.set_source (fold);
         cr.fill_preserve ();
         if (shine > 0.001) { cr.set_source_rgba (1, 1, 1, shine); cr.fill_preserve (); }
         cr.new_path ();
+        // the stitch, 3 points in from the edge
+        cr.move_to (3, 3);
+        cr.line_to (23, 3);
+        cr.line_to (23, 33.2);
+        cr.line_to (13, 27.6);
+        cr.line_to (3, 33.2);
+        cr.close_path ();
+        cr.restore ();
+        cr.save ();
+        cr.set_source_rgba (1, 220 / 255.0, 160 / 255.0, 0.55);
+        cr.set_line_width (1);
+        double[] dash = { 2.0, 2.0 };
+        cr.set_dash (dash, 0);
+        cr.stroke ();
         cr.restore ();
 
-        // the star rides down with the cloth (it isn't stretched with it)
+        // the star rides down with the cloth (it isn't stretched with it): white, over a faint dark edge
+        double sy = 9.5 + (hang - 1) * 15.24;
+        cr.set_source_rgba (0x5A / 255.0, 0, 0x10 / 255.0, 0.6);
+        Icons.star (cr, x0 + 14.5, sy + 1, 15);
+        cr.fill ();
         cr.set_source_rgb (1, 1, 1);
-        Icons.star (cr, x0 + 14.5, 9.5 + (hang - 1) * 15.24, 15);
+        Icons.star (cr, x0 + 14.5, sy, 15);
         cr.fill ();
     }
 
