@@ -88,5 +88,6 @@ packaging/firefox/test.sh
 npx web-ext lint -s packaging/firefox/theme     # Mozilla's own validator; needs Node and the network once
 ```
 
-Not yet checked in a running Firefox on Crimson Banner OS: the look of the sheen, and that Firefox's
-accent follows the system's.
+Version 1.0 was signed on 18 Dec 2026 (`signed/crimson-banner-theme.xpi`, by Mozilla's AMO Production
+Signing Service for `firefox-theme@crimson-banner-os`) and seen applied in release Firefox. Not yet checked
+there: that Firefox's accent follows a non-default accent chosen in Settings.
