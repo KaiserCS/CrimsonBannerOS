@@ -11,7 +11,7 @@ namespace Shell {
 public class Taskbar : Gtk.ApplicationWindow {
     /// How far Start's banner rises above a taskbar at the foot, over the windows' edge, as the mockup's does (the
     /// window is this much taller than the space redstar-comp keeps for it; its input region leaves the strip to them)
-    public const int OVERHANG = 5;
+    public const int OVERHANG = 3;
     public const int HEIGHT = 48;            // the skeuomorphic mockup's taskbar (slimmer than the C# shell's 56); a column's width
     public const string TITLE = "Crimson Banner taskbar";
     private const string TOKEN = "crimson-taskbar";
