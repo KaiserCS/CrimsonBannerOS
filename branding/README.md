@@ -56,10 +56,11 @@ ours, as Papirus or Kora do for theirs. It's the icon theme by default; Settings
 another, and GTK and Qt programs follow it.
 
 - **Programs with a general job** (file managers, terminals, text editors, PDF viewers, archive managers, music and
-  video players, settings, system monitors, mail, maps, scanners...) get a drawing of that job in the house style:
+  video players, settings, system monitors, mail, maps, scanners, keyboard and display settings, USB writers, card
+  and puzzle games...) get a drawing of that job in the house style:
   an object on the glossy key, one crimson signal. Where the shell has its own app for the job they share its
   picture (Nautilus, Dolphin and Thunar look like Files). `branding/icon-theme.py` holds the drawings and the list of
-  program icon names (about 340, from GNOME, KDE, Xfce and others); each name is a link to its picture.
+  program icon names (about 400, from GNOME, KDE, Xfce and others); each name is a link to its picture.
 - **Programs with a brand of their own** (Firefox, Steam, LibreOffice, GIMP...) aren't redrawn: their marks are
   theirs. The shell sets each one's own icon on the same tile instead (the icon theme, `branding/icon-theme.py`), into
   your copy of the theme in `~/.local/share/icons/CrimsonBanner`, so every program in the Start menu and every

@@ -233,10 +233,117 @@ DRAWN = {
         circle(150, 126, 10, "url(#ball)"), circle(170, 146, 10, "url(#ball)"))),
 }
 
+# ───────────── more common jobs ─────────────
+MORE = {
+    "chess": ("a porcelain rook on a crimson base", lift(
+        path("M 78 52 L 100 52 L 100 70 L 118 70 L 118 52 L 138 52 L 138 70 L 156 70 L 156 52 L 178 52 L 178 96 L 160 110 "
+             "L 164 168 L 92 168 L 96 110 L 78 96 Z", "url(#porcelain)", "#000000", 2),
+        path("M 80 54 L 98 54 L 98 72 L 120 72 L 120 54 L 136 54 L 136 72 L 158 72 L 158 54 L 176 54 L 176 80 L 80 80 Z", "url(#soft-sheen)"),
+        rect(84, 166, 88, 18, 6, "url(#silver)", "#000000", 1.5),
+        rect(68, 182, 120, 30, 12, "url(#red)", "#5E0614", 2), rect(70, 184, 116, 12, 8, "#FFFFFF", extra=' fill-opacity="0.3"'))),
+
+    "cards": ("two playing cards fanned, the front one with a crimson heart", lift(
+        '<g transform="rotate(-14 128 150)">' + rect(58, 50, 104, 150, 12, "url(#red)", "#5E0614", 2)
+        + rect(68, 60, 84, 130, 8, "none", "#F3C9CF", 3, ' stroke-opacity="0.6"') + '</g>',
+        '<g transform="rotate(10 128 150)">' + rect(98, 52, 104, 150, 12, "url(#paper-w)", "#000000", 2)
+        + path("M 150 152 C 116 126 120 96 140 96 C 147 96 150 102 150 106 C 150 102 153 96 160 96 C 180 96 184 126 150 152 Z", "url(#red)")
+        + '</g>')),
+
+    "mines": ("a mine with its spikes and a glint, and a crimson flag beside it", lift(
+        *[f'<rect x="120" y="52" width="16" height="152" rx="6" fill="url(#chrome-h)" stroke="#000000" stroke-width="1.5" transform="rotate({a} 128 128)"/>'
+          for a in (0, 45, 90, 135)],
+        circle(128, 128, 52, "url(#plastic)", "#000000", 2), circle(128, 128, 50, "none", "#FFFFFF", 1.5, ' stroke-opacity="0.25"'),
+        '<ellipse cx="112" cy="110" rx="14" ry="9" fill="#FFFFFF" fill-opacity="0.55" transform="rotate(-35 112 110)"/>',
+        rect(186, 146, 6, 74, 3, "url(#chrome-h)", "#000000", 1), path("M 192 148 L 226 162 L 192 176 Z", "url(#red)", "#5E0614", 1.5))),
+
+    "sudoku": ("a puzzle grid on paper, one square filled crimson", lift(
+        rect(40, 40, 176, 176, 10, "url(#paper)", "#000000", 1.5),
+        *[rect(56 + c * 50, 56 + r * 50, 44, 44, 4, "url(#red)" if (r, c) == (1, 1) else "#FFFFFF", "#B9B2A0", 1.5)
+          for r in range(3) for c in range(3)],
+        *[rect(70 + c * 50, 70 + r * 50, 16, 16, 3, "#6E6E78") for r, c in ((0, 0), (0, 2), (2, 1), (1, 2))])),
+
+    "keyboard": ("a dark keyboard with porcelain keys, Enter crimson", lift(
+        rect(28, 72, 200, 112, 16, "url(#plastic)", "#000000", 2), rect(28, 72, 200, 112, 16, "url(#soft-sheen)"),
+        *[key(40 + c * 30 + (r % 2) * 8, 84 + r * 30, 24, 24, 5) for r in range(2) for c in range(6)],
+        key(40, 144, 24, 24, 5), key(70, 144, 96, 24, 5), key(172, 144, 24, 24, 5),
+        key(202, 84, 16, 84, 5, "url(#red)"))),
+
+    "display": ("a monitor showing a crimson sun of brightness", lift(
+        monitor(circle(128, 114, 50, "url(#glow-red)")
+                + "".join(f'<rect x="125" y="70" width="6" height="14" rx="3" fill="#F3C9CF" transform="rotate({a} 128 114)"/>'
+                          for a in range(0, 360, 45))
+                + circle(128, 114, 20, "url(#dome-red)")))),
+
+    "users": ("two people as porcelain busts, the front one crimson", lift(
+        circle(96, 92, 26, "url(#ball)", "#000000", 1.5), path("M 52 176 A 44 42 0 0 1 140 176 Z", "url(#ball)", "#000000", 1.5),
+        circle(158, 112, 30, "url(#dome-red)", "#4A0410", 1.5), path("M 106 210 A 52 50 0 0 1 210 210 Z", "url(#red)", "#5E0614", 1.5))),
+
+    "accessibility": ("the figure of universal access, white on a glossy crimson dome", lift(
+        circle(128, 128, 84, "url(#dome-red)", "#4A0410", 2),
+        circle(128, 76, 14, "#FFFFFF"),
+        path("M 76 102 L 128 112 L 180 102 M 128 112 L 128 146 M 128 146 L 104 194 M 128 146 L 152 194", "none", "#FFFFFF", 16),
+        '<ellipse cx="128" cy="78" rx="52" ry="26" fill="#FFFFFF" fill-opacity="0.22"/>')),
+
+    "colour-picker": ("an eyedropper: a glass tube of crimson under a dark bulb", lift(
+        '<g transform="rotate(45 128 128)">',
+        rect(110, 28, 36, 56, 18, "url(#plastic)", "#000000", 2), rect(112, 30, 32, 22, 16, "url(#soft-sheen)"),
+        rect(104, 80, 48, 16, 6, "url(#chrome)", "#000000", 1.5),
+        path("M 114 96 L 142 96 L 140 186 L 132 214 L 124 214 L 116 186 Z", "#FFFFFF", "#000000", 1.5, ' fill-opacity="0.25"'),
+        path("M 116 140 L 140 140 L 140 186 L 132 214 L 124 214 L 116 186 Z", "url(#red)"),
+        rect(118, 98, 6, 110, 3, "#FFFFFF", extra=' fill-opacity="0.5"'),
+        '</g>')),
+
+    "usb-writer": ("a USB stick with a chrome plug and a crimson lamp", lift(
+        '<g transform="rotate(-35 128 128)">',
+        rect(108, 34, 40, 46, 4, "url(#chrome-h)", "#000000", 1.5), rect(116, 44, 8, 8, 1, "#1B1B1F"), rect(132, 44, 8, 8, 1, "#1B1B1F"),
+        rect(96, 76, 64, 140, 16, "url(#porcelain)", "#000000", 2), rect(98, 78, 30, 136, 14, "url(#soft-sheen)"),
+        lamp(128, 190, 7),
+        '</g>')),
+
+    "diff": ("two pages side by side, the changed lines marked crimson", lift(
+        page_sheet(34, 46, 88, 164), page_sheet(134, 46, 88, 164),
+        lines(46, [70, 90, 130, 150, 170], [64, 52, 64, 44, 58], 7, "#8E8E98"), rect(42, 106, 72, 14, 4, "url(#red)"),
+        lines(146, [70, 90, 130, 150, 170], [64, 52, 64, 44, 58], 7, "#8E8E98"), rect(142, 106, 72, 14, 4, "url(#red)"),
+        path("M 104 128 L 152 128", "none", "#6E6E78", 6, ' stroke-dasharray="2 10"'))),
+
+    "hex-editor": ("a dark screen of bytes in pairs, one pair crimson", lift(
+        rect(36, 48, 184, 160, 18, "url(#bezel)", "#000000", 2),
+        screen(48, 60, 160, 136, 12, "".join(
+            rect(62 + c * 36, 78 + r * 26, 12, 14, 2, RED if (r, c) == (2, 2) else "#9EA2AA")
+            + rect(77 + c * 36, 78 + r * 26, 12, 14, 2, RED if (r, c) == (2, 2) else "#9EA2AA")
+            for r in range(4) for c in range(4))))),
+
+    "feeds": ("the feed mark in crimson on a porcelain plate", lift(
+        rect(44, 44, 168, 168, 30, "url(#porcelain)", "#000000", 2), rect(46, 46, 164, 76, 28, "url(#soft-sheen)"),
+        circle(86, 170, 15, "url(#red)"),
+        path("M 74 124 A 58 58 0 0 1 132 182", "none", "url(#red)", 18), path("M 74 80 A 102 102 0 0 1 176 182", "none", "url(#red)", 18))),
+
+    "podcasts": ("a studio microphone: a chrome grille on its stand, the on-air lamp crimson", lift(
+        rect(92, 32, 72, 116, 36, "url(#chrome-h)", "#000000", 2),
+        *[rect(98, y, 60, 3, 1.5, "#000000", extra=' fill-opacity="0.35"') for y in range(50, 134, 10)],
+        path("M 74 116 A 54 54 0 0 0 182 116", "none", "url(#steel)", 10),
+        rect(122, 168, 12, 30, 4, "url(#steel)"), rect(84, 194, 88, 18, 9, "url(#plastic)", "#000000", 1.5),
+        lamp(128, 158, 6))),
+
+    "clipboard": ("a clipboard holding a pasted slip, its tab crimson", lift(
+        rect(52, 44, 152, 176, 14, "url(#maple)", "#000000", 1.5),
+        page_sheet(66, 64, 124, 140), lines(82, [88, 108, 128], [88, 72, 88], 7, "#B9B2A0"),
+        rect(78, 144, 110, 48, 6, "url(#paper)", "#000000", 1.5), rect(78, 144, 22, 48, 6, "url(#red)"),
+        lines(110, [156, 172], [64, 48], 7, "#B9B2A0"),
+        rect(98, 32, 60, 28, 8, "url(#chrome)", "#000000", 1.5))),
+
+    "magnifier": ("a chrome magnifier over a crimson point, made large", lift(
+        path("M 158 158 L 204 204", "none", "url(#plastic)", 26),
+        circle(110, 110, 64, "url(#glass)", "url(#chrome)", 14),
+        circle(110, 110, 26, "url(#dome-red)"),
+        circle(110, 110, 57, "url(#glare)"))),
+}
+DRAWN.update(MORE)
+
 # ───────────── the shell's own pictures (branding/src/apps), for programs that do the same job ─────────────
 OURS = ["files", "terminal", "calculator", "calendar", "camera", "clock", "disks", "imageviewer", "notes",
         "screenshot", "recorder", "settings", "software", "taskmgr", "video", "voicememos", "paint", "messenger",
-        "online", "cdplayer"]
+        "online", "cdplayer", "writer", "sheets", "slides"]
 
 # ───────────── icon names (as programs' .desktop Icon= give them) → picture ─────────────
 # Only programs whose own icon is a picture of their job, not a brand: those keep their mark, on the tile (adaptive).
@@ -319,6 +426,26 @@ NAMES = {
     "tasks": "org.gnome.Todo gnome-todo",
     "dictionary": "org.gnome.Dictionary gnome-dictionary accessories-dictionary",
     "games": "applications-games",
+    "writer": "x-office-document",
+    "sheets": "x-office-spreadsheet",
+    "slides": "x-office-presentation",
+    "chess": "org.gnome.Chess gnome-chess knights org.kde.knights",
+    "cards": "org.gnome.Aisleriot gnome-aisleriot sol kpat org.kde.kpat",
+    "mines": "org.gnome.Mines gnome-mines kmines org.kde.kmines",
+    "sudoku": "org.gnome.Sudoku gnome-sudoku ksudoku org.kde.ksudoku",
+    "keyboard": "preferences-desktop-keyboard input-keyboard onboard ibus-setup",
+    "display": "preferences-desktop-display arandr lxrandr nwg-displays",
+    "users": "system-users preferences-system-users config-users users-admin",
+    "accessibility": "preferences-desktop-accessibility orca",
+    "colour-picker": "gpick kcolorchooser org.kde.kcolorchooser gcolor3 nl.hjdskes.gcolor3 com.github.finefindus.eyedropper",
+    "usb-writer": "org.gnome.MultiWriter gnome-multi-writer com.system76.Popsicle isoimagewriter org.kde.isoimagewriter "
+                  "usb-creator-gtk mintstick io.gitlab.adhami3310.Impression",
+    "diff": "kompare org.kde.kompare diffuse",
+    "hex-editor": "org.gnome.GHex ghex okteta org.kde.okteta",
+    "feeds": "liferea akregator org.kde.akregator io.gitlab.news_flash.NewsFlash",
+    "podcasts": "org.gnome.Podcasts gnome-podcasts kasts org.kde.kasts",
+    "clipboard": "parcellite clipit diodon klipper org.kde.klipper",
+    "magnifier": "kmag org.kde.kmag",
 }
 
 INDEX = """[Icon Theme]
