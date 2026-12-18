@@ -64,6 +64,7 @@ public class Desk : Gtk.Application {
         notes = new Session.Notes ();
         Crimson.Theme.apply ();
         Look.add ();
+        Look.taskbar_opacity (settings.get_int ("TaskbarOpacity", 60));
         hold ();
     }
 
@@ -155,6 +156,7 @@ public class Desk : Gtk.Application {
                     if (comp.connected) apply_look (false);
                     if (comp.connected && Session.ShellSettings.is_session ()) idle.apply ();
                     if (desktop != null) desktop.settings_changed ();
+                    Look.taskbar_opacity (settings.get_int ("TaskbarOpacity", 60));
                     foreach (var t in taskbars ()) t.settings_changed ();
                     return Source.REMOVE;
                 });

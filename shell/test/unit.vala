@@ -403,6 +403,9 @@ void shell_settings_tests () {
     yes (shared.check ("NightLightKelvin", "1000") != null && shared.check ("NightLightKelvin", "4000") == null, "night light's range");
     yes (all.lookup ("TaskbarPosition") == "bottom" && shared.check ("TaskbarPosition", "left") == null
          && shared.check ("TaskbarPosition", "middle") != null, "the taskbar's position: the bottom at first, the four edges only");
+    yes (all.lookup ("TaskbarOpacity") == "60" && shared.check ("TaskbarOpacity", "30") == null && shared.check ("TaskbarOpacity", "100") == null
+         && shared.check ("TaskbarOpacity", "29") != null && shared.check ("TaskbarOpacity", "101") != null
+         && shared.check ("TaskbarOpacity", "half") != null, "the taskbar's opacity: 60% at first, 30 to 100 only");
     try {
         yes (shared.set ("Clock24h", "true") && shared.set ("UiFontSize", "16") && shared.set ("UiScale", "1.5")
              && shared.set ("Accent", "#107c10") && shared.set ("UiFont", "") && shared.set ("TaskbarPin.files", "false")

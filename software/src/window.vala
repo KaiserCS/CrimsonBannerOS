@@ -104,10 +104,10 @@ public void add_css () {
         window.sw-window .letter-icon { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.0) 50%), linear-gradient(160deg, #4A4A54, #1E1E24);
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.35); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
         window.sw-window .shot { border: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.30); }
-        .high-contrast window.sw-window button.pill, .high-contrast window.sw-window button.card, .high-contrast window.sw-window button.src, .high-contrast window.sw-window button.chip,
-        .high-contrast window.sw-window .hero, .high-contrast window.sw-window searchentry.pill-field, .high-contrast window.sw-window .status, .high-contrast window.sw-window .sw-side button.nav.on {
+        window.high-contrast.sw-window button.pill, window.high-contrast.sw-window button.card, window.high-contrast.sw-window button.src, window.high-contrast.sw-window button.chip,
+        window.high-contrast.sw-window .hero, window.high-contrast.sw-window searchentry.pill-field, window.high-contrast.sw-window .status, window.high-contrast.sw-window .sw-side button.nav.on {
             background-image: none; box-shadow: none; text-shadow: none; transform: none; border: 1px solid white; }
-        .high-contrast window.sw-window button.pill.on, .high-contrast window.sw-window button.src.on, .high-contrast window.sw-window button.chip.on, .high-contrast window.sw-window .sw-side button.nav.on { border: 2px solid #FFD700; }
+        window.high-contrast.sw-window button.pill.on, window.high-contrast.sw-window button.src.on, window.high-contrast.sw-window button.chip.on, window.high-contrast.sw-window .sw-side button.nav.on { border: 2px solid #FFD700; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 }

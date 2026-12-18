@@ -241,6 +241,44 @@ public class Theme : Object {
         string accent;
         from_settings (out mode, out accent);
         apply_mode (mode, accent);
+        set_high_contrast (high_contrast_from_settings ());
+    }
+
+    /// Settings' "Use high contrast" (HighContrast in the shell's settings.json).
+    public static bool high_contrast_from_settings () {
+        var path = Path.build_filename (Environment.get_user_config_dir (), "redstaros", "settings.json");
+        try {
+            var p = new Json.Parser ();
+            p.load_from_file (path);
+            var root = p.get_root ();
+            if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return false;
+            var o = root.get_object ();
+            if (!o.has_member ("HighContrast")) return false;
+            var n = o.get_member ("HighContrast");
+            if (n.get_value_type () == typeof (bool)) return n.get_boolean ();
+            return n.get_value_type () == typeof (string) && n.get_string () == "true";
+        } catch (Error e) { return false; }
+    }
+
+    private static bool high_contrast = false;
+    private static bool watching_windows = false;
+
+    /// High contrast on every window of this program, now and as they open: the .high-contrast class that base.css,
+    /// deck.css and the programs' own sheets flatten their gloss and shadows under (DESIGN.md, Accessibility).
+    public static void set_high_contrast (bool on) {
+        high_contrast = on;
+        var windows = Gtk.Window.get_toplevels ();
+        for (uint i = 0; i < windows.get_n_items (); i++) mark ((Gtk.Widget) windows.get_item (i));
+        if (watching_windows) return;
+        watching_windows = true;
+        windows.items_changed.connect ((list, at, removed, added) => {
+            for (uint i = at; i < at + added; i++) mark ((Gtk.Widget) list.get_item (i));
+        });
+    }
+
+    private static void mark (Gtk.Widget w) {
+        if (high_contrast) w.add_css_class ("high-contrast");
+        else w.remove_css_class ("high-contrast");
     }
 
     public static void apply_mode (Mode mode, string accent = DEFAULT_ACCENT) {

@@ -1126,8 +1126,9 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 }
 
-/// Start as the banner: the desktop's banner, small, hanging from the taskbar's top edge on a short rod, a white
-/// star on crimson cloth with a gold stitch inside its edge. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
+/// Start as the banner: the desktop's banner, small, a white star on crimson cloth with a gold stitch inside its edge;
+/// on a taskbar at the foot it rises Taskbar.OVERHANG above the bar's edge with no rod, on the other edges it hangs
+/// from a short rod along the bar's edge. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
 /// 150 ms (at once with Reduce motion). Settings → Desktop & Taskbar can make it the round badge instead.
 public class Banner : Gtk.DrawingArea {
     private unowned Session.Settings settings;

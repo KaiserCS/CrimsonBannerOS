@@ -422,7 +422,7 @@ namespace Look {
             .start-foot { border-top: none; box-shadow: inset 0 1px rgba(0, 0, 0, 0.35), inset 0 2px alpha(@fg, 0.06); }
             .start-foot .avatar { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 3px rgba(0, 0, 0, 0.35); }
             /* Settings and Power as raised keys of Start's plastic, pressed in while Power's menu is open */
-            .start-foot button.footer, .start-foot menubutton.footer > button { padding: 4px 12px; min-height: 0; border-radius: 8px; background-color: mix(@menu, @fg, 0.05);
+            .start-foot button.footer, .start-foot menubutton.footer > button { padding: 4px 14px; min-height: 0; border-radius: 999px; background-color: mix(@menu, @fg, 0.05);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(0, 0, 0, 0.08));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 2px rgba(0, 0, 0, 0.30); }
             .start-foot button.footer:hover, .start-foot menubutton.footer > button:hover { background-color: mix(@menu, @fg, 0.09); }
@@ -456,7 +456,7 @@ namespace Look {
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45); }
             .high-contrast .taskbar, .high-contrast .start-panel, .high-contrast .start-menu-inline, .high-contrast entry.start-search,
             .high-contrast .start-tabs, .high-contrast .keycap, .high-contrast button.tile, .high-contrast .lock-entry,
-            .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, .high-contrast window.crimson-toast .toast {
+            .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, window.high-contrast.crimson-toast .toast {
                 background-image: none; box-shadow: none; }
             .high-contrast .taskbar .runbar, .high-contrast .taskbar .tv-plate, .high-contrast .avatar-gloss, .high-contrast .recent-well,
             .high-contrast .start-foot button.footer, .high-contrast .start-foot menubutton.footer > button { background-image: none; box-shadow: none; }
@@ -465,6 +465,24 @@ namespace Look {
             .high-contrast .start-list row:selected { background-image: none; box-shadow: none; border: 2px solid #FFD700; }
         """);
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+    }
+
+    private Gtk.CssProvider? glass = null;
+    private int glass_percent = -1;
+
+    /// How much of the taskbar's smoked glass shows (Settings → Desktop & Taskbar, TaskbarOpacity, 30–100%; 60 at
+    /// first). High contrast keeps its solid black.
+    public void taskbar_opacity (int percent) {
+        percent = percent.clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100);
+        if (percent == glass_percent) return;
+        glass_percent = percent;
+        if (glass == null) {
+            glass = new Gtk.CssProvider ();
+            Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), glass, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
+        }
+        // written out by hand: printf's %f would follow the locale and give "0,60"
+        var alpha = percent == 100 ? "1" : "0.%02d".printf (percent);
+        glass.load_from_string ("window:not(.high-contrast) .taskbar { background-color: rgba(16, 16, 20, %s); }".printf (alpha));
     }
 }
 

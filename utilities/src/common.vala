@@ -185,6 +185,15 @@ private void add_css () {
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.28); }
         .lit-pill.on { color: @accent_text; background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.35); }
+        /* a window's views as keys in a sunk tray (Clock): word keys are pills, the chosen one pressed in */
+        stackswitcher.deck-tabs { padding: 4px; border-radius: 999px; background-color: alpha(@fg, 0.035);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        stackswitcher.deck-tabs > button { margin: 0 2px; padding: 5px 18px; border: none; border-radius: 999px;
+            background-color: mix(@backdrop_top, @fg, 0.04);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.08));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.28); }
+        stackswitcher.deck-tabs > button:checked { color: @accent_text; background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.35); }
         list.till-roll { border-radius: 3px; background-color: #FBF8EF; color: #2A2823;
             background-image: linear-gradient(to bottom, rgba(70, 50, 20, 0.12), rgba(70, 50, 20, 0) 10px);
             box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25), 0 3px 8px rgba(0, 0, 0, 0.20); }
@@ -197,6 +206,8 @@ private void add_css () {
             background-image: none; box-shadow: none; text-shadow: none; transform: none; }
         .high-contrast .raised-key.accent { background-color: black; border: 2px solid white; }
         .high-contrast .raised-key.latched, .high-contrast .lit-pill.on { border: 2px solid #FFD700; }
+        .high-contrast stackswitcher.deck-tabs, .high-contrast stackswitcher.deck-tabs > button { background-image: none; box-shadow: none; }
+        .high-contrast stackswitcher.deck-tabs > button:checked { border: 2px solid #FFD700; }
         .high-contrast list.till-roll { background: black; box-shadow: none; border: 1px solid white; }
         .high-contrast list.till-roll label, .high-contrast list.till-roll label.dim-label,
         .high-contrast list.till-roll label.muted { color: white; }

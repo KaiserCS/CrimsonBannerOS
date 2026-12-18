@@ -40,6 +40,7 @@ public class ShellSettings : Object {
         { "TaskbarAllDesktops", Kind.BOOL, "false", "" },
         { "TaskbarAllScreens", Kind.BOOL, "false", "" },
         { "TaskbarPosition", Kind.TEXT, "bottom", "bottom|top|left|right" },
+        { "TaskbarOpacity", Kind.INT, "60", "" },
         { "AltTabAllDesktops", Kind.BOOL, "false", "" },
         { "StartBanner", Kind.BOOL, "true", "" },
         { "TaskbarLabels", Kind.BOOL, "true", "" },
@@ -71,6 +72,9 @@ public class ShellSettings : Object {
         { "SlideshowMinutes", Kind.INT, "10", "" },
         { "WallpaperFolder", Kind.OPTIONAL, "", "" },
     };
+
+    /// The faintest taskbar Settings offers (TaskbarOpacity, in percent): below it the labels wash out on a bright wallpaper.
+    public const int TASKBAR_OPACITY_MIN = 30;
 
     /// The accents, as the C# shell's ThemeService had them.
     public const string[] ACCENTS = { "Blue\t#0078D4", "Crimson\t#C8102E", "Green\t#107C10", "Orange\t#D83B01",
@@ -349,6 +353,10 @@ public class ShellSettings : Object {
             case "NightLightKelvin":
                 int64 kelvin;
                 ok = int64.try_parse (value, out kelvin) && kelvin >= WARMEST && kelvin <= COOLEST;
+                break;
+            case "TaskbarOpacity":
+                int64 percent;
+                ok = int64.try_parse (value, out percent) && percent >= TASKBAR_OPACITY_MIN && percent <= 100;
                 break;
             case "SlideshowMinutes":
                 int64 m;
