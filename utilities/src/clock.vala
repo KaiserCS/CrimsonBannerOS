@@ -40,6 +40,7 @@ class ClockWindow : Gtk.ApplicationWindow {
         var switcher = new Gtk.StackSwitcher ();
         switcher.stack = stack;
         switcher.halign = Gtk.Align.CENTER;
+        switcher.add_css_class ("deck-tabs");
         switcher.margin_bottom = 18;
         b.append (switcher);
         b.append (stack);
