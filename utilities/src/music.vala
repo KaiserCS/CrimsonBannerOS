@@ -466,6 +466,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         return o;
     }
 
+    // the deck page's own discs, drawn for its zoom
+    private GenericArray<Disc> deck_discs = new GenericArray<Disc> ();
+
     private Disc disc (int size) {
         var d = new Disc (size);
         discs.add (d);
@@ -982,6 +985,11 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     // ── the deck ──
 
+    // the deck as designed, for the window's first size (1180 × 720); in a larger window it's drawn larger, up to twice
+    private const int DECK_BASE_WIDTH = 1180;
+    private const int DECK_BASE_HEIGHT = 720;
+    private const double DECK_MAX_ZOOM = 2.0;
+
     private Gtk.Widget build_deck () {
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         page.margin_start = 20; page.margin_end = 20; page.margin_top = 14; page.margin_bottom = 10;
@@ -1016,7 +1024,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var left = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         left.width_request = 330;
         left.valign = Gtk.Align.CENTER;
+        uint discs_before = discs.length;
         var deck_case = case_and_disc (null, 230, 214, 112);
+        for (uint i = discs_before; i < discs.length; i++) deck_discs.add (discs[i]);
         deck_case.halign = Gtk.Align.CENTER;
         left.append (deck_case);
         var ct = text ("", "heading", 0.5f);
@@ -1113,7 +1123,10 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var cols = new SideColumns (left, card, book, 18, false);
         cols.vexpand = true;
         page.append (cols);
-        return page;
+        // in a large or maximised window the whole deck grows with it, rather than the faceplate stretching
+        var zoom = new DeckZoom (page, DECK_BASE_WIDTH, DECK_BASE_HEIGHT, DECK_MAX_ZOOM);
+        zoom.notify["zoom"].connect (() => { foreach (var d in deck_discs) d.zoom = zoom.zoom; });
+        return zoom;
     }
 
     private void fill_booklet () {

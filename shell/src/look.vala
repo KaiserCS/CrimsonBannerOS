@@ -336,6 +336,12 @@ namespace Look {
             .desk-sign { padding: 18px 28px; border-radius: 12px; background-color: rgba(30, 30, 35, 0.92);
                          border: 1px solid rgba(255, 255, 255, 0.20); color: #FFFFFF; }
             .desk-sign-name { font-size: 18px; font-weight: 600; }
+            .volume-sign { padding: 12px 18px; }
+            .volume-sign levelbar trough { min-height: 6px; padding: 0; border-radius: 999px; background-color: rgba(255, 255, 255, 0.16); border: none; }
+            .volume-sign levelbar block.filled { min-height: 6px; border-radius: 999px; background-color: @accent; border: none; }
+            .volume-sign levelbar block.empty { background: none; border: none; }
+            .volume-sign levelbar:disabled block.filled { background-color: rgba(255, 255, 255, 0.35); }
+            .volume-sign-amount { font-feature-settings: "tnum"; font-weight: 600; }
             .desk-dot { border-radius: 4px; background-color: rgba(255, 255, 255, 0.40); }
             .desk-dot-on { border-radius: 4px; background-color: @accent; }
             button.cardclose { min-width: 28px; min-height: 28px; padding: 0; border-radius: 6px; background: none;
@@ -374,9 +380,10 @@ namespace Look {
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.35); }
             .taskbar button.active { background-color: rgba(0, 0, 0, 0.28); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.05));
                 box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); }
-            /* each running app's lamp lit in the accent under it, a longer one for several windows, the one in front a lit bar */
+            /* each running app's lamp lit in the accent under it, a longer one for several windows, the one in front a lit bar;
+               its glint one size and centred, on a dot or a longer lamp alike */
             .taskbar button.running .runbar { min-width: 5px; min-height: 5px; border-radius: 999px; background-color: @accent;
-                background-image: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.0) 45%), linear-gradient(to bottom, rgba(0, 0, 0, 0.0) 40%, rgba(0, 0, 0, 0.40));
+                background-image: radial-gradient(circle 4px at 50% 30%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.0) 50%), linear-gradient(to bottom, rgba(0, 0, 0, 0.0) 40%, rgba(0, 0, 0, 0.40));
                 box-shadow: 0 0 5px 1px alpha(@accent, 0.70); }
             .taskbar button.running.many .runbar { min-width: 12px; }
             .taskbar button.active .runbar { min-width: 16px; min-height: 5px; }

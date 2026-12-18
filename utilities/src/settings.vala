@@ -358,8 +358,11 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             section ("Accent colour");
             var palette = new Gtk.FlowBox ();
             palette.selection_mode = Gtk.SelectionMode.NONE;
-            palette.homogeneous = false;
-            palette.max_children_per_line = 12;
+            // the swatches spread evenly along the whole row, one column each: twelve columns for seven accents
+            // left the row's right side empty, like places for colours that weren't there
+            palette.homogeneous = true;
+            palette.max_children_per_line = (uint) accent_entries.length.clamp (1, 12);
+            palette.min_children_per_line = (uint) accent_entries.length.clamp (1, 4);
             palette.column_spacing = 2;
             Gtk.ToggleButton? first_colour = null;
             foreach (var entry in accent_entries) {
