@@ -198,9 +198,9 @@ APPS = {
         path("M 128 128 L 176 84", "none", RED, 7), circle(128, 128, 12, "url(#chrome)", "#000000", 1.5),
         path("M 64 108 A 66 66 0 0 1 192 108 Q 128 88 64 108 Z", "#FFFFFF", extra=' fill-opacity="0.18"'))),
 
-    "video": ("a glossy crimson play triangle", lift(
-        path("M 94 52 Q 82 45 82 59 L 82 197 Q 82 211 94 204 L 208 136 Q 220 128 208 120 Z", "url(#red)", "#4A0410", 2.5),
-        path("M 96 60 Q 90 57 90 64 L 90 124 Q 150 110 206 126 Z", "#FFFFFF", extra=' fill-opacity="0.38"'))),
+    "video": ("a crimson play triangle glowing on the key", lift(
+        circle(128, 128, 76, "url(#glow-red)", extra=' opacity="0.5"'),
+        path("M 104 88 L 168 128 L 104 168 Z", "url(#red)", "#5E0614", 2))),
 
     "blocks": ("falling blocks, glossy, the falling piece crimson", lift(
         *[block(x, y) for x, y in ((40, 182), (74, 182), (108, 182), (176, 182), (176, 148), (40, 148), (74, 148))],
