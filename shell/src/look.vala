@@ -397,6 +397,18 @@ namespace Look {
             button.tile:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.40); }
             .start-foot { border-top: none; box-shadow: inset 0 1px rgba(0, 0, 0, 0.35), inset 0 2px alpha(@fg, 0.06); }
             .start-foot .avatar { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 3px rgba(0, 0, 0, 0.35); }
+            /* Settings and Power as raised keys of Start's plastic, pressed in while Power's menu is open */
+            .start-foot button.footer, .start-foot menubutton.footer > button { padding: 4px 12px; min-height: 0; border-radius: 8px; background-color: mix(@menu, @fg, 0.05);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(0, 0, 0, 0.08));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 2px rgba(0, 0, 0, 0.30); }
+            .start-foot button.footer:hover, .start-foot menubutton.footer > button:hover { background-color: mix(@menu, @fg, 0.09); }
+            .start-foot button.footer:active, .start-foot menubutton.footer > button:checked { background-color: mix(@menu, @fg, 0.03);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.60); }
+            /* Recent with nothing yet: a sunk well */
+            .recent-well { padding: 22px 12px; border-radius: 10px; background-color: alpha(@fg, 0.03);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.06); }
+            .recent-well .recent-pic { opacity: 0.35; }
             .start-foot .avatar-gloss, .avatar-gloss.lock-face { border-radius: 18px;
                 background-image: radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.50), rgba(255, 255, 255, 0.0) 50%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 55%, rgba(0, 0, 0, 0.22));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), inset 0 -1px 2px rgba(0, 0, 0, 0.30); }
@@ -422,7 +434,8 @@ namespace Look {
             .high-contrast .start-tabs, .high-contrast .keycap, .high-contrast button.tile, .high-contrast .lock-entry,
             .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, .high-contrast window.crimson-toast .toast {
                 background-image: none; box-shadow: none; }
-            .high-contrast .taskbar .runbar, .high-contrast .taskbar .tv-plate, .high-contrast .avatar-gloss { background-image: none; box-shadow: none; }
+            .high-contrast .taskbar .runbar, .high-contrast .taskbar .tv-plate, .high-contrast .avatar-gloss, .high-contrast .recent-well,
+            .high-contrast .start-foot button.footer, .high-contrast .start-foot menubutton.footer > button { background-image: none; box-shadow: none; }
             .high-contrast .taskbar .tv-plate { background-color: #000000; border: 1px solid #FFFFFF; }
             .high-contrast .taskbar button.active, .high-contrast .start-tabs button.section:checked, .high-contrast .start-rail row:selected,
             .high-contrast .start-list row:selected { background-image: none; box-shadow: none; border: 2px solid #FFD700; }

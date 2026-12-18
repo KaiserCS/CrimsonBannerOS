@@ -530,6 +530,10 @@ public class TileBoard : Gtk.Box {
                 name.halign = Gtk.Align.START;
                 name.valign = Gtk.Align.END;
                 name.ellipsize = Pango.EllipsizeMode.END;
+                // a name too long for the tile (System Settings on a medium one) takes a second line, not an ellipsis
+                name.wrap = true;
+                name.wrap_mode = Pango.WrapMode.WORD_CHAR;
+                name.lines = 2;
                 name.max_width_chars = 1;
                 name.hexpand = true;
                 name.set_size_request (px (t.size.cols ()) - 16, -1);
