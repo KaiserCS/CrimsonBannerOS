@@ -6,8 +6,8 @@
 // the taskbar, the tiles in as many columns as fit. "All apps" swaps
 // Recent and the tiles for every program: a rail of kinds with how many in each, the list from A to Z, and a switch
 // between Crimson Banner's own apps, the Linux programs installed on this computer, or both. Typing searches
-// everything at once: sums, our apps, Linux programs, Settings' pages, files and folders, and the web, in groups, the
-// best match drawn as a card that Enter opens. A right click pins to Start or to the taskbar. At the foot: you (your
+// everything at once: sums, our apps, Settings' pages, Linux programs, files and folders, and the web, in groups,
+// ours always before the Linux programs, the best match drawn as a card that Enter opens. A right click pins to Start or to the taskbar. At the foot: you (your
 // account in Settings), Settings, and Power. The keyboard: Down from the search box into the tiles, the arrows across
 // them (Left past the first column into Recent); Esc clears the search, then goes back, then closes Start.
 namespace Shell {
@@ -816,7 +816,8 @@ public class StartMenu : Gtk.Widget {
 
         StartItem[] show = {};
         if (q != "") {
-            // a sum first, then the programs (the part All apps shows first), then Settings, files and the web
+            // a sum first, then our apps and Settings' pages, then the Linux programs, then files and the web: what
+            // we make comes before anything else that matches, whichever part All apps shows
             string answer;
             if (Session.Search.calculate (q, out answer))
                 show += from_hit (new Session.Hit ("calc", "= " + answer, "Calculator · press Enter to copy", answer));
@@ -825,24 +826,30 @@ public class StartMenu : Gtk.Widget {
                 it.score = Session.Search.score (it.app, q);
                 if (it.score > 0) found.add (it);
             }
-            found.sort_with_data ((a, b) => a.score != b.score ? b.score - a.score : strcmp (a.title.casefold (), b.title.casefold ()));
-            bool[] order = section == "linux" ? new bool[] { true, false } : new bool[] { false, true };
+            found.sort_with_data ((a, b) => Session.Search.order (a.app, a.score, b.app, b.score));
             var data = found.data;
-            foreach (var lx in order) {
-                bool any = false;
-                foreach (var it in data) if (it.on_linux == lx) {
-                    if (!any) { show += header (lx ? "Linux apps" : "Our apps"); any = true; }
-                    show += it;
-                }
+            bool any = false;
+            foreach (var it in data) if (!it.on_linux) {
+                if (!any) { show += header ("Our apps"); any = true; }
+                show += it;
+            }
+            var settings_hits = Session.Search.settings (q);
+            if (settings_hits.length > 0) {
+                show += header ("Settings");
+                foreach (var h in settings_hits) show += from_hit (h);
+            }
+            any = false;
+            foreach (var it in data) if (it.on_linux) {
+                if (!any) { show += header ("Linux apps"); any = true; }
+                show += it;
             }
             StartItem[] rest = {};
             if (found.length == 0 && !child_account ())
                 rest += from_hit (new Session.Hit ("software", "Find “%s” in Software".printf (q), "Apps you can install", q));
-            foreach (var h in Session.Search.settings (q)) rest += from_hit (h);
             foreach (var h in desk.files.find (q)) rest += from_hit (h);
             if (!child_account ()) rest += from_hit (Session.Search.web (q));
             if (rest.length > 0) {
-                show += header ("Files, settings and the web");
+                show += header ("Files and the web");
                 foreach (var it in rest) show += it;
             }
             // the first result is what Enter opens: drawn as a card so that's visible

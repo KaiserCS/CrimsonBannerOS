@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Start's search (the C# shell's SearchIndex.cs): programs first, best match first; a sum worked out ("12*7");
+// Start's search (the C# shell's SearchIndex.cs): programs first, Crimson Banner's own before any other, best match first; a sum worked out ("12*7");
 // files and folders in the home folder by name, from a list built in the background. Each hit says what it is and
 // what to open; the desktop does the opening.
 namespace Session {
@@ -38,19 +38,36 @@ namespace Search {
         return 0;
     }
 
-    /// The programs that match, best first (then by name), at most <max>.
+    /// Search's order: Crimson Banner's own apps before any other program, however well that one matches; then the
+    /// better match; then by name.
+    public int order (App a, int a_score, App b, int b_score) {
+        bool oa = Apps.is_ours (a), ob = Apps.is_ours (b);
+        if (oa != ob) return oa ? -1 : 1;
+        if (a_score != b_score) return b_score - a_score;
+        return strcmp (a.name.casefold (), b.name.casefold ());
+    }
+
+    private class Match {
+        public App app;
+        public int score;
+        public Match (App app, int score) { this.app = app; this.score = score; }
+    }
+
+    /// The programs that match, ours first, then best first (then by name), at most <max>.
     public Hit[] apps (App[] all, string query, int max = 8) {
-        var hits = new GenericArray<Hit> ();
+        var found = new GenericArray<Match> ();
         foreach (var a in all) {
             int s = score (a, query);
-            if (s == 0) continue;
-            var h = new Hit ("app", a.name, a.generic_name != "" ? a.generic_name : (a.ours ? "Crimson Banner app" : "Program"), a.id);
-            h.score = s;
-            hits.add (h);
+            if (s > 0) found.add (new Match (a, s));
         }
-        hits.sort ((x, y) => x.score != y.score ? y.score - x.score : strcmp (x.title.casefold (), y.title.casefold ()));
+        found.sort_with_data ((x, y) => order (x.app, x.score, y.app, y.score));
         Hit[] r = {};
-        for (int i = 0; i < hits.length && i < max; i++) r += hits[i];
+        for (int i = 0; i < found.length && i < max; i++) {
+            var a = found[i].app;
+            var h = new Hit ("app", a.name, a.generic_name != "" ? a.generic_name : (Apps.is_ours (a) ? "Crimson Banner app" : "Program"), a.id);
+            h.score = found[i].score;
+            r += h;
+        }
         return r;
     }
 
