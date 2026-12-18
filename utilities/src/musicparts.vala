@@ -18,6 +18,8 @@ class Disc : Gtk.Widget {
     private int face_px;
     public bool spinning { get; set; }
     public int size { get; set; default = 240; }
+    /// How much larger it's drawn on screen than its size (inside a DeckZoom): its picture is made for that.
+    public double zoom { get; set; default = 1; }
 
     // the parts, as fractions of the radius (a 120 mm disc: the 15 mm hole, the stacking ring, the 46 mm data start)
     const double HOLE = 0.125;
@@ -36,6 +38,7 @@ class Disc : Gtk.Widget {
         valign = Gtk.Align.CENTER;
         notify["spinning"].connect (turn);
         notify["scale-factor"].connect (() => { face = null; queue_draw (); });
+        notify["zoom"].connect (() => { face = null; queue_draw (); });
         // Reduce motion: a still disc, and no drawing it again every frame
         var s = Gtk.Settings.get_default ();
         if (s != null) s.notify["gtk-enable-animations"].connect (turn);
@@ -77,7 +80,7 @@ class Disc : Gtk.Widget {
         float w = get_width (), h = get_height ();
         float d = float.min (w, h), r = d / 2;
         if (d < 1) return;
-        int px = (int) Math.ceil (d * get_scale_factor ());
+        int px = (int) Math.ceil (d * get_scale_factor () * zoom);
         if (face == null || face_px != px) { face = draw_face (px); face_px = px; }
         Graphene.Rect all = { { (w - d) / 2, (h - d) / 2 }, { d, d } };
         s.append_texture (face, all);
@@ -206,39 +209,45 @@ class Disc : Gtk.Widget {
     }
 }
 
-/// One child, no larger than max_width × max_height and centred in any room beyond that, as the deck is in a
-/// maximised window: past its size the faceplate and the booklet only grew emptier, the controls a strip across the
-/// middle of a screen-wide panel. Smaller than that, the child is given the whole of it.
-class DeckClamp : Gtk.Widget {
+/// One child laid out at the size it was designed for and drawn larger as the window grows: past base_width ×
+/// base_height it's laid out at the room divided by the zoom and scaled up by it (up to max_zoom), so in a large or
+/// maximised window the deck's case, faceplate, keys and booklet grow together rather than the faceplate stretching
+/// into an empty panel. At the base size or smaller, the child is given the room as it is. `zoomed` tells the parts
+/// drawn as pictures (the disc) to draw them for the larger size, so they stay sharp.
+class DeckZoom : Gtk.Widget {
     private Gtk.Widget child;
-    private int max_width;
-    private int max_height;
+    private int base_width;
+    private int base_height;
+    private double max_zoom;
+    public double zoom { get; private set; default = 1; }
 
-    public DeckClamp (Gtk.Widget child, int max_width, int max_height) {
+    public DeckZoom (Gtk.Widget child, int base_width, int base_height, double max_zoom) {
         this.child = child;
-        this.max_width = max_width;
-        this.max_height = max_height;
+        this.base_width = base_width;
+        this.base_height = base_height;
+        this.max_zoom = max_zoom;
         child.set_parent (this);
     }
 
     public override Gtk.SizeRequestMode get_request_mode () { return child.get_request_mode (); }
 
     public override void measure (Gtk.Orientation o, int for_size, out int min, out int nat, out int min_base, out int nat_base) {
-        int cap = o == Gtk.Orientation.HORIZONTAL ? max_width : max_height;
-        int other = o == Gtk.Orientation.HORIZONTAL ? max_height : max_width;
-        child.measure (o, for_size < 0 ? -1 : int.min (for_size, other), out min, out nat, out min_base, out nat_base);
-        nat = int.max (min, int.min (nat, cap));
+        child.measure (o, for_size, out min, out nat, out min_base, out nat_base);
         min_base = nat_base = -1;
     }
 
     public override void size_allocate (int width, int height, int baseline) {
-        int w = int.max (int.min (width, max_width), 0), h = int.max (int.min (height, max_height), 0);
+        double z = double.min ((double) width / base_width, (double) height / base_height).clamp (1, max_zoom);
+        int w = (int) (width / z), h = (int) (height / z);
+        // never below what the child needs (rounding)
         int mw, nw, mh, nh, b1, b2;
         child.measure (Gtk.Orientation.HORIZONTAL, -1, out mw, out nw, out b1, out b2);
-        w = int.min (int.max (w, mw), width);
+        w = int.max (w, mw);
         child.measure (Gtk.Orientation.VERTICAL, w, out mh, out nh, out b1, out b2);
-        h = int.min (int.max (h, mh), height);
-        child.allocate (w, h, -1, new Gsk.Transform ().translate ({ (width - w) / 2, (height - h) / 2 }));
+        h = int.max (h, mh);
+        if (z != zoom) zoom = z;
+        var t = new Gsk.Transform ().translate ({ (float) ((width - w * z) / 2), (float) ((height - h * z) / 2) }).scale ((float) z, (float) z);
+        child.allocate (w, h, -1, t);
     }
 
     public override void dispose () {
@@ -439,6 +448,7 @@ class MusicPlayer : Object {
 
     public void open (string uri, int64 start_at = 0) {
         if (bin == null) return;
+        forget_seek ();
         bin.set_state (Gst.State.NULL);
         started = false;
         start_ms = start_at;
@@ -447,7 +457,7 @@ class MusicPlayer : Object {
         bin.set_state (Gst.State.PAUSED);
     }
 
-    public void stop () { if (bin != null) { bin.set_state (Gst.State.NULL); started = false; } }
+    public void stop () { forget_seek (); if (bin != null) { bin.set_state (Gst.State.NULL); started = false; } }
 
     public bool playing {
         get {
@@ -476,11 +486,42 @@ class MusicPlayer : Object {
         return p / 1000000;
     }
 
+    /// Never onto the song's very end: dragging along the bar to its right edge seeked to the end, the song ended
+    /// there (EOS) and the next began under the drag, or on the last song Music stopped altogether.
+    public const int64 END_GUARD_MS = 750;
+    /// A drag along the bar asks for a seek at every step of the pointer; one is made at once, then at most one
+    /// every SEEK_EVERY_MS, to the latest place asked for, so playbin isn't flushed dozens of times a second.
+    public const uint SEEK_EVERY_MS = 60;
+    private int64 seek_target = -1;
+    private uint seek_later = 0;
+
     public void seek_to (int64 ms) {
         if (bin == null) return;
-        if (length_ms > 0) ms = clamp_int64 (ms, 0, length_ms);
+        int64 len = length_ms;
+        if (len <= 0) {
+            int64 d = 0;
+            if (bin.query_duration (Gst.Format.TIME, out d) && d > 0) len = d / 1000000;
+        }
+        if (len > 0) ms = clamp_int64 (ms, 0, int64.max (0, len - END_GUARD_MS));
         if (ms < 0) ms = 0;
-        bin.seek_simple (Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, ms * 1000000);
+        seek_target = ms;
+        if (seek_later != 0) return;
+        seek_now ();
+        seek_later = Timeout.add (SEEK_EVERY_MS, () => {
+            if (seek_target >= 0) { seek_now (); return Source.CONTINUE; }
+            seek_later = 0;
+            return Source.REMOVE;
+        });
+    }
+
+    private void seek_now () {
+        bin.seek_simple (Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, seek_target * 1000000);
+        seek_target = -1;
+    }
+
+    private void forget_seek () {
+        seek_target = -1;
+        if (seek_later != 0) { Source.remove (seek_later); seek_later = 0; }
     }
 
     public void set_volume (int pct, bool muted) {
