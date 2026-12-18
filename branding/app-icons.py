@@ -24,14 +24,12 @@ SRC = os.path.join(ROOT, "branding", "src")
 
 APPS = {
     # ───────────── the utilities ─────────────
-    "calculator": ("a dark calculator: its keys raised, the red display under glass and the equals key in crimson", lift(
-        rect(54, 34, 148, 190, 22, "url(#plastic)", "#000000", 2),
-        rect(54, 34, 148, 190, 22, "url(#soft-sheen)"),
-        rect(68, 50, 120, 46, 9, "url(#glass)", "#000000", 1.5),
-        segs(116, 62, 4), rect(70, 52, 116, 16, 7, "url(#glare)"),
-        *[key(68 + c * 31, 108 + r * 28, 25, 22, 6, "url(#porcelain)" if c < 3 else "url(#silver)")
+    "calculator": ("the key itself a calculator: the red display under glass across its top and the keypad filling the rest, equals in crimson", "".join((
+        rect(30, 30, 196, 60, 14, "url(#glass)", "#000000", 2),
+        segs(128, 44, 5, 11, 32, 7), rect(33, 33, 190, 22, 12, "url(#glare)"),
+        *[key(30 + c * 51, 102 + r * 32, 43, 26, 8, "url(#porcelain)" if c < 3 else "url(#silver)")
           for r in range(4) for c in range(4) if not (r == 3 and c == 3)],
-        key(161, 192, 25, 22, 6, "url(#red)"))),
+        key(183, 198, 43, 26, 8, "url(#red)")))),
 
     "clock": ("a chrome-rimmed clock face under glass, its second hand crimson", lift(
         circle(128, 128, 90, "url(#chrome)", "#000000", 2),
