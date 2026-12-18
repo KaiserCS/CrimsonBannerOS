@@ -150,9 +150,9 @@ APPS = {
              "url(#red)", "#5E0614", 1.5),
         path("M 110 120 L 198 120 Q 214 120 214 136 L 214 156 L 94 156 L 94 136 Q 94 120 110 120 Z", "url(#sheen)"))),
 
-    "online": ("a globe of dark glass in a chrome ring, its meridians fine silver, its equator crimson and a small red star on it", lift(
-        circle(128, 128, 86, "url(#chrome)", "#000000", 1.5), circle(128, 128, 80, "url(#lens)", "#000000", 1.5),
-        path(graticule(128, 128, 80)[0], "none", "#C4C4CC", 2.2, ' stroke-opacity="0.7"'),
+    "online": ("a white porcelain globe in a chrome ring (white, as Video's triangle, to read at 26 px), its meridians fine grey, its equator crimson and a small red star on it", lift(
+        circle(128, 128, 86, "url(#chrome)", "#000000", 1.5), circle(128, 128, 80, "url(#ball)", "#000000", 1.5),
+        path(graticule(128, 128, 80)[0], "none", "#6E6E78", 2.6, ' stroke-opacity="0.8"'),
         path(graticule(128, 128, 80)[1], "none", RED, 4.5),
         circle(128, 138, 14, "url(#glow-red)"),
         path("M 128.0 129.0 L 130.1 135.1 L 136.6 135.2 L 131.4 139.1 L 133.3 145.3 L 128.0 141.6 L 122.7 145.3 L 124.6 139.1 L 119.4 135.2 L 125.9 135.1 Z", RED),  # the red star, marking a place
@@ -199,9 +199,9 @@ APPS = {
         path("M 128 128 L 176 84", "none", RED, 7), circle(128, 128, 12, "url(#chrome)", "#000000", 1.5),
         path("M 64 108 A 66 66 0 0 1 192 108 Q 128 88 64 108 Z", "#FFFFFF", extra=' fill-opacity="0.18"'))),
 
-    "video": ("a crimson play triangle glowing on the key", lift(
-        circle(128, 128, 76, "url(#glow-red)", extra=' opacity="0.5"'),
-        path("M 100 78 L 180 128 L 100 178 Z", "url(#red)", "#5E0614", 2))),
+    "video": ("a white porcelain play triangle on the key (white, not crimson: it reads at the taskbar's 26 px)", lift(
+        path("M 100 76 L 182 128 L 100 180 Z", "url(#porcelain)", "#000000", 2),
+        path("M 100 76 L 182 128 L 141 128 Z", "#FFFFFF", extra=' fill-opacity="0.35"'))),
 
     "blocks": ("falling blocks, glossy, the falling piece crimson", lift(
         *[block(x, y) for x, y in ((40, 182), (74, 182), (108, 182), (176, 182), (176, 148), (40, 148), (74, 148))],

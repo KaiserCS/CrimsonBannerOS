@@ -128,6 +128,8 @@ public class Desk : Gtk.Application {
         watch_settings ();
         files.warm ();
         start_helpers ();
+        // branded programs' icons on the icon theme's key, once the desktop has settled (src/icontiles.vala)
+        if (inside) { icon_tiles = new IconTiles (this); icon_tiles.soon (20); }
         if (inside && Environment.get_variable ("REDSTAR_NESTED") == "1")
             say ("Crimson Banner OS", "Crimson Banner OS is in a window",
                  "Its keys and shortcuts reach it while it's in front. Shut down from Start to return to your desktop.");
@@ -188,6 +190,8 @@ public class Desk : Gtk.Application {
         }
         Session.LookAndFeel.apply_environment (settings);
         if (first || look != look_sig) Session.LookAndFeel.apply_other_programs (settings, dark, accent);
+        // Crimson Banner chosen as the icon theme again: its tiles brought up to date
+        if (!first && look != look_sig && icon_tiles != null) icon_tiles.soon (2);
         if (first || sound != sound_sig) Session.Sounds.apply_to_other_programs (settings);
         pointer_sig = pointer;
         keymap_sig = keymap;
@@ -721,6 +725,7 @@ public class Desk : Gtk.Application {
     private TaskView? task_view = null;
     private DesktopSign? desk_sign = null;
     private VolumeSign? volume_sign = null;
+    private IconTiles? icon_tiles = null;
 
     /// Calendar's reminders: an event with a time, when it comes (within ten minutes), once.
     private void remind () {

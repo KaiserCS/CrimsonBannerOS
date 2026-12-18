@@ -22,7 +22,7 @@ session = [holidays, forecast] + files('session/paths.vala', 'session/settings.v
                 'session/recent.vala', 'session/jumplist.vala', 'session/tiles.vala', 'session/live.vala', 'session/tray.vala', 'session/lockpassword.vala',
                 'session/cliphistory.vala', 'session/sessionenv.vala', 'session/drives.vala', 'session/background.vala', 'session/fileops.vala',
                 'session/lookandfeel.vala', 'session/sounds.vala', 'session/net.vala', 'session/netaddr.c',
-                'session/diagnostics.vala', 'session/browserdata.vala', 'session/browserimport.vala', 'session/taskbaredge.vala')
+                'session/diagnostics.vala', 'session/browserdata.vala', 'session/browserimport.vala', 'session/taskbaredge.vala', 'session/icontiles.vala')
 
 # where the wallpapers are installed (session/paths.vala)
 add_project_arguments('-DCRIMSON_DATADIR="' + (get_option('prefix') / get_option('datadir')) + '"', language: 'c')
@@ -47,7 +47,7 @@ if get_option('app')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
   executable('crimson-shell', session, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
-    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/skyart.vala', 'src/tray.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/sign.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
+    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/skyart.vala', 'src/tray.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
   # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
   executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])
