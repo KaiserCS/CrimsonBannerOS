@@ -9,6 +9,7 @@
 Each picture is the thing the app is in its restyle (DESIGN.md, "Deck"): Calculator's keypad and red display,
 Clock's chrome face, Notes' cream notepad under the accent's leather, Voice Memos' cassette, Terminal's amber screen.
 """
+import math
 import os
 import sys
 
@@ -19,6 +20,15 @@ from deck_art import (RED, INK, block, circle, gear, key, lamp, lift, lines, mon
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "branding", "src")
 
+
+
+
+def aperture_blade(cx, cy, r_in, r_out, i, n=6, twist=40):
+    """One of an iris's <n> blades: an edge of the opening, swept out past the ring."""
+    a0, a1 = math.radians(i * 360 / n), math.radians((i + 1) * 360 / n)
+    t = math.radians(twist)
+    pts = [(r_in, a0), (r_in, a1), (r_out, a1 + t), (r_out, a0 + t)]
+    return "M " + " L ".join(f"{cx + r * math.sin(a):.1f} {cy - r * math.cos(a):.1f}" for r, a in pts) + " Z"
 
 
 APPS = {
@@ -86,13 +96,15 @@ APPS = {
         path("M 52 56 L 204 56", "none", "#F3C9CF", 2, ' stroke-dasharray="6 5" stroke-opacity="0.6"'),
         rect(80, 30, 14, 36, 7, "url(#chrome-h)", "#000000", 1), rect(162, 30, 14, 36, 7, "url(#chrome-h)", "#000000", 1))),
 
-    "camera": ("a camera: a dark body under a chrome band, a big glass lens and a crimson shutter key", lift(
-        rect(102, 56, 52, 24, 8, "url(#chrome)", "#000000", 1.5),
-        rect(34, 72, 188, 128, 22, "url(#plastic)", "#000000", 2),
-        rect(36, 74, 184, 30, 20, "url(#chrome)"),
-        circle(128, 144, 50, "url(#chrome)", "#000000", 1.5), circle(128, 144, 34, "url(#lens)", "#000000", 1.5),
-        '<ellipse cx="116" cy="130" rx="11" ry="7" fill="#FFFFFF" fill-opacity="0.6" transform="rotate(-30 116 130)"/>',
-        rect(172, 56, 30, 18, 6, "url(#red)", "#4A0410", 1.5))),
+    "camera": ("a lens's aperture: six steel blades in a chrome ring, closing on a crimson centre", lift(
+        circle(128, 128, 88, "url(#chrome)", "#000000", 2), circle(128, 128, 74, "#0C0C0E"),
+        '<clipPath id="iris"><circle cx="128" cy="128" r="73"/></clipPath><g clip-path="url(#iris)">',
+        *[path(aperture_blade(128, 128, 28, 110, i), fill, "#050506", 2.5)
+          for i, fill in enumerate(["url(#steel)", "url(#bezel)", "url(#plastic)", "url(#steel)", "url(#bezel)", "url(#plastic)"])],
+        '</g>',
+        circle(128, 128, 26, "url(#dome-red)", "#3C0410", 1.5),
+        '<ellipse cx="120" cy="118" rx="9" ry="5" fill="#FFFFFF" fill-opacity="0.7" transform="rotate(-30 120 118)"/>',
+        path("M 62 104 A 70 70 0 0 1 194 104 Q 128 84 62 104 Z", "#FFFFFF", extra=' fill-opacity="0.16"'))),
 
     "cdplayer": ("a silver disc catching the light, its hub crimson", lift(
         circle(128, 128, 84, "url(#ball)", "#6E6E78", 1.5),
