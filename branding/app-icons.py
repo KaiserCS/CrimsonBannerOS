@@ -86,27 +86,19 @@ APPS = {
         path("M 52 56 L 204 56", "none", "#F3C9CF", 2, ' stroke-dasharray="6 5" stroke-opacity="0.6"'),
         rect(80, 30, 14, 36, 7, "url(#chrome-h)", "#000000", 1), rect(162, 30, 14, 36, 7, "url(#chrome-h)", "#000000", 1))),
 
-    "camera": ("a camera: chrome top, dark body, a glass lens and a crimson shutter button", lift(
-        path("M 92 74 L 104 54 L 152 54 L 164 74 Z", "url(#chrome)", "#000000", 1.5),
-        rect(34, 72, 188, 126, 18, "url(#plastic)", "#000000", 2),
-        rect(34, 72, 188, 34, 18, "url(#chrome)"), rect(34, 92, 188, 14, 0, "url(#chrome)"),
-        rect(34, 72, 188, 126, 18, "none", "#000000", 2),
-        *[rect(40 + i * 8, 112, 4, 80, 2, "#000000", extra=' fill-opacity="0.18"') for i in range(23)],
-        circle(128, 146, 48, "url(#chrome)", "#000000", 1.5), circle(128, 146, 38, "url(#bezel)"),
-        circle(128, 146, 29, "url(#lens)", "#000000", 1.5),
-        '<ellipse cx="118" cy="134" rx="10" ry="6" fill="#FFFFFF" fill-opacity="0.55" transform="rotate(-30 118 134)"/>',
-        rect(176, 56, 26, 16, 5, "url(#red)", "#4A0410", 1.5), rect(178, 57, 22, 6, 3, "#FFFFFF", extra=' fill-opacity="0.4"'),
-        rect(54, 82, 22, 12, 3, "url(#glass)"))),
+    "camera": ("a camera: a dark body under a chrome band, a big glass lens and a crimson shutter key", lift(
+        rect(102, 56, 52, 24, 8, "url(#chrome)", "#000000", 1.5),
+        rect(34, 72, 188, 128, 22, "url(#plastic)", "#000000", 2),
+        rect(36, 74, 184, 30, 20, "url(#chrome)"),
+        circle(128, 144, 50, "url(#chrome)", "#000000", 1.5), circle(128, 144, 34, "url(#lens)", "#000000", 1.5),
+        '<ellipse cx="116" cy="130" rx="11" ry="7" fill="#FFFFFF" fill-opacity="0.6" transform="rotate(-30 116 130)"/>',
+        rect(172, 56, 30, 18, 6, "url(#red)", "#4A0410", 1.5))),
 
-    "cdplayer": ("a disc in its jewel case, its hub crimson", lift(
-        rect(40, 40, 176, 176, 10, "#FFFFFF", "#000000", 1.5, ' fill-opacity="0.10"'),
-        rect(40, 40, 16, 176, 6, "url(#bezel)"),
-        circle(140, 128, 70, "url(#ball)", "#6E6E78", 1.5),
-        path("M 140 128 L 92 76 A 70 70 0 0 1 128 59 Z", "#FFFFFF", extra=' fill-opacity="0.55"'),
-        path("M 140 128 L 188 180 A 70 70 0 0 1 152 197 Z", "#FFFFFF", extra=' fill-opacity="0.45"'),
-        path("M 140 128 L 206 108 A 70 70 0 0 1 209 124 Z", "#9DB8E8", extra=' fill-opacity="0.45"'),
-        circle(140, 128, 26, "url(#red)", "#5E0614", 1.5), circle(140, 128, 10, "url(#glass)"),
-        rect(42, 42, 172, 80, 9, "url(#glare)", extra=' opacity="0.6"'))),
+    "cdplayer": ("a silver disc catching the light, its hub crimson", lift(
+        circle(128, 128, 84, "url(#ball)", "#6E6E78", 1.5),
+        path("M 128 128 L 72 66 A 84 84 0 0 1 116 45 Z", "#FFFFFF", extra=' fill-opacity="0.6"'),
+        path("M 128 128 L 184 190 A 84 84 0 0 1 140 211 Z", "#FFFFFF", extra=' fill-opacity="0.45"'),
+        circle(128, 128, 30, "url(#red)", "#5E0614", 1.5), circle(128, 128, 11, "url(#glass)"))),
 
     "disks": ("an open drive: a chrome platter, its arm and a crimson activity lamp", lift(
         rect(48, 36, 160, 188, 16, "url(#steel)", "#000000", 2), rect(48, 36, 160, 188, 16, "url(#soft-sheen)"),
@@ -153,15 +145,12 @@ APPS = {
              "url(#red)", "#5E0614", 1.5),
         path("M 110 120 L 198 120 Q 214 120 214 136 L 214 156 L 94 156 L 94 136 Q 94 120 110 120 Z", "url(#sheen)"))),
 
-    "online": ("a porcelain globe in a crimson orbit", lift(
-        circle(128, 128, 76, "url(#ball)", "#000000", 1.5),
-        '<ellipse cx="128" cy="128" rx="34" ry="76" fill="none" stroke="#8E8E98" stroke-width="4"/>',
-        '<line x1="128" y1="52" x2="128" y2="204" stroke="#8E8E98" stroke-width="4"/>',
-        '<ellipse cx="128" cy="102" rx="68" ry="12" fill="none" stroke="#8E8E98" stroke-width="4"/>',
-        '<ellipse cx="128" cy="154" rx="68" ry="12" fill="none" stroke="#8E8E98" stroke-width="4"/>',
-        '<line x1="52" y1="128" x2="204" y2="128" stroke="#8E8E98" stroke-width="4"/>',
-        '<ellipse cx="128" cy="128" rx="104" ry="34" fill="none" stroke="url(#red)" stroke-width="12" transform="rotate(-24 128 128)"/>',
-        '<ellipse cx="104" cy="84" rx="30" ry="16" fill="#FFFFFF" fill-opacity="0.7" transform="rotate(-30 104 84)"/>')),
+    "online": ("a porcelain globe with a crimson equator", lift(
+        circle(128, 128, 80, "url(#ball)", "#000000", 1.5),
+        '<ellipse cx="128" cy="128" rx="36" ry="80" fill="none" stroke="#8E8E98" stroke-width="6"/>',
+        '<line x1="128" y1="48" x2="128" y2="208" stroke="#8E8E98" stroke-width="6"/>',
+        '<path d="M 48 128 A 80 22 0 0 0 208 128" fill="none" stroke="url(#red)" stroke-width="14" stroke-linecap="round"/>',
+        '<ellipse cx="102" cy="84" rx="30" ry="16" fill="#FFFFFF" fill-opacity="0.7" transform="rotate(-30 102 84)"/>')),
 
     "paint": ("a maple palette with wells of paint and a brush, its paint crimson", lift(
         path("M 128 44 C 190 44 222 82 214 124 C 208 156 172 150 160 168 C 148 188 168 214 124 214 C 70 214 38 176 38 128 C 38 80 76 44 128 44 Z",
@@ -204,13 +193,10 @@ APPS = {
         path("M 128 128 L 176 84", "none", RED, 7), circle(128, 128, 12, "url(#chrome)", "#000000", 1.5),
         path("M 64 108 A 66 66 0 0 1 192 108 Q 128 88 64 108 Z", "#FFFFFF", extra=' fill-opacity="0.18"'))),
 
-    "video": ("a television set: a rounded screen under curved glass, a crimson play mark and chrome knobs", lift(
-        rect(30, 54, 196, 150, 20, "url(#plastic)", "#000000", 2), rect(30, 54, 196, 150, 20, "url(#soft-sheen)"),
-        screen(44, 68, 136, 122, 26, circle(112, 130, 60, "url(#glow-red)", extra=' opacity="0.5"')
-               + path("M 98 104 L 138 129 L 98 154 Z", "url(#red)", "#5E0614", 1.5)),
-        circle(204, 94, 11, "url(#chrome)", "#000000", 1.5), circle(204, 128, 11, "url(#chrome)", "#000000", 1.5),
-        *[rect(194, y, 20, 3, 1.5, "#000000", extra=' fill-opacity="0.5"') for y in (156, 164, 172, 180)],
-        rect(64, 204, 16, 12, 3, "url(#bezel)"), rect(176, 204, 16, 12, 3, "url(#bezel)"))),
+    "video": ("a screen under curved glass in a chrome rim, a crimson play mark on it", lift(
+        rect(32, 50, 192, 156, 30, "url(#chrome)", "#000000", 2),
+        screen(44, 62, 168, 132, 22, circle(128, 128, 70, "url(#glow-red)", extra=' opacity="0.5"')
+               + path("M 108 96 L 160 128 L 108 160 Z", "url(#red)", "#5E0614", 2)))),
 
     "blocks": ("falling blocks, glossy, the falling piece crimson", lift(
         *[block(x, y) for x, y in ((40, 182), (74, 182), (108, 182), (176, 182), (176, 148), (40, 148), (74, 148))],
