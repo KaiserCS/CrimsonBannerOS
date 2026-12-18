@@ -1442,6 +1442,75 @@ void dbus_description_tests () {
     }
 }
 
+void icon_tiles_tests () {
+    string root;
+    try { root = DirUtils.make_tmp ("shell-tiles-XXXXXX"); } catch (Error e) { error ("tmp: %s", e.message); }
+    var sys = Path.build_filename (root, "usr-share");
+    var theme = Path.build_filename (sys, "icons", "CrimsonBanner");
+    DirUtils.create_with_parents (Path.build_filename (theme, "scalable", "apps"), 0755);
+    DirUtils.create_with_parents (Path.build_filename (theme, "48x48", "apps"), 0755);
+    try {
+        FileUtils.set_contents (Path.build_filename (theme, "index.theme"), "[Icon Theme]\nName=Crimson Banner\n");
+        FileUtils.set_contents (Path.build_filename (theme, "scalable", "apps", "org.gnome.Nautilus.svg"), "<svg/>");
+        FileUtils.set_contents (Path.build_filename (theme, "48x48", "apps", "vlc.png"), "x");
+    } catch (Error e) { error ("%s", e.message); }
+    yes (Session.IconTiles.system_dir ({ Path.build_filename (root, "nothing"), sys }) == theme, "the installed theme is found");
+    yes (Session.IconTiles.theme_draws (theme, "org.gnome.Nautilus") && Session.IconTiles.theme_draws (theme, "vlc")
+         && !Session.IconTiles.theme_draws (theme, "firefox"), "what the theme draws itself, at any size");
+
+    Session.App[] apps = {};
+    string[,] list = { { "Firefox", "firefox" }, { "Files", "org.gnome.Nautilus" }, { "VLC", "vlc" }, { "Steam", "steam.png" },
+                       { "Firefox again", "firefox" }, { "From a file", "/opt/thing/icon.png" }, { "No icon", "" } };
+    for (int i = 0; i < list.length[0]; i++) {
+        var a = new Session.App (list[i, 0], "x", "/x/%d.desktop".printf (i));
+        a.icon = list[i, 1];
+        apps += a;
+    }
+    var ours = new Session.App ("Music", "crimson-music", "/x/crimson-music.desktop");
+    ours.icon = "crimson-music";
+    ours.ours = true;
+    apps += ours;
+    var wanted = Session.IconTiles.wanted (apps, theme);
+    yes (string.joinv (",", wanted) == "firefox,steam",
+         "tiles for branded programs only: once each, not ours, not drawn, not files, \"name.png\" as name (%s)".printf (string.joinv (",", wanted)));
+
+    // an old export (no stamp) is moved aside, not deleted, and the copy made ready
+    var data = Path.build_filename (root, "home-share");
+    var dir = Session.IconTiles.user_dir (data);
+    DirUtils.create_with_parents (Path.build_filename (dir, "128x128", "apps"), 0755);
+    try { FileUtils.set_contents (Path.build_filename (dir, "128x128", "apps", "firefox.png"), "old"); } catch (Error e) { error ("%s", e.message); }
+    var kept = Session.IconTiles.prepare (dir, theme, data);
+    yes (kept != null && kept.length == 0, "an old export is replaced");
+    var aside = Path.build_filename (data, "crimson-banner", "old-icon-tiles");
+    bool moved = false;
+    try {
+        var d = Dir.open (aside);
+        string? n = d.read_name ();
+        moved = n != null && n.has_prefix ("CrimsonBanner-")
+                && FileUtils.test (Path.build_filename (aside, n, "128x128", "apps", "firefox.png"), FileTest.EXISTS);
+    } catch (FileError e) { }
+    yes (moved, "the old export kept under crimson-banner/old-icon-tiles");
+    yes (!FileUtils.test (Path.build_filename (dir, "128x128", "apps", "firefox.png"), FileTest.EXISTS)
+         && FileUtils.test (Path.build_filename (dir, "32x32", "apps"), FileTest.IS_DIR)
+         && FileUtils.test (Path.build_filename (dir, "index.theme"), FileTest.EXISTS), "the copy ready, with the theme's index");
+
+    // the shell's own copy is kept; tiles for programs gone are taken away
+    try {
+        FileUtils.set_contents (Path.build_filename (dir, Session.IconTiles.STAMP), Session.IconTiles.stamp_text ({ "firefox", "discord" }));
+        foreach (var sz in Session.IconTiles.SIZES) {
+            FileUtils.set_contents (Session.IconTiles.tile_path (dir, "firefox", sz), "t");
+            FileUtils.set_contents (Session.IconTiles.tile_path (dir, "discord", sz), "t");
+        }
+    } catch (Error e) { error ("%s", e.message); }
+    kept = Session.IconTiles.prepare (dir, theme, data);
+    yes (kept != null && string.joinv (",", kept) == "firefox,discord", "the shell's own copy kept as it is");
+    Session.IconTiles.remove_unwanted (dir, kept, wanted);
+    yes (FileUtils.test (Session.IconTiles.tile_path (dir, "firefox", 64), FileTest.EXISTS)
+         && !FileUtils.test (Session.IconTiles.tile_path (dir, "discord", 64), FileTest.EXISTS), "an uninstalled program's tiles taken away");
+    try { FileUtils.set_contents (Path.build_filename (dir, Session.IconTiles.STAMP), "version 1\nfirefox\n"); } catch (Error e) { }
+    yes (Session.IconTiles.read_stamp (dir) == null, "a copy for an older key is made again");
+}
+
 int main (string[] args) {
     settings_tests ();
     shell_settings_tests ();
@@ -1478,6 +1547,7 @@ int main (string[] args) {
     layout_tests ();
     status_tests ();
     tasks_tests ();
+    icon_tiles_tests ();
     if (failures > 0) printerr ("%d failed\n", failures);
     return failures > 0 ? 1 : 0;
 }

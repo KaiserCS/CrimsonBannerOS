@@ -44,11 +44,9 @@ namespace Icons {
         return t.get_char (0).to_string ().up ();
     }
 
-    /// A letter, white, on the plate: the deck's glossy graphite key the app icons stand on (branding/deck_art.py):
-    /// lit from the top with a gloss over its upper half, a fine light rim inside a dark edge (a 240/256 tile).
-    public Gdk.Texture plate (string letter, int px) {
-        var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, px, px);
-        var cr = new Cairo.Context (surface);
+    /// The key itself, filling a px × px square: graphite from #404047 through #2A2A2F to #0C0C0E, a gloss over its
+    /// upper half, a fine light rim inside a dark edge, corners of 54 on a 240 tile in a 256 canvas.
+    public void key (Cairo.Context cr, int px) {
         double inner = px * 240.0 / 256, o = (px - inner) / 2, r = inner * 0.225, lw = double.max (1, px / 128.0);
         rounded (cr, o, o, inner, inner, r);
         var g = new Cairo.Pattern.linear (0, o, 0, o + inner);
@@ -75,6 +73,14 @@ namespace Icons {
         cr.set_source_rgba (0, 0, 0, 0.75);
         cr.set_line_width (lw);
         cr.stroke ();
+    }
+
+    /// A letter, white, on the plate: the deck's glossy graphite key the app icons stand on (branding/deck_art.py):
+    /// lit from the top with a gloss over its upper half, a fine light rim inside a dark edge (a 240/256 tile).
+    public Gdk.Texture plate (string letter, int px) {
+        var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, px, px);
+        var cr = new Cairo.Context (surface);
+        key (cr, px);
         var layout = Pango.cairo_create_layout (cr);
         var font = Pango.FontDescription.from_string ("Sans Bold");
         font.set_absolute_size (px * 0.42 * Pango.SCALE);

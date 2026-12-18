@@ -62,10 +62,12 @@ another, and GTK and Qt programs follow it.
   picture (Nautilus, Dolphin and Thunar look like Files). `branding/icon-theme.py` holds the drawings and the list of
   program icon names (about 400, from GNOME, KDE, Xfce and others); each name is a link to its picture.
 - **Programs with a brand of their own** (Firefox, Steam, LibreOffice, GIMP...) aren't redrawn: their marks are
-  theirs. The shell sets each one's own icon on the same tile instead (the icon theme, `branding/icon-theme.py`), into
-  your copy of the theme in `~/.local/share/icons/CrimsonBanner`, so every program in the Start menu and every
-  window matches. That happens for every installed program the theme doesn't draw, again when one is installed or
-  updated, and only while Crimson Banner is the theme in use.
+  theirs. The shell sets each one's own icon on the same glossy key instead (`shell/src/icontiles.vala`, which
+  draws the key as `Icons.key` does), into your copy of the theme in `~/.local/share/icons/CrimsonBanner`, so every
+  program in the Start menu and every window matches. That happens for every installed program the theme doesn't
+  draw, a few seconds after the desktop starts and again when one is installed, updated or removed, and only while
+  Crimson Banner is the theme in use. A copy the shell didn't make for the current key (an older export, or one
+  made by hand) is moved to `~/.local/share/crimson-banner/old-icon-tiles/` first, never deleted.
 
 ```bash
 python3 branding/icon-theme.py    # needs rsvg-convert; writes icons/CrimsonBanner (committed)
