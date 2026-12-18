@@ -9,7 +9,6 @@
 Each picture is the thing the app is in its restyle (DESIGN.md, "Deck"): Calculator's keypad and red display,
 Clock's chrome face, Notes' cream notepad under the accent's leather, Voice Memos' cassette, Terminal's amber screen.
 """
-import math
 import os
 import sys
 
@@ -21,14 +20,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "branding", "src")
 
 
-
-
-def aperture_blade(cx, cy, r_in, r_out, i, n=6, twist=40):
-    """One of an iris's <n> blades: an edge of the opening, swept out past the ring."""
-    a0, a1 = math.radians(i * 360 / n), math.radians((i + 1) * 360 / n)
-    t = math.radians(twist)
-    pts = [(r_in, a0), (r_in, a1), (r_out, a1 + t), (r_out, a0 + t)]
-    return "M " + " L ".join(f"{cx + r * math.sin(a):.1f} {cy - r * math.cos(a):.1f}" for r, a in pts) + " Z"
 
 
 APPS = {
@@ -96,15 +87,17 @@ APPS = {
         path("M 52 56 L 204 56", "none", "#F3C9CF", 2, ' stroke-dasharray="6 5" stroke-opacity="0.6"'),
         rect(80, 30, 14, 36, 7, "url(#chrome-h)", "#000000", 1), rect(162, 30, 14, 36, 7, "url(#chrome-h)", "#000000", 1))),
 
-    "camera": ("a lens's aperture: six steel blades in a chrome ring, closing on a crimson centre", lift(
-        circle(128, 128, 88, "url(#chrome)", "#000000", 2), circle(128, 128, 74, "#0C0C0E"),
-        '<clipPath id="iris"><circle cx="128" cy="128" r="73"/></clipPath><g clip-path="url(#iris)">',
-        *[path(aperture_blade(128, 128, 28, 110, i), fill, "#050506", 2.5)
-          for i, fill in enumerate(["url(#steel)", "url(#bezel)", "url(#plastic)", "url(#steel)", "url(#bezel)", "url(#plastic)"])],
-        '</g>',
-        circle(128, 128, 26, "url(#dome-red)", "#3C0410", 1.5),
-        '<ellipse cx="120" cy="118" rx="9" ry="5" fill="#FFFFFF" fill-opacity="0.7" transform="rotate(-30 120 118)"/>',
-        path("M 62 104 A 70 70 0 0 1 194 104 Q 128 84 62 104 Z", "#FFFFFF", extra=' fill-opacity="0.16"'))),
+    "camera": ("a camera: chrome top, dark body, a glass lens and a crimson shutter button", lift(
+        path("M 92 74 L 104 54 L 152 54 L 164 74 Z", "url(#chrome)", "#000000", 1.5),
+        rect(34, 72, 188, 126, 18, "url(#plastic)", "#000000", 2),
+        rect(34, 72, 188, 34, 18, "url(#chrome)"), rect(34, 92, 188, 14, 0, "url(#chrome)"),
+        rect(34, 72, 188, 126, 18, "none", "#000000", 2),
+        *[rect(40 + i * 8, 112, 4, 80, 2, "#000000", extra=' fill-opacity="0.18"') for i in range(23)],
+        circle(128, 146, 48, "url(#chrome)", "#000000", 1.5), circle(128, 146, 38, "url(#bezel)"),
+        circle(128, 146, 29, "url(#lens)", "#000000", 1.5),
+        '<ellipse cx="118" cy="134" rx="10" ry="6" fill="#FFFFFF" fill-opacity="0.55" transform="rotate(-30 118 134)"/>',
+        rect(176, 56, 26, 16, 5, "url(#red)", "#4A0410", 1.5), rect(178, 57, 22, 6, 3, "#FFFFFF", extra=' fill-opacity="0.4"'),
+        rect(54, 82, 22, 12, 3, "url(#glass)"))),
 
     "cdplayer": ("a silver disc catching the light, its hub crimson", lift(
         circle(128, 128, 84, "url(#ball)", "#6E6E78", 1.5),
@@ -205,10 +198,9 @@ APPS = {
         path("M 128 128 L 176 84", "none", RED, 7), circle(128, 128, 12, "url(#chrome)", "#000000", 1.5),
         path("M 64 108 A 66 66 0 0 1 192 108 Q 128 88 64 108 Z", "#FFFFFF", extra=' fill-opacity="0.18"'))),
 
-    "video": ("a screen under curved glass in a chrome rim, a crimson play mark on it", lift(
-        rect(32, 50, 192, 156, 30, "url(#chrome)", "#000000", 2),
-        screen(44, 62, 168, 132, 22, circle(128, 128, 70, "url(#glow-red)", extra=' opacity="0.5"')
-               + path("M 108 96 L 160 128 L 108 160 Z", "url(#red)", "#5E0614", 2)))),
+    "video": ("a glossy crimson play triangle", lift(
+        path("M 94 52 Q 82 45 82 59 L 82 197 Q 82 211 94 204 L 208 136 Q 220 128 208 120 Z", "url(#red)", "#4A0410", 2.5),
+        path("M 96 60 Q 90 57 90 64 L 90 124 Q 150 110 206 126 Z", "#FFFFFF", extra=' fill-opacity="0.38"'))),
 
     "blocks": ("falling blocks, glossy, the falling piece crimson", lift(
         *[block(x, y) for x, y in ((40, 182), (74, 182), (108, 182), (176, 182), (176, 148), (40, 148), (74, 148))],
