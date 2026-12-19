@@ -212,7 +212,7 @@ jobs:
 
       - name: Looks as approved (tools/visual-diff.py against tools/visual/baselines)
         if: ${{ !cancelled() }}
-        run: python3 tools/visual-diff.py "${{ matrix.part }}" "screens/${{ matrix.part }}" --out "visual-diff/${{ matrix.part }}"
+        run: python3 tools/visual-diff.py "${{ matrix.part }}" screens --out "visual-diff/${{ matrix.part }}"
 
       - name: What looks different (new pictures, baselines and diffs)
         if: ${{ !cancelled() }}
