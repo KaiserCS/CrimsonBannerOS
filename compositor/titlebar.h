@@ -24,6 +24,7 @@ struct title_look {
 	double brand[3];            /* the red star: always the brand's red */
 	bool glass;                 /* glass chrome (Settings' Window title bars): see-through, in `tint`, in either theme */
 	double tint[3];             /* the glass's colour: the shell's glass tint, already deep enough for white text */
+	double opacity;             /* the glass's opacity on the window in use (the taskbar's, 0.3–1; 0: the default) */
 };
 
 /* The buttons' slots, from the right: Close; Maximise when it can be; Minimise for main windows. -1: none. Each
@@ -40,11 +41,13 @@ void titlebar_border(bool light, float rgba[4]);
 
 /* Glass chrome's sides and foot: the tint, frosted and as see-through as the bar, premultiplied as wlroots' rects
  * take it. */
-void titlebar_glass_border(const double tint[3], bool active, float rgba[4]);
+void titlebar_glass_border(const double tint[3], double opacity, bool active, float rgba[4]);
 
-/* How opaque glass chrome is, in use and not, and how thick its sides and foot are (points; metal's are 3). */
-#define TITLE_GLASS_ACTIVE 0.56
-#define TITLE_GLASS_INACTIVE 0.42
+/* How opaque glass chrome is on the window in use, given the taskbar's opacity (0.3–1; 0 or less: the default, 0.6),
+ * and on the others (three quarters of that, at least 0.2). */
+double titlebar_glass_alpha(double opacity, bool active);
+
+/* How thick glass chrome's sides and foot are (points; metal's are 3). */
 #define TITLE_GLASS_SIDE 7
 
 #endif

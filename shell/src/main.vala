@@ -142,11 +142,12 @@ public class Desk : Gtk.Application {
         }
     }
 
-    /// The title bars' material to redstar-comp: glass chrome takes the glass tint the taskbar has (TaskbarTint).
-    /// High contrast keeps them solid metal, as it keeps the taskbar solid.
+    /// The title bars' material to redstar-comp: glass chrome takes the taskbar's glass tint (TaskbarTint) and opacity
+    /// (TaskbarOpacity). High contrast keeps them solid metal, as it keeps the taskbar solid.
     private void send_chrome () {
         comp.chrome (settings.get_string ("WindowChrome", "metal") == "glass" && !settings.get_bool ("HighContrast"),
-                     Crimson.Theme.taskbar_tint_hex (settings.get_optional ("TaskbarTint") ?? "", settings.accent));
+                     Crimson.Theme.taskbar_tint_hex (settings.get_optional ("TaskbarTint") ?? "", settings.accent),
+                     settings.get_int ("TaskbarOpacity", 60).clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100));
     }
 
     /// Settings changed in the file (by Settings, the panels, or another desktop): read again, a moment later.

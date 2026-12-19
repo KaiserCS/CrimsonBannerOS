@@ -47,10 +47,17 @@ void titlebar_border(bool light, float rgba[4])
 	rgba[3] = 1;
 }
 
-void titlebar_glass_border(const double tint[3], bool active, float rgba[4])
+double titlebar_glass_alpha(double opacity, bool active)
+{
+	double a = opacity <= 0 ? 0.6 : opacity < 0.3 ? 0.3 : opacity > 1 ? 1 : opacity;
+	if (!active) a = a * 0.75 < 0.2 ? 0.2 : a * 0.75;
+	return a;
+}
+
+void titlebar_glass_border(const double tint[3], double opacity, bool active, float rgba[4])
 {
 	/* the glass with its frost (a white wash of 6%), premultiplied */
-	float a = (float)(active ? TITLE_GLASS_ACTIVE : TITLE_GLASS_INACTIVE);
+	float a = (float)titlebar_glass_alpha(opacity, active);
 	for (int i = 0; i < 3; i++) rgba[i] = (float)(0.06 + 0.94 * tint[i] * a);
 	rgba[3] = 0.06f + 0.94f * a;
 }
@@ -438,7 +445,7 @@ static void glass_paint(cairo_t *cr, const struct title_look *l)
 {
 	double s = l->scale, w = l->width, h = l->height;
 	double r = l->maximized ? 0 : 8 * s;
-	double a = l->active ? TITLE_GLASS_ACTIVE : TITLE_GLASS_INACTIVE;
+	double a = titlebar_glass_alpha(l->opacity, l->active);
 	cairo_save(cr);
 	bar_path(cr, w, h, r);
 	cairo_clip(cr);

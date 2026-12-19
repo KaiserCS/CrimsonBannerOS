@@ -205,7 +205,9 @@ so the tint swatches are labelled Glass tint once this choice is there. The shel
 sends metal under high contrast. `compositor/titlebar.c` paints both (glass in `glass_paint`: a frosted pane with
 leaning reflections, a dark title on a white glow, and a strip of caption buttons with a wide red Close).
 `titlebar_slots` places the strip's buttons for hit testing. Glass sides are 7 points instead of 3, so switching
-re-lays out every window. `test/titlebar-shot.c` checks that the glass is see-through.
+re-lays out every window. The glass is as opaque as the taskbar (TaskbarOpacity, sent as the line's last field),
+and the slider is labelled Glass opacity; windows not in use get three quarters of it, at least 20%
+(`titlebar_glass_alpha`). `test/titlebar-shot.c` checks that the glass is see-through at 30%, 60% and 90%.
 
 Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
 windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the

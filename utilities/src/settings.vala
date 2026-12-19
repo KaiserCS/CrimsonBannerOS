@@ -676,15 +676,18 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     private void taskbar_opacity () {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        var text = new Gtk.Label ("Taskbar opacity");
+        // with glass title bars there, they share it (window_chrome)
+        bool shared = values.contains ("WindowChrome");
+        var text = new Gtk.Label (shared ? "Glass opacity" : "Taskbar opacity");
         text.xalign = 0;
         row.append (text);
         var level = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 30, 100, 5);
         level.hexpand = true;
         level.draw_value = false;
-        level.update_property (Gtk.AccessibleProperty.LABEL, "Taskbar opacity", -1);
+        level.update_property (Gtk.AccessibleProperty.LABEL, text.label, -1);
         int now = int.parse (values.lookup ("TaskbarOpacity") ?? "60");
         level.set_value (now.clamp (30, 100));
+        glass_percent = now.clamp (30, 100);
         row.append (level);
         var percent = new Gtk.Label ("%d%%".printf ((int) level.get_value ()));
         percent.width_chars = 5;
@@ -693,6 +696,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         level.value_changed.connect (() => {
             int v = ((int) Math.round (level.get_value () / 5.0)) * 5;
             percent.label = "%d%%".printf (v);
+            // the glass title bars' preview follows the slider as it moves
+            glass_percent = v;
+            foreach (var screen in chrome_screens) screen.queue_draw ();
             if (opacity_later != 0) Source.remove (opacity_later);
             opacity_later = Timeout.add (350, () => {
                 opacity_later = 0;
@@ -702,7 +708,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         });
         level.destroy.connect (() => { if (opacity_later != 0) { Source.remove (opacity_later); opacity_later = 0; } });
         group.append (row);
-        group.append (Crimson.muted ("The taskbar is smoked glass. Lower lets more of the windows and wallpaper show through; high contrast always keeps it solid."));
+        group.append (Crimson.muted (shared
+            ? "For the taskbar and glass title bars. Lower lets more of the windows and wallpaper show through; windows you aren’t using are a little clearer, and high contrast always keeps them solid."
+            : "The taskbar is smoked glass. Lower lets more of the windows and wallpaper show through; high contrast always keeps it solid."));
     }
 
     /// The taskbar's tints: its own smoked glass, the accent, a few deep colours, and any colour at all (the last swatch,
@@ -713,6 +721,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                                      "Forest\t#1E4A2C", "Plum\t#4A1D4E", "Bronze\t#5A3A1C", "Slate\t#2C3742" };
     private Gtk.DrawingArea[] edge_screens = {};
     private Gtk.DrawingArea[] chrome_screens = {};
+    /// The glass's opacity as the slider has it (TaskbarOpacity), for the glass title bars' preview.
+    private int glass_percent = 60;
     private delegate void RedrawFunc ();
 
     private string tint_now () {
@@ -871,7 +881,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             screen.set_content_height (58);
             screen.hexpand = true;
             screen.set_draw_func ((area, cr, w, h) => draw_window_on (cr, w, h, kind == "glass", tint_shown (tint_now ()),
-                                                                     values.lookup ("Theme") == "Light"));
+                                                                     values.lookup ("Theme") == "Light", glass_percent / 100.0));
             chrome_screens += screen;
             tile.append (screen);
             var caption = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
@@ -896,9 +906,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     }
 
     /// A small window on a small screen: its title bar of brushed metal (the theme's), or a pane of glass in `tint` round
-    /// the whole window with a reflection across it and the wallpaper showing through; the red star, and three keys (on
+    /// the whole window, as opaque as `opacity`, with a reflection across it and the wallpaper showing through; the red star, and three keys (on
     /// glass one strip hanging from the top, Close wider and red), over a plain window body.
-    private static void draw_window_on (Cairo.Context cr, int w, int h, bool glass, Gdk.RGBA tint, bool light) {
+    private static void draw_window_on (Cairo.Context cr, int w, int h, bool glass, Gdk.RGBA tint, bool light, double opacity) {
         double x = w * 0.14, y = 9, ww = w * 0.72, bar = 15, wh = h - y + 4;
         // the window's shadow, then its body
         cr.set_source_rgba (0, 0, 0, 0.35);
@@ -906,7 +916,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         cr.fill ();
         if (glass) {
             // the glass's sides and foot, as thick as a pane
-            cr.set_source_rgba (tint.red, tint.green, tint.blue, 0.56);
+            cr.set_source_rgba (tint.red, tint.green, tint.blue, opacity);
             cr.rectangle (x, y + bar, ww, wh - bar);
             cr.fill ();
         }
@@ -926,7 +936,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         cr.line_to (x + ww, y + bar);
         cr.close_path ();
         if (glass) {
-            cr.set_source_rgba (tint.red, tint.green, tint.blue, 0.56);
+            cr.set_source_rgba (tint.red, tint.green, tint.blue, opacity);
             cr.fill_preserve ();
             var sheen = new Cairo.Pattern.linear (0, y, 0, y + bar);
             sheen.add_color_stop_rgba (0, 1, 1, 1, 0.22);

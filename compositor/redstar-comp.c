@@ -359,6 +359,7 @@ static const double C_BRAND[3] = { HEX(0xc8, 0x10, 0x2e) };          /* the red 
 static double C_ACCENT[3] = { HEX(0xc8, 0x10, 0x2e) };     /* the shell's accent ("accent\t#RRGGBB") */
 static bool frame_glass;                /* glass chrome ("chrome\tglass\t#RRGGBB"), else brushed metal ("chrome\tmetal") */
 static double C_GLASS[3] = { HEX(0x10, 0x10, 0x14) };   /* the glass's tint, as the shell deepened it for white text */
+static double glass_opacity = 0.6;      /* the glass's opacity, the taskbar's ("chrome\tglass\t#RRGGBB\t<percent>") */
 
 static int deco_top(struct view *v) { return v->decorated && !v->fullscreen ? TH : 0; }
 static int deco_side(struct view *v) { return v->decorated && !v->fullscreen && !v->maximized ? (frame_glass ? GLASS_BW : BW) : 0; }
@@ -533,6 +534,7 @@ static void draw_titlebar(struct view *v)
 		.brand = { C_BRAND[0], C_BRAND[1], C_BRAND[2] },
 		.glass = frame_glass,
 		.tint = { C_GLASS[0], C_GLASS[1], C_GLASS[2] },
+		.opacity = glass_opacity,
 	};
 	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &l.slot, &l.x_min, &l.x_max, &l.x_close);
 	titlebar_paint(cr, &l);
@@ -731,7 +733,7 @@ static void view_update_decorations(struct view *v)
 		wlr_scene_node_set_enabled(&v->titlebar->node, true);
 		wlr_scene_node_set_position(&v->titlebar->node, 0, 0);
 		float bc[4];
-		if (frame_glass) titlebar_glass_border(C_GLASS, v->server->focused == v, bc);
+		if (frame_glass) titlebar_glass_border(C_GLASS, glass_opacity, v->server->focused == v, bc);
 		else titlebar_border(frame_light, bc);
 		for (int i = 0; i < 3; i++) {
 			if (!v->border[i]) v->border[i] = wlr_scene_rect_create(v->tree, 1, 1, bc);
@@ -2394,7 +2396,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *                                                    the keyboard, X11 or Wayland)
  *     activate|close|minimize|maximize|restore|left|right|top-left|top-right|bottom-left|bottom-right <id>
  *     accent #RRGGBB                                 the shell's accent: snap previews and the active title bar
- *     chrome metal|glass [#RRGGBB]                   the title bars' material: brushed metal, or glass in the tint
+ *     chrome metal|glass [#RRGGBB [percent]]         the title bars' material: brushed metal, or glass in the tint
+ *                                                    and as opaque as the taskbar (30–100)
  *     peek on|off                                    every window nearly see-through, or solid again (Show desktop)
  *     switcher-end                                   the switcher was closed with the mouse
  *     desktops <n>                                   how many virtual desktops (1–20; windows on ones that go move to
@@ -2997,16 +3000,20 @@ static void ipc_command(struct ipc_client *c, char *line)
 		}
 		return;
 	}
-	if (strcmp(line, "chrome") == 0) {               /* "chrome\tmetal" or "chrome\tglass\t#RRGGBB": the title bars' material */
-		char *kind = arg ? arg : (char *)"metal", *tint = strchr(kind, '\t');
+	if (strcmp(line, "chrome") == 0) {               /* "chrome\tmetal" or "chrome\tglass\t#RRGGBB\t<percent>" */
+		char *kind = arg ? arg : (char *)"metal", *tint = strchr(kind, '\t'), *percent = NULL;
 		if (tint) *tint++ = 0;
+		if (tint && (percent = strchr(tint, '\t'))) *percent++ = 0;
+		int pc = percent ? atoi(percent) : 60;
+		double op = (pc < 30 ? 30 : pc > 100 ? 100 : pc) / 100.0;
 		bool glass = strcmp(kind, "glass") == 0;
 		unsigned int r = 0x10, g = 0x10, b = 0x14;
 		if (glass && tint && sscanf(tint, "#%02x%02x%02x", &r, &g, &b) != 3) { r = 0x10; g = 0x10; b = 0x14; }
 		double c[3] = { r / 255.0, g / 255.0, b / 255.0 };
-		if (glass != frame_glass || (glass && memcmp(c, C_GLASS, sizeof c) != 0)) {
+		if (glass != frame_glass || (glass && (memcmp(c, C_GLASS, sizeof c) != 0 || op != glass_opacity))) {
 			frame_glass = glass;
 			memcpy(C_GLASS, c, sizeof c);
+			glass_opacity = op;
 			struct view *v;
 			wl_list_for_each(v, &s->views, link) if (v->mapped) {
 				v->title_w = -1;                     /* drawn again, in the other material or tint */
