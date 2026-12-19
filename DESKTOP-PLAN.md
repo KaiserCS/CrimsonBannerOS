@@ -192,6 +192,12 @@ bars sit on the side nearest the screen's edge, and the banner always hangs stra
 sends the strut for its edge in the dock role; redstar-comp puts the taskbar along that edge (also when it first
 appears) and the sidebar below a taskbar at the top. The desktop's icons start clear of it.
 
+The taskbar's tint (19 Dec 2026): Settings → Desktop & Taskbar → Taskbar tint colours the taskbar's glass with its
+own smoked glass (unset), the accent, six deep presets or any colour from GTK's colour picker (TaskbarTint: "",
+"accent" or "#RRGGBB"). A pale colour is deepened in its own hue until the white labels keep 4.5:1
+(`Crimson.Theme.taskbar_tint`), and Settings names the deeper shade it will use. Opacity still applies on top, and high
+contrast keeps the taskbar black. The change applies at once on every screen.
+
 Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
 windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the
 desktop's name for a moment (a new `sign` role in redstar-comp: centred, and it never takes the keyboard); and

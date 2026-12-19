@@ -540,21 +540,25 @@ namespace Look {
     }
 
     private Gtk.CssProvider? glass = null;
-    private int glass_percent = -1;
+    private string? glass_now = null;
 
-    /// How much of the taskbar's smoked glass shows (Settings → Desktop & Taskbar, TaskbarOpacity, 30–100%; 60 at
-    /// first). High contrast keeps its solid black.
-    public void taskbar_opacity (int percent) {
+    /// The taskbar's glass: how much of it shows (Settings → Desktop & Taskbar, TaskbarOpacity, 30–100%; 60 at first)
+    /// and its tint (TaskbarTint: "" the smoked glass, "accent", or any #RRGGBB, deepened by Crimson.Theme.taskbar_tint
+    /// so the labels stay readable). High contrast keeps its solid black.
+    public void taskbar_glass (int percent, string tint, string accent) {
         percent = percent.clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100);
-        if (percent == glass_percent) return;
-        glass_percent = percent;
+        int r, g, b;
+        Crimson.Theme.taskbar_tint (tint, accent, out r, out g, out b);
+        // written out by hand: printf's %f would follow the locale and give "0,60"
+        var alpha = percent == 100 ? "1" : "0.%02d".printf (percent);
+        var css = "window:not(.high-contrast) .taskbar { background-color: rgba(%d, %d, %d, %s); }".printf (r, g, b, alpha);
+        if (css == glass_now) return;
+        glass_now = css;
         if (glass == null) {
             glass = new Gtk.CssProvider ();
             Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), glass, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
         }
-        // written out by hand: printf's %f would follow the locale and give "0,60"
-        var alpha = percent == 100 ? "1" : "0.%02d".printf (percent);
-        glass.load_from_string ("window:not(.high-contrast) .taskbar { background-color: rgba(16, 16, 20, %s); }".printf (alpha));
+        glass.load_from_string (css);
     }
 }
 
