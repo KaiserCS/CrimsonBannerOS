@@ -48,9 +48,11 @@ changes by more than a small amount, which ignores anti-aliasing drift but catch
 `visual-diff-PART` artifact holds each new picture, its baseline and a `-diff.png` that shows the changes in magenta.
 A picture with no baseline yet is reported, not failed.
 
-When a change is meant to alter the look, download the `screens-PART` artifact from the PR's run, check the diffs,
-and run `tools/visual-diff.py --update PART DIR` with DIR the unpacked pictures, then commit
-`tools/visual/baselines/`. Use pictures from CI rather than your own machine: fonts, Mesa and pixman versions shift
+When a change is meant to alter the look, check the diffs, then run Check by hand on the branch (Actions → Check →
+Run workflow) with "update_baselines" ticked. Its last job commits the watched pictures it drew to
+`tools/visual/baselines/` on that branch. It refuses `main`, so baseline changes go through review like any other
+change. Offline, download the `screens-PART` artifact instead and run `tools/visual-diff.py --update PART DIR`
+with DIR the unpacked pictures. Use pictures from CI rather than your own machine: fonts, Mesa and pixman versions shift
 pixels, so a baseline only means something against the same Arch container. CI's container follows Arch, so an
 upstream font or rendering update can fail the check on a branch that changed nothing visual. The diff makes that
 clear, since every text edge moves, and the fix is the same: regenerate the baselines from a green run of `main`.
