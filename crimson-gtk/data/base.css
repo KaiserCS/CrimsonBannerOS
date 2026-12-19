@@ -16,7 +16,11 @@ window, window.background {
   background-image: linear-gradient(to bottom, @backdrop_top, @backdrop_bottom);
   color: @fg;
 }
-*:focus-visible { outline: 2px solid @accent; outline-offset: 2px; }
+/* the keyboard focus ring: GTK 4 puts :focus-visible on the focused widget and on every widget round it, so the ring
+   goes on the focused one only (:focus too). An entry's text is ringed by its entry (entry:focus-within). */
+*:focus-visible { outline-color: alpha(@accent, 0.75); }
+*:focus:focus-visible { outline: 2px solid @accent; outline-offset: 2px; }
+text:focus:focus-visible { outline: none; }
 selection { background-color: alpha(@accent, 0.40); color: @fg; }
 
 /* ── type ── */
@@ -110,7 +114,8 @@ entry, spinbutton {
   color: @fg;
   box-shadow: none;
 }
-entry:focus-within, spinbutton:focus-within { border-color: @accent; box-shadow: inset 0 0 0 1px @accent; }
+/* outline: none, or GTK's own focus outline shows round it in GTK's blue */
+entry:focus-within, spinbutton:focus-within { border-color: @accent; box-shadow: inset 0 0 0 1px @accent; outline: none; }
 entry.pill-field { background-color: @field; border-color: @border; border-radius: 999px; padding: 7px 16px; }
 entry > placeholder, entry > text > placeholder { color: @muted; opacity: 1; }
 
@@ -211,7 +216,9 @@ window.high-contrast button.tile.on, window.high-contrast button.tile:checked,
 window.high-contrast button.on, window.high-contrast button:checked, window.high-contrast button.latched,
 window.high-contrast check:checked, window.high-contrast radio:checked, window.high-contrast switch:checked,
 window.high-contrast row:selected { background: black; border: 2px solid #FFD700; color: white; }
-window.high-contrast :focus-visible { outline: 2px solid #FFD700; outline-offset: 2px; }
+window.high-contrast :focus:focus-visible { outline: 2px solid #FFD700; outline-offset: 2px; }
+window.high-contrast text:focus:focus-visible { outline: none; }
+window.high-contrast entry:focus-within, window.high-contrast spinbutton:focus-within { outline: 2px solid #FFD700; outline-offset: 2px; }
 
 /* Desktop theme choices in Settings. The miniatures show each mode in both themes. */
 .settings-preview { min-height: 42px; background: #242427; border: 1px solid @border; border-radius: 5px; }

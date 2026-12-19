@@ -37,6 +37,12 @@ int main (string[] args) {
         assert (sheet.contains ("--cb-accent: #0078D4;"));
         assert (sheet.contains ("filechooser columnview"));
         assert (!sheet.contains ("window.deck-look"));
+        // GTK 4 marks every widget round the focused one :focus-visible: a ring drawn on :focus-visible alone framed
+        // the whole window. And a focused entry keeps GTK's own outline (its blue) unless it's turned off.
+        var dark = Crimson.Theme.css_for (Crimson.Mode.DARK, "#C8102E");
+        assert (!dark.contains ("*:focus-visible { outline:") && !dark.contains (" :focus-visible { outline:"));
+        assert (dark.contains ("*:focus:focus-visible { outline: 2px solid @accent;"));
+        assert (dark.contains ("box-shadow: inset 0 0 0 1px @accent; outline: none; }"));
         string soft, text;
         Crimson.Theme.accent_colours (Crimson.Mode.DARK, "#C8102E", out soft, out text);
         assert (soft == "rgba(200, 16, 46, 0.23)" && text == "#E17C8C");   // DESIGN.md's crimson text on dark

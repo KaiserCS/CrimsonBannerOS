@@ -274,7 +274,7 @@ Both gaps found while writing this are closed: muted text is now `#969AA0`, and 
 Also:
 
 - Colour never carries meaning alone: Gems' stones differ in shape, today is bold as well as filled, errors are written out.
-- Every action has a keyboard path; Tab shows the focus ring; games read their keys before any button can take them.
+- Every action has a keyboard path; Tab shows the focus ring, on the focused widget only (GTK 4 also marks every widget round it `:focus-visible`, so write focus rings as `:focus:focus-visible`); games read their keys before any button can take them.
 - Targets are at least 28 points (taskbar buttons 40, calendar days 36).
 - High contrast (Settings) reaches every window of every program: `crimson-gtk`'s `Theme.apply ()` reads it and marks each window `.high-contrast` as it opens. It swaps the focus ring to yellow `#FFD700` and flattens the deck (see [Deck](#deck)). The class sits on the window itself, so write rules as `window.high-contrast …` or `.high-contrast button`, never `.high-contrast window.…`, which matches nothing. Reduce motion turns off animation.
 
