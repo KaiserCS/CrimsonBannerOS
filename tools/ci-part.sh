@@ -57,7 +57,7 @@ gtk)
   # the window frames redstar-comp draws (two windows, the second active), pictured with grim
   compositor/test/frames-shot.sh "$OUT/frames.png"
   # the theme folder read by GTK 4 and GTK 3 themselves (inside redstar-comp, for a display)
-  crimson-gtk/test/in-compositor.sh meson test -C crimson-gtk/build --print-errorlogs
+  crimson-gtk/test/in-compositor.sh env GTK_A11Y=none dbus-run-session -- meson test -C crimson-gtk/build --print-errorlogs
   greeter/test/run-screenshot.sh "$OUT/login.png"
   # the gallery, dark and light; then as any other program gets it: GTK's installed "Crimson Banner" theme, none of
   # our own styling; and a main menu and a drop-down drawn on their own

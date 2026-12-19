@@ -318,7 +318,7 @@ sec_gtk() {
   requires "$GTK_NEEDS" gtk_ok || return 0
   build_and_test "crimson-gtk" crimson-gtk
   with_comp ui "the theme read by GTK 4 and GTK 3" \
-    && check ui "the theme read by GTK 4 and GTK 3 (inside redstar-comp)" crimson-gtk/test/in-compositor.sh meson test -C crimson-gtk/build --print-errorlogs
+    && check ui "the theme read by GTK 4 and GTK 3 (inside redstar-comp)" crimson-gtk/test/in-compositor.sh env GTK_A11Y=none dbus-run-session -- meson test -C crimson-gtk/build --print-errorlogs
   SEC_FAILED=""
   build_and_test "crimson-login" greeter || return 0
   with_comp screenshot "crimson-login's preview" \
