@@ -895,17 +895,25 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         group.append (row);
     }
 
-    /// A small window on a small screen: its title bar of brushed metal (the theme's) or of glass in `tint`, with a
-    /// reflection across it and the wallpaper showing through, the red star and three keys, over a plain window body.
+    /// A small window on a small screen: its title bar of brushed metal (the theme's), or a pane of glass in `tint` round
+    /// the whole window with a reflection across it and the wallpaper showing through; the red star, and three keys (on
+    /// glass one strip hanging from the top, Close wider and red), over a plain window body.
     private static void draw_window_on (Cairo.Context cr, int w, int h, bool glass, Gdk.RGBA tint, bool light) {
         double x = w * 0.14, y = 9, ww = w * 0.72, bar = 15, wh = h - y + 4;
         // the window's shadow, then its body
         cr.set_source_rgba (0, 0, 0, 0.35);
         cr.rectangle (x + 1, y + 2, ww, wh);
         cr.fill ();
+        if (glass) {
+            // the glass's sides and foot, as thick as a pane
+            cr.set_source_rgba (tint.red, tint.green, tint.blue, 0.56);
+            cr.rectangle (x, y + bar, ww, wh - bar);
+            cr.fill ();
+        }
+        double side = glass ? 3 : 0;
         if (light) cr.set_source_rgb (0.96, 0.96, 0.97);
         else cr.set_source_rgb (0.13, 0.13, 0.15);
-        cr.rectangle (x, y + bar, ww, wh - bar);
+        cr.rectangle (x + side, y + bar, ww - 2 * side, wh - bar);
         cr.fill ();
         // the bar, its top corners rounded
         double r = 3;
@@ -918,7 +926,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         cr.line_to (x + ww, y + bar);
         cr.close_path ();
         if (glass) {
-            cr.set_source_rgba (tint.red, tint.green, tint.blue, 0.72);
+            cr.set_source_rgba (tint.red, tint.green, tint.blue, 0.56);
             cr.fill_preserve ();
             var sheen = new Cairo.Pattern.linear (0, y, 0, y + bar);
             sheen.add_color_stop_rgba (0, 1, 1, 1, 0.22);
@@ -945,20 +953,43 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             cr.set_source (metal);
             cr.fill ();
         }
-        // the accent rule along its top, the red star, and three keys at the right
+        // metal: the accent rule along its top and three keys; glass: the strip of keys, Close red
         cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
-        cr.rectangle (x + r, y, ww - 2 * r, 1);
-        cr.fill ();
-        cr.arc (x + 7, y + bar / 2 + 0.5, 2.5, 0, 2 * Math.PI);
-        cr.fill ();
-        bool white = glass || !light;
-        cr.set_source_rgba (white ? 1 : 0, white ? 1 : 0, white ? 1 : 0, glass ? 0.38 : 0.28);
-        for (int k = 0; k < 3; k++) {
-            cr.rectangle (x + ww - 10 - k * 9, y + 4, 7, 7);
+        if (!glass) {
+            cr.rectangle (x + r, y, ww - 2 * r, 1);
             cr.fill ();
         }
-        // the title
-        cr.set_source_rgba (white ? 1 : 0, white ? 1 : 0, white ? 1 : 0, 0.75);
+        cr.arc (x + 7, y + bar / 2 + 0.5, 2.5, 0, 2 * Math.PI);
+        cr.fill ();
+        bool white = !light;
+        if (glass) {
+            double sx = x + ww - 3 - 26;
+            cr.set_source_rgba (0, 0, 0, 0.55);
+            cr.rectangle (sx - 0.5, y, 27, 7.5);
+            cr.fill ();
+            cr.set_source_rgba (1, 1, 1, 0.30);
+            cr.rectangle (sx, y, 14, 7);
+            cr.fill ();
+            cr.set_source_rgb (0.78, 0.12, 0.12);
+            cr.rectangle (sx + 14, y, 12, 7);
+            cr.fill ();
+            cr.set_source_rgba (1, 1, 1, 0.35);
+            cr.rectangle (sx, y, 26, 3);
+            cr.fill ();
+        } else {
+            cr.set_source_rgba (white ? 1 : 0, white ? 1 : 0, white ? 1 : 0, 0.28);
+            for (int k = 0; k < 3; k++) {
+                cr.rectangle (x + ww - 10 - k * 9, y + 4, 7, 7);
+                cr.fill ();
+            }
+        }
+        // the title: on glass, dark letters on a white glow
+        if (glass) {
+            cr.set_source_rgba (1, 1, 1, 0.45);
+            cr.rectangle (x + 12.5, y + bar / 2 - 2, ww * 0.22 + 3, 5);
+            cr.fill ();
+            cr.set_source_rgba (0.05, 0.05, 0.06, 0.85);
+        } else cr.set_source_rgba (white ? 1 : 0, white ? 1 : 0, white ? 1 : 0, 0.75);
         cr.rectangle (x + 14, y + bar / 2 - 0.5, ww * 0.22, 2);
         cr.fill ();
     }

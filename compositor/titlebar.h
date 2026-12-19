@@ -26,9 +26,11 @@ struct title_look {
 	double tint[3];             /* the glass's colour: the shell's glass tint, already deep enough for white text */
 };
 
-/* The buttons' slots, from the right: Close; Maximise when it can be; Minimise for main windows. -1: none. */
-void titlebar_slots(int width, double scale, bool can_maximize, bool main_window, int *slot, int *x_min, int *x_max,
-	int *x_close);
+/* The buttons' slots, from the right: Close; Maximise when it can be; Minimise for main windows. -1: none. Each
+ * reaches to the next one (Close to the bar's right edge). On glass they're one strip hanging from the top edge,
+ * Close wider than the others; `slot` is then Minimise's and Maximise's width. */
+void titlebar_slots(int width, double scale, bool can_maximize, bool main_window, bool glass, int *slot, int *x_min,
+	int *x_max, int *x_close);
 
 /* Paints the whole bar into cr, which is l->width × l->height and starts clear. */
 void titlebar_paint(cairo_t *cr, const struct title_look *l);
@@ -36,11 +38,13 @@ void titlebar_paint(cairo_t *cr, const struct title_look *l);
 /* The side and bottom border's colour, matching the bar's foot. */
 void titlebar_border(bool light, float rgba[4]);
 
-/* The same for glass chrome: the tint, as see-through as the bar's foot, premultiplied as wlroots' rects take it. */
-void titlebar_glass_border(const double tint[3], float rgba[4]);
+/* Glass chrome's sides and foot: the tint, frosted and as see-through as the bar, premultiplied as wlroots' rects
+ * take it. */
+void titlebar_glass_border(const double tint[3], bool active, float rgba[4]);
 
-/* How opaque glass chrome is, in use and not: enough that the title reads over anything behind it. */
-#define TITLE_GLASS_ACTIVE 0.80
-#define TITLE_GLASS_INACTIVE 0.66
+/* How opaque glass chrome is, in use and not, and how thick its sides and foot are (points; metal's are 3). */
+#define TITLE_GLASS_ACTIVE 0.56
+#define TITLE_GLASS_INACTIVE 0.42
+#define TITLE_GLASS_SIDE 7
 
 #endif

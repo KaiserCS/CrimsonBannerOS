@@ -202,8 +202,10 @@ Glass title bars (19 Dec 2026): Settings → Desktop & Taskbar → Window title 
 or glass (WindowChrome). Glass title bars, and the frame's sides and foot, take the same glass tint as the taskbar,
 so the tint swatches are labelled Glass tint once this choice is there. The shell sends redstar-comp
 `chrome\tglass\t#RRGGBB` with the deepened tint, or `chrome\tmetal`, at start and after each settings change, and
-sends metal under high contrast. `compositor/titlebar.c` paints both, and `test/titlebar-shot.c` checks that the
-glass is see-through.
+sends metal under high contrast. `compositor/titlebar.c` paints both (glass in `glass_paint`: a frosted pane with
+leaning reflections, a dark title on a white glow, and a strip of caption buttons with a wide red Close).
+`titlebar_slots` places the strip's buttons for hit testing. Glass sides are 7 points instead of 3, so switching
+re-lays out every window. `test/titlebar-shot.c` checks that the glass is see-through.
 
 Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
 windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the

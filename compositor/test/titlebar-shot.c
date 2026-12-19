@@ -46,7 +46,7 @@ int main(int argc, char **argv)
 			.maximized = rows[i].maximized, .light = rows[i].light, .hover = rows[i].hover, .title = rows[i].title,
 			.accent = { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 }, .brand = { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 },
 			.glass = rows[i].glass, .tint = { rows[i].tint[0], rows[i].tint[1], rows[i].tint[2] } };
-		titlebar_slots(w, scale, true, true, &l.slot, &l.x_min, &l.x_max, &l.x_close);
+		titlebar_slots(w, scale, true, true, rows[i].glass, &l.slot, &l.x_min, &l.x_max, &l.x_close);
 		titlebar_paint(bc, &l);
 		cairo_destroy(bc);
 		cairo_surface_flush(bar);
@@ -55,7 +55,7 @@ int main(int argc, char **argv)
 		int middle = d[(h / 2) * stride + (w / 2) * 4 + 3];
 		if (!rows[i].glass && middle != 255) { fprintf(stderr, "row %d: its middle is clear\n", i); bad++; }
 		/* glass: there, but see-through */
-		if (rows[i].glass && (middle < 128 || middle == 255)) { fprintf(stderr, "row %d: its glass isn't see-through (alpha %d)\n", i, middle); bad++; }
+		if (rows[i].glass && (middle < 96 || middle == 255)) { fprintf(stderr, "row %d: its glass isn't see-through (alpha %d)\n", i, middle); bad++; }
 		if (!rows[i].maximized && d[3] == 255) { fprintf(stderr, "row %d: its corner isn't rounded\n", i); bad++; }
 		cairo_set_source_surface(cr, bar, gap, gap + i * (h + gap));
 		cairo_paint(cr);

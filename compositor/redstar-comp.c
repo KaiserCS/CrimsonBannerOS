@@ -349,6 +349,7 @@ static double ui_scale = 1.0;
 static bool want_fullscreen = true;     /* on another desktop: one full-screen window (-w: an ordinary window) */
 static char *host_display;              /* the X11 desktop we run on, if any (DISPLAY is ours once Xwayland is up) */
 static int TH = 38, BW = 3, SHADOW = 18;   /* the title bar as tall as the skeuomorphic mockup's */
+static int GLASS_BW = TITLE_GLASS_SIDE;    /* glass chrome's sides and foot: a pane round the window, not a hairline */
 static int S(int v) { return (int)(v * ui_scale + 0.5); }
 
 static const float C_BG[4] = { 0.10f, 0.10f, 0.12f, 1.0f };
@@ -356,9 +357,11 @@ static const float C_BG[4] = { 0.10f, 0.10f, 0.12f, 1.0f };
 /* The frame (titlebar.c draws its bar; the sides and foot match the bar's foot, so frame and bar are one piece) */
 static const double C_BRAND[3] = { HEX(0xc8, 0x10, 0x2e) };          /* the red star: always the brand's red, whatever the accent */
 static double C_ACCENT[3] = { HEX(0xc8, 0x10, 0x2e) };     /* the shell's accent ("accent\t#RRGGBB") */
+static bool frame_glass;                /* glass chrome ("chrome\tglass\t#RRGGBB"), else brushed metal ("chrome\tmetal") */
+static double C_GLASS[3] = { HEX(0x10, 0x10, 0x14) };   /* the glass's tint, as the shell deepened it for white text */
 
 static int deco_top(struct view *v) { return v->decorated && !v->fullscreen ? TH : 0; }
-static int deco_side(struct view *v) { return v->decorated && !v->fullscreen && !v->maximized ? BW : 0; }
+static int deco_side(struct view *v) { return v->decorated && !v->fullscreen && !v->maximized ? (frame_glass ? GLASS_BW : BW) : 0; }
 
 static void view_update_decorations(struct view *v);
 static struct view *view_from_xdg_toplevel(struct wlr_xdg_toplevel *t);
@@ -477,8 +480,6 @@ static bool no_input(struct wlr_scene_buffer *b, double *sx, double *sy)
 /* The title bar is drawn by titlebar.c (brushed metal, a glossy accent rule, the star, an engraved title and keycap
  * buttons, dark or light with the theme); here is only what it needs to know about the window. */
 static bool frame_light;                /* the shell's theme ("theme\tlight|dark"): the title bars follow it */
-static bool frame_glass;                /* glass chrome ("chrome\tglass\t#RRGGBB"), else brushed metal ("chrome\tmetal") */
-static double C_GLASS[3] = { HEX(0x10, 0x10, 0x14) };   /* the glass's tint, as the shell deepened it for white text */
 
 /* A window that can't be resized: its minimum and maximum sizes are the same */
 static bool fixed_size(struct view *v)
@@ -505,7 +506,7 @@ static bool can_maximize(struct view *v)
 static void title_buttons(struct view *v, int fw, int *x_min, int *x_max, int *x_close)
 {
 	int slot;
-	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, &slot, x_min, x_max, x_close);
+	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &slot, x_min, x_max, x_close);
 }
 
 static void draw_titlebar(struct view *v)
@@ -533,7 +534,7 @@ static void draw_titlebar(struct view *v)
 		.glass = frame_glass,
 		.tint = { C_GLASS[0], C_GLASS[1], C_GLASS[2] },
 	};
-	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, &l.slot, &l.x_min, &l.x_max, &l.x_close);
+	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &l.slot, &l.x_min, &l.x_max, &l.x_close);
 	titlebar_paint(cr, &l);
 	cairo_destroy(cr);
 	cairo_surface_flush(cb->surface);
@@ -730,7 +731,7 @@ static void view_update_decorations(struct view *v)
 		wlr_scene_node_set_enabled(&v->titlebar->node, true);
 		wlr_scene_node_set_position(&v->titlebar->node, 0, 0);
 		float bc[4];
-		if (frame_glass) titlebar_glass_border(C_GLASS, bc);
+		if (frame_glass) titlebar_glass_border(C_GLASS, v->server->focused == v, bc);
 		else titlebar_border(frame_light, bc);
 		for (int i = 0; i < 3; i++) {
 			if (!v->border[i]) v->border[i] = wlr_scene_rect_create(v->tree, 1, 1, bc);
@@ -3009,7 +3010,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 			struct view *v;
 			wl_list_for_each(v, &s->views, link) if (v->mapped) {
 				v->title_w = -1;                     /* drawn again, in the other material or tint */
-				view_update_decorations(v);
+				view_apply_geometry(v);              /* glass's sides are thicker: the frame changes size */
 			}
 		}
 		return;
@@ -5601,7 +5602,7 @@ int main(int argc, char **argv)
 	}
 	const char *sc = getenv("REDSTAR_UI_SCALE");
 	if (sc && *sc) { double v = atof(sc); if (v >= 1 && v <= 4) ui_scale = v; }
-	TH = S(38); BW = S(3); SHADOW = S(18);
+	TH = S(38); BW = S(3); SHADOW = S(18); GLASS_BW = S(TITLE_GLASS_SIDE);
 
 	struct server srv = {0};
 	struct server *s = &srv;

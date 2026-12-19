@@ -2,8 +2,10 @@
 /* A window's title bar on the deck (DESIGN.md, "Window title bars"), as in the skeuomorphic mockup: brushed metal lit
  * from above, a glossy accent rule along the top of the window you're working in, the red star and an engraved
  * title, and the three buttons as raised keycaps. Rounded at the top unless the window fills the screen. Dark or
- * light with the theme. Or, as glass chrome, smoked glass in the shell's glass tint (the taskbar's), see-through,
- * with a reflection across it, clear keycaps and a white title on a soft dark glow, in either theme. */
+ * light with the theme.
+ * Or glass chrome (glass_paint below): a sheet of frosted, see-through glass in the shell's glass tint, as thick round
+ * the window as it is along the top, with long leaning reflections across it, a dark title on a white glow, and the
+ * buttons as one glossy strip hanging from the top edge, Close wider and red. */
 #include "titlebar.h"
 
 #include <math.h>
@@ -18,9 +20,17 @@
 
 static int px(double v, double scale) { return (int)(v * scale + 0.5); }
 
-void titlebar_slots(int width, double scale, bool can_maximize, bool main_window, int *slot, int *x_min, int *x_max,
-	int *x_close)
+void titlebar_slots(int width, double scale, bool can_maximize, bool main_window, bool glass, int *slot, int *x_min,
+	int *x_max, int *x_close)
 {
+	if (glass) {
+		/* one strip 6 points in from the right: Close 46 points wide, the others 27 */
+		*slot = px(27, scale);
+		*x_close = width - px(6, scale) - px(46, scale);
+		*x_max = can_maximize ? *x_close - *slot : -1;
+		*x_min = main_window ? (*x_max >= 0 ? *x_max : *x_close) - *slot : -1;
+		return;
+	}
 	/* 32-point slots, each holding a 28 × 22 keycap, 8 points in from the right */
 	*slot = px(32, scale);
 	*x_close = width - px(8, scale) - *slot;
@@ -37,12 +47,12 @@ void titlebar_border(bool light, float rgba[4])
 	rgba[3] = 1;
 }
 
-void titlebar_glass_border(const double tint[3], float rgba[4])
+void titlebar_glass_border(const double tint[3], bool active, float rgba[4])
 {
-	/* the bar's foot: the tint a little darker, as see-through as the bar in use */
-	float a = (float)TITLE_GLASS_ACTIVE;
-	for (int i = 0; i < 3; i++) rgba[i] = (float)(tint[i] * 0.82) * a;
-	rgba[3] = a;
+	/* the glass with its frost (a white wash of 6%), premultiplied */
+	float a = (float)(active ? TITLE_GLASS_ACTIVE : TITLE_GLASS_INACTIVE);
+	for (int i = 0; i < 3; i++) rgba[i] = (float)(0.06 + 0.94 * tint[i] * a);
+	rgba[3] = 0.06f + 0.94f * a;
 }
 
 /* The title's face: Noto Sans semibold at 13 (through fontconfig; cairo's toy API knows only regular and bold). */
@@ -115,33 +125,20 @@ static void keycap(cairo_t *cr, const struct title_look *l, int part, int x)
 	static const double light_hi[3] = { 1, 1, 1 }, light_lo[3] = { 0xE0 / 255.0, 0xE0 / 255.0, 0xE6 / 255.0 };
 	static const double light_hot_hi[3] = { 1, 1, 1 }, light_hot_lo[3] = { 0xEC / 255.0, 0xEC / 255.0, 0xF1 / 255.0 };
 	static const double red_hi[3] = { 0xF0 / 255.0, 0x3C / 255.0, 0x4E / 255.0 }, red_lo[3] = { 0xB0 / 255.0, 0x0E / 255.0, 0x20 / 255.0 };
-	static const double white[3] = { 1, 1, 1 };
 	const double *hi = danger ? red_hi : l->light ? (hot ? light_hot_hi : light_hi) : (hot ? dark_hot_hi : dark_hi);
 	const double *lo = danger ? red_lo : l->light ? (hot ? light_hot_lo : light_lo) : (hot ? dark_hot_lo : dark_lo);
-	/* on glass: clear caps, a white wash over the glass, brighter under the pointer */
-	bool clear = l->glass && !danger;
-	if (clear) hi = lo = white;
-	double hi_a = clear ? (hot ? 0.34 : 0.22) : 1, lo_a = clear ? (hot ? 0.12 : 0.05) : 1;
-	bool light = l->light && !l->glass;
 
-	/* the shadow it casts, and its dark edge; on glass only a ring, so the clear cap stays see-through */
-	if (clear) {
-		round_rect(cr, kx - 0.5 * s, ky - 0.5 * s, kw + 1 * s, kh + 1 * s, r + 0.5 * s);
-		cairo_set_source_rgba(cr, 0, 0, 0, 0.42);
-		cairo_set_line_width(cr, 1 * s);
-		cairo_stroke(cr);
-	} else {
-		round_rect(cr, kx, ky + 1 * s, kw, kh, r);
-		cairo_set_source_rgba(cr, 0, 0, 0, light ? 0.18 : 0.40);
-		cairo_fill(cr);
-		round_rect(cr, kx - 1 * s, ky - 1 * s, kw + 2 * s, kh + 2 * s, r + 1 * s);
-		cairo_set_source_rgba(cr, 0, 0, 0, danger ? 0.55 : light ? 0.22 : 0.60);
-		cairo_fill(cr);
-	}
+	/* the shadow it casts, and its dark edge */
+	round_rect(cr, kx, ky + 1 * s, kw, kh, r);
+	cairo_set_source_rgba(cr, 0, 0, 0, l->light ? 0.18 : 0.40);
+	cairo_fill(cr);
+	round_rect(cr, kx - 1 * s, ky - 1 * s, kw + 2 * s, kh + 2 * s, r + 1 * s);
+	cairo_set_source_rgba(cr, 0, 0, 0, danger ? 0.55 : l->light ? 0.22 : 0.60);
+	cairo_fill(cr);
 	/* the cap */
 	cairo_pattern_t *g = cairo_pattern_create_linear(0, ky, 0, ky + kh);
-	stop(g, 0, hi, hi_a);
-	stop(g, 1, lo, lo_a);
+	stop(g, 0, hi, 1);
+	stop(g, 1, lo, 1);
 	round_rect(cr, kx, ky, kw, kh, r);
 	cairo_set_source(cr, g);
 	cairo_fill(cr);
@@ -150,14 +147,14 @@ static void keycap(cairo_t *cr, const struct title_look *l, int part, int x)
 	cairo_save(cr);
 	round_rect(cr, kx, ky, kw, kh, r);
 	cairo_clip(cr);
-	cairo_set_source_rgba(cr, 1, 1, 1, light ? 0.95 : danger ? 0.35 : clear ? 0.45 : 0.16);
+	cairo_set_source_rgba(cr, 1, 1, 1, l->light ? 0.95 : danger ? 0.35 : 0.16);
 	cairo_rectangle(cr, kx, ky, kw, 1 * s);
 	cairo_fill(cr);
 	cairo_restore(cr);
 
 	/* the glyph, round caps and joins, as DESIGN.md's icons are */
 	double cx = kx + kw / 2, cy = ky + kh / 2, h = 4.5 * s;
-	double fg = danger || clear ? (l->active || danger ? 1 : 0.78) : light ? (l->active ? 0.18 : 0.45) : (l->active ? 0.90 : 0.60);
+	double fg = danger ? 1 : l->light ? (l->active ? 0.18 : 0.45) : (l->active ? 0.90 : 0.60);
 	cairo_set_source_rgb(cr, fg, fg, fg + (danger ? 0 : 0.02));
 	cairo_set_line_width(cr, 1.6 * s < 1 ? 1 : 1.6 * s);
 	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
@@ -185,79 +182,48 @@ static void keycap(cairo_t *cr, const struct title_look *l, int part, int x)
 	cairo_stroke(cr);
 }
 
+static void glass_paint(cairo_t *cr, const struct title_look *l);
+
 void titlebar_paint(cairo_t *cr, const struct title_look *l)
 {
+	if (l->glass) { glass_paint(cr, l); return; }
 	double s = l->scale, w = l->width, h = l->height;
 	double r = l->maximized ? 0 : 10 * s;
 	cairo_save(cr);
 	bar_path(cr, w, h, r);
 	cairo_clip(cr);
 
-	cairo_pattern_t *g;
-	if (l->glass) {
-		/* smoked glass in the tint, more see-through while the window isn't in use, the glass lit from above and
-		 * shading to its foot, and a reflection: two soft bands across it, leaning like light on a pane */
-		double a = l->active ? TITLE_GLASS_ACTIVE : TITLE_GLASS_INACTIVE;
-		cairo_set_source_rgba(cr, l->tint[0], l->tint[1], l->tint[2], a);
-		cairo_paint(cr);
-		g = cairo_pattern_create_linear(0, 0, 0, h);
-		cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0.20);
-		cairo_pattern_add_color_stop_rgba(g, 0.48, 1, 1, 1, 0.04);
-		cairo_pattern_add_color_stop_rgba(g, 0.52, 0, 0, 0, 0.0);
-		cairo_pattern_add_color_stop_rgba(g, 1, 0, 0, 0, 0.16);
-		cairo_set_source(cr, g);
-		cairo_paint(cr);
-		cairo_pattern_destroy(g);
-		double lean = h * 0.9;
-		for (int band = 0; band < 2; band++) {
-			double x0 = w * (band == 0 ? 0.18 : 0.62), bw = (band == 0 ? 46 : 22) * s;
-			g = cairo_pattern_create_linear(x0, 0, x0 + bw, 0);
-			cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0);
-			cairo_pattern_add_color_stop_rgba(g, 0.5, 1, 1, 1, band == 0 ? 0.07 : 0.05);
-			cairo_pattern_add_color_stop_rgba(g, 1, 1, 1, 1, 0);
-			cairo_move_to(cr, x0 + lean, 0);
-			cairo_line_to(cr, x0 + lean + bw, 0);
-			cairo_line_to(cr, x0 + bw, h);
-			cairo_line_to(cr, x0, h);
-			cairo_close_path(cr);
-			cairo_set_source(cr, g);
-			cairo_fill(cr);
-			cairo_pattern_destroy(g);
-		}
-	} else {
-		/* brushed metal, lit from above: a little flatter while the window isn't in use */
-		static const double dark_top[3] = { 0x38 / 255.0, 0x38 / 255.0, 0x3E / 255.0 }, dark_foot[3] = { 0x1E / 255.0, 0x1E / 255.0, 0x22 / 255.0 };
-		static const double dark_top_off[3] = { 0x2C / 255.0, 0x2C / 255.0, 0x31 / 255.0 };
-		static const double light_top[3] = { 0xFA / 255.0, 0xFA / 255.0, 0xFC / 255.0 }, light_foot[3] = { 0xD6 / 255.0, 0xD6 / 255.0, 0xDC / 255.0 };
-		static const double light_top_off[3] = { 0xEE / 255.0, 0xEE / 255.0, 0xF1 / 255.0 };
-		g = cairo_pattern_create_linear(0, 0, 0, h);
-		stop(g, 0, l->light ? (l->active ? light_top : light_top_off) : (l->active ? dark_top : dark_top_off), 1);
-		stop(g, 1, l->light ? light_foot : dark_foot, 1);
-		cairo_set_source(cr, g);
-		cairo_paint(cr);
-		cairo_pattern_destroy(g);
-		/* the brushing: faint lines across, light and dark in turn */
-		for (int y = 0; y < (int)h; y += 2) {
-			cairo_set_source_rgba(cr, 1, 1, 1, 0.022);
-			cairo_rectangle(cr, 0, y, w, 1);
-			cairo_fill(cr);
-			cairo_set_source_rgba(cr, 0, 0, 0, l->light ? 0.022 : 0.05);
-			cairo_rectangle(cr, 0, y + 1, w, 1);
-			cairo_fill(cr);
-		}
-		/* a sheen over the upper half */
-		g = cairo_pattern_create_linear(0, 0, 0, h);
-		cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, l->light ? 0.45 : 0.08);
-		cairo_pattern_add_color_stop_rgba(g, 0.5, 1, 1, 1, 0);
-		cairo_set_source(cr, g);
-		cairo_paint(cr);
-		cairo_pattern_destroy(g);
+	/* brushed metal, lit from above: a little flatter while the window isn't in use */
+	static const double dark_top[3] = { 0x38 / 255.0, 0x38 / 255.0, 0x3E / 255.0 }, dark_foot[3] = { 0x1E / 255.0, 0x1E / 255.0, 0x22 / 255.0 };
+	static const double dark_top_off[3] = { 0x2C / 255.0, 0x2C / 255.0, 0x31 / 255.0 };
+	static const double light_top[3] = { 0xFA / 255.0, 0xFA / 255.0, 0xFC / 255.0 }, light_foot[3] = { 0xD6 / 255.0, 0xD6 / 255.0, 0xDC / 255.0 };
+	static const double light_top_off[3] = { 0xEE / 255.0, 0xEE / 255.0, 0xF1 / 255.0 };
+	cairo_pattern_t *g = cairo_pattern_create_linear(0, 0, 0, h);
+	stop(g, 0, l->light ? (l->active ? light_top : light_top_off) : (l->active ? dark_top : dark_top_off), 1);
+	stop(g, 1, l->light ? light_foot : dark_foot, 1);
+	cairo_set_source(cr, g);
+	cairo_paint(cr);
+	cairo_pattern_destroy(g);
+	/* the brushing: faint lines across, light and dark in turn */
+	for (int y = 0; y < (int)h; y += 2) {
+		cairo_set_source_rgba(cr, 1, 1, 1, 0.022);
+		cairo_rectangle(cr, 0, y, w, 1);
+		cairo_fill(cr);
+		cairo_set_source_rgba(cr, 0, 0, 0, l->light ? 0.022 : 0.05);
+		cairo_rectangle(cr, 0, y + 1, w, 1);
+		cairo_fill(cr);
 	}
+	/* a sheen over the upper half */
+	g = cairo_pattern_create_linear(0, 0, 0, h);
+	cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, l->light ? 0.45 : 0.08);
+	cairo_pattern_add_color_stop_rgba(g, 0.5, 1, 1, 1, 0);
+	cairo_set_source(cr, g);
+	cairo_paint(cr);
+	cairo_pattern_destroy(g);
 
 	/* the metal's lit edge along the top, and the glossy accent rule over it on the window in use */
 	int rule = px(2, s);
-	bool light = l->light && !l->glass;
-	cairo_set_source_rgba(cr, 1, 1, 1, light ? 0.95 : l->glass ? 0.38 : 0.22);
+	cairo_set_source_rgba(cr, 1, 1, 1, l->light ? 0.95 : 0.22);
 	cairo_rectangle(cr, 0, 0, w, px(1, s));
 	cairo_fill(cr);
 	if (l->active) {
@@ -274,7 +240,7 @@ void titlebar_paint(cairo_t *cr, const struct title_look *l)
 		cairo_pattern_destroy(g);
 	}
 	/* the seam between the bar and the window */
-	cairo_set_source_rgba(cr, 0, 0, 0, light ? 0.22 : 0.50);
+	cairo_set_source_rgba(cr, 0, 0, 0, l->light ? 0.22 : 0.50);
 	cairo_rectangle(cr, 0, h - px(1, s), w, px(1, s));
 	cairo_fill(cr);
 
@@ -287,7 +253,7 @@ void titlebar_paint(cairo_t *cr, const struct title_look *l)
 	double sx = 18 * s;
 	double a = l->active ? 1 : 0.55;
 	star_path(cr, sx, cy + 1 * s, 7 * s);
-	cairo_set_source_rgba(cr, 0, 0, 0, (light ? 0.25 : 0.60) * a);
+	cairo_set_source_rgba(cr, 0, 0, 0, (l->light ? 0.25 : 0.60) * a);
 	cairo_fill(cr);
 	star_path(cr, sx, cy, 7 * s);
 	cairo_set_source_rgba(cr, l->brand[0], l->brand[1], l->brand[2], a);
@@ -314,25 +280,267 @@ void titlebar_paint(cairo_t *cr, const struct title_look *l)
 		cairo_font_extents_t fe;
 		cairo_font_extents(cr, &fe);
 		double by = cy + (fe.ascent - fe.descent) / 2;
-		if (l->glass) {
-			/* on glass, a soft dark glow round the letters, so they read over whatever shows through */
-			cairo_move_to(cr, tx, by);
-			cairo_text_path(cr, buf);
-			cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
-			for (int i = 0; i < 2; i++) {
-				cairo_set_source_rgba(cr, 0, 0, 0, i == 0 ? 0.14 : 0.26);
-				cairo_set_line_width(cr, (i == 0 ? 6 : 3) * s);
-				cairo_stroke_preserve(cr);
-			}
-			cairo_new_path(cr);
-		} else {
-			if (light) cairo_set_source_rgba(cr, 1, 1, 1, 0.75);
-			else cairo_set_source_rgba(cr, 0, 0, 0, 0.85);
-			cairo_move_to(cr, tx, by + (light ? 1 : -1) * s);
-			cairo_show_text(cr, buf);
-		}
-		double fg = l->glass ? (l->active ? 1 : 0.80) : light ? (l->active ? 0.10 : 0.42) : (l->active ? 0.95 : 0.60);
+		if (l->light) cairo_set_source_rgba(cr, 1, 1, 1, 0.75);
+		else cairo_set_source_rgba(cr, 0, 0, 0, 0.85);
+		cairo_move_to(cr, tx, by + (l->light ? 1 : -1) * s);
+		cairo_show_text(cr, buf);
+		double fg = l->light ? (l->active ? 0.10 : 0.42) : (l->active ? 0.95 : 0.60);
 		cairo_set_source_rgb(cr, fg, fg, fg + 0.02);
+		cairo_move_to(cr, tx, by);
+		cairo_show_text(cr, buf);
+	}
+	cairo_restore(cr);
+}
+
+/* ───────────── glass chrome ───────────── */
+
+/* The text's path, stroked wide in white a few times over: a soft cloud of light behind the letters. */
+static void glow(cairo_t *cr, double x, double y, const char *text, double s, double strength)
+{
+	cairo_save(cr);
+	cairo_move_to(cr, x, y);
+	cairo_text_path(cr, text);
+	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+	static const double widths[] = { 14, 10, 6.5, 3.5 }, alphas[] = { 0.07, 0.12, 0.20, 0.34 };
+	for (int i = 0; i < 4; i++) {
+		cairo_set_source_rgba(cr, 1, 1, 1, alphas[i] * strength);
+		cairo_set_line_width(cr, widths[i] * s);
+		cairo_stroke_preserve(cr);
+	}
+	cairo_new_path(cr);
+	cairo_restore(cr);
+}
+
+/* One caption button's glyph: white, with a dark edge so it reads on any glass. */
+static void glass_glyph(cairo_t *cr, const struct title_look *l, int part, double cx, double cy, double alpha)
+{
+	double s = l->scale, h = 4 * s;
+	for (int pass = 0; pass < 2; pass++) {
+		if (pass == 0) cairo_set_source_rgba(cr, 0, 0, 0, 0.55 * alpha);
+		else cairo_set_source_rgba(cr, 1, 1, 1, alpha);
+		cairo_set_line_width(cr, (pass == 0 ? 3.6 : 1.7) * s);
+		cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+		cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+		if (part == TITLE_MIN) {
+			cairo_move_to(cr, cx - h, cy + h * 0.6);
+			cairo_line_to(cr, cx + h, cy + h * 0.6);
+		} else if (part == TITLE_MAX) {
+			if (l->maximized) {
+				double o = 2.5 * s, sz = 2 * h - o;
+				cairo_move_to(cr, cx - h + o, cy - h);
+				cairo_line_to(cr, cx + h, cy - h);
+				cairo_line_to(cr, cx + h, cy + h - o);
+				cairo_stroke(cr);
+				cairo_rectangle(cr, cx - h, cy - h + o, sz, sz);
+			} else cairo_rectangle(cr, cx - h, cy - h * 0.8, 2 * h, 1.8 * h);
+		} else {
+			cairo_move_to(cr, cx - h, cy - h * 0.85);
+			cairo_line_to(cr, cx + h, cy + h * 0.85);
+			cairo_move_to(cr, cx + h, cy - h * 0.85);
+			cairo_line_to(cr, cx - h, cy + h * 0.85);
+		}
+		cairo_stroke(cr);
+	}
+}
+
+/* The caption buttons: one glossy strip hanging from the bar's top edge, its lower corners rounded, the buttons parted
+ * by fine grooves. Minimise and Maximise are clear glass that glows from below under the pointer; Close is wider and
+ * red glass, brighter under the pointer. */
+static void glass_buttons(cairo_t *cr, const struct title_look *l)
+{
+	double s = l->scale, top = 0, bh = 20 * s, r = 4.5 * s;
+	int first = l->x_min >= 0 ? l->x_min : l->x_max >= 0 ? l->x_max : l->x_close;
+	double x0 = first, x1 = l->width - px(6, s);
+	double dim = l->active ? 1 : 0.6;
+
+	/* the strip's outline: square at the top, where it meets the edge, rounded below */
+	#define STRIP_PATH(x, w) do { \
+		cairo_new_path(cr); \
+		cairo_move_to(cr, (x), top); \
+		cairo_line_to(cr, (x) + (w), top); \
+		cairo_line_to(cr, (x) + (w), top + bh - r); \
+		cairo_arc(cr, (x) + (w) - r, top + bh - r, r, 0, M_PI / 2); \
+		cairo_line_to(cr, (x) + r, top + bh); \
+		cairo_arc(cr, (x) + r, top + bh - r, r, M_PI / 2, M_PI); \
+		cairo_close_path(cr); } while (0)
+
+	/* the dark rim round it, and the shadow it casts on the glass below */
+	STRIP_PATH(x0 - 1 * s, x1 - x0 + 2 * s);
+	cairo_translate(cr, 0, 1 * s);
+	cairo_set_source_rgba(cr, 0, 0, 0, 0.22 * dim);
+	cairo_fill(cr);
+	cairo_translate(cr, 0, -1 * s);
+	STRIP_PATH(x0 - 1 * s, x1 - x0 + 2 * s);
+	cairo_set_source_rgba(cr, 0, 0, 0, 0.55 * dim);
+	cairo_fill(cr);
+
+	cairo_save(cr);
+	STRIP_PATH(x0, x1 - x0);
+	cairo_clip(cr);
+	/* each button's glass */
+	int parts[3] = { TITLE_MIN, TITLE_MAX, TITLE_CLOSE };
+	int starts[3] = { l->x_min, l->x_max, l->x_close };
+	for (int i = 0; i < 3; i++) {
+		if (starts[i] < 0) continue;
+		double bx = starts[i], bw = (i == 2 ? x1 : (i == 0 && l->x_max >= 0 ? l->x_max : l->x_close)) - bx;
+		bool hot = l->hover == parts[i], close = parts[i] == TITLE_CLOSE;
+		/* the body: the tint lightened for the clear keys, red for Close */
+		double base[3];
+		if (close) { base[0] = hot ? 0.90 : 0.70; base[1] = hot ? 0.16 : 0.10; base[2] = hot ? 0.14 : 0.10; }
+		else for (int c = 0; c < 3; c++) base[c] = l->tint[c] + (1 - l->tint[c]) * 0.18;
+		cairo_rectangle(cr, bx, top, bw, bh);
+		cairo_set_source_rgba(cr, base[0], base[1], base[2], (close ? (hot ? 0.95 : 0.78) : 0.45) * (close ? 1 : dim));
+		cairo_fill(cr);
+		/* the glow from below under the pointer (white on the clear keys, warm on Close) */
+		if (hot) {
+			cairo_pattern_t *g = cairo_pattern_create_radial(bx + bw / 2, top + bh, 1, bx + bw / 2, top + bh, bw * 0.75);
+			if (close) cairo_pattern_add_color_stop_rgba(g, 0, 1, 0.75, 0.55, 0.75);
+			else cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0.55);
+			cairo_pattern_add_color_stop_rgba(g, 1, 1, 1, 1, 0);
+			cairo_rectangle(cr, bx, top, bw, bh);
+			cairo_set_source(cr, g);
+			cairo_fill(cr);
+			cairo_pattern_destroy(g);
+		}
+		/* the groove between it and the next */
+		if (i < 2) {
+			cairo_set_source_rgba(cr, 0, 0, 0, 0.45);
+			cairo_rectangle(cr, bx + bw - 1 * s, top, 1 * s, bh);
+			cairo_fill(cr);
+		}
+		if (i > 0 || l->x_min < 0) {
+			cairo_set_source_rgba(cr, 1, 1, 1, 0.22);
+			cairo_rectangle(cr, bx, top, 1 * s, bh);
+			cairo_fill(cr);
+		}
+		glass_glyph(cr, l, parts[i], bx + bw / 2, top + bh / 2, l->active || hot ? 1 : 0.7);
+	}
+	/* the gloss over the strip's upper half, with a hard edge where it ends, and the lit line along its inside */
+	cairo_pattern_t *g = cairo_pattern_create_linear(0, top, 0, top + bh);
+	cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0.42);
+	cairo_pattern_add_color_stop_rgba(g, 0.46, 1, 1, 1, 0.14);
+	cairo_pattern_add_color_stop_rgba(g, 0.47, 1, 1, 1, 0.0);
+	cairo_pattern_add_color_stop_rgba(g, 1, 1, 1, 1, 0.10);
+	cairo_rectangle(cr, x0, top, x1 - x0, bh);
+	cairo_set_source(cr, g);
+	cairo_fill(cr);
+	cairo_pattern_destroy(g);
+	STRIP_PATH(x0 + 0.5 * s, x1 - x0 - 1 * s);
+	cairo_set_source_rgba(cr, 1, 1, 1, 0.30);
+	cairo_set_line_width(cr, 1 * s);
+	cairo_stroke(cr);
+	cairo_restore(cr);
+	#undef STRIP_PATH
+}
+
+static void glass_paint(cairo_t *cr, const struct title_look *l)
+{
+	double s = l->scale, w = l->width, h = l->height;
+	double r = l->maximized ? 0 : 8 * s;
+	double a = l->active ? TITLE_GLASS_ACTIVE : TITLE_GLASS_INACTIVE;
+	cairo_save(cr);
+	bar_path(cr, w, h, r);
+	cairo_clip(cr);
+
+	/* the glass in its tint, then its frost: a faint white wash, so it reads as a pane and not a hole */
+	cairo_set_source_rgba(cr, l->tint[0], l->tint[1], l->tint[2], a);
+	cairo_paint(cr);
+	cairo_set_source_rgba(cr, 1, 1, 1, 0.06);
+	cairo_paint(cr);
+	/* lit from above: brighter along the top, a little deeper towards the window */
+	cairo_pattern_t *g = cairo_pattern_create_linear(0, 0, 0, h);
+	cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0.16);
+	cairo_pattern_add_color_stop_rgba(g, 0.55, 1, 1, 1, 0.02);
+	cairo_pattern_add_color_stop_rgba(g, 1, 0, 0, 0, 0.10);
+	cairo_set_source(cr, g);
+	cairo_paint(cr);
+	cairo_pattern_destroy(g);
+
+	/* the reflections: long soft streaks leaning across the pane, a wide one and a narrow one, every 260 points
+	 * from the left (so they stay put as the window is resized from the right) */
+	double lean = h * 1.6, period = 260 * s;
+	for (double x = -lean; x < w; x += period) {
+		static const double offs[] = { 30, 118, 150 }, widths[] = { 64, 14, 30 }, alphas[] = { 0.075, 0.10, 0.05 };
+		for (int k = 0; k < 3; k++) {
+			double x0 = x + offs[k] * s, bw = widths[k] * s;
+			g = cairo_pattern_create_linear(x0, 0, x0 + bw, 0);
+			cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0);
+			cairo_pattern_add_color_stop_rgba(g, 0.5, 1, 1, 1, alphas[k]);
+			cairo_pattern_add_color_stop_rgba(g, 1, 1, 1, 1, 0);
+			cairo_new_path(cr);
+			cairo_move_to(cr, x0 + lean, 0);
+			cairo_line_to(cr, x0 + lean + bw, 0);
+			cairo_line_to(cr, x0 + bw, h);
+			cairo_line_to(cr, x0, h);
+			cairo_close_path(cr);
+			cairo_set_source(cr, g);
+			cairo_fill(cr);
+			cairo_pattern_destroy(g);
+		}
+	}
+
+	/* the pane's edges: dark outside, a lit line just inside along the top and down the sides */
+	cairo_set_line_width(cr, 1 * s);
+	bar_path(cr, w, h + 2 * s, r);
+	cairo_set_source_rgba(cr, 0, 0, 0, 0.55);
+	cairo_stroke(cr);
+	cairo_new_path(cr);
+	if (r > 0) {
+		cairo_move_to(cr, 1.5 * s, h);
+		cairo_arc(cr, r, r, r - 1.5 * s, M_PI, 3 * M_PI / 2);
+		cairo_arc(cr, w - r, r, r - 1.5 * s, -M_PI / 2, 0);
+		cairo_line_to(cr, w - 1.5 * s, h);
+	} else {
+		cairo_move_to(cr, 0, 1.5 * s);
+		cairo_line_to(cr, w, 1.5 * s);
+	}
+	cairo_set_source_rgba(cr, 1, 1, 1, l->active ? 0.36 : 0.24);
+	cairo_stroke(cr);
+	/* where the glass meets the window: a fine dark line */
+	cairo_set_source_rgba(cr, 0, 0, 0, 0.40);
+	cairo_rectangle(cr, 0, h - px(1, s), w, px(1, s));
+	cairo_fill(cr);
+
+	glass_buttons(cr, l);
+
+	/* the red star, with a soft light behind it as the title has */
+	double cy = h / 2.0 + 1 * s, sx = 18 * s, dim = l->active ? 1 : 0.6;
+	g = cairo_pattern_create_radial(sx, cy, 1, sx, cy, 12 * s);
+	cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0.35 * dim);
+	cairo_pattern_add_color_stop_rgba(g, 1, 1, 1, 1, 0);
+	cairo_set_source(cr, g);
+	cairo_arc(cr, sx, cy, 12 * s, 0, 2 * M_PI);
+	cairo_fill(cr);
+	cairo_pattern_destroy(g);
+	star_path(cr, sx, cy, 7 * s);
+	cairo_set_source_rgba(cr, l->brand[0], l->brand[1], l->brand[2], l->active ? 1 : 0.7);
+	cairo_fill(cr);
+
+	/* the title: dark letters on a white glow, so they read on whatever shows through the glass */
+	int leftmost = l->x_min >= 0 ? l->x_min : (l->x_max >= 0 ? l->x_max : l->x_close);
+	int tx = (int)sx + px(16, s), maxw = leftmost - tx - px(12, s);
+	if (maxw > 10 && l->title && l->title[0]) {
+		cairo_set_font_face(cr, title_face());
+		cairo_set_font_size(cr, 13 * s);
+		char buf[300];
+		snprintf(buf, sizeof buf, "%s", l->title);
+		cairo_text_extents_t te;
+		cairo_text_extents(cr, buf, &te);
+		int len = (int)strlen(buf);
+		while (te.x_advance > maxw && len > 0) {
+			len--;
+			while (len > 0 && ((unsigned char)buf[len] & 0xC0) == 0x80) len--;
+			if (len + 4 > (int)sizeof buf) break;
+			memcpy(buf + len, "\xE2\x80\xA6", 4);
+			cairo_text_extents(cr, buf, &te);
+		}
+		cairo_font_extents_t fe;
+		cairo_font_extents(cr, &fe);
+		double by = cy + (fe.ascent - fe.descent) / 2;
+		glow(cr, tx, by, buf, s, l->active ? 1 : 0.75);
+		double fg = l->active ? 0.07 : 0.30;
+		cairo_set_source_rgb(cr, fg, fg, fg + 0.01);
 		cairo_move_to(cr, tx, by);
 		cairo_show_text(cr, buf);
 	}
