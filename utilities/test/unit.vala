@@ -1093,6 +1093,15 @@ int main (string[] args) {
         eq (frame_text ("dir?"), "{\"t\":\"dir?\"}\n", "a frame written");
     });
 
+    Test.add_func ("/video-pointer", () => {
+        var pointer = new VideoPointer ();
+        yes (pointer.moved (0, 0), "first position");
+        for (int frame = 0; frame < 180; frame++)
+            yes (!pointer.moved (0, 0), "stationary motion must leave the fade deadline alone");
+        yes (!pointer.moved (1, 0) && pointer.moved (2, 0), "small movements accumulate");
+        yes (pointer.moved (2, -3), "vertical movement wakes the controls");
+    });
+
     Test.add_func ("/video", () => {
         eq (video_time_text (7000) + " " + video_time_text (724000) + " " + video_time_text (3891000), "0:07 12:04 1:04:51", "times on the deck");
         eq (video_total_text (2460000) + " " + video_total_text (9660000) + " " + video_total_text (7200000), "41 min 2 h 41 min 2 h", "totals in words");

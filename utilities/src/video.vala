@@ -267,6 +267,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
 
     private bool full;
     private int64 hide_at;
+    private VideoPointer pointer_motion = new VideoPointer ();
     private bool pointer_down;
     private bool context_open;
     private bool was_playing;
@@ -1001,6 +1002,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             pointer_down = false;
             break;
         case Gdk.EventType.MOTION_NOTIFY:
+            double x, y;
+            if (!event.get_position (out x, out y) || !pointer_motion.moved (x, y)) return false;
+            break;
         case Gdk.EventType.SCROLL:
         case Gdk.EventType.KEY_PRESS:
             break;

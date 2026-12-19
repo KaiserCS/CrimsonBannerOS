@@ -12,6 +12,22 @@ public const double[] VIDEO_SPEEDS = { 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.
 public int clamp_int (int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 public int64 clamp_int64 (int64 v, int64 lo, int64 hi) { return v < lo ? lo : v > hi ? hi : v; }
 
+// GTK can report motion at the same surface coordinates as the picture updates.
+// Measure from the last accepted position so slow, small movements accumulate.
+public class VideoPointer : Object {
+    private bool known;
+    private double x;
+    private double y;
+
+    public bool moved (double next_x, double next_y) {
+        if (known && Math.fabs (next_x - x) < 2 && Math.fabs (next_y - y) < 2) return false;
+        known = true;
+        x = next_x;
+        y = next_y;
+        return true;
+    }
+}
+
 public bool video_file (string path) {
     var l = path.down ();
     foreach (var e in VIDEO_EXTENSIONS) if (l.has_suffix (e)) return true;
