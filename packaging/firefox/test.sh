@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The Firefox theme (packaging/firefox): its manifest uses only Firefox's theme keys, light and dark name the same
-# ones, text is readable on what it sits on (WCAG AA, 4.5:1; icons 3:1), the accent is left to the system, the
+# ones, text is readable on what it sits on (WCAG AA, 4.5:1; icons 3:1), the accent is the system's (AccentColor), the
 # pictures are there, both policies install this version from where the package puts it, and the add-on file comes
 # out the same twice. Run by ./check.sh (packaging).
 set -euo pipefail
@@ -27,11 +27,14 @@ button_background_active popup popup_text popup_border toolbar_field_focus toolb
 toolbar_field_border_focus popup_highlight popup_highlight_text ntp_background ntp_card_background ntp_text sidebar
 sidebar_border sidebar_text sidebar_highlight sidebar_highlight_text toolbar_field_highlight
 toolbar_field_highlight_text""".split())
-# left out on purpose: Firefox fills them from the system's accent (GTK's selection colour, which crimson-gtk sets
-# to the accent chosen in Settings), so a person's Blue or Green reaches Firefox too (DESIGN.md: design for any accent)
-ACCENT = {"tab_line", "tab_loading", "icons_attention", "popup_highlight", "popup_highlight_text",
-          "toolbar_field_border_focus", "toolbar_field_highlight", "toolbar_field_highlight_text",
-          "sidebar_highlight", "sidebar_highlight_text"}
+# named as the system's accent, never a fixed colour: with a theme installed Firefox stops using the system's accent
+# and draws these in its own blue, so the theme passes the system colours through (Firefox resolves them when it
+# applies the theme). A person's Blue or Green in Settings then reaches Firefox too (DESIGN.md: design for any accent)
+ACCENT = {"tab_line": "AccentColor", "tab_loading": "AccentColor", "icons_attention": "AccentColor",
+          "toolbar_field_border_focus": "AccentColor", "popup_highlight": "AccentColor",
+          "popup_highlight_text": "AccentColorText", "toolbar_field_highlight": "AccentColor",
+          "toolbar_field_highlight_text": "AccentColorText", "sidebar_highlight": "AccentColor",
+          "sidebar_highlight_text": "AccentColorText"}
 
 def rgba(s):
     s = s.strip()
@@ -70,12 +73,13 @@ for scheme in ("theme", "dark_theme"):
     unknown = set(c) - KNOWN
     if unknown:
         fail(f"{scheme}: not Firefox theme colours: {sorted(unknown)}")
-    if set(c) & ACCENT:
-        fail(f"{scheme}: {sorted(set(c) & ACCENT)} would pin the accent; Firefox takes it from the system")
+    for k, want in ACCENT.items():
+        if c.get(k) != want:
+            fail(f"{scheme}: {k} should be {want} (the system's accent), is {c.get(k)!r}")
     if keys is not None and set(c) != keys:
         fail(f"light and dark name different colours: {sorted(set(c) ^ keys)}")
     keys = set(c)
-    col = {k: rgba(v) for k, v in c.items()}
+    col = {k: rgba(v) for k, v in c.items() if k not in ACCENT}
     for k in ("frame", "frame_inactive", "tab_selected", "toolbar", "toolbar_field", "toolbar_field_focus", "popup", "sidebar", "ntp_background", "ntp_card_background"):
         if col[k][3] != 1:
             fail(f"{scheme}: {k} must be opaque: text is measured against it")

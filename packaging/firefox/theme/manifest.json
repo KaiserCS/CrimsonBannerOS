@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Crimson Banner",
-  "version": "1.0",
-  "description": "Crimson Banner OS's look for Firefox: graphite and smoked glass when the system is dark, soft grey and white when it is light. The accent comes from the system's own setting.",
+  "version": "1.1",
+  "description": "Crimson Banner OS's look for Firefox: graphite and smoked glass when the system is dark, soft grey and white when it is light. The accent is the system's own (AccentColor).",
   "homepage_url": "https://github.com/KaiserCS/CrimsonBannerOS",
   "browser_specific_settings": {
     "gecko": {
@@ -46,7 +46,17 @@
       "sidebar_border": "rgba(0, 0, 0, 0.078)",
       "ntp_background": "#F6F6F8",
       "ntp_card_background": "#FFFFFF",
-      "ntp_text": "#1A1A1E"
+      "ntp_text": "#1A1A1E",
+      "tab_line": "AccentColor",
+      "tab_loading": "AccentColor",
+      "icons_attention": "AccentColor",
+      "toolbar_field_border_focus": "AccentColor",
+      "popup_highlight": "AccentColor",
+      "popup_highlight_text": "AccentColorText",
+      "toolbar_field_highlight": "AccentColor",
+      "toolbar_field_highlight_text": "AccentColorText",
+      "sidebar_highlight": "AccentColor",
+      "sidebar_highlight_text": "AccentColorText"
     }
   },
   "dark_theme": {
@@ -85,7 +95,17 @@
       "sidebar_border": "rgba(255, 255, 255, 0.086)",
       "ntp_background": "#09090A",
       "ntp_card_background": "#1C1C1F",
-      "ntp_text": "#FFFFFF"
+      "ntp_text": "#FFFFFF",
+      "tab_line": "AccentColor",
+      "tab_loading": "AccentColor",
+      "icons_attention": "AccentColor",
+      "toolbar_field_border_focus": "AccentColor",
+      "popup_highlight": "AccentColor",
+      "popup_highlight_text": "AccentColorText",
+      "toolbar_field_highlight": "AccentColor",
+      "toolbar_field_highlight_text": "AccentColorText",
+      "sidebar_highlight": "AccentColor",
+      "sidebar_highlight_text": "AccentColorText"
     }
   }
 }
