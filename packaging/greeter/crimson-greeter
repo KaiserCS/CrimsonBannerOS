@@ -25,7 +25,8 @@ export HOME="$CACHE" XDG_CONFIG_HOME="$CACHE/config" XDG_CACHE_HOME="$CACHE/cach
 export CRIMSON_GREETER_STATE="$CACHE/state.json"
 
 LOGIN_BIN="${CRIMSON_GREETER_LOGIN:-/usr/bin/crimson-login}"
-set -- "$LOGIN_BIN"
+# after a Switch user, crimson-greeter-switch passes --switch-from and --unit on to the login screen
+set -- "$LOGIN_BIN" "$@"
 
 # no KMS display device (/dev/dri/card*: only an old frame buffer, as on QEMU's VMware adapter): redstar-comp has
 # nothing to draw on, so say why at once (not after two failed tries) and sign in at the text login
