@@ -14,8 +14,13 @@ OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 
+# every picture is drawn on a wall clock that starts at the same moment (tools/visual/fixed-clock.c), so the clocks,
+# calendars and "Today 09:12"s in them come out the same on every run, for the visual check (tools/visual-diff.py)
+CLOCK_LIB="$(mktemp -d)/fixed-clock.so"
+cc -shared -fPIC -O2 -o "$CLOCK_LIB" tools/visual/fixed-clock.c -ldl
+fixed_clock() { LD_PRELOAD="$CLOCK_LIB" CRIMSON_FIXED_TIME=1797689700 "$@"; }   # Sat 19 Dec 2026, 14:15 UTC
 # draw NAME PROGRAM ARGS...: a picture of PROGRAM, headless inside redstar-comp, to FOLDER/NAME.png
-draw() { local name=$1; shift; crimson-gtk/test/headless.sh "$OUT/$name.png" "$@"; }
+draw() { local name=$1; shift; fixed_clock crimson-gtk/test/headless.sh "$OUT/$name.png" "$@"; }
 # model DIR: a component's model built without GTK, and its tests
 model() {
   [ -f "$1/build-model/build.ninja" ] || { rm -rf "$1/build-model"; meson setup "$1/build-model" "$1" -Dapp=false; }
@@ -55,10 +60,10 @@ gtk)
     python greeter/test/accessibility.py greeter/build/crimson-login
   unlink /usr/local/share/wayland-sessions/crimson-test.desktop
   # the window frames redstar-comp draws (two windows, the second active), pictured with grim
-  compositor/test/frames-shot.sh "$OUT/frames.png"
+  fixed_clock compositor/test/frames-shot.sh "$OUT/frames.png"
   # the theme folder read by GTK 4 and GTK 3 themselves (inside redstar-comp, for a display)
   crimson-gtk/test/in-compositor.sh env GTK_A11Y=none dbus-run-session -- meson test -C crimson-gtk/build --print-errorlogs
-  greeter/test/run-screenshot.sh "$OUT/login.png"
+  fixed_clock greeter/test/run-screenshot.sh "$OUT/login.png"
   # the gallery, dark and light; then as any other program gets it: GTK's installed "Crimson Banner" theme, none of
   # our own styling; and a main menu and a drop-down drawn on their own
   G=crimson-gtk/build/crimson-gtk-gallery
@@ -137,10 +142,10 @@ shell)
     env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- python shell/test/accessibility.py \
     shell/build/crimson-shell utilities/build/crimson-panels
   XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" draw shell-start shell/build/crimson-shell
-  crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" "$PWD/shell/build/crimson-shell" \
-    "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
+  fixed_clock crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" \
+    "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
   # and in its light look, for the visual check (tools/visual/watched.txt)
-  CRIMSON_SESSION_THEME=Light crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session-light.png" \
+  CRIMSON_SESSION_THEME=Light fixed_clock crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session-light.png" \
     "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
   ;;
 

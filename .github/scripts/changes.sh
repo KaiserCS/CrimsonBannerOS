@@ -37,7 +37,7 @@ files=$(git diff --name-only "$range" 2>/dev/null) || everything "the range $ran
 echo "changed:"; echo "$files" | sed 's/^/  /'
 
 # a change to the checks, or to what every part builds with, runs them all
-echo "$files" | grep -qE '^(\.github/workflows/check\.yml|\.github/scripts/changes\.sh|check\.sh|tools/ci-part\.sh|tools/visual-diff\.py|tools/visual/watched\.txt|VERSION)$' \
+echo "$files" | grep -qE '^(\.github/workflows/check\.yml|\.github/scripts/changes\.sh|check\.sh|tools/ci-part\.sh|tools/visual-diff\.py|tools/visual/watched\.txt|tools/visual/fixed-clock\.c|VERSION)$' \
   && everything "the checks changed"
 
 # check.sh's sections for these files

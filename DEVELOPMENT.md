@@ -56,7 +56,10 @@ with DIR the unpacked pictures. Use pictures from CI rather than your own machin
 pixels, so a baseline only means something against the same Arch container. CI's container follows Arch, so an
 upstream font or rendering update can fail the check on a branch that changed nothing visual. The diff makes that
 clear, since every text edge moves, and the fix is the same: regenerate the baselines from a green run of `main`.
-Mask what changes on its own, such as a clock, with `mask X,Y,W,H` in `watched.txt`.
+`tools/ci-part.sh` draws every picture on a wall clock that starts at 14:15 on 19 December 2026
+(`tools/visual/fixed-clock.c`, preloaded), so the taskbar's clock, the sidebar's calendar and the apps' samples,
+which count back from now, come out the same every run. Mask anything else that changes on its own with
+`mask X,Y,W,H` in `watched.txt`.
 
 Prepare the required packages before working offline. ISO construction can fetch
 packages and stable publication currently requires GitHub verification. See

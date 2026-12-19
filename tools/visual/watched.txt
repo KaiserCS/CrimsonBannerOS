@@ -2,7 +2,8 @@
 # check"). One a line: PART/NAME, a picture tools/ci-part.sh PART draws as screens/PART/NAME.png, its baseline
 # tools/visual/baselines/PART/NAME.png. After it, optionally:
 #   tolerance N        how many pixels may change before it fails (default 150: a focus ring is several hundred)
-#   mask X,Y,W,H       a rectangle left out, for what changes from run to run (a clock); say why in a comment
+#   mask X,Y,W,H       a rectangle left out, for what changes from run to run; say why in a comment. Clocks and
+#                      dates needn't be: tools/ci-part.sh draws every picture at the same moment (tools/visual/fixed-clock.c)
 # Keep the list to the surfaces worth a red mark: every picture here is in the repository, and an Arch update that
 # changes font drawing means regenerating them all.
 
