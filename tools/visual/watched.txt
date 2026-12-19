@@ -27,8 +27,9 @@ shell/shell-session-start-search         mask 898,620,102,28   # Files' sample c
 shell/shell-session-light                mask 898,620,102,28   # Files' sample copy speed, which moves
 shell/shell-session-light-start-search   mask 898,620,102,28   # Files' sample copy speed, which moves
 
-# a few apps, dark and light. Files isn't here yet: its sample window comes out 1563 or 1584 pixels wide from run to
-# run, which moves every column (likely the details pane's Created time, which is the real file system's)
+# a few apps, dark and light
+utilities/files-list
+utilities/files-light
 utilities/util-calculator
 utilities/util-calculator-light
 utilities/util-settings

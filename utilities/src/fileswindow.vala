@@ -1429,7 +1429,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (p.location != TRASH) {
             var created = fact (g, "Created", "");
             var file = File.new_for_path (e.path);
-            file.query_info_async.begin ("time::created", FileQueryInfoFlags.NOFOLLOW_SYMLINKS, Priority.LOW, null, (o, r) => {
+            // the samples' files were all made a moment ago, which no file system lets us change, and the answer could
+            // come before or after the picture is taken: they say they were made when they were last changed
+            if (hub.sample) created.label = when_text (e.modified);
+            else file.query_info_async.begin ("time::created", FileQueryInfoFlags.NOFOLLOW_SYMLINKS, Priority.LOW, null, (o, r) => {
                 try {
                     var info = file.query_info_async.end (r);
                     var c = info.get_creation_date_time ();
