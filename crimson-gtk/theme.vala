@@ -296,6 +296,8 @@ public class Theme : Object {
         // GTK's own pieces in the same light: GTK 4.20's colour scheme where it's there, else the older switch
         var settings = Gtk.Settings.get_default ();
         if (settings == null) return;
+        if (Environment.get_variable ("REDSTAR_REDUCE_MOTION") == "1")
+            settings.gtk_enable_animations = false;
         if (settings.get_class ().find_property ("gtk-interface-color-scheme") != null)
             settings.set ("gtk-interface-color-scheme", mode == Mode.DARK ? 2 : 3);   // DARK, LIGHT
         else
@@ -341,9 +343,9 @@ public Gtk.Box panel (Gtk.Orientation orientation = Gtk.Orientation.VERTICAL, in
     return b;
 }
 
-/// A pill button; accent: the one filled with the accent. Its label in capitals, as the shell's.
+/// A pill button; accent: the one filled with the accent. Keep the caller’s sentence case.
 public Gtk.Button pill (string text, bool accent = false) {
-    var b = new Gtk.Button.with_label (text.up ());
+    var b = new Gtk.Button.with_label (text);
     b.add_css_class ("pill");
     if (accent) b.add_css_class ("accent");
     return b;

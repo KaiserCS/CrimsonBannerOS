@@ -33,6 +33,7 @@ int main (string[] args) {
         assert (sheet.contains ("var(--cb-panel)") && sheet.contains ("@media (prefers-color-scheme: dark)"));
         assert (sheet.contains ("--cb-accent: #0078D4;"));
         assert (sheet.contains ("filechooser columnview"));
+        assert (!sheet.contains ("window.deck-look"));
         string soft, text;
         Crimson.Theme.accent_colours (Crimson.Mode.DARK, "#C8102E", out soft, out text);
         assert (soft == "rgba(200, 16, 46, 0.23)" && text == "#E17C8C");   // DESIGN.md's crimson text on dark
@@ -47,6 +48,23 @@ int main (string[] args) {
             Test.skip ("no display");
             return;
         }
+        // Exercise the selectors on GTK widgets as well as parsing the files.
+        var window = new Gtk.Window ();
+        window.add_css_class ("deck-look");
+        var key = Crimson.pill ("Save a copy");
+        assert (key.label == "Save a copy");
+        key.add_css_class ("on");
+        window.child = key;
+        foreach (var mode in new Crimson.Mode[] { Crimson.Mode.DARK, Crimson.Mode.LIGHT }) {
+            Crimson.Theme.apply_mode (mode, "#0078D4");
+            var colour = key.get_color ();
+            assert (colour.blue > colour.red && colour.blue > colour.green);
+            window.add_css_class ("high-contrast");
+            colour = key.get_color ();
+            assert (colour.red == 1 && colour.green == 1 && colour.blue == 1);
+            window.remove_css_class ("high-contrast");
+        }
+        window.destroy ();
         foreach (var name in new string[] { "gtk.css", "gtk-dark.css" }) {
             var path = Path.build_filename (folder, "gtk-4.0", name);
             assert (FileUtils.test (path, FileTest.EXISTS));

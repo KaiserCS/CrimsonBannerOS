@@ -23,7 +23,7 @@
 /* the LCD readout: dark glass and red digits in both themes (DESIGN.md, "LCD readout") */
 @define-color lcd_glass rgba(12, 12, 14, 0.94);
 @define-color lcd_edge rgba(0, 0, 0, 0.6);
-@define-color lcd_label rgba(196, 20, 28, 0.70);
+@define-color lcd_label #E8E8EC;
 @define-color lcd_digit #F02028;
 @define-color lcd_text #E8E8EC;
 /* the person's tags: seven hues, none of them the default accent, so a tag never reads as "selected" */

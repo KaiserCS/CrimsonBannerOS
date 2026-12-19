@@ -13,9 +13,12 @@ window.deck-look button.pill, window.deck-look menubutton.pill > button, window.
 window.deck-look button.pill:hover, window.deck-look menubutton.pill > button:hover, window.deck-look .deck-seg > button:hover, window.deck-look button.deck-key:hover {
     background-color: mix(@backdrop_top, @fg, 0.04);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
+window.deck-look menubutton.pill > button:active, window.deck-look button.pill.latched, window.deck-look button.deck-key.latched,
 window.deck-look button.pill:active, window.deck-look .deck-seg > button:active, window.deck-look button.deck-key:active {
     background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 1px alpha(@fg, 0.08); transform: translateY(1px); }
+window.deck-look button.pill:checked, window.deck-look .deck-seg > button:checked,
+window.deck-look menubutton.pill > button:checked, window.deck-look menubutton.pill.on > button,
 window.deck-look button.pill.on, window.deck-look .deck-seg > button.on, window.deck-look button.deck-key:checked, window.deck-look button.deck-key.on {
     color: @accent_text; background-color: mix(@backdrop_top, @fg, 0.04);
     background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
@@ -24,13 +27,14 @@ window.deck-look button.pill.accent, window.deck-look button.deck-key.accent { b
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
 window.deck-look button.pill.accent:hover, window.deck-look button.deck-key.accent:hover { background-color: shade(@accent, 1.08); }
+window.deck-look button.pill.accent.latched, window.deck-look button.deck-key.accent.latched,
 window.deck-look button.pill.accent:active, window.deck-look button.deck-key.accent:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45), 0 0 10px alpha(@accent, 0.55); }
 window.deck-look button.pill:disabled, window.deck-look button.deck-key:disabled { opacity: 0.45; }
-window.deck-look .deck-seg { padding: 4px; border-radius: 999px; border: none; background-color: alpha(@fg, 0.035);
+window.deck-look .deck-seg { padding: 4px; border-radius: 999px; border: none; background-color: @field;
     box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 window.deck-look .deck-seg > button { border-radius: 999px; margin: 0 1px; }
-window.deck-look .deck-sunk { border: none; background-color: alpha(@fg, 0.035);
+window.deck-look .deck-sunk { border: none; background-color: @field;
     box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 window.deck-look .deck-raised { border: none; background-color: mix(@backdrop_top, @fg, 0.035);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.05));
@@ -38,19 +42,14 @@ window.deck-look .deck-raised { border: none; background-color: mix(@backdrop_to
 window.deck-look .deck-dome { background-image: radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 55%),
         linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.25));
     box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.35); }
-window.high-contrast.deck-look button.pill, window.high-contrast.deck-look menubutton.pill > button, window.high-contrast.deck-look .deck-seg > button,
-window.high-contrast.deck-look button.deck-key, window.high-contrast.deck-look .deck-seg, window.high-contrast.deck-look .deck-sunk, window.high-contrast.deck-look .deck-raised {
-    background-image: none; box-shadow: none; text-shadow: none; transform: none; border: 1px solid white; }
-window.high-contrast.deck-look button.pill.on, window.high-contrast.deck-look .deck-seg > button.on, window.high-contrast.deck-look button.deck-key:checked { border: 2px solid #FFD700; }
-window.high-contrast.deck-look .deck-dome { background-image: none; box-shadow: none; }
 window.deck-look .panel, window.deck-look .card { border: none;
     background-color: mix(@backdrop_top, @fg, 0.035);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.05));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.18); }
-window.deck-look button.nav.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
+window.deck-look button.nav:checked, window.deck-look button.nav.on { border-color: transparent; color: @accent_text; background-color: mix(@backdrop_top, @fg, 0.04);
     background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
-window.deck-look entry, window.deck-look spinbutton { border-color: transparent; background-color: alpha(@fg, 0.04);
+window.deck-look entry, window.deck-look spinbutton { border-color: transparent; background-color: @field;
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 window.deck-look entry:focus-within, window.deck-look spinbutton:focus-within {
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 0 0 1px alpha(@accent, 0.85); }
@@ -58,10 +57,6 @@ window.deck-look dropdown > button { border: none;
     background-color: mix(@backdrop_top, @fg, 0.04);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
-window.high-contrast.deck-look .panel, window.high-contrast.deck-look .card, window.high-contrast.deck-look button.nav.on,
-window.high-contrast.deck-look entry, window.high-contrast.deck-look spinbutton, window.high-contrast.deck-look dropdown > button {
-    background-image: none; box-shadow: none; border: 1px solid white; }
-window.high-contrast.deck-look button.nav.on { border: 2px solid #FFD700; }
 /* sliders: the knob a raised round key riding in a sunk groove, the part up to it lit in the accent */
 window.deck-look scale > trough { min-height: 6px; border: none; border-radius: 999px; background-color: alpha(@fg, 0.06);
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px alpha(@fg, 0.07); }
@@ -71,5 +66,25 @@ window.deck-look scale > trough > slider { min-width: 18px; min-height: 18px; ma
     background-color: mix(@backdrop_top, @fg, 0.10);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(0, 0, 0, 0.10));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 3px rgba(0, 0, 0, 0.35); }
-window.high-contrast.deck-look scale > trough, window.high-contrast.deck-look scale > trough > highlight,
-window.high-contrast.deck-look scale > trough > slider { background-image: none; box-shadow: none; border: 1px solid white; }
+
+/* Apply after all raised, pressed and selected states, including the light palette. */
+window.high-contrast.deck-look .panel, window.high-contrast.deck-look .card,
+window.high-contrast.deck-look button.pill.accent, window.high-contrast.deck-look button.deck-key.accent,
+window.high-contrast.deck-look button.pill, window.high-contrast.deck-look button.deck-key,
+window.high-contrast.deck-look button.nav, window.high-contrast.deck-look menubutton.pill > button,
+window.high-contrast.deck-look .deck-seg > button, window.high-contrast.deck-look .deck-seg,
+window.high-contrast.deck-look .deck-sunk, window.high-contrast.deck-look .deck-raised,
+window.high-contrast.deck-look .deck-dome, window.high-contrast.deck-look dropdown > button,
+window.high-contrast.deck-look entry, window.high-contrast.deck-look spinbutton,
+window.high-contrast.deck-look scale > trough, window.high-contrast.deck-look scale > trough > slider {
+    background: black; color: white; box-shadow: none; text-shadow: none; transform: none; border: 1px solid white;
+}
+window.high-contrast.deck-look scale > trough > highlight { background: white; box-shadow: none; }
+window.high-contrast.deck-look button.pill.on, window.high-contrast.deck-look button.pill:checked,
+window.high-contrast.deck-look button.nav.on, window.high-contrast.deck-look button.nav:checked,
+window.high-contrast.deck-look button.deck-key.on, window.high-contrast.deck-look button.deck-key:checked,
+window.high-contrast.deck-look button.pill.latched, window.high-contrast.deck-look button.deck-key.latched,
+window.high-contrast.deck-look .deck-seg > button.on, window.high-contrast.deck-look .deck-seg > button:checked,
+window.high-contrast.deck-look menubutton.pill.on > button, window.high-contrast.deck-look menubutton.pill > button:checked {
+    border: 2px solid #FFD700;
+}

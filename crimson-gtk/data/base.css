@@ -16,7 +16,7 @@ window, window.background {
   background-image: linear-gradient(to bottom, @backdrop_top, @backdrop_bottom);
   color: @fg;
 }
-*:focus-visible { outline-color: alpha(@accent, 0.75); }
+*:focus-visible { outline: 2px solid @accent; outline-offset: 2px; }
 selection { background-color: alpha(@accent, 0.40); color: @fg; }
 
 /* ── type ── */
@@ -45,12 +45,13 @@ button {
   box-shadow: none;
   text-shadow: none;
 }
-button:hover { background-color: @button_hover; }
-button:active, button:checked { background-color: @card; }
+button:hover { background-color: @hover; }
+button:active { background-color: @card; }
+button:checked { background-color: @accent_soft; border-color: @accent; color: @accent_text; }
 button:disabled { opacity: 0.45; }
 button.primary, button.suggested-action { background-color: @accent; border-color: transparent; color: #FFFFFF; font-weight: 600; }
 button.primary:hover, button.suggested-action:hover { background-color: shade(@accent, 1.08); }
-button.primary:active, button.suggested-action:active { background-color: shade(@accent, 0.92); }
+button.primary:active, button.suggested-action:active { background-color: alpha(@accent, 0.75); }
 button.danger, button.destructive-action { background-color: @danger; border-color: transparent; color: #FFFFFF; font-weight: 600; }
 button.flat { background-color: transparent; border-color: transparent; padding: 6px 10px; }
 button.flat:hover { background-color: @hover; }
@@ -66,7 +67,7 @@ button.pill {
   font-weight: bold;
 }
 button.pill:hover { background-color: @hover; }
-button.pill.on { background-color: @accent_soft; border-color: @accent; color: @accent_text; }
+button.pill.on, button.pill:checked { background-color: @accent_soft; border-color: @accent; color: @accent_text; }
 button.pill.accent { background-color: @accent; border-color: transparent; color: #FFFFFF; }
 button.pill.accent:hover { background-color: shade(@accent, 1.08); }
 button.pill.large { padding: 9px 22px; font-size: 12.5px; }
@@ -74,7 +75,11 @@ button.pill.large { padding: 9px 22px; font-size: 12.5px; }
 /* a sidebar's places */
 button.nav { background-color: transparent; border-color: transparent; border-radius: 10px; padding: 9px 12px; }
 button.nav:hover { background-color: @hover; }
-button.nav.on { background-color: @card; font-weight: 600; }
+button.nav.on, button.nav:checked { background-color: @accent_soft; border-color: @accent; font-weight: 600; }
+
+button.tile { border-radius: 12px; padding: 12px; }
+button.tile.on, button.tile:checked { background-color: @accent; border-color: transparent; color: white; }
+.toast { background-color: @menu; border: 1px solid @border; border-radius: 12px; padding: 12px 14px; }
 
 /* ── small labels and readouts ── */
 .badge {
@@ -86,7 +91,7 @@ button.nav.on { background-color: @card; font-weight: 600; }
   font-weight: bold;
   letter-spacing: 0.5px;
 }
-.badge.accent { background-color: @accent; border-color: transparent; color: #FFFFFF; }
+.badge.accent { background-color: @accent_soft; border-color: @accent; color: @accent_text; }
 .status { background-color: @field; border: 1px solid @border; border-radius: 999px; padding: 6px 14px; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; }
 
 /* the display: dark glass with red digits, in both themes */
@@ -96,27 +101,27 @@ button.nav.on { background-color: @card; font-weight: 600; }
 
 /* ── fields ── */
 entry, spinbutton {
-  background-color: @entry_bg;
+  background-color: @field;
   background-image: none;
   border: 1px solid @entry_border;
   border-radius: 8px;
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: 20px;
+  padding: 7px 14px;
   color: @fg;
   box-shadow: none;
 }
-entry:focus-within, spinbutton:focus-within { border-color: @accent; outline: 2px solid alpha(@accent, 0.35); outline-offset: -1px; }
-entry.pill-field { background-color: @field; border-color: @border; border-radius: 999px; padding: 0 16px; }
-entry > placeholder, entry > text > placeholder { color: @muted; }
+entry:focus-within, spinbutton:focus-within { border-color: @accent; box-shadow: inset 0 0 0 1px @accent; }
+entry.pill-field { background-color: @field; border-color: @border; border-radius: 999px; padding: 7px 16px; }
+entry > placeholder, entry > text > placeholder { color: @muted; opacity: 1; }
 
 /* drop-downs, menus and popovers: graphite (or white) with a hairline, one surface: a drop-down's list sits on the
    menu itself, not in a darker box of its own; the chosen item has its tick, set apart, in the accent */
-dropdown > button, combobox > button, menubutton > button { padding: 7px 12px; }
+dropdown > button, combobox > button, menubutton > button { padding: 7px 14px; }
 popover > contents, popover.menu > contents {
   background-color: @menu;
   border: 1px solid @border;
-  border-radius: 10px;
-  padding: 5px;
+  border-radius: 12px;
+  padding: 6px;
   color: @fg;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
@@ -129,7 +134,7 @@ popover modelbutton, popover listview > row, popover list > row { border-radius:
 popover modelbutton:hover, popover listview > row:hover, popover list > row:hover,
 popover listview > row:selected:hover, popover list > row:selected:hover { background-color: @hover; }
 popover listview > row:selected, popover list > row:selected { background-color: transparent; color: @fg; }
-popover listview > row image { color: @accent_text; -gtk-icon-size: 14px; }
+popover listview > row image { color: @accent_text; -gtk-icon-size: 16px; }
 popover listview > row box > image:last-child { margin-left: 18px; }
 row:selected, listview > row:selected { background-color: @accent_soft; color: @fg; }
 tooltip, tooltip.background { background-color: @menu; color: @fg; border: 1px solid @border; border-radius: 8px; }
@@ -147,10 +152,10 @@ switch > slider, switch:checked > slider, switch:hover > slider {
   min-width: 20px;
   min-height: 20px;
 }
-checkbutton > check, checkbutton > radio { background-color: @entry_bg; background-image: none; border: 1px solid @entry_border; box-shadow: none; }
+checkbutton > check, checkbutton > radio { background-color: @field; background-image: none; border: 1px solid @entry_border; box-shadow: none; }
 checkbutton > check:checked, checkbutton > radio:checked { background-color: @accent; background-image: none; border-color: @accent; color: #FFFFFF; }
 scale > trough, progressbar > trough { background-color: @field; border: none; border-radius: 999px; min-height: 6px; }
-scale > trough > highlight, progressbar > trough > progress { background-color: @accent; background-image: none; border: none; box-shadow: none; border-radius: 999px; }
+scale > trough > highlight, progressbar > trough > progress { min-width: 0; min-height: 6px; margin: 0; background-color: @accent; background-image: none; border: none; box-shadow: none; border-radius: 999px; }
 scale > trough > slider { background-color: #FFFFFF; border: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 
 /* a menu bar's open item: an accent bar under it, as a chosen tab */
@@ -160,20 +165,19 @@ entry > image, entry:focus-within > image { color: @muted; }
 
 headerbar { background-color: transparent; background-image: none; box-shadow: none; border-bottom: 1px solid @rule; min-height: 38px; padding: 0 6px; color: @fg; }
 headerbar .title { font-weight: 600; }
-/* the window's own controls: no frame until hovered, then the whole button fills, edge to edge, as the title bars'
-   (redstar-comp); close in the danger colour on hover (as the shell's) */
-windowcontrols { border-spacing: 0; margin: 0; }
-headerbar windowcontrols.end { margin-right: -6px; }
-headerbar windowcontrols.start { margin-left: -6px; }
-windowcontrols > button, headerbar windowcontrols > button {
-  min-width: 46px; min-height: 38px; padding: 0; margin: 0;
-  border: none; border-radius: 0; background-color: transparent; box-shadow: none; color: @muted;
+/* Raised title keys in 32px slots on a 38px bar. */
+windowcontrols > button {
+  min-width: 28px; min-height: 22px; padding: 0; margin: 8px 2px;
+  border: none; border-radius: 6px; color: @fg;
+  background-color: mix(@backdrop_top, @fg, 0.08);
+  background-image: linear-gradient(to bottom, rgba(255,255,255,0.22), transparent 55%, rgba(0,0,0,0.12));
+  box-shadow: inset 0 1px rgba(255,255,255,0.25), 0 0 0 1px rgba(0,0,0,0.38), 0 2px 2px rgba(0,0,0,0.28);
 }
+windowcontrols > button:hover { background-color: shade(mix(@backdrop_top, @fg, 0.08), 1.16); }
+windowcontrols > button.close:hover { background-color: @danger; color: white; }
+windowcontrols > button:active { background-image: none; box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
+windowcontrols { border-spacing: 0; }
 windowcontrols > button > image { -gtk-icon-size: 14px; }
-windowcontrols > button:hover { background-color: @hover; color: @fg; }
-windowcontrols > button:active { background-color: @card; }
-windowcontrols > button.close:hover { background-color: #E81123; color: #FFFFFF; }   /* ShellDangerBrush, not the accent */
-windowcontrols > button.close:active { background-color: shade(#E81123, 0.9); color: #FFFFFF; }
 
 /* ── the shell's composite parts ── */
 .app-header .app-name { font-size: 17px; font-weight: 600; }
@@ -187,11 +191,27 @@ windowcontrols > button.close:active { background-color: shade(#E81123, 0.9); co
 rubberband { background-color: alpha(@accent, 0.14); border: 1px solid alpha(@accent, 0.7); border-radius: 4px; }
 
 /* The shell's high-contrast setting, including its keyboard focus ring. */
-window.high-contrast, .high-contrast .panel, .high-contrast button,
-.high-contrast entry, .high-contrast popover > contents { background: black; color: white; }
-.high-contrast button, .high-contrast entry, .high-contrast check { border: 1px solid white; }
-.high-contrast label { color: white; }
-.high-contrast :focus-visible { outline: 3px solid #ffd700; outline-offset: -3px; }
+window.high-contrast, window.high-contrast .panel, window.high-contrast .card,
+window.high-contrast .toast, window.high-contrast .lcd, window.high-contrast .badge,
+window.high-contrast button, window.high-contrast entry, window.high-contrast spinbutton,
+window.high-contrast popover > contents, window.high-contrast row:selected,
+window.high-contrast check, window.high-contrast radio, window.high-contrast switch {
+  background: black; color: white; text-shadow: none; box-shadow: none;
+}
+window.high-contrast .panel, window.high-contrast .card, window.high-contrast .lcd,
+window.high-contrast button, window.high-contrast entry, window.high-contrast spinbutton,
+window.high-contrast check, window.high-contrast radio, window.high-contrast switch,
+window.high-contrast popover > contents { border: 1px solid white; }
+window.high-contrast .badge.accent { background: black; border: 2px solid #FFD700; }
+window.high-contrast progressbar > trough { background: black; border: 1px solid white; }
+window.high-contrast progressbar > trough > progress { background: white; }
+window.high-contrast entry placeholder { color: white; opacity: 1; }
+window.high-contrast label { color: white; text-shadow: none; }
+window.high-contrast button.tile.on, window.high-contrast button.tile:checked,
+window.high-contrast button.on, window.high-contrast button:checked, window.high-contrast button.latched,
+window.high-contrast check:checked, window.high-contrast radio:checked, window.high-contrast switch:checked,
+window.high-contrast row:selected { background: black; border: 2px solid #FFD700; color: white; }
+window.high-contrast :focus-visible { outline: 2px solid #FFD700; outline-offset: 2px; }
 
 /* Desktop theme choices in Settings. The miniatures show each mode in both themes. */
 .settings-preview { min-height: 42px; background: #242427; border: 1px solid @border; border-radius: 5px; }
@@ -201,4 +221,4 @@ window.high-contrast, .high-contrast .panel, .high-contrast button,
 .settings-preview separator { min-height: 3px; background: #88888d; border-radius: 2px; }
 button.settings-theme:checked, .settings-sidebar button.nav.on { background-color: @accent_soft; border-color: @accent; }
 .settings-sidebar button.nav { padding: 6px 10px; }
-.high-contrast button.settings-theme:checked, .high-contrast .settings-sidebar button.nav.on { border-color: white; }
+window.high-contrast .settings-sidebar button.nav.on { border-color: #FFD700; }

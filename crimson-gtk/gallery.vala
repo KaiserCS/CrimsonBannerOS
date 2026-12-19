@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // crimson-gtk-gallery: every part of Crimson Banner's GTK 4 look in one window, to check it against the shell's.
-//   crimson-gtk-gallery [--light] [--accent #RRGGBB] [--screenshot FILE]
+//   crimson-gtk-gallery [--light] [--high-contrast] [--accent #RRGGBB] [--screenshot FILE]
 //   crimson-gtk-gallery --menu FILE      also a program's main menu (a popover menu, as Crimson Online's), drawn
 //                                        to FILE with its size printed
 //   crimson-gtk-gallery --dropdown FILE  also a drop-down's open list, drawn to FILE
@@ -11,10 +11,12 @@ int main (string[] args) {
     string accent = Crimson.Theme.DEFAULT_ACCENT;
     string? shot = null;
     bool other = false;
+    bool contrast = false;
     string? menu_shot = null;
     string? drop_shot = null;
     for (int i = 1; i < args.length; i++) {
         if (args[i] == "--light") mode = Crimson.Mode.LIGHT;
+        else if (args[i] == "--high-contrast") contrast = true;
         else if (args[i] == "--as-other-program") other = true;
         else if (args[i] == "--menu" && i + 1 < args.length) menu_shot = args[++i];
         else if (args[i] == "--dropdown" && i + 1 < args.length) drop_shot = args[++i];
@@ -36,6 +38,10 @@ int main (string[] args) {
         Gtk.MenuButton menu_button;
         Gtk.DropDown dropdown;
         var win = gallery (app, out menu_button, out dropdown);
+        if (!other) {
+            win.add_css_class ("deck-look");
+            if (contrast) win.add_css_class ("high-contrast");
+        }
         win.present ();
         if (drop_shot != null) Timeout.add (1200, () => {
             dropdown.selected = 1;
@@ -120,11 +126,11 @@ Gtk.Window gallery (Gtk.Application app, out Gtk.MenuButton menu_button, out Gtk
     col.margin_bottom = 28;
     col.append (Crimson.kicker ("The parts, in GTK 4", true));
     col.append (Crimson.display ("Everything in one place"));
-    col.append (Crimson.muted ("The shell's design system for GTK programs: the same tokens, the same panels, pills, badges and readouts, so a program that moves off Avalonia keeps its look."));
+    col.append (Crimson.muted ("Shared controls, panels and readouts for Crimson Banner OS."));
 
     // an app header
     Gtk.Box actions;
-    var header = Crimson.app_header (null, "Calculator", "An app's header: its name, a line, its own actions", out actions);
+    var header = Crimson.app_header (null, "Calculator", "Recent calculations", out actions);
     actions.append (Crimson.pill ("History"));
     var hp = Crimson.panel ();
     hp.append (header);
@@ -146,9 +152,9 @@ Gtk.Window gallery (Gtk.Application app, out Gtk.MenuButton menu_button, out Gtk
     r1.append (Crimson.pill ("Details"));
     buttons.append (r1);
     var r2 = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-    var primary = new Gtk.Button.with_label ("Save");
-    primary.add_css_class ("primary");
-    r2.append (primary);
+    var save = new Gtk.Button.with_label ("Save");
+    save.sensitive = false;
+    r2.append (save);
     r2.append (new Gtk.Button.with_label ("Cancel"));
     var flat = new Gtk.Button.with_label ("More");
     flat.add_css_class ("flat");
@@ -157,7 +163,7 @@ Gtk.Window gallery (Gtk.Application app, out Gtk.MenuButton menu_button, out Gtk
     danger.add_css_class ("danger");
     r2.append (danger);
     buttons.append (r2);
-    var big = Crimson.pill ("Start the period", true);
+    var big = Crimson.pill ("Start the period");
     big.add_css_class ("large");
     big.halign = Gtk.Align.START;
     buttons.append (big);

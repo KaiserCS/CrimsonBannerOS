@@ -17,7 +17,9 @@ Crimson Banner's look for GTK 4 programs: the shell's colour tokens and componen
 A program uses it by compiling `../crimson-gtk/theme.vala` (copied into its build with `configure_file`, as Meson's
 Vala won't compile a source from outside the project) and `../crimson-gtk/data/crimson-gtk.gresource.xml` with its
 own sources (see `greeter/meson.build`). `crimson-gtk-gallery` shows every part (`--light`, `--accent`,
-`--screenshot FILE`); CI prints it in both themes.
+`--high-contrast`, `--screenshot FILE`). The gallery uses `window.deck-look` by default.
+Use `--as-other-program` to check the installed theme without the app-specific deck styles.
+Pass pill labels in sentence case. The helper preserves their spelling.
 
 ## File pickers
 
