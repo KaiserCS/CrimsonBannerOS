@@ -3,6 +3,9 @@
 // would be dropped without a word, so here it fails the test.
 int main (string[] args) {
     Test.init (ref args);
+    // the widgets below only check colours: without a session bus (CI's container) GTK's accessibility warns, and
+    // Test makes every warning fatal
+    Environment.set_variable ("GTK_A11Y", "none", false);
     string[] accents = { "#C8102E", "#0078D4", "#107C10", "#D83B01", "#744DA9", "#00828A", "#5D5A58", "not a colour" };
     foreach (var mode in new Crimson.Mode[] { Crimson.Mode.DARK, Crimson.Mode.LIGHT }) {
         var m = mode;

@@ -246,6 +246,11 @@ void switching_tests () {
     yes (Session.Switching.wall_columns (0, 1280, 520, 22, 7, 38, 460, out w) == 1 && w == 460, "nothing open: one column");
     var so = Session.Switching.stack_order (4, 6, 4);
     yes (so.length == 4 && so[0] == 4 && so[1] == 5 && so[2] == 0 && so[3] == 1, "Stack: the chosen at the front, the next behind, round the end");
+    int pw, ph;
+    Session.Switching.stack_picture (1920, 1080, out pw, out ph);
+    yes (pw > 1000 && ph > 560 && pw < 1920 && ph < 1080, "Stack: the front window takes up most of a 1920 x 1080 screen");
+    Session.Switching.stack_picture (800, 600, out pw, out ph);
+    yes (pw == 600 && ph == 400, "and is never smaller than 600 x 400");
     yes (Session.Switching.stack_order (0, 2, 7).length == 2 && Session.Switching.stack_order (0, 0, 7).length == 0, "no deeper than there are windows");
 }
 

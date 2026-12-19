@@ -236,8 +236,18 @@ public class StackView : Gtk.Widget {
         overflow = Gtk.Overflow.HIDDEN;
         add_css_class ("sw-stack");
         update_property (Gtk.AccessibleProperty.LABEL, "Windows", -1);
+        // the windows as large as the screen allows: the front one takes up most of it
+        int screen_w = 1440, screen_h = 900;
+        var mons = Gdk.Display.get_default ().get_monitors ();
+        if (mons.get_n_items () > 0) {
+            var g = ((Gdk.Monitor) mons.get_item (0)).get_geometry ();
+            screen_w = g.width;
+            screen_h = g.height;
+        }
+        int pw, ph;
+        Session.Switching.stack_picture (screen_w, screen_h, out pw, out ph);
         for (int i = 0; i < wins.length; i++) {
-            var c = new StackCard (desk, wins[i]);
+            var c = new StackCard (desk, wins[i], pw, ph);
             int n = i;
             c.clicked.connect (() => picked (n));
             // a window's new picture: the whole stack drawn again, since what changed is seen through a 3D transform
@@ -331,8 +341,8 @@ public class StackView : Gtk.Widget {
     public override void size_allocate (int width, int height, int baseline) {
         double t = ease (progress ());
         // the vanishing point, and the front window's centre
-        float vx = width * 0.35f, vy = height * 0.40f;
-        float fx = width * 0.56f, fy = height * 0.50f;
+        float vx = width * 0.30f, vy = height * 0.38f;
+        float fx = width * 0.58f, fy = height * 0.47f;
         for (int i = 0; i < cards.length; i++) {
             var c = cards[i];
             double d = depth_at (i, t);
@@ -343,7 +353,7 @@ public class StackView : Gtk.Widget {
             int cw, ch, m, mb, nb;
             c.measure (Gtk.Orientation.HORIZONTAL, -1, out m, out cw, out mb, out nb);
             c.measure (Gtk.Orientation.VERTICAL, cw, out m, out ch, out mb, out nb);
-            float x = fx - vx - (float) (d * width * 0.078), y = fy - vy - (float) (d * height * 0.066);
+            float x = fx - vx - (float) (d * width * 0.105), y = fy - vy - (float) (d * height * 0.06);
             float z = (float) (-d * 230);
             var tr = new Gsk.Transform ()
                 .translate ({ vx, vy })
@@ -364,7 +374,7 @@ public class StackCard : Gtk.Button {
     /// Its window's picture changed.
     public signal void updated ();
 
-    public StackCard (Desk desk, Session.Win w) {
+    public StackCard (Desk desk, Session.Win w, int width, int height) {
         Object (accessible_role: Gtk.AccessibleRole.LIST_ITEM);
         add_css_class ("stack-card");
         focusable = false;
@@ -377,7 +387,7 @@ public class StackCard : Gtk.Button {
         t.xalign = 0;
         t.hexpand = true;
         bar.append (t);
-        var pic = new WindowPicture (desk, w, 600, 400, desk.window_icon (w, 64));
+        var pic = new WindowPicture (desk, w, width, height, desk.window_icon (w, 64));
         pic.own_shape = true;
         pic.updated.connect (() => updated ());
         pic.add_css_class ("stack-screen");
