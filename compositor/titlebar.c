@@ -301,22 +301,34 @@ void titlebar_paint(cairo_t *cr, const struct title_look *l)
 
 /* ───────────── glass chrome ───────────── */
 
-/* The text's path, stroked wide in white a few times over: a soft cloud of light behind the letters. */
-static void glow(cairo_t *cr, double x, double y, const char *text, double s, double strength)
+/* A soft cloud of light behind the title, then a fine halo hugging the letters. Both are cheap on purpose: this runs
+ * on the compositor's thread whenever a bar is drawn again (hover, focus, every step of a resize), and stroking the
+ * text's outline wide, as this first did, took 40–60 ms a bar and made the pointer stutter. The cloud is a stack of
+ * rounded rectangles, each a little smaller and denser; the halo is the text drawn in white a point off in eight
+ * directions (glyphs cairo has already rendered and cached). */
+static void glow(cairo_t *cr, double x, double y, const char *text, double s, double strength,
+	const cairo_text_extents_t *te, const cairo_font_extents_t *fe)
 {
-	cairo_save(cr);
-	cairo_move_to(cr, x, y);
-	cairo_text_path(cr, text);
-	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
-	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-	static const double widths[] = { 14, 10, 6.5, 3.5 }, alphas[] = { 0.07, 0.12, 0.20, 0.34 };
-	for (int i = 0; i < 4; i++) {
-		cairo_set_source_rgba(cr, 1, 1, 1, alphas[i] * strength);
-		cairo_set_line_width(cr, widths[i] * s);
-		cairo_stroke_preserve(cr);
+	double cx0 = x - 10 * s, cx1 = x + te->x_advance + 10 * s;
+	double cy0 = y - fe->ascent - 3 * s, cy1 = y + fe->descent + 3 * s;
+	for (int i = 0; i < 6; i++) {
+		double in = i * 2.2 * s;
+		double w = cx1 - cx0 - 2 * in, h = cy1 - cy0 - 2 * in;
+		if (w <= 0 || h <= 0) break;
+		double r = h / 2;
+		cairo_new_sub_path(cr);
+		cairo_arc(cr, cx0 + in + w - r, cy0 + in + r, r, -M_PI / 2, M_PI / 2);
+		cairo_arc(cr, cx0 + in + r, cy0 + in + r, r, M_PI / 2, 3 * M_PI / 2);
+		cairo_close_path(cr);
+		cairo_set_source_rgba(cr, 1, 1, 1, 0.065 * strength);
+		cairo_fill(cr);
 	}
-	cairo_new_path(cr);
-	cairo_restore(cr);
+	static const double dx[] = { -1, 0, 1, -1, 1, -1, 0, 1 }, dy[] = { -1, -1, -1, 0, 0, 1, 1, 1 };
+	cairo_set_source_rgba(cr, 1, 1, 1, 0.42 * strength);
+	for (int i = 0; i < 8; i++) {
+		cairo_move_to(cr, x + dx[i] * s, y + dy[i] * s);
+		cairo_show_text(cr, text);
+	}
 }
 
 /* One caption button's glyph: white, with a dark edge so it reads on any glass. */
@@ -545,7 +557,7 @@ static void glass_paint(cairo_t *cr, const struct title_look *l)
 		cairo_font_extents_t fe;
 		cairo_font_extents(cr, &fe);
 		double by = cy + (fe.ascent - fe.descent) / 2;
-		glow(cr, tx, by, buf, s, l->active ? 1 : 0.75);
+		glow(cr, tx, by, buf, s, l->active ? 1 : 0.75, &te, &fe);
 		double fg = l->active ? 0.07 : 0.30;
 		cairo_set_source_rgb(cr, fg, fg, fg + 0.01);
 		cairo_move_to(cr, tx, by);
