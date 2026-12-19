@@ -129,7 +129,7 @@ utilities)
 
 shell)
   # its services against its settings files and redstar-comp's lines; Start and the taskbar drawn; then crimson-shell
-  # for real inside redstar-comp, with Files and Calculator open, Alt+Tab held and Task View
+  # for real inside redstar-comp, with Files and Calculator open, Alt+Tab held, Task View and a search in Start
   shell/build.sh
   meson test -C shell/build --print-errorlogs
   utility_targets crimson-panels crimson-files crimson-calculator
@@ -139,6 +139,9 @@ shell)
   XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" draw shell-start shell/build/crimson-shell
   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" "$PWD/shell/build/crimson-shell" \
     "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
+  # and in its light look, for the visual check (tools/visual/watched.txt)
+  CRIMSON_SESSION_THEME=Light crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session-light.png" \
+    "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
   ;;
 
 software)

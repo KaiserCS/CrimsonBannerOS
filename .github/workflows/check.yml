@@ -10,7 +10,8 @@ name: Check
 #   • vala           every Vala program (in an Arch Linux container), one leg a part side by side
 #                    (tools/ci-part.sh): the login screen and GTK theme, the installer, the utilities, the desktop
 #                    (shell/), Software and our apps, tested and drawn headless inside redstar-comp; the pictures
-#                    are each leg's artifact (screens-PART)
+#                    are each leg's artifact (screens-PART), and those tools/visual/watched.txt names are compared
+#                    with their approved baselines (tools/visual-diff.py; what differs is visual-diff-PART)
 #   • arch-packages  ./install-arch.sh: the Arch packages (packaging/arch) built, signed into our own pacman
 #                    repository (tools/repo.sh) and installed from it with pacman
 # The same checks run locally with ./check.sh.
@@ -91,6 +92,8 @@ jobs:
         run: python3 tools/make-sounds.py --check
       - name: The Crimson Banner icon theme is whole (tools/test-icon-theme.sh)
         run: tools/test-icon-theme.sh
+      - name: The visual check's picture comparison (tools/test-visual-diff.py)
+        run: python3 -B tools/test-visual-diff.py
       - name: Vala's compile-time mistakes (tools/lint-vala.py)
         run: python3 tools/lint-vala.py
       - name: Every shell script parses
@@ -206,6 +209,19 @@ jobs:
           path: screens/
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Looks as approved (tools/visual-diff.py against tools/visual/baselines)
+        if: ${{ !cancelled() }}
+        run: python3 tools/visual-diff.py "${{ matrix.part }}" "screens/${{ matrix.part }}" --out "visual-diff/${{ matrix.part }}"
+
+      - name: What looks different (new pictures, baselines and diffs)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diff-${{ matrix.part }}
+          path: visual-diff/
+          if-no-files-found: ignore
+          retention-days: 30
 
   arch-packages:
     name: Arch packages and our pacman repository
