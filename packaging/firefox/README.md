@@ -94,5 +94,6 @@ npx web-ext lint -s packaging/firefox/theme     # Mozilla's own validator; needs
 
 Version 1.0 was signed on 18 Dec 2026 (`signed/crimson-banner-theme.xpi`, by Mozilla's AMO Production
 Signing Service for `firefox-theme@crimson-banner-os`) and seen applied in release Firefox. Version 1.0 named no accent keys and so
-showed Firefox's blue (the address bar's highlighted row). Version 1.1 names them as `AccentColor`; it needs
-signing, and then checking in release Firefox with the default and a non-default accent.
+showed Firefox's blue (the address bar's highlighted row). Version 1.1 names them as `AccentColor` and was
+signed on 19 Dec 2026 (`signed/crimson-banner-theme.xpi`). Not yet checked in release Firefox: the accent keys
+with the default and a non-default accent.
