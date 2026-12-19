@@ -4,7 +4,7 @@
 # connects, gets its roles (the desktop at the bottom, the taskbar along the screen's foot), lists a window that
 # opens, and is still running; then a picture of the screen (grim, redstar-comp's screen copy). With two windows or
 # more and the key presser next to crimson-shell (shell/build/keys), Alt+Tab held (OUT-switcher.png) and Task View
-# (Super+Tab, OUT-taskview.png) too, then Start opened with Super and a search typed (OUT-start-search.png: keyboard
+# (Super+Tab, OUT-taskview.png) too, after Start opened with Super and a search typed (OUT-start-search.png: keyboard
 # focus is where stray focus rings show); and the on-screen keyboard (OUT-keyboard.png) where Squeekboard is installed.
 # CRIMSON_SESSION_THEME=Light starts the desktop in its light look (settings.json's Theme), for the visual check.
 # On a session bus (its own, where there's none and dbus-daemon is there): a link opened through the shell's OpenUri
@@ -47,6 +47,10 @@ alive "at the start"
 grim "$OUT"
 KEYS="$(dirname "$SHELL_BIN")/keys"
 if [ "$#" -ge 2 ] && [ -x "$KEYS" ]; then
+  # Start, opened with Super, a search typed, over the desktop as it is
+  "$KEYS" super ~1500 c a l c ~1500
+  grim "${OUT%.png}-start-search.png"
+  "$KEYS" esc; sleep 1; alive "after searching in Start"
   # the picture is taken while Alt is still held, and while the key presser's keyboard is still there
   "$KEYS" +alt tab ~2500 -alt &
   sleep 1.5; grim "${OUT%.png}-switcher.png"; wait $!
@@ -54,9 +58,6 @@ if [ "$#" -ge 2 ] && [ -x "$KEYS" ]; then
   "$KEYS" +super tab -super ~2500 &
   sleep 1.5; grim "${OUT%.png}-taskview.png"; wait $!
   "$KEYS" esc; sleep 1; alive "after Task View"
-  "$KEYS" super ~1500 c a l c ~1500
-  grim "${OUT%.png}-start-search.png"
-  "$KEYS" esc; sleep 1; alive "after searching in Start"
   [ -s "${OUT%.png}-switcher.png" ] && [ -s "${OUT%.png}-taskview.png" ] && [ -s "${OUT%.png}-start-search.png" ]
 fi
 # the on-screen keyboard (Super+Ctrl+O), where Squeekboard and a session bus are there (OUT-keyboard.png)
