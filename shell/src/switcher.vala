@@ -225,6 +225,7 @@ public class StackView : Gtk.Widget {
     private uint tick = 0;
     private bool still;
     private int rolled_by = 0;
+    private double scale = 1;                     // the pictures' width against the 600 px the depths were made for
 
     public signal void picked (int index);
 
@@ -246,6 +247,7 @@ public class StackView : Gtk.Widget {
         }
         int pw, ph;
         Session.Switching.stack_picture (screen_w, screen_h, out pw, out ph);
+        scale = pw / 600.0;
         for (int i = 0; i < wins.length; i++) {
             var c = new StackCard (desk, wins[i], pw, ph);
             int n = i;
@@ -354,10 +356,12 @@ public class StackView : Gtk.Widget {
             c.measure (Gtk.Orientation.HORIZONTAL, -1, out m, out cw, out mb, out nb);
             c.measure (Gtk.Orientation.VERTICAL, cw, out m, out ch, out mb, out nb);
             float x = fx - vx - (float) (d * width * 0.105), y = fy - vy - (float) (d * height * 0.06);
-            float z = (float) (-d * 230);
+            // the depth and the eye's distance grow with the windows, so a larger stack is the same shape, only
+            // larger: with a fixed eye a wide window's near edge comes so close that it runs off the screen
+            float z = (float) (-d * 230 * scale);
             var tr = new Gsk.Transform ()
                 .translate ({ vx, vy })
-                .perspective (1300)
+                .perspective ((float) (1300 * scale))
                 .translate_3d ({ x, y, z })
                 .rotate_3d (-28, Graphene.Vec3.y_axis ())
                 .translate ({ -cw / 2.0f, -ch / 2.0f });
