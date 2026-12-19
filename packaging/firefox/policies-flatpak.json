@@ -3,7 +3,7 @@
     "ExtensionSettings": {
       "firefox-theme@crimson-banner-os": {
         "installation_mode": "normal_installed",
-        "install_url": "file:///app/etc/firefox/crimson-banner-theme-1.0.xpi"
+        "install_url": "file:///app/etc/firefox/crimson-banner-theme-1.1.xpi"
       }
     }
   }

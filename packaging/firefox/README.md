@@ -30,11 +30,15 @@ The colours are DESIGN.md's tokens (`crimson-gtk/data/dark.css` and `light.css`)
 Firefox chooses between the two by the system's colour scheme, which Settings → Appearance sets
 (`shell/session/lookandfeel.vala` writes GTK's settings and the `color-scheme` key the portal reads).
 
-**The accent is left to the system.** The theme names no accent colour (the selected tab's line, the
-loading dots, the focus ring, highlighted menu items and selected text). Firefox then uses the system's
-accent, which it reads from GTK's selection colour, and `crimson-gtk` sets that to the accent chosen in
-Settings. So someone who picks Blue gets blue in Firefox too, and the theme never writes "crimson" over
-their choice. `test.sh` fails if one of those keys is added.
+**The accent is the system's.** With a theme installed, Firefox stops using the system's accent for its own
+pieces and draws them in its own blue (`browser-colors.css` forces blue focus and link colours for themes). So the
+theme names the accent keys (the selected tab's line, the loading dots, attention icons, the address field's focus
+edge, the highlighted row in the address bar's list, selected text and the sidebar's highlight) as the CSS system
+colours `AccentColor` and `AccentColorText`. Firefox resolves them to the system's accent when it applies the theme,
+and that is the accent chosen in Settings (GTK's selection colour, which `crimson-gtk` sets, and GNOME's
+`accent-color`, which `lookandfeel.vala` sets). Someone who picks Blue still gets blue, and the theme never writes
+"crimson" over their choice. `test.sh` fails if one of those keys is missing or names a fixed colour. A new accent
+reaches Firefox when it next applies the theme (at its next start).
 
 Text meets WCAG AA on what it sits on, in both schemes; `test.sh` measures every pair.
 
@@ -89,5 +93,6 @@ npx web-ext lint -s packaging/firefox/theme     # Mozilla's own validator; needs
 ```
 
 Version 1.0 was signed on 18 Dec 2026 (`signed/crimson-banner-theme.xpi`, by Mozilla's AMO Production
-Signing Service for `firefox-theme@crimson-banner-os`) and seen applied in release Firefox. Not yet checked
-there: that Firefox's accent follows a non-default accent chosen in Settings.
+Signing Service for `firefox-theme@crimson-banner-os`) and seen applied in release Firefox. Version 1.0 named no accent keys and so
+showed Firefox's blue (the address bar's highlighted row). Version 1.1 names them as `AccentColor`; it needs
+signing, and then checking in release Firefox with the default and a non-default accent.

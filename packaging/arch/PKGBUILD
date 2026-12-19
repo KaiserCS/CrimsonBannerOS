@@ -22,7 +22,7 @@ source=("$pkgbase-$pkgver.tar.gz")
 sha256sums=(SKIP)
 # the Firefox theme's add-on file, named by the theme's version (packaging/firefox/theme/manifest.json): Firefox
 # installs it again when the name in its policy changes
-_fxtheme=crimson-banner-theme-1.0.xpi
+_fxtheme=crimson-banner-theme-1.1.xpi
 
 build() {
   cd "$pkgbase-$pkgver"
