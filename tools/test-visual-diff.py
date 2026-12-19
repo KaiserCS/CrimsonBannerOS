@@ -111,6 +111,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the same picture matches", "ok        demo/same\n" in log)
     check("a 2px ring round a 40x20 box (224 pixels) fails", "FAIL      demo/ring: 224 pixels changed" in log)
     check("the ring's place is given", "x 30–69, y 30–49" in log)
+    check("the log maps where the ring is", "      0   141.\n     32   243.\n     64   ...." in log)
     check("the ring's diff picture is written", os.path.exists(os.path.join(out, "ring-diff.png")))
     diff = vd.read_png(os.path.join(out, "ring-diff.png"))
     check("the diff marks the ring in magenta", diff[2][30][30 * 4:30 * 4 + 4] == b"\xff\x00\xff\xff")

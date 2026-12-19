@@ -13,7 +13,7 @@ gtk/gallery-dark
 gtk/gallery-light
 gtk/gallery-other
 gtk/gallery-other-light
-gtk/login
+gtk/login                                mask 26,44,112,16     # the machine's name (CI's container id)
 gtk/frames
 
 # the desktop for real inside redstar-comp: wallpaper, desktop icons, taskbar with Files and Calculator open, Alt+Tab,
@@ -36,8 +36,8 @@ utilities/files-list
 utilities/files-light
 utilities/writer-doc
 utilities/writer-light
-utilities/msg-chats
-utilities/msg-light
+utilities/msg-chats                      mask 30,72,42,220     # the sample contacts' colours come from keys made afresh each run
+utilities/msg-light                      mask 30,72,42,220     # the same
 utilities/panels-sidebar
 utilities/panels-light
 software/sw-explore

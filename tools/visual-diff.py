@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VISUAL = os.environ.get("CRIMSON_VISUAL_DIR") or os.path.join(HERE, "visual")
 CHANNEL_DELTA = 24
 DEFAULT_TOLERANCE = 150
+TILE = 32
 
 
 class PngError(Exception):
@@ -153,7 +154,7 @@ def compare(base, new, masks):
     for x, y, w, h in masks:
         for row in range(max(0, y), min(height, y + h)):
             masked[row].append((x * 4, (x + w) * 4))
-    changed, box, diff = 0, None, []
+    changed, box, diff, tiles = 0, None, [], {}
     for y in range(height):
         b, n = brows[y], nrows[y]
         faded = bytearray(4 * width)
@@ -166,6 +167,8 @@ def compare(base, new, masks):
                     continue
                 if max(abs(b[i + k] - n[i + k]) for k in range(4)) > CHANNEL_DELTA:
                     changed += 1
+                    tile = (y // TILE, i // 4 // TILE)
+                    tiles[tile] = tiles.get(tile, 0) + 1
                     faded[i:i + 4] = b"\xff\x00\xff\xff"
                     x = i // 4
                     box = (x, y, x, y) if box is None else (min(box[0], x), min(box[1], y), max(box[2], x), y)
@@ -173,7 +176,20 @@ def compare(base, new, masks):
             for i in range(max(0, lo), min(4 * width, hi), 4):
                 faded[i:i + 4] = b"\x60\x90\xd0\xff"
         diff.append(faded)
-    return changed, box, diff
+    return changed, box, diff, tiles
+
+
+def tile_map(width, height, tiles):
+    """Where the changes are, as text for the log: one character a TILE-pixel square, '.' unchanged, then 1-9 and #
+    for more changed pixels, so a log reader without the artifact sees which parts moved."""
+    lines = [f"          {TILE}px squares, x across, y down:"]
+    for row in range((height + TILE - 1) // TILE):
+        cells = ""
+        for col in range((width + TILE - 1) // TILE):
+            n = tiles.get((row, col), 0)
+            cells += "." if n == 0 else str(min(9, 1 + n // 20)) if n < 180 else "#"
+        lines.append(f"  {row * TILE:5d}   {cells}")
+    return "\n".join(lines)
 
 
 def main(argv):
@@ -241,7 +257,7 @@ def main(argv):
             rows_md.append(f"| {part}/{name} | ❌ size {new[0]}×{new[1]}, was {base[0]}×{base[1]} | |")
             failed = True
             continue
-        changed, box, diff = compare(base, new, masks)
+        changed, box, diff, tiles = compare(base, new, masks)
         where = f"x {box[0]}–{box[2]}, y {box[1]}–{box[3]}" if box else ""
         if changed > tolerance:
             os.makedirs(out, exist_ok=True)
@@ -249,6 +265,7 @@ def main(argv):
             shutil.copyfile(base_path, os.path.join(out, name + "-baseline.png"))
             write_png(os.path.join(out, name + "-diff.png"), base[0], base[1], diff)
             print(f"FAIL      {part}/{name}: {changed} pixels changed ({where}; tolerance {tolerance})")
+            print(tile_map(base[0], base[1], tiles))
             rows_md.append(f"| {part}/{name} | ❌ {changed} pixels changed | {where} |")
             failed = True
         else:
