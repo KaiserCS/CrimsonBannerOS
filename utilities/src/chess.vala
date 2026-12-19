@@ -18,6 +18,9 @@ class ChessWindow : Gtk.ApplicationWindow {
     private Gtk.Button undo_key;
     private Gtk.Button hint_key;
     private Cairo.ImageSurface?[] art = new Cairo.ImageSurface?[13];
+    // The artwork resampled once for the current size, so each frame copies pixels instead of filtering them.
+    private Cairo.ImageSurface?[] sized = new Cairo.ImageSurface?[13];
+    private double sized_for;
     private Scores prefs = new Scores ();
     private int mode = 2;
     private int human = 1;
@@ -326,9 +329,13 @@ class ChessWindow : Gtk.ApplicationWindow {
     private void play_move (ChessMove m) {
         game = new Chess.after (game, m);
         if (sound && !sample) {
-            click = Gtk.MediaFile.for_resource (ART + "move.wav");
+            // Opening a media stream builds a pipeline, so the sound is opened once and rewound.
+            if (click == null) click = Gtk.MediaFile.for_resource (ART + "move.wav");
             // GTK can be installed without a media backend.
-            if (click.get_error () == null) click.play_now ();
+            if (click.get_error () == null) {
+                if (click.playing || click.ended) click.seek (0);
+                click.play_now ();
+            }
         }
         changed ();
         if (board.get_settings ().gtk_enable_animations) {
@@ -410,7 +417,7 @@ class ChessWindow : Gtk.ApplicationWindow {
     }
 
     private void piece (Cairo.Context cr, int p, double x, double y, double k) {
-        var image = art[p.abs () + (p < 0 ? 6 : 0)];
+        var image = sized[p.abs () + (p < 0 ? 6 : 0)];
         if (image == null) return;
         cr.save ();
         cr.translate (x, y);
@@ -430,16 +437,39 @@ class ChessWindow : Gtk.ApplicationWindow {
         cr.restore ();
     }
 
+    private static Cairo.ImageSurface? resample (Cairo.ImageSurface? image, double width, double height) {
+        if (image == null) return null;
+        int w = int.max (1, (int) Math.ceil (width)), h = int.max (1, (int) Math.ceil (height));
+        var result = new Cairo.ImageSurface (Cairo.Format.ARGB32, w, h);
+        var cr = new Cairo.Context (result);
+        cr.scale ((double) w / image.get_width (), (double) h / image.get_height ());
+        cr.set_source_surface (image, 0, 0);
+        cr.paint ();
+        return result;
+    }
+
+    // Pieces nearest the viewer are drawn about 1.2 times their nominal size.
+    private void resize_art (double pixels) {
+        if (pixels == sized_for) return;
+        sized_for = pixels;
+        sized[0] = resample (art[0], 2280 * pixels, 1400 * pixels);
+        for (int i = 1; i <= 12; i++) sized[i] = resample (art[i], 224 * 1.2 * pixels, 336 * 1.2 * pixels);
+    }
+
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
         zoom = double.min (w / 2280.0, h / 1400.0);
-        left = (w - 2280 * zoom) / 2;
-        top = (h - 1400 * zoom) / 2;
+        left = Math.round ((w - 2280 * zoom) / 2);
+        top = Math.round ((h - 1400 * zoom) / 2);
+        double device = area.get_scale_factor ();
+        var surface = area.get_native ()?.get_surface ();
+        if (surface != null) device = surface.get_scale ();
+        resize_art (zoom * device);
         cr.translate (left, top);
         cr.scale (zoom, zoom);
-        if (art[0] == null) return;
+        if (sized[0] == null) return;
         cr.save ();
-        cr.scale (2280.0 / art[0].get_width (), 1400.0 / art[0].get_height ());
-        cr.set_source_surface (art[0], 0, 0);
+        cr.scale (2280.0 / sized[0].get_width (), 1400.0 / sized[0].get_height ());
+        cr.set_source_surface (sized[0], 0, 0);
         cr.paint ();
         cr.restore ();
         if (coords) {
@@ -502,7 +532,9 @@ class ChessWindow : Gtk.ApplicationWindow {
             cr.translate (x + 14 * k, y);
             cr.scale (110 * k, 59 * k);
             cr.set_source (shadow);
-            cr.paint ();
+            // The gradient ends at radius 1; painting without a path would cover the whole window.
+            cr.arc (0, 0, 1, 0, 2 * Math.PI);
+            cr.fill ();
             cr.restore ();
             piece (cr, p, x, y - lift, k);
         }
