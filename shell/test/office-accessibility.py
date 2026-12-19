@@ -170,9 +170,9 @@ def protected_slides():
     original = path.read_bytes()
     app = subprocess.Popen([binary, path], cwd=home)
     try:
-        expect("CANCEL")
+        expect("Cancel")
         press("tab")
-        expect("OPEN COPY")
+        expect("Open copy")
         press("enter ~900 f6")
         expect("Slide 1")
         press("right")
