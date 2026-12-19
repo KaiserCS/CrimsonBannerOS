@@ -477,6 +477,8 @@ static bool no_input(struct wlr_scene_buffer *b, double *sx, double *sy)
 /* The title bar is drawn by titlebar.c (brushed metal, a glossy accent rule, the star, an engraved title and keycap
  * buttons, dark or light with the theme); here is only what it needs to know about the window. */
 static bool frame_light;                /* the shell's theme ("theme\tlight|dark"): the title bars follow it */
+static bool frame_glass;                /* glass chrome ("chrome\tglass\t#RRGGBB"), else brushed metal ("chrome\tmetal") */
+static double C_GLASS[3] = { HEX(0x10, 0x10, 0x14) };   /* the glass's tint, as the shell deepened it for white text */
 
 /* A window that can't be resized: its minimum and maximum sizes are the same */
 static bool fixed_size(struct view *v)
@@ -528,6 +530,8 @@ static void draw_titlebar(struct view *v)
 		.title = v->title,
 		.accent = { C_ACCENT[0], C_ACCENT[1], C_ACCENT[2] },
 		.brand = { C_BRAND[0], C_BRAND[1], C_BRAND[2] },
+		.glass = frame_glass,
+		.tint = { C_GLASS[0], C_GLASS[1], C_GLASS[2] },
 	};
 	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, &l.slot, &l.x_min, &l.x_max, &l.x_close);
 	titlebar_paint(cr, &l);
@@ -726,7 +730,8 @@ static void view_update_decorations(struct view *v)
 		wlr_scene_node_set_enabled(&v->titlebar->node, true);
 		wlr_scene_node_set_position(&v->titlebar->node, 0, 0);
 		float bc[4];
-		titlebar_border(frame_light, bc);
+		if (frame_glass) titlebar_glass_border(C_GLASS, bc);
+		else titlebar_border(frame_light, bc);
 		for (int i = 0; i < 3; i++) {
 			if (!v->border[i]) v->border[i] = wlr_scene_rect_create(v->tree, 1, 1, bc);
 			wlr_scene_rect_set_color(v->border[i], bc);
@@ -2388,6 +2393,7 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *                                                    the keyboard, X11 or Wayland)
  *     activate|close|minimize|maximize|restore|left|right|top-left|top-right|bottom-left|bottom-right <id>
  *     accent #RRGGBB                                 the shell's accent: snap previews and the active title bar
+ *     chrome metal|glass [#RRGGBB]                   the title bars' material: brushed metal, or glass in the tint
  *     peek on|off                                    every window nearly see-through, or solid again (Show desktop)
  *     switcher-end                                   the switcher was closed with the mouse
  *     desktops <n>                                   how many virtual desktops (1–20; windows on ones that go move to
@@ -2985,6 +2991,24 @@ static void ipc_command(struct ipc_client *c, char *line)
 			struct view *v;
 			wl_list_for_each(v, &s->views, link) if (v->mapped) {
 				v->title_w = -1;                     /* drawn again, in the other theme */
+				view_update_decorations(v);
+			}
+		}
+		return;
+	}
+	if (strcmp(line, "chrome") == 0) {               /* "chrome\tmetal" or "chrome\tglass\t#RRGGBB": the title bars' material */
+		char *kind = arg ? arg : (char *)"metal", *tint = strchr(kind, '\t');
+		if (tint) *tint++ = 0;
+		bool glass = strcmp(kind, "glass") == 0;
+		unsigned int r = 0x10, g = 0x10, b = 0x14;
+		if (glass && tint && sscanf(tint, "#%02x%02x%02x", &r, &g, &b) != 3) { r = 0x10; g = 0x10; b = 0x14; }
+		double c[3] = { r / 255.0, g / 255.0, b / 255.0 };
+		if (glass != frame_glass || (glass && memcmp(c, C_GLASS, sizeof c) != 0)) {
+			frame_glass = glass;
+			memcpy(C_GLASS, c, sizeof c);
+			struct view *v;
+			wl_list_for_each(v, &s->views, link) if (v->mapped) {
+				v->title_w = -1;                     /* drawn again, in the other material or tint */
 				view_update_decorations(v);
 			}
 		}

@@ -42,6 +42,7 @@ public class ShellSettings : Object {
         { "TaskbarPosition", Kind.TEXT, "bottom", "bottom|top|left|right" },
         { "TaskbarOpacity", Kind.INT, "60", "" },
         { "TaskbarTint", Kind.OPTIONAL, "", "" },
+        { "WindowChrome", Kind.TEXT, "metal", "metal|glass" },
         { "AltTabAllDesktops", Kind.BOOL, "false", "" },
         { "AltTabStyle", Kind.TEXT, "standard", "standard|stack" },
         { "StartBanner", Kind.BOOL, "true", "" },
@@ -94,7 +95,7 @@ public class ShellSettings : Object {
     /// Settings' pages and the words that find them (the C# shell's SettingsLauncher.PageDirectory).
     public const string[] PAGES = {
         "Appearance\ttheme dark light accent colour color font",
-        "Desktop & Taskbar\ttaskbar pinned labels desktop icons virtual desktops task view position top left right bottom move tint colour color opacity transparency glass",
+        "Desktop & Taskbar\ttaskbar pinned labels desktop icons virtual desktops task view position top left right bottom move tint colour color opacity transparency glass title bars window chrome frame",
         "Wallpapers\tbackground picture slideshow wallpaper search download",
         "Wi-Fi & Network\twifi wi-fi internet ethernet wired airplane network vpn hidden",
         "Sound\tvolume speaker headphones microphone audio output input",

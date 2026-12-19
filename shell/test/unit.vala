@@ -428,6 +428,9 @@ void shell_settings_tests () {
          && shared.check ("TaskbarTint", "#ABC") != null && shared.check ("TaskbarTint", "#ABCDEG") != null
          && shared.check ("TaskbarTint", "red") != null && shared.check ("TaskbarTint", "#ABCDEF80") != null,
          "the taskbar's tint: the smoked glass at first, the accent, or any colour as #RRGGBB");
+    yes (all.lookup ("WindowChrome") == "metal" && shared.check ("WindowChrome", "glass") == null
+         && shared.check ("WindowChrome", "Glass") != null && shared.check ("WindowChrome", "plastic") != null,
+         "the title bars: brushed metal at first, or glass");
     yes (all.lookup ("AltTabStyle") == "standard" && shared.check ("AltTabStyle", "stack") == null
          && shared.check ("AltTabStyle", "flip") != null, "Alt+Tab's style: the row at first, or the stack");
     try {

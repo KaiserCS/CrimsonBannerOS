@@ -198,6 +198,13 @@ own smoked glass (unset), the accent, six deep presets or any colour from GTK's 
 (`Crimson.Theme.taskbar_tint`), and Settings names the deeper shade it will use. Opacity still applies on top, and high
 contrast keeps the taskbar black. The change applies at once on every screen.
 
+Glass title bars (19 Dec 2026): Settings → Desktop & Taskbar → Window title bars chooses brushed metal (the default)
+or glass (WindowChrome). Glass title bars, and the frame's sides and foot, take the same glass tint as the taskbar,
+so the tint swatches are labelled Glass tint once this choice is there. The shell sends redstar-comp
+`chrome\tglass\t#RRGGBB` with the deepened tint, or `chrome\tmetal`, at start and after each settings change, and
+sends metal under high contrast. `compositor/titlebar.c` paints both, and `test/titlebar-shot.c` checks that the
+glass is see-through.
+
 Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
 windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the
 desktop's name for a moment (a new `sign` role in redstar-comp: centred, and it never takes the keyboard); and

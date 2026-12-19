@@ -22,6 +22,8 @@ struct title_look {
 	const char *title;
 	double accent[3];
 	double brand[3];            /* the red star: always the brand's red */
+	bool glass;                 /* glass chrome (Settings' Window title bars): see-through, in `tint`, in either theme */
+	double tint[3];             /* the glass's colour: the shell's glass tint, already deep enough for white text */
 };
 
 /* The buttons' slots, from the right: Close; Maximise when it can be; Minimise for main windows. -1: none. */
@@ -33,5 +35,12 @@ void titlebar_paint(cairo_t *cr, const struct title_look *l);
 
 /* The side and bottom border's colour, matching the bar's foot. */
 void titlebar_border(bool light, float rgba[4]);
+
+/* The same for glass chrome: the tint, as see-through as the bar's foot, premultiplied as wlroots' rects take it. */
+void titlebar_glass_border(const double tint[3], float rgba[4]);
+
+/* How opaque glass chrome is, in use and not: enough that the title reads over anything behind it. */
+#define TITLE_GLASS_ACTIVE 0.80
+#define TITLE_GLASS_INACTIVE 0.66
 
 #endif

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Draws redstar-comp's title bars, as titlebar.c paints them, to a picture: dark and light, in use and not, with a
- * button under the pointer, and maximised. It needs only cairo and fontconfig, so the look can be checked where
+ * button under the pointer, and maximised; then as glass chrome in a few tints, over stripes so the glass shows. It needs only cairo and fontconfig, so the look can be checked where
  * wlroots isn't installed; it fails if a bar isn't drawn as wide and tall as asked, or leaves its middle clear.
  *   titlebar-shot OUT.png [scale] */
 #include <stdio.h>
@@ -13,34 +13,49 @@ int main(int argc, char **argv)
 	double scale = argc > 2 ? atof(argv[2]) : 1;
 	if (scale <= 0) scale = 1;
 	int w = (int)(640 * scale), h = (int)(38 * scale + 0.5), gap = (int)(16 * scale);
-	struct { bool light, active, maximized; int hover; const char *title; } rows[] = {
-		{ false, true, false, TITLE_NONE, "Settings" },
-		{ false, true, false, TITLE_CLOSE, "Files \xE2\x80\x94 Documents" },
-		{ false, false, false, TITLE_MAX, "Terminal" },
-		{ false, true, true, TITLE_NONE, "Writer (maximised)" },
-		{ true, true, false, TITLE_NONE, "Settings" },
-		{ true, true, false, TITLE_CLOSE, "Files \xE2\x80\x94 Documents" },
-		{ true, false, false, TITLE_MIN, "Terminal" },
+	/* glass tints as the shell sends them (already deepened for white text): smoke, navy, an olive from yellow */
+	struct { bool light, active, maximized; int hover; const char *title; bool glass; double tint[3]; } rows[] = {
+		{ false, true, false, TITLE_NONE, "Settings", false, { 0 } },
+		{ false, true, false, TITLE_CLOSE, "Files \xE2\x80\x94 Documents", false, { 0 } },
+		{ false, false, false, TITLE_MAX, "Terminal", false, { 0 } },
+		{ false, true, true, TITLE_NONE, "Writer (maximised)", false, { 0 } },
+		{ true, true, false, TITLE_NONE, "Settings", false, { 0 } },
+		{ true, true, false, TITLE_CLOSE, "Files \xE2\x80\x94 Documents", false, { 0 } },
+		{ true, false, false, TITLE_MIN, "Terminal", false, { 0 } },
+		{ false, true, false, TITLE_NONE, "Settings (glass)", true, { 0x10 / 255.0, 0x10 / 255.0, 0x14 / 255.0 } },
+		{ true, true, false, TITLE_CLOSE, "Files (glass, navy)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 } },
+		{ false, true, false, TITLE_MAX, "Writer (glass, yellow drawn deeper)", true, { 0x81 / 255.0, 0x77 / 255.0, 0x1E / 255.0 } },
+		{ false, false, false, TITLE_NONE, "Terminal (glass, not in use)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 } },
 	};
 	int n = (int)(sizeof rows / sizeof rows[0]);
 	cairo_surface_t *out = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w + 2 * gap, n * (h + gap) + gap);
 	cairo_t *cr = cairo_create(out);
 	cairo_set_source_rgb(cr, 0.45, 0.05, 0.10);   /* a wallpaper-ish backdrop, so the rounded corners show */
 	cairo_paint(cr);
+	/* and light stripes behind the glass rows, so what shows through can be seen */
+	for (int x = 0; x < w + 2 * gap; x += (int)(24 * scale)) {
+		cairo_set_source_rgb(cr, 0.92, 0.88, 0.80);
+		cairo_rectangle(cr, x, 7 * (h + gap), 12 * scale, (n - 7) * (h + gap) + gap);
+		cairo_fill(cr);
+	}
 	int bad = 0;
 	for (int i = 0; i < n; i++) {
 		cairo_surface_t *bar = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
 		cairo_t *bc = cairo_create(bar);
 		struct title_look l = { .width = w, .height = h, .scale = scale, .active = rows[i].active,
 			.maximized = rows[i].maximized, .light = rows[i].light, .hover = rows[i].hover, .title = rows[i].title,
-			.accent = { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 }, .brand = { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 } };
+			.accent = { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 }, .brand = { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 },
+			.glass = rows[i].glass, .tint = { rows[i].tint[0], rows[i].tint[1], rows[i].tint[2] } };
 		titlebar_slots(w, scale, true, true, &l.slot, &l.x_min, &l.x_max, &l.x_close);
 		titlebar_paint(bc, &l);
 		cairo_destroy(bc);
 		cairo_surface_flush(bar);
 		unsigned char *d = cairo_image_surface_get_data(bar);
 		int stride = cairo_image_surface_get_stride(bar);
-		if (d[(h / 2) * stride + (w / 2) * 4 + 3] != 255) { fprintf(stderr, "row %d: its middle is clear\n", i); bad++; }
+		int middle = d[(h / 2) * stride + (w / 2) * 4 + 3];
+		if (!rows[i].glass && middle != 255) { fprintf(stderr, "row %d: its middle is clear\n", i); bad++; }
+		/* glass: there, but see-through */
+		if (rows[i].glass && (middle < 128 || middle == 255)) { fprintf(stderr, "row %d: its glass isn't see-through (alpha %d)\n", i, middle); bad++; }
 		if (!rows[i].maximized && d[3] == 255) { fprintf(stderr, "row %d: its corner isn't rounded\n", i); bad++; }
 		cairo_set_source_surface(cr, bar, gap, gap + i * (h + gap));
 		cairo_paint(cr);
