@@ -1,11 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Draws redstar-comp's title bars, as titlebar.c paints them, to a picture: dark and light, in use and not, with a
- * button under the pointer, and maximised; then as glass chrome in a few tints and opacities, over stripes so the glass shows. It needs only cairo and fontconfig, so the look can be checked where
- * wlroots isn't installed; it fails if a bar isn't drawn as wide and tall as asked, or leaves its middle clear.
+ * button under the pointer, and maximised; then as glass chrome in a few tints and opacities, over stripes so the
+ * glass shows. It needs only cairo and fontconfig, so the look can be checked where wlroots isn't installed; it fails
+ * if a bar isn't drawn as wide and tall as asked, or leaves its middle clear (or, on glass, isn't see-through).
+ * It also times a wide glass bar: redstar-comp draws bars on its one thread, the one that moves the pointer (on
+ * hover, focus and each step of a resize), and a glass bar that once took 40–60 ms made the pointer stutter.
  *   titlebar-shot OUT.png [scale] */
+#define _POSIX_C_SOURCE 200809L   /* clock_gettime under c11 */
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include "../titlebar.h"
+
+static double ms_now(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
+}
 
 int main(int argc, char **argv)
 {
@@ -65,6 +77,28 @@ int main(int argc, char **argv)
 		cairo_surface_destroy(bar);
 	}
 	cairo_destroy(cr);
+
+	/* a 2560-pixel glass bar at twice the scale, drawn 20 times: well under a frame's worth each (the slow glow took
+	 * over 60 ms here; now about 2–3 ms on a laptop), with room for a slow CI machine */
+	{
+		const int N = 20, bw = 2560, bh = 76;
+		double t0 = ms_now();
+		for (int i = 0; i < N; i++) {
+			cairo_surface_t *bar = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, bw, bh);
+			cairo_t *bc = cairo_create(bar);
+			struct title_look l = { .width = bw, .height = bh, .scale = 2, .active = true, .hover = i % 2 ? TITLE_CLOSE : TITLE_NONE,
+				.title = "Files \xE2\x80\x94 Documents, a long title to give the glow some letters to light",
+				.accent = { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 }, .brand = { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 },
+				.glass = true, .tint = { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, .opacity = 0.6 };
+			titlebar_slots(bw, 2, true, true, true, &l.slot, &l.x_min, &l.x_max, &l.x_close);
+			titlebar_paint(bc, &l);
+			cairo_destroy(bc);
+			cairo_surface_destroy(bar);
+		}
+		double each = (ms_now() - t0) / N;
+		printf("a wide glass bar: %.1f ms\n", each);
+		if (each > 20) { fprintf(stderr, "a glass bar took %.1f ms to draw (at most 20): the pointer would stutter\n", each); bad++; }
+	}
 	if (cairo_surface_write_to_png(out, argv[1]) != CAIRO_STATUS_SUCCESS) { fprintf(stderr, "couldn't write %s\n", argv[1]); bad++; }
 	cairo_surface_destroy(out);
 	printf("%s: %d bars, %d problems\n", argv[1], n, bad);
