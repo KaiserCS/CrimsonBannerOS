@@ -1,0 +1,16 @@
+<gresources><gresource prefix="/org/redstaros/utilities">
+  <file>chess/bb.png</file>
+  <file>chess/bk.png</file>
+  <file>chess/bn.png</file>
+  <file>chess/board.png</file>
+  <file>chess/move.wav</file>
+  <file>chess/bp.png</file>
+  <file>chess/bq.png</file>
+  <file>chess/br.png</file>
+  <file>chess/wb.png</file>
+  <file>chess/wk.png</file>
+  <file>chess/wn.png</file>
+  <file>chess/wp.png</file>
+  <file>chess/wq.png</file>
+  <file>chess/wr.png</file>
+</gresource></gresources>

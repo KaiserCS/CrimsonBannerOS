@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The shell's small apps, moved to Vala and GTK 4 (ROADMAP, 5), each its own program on Crimson Banner's GTK theme
 # (crimson-gtk/): Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen Recorder,
-# Calendar, Task Manager, Disks, Backup, Terminal, Files, Unpack, Studio, Welcome, Wallpapers, Messenger, Video, and the games Ping Pong, Blocks, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
+# Calendar, Task Manager, Disks, Backup, Terminal, Files, Unpack, Studio, Welcome, Wallpapers, Messenger, Video, and the games Ping Pong, Blocks, Chess, Mahjongg and Gems (crimson-*). The shell starts them (AppRegistry) and shows their windows as its own apps.
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 vte4 json-glib meson ninja; at run time, as they're used: gstreamer
 # (Voice Memos), ffmpeg (Camera; Screen Recorder on X11), grim and wf-recorder (Screenshot and Screen Recorder on Wayland),
 # rsync (Backup), libsoup3 (Wallpapers' online search), libarchive's bsdtar (Files' archives), gvfs (Files' network folders and Trash on other drives), rclone (cloud drives)
@@ -46,6 +46,10 @@ slides_unit = executable('slides-unit', 'src/slidesmodel.vala', 'src/slidesodp.v
   dependencies: base)
 test('native Slides document round trips', slides_unit)
 
+chess_model = files('src/chessmodel.vala')
+chess_unit = executable('chess-unit', chess_model, 'test/chess-unit.vala', dependencies: base)
+test('Chess rules and computer moves', chess_unit)
+
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
   gnome = import('gnome')
@@ -69,6 +73,7 @@ if get_option('app')
   game_pictures = gnome.compile_resources('games-resources', 'data/games.gresource.xml', source_dir: 'data', c_name: 'games')
   paint_icons = gnome.compile_resources('paint-icons', 'data/paint.gresource.xml', source_dir: 'data', c_name: 'paint_icons')
   settings_picture = gnome.compile_resources('settings-picture', 'data/settings.gresource.xml', source_dir: 'data', c_name: 'settings_picture')
+  chess_art = gnome.compile_resources('chess-art', 'data/chess.gresource.xml', source_dir: 'data', c_name: 'chess_art')
   game = ['src/play.vala']
   # libxcrypt: Settings hashes a new password before AccountsService sees it
   crypt = meson.get_compiler('c').find_library('crypt')
@@ -80,6 +85,7 @@ if get_option('app')
                ['crimson-screen-recorder', ['src/screenrecorder.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'recorder'],
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
+               ['crimson-chess', [chess_model, 'src/chess.vala', chess_art] + game, 'chess'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
                ['crimson-task-manager', ['src/taskmanager.vala', 'src/gauge.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],
                ['crimson-unpack', [unpack_model, 'src/unpack.vala', 'src/zipper.vala'], 'unpack'],

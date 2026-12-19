@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the four games share when drawing: whether the theme is dark, rounded shapes, colours, a message over the
+// What the games share when drawing: whether the theme is dark, rounded shapes, colours, a message over the
 // board, and a top bar of buttons that don't take the keys the games use.
 namespace Games {
 

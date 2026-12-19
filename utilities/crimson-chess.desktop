@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Chess
+Comment=Play chess against the computer or a friend
+Exec=crimson-chess
+Icon=crimson-chess
+Terminal=false
+Categories=Game;BoardGame;
+StartupWMClass=org.redstaros.Chess
+Keywords=Checkmate;Board;Strategy;
+X-CrimsonBanner-Builtin=chess

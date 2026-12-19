@@ -88,7 +88,7 @@ utilities)
   utilities/build.sh
   meson test -C utilities/build --print-errorlogs
   U=utilities/build
-  for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks unpack studio sheets slides pong blocks mahjongg gems; do
+  for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks unpack studio sheets slides pong blocks chess mahjongg gems; do
     draw util-$p $U/crimson-$p --sample
     draw util-$p-light $U/crimson-$p --sample --light
   done
