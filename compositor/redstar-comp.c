@@ -142,6 +142,8 @@ struct view {
 	struct wlr_scene_tree *content;     /* the client's surfaces, inside the frame */
 	struct wlr_scene_buffer *titlebar;
 	struct wlr_scene_rect *border[3];   /* left, right, bottom */
+	struct wlr_scene_buffer *glass_side[3];   /* the same on glass chrome: painted as the bar is (titlebar_glass_side) */
+	int sides_w, sides_h, sides_active; /* what they were last drawn for (-1: draw again) */
 	struct wlr_scene_tree *shadow;
 	struct wlr_scene_buffer *shadow_part[8];
 
@@ -510,6 +512,56 @@ static void title_buttons(struct view *v, int fw, int *x_min, int *x_max, int *x
 	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &slot, x_min, x_max, x_close);
 }
 
+/* How a window's frame looks now: its bar's look, which glass chrome's sides and foot share. */
+static void title_look_for(struct view *v, int fw, bool active, struct title_look *l)
+{
+	*l = (struct title_look){
+		.width = fw, .height = TH, .scale = ui_scale, .active = active, .maximized = v->maximized,
+		.light = frame_light, .hover = v->hover == P_MIN ? TITLE_MIN : v->hover == P_MAX ? TITLE_MAX
+			: v->hover == P_CLOSE ? TITLE_CLOSE : TITLE_NONE,
+		.title = v->title,
+		.accent = { C_ACCENT[0], C_ACCENT[1], C_ACCENT[2] },
+		.brand = { C_BRAND[0], C_BRAND[1], C_BRAND[2] },
+		.glass = frame_glass,
+		.tint = { C_GLASS[0], C_GLASS[1], C_GLASS[2] },
+		.opacity = glass_opacity,
+		.side = deco_side(v),
+	};
+	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &l->slot, &l->x_min, &l->x_max,
+		&l->x_close);
+}
+
+/* Glass chrome's sides and foot: three buffers painted as one pane with the bar, drawn again when the frame's size
+ * or the window's focus changes (or the chrome does: sides_w = -1). The left and right sides stop above the foot, so
+ * no corner is painted twice. */
+static void draw_glass_sides(struct view *v, int fw, int fh, int top, int side)
+{
+	bool active = v->server->focused == v;
+	bool have = v->glass_side[0] && v->glass_side[1] && v->glass_side[2];
+	if (have && v->sides_w == fw && v->sides_h == fh && v->sides_active == active) return;
+	v->sides_w = fw;
+	v->sides_h = fh;
+	v->sides_active = active;
+	struct title_look l;
+	title_look_for(v, fw, active, &l);
+	int tall = fh - top - side > 0 ? fh - top - side : 1;
+	struct { int x, y, w, h; } part[3] = {
+		{ 0, top, side, tall }, { fw - side, top, side, tall }, { 0, fh - side, fw, side },
+	};
+	for (int i = 0; i < 3; i++) {
+		struct cairo_buffer *cb = cbuf_create(part[i].w, part[i].h);
+		if (!cb) continue;
+		cairo_t *cr = cairo_create(cb->surface);
+		titlebar_glass_side(cr, &l, fh, part[i].x, part[i].y);
+		cairo_destroy(cr);
+		cairo_surface_flush(cb->surface);
+		if (v->glass_side[i]) wlr_scene_buffer_set_buffer(v->glass_side[i], &cb->base);
+		else v->glass_side[i] = wlr_scene_buffer_create(v->tree, &cb->base);
+		wlr_buffer_drop(&cb->base);
+		if (v->glass_side[i]) wlr_scene_node_set_position(&v->glass_side[i]->node, part[i].x, part[i].y);
+	}
+}
+
 static void draw_titlebar(struct view *v)
 {
 	int fw = v->w + 2 * deco_side(v);
@@ -525,18 +577,8 @@ static void draw_titlebar(struct view *v)
 
 	struct cairo_buffer *cb = cbuf_create(fw, TH);
 	cairo_t *cr = cairo_create(cb->surface);
-	struct title_look l = {
-		.width = fw, .height = TH, .scale = ui_scale, .active = active, .maximized = v->maximized,
-		.light = frame_light, .hover = v->hover == P_MIN ? TITLE_MIN : v->hover == P_MAX ? TITLE_MAX
-			: v->hover == P_CLOSE ? TITLE_CLOSE : TITLE_NONE,
-		.title = v->title,
-		.accent = { C_ACCENT[0], C_ACCENT[1], C_ACCENT[2] },
-		.brand = { C_BRAND[0], C_BRAND[1], C_BRAND[2] },
-		.glass = frame_glass,
-		.tint = { C_GLASS[0], C_GLASS[1], C_GLASS[2] },
-		.opacity = glass_opacity,
-	};
-	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &l.slot, &l.x_min, &l.x_max, &l.x_close);
+	struct title_look l;
+	title_look_for(v, fw, active, &l);
 	titlebar_paint(cr, &l);
 	cairo_destroy(cr);
 	cairo_surface_flush(cb->surface);
@@ -732,15 +774,19 @@ static void view_update_decorations(struct view *v)
 		draw_titlebar(v);
 		wlr_scene_node_set_enabled(&v->titlebar->node, true);
 		wlr_scene_node_set_position(&v->titlebar->node, 0, 0);
+		/* glass: the sides and foot painted as the bar is; metal: plain rects in the bar's foot colour */
+		bool glass_sides = frame_glass && side > 0;
+		if (glass_sides) draw_glass_sides(v, fw, fh, top, side);
+		for (int i = 0; i < 3; i++)
+			if (v->glass_side[i]) wlr_scene_node_set_enabled(&v->glass_side[i]->node, glass_sides);
 		float bc[4];
-		if (frame_glass) titlebar_glass_border(C_GLASS, glass_opacity, v->server->focused == v, bc);
-		else titlebar_border(frame_light, bc);
+		titlebar_border(frame_light, bc);
 		for (int i = 0; i < 3; i++) {
 			if (!v->border[i]) v->border[i] = wlr_scene_rect_create(v->tree, 1, 1, bc);
 			wlr_scene_rect_set_color(v->border[i], bc);
-			wlr_scene_node_set_enabled(&v->border[i]->node, side > 0);
+			wlr_scene_node_set_enabled(&v->border[i]->node, side > 0 && !glass_sides);
 		}
-		if (side > 0) {
+		if (side > 0 && !glass_sides) {
 			wlr_scene_rect_set_size(v->border[0], side, fh - top);
 			wlr_scene_node_set_position(&v->border[0]->node, 0, top);
 			wlr_scene_rect_set_size(v->border[1], side, fh - top);
@@ -750,8 +796,10 @@ static void view_update_decorations(struct view *v)
 		}
 	} else {
 		if (v->titlebar) wlr_scene_node_set_enabled(&v->titlebar->node, false);
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < 3; i++) {
 			if (v->border[i]) wlr_scene_node_set_enabled(&v->border[i]->node, false);
+			if (v->glass_side[i]) wlr_scene_node_set_enabled(&v->glass_side[i]->node, false);
+		}
 	}
 
 	/* the shadow: framed windows that aren't maximised or full screen */
@@ -1289,8 +1337,10 @@ static void view_unmap(struct view *v)
 	if (v->tree) wlr_scene_node_destroy(&v->tree->node);
 	v->tree = NULL; v->content = NULL; v->titlebar = NULL; v->shadow = NULL;
 	memset(v->border, 0, sizeof v->border);
+	memset(v->glass_side, 0, sizeof v->glass_side);
 	memset(v->shadow_part, 0, sizeof v->shadow_part);
 	v->title_w = -1;
+	v->sides_w = -1;
 	if (v->strut[0] || v->strut[1] || v->strut[2] || v->strut[3]) update_workarea(s);
 	if (was_focused) focus_next(s, v);
 	else shell_stack(s);
@@ -3017,6 +3067,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 			struct view *v;
 			wl_list_for_each(v, &s->views, link) if (v->mapped) {
 				v->title_w = -1;                     /* drawn again, in the other material or tint */
+				v->sides_w = -1;
 				view_apply_geometry(v);              /* glass's sides are thicker: the frame changes size */
 			}
 		}
