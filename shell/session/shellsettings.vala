@@ -41,6 +41,8 @@ public class ShellSettings : Object {
         { "TaskbarAllScreens", Kind.BOOL, "false", "" },
         { "TaskbarPosition", Kind.TEXT, "bottom", "bottom|top|left|right" },
         { "TaskbarOpacity", Kind.INT, "60", "" },
+        { "TaskbarTint", Kind.OPTIONAL, "", "" },
+        { "WindowChrome", Kind.TEXT, "metal", "metal|glass" },
         { "AltTabAllDesktops", Kind.BOOL, "false", "" },
         { "AltTabStyle", Kind.TEXT, "standard", "standard|stack" },
         { "StartBanner", Kind.BOOL, "true", "" },
@@ -77,6 +79,15 @@ public class ShellSettings : Object {
     /// The faintest taskbar Settings offers (TaskbarOpacity, in percent): below it the labels wash out on a bright wallpaper.
     public const int TASKBAR_OPACITY_MIN = 30;
 
+    /// TaskbarTint's values: "" the smoked glass, "accent" the accent, or any colour as #RRGGBB (the shell deepens a
+    /// pale one: Crimson.Theme.taskbar_tint).
+    public static bool is_taskbar_tint (string value) {
+        if (value == "" || value == "accent") return true;
+        if (value.length != 7 || value[0] != '#') return false;
+        for (int i = 1; i < 7; i++) if (!value[i].isxdigit ()) return false;
+        return true;
+    }
+
     /// The accents, as the C# shell's ThemeService had them.
     public const string[] ACCENTS = { "Blue\t#0078D4", "Crimson\t#C8102E", "Green\t#107C10", "Orange\t#D83B01",
                                       "Purple\t#744DA9", "Teal\t#00828A", "Gray\t#5D5A58" };
@@ -84,7 +95,7 @@ public class ShellSettings : Object {
     /// Settings' pages and the words that find them (the C# shell's SettingsLauncher.PageDirectory).
     public const string[] PAGES = {
         "Appearance\ttheme dark light accent colour color font",
-        "Desktop & Taskbar\ttaskbar pinned labels desktop icons virtual desktops task view position top left right bottom move",
+        "Desktop & Taskbar\ttaskbar pinned labels desktop icons virtual desktops task view position top left right bottom move tint colour color opacity transparency glass title bars window chrome frame",
         "Wallpapers\tbackground picture slideshow wallpaper search download",
         "Wi-Fi & Network\twifi wi-fi internet ethernet wired airplane network vpn hidden",
         "Sound\tvolume speaker headphones microphone audio output input",
@@ -359,6 +370,7 @@ public class ShellSettings : Object {
                 int64 percent;
                 ok = int64.try_parse (value, out percent) && percent >= TASKBAR_OPACITY_MIN && percent <= 100;
                 break;
+            case "TaskbarTint": ok = is_taskbar_tint (value); break;
             case "SlideshowMinutes":
                 int64 m;
                 ok = int64.try_parse (value, out m) && m >= 1 && m <= 1440;
@@ -413,7 +425,11 @@ public class ShellSettings : Object {
                 case Kind.INT: settings.set_int (name, int.parse (value)); break;
                 case Kind.DOUBLE: settings.set_double (name, double.parse (value)); break;
                 case Kind.TEXT: settings.set_string (name, name == "Accent" ? value.up () : value); break;
-                default: settings.set_string (name, value == "" ? null : value); break;
+                default:
+                    // a colour in capitals, as the accent (worked out first: Vala freed a nested ?:'s copy too soon)
+                    string stored = name == "TaskbarTint" && value.has_prefix ("#") ? value.up () : value;
+                    settings.set_string (name, stored == "" ? null : stored);
+                    break;
             }
         }
         settings.save ();

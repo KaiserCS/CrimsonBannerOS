@@ -297,6 +297,11 @@ public class Comp : Object {
     /// Global shortcuts come here (and not to the window with the keyboard) while on.
     public void take_shortcuts (bool on) { send ("shortcuts\t" + (on ? "on" : "off")); }
     public void accent (string hex) { send ("accent\t" + hex); }
+    /// The title bars' material (Settings' Window title bars): brushed metal, or glass in `tint` (#RRGGBB, already
+    /// deep enough for white text: Crimson.Theme.taskbar_tint) and as opaque as the taskbar (`percent`, 30–100).
+    public void chrome (bool glass, string tint, int percent) {
+        send ("chrome\t" + (glass ? "glass\t%s\t%d".printf (tint, percent) : "metal"));
+    }
     /// The title bars follow the theme: dark or light.
     public void theme (bool dark) { send ("theme\t" + (dark ? "dark" : "light")); }
     /// Every window nearly see-through (Show desktop's peek).

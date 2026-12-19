@@ -192,6 +192,23 @@ bars sit on the side nearest the screen's edge, and the banner always hangs stra
 sends the strut for its edge in the dock role; redstar-comp puts the taskbar along that edge (also when it first
 appears) and the sidebar below a taskbar at the top. The desktop's icons start clear of it.
 
+The taskbar's tint (19 Dec 2026): Settings → Desktop & Taskbar → Taskbar tint colours the taskbar's glass with its
+own smoked glass (unset), the accent, six deep presets or any colour from GTK's colour picker (TaskbarTint: "",
+"accent" or "#RRGGBB"). A pale colour is deepened in its own hue until the white labels keep 4.5:1
+(`Crimson.Theme.taskbar_tint`), and Settings names the deeper shade it will use. Opacity still applies on top, and high
+contrast keeps the taskbar black. The change applies at once on every screen.
+
+Glass title bars (19 Dec 2026): Settings → Desktop & Taskbar → Window title bars chooses brushed metal (the default)
+or glass (WindowChrome). Glass title bars, and the frame's sides and foot, take the same glass tint as the taskbar,
+so the tint swatches are labelled Glass tint once this choice is there. The shell sends redstar-comp
+`chrome\tglass\t#RRGGBB` with the deepened tint, or `chrome\tmetal`, at start and after each settings change, and
+sends metal under high contrast. `compositor/titlebar.c` paints both (glass in `glass_paint`: a frosted pane with
+leaning reflections, a dark title on a white glow, and a strip of caption buttons with a wide red Close).
+`titlebar_slots` places the strip's buttons for hit testing. Glass sides are 7 points instead of 3, so switching
+re-lays out every window. The glass is as opaque as the taskbar (TaskbarOpacity, sent as the line's last field),
+and the slider is labelled Glass opacity; windows not in use get three quarters of it, at least 20%
+(`titlebar_glass_alpha`). `test/titlebar-shot.c` checks that the glass is see-through at 30%, 60% and 90%.
+
 Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
 windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the
 desktop's name for a moment (a new `sign` role in redstar-comp: centred, and it never takes the keyboard); and

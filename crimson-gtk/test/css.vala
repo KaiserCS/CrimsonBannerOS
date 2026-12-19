@@ -40,6 +40,24 @@ int main (string[] args) {
         string soft, text;
         Crimson.Theme.accent_colours (Crimson.Mode.DARK, "#C8102E", out soft, out text);
         assert (soft == "rgba(200, 16, 46, 0.23)" && text == "#E17C8C");   // DESIGN.md's crimson text on dark
+        // the taskbar's tint: the smoked glass, a dark colour as it is, the accent, and a pale one deepened in its own hue
+        // until the taskbar's white labels keep 4.5:1
+        assert (Crimson.Theme.taskbar_tint_hex ("", "#C8102E") == Crimson.Theme.TASKBAR_SMOKE);
+        assert (Crimson.Theme.taskbar_tint_hex ("#1A2B3C", "#C8102E") == "#1A2B3C");
+        assert (Crimson.Theme.taskbar_tint_hex ("accent", "#C8102E") == "#C8102E");
+        assert (Crimson.Theme.taskbar_tint_hex ("red", "#C8102E") == Crimson.Theme.TASKBAR_SMOKE);
+        assert (Crimson.Theme.is_taskbar_tint ("#abcdef") && !Crimson.Theme.is_taskbar_tint ("#abc") && !Crimson.Theme.is_taskbar_tint ("blue"));
+        foreach (var pale in new string[] { "#FFFFFF", "#FFEB3B", "#00FF00", "#87CEEB", "#FFC0CB" }) {
+            int r, g, b;
+            Crimson.Theme.taskbar_tint (pale, "#C8102E", out r, out g, out b);
+            double l = Crimson.Theme.luminance (r / 255.0, g / 255.0, b / 255.0);
+            assert ((1.05 / (l + 0.05)) >= 4.5);
+            // still the colour asked for, only darker: not pushed all the way to black
+            assert (l > 0.12);
+        }
+        int yr, yg, yb;
+        Crimson.Theme.taskbar_tint ("#FFEB3B", "#C8102E", out yr, out yg, out yb);
+        assert (yr > yg && yg > yb);   // yellow stays yellow (an olive gold)
         // a bad accent falls back to crimson
         assert (Crimson.Theme.css_for (Crimson.Mode.DARK, "nope").contains ("@define-color accent #C8102E;"));
     });

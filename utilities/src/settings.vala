@@ -167,6 +167,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                     values.insert (key, "true");
                 values.insert ("TaskbarPosition", "bottom");
                 values.insert ("TaskbarOpacity", "60");
+                values.insert ("TaskbarTint", "");
+                values.insert ("WindowChrome", "metal");
                 values.insert ("AltTabStyle", "standard");
                 foreach (string key in new string[] {"Clock24h", "TaskbarAllDesktops", "TaskbarAllScreens", "AltTabAllDesktops", "DoNotDisturb",
                                                        "HighContrast", "LargeCursor", "NightLight", "StyleOtherApps"})
@@ -287,6 +289,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     private void show_section () {
         other_controls = null;
+        edge_screens = {};
+        chrome_screens = {};
         if (page_title.label != selected) detail_scroll.vadjustment.value = 0;
         page_title.label = selected;
         page_blurb.label = blurb_for (selected);
@@ -380,39 +384,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 else swatch.set_group (first_colour);
                 var icon = new Gtk.DrawingArea ();
                 icon.set_size_request (34, 34);
-                icon.set_draw_func ((area, cr, width, height) => {
-                    // the chosen colour wears a ring of itself, a little apart
-                    if (swatch.active) {
-                        Gdk.cairo_set_source_rgba (cr, rgba);
-                        cr.set_line_width (2);
-                        cr.arc (width / 2.0, height / 2.0, 16, 0, 2 * Math.PI);
-                        cr.stroke ();
-                    }
-                    cr.arc (width / 2.0, height / 2.0, 12, 0, 2 * Math.PI);
-                    Gdk.cairo_set_source_rgba (cr, rgba);
-                    cr.fill_preserve ();
-                    // a drop of glossy enamel: a shine across the top and a darker rim underneath
-                    var shade = new Cairo.Pattern.linear (0, height / 2.0 - 12, 0, height / 2.0 + 12);
-                    shade.add_color_stop_rgba (0, 1, 1, 1, 0.0);
-                    shade.add_color_stop_rgba (0.55, 1, 1, 1, 0.0);
-                    shade.add_color_stop_rgba (1, 0, 0, 0, 0.28);
-                    cr.set_source (shade);
-                    cr.fill ();
-                    var shine = new Cairo.Pattern.radial (width / 2.0, height / 2.0 - 7, 1, width / 2.0, height / 2.0 - 5, 9);
-                    shine.add_color_stop_rgba (0, 1, 1, 1, 0.65);
-                    shine.add_color_stop_rgba (1, 1, 1, 1, 0.0);
-                    cr.set_source (shine);
-                    cr.arc (width / 2.0, height / 2.0, 12, 0, 2 * Math.PI);
-                    cr.fill ();
-                    if (swatch.active) {
-                        cr.set_source_rgb (1, 1, 1);
-                        cr.set_line_width (2);
-                        cr.move_to (width / 2.0 - 5, height / 2.0);
-                        cr.rel_line_to (3, 3);
-                        cr.rel_line_to (7, -7);
-                        cr.stroke ();
-                    }
-                });
+                icon.set_draw_func ((area, cr, width, height) => draw_drop (cr, width, height, rgba, swatch.active));
                 swatch.child = icon;
                 swatch.tooltip_text = name;
                 swatch.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
@@ -482,6 +454,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             }
             section ("Taskbar");
             if (values.contains ("TaskbarOpacity")) taskbar_opacity ();
+            if (values.contains ("TaskbarTint")) taskbar_tint ();
+            if (values.contains ("WindowChrome")) window_chrome ();
             add_toggle ("TaskbarLabels", "Show window titles next to taskbar icons");
             add_toggle ("TaskbarPreviews", "Show window previews when I point at a taskbar button");
             add_toggle ("Clock24h", "Use a 24-hour clock");
@@ -662,21 +636,58 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         Crimson.Theme.set_high_contrast (values.lookup ("HighContrast") == "true");
     }
 
+    /// A colour swatch as a drop of glossy enamel (the accents, the taskbar's tints): a shine across the top and a darker
+    /// rim underneath; the chosen one wears a ring of itself, a little apart, and a tick.
+    private static void draw_drop (Cairo.Context cr, int width, int height, Gdk.RGBA rgba, bool chosen) {
+        if (chosen) {
+            Gdk.cairo_set_source_rgba (cr, rgba);
+            cr.set_line_width (2);
+            cr.arc (width / 2.0, height / 2.0, 16, 0, 2 * Math.PI);
+            cr.stroke ();
+        }
+        cr.arc (width / 2.0, height / 2.0, 12, 0, 2 * Math.PI);
+        Gdk.cairo_set_source_rgba (cr, rgba);
+        cr.fill_preserve ();
+        var shade = new Cairo.Pattern.linear (0, height / 2.0 - 12, 0, height / 2.0 + 12);
+        shade.add_color_stop_rgba (0, 1, 1, 1, 0.0);
+        shade.add_color_stop_rgba (0.55, 1, 1, 1, 0.0);
+        shade.add_color_stop_rgba (1, 0, 0, 0, 0.28);
+        cr.set_source (shade);
+        cr.fill ();
+        var shine = new Cairo.Pattern.radial (width / 2.0, height / 2.0 - 7, 1, width / 2.0, height / 2.0 - 5, 9);
+        shine.add_color_stop_rgba (0, 1, 1, 1, 0.65);
+        shine.add_color_stop_rgba (1, 1, 1, 1, 0.0);
+        cr.set_source (shine);
+        cr.arc (width / 2.0, height / 2.0, 12, 0, 2 * Math.PI);
+        cr.fill ();
+        if (chosen) {
+            cr.set_source_rgb (1, 1, 1);
+            cr.set_line_width (2);
+            cr.move_to (width / 2.0 - 5, height / 2.0);
+            cr.rel_line_to (3, 3);
+            cr.rel_line_to (7, -7);
+            cr.stroke ();
+        }
+    }
+
     /// How solid the taskbar's smoked glass is, from 30% (the faintest that keeps its labels readable) to 100%. Saved a
     /// moment after the slider stops, so dragging doesn't send every step; the taskbar follows as it's saved.
     private uint opacity_later = 0;
 
     private void taskbar_opacity () {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        var text = new Gtk.Label ("Taskbar opacity");
+        // with glass title bars there, they share it (window_chrome)
+        bool shared = values.contains ("WindowChrome");
+        var text = new Gtk.Label (shared ? "Glass opacity" : "Taskbar opacity");
         text.xalign = 0;
         row.append (text);
         var level = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 30, 100, 5);
         level.hexpand = true;
         level.draw_value = false;
-        level.update_property (Gtk.AccessibleProperty.LABEL, "Taskbar opacity", -1);
+        level.update_property (Gtk.AccessibleProperty.LABEL, text.label, -1);
         int now = int.parse (values.lookup ("TaskbarOpacity") ?? "60");
         level.set_value (now.clamp (30, 100));
+        glass_percent = now.clamp (30, 100);
         row.append (level);
         var percent = new Gtk.Label ("%d%%".printf ((int) level.get_value ()));
         percent.width_chars = 5;
@@ -685,6 +696,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         level.value_changed.connect (() => {
             int v = ((int) Math.round (level.get_value () / 5.0)) * 5;
             percent.label = "%d%%".printf (v);
+            // the glass title bars' preview follows the slider as it moves
+            glass_percent = v;
+            foreach (var screen in chrome_screens) screen.queue_draw ();
             if (opacity_later != 0) Source.remove (opacity_later);
             opacity_later = Timeout.add (350, () => {
                 opacity_later = 0;
@@ -694,7 +708,300 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         });
         level.destroy.connect (() => { if (opacity_later != 0) { Source.remove (opacity_later); opacity_later = 0; } });
         group.append (row);
-        group.append (Crimson.muted ("The taskbar is smoked glass. Lower lets more of the windows and wallpaper show through; high contrast always keeps it solid."));
+        group.append (Crimson.muted (shared
+            ? "For the taskbar and glass title bars. Lower lets more of the windows and wallpaper show through; windows you aren’t using are a little clearer, and high contrast always keeps them solid."
+            : "The taskbar is smoked glass. Lower lets more of the windows and wallpaper show through; high contrast always keeps it solid."));
+    }
+
+    /// The taskbar's tints: its own smoked glass, the accent, a few deep colours, and any colour at all (the last swatch,
+    /// GTK's colour picker). Each swatch shows the colour as the taskbar will be drawn: a pale choice is deepened in its
+    /// own hue so the white labels keep 4.5:1 (Crimson.Theme.taskbar_tint), and the note under them says so. The change
+    /// applies at once, and the position tiles above take the tint too.
+    private const string[] TINTS = { "Smoked glass\t", "Accent colour\taccent", "Crimson\t#7A0C1E", "Navy\t#14294B",
+                                     "Forest\t#1E4A2C", "Plum\t#4A1D4E", "Bronze\t#5A3A1C", "Slate\t#2C3742" };
+    private Gtk.DrawingArea[] edge_screens = {};
+    private Gtk.DrawingArea[] chrome_screens = {};
+    /// The glass's opacity as the slider has it (TaskbarOpacity), for the glass title bars' preview.
+    private int glass_percent = 60;
+    private delegate void RedrawFunc ();
+
+    private string tint_now () {
+        var t = values.lookup ("TaskbarTint") ?? "";
+        return Crimson.Theme.is_taskbar_tint (t) ? t : "";
+    }
+
+    private Gdk.RGBA tint_shown (string tint) {
+        var c = Gdk.RGBA ();
+        c.parse (Crimson.Theme.taskbar_tint_hex (tint, values.lookup ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT));
+        return c;
+    }
+
+    private void taskbar_tint () {
+        // "glass tint": glass title bars take it too (window_chrome)
+        var text = new Gtk.Label (values.contains ("WindowChrome") ? "Glass tint" : "Taskbar tint");
+        text.xalign = 0;
+        group.append (text);
+        var palette = new Gtk.FlowBox ();
+        palette.selection_mode = Gtk.SelectionMode.NONE;
+        palette.homogeneous = true;
+        palette.max_children_per_line = TINTS.length + 1;
+        palette.min_children_per_line = 5;
+        palette.column_spacing = 2;
+        palette.update_property (Gtk.AccessibleProperty.LABEL, text.label, -1);
+        var note = Crimson.muted ("");
+        string now = tint_now ();
+        bool preset = false;
+        foreach (var entry in TINTS) if (entry.split ("\t")[1].ascii_casecmp (now) == 0) preset = true;
+        // the colour the custom swatch holds: the chosen one when it isn't one of the presets
+        string custom = preset ? "" : now;
+        bool quiet = false;
+        Gtk.ToggleButton? first = null;
+        Gtk.ToggleButton[] presets = {};
+
+        // the note under the swatches, and the tiles above in the new tint
+        Gtk.Widget[] drops = {};
+        RedrawFunc redraw = () => {
+            foreach (var d in drops) d.queue_draw ();
+            foreach (var screen in edge_screens) screen.queue_draw ();
+            foreach (var screen in chrome_screens) screen.queue_draw ();
+            var t = tint_now ();
+            var shown = Crimson.Theme.taskbar_tint_hex (t, values.lookup ("Accent") ?? Crimson.Theme.DEFAULT_ACCENT);
+            string asked = t == "accent" ? (values.lookup ("Accent") ?? "").up () : t.up ();
+            note.label = t != "" && shown != asked
+                ? "Drawn as %s, a deeper shade, so the taskbar’s labels stay readable.".printf (shown)
+                : values.contains ("WindowChrome")
+                    ? "Tints the taskbar and glass title bars. The last swatch picks any colour; pale colours are drawn deeper so labels stay readable, and high contrast keeps them black."
+                    : "The last swatch picks any colour. Pale colours are drawn deeper so the labels stay readable; high contrast keeps the taskbar black.";
+        };
+
+        foreach (var entry in TINTS) {
+            var parts = entry.split ("\t", 2);
+            string name = parts[0], tint = parts[1];
+            var swatch = new Gtk.ToggleButton ();
+            swatch.add_css_class ("settings-swatch");
+            if (first == null) first = swatch;
+            else swatch.set_group (first);
+            var icon = new Gtk.DrawingArea ();
+            icon.set_size_request (34, 34);
+            icon.set_draw_func ((area, cr, width, height) => draw_drop (cr, width, height, tint_shown (tint), swatch.active));
+            drops += icon;
+            swatch.child = icon;
+            swatch.tooltip_text = name;
+            swatch.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+            swatch.active = tint.ascii_casecmp (now) == 0;
+            presets += swatch;
+            swatch.toggled.connect (() => {
+                icon.queue_draw ();
+                if (!swatch.active || quiet) return;
+                change.begin ("TaskbarTint", tint, (o, res) => { change.end (res); redraw (); });
+            });
+            palette.insert (swatch, -1);
+        }
+
+        // any colour: a key, not one of the group, that opens GTK's colour picker. It shows the colour wheel's hues
+        // round a drop of the colour chosen with it, ringed and ticked while that colour is the tint.
+        var any = new Gtk.Button ();
+        any.add_css_class ("settings-swatch");
+        var wheel = new Gtk.DrawingArea ();
+        wheel.set_size_request (34, 34);
+        wheel.set_draw_func ((area, cr, width, height) => {
+            bool chosen = custom != "" && tint_now ().ascii_casecmp (custom) == 0;
+            if (custom != "") draw_drop (cr, width, height, tint_shown (custom), chosen);
+            if (chosen) return;
+            double cx = width / 2.0, cy = height / 2.0;
+            const int STEPS = 12;
+            for (int i = 0; i < STEPS; i++) {
+                float r, g, b;
+                Gtk.hsv_to_rgb ((float) i / STEPS, 0.85f, 0.95f, out r, out g, out b);
+                cr.set_source_rgb (r, g, b);
+                cr.set_line_width (custom != "" ? 2 : 5);
+                cr.arc (cx, cy, custom != "" ? 16 : 10, i * 2 * Math.PI / STEPS - Math.PI / 2,
+                        (i + 1) * 2 * Math.PI / STEPS - Math.PI / 2 + 0.02);
+                cr.stroke ();
+            }
+            if (custom == "") {
+                // a plus: choose one
+                cr.set_source_rgba (0.5, 0.5, 0.5, 0.9);
+                cr.set_line_width (2);
+                cr.move_to (cx - 4, cy);
+                cr.rel_line_to (8, 0);
+                cr.move_to (cx, cy - 4);
+                cr.rel_line_to (0, 8);
+                cr.stroke ();
+            }
+        });
+        drops += wheel;
+        any.child = wheel;
+        any.tooltip_text = custom != "" ? "Custom colour (%s)…".printf (custom) : "Custom colour…";
+        any.update_property (Gtk.AccessibleProperty.LABEL, "Custom colour", Gtk.AccessibleProperty.HAS_POPUP, true, -1);
+        any.clicked.connect (() => {
+            var dialog = new Gtk.ColorDialog ();
+            dialog.title = text.label;
+            dialog.with_alpha = false;
+            var start = Gdk.RGBA ();
+            if (!start.parse (custom != "" ? custom : "#2C3742")) start.parse (Crimson.Theme.TASKBAR_SMOKE);
+            dialog.choose_rgba.begin (this, start, null, (o, res) => {
+                Gdk.RGBA picked;
+                try { picked = dialog.choose_rgba.end (res); } catch (Error e) { return; }   // dismissed: no change
+                custom = "#%02X%02X%02X".printf ((int) (picked.red * 255 + 0.5), (int) (picked.green * 255 + 0.5),
+                                                 (int) (picked.blue * 255 + 0.5));
+                any.tooltip_text = "Custom colour (%s)…".printf (custom);
+                // none of the presets is the tint now (a grouped toggle may be turned off from code, not by a click)
+                quiet = true;
+                foreach (var key in presets) key.active = false;
+                quiet = false;
+                change.begin ("TaskbarTint", custom, (o2, res2) => { change.end (res2); redraw (); });
+            });
+        });
+        palette.insert (any, -1);
+        group.append (palette);
+        group.append (note);
+        redraw ();
+    }
+
+    /// What window title bars are made of: brushed metal (the theme's, dark or light) or glass in the glass tint, as
+    /// redstar-comp draws them (compositor/titlebar.c). Two small windows over the wallpaper, one in each; the glass one
+    /// is drawn in the tint chosen above and follows it. The change applies at once.
+    private void window_chrome () {
+        group.append (new Gtk.Label ("Window title bars") { xalign = 0 });
+        string[] kinds = { "metal", "glass" };
+        string[] names = { "Brushed metal", "Glass" };
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        row.homogeneous = true;
+        Gtk.ToggleButton? first = null;
+        string now = values.lookup ("WindowChrome") == "glass" ? "glass" : "metal";
+        for (int i = 0; i < kinds.length; i++) {
+            string kind = kinds[i];
+            var button = new Gtk.ToggleButton ();
+            if (first == null) first = button;
+            else button.set_group (first);
+            var tile = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+            var screen = new Gtk.DrawingArea ();
+            screen.add_css_class ("settings-edge");
+            screen.set_content_height (58);
+            screen.hexpand = true;
+            screen.set_draw_func ((area, cr, w, h) => draw_window_on (cr, w, h, kind == "glass", tint_shown (tint_now ()),
+                                                                     values.lookup ("Theme") == "Light", glass_percent / 100.0));
+            chrome_screens += screen;
+            tile.append (screen);
+            var caption = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
+            caption.halign = Gtk.Align.CENTER;
+            var tick = new Gtk.Image.from_icon_name ("object-select-symbolic");
+            caption.append (tick);
+            caption.append (new Gtk.Label (names[i]));
+            tile.append (caption);
+            button.add_css_class ("settings-theme");
+            button.child = tile;
+            button.tooltip_text = "%s title bars".printf (names[i]);
+            button.update_property (Gtk.AccessibleProperty.LABEL, "%s title bars".printf (names[i]), -1);
+            button.active = now == kind;
+            tick.visible = button.active;
+            button.toggled.connect (() => {
+                tick.visible = button.active;
+                if (button.active && values.lookup ("WindowChrome") != kind) change.begin ("WindowChrome", kind);
+            });
+            row.append (button);
+        }
+        group.append (row);
+    }
+
+    /// A small window on a small screen: its title bar of brushed metal (the theme's), or a pane of glass in `tint` round
+    /// the whole window, as opaque as `opacity`, with a reflection across it and the wallpaper showing through; the red star, and three keys (on
+    /// glass one strip hanging from the top, Close wider and red), over a plain window body.
+    private static void draw_window_on (Cairo.Context cr, int w, int h, bool glass, Gdk.RGBA tint, bool light, double opacity) {
+        double x = w * 0.14, y = 9, ww = w * 0.72, bar = 15, wh = h - y + 4;
+        // the window's shadow, then its body
+        cr.set_source_rgba (0, 0, 0, 0.35);
+        cr.rectangle (x + 1, y + 2, ww, wh);
+        cr.fill ();
+        if (glass) {
+            // the glass's sides and foot, as thick as a pane
+            cr.set_source_rgba (tint.red, tint.green, tint.blue, opacity);
+            cr.rectangle (x, y + bar, ww, wh - bar);
+            cr.fill ();
+        }
+        double side = glass ? 3 : 0;
+        if (light) cr.set_source_rgb (0.96, 0.96, 0.97);
+        else cr.set_source_rgb (0.13, 0.13, 0.15);
+        cr.rectangle (x + side, y + bar, ww - 2 * side, wh - bar);
+        cr.fill ();
+        // the bar, its top corners rounded
+        double r = 3;
+        cr.new_sub_path ();
+        cr.move_to (x, y + bar);
+        cr.line_to (x, y + r);
+        cr.arc (x + r, y + r, r, Math.PI, 3 * Math.PI / 2);
+        cr.line_to (x + ww - r, y);
+        cr.arc (x + ww - r, y + r, r, -Math.PI / 2, 0);
+        cr.line_to (x + ww, y + bar);
+        cr.close_path ();
+        if (glass) {
+            cr.set_source_rgba (tint.red, tint.green, tint.blue, opacity);
+            cr.fill_preserve ();
+            var sheen = new Cairo.Pattern.linear (0, y, 0, y + bar);
+            sheen.add_color_stop_rgba (0, 1, 1, 1, 0.22);
+            sheen.add_color_stop_rgba (0.5, 1, 1, 1, 0.03);
+            sheen.add_color_stop_rgba (1, 0, 0, 0, 0.15);
+            cr.set_source (sheen);
+            cr.fill ();
+            // the reflection: one band, leaning
+            cr.save ();
+            cr.rectangle (x, y, ww, bar);
+            cr.clip ();
+            cr.set_source_rgba (1, 1, 1, 0.10);
+            cr.move_to (x + ww * 0.22 + bar, y);
+            cr.rel_line_to (8, 0);
+            cr.line_to (x + ww * 0.22 + 8, y + bar);
+            cr.rel_line_to (-8, 0);
+            cr.close_path ();
+            cr.fill ();
+            cr.restore ();
+        } else {
+            var metal = new Cairo.Pattern.linear (0, y, 0, y + bar);
+            if (light) { metal.add_color_stop_rgb (0, 0.98, 0.98, 0.99); metal.add_color_stop_rgb (1, 0.84, 0.84, 0.86); }
+            else { metal.add_color_stop_rgb (0, 0.22, 0.22, 0.24); metal.add_color_stop_rgb (1, 0.12, 0.12, 0.13); }
+            cr.set_source (metal);
+            cr.fill ();
+        }
+        // metal: the accent rule along its top and three keys; glass: the strip of keys, Close red
+        cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
+        if (!glass) {
+            cr.rectangle (x + r, y, ww - 2 * r, 1);
+            cr.fill ();
+        }
+        cr.arc (x + 7, y + bar / 2 + 0.5, 2.5, 0, 2 * Math.PI);
+        cr.fill ();
+        bool white = !light;
+        if (glass) {
+            double sx = x + ww - 3 - 26;
+            cr.set_source_rgba (0, 0, 0, 0.55);
+            cr.rectangle (sx - 0.5, y, 27, 7.5);
+            cr.fill ();
+            cr.set_source_rgba (1, 1, 1, 0.30);
+            cr.rectangle (sx, y, 14, 7);
+            cr.fill ();
+            cr.set_source_rgb (0.78, 0.12, 0.12);
+            cr.rectangle (sx + 14, y, 12, 7);
+            cr.fill ();
+            cr.set_source_rgba (1, 1, 1, 0.35);
+            cr.rectangle (sx, y, 26, 3);
+            cr.fill ();
+        } else {
+            cr.set_source_rgba (white ? 1 : 0, white ? 1 : 0, white ? 1 : 0, 0.28);
+            for (int k = 0; k < 3; k++) {
+                cr.rectangle (x + ww - 10 - k * 9, y + 4, 7, 7);
+                cr.fill ();
+            }
+        }
+        // the title: on glass, dark letters on a white glow
+        if (glass) {
+            cr.set_source_rgba (1, 1, 1, 0.45);
+            cr.rectangle (x + 12.5, y + bar / 2 - 2, ww * 0.22 + 3, 5);
+            cr.fill ();
+            cr.set_source_rgba (0.05, 0.05, 0.06, 0.85);
+        } else cr.set_source_rgba (white ? 1 : 0, white ? 1 : 0, white ? 1 : 0, 0.75);
+        cr.rectangle (x + 14, y + bar / 2 - 0.5, ww * 0.22, 2);
+        cr.fill ();
     }
 
     /// Which edge of the screen the taskbar runs along: four small screens, each with the taskbar on its edge and
@@ -716,7 +1023,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             screen.add_css_class ("settings-edge");
             screen.set_content_height (58);
             screen.hexpand = true;
-            screen.set_draw_func ((area, cr, w, h) => draw_taskbar_on (cr, w, h, edge));
+            screen.set_draw_func ((area, cr, w, h) => draw_taskbar_on (cr, w, h, edge, tint_shown (tint_now ())));
+            edge_screens += screen;
             tile.append (screen);
             var caption = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
             caption.halign = Gtk.Align.CENTER;
@@ -741,7 +1049,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     /// A small screen's taskbar: the desktop's dark band along `edge`, a hairline on its inner side, Start's crimson
     /// banner hanging from its first end and a few buttons after it. The screen itself is the tile's wallpaper.
-    private static void draw_taskbar_on (Cairo.Context cr, int w, int h, string edge) {
+    private static void draw_taskbar_on (Cairo.Context cr, int w, int h, string edge, Gdk.RGBA tint) {
         const double DEPTH = 9;
         bool vertical = edge == "left" || edge == "right";
         double bx = edge == "right" ? w - DEPTH : 0, by = edge == "bottom" ? h - DEPTH : 0;
@@ -755,7 +1063,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         cr.arc (r, r, r, Math.PI, 3 * Math.PI / 2);
         cr.close_path ();
         cr.clip ();
-        cr.set_source_rgba (22 / 255.0, 22 / 255.0, 26 / 255.0, 0.92);
+        cr.set_source_rgba (tint.red, tint.green, tint.blue, 0.92);
         cr.rectangle (bx, by, bw, bh);
         cr.fill ();
         cr.set_source_rgba (1, 1, 1, 0.18);

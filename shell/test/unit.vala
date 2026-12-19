@@ -428,18 +428,31 @@ void shell_settings_tests () {
     yes (all.lookup ("TaskbarOpacity") == "60" && shared.check ("TaskbarOpacity", "30") == null && shared.check ("TaskbarOpacity", "100") == null
          && shared.check ("TaskbarOpacity", "29") != null && shared.check ("TaskbarOpacity", "101") != null
          && shared.check ("TaskbarOpacity", "half") != null, "the taskbar's opacity: 60% at first, 30 to 100 only");
+    yes (all.lookup ("TaskbarTint") == "" && shared.check ("TaskbarTint", "") == null && shared.check ("TaskbarTint", "accent") == null
+         && shared.check ("TaskbarTint", "#1a2b3c") == null && shared.check ("TaskbarTint", "#ABCDEF") == null
+         && shared.check ("TaskbarTint", "#ABC") != null && shared.check ("TaskbarTint", "#ABCDEG") != null
+         && shared.check ("TaskbarTint", "red") != null && shared.check ("TaskbarTint", "#ABCDEF80") != null,
+         "the taskbar's tint: the smoked glass at first, the accent, or any colour as #RRGGBB");
+    yes (all.lookup ("WindowChrome") == "metal" && shared.check ("WindowChrome", "glass") == null
+         && shared.check ("WindowChrome", "Glass") != null && shared.check ("WindowChrome", "plastic") != null,
+         "the title bars: brushed metal at first, or glass");
     yes (all.lookup ("AltTabStyle") == "standard" && shared.check ("AltTabStyle", "stack") == null
          && shared.check ("AltTabStyle", "flip") != null, "Alt+Tab's style: the row at first, or the stack");
     try {
         yes (shared.set ("Clock24h", "true") && shared.set ("UiFontSize", "16") && shared.set ("UiScale", "1.5")
              && shared.set ("Accent", "#107c10") && shared.set ("UiFont", "") && shared.set ("TaskbarPin.files", "false")
-             && shared.set ("TaskbarPosition", "top"),
+             && shared.set ("TaskbarPosition", "top") && shared.set ("TaskbarTint", "#1a2b3c"),
              "changes made");
         yes (!shared.set ("Theme", "Purple"), "a refused one changes nothing");
         var again = new Session.Settings (tmp);
         yes (again.clock_24h && again.get_int ("UiFontSize") == 16 && again.ui_scale == 1.5 && again.accent == "#107C10",
              "and saved with the types the C# shell uses (true, 16, 1.5; the accent in capitals)");
         yes (again.taskbar_edge == Session.TaskbarEdge.TOP, "the taskbar's new edge, as the desktop reads it");
+        yes (again.get_optional ("TaskbarTint") == "#1A2B3C" && shared.get ("TaskbarTint") == "#1A2B3C",
+             "the taskbar's tint, in capitals");
+        yes (shared.set ("TaskbarTint", "accent") && shared.get ("TaskbarTint") == "accent"
+             && shared.set ("TaskbarTint", "") && shared.get ("TaskbarTint") == "" && !shared.set ("TaskbarTint", "#12345"),
+             "the tint follows the accent, goes back to the smoked glass, and refuses a broken colour");
         yes (again.get_optional ("UiFont") == null && !("files" in again.pinned_apps) && "online" in again.pinned_apps,
              "an emptied choice as unset, and the pin taken off");
         yes (shared.set_night_hours ("22:30", "06:15") && !shared.set_night_hours ("25:00", "06:00")

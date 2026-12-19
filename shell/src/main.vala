@@ -64,7 +64,7 @@ public class Desk : Gtk.Application {
         notes = new Session.Notes ();
         Crimson.Theme.apply ();
         Look.add ();
-        Look.taskbar_opacity (settings.get_int ("TaskbarOpacity", 60));
+        Look.taskbar_glass (settings.get_int ("TaskbarOpacity", 60), settings.get_optional ("TaskbarTint") ?? "", settings.accent);
         hold ();
     }
 
@@ -78,6 +78,7 @@ public class Desk : Gtk.Application {
         if (inside) {
             comp.take_shortcuts (true);
             comp.accent (settings.accent);
+            send_chrome ();
             comp.key.connect (on_key);
             comp.lost.connect (() => { message ("redstar-comp went away"); quit (); });
             comp.locked.connect ((on) => { if (on) show_lock (); else hide_lock (); });
@@ -141,6 +142,14 @@ public class Desk : Gtk.Application {
         }
     }
 
+    /// The title bars' material to redstar-comp: glass chrome takes the taskbar's glass tint (TaskbarTint) and opacity
+    /// (TaskbarOpacity). High contrast keeps them solid metal, as it keeps the taskbar solid.
+    private void send_chrome () {
+        comp.chrome (settings.get_string ("WindowChrome", "metal") == "glass" && !settings.get_bool ("HighContrast"),
+                     Crimson.Theme.taskbar_tint_hex (settings.get_optional ("TaskbarTint") ?? "", settings.accent),
+                     settings.get_int ("TaskbarOpacity", 60).clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100));
+    }
+
     /// Settings changed in the file (by Settings, the panels, or another desktop): read again, a moment later.
     private void watch_settings () {
         try {
@@ -153,12 +162,13 @@ public class Desk : Gtk.Application {
                     settings.reload ();
                     Crimson.Theme.apply ();
                     comp.accent (settings.accent);
+                    send_chrome ();
                     defaults.load ();
                     if (comp.connected) night.evaluate ();
                     if (comp.connected) apply_look (false);
                     if (comp.connected && Session.ShellSettings.is_session ()) idle.apply ();
                     if (desktop != null) desktop.settings_changed ();
-                    Look.taskbar_opacity (settings.get_int ("TaskbarOpacity", 60));
+                    Look.taskbar_glass (settings.get_int ("TaskbarOpacity", 60), settings.get_optional ("TaskbarTint") ?? "", settings.accent);
                     foreach (var t in taskbars ()) t.settings_changed ();
                     return Source.REMOVE;
                 });

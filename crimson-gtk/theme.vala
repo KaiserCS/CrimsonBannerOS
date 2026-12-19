@@ -106,6 +106,58 @@ public class Theme : Object {
                                        (int) (b * 0.55 + 255 * 0.45 + 0.5));
     }
 
+    /// The taskbar's own smoked glass, when no tint is chosen.
+    public const string TASKBAR_SMOKE = "#101014";
+
+    /// Whether `tint` is a value TaskbarTint takes: "" (the smoked glass), "accent", or a colour as #RRGGBB.
+    public static bool is_taskbar_tint (string tint) {
+        if (tint == "" || tint == "accent") return true;
+        if (tint.length != 7 || tint[0] != '#') return false;
+        for (int i = 1; i < 7; i++) if (!tint[i].isxdigit ()) return false;
+        return true;
+    }
+
+    /// The colour the taskbar's glass is drawn in for a TaskbarTint (see is_taskbar_tint) and the accent: the tint
+    /// itself, deepened (its hue kept) until the taskbar's white labels have at least 4.5:1 against it, so a pale
+    /// choice such as yellow still reads. The smoked glass and anything unreadable give TASKBAR_SMOKE.
+    public static void taskbar_tint (string tint, string accent, out int r, out int g, out int b) {
+        var chosen = tint == "accent" ? accent : tint;
+        var c = Gdk.RGBA ();
+        if (tint == "" || !is_taskbar_tint (tint) || !c.parse (chosen)) c.parse (TASKBAR_SMOKE);
+        double cr = c.red, cg = c.green, cb = c.blue;
+        // the largest share of the colour that keeps white text at 4.5:1 (luminance at most 0.18; 1.05 / 0.23 = 4.57)
+        double keep = 1;
+        if (luminance (cr, cg, cb) > 0.18) {
+            double low = 0, high = 1;
+            for (int i = 0; i < 16; i++) {
+                double mid = (low + high) / 2;
+                if (luminance (cr * mid, cg * mid, cb * mid) > 0.18) high = mid; else low = mid;
+            }
+            keep = low;
+        }
+        // (rounded by hand, as accent_colours: no libm)
+        r = (int) (cr * keep * 255 + 0.5);
+        g = (int) (cg * keep * 255 + 0.5);
+        b = (int) (cb * keep * 255 + 0.5);
+    }
+
+    /// The same as #RRGGBB.
+    public static string taskbar_tint_hex (string tint, string accent) {
+        int r, g, b;
+        taskbar_tint (tint, accent, out r, out g, out b);
+        return "#%02X%02X%02X".printf (r, g, b);
+    }
+
+    /// Relative luminance (WCAG) of a colour with channels 0–1; sRGB's curve by a cubic that stays within 0.5% of it
+    /// (without libm's pow).
+    public static double luminance (double r, double g, double b) {
+        return 0.2126 * linear (r) + 0.7152 * linear (g) + 0.0722 * linear (b);
+    }
+
+    private static double linear (double v) {
+        return v * (0.012522878 + v * (0.682171111 + v * 0.305306011));
+    }
+
     /// A theme's tokens and accent as CSS variables (--cb-fg, --cb-panel…), and GTK's own accent variables.
     private static string variables (Mode mode, string accent) {
         var sb = new StringBuilder ();
