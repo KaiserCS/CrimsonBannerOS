@@ -224,6 +224,14 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   files, contacts, calendar, calculations, actions and software. Keep indexing optional.
   Restore windows, desktops and documents with application opt-outs and a clean
   session after repeated failures.
+- [ ] **Switching people.** Let a second person sign in while the first stays signed
+  in and locked. *19 Dec 2026: started. The login screen shows who is signed in and
+  switches to their locked desktop. Start, the lock screen and `crimson-switch-user`
+  bring up a login screen on a spare console through `crimson-greeter-switch@.service`.
+  Unit tests, script tests and preview renders pass. Not yet tried with greetd, logind
+  and polkit on an installed system. Still open: entering the password on the login
+  screen once for a signed-in person, and notifying a locked desktop when someone else
+  shuts the computer down.*
 - [ ] **Accessibility and consistency.** Add a shortcut reference and conflict checks.
   Review keyboard traversal, scaling, contrast and reduced motion. Finish visual
   passes for Files, Notes, Calendar, Clock and Task Manager against [Design](DESIGN.md).

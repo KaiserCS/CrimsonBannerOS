@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Switch user (crimson-switch-user, crimson-greeter-switch): whoever is sitting at the computer, in its active
+// session, may start a login screen on a spare console; only the login screen's own user may stop one, which it does
+// once it has switched to someone. No other unit, and nothing else, is allowed here.
+polkit.addRule(function (action, subject) {
+    if (action.id != "org.freedesktop.systemd1.manage-units") return polkit.Result.NOT_HANDLED;
+    var unit = action.lookup("unit") || "";
+    if (!/^crimson-greeter-switch@([7-9]|[1-5][0-9]|6[0-3])-[A-Za-z0-9]+\.service$/.test(unit)) return polkit.Result.NOT_HANDLED;
+    var verb = action.lookup("verb");
+    if (verb == "start" && subject.local && subject.active) return polkit.Result.YES;
+    if (verb == "stop" && subject.user == "greeter") return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});

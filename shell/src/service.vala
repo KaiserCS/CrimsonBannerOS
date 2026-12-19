@@ -546,6 +546,7 @@ public class Api : Object {
             case "screenshot": desk.open_app ("screenshot"); break;
             case "wallpaper-next": desk.start_program ({ "crimson-wallpaper" }); break;
             case "lock": desk.lock_now (); break;
+            case "switchuser": if (Desk.can_switch_user ()) desk.switch_user (); break;
             // as the login session (redstar-comp running this desktop, which ends with it): the session and the
             // computer; on another desktop (nested), only Crimson Banner, as the C# shell's ShellActions
             case "logoff": if (Session.ShellSettings.is_session ()) desk.quit (); else desk.lock_now (); break;

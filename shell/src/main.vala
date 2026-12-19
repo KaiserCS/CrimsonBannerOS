@@ -357,6 +357,19 @@ public class Desk : Gtk.Application {
     /// Locks the session: redstar-comp covers the screens at once, then says "locked", and the lock screen shows.
     /// Outside redstar-comp nothing could keep other windows off a lock screen, so logind is asked instead.
     /// Sleep: the lock screen first (when Settings says so), drawn before the screen goes.
+    /// Switch user is offered only as the login session with Crimson Banner's login screen installed
+    /// (crimson-switch-user, packaging/greeter): in a window on another desktop there's no one else to switch to.
+    public static bool can_switch_user () {
+        return Session.ShellSettings.is_session () && Environment.find_program_in_path ("crimson-switch-user") != null;
+    }
+
+    /// Switch user: locked first, always, so whoever comes back finds this desktop as it was and only its own
+    /// password opens it; then crimson-switch-user brings up the login screen on another console.
+    public void switch_user () {
+        session_action ("lock");
+        Timeout.add (400, () => { start_program ({ "crimson-switch-user" }); return Source.REMOVE; });
+    }
+
     public void suspend () {
         bool lock_first = settings.get_bool ("LockOnScreenOff", true);
         if (lock_first) session_action ("lock");
@@ -394,6 +407,7 @@ public class Desk : Gtk.Application {
         if (service != null) service.action (what);
         else if (what == "lock") lock_now ();
         else if (what == "logoff") quit ();
+        else if (what == "switchuser" && can_switch_user ()) switch_user ();
     }
 
     private void save_settings () {

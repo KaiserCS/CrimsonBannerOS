@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A login screen on a spare console for Switch user: %i is VT-SESSION (crimson-switch-user starts it; see
+# crimson-greeter-switch). It stops when the login screen has switched to someone; a person who signed in here keeps
+# it running until they sign out and the login screen is used to switch away again.
+[Unit]
+Description=Crimson Banner OS login screen for switching people (%i)
+After=systemd-user-sessions.service plymouth-quit-wait.service
+CollectMode=inactive-or-failed
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/crimson-banner/crimson-greeter-switch %i
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+TimeoutStopSec=30s
+KeyringMode=shared
+Restart=no
