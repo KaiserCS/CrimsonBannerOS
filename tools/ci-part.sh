@@ -142,11 +142,16 @@ shell)
     env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- python shell/test/accessibility.py \
     shell/build/crimson-shell utilities/build/crimson-panels
   XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" draw shell-start shell/build/crimson-shell
-  fixed_clock crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" \
-    "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
-  # and in its light look, for the visual check (tools/visual/watched.txt)
-  CRIMSON_SESSION_THEME=Light fixed_clock crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session-light.png" \
-    "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
+  crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" "$PWD/shell/build/crimson-shell" \
+    "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
+  # the same with Writer and Calculator, whose samples come out the same every run (Files' list fills in as it reads
+  # the folder, so a picture can catch it half done), dark and light, for the visual check (tools/visual/watched.txt)
+  utility_targets crimson-writer
+  for look in Dark Light; do
+    CRIMSON_SESSION_THEME=$look fixed_clock crimson-gtk/test/in-compositor.sh shell/test/in-session.sh \
+      "$OUT/desktop-${look,,}.png" "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-writer" \
+      "$PWD/utilities/build/crimson-calculator"
+  done
   ;;
 
 software)
