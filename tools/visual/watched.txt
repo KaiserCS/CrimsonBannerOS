@@ -20,12 +20,12 @@ gtk/frames
 # Task View, Start with a search typed (keyboard focus: where the stray red ring and GTK's blue outline showed), dark
 # and light; and Start and the taskbar drawn on their own
 shell/shell-start
-shell/shell-session
-shell/shell-session-switcher
+shell/shell-session                      mask 898,620,102,28   # Files' sample copy speed, which moves
+shell/shell-session-switcher             mask 898,620,102,28   # Files' sample copy speed, which moves
 shell/shell-session-taskview
-shell/shell-session-start-search
-shell/shell-session-light
-shell/shell-session-light-start-search
+shell/shell-session-start-search         mask 898,620,102,28   # Files' sample copy speed, which moves
+shell/shell-session-light                mask 898,620,102,28   # Files' sample copy speed, which moves
+shell/shell-session-light-start-search   mask 898,620,102,28   # Files' sample copy speed, which moves
 
 # a few apps, dark and light
 utilities/util-calculator
