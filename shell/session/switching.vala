@@ -78,6 +78,14 @@ namespace Switching {
         return r;
     }
 
+    /// Alt+Tab's Stack style: the box each window's picture is fitted into (at its own shape), from the screen's size,
+    /// so the front window takes up most of the screen: up to 58% of its width and 55% of its height, and never
+    /// smaller than 600 × 400.
+    public void stack_picture (int screen_w, int screen_h, out int w, out int h) {
+        w = int.max (600, (int) (screen_w * 0.58));
+        h = int.max (400, (int) (screen_h * 0.55));
+    }
+
     /// Task View's windows for a desktop: in the taskbar's order (when they were opened), those shown on every
     /// desktop included.
     public Win[] on_desktop (Windows windows, Desktops desktops, int desk) {
