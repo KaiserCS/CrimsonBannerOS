@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the shell's panels (crimson-panels) work out without GTK, for the unit tests: Ctrl+Alt+Delete's choices, the
 // month the sidebar shows, notifications grouped by program, how a notification's time and a copied text are
-// written, and pactl's volume.
+// written, pactl's volume and sound outputs, and how opaque the panels' glass is.
 namespace Panels {
 
 /// The panels the program draws, and the title of each one's window (redstar-comp knows a panel by its title).
@@ -155,5 +155,104 @@ public bool muted_of (string pactl) { return pactl.strip ().down ().has_suffix (
 
 /// "On" or "Off" under a tile.
 public string on_off (bool on) { return on ? "On" : "Off"; }
+
+/// How opaque the panels' glass is for the taskbar's (TaskbarOpacity, 30–100%): halfway from it to solid, so the
+/// panels' text reads over any wallpaper (redstar-comp doesn't blur what's behind) and still shows it through; 30% gives
+/// 65%, 60% gives 80% and 100% stays solid.
+public int glass_alpha (int opacity) {
+    int o = opacity.clamp (30, 100);
+    return o + (100 - o) / 2;
+}
+
+/// A place sound can play: one of the sound server's outputs (a sink), or one of its ports when it has several that
+/// are plugged in (a laptop's speakers and headphone socket are two ports of one sink).
+public class Output : Object {
+    public string sink = "";        // what pactl calls it, for set-default-sink
+    public string port = "";        // and the port, for set-sink-port ("" when the sink has no choice of port)
+    public string label = "";       // "Headphones", "Built-in Audio Analog Stereo"
+    public string detail = "";      // the device a port belongs to, else ""
+    public string icon = "audio-speakers-symbolic";
+    public bool current;            // the default sink (and its active port)
+}
+
+/// The sound outputs in `pactl --format=json list sinks` (PipeWire's or PulseAudio's), in its order: each sink, or each
+/// port of a sink with two or more that aren't unplugged; PulseAudio's stand-in (auto_null) left out. `default_sink`
+/// is `pactl get-default-sink`. Nothing readable gives none.
+public Output[] outputs_of (string json, string default_sink) {
+    Output[] list = {};
+    var parser = new Json.Parser ();
+    try { parser.load_from_data (json); } catch (Error e) { return list; }
+    var root = parser.get_root ();
+    if (root == null || root.get_node_type () != Json.NodeType.ARRAY) return list;
+    foreach (var node in root.get_array ().get_elements ()) {
+        if (node.get_node_type () != Json.NodeType.OBJECT) continue;
+        var o = node.get_object ();
+        var sink = o.get_string_member_with_default ("name", "");
+        if (sink == "" || sink == "auto_null") continue;
+        var description = o.get_string_member_with_default ("description", sink);
+        var active = o.get_string_member_with_default ("active_port", "");
+        string form = "", bus = "";
+        if (o.has_member ("properties") && o.get_member ("properties").get_node_type () == Json.NodeType.OBJECT) {
+            var props = o.get_object_member ("properties");
+            form = props.get_string_member_with_default ("device.form_factor", "");
+            bus = props.get_string_member_with_default ("device.bus", "");
+        }
+        string[] port_names = {}, port_labels = {}, port_types = {};
+        if (o.has_member ("ports") && o.get_member ("ports").get_node_type () == Json.NodeType.ARRAY) {
+            foreach (var pn in o.get_array_member ("ports").get_elements ()) {
+                if (pn.get_node_type () != Json.NodeType.OBJECT) continue;
+                var po = pn.get_object ();
+                if (po.get_string_member_with_default ("availability", "") == "not available") continue;
+                var name = po.get_string_member_with_default ("name", "");
+                if (name == "") continue;
+                port_names += name;
+                port_labels += po.get_string_member_with_default ("description", name);
+                port_types += po.get_string_member_with_default ("type", "");
+            }
+        }
+        if (port_names.length >= 2) {
+            for (int i = 0; i < port_names.length; i++) {
+                var entry = new Output ();
+                entry.sink = sink;
+                entry.port = port_names[i];
+                entry.label = port_labels[i];
+                entry.detail = description;
+                entry.icon = output_icon (port_names[i] + " " + port_labels[i] + " " + port_types[i], form, bus);
+                entry.current = sink == default_sink && port_names[i] == active;
+                list += entry;
+            }
+        } else {
+            var entry = new Output ();
+            entry.sink = sink;
+            entry.label = description;
+            string port_text = port_names.length == 1 ? port_names[0] + " " + port_labels[0] + " " + port_types[0] : "";
+            entry.icon = output_icon (port_text + " " + sink, form, bus);
+            entry.current = sink == default_sink;
+            list += entry;
+        }
+    }
+    return list;
+}
+
+/// An output's icon, from its port's or sink's names and the device's form factor and bus: headphones, a headset,
+/// a screen (HDMI, DisplayPort), Bluetooth, else speakers.
+public string output_icon (string names, string form_factor, string bus) {
+    var n = (names + " " + form_factor).down ();
+    if ("headset" in n) return "audio-headset-symbolic";
+    if ("headphone" in n) return "audio-headphones-symbolic";
+    if ("hdmi" in n || "displayport" in n) return "video-display-symbolic";
+    if (bus == "bluetooth" || "bluez" in n) return "bluetooth-symbolic";
+    return "audio-speakers-symbolic";
+}
+
+/// What `pactl` is told to make an output the one sound plays through: its port (when it has a choice of them), then
+/// the default sink. PipeWire, and PulseAudio since 15, move the programs playing to the new default with it, unless
+/// one was sent to a particular output on purpose.
+public string[] switch_commands (Output o) {
+    string[] c = {};
+    if (o.port != "") c += string.joinv ("\t", { "set-sink-port", o.sink, o.port });
+    c += string.joinv ("\t", { "set-default-sink", o.sink });
+    return c;
+}
 
 }

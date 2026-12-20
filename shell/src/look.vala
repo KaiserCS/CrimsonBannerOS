@@ -527,6 +527,23 @@ namespace Look {
             window.crimson-toast .toast { border: none;
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.04));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45); }
+            /* the pop-up as the sidebar it belongs to: the taskbar's glass (its tint and opacity from taskbar_glass), lit
+               from above, white text and glass keys in the light theme as in the dark; high contrast keeps it solid */
+            window.crimson-toast:not(.high-contrast) .toast { color: #FFFFFF; border: 1px solid rgba(0, 0, 0, 0.62);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0.0) 60%),
+                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 30%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0.0) 46%),
+                    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30); }
+            window.crimson-toast:not(.high-contrast) .toast label { color: #FFFFFF; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+            window.crimson-toast:not(.high-contrast) .toast label.toast-app { color: rgba(255, 255, 255, 0.74); }
+            window.crimson-toast:not(.high-contrast) .toast button.toast-close { color: #FFFFFF; }
+            window.crimson-toast:not(.high-contrast) .toast button.toast-close:hover { background-color: rgba(255, 255, 255, 0.12); }
+            window.crimson-toast:not(.high-contrast) .toast button:not(.toast-close) { color: #FFFFFF; border: none; background-color: rgba(255, 255, 255, 0.10);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.04) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 3px rgba(0, 0, 0, 0.30); }
+            window.crimson-toast:not(.high-contrast) .toast button:not(.toast-close):hover { background-color: rgba(255, 255, 255, 0.16); }
+            window.crimson-toast:not(.high-contrast) .toast button:not(.toast-close):active { background-color: rgba(0, 0, 0, 0.22);
+                background-image: none; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.50); }
             .high-contrast .taskbar, .high-contrast .start-panel, .high-contrast .start-menu-inline, .high-contrast entry.start-search,
             .high-contrast .start-tabs, .high-contrast .keycap, .high-contrast button.tile, .high-contrast .lock-entry,
             .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, window.high-contrast.crimson-toast .toast {
@@ -545,7 +562,7 @@ namespace Look {
 
     /// The taskbar's glass: how much of it shows (Settings → Desktop & Taskbar, TaskbarOpacity, 30–100%; 60 at first)
     /// and its tint (TaskbarTint: "" the smoked glass, "accent", or any #RRGGBB, deepened by Crimson.Theme.taskbar_tint
-    /// so the labels stay readable). High contrast keeps its solid black.
+    /// so the labels stay readable). The notification pop-up is the same glass. High contrast keeps both solid.
     public void taskbar_glass (int percent, string tint, string accent) {
         percent = percent.clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100);
         int r, g, b;
@@ -553,6 +570,11 @@ namespace Look {
         // written out by hand: printf's %f would follow the locale and give "0,60"
         var alpha = percent == 100 ? "1" : "0.%02d".printf (percent);
         var css = "window:not(.high-contrast) .taskbar { background-color: rgba(%d, %d, %d, %s); }".printf (r, g, b, alpha);
+        // the notification pop-up in the same glass, as opaque as the sidebar's (Panels.glass_alpha: halfway to solid,
+        // so its text reads over any wallpaper)
+        int toast = percent + (100 - percent) / 2;
+        css += "\nwindow.crimson-toast:not(.high-contrast) .toast { background-color: rgba(%d, %d, %d, %s); }".printf (
+            r, g, b, toast >= 100 ? "1" : "0.%02d".printf (toast));
         if (css == glass_now) return;
         glass_now = css;
         if (glass == null) {

@@ -141,6 +141,35 @@ public class Theme : Object {
         b = (int) (cb * keep * 255 + 0.5);
     }
 
+    /// The glass the taskbar, glass title bars and the shell's panels share, as the shell's settings say: TaskbarTint
+    /// drawn as taskbar_tint draws it, and TaskbarOpacity (30–100%, 60 when unset or unreadable).
+    public static void glass_from_settings (out int r, out int g, out int b, out int opacity) {
+        string tint = "", accent = DEFAULT_ACCENT;
+        opacity = 60;
+        var path = Path.build_filename (Environment.get_user_config_dir (), "redstaros", "settings.json");
+        try {
+            var p = new Json.Parser ();
+            p.load_from_file (path);
+            var root = p.get_root ();
+            if (root != null && root.get_node_type () == Json.NodeType.OBJECT) {
+                var o = root.get_object ();
+                tint = o.get_string_member_with_default ("TaskbarTint", "");
+                var a = o.get_string_member_with_default ("Accent", "");
+                if (is_colour (a)) accent = a;
+                if (o.has_member ("TaskbarOpacity")) {
+                    var n = o.get_member ("TaskbarOpacity");
+                    int64 v = -1;
+                    var t = n.get_node_type () == Json.NodeType.VALUE ? n.get_value_type () : Type.INVALID;
+                    if (t == typeof (int64)) v = n.get_int ();
+                    else if (t == typeof (double)) v = (int64) n.get_double ();
+                    else if (t == typeof (string) && !int64.try_parse (n.get_string (), out v)) v = -1;
+                    if (v >= 0) opacity = (int) v.clamp (30, 100);
+                }
+            }
+        } catch (Error e) { /* the smoked glass at 60% */ }
+        taskbar_tint (tint, accent, out r, out g, out b);
+    }
+
     /// The same as #RRGGBB.
     public static string taskbar_tint_hex (string tint, string accent) {
         int r, g, b;

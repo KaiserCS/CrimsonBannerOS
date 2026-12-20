@@ -124,6 +124,7 @@ utilities)
   # the shell's panels (the sidebar, clipboard, power) and the password prompt (sample data)
   for p in sidebar clipboard power; do draw panels-$p $U/crimson-panels $p --sample; done
   draw panels-light $U/crimson-panels sidebar --sample --light
+  draw panels-outputs $U/crimson-panels sidebar --sample --outputs
   draw polkit $U/crimson-polkit-agent --sample
   # Welcome: each of its pages
   for s in hello look comfort browser shortcuts; do draw welcome-$s $U/crimson-welcome --sample $s; done
