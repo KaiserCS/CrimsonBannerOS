@@ -1627,5 +1627,40 @@ int main (string[] args) {
         yes (Panels.muted_of ("Mute: yes\n") && !Panels.muted_of ("Mute: no"), "pactl's mute");
     });
 
+    // the panels' glass, and where sound plays (pactl --format=json list sinks, as PipeWire's pipewire-pulse writes it)
+    Test.add_func ("/panels/glass-and-outputs", () => {
+        eq ("%d %d %d %d".printf (Panels.glass_alpha (30), Panels.glass_alpha (60), Panels.glass_alpha (100), Panels.glass_alpha (5)),
+            "65 80 100 65", "halfway from the taskbar's opacity to solid, never under its 30%");
+        var sinks = """[
+          {"index": 52, "name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "description": "Built-in Audio Analog Stereo",
+           "active_port": "analog-output-headphones", "properties": {"device.form_factor": "internal", "device.bus": "pci"},
+           "ports": [{"name": "analog-output-speaker", "description": "Speakers", "type": "Speaker", "availability": "availability unknown"},
+                     {"name": "analog-output-headphones", "description": "Headphones", "type": "Headphones", "availability": "available"},
+                     {"name": "analog-output-lineout", "description": "Line Out", "type": "Line", "availability": "not available"}]},
+          {"index": 60, "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo", "description": "GA102 HDMI",
+           "active_port": "hdmi-output-0", "properties": {"device.bus": "pci"},
+           "ports": [{"name": "hdmi-output-0", "description": "HDMI / DisplayPort", "type": "HDMI", "availability": "available"}]},
+          {"index": 71, "name": "bluez_output.00_1B_66_A1_B2_C3.1", "description": "WH-1000XM4",
+           "properties": {"device.bus": "bluetooth"}, "ports": []},
+          {"index": 0, "name": "auto_null", "description": "Dummy Output", "ports": []},
+          "not a sink"
+        ]""";
+        var outs = Panels.outputs_of (sinks, "alsa_output.pci-0000_00_1f.3.analog-stereo");
+        eq ("%d".printf (outs.length), "4", "the laptop's two plugged-in ports, the screen and the headphones; no stand-in, no unplugged line out");
+        eq ("%s|%s|%s|%s".printf (outs[0].label, outs[0].detail, outs[0].port, outs[0].icon),
+            "Speakers|Built-in Audio Analog Stereo|analog-output-speaker|audio-speakers-symbolic", "a port: its name over its device's");
+        yes (!outs[0].current && outs[1].current && outs[1].icon == "audio-headphones-symbolic",
+             "the default sink's active port is the one chosen");
+        eq ("%s|%s|%s|%s".printf (outs[2].label, outs[2].detail, outs[2].port, outs[2].icon),
+            "GA102 HDMI||" + "|video-display-symbolic", "a sink with one port: the sink, no port to set");
+        yes (!outs[2].current && outs[3].icon == "bluetooth-symbolic" && outs[3].label == "WH-1000XM4", "Bluetooth");
+        eq (string.joinv (";", Panels.switch_commands (outs[0])),
+            "set-sink-port\talsa_output.pci-0000_00_1f.3.analog-stereo\tanalog-output-speaker;set-default-sink\talsa_output.pci-0000_00_1f.3.analog-stereo",
+            "a port, then its sink as the default");
+        eq (string.joinv (";", Panels.switch_commands (outs[3])), "set-default-sink\tbluez_output.00_1B_66_A1_B2_C3.1", "a sink alone");
+        eq ("%d %d".printf (Panels.outputs_of ("", "x").length, Panels.outputs_of ("{\"name\": 1}", "x").length), "0 0", "nothing readable: none");
+        eq (Panels.output_icon ("headset-output", "", "usb"), "audio-headset-symbolic", "a headset");
+    });
+
     return Test.run ();
 }

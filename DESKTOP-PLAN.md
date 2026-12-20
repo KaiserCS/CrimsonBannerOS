@@ -209,6 +209,18 @@ re-lays out every window. The glass is as opaque as the taskbar (TaskbarOpacity,
 and the slider is labelled Glass opacity; windows not in use get three quarters of it, at least 20%
 (`titlebar_glass_alpha`). `test/titlebar-shot.c` checks that the glass is see-through at 30%, 60% and 90%.
 
+The sidebar in glass, and where sound plays (20 Dec 2026), as the owner asked: the sidebar (the notifications and
+Quick Settings), the clipboard history, Ctrl+Alt+Delete's menu, the notification pop-up and (as asked the same day) Start are the taskbar's glass
+(`panel_glass` in `utilities/src/panels.vala`, the pop-up and Start in `Look.taskbar_glass`): its tint (TaskbarTint, deepened as
+the taskbar's), halfway from its opacity to solid (`Panels.glass_alpha`: 60% gives 80%, 30% gives 65%), since
+redstar-comp doesn't blur what's behind and a panel holds more text than the taskbar. Like the taskbar it stays dark
+with white text in the light theme; high contrast keeps the theme's solid panel. The chevron at the end of the volume
+opens **Sound output**: one row for each output the sound server has (`pactl --format=json list sinks`, PipeWire's or
+PulseAudio's), or one for each plugged-in port when an output has several (a laptop's speakers and headphone socket),
+PulseAudio's stand-in left out. Choosing one sets its port, then makes it the default (`Panels.switch_commands`);
+PipeWire, and PulseAudio since 15, move what's playing with it unless a program was sent somewhere on purpose. The
+volume then follows the new output. The taskbar's glass took the same frost, reflections and lit edge. A pin being dragged is a raised key of that glass with an accent edge, over a well sunk into the bar where it will settle (`TaskRow.slot`). `crimson-panels sidebar --sample --outputs` draws the list open.
+
 Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
 windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the
 desktop's name for a moment (a new `sign` role in redstar-comp: centred, and it never takes the keyboard); and

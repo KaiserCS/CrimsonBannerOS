@@ -171,7 +171,12 @@ namespace Look {
             .taskbar button.running.many .runbar { min-width: 12px; }
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
-            .taskbar button.task.held { background-color: rgba(255, 255, 255, 0.22); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+            /* a pin being dragged: a raised key of the same glass, lit from above with an accent edge, its shadow cast on the bar */
+            .taskbar button.task.held { background-color: rgba(255, 255, 255, 0.16);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.12));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 0 0 1px alpha(@accent, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.55),
+                    0 0 10px alpha(@accent, 0.35), 0 4px 10px rgba(0, 0, 0, 0.55); }
+            .high-contrast .taskbar button.task.held { background-image: none; box-shadow: none; border: 2px solid #FFD700; }
             .taskbar button:focus:focus-visible, .start-body button:focus:focus-visible, .start-body row:focus:focus-visible {
                 outline: 2px solid currentColor; outline-offset: -3px; }
             /* as tall as the task buttons, so their highlights line up; its padding is the row's margins (taskbar.vala) */
@@ -223,7 +228,7 @@ namespace Look {
             .taskbar.vertical .time { font-size: 13px; }
 
             popover.start-menu > contents { padding: 0; background: none; border: none; box-shadow: none; }
-            /* Start follows the theme, as its words (@fg) do; CI's picture of it (start-menu-inline) is the same plastic */
+            /* Start: the theme's plastic here, the taskbar's glass below (and in CI's picture, start-menu-inline) */
             .start-panel, .start-menu-inline { border-radius: 14px; background-color: @menu; border: 1px solid @border; }
             .start-panel { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
             .start-menu-inline { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
@@ -445,9 +450,15 @@ namespace Look {
                panel of the theme's plastic with its search sunk, its tabs as keys in a sunk tray and the chosen row pressed
                in; the tiles glazed; the lock screen's field sunk glass and its keys glossy domes; the switcher, Task View
                and the pop-ups as raised glass. */
+            /* the same glass as Start, the sidebar and glass title bars: a faint frost, the sheen from the top, and long
+               soft reflections leaning across it every 260 px (a wide one and two narrower, as titlebar.c draws them) */
             .taskbar { background-color: rgba(16, 16, 20, 0.60);
-                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.12));
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 2px rgba(255, 255, 255, 0.05), 0 -1px rgba(0, 0, 0, 0.55); }
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.12)),
+                    repeating-linear-gradient(122deg, rgba(255, 255, 255, 0.0) 0px, rgba(255, 255, 255, 0.0) 16px, rgba(255, 255, 255, 0.07) 40px,
+                        rgba(255, 255, 255, 0.0) 64px, rgba(255, 255, 255, 0.0) 92px, rgba(255, 255, 255, 0.10) 99px, rgba(255, 255, 255, 0.0) 106px,
+                        rgba(255, 255, 255, 0.0) 116px, rgba(255, 255, 255, 0.05) 131px, rgba(255, 255, 255, 0.0) 146px, rgba(255, 255, 255, 0.0) 220px),
+                    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), inset 0 2px rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 -1px rgba(0, 0, 0, 0.62); }
             .taskbar button:hover { background-color: rgba(255, 255, 255, 0.10);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.0));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.35); }
@@ -527,6 +538,54 @@ namespace Look {
             window.crimson-toast .toast { border: none;
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.04));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45); }
+            /* Start in the taskbar's glass, as the sidebar and the pop-up are (its tint and opacity from taskbar_glass):
+               lit from above with reflections leaning across it, white words in the light theme as in the dark, the
+               search, tabs and Recent sunk into the glass, the chosen row and the foot's keys raised glass */
+            window:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { color: #FFFFFF; border: 1px solid rgba(0, 0, 0, 0.62);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 64px, rgba(255, 255, 255, 0.0) 180px),
+                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.07) 14%, rgba(255, 255, 255, 0.0) 21%,
+                        rgba(255, 255, 255, 0.0) 26%, rgba(255, 255, 255, 0.09) 27.5%, rgba(255, 255, 255, 0.0) 29%,
+                        rgba(255, 255, 255, 0.0) 60%, rgba(255, 255, 255, 0.05) 66%, rgba(255, 255, 255, 0.0) 72%),
+                    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)); }
+            window:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30), 0 8px 24px rgba(0, 0, 0, 0.50); }
+            window:not(.high-contrast) .start-panel label, window:not(.high-contrast) .start-menu-inline label, window:not(.high-contrast) .start-panel image, window:not(.high-contrast) .start-menu-inline image, window:not(.high-contrast) .start-panel entry, window:not(.high-contrast) .start-menu-inline entry, window:not(.high-contrast) .start-panel button, window:not(.high-contrast) .start-menu-inline button { color: #FFFFFF; }
+            window:not(.high-contrast) .start-panel label, window:not(.high-contrast) .start-menu-inline label { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+            window:not(.high-contrast) .start-panel .start-head, window:not(.high-contrast) .start-menu-inline .start-head, window:not(.high-contrast) .start-panel .list-head, window:not(.high-contrast) .start-menu-inline .list-head, window:not(.high-contrast) .start-panel .caption, window:not(.high-contrast) .start-menu-inline .caption, window:not(.high-contrast) .start-panel .dim, window:not(.high-contrast) .start-menu-inline .dim, window:not(.high-contrast) .start-panel .recent-well label, window:not(.high-contrast) .start-menu-inline .recent-well label { color: rgba(255, 255, 255, 0.72); }
+            window:not(.high-contrast) .start-panel entry.start-search, window:not(.high-contrast) .start-menu-inline entry.start-search, window:not(.high-contrast) .start-panel .start-tabs, window:not(.high-contrast) .start-menu-inline .start-tabs, window:not(.high-contrast) .start-panel .recent-well, window:not(.high-contrast) .start-menu-inline .recent-well { background-color: rgba(0, 0, 0, 0.28);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px rgba(255, 255, 255, 0.10); }
+            window:not(.high-contrast) .start-panel entry.start-search:focus-within, window:not(.high-contrast) .start-menu-inline entry.start-search:focus-within { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px alpha(@accent, 0.90), 0 1px rgba(255, 255, 255, 0.10); }
+            window:not(.high-contrast) .start-panel entry.start-search text placeholder, window:not(.high-contrast) .start-menu-inline entry.start-search text placeholder { color: rgba(255, 255, 255, 0.60); }
+            window:not(.high-contrast) .start-panel .start-rule, window:not(.high-contrast) .start-menu-inline .start-rule { background-color: rgba(0, 0, 0, 0.40); box-shadow: 1px 0 rgba(255, 255, 255, 0.08); }
+            window:not(.high-contrast) .start-panel .start-foot, window:not(.high-contrast) .start-menu-inline .start-foot { box-shadow: inset 0 1px rgba(0, 0, 0, 0.40), inset 0 2px rgba(255, 255, 255, 0.10); }
+            window:not(.high-contrast) .start-panel .start-rail row:hover, window:not(.high-contrast) .start-menu-inline .start-rail row:hover, window:not(.high-contrast) .start-panel .start-list row:hover, window:not(.high-contrast) .start-menu-inline .start-list row:hover, window:not(.high-contrast) .start-panel .start-tabs button.section:hover, window:not(.high-contrast) .start-menu-inline .start-tabs button.section:hover, window:not(.high-contrast) .start-panel button.flat:hover, window:not(.high-contrast) .start-menu-inline button.flat:hover, window:not(.high-contrast) .start-panel button.start-more:hover, window:not(.high-contrast) .start-menu-inline button.start-more:hover, window:not(.high-contrast) .start-panel button.start-full:hover, window:not(.high-contrast) .start-menu-inline button.start-full:hover { background-color: rgba(255, 255, 255, 0.10); }
+            window:not(.high-contrast) .start-panel .start-tabs button.section:checked, window:not(.high-contrast) .start-menu-inline .start-tabs button.section:checked, window:not(.high-contrast) .start-panel .start-rail row:selected, window:not(.high-contrast) .start-menu-inline .start-rail row:selected, window:not(.high-contrast) .start-panel .start-list row:selected, window:not(.high-contrast) .start-menu-inline .start-list row:selected, window:not(.high-contrast) .start-panel .start-list row.tophit, window:not(.high-contrast) .start-menu-inline .start-list row.tophit, window:not(.high-contrast) .start-panel .start-list row.tophit:selected, window:not(.high-contrast) .start-menu-inline .start-list row.tophit:selected {
+                color: #FFFFFF; background-color: alpha(@accent, 0.30);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.0));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), inset 0 0 0 1px alpha(@accent, 0.80), 0 0 8px alpha(@accent, 0.30); }
+            window:not(.high-contrast) .start-panel .start-foot button.footer, window:not(.high-contrast) .start-menu-inline .start-foot button.footer, window:not(.high-contrast) .start-panel .start-foot menubutton.footer > button, window:not(.high-contrast) .start-menu-inline .start-foot menubutton.footer > button, window:not(.high-contrast) .start-panel .keycap, window:not(.high-contrast) .start-menu-inline .keycap { color: #FFFFFF; background-color: rgba(255, 255, 255, 0.10);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.04) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 3px rgba(0, 0, 0, 0.30); }
+            window:not(.high-contrast) .start-panel .start-foot button.footer:hover, window:not(.high-contrast) .start-menu-inline .start-foot button.footer:hover, window:not(.high-contrast) .start-panel .start-foot menubutton.footer > button:hover, window:not(.high-contrast) .start-menu-inline .start-foot menubutton.footer > button:hover { background-color: rgba(255, 255, 255, 0.16); }
+            window:not(.high-contrast) .start-panel .start-foot button.footer:active, window:not(.high-contrast) .start-menu-inline .start-foot button.footer:active, window:not(.high-contrast) .start-panel .start-foot menubutton.footer > button:checked, window:not(.high-contrast) .start-menu-inline .start-foot menubutton.footer > button:checked { background-color: rgba(0, 0, 0, 0.22);
+                background-image: none; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.50); }
+            window:not(.high-contrast) .start-panel button.account:hover, window:not(.high-contrast) .start-menu-inline button.account:hover { background-color: rgba(255, 255, 255, 0.10); }
+            /* the pop-up as the sidebar it belongs to: the taskbar's glass (its tint and opacity from taskbar_glass), lit
+               from above, white text and glass keys in the light theme as in the dark; high contrast keeps it solid */
+            window.crimson-toast:not(.high-contrast) .toast { color: #FFFFFF; border: 1px solid rgba(0, 0, 0, 0.62);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0.0) 60%),
+                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 30%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0.0) 46%),
+                    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30); }
+            window.crimson-toast:not(.high-contrast) .toast label { color: #FFFFFF; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+            window.crimson-toast:not(.high-contrast) .toast label.toast-app { color: rgba(255, 255, 255, 0.74); }
+            window.crimson-toast:not(.high-contrast) .toast button.toast-close { color: #FFFFFF; }
+            window.crimson-toast:not(.high-contrast) .toast button.toast-close:hover { background-color: rgba(255, 255, 255, 0.12); }
+            window.crimson-toast:not(.high-contrast) .toast button:not(.toast-close) { color: #FFFFFF; border: none; background-color: rgba(255, 255, 255, 0.10);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.04) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 3px rgba(0, 0, 0, 0.30); }
+            window.crimson-toast:not(.high-contrast) .toast button:not(.toast-close):hover { background-color: rgba(255, 255, 255, 0.16); }
+            window.crimson-toast:not(.high-contrast) .toast button:not(.toast-close):active { background-color: rgba(0, 0, 0, 0.22);
+                background-image: none; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.50); }
             .high-contrast .taskbar, .high-contrast .start-panel, .high-contrast .start-menu-inline, .high-contrast entry.start-search,
             .high-contrast .start-tabs, .high-contrast .keycap, .high-contrast button.tile, .high-contrast .lock-entry,
             .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, window.high-contrast.crimson-toast .toast {
@@ -545,7 +604,7 @@ namespace Look {
 
     /// The taskbar's glass: how much of it shows (Settings → Desktop & Taskbar, TaskbarOpacity, 30–100%; 60 at first)
     /// and its tint (TaskbarTint: "" the smoked glass, "accent", or any #RRGGBB, deepened by Crimson.Theme.taskbar_tint
-    /// so the labels stay readable). High contrast keeps its solid black.
+    /// so the labels stay readable). The notification pop-up and Start are the same glass. High contrast keeps them solid.
     public void taskbar_glass (int percent, string tint, string accent) {
         percent = percent.clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100);
         int r, g, b;
@@ -553,6 +612,14 @@ namespace Look {
         // written out by hand: printf's %f would follow the locale and give "0,60"
         var alpha = percent == 100 ? "1" : "0.%02d".printf (percent);
         var css = "window:not(.high-contrast) .taskbar { background-color: rgba(%d, %d, %d, %s); }".printf (r, g, b, alpha);
+        // the notification pop-up and Start in the same glass, as opaque as the sidebar's (Panels.glass_alpha: halfway to solid,
+        // so its text reads over any wallpaper)
+        int toast = percent + (100 - percent) / 2;
+        var panel_alpha = toast >= 100 ? "1" : "0.%02d".printf (toast);
+        css += "\nwindow.crimson-toast:not(.high-contrast) .toast { background-color: rgba(%d, %d, %d, %s); }".printf (r, g, b, panel_alpha);
+        // Start too
+        css += "\nwindow:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { background-color: rgba(%d, %d, %d, %s); }".printf (
+            r, g, b, panel_alpha);
         if (css == glass_now) return;
         glass_now = css;
         if (glass == null) {

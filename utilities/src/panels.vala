@@ -2,9 +2,12 @@
 // The shell's panels, in GTK: the sidebar (Quick Settings, the clock's calendar, what's playing and the
 // notifications, in one), the clipboard history and Ctrl+Alt+Delete's menu. The shell starts this program with the
 // panel and where it goes:
-//   crimson-panels sidebar|clipboard|power [--at X] [--height H] [--sample] [--light] [--screenshot FILE]
+//   crimson-panels sidebar|clipboard|power [--at X] [--height H] [--sample] [--light] [--outputs] [--screenshot FILE]
 //   --at X       the x of the panel's right edge, at the taskbar (0, or none: centred on the screen)
 //   --height H   how tall it is (the sidebar: the screen above the taskbar); it scrolls inside
+//   --outputs    the sidebar with its list of sound outputs open (for the sample's picture)
+// The panels are the taskbar's glass (its tint and opacity, TaskbarTint and TaskbarOpacity), with white text in the
+// light theme as in the dark, as the taskbar has; high contrast keeps them solid.
 // The old names "quick", "calendar" and "notifications" open the sidebar.
 // One program answers them all, and stays a few minutes after the last panel closes, so the next opens at once.
 // Asking for the panel that's open closes it, as a second click on its taskbar button does. A panel closes when
@@ -36,13 +39,14 @@ class PanelsApp : Gtk.Application {
         var argv = cl.get_arguments ();
         string panel = "sidebar";
         int at = 0, height = 0;
-        bool sample = false, light = false;
+        bool sample = false, light = false, outputs = false;
         string? shot = null;
         for (int i = 1; i < argv.length; i++) {
             if (argv[i] == "--at" && i + 1 < argv.length) at = int.parse (argv[++i]);
             else if (argv[i] == "--height" && i + 1 < argv.length) height = int.parse (argv[++i]);
             else if (argv[i] == "--sample") sample = true;
             else if (argv[i] == "--light") light = true;
+            else if (argv[i] == "--outputs") outputs = true;
             else if (argv[i] == "--screenshot" && i + 1 < argv.length) shot = argv[++i];
             else if (!argv[i].has_prefix ("--")) panel = argv[i];
         }
@@ -53,11 +57,12 @@ class PanelsApp : Gtk.Application {
         }
         if (!looked || sample) { prepare_look (light); looked = true; }
         else Crimson.Theme.apply ();         // the person may have changed it since the last panel
-        open (panel, at, height, sample, shot);
+        panel_glass (sample);
+        open (panel, at, height, sample, shot, outputs);
         return 0;
     }
 
-    private void open (string panel, int at, int height, bool sample, string? shot) {
+    private void open (string panel, int at, int height, bool sample, string? shot, bool outputs) {
         if (open_panel != null) {
             bool same = open_panel.panel == panel;
             open_panel.close ();
@@ -65,7 +70,7 @@ class PanelsApp : Gtk.Application {
         } else if (panel == last_closed && get_monotonic_time () - closed_at < 400000) {
             return;   // the click on its button took the focus, which closed it: that click meant "close"
         }
-        var w = new PanelWindow (this, panel, at, height, sample);
+        var w = new PanelWindow (this, panel, at, height, sample, outputs);
         open_panel = w;
         w.close_request.connect (() => {
             if (open_panel == w) { open_panel = null; last_closed = panel; closed_at = get_monotonic_time (); }
@@ -132,16 +137,19 @@ class PanelWindow : Gtk.ApplicationWindow {
     private Gtk.Box content = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private HashTable<string, string> state = new HashTable<string, string> (str_hash, str_equal);
     private uint ticking;
+    private bool outputs_open;        // the list of sound outputs, kept open as the sidebar is rebuilt
 
-    public PanelWindow (Gtk.Application app, string panel, int at, int height, bool sample) {
+    public PanelWindow (Gtk.Application app, string panel, int at, int height, bool sample, bool outputs = false) {
         Object (application: app, title: Panels.title_of (panel));
         this.panel = panel;
         this.at = at;
         this.height = height;
         this.sample = sample;
+        outputs_open = outputs;
         decorated = false;
         resizable = false;
         add_css_class ("crimson-panel");
+        if (glass_on) add_css_class ("glass");
         add_panel_css ();
         content.margin_start = content.margin_end = 16;
         content.margin_top = content.margin_bottom = 16;
@@ -287,29 +295,56 @@ class PanelWindow : Gtk.ApplicationWindow {
         return b;
     }
 
-    /// The volume on a line of its own, and the switches: dark mode, night light, the network (its settings).
+    /// The volume on a line of its own, with where sound plays under it (the outputs, opened by the chevron at its end),
+    /// and the switches: dark mode, night light, the network (its settings).
     private void controls () {
         var vol = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         vol.add_css_class ("volume");
-        var mute = new Gtk.Button.from_icon_name ("audio-volume-high-symbolic");
-        mute.add_css_class ("flat");
-        mute.tooltip_text = "Mute or unmute";
-        mute.update_property (Gtk.AccessibleProperty.LABEL, "Mute", -1);
-        mute.set_data<string> ("control", "mute");
-        var scale = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 100, 1);
-        scale.set_data<string> ("control", "volume");
-        scale.hexpand = true;
-        scale.draw_value = false;
-        scale.update_property (Gtk.AccessibleProperty.LABEL, "Volume", -1);
-        var level = new Gtk.Label ("--");
-        level.width_chars = 4;
-        level.xalign = 1;
-        level.add_css_class ("caption");
-        vol.append (mute);
-        vol.append (scale);
-        vol.append (level);
+        vol_mute = new Gtk.Button.from_icon_name ("audio-volume-high-symbolic");
+        vol_mute.add_css_class ("flat");
+        vol_mute.tooltip_text = "Mute or unmute";
+        vol_mute.update_property (Gtk.AccessibleProperty.LABEL, "Mute", -1);
+        vol_mute.set_data<string> ("control", "mute");
+        vol_scale = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 100, 1);
+        vol_scale.set_data<string> ("control", "volume");
+        vol_scale.hexpand = true;
+        vol_scale.draw_value = false;
+        vol_scale.update_property (Gtk.AccessibleProperty.LABEL, "Volume", -1);
+        vol_level = new Gtk.Label ("--");
+        vol_level.width_chars = 4;
+        vol_level.xalign = 1;
+        vol_level.add_css_class ("caption");
+        var where = new Gtk.ToggleButton ();
+        where.add_css_class ("flat");
+        where.add_css_class ("outputs-toggle");
+        where.icon_name = outputs_open ? "go-up-symbolic" : "go-down-symbolic";
+        where.active = outputs_open;
+        where.tooltip_text = "Choose where sound plays";
+        where.update_property (Gtk.AccessibleProperty.LABEL, "Sound output", -1);
+        where.update_state (Gtk.AccessibleState.EXPANDED, outputs_open, -1);
+        where.set_data<string> ("control", "outputs");
+        vol.append (vol_mute);
+        vol.append (vol_scale);
+        vol.append (vol_level);
+        vol.append (where);
         content.append (vol);
-        volume_controls.begin (mute, scale, level);
+        volume_controls ();
+
+        outputs_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        outputs_box.add_css_class ("outputs");
+        var reveal = new Gtk.Revealer ();
+        reveal.transition_type = Gtk.RevealerTransitionType.SLIDE_DOWN;
+        reveal.child = outputs_box;
+        reveal.reveal_child = outputs_open;
+        content.append (reveal);
+        where.toggled.connect (() => {
+            outputs_open = where.active;
+            where.icon_name = outputs_open ? "go-up-symbolic" : "go-down-symbolic";
+            where.update_state (Gtk.AccessibleState.EXPANDED, outputs_open, -1);
+            reveal.reveal_child = outputs_open;
+            if (outputs_open) show_outputs.begin ();
+        });
+        if (outputs_open) show_outputs.begin ();
 
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         row.homogeneous = true;
@@ -404,8 +439,9 @@ class PanelWindow : Gtk.ApplicationWindow {
             shell_ask.begin ("PanelState", null, (o2, r2) => {
                 state = state_of (shell_ask.end (r2));
                 if (action == "dnd") { show_notifications.begin (); return; }
-                if (action == "theme") {
-                    // the panel in the new light at once (the shell's settings file may not be written yet)
+                if (action == "theme" && !glass_on) {
+                    // the panel in the new light at once (the shell's settings file may not be written yet); on glass
+                    // it stays as it is, white on the tinted glass, as the taskbar does
                     Crimson.Theme.apply_mode (get_or (state, "dark") == "true" ? Crimson.Mode.DARK : Crimson.Mode.LIGHT,
                                               get_or (state, "accent", Crimson.Theme.DEFAULT_ACCENT));
                 }
@@ -414,30 +450,23 @@ class PanelWindow : Gtk.ApplicationWindow {
         });
     }
 
-    private async void volume_controls (Gtk.Button mute, Gtk.Scale scale, Gtk.Label level) {
-        int volume = 65;
-        bool muted = false;
-        if (!sample) {
-            string? out_text = yield run_for_text ({ "pactl", "get-sink-volume", "@DEFAULT_SINK@" });
-            volume = out_text != null ? Panels.volume_of (out_text) : -1;
-            out_text = yield run_for_text ({ "pactl", "get-sink-mute", "@DEFAULT_SINK@" });
-            muted = out_text != null && Panels.muted_of (out_text);
-            if (volume < 0) {
-                scale.sensitive = mute.sensitive = false;
-                level.label = "n/a";
-                scale.tooltip_text = "The volume needs pactl (PipeWire's or PulseAudio's)";
-                return;
-            }
-        }
-        scale.set_value (volume.clamp (0, 100));
-        level.label = "%d%%".printf (volume.clamp (0, 100));
-        mute.icon_name = muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic";
-        mute.update_state (Gtk.AccessibleState.PRESSED, muted ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
+    // ── the volume and where sound plays (pactl: PipeWire's or PulseAudio's) ──
+
+    private Gtk.Button vol_mute;
+    private Gtk.Scale vol_scale;
+    private Gtk.Label vol_level;
+    private bool vol_muted;
+    private bool vol_reading;         // the slider set from the sound server, not moved by the person
+    private Gtk.Box outputs_box;
+    private uint outputs_request;
+
+    /// The volume's slider and mute, for the default output: read now, and again after switching outputs.
+    private void volume_controls () {
         uint pending = 0;
-        scale.value_changed.connect (() => {
-            int v = (int) scale.get_value ();
-            level.label = "%d%%".printf (v);
-            if (sample) return;
+        vol_scale.value_changed.connect (() => {
+            int v = (int) vol_scale.get_value ();
+            vol_level.label = "%d%%".printf (v);
+            if (sample || vol_reading) return;
             if (pending != 0) Source.remove (pending);
             pending = Timeout.add (200, () => {          // 200 ms after the last movement
                 pending = 0;
@@ -445,12 +474,145 @@ class PanelWindow : Gtk.ApplicationWindow {
                 return Source.REMOVE;
             });
         });
-        mute.clicked.connect (() => {
-            muted = !muted;
-            mute.update_state (Gtk.AccessibleState.PRESSED, muted ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
-            mute.icon_name = muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic";
-            if (!sample) run_for_text.begin ({ "pactl", "set-sink-mute", "@DEFAULT_SINK@", muted ? "1" : "0" });
+        vol_scale.destroy.connect (() => { if (pending != 0) Source.remove (pending); });
+        vol_mute.clicked.connect (() => {
+            vol_muted = !vol_muted;
+            show_muted ();
+            if (!sample) run_for_text.begin ({ "pactl", "set-sink-mute", "@DEFAULT_SINK@", vol_muted ? "1" : "0" });
         });
+        read_volume.begin ();
+    }
+
+    private async void read_volume () {
+        int volume = 65;
+        bool muted = false;
+        if (!sample) {
+            string? out_text = yield run_for_text ({ "pactl", "get-sink-volume", "@DEFAULT_SINK@" });
+            volume = out_text != null ? Panels.volume_of (out_text) : -1;
+            out_text = yield run_for_text ({ "pactl", "get-sink-mute", "@DEFAULT_SINK@" });
+            muted = out_text != null && Panels.muted_of (out_text);
+        }
+        if (vol_scale.get_root () == null) return;          // the sidebar was rebuilt meanwhile
+        bool can = volume >= 0;
+        vol_scale.sensitive = vol_mute.sensitive = can;
+        if (!can) {
+            vol_level.label = "n/a";
+            vol_scale.tooltip_text = "The volume needs pactl (PipeWire's or PulseAudio's)";
+            return;
+        }
+        vol_scale.tooltip_text = null;
+        vol_reading = true;
+        vol_scale.set_value (volume.clamp (0, 100));
+        vol_reading = false;
+        vol_level.label = "%d%%".printf (volume.clamp (0, 100));
+        vol_muted = muted;
+        show_muted ();
+    }
+
+    private void show_muted () {
+        vol_mute.icon_name = vol_muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic";
+        vol_mute.update_state (Gtk.AccessibleState.PRESSED, vol_muted ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
+    }
+
+    /// A sample's outputs: a laptop's speakers and headphone socket (two ports of one sink), a screen over HDMI and
+    /// Bluetooth headphones.
+    private const string SAMPLE_SINKS = """[
+        {"name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "description": "Built-in Audio Analog Stereo",
+         "active_port": "analog-output-speaker", "properties": {"device.form_factor": "internal", "device.bus": "pci"},
+         "ports": [{"name": "analog-output-speaker", "description": "Speakers", "type": "Speaker", "availability": "availability unknown"},
+                   {"name": "analog-output-headphones", "description": "Headphones", "type": "Headphones", "availability": "available"}]},
+        {"name": "alsa_output.pci-0000_01_00.1.hdmi-stereo", "description": "Desk monitor (HDMI)",
+         "active_port": "hdmi-output-0", "properties": {"device.bus": "pci"},
+         "ports": [{"name": "hdmi-output-0", "description": "HDMI / DisplayPort", "type": "HDMI", "availability": "available"}]},
+        {"name": "bluez_output.00_1B_66_A1_B2_C3.1", "description": "Comrade's headphones",
+         "properties": {"device.form_factor": "headphone", "device.bus": "bluetooth"}, "ports": []}
+    ]""";
+
+    /// Where sound can play, one row each, the one it plays through now chosen: choosing another switches to it (its
+    /// port, then the default output), and the volume then follows it.
+    private async void show_outputs (string? failed = null) {
+        uint request = ++outputs_request;
+        string json = SAMPLE_SINKS, current = "alsa_output.pci-0000_00_1f.3.analog-stereo";
+        bool can = true;
+        if (!sample) {
+            json = (yield run_for_text ({ "pactl", "--format=json", "list", "sinks" })) ?? "";
+            current = ((yield run_for_text ({ "pactl", "get-default-sink" })) ?? "").strip ();
+            can = json != "";
+        }
+        if (request != outputs_request || outputs_box.get_root () == null) return;
+        empty_box (outputs_box);
+        var heading = new Gtk.Label ("Sound output");
+        heading.add_css_class ("caption");
+        heading.xalign = 0;
+        outputs_box.append (heading);
+        var outputs = can ? Panels.outputs_of (json, current) : new Panels.Output[0];
+        if (outputs.length == 0) {
+            var none = new Gtk.Label (can ? "No sound outputs are available." : "Choosing an output needs pactl (PipeWire's or PulseAudio's).");
+            none.add_css_class ("caption");
+            none.xalign = 0;
+            none.wrap = true;
+            outputs_box.append (none);
+            return;
+        }
+        Gtk.CheckButton? group = null;
+        foreach (var o in outputs) {
+            var b = new Gtk.CheckButton ();
+            b.add_css_class ("output");
+            if (group != null) b.group = group; else group = b;
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+            var icon = new Gtk.Image.from_icon_name (o.icon);
+            icon.valign = Gtk.Align.CENTER;
+            row.append (icon);
+            var names = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            names.valign = Gtk.Align.CENTER;
+            names.hexpand = true;
+            var name = new Gtk.Label (o.label);
+            name.xalign = 0;
+            name.ellipsize = Pango.EllipsizeMode.END;
+            name.max_width_chars = 1;
+            name.hexpand = true;
+            names.append (name);
+            if (o.detail != "") {
+                var detail = new Gtk.Label (o.detail);
+                detail.add_css_class ("caption");
+                detail.xalign = 0;
+                detail.ellipsize = Pango.EllipsizeMode.END;
+                detail.max_width_chars = 1;
+                names.append (detail);
+            }
+            row.append (names);
+            b.child = row;
+            b.active = o.current;
+            b.tooltip_text = o.detail != "" ? "%s (%s)".printf (o.label, o.detail) : o.label;
+            b.update_property (Gtk.AccessibleProperty.LABEL, b.tooltip_text, -1);
+            b.set_data<string> ("control", "output:" + o.sink + "\t" + o.port);
+            var chosen = o;
+            b.toggled.connect (() => { if (b.active && !chosen.current) switch_output.begin (chosen); });
+            outputs_box.append (b);
+        }
+        if (failed != null) {
+            var note = new Gtk.Label ("Couldn’t switch to %s.".printf (failed));
+            note.add_css_class ("caption");
+            note.add_css_class ("warning");
+            note.xalign = 0;
+            note.wrap = true;
+            outputs_box.append (note);
+        }
+    }
+
+    private async void switch_output (Panels.Output o) {
+        if (sample) {
+            // the sample has no sound server: it shows the choice and nothing more
+            return;
+        }
+        bool ok = true;
+        foreach (var line in Panels.switch_commands (o)) {
+            string[] argv = { "pactl" };
+            foreach (var part in line.split ("\t")) argv += part;
+            if ((yield run_for_text (argv)) == null) { ok = false; break; }
+        }
+        yield show_outputs (ok ? null : o.label);
+        if (vol_scale.get_root () != null) yield read_volume ();
     }
 
     // ── the sidebar: the clock, the month and the day's events, what's playing, and the notifications ──
@@ -1190,6 +1352,40 @@ async string? run_for_text (string[] argv) {
 
 bool panel_css_added;
 
+/// Whether the panels are glass now: always, but under high contrast.
+bool glass_on;
+Gtk.CssProvider? glass_css;
+
+/// The taskbar's glass for the panels (DESIGN.md, the colour table's "Start, sidebar and notification pop-up"): its tint (TaskbarTint, deepened as the taskbar's is) at
+/// Panels.glass_alpha of its opacity (TaskbarOpacity), lit from above with long reflections leaning across it, as the
+/// glass title bars are. The text on it is white whichever theme is on, as the taskbar's labels are, so the panels take
+/// the dark theme's colours; high contrast keeps the theme's solid panel. A sample uses the smoked glass at 60%.
+void panel_glass (bool sample) {
+    glass_on = sample || !Crimson.Theme.high_contrast_from_settings ();
+    int r, g, b, opacity;
+    if (sample) {
+        Crimson.Theme.taskbar_tint ("", Crimson.Theme.DEFAULT_ACCENT, out r, out g, out b);
+        opacity = 60;
+    } else Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+    if (glass_on) {
+        Crimson.Mode mode;
+        string accent;
+        Crimson.Theme.from_settings (out mode, out accent);
+        Crimson.Theme.apply_mode (Crimson.Mode.DARK, accent);
+    }
+    int alpha = Panels.glass_alpha (opacity);
+    // written out by hand: printf's %f would follow the locale and give "0,80"
+    var a = alpha >= 100 ? "1" : "0.%02d".printf (alpha);
+    var css = "window.crimson-panel.glass { background-color: rgba(%d, %d, %d, %s); }".printf (r, g, b, a);
+    var display = Gdk.Display.get_default ();
+    if (display == null) return;
+    if (glass_css == null) {
+        glass_css = new Gtk.CssProvider ();
+        Gtk.StyleContext.add_provider_for_display (display, glass_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+    }
+    glass_css.load_from_string (css);
+}
+
 void add_panel_css () {
     if (panel_css_added) return;
     panel_css_added = true;
@@ -1261,6 +1457,59 @@ void add_panel_css () {
         window.crimson-panel entry { border: none;
                 background-color: alpha(@fg, 0.035);
                 box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+        /* the list of sound outputs under the volume: a row each, the one playing chosen */
+        window.crimson-panel .outputs { margin: -4px 0 2px 0; }
+        window.crimson-panel .outputs > label.caption { margin: 0 0 2px 4px; }
+        window.crimson-panel checkbutton.output { padding: 6px 8px; border-radius: 8px; }
+        window.crimson-panel checkbutton.output:hover { background-color: @hover; }
+        window.crimson-panel checkbutton.output:checked { background-color: alpha(@accent, 0.16); box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); }
+        window.crimson-panel checkbutton.output > box { margin-left: 4px; }
+        window.crimson-panel .warning { color: @warning; }
+        window.crimson-panel button.outputs-toggle { min-width: 28px; min-height: 28px; padding: 0; border-radius: 999px; }
+
+        /* Glass (panel_glass): the taskbar's tinted glass, its colour and opacity set there. Lit from above, with long
+           soft reflections leaning across it as on the glass title bars, a lit line inside the dark edge, and what sits on
+           it made of the same glass: the cards a lighter pane, the keys raised glass, the wells and fields sunk into it. */
+        window.crimson-panel.glass { border: 1px solid rgba(0, 0, 0, 0.62);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 64px, rgba(255, 255, 255, 0.0) 180px),
+                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.075) 13%, rgba(255, 255, 255, 0.0) 20%,
+                        rgba(255, 255, 255, 0.0) 24%, rgba(255, 255, 255, 0.10) 25.5%, rgba(255, 255, 255, 0.0) 27%,
+                        rgba(255, 255, 255, 0.0) 29%, rgba(255, 255, 255, 0.05) 31.5%, rgba(255, 255, 255, 0.0) 35%,
+                        rgba(255, 255, 255, 0.0) 58%, rgba(255, 255, 255, 0.06) 63%, rgba(255, 255, 255, 0.0) 70%),
+                    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30); }
+        window.crimson-panel.glass label { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+        window.crimson-panel.glass label.caption, window.crimson-panel.glass .caption label { color: rgba(255, 255, 255, 0.74); }
+        window.crimson-panel.glass separator { min-height: 1px; background-color: rgba(0, 0, 0, 0.40); box-shadow: 0 1px rgba(255, 255, 255, 0.10); }
+        window.crimson-panel.glass .panel, window.crimson-panel.glass .tile { border: none;
+                background-color: rgba(255, 255, 255, 0.07);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 45%);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px 4px rgba(0, 0, 0, 0.22); }
+        window.crimson-panel.glass button.pill, window.crimson-panel.glass button.media { background-color: rgba(255, 255, 255, 0.10);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.04) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 3px rgba(0, 0, 0, 0.30); }
+        window.crimson-panel.glass button.pill:hover, window.crimson-panel.glass button.media:hover { background-color: rgba(255, 255, 255, 0.16); }
+        window.crimson-panel.glass button.pill:active, window.crimson-panel.glass button.media:active { background-color: rgba(0, 0, 0, 0.22);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), rgba(255, 255, 255, 0.04));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 1px rgba(255, 255, 255, 0.10); }
+        window.crimson-panel.glass button.pill.on { background-color: alpha(@accent, 0.30);
+                background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.05));
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px alpha(@accent, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 0 10px alpha(@accent, 0.45); }
+        window.crimson-panel.glass button.pill.on, window.crimson-panel.glass button.pill.on image { color: #FFFFFF; }
+        window.crimson-panel.glass .cover, window.crimson-panel.glass entry { background-color: rgba(0, 0, 0, 0.28);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px rgba(255, 255, 255, 0.10); }
+        window.crimson-panel.glass .outputs { margin: 0 0 2px 0; padding: 4px; border-radius: 10px; background-color: rgba(0, 0, 0, 0.22);
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.40), inset 0 0 0 1px rgba(0, 0, 0, 0.30), 0 1px rgba(255, 255, 255, 0.10); }
+        window.crimson-panel.glass .outputs > label.caption { margin: 2px 0 2px 6px; }
+        window.crimson-panel.glass checkbutton.output:hover { background-color: rgba(255, 255, 255, 0.08); }
+        window.crimson-panel.glass checkbutton.output:checked { background-color: alpha(@accent, 0.26);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.0));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), inset 0 0 0 1px alpha(@accent, 0.75), 0 0 8px alpha(@accent, 0.30); }
+        window.crimson-panel.glass button.note:hover, window.crimson-panel.glass button.day:hover .num { background-color: rgba(255, 255, 255, 0.10); }
+        window.crimson-panel.glass .link-button { color: #FFFFFF; text-decoration: underline; }
+        window.crimson-panel.glass scrollbar { background: none; }
+        window.high-contrast.crimson-panel .outputs { border: 1px solid white; }
+        window.high-contrast.crimson-panel checkbutton.output:checked { background: none; box-shadow: none; border: 2px solid #FFD700; }
         window.high-contrast.crimson-panel .tile, window.high-contrast.crimson-panel button.pill, window.high-contrast.crimson-panel button.media,
         window.high-contrast.crimson-panel .cover, window.high-contrast.crimson-panel entry { background-image: none; box-shadow: none; border: 1px solid white; }
         window.high-contrast.crimson-panel button.pill.on { border: 2px solid #FFD700; }
