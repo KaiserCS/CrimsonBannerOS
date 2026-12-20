@@ -38,29 +38,6 @@ checks such as accessibility, portal integration and signed record exchange. Its
 picked by the same sections as `--changed`; `tools/ci-part.sh PART` runs one locally as CI does, its pictures in
 `screens/PART`, and CI keeps them as the run's `screens-PART` artifacts.
 
-### Visual check
-
-CI compares the pictures named in [`tools/visual/watched.txt`](tools/visual/watched.txt) with the approved ones in
-`tools/visual/baselines/PART/`, after each part draws them (`tools/visual-diff.py`). These cover the theme gallery,
-the login screen, window frames, the desktop with the taskbar, Alt+Tab, Task View, Start with a search typed, and a
-few apps, in both the dark and the light look. A picture fails when more than its tolerance of pixels (150 by default)
-changes by more than a small amount, which ignores anti-aliasing drift but catches a stray focus ring. The
-`visual-diff-PART` artifact holds each new picture, its baseline and a `-diff.png` that shows the changes in magenta.
-A picture with no baseline yet is reported, not failed.
-
-When a change is meant to alter the look, check the diffs, then run Check by hand on the branch (Actions → Check →
-Run workflow) with "update_baselines" ticked. Its last job commits the watched pictures it drew to
-`tools/visual/baselines/` on that branch. It refuses `main`, so baseline changes go through review like any other
-change. Offline, download the `screens-PART` artifact instead and run `tools/visual-diff.py --update PART DIR`
-with DIR the unpacked pictures. Use pictures from CI rather than your own machine: fonts, Mesa and pixman versions shift
-pixels, so a baseline only means something against the same Arch container. CI's container follows Arch, so an
-upstream font or rendering update can fail the check on a branch that changed nothing visual. The diff makes that
-clear, since every text edge moves, and the fix is the same: regenerate the baselines from a green run of `main`.
-`tools/ci-part.sh` draws every picture on a wall clock that starts at 14:15 on 19 December 2026
-(`tools/visual/fixed-clock.c`, preloaded), so the taskbar's clock, the sidebar's calendar and the apps' samples,
-which count back from now, come out the same every run. Mask anything else that changes on its own with
-`mask X,Y,W,H` in `watched.txt`.
-
 Prepare the required packages before working offline. ISO construction can fetch
 packages and stable publication currently requires GitHub verification. See
 [the limits of offline verification](PRINCIPLES.md#4-build-and-verify-without-the-platforms).

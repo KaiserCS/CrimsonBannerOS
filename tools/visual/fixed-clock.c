@@ -8,7 +8,7 @@
  *   cc -shared -fPIC -O2 -o fixed-clock.so tools/visual/fixed-clock.c -ldl
  *   LD_PRELOAD=$PWD/fixed-clock.so CRIMSON_FIXED_TIME=1797689700 PROGRAM...
  *
- * tools/ci-part.sh builds it and draws every picture with it (tools/visual-diff.py compares them).
+ * tools/ci-part.sh builds it and draws every picture with it.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>

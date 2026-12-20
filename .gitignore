@@ -49,5 +49,3 @@ apps/news/build-model/
 apps/weather/build-model/
 # tools/ci-part.sh: the pictures a part draws
 /screens/
-# tools/visual-diff.py: what looks different from the baselines
-/visual-diff/

@@ -6,7 +6,7 @@
 # more and the key presser next to crimson-shell (shell/build/keys), Alt+Tab held (OUT-switcher.png) and Task View
 # (Super+Tab, OUT-taskview.png) too, then Start opened with Super and a search typed (OUT-start-search.png: keyboard
 # focus is where stray focus rings show); and the on-screen keyboard (OUT-keyboard.png) where Squeekboard is installed.
-# CRIMSON_SESSION_THEME=Light starts the desktop in its light look (settings.json's Theme), for the visual check.
+# CRIMSON_SESSION_THEME=Light starts the desktop in its light look (settings.json's Theme).
 # On a session bus (its own, where there's none and dbus-daemon is there): a link opened through the shell's OpenUri
 # reaches the browser, a stand-in here (Settings' "Open as an issue" once opened nothing).
 #   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh OUT.png CRIMSON-SHELL [APP-WITH-A-WINDOW...]

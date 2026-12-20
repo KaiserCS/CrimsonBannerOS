@@ -15,7 +15,7 @@ mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 
 # every picture is drawn on a wall clock that starts at the same moment (tools/visual/fixed-clock.c), so the clocks,
-# calendars and "Today 09:12"s in them come out the same on every run, for the visual check (tools/visual-diff.py)
+# calendars and "Today 09:12"s in them come out the same on every run
 CLOCK_LIB="$(mktemp -d)/fixed-clock.so"
 cc -shared -fPIC -O2 -o "$CLOCK_LIB" tools/visual/fixed-clock.c -ldl
 fixed_clock() { LD_PRELOAD="$CLOCK_LIB" CRIMSON_FIXED_TIME=1797689700 "$@"; }   # Sat 19 Dec 2026, 14:15 UTC
@@ -147,7 +147,7 @@ shell)
   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" "$PWD/shell/build/crimson-shell" \
     "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
   # the same with Writer and Calculator, whose samples come out the same every run (Files' list fills in as it reads
-  # the folder, so a picture can catch it half done), dark and light, for the visual check (tools/visual/watched.txt)
+  # the folder, so a picture can catch it half done), dark and light
   utility_targets crimson-writer
   for look in Dark Light; do
     CRIMSON_SESSION_THEME=$look fixed_clock crimson-gtk/test/in-compositor.sh shell/test/in-session.sh \
