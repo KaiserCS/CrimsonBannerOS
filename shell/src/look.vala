@@ -519,7 +519,9 @@ namespace Look {
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.10));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.30); }
             .glyph-plate { box-shadow: inset 0 1px rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.45); }
-            button.tile { box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -1px rgba(0, 0, 0, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.35); }
+            button.tile {
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -1px rgba(0, 0, 0, 0.30),
+                    0 0 0 1px rgba(0, 0, 0, 0.40), 0 0 5px alpha(@accent, 0.24), 0 2px 4px rgba(0, 0, 0, 0.35); }
             button.tile > overlay { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.0) 45%); }
             button.tile:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.40); }
             .start-foot { border-top: none; box-shadow: inset 0 1px rgba(0, 0, 0, 0.35), inset 0 2px alpha(@fg, 0.06); }
