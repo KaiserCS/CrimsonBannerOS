@@ -14,6 +14,10 @@ Crimson Banner's look for GTK 4 programs: the shell's colour tokens and componen
   `apply_mode ()` fixes them (the login screen is always dark). `Crimson.kicker`, `pill`, `panel`, `badge`, `lcd`,
   `nav`, `app_header`, `empty_state` build the parts; `save_screenshot` draws a window to a PNG.
 
+- `themepack.vala`: theme packs, the accent, the glass and the title bars in one file people can share
+  ([THEME-PACKS.md](THEME-PACKS.md)). `crimson-theme` (`theme-tool.vala`) lists, checks, installs, applies and
+  exports them, and draws the icon theme in a person's accent. The packs we ship are in `data/themes/`.
+
 A program uses it by compiling `../crimson-gtk/theme.vala` (copied into its build with `configure_file`, as Meson's
 Vala won't compile a source from outside the project) and `../crimson-gtk/data/crimson-gtk.gresource.xml` with its
 own sources (see `greeter/meson.build`). `crimson-gtk-gallery` shows every part (`--light`, `--accent`,

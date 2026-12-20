@@ -66,35 +66,63 @@ PAIRS = [("tab_text", "tab_selected", 4.5), ("tab_background_text", "frame", 4.5
          ("popup_text", "popup", 4.5), ("sidebar_text", "sidebar", 4.5), ("ntp_text", "ntp_background", 4.5),
          ("ntp_text", "ntp_card_background", 4.5)]
 
-keys = None
-for scheme in ("theme", "dark_theme"):
-    th = m.get(scheme) or fail(f"no {scheme}")
-    c = th["colors"]
-    unknown = set(c) - KNOWN
-    if unknown:
-        fail(f"{scheme}: not Firefox theme colours: {sorted(unknown)}")
-    for k, want in ACCENT.items():
-        if c.get(k) != want:
-            fail(f"{scheme}: {k} should be {want} (the system's accent), is {c.get(k)!r}")
-    if keys is not None and set(c) != keys:
-        fail(f"light and dark name different colours: {sorted(set(c) ^ keys)}")
-    keys = set(c)
-    col = {k: rgba(v) for k, v in c.items() if k not in ACCENT}
-    for k in ("frame", "frame_inactive", "tab_selected", "toolbar", "toolbar_field", "toolbar_field_focus", "popup", "sidebar", "ntp_background", "ntp_card_background"):
-        if col[k][3] != 1:
-            fail(f"{scheme}: {k} must be opaque: text is measured against it")
-    for fg, bg, need in PAIRS:
-        r = ratio(over(col[fg], col[bg]), col[bg])
-        if r < need:
-            fail(f"{scheme}: {fg} on {bg} is {r:.2f}:1, under {need}:1")
-    imgs = th.get("images", {}).get("additional_backgrounds", [])
-    for img in imgs:
-        if not (here / "theme" / img).is_file():
-            fail(f"{scheme}: no picture {img}")
-    props = th.get("properties", {})
-    for p in ("additional_backgrounds_alignment", "additional_backgrounds_tiling"):
-        if len(props.get(p, [])) != len(imgs):
-            fail(f"{scheme}: {p} needs one entry a picture")
+def check(m, label):
+    keys = None
+    for scheme in ("theme", "dark_theme"):
+        th = m.get(scheme) or fail(f"no {scheme}")
+        c = th["colors"]
+        unknown = set(c) - KNOWN
+        if unknown:
+            fail(f"{label}: {scheme}: not Firefox theme colours: {sorted(unknown)}")
+        for k, want in ACCENT.items():
+            if c.get(k) != want:
+                fail(f"{label}: {scheme}: {k} should be {want} (the system's accent), is {c.get(k)!r}")
+        if keys is not None and set(c) != keys:
+            fail(f"{label}: light and dark name different colours: {sorted(set(c) ^ keys)}")
+        keys = set(c)
+        col = {k: rgba(v) for k, v in c.items() if k not in ACCENT}
+        for k in ("frame", "frame_inactive", "tab_selected", "toolbar", "toolbar_field", "toolbar_field_focus", "popup", "sidebar", "ntp_background", "ntp_card_background"):
+            if col[k][3] != 1:
+                fail(f"{label}: {scheme}: {k} must be opaque: text is measured against it")
+        for fg, bg, need in PAIRS:
+            r = ratio(over(col[fg], col[bg]), col[bg])
+            if r < need:
+                fail(f"{label}: {scheme}: {fg} on {bg} is {r:.2f}:1, under {need}:1")
+        imgs = th.get("images", {}).get("additional_backgrounds", [])
+        for img in imgs:
+            if not (here / "theme" / img).is_file():
+                fail(f"{label}: {scheme}: no picture {img}")
+        props = th.get("properties", {})
+        for p in ("additional_backgrounds_alignment", "additional_backgrounds_tiling"):
+            if len(props.get(p, [])) != len(imgs):
+                fail(f"{label}: {scheme}: {p} needs one entry a picture")
+
+check(m, "theme/manifest.json")
+
+# a theme pack's Firefox theme (from-pack.py, crimson-gtk/THEME-PACKS.md) meets the same checks: each pack we ship,
+# and a pale tint at full opacity; the house pack gives the shipped colours
+import importlib.util
+spec = importlib.util.spec_from_file_location("from_pack", here / "from-pack.py")
+fp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fp)
+packs = sorted((here / "../../crimson-gtk/data/themes").glob("*.crimson-theme"))
+if not packs:
+    fail("no theme packs in crimson-gtk/data/themes")
+for pack in packs:
+    made = fp.manifest(fp.read_pack(pack))
+    check(made, pack.name)
+    if pack.name == "crimson-banner.crimson-theme":
+        for scheme in ("theme", "dark_theme"):
+            if made[scheme] != m[scheme]:
+                fail(f"{pack.name}: the house pack should give the shipped colours ({scheme})")
+    elif made["dark_theme"]["colors"]["frame"] == m["dark_theme"]["colors"]["frame"]:
+        fail(f"{pack.name}: a tinted pack's tab strip should take its tint")
+for tint in ("#FFEB3B", "#FFFFFF", "#00FF00", "accent"):
+    check(fp.manifest(("Pale", "#0078D4", tint, 100)), f"a pack tinted {tint}")
+# the glass deepened as crimson-gtk's taskbar_tint does (crimson-gtk/test/css.vala has the same cases)
+if (fp.taskbar_tint("", "#C8102E"), fp.taskbar_tint("#1A2B3C", "#C8102E"), fp.taskbar_tint("accent", "#C8102E")) != (
+        "#101014", "#1A2B3C", "#C8102E"):
+    fail("from-pack.py's taskbar_tint differs from crimson-gtk's")
 
 files = {p.name for p in (here / "theme").iterdir()}
 used = {"manifest.json"} | {i for s in ("theme", "dark_theme") for i in m[s].get("images", {}).get("additional_backgrounds", [])}

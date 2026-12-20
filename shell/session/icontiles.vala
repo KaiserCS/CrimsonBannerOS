@@ -113,6 +113,35 @@ namespace Session.IconTiles {
         return Path.build_filename (dir, "%dx%d".printf (size, size), "apps", name + ".png");
     }
 
+    // ── our own pictures in the person's accent (crimson-theme icons, crimson-gtk/theme-tool.vala) ──
+
+    /// What crimson-theme writes in the copy: "accent #RRGGBB" (or "pending" while it works), then the files it made.
+    public const string ACCENT_MARK = ".crimson-accent";
+
+    /// The accent the copy's pictures are in, or null when they're the system's crimson (or only half made).
+    public string? accent_of (string dir) {
+        string text;
+        try { if (!FileUtils.get_contents (Path.build_filename (dir, ACCENT_MARK), out text)) return null; }
+        catch (FileError e) { return null; }
+        var first = text.split ("\n", 2)[0].strip ();
+        return first.has_prefix ("accent #") && first.length == 14 ? first.substring (7).up () : null;
+    }
+
+    /// Whether crimson-theme has to run for an accent: the pictures are in another one, or a crimson accent finds some
+    /// left over, or the installed theme changed since they were made.
+    public bool accent_wanted (string dir, string accent, string system_theme_dir) {
+        var mark = Path.build_filename (dir, ACCENT_MARK);
+        bool crimson = accent.up () == LookAndFeel.CRIMSON.up ();
+        if (!FileUtils.test (mark, FileTest.EXISTS)) return !crimson;
+        if (crimson || accent_of (dir) != accent.up ()) return true;
+        try {
+            var made = File.new_for_path (mark).query_info (FileAttribute.TIME_MODIFIED, 0).get_modification_date_time ();
+            var theirs = File.new_for_path (Path.build_filename (system_theme_dir, "index.theme"))
+                             .query_info (FileAttribute.TIME_MODIFIED, 0).get_modification_date_time ();
+            return theirs.compare (made) > 0;
+        } catch (Error e) { return false; }
+    }
+
     /// Takes away the tiles of programs no longer installed (or that the theme draws now).
     public void remove_unwanted (string dir, string[] kept, string[] wanted) {
         foreach (var n in kept) {

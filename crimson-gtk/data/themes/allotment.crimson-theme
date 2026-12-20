@@ -1,0 +1,10 @@
+# A Crimson Banner OS theme pack. Open it in Settings, Appearance, Theme packs.
+[Crimson Banner Theme]
+Format=1
+Name=Allotment
+Comment=Green, under deep green glass.
+Author=Digital Infrastructure Committee
+Accent=#107C10
+GlassTint=#1E3A24
+GlassOpacity=65
+TitleBars=metal

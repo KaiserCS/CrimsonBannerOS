@@ -68,6 +68,10 @@ another, and GTK and Qt programs follow it.
   draw, a few seconds after the desktop starts and again when one is installed, updated or removed, and only while
   Crimson Banner is the theme in use. A copy the shell didn't make for the current key (an older export, or one
   made by hand) is moved to `~/.local/share/crimson-banner/old-icon-tiles/` first, never deleted.
+- **In another accent** the crimson signal follows the person's accent. `crimson-theme icons` redraws the pictures
+  that have crimson in them, the accent in crimson's place and its shades in the accent's hue, into the same copy
+  (`crimson-gtk/THEME-PACKS.md`, "The icons in an accent"). Keep crimson and its shades as plain `#RRGGBB` in the
+  drawings, so a recolour finds them.
 
 ```bash
 python3 branding/icon-theme.py    # needs rsvg-convert; writes icons/CrimsonBanner (committed)

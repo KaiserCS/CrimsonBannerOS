@@ -351,7 +351,9 @@ public class ShellSettings : Object {
         bool ok;
         switch (name) {
             case "Accent":
-                ok = false;
+                // one of the list, or one a theme pack may have (readable white text on it, visible on dark)
+                string? why;
+                ok = Crimson.ThemePack.accent_usable (value.up (), out why);
                 foreach (var a in ACCENTS) if (a.split ("\t")[1].down () == value.down ()) ok = true;
                 break;
             case "UiFont": ok = value == "" || in_list (value, fonts); break;

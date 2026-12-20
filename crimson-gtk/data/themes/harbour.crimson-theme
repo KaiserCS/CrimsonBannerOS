@@ -1,0 +1,10 @@
+# A Crimson Banner OS theme pack. Open it in Settings, Appearance, Theme packs.
+[Crimson Banner Theme]
+Format=1
+Name=Harbour
+Comment=Blue, with the glass tinted to match and glass title bars.
+Author=Digital Infrastructure Committee
+Accent=#0078D4
+GlassTint=accent
+GlassOpacity=70
+TitleBars=glass

@@ -83,7 +83,7 @@ section weather     "unit screenshot"         "Weather (apps/weather)"          
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
 section checks      "unit"                    "check.sh's selection of sections"              '^(check\.sh|tools/test-check-selection\.sh)$'
-section packaging   "static packages"         "Arch packaging"                                 '^(packaging/|iso/|install-arch\.sh$|tools/(repo|iso)\.sh$|installer/crimson-install-system$|\.github/scripts/iso-)'
+section packaging   "static packages"         "Arch packaging"                                 '^(packaging/|iso/|install-arch\.sh$|tools/(repo|iso)\.sh$|installer/crimson-install-system$|\.github/scripts/iso-|crimson-gtk/data/themes/)'
 
 # ── which sections ──
 declare -A WANT

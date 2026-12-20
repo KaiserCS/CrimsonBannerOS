@@ -16,7 +16,7 @@ license=(GPL-3.0-or-later)
 makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs libspelling libarchive
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
              webkitgtk-6.0 gtk4 json-glib libsoup3 libxml2 gnupg gstreamer glib2
-             polkit python)
+             polkit python librsvg)
 source=("$pkgbase-$pkgver.tar.gz")
 # tools/repo.sh makes the tarball from this tree, so there is no upstream checksum to pin
 sha256sums=(SKIP)
@@ -91,7 +91,7 @@ package_crimson-banner() {
 
 package_crimson-banner-shell() {
   pkgdesc='Crimson Banner OS: the desktop, its apps and the login-screen session'
-  depends=('gtk4>=4.14' vte4 gdk-pixbuf2 json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-libav archlinux-appstream-data wayland
+  depends=('gtk4>=4.14' vte4 gdk-pixbuf2 librsvg json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-libav archlinux-appstream-data wayland
            xdg-desktop-portal-gtk 'xdg-desktop-portal-wlr>=0.8.0' zenity
            dbus polkit pam libxcrypt systemd glibc pacman-contrib python pyalpm util-linux rsync)
   optdepends=("timeshift: optional pre-upgrade recovery points on ext4")
@@ -119,7 +119,7 @@ package_crimson-banner-shell() {
   install -d "$pkgdir/usr/share/icons"
   cp -a icons/CrimsonBanner "$pkgdir/usr/share/icons/"
   # the Crimson Banner GTK theme (share/themes/CrimsonBanner) and crimson-gtk-theme, which makes a person's own copy
-  # in their accent
+  # in their accent; crimson-theme and the theme packs we ship (share/crimson-banner/themes, crimson-gtk/THEME-PACKS.md)
   meson install -C "$srcdir/gtk" --destdir "$pkgdir" --no-rebuild
   # the utilities (utilities/: Calculator, Clock, Notes, Voice Memos, Image Viewer, Camera, Screenshot, Screen
   # Recorder, Calendar, Task Manager, Disks, Terminal, Files, and the games Ping Pong, Blocks, Chess, Mahjongg and Gems): the

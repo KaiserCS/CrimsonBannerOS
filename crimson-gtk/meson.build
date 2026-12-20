@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # crimson-gtk: Crimson Banner's look for GTK 4 programs (theme.vala, data/*.css). The programs that use it compile
 # theme.vala and data/crimson-gtk.gresource.xml themselves (greeter/ does); this builds the gallery and the tests.
-# Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib meson ninja
+# Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib librsvg meson ninja
 project('crimson-gtk', ['vala', 'c'], version: files('../VERSION'), license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
@@ -19,11 +19,25 @@ theme_tool = executable('crimson-gtk-theme', 'theme.vala', 'make-theme.vala', re
   install: true)
 meson.add_install_script(theme_tool, '--meson-install')
 
+# theme packs (themepack.vala, THEME-PACKS.md): crimson-theme lists, checks, installs, applies and shares them, and
+# draws the icon theme in a person's accent for the shell; the packs we ship go in share/crimson-banner/themes
+# (librsvg draws the icons' PNGs, as rsvg-convert draws the installed theme's; Arch's gtk4 already needs it)
+executable('crimson-theme', 'themepack.vala', 'theme-tool.vala', dependencies: deps + [dependency('librsvg-2.0', version: '>= 2.52'), dependency('cairo')],
+  install: true)
+install_data(files('data/themes/crimson-banner.crimson-theme', 'data/themes/harbour.crimson-theme',
+                   'data/themes/allotment.crimson-theme', 'data/themes/foundry.crimson-theme'),
+  install_dir: get_option('datadir') / 'crimson-banner' / 'themes')
+
 # the tests: the style sheet as GTK reads it, and the theme folder read by GTK 4 and GTK 3 themselves
 theme_folder = custom_target('theme-for-tests', output: 'theme-for-tests', command: [theme_tool, '@OUTPUT@'],
   build_by_default: true)
 css_test = executable('crimson-gtk-test', 'theme.vala', 'test/css.vala', resources, dependencies: deps)
 test('the style sheet, in both themes and every accent', css_test, args: [theme_folder.full_path()], depends: theme_folder)
+pack_test = executable('crimson-gtk-themepack-test', 'themepack.vala', 'test/themepack.vala',
+  dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), dependency('gio-2.0'),
+                 meson.get_compiler('vala').find_library('posix')])
+test('theme packs: reading, installing, sharing, the icons in an accent', pack_test,
+  args: [meson.current_source_dir() / 'data' / 'themes'])
 gtk3 = dependency('gtk+-3.0', required: false)
 if gtk3.found()
   gtk3_check = executable('crimson-gtk3-check', 'test/gtk3-check.c', dependencies: gtk3)

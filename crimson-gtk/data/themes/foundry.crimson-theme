@@ -1,0 +1,10 @@
+# A Crimson Banner OS theme pack. Open it in Settings, Appearance, Theme packs.
+[Crimson Banner Theme]
+Format=1
+Name=Foundry
+Comment=Orange, glowing through the glass, with glass title bars.
+Author=Digital Infrastructure Committee
+Accent=#D83B01
+GlassTint=accent
+GlassOpacity=55
+TitleBars=glass

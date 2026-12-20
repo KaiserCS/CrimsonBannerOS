@@ -18,13 +18,17 @@ namespace Icons {
     public Gtk.Image glyph (Session.App? program, int size) {
         unowned Session.App? app = program;
         if (app != null && app.builtin != "") {
+            // in the person's accent when the icon theme's copy has it (accent_picture), else the compiled-in one
+            var tinted = accent_picture (app.builtin);
             var res = "/org/redstaros/shell/apps/" + app.builtin + ".png";
             if (glyphs == null) glyphs = new HashTable<string, Gdk.Texture> (str_hash, str_equal);
-            var tex = glyphs.lookup (res);
-            if (tex == null && has_resource (res)) {
+            var key = tinted != null ? tinted + (accent_pictures_in ?? "") : res;
+            var tex = glyphs.lookup (key);
+            if (tex == null && (tinted != null || has_resource (res))) {
                 try {
-                    tex = Gdk.Texture.for_pixbuf (lift (new Gdk.Pixbuf.from_resource (res)));
-                    glyphs.insert (res, tex);
+                    var source = tinted != null ? new Gdk.Pixbuf.from_file (tinted) : new Gdk.Pixbuf.from_resource (res);
+                    tex = Gdk.Texture.for_pixbuf (lift (source));
+                    glyphs.insert (key, tex);
                 } catch (Error e) { }
             }
             if (tex != null) {
