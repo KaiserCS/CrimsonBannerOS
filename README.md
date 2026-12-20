@@ -71,6 +71,7 @@ applications. The graphical login screen uses greetd.
 - **System** — Manage accounts, devices, accessibility and updates in Settings.
   Install programs with Software and inspect running programs in Task Manager.
 - **Games** — [Chess](utilities/data/chess/README.md), Blocks, Gems, Mahjongg and Ping Pong.
+  In Blocks, press **M** to toggle the bundled 8-bit recording of Smuglyanka. It loops offline during play and pauses with the game.
 
 ### OpenDocument presentations
 

@@ -73,6 +73,7 @@ if get_option('app')
   shared = [common_lib, model_lib]
   # the games' pictures (the ball, Mahjongg's tile sets), only in the games that draw them
   game_pictures = gnome.compile_resources('games-resources', 'data/games.gresource.xml', source_dir: 'data', c_name: 'games')
+  blocks_music = gnome.compile_resources('blocks-music', 'data/blocks.gresource.xml', source_dir: 'data', c_name: 'blocks_music')
   paint_icons = gnome.compile_resources('paint-icons', 'data/paint.gresource.xml', source_dir: 'data', c_name: 'paint_icons')
   settings_picture = gnome.compile_resources('settings-picture', 'data/settings.gresource.xml', source_dir: 'data', c_name: 'settings_picture')
   chess_art = gnome.compile_resources('chess-art', 'data/chess.gresource.xml', source_dir: 'data', c_name: 'chess_art')
@@ -86,7 +87,7 @@ if get_option('app')
                ['crimson-screenshot', ['src/screenshot.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'screenshot'],
                ['crimson-screen-recorder', ['src/screenrecorder.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'recorder'],
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
-               ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
+               ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala', blocks_music] + game, 'blocks'],
                ['crimson-chess', [chess_model, 'src/chess.vala', chess_art] + game, 'chess'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
                ['crimson-task-manager', ['src/taskmanager.vala', 'src/gauge.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],

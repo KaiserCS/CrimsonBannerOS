@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/org/redstaros/blocks">
+    <file>smuglyanka-8bit.mp3</file>
+  </gresource>
+</gresources>
