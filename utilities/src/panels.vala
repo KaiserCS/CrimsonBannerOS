@@ -1472,10 +1472,8 @@ void add_panel_css () {
            it made of the same glass: the cards a lighter pane, the keys raised glass, the wells and fields sunk into it. */
         window.crimson-panel.glass { border: 1px solid rgba(0, 0, 0, 0.62);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 64px, rgba(255, 255, 255, 0.0) 180px),
-                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.075) 13%, rgba(255, 255, 255, 0.0) 20%,
-                        rgba(255, 255, 255, 0.0) 24%, rgba(255, 255, 255, 0.10) 25.5%, rgba(255, 255, 255, 0.0) 27%,
-                        rgba(255, 255, 255, 0.0) 29%, rgba(255, 255, 255, 0.05) 31.5%, rgba(255, 255, 255, 0.0) 35%,
-                        rgba(255, 255, 255, 0.0) 58%, rgba(255, 255, 255, 0.06) 63%, rgba(255, 255, 255, 0.0) 70%),
+                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.03) 14%, rgba(255, 255, 255, 0.0) 20%,
+                        rgba(255, 255, 255, 0.0) 58%, rgba(255, 255, 255, 0.025) 64%, rgba(255, 255, 255, 0.0) 70%),
                     linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
                 box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30); }
         window.crimson-panel.glass label { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
