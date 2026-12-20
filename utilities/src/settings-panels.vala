@@ -124,7 +124,8 @@ internal partial class SettingsWindow {
     private void account_page () {
         var profile = panel ("Profile");
         profile.append (new AccountOverview (bus, sample, this.values.lookup ("AccountName") ?? "",
-            this.values.lookup ("ComputerName") ?? "", this.values.lookup ("AccountType") ?? "", this.values.lookup ("AvatarPath") ?? ""));
+            this.values.lookup ("ComputerName") ?? "", this.values.lookup ("AccountType") ?? "", this.values.lookup ("AvatarPath") ?? "",
+            this.values.lookup ("AvatarChoices") ?? ""));
         // the lock screen: the Linux password through PAM, or a password of its own
         var lock_card = panel ("Lock screen");
         bool pam = this.values.lookup ("SystemAuthAvailable") == "true";

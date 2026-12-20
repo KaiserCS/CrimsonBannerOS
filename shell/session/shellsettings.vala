@@ -319,6 +319,7 @@ public class ShellSettings : Object {
         t.insert ("ComputerName", Environment.get_host_name ());
         t.insert ("AccountType", get ("AccountType"));
         t.insert ("AvatarPath", settings.get_optional ("AvatarPath") ?? "");
+        t.insert ("AvatarChoices", Paths.avatars_dir ());
         t.insert ("InstalledVersion", version);
         t.insert ("InstallKind", "System package");
         t.insert ("SelfUpdating", "false");

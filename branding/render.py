@@ -73,6 +73,32 @@ def avatar(size):
     return im.resize((size, size), Image.LANCZOS)
 
 
+# Account pictures to choose from (Settings → Account): an emblem from branding/src/avatars on a disc of its colour
+AVATARS = [("star", (200, 16, 46)), ("sun", (222, 132, 24)), ("flower", (200, 70, 118)), ("heart", (212, 62, 50)),
+           ("leaf", (46, 128, 70)), ("mountains", (62, 96, 142)), ("waves", (22, 128, 140)), ("cat", (66, 66, 74)),
+           ("book", (44, 62, 122)), ("music", (146, 98, 48)), ("rocket", (100, 68, 160))]
+
+
+def avatar_choice(name, colour, size):
+    """One of the pictures to choose from: the emblem, lifted by a soft shadow, on a disc lit from above."""
+    s = size * 2
+    y, x = np.mgrid[0:s, 0:s].astype(np.float32) / s
+    light = np.clip(1 - np.sqrt((x - 0.5) ** 2 + (y - 0.2) ** 2) / 0.95, 0, 1)
+    c = np.array(colour, np.float32)
+    rgb = c * (0.62 + 0.55 * light[..., None]) + 255 * 0.10 * (light[..., None] ** 3)
+    disc = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).convert("RGBA")
+    mark = svg(f"avatars/{name}.svg", s)
+    shadow = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    shadow.putalpha(mark.getchannel("A").point(lambda a: a * 0.35))
+    disc.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(s * 0.012)), (0, int(s * 0.012)))
+    disc.alpha_composite(mark)
+    mask = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, s - 1, s - 1), fill=255)
+    out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    out.paste(disc, (0, 0), mask)
+    return out.resize((size, size), Image.LANCZOS)
+
+
 def panel_backdrop(w, h, glow=(0.75, 0.45), line=None):
     """The deck's graphite, lit by a soft crimson glow (and, if asked, its red line of light at a height)."""
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -144,6 +170,8 @@ def main():
     save(svg("mark.svg", 512), "branding", "mark-512.png")
     save(icon(512), "branding", "icon-512.png")
     save(avatar(256), "assets", "avatar.png")
+    for name, colour in AVATARS:
+        save(avatar_choice(name, colour, 256), "assets", "avatars", name + ".png")
 
     # every app's icon (AppIcons): the Start menu, taskbar, switcher, notifications, Settings and the desktop
     for f in sorted(os.listdir(os.path.join(SRC, "apps"))):

@@ -357,14 +357,28 @@ public class Api : Object {
         list = b.end ();
     }
 
-    /// Account → the photo: 256 pixels wide, in the settings folder as avatar.png.
-    public string set_profile_photo (string path) throws DBusError, IOError {
-        if (!Path.is_absolute (path) || !FileUtils.test (path, FileTest.IS_REGULAR)) throw new DBusError.INVALID_ARGS ("expected a local profile photo");
+    /// Account → the picture: a photo or one of the pictures to choose from (Paths.avatars_dir), 256 pixels wide, in
+    /// the settings folder as avatar.png; "" goes back to the default. Start and the lock screen take it from there;
+    /// AccountsService gets a copy for the login screen, which can't read this folder (greeter/src/data.vala).
+    public async string set_profile_photo (string path) throws DBusError, IOError {
         var target = Session.Paths.config_file ("avatar.png");
+        if (path == "") {
+            FileUtils.unlink (target);
+            desk.settings.set_string ("AvatarPath", null);
+            save ();
+            yield share_profile_photo ("");
+            return "";
+        }
+        if (!Path.is_absolute (path) || !FileUtils.test (path, FileTest.IS_REGULAR)) throw new DBusError.INVALID_ARGS ("expected a local profile photo");
         var temp = target + ".tmp";
         try {
-            var photo = new Gdk.Pixbuf.from_file_at_scale (path, 256, -1, true);
-            photo.save (temp, "png");
+            DirUtils.create_with_parents (Session.Paths.config_dir (), 0700);
+            // square, from the middle, so a round frame shows a face rather than a squashed one
+            var photo = new Gdk.Pixbuf.from_file (path);
+            photo = photo.apply_embedded_orientation ();
+            int side = int.min (photo.width, photo.height);
+            var square = new Gdk.Pixbuf.subpixbuf (photo, (photo.width - side) / 2, (photo.height - side) / 2, side, side);
+            square.scale_simple (256, 256, Gdk.InterpType.HYPER).save (temp, "png");
             FileUtils.rename (temp, target);
         } catch (Error e) {
             FileUtils.unlink (temp);
@@ -372,7 +386,23 @@ public class Api : Object {
         }
         desk.settings.set_string ("AvatarPath", target);
         save ();
+        yield share_profile_photo (target);
         return target;
+    }
+
+    /// The login screen's copy (AccountsService's SetIconFile, allowed for the person at the computer): best effort,
+    /// as without AccountsService the login screen shows their initial instead.
+    private async void share_profile_photo (string file) {
+        const string NAME = "org.freedesktop.Accounts";
+        try {
+            var bus = yield Bus.get (BusType.SYSTEM);
+            var found = yield bus.call (NAME, "/org/freedesktop/Accounts", NAME, "FindUserByName",
+                                        new Variant ("(s)", Environment.get_user_name ()), new VariantType ("(o)"), DBusCallFlags.NONE, 5000);
+            yield bus.call (NAME, found.get_child_value (0).get_string (), "org.freedesktop.Accounts.User", "SetIconFile", new Variant ("(s)", file),
+                            null, DBusCallFlags.NONE, 10000);
+        } catch (Error e) {
+            warning ("the login screen keeps its old picture: %s", e.message);
+        }
     }
 
     public string set_lock_password (string current, string password) throws DBusError, IOError {
@@ -491,7 +521,7 @@ public class Api : Object {
         int battery = Session.Status.battery (out charging);
         b.add ("{ss}", "user", Environment.get_user_name ());
         b.add ("{ss}", "host", Environment.get_host_name ());
-        b.add ("{ss}", "avatar", "");
+        b.add ("{ss}", "avatar", desk.settings.avatar_path ?? "");
         b.add ("{ss}", "dark", desk.settings.theme != "Light" ? "true" : "false");
         b.add ("{ss}", "dnd", dnd ? "true" : "false");
         bool night = desk.settings.get_bool ("NightLight", false);
