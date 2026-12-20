@@ -374,6 +374,11 @@ private void add_css () {
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.35); }
         .game-cabinet > * { border-radius: 8px; background-color: @backdrop_top;
             box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px #000000, 0 1px 0 1px rgba(255, 255, 255, 0.06); }
+        .game-cabinet button.mine-tile { padding: 0; min-width: 28px; min-height: 28px; border-radius: 6px; font-size: 18px; font-weight: bold; }
+        .game-cabinet button.mine-tile.flat { background-color: alpha(@fg, 0.05); }
+        .game-cabinet button.mine-tile.flagged { color: @accent_text; }
+        window.high-contrast .game-cabinet button.mine-tile.raised-key { border: 2px solid currentColor; }
+        window.high-contrast .game-cabinet button.mine-tile.flat { background: black; }
         .game-lcd { padding: 6px 12px 5px; border-radius: 8px; }
         .game-lcd .lcd-label { font-size: 9px; color: #8A8A92; text-shadow: none; }
         .game-lcd .lcd-digits { font-size: 24px; }

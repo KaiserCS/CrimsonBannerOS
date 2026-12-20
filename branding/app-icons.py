@@ -134,6 +134,13 @@ APPS = {
         rect(56, 68, 144, 108, 2, "none", "#000000", 1, ' stroke-opacity="0.3"'),
         '</g>')),
 
+    "minefield": ("a crimson survey flag on a grid of steel keys", lift(
+        *[key(x, y, 48, 32, 6, "url(#steel)") for x in (48, 104, 160) for y in (134, 176)],
+        rect(92, 46, 10, 126, 5, "url(#porcelain)", INK, 1),
+        circle(97, 46, 9, "url(#ball)"),
+        path("M 102 52 L 210 84 L 102 118 Z", "url(#red)", "#5E0614", 2),
+        path("M 105 56 L 190 83 L 105 75 Z", "url(#soft-sheen)"))),
+
     "mahjongg": ("two ivory tiles, the front one's circle crimson", lift(
         rect(48, 52, 90, 120, 12, "#C9B98F"), rect(44, 46, 90, 120, 12, "url(#paper)", "#000000", 1.5, ' stroke-opacity="0.4"'),
         circle(72, 76, 11, "#2F6B45"), circle(106, 136, 11, "#2F6B45"), circle(89, 106, 11, "#3A3A42"),

@@ -94,7 +94,7 @@ utilities)
   meson test -C utilities/build --print-errorlogs
   U=utilities/build
   export CRIMSON_AVATARS="$PWD/assets/avatars"   # Settings → Account's pictures to choose from
-  for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks unpack studio sheets slides pong blocks chess mahjongg gems; do
+  for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks unpack studio sheets slides minefield pong blocks chess mahjongg gems; do
     draw util-$p $U/crimson-$p --sample
     draw util-$p-light $U/crimson-$p --sample --light
   done

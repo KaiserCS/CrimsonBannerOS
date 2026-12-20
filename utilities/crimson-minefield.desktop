@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Minefield
+Comment=Use numbered clues to clear safe ground and flag hidden mines
+Exec=crimson-minefield
+Icon=crimson-minefield
+Terminal=false
+Categories=Game;LogicGame;
+Keywords=Minesweeper;Puzzle;Flags;
+StartupWMClass=org.redstaros.Minefield
+X-CrimsonBanner-Builtin=minefield
