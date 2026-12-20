@@ -1356,7 +1356,7 @@ bool panel_css_added;
 bool glass_on;
 Gtk.CssProvider? glass_css;
 
-/// The taskbar's glass for the panels (DESIGN.md, the colour table's "Sidebar and notification pop-up"): its tint (TaskbarTint, deepened as the taskbar's is) at
+/// The taskbar's glass for the panels (DESIGN.md, the colour table's "Start, sidebar and notification pop-up"): its tint (TaskbarTint, deepened as the taskbar's is) at
 /// Panels.glass_alpha of its opacity (TaskbarOpacity), lit from above with long reflections leaning across it, as the
 /// glass title bars are. The text on it is white whichever theme is on, as the taskbar's labels are, so the panels take
 /// the dark theme's colours; high contrast keeps the theme's solid panel. A sample uses the smoked glass at 60%.

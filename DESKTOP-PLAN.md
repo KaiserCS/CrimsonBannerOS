@@ -210,8 +210,8 @@ and the slider is labelled Glass opacity; windows not in use get three quarters 
 (`titlebar_glass_alpha`). `test/titlebar-shot.c` checks that the glass is see-through at 30%, 60% and 90%.
 
 The sidebar in glass, and where sound plays (20 Dec 2026), as the owner asked: the sidebar (the notifications and
-Quick Settings), the clipboard history, Ctrl+Alt+Delete's menu and the notification pop-up are the taskbar's glass
-(`panel_glass` in `utilities/src/panels.vala`, the pop-up in `Look.taskbar_glass`): its tint (TaskbarTint, deepened as
+Quick Settings), the clipboard history, Ctrl+Alt+Delete's menu, the notification pop-up and (as asked the same day) Start are the taskbar's glass
+(`panel_glass` in `utilities/src/panels.vala`, the pop-up and Start in `Look.taskbar_glass`): its tint (TaskbarTint, deepened as
 the taskbar's), halfway from its opacity to solid (`Panels.glass_alpha`: 60% gives 80%, 30% gives 65%), since
 redstar-comp doesn't blur what's behind and a panel holds more text than the taskbar. Like the taskbar it stays dark
 with white text in the light theme; high contrast keeps the theme's solid panel. The chevron at the end of the volume
