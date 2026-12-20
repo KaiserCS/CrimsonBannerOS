@@ -355,9 +355,33 @@ static void glass_glyph(cairo_t *cr, const struct title_look *l, int part, doubl
 	}
 }
 
+/* A soft elliptical glow centred at (cx, cy), rx across and ry down, in `c` at `a` at its heart: the light under a
+ * caption button the pointer is on. */
+static void under_glow(cairo_t *cr, double cx, double cy, double rx, double ry, const double c[3], double a)
+{
+	cairo_save(cr);
+	cairo_translate(cr, cx, cy);
+	cairo_scale(cr, 1, ry / rx);
+	cairo_pattern_t *g = cairo_pattern_create_radial(0, 0, 0, 0, 0, rx);
+	cairo_pattern_add_color_stop_rgba(g, 0, c[0], c[1], c[2], a);
+	cairo_pattern_add_color_stop_rgba(g, 0.45, c[0], c[1], c[2], a * 0.45);
+	cairo_pattern_add_color_stop_rgba(g, 1, c[0], c[1], c[2], 0);
+	cairo_arc(cr, 0, 0, rx, 0, 2 * M_PI);
+	cairo_set_source(cr, g);
+	cairo_fill(cr);
+	cairo_pattern_destroy(g);
+	cairo_restore(cr);
+}
+
+/* The light a caption button gives off under the pointer: a cool blue-white for Minimise and Maximise, a hot
+ * orange-red for Close. */
+static const double GLOW_COOL[3] = { 0.55, 0.85, 1.0 }, GLOW_COOL_CORE[3] = { 0.85, 0.96, 1.0 };
+static const double GLOW_HOT[3] = { 1.0, 0.42, 0.18 }, GLOW_HOT_CORE[3] = { 1.0, 0.85, 0.60 };
+
 /* The caption buttons: one glossy strip hanging from the bar's top edge, its lower corners rounded, the buttons parted
- * by fine grooves. Minimise and Maximise are clear glass that glows from below under the pointer; Close is wider and
- * red glass, brighter under the pointer. */
+ * by fine grooves. Minimise and Maximise are clear glass, Close is wider and red glass. Under the pointer a button
+ * lights from below: a bright core along its foot, and a glow that spills out under the strip onto the glass round
+ * it, cool blue-white for Minimise and Maximise and hot orange-red for Close. */
 static void glass_buttons(cairo_t *cr, const struct title_look *l)
 {
 	/* it hangs from just inside the frame's dark outer edge, which runs on over its top (glass_edges) */
@@ -377,6 +401,19 @@ static void glass_buttons(cairo_t *cr, const struct title_look *l)
 		cairo_arc(cr, (x) + r, top + bh - r, r, M_PI / 2, M_PI); \
 		cairo_close_path(cr); } while (0)
 
+	/* each button's place in the strip: from its start to the next one's (Close to the strip's end) */
+	int parts[3] = { TITLE_MIN, TITLE_MAX, TITLE_CLOSE };
+	int starts[3] = { l->x_min, l->x_max, l->x_close };
+	double ends[3] = { l->x_max >= 0 ? l->x_max : l->x_close, l->x_close, x1 };
+
+	/* the glow the pointed-at button spills onto the glass under and round the strip, behind the strip itself */
+	for (int i = 0; i < 3; i++) {
+		if (starts[i] < 0 || l->hover != parts[i]) continue;
+		double bx = starts[i], bw = ends[i] - bx;
+		bool close = parts[i] == TITLE_CLOSE;
+		under_glow(cr, bx + bw / 2, top + bh, bw * 0.95, 15 * s, close ? GLOW_HOT : GLOW_COOL, close ? 0.70 : 0.60);
+	}
+
 	/* the dark rim round it, and the shadow it casts on the glass below */
 	STRIP_PATH(x0 - 1 * s, x1 - x0 + 2 * s);
 	cairo_translate(cr, 0, 1 * s);
@@ -391,11 +428,9 @@ static void glass_buttons(cairo_t *cr, const struct title_look *l)
 	STRIP_PATH(x0, x1 - x0);
 	cairo_clip(cr);
 	/* each button's glass */
-	int parts[3] = { TITLE_MIN, TITLE_MAX, TITLE_CLOSE };
-	int starts[3] = { l->x_min, l->x_max, l->x_close };
 	for (int i = 0; i < 3; i++) {
 		if (starts[i] < 0) continue;
-		double bx = starts[i], bw = (i == 2 ? x1 : (i == 0 && l->x_max >= 0 ? l->x_max : l->x_close)) - bx;
+		double bx = starts[i], bw = ends[i] - bx;
 		bool hot = l->hover == parts[i], close = parts[i] == TITLE_CLOSE;
 		/* the body: the tint lightened for the clear keys, red for Close */
 		double base[3];
@@ -404,16 +439,10 @@ static void glass_buttons(cairo_t *cr, const struct title_look *l)
 		cairo_rectangle(cr, bx, top, bw, bh);
 		cairo_set_source_rgba(cr, base[0], base[1], base[2], (close ? (hot ? 0.95 : 0.78) : 0.45) * (close ? 1 : dim));
 		cairo_fill(cr);
-		/* the glow from below under the pointer (white on the clear keys, warm on Close) */
+		/* lit from below under the pointer: the glow filling the button, then a bright core along its foot */
 		if (hot) {
-			cairo_pattern_t *g = cairo_pattern_create_radial(bx + bw / 2, top + bh, 1, bx + bw / 2, top + bh, bw * 0.75);
-			if (close) cairo_pattern_add_color_stop_rgba(g, 0, 1, 0.75, 0.55, 0.75);
-			else cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0.55);
-			cairo_pattern_add_color_stop_rgba(g, 1, 1, 1, 1, 0);
-			cairo_rectangle(cr, bx, top, bw, bh);
-			cairo_set_source(cr, g);
-			cairo_fill(cr);
-			cairo_pattern_destroy(g);
+			under_glow(cr, bx + bw / 2, top + bh, bw * 0.75, bh * 0.95, close ? GLOW_HOT : GLOW_COOL, close ? 0.80 : 0.70);
+			under_glow(cr, bx + bw / 2, top + bh, bw * 0.40, bh * 0.45, close ? GLOW_HOT_CORE : GLOW_COOL_CORE, 0.85);
 		}
 		/* the groove between it and the next */
 		if (i < 2) {
