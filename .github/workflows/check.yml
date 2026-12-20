@@ -10,9 +10,11 @@ name: Check
 #   • vala           every Vala program (in an Arch Linux container), one leg a part side by side
 #                    (tools/ci-part.sh): the login screen and GTK theme, the installer, the utilities, the desktop
 #                    (shell/), Software and our apps, tested and drawn headless inside redstar-comp; the pictures
-#                    are each leg's artifact (screens-PART)
+#                    are each leg's artifact (screens-PART), and those tools/visual/watched.txt names are compared
+#                    with their approved baselines (tools/visual-diff.py; what differs is visual-diff-PART)
 #   • arch-packages  ./install-arch.sh: the Arch packages (packaging/arch) built, signed into our own pacman
 #                    repository (tools/repo.sh) and installed from it with pacman
+# A manual run with "update_baselines" ticked also commits its pictures as the visual check's baselines (visual-baselines).
 # The same checks run locally with ./check.sh.
 #
 # Only what a push touches is run (.github/scripts/changes.sh, by check.sh's sections): a change to Planner builds and
@@ -22,6 +24,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      update_baselines:
+        description: "Commit this run's pictures as the visual check's baselines (tools/visual/baselines) to the branch it runs on; never main"
+        type: boolean
+        default: false
   schedule:
     - cron: '17 6 * * 1'   # Mondays: everything, so nothing goes untested for long (Arch moves under us)
 
@@ -91,6 +98,8 @@ jobs:
         run: python3 tools/make-sounds.py --check
       - name: The Crimson Banner icon theme is whole (tools/test-icon-theme.sh)
         run: tools/test-icon-theme.sh
+      - name: The visual check's picture comparison (tools/test-visual-diff.py)
+        run: python3 -B tools/test-visual-diff.py
       - name: Vala's compile-time mistakes (tools/lint-vala.py)
         run: python3 tools/lint-vala.py
       - name: Every shell script parses
@@ -206,6 +215,52 @@ jobs:
           path: screens/
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Looks as approved (tools/visual-diff.py against tools/visual/baselines)
+        if: ${{ !cancelled() }}
+        run: python3 tools/visual-diff.py "${{ matrix.part }}" screens --out "visual-diff/${{ matrix.part }}"
+
+      - name: What looks different (new pictures, baselines and diffs)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diff-${{ matrix.part }}
+          path: visual-diff/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  visual-baselines:
+    # a manual run with "update_baselines" ticked: the watched pictures this run drew become the approved ones, committed
+    # to the branch it ran on (DEVELOPMENT.md, "Visual check"), so baselines always come from CI's own container
+    name: Commit the pictures as the visual check's baselines
+    needs: vala
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.update_baselines && github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: screens-*
+          path: drawn
+      - name: The watched pictures over their baselines, committed and pushed
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for part in $(grep -oE '^[a-z]+/' tools/visual/watched.txt | sort -u | tr -d /); do
+            if [ -d "drawn/screens-$part" ]; then
+              python3 tools/visual-diff.py --update "$part" "drawn/screens-$part" || echo "::warning::$part: not every watched picture was drawn; its baselines are unchanged"
+            else
+              echo "::warning::$part wasn't drawn in this run; its baselines are unchanged"
+            fi
+          done
+          git add tools/visual/baselines
+          if git diff --cached --quiet; then echo "The baselines already match this run's pictures"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Visual check: baselines from CI" -m "Drawn by $RUN_URL"
+          git push origin "HEAD:${GITHUB_REF#refs/heads/}"
 
   arch-packages:
     name: Arch packages and our pacman repository

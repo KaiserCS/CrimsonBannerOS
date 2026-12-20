@@ -4,7 +4,9 @@
 # connects, gets its roles (the desktop at the bottom, the taskbar along the screen's foot), lists a window that
 # opens, and is still running; then a picture of the screen (grim, redstar-comp's screen copy). With two windows or
 # more and the key presser next to crimson-shell (shell/build/keys), Alt+Tab held (OUT-switcher.png) and Task View
-# (Super+Tab, OUT-taskview.png) too; and the on-screen keyboard (OUT-keyboard.png) where Squeekboard is installed.
+# (Super+Tab, OUT-taskview.png) too, then Start opened with Super and a search typed (OUT-start-search.png: keyboard
+# focus is where stray focus rings show); and the on-screen keyboard (OUT-keyboard.png) where Squeekboard is installed.
+# CRIMSON_SESSION_THEME=Light starts the desktop in its light look (settings.json's Theme), for the visual check.
 # On a session bus (its own, where there's none and dbus-daemon is there): a link opened through the shell's OpenUri
 # reaches the browser, a stand-in here (Settings' "Open as an issue" once opened nothing).
 #   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh OUT.png CRIMSON-SHELL [APP-WITH-A-WINDOW...]
@@ -17,6 +19,10 @@ case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 mkdir -p "$HOME/Desktop/Projects"
 echo "notes" > "$HOME/Desktop/Notes.txt"
 cp "$HERE/fixtures/applications/org.inkscape.Inkscape.desktop" "$HOME/Desktop/"
+if [ -n "${CRIMSON_SESSION_THEME:-}" ]; then
+  mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/redstaros"
+  printf '{"Theme": "%s"}\n' "$CRIMSON_SESSION_THEME" > "${XDG_CONFIG_HOME:-$HOME/.config}/redstaros/settings.json"
+fi
 # the programs it knows: the fixtures' (Files is pinned by default)
 export XDG_DATA_DIRS="$HERE/fixtures:/usr/share"
 had_bus="${DBUS_SESSION_BUS_ADDRESS:-}"
@@ -48,7 +54,10 @@ if [ "$#" -ge 2 ] && [ -x "$KEYS" ]; then
   "$KEYS" +super tab -super ~2500 &
   sleep 1.5; grim "${OUT%.png}-taskview.png"; wait $!
   "$KEYS" esc; sleep 1; alive "after Task View"
-  [ -s "${OUT%.png}-switcher.png" ] && [ -s "${OUT%.png}-taskview.png" ]
+  "$KEYS" super ~1500 c a l c ~1500
+  grim "${OUT%.png}-start-search.png"
+  "$KEYS" esc; sleep 1; alive "after searching in Start"
+  [ -s "${OUT%.png}-switcher.png" ] && [ -s "${OUT%.png}-taskview.png" ] && [ -s "${OUT%.png}-start-search.png" ]
 fi
 # the on-screen keyboard (Super+Ctrl+O), where Squeekboard and a session bus are there (OUT-keyboard.png)
 if [ -x "$KEYS" ] && command -v squeekboard >/dev/null 2>&1 && [ -n "$had_bus" ]; then

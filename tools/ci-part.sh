@@ -14,8 +14,13 @@ OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 
+# every picture is drawn on a wall clock that starts at the same moment (tools/visual/fixed-clock.c), so the clocks,
+# calendars and "Today 09:12"s in them come out the same on every run, for the visual check (tools/visual-diff.py)
+CLOCK_LIB="$(mktemp -d)/fixed-clock.so"
+cc -shared -fPIC -O2 -o "$CLOCK_LIB" tools/visual/fixed-clock.c -ldl
+fixed_clock() { LD_PRELOAD="$CLOCK_LIB" CRIMSON_FIXED_TIME=1797689700 "$@"; }   # Sat 19 Dec 2026, 14:15 UTC
 # draw NAME PROGRAM ARGS...: a picture of PROGRAM, headless inside redstar-comp, to FOLDER/NAME.png
-draw() { local name=$1; shift; crimson-gtk/test/headless.sh "$OUT/$name.png" "$@"; }
+draw() { local name=$1; shift; fixed_clock crimson-gtk/test/headless.sh "$OUT/$name.png" "$@"; }
 # model DIR: a component's model built without GTK, and its tests
 model() {
   [ -f "$1/build-model/build.ninja" ] || { rm -rf "$1/build-model"; meson setup "$1/build-model" "$1" -Dapp=false; }
@@ -55,10 +60,10 @@ gtk)
     python greeter/test/accessibility.py greeter/build/crimson-login
   unlink /usr/local/share/wayland-sessions/crimson-test.desktop
   # the window frames redstar-comp draws (two windows, the second active), pictured with grim
-  compositor/test/frames-shot.sh "$OUT/frames.png"
+  fixed_clock compositor/test/frames-shot.sh "$OUT/frames.png"
   # the theme folder read by GTK 4 and GTK 3 themselves (inside redstar-comp, for a display)
   crimson-gtk/test/in-compositor.sh env GTK_A11Y=none dbus-run-session -- meson test -C crimson-gtk/build --print-errorlogs
-  greeter/test/run-screenshot.sh "$OUT/login.png"
+  fixed_clock greeter/test/run-screenshot.sh "$OUT/login.png"
   # the gallery, dark and light; then as any other program gets it: GTK's installed "Crimson Banner" theme, none of
   # our own styling; and a main menu and a drop-down drawn on their own
   G=crimson-gtk/build/crimson-gtk-gallery
@@ -129,7 +134,7 @@ utilities)
 
 shell)
   # its services against its settings files and redstar-comp's lines; Start and the taskbar drawn; then crimson-shell
-  # for real inside redstar-comp, with Files and Calculator open, Alt+Tab held and Task View
+  # for real inside redstar-comp, with Files and Calculator open, Alt+Tab held, Task View and a search in Start
   shell/build.sh
   meson test -C shell/build --print-errorlogs
   utility_targets crimson-panels crimson-files crimson-calculator
@@ -139,6 +144,14 @@ shell)
   XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" draw shell-start shell/build/crimson-shell
   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" "$PWD/shell/build/crimson-shell" \
     "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
+  # the same with Writer and Calculator, whose samples come out the same every run (Files' list fills in as it reads
+  # the folder, so a picture can catch it half done), dark and light, for the visual check (tools/visual/watched.txt)
+  utility_targets crimson-writer
+  for look in Dark Light; do
+    CRIMSON_SESSION_THEME=$look fixed_clock crimson-gtk/test/in-compositor.sh shell/test/in-session.sh \
+      "$OUT/desktop-${look,,}.png" "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-writer" \
+      "$PWD/utilities/build/crimson-calculator"
+  done
   ;;
 
 software)
