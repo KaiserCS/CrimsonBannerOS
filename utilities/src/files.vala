@@ -144,7 +144,7 @@ public void files_css (bool sample) {
            filters as raised keys in a sunk tray, the chosen ones pressed in with an accent edge, the place in use
            pressed in the same way, folders and files as raised cards in the grid and pictures as prints, the Shelf a
            sunk tray and the status under glass in a bezel. High contrast flattens it to black and white. */
-        /* Keep the glass texture continuous through the space around the tab controls. */
+        /* Keep the spacing around the tab controls on the controls themselves. */
         window.files-window .fm-tabs { padding: 0; border-bottom: 1px solid @rule; }
         window.files-window .fm-tabs > scrolledwindow { margin: 10px 0 4px 14px; }
         window.files-window .fm-tabs > button { margin: 10px 14px 4px 0; }
@@ -261,10 +261,7 @@ public void files_css (bool sample) {
             background-color: @fm_glass;
             background-image: linear-gradient(to bottom, alpha(white, 0.12), alpha(white, 0.045) 46%,
                     alpha(white, 0.02) 55%, alpha(white, 0.035)),
-                linear-gradient(148deg, transparent 23%, alpha(white, 0.026) 36%, transparent 48%,
-                    transparent 62%, alpha(white, 0.012) 68%, transparent 76%),
                 linear-gradient(alpha(black, 0.42), alpha(black, 0.42));
-            background-size: 100% 100%, 220px 100%, 100% 100%;
             box-shadow: inset 0 1px alpha(white, 0.30), inset 0 -1px alpha(white, 0.14);
             border-bottom-color: alpha(black, 0.60); }
         window.files-window:not(.high-contrast) .fm-tabs box.tab {
