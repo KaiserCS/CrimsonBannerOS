@@ -77,7 +77,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         this.hub = hub;
         set_default_size (1280, 800);
         add_css_class ("files-window");
-        files_css ();
+        files_css (hub.sample);
         Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
         actions ();

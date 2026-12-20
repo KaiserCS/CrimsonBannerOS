@@ -26,11 +26,18 @@ public bool is_folder_place (string loc) { return loc.has_prefix ("/"); }
 
 private bool files_css_added;
 
-public void files_css () {
+public void files_css (bool sample) {
     if (files_css_added) return;
     files_css_added = true;
     var css = new Gtk.CssProvider ();
-    css.load_from_string ("""
+    int r, g, b, opacity;
+    if (sample) {
+        Crimson.Theme.taskbar_tint ("", Crimson.Theme.DEFAULT_ACCENT, out r, out g, out b);
+        opacity = 60;
+    } else Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+    var glass = "@define-color fm_glass rgba(%d, %d, %d, %s);\n".printf (
+        r, g, b, (Panels.glass_alpha (opacity) / 100.0).to_string ());
+    css.load_from_string (glass + """
         .fm-navigation, .fm-details { background-color: @panel; }
         .fm-navigation { border-right: 1px solid @rule; }
         .fm-side { padding: 18px 8px; }
@@ -137,7 +144,10 @@ public void files_css () {
            filters as raised keys in a sunk tray, the chosen ones pressed in with an accent edge, the place in use
            pressed in the same way, folders and files as raised cards in the grid and pictures as prints, the Shelf a
            sunk tray and the status under glass in a bezel. High contrast flattens it to black and white. */
-        window.files-window .fm-tabs { padding: 10px 14px 4px 14px; border-bottom: 1px solid @rule; }
+        /* Keep the glass texture continuous through the space around the tab controls. */
+        window.files-window .fm-tabs { padding: 0; border-bottom: 1px solid @rule; }
+        window.files-window .fm-tabs > scrolledwindow { margin: 10px 0 4px 14px; }
+        window.files-window .fm-tabs > button { margin: 10px 14px 4px 0; }
         window.files-window .fm-tabs box.tab { margin: 2px 4px 4px 0; border-radius: 999px; color: @muted;
             background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
@@ -245,6 +255,41 @@ public void files_css () {
         /* the details: the preview in a sunk well */
         window.files-window .fm-details .preview { border: none; background-color: alpha(@fg, 0.035);
             box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+
+        /* The shell's smoked glass over a dark backing keeps the tab strip legible in either theme. */
+        window.files-window:not(.high-contrast) .fm-tabs {
+            background-color: @fm_glass;
+            background-image: linear-gradient(to bottom, alpha(white, 0.12), alpha(white, 0.045) 46%,
+                    alpha(white, 0.02) 55%, alpha(white, 0.035)),
+                linear-gradient(148deg, transparent 23%, alpha(white, 0.026) 36%, transparent 48%,
+                    transparent 62%, alpha(white, 0.012) 68%, transparent 76%),
+                linear-gradient(alpha(black, 0.42), alpha(black, 0.42));
+            background-size: 100% 100%, 220px 100%, 100% 100%;
+            box-shadow: inset 0 1px alpha(white, 0.30), inset 0 -1px alpha(white, 0.14);
+            border-bottom-color: alpha(black, 0.60); }
+        window.files-window:not(.high-contrast) .fm-tabs box.tab {
+            background-color: alpha(black, 0.42); color: alpha(white, 0.85); }
+        window.files-window:not(.high-contrast) .fm-tabs box.tab.on {
+            background-color: alpha(black, 0.52); color: white; }
+        window.files-window:not(.high-contrast) .fm-tabs button { color: white; }
+        window.files-window:not(.high-contrast) .fm-tabs button.tab-select { color: inherit; }
+        window.files-window:not(.high-contrast) .fm-tabs button.flat:hover { background-color: alpha(white, 0.15); }
+
+        /* A softer tint on the two tall panes leaves their theme colours and previews readable. */
+        window.files-window:not(.high-contrast) .fm-navigation,
+        window.files-window:not(.high-contrast) .fm-details {
+            background-color: mix(@backdrop_top, @fm_glass, 0.12);
+            background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.02) 90px, transparent 190px),
+                linear-gradient(148deg, transparent 11%, alpha(white, 0.026) 19%, transparent 26%,
+                    transparent 53%, alpha(white, 0.017) 61%, transparent 70%),
+                linear-gradient(to bottom, alpha(white, 0.035), transparent);
+            box-shadow: inset 0 1px alpha(white, 0.30), inset 0 0 0 1px alpha(white, 0.10); }
+        window.files-window:not(.high-contrast) .fm-navigation .group,
+        window.files-window:not(.high-contrast) .fm-navigation .note,
+        window.files-window:not(.high-contrast) .fm-details .fact-key {
+            color: mix(@muted, @fg, 0.30); }
+        window.files-window:not(.high-contrast) .fm-tools {
+            background-image: linear-gradient(to bottom, alpha(black, 0.12), transparent 4px); }
 
         window.high-contrast.files-window .fm-tabs box.tab, window.high-contrast.files-window button.kchip, window.high-contrast.files-window .seg button,
         window.high-contrast.files-window button.circle, window.high-contrast.files-window menubutton.circle > button, window.high-contrast.files-window .fm-shelf,
