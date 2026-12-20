@@ -147,6 +147,13 @@ box fills the screen above the taskbar (StartFullScreen). The tiles are kept in 
 beside them; pins the C# shell adds or removes are taken in, and if it drops StartTiles when it saves, the tiles come
 back from StartPins in default sizes.
 
+In Start, Ctrl+K focuses search and selects the query. The sidebar key beside search shows or hides Recent
+(`StartShowRecent`). At widths below 600 px the sidebar hides automatically and All apps moves above the tiles.
+Right-click a file or folder in Recent or search results, or press Shift+F10, to pin or unpin it in Recent.
+Pinned paths (`StartPinnedFiles`) appear first, once each, separately from the history the live tiles use.
+A group's chevron folds its tiles until expanded or Start reopens. Home and All apps crossfade unless Reduce
+motion is on.
+
 Other programs' tray icons (11 Dec 2026): `session/tray.vala` is the StatusNotifierItem watcher (or a host on
 KDE's) with DBusMenu, as the C# shell's StatusNotifier.cs, and `src/tray.vala` shows the icons left of the status
 button: a left click activates, a right click opens the program's menu, a middle click is its second action.

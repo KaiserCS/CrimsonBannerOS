@@ -345,9 +345,8 @@ public class TileBoard : Gtk.Box {
     }
 
     public bool focus_first () {
-        if (buttons.length == 0) return false;
-        buttons[0].grab_focus ();
-        return true;
+        foreach (var b in buttons) if (b.is_visible ()) return b.grab_focus ();
+        return false;
     }
 
     private void save () {
@@ -424,8 +423,8 @@ public class TileBoard : Gtk.Box {
 
     private Gtk.Widget group_widget (int gi, Packed p) {
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
-        box.append (group_heading (gi, p.group));
         var fixed = new Gtk.Fixed ();
+        box.append (group_heading (gi, p.group, fixed));
         fixed.set_size_request (group_width, px (p.rows));
         for (int i = 0; i < p.shown.length; i++) {
             var b = tile_widget (p.tile (i));
@@ -453,7 +452,7 @@ public class TileBoard : Gtk.Box {
     }
 
     /// A group's name: click to rename; the right button to rename or unpin the group.
-    private Gtk.Widget group_heading (int gi, Session.TileGroup g) {
+    private Gtk.Widget group_heading (int gi, Session.TileGroup g, Gtk.Widget contents) {
         var stack = new Gtk.Stack ();
         stack.hhomogeneous = false;
         var name = new Gtk.Button ();
@@ -496,11 +495,35 @@ public class TileBoard : Gtk.Box {
         var drop = new Gtk.DropTarget (typeof (string), Gdk.DragAction.MOVE);
         drop.drop.connect ((v, x, y) => {
             tiles.move (v.get_string (), gi, -1);
+            g.set_data<bool> ("folded", false);
             Idle.add (() => { save (); return Source.REMOVE; });
             return true;
         });
-        stack.add_controller (drop);
-        return stack;
+        var heading = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        heading.append (stack);
+        var rule = new Gtk.Separator (Gtk.Orientation.HORIZONTAL);
+        rule.add_css_class ("group-rule");
+        rule.valign = Gtk.Align.CENTER;
+        rule.hexpand = true;
+        heading.append (rule);
+        var fold = new Gtk.ToggleButton ();
+        fold.add_css_class ("flat");
+        fold.add_css_class ("group-fold");
+        fold.icon_name = "pan-down-symbolic";
+        fold.tooltip_text = "Collapse group";
+        fold.update_property (Gtk.AccessibleProperty.LABEL, "Collapse " + l.label, -1);
+        fold.toggled.connect (() => {
+            // Keep the fold through relayouts for this opening of Start only.
+            g.set_data<bool> ("folded", fold.active);
+            contents.visible = !fold.active;
+            fold.icon_name = fold.active ? "pan-end-symbolic" : "pan-down-symbolic";
+            fold.tooltip_text = fold.active ? "Expand group" : "Collapse group";
+            fold.update_property (Gtk.AccessibleProperty.LABEL, (fold.active ? "Expand " : "Collapse ") + l.label, -1);
+        });
+        fold.active = g.get_data<bool> ("folded");
+        heading.append (fold);
+        heading.add_controller (drop);
+        return heading;
     }
 
     private Gtk.Widget new_group_zone () {
@@ -793,7 +816,7 @@ public class TileBoard : Gtk.Box {
         Gtk.Button? best = null;
         float best_cost = float.MAX;
         foreach (var b in buttons) {
-            if (b == from) continue;
+            if (b == from || !b.is_visible ()) continue;
             Graphene.Rect r;
             if (!b.compute_bounds (this, out r)) continue;
             float bx = r.origin.x + r.size.width / 2, by = r.origin.y + r.size.height / 2;

@@ -31,6 +31,14 @@ namespace Recent {
         return r;
     }
 
+    /// Keep explicit pins apart from the history used by live tiles.
+    public string[] toggle_pin (string[] pins, string path) {
+        if (path in pins) return without (pins, { path }, pins.length);
+        string[] result = { path };
+        foreach (var p in pins) result += p;
+        return result;
+    }
+
     /// How many of Start's tiles fit a row <width> wide: three to six, each at least 112 pixels.
     public int tile_columns (int width) {
         return int.max (3, int.min (6, width / 112));

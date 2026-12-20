@@ -366,7 +366,18 @@ namespace Look {
             button.group-name { padding: 2px 4px; min-height: 0; font-size: 13px; font-weight: 600; color: alpha(@fg, 0.8); }
             entry.group-entry { min-height: 26px; font-size: 13px; }
             .new-group { border: 1px dashed alpha(@fg, 0.3); border-radius: 6px; color: alpha(@fg, 0.6); font-size: 12px; }
-            .start-foot { border-top: 1px solid @rule; padding-top: 16px; margin-top: 16px; }
+            .start-foot { border-top: 1px solid @rule; padding: 9px 20px; margin-top: 14px; border-radius: 0 0 13px 13px; }
+            .start-body.compact .start-foot { padding: 8px; }
+            .start-body.compact .start-foot button.footer, .start-body.compact .start-foot menubutton.footer > button { padding: 4px 7px; }
+            .recent-side { padding: 5px; border-radius: 11px; }
+            .recent-side .recent-title { padding: 6px 10px 8px; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+            .recent-side .start-list row { margin: 1px 2px; padding: 0 6px; border-radius: 7px; }
+            .recent-side .caption { font-size: 11px; }
+            button.recent-all { padding: 7px 10px; font-weight: 600; }
+            button.group-fold { padding: 2px; min-width: 22px; min-height: 22px; border-radius: 6px; }
+            .group-rule { min-height: 1px; }
+            .high-contrast .recent-side { border: 1px solid white; }
+            .high-contrast .group-rule { background-color: white; }
             .start-foot button.account { padding: 4px 12px 4px 4px; border-radius: 22px; }
             .start-foot .avatar { border-radius: 18px; background-color: alpha(@fg, 0.1); }
             .start-foot button.footer, .start-foot menubutton.footer > button { padding: 6px 12px; background: none; border: none; box-shadow: none; }
@@ -599,20 +610,45 @@ namespace Look {
                lit from above with reflections leaning across it, white words in the light theme as in the dark, the
                search, tabs and Recent sunk into the glass, the chosen row and the foot's keys raised glass */
             window:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { color: #FFFFFF; border: 1px solid rgba(0, 0, 0, 0.62);
-                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 64px, rgba(255, 255, 255, 0.0) 180px),
-                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.03) 15%, rgba(255, 255, 255, 0.0) 22%,
-                        rgba(255, 255, 255, 0.0) 60%, rgba(255, 255, 255, 0.025) 66%, rgba(255, 255, 255, 0.0) 72%),
-                    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)); }
-            window:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30), 0 8px 24px rgba(0, 0, 0, 0.50); }
+                background-image: linear-gradient(to bottom, rgba(255,255,255,0.22), rgba(255,255,255,0.05) 72px, transparent 190px),
+                    linear-gradient(123deg, transparent 6%, rgba(255,255,255,0.045) 25%, transparent 25.2%,
+                        transparent 67%, rgba(255,255,255,0.036) 80%, transparent 94%),
+                    linear-gradient(160deg, rgba(65,68,79,0.30), rgba(13,14,19,0.32)); }
+            window:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.44), 0 8px 24px rgba(0, 0, 0, 0.50); }
             window:not(.high-contrast) .start-panel label, window:not(.high-contrast) .start-menu-inline label, window:not(.high-contrast) .start-panel image, window:not(.high-contrast) .start-menu-inline image, window:not(.high-contrast) .start-panel entry, window:not(.high-contrast) .start-menu-inline entry, window:not(.high-contrast) .start-panel button, window:not(.high-contrast) .start-menu-inline button { color: #FFFFFF; }
             window:not(.high-contrast) .start-panel label, window:not(.high-contrast) .start-menu-inline label { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
             window:not(.high-contrast) .start-panel .start-head, window:not(.high-contrast) .start-menu-inline .start-head, window:not(.high-contrast) .start-panel .list-head, window:not(.high-contrast) .start-menu-inline .list-head, window:not(.high-contrast) .start-panel .caption, window:not(.high-contrast) .start-menu-inline .caption, window:not(.high-contrast) .start-panel .dim, window:not(.high-contrast) .start-menu-inline .dim, window:not(.high-contrast) .start-panel .recent-well label, window:not(.high-contrast) .start-menu-inline .recent-well label { color: rgba(255, 255, 255, 0.72); }
             window:not(.high-contrast) .start-panel entry.start-search, window:not(.high-contrast) .start-menu-inline entry.start-search, window:not(.high-contrast) .start-panel .start-tabs, window:not(.high-contrast) .start-menu-inline .start-tabs, window:not(.high-contrast) .start-panel .recent-well, window:not(.high-contrast) .start-menu-inline .recent-well { background-color: rgba(0, 0, 0, 0.28);
                 box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px rgba(255, 255, 255, 0.10); }
-            window:not(.high-contrast) .start-panel entry.start-search:focus-within, window:not(.high-contrast) .start-menu-inline entry.start-search:focus-within { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px alpha(@accent, 0.90), 0 1px rgba(255, 255, 255, 0.10); }
+            window:not(.high-contrast) .start-panel entry.start-search:focus-within, window:not(.high-contrast) .start-menu-inline entry.start-search:focus-within { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px alpha(@accent, 0.90), 0 0 7px alpha(@accent, 0.40); }
             window:not(.high-contrast) .start-panel entry.start-search text placeholder, window:not(.high-contrast) .start-menu-inline entry.start-search text placeholder { color: rgba(255, 255, 255, 0.60); }
             window:not(.high-contrast) .start-panel .start-rule, window:not(.high-contrast) .start-menu-inline .start-rule { background-color: rgba(0, 0, 0, 0.40); box-shadow: 1px 0 rgba(255, 255, 255, 0.08); }
-            window:not(.high-contrast) .start-panel .start-foot, window:not(.high-contrast) .start-menu-inline .start-foot { box-shadow: inset 0 1px rgba(0, 0, 0, 0.40), inset 0 2px rgba(255, 255, 255, 0.10); }
+            window:not(.high-contrast) .start-body .recent-side {
+                background-image: linear-gradient(to bottom, rgba(0,0,0,0.44), rgba(0,0,0,0.26));
+                box-shadow: inset 0 0 0 1px rgba(0,0,0,0.48), inset 0 3px 7px rgba(0,0,0,0.48),
+                    0 1px rgba(255,255,255,0.20); }
+            window:not(.high-contrast) .start-body .recent-title {
+                border-bottom: 1px solid rgba(0,0,0,0.60); box-shadow: 0 1px rgba(255,255,255,0.12); }
+            window:not(.high-contrast) .start-body button.recent-all,
+            window:not(.high-contrast) .start-body button.start-full {
+                background-image: linear-gradient(to bottom, rgba(255,255,255,0.16), rgba(255,255,255,0.045));
+                box-shadow: inset 0 1px rgba(255,255,255,0.24), 0 0 0 1px rgba(0,0,0,0.65), 0 1px 2px rgba(0,0,0,0.4); }
+            window:not(.high-contrast) .start-body button.start-full:checked {
+                background-image: none; background-color: rgba(0,0,0,0.28);
+                box-shadow: inset 0 2px 4px rgba(0,0,0,0.55), 0 1px rgba(255,255,255,0.24); }
+            window:not(.high-contrast) .start-body .group-rule {
+                background-image: linear-gradient(to right, rgba(255,255,255,0.30), rgba(255,255,255,0.08));
+                box-shadow: 0 1px rgba(0,0,0,0.55); }
+            window:not(.high-contrast) .start-body .start-foot {
+                background-image: repeating-linear-gradient(to bottom, rgba(255,255,255,0.026) 0px, transparent 1px, transparent 3px),
+                    linear-gradient(to bottom, #494950, #303036 46%, #26262B 53%, #19191D);
+                box-shadow: inset 0 1px black, inset 0 2px rgba(255,255,255,0.32), inset 0 -1px rgba(255,255,255,0.12),
+                    0 -3px 8px rgba(0,0,0,0.24); }
+            window:not(.high-contrast) .start-body .start-foot button.account {
+                background-color: rgba(0,0,0,0.24);
+                box-shadow: inset 0 1px 4px rgba(0,0,0,0.60), 0 1px rgba(255,255,255,0.25); }
+            window:not(.high-contrast) .start-body .start-foot .avatar {
+                box-shadow: 0 0 0 1px rgba(255,255,255,0.55), 0 2px 4px rgba(0,0,0,0.64); }
             window:not(.high-contrast) .start-panel .start-rail row:hover, window:not(.high-contrast) .start-menu-inline .start-rail row:hover, window:not(.high-contrast) .start-panel .start-list row:hover, window:not(.high-contrast) .start-menu-inline .start-list row:hover, window:not(.high-contrast) .start-panel .start-tabs button.section:hover, window:not(.high-contrast) .start-menu-inline .start-tabs button.section:hover, window:not(.high-contrast) .start-panel button.flat:hover, window:not(.high-contrast) .start-menu-inline button.flat:hover, window:not(.high-contrast) .start-panel button.start-more:hover, window:not(.high-contrast) .start-menu-inline button.start-more:hover, window:not(.high-contrast) .start-panel button.start-full:hover, window:not(.high-contrast) .start-menu-inline button.start-full:hover { background-color: rgba(255, 255, 255, 0.10); }
             window:not(.high-contrast) .start-panel .start-tabs button.section:checked, window:not(.high-contrast) .start-menu-inline .start-tabs button.section:checked, window:not(.high-contrast) .start-panel .start-rail row:selected, window:not(.high-contrast) .start-menu-inline .start-rail row:selected, window:not(.high-contrast) .start-panel .start-list row:selected, window:not(.high-contrast) .start-menu-inline .start-list row:selected, window:not(.high-contrast) .start-panel .start-list row.tophit, window:not(.high-contrast) .start-menu-inline .start-list row.tophit, window:not(.high-contrast) .start-panel .start-list row.tophit:selected, window:not(.high-contrast) .start-menu-inline .start-list row.tophit:selected {
                 color: #FFFFFF; background-color: alpha(@accent, 0.30);
@@ -649,7 +685,7 @@ namespace Look {
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0.0) 60%),
                     linear-gradient(148deg, rgba(255, 255, 255, 0.0) 30%, rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0.0) 46%),
                     linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
-                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30), 0 8px 24px rgba(0, 0, 0, 0.50); }
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.44), 0 8px 24px rgba(0, 0, 0, 0.50); }
             window:not(.high-contrast) popover.task-preview .preview-title { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
             window:not(.high-contrast) popover.task-preview button.preview-card.active { background-color: alpha(@accent, 0.30);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.0));

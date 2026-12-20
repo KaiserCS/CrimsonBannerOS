@@ -662,6 +662,11 @@ void notification_tests () {
 }
 
 void recent_tests () {
+    var pins = Session.Recent.toggle_pin ({ "/h/Notes" }, "/h/Print shop.odt");
+    yes (pins.length == 2 && pins[0] == "/h/Print shop.odt" && pins[1] == "/h/Notes",
+         "the newest file pinned to Recent comes first");
+    pins = Session.Recent.toggle_pin (pins, "/h/Notes");
+    yes (pins.length == 1 && pins[0] == "/h/Print shop.odt", "unpinning a folder keeps other pins");
     var keys = Session.Recent.without ({ "rs:files", "rs:notes", "linux:/a", "rs:notes", "linux:/b", "linux:/c", "linux:/d" },
                                        { "rs:files" }, 4);
     yes (keys.length == 4 && keys[0] == "rs:notes" && keys[1] == "linux:/a" && keys[3] == "linux:/c",
