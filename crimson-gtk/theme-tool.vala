@@ -103,15 +103,15 @@ void remove_previous (string dir) {
     FileUtils.unlink (mark);
 }
 
-/// An SVG drawn at size × size (the loader named: content sniffing needs a MIME database, not always there).
-Gdk.Pixbuf render (string svg, int size) throws Error {
-    var loader = new Gdk.PixbufLoader.with_type ("svg");
-    loader.size_prepared.connect ((l, w, h) => l.set_size (size, size));
-    loader.write (svg.data);
-    loader.close ();
-    var pixbuf = loader.get_pixbuf ();
-    if (pixbuf == null) throw new IOError.FAILED ("an icon couldn't be drawn");
-    return pixbuf;
+/// An SVG drawn at size × size to a PNG, by librsvg itself (as rsvg-convert draws the installed theme's PNGs:
+/// gdk-pixbuf's own loaders differ by system, and Arch's glycin ones refuse SVG from memory).
+void render (string svg, int size, string png) throws Error {
+    var handle = new Rsvg.Handle.from_data (svg.data);
+    var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, size, size);
+    var cr = new Cairo.Context (surface);
+    handle.render_document (cr, Rsvg.Rectangle () { x = 0, y = 0, width = size, height = size });
+    surface.flush ();
+    if (surface.write_to_png (png) != Cairo.Status.SUCCESS) throw new IOError.FAILED ("couldn't write %s", png);
 }
 
 int icons (string system, string dir, string accent) {
@@ -120,9 +120,6 @@ int icons (string system, string dir, string accent) {
     if (!FileUtils.test (src, FileTest.IS_DIR)) { printerr ("crimson-theme: %s has no scalable/apps\n", system); return 2; }
     remove_previous (dir);
     if (accent.up () == Crimson.ThemePack.CRIMSON) return 0;   // the system's own pictures are crimson
-    bool svg = false;
-    foreach (var f in Gdk.Pixbuf.get_formats ()) if (f.get_name () == "svg") svg = true;
-    if (!svg) { printerr ("crimson-theme: GdkPixbuf can't read SVG here (librsvg's loader is missing)\n"); return 1; }
 
     // which pictures have crimson in them, and the names that link to them
     var changed = new HashTable<string, string> (str_hash, str_equal);   // name -> recoloured SVG
@@ -177,8 +174,7 @@ int icons (string system, string dir, string accent) {
             }
             var text = changed.lookup (name);
             FileUtils.set_contents (Path.build_filename (dir, "scalable", "apps", name + ".svg"), text);
-            foreach (var s in SIZES)
-                render (text, s).save (Path.build_filename (dir, "%dx%d".printf (s, s), "apps", name + ".png"), "png");
+            foreach (var s in SIZES) render (text, s, Path.build_filename (dir, "%dx%d".printf (s, s), "apps", name + ".png"));
         }
         FileUtils.set_contents (Path.build_filename (dir, MARK), "accent " + accent.up () + "\n" + string.joinv ("\n", planned) + "\n");
     } catch (Error e) {
