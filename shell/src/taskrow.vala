@@ -173,12 +173,47 @@ public class TaskRow : Gtk.Widget {
         if (fresh) { remembered = null; lead = null; tick (); }
     }
 
-    /// The held (or settling, or leading) button drawn over the others it passes.
+    /// The held (or settling, or leading) button drawn over the others it passes; under it, while held, the slot it
+    /// will settle into, sunk into the glass.
     protected override void snapshot (Gtk.Snapshot snapshot) {
         var top = held ?? settling ?? leading;
+        if (held != null) slot (snapshot);
         for (var c = get_first_child (); c != null; c = c.get_next_sibling ())
             if (c != top) snapshot_child (c, snapshot);
         if (top != null) snapshot_child (top, snapshot);
+    }
+
+    /// Where the held pin will go: a well pressed into the taskbar's glass (as the sidebar's and Start's wells are),
+    /// fading in as the pin lifts; under high contrast a gold outline (the chosen thing's colour there).
+    private void slot (Gtk.Snapshot snapshot) {
+        var g = glide (held);
+        if (g == null) return;
+        var list = pins ();
+        int length = _vertical ? get_height () : get_width (), thick = _vertical ? get_width () : get_height ();
+        double at = resting (list);
+        double main = rtl ? length - at - g.width : at;
+        float inset = 3, a = (float) g.lift.value.clamp (0, 1);
+        if (a <= 0) return;
+        var box = _vertical ? Graphene.Rect ().init (inset, (float) main + inset, thick - 2 * inset, g.width - 2 * inset)
+                            : Graphene.Rect ().init ((float) main + inset, inset, g.width - 2 * inset, thick - 2 * inset);
+        var r = Graphene.Size ().init (8, 8);
+        var round = Gsk.RoundedRect ().init (box, r, r, r, r);
+        var root = get_root () as Gtk.Widget;
+        if (root != null && root.has_css_class ("high-contrast")) {
+            var gold = Gdk.RGBA () { red = 1, green = 0.843f, blue = 0, alpha = a };
+            snapshot.append_border (round, { 2, 2, 2, 2 }, { gold, gold, gold, gold });
+            return;
+        }
+        // the lit lip along its lower edge, then the well itself, dark and shadowed from above
+        var lip = Gsk.RoundedRect ().init (box.offset_r (0, 1), r, r, r, r);
+        snapshot.push_rounded_clip (lip);
+        snapshot.append_color ({ 1, 1, 1, 0.10f * a }, lip.bounds);
+        snapshot.pop ();
+        snapshot.push_rounded_clip (round);
+        snapshot.append_color ({ 0, 0, 0, 0.30f * a }, box);
+        snapshot.pop ();
+        snapshot.append_inset_shadow (round, { 0, 0, 0, 0.55f * a }, 0, 2, 0, 5);
+        snapshot.append_border (round, { 1, 1, 1, 1 }, { { 0, 0, 0, 0.35f * a }, { 0, 0, 0, 0.35f * a }, { 0, 0, 0, 0.35f * a }, { 0, 0, 0, 0.35f * a } });
     }
 
     // ── dragging a pin ──

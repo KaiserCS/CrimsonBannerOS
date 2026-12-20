@@ -171,7 +171,12 @@ namespace Look {
             .taskbar button.running.many .runbar { min-width: 12px; }
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
             .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
-            .taskbar button.task.held { background-color: rgba(255, 255, 255, 0.22); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+            /* a pin being dragged: a raised key of the same glass, lit from above with an accent edge, its shadow cast on the bar */
+            .taskbar button.task.held { background-color: rgba(255, 255, 255, 0.16);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.12));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 0 0 1px alpha(@accent, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.55),
+                    0 0 10px alpha(@accent, 0.35), 0 4px 10px rgba(0, 0, 0, 0.55); }
+            .high-contrast .taskbar button.task.held { background-image: none; box-shadow: none; border: 2px solid #FFD700; }
             .taskbar button:focus:focus-visible, .start-body button:focus:focus-visible, .start-body row:focus:focus-visible {
                 outline: 2px solid currentColor; outline-offset: -3px; }
             /* as tall as the task buttons, so their highlights line up; its padding is the row's margins (taskbar.vala) */
