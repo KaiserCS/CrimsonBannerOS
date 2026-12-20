@@ -36,7 +36,7 @@ int main(int argc, char **argv)
 		{ true, false, false, TITLE_MIN, "Terminal", false, { 0 }, 0 },
 		{ false, true, false, TITLE_NONE, "Settings (glass, 60%)", true, { 0x10 / 255.0, 0x10 / 255.0, 0x14 / 255.0 }, 0.6 },
 		{ true, true, false, TITLE_CLOSE, "Files (glass, navy, 60%)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, 0.6 },
-		{ false, true, false, TITLE_NONE, "Files (glass, navy, 30%)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, 0.3 },
+		{ false, true, false, TITLE_MIN, "Files (glass, navy, 30%)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, 0.3 },
 		{ false, true, false, TITLE_NONE, "Files (glass, navy, 90%)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, 0.9 },
 		{ false, true, false, TITLE_MAX, "Writer (glass, yellow drawn deeper)", true, { 0x81 / 255.0, 0x77 / 255.0, 0x1E / 255.0 }, 0.6 },
 		{ false, false, false, TITLE_NONE, "Terminal (glass, not in use)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, 0.6 },
