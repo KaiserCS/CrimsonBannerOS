@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Brick Breaker
+Comment=Steer the paddle to break every brick and advance to faster levels
+Exec=crimson-breaker
+Icon=crimson-breaker
+Terminal=false
+Categories=Game;ArcadeGame;
+Keywords=Ball;Paddle;Bricks;
+StartupWMClass=org.redstaros.Breaker
+X-CrimsonBanner-Builtin=breaker

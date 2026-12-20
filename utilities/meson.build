@@ -50,6 +50,9 @@ chess_model = files('src/chessmodel.vala')
 chess_unit = executable('chess-unit', chess_model, 'test/chess-unit.vala', dependencies: base)
 test('Chess rules and computer moves', chess_unit)
 
+breaker_unit = executable('breaker-unit', 'src/breaker-model.vala', 'test/breaker-unit.vala', dependencies: base)
+test('Brick Breaker physics and rounds', breaker_unit)
+
 mine_unit = executable('minefield-unit', 'src/minefield-model.vala', 'test/minefield-unit.vala', dependencies: base)
 test('Minefield rules', mine_unit)
 
@@ -90,6 +93,7 @@ if get_option('app')
                ['crimson-screenshot', ['src/screenshot.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'screenshot'],
                ['crimson-screen-recorder', ['src/screenrecorder.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'recorder'],
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],
+               ['crimson-breaker', ['src/breaker.vala', 'src/breaker-model.vala', 'src/breaker-art.vala'] + game, 'breaker'],
                ['crimson-minefield', ['src/minefield.vala', 'src/minefield-model.vala'] + game, 'minefield'],
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala', blocks_music] + game, 'blocks'],
                ['crimson-chess', [chess_model, 'src/chess.vala', chess_art] + game, 'chess'],

@@ -134,6 +134,13 @@ APPS = {
         rect(56, 68, 144, 108, 2, "none", "#000000", 1, ' stroke-opacity="0.3"'),
         '</g>')),
 
+    "breaker": ("a silver ball and paddle below two rows of bricks", lift(
+        *[key(x, 54, 54, 32, 6, "url(#red)") for x in (40, 101, 162)],
+        *[key(x, 94, 54, 32, 6, "url(#steel)") for x in (40, 162)],
+        circle(126, 148, 18, "url(#ball)", INK, 1),
+        key(54, 182, 148, 24, 12, "url(#red)"),
+        rect(74, 182, 108, 24, 2, "url(#steel)"))),
+
     "minefield": ("a crimson survey flag on a grid of steel keys", lift(
         *[key(x, y, 48, 32, 6, "url(#steel)") for x in (48, 104, 160) for y in (134, 176)],
         rect(92, 46, 10, 126, 5, "url(#porcelain)", INK, 1),

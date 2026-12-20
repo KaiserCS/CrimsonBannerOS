@@ -70,8 +70,9 @@ applications. The graphical login screen uses greetd.
   items or the whole archive into a new folder. The original stays untouched.
 - **System** — Manage accounts, devices, accessibility and updates in Settings.
   Install programs with Software and inspect running programs in Task Manager.
-- **Games** — [Chess](utilities/data/chess/README.md), Blocks, Gems, Mahjongg, Minefield and Ping Pong.
+- **Games** — [Chess](utilities/data/chess/README.md), Blocks, Brick Breaker, Gems, Mahjongg, Minefield and Ping Pong.
   In Blocks, press **M** to toggle the bundled 8-bit recording of Smuglyanka. It loops offline during play and pauses with the game.
+  In Brick Breaker, move with the mouse or arrow keys, serve with Space, pause with P and restart with F1.
 
 ### OpenDocument presentations
 
