@@ -117,7 +117,7 @@ package_crimson-banner-shell() {
   install -Dm644 "$srcdir/wl.desktop" "$pkgdir/usr/share/wayland-sessions/redstaros-wayland.desktop"
   # the Crimson Banner icon theme (branding/icon-theme.py): other programs' icons drawn like ours; aliases are links
   install -d "$pkgdir/usr/share/icons"
-  cp -a icons/CrimsonBanner icons/CrimsonPointer "$pkgdir/usr/share/icons/"
+  cp -a icons/CrimsonBanner icons/CrimsonPointer icons/AeroGlass "$pkgdir/usr/share/icons/"
   # the Crimson Banner GTK theme (share/themes/CrimsonBanner) and crimson-gtk-theme, which makes a person's own copy
   # in their accent; crimson-theme and the theme packs we ship (share/crimson-banner/themes, crimson-gtk/THEME-PACKS.md)
   meson install -C "$srcdir/gtk" --destdir "$pkgdir" --no-rebuild

@@ -621,7 +621,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             var pair = item.split ("\t", 2);
             if (pair.length == 2 && pair[0] == key) {
                 if (key == "CursorTheme" && pair[1] == "CrimsonPointer" && current != pair[1]) continue;
-                names += pair[1];
+                names += key == "CursorTheme" && pair[1] == "AeroGlass" ? "Aero Glass" : pair[1];
                 options += pair[1];
             }
         }

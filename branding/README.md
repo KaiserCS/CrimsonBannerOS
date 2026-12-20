@@ -111,6 +111,12 @@ Graphite faces have a polished rim and crimson enamel details. The wait and
 progress dials use 16 Xcursor frames at 80 ms each, with fixed hotspots.
 The session uses CrimsonPointer unless a different pointer theme is selected.
 
+Choose **Aero Glass** under Settings → Devices → Mouse → Pointer theme for
+smoked black glass pointers and animated crimson rings. Run `python3 branding/cursor-theme.py --aero`
+to rebuild `icons/AeroGlass/cursors`. Both themes share the same sizes, aliases
+and hotspots. The theme directories are installed under `/usr/share/icons` by
+the Arch package.
+
 Mouse speed scales relative motion, including touchpads that send relative
 motion. Raw unaccelerated deltas stay unchanged. Scroll reversal applies to
 wheel events only. Accessibility’s large pointer still sets a 48 px minimum.
