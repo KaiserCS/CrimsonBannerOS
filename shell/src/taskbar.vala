@@ -597,13 +597,15 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     /// One window: its icon, title and a close button above a picture of it (WindowPicture: its program's icon until
-    /// redstar-comp's picture comes).
+    /// redstar-comp's picture comes). The close button lies over the card, beside it rather than inside it, as
+    /// WindowCard's does: a GTK button takes presses in the capture phase, so a button within it never had the click.
     private Gtk.Widget preview_card (Session.TaskItem t, Session.Win w) {
         var id = w.id;
+        var name = w.title != "" ? w.title : t.name;
         var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         head.append (Icons.app (t.app, 16, w.app_id, t.name));
-        var title = new Gtk.Label (w.title != "" ? w.title : t.name);
+        var title = new Gtk.Label (name);
         title.xalign = 0;
         title.hexpand = true;
         title.ellipsize = Pango.EllipsizeMode.END;
@@ -611,21 +613,30 @@ public class Taskbar : Gtk.ApplicationWindow {
         title.width_chars = 22;
         title.add_css_class ("preview-title");
         head.append (title);
-        var close = new Gtk.Button.from_icon_name ("window-close-symbolic");
-        close.add_css_class ("cardclose");
-        close.tooltip_text = "Close window";
-        close.update_property (Gtk.AccessibleProperty.LABEL, "Close " + (w.title != "" ? w.title : t.name), -1);
-        close.clicked.connect (() => { close_preview (); desk.comp.close_window (id); });
-        head.append (close);
+        var room = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);   // where the close button stands
+        room.set_size_request (28, 28);
+        head.append (room);
         card.append (head);
         card.append (new WindowPicture (desk, w, 220, 132, Icons.app (t.app, 56, w.app_id, t.name), 500));
         var body = new Gtk.Button ();
         body.add_css_class ("preview-card");
         if (w.id == desk.comp.windows.active) body.add_css_class ("active");
         body.child = card;
-        body.update_property (Gtk.AccessibleProperty.LABEL, w.title != "" ? w.title : t.name, -1);
+        body.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
         body.clicked.connect (() => { close_preview (); desk.comp.activate (id); });
-        return body;
+        var close = new Gtk.Button.from_icon_name ("window-close-symbolic");
+        close.add_css_class ("cardclose");
+        close.tooltip_text = "Close window";
+        close.update_property (Gtk.AccessibleProperty.LABEL, "Close " + name, -1);
+        close.clicked.connect (() => { close_preview (); desk.comp.close_window (id); });
+        close.halign = Gtk.Align.END;
+        close.valign = Gtk.Align.START;
+        close.margin_top = 8;     // over the room: .preview-card's padding (look.vala)
+        close.margin_end = 10;
+        var over = new Gtk.Overlay ();
+        over.child = body;
+        over.add_overlay (close);
+        return over;
     }
 
     private Gtk.Widget button_for (Session.TaskItem t) {
