@@ -42,9 +42,6 @@ public void files_css () {
         .fm-side.rail { padding: 14px 6px; }
         .fm-side.rail button.nav { padding: 8px; }
         .fm-side.rail .group { margin: 10px 0 2px 0; min-height: 1px; background-color: @rule; }
-        progressbar.fill > trough, progressbar.fill > trough > progress { min-height: 4px; }
-        progressbar.fill > trough > progress { background-color: @muted; }
-        progressbar.fill.full > trough > progress { background-color: @warning; }
         .fm-tabs { padding: 8px 14px 0 14px; border-bottom: 1px solid @rule; }
         .fm-tabs box.tab { border-radius: 8px 8px 0 0; color: @muted; }
         .fm-tabs box.tab.on { color: @fg; box-shadow: inset 0 -2px @accent; }
@@ -149,6 +146,8 @@ public void files_css () {
             background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30), 0 1px alpha(@fg, 0.08); }
         window.files-window .fm-tabs box.tab button.tab-select { padding: 4px 6px 4px 16px; }
+        /* A lone tab has no close button. Keep its width and center the folder name. */
+        window.files-window .fm-tabs box.tab:only-child button.tab-select { padding: 4px 11px; }
         window.files-window .fm-tabs box.tab button.tab-close { border-radius: 999px; margin-right: 8px; }
         window.files-window .fm-tabs box.tab button.tab-select { font-weight: 600; }
         window.files-window .fm-tools { padding: 12px 14px 8px 14px; }
@@ -184,10 +183,19 @@ public void files_css () {
         window.files-window .fm-shelf button.pill.accent:hover, window.files-window .fm-details button.pill.accent:hover { background-color: shade(@accent, 1.08); }
 
         window.files-window .fm-side button.nav.on { border-radius: 8px; }
-        window.files-window .fm-side progressbar.fill > trough { min-height: 6px; border-radius: 3px; background-color: alpha(@fg, 0.08);
-            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px alpha(@fg, 0.08); }
-        window.files-window .fm-side progressbar.fill > trough > progress { min-height: 6px; border-radius: 3px;
-            background-image: linear-gradient(to bottom, alpha(white, 0.45), alpha(white, 0.0) 55%, alpha(black, 0.15)); }
+        /* Recessed drive gauges with a glass highlight. High contrast uses the shared flat bars. */
+        window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough {
+            min-height: 10px; border-radius: 2px; border: 1px solid alpha(@fg, 0.32);
+            background-image: linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.065), @backdrop_top 55%,
+                mix(@backdrop_top, @fg, 0.04));
+            box-shadow: inset 0 1px 2px alpha(black, 0.045), 0 1px alpha(white, 0.10); }
+        window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough > progress {
+            min-height: 10px; border-radius: 1px; background-color: mix(@lcd_digit, @fg, 0.19);
+            background-image: linear-gradient(to bottom, alpha(white, 0.15), alpha(white, 0.24) 46%,
+                alpha(black, 0.10) 50%, alpha(black, 0.02) 75%, alpha(white, 0.14));
+            box-shadow: inset 1px 0 alpha(white, 0.24), inset -1px 0 alpha(black, 0.26); }
+        window.files-window:not(.high-contrast) .fm-side progressbar.fill.full > trough > progress {
+            background-color: mix(@warning, @fg, 0.24); }
         window.files-window columnview > listview > row:selected, window.files-window listview.miller > row:selected {
             background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
 
