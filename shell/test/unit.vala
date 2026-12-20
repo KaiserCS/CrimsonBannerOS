@@ -419,7 +419,11 @@ void shell_settings_tests () {
     yes (all.lookup ("SoundThemeLabel.crimson-banner") == "Crimson Banner", "the sound themes' names");
     yes (shared.check ("Theme", "Purple") != null && shared.check ("Nonsense", "1") != null && shared.check ("Clock24h", "yes") != null,
          "SetSetting: a value a key doesn't take, a key there isn't, refused");
-    yes (shared.check ("Accent", "#107c10") == null && shared.check ("Accent", "#123456") != null, "accents from the list only");
+    yes (shared.check ("Accent", "#107c10") == null && shared.check ("Accent", "#123456") != null,
+         "accents from the list, not one too dark to show");
+    yes (shared.check ("Accent", "#b0306a") == null && shared.check ("Accent", "#FFEB3B") != null
+         && shared.check ("Accent", "crimson") != null, "a theme pack's accent, if white text on it reads");
+    yes (Session.ShellSettings.TASKBAR_OPACITY_MIN == Crimson.ThemePack.GLASS_OPACITY_MIN, "packs' glass as faint as Settings' at most");
     yes (shared.check ("UiFont", "Inter") == null && shared.check ("UiFont", "Comic Sans") != null && shared.check ("UiFont", "") == null,
          "a font that's installed, or the theme's");
     yes (shared.check ("NightLightKelvin", "1000") != null && shared.check ("NightLightKelvin", "4000") == null, "night light's range");
@@ -1566,6 +1570,34 @@ void icon_tiles_tests () {
          && !FileUtils.test (Session.IconTiles.tile_path (dir, "discord", 64), FileTest.EXISTS), "an uninstalled program's tiles taken away");
     try { FileUtils.set_contents (Path.build_filename (dir, Session.IconTiles.STAMP), "version 1\nfirefox\n"); } catch (Error e) { }
     yes (Session.IconTiles.read_stamp (dir) == null, "a copy for an older key is made again");
+
+    // our pictures in the accent (crimson-theme icons): drawn for another accent, again for a new one or a newer
+    // theme, taken away for crimson, and never counted while only half made
+    var mark = Path.build_filename (dir, Session.IconTiles.ACCENT_MARK);
+    yes (!Session.IconTiles.accent_wanted (dir, "#C8102E", theme) && Session.IconTiles.accent_wanted (dir, "#0078D4", theme)
+         && Session.IconTiles.accent_of (dir) == null, "nothing to draw for crimson, the theme's own");
+    try { FileUtils.set_contents (mark, "pending\nscalable/apps/x.svg\n"); } catch (Error e) { }
+    yes (Session.IconTiles.accent_of (dir) == null && Session.IconTiles.accent_wanted (dir, "#0078D4", theme)
+         && Session.IconTiles.accent_wanted (dir, "#C8102E", theme), "a run cut short is done again, or cleaned up");
+    try { FileUtils.set_contents (mark, "accent #0078D4\nscalable/apps/x.svg\n"); } catch (Error e) { }
+    // (the installed theme older than the mark)
+    var past = new DateTime.now_utc ().add_days (-1);
+    try {
+        var info = new FileInfo ();
+        info.set_modification_date_time (past);
+        File.new_for_path (Path.build_filename (theme, "index.theme")).set_attributes_from_info (info, FileQueryInfoFlags.NONE);
+    } catch (Error e) { error ("%s", e.message); }
+    yes (Session.IconTiles.accent_of (dir) == "#0078D4" && !Session.IconTiles.accent_wanted (dir, "#0078d4", theme)
+         && Session.IconTiles.accent_wanted (dir, "#107C10", theme) && Session.IconTiles.accent_wanted (dir, "#C8102E", theme),
+         "drawn once for an accent; again for another, or to take them away for crimson");
+    try { FileUtils.set_contents (Path.build_filename (theme, "index.theme"), "[Icon Theme]\nName=Crimson Banner\n"); } catch (Error e) { }
+    var future = new DateTime.now_utc ().add_days (1);
+    try {
+        var info = new FileInfo ();
+        info.set_modification_date_time (future);
+        File.new_for_path (Path.build_filename (theme, "index.theme")).set_attributes_from_info (info, FileQueryInfoFlags.NONE);
+    } catch (Error e) { error ("%s", e.message); }
+    yes (Session.IconTiles.accent_wanted (dir, "#0078D4", theme), "drawn again after the theme is updated");
 }
 
 int main (string[] args) {

@@ -3,7 +3,8 @@
 // copy of the theme (session/icontiles.vala says which and where): each one's own icon, from the other installed
 // themes, drawn at 32, 48, 64 and 128 on the key Icons.key draws, the picture in 40–216 of 256 as ours are.
 // A few seconds after the desktop starts, and again when the installed programs change; only while Crimson Banner
-// is the icon theme in use. Nothing leaves the computer.
+// is the icon theme in use. Nothing leaves the computer. Then our own pictures in the person's accent, when it isn't
+// crimson (crimson-theme icons).
 namespace Shell {
 
 public class IconTiles : Object {
@@ -52,6 +53,37 @@ public class IconTiles : Object {
         }
         try { FileUtils.set_contents (Path.build_filename (dir, Session.IconTiles.STAMP), Session.IconTiles.stamp_text (made)); }
         catch (FileError e) { warning ("icon tiles: %s", e.message); }
+        accent_pictures (dir, system);
+    }
+
+    private Subprocess? painting = null;
+
+    /// The shell's own pictures of its apps (Icons.app, Icons.glyph) from the copy while it's in this accent.
+    private static void show_pictures (string dir, string accent) {
+        bool ready = Session.IconTiles.accent_of (dir) == accent.up ();
+        Icons.accent_pictures_dir = ready ? dir : null;
+        Icons.accent_pictures_in = ready ? accent.up () : null;
+    }
+
+    /// Our own pictures in the person's accent (a theme pack's, or one chosen in Settings), drawn by crimson-theme in
+    /// the copy beside the tiles; taken away again for crimson, the installed theme's own colour.
+    private void accent_pictures (string dir, string system) {
+        var accent = desk.settings.accent;
+        show_pictures (dir, accent);
+        if (painting != null || !Session.IconTiles.accent_wanted (dir, accent, system)) return;
+        if (Environment.find_program_in_path ("crimson-theme") == null) return;
+        try {
+            painting = new Subprocess.newv ({ "crimson-theme", "icons", system, dir, accent }, SubprocessFlags.STDOUT_SILENCE);
+        } catch (Error e) { warning ("icons in the accent: %s", e.message); return; }
+        painting.wait_check_async.begin (null, (o, res) => {
+            try { painting.wait_check_async.end (res); }
+            catch (Error e) { warning ("icons in the accent: %s", e.message); }
+            painting = null;
+            var now = desk.settings.accent;
+            show_pictures (dir, now);
+            // the accent changed again while they were drawn
+            if (now.up () != accent.up ()) soon (2);
+        });
     }
 
     /// One tile: the key, and on it the program's own icon at the size of our pictures (176 of 256), centred.

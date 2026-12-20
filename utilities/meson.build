@@ -56,6 +56,8 @@ if get_option('app')
   # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside
   # the project's folder)
   theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  # theme packs (Settings → Appearance), GLib only
+  themepack = configure_file(input: '../crimson-gtk/themepack.vala', output: 'themepack.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', '../crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
   # the shell's own app pictures, for each one's header
@@ -65,7 +67,7 @@ if get_option('app')
   pixbuf = [dependency('gdk-pixbuf-2.0'), dependency('cairo'), dependency('pangocairo')]
   # the theme and what every program shares, compiled once; the resources stay in each program, as nothing calls
   # them by name and a static library's linker would leave them out
-  common_lib = static_library('utilities-common', theme, 'src/common.vala', link_with: model_lib,
+  common_lib = static_library('utilities-common', theme, themepack, 'src/common.vala', link_with: model_lib,
     dependencies: base + [gtk, posix] + pixbuf)
   common = [theme_resources, pictures]
   shared = [common_lib, model_lib]
@@ -87,7 +89,7 @@ if get_option('app')
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala'] + game, 'blocks'],
                ['crimson-chess', [chess_model, 'src/chess.vala', chess_art] + game, 'chess'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala', 'src/gauge.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],
+               ['crimson-task-manager', ['src/taskmanager.vala', 'src/gauge.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],
                ['crimson-unpack', [unpack_model, 'src/unpack.vala', 'src/zipper.vala'], 'unpack'],
                ['crimson-backup', [backup_model, 'src/backuprestorewindow.vala', 'src/backup.vala', 'src/gauge.vala'], 'backup']]
     executable(p[0], common, p[1], link_with: shared, dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)

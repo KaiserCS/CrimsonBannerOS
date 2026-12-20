@@ -1,0 +1,10 @@
+# A Crimson Banner OS theme pack. Open it in Settings, Appearance, Theme packs.
+[Crimson Banner Theme]
+Format=1
+Name=Crimson Banner
+Comment=The house look: crimson on graphite, under the taskbar's smoked glass and brushed-metal title bars.
+Author=Digital Infrastructure Committee
+Accent=#C8102E
+GlassTint=
+GlassOpacity=60
+TitleBars=metal

@@ -8,6 +8,12 @@ namespace Icons {
     /// else one for the window's app id, else its initial on the graphite plate our pictures are drawn on.
     public Gtk.Image app (Session.App? app, int size, string? app_id = null, string? name = null) {
         if (app != null && app.builtin != "") {
+            var tinted = accent_picture (app.builtin);
+            if (tinted != null) {
+                var img = new Gtk.Image.from_file (tinted);
+                img.pixel_size = size;
+                return img;
+            }
             var res = "/org/redstaros/shell/apps/" + app.builtin + ".png";
             if (has_resource (res)) {
                 var img = new Gtk.Image.from_resource (res);
@@ -16,6 +22,19 @@ namespace Icons {
             }
         }
         return image (app != null ? app.icon : null, size, app_id, app != null ? app.name : name);
+    }
+
+    /// The icon theme's copy with our pictures in the person's accent (IconTiles), while there is one in that accent.
+    public string? accent_pictures_dir = null;
+    /// The accent they're in.
+    public string? accent_pictures_in = null;
+
+    /// One of our pictures in the person's accent (the icon theme's crimson-NAME at 128), or null: the compiled-in
+    /// crimson one then.
+    public string? accent_picture (string builtin) {
+        if (accent_pictures_dir == null) return null;
+        var p = Path.build_filename (accent_pictures_dir, "128x128", "apps", "crimson-" + builtin + ".png");
+        return FileUtils.test (p, FileTest.IS_REGULAR) ? p : null;
     }
 
     /// An icon by its name or file, else one for the window's app id, else the plate with <name>'s initial.

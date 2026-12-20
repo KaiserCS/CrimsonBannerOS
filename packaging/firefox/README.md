@@ -9,6 +9,7 @@ get it from Software (Arch's package or Flathub's), and the theme is waiting for
 | `theme/manifest.json` | the theme: `theme` for a light system, `dark_theme` for a dark one |
 | `theme/sheen-*.svg` | the smoked-glass sheen along the top of the tab strip, as on the taskbar |
 | `build-xpi.py` | makes the add-on file (`crimson-banner-theme-VERSION.xpi`) |
+| `from-pack.py` | makes an unsigned theme from a [theme pack](../../crimson-gtk/THEME-PACKS.md#firefox), its tab strip in the pack's glass tint |
 | `policies.json` | installed as `/usr/lib/firefox/distribution/policies.json`, read by Arch's Firefox |
 | `policies-flatpak.json` | installed in the `org.mozilla.firefox.systemconfig` Flatpak extension folder, read by Flathub's Firefox as `/app/etc/firefox` |
 | `test.sh` | the checks, run by `./check.sh` (packaging) |
@@ -40,7 +41,13 @@ and that is the accent chosen in Settings (GTK's selection colour, which `crimso
 "crimson" over their choice. `test.sh` fails if one of those keys is missing or names a fixed colour. A new accent
 reaches Firefox when it next applies the theme (at its next start).
 
-Text meets WCAG AA on what it sits on, in both schemes; `test.sh` measures every pair.
+Text meets WCAG AA on what it sits on, in both schemes; `test.sh` measures every pair, in this theme and in the
+themes `from-pack.py` makes from each shipped theme pack.
+
+**Theme packs** set the accent, which reaches Firefox as above. The shipped theme can't take a pack's glass tint,
+because release Firefox installs only signed add-ons. `from-pack.py PACK OUT.xpi` makes an unsigned copy with the
+tab strip tinted for the pack's author to sign or for Firefox ESR, Developer Edition and Nightly
+([THEME-PACKS.md](../../crimson-gtk/THEME-PACKS.md#firefox)).
 
 ## How it is installed
 

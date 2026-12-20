@@ -314,6 +314,10 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Software Updates": updates_page (); break;
         case "About": about_page (); break;
         case "Appearance":
+            section ("Theme packs");
+            var theme_packs = new ThemePackControls (bus, sample, values);
+            theme_packs.applied.connect (() => refresh.begin ());
+            group.append (theme_packs);
             section ("Desktop theme");
             var modes = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
             modes.homogeneous = true;
@@ -371,7 +375,14 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             palette.min_children_per_line = (uint) accent_entries.length.clamp (1, 4);
             palette.column_spacing = 2;
             Gtk.ToggleButton? first_colour = null;
-            foreach (var entry in accent_entries) {
+            // an accent from a theme pack that isn't one of the list: shown too, chosen
+            string[] colours = accent_entries;
+            var accent_now = values.lookup ("Accent") ?? "";
+            bool listed = false;
+            foreach (var entry in accent_entries) if (entry.down ().has_suffix ("\t" + accent_now.down ())) listed = true;
+            if (!listed && Crimson.ThemePack.is_hex (accent_now)) colours += "Theme pack colour\t" + accent_now;
+            palette.max_children_per_line = (uint) colours.length.clamp (1, 12);
+            foreach (var entry in colours) {
                 var parts = entry.split ("\t", 2);
                 if (parts.length != 2) continue;
                 var rgba = Gdk.RGBA ();

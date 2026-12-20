@@ -39,7 +39,7 @@ Use the tokens by name (`@accent`, `@fg` and the rest in GTK CSS), never a raw h
 | Warning | `#D99A1E` (`#A86A00` on light) | something to look at soon, never the accent: a drive nearly full, a copy under way |
 | Tag colours | rose `#D65DB1`, amber, green, blue, violet, orange, teal (`tag_rose` … `tag_teal`, darker on light) | the person's own tags in Files; none is the default accent, so a tag never reads as selected |
 
-The person can swap the accent for Blue `#0078D4`, Green `#107C10`, Orange `#D83B01`, Purple `#744DA9`, Teal `#00828A` or Gray `#5D5A58`. Design so any of them works: never write "red" or "crimson" in a label, and keep the brand mark on `RedStarBrush`.
+The person can swap the accent for Blue `#0078D4`, Green `#107C10`, Orange `#D83B01`, Purple `#744DA9`, Teal `#00828A` or Gray `#5D5A58`, or for a theme pack's own colour ([theme packs](crimson-gtk/THEME-PACKS.md)). A pack's colour must keep white text on it at 4.5:1 and show against the dark backdrop at 2:1, as the listed accents do. Design so any of them works: never write "red" or "crimson" in a label, and keep the brand mark on `RedStarBrush`.
 
 Rules:
 
