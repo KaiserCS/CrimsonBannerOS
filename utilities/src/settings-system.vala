@@ -1,26 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 private class AccountOverview : Gtk.Box {
-    private Gtk.Stack avatar = new Gtk.Stack ();
-    private Gtk.Picture photo = new Gtk.Picture ();
+    private Gtk.Image photo = new Gtk.Image ();
     private Gtk.Label state = Utility.status_line ();
-    private Gtk.Button choose = new Gtk.Button.with_label ("Change photo…");
+    private Gtk.Button choose = new Gtk.Button.with_label ("Browse photos…");
+    private Gtk.FlowBox gallery = new Gtk.FlowBox ();
     private DBusConnection? bus;
+    private string fallback;
 
-    public AccountOverview (DBusConnection? bus, bool sample, string login, string host, string kind, string filename) {
+    /// choices: the folder of pictures to choose from (Paths.avatars_dir in the desktop); the default picture,
+    /// a new account's, is beside it as avatar.png (assets/ in the source, /usr/share/crimson-banner installed).
+    public AccountOverview (DBusConnection? bus, bool sample, string login, string host, string kind, string filename, string choices) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 10);
         this.bus = bus;
+        fallback = choices != "" ? Path.build_filename (Path.get_dirname (choices), "avatar.png") : "";
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 16);
-        var placeholder = new Gtk.Image.from_icon_name ("avatar-default-symbolic");
-        placeholder.pixel_size = 56;
-        photo.content_fit = Gtk.ContentFit.COVER;
-        photo.can_shrink = true;
-        avatar.set_size_request (72, 72);
-        avatar.valign = Gtk.Align.START;
-        avatar.tooltip_text = "Profile photo";
-        avatar.add_named (placeholder, "placeholder");
-        avatar.add_named (photo, "photo");
-        row.append (avatar);
+        var frame = round_frame (photo, 72);
+        frame.valign = Gtk.Align.START;
+        frame.tooltip_text = "Profile picture";
+        frame.update_property (Gtk.AccessibleProperty.LABEL, "Profile picture", -1);
+        row.append (frame);
         var detail = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         var name = new Gtk.Label (login);
         name.add_css_class ("h2");
@@ -30,20 +29,80 @@ private class AccountOverview : Gtk.Box {
         if (kind != "") device_note (detail, kind == "Admin" ? "Administrator" : "%s account".printf (kind));
         choose.halign = Gtk.Align.START;
         choose.sensitive = bus != null && !sample;
+        choose.tooltip_text = "Use a photo from this computer";
         choose.clicked.connect (choose_photo);
         detail.append (choose);
         row.append (detail);
         append (row);
+
+        // the pictures to choose from: the default first, then the folder's, in a row that wraps in a small window
+        var heading = new Gtk.Label ("Choose a picture");
+        heading.xalign = 0;
+        heading.add_css_class ("dim-label");
+        append (heading);
+        gallery.selection_mode = Gtk.SelectionMode.NONE;
+        gallery.homogeneous = true;
+        gallery.halign = Gtk.Align.START;
+        gallery.min_children_per_line = 4;
+        gallery.max_children_per_line = 12;
+        gallery.column_spacing = 6;
+        gallery.row_spacing = 6;
+        gallery.update_property (Gtk.AccessibleProperty.LABEL, "Pictures to choose from", -1);
+        if (fallback != "" && FileUtils.test (fallback, FileTest.IS_REGULAR)) add_choice (fallback, "Default", "", sample);
+        foreach (var file in pictures_in (choices)) {
+            var title = file.substring (0, file.length - 4).replace ("-", " ");
+            title = title.get_char (0).toupper ().to_string () + title.substring (title.index_of_nth_char (1));
+            add_choice (Path.build_filename (choices, file), title, Path.build_filename (choices, file), sample);
+        }
+        heading.visible = gallery.get_first_child () != null;
+        append (gallery);
         append (state);
         show_photo (filename);
     }
 
-    private void show_photo (string filename) {
-        if (filename == "") return;
+    /// The folder's PNGs by name.
+    private static string[] pictures_in (string dir) {
+        var names = new GenericArray<string> ();
+        if (dir == "") return {};
         try {
-            photo.paintable = Gdk.Texture.from_filename (filename);
-            avatar.visible_child_name = "photo";
-        } catch (Error error) { avatar.visible_child_name = "placeholder"; }
+            var d = Dir.open (dir);
+            string? n;
+            while ((n = d.read_name ()) != null) if (n.has_suffix (".png") && !n.has_prefix (".")) names.add (n);
+        } catch (FileError e) { }
+        names.sort (strcmp);
+        return names.data;
+    }
+
+    /// A square picture (the desktop keeps them square) in a round frame of a size.
+    private static Gtk.Widget round_frame (Gtk.Image picture, int size) {
+        picture.pixel_size = size;
+        var frame = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        frame.add_css_class ("settings-avatar");
+        frame.overflow = Gtk.Overflow.HIDDEN;
+        frame.halign = frame.valign = Gtk.Align.CENTER;
+        frame.append (picture);
+        return frame;
+    }
+
+    /// A picture to choose: what it shows, its name (for the tooltip and screen readers) and what the desktop is
+    /// asked to use ("" for the default).
+    private void add_choice (string shown, string title, string use, bool sample) {
+        var picture = new Gtk.Image ();
+        try { picture.paintable = Gdk.Texture.from_filename (shown); } catch (Error e) { return; }
+        var key = new Gtk.Button ();
+        key.add_css_class ("settings-swatch");
+        key.child = round_frame (picture, 44);
+        key.tooltip_text = title;
+        key.update_property (Gtk.AccessibleProperty.LABEL, title + " picture", -1);
+        key.sensitive = bus != null && !sample;
+        key.clicked.connect (() => change_photo.begin (use));
+        gallery.insert (key, -1);
+    }
+
+    private void show_photo (string filename) {
+        var file = filename != "" && FileUtils.test (filename, FileTest.IS_REGULAR) ? filename : fallback;
+        try { photo.paintable = file != "" ? Gdk.Texture.from_filename (file) : null; }
+        catch (Error error) { photo.paintable = null; }
     }
 
     private void choose_photo () {
@@ -67,15 +126,16 @@ private class AccountOverview : Gtk.Box {
         });
     }
 
+    /// path: a photo or one of the pictures, "" for the default.
     private async void change_photo (string path) {
-        choose.sensitive = false;
+        choose.sensitive = gallery.sensitive = false;
         try {
             var reply = yield bus.call ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell", "SetProfilePhoto",
                 new Variant ("(s)", path), new VariantType ("(s)"), DBusCallFlags.NO_AUTO_START, 15000);
             show_photo (reply.get_child_value (0).get_string ());
-            state.label = "Profile photo changed.";
-        } catch (Error error) { state.label = "Could not save this photo. Try a different image."; }
-        choose.sensitive = true;
+            state.label = "Profile picture changed.";
+        } catch (Error error) { state.label = "Could not save this picture. Try a different image."; }
+        choose.sensitive = gallery.sensitive = true;
     }
 }
 

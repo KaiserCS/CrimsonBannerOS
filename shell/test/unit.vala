@@ -465,6 +465,8 @@ void shell_settings_tests () {
     var view = shared.overview ("26.12.0");
     yes (view.lookup ("InstalledVersion") == "26.12.0" && view.lookup ("AccountName") == Environment.get_user_name (),
          "SettingsOverview: this desktop's version (not the system's name)");
+    yes (view.lookup ("AvatarChoices") == Session.Paths.avatars_dir () && view.contains ("AvatarPath"),
+         "SettingsOverview: the folder of account pictures to choose from");
     yes (Session.ShellSettings.PAGES.length == 21 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
     yes ("UiFont\tInter" in shared.appearance (false) && "SoundTheme\tcrimson-banner\tCrimson Banner" in shared.appearance (true)
          && !("SoundTheme\tcrimson-banner\tCrimson Banner" in shared.appearance (false)), "the appearance choices");

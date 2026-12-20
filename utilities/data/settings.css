@@ -12,6 +12,8 @@
 button.settings-swatch { background: none; border: none; box-shadow: none; padding: 0; min-width: 36px; min-height: 36px; border-radius: 999px; }
 button.settings-swatch:hover { background-color: alpha(@fg, 0.06); }
 button.settings-swatch:checked { background: none; }
+/* the profile picture and the pictures to choose from, round as on Start and the lock screen */
+.settings-avatar { border-radius: 999px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25); }
 .settings-suggestion { border: 1px solid @rule; border-radius: 8px; }
 .settings-suggestion textview, .settings-suggestion textview text { background: transparent; }
 .settings-network { padding: 4px 0; }

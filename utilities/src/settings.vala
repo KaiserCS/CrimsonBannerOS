@@ -184,6 +184,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("HasLockPassword", "false");
                 values.insert ("AccountType", "Admin");
                 values.insert ("AccountName", "casey");
+                values.insert ("AvatarChoices", Environment.get_variable ("CRIMSON_AVATARS") ?? "");
                 values.insert ("ComputerName", "crimson-laptop");
                 values.insert ("InRedStarComp", "true");
                 directory = { "Appearance\ttheme accent colour fonts pointer", "Wallpapers\tbackground picture",

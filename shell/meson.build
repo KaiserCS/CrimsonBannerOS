@@ -29,6 +29,9 @@ session = [holidays, forecast, themepack] + files('session/paths.vala', 'session
 # where the wallpapers are installed (session/paths.vala)
 add_project_arguments('-DCRIMSON_DATADIR="' + (get_option('prefix') / get_option('datadir')) + '"', language: 'c')
 install_subdir('../assets/wallpapers', install_dir: get_option('datadir') / 'backgrounds' / 'crimson-banner', strip_directory: true)
+# the account pictures to choose from, and beside them the default one (Settings → Account)
+install_subdir('../assets/avatars', install_dir: get_option('datadir') / 'crimson-banner' / 'avatars', strip_directory: true)
+install_data('../assets/avatar.png', install_dir: get_option('datadir') / 'crimson-banner')
 
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
 test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,
