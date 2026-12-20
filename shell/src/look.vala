@@ -286,11 +286,33 @@ namespace Look {
                           background-image: linear-gradient(160deg, #2E2E34, #18181C); border: 1px solid alpha(#FFFFFF, 0.06); }
             button.tile:hover { background-image: linear-gradient(160deg, #3A3A41, #202025); border-color: alpha(#FFFFFF, 0.14); }
             button.tile:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -2px; }
-            button.tile.accent { background-image: linear-gradient(160deg, #D0163A, #9A0B22); border-color: alpha(#FFFFFF, 0.10); }
-            button.tile.accent:hover { background-image: linear-gradient(160deg, #DE2148, #A80E27); }
             button.tile > overlay { padding: 8px 9px 6px 9px; }
             button.tile.small > overlay { padding: 0; }
-            button.tile.picture > overlay { padding: 0; }
+            button.tile.object-tile > overlay { padding: 0; }
+            button.tile.object-tile .tile-art { color: @accent; }
+            button.tile.object-tile:hover { filter: brightness(1.08); }
+            button.tile.object-tile:focus-visible { outline-offset: -3px; box-shadow: 0 0 0 2px #FFFFFF; }
+            .high-contrast button.tile.object-tile { border-color: white; }
+            .high-contrast button.tile.object-tile:focus-visible { outline-color: #FFD700; }
+            /* Notes' stitched binding and the edges of the pages below the top sheet. */
+            button.tile.notepad > overlay { padding: 0; }
+            button.tile.notepad:hover { filter: brightness(1.06); }
+            button.tile.notepad:focus-visible { outline-color: #17599A; outline-offset: -3px; }
+            .notepad .note-binding { padding: 3px 4px;
+                background-image: linear-gradient(to bottom, shade(@accent, 0.92), shade(@accent, 0.62) 55%, shade(@accent, 0.46));
+                box-shadow: inset 0 1px rgba(255,255,255,0.28), inset 0 -2px rgba(0,0,0,0.35); }
+            .notepad .note-stitch { min-height: 6px; border-top: 1px dashed rgba(255,255,255,0.52);
+                                     border-bottom: 1px dashed rgba(255,255,255,0.52); }
+            .notepad.small .note-stitch { min-height: 0; border-top: none; }
+            .notepad.large .note-stitch { min-height: 12px; }
+            .notepad .note-page { color: #22303F; font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 11px;
+                background-color: #F6F0DC; background-image: linear-gradient(to bottom, rgba(70,50,20,0.22), transparent 8px);
+                box-shadow: inset 0 -1px #C4B898, inset 0 -2px #F6F0DC, inset 0 -3px #D3C8AB; }
+            .notepad.wide .note-page { font-size: 12px; }
+            .notepad.large .note-page { font-size: 15px; }
+            .high-contrast .notepad .note-page, .high-contrast .notepad .note-binding { background: black; color: white; box-shadow: none; }
+            .high-contrast button.tile.notepad { border-color: white; }
+            .high-contrast button.tile.notepad:focus-visible { outline-color: #FFD700; }
             /* the Weather tile's skies: darker at the top left, under the words */
             button.tile.sky > overlay { padding: 0; }
             button.tile.sky:hover { filter: brightness(1.1); }
@@ -317,7 +339,6 @@ namespace Look {
             button.tile.sky-snow-night { background-image: linear-gradient(160deg, #1B283A, #384A60); }
             button.tile.sky-storm-day { background-image: linear-gradient(160deg, #2A1F3F, #564066); }
             button.tile.sky-storm-night { background-image: linear-gradient(160deg, #150E23, #342744); }
-            button.tile .live-shade { padding: 14px 9px 6px 9px; background-image: linear-gradient(to bottom, alpha(#000000, 0), alpha(#000000, 0.72)); }
             button.tile .tile-name { font-size: 11.5px; font-weight: 500; color: #FFFFFF; }
             button.tile .live-kicker { font-size: 11px; font-weight: 500; color: alpha(#FFFFFF, 0.72); }
             button.tile .live-big { font-size: 14px; font-weight: 600; color: #FFFFFF; }
@@ -325,10 +346,7 @@ namespace Look {
             button.tile .live-small { font-size: 11.5px; color: alpha(#FFFFFF, 0.82); }
             button.tile .tile-badge { background-color: @accent; color: #FFFFFF; border-radius: 9px; min-width: 18px; min-height: 18px;
                                       font-size: 11px; font-weight: 600; padding: 0 5px; }
-            button.tile.accent .tile-badge { background-color: #FFFFFF; color: #9A0B22; }
             button.tile .tile-badge.dot { min-width: 8px; min-height: 8px; padding: 0; border-radius: 4px; margin: 4px; }
-            progressbar.live-progress > trough { min-height: 3px; background-color: alpha(#FFFFFF, 0.14); border-radius: 2px; }
-            progressbar.live-progress > trough > progress { min-height: 3px; margin: 0; background-color: #E8264A; border-radius: 2px; }
             button.group-name { padding: 2px 4px; min-height: 0; font-size: 13px; font-weight: 600; color: alpha(@fg, 0.8); }
             entry.group-entry { min-height: 26px; font-size: 13px; }
             .new-group { border: 1px dashed alpha(@fg, 0.3); border-radius: 6px; color: alpha(@fg, 0.6); font-size: 12px; }

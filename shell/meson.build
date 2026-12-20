@@ -50,9 +50,10 @@ if get_option('app')
   pictures = gnome.compile_resources('shell-resources', 'data/shell.gresource.xml',
     source_dir: ['../assets/apps', '../assets'], c_name: 'shell')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
-  executable('crimson-shell', session, theme, theme_resources, pictures, built,
+  gauge = configure_file(input: '../utilities/src/gauge.vala', output: 'gauge.vala', copy: true)
+  executable('crimson-shell', session, gauge, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
-    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/skyart.vala', 'src/tray.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
+    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/skyart.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/tray.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
   # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
   executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])

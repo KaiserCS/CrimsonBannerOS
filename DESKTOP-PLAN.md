@@ -103,7 +103,7 @@ unchanged (it reads StartSection "both" as its own apps).
 **Start's tiles (10 Dec 2026).** The pinned apps are tiles now (`src/tiles.vala`, kept in `session/tiles.vala`), as
 Windows 10 had them: graphite, small, medium, wide or large, in named groups packed six cells wide, the groups in as
 many columns as Start is wide, Recent in a column on the left. Live tiles say what's new from what's already on the
-computer: Calendar the next events (events.json, crimson-red), Files the last file opened, Notes the newest note, CD
+computer: Calendar the next events (events.json), Files the last file opened, Notes the newest note, CD
 Player what's playing (MPRIS), and any tile its app's notifications as a count. Since 17 Dec 2026 also Weather the
 place it showed last (its own cached forecast, so Start fetches nothing), Task Manager the memory in use, Disks the
 home folder's free space, Screenshot and Camera the newest picture filling the tile, Screen Recorder and Voice Memos
@@ -113,7 +113,27 @@ The Weather tile wears its sky: a colour for clear, cloudy, overcast, fog, rain,
 (`look.vala`, `sky-…`), and the sky painted on it, skeuomorphic rather than a line icon (`src/skyart.vala`): a glowing
 sun, a cratered moon among stars, clouds lit from above with shadows under them, glassy rain, soft snow, mist and a
 lightning bolt, under a glassy sheen with an inner shadow and shadowed words. A large Weather tile also shows the next four hours
-along its foot, each with its own small sky and temperature, in a sunken glass well. Nothing moves. Drag a tile to move it (before another,
+along its foot, each with its own small sky and temperature, in a sunken glass well. While Start is visible, live tiles
+reread local data every 30 seconds. Task Manager and CD Player check memory and playback every three seconds.
+Files, Writer, Sheets, Slides and Image Viewer cycle through up to three recent items every six seconds, starting
+with the newest when Start opens. Notes has the app's stitched binding and ruled paper. The small pad
+shows no text. Medium, wide and large pads show the latest note, with its first line in bold and more room for
+the body as the tile grows.
+
+The other live tiles draw the objects from their apps in `shell/src/tileart.vala`. Calendar turns its ring-bound
+pad to the next event's date. Files puts the recent item's name and age on the cover of a tabbed folder.
+Long filenames shorten in the middle to keep the extension visible.
+Writer shows a manuscript, Sheets a grid and Slides a projection screen.
+Studio holds all three in one stitched portfolio. Its illustrated pages use each app's colour from Studio and
+keep recent filenames private at every size.
+Camera frames the last photo in a viewfinder, Screenshot shows a monitor and Image Viewer a print. Screen Recorder
+has a clapperboard, Voice Memos a cassette and Music a disc with the player's state and progress, when available.
+Task Manager and Disks share the apps' gauge (`utilities/src/gauge.vala`). The needles show the proportion of memory
+in use and the share of the home drive that's full. The disk readout gives the space still free.
+
+Small tiles keep filenames, photos, appointments and media titles private. The small calendar shows today and
+the two small gauges keep their readings. Turn a live tile off to hide its preview and return to the app icon.
+Drag a tile to move it (before another,
 to a group's end by its heading, or to "Drop here for a new group"); its right button resizes it, turns it live or not,
 moves it to a new group or unpins it; a group's heading renames it. Start is as big as you drag it (its top and right
 edges; StartWidth, StartHeight), 884 × 600 at first on a screen 1200 wide or more, and the button beside the search

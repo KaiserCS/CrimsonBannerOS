@@ -1201,6 +1201,16 @@ void browser_and_diagnostics_tests () {
 }
 
 void live_tests () {
+    var tile = new Session.Tile ("rs:camera", Session.TileSize.SMALL);
+    yes (!Session.Live.needs_data (tile, "camera") && !Session.Live.needs_data (tile, "files")
+         && !Session.Live.needs_data (tile, "calendar"), "small tiles skip photos, files and appointments");
+    yes (Session.Live.needs_data (tile, "taskmgr") && Session.Live.needs_data (tile, "disks"),
+         "small dials still have real readings");
+    tile.size = Session.TileSize.WIDE;
+    yes (Session.Live.needs_data (tile, "camera"), "growing a tile enables its preview");
+    tile.live = false;
+    yes (!Session.Live.needs_data (tile, "camera") && !Session.Live.needs_data (tile, "disks"),
+         "switching off a tile stops both previews and instruments");
     var now = new DateTime.local (2026, 12, 10, 12, 0, 0);
     var json = """[{"Date":"2026-12-10","Time":"09:00","Title":"Gone"},{"Date":"2026-12-10","Time":"18:00","Title":"Branch meeting"},
                    {"Date":"2026-12-11","Time":"10:00","Title":"Leaflet drop"},{"Date":"2026-12-20","Time":"","Title":"Party"}]""";
@@ -1211,7 +1221,9 @@ void live_tests () {
     // holidays count as all-day events, when they're shown (Calendar's choice)
     a = Session.Live.agenda ("[]", now, false, true);
     yes (a[1] == "Christmas Eve" && a[2] == "25 Dec Christmas Day", "the calendar tile: the next holidays, " + a[1] + ", " + a[2]);
-    a = Session.Live.agenda ("[]", new DateTime.local (2026, 4, 30, 12, 0, 0), false, true);
+    DateTime? page;
+    a = Session.Live.agenda ("[]", new DateTime.local (2026, 4, 30, 12, 0, 0), false, true, out page);
+    yes (page != null && page.format ("%F") == "2026-05-01", "the calendar page follows the event across months");
     yes (a[0] == "Tomorrow" && a[1] == "International Workers' Day", "May Day: " + a[0] + " " + a[1]);
     yes (Session.Live.agenda ("[]", now)[2] == "Nothing planned", "no holidays unless asked");
     yes (Holidays.on ("2026-10-12") == "Indigenous Peoples' Day", "the second Monday of October");
@@ -1222,7 +1234,8 @@ void live_tests () {
     yes (Session.Live.long_date (new DateTime.local (2026, 12, 10, 9, 0, 0), true) == "Thursday, the 10th of December 2026",
          "a day written out");
     yes (Session.Live.twelve_hour ("00:05") == "12:05 AM" && Session.Live.twelve_hour ("12:30") == "12:30 PM", "midnight, noon");
-    a = Session.Live.agenda ("[]", now);
+    a = Session.Live.agenda ("[]", now, false, false, out page);
+    yes (page != null && page.format ("%F") == "2026-12-10", "an empty calendar shows today's page");
     yes (a[2] == "Nothing planned" && a[0] == now.format ("%A"), "and with nothing planned, the day");
     yes (Session.Live.day_word ("2026-12-13", now) == new DateTime.local (2026, 12, 13, 0, 0, 0).format ("%A")
          && Session.Live.day_word ("2026-12-30", now) == "30 Dec", "a weekday this week, else the date");
@@ -1231,9 +1244,13 @@ void live_tests () {
         FileUtils.set_contents (Path.build_filename (dir, "old.txt"), "Old note");
         File.new_for_path (Path.build_filename (dir, "old.txt")).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 100, FileQueryInfoFlags.NONE);
         FileUtils.set_contents (Path.build_filename (dir, "new.txt"), "Print shop\n\nask about 500 more leaflets\n");
-        yes (Session.Live.latest_note (dir) == "Print shop ask about 500 more leaflets", "the notes tile: the newest note");
+        yes (Session.Live.latest_note (dir) == "Print shop\nask about 500 more leaflets", "the notes tile keeps the heading above the body");
         yes (Session.Live.latest_note (dir, 8) == "Print s…" && Session.Live.latest_note ("/nonexistent") == null,
              "cut short; none without notes");
+        FileUtils.set_contents (Path.build_filename (dir, "new.txt"), "Café\n朝食\nMore");
+        yes (Session.Live.latest_note (dir, 8) == "Café\n朝食…", "keep Unicode lines intact when shortening the notepad");
+        FileUtils.set_contents (Path.build_filename (dir, "new.txt"), "  \n");
+        yes (Session.Live.latest_note (dir) == null, "a blank page shows no older note");
         // Calendar's reminders: due within the last ten minutes, told once, and marked in the file
         var ev = Path.build_filename (dir, "events.json");
         FileUtils.set_contents (ev, """[
@@ -1353,6 +1370,13 @@ void more_live_tests () {
                                         new Session.RecentFile ("/d/old.ods.xlsx", "Older.xlsx", nine - 60) };
         var doc = Session.Live.latest_document (recent, { ".xlsx", ".csv" }, nine + 3 * 3600);
         yes (doc != null && doc.big == "Budget" && doc.kicker == "Last opened" && doc.small == "3 h ago" && doc.picture == null, "the sheets tile: the last workbook");
+        doc = Session.Live.latest_document (recent, { ".xlsx" }, nine, "Last opened", false, 1);
+        yes (doc.big == "Older" && doc.kicker == "Recently opened", "cycle through matching documents only");
+        yes (Session.Live.latest_document (recent, { ".xlsx" }, nine, "Last opened", false, 2).big == "Budget",
+             "wrap to the newest matching document");
+        recent += new Session.RecentFile ("/d/Extra", "Extra", nine - 120, true);
+        yes (Session.Live.latest_document (recent, {}, nine, "Files", false, 3).big == "Minutes.odt",
+             "Files keeps extensions and cycles through at most three items");
         yes (Session.Live.latest_document (recent, { ".odp" }, 0) == null, "none of its kind, none");
     } catch (Error e) { yes (false, "more live tiles: " + e.message); }
 }

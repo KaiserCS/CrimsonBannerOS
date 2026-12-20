@@ -9,7 +9,9 @@ namespace Live {
     /// The calendar tile: { a heading (Today, Tomorrow, a weekday or a date), the next event, the one after }. With
     /// nothing coming, the day and the date, and "Nothing planned". Times on a 12-hour clock unless clock_24h.
     /// With <holidays>, the coming two months' holidays (holidays.vala) count as events.
-    public string[] agenda (string events_json, DateTime now, bool clock_24h = false, bool holidays = false) {
+    public string[] agenda (string events_json, DateTime now, bool clock_24h = false, bool holidays = false,
+                            out DateTime? page = null) {
+        page = now;
         var upcoming = new GenericArray<Event> ();
         var today = now.format ("%Y-%m-%d");
         var clock = now.format ("%H:%M");
@@ -37,6 +39,8 @@ namespace Live {
         upcoming.sort ((a, b) => a.date != b.date ? strcmp (a.date, b.date) : strcmp (a.time, b.time));
         if (upcoming.length == 0) return { now.format ("%A"), Session.Live.long_date (now).split (", ", 2)[1], "Nothing planned" };
         var first = upcoming[0];
+        // The pad shows the date of the event, even when its heading just says "Tomorrow".
+        page = new DateTime.from_iso8601 (first.date + "T12:00:00Z", null);
         string next = "";
         if (upcoming.length > 1) {
             var second = upcoming[1];
@@ -116,7 +120,7 @@ namespace Live {
         return then.format ("%-d %b");
     }
 
-    /// The newest note in <dir> (Notes' .txt files): its first lines, joined, at most <max> characters; or null.
+    /// The newest note in <dir> (Notes' .txt files): its first non-empty lines, at most <max> characters; or null.
     public string? latest_note (string dir, int max = 120) {
         string? newest = null;
         int64 best = 0;
@@ -139,14 +143,20 @@ namespace Live {
         foreach (var l in text.split ("\n")) {
             var t = l.strip ();
             if (t == "") continue;
-            if (words.len > 0) words.append (" ");
+            if (words.len > 0) words.append ("\n");
             words.append (t);
-            if (words.len >= max) break;
+            if (words.str.char_count () > max) break;
         }
         var s = words.str;
         if (s == "") return null;
         if (s.char_count () > max) s = s.substring (0, s.index_of_nth_char (max - 1)).strip () + "…";
         return s;
+    }
+
+    /// Small tiles keep private previews off the board. Only the two system
+    /// instruments need a reading at this size. Calendar draws today's date.
+    public bool needs_data (Tile tile, string builtin) {
+        return tile.live && (tile.size != TileSize.SMALL || builtin == "taskmgr" || builtin == "disks");
     }
 
     /// What a live tile shows: a line above (the kicker), a heading, a line or a paragraph under it, a bar (0–1, or
@@ -157,7 +167,8 @@ namespace Live {
         public string small = "";
         public double progress = -1;
         public string? picture = null;
-        public bool accent = false;
+        public DateTime? page = null;      // Calendar's page
+        public bool paused = false;        // Music's transport indicator
         /// Weather's: the sky it shows (a CSS class, "sky-rain-night"), drawn behind the words; "" for none.
         public string sky = "";
         public int code = -1;               // the WMO weather code
@@ -220,14 +231,22 @@ namespace Live {
     /// The document opened most lately (of <recent>, newest first) whose name ends with one of <suffixes>, or null:
     /// its name without the extension, and when. With <picture>, the file is the tile's picture.
     public Face? latest_document (RecentFile[] recent, string[] suffixes, int64 now, string kicker = "Last opened",
-                                  bool picture = false) {
+                                  bool picture = false, uint turn = 0) {
+        // Keep the rotation short and always start with the most recent item.
+        RecentFile[] matches = {};
         foreach (var r in recent) {
-            if (r.folder || !ends_with (r.path, suffixes)) continue;
-            var f = new Face (kicker, bare_name (r.name), Recent.ago (r.when, now));
-            if (picture) f.picture = r.path;
-            return f;
+            if (suffixes.length > 0 && (r.folder || !ends_with (r.path, suffixes))) continue;
+            matches += r;
+            if (matches.length == 3) break;
         }
-        return null;
+        if (matches.length == 0) return null;
+        var index = turn % matches.length;
+        var item = matches[index];
+        if (index != 0 && kicker == "Last opened") kicker = "Recently opened";
+        if (index != 0 && kicker == "Last viewed") kicker = "Recently viewed";
+        var f = new Face (kicker, suffixes.length == 0 ? item.name : bare_name (item.name), Recent.ago (item.when, now));
+        if (picture) f.picture = item.path;
+        return f;
     }
 
     /// The memory in use, from /proc/meminfo's lines (what MemAvailable doesn't leave): "26% in use", "4.2 GB of

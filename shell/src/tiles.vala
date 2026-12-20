@@ -67,7 +67,12 @@ public class NowPlaying : Object {
     public double progress = -1;            // 0–1, or -1 when the player doesn't say
     public signal void changed ();
 
+    public bool paused = false;
+    private bool busy = false;
+
     public async void refresh () {
+        if (busy) return;
+        busy = true;
         string t = "", a = "", status = "";
         double p = -1;
         try {
@@ -98,7 +103,9 @@ public class NowPlaying : Object {
                 } catch (Error e) { }
             }
         } catch (Error e) { }
-        if (t != title || a != artist || p != progress) {
+        busy = false;
+        if (t != title || a != artist || p != progress || paused != (status == "Paused")) {
+            paused = status == "Paused";
             title = t;
             artist = a;
             progress = p;
@@ -134,6 +141,11 @@ public class TileBoard : Gtk.Box {
     private HashTable<string, Session.Live.Face> faces = new HashTable<string, Session.Live.Face> (str_hash, str_equal);
     private HashTable<string, Gdk.Texture> pictures = new HashTable<string, Gdk.Texture> (str_hash, str_equal);
 
+    private uint timer;
+    private uint tick;
+    private Session.RecentFile[] recent = {};
+    private GenericSet<string> wanted = new GenericSet<string> (str_hash, str_equal);
+
     public TileBoard (Desk desk) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
         this.desk = desk;
@@ -146,8 +158,38 @@ public class TileBoard : Gtk.Box {
         scroll.hexpand = true;
         scroll.child = cols;
         append (scroll);
-        playing.changed.connect (() => { if (get_mapped ()) rebuild (); });
-        desk.notes.changed.connect (() => { if (get_mapped ()) rebuild (); });
+        playing.changed.connect (() => { if (get_mapped ()) repaint ("cdplayer"); });
+        map.connect (() => {
+            timer = Timeout.add_seconds (3, () => {
+                if (tiles == null) return Source.CONTINUE;
+                tick++;
+                if (tick % 10 == 0) {
+                    // The small calendar still needs to turn at midnight.
+                    if (wanted.length == 0) { repaint ("calendar"); return Source.CONTINUE; }
+                    read_faces ();
+                    repaint ();
+                } else {
+                    if (wanted.contains ("taskmgr")) {
+                        read_face ("taskmgr");
+                        repaint ("taskmgr");
+                    }
+                    if (tick % 2 == 0 && recent.length > 1) {
+                        foreach (var id in document_apps) {
+                            if (!wanted.contains (id)) continue;
+                            read_face (id);
+                            repaint (id);
+                        }
+                    }
+                }
+                if (tick % 10 != 0 && wanted.contains ("cdplayer")) playing.refresh.begin ();
+                return Source.CONTINUE;
+            });
+        });
+        unmap.connect (() => {
+            if (timer != 0) Source.remove (timer);
+            timer = 0;
+        });
+        desk.notes.changed.connect (() => { if (get_mapped ()) repaint (); });
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((val, code, mods) => arrow (val));
         add_controller (keys);
@@ -159,8 +201,8 @@ public class TileBoard : Gtk.Box {
     public void refresh (int width) {
         this.width = width;
         tiles = desk.start_tiles ();
+        tick = 0;
         read_faces ();
-        playing.refresh.begin ();
         rebuild ();
     }
 
@@ -170,88 +212,96 @@ public class TileBoard : Gtk.Box {
     /// What the live tiles that are pinned say, read again from what's on the computer (nothing is fetched).
     private void read_faces () {
         faces.remove_all ();
-        var wanted = new GenericSet<string> (str_hash, str_equal);
+        wanted.remove_all ();
         foreach (var g in tiles.groups) foreach (var t in g.tiles) {
-            if (!t.live || t.size == Session.TileSize.SMALL || app_of == null) continue;
+            if (!t.live || app_of == null) continue;
             var app = app_of (t.key);
-            if (app != null) wanted.add (face_id (app));
+            if (app != null && Session.Live.needs_data (t, app.builtin))
+                wanted.add (face_id (app));
         }
+        recent = {};
+        foreach (var id in document_apps)
+            if (wanted.contains (id)) { recent = StartMenu.recent_files_list (60); break; }
+        foreach (var id in wanted.get_values ()) read_face (id);
+        if (wanted.contains ("cdplayer")) playing.refresh.begin ();
+    }
+
+    private const string[] document_apps = { "files", "writer", "sheets", "slides", "imageviewer" };
+
+    private void read_face (string id) {
         var now = new DateTime.now_utc ().to_unix ();
         var config = Session.Paths.config_dir ();
-        Session.RecentFile[] recent = {};
-        foreach (var id in new string[] { "files", "writer", "sheets", "slides", "imageviewer" })
-            if (wanted.contains (id)) { recent = StartMenu.recent_files_list (60); break; }
-        foreach (var id in wanted.get_values ()) {
-            Session.Live.Face? f = null;
-            switch (id) {
-                case "calendar":
-                    // no events.json (Calendar never used): get_contents leaves it null
-                    string? json = null;
-                    try { FileUtils.get_contents (Session.Paths.config_file ("events.json"), out json); } catch (FileError e) { }
-                    var agenda = Session.Live.agenda (json ?? "", new DateTime.now_local (), desk.settings.clock_24h,
-                                                      Holidays.shown (config));
-                    if (agenda.length < 3) break;
-                    f = new Session.Live.Face (agenda[0], agenda[1], agenda[2]);
-                    f.accent = true;
-                    break;
-                case "files":
-                    if (recent.length == 0) break;      // (folders too, as before)
-                    f = new Session.Live.Face ("Files", recent[0].name, Session.Recent.ago (recent[0].when, now));
-                    break;
-                case "notes":
-                    var note = Session.Live.latest_note (Path.build_filename (config, "notes"));
-                    if (note != null) f = new Session.Live.Face ("Notes", "", note);
-                    break;
-                case "crimson-weather":
-                    string? settings = null;
-                    var dir = Path.build_filename (Environment.get_user_config_dir (), "crimson-weather");
-                    try { FileUtils.get_contents (Path.build_filename (dir, "settings.json"), out settings); } catch (FileError e) { }
-                    f = Session.Live.weather (Path.build_filename (Environment.get_user_cache_dir (), "crimson-weather"), settings,
-                                              now, Weather.Units.measurement_locale (), desk.settings.clock_24h);
-                    break;
-                case "taskmgr":
-                    string meminfo = "";
-                    try { FileUtils.get_contents ("/proc/meminfo", out meminfo); } catch (FileError e) { }
-                    f = Session.Live.memory (meminfo);
-                    break;
-                case "disks":
-                    try {
-                        var info = File.new_for_path (Environment.get_home_dir ()).query_filesystem_info ("filesystem::*");
-                        f = Session.Live.free_space ("Home folder", info.get_attribute_uint64 (FileAttribute.FILESYSTEM_FREE),
-                                                     info.get_attribute_uint64 (FileAttribute.FILESYSTEM_SIZE));
-                    } catch (Error e) { }
-                    break;
-                case "screenshot":
-                    f = Session.Live.newest_capture ("Screenshot", Path.build_filename (pictures_dir (), "Screenshots"),
-                                                     { ".png" }, now, true);
-                    break;
-                case "camera":
-                    f = Session.Live.newest_capture ("Photo", pictures_dir (), { ".jpg", ".jpeg" }, now, true);
-                    break;
-                case "recorder":
-                    f = Session.Live.newest_capture ("Recording", Path.build_filename (user_dir (UserDirectory.VIDEOS, "Videos"), "Recordings"),
-                                                     { ".mp4", ".webm", ".mkv" }, now);
-                    break;
-                case "voicememos":
-                    f = Session.Live.newest_capture ("Voice memo", Path.build_filename (Environment.get_home_dir (), "Music", "Voice Memos"),
-                                                     { ".ogg", ".opus", ".oga" }, now);
-                    break;
-                case "writer":
-                    f = Session.Live.latest_document (recent, { ".cbdoc", ".odt", ".docx", ".md", ".markdown" }, now);
-                    break;
-                case "sheets":
-                    f = Session.Live.latest_document (recent, { ".xlsx", ".csv", ".tsv" }, now);
-                    break;
-                case "slides":
-                    f = Session.Live.latest_document (recent, { ".rsslides", ".odp" }, now);
-                    break;
-                case "imageviewer":
-                    f = Session.Live.latest_document (recent, { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff" }, now,
-                                                      "Last viewed", true);
-                    break;
-            }
-            if (f != null) faces.insert (id, f);
+        uint turn = tick / 2;
+        Session.Live.Face? f = null;
+        switch (id) {
+            case "calendar":
+                // no events.json (Calendar never used): get_contents leaves it null
+                string? json = null;
+                try { FileUtils.get_contents (Session.Paths.config_file ("events.json"), out json); } catch (FileError e) { }
+                DateTime? page;
+                var agenda = Session.Live.agenda (json ?? "", new DateTime.now_local (), desk.settings.clock_24h,
+                                                  Holidays.shown (config), out page);
+                if (agenda.length < 3) break;
+                f = new Session.Live.Face (agenda[0], agenda[1], agenda[2]);
+                f.page = page;
+                break;
+            case "files":
+                f = Session.Live.latest_document (recent, {}, now, "Files", false, turn);
+                break;
+            case "notes":
+                var note = Session.Live.latest_note (Path.build_filename (config, "notes"));
+                if (note != null) f = new Session.Live.Face ("Notes", "", note);
+                break;
+            case "crimson-weather":
+                string? settings = null;
+                var dir = Path.build_filename (Environment.get_user_config_dir (), "crimson-weather");
+                try { FileUtils.get_contents (Path.build_filename (dir, "settings.json"), out settings); } catch (FileError e) { }
+                f = Session.Live.weather (Path.build_filename (Environment.get_user_cache_dir (), "crimson-weather"), settings,
+                                          now, Weather.Units.measurement_locale (), desk.settings.clock_24h);
+                break;
+            case "taskmgr":
+                string meminfo = "";
+                try { FileUtils.get_contents ("/proc/meminfo", out meminfo); } catch (FileError e) { }
+                f = Session.Live.memory (meminfo);
+                break;
+            case "disks":
+                try {
+                    var info = File.new_for_path (Environment.get_home_dir ()).query_filesystem_info ("filesystem::*");
+                    f = Session.Live.free_space ("Home folder", info.get_attribute_uint64 (FileAttribute.FILESYSTEM_FREE),
+                                                 info.get_attribute_uint64 (FileAttribute.FILESYSTEM_SIZE));
+                } catch (Error e) { }
+                break;
+            case "screenshot":
+                f = Session.Live.newest_capture ("Screenshot", Path.build_filename (pictures_dir (), "Screenshots"),
+                                                 { ".png" }, now, true);
+                break;
+            case "camera":
+                f = Session.Live.newest_capture ("Photo", pictures_dir (), { ".jpg", ".jpeg" }, now, true);
+                break;
+            case "recorder":
+                f = Session.Live.newest_capture ("Recording", Path.build_filename (user_dir (UserDirectory.VIDEOS, "Videos"), "Recordings"),
+                                                 { ".mp4", ".webm", ".mkv" }, now);
+                break;
+            case "voicememos":
+                f = Session.Live.newest_capture ("Voice memo", Path.build_filename (Environment.get_home_dir (), "Music", "Voice Memos"),
+                                                 { ".ogg", ".opus", ".oga" }, now);
+                break;
+            case "writer":
+                f = Session.Live.latest_document (recent, { ".cbdoc", ".odt", ".docx", ".md", ".markdown" }, now, "Last opened", false, turn);
+                break;
+            case "sheets":
+                f = Session.Live.latest_document (recent, { ".xlsx", ".csv", ".tsv" }, now, "Last opened", false, turn);
+                break;
+            case "slides":
+                f = Session.Live.latest_document (recent, { ".rsslides", ".odp" }, now, "Last opened", false, turn);
+                break;
+            case "imageviewer":
+                f = Session.Live.latest_document (recent, { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff" }, now,
+                                                  "Last viewed", true, turn);
+                break;
         }
+        if (f != null) faces.insert (id, f);
+        else faces.remove (id);
     }
 
     /// The picture folder where Screenshot and Camera keep theirs (utilities/src/media.vala's user_folder).
@@ -297,6 +347,7 @@ public class TileBoard : Gtk.Box {
 
     private void save () {
         desk.save_tiles (tiles);
+        read_faces ();
         rebuild ();
     }
 
@@ -470,8 +521,9 @@ public class TileBoard : Gtk.Box {
         if (app == null) return null;
         if (app.builtin == "cdplayer") {
             if (playing.title == "") return null;
-            var f = new Session.Live.Face ("Now playing", playing.title, playing.artist);
+            var f = new Session.Live.Face (playing.paused ? "Paused" : "Now playing", playing.title, playing.artist);
             f.progress = playing.progress;
+            f.paused = playing.paused;
             return f;
         }
         return faces.lookup (face_id (app));
@@ -507,21 +559,61 @@ public class TileBoard : Gtk.Box {
         return n;
     }
 
-    private Gtk.Button tile_widget (Session.Tile t) {
-        var app = app_of != null ? app_of (t.key) : null;
-        var b = new Gtk.Button ();
-        b.add_css_class ("tile");
-        b.add_css_class (t.size.to_word ());
-        b.set_size_request (px (t.size.cols ()), px (t.size.rows ()));
-        b.tooltip_text = app != null ? app.name : t.key;
-        b.set_data<string> ("key", t.key);
+    // Replace only the contents so keyboard focus, drag sources and menus survive.
+    private void repaint (string? id = null) {
+        foreach (var b in buttons) {
+            var t = b.get_data<Session.Tile> ("tile");
+            var app = app_of != null ? app_of (t.key) : null;
+            if (id != null && (app == null || face_id (app) != id || !t.live)) continue;
+            paint (b, t, app);
+        }
+    }
+
+    private void paint (Gtk.Button b, Session.Tile t, Session.App? app) {
+        foreach (var style in b.get_css_classes ())
+            if (style == "object-tile" || style == "notepad" || style == "sky" || style.has_prefix ("sky-"))
+                b.remove_css_class (style);
         var o = new Gtk.Overlay ();
         b.child = o;
         b.overflow = Gtk.Overflow.HIDDEN;
-        var face = t.live && t.size != Session.TileSize.SMALL ? face_of (app) : null;
+        string id = app != null ? app.builtin : "";
+        bool mini = t.size == Session.TileSize.SMALL;
+        var face = Session.Live.needs_data (t, id) ? face_of (app) : null;
         Gdk.Texture? tex = null;
         int g = t.size == Session.TileSize.SMALL ? 24 : t.size == Session.TileSize.LARGE ? 72 : 40;
-        if (face == null) {
+        if (t.live && app != null && app.builtin == "notes") {
+            b.add_css_class ("notepad");
+            o.child = NoteTile.build (t.size, face != null ? face.small : app.name);
+            b.update_property (Gtk.AccessibleProperty.LABEL, app.name, Gtk.AccessibleProperty.DESCRIPTION,
+                               face != null ? face.small : "", -1);
+        } else if (t.live && app != null && TileArt.supports (id)) {
+            b.add_css_class ("object-tile");
+            if (face != null && face.picture != null)
+                tex = picture_for (face.picture, px (t.size.cols ()), px (t.size.rows ()));
+            var art = TileArt.build (t.size, id, app.name, face, tex != null);
+            if (tex != null) {
+                var photo = new Gtk.Picture.for_paintable (tex);
+                photo.content_fit = Gtk.ContentFit.COVER;
+                photo.can_shrink = true;
+                photo.alternative_text = face.big;
+                o.child = photo;
+                o.add_overlay (art);
+            } else {
+                o.child = art;
+                if (id == "screenshot" || id == "camera" || id == "imageviewer") {
+                    var icon = Icons.glyph (app, mini ? 34 : t.size == Session.TileSize.LARGE ? 105 : 58);
+                    icon.halign = icon.valign = Gtk.Align.CENTER;
+                    icon.margin_bottom = mini ? 6 : 18;
+                    o.add_overlay (icon);
+                }
+            }
+            string description = face != null ? string.join (" ", face.kicker, face.big, face.small).strip () : "";
+            if (id == "studio") description = "Writer, Sheets and Slides";
+            if (mini && id == "calendar") description = Session.Live.long_date (new DateTime.now_local ());
+            if (id == "cdplayer" && face != null && face.progress >= 0)
+                description += " %.0f%%".printf (100 * face.progress.clamp (0, 1));
+            b.update_property (Gtk.AccessibleProperty.LABEL, app.name, Gtk.AccessibleProperty.DESCRIPTION, description, -1);
+        } else if (face == null) {
             var pic = Icons.glyph (app, g);
             pic.halign = Gtk.Align.CENTER;
             pic.valign = Gtk.Align.CENTER;
@@ -543,39 +635,8 @@ public class TileBoard : Gtk.Box {
                 name.set_size_request (px (t.size.cols ()) - 16, -1);
                 o.add_overlay (name);
             }
-        } else if (face.picture != null && (tex = picture_for (face.picture, px (t.size.cols ()), px (t.size.rows ()))) != null) {
-            // the picture fills the tile, with what it is and when along its foot
-            b.add_css_class ("picture");
-            var pic = new Gtk.Picture.for_paintable (tex);
-            pic.content_fit = Gtk.ContentFit.COVER;
-            pic.can_shrink = true;
-            pic.alternative_text = face.big;
-            o.child = pic;
-            var foot = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-            foot.add_css_class ("live-shade");
-            foot.valign = Gtk.Align.END;
-            var k = new Gtk.Label (face.kicker);
-            k.add_css_class ("live-kicker");
-            foot.append (k);
-            var when = new Gtk.Label (face.small);
-            when.add_css_class ("live-small");
-            if (face.small != "") foot.append (when);
-            for (var w = foot.get_first_child (); w != null; w = w.get_next_sibling ()) {
-                var lw = (Gtk.Label) w;
-                lw.xalign = 0;
-                lw.ellipsize = Pango.EllipsizeMode.END;
-                lw.max_width_chars = 1;
-                lw.margin_end = 22;         // clear of the picture in the corner
-            }
-            o.add_overlay (foot);
-            var corner = Icons.glyph (app, 20);
-            corner.halign = Gtk.Align.END;
-            corner.valign = Gtk.Align.END;
-            corner.margin_end = 8;
-            corner.margin_bottom = 6;
-            o.add_overlay (corner);
         } else {
-            if (face.accent) b.add_css_class ("accent");
+            // Weather keeps its own sky and hourly forecast.
             var col = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
             col.valign = Gtk.Align.START;
             col.halign = Gtk.Align.FILL;
@@ -594,7 +655,6 @@ public class TileBoard : Gtk.Box {
                 var small = new Gtk.Label (face.small);
                 if (face.big != "") small.margin_end = 22;       // clear of the picture in the corner
                 small.add_css_class ("live-small");
-                // a line under a heading; the whole tile for a note
                 small.wrap = face.big == "" || t.size == Session.TileSize.LARGE;
                 small.wrap_mode = Pango.WrapMode.WORD_CHAR;
                 small.lines = !small.wrap ? -1 : face.big == "" ? (t.size == Session.TileSize.MEDIUM ? 3 : 5) : 2;
@@ -622,16 +682,6 @@ public class TileBoard : Gtk.Box {
             } else {
                 o.child = col;
             }
-            if (face.progress >= 0) {
-                var bar = new Gtk.ProgressBar ();
-                bar.fraction = double.min (1, face.progress);
-                bar.add_css_class ("live-progress");
-                bar.valign = Gtk.Align.END;
-                bar.halign = Gtk.Align.START;
-                bar.set_size_request (px (t.size.cols ()) - 52, -1);
-                bar.margin_bottom = 4;
-                o.add_overlay (bar);
-            }
             var corner = Icons.glyph (app, 20);
             corner.halign = Gtk.Align.END;
             corner.valign = Gtk.Align.END;
@@ -649,6 +699,18 @@ public class TileBoard : Gtk.Box {
             badge.valign = Gtk.Align.START;
             o.add_overlay (badge);
         }
+    }
+
+    private Gtk.Button tile_widget (Session.Tile t) {
+        var app = app_of != null ? app_of (t.key) : null;
+        var b = new Gtk.Button ();
+        b.add_css_class ("tile");
+        b.add_css_class (t.size.to_word ());
+        b.set_size_request (px (t.size.cols ()), px (t.size.rows ()));
+        b.tooltip_text = app != null ? app.name : t.key;
+        b.set_data<string> ("key", t.key);
+        b.set_data<Session.Tile> ("tile", t);
+        paint (b, t, app);
         b.clicked.connect (() => open (t.key));
 
         var menu = new Gtk.GestureClick ();
@@ -713,7 +775,7 @@ public class TileBoard : Gtk.Box {
             items += new Item (s.label (), () => { tiles.resize (key, size); save (); }, t.size == s);
         }
         items += new Item ("", () => {});
-        if (face_of (app) != null || !t.live)
+        if (face_of (app) != null || !t.live || (app != null && (app.builtin == "notes" || TileArt.supports (app.builtin))))
             items += new Item (t.live ? "Turn live tile off" : "Turn live tile on", () => { t.live = !t.live; save (); });
         items += new Item ("Move to a new group", () => { tiles.move_to_new_group (key); save (); });
         if (app != null) {

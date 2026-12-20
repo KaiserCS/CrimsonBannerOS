@@ -35,10 +35,16 @@ public class Gauge : Gtk.DrawingArea {
     private static double angle_at (double f) { return START + f.clamp (0, 1) * SWEEP; }
 
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int width, int height) {
+        var root = get_root () as Gtk.Widget;
+        paint (cr, width, height, fraction, warn_from, face_label, accent,
+               root != null && root.has_css_class ("high-contrast"));
+    }
+
+    /// Also used inside Start's smaller instrument panels, without a separate widget.
+    public static void paint (Cairo.Context cr, int width, int height, double fraction, double warn_from,
+                              string face_label, Gdk.RGBA accent, bool plain) {
         double r = double.min (width, height) / 2.0 - 1;
         double cx = width / 2.0, cy = height / 2.0;
-        var root = get_root () as Gtk.Widget;
-        bool plain = root != null && root.has_css_class ("high-contrast");
 
         // the bezel: a chrome ring, light from above
         if (!plain) {
