@@ -445,9 +445,15 @@ namespace Look {
                panel of the theme's plastic with its search sunk, its tabs as keys in a sunk tray and the chosen row pressed
                in; the tiles glazed; the lock screen's field sunk glass and its keys glossy domes; the switcher, Task View
                and the pop-ups as raised glass. */
+            /* the same glass as Start, the sidebar and glass title bars: a faint frost, the sheen from the top, and long
+               soft reflections leaning across it every 260 px (a wide one and two narrower, as titlebar.c draws them) */
             .taskbar { background-color: rgba(16, 16, 20, 0.60);
-                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.12));
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 2px rgba(255, 255, 255, 0.05), 0 -1px rgba(0, 0, 0, 0.55); }
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.12)),
+                    repeating-linear-gradient(122deg, rgba(255, 255, 255, 0.0) 0px, rgba(255, 255, 255, 0.0) 16px, rgba(255, 255, 255, 0.07) 40px,
+                        rgba(255, 255, 255, 0.0) 64px, rgba(255, 255, 255, 0.0) 92px, rgba(255, 255, 255, 0.10) 99px, rgba(255, 255, 255, 0.0) 106px,
+                        rgba(255, 255, 255, 0.0) 116px, rgba(255, 255, 255, 0.05) 131px, rgba(255, 255, 255, 0.0) 146px, rgba(255, 255, 255, 0.0) 220px),
+                    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), inset 0 2px rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 -1px rgba(0, 0, 0, 0.62); }
             .taskbar button:hover { background-color: rgba(255, 255, 255, 0.10);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.0));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.35); }
