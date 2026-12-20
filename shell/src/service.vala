@@ -73,7 +73,10 @@ public class Api : Object {
 
     public string[] settings_pages () throws DBusError, IOError { return Session.ShellSettings.PAGES; }
 
-    public string[] appearance_options () throws DBusError, IOError { return shared.appearance (true); }
+    public string[] appearance_options () throws DBusError, IOError {
+        shared.find_themes ();
+        return shared.appearance (true);
+    }
 
     public string[] appearance_choices () throws DBusError, IOError { return shared.appearance (false); }
 

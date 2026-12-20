@@ -57,6 +57,8 @@ mine_unit = executable('minefield-unit', 'src/minefield-model.vala', 'test/minef
 test('Minefield rules', mine_unit)
 
 if get_option('app')
+  install_data('crimson-install-cursor', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
+  test('Install custom cursor archives', find_program('python3'), args: files('test/cursor-install.py'))
   gtk = dependency('gtk4', version: '>= 4.12')
   gnome = import('gnome')
   # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside

@@ -319,6 +319,11 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             add_toggle ("NaturalScrolling", "Reverse the scroll wheel direction");
             section ("Pointer");
             installed_choice ("CursorTheme", "Pointer theme");
+            var install_cursor = new Gtk.Button.with_label ("Install cursor theme…");
+            install_cursor.sensitive = !sample;
+            install_cursor.clicked.connect (() => install_cursor_theme.begin ());
+            group.append (install_cursor);
+            group.append (Crimson.muted ("Choose a ZIP or tar archive containing one Xcursor theme."));
             add_choice ("CursorSize", "Pointer size", {"24 px", "32 px", "40 px", "48 px", "64 px", "96 px"},
                         {"24", "32", "40", "48", "64", "96"});
             add_toggle ("LargeCursor", "Keep the pointer at least 48 px");
@@ -613,15 +618,62 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         catch (Error e) { status.label = "Couldn’t play this sound. " + e.message; }
     }
 
+    private async void install_cursor_theme () {
+        if (sample || busy) return;
+        var chooser = new Gtk.FileDialog ();
+        chooser.title = "Install cursor theme";
+        var types = new Gtk.FileFilter ();
+        types.name = "Cursor theme archives";
+        foreach (var suffix in new string[] {"zip", "tar", "tar.gz", "tgz", "tar.xz", "tar.bz2"})
+            types.add_suffix (suffix);
+        var filters = new ListStore (typeof (Gtk.FileFilter));
+        filters.append (types);
+        chooser.filters = filters;
+        string? path;
+        try {
+            var file = yield chooser.open (this, null);
+            path = file.get_path ();
+        } catch (Error e) { return; }
+        if (path == null) {
+            status.label = "Choose an archive stored on this computer.";
+            return;
+        }
+        if (busy) return;
+        busy = true;
+        preferences.sensitive = false;
+        pages.sensitive = false;
+        status.label = "Installing cursor theme…";
+        try {
+            var process = new Subprocess (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE,
+                                          "crimson-install-cursor", path);
+            string output, errors;
+            yield process.communicate_utf8_async (null, null, out output, out errors);
+            if (process.get_successful ()) {
+                look_options = {};
+                built_from = "";
+                busy = false;
+                yield refresh ();
+                if (shell_available)
+                    status.label = "Installed %s. Select it under Pointer theme.".printf (output.strip ());
+                return;
+            }
+            status.label = errors.strip () == "" ? "Couldn’t install this cursor theme." : errors.strip ();
+        } catch (Error e) {
+            status.label = "Couldn’t install the cursor theme. " + e.message;
+        }
+        preferences.sensitive = pages.sensitive = true;
+        busy = false;
+    }
+
     private void installed_choice (string key, string label) {
-        string[] names = {key == "CursorTheme" ? "Crimson Banner (default)" : "System default"};
+        string[] names = {key == "CursorTheme" ? "Aero Glass (default)" : "System default"};
         string[] options = {""};
         string current = values.lookup (key) ?? "";
         foreach (var item in look_options) {
             var pair = item.split ("\t", 2);
             if (pair.length == 2 && pair[0] == key) {
-                if (key == "CursorTheme" && pair[1] == "CrimsonPointer" && current != pair[1]) continue;
-                names += key == "CursorTheme" && pair[1] == "AeroGlass" ? "Aero Glass" : pair[1];
+                if (key == "CursorTheme" && pair[1] == "AeroGlass") continue;
+                names += pair[1];
                 options += pair[1];
             }
         }

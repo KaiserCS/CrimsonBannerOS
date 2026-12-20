@@ -167,7 +167,8 @@ public class ShellSettings : Object {
             var icon_dir = dir.has_suffix ("/.icons") ? dir : Path.build_filename (dir, "icons");
             foreach (var name in names_in (icon_dir)) {
                 var at = Path.build_filename (icon_dir, name);
-                if (FileUtils.test (Path.build_filename (at, "cursors"), FileTest.IS_DIR)) add_once (cursors, name);
+                if (name != "CrimsonPointer" && FileUtils.test (Path.build_filename (at, "cursors"), FileTest.IS_DIR))
+                    add_once (cursors, name);
                 if (name != "default" && name != "hicolor" && name != "locolor"
                     && FileUtils.test (Path.build_filename (at, "index.theme"), FileTest.EXISTS)
                     && !only_cursors (at)) add_once (icons, name);
@@ -247,6 +248,7 @@ public class ShellSettings : Object {
 
     /// A key's value now, as text (true/false, numbers as the C# shell wrote them).
     public string get (string name) {
+        if (name == "CursorTheme") return settings.cursor_theme == "AeroGlass" ? "" : settings.cursor_theme;
         if (name == "Sounds") return sounds_on () ? "true" : "false";
         if (name == "DoNotDisturb") return do_not_disturb ? "true" : "false";
         if (name == "StyleOtherApps") return settings.get_bool (name, Environment.get_variable ("REDSTAR_SESSION") == "1") ? "true" : "false";

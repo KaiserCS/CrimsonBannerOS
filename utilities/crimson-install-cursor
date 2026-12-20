@@ -1,0 +1,127 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Import a single Xcursor theme without extracting arbitrary archive paths."""
+import os
+from pathlib import Path, PurePosixPath
+import re
+import resource
+import struct
+import sys
+import tarfile
+import tempfile
+import zipfile
+
+LIMIT = 128 * 1024 * 1024
+IMAGE = 0xfffd0002
+
+
+def validate(data):
+    magic, header, _, count = struct.unpack_from("<4I", data)
+    if magic != 0x72756358 or not 16 <= header <= len(data) or not 1 <= count <= 4096:
+        raise ValueError("Invalid Xcursor header.")
+    pixels = 0
+    for i in range(count):
+        kind, size, pos = struct.unpack_from("<3I", data, header + i*12)
+        if kind != IMAGE:
+            continue
+        length, tag, nominal, _, w, h, x, y, _ = struct.unpack_from("<9I", data, pos)
+        pixels += w*h
+        if not (tag == IMAGE and size == nominal and 0 < size <= 1024 and
+                x < w <= 1024 and y < h <= 1024 and length >= 36 and
+                pos + length + 4*w*h <= len(data) and pixels <= 8388608):
+            raise ValueError("Invalid or oversized cursor frame.")
+    if not pixels:
+        raise ValueError("Missing cursor image.")
+
+
+def entries(path):
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            for item in archive.infolist():
+                if not item.is_dir():
+                    with archive.open(item) as stream:
+                        alias = (item.external_attr >> 28) == 10
+                        yield item.filename, stream, alias
+    else:
+        with tarfile.open(path, "r|*") as archive:
+            for item in archive:
+                if item.issym():
+                    yield item.name, item.linkname, True
+                elif item.isfile():
+                    with archive.extractfile(item) as stream:
+                        yield item.name, stream, False
+
+
+def install(path):
+    if not path.is_file() or path.stat().st_size > LIMIT:
+        raise ValueError("Choose a theme archive up to 128 MiB.")
+    home = Path.home()
+    icons = home / ".icons"  # Also searched by older libXcursor versions.
+    icons.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=icons) as tmp:
+        stage = Path(tmp) / "theme"
+        cursors = stage / "cursors"
+        cursors.mkdir(parents=True)
+        root = None
+        aliases = {}
+        seen = set()
+        remaining = LIMIT
+        for i, (name, source, alias) in enumerate(entries(path)):
+            entry = PurePosixPath(name)
+            if i >= 4096 or entry.is_absolute() or ".." in entry.parts:
+                raise ValueError("Unsafe archive path or too many entries.")
+            if entry.parent.name != "cursors":
+                continue
+            if root is None:
+                root = entry.parent.parent
+            if root != entry.parent.parent:
+                raise ValueError("Choose an archive containing one theme.")
+            key = entry.name
+            if not re.fullmatch(r"[A-Za-z0-9_+.-]{1,200}", key) or key in seen:
+                raise ValueError("Invalid or repeated cursor name.")
+            seen.add(key)
+            if alias:
+                target = source if isinstance(source, str) else source.read(256).decode()
+                aliases[key] = target.removeprefix("./")
+                continue
+            data = source.read(min(remaining, 32*1024*1024)+1)
+            remaining -= len(data)
+            if remaining < 0 or len(data) > 32*1024*1024:
+                raise ValueError("Cursor theme is too large.")
+            validate(data)
+            (cursors / key).write_bytes(data)
+
+        if not seen.intersection({"default", "left_ptr"}):
+            raise ValueError("No default Xcursor pointer found.")
+        for key, target in aliases.items():
+            visited = {key}
+            while target in aliases and target not in visited:
+                visited.add(target)
+                target = aliases[target]
+            if target not in seen or target in visited:
+                raise ValueError("Broken or external cursor alias.")
+            (cursors / key).symlink_to(target)
+        for key in ("default", "left_ptr"):
+            if key not in seen:
+                (cursors / key).symlink_to("left_ptr" if key == "default" else "default")
+        name = root.name or path.name.split(".")[0]
+        if not re.fullmatch(r"[\w+-][\w .+-]{0,99}", name) or name != name.strip():
+            raise ValueError("Unsupported theme folder name.")
+        dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+        locations = [icons, Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share") / "icons"] + [Path(d) / "icons" for d in dirs.split(":") if d]
+        if name in {"default", "AeroGlass", "CrimsonPointer"} or any(os.path.lexists(d / name) for d in locations):
+            raise ValueError("A theme with this name already exists or is reserved.")
+        (stage / "index.theme").write_text(f"[Icon Theme]\nName={name}\nInherits=AeroGlass\n")
+        stage.rename(icons / name)
+        return name
+
+
+if __name__ == "__main__":
+    resource.setrlimit(resource.RLIMIT_AS, (512 << 20, 512 << 20))
+    resource.setrlimit(resource.RLIMIT_CPU, (15, 15))
+    try:
+        print(install(Path(sys.argv[1])))
+    except ValueError as error:
+        sys.exit(str(error))
+    except (OSError, EOFError, RuntimeError, MemoryError, struct.error, tarfile.TarError, zipfile.BadZipFile):
+        sys.exit("Couldn’t read or install this theme. Check the archive and available space.")

@@ -103,19 +103,17 @@ programs' sounds match.
 
 ## Mouse pointers
 
-Run `python3 branding/cursor-theme.py` with Pillow installed to rebuild the
-Xcursor files and relative aliases in `icons/CrimsonPointer/cursors`. Keep
-them with the source so the Arch package can install them without Pillow.
-The 24 px grid scales to all six sizes offered in Settings → Devices → Mouse.
-Graphite faces have a polished rim and crimson enamel details. The wait and
-progress dials use 16 Xcursor frames at 80 ms each, with fixed hotspots.
-The session uses CrimsonPointer unless a different pointer theme is selected.
+**Aero Glass** is the default, including for accounts that selected the retired
+Crimson Pointer theme. Run `python3 branding/cursor-theme.py` with Pillow to
+rebuild `icons/AeroGlass/cursors`. Keep the six sizes and relative aliases
+with the source for packaging under `/usr/share/icons`.
 
-Choose **Aero Glass** under Settings → Devices → Mouse → Pointer theme for
-smoked black glass pointers and animated crimson rings. Run `python3 branding/cursor-theme.py --aero`
-to rebuild `icons/AeroGlass/cursors`. Both themes share the same sizes, aliases
-and hotspots. The theme directories are installed under `/usr/share/icons` by
-the Arch package.
+In Settings → Devices → Mouse, choose **Install cursor theme…** and open a
+ZIP or tar archive containing one Xcursor theme (for example,
+`MyTheme/cursors/left_ptr`). Select the installed name under **Pointer theme**.
+The installer writes only cursor files and a generated index to the user's
+`~/.icons` directory. It leaves existing
+themes untouched. Select Aero Glass to return to the system default.
 
 Mouse speed scales relative motion, including touchpads that send relative
 motion. Raw unaccelerated deltas stay unchanged. Scroll reversal applies to

@@ -929,8 +929,11 @@ void session_env_tests () {
         yes (l == "us,de" && v == ",nodeadkeys" && o == "grp:alt_shift_toggle,compose:ralt", "the keyboard's XKB names");
         yes (Session.Keyboard.comp_line (s) == "keymap\tus,de\t,nodeadkeys\tgrp:alt_shift_toggle,compose:ralt", "redstar-comp's keymap line");
         var env = Session.SessionEnv.build (s);
-        yes (env.lookup ("XCURSOR_THEME") == "CrimsonPointer" && Session.LookAndFeel.cursor_line (s) == "cursor\tCrimsonPointer\t48",
+        yes (env.lookup ("XCURSOR_THEME") == "AeroGlass" && Session.LookAndFeel.cursor_line (s) == "cursor\tAeroGlass\t48",
              "the session and compositor share the default pointer");
+        s.set_string ("CursorTheme", "CrimsonPointer");
+        yes (s.cursor_theme == "AeroGlass" && new Session.ShellSettings (s).get ("CursorTheme") == "",
+             "a retired pointer follows the new default in the session and the picker");
         s.set_int ("MouseSpeed", 125);
         s.set_bool ("NaturalScrolling", true);
         yes (Session.LookAndFeel.mouse_line (s) == "mouse\t125\t1", "pointer speed and reversed wheel");
