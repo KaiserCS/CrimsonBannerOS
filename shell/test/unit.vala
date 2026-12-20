@@ -1207,6 +1207,11 @@ void live_tests () {
     yes (Session.Live.needs_data (tile, "taskmgr") && Session.Live.needs_data (tile, "disks"),
          "small dials still have real readings");
     tile.size = Session.TileSize.WIDE;
+    yes (!Session.Live.needs_data (tile, "settings") && !Session.Live.needs_data (tile, "terminal")
+         && !Session.Live.needs_data (tile, "calculator") && !Session.Live.needs_data (tile, "other-app"),
+         "stationary pins do not start live refreshes");
+    yes (Session.Live.needs_data (tile, "crimson-weather") && Session.Live.needs_data (tile, "notes")
+         && Session.Live.needs_data (tile, "cdplayer"), "forecast, notes and playback still refresh");
     yes (Session.Live.needs_data (tile, "camera"), "growing a tile enables its preview");
     tile.live = false;
     yes (!Session.Live.needs_data (tile, "camera") && !Session.Live.needs_data (tile, "disks"),

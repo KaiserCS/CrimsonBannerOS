@@ -4,6 +4,7 @@
 <gresources>
   <gresource prefix="/org/redstaros/shell/apps">
     <file>blocks.png</file>
+    <file>breaker.png</file>
     <file>calculator.png</file>
     <file>calendar.png</file>
     <file>camera.png</file>
@@ -16,6 +17,7 @@
     <file>imageviewer.png</file>
     <file>mahjongg.png</file>
     <file>messenger.png</file>
+    <file>minefield.png</file>
     <file>notes.png</file>
     <file>online.png</file>
     <file>paint.png</file>

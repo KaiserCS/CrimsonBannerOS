@@ -48,6 +48,11 @@ namespace Icons {
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 int i = y * stride + x * 4;
+                // The key's bright outer rim lies outside the artwork (40–216 of 256).
+                if (x < w / 10 || y < h / 10 || x >= w - w / 10 || y >= h - h / 10) {
+                    px[i + 3] = 0;
+                    continue;
+                }
                 int r = px[i], g = px[i + 1], b = px[i + 2];
                 int hi = int.max (r, int.max (g, b)), lo = int.min (r, int.min (g, b));
                 int lum = (r + g + b) / 3;
@@ -216,7 +221,7 @@ public class TileBoard : Gtk.Box {
         foreach (var g in tiles.groups) foreach (var t in g.tiles) {
             if (!t.live || app_of == null) continue;
             var app = app_of (t.key);
-            if (app != null && Session.Live.needs_data (t, app.builtin))
+            if (app != null && Session.Live.needs_data (t, face_id (app)))
                 wanted.add (face_id (app));
         }
         recent = {};
@@ -571,22 +576,21 @@ public class TileBoard : Gtk.Box {
 
     private void paint (Gtk.Button b, Session.Tile t, Session.App? app) {
         foreach (var style in b.get_css_classes ())
-            if (style == "object-tile" || style == "notepad" || style == "sky" || style.has_prefix ("sky-"))
+            if (style == "object-tile" || style == "stationary" || style == "notepad" || style == "sky" || style.has_prefix ("sky-"))
                 b.remove_css_class (style);
         var o = new Gtk.Overlay ();
         b.child = o;
         b.overflow = Gtk.Overflow.HIDDEN;
         string id = app != null ? app.builtin : "";
         bool mini = t.size == Session.TileSize.SMALL;
-        var face = Session.Live.needs_data (t, id) ? face_of (app) : null;
+        var face = app != null && Session.Live.needs_data (t, face_id (app)) ? face_of (app) : null;
         Gdk.Texture? tex = null;
-        int g = t.size == Session.TileSize.SMALL ? 24 : t.size == Session.TileSize.LARGE ? 72 : 40;
         if (t.live && app != null && app.builtin == "notes") {
             b.add_css_class ("notepad");
             o.child = NoteTile.build (t.size, face != null ? face.small : app.name);
             b.update_property (Gtk.AccessibleProperty.LABEL, app.name, Gtk.AccessibleProperty.DESCRIPTION,
                                face != null ? face.small : "", -1);
-        } else if (t.live && app != null && TileArt.supports (id)) {
+        } else if (t.live && app != null && Session.Live.has_object (id)) {
             b.add_css_class ("object-tile");
             if (face != null && face.picture != null)
                 tex = picture_for (face.picture, px (t.size.cols ()), px (t.size.rows ()));
@@ -614,27 +618,10 @@ public class TileBoard : Gtk.Box {
                 description += " %.0f%%".printf (100 * face.progress.clamp (0, 1));
             b.update_property (Gtk.AccessibleProperty.LABEL, app.name, Gtk.AccessibleProperty.DESCRIPTION, description, -1);
         } else if (face == null) {
-            var pic = Icons.glyph (app, g);
-            pic.halign = Gtk.Align.CENTER;
-            pic.valign = Gtk.Align.CENTER;
-            if (t.size != Session.TileSize.SMALL) pic.margin_bottom = t.size == Session.TileSize.LARGE ? 22 : 14;
-            o.child = pic;
-            if (t.size != Session.TileSize.SMALL) {
-                var name = new Gtk.Label (app != null ? app.name : t.key);
-                name.add_css_class ("tile-name");
-                name.xalign = 0;
-                name.halign = Gtk.Align.START;
-                name.valign = Gtk.Align.END;
-                name.ellipsize = Pango.EllipsizeMode.END;
-                // a name too long for the tile (System Settings on a medium one) takes a second line, not an ellipsis
-                name.wrap = true;
-                name.wrap_mode = Pango.WrapMode.WORD_CHAR;
-                name.lines = 2;
-                name.max_width_chars = 1;
-                name.hexpand = true;
-                name.set_size_request (px (t.size.cols ()) - 16, -1);
-                o.add_overlay (name);
-            }
+            b.add_css_class ("stationary");
+            string name = app != null ? app.name : t.key;
+            o.child = StationaryTile.build (app, name, t.size, unit);
+            b.update_property (Gtk.AccessibleProperty.LABEL, name, Gtk.AccessibleProperty.DESCRIPTION, "", -1);
         } else {
             // Weather keeps its own sky and hourly forecast.
             var col = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
@@ -775,7 +762,7 @@ public class TileBoard : Gtk.Box {
             items += new Item (s.label (), () => { tiles.resize (key, size); save (); }, t.size == s);
         }
         items += new Item ("", () => {});
-        if (face_of (app) != null || !t.live || (app != null && (app.builtin == "notes" || TileArt.supports (app.builtin))))
+        if (face_of (app) != null || !t.live || (app != null && (app.builtin == "notes" || Session.Live.has_object (app.builtin))))
             items += new Item (t.live ? "Turn live tile off" : "Turn live tile on", () => { t.live = !t.live; save (); });
         items += new Item ("Move to a new group", () => { tiles.move_to_new_group (key); save (); });
         if (app != null) {

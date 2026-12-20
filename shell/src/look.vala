@@ -288,6 +288,23 @@ namespace Look {
             button.tile:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -2px; }
             button.tile > overlay { padding: 8px 9px 6px 9px; }
             button.tile.small > overlay { padding: 0; }
+            button.tile.stationary > overlay { padding: 0; }
+            button.tile.stationary .tile-name {
+                color: white; font-size: 11px; font-weight: 600; padding: 2px 3px 3px;
+                background-image: linear-gradient(to bottom, #414149, #202026);
+                border-top: 1px solid #08080A; box-shadow: inset 0 1px rgba(255,255,255,0.30);
+                text-shadow: 0 1px 1px black;
+            }
+            button.tile.stationary.large .tile-name { font-size: 14px; padding: 5px; }
+            button.tile.stationary:hover { filter: brightness(1.12); border-color: rgba(255,255,255,0.5); }
+            button.tile.stationary:active > overlay { transform: translateY(2px) scale(0.96); }
+            button.tile.stationary:active { filter: brightness(0.85); box-shadow: inset 0 2px 4px black; }
+            button.tile.stationary:focus-visible { box-shadow: 0 0 0 2px white; }
+            .high-contrast button.tile.stationary { border-color: white; }
+            .high-contrast button.tile.stationary .tile-name {
+                background-image: none; background-color: black; box-shadow: none; border-color: white;
+            }
+            .high-contrast button.tile.stationary:focus-visible { outline-color: #FFD700; }
             button.tile.object-tile > overlay { padding: 0; }
             button.tile.object-tile .tile-art { color: @accent; }
             button.tile.object-tile:hover { filter: brightness(1.08); }
@@ -339,7 +356,6 @@ namespace Look {
             button.tile.sky-snow-night { background-image: linear-gradient(160deg, #1B283A, #384A60); }
             button.tile.sky-storm-day { background-image: linear-gradient(160deg, #2A1F3F, #564066); }
             button.tile.sky-storm-night { background-image: linear-gradient(160deg, #150E23, #342744); }
-            button.tile .tile-name { font-size: 11.5px; font-weight: 500; color: #FFFFFF; }
             button.tile .live-kicker { font-size: 11px; font-weight: 500; color: alpha(#FFFFFF, 0.72); }
             button.tile .live-big { font-size: 14px; font-weight: 600; color: #FFFFFF; }
             button.tile.large .live-big { font-size: 18px; }

@@ -131,6 +131,12 @@ has a clapperboard, Voice Memos a cassette and Music a disc with the player's st
 Task Manager and Disks share the apps' gauge (`utilities/src/gauge.vala`). The needles show the proportion of memory
 in use and the share of the home drive that's full. The disk readout gives the space still free.
 
+Stationary pins (`shell/src/stationarytile.vala`) set their illustrations above a raised nameplate.
+System Settings shows meshing gears, Terminal an amber screen and Calculator a keypad. Crimson Online,
+Paint, Clock, Software, Unpack, Messenger and Video also have drawings sized to the available space.
+The clock hands and calculator display are fixed illustrations. Games put their pieces in a cabinet.
+Other programs and apps with live previews switched off keep their own icons. Small pins omit the nameplate.
+
 Small tiles keep filenames, photos, appointments and media titles private. The small calendar shows today and
 the two small gauges keep their readings. Turn a live tile off to hide its preview and return to the app icon.
 Drag a tile to move it (before another,

@@ -153,10 +153,18 @@ namespace Live {
         return s;
     }
 
+    // The pin's live flag defaults to true even for stationary applications.
+    private const string[] OBJECTS = { "studio", "calendar", "files", "writer", "sheets", "slides", "taskmgr", "disks",
+                                       "cdplayer", "voicememos", "recorder", "imageviewer", "camera", "screenshot" };
+
+    public bool has_object (string id) { return id in OBJECTS; }
+
     /// Small tiles keep private previews off the board. Only the two system
     /// instruments need a reading at this size. Calendar draws today's date.
-    public bool needs_data (Tile tile, string builtin) {
-        return tile.live && (tile.size != TileSize.SMALL || builtin == "taskmgr" || builtin == "disks");
+    public bool needs_data (Tile tile, string id) {
+        if (!tile.live || id == "studio") return false;
+        if (tile.size == TileSize.SMALL) return id == "taskmgr" || id == "disks";
+        return has_object (id) || id == "notes" || id == "crimson-weather";
     }
 
     /// What a live tile shows: a line above (the kicker), a heading, a line or a paragraph under it, a bar (0–1, or

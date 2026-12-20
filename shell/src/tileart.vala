@@ -3,8 +3,72 @@
 // input. The button supplies the accessible name and description, focus and menu.
 namespace Shell {
 
-internal class TileArt {
-    private Cairo.Context cr;
+internal abstract class TilePainter {
+    protected Cairo.Context cr;
+    protected const int INK = 0x25242A;
+    protected const int PAPER = 0xFFF9E9;
+    protected const int WHITE = 0xFFFFFF;
+    protected const int RED = 0xAB102B;
+    protected const int GLASS = 0x101014;
+    protected const int SILVER = 0xC7C8CF;
+
+    // Materials shared by the paper, metal and glass objects.
+    protected void ink (int rgb, double alpha = 1) {
+        cr.set_source_rgba ((rgb >> 16) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0, alpha);
+    }
+
+    protected void box (double x, double y, double width, double height, int rgb, double alpha = 1) {
+        ink (rgb, alpha);
+        cr.rectangle (x, y, width, height);
+        cr.fill ();
+    }
+
+    protected void circle (double x, double y, double r, int rgb, double alpha = 1) {
+        ink (rgb, alpha);
+        cr.arc (x, y, r, 0, 2 * Math.PI);
+        cr.fill ();
+    }
+
+    protected void shade (double x, double y, double width, double height, int top, int bottom) {
+        var g = new Cairo.Pattern.linear (0, y, 0, y + height);
+        g.add_color_stop_rgb (0, (top >> 16) / 255.0, ((top >> 8) & 255) / 255.0, (top & 255) / 255.0);
+        g.add_color_stop_rgb (1, (bottom >> 16) / 255.0, ((bottom >> 8) & 255) / 255.0, (bottom & 255) / 255.0);
+        cr.set_source (g);
+        cr.rectangle (x, y, width, height);
+        cr.fill ();
+    }
+
+    protected void chrome (double x, double y, double width, double height) {
+        shade (x, y, width, height, WHITE, 0x696971);
+        box (x, y + height * 0.55, width, height * 0.25, 0, 0.22);
+        box (x, y + height, width, 1, 0, 0.4);
+    }
+
+    protected void label (string text, double x, double y, double width, double px, int color,
+                        bool bold = false, int lines = 1, bool center = false, string family = "Noto Sans",
+                        int filename_height = 0) {
+        if (text == "" || width <= 0) return;
+        var layout = Pango.cairo_create_layout (cr);
+        var font = new Pango.FontDescription ();
+        font.set_family (family);
+        font.set_absolute_size (px * Pango.SCALE);
+        if (bold) font.set_weight (Pango.Weight.BOLD);
+        layout.set_font_description (font);
+        layout.set_single_paragraph_mode (true);
+        layout.set_text (text, -1);
+        layout.set_width ((int) (width * Pango.SCALE));
+        // Fit filenames above the timestamp and keep their extension visible.
+        layout.set_height (filename_height > 0 ? filename_height * Pango.SCALE : -lines);
+        layout.set_wrap (Pango.WrapMode.WORD_CHAR);
+        layout.set_ellipsize (filename_height > 0 ? Pango.EllipsizeMode.MIDDLE : Pango.EllipsizeMode.END);
+        if (center) layout.set_alignment (Pango.Alignment.CENTER);
+        ink (color);
+        cr.move_to (x, y);
+        Pango.cairo_show_layout (cr, layout);
+    }
+}
+
+internal class TileArt : TilePainter {
     private Session.Live.Face f;
     private string id;
     private bool mini;
@@ -13,18 +77,6 @@ internal class TileArt {
     private int w;
     private int h;
     private Gdk.RGBA accent;
-    private const int INK = 0x25242A;
-    private const int PAPER = 0xFFF9E9;
-    private const int WHITE = 0xFFFFFF;
-    private const int RED = 0xAB102B;
-    private const int GLASS = 0x101014;
-    private const int SILVER = 0xC7C8CF;
-
-    private const string[] APPS = { "studio", "calendar", "files", "writer", "sheets", "slides", "taskmgr", "disks",
-                                    "cdplayer", "voicememos", "recorder", "imageviewer", "camera", "screenshot" };
-
-    public static bool supports (string id) { return id in APPS; }
-
     public static Gtk.Widget build (Session.TileSize size, string id, string name, Session.Live.Face? face, bool photo) {
         var canvas = new Gtk.DrawingArea ();
         canvas.hexpand = canvas.vexpand = true;
@@ -86,61 +138,6 @@ internal class TileArt {
             case "recorder": slate (); break;
             case "camera": case "screenshot": case "imageviewer": frame (photo); break;
         }
-    }
-
-    // Materials shared by the paper, metal and glass objects.
-    private void ink (int rgb, double alpha = 1) {
-        cr.set_source_rgba ((rgb >> 16) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0, alpha);
-    }
-
-    private void box (double x, double y, double width, double height, int rgb, double alpha = 1) {
-        ink (rgb, alpha);
-        cr.rectangle (x, y, width, height);
-        cr.fill ();
-    }
-
-    private void circle (double x, double y, double r, int rgb, double alpha = 1) {
-        ink (rgb, alpha);
-        cr.arc (x, y, r, 0, 2 * Math.PI);
-        cr.fill ();
-    }
-
-    private void shade (double x, double y, double width, double height, int top, int bottom) {
-        var g = new Cairo.Pattern.linear (0, y, 0, y + height);
-        g.add_color_stop_rgb (0, (top >> 16) / 255.0, ((top >> 8) & 255) / 255.0, (top & 255) / 255.0);
-        g.add_color_stop_rgb (1, (bottom >> 16) / 255.0, ((bottom >> 8) & 255) / 255.0, (bottom & 255) / 255.0);
-        cr.set_source (g);
-        cr.rectangle (x, y, width, height);
-        cr.fill ();
-    }
-
-    private void chrome (double x, double y, double width, double height) {
-        shade (x, y, width, height, WHITE, 0x696971);
-        box (x, y + height * 0.55, width, height * 0.25, 0, 0.22);
-        box (x, y + height, width, 1, 0, 0.4);
-    }
-
-    private void label (string text, double x, double y, double width, double px, int color,
-                        bool bold = false, int lines = 1, bool center = false, string family = "Noto Sans",
-                        int filename_height = 0) {
-        if (text == "" || width <= 0) return;
-        var layout = Pango.cairo_create_layout (cr);
-        var font = new Pango.FontDescription ();
-        font.set_family (family);
-        font.set_absolute_size (px * Pango.SCALE);
-        if (bold) font.set_weight (Pango.Weight.BOLD);
-        layout.set_font_description (font);
-        layout.set_single_paragraph_mode (true);
-        layout.set_text (text, -1);
-        layout.set_width ((int) (width * Pango.SCALE));
-        // Fit filenames above the timestamp and keep their extension visible.
-        layout.set_height (filename_height > 0 ? filename_height * Pango.SCALE : -lines);
-        layout.set_wrap (Pango.WrapMode.WORD_CHAR);
-        layout.set_ellipsize (filename_height > 0 ? Pango.EllipsizeMode.MIDDLE : Pango.EllipsizeMode.END);
-        if (center) layout.set_alignment (Pango.Alignment.CENTER);
-        ink (color);
-        cr.move_to (x, y);
-        Pango.cairo_show_layout (cr, layout);
     }
 
     private void progress (int x, int y, int width, int color) {
