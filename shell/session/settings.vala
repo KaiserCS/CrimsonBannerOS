@@ -134,6 +134,7 @@ public class Settings : Object {
     /// The screen's edge the taskbar runs along (TaskbarPosition: bottom, top, left or right).
     public TaskbarEdge taskbar_edge { get { return TaskbarEdge.parse (get_string ("TaskbarPosition", "bottom")); } }
     public bool taskbar_labels { get { return get_bool ("TaskbarLabels", true); } }
+    public string cursor_theme { owned get { return get_optional ("CursorTheme") ?? "CrimsonPointer"; } }
     public string theme { owned get { return get_string ("Theme", "Dark"); } }
     public string accent { owned get { return get_string ("Accent", "#C8102E"); } }
     /// The chosen wallpaper, else Crimson Banner's default (when it's installed); null for the plain red.

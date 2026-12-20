@@ -129,7 +129,7 @@ namespace SessionEnv {
         if (size < 12 || size > 256) size = 24;
         if (s.get_bool ("LargeCursor", false)) size = int.max (48, size);
         env.insert ("XCURSOR_SIZE", size.to_string ());
-        var theme = s.get_string ("CursorTheme");
+        var theme = s.cursor_theme;
         if (theme != "") env.insert ("XCURSOR_THEME", theme);
         // the keyboard
         string l, v, o;

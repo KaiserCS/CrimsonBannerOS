@@ -467,7 +467,10 @@ void shell_settings_tests () {
          "SettingsOverview: this desktop's version (not the system's name)");
     yes (view.lookup ("AvatarChoices") == Session.Paths.avatars_dir () && view.contains ("AvatarPath"),
          "SettingsOverview: the folder of account pictures to choose from");
-    yes (Session.ShellSettings.PAGES.length == 21 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
+    yes (Session.ShellSettings.PAGES.length == 22 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
+    yes (shared.get ("MouseSpeed") == "100" && shared.get ("NaturalScrolling") == "false"
+         && shared.check ("MouseSpeed", "125") == null && shared.check ("MouseSpeed", "0") != null,
+         "mouse defaults and speed choices");
     yes ("UiFont\tInter" in shared.appearance (false) && "SoundTheme\tcrimson-banner\tCrimson Banner" in shared.appearance (true)
          && !("SoundTheme\tcrimson-banner\tCrimson Banner" in shared.appearance (false)), "the appearance choices");
     FileUtils.remove (tmp);
@@ -926,6 +929,11 @@ void session_env_tests () {
         yes (l == "us,de" && v == ",nodeadkeys" && o == "grp:alt_shift_toggle,compose:ralt", "the keyboard's XKB names");
         yes (Session.Keyboard.comp_line (s) == "keymap\tus,de\t,nodeadkeys\tgrp:alt_shift_toggle,compose:ralt", "redstar-comp's keymap line");
         var env = Session.SessionEnv.build (s);
+        yes (env.lookup ("XCURSOR_THEME") == "CrimsonPointer" && Session.LookAndFeel.cursor_line (s) == "cursor\tCrimsonPointer\t48",
+             "the session and compositor share the default pointer");
+        s.set_int ("MouseSpeed", 125);
+        s.set_bool ("NaturalScrolling", true);
+        yes (Session.LookAndFeel.mouse_line (s) == "mouse\t125\t1", "pointer speed and reversed wheel");
         yes (env.lookup ("REDSTAR_UI_SCALE") == "1.5" && env.lookup ("XCURSOR_SIZE") == "48", "scale, and a large pointer");
         yes (env.lookup ("GDK_BACKEND") == "x11" && env.lookup ("REDSTAR_SHADOWS") == "0" && env.lookup ("XKB_DEFAULT_LAYOUT") == "us,de",
              "programs through Xwayland, no shadows, the layouts");

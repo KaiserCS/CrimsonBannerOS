@@ -100,3 +100,17 @@ Settings → Sound, where each one can be played before choosing. Two come with 
 The Arch package installs both in `/usr/share/sounds` (`modern-minimal-ui`, `crimson-banner`), and any other theme
 there or in `~/.local/share/sounds` can be chosen too. GTK's and GNOME's sound settings follow the choice, so other
 programs' sounds match.
+
+## Mouse pointers
+
+Run `python3 branding/cursor-theme.py` with Pillow installed to rebuild the
+Xcursor files and relative aliases in `icons/CrimsonPointer/cursors`. Keep
+them with the source so the Arch package can install them without Pillow.
+The 24 px grid scales to all six sizes offered in Settings → Devices → Mouse.
+Graphite faces have a polished rim and crimson enamel details. The wait and
+progress dials use 16 Xcursor frames at 80 ms each, with fixed hotspots.
+The session uses CrimsonPointer unless a different pointer theme is selected.
+
+Mouse speed scales relative motion, including touchpads that send relative
+motion. Raw unaccelerated deltas stay unchanged. Scroll reversal applies to
+wheel events only. Accessibility’s large pointer still sets a 48 px minimum.

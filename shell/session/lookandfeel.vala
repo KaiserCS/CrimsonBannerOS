@@ -18,7 +18,13 @@ namespace Session.LookAndFeel {
 
     /// redstar-comp's line for the pointer.
     public string cursor_line (Settings s) {
-        return "cursor\t%s\t%d".printf (s.get_optional ("CursorTheme") ?? "", cursor_size (s));
+        return "cursor\t%s\t%d".printf (s.cursor_theme, cursor_size (s));
+    }
+
+    public string mouse_line (Settings s) {
+        int speed = s.get_int ("MouseSpeed", 100);
+        if (speed < 50 || speed > 200) speed = 100;
+        return "mouse\t%d\t%d".printf (speed, s.get_bool ("NaturalScrolling", false) ? 1 : 0);
     }
 
     /// Whether we write GTK's and Qt's settings: the person's choice, else only in a Crimson Banner session.
@@ -78,8 +84,8 @@ namespace Session.LookAndFeel {
                        "gtk-interface-color-scheme=" + (dark ? "dark" : "light") };
         if (gtk != null) k += "gtk-theme-name=" + gtk;
         if (icons != null) k += "gtk-icon-theme-name=" + icons;
-        var cursor = s.get_optional ("CursorTheme");
-        if (cursor != null) k += "gtk-cursor-theme-name=" + cursor;
+        var cursor = s.cursor_theme;
+        k += "gtk-cursor-theme-name=" + cursor;
         k += "gtk-cursor-theme-size=" + cursor_size (s).to_string ();
         if (s.get_optional ("UiFont") != null) k += "gtk-font-name=" + gtk_font (s);
         return k;
@@ -273,8 +279,8 @@ namespace Session.LookAndFeel {
             run ({ "gsettings", "set", IFACE, "accent-color", gnome_accent (accent) });
             if (gtk != null) run ({ "gsettings", "set", IFACE, "gtk-theme", gtk });
             if (icons != null) run ({ "gsettings", "set", IFACE, "icon-theme", icons });
-            var cursor = s.get_optional ("CursorTheme");
-            if (cursor != null) run ({ "gsettings", "set", IFACE, "cursor-theme", cursor });
+            var cursor = s.cursor_theme;
+            run ({ "gsettings", "set", IFACE, "cursor-theme", cursor });
             run ({ "gsettings", "set", IFACE, "cursor-size", cursor_size (s).to_string () });
             if (s.get_optional ("UiFont") != null) run ({ "gsettings", "set", IFACE, "font-name", gtk_font (s) });
         }

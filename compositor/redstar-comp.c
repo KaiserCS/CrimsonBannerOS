@@ -274,6 +274,8 @@ struct server {
 	struct wlr_seat *seat;
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *xcursor;
+	double mouse_scale;
+	bool natural_scroll;
 	const char *cursor_name;
 
 	/* idle: the shell asks for "idle-start" after so many seconds without input; programs can hold it off (videos) */
@@ -3023,6 +3025,15 @@ static void ipc_command(struct ipc_client *c, char *line)
 		wlr_idle_notifier_v1_set_inhibited(s->idle_notifier, s->inhibitors > 0 || s->shell_inhibit);
 		return;
 	}
+	if (strcmp(line, "mouse") == 0) {
+		int speed, reverse;
+		if (arg && sscanf(arg, "%3d\t%1d", &speed, &reverse) == 2 &&
+				speed >= 50 && speed <= 200 && (reverse == 0 || reverse == 1)) {
+			s->mouse_scale = speed / 100.0;
+			s->natural_scroll = reverse;
+		}
+		return;
+	}
 	if (strcmp(line, "cursor") == 0) {
 		char *theme = arg ? arg : (char *)"", *size = strchr(theme, '\t');
 		if (size) *size++ = 0;
@@ -4155,7 +4166,8 @@ static void cursor_motion(struct wl_listener *l, void *data)
 {
 	struct server *s = wl_container_of(l, s, cursor_motion);
 	struct wlr_pointer_motion_event *e = data;
-	double dx = e->delta_x, dy = e->delta_y;
+	double scale = s->mouse_scale > 0 ? s->mouse_scale : 1.0;
+	double dx = e->delta_x * scale, dy = e->delta_y * scale;
 	/* the raw movement, for games, whatever happens to the pointer */
 	wlr_relative_pointer_manager_v1_send_relative_motion(s->relative_pointer, s->seat, (uint64_t)e->time_msec * 1000,
 		dx, dy, e->unaccel_dx, e->unaccel_dy);
@@ -4327,8 +4339,12 @@ static void cursor_axis(struct wl_listener *l, void *data)
 	struct server *s = wl_container_of(l, s, cursor_axis);
 	struct wlr_pointer_axis_event *e = data;
 	input_activity(s);
-	wlr_seat_pointer_notify_axis(s->seat, e->time_msec, e->orientation, e->delta, e->delta_discrete, e->source,
-		e->relative_direction);
+	bool reverse = s->natural_scroll && e->source == WL_POINTER_AXIS_SOURCE_WHEEL;
+	enum wl_pointer_axis_relative_direction direction = e->relative_direction;
+	if (reverse) direction = direction == WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL
+		? WL_POINTER_AXIS_RELATIVE_DIRECTION_INVERTED : WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL;
+	wlr_seat_pointer_notify_axis(s->seat, e->time_msec, e->orientation,
+		reverse ? -e->delta : e->delta, reverse ? -e->delta_discrete : e->delta_discrete, e->source, direction);
 }
 
 static void cursor_frame(struct wl_listener *l, void *data)
@@ -4359,7 +4375,7 @@ static void request_shape(struct wl_listener *l, void *data)
 	wlr_cursor_set_xcursor(s->cursor, s->xcursor, wlr_cursor_shape_v1_name(e->shape));
 }
 
-/* "cursor\tTHEME\tSIZE" (System Settings → Appearance): the pointer's theme and size from now on, for redstar-comp's
+/* "cursor\tTHEME\tSIZE" (System Settings → Mouse): the pointer's theme and size from now on, for redstar-comp's
  * own pointer, the programs that let it draw theirs (cursor-shape-v1), X11 programs' default pointer and programs
  * started from here. An empty theme is the default one. */
 static void cursor_theme_set(struct server *s, const char *theme, int size)

@@ -8,11 +8,11 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.Label page_blurb = Crimson.muted ("");
     private const string[] NATIVE_PAGES = {"Appearance", "Desktop & Taskbar", "Sound", "Accessibility",
                                             "Power & battery", "Date & time", "Games", "Diagnostics",
-                                            "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
+                                            "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Mouse", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
     private const string[] LOCAL_PAGES = {"Sound", "Date & time", "Games", "Diagnostics", "About"};
     // The sidebar's order, by kind, whatever order the desktop lists its pages in.
     private const string[] PAGE_ORDER = {"Appearance", "Wallpapers", "Desktop & Taskbar", "Accessibility",
-                                         "Wi-Fi & Network", "Bluetooth", "Displays", "Sound", "Printers",
+                                         "Wi-Fi & Network", "Bluetooth", "Mouse", "Displays", "Sound", "Printers",
                                          "Default apps", "Startup apps", "Crimson Online", "Games",
                                          "Account", "Users", "Region & keyboard", "Date & time", "Power & battery",
                                          "Software Updates", "Diagnostics", "About"};
@@ -157,6 +157,10 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("UiScale", "1");
                 values.insert ("Theme", "Dark");
                 values.insert ("Sounds", "true");
+                values.insert ("MouseSpeed", "100");
+                values.insert ("NaturalScrolling", "false");
+                values.insert ("CursorSize", "24");
+                values.insert ("CursorTheme", "");
                 values.insert ("ReduceMotion", "false");
                 values.insert ("ScreenOffMinutes", "10");
                 values.insert ("SleepMinutes", "0");
@@ -187,10 +191,10 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("AvatarChoices", Environment.get_variable ("CRIMSON_AVATARS") ?? "");
                 values.insert ("ComputerName", "crimson-laptop");
                 values.insert ("InRedStarComp", "true");
-                directory = { "Appearance\ttheme accent colour fonts pointer", "Wallpapers\tbackground picture",
+                directory = { "Appearance\ttheme accent colour fonts", "Wallpapers\tbackground picture",
                               "Desktop & Taskbar\tclock previews pins notifications", "Accessibility\ttext motion contrast screen reader orca",
                               "Wi-Fi & Network\tinternet wireless airplane", "Bluetooth\tdevices pairing",
-                              "Displays\tmonitor resolution night light", "Sound\taudio volume microphone",
+                              "Mouse\tpointer cursor speed wheel natural scrolling size theme", "Displays\tmonitor resolution night light", "Sound\taudio volume microphone",
                               "Printers\tprint queue", "Default apps\tbrowser mail open with", "Startup apps\tsign-in autostart",
                               "Crimson Online\tbrowser search privacy", "Games\tscores", "Account\tprofile picture password",
                               "Users\tpeople accounts", "Region & keyboard\tlanguage layout", "Date & time\ttimezone clock",
@@ -269,6 +273,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Accessibility": return "Larger text, high contrast, less motion, the screen reader and the on-screen keyboard.";
         case "Wi-Fi & Network": return "Wireless networks nearby, airplane mode and this computer's connections.";
         case "Bluetooth": return "Turn Bluetooth on and see the devices around you.";
+        case "Mouse": return "Choose how the pointer looks and how the mouse moves and scrolls.";
         case "Displays": return "Screens, and night light's warmer colours in the evening.";
         case "Sound": return "Where sound plays and records, how loud, and the desktop's own sounds.";
         case "Printers": return "Printers this computer knows and what they're printing.";
@@ -307,6 +312,17 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Region & keyboard": region_page (); break;
         case "Wi-Fi & Network": network_page (); break;
         case "Bluetooth": bluetooth_page (); break;
+        case "Mouse":
+            section ("Movement");
+            add_choice ("MouseSpeed", "Pointer speed", {"50%", "75%", "100%", "125%", "150%", "175%", "200%"},
+                        {"50", "75", "100", "125", "150", "175", "200"});
+            add_toggle ("NaturalScrolling", "Reverse the scroll wheel direction");
+            section ("Pointer");
+            installed_choice ("CursorTheme", "Pointer theme");
+            add_choice ("CursorSize", "Pointer size", {"24 px", "32 px", "40 px", "48 px", "64 px", "96 px"},
+                        {"24", "32", "40", "48", "64", "96"});
+            add_toggle ("LargeCursor", "Keep the pointer at least 48 px");
+            break;
         case "Displays": displays_page (); break;
         case "Printers": printers_page (); break;
         case "Users": users_page (); break;
@@ -413,10 +429,6 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 installed_choice ("UiFont", "Interface font");
                 add_choice ("UiFontSize", "Text size", {"11 px", "12 px", "13 px", "14 px", "15 px", "16 px", "18 px", "20 px"},
                             {"11", "12", "13", "14", "15", "16", "18", "20"});
-                section ("Mouse pointer");
-                installed_choice ("CursorTheme", "Pointer theme");
-                add_choice ("CursorSize", "Pointer size", {"24 px", "32 px", "40 px", "48 px", "64 px", "96 px"},
-                            {"24", "32", "40", "48", "64", "96"});
                 section ("Other programs");
                 add_toggle ("StyleOtherApps", "Apply Crimson Banner styling to GTK and Qt programs");
                 var parent_box = group;
@@ -602,12 +614,13 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     }
 
     private void installed_choice (string key, string label) {
-        string[] names = {"System default"};
+        string[] names = {key == "CursorTheme" ? "Crimson Banner (default)" : "System default"};
         string[] options = {""};
         string current = values.lookup (key) ?? "";
         foreach (var item in look_options) {
             var pair = item.split ("\t", 2);
             if (pair.length == 2 && pair[0] == key) {
+                if (key == "CursorTheme" && pair[1] == "CrimsonPointer" && current != pair[1]) continue;
                 names += pair[1];
                 options += pair[1];
             }
@@ -1206,7 +1219,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         switch (page) {
         case "Appearance": case "Wallpapers": case "Desktop & Taskbar": case "Accessibility":
             return "Personalization";
-        case "Wi-Fi & Network": case "Sound": case "Bluetooth": case "Displays": case "Printers":
+        case "Wi-Fi & Network": case "Sound": case "Bluetooth": case "Mouse": case "Displays": case "Printers":
             return "Devices";
         case "Games": case "Default apps": case "Startup apps": case "Crimson Online":
             return "Applications";
@@ -1252,6 +1265,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Wi-Fi & Network": return "network-wireless-symbolic";
         case "Sound": return "audio-volume-high-symbolic";
         case "Bluetooth": return "bluetooth-active-symbolic";
+        case "Mouse": return "input-mouse-symbolic";
         case "Displays": return "video-display-symbolic";
         case "Printers": return "printer-symbolic";
         case "Accessibility": return "preferences-desktop-accessibility-symbolic";

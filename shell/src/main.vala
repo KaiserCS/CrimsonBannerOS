@@ -39,6 +39,7 @@ public class Desk : Gtk.Application {
     private FileMonitor? settings_monitor;
     private uint settings_later = 0;
     // what was last given to redstar-comp and other programs (look.vala's apply_look)
+    private string mouse_sig = "";
     private string pointer_sig = "";
     private string keymap_sig = "";
     private string look_sig = "";
@@ -185,6 +186,9 @@ public class Desk : Gtk.Application {
         Crimson.Theme.from_settings (out mode, out accent);
         bool dark = mode == Crimson.Mode.DARK;
         comp.theme (dark);    // the title bars redstar-comp draws (it ignores a theme it already has)
+        var mouse = Session.LookAndFeel.mouse_line (settings);
+        if (first || mouse != mouse_sig) comp.send (mouse);
+        mouse_sig = mouse;
         var pointer = Session.LookAndFeel.cursor_line (settings);
         var keymap = Session.Keyboard.comp_line (settings) ?? "";
         var look = string.joinv ("\n", Session.LookAndFeel.gtk_keys (settings, dark, settings.get_optional ("GtkTheme"),

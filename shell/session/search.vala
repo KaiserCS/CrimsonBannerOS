@@ -80,6 +80,7 @@ namespace Search {
         "Wi-Fi & Network", "wifi wi-fi internet ethernet wired airplane network vpn hidden",
         "Sound", "volume speaker headphones microphone audio output input",
         "Bluetooth", "headphones pair device mouse keyboard",
+        "Mouse", "pointer cursor speed wheel natural scrolling size theme",
         "Displays", "screen monitor resolution rotate mirror projector scale night light warm blue light",
         "Printers", "print printer cups queue test page",
         "Default apps", "open with browser default program",
