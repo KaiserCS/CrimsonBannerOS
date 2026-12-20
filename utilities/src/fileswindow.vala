@@ -2422,6 +2422,8 @@ int main (string[] args) {
         else if (!args[i].has_prefix ("--")) {
             var f = File.new_for_commandline_arg (args[i]);
             if (f.get_path () != null) paths += f.get_path ();
+            // the desktop's Trash icon: trash:/// opens the Trash
+            else if (f.get_uri_scheme () == "trash") paths += "trash:///";
         }
     }
     bool is_sample = sample != null || shot != null;
@@ -2501,6 +2503,11 @@ int main (string[] args) {
         var existing = app.get_active_window () as Utility.FilesWindow;
         foreach (var f in files) {
             var p = f.get_path ();
+            if (p == null && f.get_uri_scheme () == "trash") {
+                if (existing == null) existing = make (Utility.TRASH); else existing.new_tab (Utility.TRASH);
+                existing.present ();
+                continue;
+            }
             if (p == null) continue;
             if (existing == null) {
                 existing = make (FileUtils.test (p, FileTest.IS_DIR) ? p : Path.get_dirname (p));

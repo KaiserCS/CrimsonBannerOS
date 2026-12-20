@@ -1109,7 +1109,20 @@ public class StartMenu : Gtk.Widget {
         }
     }
 
-    /// The right button on a program: open it, pin it to Start or to the taskbar, or unpin it.
+    private void add_to_desktop (Session.App app) {
+        var folder = Environment.get_user_special_dir (UserDirectory.DESKTOP) ?? Path.build_filename (Environment.get_home_dir (), "Desktop");
+        try {
+            DirUtils.create_with_parents (folder, 0755);
+            // already there (by its file's name): nothing to add
+            if (FileUtils.test (Path.build_filename (folder, Path.get_basename (app.path)), FileTest.EXISTS)) return;
+            var to = Session.FileOps.copy_into (app.path, folder);
+            // marked as one to run, as file managers ask of a .desktop file on the desktop
+            FileUtils.chmod (to, 0755);
+        } catch (Error e) { desk.say ("Desktop", "Desktop", "“%s” couldn't be added to the desktop: %s".printf (app.name, e.message)); }
+    }
+
+    /// The right button on a program: open it, pin it to Start or to the taskbar, or unpin it, or put it on the
+    /// desktop (a copy of its .desktop file in the Desktop folder, which the desktop shows as the program's icon).
     private void app_menu (StartItem it, Gtk.Widget at) {
         var pop = new Gtk.Popover ();
         pop.has_arrow = false;
@@ -1120,7 +1133,8 @@ public class StartMenu : Gtk.Widget {
         var open = new Gtk.Button.with_label ("Open");
         var start_pin = new Gtk.Button.with_label (desk.is_start_pinned (it.key) ? "Unpin from Start" : "Pin to Start");
         var bar_pin = new Gtk.Button.with_label (desk.is_taskbar_pinned (it.app.id) ? "Unpin from taskbar" : "Pin to taskbar");
-        foreach (var b in new Gtk.Button[] { open, start_pin, bar_pin }) {
+        var on_desktop = new Gtk.Button.with_label ("Add to desktop");
+        foreach (var b in new Gtk.Button[] { open, start_pin, bar_pin, on_desktop }) {
             b.add_css_class ("flat");
             ((Gtk.Label) b.child).xalign = 0;
             box.append (b);
@@ -1132,6 +1146,7 @@ public class StartMenu : Gtk.Widget {
             if (category == HOME && search.text == "") { refilter (); board.refresh (board_width ()); }
         });
         bar_pin.clicked.connect (() => { pop.popdown (); desk.toggle_taskbar_pin (it.app.id); });
+        on_desktop.clicked.connect (() => { pop.popdown (); add_to_desktop (it.app); });
         pop.child = box;
         pop.popup ();
     }
