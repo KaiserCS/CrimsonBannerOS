@@ -606,6 +606,20 @@ namespace Look {
             window.crimson-toast:not(.high-contrast) .toast button:not(.toast-close):hover { background-color: rgba(255, 255, 255, 0.16); }
             window.crimson-toast:not(.high-contrast) .toast button:not(.toast-close):active { background-color: rgba(0, 0, 0, 0.22);
                 background-image: none; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.50); }
+            /* the window previews above a taskbar button in the same glass as the pop-up and Start (its tint and opacity from
+               taskbar_glass): a faint frost, lit from above with a calm reflection leaning across it, a lit edge; the
+               window in front's card raised in the accent as Start's chosen row is; high contrast keeps it solid */
+            window:not(.high-contrast) popover.task-preview > contents { color: #FFFFFF; border: 1px solid rgba(0, 0, 0, 0.62);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0.0) 60%),
+                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 30%, rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0.0) 46%),
+                    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30), 0 8px 24px rgba(0, 0, 0, 0.50); }
+            window:not(.high-contrast) popover.task-preview .preview-title { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+            window:not(.high-contrast) popover.task-preview button.preview-card.active { background-color: alpha(@accent, 0.30);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.0));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), inset 0 0 0 1px alpha(@accent, 0.80), 0 0 8px alpha(@accent, 0.30); }
+            window:not(.high-contrast) popover.task-preview .tv-picture { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); }
+            .high-contrast popover.task-preview > contents { background-image: none; box-shadow: none; }
             .high-contrast .taskbar, .high-contrast .start-panel, .high-contrast .start-menu-inline, .high-contrast entry.start-search,
             .high-contrast .start-tabs, .high-contrast .keycap, .high-contrast button.tile, .high-contrast .lock-entry,
             .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, window.high-contrast.crimson-toast .toast {
@@ -624,7 +638,7 @@ namespace Look {
 
     /// The taskbar's glass: how much of it shows (Settings → Desktop & Taskbar, TaskbarOpacity, 30–100%; 60 at first)
     /// and its tint (TaskbarTint: "" the smoked glass, "accent", or any #RRGGBB, deepened by Crimson.Theme.taskbar_tint
-    /// so the labels stay readable). The notification pop-up and Start are the same glass. High contrast keeps them solid.
+    /// so the labels stay readable). The notification pop-up, Start and the window previews are the same glass. High contrast keeps them solid.
     public void taskbar_glass (int percent, string tint, string accent) {
         percent = percent.clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100);
         int r, g, b;
@@ -639,6 +653,9 @@ namespace Look {
         css += "\nwindow.crimson-toast:not(.high-contrast) .toast { background-color: rgba(%d, %d, %d, %s); }".printf (r, g, b, panel_alpha);
         // Start too
         css += "\nwindow:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { background-color: rgba(%d, %d, %d, %s); }".printf (
+            r, g, b, panel_alpha);
+        // and the window previews above the taskbar's buttons
+        css += "\nwindow:not(.high-contrast) popover.task-preview > contents { background-color: rgba(%d, %d, %d, %s); }".printf (
             r, g, b, panel_alpha);
         if (css == glass_now) return;
         glass_now = css;
