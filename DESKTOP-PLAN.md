@@ -219,7 +219,7 @@ opens **Sound output**: one row for each output the sound server has (`pactl --f
 PulseAudio's), or one for each plugged-in port when an output has several (a laptop's speakers and headphone socket),
 PulseAudio's stand-in left out. Choosing one sets its port, then makes it the default (`Panels.switch_commands`);
 PipeWire, and PulseAudio since 15, move what's playing with it unless a program was sent somewhere on purpose. The
-volume then follows the new output. The taskbar's glass took the same frost, reflections and lit edge. A pin being dragged is a raised key of that glass with an accent edge, over a well sunk into the bar where it will settle (`TaskRow.slot`). `crimson-panels sidebar --sample --outputs` draws the list open.
+volume then follows the new output. The taskbar's glass took the same frost and lit edge, with one faint reflection (fainter after the owner found the first version shimmered). A pin being dragged is a raised key of that glass with an accent edge, over a well sunk into the bar where it will settle (`TaskRow.slot`). `crimson-panels sidebar --sample --outputs` draws the list open.
 
 Previews, the desktop's sign and reminders (11 Dec 2026): resting on a running program's taskbar button shows its
 windows as cards (TaskbarPreviews; a card raises its window, its × closes it); switching virtual desktops shows the
