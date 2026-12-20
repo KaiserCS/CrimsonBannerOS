@@ -470,12 +470,12 @@ namespace Look {
                in; the tiles glazed; the lock screen's field sunk glass and its keys glossy domes; the switcher, Task View
                and the pop-ups as raised glass. */
             /* the same glass as Start, the sidebar and glass title bars: a faint frost, the sheen from the top, and long
-               soft reflections leaning across it every 260 px (a wide one and two narrower, as titlebar.c draws them) */
+               soft reflections leaning across it every 220 px: only the wide one, and fainter than the title bars', so the long bar
+               doesn't shimmer (asked 20 Dec 2026) */
             .taskbar { background-color: rgba(16, 16, 20, 0.60);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.0) 55%, rgba(0, 0, 0, 0.12)),
-                    repeating-linear-gradient(122deg, rgba(255, 255, 255, 0.0) 0px, rgba(255, 255, 255, 0.0) 16px, rgba(255, 255, 255, 0.07) 40px,
-                        rgba(255, 255, 255, 0.0) 64px, rgba(255, 255, 255, 0.0) 92px, rgba(255, 255, 255, 0.10) 99px, rgba(255, 255, 255, 0.0) 106px,
-                        rgba(255, 255, 255, 0.0) 116px, rgba(255, 255, 255, 0.05) 131px, rgba(255, 255, 255, 0.0) 146px, rgba(255, 255, 255, 0.0) 220px),
+                    repeating-linear-gradient(122deg, rgba(255, 255, 255, 0.0) 0px, rgba(255, 255, 255, 0.0) 16px, rgba(255, 255, 255, 0.03) 40px,
+                        rgba(255, 255, 255, 0.0) 64px, rgba(255, 255, 255, 0.0) 220px),
                     linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), inset 0 2px rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 -1px rgba(0, 0, 0, 0.62); }
             .taskbar button:hover { background-color: rgba(255, 255, 255, 0.10);
@@ -562,9 +562,8 @@ namespace Look {
                search, tabs and Recent sunk into the glass, the chosen row and the foot's keys raised glass */
             window:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { color: #FFFFFF; border: 1px solid rgba(0, 0, 0, 0.62);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 64px, rgba(255, 255, 255, 0.0) 180px),
-                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.07) 14%, rgba(255, 255, 255, 0.0) 21%,
-                        rgba(255, 255, 255, 0.0) 26%, rgba(255, 255, 255, 0.09) 27.5%, rgba(255, 255, 255, 0.0) 29%,
-                        rgba(255, 255, 255, 0.0) 60%, rgba(255, 255, 255, 0.05) 66%, rgba(255, 255, 255, 0.0) 72%),
+                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.03) 15%, rgba(255, 255, 255, 0.0) 22%,
+                        rgba(255, 255, 255, 0.0) 60%, rgba(255, 255, 255, 0.025) 66%, rgba(255, 255, 255, 0.0) 72%),
                     linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)); }
             window:not(.high-contrast) .start-panel, window:not(.high-contrast) .start-menu-inline { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30), 0 8px 24px rgba(0, 0, 0, 0.50); }
             window:not(.high-contrast) .start-panel label, window:not(.high-contrast) .start-menu-inline label, window:not(.high-contrast) .start-panel image, window:not(.high-contrast) .start-menu-inline image, window:not(.high-contrast) .start-panel entry, window:not(.high-contrast) .start-menu-inline entry, window:not(.high-contrast) .start-panel button, window:not(.high-contrast) .start-menu-inline button { color: #FFFFFF; }
@@ -592,7 +591,7 @@ namespace Look {
                from above, white text and glass keys in the light theme as in the dark; high contrast keeps it solid */
             window.crimson-toast:not(.high-contrast) .toast { color: #FFFFFF; border: 1px solid rgba(0, 0, 0, 0.62);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0.0) 60%),
-                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 30%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0.0) 46%),
+                    linear-gradient(148deg, rgba(255, 255, 255, 0.0) 30%, rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0.0) 46%),
                     linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
                 box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px rgba(255, 255, 255, 0.30); }
             window.crimson-toast:not(.high-contrast) .toast label { color: #FFFFFF; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }

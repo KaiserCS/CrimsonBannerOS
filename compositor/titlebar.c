@@ -504,9 +504,10 @@ static void glass_body(cairo_t *cr, const struct title_look *l, double fw, doubl
 	double lean = bar * 1.6, run = lean * fh / bar, period = 260 * s;
 	double x_clip0, y_clip0, x_clip1, y_clip1;
 	cairo_clip_extents(cr, &x_clip0, &y_clip0, &x_clip1, &y_clip1);
-	static const double offs[] = { 30, 118, 150 }, widths[] = { 64, 14, 30 }, alphas[] = { 0.075, 0.10, 0.05 };
+	static const double offs[] = { 30, 118, 150 }, widths[] = { 64, 14, 30 }, alphas[] = { 0.03, 0.0, 0.0 };   /* only the wide one, faint (20 Dec 2026: less shimmer) */
 	for (double x = -lean; x < fw + run; x += period) {
 		for (int k = 0; k < 3; k++) {
+			if (alphas[k] <= 0) continue;
 			double x0 = x + offs[k] * s, bw = widths[k] * s;
 			/* where this streak crosses the part's top and bottom: skip it if it misses the part altogether */
 			double at_top = x0 + lean - lean * y_clip0 / bar, at_foot = x0 + lean - lean * y_clip1 / bar;
