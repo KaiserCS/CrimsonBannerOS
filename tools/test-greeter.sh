@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Tests for the login screen's system side (packaging/greeter): crimson-greeter-setup switching from another login
-# screen and back, and crimson-greeter's fallback to the text login. Everything happens in a scratch folder with
-# stand-ins for systemctl, redstar-comp and agreety. Run by ./check.sh.
+# screen and back, crimson-greeter's fallback to the text login, and Switch user (crimson-switch-user choosing a
+# console, crimson-greeter-switch's greetd settings). Everything happens in a scratch folder with stand-ins for
+# systemctl, loginctl, greetd, redstar-comp and agreety. Run by ./check.sh.
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -74,11 +75,75 @@ printf '#!/bin/sh\n' > "$T/bin/crimson-login"; chmod +x "$T/bin/crimson-login"
 echo 0 > "$T/run/failures"
 greeter >/dev/null
 eq "it starts crimson-login" "$(cat "$T/args")" "-- $T/bin/crimson-login"
+eq "it passes on a switch's arguments" "$(PATH="$T/bin:$PATH" sh "$SRC/packaging/greeter/crimson-greeter" --switch-from c3 --unit u >/dev/null; cat "$T/args")" \
+   "-- $T/bin/crimson-login --switch-from c3 --unit u"
 # no KMS display device at all (an old frame buffer only): the text login at once, saying why
 rm -f "$T/tried" "$T/dri/card0"; echo 0 > "$T/run/failures"
 out="$(greeter)"
 eq "no display device: nothing graphical tried" "$(cat "$T/tried" 2>/dev/null)" ""
 eq "and the text login" "$(echo "$out" | tail -n 1)" "agreety --cmd /bin/sh -l"
 eq "saying why" "$(echo "$out" | grep -c 'no graphics device')" "1"
+
+
+# ── Switch user: crimson-switch-user ──
+# loginctl's sessions as a table: ID CLASS SEAT STATE VT
+SESS="$T/sessions"
+cat > "$T/bin/loginctl" <<SH
+#!/bin/sh
+echo "\$*" >> "$T/loginctl.log"
+case "\$1" in
+  list-sessions) awk '{print \$1, 1000, "user", \$3}' "$SESS" ;;
+  show-session)
+    row="\$(awk -v id="\$2" '\$1 == id' "$SESS")"; [ -n "\$row" ] || exit 1
+    set -- \$row "\$4"
+    case "\$6" in Class) echo "\$2" ;; Seat) echo "\$3" ;; State) echo "\$4" ;; VTNr) echo "\$5" ;; Id) echo "\$1" ;; esac ;;
+  activate) ;;
+esac
+SH
+cat > "$T/bin/sysctl-switch" <<SH
+#!/bin/sh
+echo "\$*" >> "$T/switch-systemctl.log"
+[ "\$1" = list-units ] && cat "$T/units" 2>/dev/null
+true
+SH
+chmod +x "$T/bin/loginctl" "$T/bin/sysctl-switch"
+switch_user() { rm -f "$T/loginctl.log" "$T/switch-systemctl.log"
+  CRIMSON_LOGINCTL="$T/bin/loginctl" CRIMSON_SYSTEMCTL="$T/bin/sysctl-switch" XDG_SESSION_ID=2 \
+    sh "$SRC/packaging/greeter/crimson-switch-user" "$@"; }
+started() { grep '^start' "$T/switch-systemctl.log" 2>/dev/null || true; }
+
+printf '2 user seat0 active 1\n' > "$SESS"
+switch_user
+eq "a login screen on console 7" "$(started)" "start --no-block crimson-greeter-switch@7-2.service"
+printf '2 user seat0 active 1\n3 user seat0 online 7\n4 user seat0 online 8\n9 user seat1 online 9\n' > "$SESS"
+printf 'crimson-greeter-switch@9-3.service loaded activating start x\n' > "$T/units"
+switch_user
+eq "past consoles in use and one still starting" "$(started)" "start --no-block crimson-greeter-switch@10-2.service"
+rm -f "$T/units"
+printf '2 user seat0 active 7\n3 greeter seat0 online 1\n5 greeter seat1 online 2\n' > "$SESS"
+switch_user
+eq "a waiting login screen is reused" "$(grep '^activate' "$T/loginctl.log")" "activate 3"
+eq "and none started" "$(started)" ""
+printf '2 user seat0 active 7\n3 greeter seat0 closing 1\n' > "$SESS"
+switch_user
+eq "not one that's closing" "$(started)" "start --no-block crimson-greeter-switch@8-2.service"
+printf '2 user seat0 active 1\n' > "$SESS"
+for n in 7 8 9 10 11 12; do printf "$n user seat0 online $n\\n" >> "$SESS"; done
+out="$(switch_user 2>&1 || echo refused)"
+eq "every console taken" "$(echo "$out" | tail -n 1)" "refused"
+eq "saying so" "$(echo "$out" | grep -c 'in use')" "1"
+eq "a bad session id is refused" "$(switch_user 'c3;x' 2>/dev/null || echo refused)" "refused"
+
+# ── Switch user: crimson-greeter-switch ──
+printf '#!/bin/sh\necho "$*" > "%s/greetd-args"\n' "$T" > "$T/bin/greetd"; chmod +x "$T/bin/greetd"
+gswitch() { CRIMSON_GREETER_RUN="$T/run" CRIMSON_GREETD="$T/bin/greetd" sh "$SRC/packaging/greeter/crimson-greeter-switch" "$@"; }
+gswitch 8-c3
+eq "greetd on console 8" "$(cat "$T/greetd-args")" "--config $T/run/switch-8.toml --vt 8"
+eq "its settings name the console" "$(grep -c '^vt = 8$' "$T/run/switch-8.toml")" "1"
+eq "and the login screen's way back" "$(grep '^command' "$T/run/switch-8.toml")" \
+   'command = "/usr/bin/crimson-greeter --switch-from c3 --unit crimson-greeter-switch@8-c3.service"'
+for bad in "" "8" "x-c3" "8-c3;rm" "3-c3" "64-c3" "8-"; do
+  eq "refuses '$bad'" "$(gswitch "$bad" 2>/dev/null && echo ran || echo refused)" "refused"
+done
 
 exit "$fail"

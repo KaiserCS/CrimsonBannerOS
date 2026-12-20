@@ -283,5 +283,48 @@ int main (string[] args) {
 
     Test.add_func ("/flow/demo", () => { demo_flow.begin ((o, r) => { try { demo_flow.end (r); done (null); } catch (Error e) { done (e); } }); run_loop (); });
 
+    Test.add_func ("/seats/who-counts", () => {
+        var all = new GenericArray<SignedIn> ();
+        all.add (new SignedIn ("1", "rosa", "seat0", "wayland", 1, true, 100));
+        all.add (new SignedIn ("2", "karl", "seat0", "tty", 3, false, 200));
+        all.add (new SignedIn ("3", "karl", "seat0", "wayland", 2, true, 150));    // a desktop beats a newer console
+        all.add (new SignedIn ("4", "clara", "seat0", "wayland", 4, false, 10, "online", true));   // over the network
+        all.add (new SignedIn ("5", "greeter", "seat0", "wayland", 7, false, 10, "active", false, "greeter"));
+        all.add (new SignedIn ("6", "lenin", "seat1", "wayland", 1));             // another seat
+        all.add (new SignedIn ("7", "leo", "seat0", "wayland", 5, true, 10, "closing"));
+        all.add (new SignedIn ("8", "ernst", "", "unspecified", 0));              // no console (ssh, cron)
+        all.add (new SignedIn ("9", "rosa", "seat0", "wayland", 6, true, 300));   // her newer desktop
+        var m = Seats.by_user (all, "seat0");
+        assert (m.size () == 2);
+        assert (m.get ("rosa").id == "9");
+        assert (m.get ("karl").id == "3" && m.get ("karl").graphical);
+        assert (Seats.by_user (all, "seat1").get ("lenin") != null);
+    });
+
+    Test.add_func ("/seats/since", () => {
+        var now = new DateTime.local (2026, 12, 19, 13, 18, 0);
+        uint64 at (int y, int mo, int d, int h, int mi) { return (uint64) new DateTime.local (y, mo, d, h, mi, 0).to_unix () * 1000000; }
+        assert (Seats.since_label (at (2026, 12, 19, 9, 14), now) == "Signed in since 9:14 AM");
+        assert (Seats.since_label (at (2026, 12, 19, 9, 14), now, true) == "Signed in since 09:14");
+        assert (Seats.since_label (at (2026, 12, 18, 23, 0), now) == "Signed in since yesterday");
+        assert (Seats.since_label (at (2026, 12, 15, 8, 0), now) == "Signed in since Tuesday");
+        assert (Seats.since_label (at (2026, 12, 3, 8, 0), now) == "Signed in since 3 December");
+        assert (Seats.since_label (0, now) == "Signed in");
+    });
+
+    Test.add_func ("/seats/switch-units", () => {
+        assert (Seats.is_switch_unit ("crimson-greeter-switch@8-c3.service"));
+        assert (Seats.is_switch_unit ("crimson-greeter-switch@12-4.service"));
+        assert (!Seats.is_switch_unit ("greetd.service"));
+        assert (!Seats.is_switch_unit ("crimson-greeter-switch@8-c3.service; rm"));
+        assert (!Seats.is_switch_unit ("crimson-greeter-switch@x-c3.service"));
+    });
+
+    Test.add_func ("/seats/demo", () => {
+        var d = Seats.demo ("rosa, karl,", new DateTime.now_local ());
+        assert (d.length == 2 && d[1].user == "karl" && d[0].since > d[1].since);
+        assert (Seats.demo (null, new DateTime.now_local ()).length == 0);
+    });
+
     return Test.run ();
 }

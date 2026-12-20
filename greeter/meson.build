@@ -22,11 +22,11 @@ theme_resources = gnome.compile_resources('crimson-gtk-resources', '../crimson-g
 resources = gnome.compile_resources('login-resources', 'data/login.gresource.xml',
   source_dir: ['data', '../assets'], c_name: 'login')
 
-core = files('src/greetd.vala', 'src/flow.vala', 'src/data.vala')
+core = files('src/greetd.vala', 'src/flow.vala', 'src/data.vala', 'src/seats.vala')
 
 executable('crimson-login', core, theme, 'src/window.vala', 'src/main.vala', resources, theme_resources,
   dependencies: [glib, gobject, gio, giounix, json, gtk],
   install: true)
 
 unit = executable('login-unit', core, 'test/unit.vala', dependencies: [glib, gobject, gio, giounix, json])
-test('greetd, signing in, people and desktops', unit)
+test('greetd, signing in, people, desktops and switching', unit)

@@ -292,7 +292,8 @@ jobs:
       - name: The login screen's package and its switch
         run: |
           for f in /usr/bin/crimson-greeter /usr/bin/crimson-greeter-setup /usr/share/crimson-banner/greetd-config.toml \
-                   /usr/lib/tmpfiles.d/crimson-greeter.conf; do test -e "$f" || { echo "missing: $f"; exit 1; }; done
+                   /usr/lib/tmpfiles.d/crimson-greeter.conf /usr/bin/crimson-switch-user /usr/lib/crimson-banner/crimson-greeter-switch \
+                   /usr/lib/systemd/system/crimson-greeter-switch@.service /usr/share/polkit-1/rules.d/50-crimson-greeter.rules; do test -e "$f" || { echo "missing: $f"; exit 1; }; done
           pacman -Q greetd greetd-agreety
           getent passwd greeter
           # the login screen is installed; outside greetd it says how to look at it instead

@@ -114,6 +114,20 @@ public class LockScreen : Gtk.ApplicationWindow {
         power.append (power_button ("system-reboot-symbolic", "Restart", "restart"));
         power.append (power_button ("system-shutdown-symbolic", "Shut down", "shutdown"));
         stage.add_overlay (power);
+
+        // Switch user, bottom left, as on Windows' lock screen: someone else signs in while this stays locked
+        if (Desk.can_switch_user ()) {
+            var other = new Gtk.Button.with_label ("Switch user");
+            other.add_css_class ("lock-power");
+            other.add_css_class ("lock-switch");
+            other.halign = Gtk.Align.START;
+            other.valign = Gtk.Align.END;
+            other.margin_start = 24;
+            other.margin_bottom = 24;
+            other.update_property (Gtk.AccessibleProperty.DESCRIPTION, "Shows the login screen. This desktop stays locked.", -1);
+            other.clicked.connect (() => start_switch ());
+            stage.add_overlay (other);
+        }
         child = stage;
 
         var keyboard = get_display ().get_default_seat ()?.get_keyboard ();
@@ -139,6 +153,14 @@ public class LockScreen : Gtk.ApplicationWindow {
     private static string person () {
         var name = Environment.get_real_name ();
         return name != null && name != "" && name != "Unknown" ? name : Environment.get_user_name ();
+    }
+
+    /// Already locked: only the login screen needs bringing up.
+    private void start_switch () {
+        if (!desk.start_program ({ "crimson-switch-user" })) {
+            error.label = "The login screen couldn't be started.";
+            error.visible = true;
+        }
     }
 
     private Gtk.Button power_button (string icon, string label, string action) {

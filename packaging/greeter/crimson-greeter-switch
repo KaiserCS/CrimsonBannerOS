@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A second login screen, on a spare console, for Switch user (crimson-greeter-switch@VT-SESSION.service, started by
+# crimson-switch-user). greetd runs one person's session at a time, so each console that people switch between has
+# its own greetd ("an instance per VT", greetd(1)); this writes that instance's settings and becomes it.
+#   crimson-greeter-switch VT-SESSION   VT: the spare console (7 to 63); SESSION: the logind session that asked,
+#                                       which the login screen offers to go back to
+# The login screen stops this unit itself once it has switched to someone (its polkit rule, 50-crimson-greeter.rules).
+set -eu
+RUN="${CRIMSON_GREETER_RUN:-/run/crimson-greeter}"
+GREETD="${CRIMSON_GREETD:-greetd}"
+arg="${1:-}"
+case "$arg" in *-*) ;; *) echo "crimson-greeter-switch: expected VT-SESSION, got '$arg'" >&2; exit 2 ;; esac
+vt="${arg%%-*}"
+from="${arg#*-}"
+# only what crimson-switch-user asks for: a console number and a logind session id, nothing to escape
+case "$vt" in ''|*[!0-9]*) echo "crimson-greeter-switch: not a console: '$arg' (expected VT-SESSION)" >&2; exit 2 ;; esac
+case "$from" in ''|*[!A-Za-z0-9]*) echo "crimson-greeter-switch: not a session: '$arg' (expected VT-SESSION)" >&2; exit 2 ;; esac
+if [ "$vt" -lt 7 ] || [ "$vt" -gt 63 ]; then
+  echo "crimson-greeter-switch: console $vt is outside 7 to 63 (1 is the first login screen's, 2 to 6 text logins')" >&2
+  exit 2
+fi
+mkdir -p "$RUN"
+conf="$RUN/switch-$vt.toml"
+cat > "$conf.tmp" <<TOML
+# written by crimson-greeter-switch for crimson-greeter-switch@$vt-$from.service; gone at the next restart
+[terminal]
+vt = $vt
+switch = true
+
+[general]
+runfile = "$RUN/switch-$vt.run"
+
+[default_session]
+command = "/usr/bin/crimson-greeter --switch-from $from --unit crimson-greeter-switch@$vt-$from.service"
+user = "greeter"
+TOML
+mv -f "$conf.tmp" "$conf"
+exec "$GREETD" --config "$conf" --vt "$vt"

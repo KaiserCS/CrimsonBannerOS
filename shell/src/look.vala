@@ -517,6 +517,7 @@ namespace Look {
             .avatar-gloss.lock-face { border-radius: 48px; box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.45); }
             /* the keys round domes 40 px across, the field as tall */
             button.lock-go, button.lock-power { padding: 0; min-width: 40px; min-height: 40px; border-radius: 999px; }
+            button.lock-power.lock-switch { padding: 0 18px; }
             .lock-entry { min-height: 40px; }
             button.lock-go { border-radius: 999px; box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px shade(@accent, 0.45), 0 2px 8px alpha(@accent, 0.50); }
             .lock-clock { text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55); }

@@ -49,11 +49,25 @@ public class RoundPicture : Gtk.Widget {
 
 /// Crimson Banner OS's login screen (crimson-login, started by greetd through crimson-greeter; packaging/greeter).
 /// It looks like the lock screen: the clock, then a card with the person, their password and the desktop to start.
-/// Several people: their pictures above the card, to pick from. Shut down, restart and sleep sit at the bottom.
+/// Several people: their pictures in a sunk tray above the card, to pick from, the chosen one pressed in. Shut down,
+/// restart and sleep sit at the bottom.
+///
+/// Switching people: someone already signed in has a lit lamp on their picture. Choosing them offers "Switch to …"
+/// instead of a password, which changes to their console, where their own lock screen asks for it (Seats). When a
+/// desktop's Switch user brought this login screen up on a spare console (crimson-greeter-switch, `--switch-from`),
+/// "Back to …" returns to that desktop, and the spare login screen stops itself once it has switched.
 public class LoginWindow : Gtk.ApplicationWindow {
     private Greetd greetd;
     private Flow flow;
     private bool demo;
+    private string? switch_from;
+    private string? switch_unit;
+    private DBusConnection? system_bus;
+    private GenericArray<SignedIn> all_sessions = new GenericArray<SignedIn> ();
+    private HashTable<string, SignedIn> signed_in = new HashTable<string, SignedIn> (str_hash, str_equal);
+    private string signed_in_key = "";
+    private HashTable<string, Gtk.Button> tiles = new HashTable<string, Gtk.Button> (str_hash, str_equal);
+    private SignedIn? chosen_session { owned get { return user != null ? signed_in.get (user.name) : null; } }
     private GenericArray<LoginUser> users;
     private GenericArray<LoginSession> sessions;
     private LoginState state;
@@ -73,6 +87,10 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private Gtk.Box people = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
     private Gtk.Box avatar = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.Label name_label = new Gtk.Label ("");
+    // "Signed in since 9:14 AM", under the name of someone already signed in
+    private Gtk.Label status = new Gtk.Label ("");
+    private Gtk.Label hand_over = new Gtk.Label ("");
+    private Gtk.Button back = new Gtk.Button.with_label ("");
     private Gtk.Entry user_box = new Gtk.Entry ();
     private Gtk.PasswordEntry answer = new Gtk.PasswordEntry ();
     private Gtk.Entry plain = new Gtk.Entry ();
@@ -83,11 +101,13 @@ public class LoginWindow : Gtk.ApplicationWindow {
     private Gtk.DropDown session;
     private Gtk.Box card = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
 
-    public LoginWindow (Gtk.Application app, Greetd greetd, bool demo) {
+    public LoginWindow (Gtk.Application app, Greetd greetd, bool demo, string? switch_from = null, string? switch_unit = null) {
         Object (application: app, title: "Crimson Banner OS");
         this.greetd = greetd;
         this.flow = new Flow (greetd);
         this.demo = demo;
+        this.switch_from = switch_from;
+        this.switch_unit = switch_unit != null && Seats.is_switch_unit (switch_unit) ? switch_unit : null;
         state_path = demo ? Path.build_filename (Environment.get_tmp_dir (), "crimson-login-demo.json") : LoginState.default_path ();
         state = LoginState.load (state_path);
         users = Data.system_users ();
@@ -121,11 +141,31 @@ public class LoginWindow : Gtk.ApplicationWindow {
         brand.margin_top = 28;
         root.add_overlay (brand);
 
+        // back to the desktop whose Switch user brought this up, top right, opposite the computer's name
+        back.add_css_class ("flat");
+        back.add_css_class ("power");
+        back.add_css_class ("back");
+        back.halign = Gtk.Align.END;
+        back.valign = Gtk.Align.START;
+        back.margin_end = 28;
+        back.margin_top = 28;
+        back.visible = false;
+        back.tooltip_text = "Esc";
+        back.clicked.connect (() => go_back.begin ());
+        root.add_overlay (back);
+
         // the card
         avatar.add_css_class ("avatar");
         avatar.halign = Gtk.Align.CENTER;
         avatar.overflow = Gtk.Overflow.HIDDEN;
         name_label.add_css_class ("name");
+        status.add_css_class ("signed-in");
+        status.visible = false;
+        hand_over.add_css_class ("notes");
+        hand_over.wrap = true;
+        hand_over.justify = Gtk.Justification.CENTER;
+        hand_over.max_width_chars = 40;
+        hand_over.visible = false;
         user_box.placeholder_text = "User name";
         user_box.visible = false;
         user_box.update_property (Gtk.AccessibleProperty.LABEL, "User name", -1);
@@ -158,16 +198,19 @@ public class LoginWindow : Gtk.ApplicationWindow {
         domed.add_overlay (gloss);
         card.append (domed);
         card.append (name_label);
+        card.append (status);
         card.append (user_box);
         card.append (answer);
         card.append (plain);
         card.append (message);
         card.append (notes);
         card.append (sign_in);
+        card.append (hand_over);
 
         clock.add_css_class ("clock");
         date.add_css_class ("date");
         people.halign = Gtk.Align.CENTER;
+        people.add_css_class ("roll");
         var time = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var clock_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         clock_row.halign = Gtk.Align.CENTER;
@@ -227,10 +270,10 @@ public class LoginWindow : Gtk.ApplicationWindow {
         child = root;
 
         build_people ();
-        LoginUser? first = null;
-        for (int i = 0; i < users.length; i++) if (users[i].name == state.last_user) first = users[i];
-        if (first == null && users.length > 0) first = users[0];
-        choose (first);
+        choose (first_choice ());
+        load_signed_in.begin (true);
+        // people sign in and out on other consoles while this waits; a lamp that's out of date would mislead
+        Timeout.add_seconds (5, () => { load_signed_in.begin (false); return Source.CONTINUE; });
 
         update_clock ();
         Timeout.add_seconds (1, () => { update_clock (); return Source.CONTINUE; });
@@ -244,6 +287,11 @@ public class LoginWindow : Gtk.ApplicationWindow {
             }
             if (keyval != Gdk.Key.Escape) return false;
             if (busy) return true;
+            // nothing begun: Esc goes back to the desktop that asked to switch
+            if (back.visible && !question_open && answer.text == "" && plain.text == "" && user_box.text == "") {
+                go_back.begin ();
+                return true;
+            }
             flow.cancel.begin ();
             question_open = false;
             ready ();
@@ -278,37 +326,126 @@ public class LoginWindow : Gtk.ApplicationWindow {
         while ((c = people.get_first_child ()) != null) people.remove (c);
         people.visible = users.length != 1;
         if (users.length == 1) return;
+        tiles.remove_all ();
         for (int i = 0; i < users.length && i < 8; i++) {
             var u = users[i];
-            people.append (person_tile (u.shown, picture_for (u, 56), () => choose (u)));
+            var t = person_tile (u.shown, picture_for (u, 56), signed_in.contains (u.name), () => choose (u));
+            tiles.insert (u.name, t);
+            people.append (t);
         }
-        people.append (person_tile ("Someone else", letter ("+", 56), () => choose (null)));
+        var other = person_tile ("Someone else", letter ("+", 56), false, () => choose (null));
+        tiles.insert ("", other);
+        people.append (other);
+        mark_chosen ();
     }
 
     private delegate void Pick ();
 
-    private Gtk.Button person_tile (string label, Gtk.Widget picture, owned Pick pick) {
+    /// A person in the tray: their picture as a glossy dome, with a lit lamp on it when they're signed in, and
+    /// "Signed in" under their name, so the lamp isn't the only sign.
+    private Gtk.Button person_tile (string label, Gtk.Widget picture, bool lit, owned Pick pick) {
         var b = new Gtk.Button ();
         b.add_css_class ("flat");
         b.add_css_class ("person");
-        b.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
-        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        b.update_property (Gtk.AccessibleProperty.LABEL, lit ? label + ", signed in" : label, -1);
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         box.width_request = 92;
-        picture.halign = Gtk.Align.CENTER;
-        box.append (picture);
+        var face = new Gtk.Overlay ();
+        face.halign = Gtk.Align.CENTER;
+        face.child = picture;
+        if (lit) {
+            var lamp = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+            lamp.add_css_class ("lamp");
+            lamp.halign = Gtk.Align.END;
+            lamp.valign = Gtk.Align.END;
+            lamp.can_target = false;
+            face.add_overlay (lamp);
+        }
+        box.append (face);
         var l = new Gtk.Label (label);
         l.ellipsize = Pango.EllipsizeMode.END;
         l.max_width_chars = 12;
+        l.margin_top = 2;
         box.append (l);
+        var state_line = new Gtk.Label (lit ? "Signed in" : " ");
+        state_line.add_css_class ("tile-state");
+        box.append (state_line);
         b.child = box;
         b.clicked.connect (() => pick ());
         return b;
     }
 
-    private void choose (LoginUser? u) {
+    /// The chosen person's tile pressed in with an accent edge.
+    private void mark_chosen () {
+        var key = user != null ? user.name : "";
+        tiles.foreach ((k, t) => {
+            if (k == key) t.add_css_class ("chosen"); else t.remove_css_class ("chosen");
+        });
+    }
+
+    /// Who to offer first: someone not signed in yet after a Switch user (the person who asked is at their lock
+    /// screen already), else the last person to sign in, else the first.
+    private LoginUser? first_choice () {
+        if (switch_from != null) {
+            for (int i = 0; i < users.length; i++) if (!signed_in.contains (users[i].name)) return users[i];
+            return users.length > 1 ? null : (users.length > 0 ? users[0] : null);
+        }
+        for (int i = 0; i < users.length; i++) if (users[i].name == state.last_user) return users[i];
+        return users.length > 0 ? users[0] : null;
+    }
+
+    /// Who's signed in, from logind (the preview's from CRIMSON_GREETER_DEMO_SIGNED_IN). Rebuilt only on a change,
+    /// so the tray and the card don't flicker or lose what's typed.
+    private async void load_signed_in (bool first) {
+        GenericArray<SignedIn> all;
+        if (demo) {
+            all = Seats.demo (Environment.get_variable ("CRIMSON_GREETER_DEMO_SIGNED_IN"), new DateTime.now_local ());
+            if (switch_from != null && all.length > 0) all[0].id = switch_from;
+        } else {
+            try {
+                if (system_bus == null) system_bus = yield Bus.get (BusType.SYSTEM);
+                all = yield Seats.list (system_bus);
+            } catch (Error e) {
+                if (first) GLib.message ("crimson-login: logind isn't answering (%s): nobody is shown as signed in", e.message);
+                return;
+            }
+        }
+        var map = Seats.by_user (all, Seats.own_seat ());
+        var keys = new GenericArray<string> ();
+        map.foreach ((k, v) => keys.add (k + "=" + v.id));
+        keys.sort (strcmp);
+        var key = string.joinv (",", keys.data);
+        all_sessions = all;
+        update_back ();
+        if (key == signed_in_key && !first) return;
+        signed_in_key = key;
+        signed_in = map;
+        build_people ();
+        if (busy) return;
+        // the first look settles who to offer; later ones keep the person chosen and only refresh their card
+        if (first && switch_from != null) choose (first_choice ());
+        else if (!question_open && answer.text == "" && plain.text == "") choose (user, false);
+        else update_card ();
+    }
+
+    private void update_back () {
+        SignedIn? from = null;
+        for (int i = 0; switch_from != null && i < all_sessions.length; i++)
+            if (all_sessions[i].id == switch_from && all_sessions[i].state != "closing") from = all_sessions[i];
+        back.visible = from != null;
+        if (from == null) return;
+        string who = from.user;
+        for (int i = 0; i < users.length; i++) if (users[i].name == from.user) who = users[i].shown;
+        back.label = "Back to " + who;
+        back.update_property (Gtk.AccessibleProperty.DESCRIPTION, "Returns to %s's locked desktop".printf (who), -1);
+        back.set_data<string> ("session", from.id);
+    }
+
+    private void choose (LoginUser? u, bool focus = true) {
         flow.cancel.begin ();
         question_open = false;
         user = u;
+        mark_chosen ();
         Gtk.Widget? c;
         while ((c = avatar.get_first_child ()) != null) avatar.remove (c);
         avatar.append (u == null ? letter ("?", 96) : picture_for (u, 96));
@@ -323,7 +460,29 @@ public class LoginWindow : Gtk.ApplicationWindow {
         var pick = Data.preferred (sessions, last);
         if (pick != null)
             for (int i = 0; i < sessions.length; i++) if (sessions[i] == pick) session.selected = (uint) i;
-        Idle.add (() => { (u == null ? (Gtk.Widget) user_box : (Gtk.Widget) answer).grab_focus (); return Source.REMOVE; });
+        if (!focus) return;
+        Idle.add (() => {
+            (u == null ? (Gtk.Widget) user_box : chosen_session != null ? (Gtk.Widget) sign_in : (Gtk.Widget) answer).grab_focus ();
+            return Source.REMOVE;
+        });
+    }
+
+    /// The card for someone already signed in: when, and Switch to them in place of the password.
+    private void update_card () {
+        var s = chosen_session;
+        status.visible = s != null;
+        hand_over.visible = s != null;
+        session.sensitive = s == null && !busy;
+        if (s == null) {
+            if (!busy) sign_in.label = "Sign in";
+            return;
+        }
+        status.label = Seats.since_label (s.since, new DateTime.now_local ());
+        answer.visible = false;
+        plain.visible = false;
+        if (!busy) sign_in.label = "Switch to " + user.shown;
+        hand_over.label = s.graphical ? "Switching shows %s's lock screen.".printf (user.shown)
+                                      : "Switching goes to %s's text console.".printf (user.shown);
     }
 
     private Gtk.Widget picture_for (LoginUser u, int size) {
@@ -351,6 +510,9 @@ public class LoginWindow : Gtk.ApplicationWindow {
         if (busy) return;
         var name = user != null ? user.name : user_box.text.strip ();
         if (name.length == 0) { user_box.grab_focus (); return; }
+        // signed in already, chosen or typed: go to their desktop rather than start a second one
+        var already = signed_in.get (name);
+        if (already != null) { yield switch_to (already, name); return; }
         if (sessions.length == 0 || session.selected >= (uint) sessions.length) { fail ("Choose a desktop to start first."); return; }
         busy = true;
         set_busy (true);
@@ -425,6 +587,54 @@ public class LoginWindow : Gtk.ApplicationWindow {
         answer.update_property (Gtk.AccessibleProperty.LABEL, user == null ? "Password" : "Password for " + user.shown, -1);
         answer.placeholder_text = "Password";
         message.visible = false;
+        update_card ();
+    }
+
+    // ── switching ──
+
+    private string shown_name (string name) {
+        for (int i = 0; i < users.length; i++) if (users[i].name == name) return users[i].shown;
+        return name;
+    }
+
+    /// To someone's desktop on its own console; their lock screen takes it from there. A login screen that a
+    /// Switch user brought up then stops, as nobody is waiting at it.
+    private async void switch_to (SignedIn s, string name) {
+        if (busy) return;
+        var who = shown_name (name);
+        flow.cancel.begin ();
+        question_open = false;
+        if (demo) {
+            notes.label = "Preview: this would switch to %s's desktop (console %u).".printf (who, s.vt);
+            notes.visible = true;
+            return;
+        }
+        busy = true;
+        set_busy (true);
+        sign_in.label = "Switching…";
+        try {
+            if (system_bus == null) system_bus = yield Bus.get (BusType.SYSTEM);
+            yield Seats.activate (system_bus, s.id);
+            if (switch_unit != null) {
+                // this spare console's greetd goes, and the login screen with it; if stopping isn't allowed, greetd
+                // just shows a fresh login screen there, out of sight
+                try { yield Seats.stop_unit (system_bus, switch_unit); }
+                catch (Error e) { GLib.message ("crimson-login: couldn't stop %s: %s", switch_unit, e.message); }
+                close ();
+                return;
+            }
+        } catch (Error e) {
+            fail ("Couldn't switch to %s: %s".printf (who, e.message));
+        }
+        busy = false;
+        set_busy (false);
+        update_card ();
+    }
+
+    private async void go_back () {
+        var id = back.get_data<string> ("session");
+        for (int i = 0; id != null && i < all_sessions.length; i++)
+            if (all_sessions[i].id == id) { yield switch_to (all_sessions[i], all_sessions[i].user); return; }
     }
 
     private void fail (string why) {
@@ -448,10 +658,13 @@ public class LoginWindow : Gtk.ApplicationWindow {
         answer.sensitive = !on;
         plain.sensitive = !on;
         people.sensitive = !on;
-        session.sensitive = !on;
+        session.sensitive = !on && chosen_session == null;
         user_box.sensitive = !on;
         sign_in.sensitive = !on;
-        sign_in.label = on ? "Signing in…" : "Sign in";
+        back.sensitive = !on;
+        if (on) sign_in.label = "Signing in…";
+        else if (chosen_session != null) sign_in.label = "Switch to " + user.shown;
+        else sign_in.label = "Sign in";
     }
 
     // Only stop the child we launched on the greeter's own bus.
@@ -557,6 +770,27 @@ button.power:hover, .bottom dropdown > button:hover { background-color: rgba(50,
 button.power:active, .bottom dropdown > button:checked, button.person:active { background-color: rgba(0, 0, 0, 0.40);
     background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.04));
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px alpha(@accent, 0.60); }
+/* Switching people. The tray is sunk glass, as the deck's trays are; a tile lifts to a raised key under the pointer
+   and the chosen one is pressed in with an accent edge. Someone signed in has a status lamp lit on their dome, cut
+   out of it by a dark ring so it reads on a crimson letter too, and "Signed in" under their name. */
+.roll { padding: 8px; border-radius: 22px; background-color: rgba(8, 8, 10, 0.46);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.03));
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px rgba(255, 255, 255, 0.14); }
+button.person { padding: 10px 8px 8px; border-radius: 16px; }
+button.person.chosen { background-color: rgba(0, 0, 0, 0.40);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.04));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px alpha(@accent, 0.70); }
+.tile-state { font-size: 11px; opacity: 0.72; }
+.lamp { min-width: 12px; min-height: 12px; border-radius: 999px; margin: 0 1px 1px 0;
+    background-color: shade(@accent, 1.25);
+    background-image: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.0) 45%);
+    box-shadow: 0 0 0 2px rgba(16, 16, 20, 0.95), 0 0 8px 2px alpha(shade(@accent, 1.3), 0.75); }
+.login-card .signed-in { opacity: 0.82; font-size: 13px; margin-top: -6px; }
+button.back { padding: 6px 16px; }
+.high-contrast .roll, .high-contrast button.person.chosen, .high-contrast .lamp { background-image: none; box-shadow: none; }
+.high-contrast .roll { border: 1px solid #FFFFFF; background-color: #000000; }
+.high-contrast button.person.chosen { border: 2px solid #FFD700; }
+.high-contrast .lamp { background-color: #FFD700; border: 2px solid #000000; }
 .high-contrast .login-card, .high-contrast .login-card entry, .high-contrast button.signin, .high-contrast .avatar,
 .high-contrast .avatar-gloss, .high-contrast .letter, .high-contrast button.power, .high-contrast .bottom dropdown > button,
 .high-contrast button.person { background-image: none; box-shadow: none; }

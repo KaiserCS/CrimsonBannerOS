@@ -259,7 +259,7 @@ sec_version() {
 }
 
 sec_greeter-scripts() {
-  check static "crimson-greeter and crimson-greeter-setup parse" bash -c 'sh -n packaging/greeter/crimson-greeter && bash -n packaging/greeter/crimson-greeter-setup'
+  check static "crimson-greeter, crimson-greeter-setup and the Switch user scripts parse" bash -c 'sh -n packaging/greeter/crimson-greeter && bash -n packaging/greeter/crimson-greeter-setup && sh -n packaging/greeter/crimson-greeter-switch && sh -n packaging/greeter/crimson-switch-user'
   check unit "tools/test-greeter.sh" tools/test-greeter.sh
 }
 

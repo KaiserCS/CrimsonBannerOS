@@ -1,0 +1,47 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Switch user: brings up the login screen for someone else while this desktop stays signed in. The desktop locks
+# itself first (Start → Power → Switch user, or the lock screen's Switch user), then runs this.
+#
+# A login screen that is already waiting on another console (nobody signed in there) is switched to. Otherwise a new
+# one starts on the first free console from 7 up (crimson-greeter-switch@VT-SESSION.service; 2 to 6 are logind's
+# text logins), which any person sitting at the computer may start (50-crimson-greeter.rules).
+#   crimson-switch-user [SESSION]   SESSION: this desktop's logind session (default: $XDG_SESSION_ID)
+set -eu
+LOGINCTL="${CRIMSON_LOGINCTL:-loginctl}"
+SYSTEMCTL="${CRIMSON_SYSTEMCTL:-systemctl}"
+FIRST="${CRIMSON_SWITCH_FIRST_VT:-7}"
+LAST="${CRIMSON_SWITCH_LAST_VT:-12}"
+
+self="${1:-${XDG_SESSION_ID:-}}"
+[ -n "$self" ] || self="$("$LOGINCTL" show-session auto -p Id --value 2>/dev/null || true)"
+case "$self" in ''|*[!A-Za-z0-9]*) echo "Switch user needs a logind session (XDG_SESSION_ID isn't set)." >&2; exit 1 ;; esac
+seat="$("$LOGINCTL" show-session "$self" -p Seat --value 2>/dev/null || true)"
+[ -n "$seat" ] || seat=seat0
+
+prop() { "$LOGINCTL" show-session "$1" -p "$2" --value 2>/dev/null || true; }
+used=" "
+# loginctl list-sessions: SESSION UID USER SEAT … (the first column is all this needs)
+for id in $("$LOGINCTL" list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+  [ "$(prop "$id" Seat)" = "$seat" ] || continue
+  [ "$(prop "$id" State)" = closing ] && continue
+  vt="$(prop "$id" VTNr)"
+  if [ "$(prop "$id" Class)" = greeter ] && [ "$id" != "$self" ]; then
+    "$LOGINCTL" activate "$id"
+    exit 0
+  fi
+  [ -n "$vt" ] && used="$used$vt "
+done
+# consoles whose switch login screen is still starting have no logind session yet
+for unit in $("$SYSTEMCTL" list-units --plain --no-legend --state=activating,active 'crimson-greeter-switch@*' 2>/dev/null | awk '{print $1}'); do
+  n="${unit#crimson-greeter-switch@}"
+  used="$used${n%%-*} "
+done
+
+vt="$FIRST"
+while [ "$vt" -le "$LAST" ]; do
+  case "$used" in *" $vt "*) vt=$((vt + 1)); continue ;; esac
+  exec "$SYSTEMCTL" start --no-block "crimson-greeter-switch@$vt-$self.service"
+done
+echo "Every console from $FIRST to $LAST is in use; sign someone out to switch." >&2
+exit 1

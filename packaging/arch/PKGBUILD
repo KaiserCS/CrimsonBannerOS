@@ -169,7 +169,7 @@ package_crimson-banner-shell() {
 
 package_crimson-banner-greeter() {
   pkgdesc="Crimson Banner OS's login screen, run by greetd (sudo crimson-greeter-setup enable switches to it)"
-  depends=(greetd dbus 'gtk4>=4.14' json-glib glib2 redstar-comp xorg-xwayland sh bash)
+  depends=(greetd dbus 'gtk4>=4.14' json-glib glib2 redstar-comp xorg-xwayland sh bash polkit systemd)
   optdepends=('orca: F2 screen reader at sign-in')
   provides=(greetd-greeter)
   cd "$pkgbase-$pkgver"
@@ -178,6 +178,11 @@ package_crimson-banner-greeter() {
   install -Dm755 packaging/greeter/crimson-greeter-setup "$pkgdir/usr/bin/crimson-greeter-setup"
   install -Dm644 packaging/greeter/greetd-config.toml "$pkgdir/usr/share/crimson-banner/greetd-config.toml"
   install -Dm644 packaging/greeter/crimson-greeter.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/crimson-greeter.conf"
+  # Switch user: a login screen on a spare console (crimson-switch-user starts it; polkit lets only that happen)
+  install -Dm755 packaging/greeter/crimson-switch-user "$pkgdir/usr/bin/crimson-switch-user"
+  install -Dm755 packaging/greeter/crimson-greeter-switch "$pkgdir/usr/lib/crimson-banner/crimson-greeter-switch"
+  install -Dm644 packaging/greeter/crimson-greeter-switch@.service "$pkgdir/usr/lib/systemd/system/crimson-greeter-switch@.service"
+  install -Dm644 packaging/greeter/50-crimson-greeter.rules "$pkgdir/usr/share/polkit-1/rules.d/50-crimson-greeter.rules"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
 
