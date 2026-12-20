@@ -31,7 +31,9 @@ public void files_css () {
     files_css_added = true;
     var css = new Gtk.CssProvider ();
     css.load_from_string ("""
-        .fm-side { border-right: 1px solid @rule; padding: 18px 10px 14px 10px; }
+        .fm-navigation, .fm-details { background-color: @panel; }
+        .fm-navigation { border-right: 1px solid @rule; }
+        .fm-side { padding: 18px 8px; }
         .fm-side button.nav { padding: 6px 10px; }
         .fm-side button.nav.on { box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); background-color: @accent_soft; }
         .fm-side .group { margin: 14px 10px 4px 10px; }
@@ -120,10 +122,10 @@ public void files_css () {
         .fm-status button { color: @lcd_text; }
         .dot { font-size: 10px; }
         .dot.ready { color: alpha(@lcd_text, 0.35); } .dot.busy { color: @warning; } .dot.problem { color: @danger; }
-        .fm-details { border-left: 1px solid @rule; background-color: @panel; }
+        .fm-details { border-left: 1px solid @rule; }
         .preview { border-radius: 12px; background-color: @field; border: 1px solid @panel_border; }
         .preview-text { font-family: monospace; font-size: 10.5px; color: alpha(@fg, 0.8); }
-        .det-name { font-size: 18px; font-weight: bold; }
+        .fm-panel-title { font-size: 18px; font-weight: bold; }
         .fact-key { color: @muted; }
         .det-version button { padding: 2px 8px; min-height: 0; }
         .fm-empty .title { font-size: 16px; font-weight: 600; }

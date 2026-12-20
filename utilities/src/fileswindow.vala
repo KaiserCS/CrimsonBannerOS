@@ -154,11 +154,12 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         brand.margin_start = 10;
         brand.margin_bottom = 4;
         var name = new Gtk.Label ("Files");
-        name.add_css_class ("h1");
+        name.add_css_class ("fm-panel-title");
         name.xalign = 0;
         brand.append (name);
         side.append (brand);
         side.append (side_places);
+        side_scroll.add_css_class ("fm-navigation");
         side_scroll.child = side;
         side_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         side_scroll.width_request = 232;
@@ -1257,7 +1258,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Label name_label (string text, string? sub) {
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 3);
         var n = new Gtk.Label (text);
-        n.add_css_class ("det-name");
+        n.add_css_class ("fm-panel-title");
         n.xalign = 0;
         n.wrap = true;
         n.wrap_mode = Pango.WrapMode.WORD_CHAR;
