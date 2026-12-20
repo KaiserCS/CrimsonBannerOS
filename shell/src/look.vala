@@ -175,6 +175,8 @@ namespace Look {
             .desktop-icon:hover { background-color: rgba(255, 255, 255, 0.15); }
             .desktop-icon:focus-within, .desktop-icon:focus, .desktop-icon.selected { background-color: alpha(@accent, 0.33); border-color: alpha(@accent, 0.69); }
             .desktop-icon entry.desktop-rename { min-height: 0; padding: 1px 3px; font-size: 12px; }
+            .desktop-icon.drop-target { background-color: alpha(@accent, 0.45); border-color: #FFFFFF; }
+            .desktop-band { background-color: alpha(@accent, 0.22); border: 1px solid alpha(@accent, 0.85); border-radius: 2px; }
 
             window.crimson-taskbar { background-color: transparent; background-image: none; }
             .taskbar { background-color: rgba(22, 22, 26, 0.92); border-top: 1px solid rgba(255, 255, 255, 0.18); padding: 0 8px; color: #FFFFFF; }

@@ -53,13 +53,62 @@ namespace FileOps {
         return to;
     }
 
-    private void remove_tree (File f) throws Error {
+    /// Deletes for good: a folder with everything in it (a link, not what it points to).
+    public void remove_tree (File f) throws Error {
         if (f.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS) == FileType.DIRECTORY) {
             var en = f.enumerate_children ("standard::name", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
             FileInfo? info;
             while ((info = en.next_file ()) != null) remove_tree (f.get_child (info.get_name ()));
         }
         f.delete ();
+    }
+}
+
+/// The Trash on the desktop: the freedesktop.org Trash that GLib's g_file_trash fills and Files shows.
+namespace Trash {
+    /// ~/.local/share/Trash, or the tests' own.
+    public string home (string? data_dir = null) {
+        return Path.build_filename (data_dir ?? Environment.get_user_data_dir (), "Trash");
+    }
+
+    /// How many things are in it (each folder counted once).
+    public int count (string? trash = null) {
+        int n = 0;
+        try {
+            var d = Dir.open (Path.build_filename (trash ?? home (), "files"));
+            while (d.read_name () != null) n++;
+        } catch (FileError e) { }
+        return n;
+    }
+
+    /// Empties it for good: each thing and the note of where it came from. What couldn't be deleted stays, and
+    /// how many those were is returned (0: all gone).
+    public int empty (string? trash = null) {
+        var root = trash ?? home ();
+        int left = 0;
+        try {
+            var files = Path.build_filename (root, "files");
+            var d = Dir.open (files);
+            string? n;
+            string[] names = {};
+            while ((n = d.read_name ()) != null) names += n;
+            foreach (var name in names) {
+                try {
+                    FileOps.remove_tree (File.new_for_path (Path.build_filename (files, name)));
+                    FileUtils.remove (Path.build_filename (root, "info", name + ".trashinfo"));
+                } catch (Error e) { left++; }
+            }
+        } catch (FileError e) { }
+        // notes left behind with nothing in the Trash for them
+        try {
+            var d = Dir.open (Path.build_filename (root, "info"));
+            string? n;
+            string[] stale = {};
+            while ((n = d.read_name ()) != null)
+                if (n.has_suffix (".trashinfo") && !FileUtils.test (Path.build_filename (root, "files", n[0:n.length - 10]), FileTest.EXISTS)) stale += n;
+            foreach (var s in stale) FileUtils.remove (Path.build_filename (root, "info", s));
+        } catch (FileError e) { }
+        return left;
     }
 }
 

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where the desktop's icons sit (the C# shell's DesktopLayout.cs, ~/.config/redstaros/desktop.json): on a grid
 // filled down the left-hand columns first, each icon kept where it was dragged (by name), new ones in the first free
-// place. Auto arrange lays them out in order with no gaps.
+// place. Auto arrange lays them out in order with no gaps. Beside the Desktop folder's files, the desktop can show the
+// home folder and the Trash, kept by names no file can have ("/home", "/trash"). Moving between icons with the arrow keys
+// and by typing a name's first letters is worked out here too, so it is tested without GTK.
 namespace Session {
 
 public class Layout : Object {
@@ -11,6 +13,12 @@ public class Layout : Object {
     public int sort { get; set; default = 0; }
     public bool auto_arrange { get; set; }
     public bool show_icons { get; set; default = true; }
+    /// The home folder's icon and the Trash's: their names on the grid (no file's name has a slash in it).
+    public const string HOME = "/home";
+    public const string TRASH = "/trash";
+    /// Which of them are shown (as Windows, the Trash unless it's turned off).
+    public bool show_home { get; set; default = false; }
+    public bool show_trash { get; set; default = true; }
     /// name → column, row
     private HashTable<string, string> cells = new HashTable<string, string> (str_hash, str_equal);
     private Json.Object root = new Json.Object ();
@@ -28,6 +36,16 @@ public class Layout : Object {
             sort = int_of ("Sort", 0).clamp (0, 3);
             auto_arrange = root.has_member ("AutoArrange") && root.get_boolean_member_with_default ("AutoArrange", false);
             show_icons = root.get_boolean_member_with_default ("ShowIcons", true);
+            if (root.has_member ("SystemIcons") && root.get_member ("SystemIcons").get_node_type () == Json.NodeType.ARRAY) {
+                var shown = root.get_array_member ("SystemIcons");
+                show_home = show_trash = false;
+                for (uint i = 0; i < shown.get_length (); i++) {
+                    var e = shown.get_element (i);
+                    if (e.get_value_type () != typeof (string)) continue;
+                    if (e.get_string () == "Home") show_home = true;
+                    else if (e.get_string () == "Trash") show_trash = true;
+                }
+            }
             var c = root.has_member ("Cells") ? root.get_object_member ("Cells") : null;
             if (c != null)
                 c.foreach_member ((o, name, node) => {
@@ -83,9 +101,78 @@ public class Layout : Object {
         return at;
     }
 
+    /// The home folder's and the Trash's names, those shown, to go before the files (as Windows puts them first).
+    public string[] system_names () {
+        string[] r = {};
+        if (show_home) r += HOME;
+        if (show_trash) r += TRASH;
+        return r;
+    }
+
     /// Keeps an icon where it was dropped.
     public void keep (string name, int col, int row) {
         cells.insert (name, "%d,%d".printf (col, row));
+    }
+
+    /// Several icons dragged together: each keeps its place relative to the one held (`anchor`), which is dropped
+    /// at col, row. `at` is where they are now (from place). Any that would leave the grid stay at its edge. Auto
+    /// arrange keeps no places, so it turns off, as on Windows.
+    public void keep_group (HashTable<string, int> at, string[] names, string anchor, int col, int row, int rows, int cols) {
+        rows = int.max (1, rows);
+        if (!at.contains (anchor)) { keep (anchor, col, row); return; }
+        int a = at.lookup (anchor), acol = a / rows, arow = a % rows;
+        if (auto_arrange) {
+            // the others keep where auto arrange had put them
+            auto_arrange = false;
+            at.foreach ((n, c) => keep (n, c / rows, c % rows));
+        }
+        foreach (var n in names) {
+            if (!at.contains (n)) continue;
+            int c = at.lookup (n);
+            keep (n, (c / rows - acol + col).clamp (0, cols - 1), (c % rows - arow + row).clamp (0, rows - 1));
+        }
+    }
+
+    /// The arrow keys: the nearest icon from `from` in the direction dx, dy (one of them 0), on a grid of `rows`
+    /// filled down each column. Nothing chosen yet: the first. None that way: null.
+    public static string? next_to (HashTable<string, int> at, string? from, int dx, int dy, int rows) {
+        rows = int.max (1, rows);
+        string? best = null;
+        int best_main = int.MAX, best_side = int.MAX;
+        if (from == null || !at.contains (from)) {
+            at.foreach ((n, c) => { if (c < best_main || (c == best_main && strcmp (n, best ?? "") < 0)) { best = n; best_main = c; } });
+            return best;
+        }
+        int f = at.lookup (from), fc = f / rows, fr = f % rows;
+        at.foreach ((n, c) => {
+            int dc = c / rows - fc, dr = c % rows - fr;
+            // how far along the way the key points, and how far to the side
+            int main = dx != 0 ? dc * dx : dr * dy, side = dx != 0 ? dr.abs () : dc.abs ();
+            if (main <= 0) return;
+            if (side < best_side || (side == best_side && main < best_main)) { best = n; best_main = main; best_side = side; }
+        });
+        return best;
+    }
+
+    /// Typing on the desktop: the first label (in grid order) starting with what was typed, after the chosen one when
+    /// the same letter is typed again, as Windows cycles through the icons starting with it. Its place, or -1.
+    public static int find_typed (string[] labels_in_order, string typed, int after = -1) {
+        var t = typed.casefold ();
+        if (t == "" || labels_in_order.length == 0) return -1;
+        unichar first = t.get_char (0);
+        bool same = t.char_count () > 1 && t.replace (first.to_string (), "") == "";
+        int n = labels_in_order.length;
+        if (same || t.char_count () == 1) {
+            // one letter (or the same letter again and again): the next one starting with it
+            for (int k = 1; k <= n; k++) {
+                int i = (after + k) % n;
+                if (i < 0) i += n;
+                if (labels_in_order[i].casefold ().has_prefix (first.to_string ())) return i;
+            }
+            return -1;
+        }
+        for (int i = 0; i < n; i++) if (labels_in_order[i].casefold ().has_prefix (t)) return i;
+        return -1;
     }
 
     /// Renamed: it keeps its place under its new name.
@@ -114,6 +201,10 @@ public class Layout : Object {
         root.set_int_member ("Sort", sort);
         root.set_boolean_member ("AutoArrange", auto_arrange);
         root.set_boolean_member ("ShowIcons", show_icons);
+        var shown = new Json.Array ();
+        if (show_home) shown.add_string_element ("Home");
+        if (show_trash) shown.add_string_element ("Trash");
+        root.set_array_member ("SystemIcons", shown);
         var c = new Json.Object ();
         cells.foreach ((name, v) => {
             var p = v.split (",");

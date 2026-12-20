@@ -254,6 +254,21 @@ Refresh; Paste; New folder or text file; Open in Terminal; Display settings; Per
 picture of your own, online, the default, Appearance). Holding Super shows the numbers 1 to 9 on the taskbar's buttons,
 for Super+1…9. Calendar's agenda no longer complains when there are no events yet.
 
+More use from the desktop's icons (20 Dec 2026, asked "add more utility to the desktop and its icon system"), still
+Windows-shaped: the home folder and the Trash can sit among the icons (View → Desktop icons; the Trash by default,
+kept in desktop.json's `SystemIcons`, older files read as Trash only). The Trash shows full or empty and how many
+things are in it, opens Files' Trash (`crimson-files trash:///`), and has Empty Trash…, asked first with Cancel as the
+default. Dragging a box on the empty desktop chooses the icons it touches (Ctrl adds); the arrow keys move between
+icons (Shift adds, Ctrl+Space toggles), Home and End go to the first and last, typing a name's first letters chooses
+it (the same letter again cycles), and the Menu key or Shift+F10 opens the chosen icon's menu. Icons are dragged with
+GTK's drag and drop: several at once keep their places relative to each other, onto a folder or the home folder they
+move into it, onto the Trash they go to the Trash, and to another program they arrive as files. Files dragged in from
+other programs land where they're dropped (moved on the same drive, copied from another or with Ctrl). Pictures
+show as small pictures, read in the background (up to 40 MB). An icon's menu adds Open with (the programs that open
+every chosen kind, at most eight) and Copy as path; Start's menu on a program adds Add to desktop, which copies its
+.desktop file to the Desktop folder. The grid's logic (the system icons, the arrow keys, typing, dragging a group,
+emptying the Trash) is in `session/layout.vala` and `session/fileops.vala`, with unit tests.
+
 The on-screen keyboard (11 Dec 2026; the owner chose Squeekboard): redstar-comp now speaks layer-shell, which places
 it along the foot of the screen above the taskbar (the room it takes comes off the work area, so maximised windows
 shrink to stay clear of it), and input-method v2 with text-input v3, which carry what it types into the chosen text box
@@ -475,7 +490,7 @@ follow DESIGN.md: graphite with one crimson signal, quiet until needed, plain wo
 | D7 | **Calmer notifications:** a toast groups repeats from one app ("3 new from Messenger"). Do not disturb can run on a schedule (quiet hours), and critical notifications always show. | yes |
 | D8 | **Keyboard everywhere**, as on Windows: Super+1…9 opens or switches to the pinned app in that place, Super+T moves into the taskbar, Super+B into the tray, and arrow keys move within each. GTK passes all of it to Orca, which Avalonia on Linux could not do well (ROADMAP 4). | yes |
 | D9 | **Scaling from the compositor.** GTK follows each screen's scale, including fractional scales, so the global `AVALONIA_GLOBAL_SCALE_FACTOR` setting goes, along with the blurry text on mixed screens. | yes (technical) |
-| D10 | **Desktop icons** stay as they are (on, Windows-style). Changing them would surprise people coming from Windows, who are who the desktop is shaped for. | keep |
+| D10 | **Desktop icons** stay as they are (on, Windows-style). Changing them would surprise people coming from Windows, who are who the desktop is shaped for. | keep; Windows' own extras added 20 Dec 2026 (the Trash and home icons, box selection, keyboard, drag and drop) |
 | D11 | **"Red Star" leaves the visible text** of each part as it moves (ROADMAP 5, asked 1 Dec 2026). | as agreed |
 
 ## Questions for the owner (answered 10 Dec 2026, above)

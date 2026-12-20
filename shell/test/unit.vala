@@ -396,6 +396,63 @@ void layout_tests () {
     yes (again.place ({ "B", "New.pdf" }, 4, 6).lookup ("New.pdf") == 1, "auto arrange: in order, no gaps");
 }
 
+void desktop_icon_tests () {
+    // the home folder and the Trash: the Trash by default, both kept in desktop.json, older files unchanged
+    var l = new Session.Layout (copy_to_tmp ("desktop.json"));
+    yes (l.show_trash && !l.show_home && string.joinv (",", l.system_names ()) == "/trash", "a file without SystemIcons: the Trash only");
+    l.show_home = true;
+    l.show_trash = false;
+    try { l.save (); } catch (Error e) { yes (false, "save: " + e.message); }
+    var again = new Session.Layout (l.path);
+    yes (again.show_home && !again.show_trash && again.system_names ()[0] == Session.Layout.HOME, "which are shown, kept");
+
+    // a 3-row grid: a b c down the first column, d e down the second
+    var at = new HashTable<string, int> (str_hash, str_equal);
+    string[] names = { "a", "b", "c", "d", "e" };
+    for (int i = 0; i < names.length; i++) at.insert (names[i], i);
+    yes (Session.Layout.next_to (at, null, 0, 1, 3) == "a", "nothing chosen: an arrow chooses the first");
+    yes (Session.Layout.next_to (at, "a", 0, 1, 3) == "b" && Session.Layout.next_to (at, "b", 0, -1, 3) == "a", "down and up");
+    yes (Session.Layout.next_to (at, "b", 1, 0, 3) == "e" && Session.Layout.next_to (at, "c", 1, 0, 3) == "e", "right: the same row, else the nearest");
+    yes (Session.Layout.next_to (at, "c", 0, 1, 3) == null && Session.Layout.next_to (at, "a", -1, 0, 3) == null, "nothing that way: stays");
+
+    // dragging b and d together, holding b, to column 2 row 1: d keeps its place beside it
+    l.keep_group (at, { "b", "d" }, "b", 2, 1, 3, 4);
+    var now = l.place (names, 3, 4);
+    yes (now.lookup ("b") == 2 * 3 + 1 && now.lookup ("d") == 3 * 3 + 0, "dragged together, kept together");
+    l.keep_group (at, { "b", "d" }, "b", 3, 2, 3, 4);
+    now = l.place (names, 3, 4);
+    yes (now.lookup ("b") == 3 * 3 + 2 && now.lookup ("d") == 3 * 3 + 1, "one past the edge stays at it");
+    var arranged = new Session.Layout (copy_to_tmp ("desktop.json"));
+    arranged.arrange (true);
+    arranged.keep_group (at, { "e" }, "e", 3, 0, 3, 4);
+    now = arranged.place (names, 3, 4);
+    yes (!arranged.auto_arrange && now.lookup ("e") == 9 && now.lookup ("a") == 0 && now.lookup ("d") == 3, "dragged with auto arrange on: it goes off, the rest stay");
+
+    // typing a name's first letters
+    string[] labels = { "Bank", "Budget.ods", "notes.txt", "Banner.png" };
+    yes (Session.Layout.find_typed (labels, "bu") == 1 && Session.Layout.find_typed (labels, "NO") == 2, "the first starting with what's typed");
+    yes (Session.Layout.find_typed (labels, "b", 0) == 1 && Session.Layout.find_typed (labels, "bb", 1) == 3
+         && Session.Layout.find_typed (labels, "b", 3) == 0, "one letter again: the next starting with it, round again");
+    yes (Session.Layout.find_typed (labels, "x") == -1, "nothing starts so");
+
+    // the Trash: counted, emptied, its notes with it
+    try {
+        var trash = DirUtils.make_tmp ("shell-trash-XXXXXX");
+        DirUtils.create_with_parents (Path.build_filename (trash, "files", "old folder", "inside"), 0700);
+        DirUtils.create_with_parents (Path.build_filename (trash, "info"), 0700);
+        FileUtils.set_contents (Path.build_filename (trash, "files", "a.txt"), "a");
+        FileUtils.set_contents (Path.build_filename (trash, "files", "old folder", "inside", "b.txt"), "b");
+        FileUtils.set_contents (Path.build_filename (trash, "info", "a.txt.trashinfo"), "[Trash Info]\nPath=/home/me/a.txt\n");
+        FileUtils.set_contents (Path.build_filename (trash, "info", "gone.trashinfo"), "[Trash Info]\n");
+        yes (Session.Trash.count (trash) == 2, "the Trash's count");
+        yes (Session.Trash.empty (trash) == 0 && Session.Trash.count (trash) == 0, "emptied");
+        yes (!FileUtils.test (Path.build_filename (trash, "info", "a.txt.trashinfo"), FileTest.EXISTS)
+             && !FileUtils.test (Path.build_filename (trash, "info", "gone.trashinfo"), FileTest.EXISTS), "its notes too");
+        yes (Session.Trash.count (Path.build_filename (trash, "nothing")) == 0 && Session.Trash.empty (Path.build_filename (trash, "nothing")) == 0,
+             "no Trash yet: empty");
+    } catch (Error e) { yes (false, "the Trash: " + e.message); }
+}
+
 void shell_settings_tests () {
     // what Settings reads and changes over the bus, on a copy of the C# shell's file
     var tmp = Path.build_filename (Environment.get_tmp_dir (), "shell-settings-%d.json".printf ((int) Posix.getpid ()));
@@ -1647,6 +1704,7 @@ int main (string[] args) {
     switching_tests ();
     desktops_tests ();
     layout_tests ();
+    desktop_icon_tests ();
     status_tests ();
     tasks_tests ();
     icon_tiles_tests ();
