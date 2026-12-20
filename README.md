@@ -73,6 +73,9 @@ applications. The graphical login screen uses greetd.
 - **Games** — [Chess](utilities/data/chess/README.md), Blocks, Brick Breaker, Gems, Mahjongg, Minefield and Ping Pong.
   In Blocks, press **M** to toggle the bundled 8-bit recording of Smuglyanka. It loops offline during play and pauses with the game.
   In Brick Breaker, move with the mouse or arrow keys, serve with Space, pause with P and restart with F1.
+  Clear four rotating layouts. Each consecutive brick before a paddle or shield bounce increases the multiplier up to ×5.
+  Catch the double arrow for a wider paddle for 12 seconds, the shield to block one miss, or the plus for an extra life.
+  View or reset the local best score in Settings → Games.
 
 ### OpenDocument presentations
 

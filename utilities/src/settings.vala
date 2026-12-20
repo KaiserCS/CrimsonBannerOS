@@ -518,9 +518,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Games":
             section ("Scores on this computer");
             var scores = sample ? null : new Games.Scores ();
-            string[] keys = {"PongBest", "PongAiWins", "BlocksBest", "GemsBest", "MahjonggWins"};
+            string[] keys = {"PongBest", "PongAiWins", "BlocksBest", "BreakerBest", "GemsBest", "MahjonggWins"};
             string[] labels = {"Ping Pong · Best solo rally", "Ping Pong · Wins against the computer",
-                               "Blocks · Best score", "Gems · Best score", "Mahjongg · Boards cleared"};
+                               "Blocks · Best score", "Brick Breaker · Best score", "Gems · Best score", "Mahjongg · Boards cleared"};
             for (int i = 0; i < keys.length; i++) {
                 var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
                 var label = new Gtk.Label (labels[i]);

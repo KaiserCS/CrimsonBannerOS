@@ -62,6 +62,14 @@ public class BreakerArt : Object {
                 cr.restore ();
             }
         }
+        if (b.shield) {
+            rounded (cr, 4, Breaker.FLOOR, Breaker.WIDTH - 8, 5, 2);
+            colour (cr, PALETTE[4]);
+            cr.fill ();
+            cr.set_source_rgb (1, 1, 1);
+            for (int i = 12; i < Breaker.WIDTH; i += 24) cr.rectangle (i, Breaker.FLOOR, 12, 2);
+            cr.fill ();
+        }
         // Chrome grip with enamel caps.
         cr.save ();
         cr.translate (b.bat, Breaker.BAT_Y);
@@ -79,6 +87,37 @@ public class BreakerArt : Object {
         cr.rectangle (-b.half + 20, 0, 2 * b.half - 40, 26);
         cr.fill ();
         cr.restore ();
+        if (b.drop != Breaker.Bonus.NONE) {
+            cr.save ();
+            cr.translate (b.drop_x, b.drop_y);
+            int tint = b.drop == Breaker.Bonus.WIDE ? 6 : b.drop == Breaker.Bonus.SHIELD ? 5 : 0;
+            enamel (cr, -20, -13, 40, 26, PALETTE[tint], plain);
+            cr.set_source_rgb (1, 1, 1);
+            cr.set_line_width (3);
+            cr.set_line_join (Cairo.LineJoin.ROUND);
+            if (b.drop == Breaker.Bonus.WIDE) {
+                cr.move_to (-12, 0);
+                cr.line_to (12, 0);
+                foreach (int side in new int[] { -1, 1 }) {
+                    cr.move_to (6 * side, -6);
+                    cr.line_to (12 * side, 0);
+                    cr.line_to (6 * side, 6);
+                }
+            } else if (b.drop == Breaker.Bonus.SHIELD) {
+                cr.move_to (0, -8);
+                cr.line_to (8, -5);
+                cr.curve_to (8, 2, 6, 5, 0, 9);
+                cr.curve_to (-6, 5, -8, 2, -8, -5);
+                cr.close_path ();
+            } else {
+                cr.move_to (-8, 0);
+                cr.line_to (8, 0);
+                cr.move_to (0, -8);
+                cr.line_to (0, 8);
+            }
+            cr.stroke ();
+            cr.restore ();
+        }
         if (effects && b.phase == Breaker.Phase.PLAYING) {
             cr.save ();
             cr.translate (b.x, b.y);

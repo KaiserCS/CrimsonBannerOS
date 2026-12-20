@@ -13,6 +13,8 @@ class BreakerWindow : Gtk.ApplicationWindow {
     private Gtk.Label level = new Gtk.Label ("");
     private Gtk.Label lives = new Gtk.Label ("");
     private Gtk.Button pause = game_key ("Pause");
+    private Scores scores = new Scores ();
+    private Gtk.Label status = new Gtk.Label ("");
     private Gtk.Label hint = new Gtk.Label ("");
     private bool left;
     private bool right;
@@ -51,7 +53,11 @@ class BreakerWindow : Gtk.ApplicationWindow {
         frame.vexpand = true;
         frame.margin_start = frame.margin_end = frame.margin_top = 12;
         root.append (frame);
-        hint.margin_top = hint.margin_bottom = 10;
+        status.margin_top = 8;
+        status.wrap = true;
+        root.append (status);
+        hint.margin_top = 4;
+        hint.margin_bottom = 8;
         hint.wrap = true;
         root.append (hint);
         child = root;
@@ -92,6 +98,7 @@ class BreakerWindow : Gtk.ApplicationWindow {
             if (!this.sample && b.phase == Breaker.Phase.PLAYING) toggle ();
         });
         close_request.connect (() => {
+            save_best ();
             if (tick != 0) field.remove_tick_callback (tick);
             return false;
         });
@@ -100,7 +107,12 @@ class BreakerWindow : Gtk.ApplicationWindow {
     }
 
     private void preview () {
-        b.level = 3;
+        b.level = 5;
+        b.combo = 3;
+        b.drop = Breaker.Bonus.WIDE;
+        b.drop_x = 365;
+        b.drop_y = 385;
+        b.shield = true;
         b.lives = 2;
         b.score = 2480;
         b.move_to (330);
@@ -115,7 +127,12 @@ class BreakerWindow : Gtk.ApplicationWindow {
         b.flash = 0.12;
     }
 
+    private void save_best () {
+        if (!sample && b.score > scores.number ("BreakerBest")) scores.best ("BreakerBest", b.score);
+    }
+
     private void reset () {
+        save_best ();
         sample = false;
         b = new Breaker ();
         refresh ();
@@ -141,10 +158,16 @@ class BreakerWindow : Gtk.ApplicationWindow {
         tick = field.add_tick_callback ((widget, clock) => {
             int64 now = clock.get_frame_time ();
             int old_score = b.score;
+            int old_combo = b.combo;
+            int seconds = (int) Math.ceil (b.wide);
+            var drop = b.drop;
+            bool shield = b.shield;
             var phase = b.phase;
             if (last != 0) b.step (double.min (0.05, (now - last) / 1000000.0), (right ? 1 : 0) - (left ? 1 : 0));
             last = now;
-            if (phase != b.phase || old_score != b.score) refresh ();
+            if (phase != b.phase) save_best ();
+            if (phase != b.phase || old_score != b.score || old_combo != b.combo || drop != b.drop ||
+                shield != b.shield || seconds != (int) Math.ceil (b.wide)) refresh ();
             field.queue_draw ();
             if (b.phase == Breaker.Phase.PLAYING || (b.phase == Breaker.Phase.READY && (left || right)))
                 return GLib.Source.CONTINUE;
@@ -159,6 +182,19 @@ class BreakerWindow : Gtk.ApplicationWindow {
         lives.label = "%02d".printf (b.lives);
         pause.sensitive = b.phase == Breaker.Phase.PLAYING || b.phase == Breaker.Phase.PAUSED;
         pause.label = b.phase == Breaker.Phase.PAUSED ? "Resume" : "Pause";
+        string[] layouts = { "Wall", "Steps", "Columns", "Hourglass" };
+        int best = sample ? b.score : int.max (b.score, scores.number ("BreakerBest"));
+        string info = "%s   ·   Best %s".printf (layouts[b.layout], grouped (best));
+        if (b.combo > 1) info += "   ·   Combo ×%d".printf (b.combo);
+        if (b.shield) info += "   ·   Shield ready";
+        if (b.wide > 0) info += "   ·   Wide paddle %ds".printf ((int) Math.ceil (b.wide));
+        switch (b.drop) {
+            case Breaker.Bonus.WIDE: info += "   ·   Catch for a wider paddle"; break;
+            case Breaker.Bonus.SHIELD: info += "   ·   Catch for a shield"; break;
+            case Breaker.Bonus.LIFE: info += "   ·   Catch for an extra life"; break;
+            default: break;
+        }
+        status.label = info;
         hint.label = "Mouse or ← → to move      ·      Space to serve      ·      P to pause";
         if (b.phase == Breaker.Phase.PAUSED) hint.label = "Paused   ·   Press P or Space to resume";
         if (b.phase == Breaker.Phase.OVER) hint.label = "Game over   ·   Press Space to play again";

@@ -680,13 +680,15 @@ int main (string[] args) {
             // another game saves meanwhile: both stay
             var other = new Games.Scores (file, settings);
             other.put ("GemsBest", 420);
+            yes (other.best ("BreakerBest", 760), "Brick Breaker best saved");
             s.put ("PongAiWins", 3);
             var again = new Games.Scores (file, settings);
             yes (again.number ("GemsBest") == 420 && again.number ("PongAiWins") == 3 && again.number ("BlocksBest") == 15000, "nothing lost");
             FileUtils.set_contents (settings, "{\"PongBest\":99}");
             yes (new Games.Scores (file, settings).number ("PongBest") == 17, "taken over once, not again");
+            yes (again.number ("BreakerBest") == 760, "Brick Breaker best kept");
             again.reset_scores ();
-            yes (again.number ("GemsBest") == 0 && again.number ("BlocksBest") == 0, "scores reset");
+            yes (again.number ("GemsBest") == 0 && again.number ("BlocksBest") == 0 && again.number ("BreakerBest") == 0, "scores reset");
             yes (again.number ("PongLevel") == 2 && again.text ("MahjonggTheme", "Smooth") == "Postmodern", "choices preserved");
             s.increment ("PongAiWins");
             yes (s.number ("PongAiWins") == 1 && s.best ("PongBest", 2), "open games honor the reset");

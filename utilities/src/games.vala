@@ -87,7 +87,7 @@ public class Scores : Object {
 
     public void reset_scores () throws Error {
         reload ();
-        foreach (string key in new string[] { "PongBest", "PongAiWins", "BlocksBest", "GemsBest", "MahjonggWins" })
+        foreach (string key in new string[] { "PongBest", "PongAiWins", "BlocksBest", "BreakerBest", "GemsBest", "MahjonggWins" })
             kf.set_integer (G, key, 0);
         write ();
     }

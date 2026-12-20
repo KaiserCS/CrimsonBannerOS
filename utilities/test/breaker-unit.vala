@@ -2,6 +2,8 @@
 using Games;
 
 int main () {
+    test_bonuses ();
+    test_layouts ();
     var b = new Breaker ();
     assert (b.left == 84 && b.lives == 3);
     b.move_to (-20);
@@ -54,4 +56,67 @@ int main () {
     b.serve ();
     assert (b.phase == Breaker.Phase.OVER);
     return 0;
+}
+
+// Place the ball below a brick for a repeatable hit without a frame clock.
+void strike (Breaker game, int brick) {
+    game.x = Breaker.bx (brick) + Breaker.BW / 2;
+    game.y = Breaker.by (brick) + Breaker.BH + Breaker.RADIUS + 1;
+    game.vx = 0;
+    game.vy = -game.speed;
+    game.step (0.005, 0);
+}
+
+void test_bonuses () {
+    var game = new Breaker ();
+    game.serve ();
+    for (int i = 72; i < 75; i++) strike (game, i);
+    assert (game.combo == 3 && game.score == 60 && game.drop == Breaker.Bonus.WIDE);
+    double normal = game.half;
+    game.move_to (game.drop_x);
+    game.drop_y = Breaker.BAT_Y - 14;
+    game.step (0.02, 0);
+    assert (game.half > normal && game.drop == Breaker.Bonus.NONE);
+    double remaining = game.wide;
+    game.pause ();
+    game.step (0.5, 0);
+    assert (game.wide == remaining);
+    game.pause ();
+    game.wide = 0.01;
+    game.step (0.02, 0);
+    assert (game.half == normal);
+    for (int i = 75; i < 80; i++) strike (game, i);
+    assert (game.combo == 5 && game.score == 300 && game.drop == Breaker.Bonus.SHIELD);
+    game.move_to (game.drop_x);
+    game.drop_y = Breaker.BAT_Y;
+    game.step (0.01, 0);
+    assert (game.shield);
+    game.x = 30;
+    game.y = Breaker.BAT_Y - 20;
+    game.vy = game.speed;
+    game.step (0.23, 0);
+    assert (!game.shield && game.vy < 0 && game.combo == 0 && game.lives == 3);
+    game.drop = Breaker.Bonus.LIFE;
+    game.drop_y = Breaker.BAT_Y;
+    game.step (0.02, 0);
+    assert (game.lives == 4 && game.drop == Breaker.Bonus.NONE);
+    game.vy = game.speed;
+    game.step (0.25, 0);
+    assert (game.lives == 3 && game.phase == Breaker.Phase.READY);
+}
+
+void test_layouts () {
+    var game = new Breaker ();
+    int[] counts = { 84, 54, 64, 52, 84 };
+    foreach (int expected in counts) {
+        int count = 0;
+        for (int i = 0; i < game.bricks.length; i++)
+            if (game.bricks[i]) count++;
+        assert (game.left == count && count == expected);
+        game.serve ();
+        game.left = 1;
+        for (int i = 0; i < game.bricks.length; i++) game.bricks[i] = i == 77;
+        strike (game, 77);
+        assert (game.combo == 0 && game.phase == Breaker.Phase.READY);
+    }
 }
