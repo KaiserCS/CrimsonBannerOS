@@ -58,21 +58,33 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         .weather-figure { font-feature-settings: "tnum"; }
         .weather-value { font-size: 15px; font-weight: 600; font-feature-settings: "tnum"; }
         button.nav.weather-place { padding: 6px 10px 6px 8px; margin-bottom: 2px; }
-        /* the station: a window on the sky and the display, in one dark metal bezel, the same in both themes */
-        .station-bezel { padding: 10px; border-radius: 16px;
-            background-image: linear-gradient(to bottom, #3C3C42, #18181B 30%, #0E0E10 70%, #26262B);
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -1px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.7),
-                0 6px 14px rgba(0, 0, 0, 0.35); }
-        .sky-window { border-radius: 8px; box-shadow: 0 0 0 1px #000000, 0 1px 0 1px rgba(255, 255, 255, 0.14); }
-        .sky-words { padding: 14px 24px 16px;
-            background-image: linear-gradient(to right, rgba(0, 0, 0, 0.30), rgba(0, 0, 0, 0.18) 60%, rgba(0, 0, 0, 0.0)); }
-        .sky-window label { color: #FFFFFF; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); }
+        /* the station: a pane of glass with the sky behind it, reflections leaning across it, the same in both themes */
+        .sky-window { border-radius: 14px; border: 1px solid rgba(0, 0, 0, 0.62);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20), inset 0 1px rgba(255, 255, 255, 0.50),
+                0 2px 3px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.30); }
+        .sky-light { border-radius: 13px;
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 60px, transparent 130px),
+                linear-gradient(123deg, transparent 12%, rgba(255, 255, 255, 0.10) 27%, transparent 27.3%,
+                    transparent 58%, rgba(255, 255, 255, 0.07) 72%, transparent 88%),
+                linear-gradient(to right, rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0.16) 45%, rgba(0, 0, 0, 0.0)); }
+        .sky-words { padding: 14px 24px 16px; }
+        /* panes laid over the sky, in the desktop's own glass (its tint and opacity: glass_css): a gloss with a hard
+           edge, a leaning reflection, a dark edge outside and a lit one inside */
+        .weather-glass { border-radius: 10px; border: 1px solid rgba(0, 0, 0, 0.55); color: #FFFFFF;
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08) 26px, transparent 26.5px),
+                linear-gradient(123deg, transparent 20%, rgba(255, 255, 255, 0.07) 38%, transparent 38.3%,
+                    transparent 66%, rgba(255, 255, 255, 0.05) 80%, transparent 94%);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 1px rgba(255, 255, 255, 0.46), 0 3px 8px rgba(0, 0, 0, 0.30); }
+        .weather-glass.instruments { padding: 16px 10px 14px; }
+        .weather-glass.gadget { padding: 7px; }
+        .instruments label.caption { color: rgba(255, 255, 255, 0.90); }
+        .sky-words label, .instruments label { color: #FFFFFF; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); }
         .sky-window .weather-now { font-size: 84px; font-weight: 300; font-feature-settings: "tnum"; margin: -14px 0 -10px -3px; }
         .sky-window .weather-words { font-size: 21px; font-weight: 600; }
         .station-lcd { border: none; border-radius: 8px; padding: 14px 20px;
             background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 42%);
             box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000000, 0 1px rgba(255, 255, 255, 0.10); }
-        .sky-small { min-width: 40px; min-height: 28px; border-radius: 6px;
+        .sky-small { min-width: 40px; min-height: 28px; border-radius: 6px; border: none;
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.30); }
         /* the coming hours on a recorder's paper, which keeps its colours in both themes */
         .chart-tray { padding: 8px; border-radius: 10px; }
@@ -82,9 +94,10 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         .weather-found > box { padding: 8px 0; border-bottom: 1px solid @rule; }
         .weather-found { padding: 4px 14px; border-radius: 10px; }
         .weather-found > box:last-child { border-bottom: none; }
-        window.high-contrast .station-bezel, window.high-contrast .sky-window, window.high-contrast .station-lcd {
+        window.high-contrast .sky-window, window.high-contrast .weather-glass, window.high-contrast .station-lcd {
             background: black; box-shadow: none; border: 1px solid white; }
-        window.high-contrast .sky-words { background: none; }
+        window.high-contrast .sky-light { background: none; }
+        window.high-contrast .weather-glass.gadget { padding: 0; border: none; }
         window.high-contrast .weather-chart { background: black; color: white; }
     """;
 
@@ -151,7 +164,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         });
 
         var css = new Gtk.CssProvider ();
-        css.load_from_string (STYLE + sky_css (".sky-window") + sky_css (".sky-small"));
+        css.load_from_string (STYLE + glass_css () + sky_css (".sky-window") + sky_css (".sky-small"));
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
         // F5 and Ctrl+R: refresh the place on screen
@@ -205,6 +218,21 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             if (settings.keep_updated && shown != null) maybe_update (shown);
             return GLib.Source.CONTINUE;
         });
+    }
+
+    /// The colour of the panes over the sky: the taskbar's glass, its tint and opacity as Settings has them, but never
+    /// under half opaque, so the words on it read over any sky.
+    private static string glass_css () {
+        int r, g, b, opacity;
+        Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+        opacity = int.max (opacity, 50);
+        if (Crimson.Theme.luminance (r / 255.0, g / 255.0, b / 255.0) > 0.05) {
+            // a coloured glass is lighter than the smoked one: deeper and less clear over a light sky
+            r = r * 2 / 3; g = g * 2 / 3; b = b * 2 / 3;
+            opacity = int.max (opacity, 70);
+        }
+        var alpha = opacity >= 100 ? "1" : "0.%02d".printf (opacity);     // (%f would follow the locale: "0,60")
+        return ".weather-glass { background-color: rgba(%d, %d, %d, %s); }\n".printf (r, g, b, alpha);
     }
 
     private int64 now () { return sample ? Sample.now () : get_real_time () / 1000000; }
@@ -433,8 +461,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             if (first.get_year () == there.get_year () && first.get_day_of_year () == there.get_day_of_year ()) today = days[0];
         }
         if (f.now != null) {
-            col.append (station (f, today));
-            col.append (instruments (f, today, t));
+            col.append (station (f, today, t));
         }
         col.append (hours_panel (f, t));
         if (days.length > 0) col.append (days_panel (f, days, t));
@@ -466,17 +493,14 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         return sb.str;
     }
 
-    /// The conditions now, written on a window on the sky, and today's high, low and chance of rain on the display
-    /// beside it, or under it in a narrow window.
-    private Gtk.Widget station (Forecast f, Day? today) {
+    /// A window on the sky: the conditions now written on it, today's high, low and chance of rain on the display
+    /// beside them (under them in a narrow window), and the instruments below, on glass laid over the sky.
+    private Gtk.Widget station (Forecast f, Day? today, int64 t) {
         var n = f.now;
         var u = settings.units;
         var words = Conditions.words (n.code);
         var colours = Conditions.sky_class (n.code, !n.is_day);
         bool plain = Crimson.Theme.high_contrast_from_settings ();
-        var bezel = new Gtk.Box (compact ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 10);
-        bezel.add_css_class ("station-bezel");
-
         var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         text.add_css_class ("sky-words");
         text.valign = Gtk.Align.FILL;
@@ -495,24 +519,27 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         feels.xalign = 0;
         text.append (feels);
 
-        var window = new Gtk.Overlay ();
-        window.add_css_class ("sky-window");
-        window.overflow = Gtk.Overflow.HIDDEN;
-        window.hexpand = true;
-        window.height_request = 208;
+        // the painted sky runs behind the display too when that stands beside the words, its sun clear of it
+        const int DISPLAY = 188;
+        Gtk.Widget art;
         if (plain || colours == "") {
-            var glyph = new GlyphView (Conditions.sky (n.code), !n.is_day, 110, words);
-            glyph.halign = Gtk.Align.END;
-            glyph.margin_end = 28;
-            window.child = glyph;
-            if (!plain) window.add_css_class ("sky-overcast-day");
+            art = new GlyphView (Conditions.sky (n.code), !n.is_day, 110, words);
+            art.halign = Gtk.Align.END;
+            art.margin_end = 28 + (compact || today == null ? 0 : DISPLAY);
         } else {
-            window.add_css_class (colours);
-            window.child = new SkyArt (n.code, !n.is_day);
+            art = new SkyArt.open (n.code, !n.is_day, compact || today == null ? 0 : DISPLAY);
         }
-        window.add_overlay (text);
-        window.set_measure_overlay (text, true);
-        bezel.append (window);
+        text.hexpand = true;
+        var beside = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        beside.append (text);
+        var view = new Gtk.Overlay ();
+        view.hexpand = true;
+        view.height_request = 208;
+        view.child = art;
+        view.add_overlay (beside);
+        view.set_measure_overlay (beside, true);
+        var top = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        top.append (view);
 
         if (today != null) {
             var lcd = Crimson.lcd ({ "High", "Low", "Rain or snow" },
@@ -520,21 +547,43 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             lcd.add_css_class ("station-lcd");
             lcd.halign = Gtk.Align.FILL;
             lcd.homogeneous = true;
-            if (!compact) { lcd.orientation = Gtk.Orientation.VERTICAL; lcd.spacing = 6; lcd.width_request = 158; }
+            if (!compact) { lcd.orientation = Gtk.Orientation.VERTICAL; lcd.spacing = 6; lcd.width_request = 158; lcd.vexpand = true; }
             else lcd.spacing = 12;
             for (var c = lcd.get_first_child (); c != null; c = c.get_next_sibling ()) c.valign = Gtk.Align.CENTER;
             lcd.update_property (Gtk.AccessibleProperty.LABEL, "Today: high %s, low %s, %s chance of rain or snow".printf (
                 u.temperature (today.high), u.temperature (today.low), Units.percent (today.rain_chance)), -1);
-            bezel.append (lcd);
+            var gadget = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            gadget.add_css_class ("weather-glass");
+            gadget.add_css_class ("gadget");
+            gadget.margin_start = compact ? 12 : 0;
+            gadget.margin_top = compact ? 0 : 12;
+            gadget.margin_end = 12;
+            gadget.append (lcd);
+            if (compact) top.append (gadget); else beside.append (gadget);
         }
-        return bezel;
+
+        var over = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        over.add_css_class ("sky-light");
+        over.append (top);
+        var dials = instruments (f, today, t);
+        dials.margin_start = dials.margin_end = dials.margin_bottom = 12;
+        over.append (dials);
+        var window = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        window.add_css_class ("sky-window");
+        window.add_css_class (colours != "" ? colours : "sky-overcast-day");
+        window.overflow = Gtk.Overflow.HIDDEN;
+        over.hexpand = true;
+        window.append (over);
+        return window;
     }
 
-    /// The instruments: each a dial or gauge, its figure, and what goes with it.
+    /// The instruments on their pane of glass: each a dial or gauge, its figure, and what goes with it.
     private Gtk.Widget instruments (Forecast f, Day? today, int64 t) {
         var n = f.now;
         var u = settings.units;
-        var panel = Crimson.panel ();
+        var panel = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        panel.add_css_class ("weather-glass");
+        panel.add_css_class ("instruments");
         var grid = new Gtk.Grid ();     // (not a FlowBox: Tab stops at one with nothing in it to focus)
         grid.column_homogeneous = true;
         grid.column_spacing = 6;

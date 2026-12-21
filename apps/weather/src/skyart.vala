@@ -29,6 +29,8 @@ public class SkyArt : Gtk.DrawingArea {
     private Sky sky;
     private bool night;
     private bool mini;
+    private bool bare;
+    private int clear;
 
     /// The whole tile's sky; or, <mini>, a small picture of one hour's (the large tile's coming hours): the same
     /// things, centred in <size> pixels, without the glows, stars and pane, which want room.
@@ -47,11 +49,19 @@ public class SkyArt : Gtk.DrawingArea {
         set_draw_func (draw);
     }
 
+    /// A sky with no pane of its own: the sheen and shadow are left to the glass it's shown behind.
+    /// <clear> pixels at the right have something laid over them, so the sun and clouds stay to their left.
+    public SkyArt.open (int code, bool night, int clear = 0) {
+        this (code, night);
+        bare = true;
+        this.clear = clear;
+    }
+
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
         // the unit: the tile's height on a wide tile; less on a square one, so the words keep their room; a large
         // tile's sky is bigger, above its coming hours
         double u = w >= 1.8 * h ? h : h > 120 ? h * 0.64 : h * 0.78;
-        double cx = w - 0.30 * u, cy = 0.28 * u;     // where the sky's main thing sits
+        double cx = w - clear - 0.30 * u, cy = 0.28 * u;     // where the sky's main thing sits
         if (mini) {
             // the things span about 0.6 of the unit: fit them to the square
             u = double.min (w, h) / 0.62;
@@ -60,12 +70,12 @@ public class SkyArt : Gtk.DrawingArea {
         }
         switch (sky) {
         case Sky.CLEAR:
-            if (night) { stars (cr, w, h); moon (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.26 * u : 0.20 * u); }
+            if (night) { stars (cr, w - clear, h); moon (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.26 * u : 0.20 * u); }
             else sun (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.25 * u : 0.19 * u);
             break;
         case Sky.FEW_CLOUDS:
         case Sky.PARTLY_CLOUDY:
-            if (night) { stars (cr, w, h); moon (cr, cx + 0.06 * u, cy - 0.06 * u, 0.15 * u); }
+            if (night) { stars (cr, w - clear, h); moon (cr, cx + 0.06 * u, cy - 0.06 * u, 0.15 * u); }
             else sun (cr, cx + 0.06 * u, cy - 0.06 * u, 0.15 * u);
             cloud (cr, cx - 0.10 * u, cy + 0.12 * u, 0.50 * u, Shade.WHITE);
             break;
@@ -96,7 +106,7 @@ public class SkyArt : Gtk.DrawingArea {
         default:
             break;
         }
-        if (!mini) pane (cr, w, h);
+        if (!mini && !bare) pane (cr, w, h);
     }
 
     // ── the sky's things ──
