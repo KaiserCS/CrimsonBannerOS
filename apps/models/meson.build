@@ -20,8 +20,9 @@ python = find_program('python3', required: false)
 if python.found()
   test('Kokoro voice files and spoken text', python, args: ['-B', meson.current_source_dir() / 'test_voice.py'],
     workdir: meson.current_source_dir())
+  # alone: it checks that no socket folder is left in /tmp, where the test below makes its own
   test('the helper against a stand-in llama-server', python, args: ['-B', meson.current_source_dir() / 'test_helper.py'],
-    workdir: meson.current_source_dir(), timeout: 120)
+    workdir: meson.current_source_dir(), timeout: 120, is_parallel: false)
   test('downloads, imports and the sandbox', python, args: ['-B', meson.current_source_dir() / 'test_models.py'],
     workdir: meson.current_source_dir())
 endif
