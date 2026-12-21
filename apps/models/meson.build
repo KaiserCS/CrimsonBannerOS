@@ -10,12 +10,14 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         dependency('json-glib-1.0', version: '>= 1.6'), cc.find_library('m', required: false)]
 
 # the helper's client (shared with Planner) and the library with its words: no GTK, so the tests run anywhere
-model = files('client/helper.vala', 'src/library.vala')
+model = files('client/helper.vala', 'src/library.vala', 'src/assistant.vala', 'src/speech.vala')
 unit = executable('models-unit', model, 'test/unit.vala', dependencies: base)
 test('discover read, each model once, the sentences, answers kept in memory', unit)
 
 python = find_program('python3', required: false)
 if python.found()
+  test('Kokoro voice files and spoken text', python, args: ['-B', meson.current_source_dir() / 'test_voice.py'],
+    workdir: meson.current_source_dir())
   test('the helper against a stand-in llama-server', python, args: ['-B', meson.current_source_dir() / 'test_helper.py'],
     workdir: meson.current_source_dir(), timeout: 120)
   test('downloads, imports and the sandbox', python, args: ['-B', meson.current_source_dir() / 'test_models.py'],
@@ -27,6 +29,7 @@ libdir = get_option('prefix') / 'lib' / 'crimson-models'
 install_data('engine.py', 'helper.py', 'catalog.json', install_dir: libdir)
 wrapper = configure_file(output: 'crimson-models-helper', configuration: {'LIBDIR': libdir},
   input: 'crimson-models-helper.in')
+install_data('voice.py', rename: 'crimson-models-voice', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
 install_data(wrapper, install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
 
 if get_option('app')
@@ -39,8 +42,8 @@ if get_option('app')
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
   executable('crimson-models', model, theme, theme_resources, 'client/answer.vala', 'src/downloads.vala',
-    'src/library-page.vala', 'src/ask-page.vala', 'src/window.vala', 'src/main.vala',
+    'src/library-page.vala', 'src/ask-page.vala', 'src/assistant-page.vala', 'src/microphone.vala', 'src/window.vala', 'src/main.vala',
     dependencies: base + [gtk], install: true)
-  install_data('crimson-models.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('crimson-models.desktop', 'crimson-assistant.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-models.png')
 endif

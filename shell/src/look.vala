@@ -542,6 +542,12 @@ namespace Look {
             .taskbar.vertical button.active .runbar { min-width: 5px; min-height: 16px; }
             .taskbar button.active .runbar { box-shadow: 0 0 6px alpha(@accent, 0.90), 0 0 2px alpha(@accent, 0.90); }
             /* Task View's glyph on a glazed plate the size of the apps' icons */
+            .voice-panel .voice-status { font-size: 19px; font-weight: 700; font-feature-settings: "tnum"; }
+            .voice-panel scrolledwindow { padding: 12px; border-radius: 8px; background-color: @field; }
+            window .voice-panel.start-panel .start-foot button.footer.voice-action {
+                background-color: @accent;
+                background-image: linear-gradient(to bottom, alpha(white, 0.32), alpha(white, 0.04) 48%, alpha(black, 0.14) 52%, alpha(black, 0.02)); }
+            window .voice-panel.start-panel .start-foot button.footer.voice-action:hover { background-color: shade(@accent, 1.15); }
             .taskbar .tv-plate { padding: 3px; border-radius: 7px; background-color: #34343C;
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.22));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.24), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 2px rgba(0, 0, 0, 0.40); }

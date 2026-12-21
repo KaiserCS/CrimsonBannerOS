@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // crimson-models: local GGUF models, downloaded or added, asked on this computer (README.md, PLAN.md).
 //   crimson-models                       open the window (again: the same one, with any download on its row)
-//   crimson-models --page NAME           start on a page: library, ask or how
+//   crimson-models --page NAME           start on a page: library, ask, assistant or how
 //   crimson-models --download ID         start downloading a catalogue model (CI's picture of a download)
 //   crimson-models --ask QUESTION        ask the first model QUESTION, as if typed and Ctrl+Enter pressed (CI)
 //   crimson-models --sample NAME         put sample answers on the Ask page: answers, stopped (CI's pictures)
@@ -21,7 +21,7 @@ public class ModelsApp : Gtk.Application {
         // a second start reaches the first, so closing and opening again finds a download where it was; the
         // pictures CI draws each run on their own
         Object (application_id: "org.crimsonbanner.Models",
-                flags: unique ? ApplicationFlags.DEFAULT_FLAGS : ApplicationFlags.NON_UNIQUE);
+                flags: unique ? ApplicationFlags.HANDLES_COMMAND_LINE : ApplicationFlags.NON_UNIQUE);
     }
 
     /// The notification: sent once when the window closes on a download, and once when the download ends
@@ -54,6 +54,20 @@ public class ModelsApp : Gtk.Application {
         if (page != null) window.show_page (page);
         window.present ();
         return window;
+    }
+
+    // The Start menu shortcut also reaches an already open Models window.
+    protected override int command_line (ApplicationCommandLine cmd) {
+        var args = cmd.get_arguments ();
+        if (cmd.get_is_remote () && args.length == 2 && args[1] == "assistant")
+            open_window ("assistant");
+        else activate ();
+        return 0;
+    }
+
+    protected override void shutdown () {
+        if (window != null) window.assistant.stop ();
+        base.shutdown ();
     }
 
     protected override void startup () {
@@ -106,7 +120,7 @@ int main (string[] args) {
         else if (args[i] == "--download" && i + 1 < args.length) download = args[++i];
         else if (args[i] == "--ask" && i + 1 < args.length) question = args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-models [--page library|ask|how] [--download ID] [--ask QUESTION] [--sample answers|stopped] [--screenshot FILE] [--light]\n");
+            print ("crimson-models [--page library|ask|assistant|how] [--download ID] [--ask QUESTION] [--sample answers|stopped] [--screenshot FILE] [--light]\n");
             return 0;
         }
     }
@@ -137,6 +151,7 @@ int main (string[] args) {
             Timeout.add (2500, () => { Crimson.save_screenshot (win, file); app.downloads.pause_all (); app.quit (); return Source.REMOVE; });
         }
     });
+    if (shot == null && start == "assistant") return app.run (new string[] { args[0], "assistant" });
     return app.run (new string[] { args[0] });
 }
 

@@ -30,6 +30,99 @@ The package is built with `CRIMSON_TREE="$PWD/../.." makepkg` inside `apps/model
 and published to Software's Crimson Banner tab with `tools/publish-app.sh apps/models`
 ([app packaging](../README.md)).
 
+## Voice Assistant
+
+Open **Voice Assistant** from Start, choose **Assistant** in Models or run
+`crimson-models --page assistant`. The shortcut works when Models is already
+open. Type a question and press **Enter**, or use **Talk** and **Finish**.
+**Ctrl+Space** toggles recording while on this page. The microphone is off on
+startup. There is no wake word or background listener.
+
+### Taskbar microphone
+
+Select the microphone next to **Task View** to open the popup and start
+one recording immediately. Press **Finish** or **Ctrl+Space** to submit it.
+The recording ends after 30 seconds at most. **Cancel**, **Escape**, clicking
+outside the popup or locking the screen discards the turn. Select **Talk**
+to ask again. If speech input isn't ready, the popup explains what's missing.
+**Voice setup** opens Assistant in Models, where you can choose a speech
+model and reply voice. The popup uses the last model asked in Models, or the
+first one in the library if that model is unavailable. **Speak voice replies**
+applies to both interfaces.
+
+Right-click the taskbar and choose **Hide the Voice Assistant button** or
+**Show the Voice Assistant button**. You can also change this in **Settings**
+→ **Desktop & Taskbar**. The setting applies to every display and survives
+sign-out. Hiding the button leaves the Start shortcut available.
+
+### Enable English speech on Arch
+
+1. Install the optional tools with
+   `sudo pacman -S --needed ffmpeg whisper-cpp libpulse python-pip`. Recording uses the
+   default PulseAudio input, including PipeWire's PulseAudio compatibility
+   service. The text field works without any of these programs.
+2. Choose a trusted English whisper.cpp speech model under **Voice setup** →
+   **Choose speech model**. For example, the
+   [whisper.cpp model collection](https://huggingface.co/ggerganov/whisper.cpp/tree/main)
+   provides `ggml-base.en.bin` and the smaller `ggml-tiny.en.bin`. Models does
+   not download one for you. Opening the link contacts Hugging Face.
+   The app remembers the path in `$XDG_CONFIG_HOME/crimson-models/whisper-model`
+   (normally under `~/.config`). With no selection it looks in
+   `$XDG_DATA_HOME/crimson-models/ggml-base.en.bin`.
+3. For general questions, install `llama-cpp`, add a GGUF in **Library** and
+   choose it in **Assistant**. This is separate from the speech model.
+   Assistant uses the existing Models helper and its generation lock. Each
+   request includes just the current question and a short instruction for
+   spoken answers. The page flags an unavailable sandbox. Keep sensitive
+   information out of the question, especially when isolation is unavailable.
+
+Press **Finish** to transcribe and submit, or wait for the 30-second limit.
+**Escape** cancels recording, transcription, generation or playback. Leaving
+the page also stops a turn. Changing windows while recording cancels capture.
+The app passes audio in memory to `whisper-cli`, which runs as your user.
+It keeps only the current exchange on the page. **Clear** removes it.
+**Speak voice replies** controls automatic playback for spoken questions.
+**Read aloud** also works after a typed question. Recognition and generated
+answers can be wrong.
+
+**What time is it?** and **What's today's date?** use the local clock.
+**Open Paint** offers an **Open** button. Only pressing that button starts
+the program. The same command works for Notes, Files, Settings, Calendar,
+Clock, Studio, Music and Calculator. These commands work without a GGUF or
+llama.cpp. Generated text never goes through the command matcher.
+
+For a manual check, start Models on Library, use the Start shortcut and ask
+a question using the microphone. Check that the transcript and selected model
+appear and the microphone is off before speech plays. Cancel a second recording
+and switch pages during a third. Neither should submit a question. Test
+**Open Paint** once with **Clear** and once with **Open**.
+
+### Reply voices
+
+Assistant defaults to **Michael**, a male American English voice from Kokoro.
+In **Voice setup**, choose **Michael** or **Heart** under **Reply voice**.
+Press **Preview voice** to hear the selection without recording anything.
+Models remembers the choice in `$XDG_CONFIG_HOME/crimson-models/reply-voice`.
+Both voices are included in the same download. Existing Heart installations
+work without another download. If Kokoro is absent, Assistant uses eSpeak NG when available.
+Typed replies and speech recognition work independently of both voices.
+
+Run `crimson-models-voice --install` once as your own user, or
+`python3 apps/models/voice.py --install` from the checkout. The installer uses
+Python 3.11 or later with venv and pip. It contacts the configured Python package
+index (normally PyPI) for kokoro-onnx and its dependencies, then GitHub for
+[the two Kokoro 1.0 data files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
+(354 MB total). It verifies the pinned sizes and SHA-256 digests before replacing
+either file, then tests synthesis. A compatible binary wheel is required for
+each dependency. Reopen Models after installation.
+
+All voice files and the isolated Python environment stay in
+`$XDG_DATA_HOME/crimson-models/voice` (normally
+`~/.local/share/crimson-models/voice`). Move that folder aside to revert to
+eSpeak NG. The synthesiser runs locally on the CPU and streams audio to
+`paplay` without saving the reply or making a network request. **Escape** stops
+both synthesis and playback.
+
 ## Use a model
 
 1. **Library** lists each model once: under *On this computer* when it's ready,
@@ -61,7 +154,7 @@ and published to Software's Crimson Banner tab with `tools/publish-app.sh apps/m
    and when. A stopped answer is marked INCOMPLETE and ends in "…". **Copy** puts
    it on the clipboard. Answers are kept, at most 50, until the window closes or
    **Forget answers**; they're never written to disk.
-8. **How it works** says all this in five short paragraphs, and where the library is.
+8. **How it works** explains the library and local inference. For speech, see [Voice Assistant](#voice-assistant).
 
 **F6** moves between the sidebar and the page. Repeated controls carry their
 model's name for a screen reader ("Ask Qwen3 0.6B", "More for Qwen3 0.6B"), and
@@ -74,9 +167,9 @@ was added and, for your own files, the original file name (never its folder).
 A library from before `library.json` is read as it was: a file with a catalogue
 name and size is a verified download, anything else is your own file. Removing
 the package leaves the folder. Copy a complete GGUF to another computer to add
-it there. Keep enough free space for the file plus a 64 MiB reserve. The only
-other thing Models writes is the name of the model asked last, in
-`~/.config/crimson-models/last-model`, so its **Ask** stays the highlighted one.
+it there. Keep enough free space for the file plus a 64 MiB reserve. Models
+remembers the name of the last model asked in `~/.config/crimson-models/last-model`
+so its **Ask** stays highlighted. The optional speech model path is stored separately.
 
 ## Provenance and privacy
 

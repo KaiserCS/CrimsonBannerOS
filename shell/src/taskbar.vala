@@ -56,6 +56,8 @@ public class Taskbar : Gtk.ApplicationWindow {
     private Gtk.Label date = new Gtk.Label ("");
     private Session.TaskItem[] items = {};
     private Gtk.Button view_button = new Gtk.Button ();
+    private Gtk.Button voice_button = new Gtk.Button ();
+    private Gtk.Popover? voice_popup;
     private uint peek_later = 0;
     // taskbar previews (the C# shell's TaskPreview): the popover, the button it's for, its timers
     private Gtk.Popover? preview = null;
@@ -113,41 +115,22 @@ public class Taskbar : Gtk.ApplicationWindow {
         // beside Start with the glyph at 20 px in its middle
         var view = view_button;
         view.visible = desk.settings.get_bool ("TaskViewButton", true);
-        view.add_css_class ("task-view");
-        set_tip (view, "Task View (Super+Tab)");
-        view.update_property (Gtk.AccessibleProperty.LABEL, "Task View", -1);
-        view.set_size_request (40, 40);
-        view.valign = Gtk.Align.CENTER;
-        view.halign = Gtk.Align.CENTER;
-        var glyph = new Gtk.DrawingArea ();
-        glyph.set_content_width (20);
-        glyph.set_content_height (20);
-        glyph.halign = Gtk.Align.CENTER;
-        glyph.valign = Gtk.Align.CENTER;
-        glyph.set_draw_func ((a, cr, w, h) => {
-            // two windows, one behind the other (the C# shell's "task-view" line icon, drawn on 24 and scaled)
-            var fg = a.get_color ();
-            cr.scale (w / 24.0, h / 24.0);
-            cr.set_source_rgba (fg.red, fg.green, fg.blue, fg.alpha);
-            cr.set_line_width (1.8);
-            cr.set_line_join (Cairo.LineJoin.ROUND);
-            cr.set_line_cap (Cairo.LineCap.ROUND);
-            Icons.rounded (cr, 3, 8, 14, 13, 2);
-            cr.stroke ();
-            cr.move_to (7.5, 4);
-            cr.line_to (19, 4);
-            cr.arc (19, 6, 2, -Math.PI / 2, 0);
-            cr.line_to (21, 16.5);
-            cr.stroke ();
-        });
-        // on a plate as big as the apps' 26 px icons beside it (look.vala, .tv-plate)
-        var plate = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        plate.add_css_class ("tv-plate");
-        plate.halign = plate.valign = Gtk.Align.CENTER;
-        plate.append (glyph);
-        view.child = plate;
+        style_tool (view, "Task View", "Task View (Super+Tab)");
         view.clicked.connect (() => desk.toggle_task_view ());
         bar.append (view);
+
+        style_tool (voice_button, "Voice Assistant", "Voice Assistant · Click to start listening");
+        voice_button.visible = desk.settings.get_bool ("VoiceAssistantButton", true);
+        voice_button.clicked.connect (open_voice);
+        var voice_keys = new Gtk.EventControllerKey ();
+        voice_keys.key_pressed.connect ((key, code, mods) => {
+            if (menu_up != null || !StartMenu.menu_key (key, mods)) return false;
+            bar_menu (voice_button, voice_button.get_width () / 2, voice_button.get_height () / 2);
+            return true;
+        });
+        voice_button.add_controller (voice_keys);
+        bar.append (voice_button);
+        unmap.connect (close_voice);
 
         tasks = new TaskRow (desk.settings);
         // a pin dropped in another place: saved, and every taskbar shows the new order
@@ -283,6 +266,9 @@ public class Taskbar : Gtk.ApplicationWindow {
 
         desk.comp.windows.changed.connect (() => {
             var a = desk.comp.windows.active;
+            // The popup itself can take GTK focus. Only another client taking
+            // the compositor's focus should interrupt a turn.
+            if (a != 0) close_voice ();
             if (a != was_active) {
                 // a click on the taskbar takes the keyboard (the active window becomes none): remember which it was
                 if (a == 0) active_changed = get_monotonic_time ();
@@ -303,6 +289,82 @@ public class Taskbar : Gtk.ApplicationWindow {
 
         Timeout.add_seconds (1, () => { tick (); return Source.CONTINUE; });
         Timeout.add_seconds (8, () => { refresh_status (); return Source.CONTINUE; });
+    }
+
+    private void style_tool (Gtk.Button view, string name, string tip) {
+        view.add_css_class ("task-view");
+        set_tip (view, tip);
+        view.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+        view.set_size_request (40, 40);
+        view.valign = Gtk.Align.CENTER;
+        view.halign = Gtk.Align.CENTER;
+        bool microphone = view == voice_button;
+        var glyph = new Gtk.DrawingArea ();
+        glyph.set_content_width (20);
+        glyph.set_content_height (20);
+        glyph.halign = Gtk.Align.CENTER;
+        glyph.valign = Gtk.Align.CENTER;
+        glyph.set_draw_func ((a, cr, w, h) => {
+            var fg = a.get_color ();
+            cr.scale (w / 24.0, h / 24.0);
+            cr.set_source_rgba (fg.red, fg.green, fg.blue, fg.alpha);
+            cr.set_line_width (1.8);
+            cr.set_line_join (Cairo.LineJoin.ROUND);
+            cr.set_line_cap (Cairo.LineCap.ROUND);
+            if (microphone) {
+                Icons.rounded (cr, 8, 2, 8, 13, 4);
+                cr.stroke ();
+                cr.move_to (5, 10);
+                cr.arc_negative (12, 11, 7, Math.PI, 0);
+                cr.line_to (19, 10);
+                cr.move_to (12, 18); cr.line_to (12, 22);
+                cr.move_to (8, 22); cr.line_to (16, 22);
+                cr.stroke ();
+                return;
+            }
+            // two windows, one behind the other (the C# shell's "task-view" line icon, drawn on 24 and scaled)
+            Icons.rounded (cr, 3, 8, 14, 13, 2);
+            cr.stroke ();
+            cr.move_to (7.5, 4);
+            cr.line_to (19, 4);
+            cr.arc (19, 6, 2, -Math.PI / 2, 0);
+            cr.line_to (21, 16.5);
+            cr.stroke ();
+        });
+        // on a plate as big as the apps' 26 px icons beside it (look.vala, .tv-plate)
+        var plate = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        plate.add_css_class ("tv-plate");
+        plate.halign = plate.valign = Gtk.Align.CENTER;
+        plate.append (glyph);
+        view.child = plate;
+    }
+
+    public void close_voice () {
+        if (voice_popup != null) voice_popup.popdown ();
+    }
+
+    private void open_voice () {
+        if (desk.screen_locked || sample) return;
+        if (voice_popup != null) { close_voice (); return; }
+        foreach (var taskbar in desk.taskbars ()) taskbar.close_voice ();
+        var pop = popover_at (voice_button);
+        voice_popup = pop;
+        pop.remove_css_class ("menu");
+        pop.add_css_class ("start-menu");
+        if (edge.vertical ()) pop.valign = Gtk.Align.START;
+        else pop.halign = Gtk.Align.START;
+        clear_of_bar (pop, voice_button);
+        var panel = new VoicePanel ();
+        pop.child = panel;
+        panel.dismiss.connect (pop.popdown);
+        pop.closed.connect (() => {
+            panel.cancel ();
+            voice_button.remove_css_class ("active");
+            voice_popup = null;
+        });
+        voice_button.add_css_class ("active");
+        pop.popup ();
+        if (pop.get_mapped ()) panel.listen ();
     }
 
     /// Placed by redstar-comp (the role), then shown. Its title names it to redstar-comp first (a token), so the
@@ -448,6 +510,8 @@ public class Taskbar : Gtk.ApplicationWindow {
             if (desk.comp.connected) send_role ();
         }
         view_button.visible = desk.settings.get_bool ("TaskViewButton", true);
+        voice_button.visible = desk.settings.get_bool ("VoiceAssistantButton", true);
+        if (!voice_button.visible) close_voice ();
         rebuild ();
         set_tip (start_button, "Start");
         banner.queue_draw ();
@@ -762,17 +826,23 @@ public class Taskbar : Gtk.ApplicationWindow {
         close_preview ();
         var pop = new Gtk.Popover ();
         menu_up = pop;
-        pop.closed.connect (() => {
-            if (menu_up != pop) return;
-            menu_up = null;
-            if (rebuild_waiting) { rebuild_waiting = false; rebuild_soon (); }
-        });
+        // A closure held by the popup must not keep the popup (and a
+        // potentially private transcript) alive after it has been dismissed.
+        unowned Gtk.Popover target = pop;
+        pop.closed.connect (() => menu_closed (target));
         pop.has_arrow = false;
         pop.add_css_class ("menu");
         pop.set_parent (b);
         pop.position = away ();
-        pop.closed.connect (() => Idle.add (() => { pop.unparent (); return Source.REMOVE; }));
         return pop;
+    }
+
+    private void menu_closed (Gtk.Popover pop) {
+        if (menu_up == pop) {
+            menu_up = null;
+            if (rebuild_waiting) { rebuild_waiting = false; rebuild_soon (); }
+        }
+        Idle.add (() => { pop.unparent (); return Source.REMOVE; });
     }
 
     private Gtk.Button menu_item (Gtk.Box box, Gtk.Popover pop, string text, string? icon, owned Desktop.Callback act,
@@ -957,6 +1027,9 @@ public class Taskbar : Gtk.ApplicationWindow {
             menu_item (box, pop, "Hide the Task View button", "view-grid-symbolic", () => desk.set_shell_setting ("TaskViewButton", "false"));
         else
             menu_item (box, pop, "Show the Task View button", "view-grid-symbolic", () => desk.set_shell_setting ("TaskViewButton", "true"));
+        bool voice = desk.settings.get_bool ("VoiceAssistantButton", true);
+        menu_item (box, pop, voice ? "Hide the Voice Assistant button" : "Show the Voice Assistant button",
+                   "audio-input-microphone-symbolic", () => desk.set_shell_setting ("VoiceAssistantButton", voice ? "false" : "true"));
         rule (box);
         menu_item (box, pop, "Taskbar settings", "emblem-system-symbolic", () => desk.open_settings ("Desktop & Taskbar"));
         pop.child = box;

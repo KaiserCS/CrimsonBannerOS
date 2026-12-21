@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Voice Assistant
+Comment=Speak or type a question for a local model
+Exec=crimson-models --page assistant
+Icon=audio-input-microphone
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=Assistant;Voice;Speech;Models;AI;llama;
+StartupWMClass=org.crimsonbanner.Models
+X-CrimsonBanner-App=true

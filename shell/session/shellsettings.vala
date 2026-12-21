@@ -39,6 +39,7 @@ public class ShellSettings : Object {
         { "PeekDesktop", Kind.BOOL, "true", "" },
         { "TaskbarPreviews", Kind.BOOL, "true", "" },
         { "TaskViewButton", Kind.BOOL, "true", "" },
+        { "VoiceAssistantButton", Kind.BOOL, "true", "" },
         { "TaskbarAllDesktops", Kind.BOOL, "false", "" },
         { "TaskbarAllScreens", Kind.BOOL, "false", "" },
         { "TaskbarPosition", Kind.TEXT, "bottom", "bottom|top|left|right" },

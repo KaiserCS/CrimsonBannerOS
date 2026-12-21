@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Opt-in local Kokoro voices. Only --install may contact the network."""
+import asyncio
+import hashlib
+import os
+import re
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from urllib.request import urlopen
+
+ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "crimson-models/voice"
+PYTHON = ROOT / "env/bin/python"
+SPEAKERS = {"Michael": "am_michael", "Heart": "af_heart"}
+MODEL = "kokoro-v1.0.onnx"
+VOICES = "voices-v1.0.bin"
+BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+FILES = {
+    MODEL: (325532387, "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5"),
+    VOICES: (28214398, "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"),
+}
+
+
+def fetch(name, size, digest):
+    target = ROOT / name
+    if target.is_file() and target.stat().st_size == size:
+        with target.open("rb") as existing:
+            if hashlib.file_digest(existing, "sha256").hexdigest() == digest:
+                return
+    print(f"Downloading {name} from GitHub…", flush=True)
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        copy = Path(folder) / name
+        check = hashlib.sha256()
+        with urlopen(BASE + name, timeout=60) as stream, copy.open("wb") as out:
+            while block := stream.read(1024 * 1024):
+                if out.tell() + len(block) > size:
+                    raise ValueError("Unexpected voice file size")
+                check.update(block)
+                out.write(block)
+        if copy.stat().st_size != size or check.hexdigest() != digest:
+            raise ValueError("Voice file failed verification")
+        copy.replace(target)
+
+
+def install():
+    if os.geteuid() == 0:
+        raise SystemExit("Run this as your desktop user, without sudo.")
+    ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    print("Installing Kokoro in a private Python environment for Models.", flush=True)
+    subprocess.run([sys.executable, "-m", "venv", str(ROOT / "env")], check=True)
+    subprocess.run([PYTHON, "-m", "pip", "install", "--only-binary=:all:", "kokoro-onnx==0.6.1"], check=True)
+    for name, (size, digest) in FILES.items():
+        fetch(name, size, digest)
+    subprocess.run([PYTHON, "-I", __file__, "--synthesise"], input=b"Hello.", stdout=subprocess.DEVNULL, check=True)
+    (ROOT / "kokoro-ready").write_text("1\n")
+    print("Michael and Heart are ready. Open Voice setup in Models to preview them.")
+
+
+def spoken_text(text):
+    """Keep link labels and sentence punctuation, dropping common Markdown decoration."""
+    text = re.sub(r"!?\[([^\]\n]+)\]\(https?://[^)\n]+\)", r"\1", text)
+    text = re.sub(r"(?m)^\s*(?:#{1,6}|[-*+] |>)\s*", "", text)
+    text = re.sub(r"(\*\*|__|`)(.+?)\1", r"\2", text)
+    return text.strip()
+
+
+async def synthesise(text, speaker):
+    # The session is CPU-only, with no downloader. Stream mono, signed 16-bit PCM.
+    import onnxruntime as ort
+    from kokoro_onnx import Kokoro
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 2
+    session = ort.InferenceSession(str(ROOT / MODEL), options, providers=["CPUExecutionProvider"])
+    engine = Kokoro.from_session(session, str(ROOT / VOICES))
+    async for audio, rate in engine.create_stream(text, voice=speaker, lang="en-us", speed=0.94):
+        if rate != 24000:
+            raise ValueError("Unexpected sample rate")
+        sys.stdout.buffer.write((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
+        sys.stdout.buffer.flush()
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--install"]:
+        install()
+    elif sys.argv[1:2] == ["--synthesise"] and len(sys.argv) in (2, 3):
+        try:
+            speaker = SPEAKERS[sys.argv[2] if len(sys.argv) == 3 else "Michael"]
+            words = sys.stdin.buffer.read(32769)
+            if not words.strip() or len(words) > 32768:
+                raise ValueError()
+            asyncio.run(synthesise(spoken_text(words.decode("utf-8")), speaker))
+        except Exception:
+            # Never let a tokenizer or runtime diagnostic disclose a reply.
+            sys.exit(1)
+    else:
+        sys.exit("Usage: crimson-models-voice --install")

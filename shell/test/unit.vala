@@ -471,6 +471,8 @@ void shell_settings_tests () {
          "GetSettings: the file's values, as Settings reads them");
     yes (all.lookup ("UiScale") == "1.25" && all.lookup ("NightLightKelvin") == "3000" && all.lookup ("UiFontSize") == "14",
          "numbers as the C# shell wrote them, and a missing key as its default");
+    yes (all.lookup ("VoiceAssistantButton") == "true" && shared.check ("VoiceAssistantButton", "yes") != null,
+         "the microphone is shown by default and takes a boolean");
     yes (all.lookup ("TaskbarPin.files") == "true" && all.lookup ("TaskbarPinLabel.files") != null,
          "our apps' taskbar pins");
     yes (all.lookup ("SoundThemeLabel.crimson-banner") == "Crimson Banner", "the sound themes' names");
@@ -500,7 +502,7 @@ void shell_settings_tests () {
     yes (all.lookup ("AltTabStyle") == "standard" && shared.check ("AltTabStyle", "stack") == null
          && shared.check ("AltTabStyle", "flip") != null, "Alt+Tab's style: the row at first, or the stack");
     try {
-        yes (shared.set ("Clock24h", "true") && shared.set ("UiFontSize", "16") && shared.set ("UiScale", "1.5")
+        yes (shared.set ("VoiceAssistantButton", "false") && shared.set ("Clock24h", "true") && shared.set ("UiFontSize", "16") && shared.set ("UiScale", "1.5")
              && shared.set ("Accent", "#107c10") && shared.set ("UiFont", "") && shared.set ("TaskbarPin.files", "false")
              && shared.set ("TaskbarPosition", "top") && shared.set ("TaskbarTint", "#1a2b3c"),
              "changes made");
@@ -508,6 +510,8 @@ void shell_settings_tests () {
         var again = new Session.Settings (tmp);
         yes (again.clock_24h && again.get_int ("UiFontSize") == 16 && again.ui_scale == 1.5 && again.accent == "#107C10",
              "and saved with the types the C# shell uses (true, 16, 1.5; the accent in capitals)");
+        yes (!again.get_bool ("VoiceAssistantButton", true) && again.get_bool ("TaskViewButton", true),
+             "hiding the microphone survives a reload independently of Task View");
         yes (again.taskbar_edge == Session.TaskbarEdge.TOP, "the taskbar's new edge, as the desktop reads it");
         yes (again.get_optional ("TaskbarTint") == "#1A2B3C" && shared.get ("TaskbarTint") == "#1A2B3C",
              "the taskbar's tint, in capitals");

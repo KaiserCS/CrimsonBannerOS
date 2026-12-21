@@ -164,7 +164,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("ReduceMotion", "false");
                 values.insert ("ScreenOffMinutes", "10");
                 values.insert ("SleepMinutes", "0");
-                foreach (string key in new string[] {"TaskbarLabels", "TaskbarPreviews", "TaskViewButton", "SnapAssist",
+                foreach (string key in new string[] {"TaskbarLabels", "TaskbarPreviews", "TaskViewButton", "VoiceAssistantButton", "SnapAssist",
                                                        "StartBanner", "PeekDesktop", "WindowShadows", "AutoUpdateCheck",
                                                        "RunAutostart", "BrowserShowBookmarksBar", "BrowserRestoreSession",
                                                        "BrowserSaveHistory", "BrowserBlockTrackers", "LockOnScreenOff"})
@@ -490,6 +490,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             add_toggle ("Clock24h", "Use a 24-hour clock");
             section ("Windows and desktops");
             add_toggle ("TaskViewButton", "Show Task View next to Start");
+            if (values.contains ("VoiceAssistantButton")) add_toggle ("VoiceAssistantButton", "Show Voice Assistant on the taskbar");
             add_toggle ("TaskbarAllDesktops", "Show windows from every desktop on the taskbar");
             if (values.contains ("TaskbarAllScreens")) add_toggle ("TaskbarAllScreens", "Show windows from every screen on each screen's taskbar");
             add_toggle ("SnapAssist", "Suggest another window when I snap a window");

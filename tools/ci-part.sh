@@ -254,6 +254,8 @@ models)
   CRIMSON_MODELS_HELPER=$F draw models-ask-stopped $M --page ask --sample stopped
   CRIMSON_MODELS_HELPER=$F FAKE_HELPER=no-runtime draw models-ask-missing $M --page ask
   CRIMSON_MODELS_HELPER=$F draw models-asking $M --page ask --ask "Why does a plan keep a stock buffer?"
+  CRIMSON_MODELS_HELPER=$F draw models-assistant $M --page assistant
+  CRIMSON_MODELS_HELPER=$F FAKE_HELPER=no-runtime draw models-assistant-missing $M --page assistant --light
   CRIMSON_MODELS_HELPER=$F draw models-how $M --page how
   ;;
 

@@ -15,11 +15,20 @@ if os.environ.get("WLR_BACKENDS") != "headless" or not os.environ.get("REDSTAR_C
     sys.exit("Requires an isolated headless redstar-comp")
 shell = Path(sys.argv[1]).resolve()
 keys = str(shell.with_name("keys"))
-# Expose only the panel binary. Launching the first-run Welcome window
+# Expose the panel binary and disposable speech fixtures. Launching the first-run Welcome window
 # would change focus during this test.
 panel = Path(os.environ["XDG_RUNTIME_DIR"]) / "crimson-panels"
 panel.symlink_to(Path(sys.argv[2]).resolve())
 os.environ["PATH"] = f"{panel.parent}:{os.environ['PATH']}"
+# Exercise automatic recording without ever opening a real audio device.
+recorder = panel.with_name("ffmpeg")
+recorder.write_text('#!/bin/sh\necho $$ > "$XDG_RUNTIME_DIR/recording-pid"\nexec sleep 35\n')
+recorder.chmod(0o700)
+panel.with_name("whisper-cli").symlink_to("/usr/bin/false")
+model = Path(os.environ["XDG_CONFIG_HOME"]) / "crimson-models" / "whisper-model"
+model.parent.mkdir(parents=True, exist_ok=True)
+model.write_text(str(recorder))
+recording = panel.with_name("recording-pid")
 Atspi.init()
 
 
@@ -63,6 +72,26 @@ try:
     expect("Start")
     press("right")
     expect("Task View")
+    press("right")
+    expect("Voice Assistant")
+    assert not recording.exists(), "focusing the microphone started capture"
+    press("space")
+    expect("Finish")
+    deadline = time.monotonic() + 3
+    while not recording.exists() and time.monotonic() < deadline:
+        time.sleep(.05)
+    process = Path("/proc") / str(int(recording.read_text()))
+    assert process.exists(), "opening Voice Assistant did not start capture"
+    press("esc")
+    expect("Voice Assistant")
+    deadline = time.monotonic() + 3
+    while process.exists() and time.monotonic() < deadline:
+        time.sleep(.05)
+    assert not process.exists(), "closing Voice Assistant left capture running"
+    press("+shift f10 -shift")
+    expect("Task Manager")
+    press("esc")
+    expect("Voice Assistant")
     press("right")
     expect("Files")
     press("+shift f10 -shift")

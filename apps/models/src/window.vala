@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Models' window (PLAN.md, "Design"): a sidebar with the app's name and three pages, Library, Ask and How it works,
+// Models' window (PLAN.md, "Design"): a sidebar with the app's name and Library, Ask, Assistant and How it works,
 // as the planning suite's are. The window draws; the helper does everything to the files. The answers on the Ask
 // page live as long as this window, and asking stops when it closes; downloads belong to the application.
 namespace Models {
@@ -31,8 +31,9 @@ public class ModelsWindow : Gtk.ApplicationWindow {
     private Gtk.ScrolledWindow library_scroll = new Gtk.ScrolledWindow ();
     public LibraryPage library_page;
     public AskPage ask_page;
+    public AssistantPage assistant;
 
-    private const string[] PAGES = { "library", "Library", "ask", "Ask", "how", "How it works" };
+    private const string[] PAGES = { "library", "Library", "ask", "Ask", "assistant", "Assistant", "how", "How it works" };
 
     public ModelsWindow (Gtk.Application app, Downloads downloads) {
         Object (application: app, title: "Models");
@@ -40,7 +41,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         program = downloads.program;
         set_default_size (1040, 760);
         add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
-        last_used = read_last ();
+        last_used = Assistant.last_model ();
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         side.width_request = 230;
@@ -82,6 +83,11 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         stack.add_named (library_scroll, "library");
         ask_page = new AskPage (this);
         stack.add_named (ask_page, "ask");
+        assistant = new AssistantPage (this);
+        var assistant_scroll = new Gtk.ScrolledWindow ();
+        assistant_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        assistant_scroll.child = assistant;
+        stack.add_named (assistant_scroll, "assistant");
         var how_scroll = new Gtk.ScrolledWindow ();
         how_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         how_scroll.child = how_page ();
@@ -105,6 +111,13 @@ public class ModelsWindow : Gtk.ApplicationWindow {
                         if (PAGES[i] == page) return nav_buttons[i / 2].grab_focus ();
                 }
                 return stack.visible_child.child_focus (Gtk.DirectionType.TAB_FORWARD);
+            }
+            if (page == "assistant") {
+                if (k == Gdk.Key.Escape) return assistant.stop ();
+                if (k == Gdk.Key.space && (m & Gdk.ModifierType.CONTROL_MASK) != 0) {
+                    assistant.toggle_talk ();
+                    return true;
+                }
             }
             if (k == Gdk.Key.Escape && page == "ask" && ask_page.stop ()) return true;
             return false;
@@ -130,6 +143,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         downloads.ended.connect (on_download_ended);
         // what's still running when the window closes: an answer stops, a download carries on
         close_request.connect (() => {
+            assistant.stop ();
             ask_page.stop ();
             if (import_request != null) import_request.cancel ();
             foreach (var r in checks.get_values ()) r.cancel ();
@@ -143,6 +157,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
     }
 
     public void show_page (string id) {
+        if (page == "assistant" && id != page) assistant.stop ();
         page = id;
         stack.visible_child_name = id;
         for (int i = 0; i < PAGES.length; i += 2) {
@@ -187,6 +202,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         string? focus_name = focused != null ? focused.name : null;
         library_page.build ();
         ask_page.models_changed ();
+        assistant.models_changed ();
         Idle.add (() => {
             library_scroll.vadjustment.value = v;
             // refreshing redraws rows; focus stays on the control that was used (PLAN.md, "Keyboard")
@@ -386,15 +402,6 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         var dir = Path.build_filename (Environment.get_user_config_dir (), "crimson-models");
         DirUtils.create_with_parents (dir, 0700);
         try { FileUtils.set_contents (Path.build_filename (dir, "last-model"), id); } catch (Error e) { }
-    }
-
-    private static string read_last () {
-        string id;
-        try {
-            if (FileUtils.get_contents (Path.build_filename (Environment.get_user_config_dir (), "crimson-models", "last-model"), out id))
-                return id.strip ();
-        } catch (Error e) { }
-        return "";
     }
 
     // ── How it works ──

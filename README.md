@@ -51,7 +51,10 @@ are planned.
 
 [Models](apps/models/README.md) is an optional app available from source. Download
 a verified Qwen GGUF or import a trusted local file. **Ask locally** uses llama.cpp
-on the CPU without a cloud account. It has no connection to Planner or its ledger.
+on the CPU without a cloud account. [Voice Assistant](apps/models/README.md#voice-assistant)
+accepts spoken or typed questions, reads answers aloud and opens selected desktop
+apps after confirmation. Select the microphone beside Task View to start listening
+in a taskbar popup. Right-click the taskbar to hide or restore the button.
 
 ### Desktop and everyday work
 

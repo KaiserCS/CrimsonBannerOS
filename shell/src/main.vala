@@ -66,6 +66,9 @@ public class Desk : Gtk.Application {
         Crimson.Theme.apply ();
         Look.add ();
         Look.taskbar_glass (settings.get_int ("TaskbarOpacity", 60), settings.get_optional ("TaskbarTint") ?? "", settings.accent);
+        shutdown.connect (() => {
+            foreach (var t in taskbars ()) t.close_voice ();
+        });
         hold ();
     }
 
@@ -384,12 +387,14 @@ public class Desk : Gtk.Application {
     }
 
     public void lock_now () {
+        foreach (var t in taskbars ()) t.close_voice ();
         if (comp.connected) comp.lock ();
         else start_program ({ "loginctl", "lock-session" });
     }
 
     private void show_lock () {
         if (lock_screen != null) return;
+        foreach (var t in taskbars ()) t.close_voice ();
         if (task_view != null) task_view.finish ();
         end_switcher (false);
         if (toast_window != null) toast_window.hide_toast ();

@@ -112,11 +112,47 @@ void test_answers_kept () {
     assert (kept.list.length == 0 && kept.dropped == 0 && gone == Answers.LIMIT + 3);
 }
 
+void test_commands () {
+    var instant = new DateTime.local (2026, 11, 8, 13, 52, 0);
+    assert (Assistant.clock_reply ("What time is it?", instant) == "It's 13:52.");
+    assert (Assistant.clock_reply ("What’s today's date?", instant).contains ("2026"));
+    assert (Assistant.clock_reply ("What time is it in Madrid?", instant) == null);
+    assert (Assistant.application (" Open Paint. ") == "crimson-paint");
+    assert (Assistant.application ("Launch Files!") == "crimson-files");
+    foreach (string text in new string[] { "open /bin/sh", "open paint; id", "open notes --help",
+        "open paint and files", "can you open paint?", "open paint\nopen files", "start unknown" })
+        assert (Assistant.application (text) == null);
+    var req = Assistant.question ("chosen", "How does rain form?");
+    assert (req.get_string_member ("task") == "ask" && req.get_string_member ("model") == "chosen");
+    assert (req.get_string_member ("prompt").has_suffix ("How does rain form?"));
+    assert (req.get_int_member ("max_tokens") == 256);
+}
+
+void test_reply_voice () {
+    assert (Speech.VOICES[Speech.voice_index ("")] == "Michael");
+    assert (Speech.VOICES[Speech.voice_index ("unknown")] == "Michael");
+    assert (Speech.VOICES[Speech.voice_index ("Heart")] == "Heart");
+}
+
+void test_audio () {
+    uint8[] pcm = { 0x34, 0x12, 0x78, 0x56 };
+    try {
+        var wav = Speech.wav (new Bytes (pcm));
+        unowned uint8[] data = wav.get_data ();
+        assert (data.length == 48 && data[4] == 40 && data[40] == 4);
+        assert (data[20] == 1 && data[22] == 1 && data[24] == 0x80 && data[25] == 0x3e && data[34] == 16);
+        for (int i = 0; i < pcm.length; i++) assert (data[i + 44] == pcm[i]);
+    } catch (Error e) { assert_not_reached (); }
+}
+
 int main (string[] args) {
     Test.init (ref args);
     Test.add_func ("/models/discover", test_discover);
     Test.add_func ("/models/words", test_words);
     Test.add_func ("/models/answer", test_answer);
     Test.add_func ("/models/answers-kept", test_answers_kept);
+    Test.add_func ("/models/assistant/commands", test_commands);
+    Test.add_func ("/models/assistant/audio", test_audio);
+    Test.add_func ("/models/assistant/reply-voice", test_reply_voice);
     return Test.run ();
 }

@@ -51,7 +51,13 @@ if get_option('app')
     source_dir: ['../assets/apps', '../assets'], c_name: 'shell')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
   gauge = configure_file(input: '../utilities/src/gauge.vala', output: 'gauge.vala', copy: true)
-  executable('crimson-shell', session, gauge, theme, theme_resources, pictures, built,
+  # The optional Models app provides the helper at runtime. Keep recording, voice preferences
+  # and the allowlist of desktop commands identical in both interfaces.
+  voice = []
+  foreach part : ['client/helper', 'src/assistant', 'src/speech', 'src/microphone']
+    voice += configure_file(input: '../apps/models/' + part + '.vala', output: 'models-' + part.split('/')[1] + '.vala', copy: true)
+  endforeach
+  executable('crimson-shell', session, voice, 'src/voice.vala', gauge, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
     'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/skyart.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
