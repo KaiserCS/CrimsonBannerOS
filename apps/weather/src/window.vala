@@ -26,6 +26,16 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Box body = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    private Gtk.Box side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+    /// Under COMPACT wide the places fold away behind a key at the top, which shows them in place of the page.
+    private const int COMPACT = 820;
+    /// From ROOMY wide the six instruments stand in one row; under it, three to a row.
+    private const int ROOMY = 1100;
+    private bool compact;
+    private bool roomy = true;
+    private bool navigating;
+    private Gtk.Button menu = new Gtk.Button ();
+    private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
 
     // the Add a place page
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
@@ -42,9 +52,53 @@ public class WeatherWindow : Gtk.ApplicationWindow {
     private Gtk.Entry search_entry = new Gtk.Entry ();
     private string? server_message;
 
+    /// Weather's own parts (DESIGN.md, "The apps"); the deck's keys, wells and panels are deck.css's.
+    private const string STYLE = """
+        .weather-brand { font-size: 21px; font-weight: bold; margin: 0 0 14px 12px; }
+        .weather-figure { font-feature-settings: "tnum"; }
+        .weather-value { font-size: 15px; font-weight: 600; font-feature-settings: "tnum"; }
+        button.nav.weather-place { padding: 6px 10px 6px 8px; margin-bottom: 2px; }
+        /* the station: a pane of glass with the sky behind it, reflections leaning across it, the same in both themes */
+        .sky-window { border-radius: 14px; border: 1px solid rgba(0, 0, 0, 0.62);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20), inset 0 1px rgba(255, 255, 255, 0.50),
+                0 2px 3px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.30); }
+        .sky-light { border-radius: 13px;
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 60px, transparent 130px),
+                linear-gradient(123deg, transparent 12%, rgba(255, 255, 255, 0.10) 27%, transparent 27.3%,
+                    transparent 58%, rgba(255, 255, 255, 0.07) 72%, transparent 88%),
+                linear-gradient(to right, rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0.16) 45%, rgba(0, 0, 0, 0.0)); }
+        .sky-words { padding: 14px 24px 16px; }
+        /* panes laid over the sky, in the desktop's own glass (skyart.vala, glass_css) */
+        .weather-glass { border-radius: 10px; }
+        .weather-glass.instruments { padding: 16px 10px 14px; }
+        .weather-glass.gadget { padding: 7px; }
+        .instruments label.caption { color: rgba(255, 255, 255, 0.90); }
+        .sky-words label, .instruments label { color: #FFFFFF; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); }
+        .sky-window .weather-now { font-size: 84px; font-weight: 300; font-feature-settings: "tnum"; margin: -14px 0 -10px -3px; }
+        .sky-window .weather-words { font-size: 21px; font-weight: 600; }
+        .station-lcd { border: none; border-radius: 8px; padding: 14px 20px;
+            background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 42%);
+            box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000000, 0 1px rgba(255, 255, 255, 0.10); }
+        .sky-small { min-width: 40px; min-height: 28px; border-radius: 6px; border: none;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.30); }
+        /* the coming hours on a recorder's paper, which keeps its colours in both themes */
+        .chart-tray { padding: 8px; border-radius: 10px; }
+        .weather-chart:focus:focus-visible { outline-offset: -3px; }
+        .weather-chart { border-radius: 3px; background-color: #FBF8EF; color: #2A2823;
+            background-image: linear-gradient(to bottom, rgba(70, 50, 20, 0.12), rgba(70, 50, 20, 0) 10px); }
+        .weather-found > box { padding: 8px 0; border-bottom: 1px solid @rule; }
+        .weather-found { padding: 4px 14px; border-radius: 10px; }
+        .weather-found > box:last-child { border-bottom: none; }
+        window.high-contrast .sky-window, window.high-contrast .weather-glass, window.high-contrast .station-lcd {
+            background: black; box-shadow: none; border: 1px solid white; }
+        window.high-contrast .sky-light { background: none; }
+        window.high-contrast .weather-glass.gadget { padding: 0; border: none; }
+        window.high-contrast .weather-chart { background: black; color: white; }
+    """;
+
     public WeatherWindow (Gtk.Application app, PlaceList places, WeatherSettings settings, ForecastCache cache, bool sample = false) {
         Object (application: app, title: "Weather");
-        set_default_size (1080, 780);
+        set_default_size (1180, 860);
         add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
         this.places = places;
         this.settings = settings;
@@ -53,15 +107,12 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         h24 = sample ? false : WeatherSettings.clock_24h ();
         net = new OpenMeteo (settings.forecast_server, settings.search_server);
 
-        var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        side.width_request = 200;
+        side.width_request = 214;
         side.hexpand = false;   // (the places' rows expand inside it; the side itself keeps its width)
         side.margin_start = 14; side.margin_top = 16; side.margin_end = 6; side.margin_bottom = 14;
-        var brand = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        brand.margin_start = 10;
-        brand.margin_bottom = 18;
-        brand.append (Crimson.kicker ("Crimson Banner OS", true));
-        brand.append (Crimson.display ("Weather"));
+        var brand = new Gtk.Label ("Weather");
+        brand.add_css_class ("weather-brand");
+        brand.xalign = 0;
         side.append (brand);
         nav.accessible_role = Gtk.AccessibleRole.LIST;
         var nav_scroll = new Gtk.ScrolledWindow ();
@@ -79,20 +130,37 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
         body.hexpand = true;
         body.vexpand = true;
+        menu.add_css_class ("pill");
+        menu.halign = Gtk.Align.START;
+        menu.clicked.connect (() => { navigating = !navigating; lay_out (); });
+        bar.margin_start = 14; bar.margin_top = 14; bar.margin_end = 14;
+        bar.append (menu);
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         root.append (side);
         root.append (body);
-        child = root;
+        var whole = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        whole.append (bar);
+        // let the window go narrower than the arrangement on screen needs, so the next one can take over (a window
+        // snapped to half the screen is told its size once)
+        var spread = new Gtk.ScrolledWindow ();
+        spread.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        spread.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
+        spread.hexpand = spread.vexpand = true;
+        spread.child = root;
+        whole.append (spread);
+        child = whole;
+        lay_out ();
+        ((Gtk.Widget) this).realize.connect (() => {
+            get_surface ().layout.connect ((w, h) => {
+                // the page is drawn again to suit, once this layout is done
+                if (compact != (w < COMPACT) || roomy != (w >= ROOMY))
+                    Idle.add (() => { fit (w); return GLib.Source.REMOVE; });
+            });
+        });
 
         var css = new Gtk.CssProvider ();
-        css.load_from_string ("""
-            .weather-now { font-size: 64px; font-weight: 300; font-feature-settings: "tnum"; }
-            .weather-figure { font-feature-settings: "tnum"; }
-            .weather-hour { padding: 8px 4px; border-radius: 10px; }
-            .weather-hour.now { background-color: @card; }
-            .weather-day { padding: 6px 2px; }
-        """);
-        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+        css.load_from_string (panes () + STYLE + sky_css (".sky-window") + sky_css (".sky-small"));
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
         // F5 and Ctrl+R: refresh the place on screen
         var keys = new Gtk.ShortcutController ();
@@ -147,6 +215,14 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         });
     }
 
+    /// The panes over the sky, in the taskbar's glass: its tint and opacity as Settings has them.
+    private static string panes () {
+        int r, g, b, opacity;
+        Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+        return glass_css (".weather-glass", 26)
+            + ".weather-glass { background-color: %s; }\n".printf (glass_colour (r, g, b, opacity));
+    }
+
     private int64 now () { return sample ? Sample.now () : get_real_time () / 1000000; }
 
     private void save_settings () {
@@ -175,22 +251,32 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         while ((c = nav.get_first_child ()) != null) nav.remove (c);
         for (int i = 0; i < places.items.length; i++) {
             var p = places.items[i];
-            var b = Crimson.nav (p.name);
+            var b = new Gtk.Button ();
+            b.add_css_class ("nav");
+            b.add_css_class ("weather-place");
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
             var f = forecasts.lookup (p.key);
-            // the temperature beside the name, while it's recent enough to be near the truth
-            if (f != null && f.now != null && now () - f.now.time < 3 * 3600) {
-                var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-                var name = new Gtk.Label (p.name);
-                name.xalign = 0;
-                name.hexpand = true;
-                name.ellipsize = Pango.EllipsizeMode.END;
-                row.append (name);
+            // the sky and temperature beside the name, while they're recent enough to be near the truth
+            bool fresh = f != null && f.now != null && now () - f.now.time < 3 * 3600;
+            if (fresh) row.append (sky_pane (f.now.code, !f.now.is_day, Conditions.words (f.now.code)));
+            else {
+                var pin = new Gtk.Image.from_icon_name ("mark-location-symbolic");
+                pin.width_request = 40;
+                pin.height_request = 28;
+                pin.opacity = 0.55;
+                row.append (pin);
+            }
+            var name = new Gtk.Label (p.name);
+            name.xalign = 0;
+            name.hexpand = true;
+            name.ellipsize = Pango.EllipsizeMode.END;
+            row.append (name);
+            if (fresh) {
                 var t = new Gtk.Label (settings.units.temperature (f.now.temperature));
-                t.add_css_class ("muted");
                 t.add_css_class ("weather-figure");
                 row.append (t);
-                b.child = row;
             }
+            b.child = row;
             b.tooltip_text = p.where != "" ? p.where : p.coordinates_text;
             if (page == "place" && shown == p) b.add_css_class ("on");
             b.clicked.connect (() => show_place (p));
@@ -201,17 +287,45 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             sep.margin_top = 8; sep.margin_bottom = 8; sep.margin_start = 10; sep.margin_end = 10;
             nav.append (sep);
         }
-        string[] pages = { "add", "Add a place", "settings", "Settings", "about", "About the forecasts" };
-        for (int i = 0; i < pages.length; i += 2) {
+        string[] pages = {
+            "add", "Add a place", "list-add-symbolic",
+            "settings", "Settings", "preferences-system-symbolic",
+            "about", "About the forecasts", "help-about-symbolic"
+        };
+        for (int i = 0; i < pages.length; i += 3) {
             var id = pages[i];
-            var b = Crimson.nav (pages[i + 1]);
+            var b = new Gtk.Button ();
+            b.add_css_class ("nav");
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+            row.append (new Gtk.Image.from_icon_name (pages[i + 2]));
+            row.append (new Gtk.Label (pages[i + 1]));
+            b.child = row;
             if (page == id) b.add_css_class ("on");
-            b.clicked.connect (() => show_page (id));
+            b.clicked.connect (() => { navigating = false; lay_out (); show_page (id); });
             nav.append (b);
         }
     }
 
     // ───────── pages ─────────
+
+    /// Arranges the window for a width.
+    public void fit (int width) {
+        if (compact != (width < COMPACT)) navigating = false;
+        compact = width < COMPACT;
+        roomy = width >= ROOMY;
+        lay_out ();
+        redraw ();
+    }
+
+    /// The places beside the page; in a narrow window, one or the other, with a key to change between them.
+    private void lay_out () {
+        bar.visible = compact;
+        side.visible = !compact || navigating;
+        side.hexpand = compact;
+        side.margin_end = compact ? 14 : 6;
+        body.visible = !compact || !navigating;
+        menu.label = navigating ? "Back" : "Places";
+    }
 
     public void show_place (Place p) {
         shown = p;
@@ -220,6 +334,8 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             Forecast? f = sample ? sample_forecast (p) : cache.load (p);
             if (f != null) forecasts.insert (p.key, f);
         }
+        navigating = false;
+        lay_out ();
         show_page ("place");
         if (!sample) maybe_update (p);
     }
@@ -249,13 +365,13 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     private Gtk.Box page_box () {
         var col = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
-        col.margin_start = 22; col.margin_top = 18; col.margin_end = 28; col.margin_bottom = 28;
+        col.margin_start = compact ? 14 : 22; col.margin_top = 18; col.margin_end = compact ? 14 : 28; col.margin_bottom = 28;
         return col;
     }
 
-    private Gtk.Box head (string kicker, string title, string? about) {
+    private Gtk.Box head (string? kicker, string title, string? about) {
         var h = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-        h.append (Crimson.kicker (kicker, true));
+        if (kicker != null) h.append (Crimson.kicker (kicker));
         h.append (Crimson.display (title));
         if (about != null) h.append (Crimson.muted (about));
         return h;
@@ -332,7 +448,9 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             var first = f.local (days[0].date), there = f.local (t);
             if (first.get_year () == there.get_year () && first.get_day_of_year () == there.get_day_of_year ()) today = days[0];
         }
-        if (f.now != null) col.append (now_panel (f, today));
+        if (f.now != null) {
+            col.append (station (f, today, t));
+        }
         col.append (hours_panel (f, t));
         if (days.length > 0) col.append (days_panel (f, days, t));
 
@@ -363,120 +481,200 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         return sb.str;
     }
 
-    private Gtk.Widget now_panel (Forecast f, Day? today) {
+    /// A window on the sky: the conditions now written on it, today's high, low and chance of rain on the display
+    /// beside them (under them in a narrow window), and the instruments below, on glass laid over the sky.
+    private Gtk.Widget station (Forecast f, Day? today, int64 t) {
         var n = f.now;
         var u = settings.units;
-        var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 16);
-        // the conditions, and today's readout beside them, or under them in a narrow window
-        var row = new Gtk.FlowBox ();
-        row.selection_mode = Gtk.SelectionMode.NONE;
-        row.min_children_per_line = 1;
-        row.max_children_per_line = 2;
-        row.column_spacing = 22;
-        row.row_spacing = 14;
-        var conditions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 22);
-        conditions.hexpand = true;
         var words = Conditions.words (n.code);
-        conditions.append (new GlyphView (Conditions.sky (n.code), !n.is_day, 92, words));
-        var big = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        big.valign = Gtk.Align.CENTER;
+        var colours = Conditions.sky_class (n.code, !n.is_day);
+        bool plain = Crimson.Theme.high_contrast_from_settings ();
+        var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        text.add_css_class ("sky-words");
+        text.valign = Gtk.Align.FILL;
         var temp = new Gtk.Label (u.temperature (n.temperature));
         temp.add_css_class ("weather-now");
         temp.xalign = 0;
+        temp.vexpand = true;
         temp.update_property (Gtk.AccessibleProperty.LABEL, "%s %s now".printf (u.temperature (n.temperature), u.temperature_unit), -1);
-        big.append (temp);
-        big.append (h2 (words));
-        big.append (Crimson.muted ("Feels like %s".printf (u.temperature (n.feels_like))));
-        conditions.append (big);
-        row.append (conditions);
+        text.append (temp);
+        var sky = new Gtk.Label (words);
+        sky.add_css_class ("weather-words");
+        sky.xalign = 0;
+        sky.wrap = true;
+        text.append (sky);
+        var feels = new Gtk.Label ("Feels like %s".printf (u.temperature (n.feels_like)));
+        feels.xalign = 0;
+        text.append (feels);
+
+        // the painted sky runs behind the display too when that stands beside the words, its sun clear of it
+        const int DISPLAY = 188;
+        Gtk.Widget art;
+        if (plain || colours == "") {
+            art = new GlyphView (Conditions.sky (n.code), !n.is_day, 110, words);
+            art.halign = Gtk.Align.END;
+            art.margin_end = 28 + (compact || today == null ? 0 : DISPLAY);
+        } else {
+            art = new SkyArt.open (n.code, !n.is_day, compact || today == null ? 0 : DISPLAY);
+        }
+        text.hexpand = true;
+        var beside = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        beside.append (text);
+        var view = new Gtk.Overlay ();
+        view.hexpand = true;
+        view.height_request = 208;
+        view.child = art;
+        view.add_overlay (beside);
+        view.set_measure_overlay (beside, true);
+        var top = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        top.append (view);
+
         if (today != null) {
             var lcd = Crimson.lcd ({ "High", "Low", "Rain or snow" },
                 { u.temperature (today.high), u.temperature (today.low), Units.percent (today.rain_chance) });
-            lcd.valign = Gtk.Align.CENTER;
-            lcd.halign = Gtk.Align.END;
+            lcd.add_css_class ("station-lcd");
+            lcd.halign = Gtk.Align.FILL;
+            lcd.homogeneous = true;
+            if (!compact) { lcd.orientation = Gtk.Orientation.VERTICAL; lcd.spacing = 6; lcd.width_request = 158; lcd.vexpand = true; }
+            else lcd.spacing = 12;
+            for (var c = lcd.get_first_child (); c != null; c = c.get_next_sibling ()) c.valign = Gtk.Align.CENTER;
             lcd.update_property (Gtk.AccessibleProperty.LABEL, "Today: high %s, low %s, %s chance of rain or snow".printf (
                 u.temperature (today.high), u.temperature (today.low), Units.percent (today.rain_chance)), -1);
-            row.append (lcd);
+            var gadget = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            gadget.add_css_class ("weather-glass");
+            gadget.add_css_class ("gadget");
+            gadget.margin_start = compact ? 12 : 0;
+            gadget.margin_top = compact ? 0 : 12;
+            gadget.margin_end = 12;
+            gadget.append (lcd);
+            if (compact) top.append (gadget); else beside.append (gadget);
         }
-        for (var c = row.get_first_child (); c != null; c = c.get_next_sibling ()) c.focusable = false;
-        panel.append (row);
 
-        var grid = new Gtk.Grid ();
+        var over = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        over.add_css_class ("sky-light");
+        over.append (top);
+        var dials = instruments (f, today, t);
+        dials.margin_start = dials.margin_end = dials.margin_bottom = 12;
+        over.append (dials);
+        var window = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        window.add_css_class ("sky-window");
+        window.add_css_class (colours != "" ? colours : "sky-overcast-day");
+        window.overflow = Gtk.Overflow.HIDDEN;
+        over.hexpand = true;
+        window.append (over);
+        return window;
+    }
+
+    /// The instruments on their pane of glass: each a dial or gauge, its figure, and what goes with it.
+    private Gtk.Widget instruments (Forecast f, Day? today, int64 t) {
+        var n = f.now;
+        var u = settings.units;
+        var panel = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        panel.add_css_class ("weather-glass");
+        panel.add_css_class ("instruments");
+        var grid = new Gtk.Grid ();     // (not a FlowBox: Tab stops at one with nothing in it to focus)
         grid.column_homogeneous = true;
-        grid.row_spacing = 12;
-        grid.column_spacing = 16;
-        string wind = u.wind_speed (n.wind_speed);
+        grid.column_spacing = 6;
+        grid.row_spacing = 18;
+        Gtk.Widget[] all = {};
+
+        string wind = u.wind_speed (n.wind_speed), from = Units.compass_words (n.wind_direction);
         var compass = Units.compass (n.wind_direction);
-        if (compass != "") wind += " " + compass;
-        string[] figures = {
-            "Wind", wind,
-            "Gusts", u.wind_speed (n.gusts),
-            "Humidity", Units.percent (n.humidity),
-            "Pressure", n.pressure.is_nan () ? "–" : "%d hPa".printf ((int) Math.round (n.pressure)),
-            "Sunrise", today != null && today.sunrise > 0 ? Clock.time (f.local (today.sunrise), h24) : "–",
-            "Sunset", today != null && today.sunset > 0 ? Clock.time (f.local (today.sunset), h24) : "–",
-            "Rain and snow", today != null ? u.amount (today.rain_sum) + " today" : "–",
-            "UV index", today != null && !today.uv_max.is_nan () ? "%d".printf ((int) Math.round (today.uv_max)) : "–"
-        };
-        for (int i = 0; i < figures.length; i += 2) {
-            var cell = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-            cell.append (Crimson.kicker (figures[i]));
-            var v = new Gtk.Label (figures[i + 1]);
-            v.xalign = 0;
-            v.add_css_class ("weather-figure");
-            if (figures[i] == "Wind" && compass != "")
-                v.update_property (Gtk.AccessibleProperty.LABEL, "%s %s".printf (u.wind_speed (n.wind_speed), Units.compass_words (n.wind_direction)), -1);
-            cell.append (v);
-            int k = i / 2;
-            grid.attach (cell, k % 4, k / 4, 1, 1);
+        all += instrument ("Wind", new WindDial (n.wind_direction), compass != "" ? wind + " " + compass : wind,
+            "Gusts " + u.wind_speed (n.gusts), from != "" ? wind + " " + from : wind);
+        all += instrument ("Pressure", new ScaleDial (n.pressure, 960, 1060, 5, "hPa"),
+            n.pressure.is_nan () ? "–" : "%d hPa".printf ((int) Math.round (n.pressure)), "At sea level");
+        all += instrument ("Humidity", new ScaleDial (n.humidity, 0, 100, 10, "%"), Units.percent (n.humidity), "Relative");
+
+        double rain = today != null ? today.rain_sum : double.NAN;
+        all += instrument ("Rain and snow", new RainGauge (rain), u.amount (rain), "Today");
+        double uv = today != null ? today.uv_max : double.NAN;
+        all += instrument ("UV index", new ScaleDial (uv, 0, 12, 6, "UV", 8),
+            uv.is_nan () ? "–" : "%d".printf ((int) Math.round (uv)), Conditions.uv_words (uv));
+
+        double rise = double.NAN, fall = double.NAN;
+        string light = "–", times = "";
+        if (today != null && today.sunrise > 0 && today.sunset > today.sunrise) {
+            var up = f.local (today.sunrise);
+            var down = f.local (today.sunset);
+            rise = hour_of (up);
+            fall = hour_of (down);
+            var minutes = (int) ((today.sunset - today.sunrise) / 60);
+            light = "%d h %d min".printf (minutes / 60, minutes % 60);
+            times = "%s to %s".printf (Clock.time (up, h24), Clock.time (down, h24));
+        }
+        all += instrument ("Daylight", new DayDial (rise, fall, hour_of (f.local (t))), light, times,
+            times != "" ? "%s, sunrise and sunset %s".printf (light, times) : light);
+        int columns = roomy ? 6 : 3;
+        for (int k = 0; k < all.length; k++) {
+            all[k].hexpand = true;
+            grid.attach (all[k], k % columns, k / columns, 1, 1);
         }
         panel.append (grid);
         return panel;
     }
 
+    private static double hour_of (DateTime t) { return t.get_hour () + t.get_minute () / 60.0; }
+
+    /// `spoken`: the figure for screen readers, where the one written is short.
+    private static Gtk.Widget instrument (string name, Gtk.Widget dial, string value, string note, string? spoken = null) {
+        var col = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        col.valign = Gtk.Align.START;
+        var k = Crimson.kicker (name);
+        k.xalign = 0.5f;
+        k.justify = Gtk.Justification.CENTER;
+        k.margin_bottom = 8;
+        col.append (k);
+        col.append (dial);
+        var v = new Gtk.Label (value);
+        v.add_css_class ("weather-value");
+        v.margin_top = 8;
+        if (spoken != null) v.update_property (Gtk.AccessibleProperty.LABEL, spoken, -1);
+        col.append (v);
+        var c = new Gtk.Label (note);
+        c.add_css_class ("caption");
+        c.add_css_class ("weather-figure");
+        c.wrap = true;
+        c.justify = Gtk.Justification.CENTER;
+        col.append (c);
+        return col;
+    }
+
     private Gtk.Widget hours_panel (Forecast f, int64 t) {
-        var u = settings.units;
-        var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
-        panel.append (Crimson.kicker ("Next 24 hours"));
+        var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 10);
         var hours = f.next_hours (t, 24);
+        panel.append (Crimson.kicker ("Next 24 hours"));
         if (hours.length == 0) {
             panel.append (Crimson.muted ("The forecast has no hours ahead. Refresh to get a newer one."));
             return panel;
         }
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-        row.accessible_role = Gtk.AccessibleRole.LIST;
-        for (int i = 0; i < hours.length; i++) {
-            var h = hours[i];
-            var cell = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
-            cell.add_css_class ("weather-hour");
-            cell.accessible_role = Gtk.AccessibleRole.LIST_ITEM;
-            cell.width_request = 58;
-            bool current = h.time <= t && t < h.time + 3600;
-            var when = current ? "Now" : Clock.hour (f.local (h.time), h24);
-            if (current) cell.add_css_class ("now");
-            var l = new Gtk.Label (when);
-            l.add_css_class ("caption");
-            cell.append (l);
-            var words = Conditions.words (h.code);
-            cell.append (new GlyphView (Conditions.sky (h.code), !h.is_day, 28, words));
-            var temp = new Gtk.Label (u.temperature (h.temperature));
-            temp.add_css_class ("weather-figure");
-            cell.append (temp);
-            var chance = new Gtk.Label (!h.rain_chance.is_nan () && h.rain_chance >= 10 ? Units.percent (h.rain_chance) : " ");
-            chance.add_css_class ("caption");
-            chance.add_css_class ("weather-figure");
-            chance.tooltip_text = "Chance of rain or snow";
-            cell.append (chance);
-            cell.update_property (Gtk.AccessibleProperty.LABEL, "%s: %s, %s%s".printf (when, u.temperature (h.temperature), words,
-                h.rain_chance.is_nan () ? "" : ", %s chance of rain or snow".printf (Units.percent (h.rain_chance))), -1);
-            row.append (cell);
-        }
         var scroll = new Gtk.ScrolledWindow ();
         scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
-        scroll.child = row;
+        var chart = new HourChart (f, hours, t, settings.units, h24);
+        scroll.child = chart;
         scroll.propagate_natural_height = true;
-        panel.append (scroll);
+        // where the hours don't all fit, the arrow keys move along them
+        unowned HourChart strip = chart;      // (unowned: the handlers belong to what they'd hold)
+        unowned Gtk.Adjustment adj = scroll.hadjustment;
+        adj.changed.connect (() => { strip.focusable = adj.upper > adj.page_size + 1; });
+        var keys = new Gtk.EventControllerKey ();
+        keys.key_pressed.connect ((k, c, m) => {
+            if (k != Gdk.Key.Left && k != Gdk.Key.Right) return false;
+            adj.value += (k == Gdk.Key.Left ? -1 : 1) * adj.page_size / 3;
+            return true;
+        });
+        chart.add_controller (keys);
+        var tray = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        tray.add_css_class ("deck-sunk");
+        tray.add_css_class ("chart-tray");
+        tray.append (scroll);
+        panel.append (tray);
+        var key = new Gtk.Label ("The line is the temperature, the bars the chance of rain or snow.");
+        key.add_css_class ("caption");
+        key.xalign = 0;
+        key.wrap = true;
+        panel.append (key);
         return panel;
     }
 
@@ -487,8 +685,9 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         double week_lo, week_hi;
         Forecast.span (days, out week_lo, out week_hi);
         var grid = new Gtk.Grid ();
-        grid.column_spacing = 10;
-        grid.row_spacing = 2;
+        grid.column_spacing = 12;
+        grid.row_spacing = 10;
+        grid.margin_top = 8;
         grid.accessible_role = Gtk.AccessibleRole.LIST;
         var today = f.local (t);
         for (int i = 0; i < days.length; i++) {
@@ -498,15 +697,28 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             var day = new Gtk.Label (name);
             day.xalign = 0;
             day.width_chars = 9;
-            day.add_css_class ("weather-day");
             if (name == "Today") day.add_css_class ("h2");
-            grid.attach (day, 0, i, 1, 1);
-            grid.attach (new GlyphView (Conditions.sky (d.code), false, 24, words), 1, i, 1, 1);
-            var w = new Gtk.Label (words);
-            w.xalign = 0;
-            w.hexpand = true;
-            w.ellipsize = Pango.EllipsizeMode.END;
-            grid.attach (w, 2, i, 1, 1);
+            if (compact) {
+                // a narrow window: the words under the day's name
+                var both = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+                both.hexpand = true;
+                both.append (day);
+                var small = new Gtk.Label (words);
+                small.add_css_class ("caption");
+                small.xalign = 0;
+                small.wrap = true;
+                both.append (small);
+                grid.attach (both, 0, i, 1, 1);
+            } else {
+                grid.attach (day, 0, i, 1, 1);
+                var w = new Gtk.Label (words);
+                w.xalign = 0;
+                w.hexpand = true;
+                w.width_chars = 6;
+                w.ellipsize = Pango.EllipsizeMode.END;
+                grid.attach (w, 2, i, 1, 1);
+            }
+            grid.attach (sky_pane (d.code, false, words), 1, i, 1, 1);
             var chance = new Gtk.Label (!d.rain_chance.is_nan () && d.rain_chance >= 10 ? Units.percent (d.rain_chance) : "");
             chance.add_css_class ("caption");
             chance.add_css_class ("weather-figure");
@@ -601,7 +813,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     private Gtk.Widget add_page () {
         var col = page_box ();
-        col.append (head ("Add a place", "Add a place",
+        col.append (head (null, "Add a place",
             "Find a place by name, or give its coordinates. Searching sends what you type to the place search; coordinates need no network."));
 
         var by_name = Crimson.panel (Gtk.Orientation.VERTICAL, 12);
@@ -617,13 +829,14 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         if (searching) by_name.append (Crimson.muted ("Asking the place search…"));
         if (search_message != null) by_name.append (Crimson.muted (search_message));
         if (found != null && found.length > 0) {
-            var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+            var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            list.add_css_class ("deck-sunk");
+            list.add_css_class ("weather-found");
             list.accessible_role = Gtk.AccessibleRole.LIST;
             for (int i = 0; i < found.length; i++) {
                 var p = found[i];
                 var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-                r.margin_top = 4; r.margin_bottom = 4;
-                r.accessible_role = Gtk.AccessibleRole.LIST_ITEM;
+                                r.accessible_role = Gtk.AccessibleRole.LIST_ITEM;
                 var w = new Gtk.Box (Gtk.Orientation.VERTICAL, 1);
                 w.hexpand = true;
                 var n = new Gtk.Label (p.name);
@@ -651,7 +864,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         var by_coords = Crimson.panel (Gtk.Orientation.VERTICAL, 12);
         by_coords.append (Crimson.kicker ("By coordinates"));
         by_coords.append (Crimson.muted ("Latitude first, then longitude, in degrees: north and east are positive, or write N, S, E or W after each."));
-        var crow = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        var crow = new Gtk.Box (compact ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 8);
         if (coord_name.get_parent () != null) coord_name.unparent ();
         if (coord_text.get_parent () != null) coord_text.unparent ();
         coord_name.width_chars = 18;
@@ -732,7 +945,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     private Gtk.Widget settings_page () {
         var col = page_box ();
-        col.append (head ("Settings", "Settings", null));
+        col.append (head (null, "Settings", null));
         var u = settings.units;
 
         var units = Crimson.panel (Gtk.Orientation.VERTICAL, 12);
@@ -809,19 +1022,19 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     private delegate void Chosen (int i);
 
-    /// A setting with a few values: its name, then a pill for each, the one set marked.
+    /// A setting with a few values: its name, then a key for each in a sunk tray, the one set pressed in.
     private Gtk.Widget choice (string name, string[] values, int at, owned Chosen chosen) {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var l = new Gtk.Label (name);
         l.xalign = 0;
         l.width_chars = 16;
         row.append (l);
-        var group = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        var group = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
+        group.add_css_class ("deck-seg");
         group.accessible_role = Gtk.AccessibleRole.RADIO_GROUP;
         group.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
         for (int i = 0; i < values.length; i++) {
             var b = new Gtk.Button.with_label (values[i]);
-            b.add_css_class ("pill");
             if (i == at) b.add_css_class ("on");
             b.update_property (Gtk.AccessibleProperty.LABEL, "%s: %s%s".printf (name, values[i], i == at ? ", chosen" : ""), -1);
             int k = i;
@@ -846,7 +1059,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     private Gtk.Widget about_page () {
         var col = page_box ();
-        col.append (head ("About the forecasts", "Where the forecasts come from",
+        col.append (head (null, "Where the forecasts come from",
             "Weather shows forecasts from Open-Meteo, which gathers the open forecasts of national weather services."));
         string[] sections = {
             "Open-Meteo", "A weather service run by OpenMeteo GmbH in Switzerland, free for non-commercial use, without an account. Its server is free software (AGPL-3.0) that anyone may run. Its forecasts are shared under CC BY 4.0: they may be used and passed on, with credit.",
@@ -876,7 +1089,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     // ───────── the screenshots ─────────
 
-    /// For the screenshots: a place (place, night), Add a place with a search's answer (add), Settings, About, or
+    /// For the screenshots: a place (place, night), a clear night (night), Add a place with a search's answer (add), Settings, About, or
     /// a place with no forecast and the network gone (offline).
     public void show_sample (string id) {
         switch (id) {
@@ -889,6 +1102,13 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             found.add (new Place ("Springfield", 39.92, -83.81, "Ohio", "United States"));
             found.add (new Place ("Springfield", 44.05, -123.02, "Oregon", "United States"));
             show_page ("add");
+            break;
+        case "night":
+            show_place (places.items[0]);
+            var f = forecasts.lookup (shown.key);
+            f.now.is_day = false;
+            f.now.code = 0;
+            show_page ("place");
             break;
         case "settings": show_page ("settings"); break;
         case "about": show_page ("about"); break;

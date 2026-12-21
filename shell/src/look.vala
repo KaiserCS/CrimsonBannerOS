@@ -330,36 +330,28 @@ namespace Look {
             .high-contrast .notepad .note-page, .high-contrast .notepad .note-binding { background: black; color: white; box-shadow: none; }
             .high-contrast button.tile.notepad { border-color: white; }
             .high-contrast button.tile.notepad:focus-visible { outline-color: #FFD700; }
-            /* the Weather tile's skies: darker at the top left, under the words */
+            /* the Weather tile; its skies' colours are Weather's own (Weather.sky_css) */
             button.tile.sky > overlay { padding: 0; }
             button.tile.sky:hover { filter: brightness(1.1); }
             button.tile.sky { border-color: alpha(#000000, 0.45);
                               box-shadow: inset 0 1px alpha(#FFFFFF, 0.38), inset 0 -1px alpha(#000000, 0.30), 0 2px 5px alpha(#000000, 0.35); }
             button.tile.sky label { text-shadow: 0 1px 2px alpha(#000000, 0.55); }
             button.tile.sky.large .live-big { font-size: 44px; }
-            button.tile .live-hours { padding: 6px 2px 5px 2px; border-radius: 7px; background-color: alpha(#000000, 0.20);
-                                      box-shadow: inset 0 1px 3px alpha(#000000, 0.45), 0 1px alpha(#FFFFFF, 0.18); }
-            button.tile .live-hour { font-size: 10.5px; color: alpha(#FFFFFF, 0.80); }
+            /* its coming hours on a pane of glass over the sky, as Weather's own instruments are; its colour is
+               taskbar_glass's */
+        """ + Weather.glass_css ("button.tile .live-hours", 21) + """
+            button.tile .live-hours { padding: 6px 2px 5px 2px; border-radius: 7px; }
+            .high-contrast button.tile.sky label { color: white; }
+            .high-contrast button.tile .live-hours { background: black; box-shadow: none; border: 1px solid white; }
+            button.tile .live-hour { font-size: 10.5px; color: #FFFFFF; }
             button.tile .live-hour-temp { font-size: 12.5px; font-weight: 600; color: #FFFFFF; }
             button.tile.sky .live-big { font-size: 24px; font-weight: 300; }
-            button.tile.sky-clear-day { background-image: linear-gradient(160deg, #1C5AA6, #3E8ED6); }
-            button.tile.sky-clear-night { background-image: linear-gradient(160deg, #0D1838, #24305E); }
-            button.tile.sky-cloudy-day { background-image: linear-gradient(160deg, #2C629C, #7393B0); }
-            button.tile.sky-cloudy-night { background-image: linear-gradient(160deg, #17203D, #39415E); }
-            button.tile.sky-overcast-day { background-image: linear-gradient(160deg, #47505B, #707A85); }
-            button.tile.sky-overcast-night { background-image: linear-gradient(160deg, #252A32, #3C424C); }
-            button.tile.sky-fog-day { background-image: linear-gradient(160deg, #50575E, #737980); }
-            button.tile.sky-fog-night { background-image: linear-gradient(160deg, #292D32, #464B51); }
-            button.tile.sky-rain-day { background-image: linear-gradient(160deg, #1D3B57, #3C6886); }
-            button.tile.sky-rain-night { background-image: linear-gradient(160deg, #0E1C2B, #21374B); }
-            button.tile.sky-snow-day { background-image: linear-gradient(160deg, #3A5672, #6A86A2); }
-            button.tile.sky-snow-night { background-image: linear-gradient(160deg, #1B283A, #384A60); }
-            button.tile.sky-storm-day { background-image: linear-gradient(160deg, #2A1F3F, #564066); }
-            button.tile.sky-storm-night { background-image: linear-gradient(160deg, #150E23, #342744); }
+        """ + Weather.sky_css ("button.tile") + """
             button.tile .live-kicker { font-size: 11px; font-weight: 500; color: alpha(#FFFFFF, 0.72); }
             button.tile .live-big { font-size: 14px; font-weight: 600; color: #FFFFFF; }
             button.tile.large .live-big { font-size: 18px; }
             button.tile .live-small { font-size: 11.5px; color: alpha(#FFFFFF, 0.82); }
+            button.tile.sky .live-kicker, button.tile.sky .live-small { color: #FFFFFF; }
             button.tile .tile-badge { background-color: @accent; color: #FFFFFF; border-radius: 9px; min-width: 18px; min-height: 18px;
                                       font-size: 11px; font-weight: 600; padding: 0 5px; }
             button.tile .tile-badge.dot { min-width: 8px; min-height: 8px; padding: 0; border-radius: 4px; margin: 4px; }
@@ -735,6 +727,8 @@ namespace Look {
         // and the window previews above the taskbar's buttons
         css += "\nwindow:not(.high-contrast) popover.task-preview > contents { background-color: rgba(%d, %d, %d, %s); }".printf (
             r, g, b, panel_alpha);
+        // and the Weather tile's coming hours
+        css += "\nwindow:not(.high-contrast) button.tile .live-hours { background-color: %s; }".printf (Weather.glass_colour (r, g, b, percent));
         if (css == glass_now) return;
         glass_now = css;
         if (glass == null) {
