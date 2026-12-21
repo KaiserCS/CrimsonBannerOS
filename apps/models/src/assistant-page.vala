@@ -228,7 +228,7 @@ public class AssistantPage : Gtk.Box {
                     return;
                 }
                 voice_name.label = (preview.sensitive ? "Using eSpeak NG. " : "No reply voice installed. ")
-                    + "To add Michael and Heart, run this in Terminal. It downloads Kokoro and its voice files from PyPI and GitHub.";
+                    + "To add Echo, Michael and Heart, run this in Terminal. It downloads Kokoro and its voice files from PyPI and GitHub.";
                 var program = Speech.voice_program ();
                 if (program != null && program.has_suffix ("voice.py"))
                     install.label = Shell.quote (program) + " --install";

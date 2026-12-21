@@ -12,8 +12,8 @@ import tempfile
 from urllib.request import urlopen
 
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "crimson-models/voice"
-PYTHON = ROOT / "env/bin/python"
-SPEAKERS = {"Michael": "am_michael", "Heart": "af_heart"}
+SPEAKERS = {"Echo": "am_echo", "Michael": "am_michael", "Heart": "af_heart"}
+DEFAULT_VOICE = "Echo"
 MODEL = "kokoro-v1.0.onnx"
 VOICES = "voices-v1.0.bin"
 BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
@@ -44,18 +44,64 @@ def fetch(name, size, digest):
         copy.replace(target)
 
 
+def compatible(python, modules):
+    # kokoro-onnx 0.6.1 excludes 3.14 and file_digest needs 3.11.
+    probe = f"import sys, {modules}; sys.exit(not (3, 11) <= sys.version_info[:2] < (3, 14))"
+    try:
+        return subprocess.run([python, "-I", "-c", probe], stderr=subprocess.DEVNULL).returncode == 0
+    except OSError:
+        return False
+
+
+def installer_python():
+    for python in (sys.executable, "python3.13", "python3.12", "python3.11"):
+        if compatible(python, "venv, ensurepip"):
+            return python
+    raise SystemExit("Kokoro needs Python 3.11–3.13 with venv and ensurepip. "
+                     "Install Python 3.12 alongside your system Python, make sure python3.12 "
+                     "is on PATH and run --install again.")
+
+
+def run_step(step, command, **options):
+    try:
+        subprocess.run(command, check=True, **options)
+    except subprocess.CalledProcessError:
+        raise SystemExit(f"Kokoro {step} failed. Check the messages above and retry --install.") from None
+
+
 def install():
     if os.geteuid() == 0:
         raise SystemExit("Run this as your desktop user, without sudo.")
+    env = ROOT / "env"
+    python = env / "bin/python"
+    builder = None if compatible(python, "pip") else installer_python()
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     print("Installing Kokoro in a private Python environment for Models.", flush=True)
-    subprocess.run([sys.executable, "-m", "venv", str(ROOT / "env")], check=True)
-    subprocess.run([PYTHON, "-m", "pip", "install", "--only-binary=:all:", "kokoro-onnx==0.6.1"], check=True)
-    for name, (size, digest) in FILES.items():
-        fetch(name, size, digest)
-    subprocess.run([PYTHON, "-I", __file__, "--synthesise"], input=b"Hello.", stdout=subprocess.DEVNULL, check=True)
-    (ROOT / "kokoro-ready").write_text("1\n")
-    print("Michael and Heart are ready. Open Voice setup in Models to preview them.")
+    # venv can retain an old bin/python symlink. Build at the final path and
+    # keep the previous environment until the new one has produced speech.
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        previous = Path(folder) / "previous"
+        if builder and env.exists():
+            if not (env / "pyvenv.cfg").is_file():
+                raise SystemExit(f"Cannot identify {env} as a Python environment. Move it aside and retry.")
+            env.rename(previous)
+        try:
+            if builder:
+                run_step("environment setup", [builder, "-I", "-m", "venv", env])
+            run_step("package installation", [python, "-I", "-m", "pip", "install",
+                                               "--only-binary=:all:", "kokoro-onnx==0.6.1"])
+            for name, (size, digest) in FILES.items():
+                fetch(name, size, digest)
+            run_step("voice test", [python, "-I", __file__, "--synthesise"],
+                     input=b"Hello.", stdout=subprocess.DEVNULL)
+            (ROOT / "kokoro-ready").write_text("1\n")
+        except BaseException:
+            if builder and env.exists():
+                env.rename(Path(folder) / "failed")
+            if previous.exists():
+                previous.rename(env)
+            raise
+    print("Echo, Michael and Heart are ready. Open Voice setup in Models to preview them.")
 
 
 def spoken_text(text):
@@ -84,10 +130,13 @@ async def synthesise(text, speaker):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--install"]:
-        install()
+        try:
+            install()
+        except (OSError, ValueError) as error:
+            sys.exit(f"Kokoro installation failed: {error}")
     elif sys.argv[1:2] == ["--synthesise"] and len(sys.argv) in (2, 3):
         try:
-            speaker = SPEAKERS[sys.argv[2] if len(sys.argv) == 3 else "Michael"]
+            speaker = SPEAKERS[sys.argv[2] if len(sys.argv) == 3 else DEFAULT_VOICE]
             words = sys.stdin.buffer.read(32769)
             if not words.strip() or len(words) > 32768:
                 raise ValueError()

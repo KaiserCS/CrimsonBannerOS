@@ -139,8 +139,9 @@ void test_personality () {
 }
 
 void test_reply_voice () {
-    assert (Speech.VOICES[Speech.voice_index ("")] == "Michael");
-    assert (Speech.VOICES[Speech.voice_index ("unknown")] == "Michael");
+    assert (Speech.VOICES[Speech.voice_index ("")] == "Echo");
+    assert (Speech.VOICES[Speech.voice_index ("unknown")] == "Echo");
+    assert (Speech.VOICES[Speech.voice_index ("Michael")] == "Michael");
     assert (Speech.VOICES[Speech.voice_index ("Heart")] == "Heart");
 }
 

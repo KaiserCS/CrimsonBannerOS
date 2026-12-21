@@ -112,17 +112,28 @@ and switch pages during a third. Neither should submit a question. Test
 
 ### Reply voices
 
-Assistant defaults to **Michael**, a male American English voice from Kokoro.
-In **Voice setup**, choose **Michael** or **Heart** under **Reply voice**.
-Press **Preview voice** to hear the selection without recording anything.
+Assistant and the taskbar default to **Echo** (`am_echo`), a male American
+English voice from Kokoro. If you already chose **Michael** or **Heart**,
+that choice stays in effect. To switch, open **Voice setup** → **Reply voice**
+and choose **Echo**. Press **Preview voice** to hear it without recording anything.
 Models remembers the choice in `$XDG_CONFIG_HOME/crimson-models/reply-voice`.
-Both voices are included in the same download. Existing Heart installations
-work without another download. If Kokoro is absent, Assistant uses eSpeak NG when available.
-Typed replies and speech recognition work independently of both voices.
 
-Run `crimson-models-voice --install` once as your own user, or
-`python3 apps/models/voice.py --install` from the checkout. The installer uses
-Python 3.11 or later with venv and pip. It contacts the configured Python package
+The existing Kokoro download includes all three voices. If Kokoro is absent,
+Assistant uses eSpeak NG when available. Typed replies and speech recognition
+work independently of speech playback.
+
+Run `crimson-models-voice --install` as your own user, or
+`python3 apps/models/voice.py --install` from the checkout. Kokoro 0.6.1
+needs Python 3.11–3.13 with venv and ensurepip. If your system uses Python
+3.14 or newer, keep it and install Python 3.12 alongside it. The installer
+looks for a compatible interpreter on PATH. You can also run
+`python3.12 "$(command -v crimson-models-voice)" --install` explicitly.
+Keep that interpreter installed for playback.
+
+If an earlier attempt left a Python 3.14 environment, rerun the updated
+installer. It replaces that environment after finding a compatible Python,
+restores it if setup fails and reuses verified voice files.
+It contacts the configured Python package
 index (normally PyPI) for kokoro-onnx and its dependencies, then GitHub for
 [the two Kokoro 1.0 data files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
 (354 MB total). It verifies the pinned sizes and SHA-256 digests before replacing

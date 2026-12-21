@@ -54,7 +54,7 @@ public class Speech : Object {
             && voice_program () != null && Environment.find_program_in_path ("paplay") != null;
     }
 
-    public const string[] VOICES = { "Michael", "Heart" };
+    public const string[] VOICES = { "Echo", "Michael", "Heart" };
 
     private static string preference_file (string key = "reply-voice") {
         return Path.build_filename (Environment.get_user_config_dir (), "crimson-models", key);
