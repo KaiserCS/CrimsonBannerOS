@@ -114,17 +114,27 @@ void test_answers_kept () {
 
 void test_commands () {
     var instant = new DateTime.local (2026, 11, 8, 13, 52, 0);
-    assert (Assistant.clock_reply ("What time is it?", instant) == "It's 13:52.");
-    assert (Assistant.clock_reply ("What’s today's date?", instant).contains ("2026"));
-    assert (Assistant.clock_reply ("What time is it in Madrid?", instant) == null);
+    assert (Assistant.local_reply ("What time is it?", instant) == "It's 13:52.");
+    assert (Assistant.local_reply ("What’s today's date?", instant).contains ("2026"));
+    assert (Assistant.local_reply ("What time is it in Madrid?", instant) == null);
     assert (Assistant.application (" Open Paint. ") == "crimson-paint");
     assert (Assistant.application ("Launch Files!") == "crimson-files");
     foreach (string text in new string[] { "open /bin/sh", "open paint; id", "open notes --help",
         "open paint and files", "can you open paint?", "open paint\nopen files", "start unknown" })
         assert (Assistant.application (text) == null);
+}
+
+void test_personality () {
+    var now = new DateTime.now_local ();
+    assert (Assistant.local_reply (" Hello! ", now) == Assistant.GREETING);
+    assert (Assistant.local_reply ("What are your values?", now).contains ("socialist values"));
+    assert (Assistant.local_reply ("Thanks.", now) != null);
+    assert (Assistant.local_reply ("Hello, how does rain form?", now) == null);
+    assert (Assistant.application ("Hello, open Paint") == null);
     var req = Assistant.question ("chosen", "How does rain form?");
     assert (req.get_string_member ("task") == "ask" && req.get_string_member ("model") == "chosen");
-    assert (req.get_string_member ("prompt").has_suffix ("How does rain form?"));
+    assert (req.get_boolean_member ("assistant"));
+    assert (req.get_string_member ("prompt") == "How does rain form?");
     assert (req.get_int_member ("max_tokens") == 256);
 }
 
@@ -152,6 +162,7 @@ int main (string[] args) {
     Test.add_func ("/models/answer", test_answer);
     Test.add_func ("/models/answers-kept", test_answers_kept);
     Test.add_func ("/models/assistant/commands", test_commands);
+    Test.add_func ("/models/assistant/personality", test_personality);
     Test.add_func ("/models/assistant/audio", test_audio);
     Test.add_func ("/models/assistant/reply-voice", test_reply_voice);
     return Test.run ();

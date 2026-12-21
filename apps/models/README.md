@@ -38,6 +38,19 @@ open. Type a question and press **Enter**, or use **Talk** and **Finish**.
 **Ctrl+Space** toggles recording while on this page. The microphone is off on
 startup. There is no wake word or background listener.
 
+### Personality
+
+Say **Hello** or choose **What are your values?** to meet the assistant.
+These replies work without a language model. **Preview voice** plays the same
+greeting. Both the Assistant page and the taskbar use this personality.
+
+For other questions, the local model gets a short instruction to speak as an
+equal and draw on socialist values when relevant. Try asking **How can we
+share weekend shifts fairly?** The assistant might suggest asking everyone
+about their needs and agreeing on a rotation together. Everyday questions
+should get a direct answer. Results depend on the model. The **Ask** page
+and Planner keep their own behaviour.
+
 ### Taskbar microphone
 
 Select the microphone next to **Task View** to open the popup and start

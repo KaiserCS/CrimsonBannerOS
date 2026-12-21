@@ -2,6 +2,7 @@
 // Only the user's words enter the command matcher. Generated answers are always plain text.
 namespace Models.Assistant {
     public const int LIMIT = 1500;
+    public const string GREETING = "Hello, comrade. What can we work on together?";
 
     public string last_model () {
         string id;
@@ -19,8 +20,15 @@ namespace Models.Assistant {
         return text;
     }
 
-    public string? clock_reply (string words, DateTime now) {
+    public string? local_reply (string words, DateTime now) {
         switch (normalise (words)) {
+        case "hello": case "hi": case "hey":
+            return GREETING;
+        case "who are you": case "what are your values": case "what do you stand for":
+            return "I’m the Voice Assistant for Crimson Banner OS. I’m guided by socialist values. "
+                + "That means standing with workers, sharing knowledge freely and giving everyone affected a say.";
+        case "thanks": case "thank you":
+            return "You’re welcome. Glad to lend a hand.";
         case "time": case "what time is it": case "what's the time": case "what is the time":
             return now.format ("It's %H:%M.");
         case "date": case "what day is it": case "what's the date": case "what is the date":
@@ -53,8 +61,8 @@ namespace Models.Assistant {
     public Json.Object question (string id, string text) {
         var req = Helper.request ("ask");
         req.set_string_member ("model", id);
-        req.set_string_member ("prompt", "Answer briefly in plain language for speech. You cannot take actions or see the desktop. "
-            + "Do not claim to have done anything on the computer.\n\n" + text);
+        req.set_boolean_member ("assistant", true);
+        req.set_string_member ("prompt", text);
         req.set_int_member ("max_tokens", 256);
         req.set_int_member ("threads", int.min (2, (int) get_num_processors ()));
         return req;

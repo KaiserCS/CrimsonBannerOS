@@ -110,7 +110,7 @@ public class AssistantPage : Gtk.Box {
         availability.add_css_class ("caption");
         append (availability);
         examples.append (Crimson.kicker ("Try"));
-        foreach (string phrase in new string[] { "What time is it?", "Open Paint", "What is a GGUF file?" }) {
+        foreach (string phrase in new string[] { "What time is it?", "Open Paint", "What are your values?" }) {
             var key = new Gtk.Button.with_label (phrase);
             key.clicked.connect (() => { entry.text = phrase; submit (false); });
             examples.append (key);
@@ -208,7 +208,7 @@ public class AssistantPage : Gtk.Box {
         var preview = Crimson.pill ("Preview voice");
         preview.clicked.connect (() => {
             pop.popdown ();
-            speak.begin ("Hi, I’m your assistant. What would you like to know?");
+            speak.begin (Assistant.GREETING);
         });
         box.append (preview);
         var library = Crimson.pill ("Open model library");
@@ -366,7 +366,7 @@ public class AssistantPage : Gtk.Box {
         sheet.note = "";
         readable = false;
         pending = Assistant.application (words);
-        var reply = Assistant.clock_reply (words, new DateTime.now_local ());
+        var reply = Assistant.local_reply (words, new DateTime.now_local ());
         if (pending != null || reply != null) {
             if (pending != null) {
                 app_name = Assistant.app_name (pending);

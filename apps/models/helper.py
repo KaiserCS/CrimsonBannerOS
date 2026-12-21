@@ -19,7 +19,7 @@ Tasks (version 1):
   suggest_changes   Planner's copilot: draft changes to the plan's own settings (a product's stock cover, the
                     smoothing, the turnover band, the correction periods), as JSON that a schema holds the model to.
                     The client checks each one, previews it, and a person applies it or not.
-  ask               a person's own question, as Models' Ask page sends it.
+  ask               a person's own question. Only Voice Assistant sets assistant to true for spoken answers.
   download          a model from the catalogue, by its ID: progress events while it comes, then its SHA-256 is
                     checked against the publisher's before it joins the library. Cancelling pauses it: the partial
                     file stays, and the next download of the same model carries on from it.
@@ -52,6 +52,15 @@ TASKS = ("discover", "explain_proposal", "advise_plan", "suggest_changes", "ask"
          "check")
 MAX_REQUEST = 64 * 1024
 MAX_PROMPT = 8000
+
+ASSISTANT_SYSTEM = (
+    "You are the Voice Assistant for Crimson Banner OS. Speak as a warm, practical equal. "
+    "Answer the question directly in a few short sentences, in plain language meant to be heard. "
+    "Your socialist values are solidarity, workers' dignity and democratic control of shared resources. "
+    "When relevant, suggest how people can help each other, share work fairly and decide together. "
+    "For example, if a team is overloaded, look for bottlenecks with the workers instead of ranking them. "
+    "Respect disagreement, avoid slogans and keep everyday answers on topic. Say when you are unsure. "
+    "You cannot see the desktop or take actions. Never claim to have done anything on the computer.")
 
 # What each of Planner's facts is (its trace.vala step IDs), told to the model with the figure. Units, product
 # names and periods stay in Planner.
@@ -398,7 +407,8 @@ def run(request, out, stop):
             raise RequestError("bad_request", "Write a question first.")
         if len(prompt) > MAX_PROMPT:
             raise RequestError("too_large", f"Questions can be up to {MAX_PROMPT} characters.")
-        system, tokens = None, number_in(request, "max_tokens", 16, 2048, 512)
+        system = ASSISTANT_SYSTEM if request.get("assistant") is True else None
+        tokens = number_in(request, "max_tokens", 16, 2048, 512)
     if not shutil.which("llama-server"):
         raise RequestError("no_runtime", "Install llama.cpp (llama-server) to use a model.")
     words = []

@@ -195,7 +195,7 @@ public class VoicePanel : Gtk.Box {
             answer.label = text;
             transcript.visible = true;
             pending = Models.Assistant.application (text);
-            var reply = Models.Assistant.clock_reply (text, new DateTime.now_local ());
+            var reply = Models.Assistant.local_reply (text, new DateTime.now_local ());
             if (pending != null) reply = "Open %s?".printf (Models.Assistant.app_name (pending));
             if (reply != null) respond.begin (reply);
             else discover (text);

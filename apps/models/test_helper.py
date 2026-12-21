@@ -250,6 +250,20 @@ class Helper(unittest.TestCase):
         self.assertEqual([m["role"] for m in sent["messages"]], ["user"])
         self.assertNotIn("4417", stderr)
 
+    def test_assistant(self):
+        question = "How can we share the weekend shifts?"
+        found, stderr = self.run_one(dict(id="v", version=1, task="ask", model="Local - test",
+                                          assistant=True, prompt=question, max_tokens=256))
+        self.assertEqual(found[-1]["event"], "done")
+        body, _ = self.sent()
+        system, user = body["messages"]
+        self.assertEqual(system["role"], "system")
+        self.assertIn("solidarity", system["content"])
+        self.assertIn("cannot see the desktop or take actions", system["content"])
+        self.assertEqual(user, {"role": "user", "content": question})
+        self.assertEqual(body["max_tokens"], 256)
+        self.assertNotIn(question, stderr)
+
     def plan_task(self, task, **extra):
         return dict(dict(id="p", version=1, task=task, model="Local - test", facts=PLAN), **extra)
 
@@ -547,7 +561,7 @@ class Sandbox(Helper):
         (self.home / "written").unlink(missing_ok=True)
 
     # the protocol tests are Helper's, against the ordinary stand-in
-    test_explain = test_ask = test_advise_plan = test_suggest_changes = test_bad_plans = None
+    test_explain = test_ask = test_assistant = test_advise_plan = test_suggest_changes = test_bad_plans = None
     test_cancel_while_writing = test_cancel_while_loading = test_sigterm = test_failures = test_bad_requests = None
 
 
