@@ -31,6 +31,25 @@ public class NewsWindow : Gtk.ApplicationWindow {
     /// While rows are chosen in code, not by the person.
     private bool picking;
 
+    private Gtk.Box side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.Box list_side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+    private Gtk.Button home_button;
+    private Gtk.Button back = new Gtk.Button.with_label ("Articles");
+    private Gtk.Button menu = new Gtk.Button.from_icon_name ("open-menu-symbolic");
+    private Gtk.Button focus_mode = new Gtk.Button.from_icon_name ("view-fullscreen-symbolic");
+    private Gtk.Button previous = new Gtk.Button.from_icon_name ("go-up-symbolic");
+    private Gtk.Button next_story = new Gtk.Button.from_icon_name ("go-down-symbolic");
+    private Gtk.ProgressBar position = new Gtk.ProgressBar ();
+    private Gtk.ScrolledWindow front = new Gtk.ScrolledWindow ();
+    private Edition? edition;
+    private Column? sheet;
+    private bool compact;
+    private bool single;
+    private bool focused_reader;
+    private bool navigating;
+    private bool viewing;
+
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private HashTable<string, Gtk.Label> counts = new HashTable<string, Gtk.Label> (str_hash, str_equal);
     private Gtk.Label status = new Gtk.Label ("");
@@ -59,15 +78,12 @@ public class NewsWindow : Gtk.ApplicationWindow {
         add_css ();
 
         // ── the sidebar ──
-        var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        side.add_css_class ("news-sidebar");
         side.width_request = 220;
         side.hexpand = false;       // the labels inside expand within it, not it within the window
         side.margin_start = 14; side.margin_top = 16; side.margin_end = 6; side.margin_bottom = 14;
-        var brand = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        brand.margin_start = 10;
-        brand.margin_bottom = 16;
-        brand.append (Crimson.kicker ("CRIMSON BANNER OS", true));
-        brand.append (Crimson.display ("News"));
+        var brand = new Gtk.Label ("News");
+        brand.add_css_class ("masthead");
         side.append (brand);
         var nav_scroll = new Gtk.ScrolledWindow ();
         nav_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -80,9 +96,15 @@ public class NewsWindow : Gtk.ApplicationWindow {
         status.xalign = 0;
         status.wrap = true;
         status.max_width_chars = 26;
+        var add = new Gtk.Button.with_label ("+  Add feed");
+        add.clicked.connect (() => {
+            show_page ("feeds");
+            if (add_entry != null) add_entry.grab_focus ();
+        });
+        foot.append (add);
         foot.append (status);
-        check_button = Crimson.pill ("Check now");
-        check_button.halign = Gtk.Align.START;
+        check_button = new Gtk.Button.with_label ("↻  Check now");
+        check_button.halign = Gtk.Align.FILL;
         check_button.tooltip_text = "Ask every feed for new articles (Ctrl+R)";
         check_button.clicked.connect (() => check_now.begin ());
         foot.append (check_button);
@@ -105,7 +127,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         search.placeholder_text = "Search these articles";
         search.hexpand = true;
         search.update_property (Gtk.AccessibleProperty.LABEL, "Search these articles", -1);
-        search.search_changed.connect (() => { query = search.text; limit = 300; fill_list (); });
+        search.search_changed.connect (() => { if (page == "front" || page == "feeds") return; query = search.text; limit = 300; fill_list (); });
         tools.append (search);
         mark_all = new Gtk.Button.with_label ("Mark all as read");
         mark_all.add_css_class ("flat");
@@ -131,12 +153,13 @@ public class NewsWindow : Gtk.ApplicationWindow {
         });
         list.row_activated.connect ((row) => {
             var more = row.get_data<string> ("more");
+            if (row.get_data<Article> ("article") != null && single) { viewing = true; layout_pages (); }
             if (more != null) { limit += 300; fill_list (); }
         });
         list_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         list_scroll.vexpand = true;
         list_scroll.child = list;
-        var list_side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+
         list_side.width_request = 330;
         list_side.append (head);
         list_side.append (notice);
@@ -144,6 +167,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
 
         reader_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         reader_scroll.hexpand = true;
+        reader_scroll.add_css_class ("reader-scroll");
         reader_scroll.width_request = 340;
         var paned = new Gtk.Paned (Gtk.Orientation.HORIZONTAL);
         paned.add_css_class ("news-split");
@@ -154,17 +178,62 @@ public class NewsWindow : Gtk.ApplicationWindow {
         paned.shrink_start_child = false;
         paned.shrink_end_child = false;
         paned.position = 400;
-        stack.add_named (paned, "articles");
+        // Let the window shrink past the combined pane minima so the
+        // single-pane layout can take over. Keep both panes resizable.
+        var spread = new Gtk.ScrolledWindow ();
+        spread.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        spread.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
+        spread.child = paned;
+        stack.add_named (spread, "articles");
 
         feeds_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         stack.add_named (feeds_scroll, "feeds");
         stack.hexpand = true;
 
+        front.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        stack.add_named (front, "front");
+        stack.hhomogeneous = false;
+        stack.vexpand = true;
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         root.append (side);
-        root.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
-        root.append (stack);
+        var right = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        bar.add_css_class ("reading-bar");
+        menu.tooltip_text = "Show or hide sections";
+        menu.clicked.connect (() => { navigating = !navigating; layout_pages (); });
+        bar.append (menu);
+        back.clicked.connect (() => { viewing = false; focused_reader = false; layout_pages (); list.grab_focus (); });
+        bar.append (back);
+        home_button = new Gtk.Button.with_label ("‹  Front Page");
+        home_button.add_css_class ("flat");
+        home_button.clicked.connect (() => show_page ("front"));
+        bar.append (home_button);
+        var gap = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        gap.hexpand = true;
+        bar.append (gap);
+        previous.tooltip_text = "Previous article (Alt+↑)";
+        next_story.tooltip_text = "Next article (Alt+↓)";
+        previous.clicked.connect (() => step (-1));
+        next_story.clicked.connect (() => step (1));
+        bar.append (previous);
+        bar.append (next_story);
+        focus_mode.clicked.connect (() => { focused_reader = !focused_reader; layout_pages (); });
+        bar.append (focus_mode);
+        right.append (bar);
+        right.append (position);
+        right.append (stack);
+        root.append (right);
         child = root;
+        reader_scroll.vadjustment.changed.connect (update_progress);
+        reader_scroll.vadjustment.value_changed.connect (update_progress);
+        ((Gtk.Widget) this).realize.connect (() => {
+            get_surface ().layout.connect ((w, h) => {
+                if (compact == (w < 1100) && single == (w < 850)) return;
+                compact = w < 1100;
+                single = w < 850;
+                navigating = false;
+                layout_pages ();
+            });
+        });
 
         keys ();
         close_request.connect (() => {
@@ -178,7 +247,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
 
         if (store.problem != null) say (store.problem, true);
         build_nav ();
-        show_page (store.feeds.length == 0 ? "feeds" : store.unread () > 0 ? "unread" : "all");
+        show_page (store.feeds.length == 0 ? "feeds" : "front");
         show_status ();
         if (!offline) {
             schedule ();
@@ -188,14 +257,128 @@ public class NewsWindow : Gtk.ApplicationWindow {
         }
     }
 
+    private void update_progress () {
+        var adj = reader_scroll.vadjustment;
+        double span = adj.upper - adj.page_size;
+        position.opacity = span > 1 && reader_scroll.get_mapped () ? 1 : 0;
+        position.fraction = span > 1 ? (adj.value / span).clamp (0, 1) : 0;
+    }
+
+    private void layout_pages () {
+        bool articles = page != "front" && page != "feeds";
+        side.visible = !focused_reader && (!compact || navigating);
+        stack.visible = !(compact && navigating);
+        bar.visible = compact || (articles && reading != null);
+        position.visible = articles && reading != null;
+        menu.visible = compact && !focused_reader;
+        back.visible = single && viewing && articles && !focused_reader && !navigating;
+        home_button.visible = !navigating && !focused_reader && !back.visible && articles;
+        list_side.visible = !focused_reader && (!single || !viewing);
+        reader_scroll.visible = focused_reader || !single || viewing;
+        bool active = articles && reading != null && reader_scroll.visible && !navigating;
+        focus_mode.visible = previous.visible = next_story.visible = active;
+        focus_mode.icon_name = focused_reader ? "view-restore-symbolic" : "view-fullscreen-symbolic";
+        focus_mode.tooltip_text = focused_reader ? "Leave reading mode (Esc)" : "Reading mode";
+        var row = list.get_selected_row ();
+        previous.sensitive = row != null && row.get_index () > 0;
+        next_story.sensitive = row == null ? shown.length > 0 : row.get_index () + 1 < shown.length;
+        if (edition != null) edition.compact (single);
+        update_progress ();
+    }
+
+    private void front_page () {
+        edition = new Edition (store, clock24, single);
+        edition.browse.connect (() => show_page ("all"));
+        edition.choose.connect ((a) => {
+            search.text = query = "";
+            current = null;
+            show_page ("all");
+            uint index;
+            if (shown.find (a, out index) && index >= limit) {
+                limit = (int) index + 1;
+                fill_list ();
+            }
+            var row = row_of (a);
+            if (row == null) return;
+            list.select_row (row);
+            if (list_side.visible) row.grab_focus ();
+        });
+        if (message.length > 0) {
+            var note = Crimson.muted (message);
+            if (message_bad) note.add_css_class ("error");
+            edition.prepend (note);
+            message = "";
+        }
+        front.child = new Column (edition, 1110);
+    }
+
     private static void add_css () {
         if (css != null) return;
         css = new Gtk.CssProvider ();
         css.load_from_string ("""
             .article-list, .article-list > row:not(:selected):not(:hover) { background-color: transparent; }
             .article-list > row { border-radius: 6px; margin: 0 8px; }
-            .article-title { font-size: 15px; }
+            .news-sidebar { border-right: 1px solid @border; padding-right: 12px; }
+            .masthead {
+                background-image: linear-gradient(#ca1b39, #930f26);
+                box-shadow: inset 0 1px rgba(255,255,255,0.36), 0 2px 3px rgba(0,0,0,0.24);
+                color: white; font: bold 38px "Noto Serif"; border-radius: 5px;
+                padding: 4px 0 7px; margin-bottom: 14px; border-bottom: 3px double #ffd9da;
+            }
+            button.nav .count { border-radius: 14px; padding: 1px 6px; color: @fg;
+                background-image: linear-gradient(@hover, @panel); box-shadow: inset 0 1px @border, 0 1px 2px rgba(0,0,0,0.2); }
+            button.nav .count.error { color: @accent_text; }
+            .monogram { min-width: 23px; min-height: 23px; font: bold 14px "Noto Serif";
+                border-radius: 4px; background: @panel; border: 1px solid @border; }
+            .edition { margin: 12px 32px 32px; }
+            .edition-head { border-bottom: 4px double @fg; }
+            .nameplate { font: bold 42px "Noto Serif"; letter-spacing: -1px; }
+            .dateline, .source { color: @accent_text; font-size: 13px; font-weight: bold; }
+            .bookmark { color: @accent_text; }
+            .unread-dot { color: @accent_text; font-size: 10px; }
+            button.story {
+                background: transparent; border: none; border-radius: 0; box-shadow: none; color: @fg;
+                padding: 18px 6px; font-weight: normal;
+            }
+            button.story:hover { background: @panel; }
+            button.story:active { background: @hover; }
+            button.story:focus-visible { outline: 2px solid @accent_text; outline-offset: -2px; }
+            .headline, .reader-title, .section-title { font: bold 22px "Noto Serif"; }
+            .reader-title { font-size: 28px; }
+            .lead .headline { font-size: 34px; letter-spacing: -0.7px; }
+            .abstract { font-size: 15px; color: mix(@fg, @backdrop_top, 0.19); }
+            .lead .abstract { font: 18px "Noto Serif"; }
+            .pair { border-top: 1px solid @border; border-bottom: 1px solid @fg; }
+            .pair.horizontal > button + button { border-left: 1px solid @border; padding-left: 22px; }
+            .pair.horizontal > button:first-child { padding-right: 22px; }
+            .pair.vertical > button + button { border-top: 1px solid @border; }
+            .more { padding: 12px 4px 6px; }
+            .section-title { font-size: 19px; }
+            button.story.brief { border-top: 1px solid @border; padding: 12px 6px; }
+            .brief .headline { font-size: 17px; }
+            .reading-bar { padding: 5px 12px; border-bottom: 1px solid @border; }
+            .article-list > row:not(:selected) { border-bottom: 1px solid @rule; }
+            .article-list > row:selected { box-shadow: inset 3px 0 @accent_text; }
+            .article-title { font: 17px "Noto Serif"; }
             .article-title.unread { font-weight: bold; }
+            .page-paper { background: #faf7ee; }
+            .page-sepia { background: #eee0c5; }
+            .page-dark { background: #202023; }
+            .page-paper, .page-sepia { color: #302920; }
+            .page-dark { color: #f3eee5; }
+            .reader-scroll.custom .reader-sheet > label, .reader-scroll.custom textview.reading,
+            .reader-scroll.custom .reader-sheet expander label, .reader-scroll.custom textview.reading text,
+            .reader-scroll.custom .empty-state label { color: inherit; }
+            .reader-scroll.custom .article-actions > button,
+            .reader-scroll.custom .article-actions > menubutton > button {
+                background: #36363c; color: white; border: 1px solid #85858b;
+            }
+            .reader-scroll.custom .article-actions > button:hover,
+            .reader-scroll.custom .article-actions > menubutton > button:hover { background: #52525b; }
+            .reader-scroll.custom .article-actions > button.on { background: #a10e29; }
+            .high-contrast .masthead, .high-contrast .page-paper, .high-contrast .page-sepia,
+            .high-contrast .page-dark { background: black; color: white; }
+            .high-contrast .source, .high-contrast .unread-dot, .high-contrast .dateline { color: #ffd700; }
             textview.reading, textview.reading text { background-color: transparent; }
             button.nav .count { font-size: 12px; }
             paned.news-split > separator { min-width: 1px; padding: 0; margin: 0; border: none; box-shadow: none; background: none; background-color: @border; }
@@ -209,7 +392,22 @@ public class NewsWindow : Gtk.ApplicationWindow {
         var b = new Gtk.Button ();
         b.add_css_class ("nav");
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        if (id.has_prefix ("feed:")) {
+            var initial = new Gtk.Label (label == "" ? "?" : label.get_char ().toupper ().to_string ());
+            initial.add_css_class ("monogram");
+            row.append (initial);
+        } else {
+            string icon = id == "front" ? "go-home-symbolic" : id == "unread" ? "mail-unread-symbolic" :
+                          id == "all" ? "view-list-symbolic" : id == "saved" ? "user-bookmarks-symbolic" : "preferences-system-symbolic";
+            row.append (new Gtk.Image.from_icon_name (icon));
+        }
         var l = new Gtk.Label (label);
+        if (id.has_prefix ("feed:")) {
+            l.wrap = true;
+            l.wrap_mode = Pango.WrapMode.WORD_CHAR;
+            l.lines = 2;
+            l.max_width_chars = 1;
+        }
         l.xalign = 0;
         l.hexpand = true;
         l.ellipsize = Pango.EllipsizeMode.END;
@@ -233,6 +431,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         Gtk.Widget? c;
         while ((c = nav.get_first_child ()) != null) nav.remove (c);
         counts.remove_all ();
+        nav_item ("front", "Front Page");
         nav_item ("unread", "Unread");
         nav_item ("all", "All articles");
         nav_item ("saved", "Saved", "Articles you saved, kept until you take them out");
@@ -268,6 +467,8 @@ public class NewsWindow : Gtk.ApplicationWindow {
                 }
             }
             label.label = text;
+            label.visible = text != "";
+            if (text == "!") label.add_css_class ("error"); else label.remove_css_class ("error");
             var button = label.get_ancestor (typeof (Gtk.Button));
             if (button != null && spoken.length > 0)
                 button.update_property (Gtk.AccessibleProperty.LABEL, "%s, %s".printf (button.get_data<string> ("name"), spoken), -1);
@@ -297,7 +498,19 @@ public class NewsWindow : Gtk.ApplicationWindow {
     // owned: the page is often shown again by its own name
     public void show_page (owned string id) {
         page = id;
+        navigating = focused_reader = viewing = false;
+        if (id == "front" || id == "feeds") {
+            reading = null;
+            sheet = null;
+            reader_scroll.child = null;
+        }
+        layout_pages ();
         mark_page ();
+        if (id == "front") {
+            stack.visible_child_name = "front";
+            front_page ();
+            return;
+        }
         if (id == "feeds") {
             stack.visible_child_name = "feeds";
             feeds_scroll.child = feeds_page ();
@@ -311,6 +524,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         if (current != null && shown.find (current)) {
             if (reading == null) show_reader (current);
         } else show_reader (null);
+        layout_pages ();
     }
 
     private Shown shown_kind (out Feed? only) {
@@ -355,6 +569,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         list.set_placeholder (empty_list (kind));
         if (chosen != null) list.select_row (chosen); else list.unselect_all ();
         picking = false;
+        layout_pages ();
     }
 
     /// The list's title and the line under it, as things stand.
@@ -393,6 +608,10 @@ public class NewsWindow : Gtk.ApplicationWindow {
         else if (kind == Shown.UNREAD) e = Crimson.empty_state ("object-select-symbolic", "You're all caught up", store.check_automatically ? "New articles come here when News checks your feeds, every hour while it's open." : "Press Check now to ask your feeds for new articles.");
         else if (kind == Shown.SAVED) e = Crimson.empty_state ("starred-symbolic", "Nothing saved", "Press Save on an article to keep it here, even after its feed lets it go.");
         else e = Crimson.empty_state ("application-rss+xml-symbolic", "No articles", "This feed has nothing in it at the moment.");
+        if (query.strip () == "" && kind == Shown.UNREAD) {
+            e.remove (e.get_first_child ());
+            e.prepend (Edition.vignette (true));
+        }
         e.margin_top = 40; e.margin_start = 12; e.margin_end = 12;
         return e;
     }
@@ -403,17 +622,24 @@ public class NewsWindow : Gtk.ApplicationWindow {
         box.margin_start = 10; box.margin_end = 10; box.margin_top = 9; box.margin_bottom = 9;
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var from = new Gtk.Label (with_feed && a.feed != null ? a.feed.name : (a.author.length > 0 ? a.author : ""));
-        from.add_css_class ("caption");
+        from.add_css_class ("source");
         from.xalign = 0;
         from.hexpand = true;
         from.ellipsize = Pango.EllipsizeMode.END;
         from.max_width_chars = 1;
         top.append (from);
-        if (a.saved) top.append (Crimson.badge ("Saved"));
+        var saved = new Gtk.Image.from_icon_name ("user-bookmarks-symbolic");
+        saved.tooltip_text = "Saved";
+        saved.add_css_class ("bookmark");
+        row.set_data<Gtk.Image> ("saved", saved);
+        top.append (saved);
         var when = new Gtk.Label (Words.short_when (a.when, today, clock24));
         when.add_css_class ("caption");
         top.append (when);
         box.append (top);
+        var dot = Edition.line_dot ();
+        row.set_data<Gtk.Label> ("dot", dot);
+        top.prepend (dot);
         var title = new Gtk.Label (a.title);
         title.add_css_class ("article-title");
         title.xalign = 0;
@@ -437,7 +663,6 @@ public class NewsWindow : Gtk.ApplicationWindow {
         row.child = box;
         row.set_data<Article> ("article", a);
         row.set_data<Gtk.Label> ("title", title);
-        row.set_data<Gtk.Box> ("top", top);
         restyle (row);
         return row;
     }
@@ -448,6 +673,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         var a = row.get_data<Article> ("article");
         var title = row.get_data<Gtk.Label> ("title");
         if (a == null || title == null) return;
+        row.get_data<Gtk.Label> ("dot").visible = !a.read;
         if (a.read) title.remove_css_class ("unread"); else title.add_css_class ("unread");
         var words = new GenericArray<string> ();
         words.add (a.title);
@@ -456,14 +682,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         if (!a.read) words.add ("unread");
         if (a.saved) words.add ("saved");
         row.update_property (Gtk.AccessibleProperty.LABEL, Feeds.join (words, ", "), -1);
-        // the Saved badge comes and goes with the article
-        var top = row.get_data<Gtk.Box> ("top");
-        if (top != null) {
-            var badge = top.get_first_child ().get_next_sibling ();
-            bool has = badge != null && badge.has_css_class ("badge");
-            if (a.saved && !has) top.insert_child_after (Crimson.badge ("Saved"), top.get_first_child ());
-            else if (!a.saved && has) top.remove (badge);
-        }
+        row.get_data<Gtk.Image> ("saved").visible = a.saved;
     }
 
     private Gtk.ListBoxRow? row_of (Article a) {
@@ -481,26 +700,46 @@ public class NewsWindow : Gtk.ApplicationWindow {
             restyle (row_of (a));
             changed ();
         }
+        viewing = true;
         show_reader (a);
+        layout_pages ();
     }
 
     private void show_reader (Article? a) {
         if (a == null) {
             reading = null;
+            sheet = null;
             var e = Crimson.empty_state ("text-x-generic-symbolic", "Nothing open", shown.length > 0 ? "Choose an article to read it here." : "Articles you choose are read here.");
             reader_scroll.child = e;
             return;
         }
         reading = new ArticleView (a, store, clock24);
         reading.changed.connect (() => { restyle (row_of (a)); changed (); });
-        reader_scroll.child = new Column (reading, 760);
+        reading.appearance.connect (apply_paper);
+        sheet = new Column (reading, store.measure);
+        reader_scroll.child = sheet;
+        apply_paper ();
         reader_scroll.vadjustment.value = 0;
+    }
+
+    private void apply_paper () {
+        if (sheet != null) {
+            sheet.max_width = store.measure;
+            sheet.queue_resize ();
+        }
+        foreach (var name in new string[] { "paper", "sepia", "dark" })
+            reader_scroll.remove_css_class ("page-" + name);
+        if (store.paper == "system") reader_scroll.remove_css_class ("custom");
+        else {
+            reader_scroll.add_css_class ("custom");
+            reader_scroll.add_css_class ("page-" + store.paper);
+        }
     }
 
     /// Something read, saved or resized: the counts again, and the file soon.
     private void changed () {
         show_counts ();
-        if (page != "feeds") {
+        if (page != "feeds" && page != "front") {
             show_caption ();
             mark_all.sensitive = false;
             foreach (var a in shown) if (!a.read) { mark_all.sensitive = true; break; }
@@ -522,7 +761,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
     private void show_notice () {
         Gtk.Widget? c;
         while ((c = notice.get_first_child ()) != null) notice.remove (c);
-        if (message.length == 0 || page == "feeds") return;
+        if (message.length == 0 || page == "feeds" || page == "front") return;
         var p = Crimson.panel ();
         p.margin_start = 14; p.margin_end = 14; p.margin_bottom = 8;
         var t = Crimson.muted (message);
@@ -555,12 +794,13 @@ public class NewsWindow : Gtk.ApplicationWindow {
             status.label = progress;
         });
         checking = null;
-        check_button.label = "CHECK NOW";
+        check_button.label = "↻  Check now";
         if (c.is_cancelled ()) return;
         save_now ();
         var was = page;
         build_nav ();
-        if (was == "feeds") feeds_scroll.child = feeds_page ();
+        if (was == "front") front_page ();
+        else if (was == "feeds") feeds_scroll.child = feeds_page ();
         else {
             fill_list ();
             if (added > 0 && was != "unread") say ("%s came in.".printf (Words.plural (added, "new article", "new articles")));
@@ -576,8 +816,11 @@ public class NewsWindow : Gtk.ApplicationWindow {
         var col = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
         col.margin_start = 26; col.margin_top = 18; col.margin_end = 30; col.margin_bottom = 32;
         var head = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-        head.append (Crimson.kicker ("FEEDS · WHERE ARTICLES COME FROM", true));
-        head.append (Crimson.display ("Manage feeds"));
+        var heading = new Gtk.Label (store.feeds.length == 0 ? "Follow your first site" : "Manage feeds");
+        heading.xalign = 0;
+        heading.wrap = true;
+        heading.add_css_class ("reader-title");
+        head.append (heading);
         var about = Crimson.muted ("Sites publish feeds for reading apps (RSS and Atom). News asks each site for its own: no account, and no service in between.");
         about.max_width_chars = 100;
         head.append (about);
@@ -591,7 +834,8 @@ public class NewsWindow : Gtk.ApplicationWindow {
             col.append (p);
             message = "";
         }
-        col.append (Crimson.lcd ({ "FEEDS", "UNREAD", "SAVED" },
+        if (store.feeds.length == 0) col.append (Edition.vignette (true));
+        else col.append (Crimson.lcd ({ "FEEDS", "UNREAD", "SAVED" },
             { "%02d".printf (store.feeds.length), "%03d".printf (store.unread ()), "%03d".printf (store.saved ()) }));
 
         // add one
@@ -731,7 +975,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         bool sure = false;
         remove.clicked.connect (() => {
             if (!sure) { sure = true; remove.label = "Remove for good?"; remove.add_css_class ("danger"); return; }
-            if (current != null && current.feed == f) { current = null; reading = null; }
+            if (current != null && current.feed == f) { current = null; reading = null; sheet = null; }
             store.remove (f);
             say ("You no longer follow %s.".printf (f.name));
             changed ();
@@ -837,9 +1081,19 @@ public class NewsWindow : Gtk.ApplicationWindow {
         var c = new Gtk.ShortcutController ();
         // before the focused control: none of these keys means anything to a field or a list
         c.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        key (c, "Escape", (w, a) => {
+            if (!focused_reader && !navigating && !(single && viewing)) return false;
+            if (focused_reader) focused_reader = false;
+            else if (navigating) navigating = false;
+            else viewing = false;
+            layout_pages ();
+            return true;
+        });
         key (c, "<Control>r|F5", (w, a) => { check_now.begin (); return true; });
         key (c, "<Control>f", (w, a) => {
-            if (page == "feeds") show_page (store.unread () > 0 ? "unread" : "all");
+            if (page == "front" || page == "feeds") show_page ("all");
+            focused_reader = navigating = viewing = false;
+            layout_pages ();
             search.grab_focus ();
             return true;
         });
@@ -856,13 +1110,17 @@ public class NewsWindow : Gtk.ApplicationWindow {
 
     /// The next or previous article, from anywhere in the window.
     private void step (int by) {
-        if (page == "feeds") return;
+        if (page == "feeds" || page == "front" || navigating) return;
         var row = list.get_selected_row ();
         int i = row != null ? row.get_index () + by : (by > 0 ? 0 : -1);
+        if (i >= limit && i < shown.length) {
+            limit += 300;
+            fill_list ();
+        }
         var next = i >= 0 ? list.get_row_at_index (i) : null;
         if (next == null || next.get_data<Article> ("article") == null) return;
         list.select_row (next);
-        next.grab_focus ();
+        if (list_side.visible) next.grab_focus ();
     }
 
     // ───────── samples ─────────
@@ -871,6 +1129,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
     public void sample (string id) {
         if (id == "feeds" || id == "empty") { show_page ("feeds"); return; }
         show_page (id);
+        if (id == "front") return;
         var first = list.get_row_at_index (0);
         if (first != null && first.get_data<Article> ("article") != null) list.select_row (first);
     }

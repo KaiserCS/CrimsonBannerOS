@@ -228,7 +228,7 @@ atlas)
 news)
   model apps/news
   apps/news/build.sh
-  for page in unread all saved feeds empty; do draw news-$page apps/news/build/crimson-news --sample $page; done
+  for page in front unread all saved feeds empty; do draw news-$page apps/news/build/crimson-news --sample $page; done
   draw news-unread-light apps/news/build/crimson-news --sample unread --light
   ;;
 

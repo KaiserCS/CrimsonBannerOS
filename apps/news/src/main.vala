@@ -2,7 +2,7 @@
 // crimson-news: News, the feeds a person follows, read on this computer. It goes online only to ask feeds for their
 // articles (fetch.vala); no telemetry.
 //   crimson-news                        the window (a second start brings the first window forward)
-//   crimson-news --sample PAGE          made-up feeds (unread, all, saved, feeds, empty); nothing fetched or saved
+//   crimson-news --sample PAGE          made-up feeds (front, unread, all, saved, feeds, empty); nothing fetched or saved
 //   crimson-news --screenshot FILE      draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-news --light                light, whatever the desktop says (with --screenshot)
 using News;
@@ -15,7 +15,7 @@ int main (string[] args) {
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--sample" && i + 1 < args.length) sample = args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-news [--sample unread|all|saved|feeds|empty] [--screenshot FILE] [--light]\n");
+            print ("crimson-news [--sample front|unread|all|saved|feeds|empty] [--screenshot FILE] [--light]\n");
             return 0;
         }
     }

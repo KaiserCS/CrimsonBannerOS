@@ -3,6 +3,17 @@
 Crimson Banner OS's news reader, in Software's Crimson Banner tab (`crimson-news`). It follows the feeds sites
 publish for reading apps (RSS and Atom), keeps their articles on your computer and shows them as text.
 
+## Front Page
+
+Once you follow a feed, News opens on Front Page. The newest unread article leads, or the newest article if
+you have read them all. The next two spaces go to other feeds when possible. The remaining headlines run newest
+first, up to ten stories in total. Choose any story to open it in All articles. The cityscape belongs to News
+and is drawn locally. No pictures are fetched.
+
+At narrower widths, use the menu to reach your feeds. In a single pane, **Articles** takes you back to the list.
+The arrows above the reader move between articles. Reading mode hides the other panes until you press Esc or
+choose the restore button.
+
 ## Feeds
 
 News comes with no feeds: you choose them. In **Manage feeds**, give a site's address (`example.org`) and News reads
@@ -27,15 +38,16 @@ comes from News (`CrimsonNews/1.0`) and nothing about you; cookies aren't kept o
 Nothing is checked while News is closed, and a feed larger than 8 MB is refused.
 
 Articles are read as text. Pictures, styles, scripts, frames and the sites' own pages aren't loaded, so a site can't
-tell when you read; a picture's description is shown in its place, and a line says how many pictures were left out.
+tell when you read; a picture's description is shown in its place, and an expandable note counts the hidden pictures.
 **Open on the site** (Ctrl+O) and a click on a link open the original in your browser, when you ask.
 
 ## Using it
 
 - Choose an article to read it; it's marked read. **Save** (Ctrl+D) keeps it in Saved, even after its feed lets it
-  go; **Mark as unread** (Ctrl+U) puts it back. **Mark all as read** applies to the list shown.
-- Alt+↓ and Alt+↑ move to the next and previous article from anywhere; Ctrl+F searches.
+  go; **Mark unread** (Ctrl+U) puts it back. **Mark all as read** applies to the list shown.
+- Alt+↓ and Alt+↑ move to the next and previous article in the article list. Ctrl+F searches.
 - The text is set in a book face (Noto Serif) at a size you choose: A− and A+, or Ctrl and + − 0.
+  Open **Aa** to set the text size, line spacing, column width and page colour (System, Paper, Sepia or Dark).
 - A feed that couldn't be checked says why, in words, in Manage feeds and at the top of its list; the others carry on.
 
 ## News on Start
@@ -48,8 +60,8 @@ Choose **Turn live tile off** to hide the preview and stop Start reading the fil
 ## What's kept, and where
 
 Everything is in one file, `~/.local/share/crimson-news/news.json` (readable by you only): the feeds, their articles
-(read, saved, the HTML each feed gave), each feed's last check and its trouble, and the two settings (checking, text
-size). It's written whole to a new file that then takes the old one's place, so a failed write leaves the last good
+(read, saved, the HTML each feed gave), each feed's last check and its trouble, and the settings for checking and reading.
+It's written whole to a new file that then takes the old one's place, so a failed write leaves the last good
 copy. A file that can't be read, or that a newer News wrote (`"version"` above 1), is put aside beside it as
 `news.json.unreadable-<date>`, never written over.
 
@@ -72,6 +84,7 @@ feeds and articles with libxml2 and reaches feeds with libsoup; nothing else is 
 | `src/store.vala` | what's kept: merging each check, letting old articles go, and `news.json` |
 | `src/fetch.vala` | the network (libsoup): one feed at a time, not-modified answers, refusals in plain words |
 | `src/samples.vala` | three made-up feeds from the planning examples' town of Ashford, one per format, on example.org |
+| `src/edition.vala` | Front Page, its headlines and the local cityscape |
 | `src/reader.vala`, `src/window.vala`, `src/main.vala` | the article, the window (the lists, Manage feeds) |
 | `test/unit.vala` | the model's tests: the three formats, dates, articles as text, a page's feed, OPML, what's kept and its file, and the network through a stand-in server on this computer, so no test goes online |
 
@@ -82,5 +95,5 @@ apps/news/build/crimson-news --sample unread              # made-up feeds; nothi
 tools/publish-app.sh apps/news                            # build, sign and publish it to Software
 ```
 
-`--sample` takes `unread`, `all`, `saved`, `feeds` or `empty`; with `--screenshot FILE` (and `--light`) it draws the
+`--sample` takes `front`, `unread`, `all`, `saved`, `feeds` or `empty`; with `--screenshot FILE` (and `--light`) it draws the
 window to a picture and closes, as CI does (`tools/ci-part.sh news`).

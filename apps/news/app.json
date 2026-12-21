@@ -2,7 +2,7 @@
   "id": "news",
   "name": "News",
   "summary": "The sites you follow, read without being watched",
-  "description": "Follow the news from the sites you choose, through the feeds they publish for reading apps (RSS and Atom), and read it on your computer.\n\nGive a site's address and News finds its feed. Articles from every feed come together, newest first: the unread, everything, or one site at a time, with a search. Save the ones to keep, and they stay even after the site's feed lets them go. Lists of feeds move to and from other readers as OPML.\n\nArticles are read as text, set in a book face at the size you like. Pictures and the sites' own pages aren't loaded, so a site can't tell when you read; Open on the site shows the original in your browser when you ask.\n\nNews asks each feed's own site for its articles, with no account and no service in between: when you add a feed or press Check now, and, unless you turn it off, when News opens and every hour while it's open. Nothing else leaves your computer.",
+  "description": "Follow the news from the sites you choose, through the feeds they publish for reading apps (RSS and Atom), and read it on your computer.\n\nGive a site's address and News finds its feed. Front Page leads with the newest unread story and highlights other feeds. Search all articles, browse unread stories or read one site at a time. Save the ones to keep, and they stay even after the site's feed lets them go. Lists of feeds move to and from other readers as OPML.\n\nArticles are read as text, set in a book face at the size you like. Pictures and the sites' own pages aren't loaded, so a site can't tell when you read. The browser button opens the original when you ask.\n\nNews asks each feed's own site for its articles, with no account and no service in between: when you add a feed or press Check now, and, unless you turn it off, when News opens and every hour while it's open. Nothing else leaves your computer.",
   "license": "GPL-3.0-or-later",
   "developer": "Crimson Banner OS",
   "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/news",
@@ -12,7 +12,8 @@
   ],
   "icon": "icon.png",
   "screenshots": [
-    "screenshot-1.png"
+    "screenshot-1.png",
+    "screenshot-2.png"
   ],
   "package": "crimson-news"
 }

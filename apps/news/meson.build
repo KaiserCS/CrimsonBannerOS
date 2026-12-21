@@ -24,7 +24,7 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-news', model, theme, theme_resources, 'src/reader.vala', 'src/window.vala', 'src/main.vala',
+  executable('crimson-news', model, theme, theme_resources, 'src/edition.vala', 'src/reader.vala', 'src/window.vala', 'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-news.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-news.png')

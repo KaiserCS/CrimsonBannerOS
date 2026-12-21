@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What News keeps on this computer: the feeds a person follows, their articles (read or not, saved or not) and the
-// two settings, in one file, ~/.local/share/crimson-news/news.json. It's written whole to a new file that then takes
+// settings, in one file, ~/.local/share/crimson-news/news.json. It's written whole to a new file that then takes
 // the old one's place, so a failed write leaves the last good copy. A file that can't be read is put aside, not
 // overwritten. Articles a feed no longer lists are let go a month after it last did, unless saved.
 namespace News {
@@ -27,6 +27,31 @@ public class Store : Object {
     public int64 checked;
     /// The reading size, in points.
     public double text_size = 12;
+    public string paper = "system";
+    public int measure = 760;
+    public int leading = 45;
+
+    // Lead with the newest unread story. Give two more sources a place
+    // above the fold, then resume chronological order without repeats.
+    public GenericArray<Article> edition () {
+        var all = list (Shown.ALL);
+        var stories = new GenericArray<Article> ();
+        if (all.length == 0) return stories;
+        var lead = all[0];
+        foreach (var a in all) if (!a.read) { lead = a; break; }
+        stories.add (lead);
+        foreach (var a in all) {
+            if (a.feed == lead.feed || (stories.length == 2 && a.feed == stories[1].feed)) continue;
+            stories.add (a);
+            if (stories.length == 3) break;
+        }
+        foreach (var a in all) {
+            if (!stories.find (a)) stories.add (a);
+            if (stories.length == 10) break;
+        }
+        return stories;
+    }
+
     /// Set when the file couldn't be read: what happened, for the window to say.
     public string? problem;
 
@@ -183,6 +208,12 @@ public class Store : Object {
         checked = num (root, "checked");
         var size = root.has_member ("text_size") ? root.get_double_member ("text_size") : 12;
         if (size >= 9 && size <= 24) text_size = size;
+        var colour = str (root, "paper");
+        if (colour == "paper" || colour == "sepia" || colour == "dark") paper = colour;
+        var width = num (root, "measure");
+        if (width == 580 || width == 760 || width == 940) measure = (int) width;
+        var spacing = num (root, "leading");
+        if (spacing == 25 || spacing == 45 || spacing == 65) leading = (int) spacing;
         feeds = new GenericArray<Feed> ();
         foreach (var fo in array (root, "feeds")) {
             var f = new Feed ();
@@ -225,6 +256,9 @@ public class Store : Object {
         b.set_member_name ("version"); b.add_int_value (FORMAT);
         b.set_member_name ("check_automatically"); b.add_boolean_value (check_automatically);
         b.set_member_name ("checked"); b.add_int_value (checked);
+        b.set_member_name ("paper"); b.add_string_value (paper);
+        b.set_member_name ("measure"); b.add_int_value (measure);
+        b.set_member_name ("leading"); b.add_int_value (leading);
         b.set_member_name ("text_size"); b.add_double_value (text_size);
         b.set_member_name ("feeds");
         b.begin_array ();

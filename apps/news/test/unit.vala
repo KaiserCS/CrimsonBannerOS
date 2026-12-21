@@ -338,12 +338,26 @@ int main (string[] args) {
         yes (s.saved () == 1 && s.count () == 7, "counts");
     });
 
+    Test.add_func ("/edition", () => {
+        yes (new Store (null).edition ().length == 0, "empty edition");
+        var s = Samples.store (NOW);
+        var all = s.list (Shown.ALL);
+        all[0].read = true;
+        var stories = s.edition ();
+        yes (stories[0] == s.list (Shown.UNREAD)[0], "unread leads");
+        yes (stories[1].feed != stories[0].feed && stories[2].feed != stories[0].feed &&
+             stories[1].feed != stories[2].feed, "different sources");
+        foreach (var a in all) yes (stories.find (a), "no stories lost");
+        s.mark_all_read (Shown.ALL, null);
+        yes (s.edition ()[0] == all[0], "latest leads when caught up");
+    });
+
     Test.add_func ("/store-file", () => {
         var file = Path.build_filename (dir, "data", "news.json");
         var s = Samples.store (NOW);
         s.file = file;
         s.check_automatically = false;
-        s.text_size = 14;
+        s.text_size = 14; s.paper = "sepia"; s.leading = 65; s.measure = 580;
         s.feeds[0].etag = "\"abc\"";
         s.feeds[1].problem = "riverside-bakery.example.org is busy (503).";
         try { s.save (); } catch (Error e) { error ("saving: %s", e.message); }
@@ -351,6 +365,7 @@ int main (string[] args) {
         var back = new Store (file);
         back.load ();
         yes (back.problem == null, "read without trouble");
+        yes (back.paper == "sepia" && back.leading == 65 && back.measure == 580, "reading preferences");
         yes (!back.check_automatically && back.text_size == 14 && back.checked == s.checked, "the settings");
         yes (back.feeds.length == 3 && back.count () == 7 && back.unread () == s.unread () && back.saved () == 1, "the feeds and their articles");
         eq (back.feeds[0].etag, "\"abc\"", "the ETag");

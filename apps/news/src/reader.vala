@@ -100,6 +100,7 @@ namespace Words {
 public class ArticleView : Gtk.Box {
     /// Read, saved or the size changed: the window shows it and keeps it.
     public signal void changed ();
+    public signal void appearance ();
 
     private Article article;
     private Store store;
@@ -109,14 +110,20 @@ public class ArticleView : Gtk.Box {
 
     public ArticleView (Article a, Store store, bool clock24) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 10);
+        add_css_class ("reader-sheet");
         article = a;
         this.store = store;
         margin_start = 28; margin_end = 28; margin_top = 22; margin_bottom = 32;
 
         var feed = a.feed != null ? a.feed.name : "";
-        append (Crimson.kicker (feed, true));
+        var source = new Gtk.Label (feed);
+        source.wrap = true;
+        source.wrap_mode = Pango.WrapMode.WORD_CHAR;
+        source.xalign = 0;
+        source.add_css_class ("source");
+        append (source);
         var title = new Gtk.Label (a.title);
-        title.add_css_class ("h1");
+        title.add_css_class ("reader-title");
         title.xalign = 0;
         title.wrap = true;
         title.wrap_mode = Pango.WrapMode.WORD_CHAR;
@@ -134,37 +141,36 @@ public class ArticleView : Gtk.Box {
         }
 
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        actions.add_css_class ("article-actions");
         actions.margin_top = 6;
+        save_button = new Gtk.Button ();
+        save_button.clicked.connect (toggle_saved);
+        actions.append (save_button);
+        read_button = new Gtk.Button ();
+        read_button.clicked.connect (toggle_read);
+        actions.append (read_button);
         if (a.link.length > 0) {
-            var open = Crimson.pill ("Open on the site", true);
-            open.tooltip_text = "%s (Ctrl+O)".printf (a.link);
+            var open = new Gtk.Button.from_icon_name ("web-browser-symbolic");
+            open.tooltip_text = "Open on the site (Ctrl+O)\n" + a.link;
             open.clicked.connect (open_on_site);
             actions.append (open);
         }
-        save_button = Crimson.pill ("Save");
-        save_button.clicked.connect (toggle_saved);
-        actions.append (save_button);
-        read_button = Crimson.pill ("Mark as unread");
-        read_button.clicked.connect (toggle_read);
-        actions.append (read_button);
-        var gap = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        gap.hexpand = true;
-        actions.append (gap);
-        var smaller = size_button ("A−", "Smaller text (Ctrl+−)", -1);
-        var larger = size_button ("A+", "Larger text (Ctrl++)", 1);
-        actions.append (smaller);
-        actions.append (larger);
+        var type = new Gtk.MenuButton ();
+        type.label = "Aa";
+        type.tooltip_text = "Reading preferences";
+        type.update_property (Gtk.AccessibleProperty.LABEL, "Reading preferences", -1);
+        type.popover = preferences ();
+        type.hexpand = true;
+        type.halign = Gtk.Align.END;
+        actions.append (type);
         append (actions);
         show_state ();
 
         var body = Body.read (a.content.length > 0 ? a.content : Feeds.text_as_html (a.summary), a.link.length > 0 ? a.link : (a.feed != null ? a.feed.url : "about:blank"));
         if (body.pictures > 0) {
-            var note = Crimson.muted (body.pictures == 1
-                ? "This article has a picture. News doesn't load pictures, so the site can't see when you read: open it on the site to see it."
-                : "This article has %d pictures. News doesn't load pictures, so the site can't see when you read: open it on the site to see them.".printf (body.pictures));
-            note.add_css_class ("caption");
-            note.max_width_chars = 100;
-            append (note);
+            var privacy = new Gtk.Expander (Words.plural (body.pictures, "picture hidden", "pictures hidden"));
+            privacy.child = Crimson.muted ("News keeps your reading private by leaving pictures on the site. Open the original in your browser to see them.");
+            append (privacy);
         }
         var rule = new Gtk.Separator (Gtk.Orientation.HORIZONTAL);
         rule.margin_top = 6;
@@ -185,6 +191,55 @@ public class ArticleView : Gtk.Box {
         links ();
     }
 
+    private Gtk.Popover preferences () {
+        var pop = new Gtk.Popover ();
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        box.margin_start = box.margin_end = box.margin_top = box.margin_bottom = 10;
+        var sizes = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        sizes.homogeneous = true;
+        sizes.append (size_button ("A−", "Smaller text (Ctrl+−)", -1));
+        sizes.append (size_button ("Reset", "Reset size (Ctrl+0)", 0));
+        sizes.append (size_button ("A+", "Larger text (Ctrl++)", 1));
+        box.append (sizes);
+        string[] papers = { "system", "paper", "sepia", "dark" };
+        var paper = choice (box, "Page", { "System", "Paper", "Sepia", "Dark" }, index_of (papers, store.paper));
+        paper.notify["selected"].connect (() => {
+            store.paper = papers[paper.selected];
+            appearance ();
+            changed ();
+        });
+        var width = choice (box, "Column width", { "Narrow", "Standard", "Wide" }, (store.measure - 580) / 180);
+        width.notify["selected"].connect (() => {
+            store.measure = 580 + (int) width.selected * 180;
+            appearance ();
+            changed ();
+        });
+        var spacing = choice (box, "Line spacing", { "Close", "Standard", "Open" }, (store.leading - 25) / 20);
+        spacing.notify["selected"].connect (() => {
+            store.leading = 25 + (int) spacing.selected * 20;
+            redraw ();
+            changed ();
+        });
+        pop.child = box;
+        return pop;
+    }
+
+    private static int index_of (string[] options, string value) {
+        for (int i = 0; i < options.length; i++) if (options[i] == value) return i;
+        return 0;
+    }
+
+    private static Gtk.DropDown choice (Gtk.Box box, string name, string[] options, int active) {
+        var label = new Gtk.Label (name);
+        label.xalign = 0;
+        box.append (label);
+        var menu = new Gtk.DropDown.from_strings (options);
+        menu.selected = active;
+        menu.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+        box.append (menu);
+        return menu;
+    }
+
     private Gtk.Button size_button (string label, string tip, int step) {
         // a label of its own, not the button's: a button's label names it to a screen reader before anything set here
         var b = new Gtk.Button ();
@@ -197,10 +252,10 @@ public class ArticleView : Gtk.Box {
     }
 
     private void show_state () {
-        save_button.label = article.saved ? "SAVED" : "SAVE";
+        save_button.label = article.saved ? "Saved" : "Save";
         save_button.tooltip_text = article.saved ? "Kept in Saved; press to take it out (Ctrl+D)" : "Keep it in Saved, even after its feed lets it go (Ctrl+D)";
         if (article.saved) save_button.add_css_class ("on"); else save_button.remove_css_class ("on");
-        read_button.label = article.read ? "MARK AS UNREAD" : "MARK AS READ";
+        read_button.label = article.read ? "Mark unread" : "Mark read";
         read_button.tooltip_text = "Ctrl+U";
     }
 
@@ -224,8 +279,12 @@ public class ArticleView : Gtk.Box {
         double size = step == 0 ? 12 : (store.text_size + step).clamp (9, 24);
         if (size == store.text_size) return;
         store.text_size = size;
-        draw (Body.read (article.content.length > 0 ? article.content : Feeds.text_as_html (article.summary), article.link.length > 0 ? article.link : "about:blank"));
+        redraw ();
         changed ();
+    }
+
+    private void redraw () {
+        draw (Body.read (article.content.length > 0 ? article.content : Feeds.text_as_html (article.summary), article.link.length > 0 ? article.link : article.feed != null ? article.feed.url : "about:blank"));
     }
 
     /// The text, set in the reading face at the chosen size; its colour is the theme's.
@@ -233,7 +292,7 @@ public class ArticleView : Gtk.Box {
         var buf = new Gtk.TextBuffer (null);
         double size = store.text_size;
         var face = buf.create_tag (null, "family", "Noto Serif, DejaVu Serif, Liberation Serif, serif", "size-points", size,
-            "pixels-inside-wrap", (int) (size * 0.45), "pixels-below-lines", (int) (size * 0.9));
+            "pixels-inside-wrap", (int) (size * store.leading / 100), "pixels-below-lines", (int) (size * 0.9));
         var italic = buf.create_tag (null, "style", Pango.Style.ITALIC);
         var bold = buf.create_tag (null, "weight", 700);
         var mono = buf.create_tag (null, "family", "DejaVu Sans Mono, Noto Sans Mono, monospace", "scale", 0.88);
