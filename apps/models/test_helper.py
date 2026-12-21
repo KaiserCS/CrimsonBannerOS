@@ -214,7 +214,7 @@ class Helper(unittest.TestCase):
         done = found[0]
         self.assertEqual((done["id"], done["event"], done["protocol"]), ("d", "done", 1))
         self.assertEqual(done["tasks"], ["discover", "explain_proposal", "advise_plan", "suggest_changes", "ask",
-                                         "download", "import", "remove", "check"])
+                                         "download", "import", "remove", "check", "project_guide"])
         self.assertTrue(done["runtime"])
         self.assertEqual(done["isolation"], "none")
         self.assertEqual(done["models"], [dict(id="Local - test", name="test", size=len(GGUF),
@@ -605,6 +605,16 @@ class Sandbox(Helper):
         self.assertIn("secret", "".join(e["text"] for e in found if e["event"] == "delta"))
         (self.home / "written").unlink(missing_ok=True)
 
+    def test_guide_reaches_nothing(self):
+        found, _ = self.run_one(dict(id="g", version=1, task="project_guide", model="Local - test",
+                                     prompt="Does Crimson collect telemetry?"))
+        self.assertEqual(found[-1]["event"], "done", found)
+        self.assertIn("§5", found[-1]["source_note"])
+        self.assertEqual("".join(e["text"] for e in found if e["event"] == "delta"), "nothing")
+        self.assertFalse((self.home / "written").exists())
+
+    # Prompt inspection needs the ordinary stand-in, which writes its request log.
+    test_guide_uses_bundled_principles = None
     # the protocol tests are Helper's, against the ordinary stand-in
     test_explain = test_ask = test_assistant = test_advise_plan = test_suggest_changes = test_bad_plans = None
     test_cancel_while_writing = test_cancel_while_loading = test_sigterm = test_failures = test_bad_requests = None
