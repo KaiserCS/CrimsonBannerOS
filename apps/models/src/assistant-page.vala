@@ -4,7 +4,7 @@ namespace Models {
 
 public class AssistantPage : Gtk.Box {
     private weak ModelsWindow win;
-    private enum State { IDLE, WAITING, RECORDING, TRANSCRIBING, ASKING, SPEAKING }
+    private enum State { IDLE, WAITING, RECORDING, TRANSCRIBING, DESKTOP, ASKING, SPEAKING }
     private State state = State.IDLE;
     private Gtk.DropDown models = new Gtk.DropDown (null, null);
     private string[] ids = {};
@@ -28,6 +28,7 @@ public class AssistantPage : Gtk.Box {
     private Gtk.DrawingArea mic = new Gtk.DrawingArea ();
     private AnswerSheet sheet = new AnswerSheet ();
     private Request? request;
+    private Cancellable? command;
     private Speech? audio;
     private uint tick;
     private int elapsed;
@@ -100,12 +101,12 @@ public class AssistantPage : Gtk.Box {
         entry.update_property (Gtk.AccessibleProperty.LABEL, "Assistant question", -1);
         entry.hexpand = true;
         entry.max_length = Assistant.LIMIT;
-        entry.activate.connect (() => submit (false));
+        entry.activate.connect (() => submit.begin (false));
         entry.changed.connect (() => {
             send.sensitive = state == State.IDLE && entry.text.strip () != "";
         });
         input.append (entry);
-        send.clicked.connect (() => submit (false));
+        send.clicked.connect (() => submit.begin (false));
         input.append (send);
         append (input);
         project_guide.toggled.connect (() => {
@@ -116,16 +117,16 @@ public class AssistantPage : Gtk.Box {
         availability.add_css_class ("caption");
         append (availability);
         examples.append (Crimson.kicker ("Try"));
-        foreach (string phrase in new string[] { "What’s the weather?", "Open Paint", "What are your values?" }) {
+        foreach (string phrase in new string[] { "What’s the weather?", "Open Paint", "What can you control?" }) {
             var key = new Gtk.Button.with_label (phrase);
-            key.clicked.connect (() => { entry.text = phrase; submit (false); });
+            key.clicked.connect (() => { entry.text = phrase; submit.begin (false); });
             examples.append (key);
         }
         var guide_example = new Gtk.Button.with_label ("Try Project Guide");
         guide_example.clicked.connect (() => {
             project_guide.active = true;
             entry.text = "How do we handle a team falling behind?";
-            submit (false);
+            submit.begin (false);
         });
         examples.append (guide_example);
         append (examples);
@@ -315,7 +316,10 @@ public class AssistantPage : Gtk.Box {
         bool idle = next == State.IDLE;
         bool live = next == State.RECORDING;
         if (!live && tick != 0) { Source.remove (tick); tick = 0; }
-        models.sensitive = setup.sensitive = examples.sensitive = entry.sensitive = project_guide.sensitive = idle;
+        models.sensitive = setup.sensitive = examples.sensitive = project_guide.sensitive = idle;
+        // Keep keyboard focus during short desktop requests submitted with Enter.
+        entry.sensitive = idle || next == State.DESKTOP;
+        entry.editable = idle;
         aloud.sensitive = idle && Speech.can_speak ();
         send.sensitive = idle && entry.text.strip () != "";
         var missing = idle ? Speech.missing () : null;
@@ -338,6 +342,7 @@ public class AssistantPage : Gtk.Box {
             hint.label = "Press Finish to ask. Up to 30 seconds.";
             break;
         case State.TRANSCRIBING: status.label = "Transcribing…"; hint.label = "Microphone off"; break;
+        case State.DESKTOP: status.label = "Checking the desktop…"; hint.label = "Microphone off"; break;
         case State.ASKING: status.label = "Asking the model…"; hint.label = "Microphone off"; break;
         case State.SPEAKING:
             status.label = "Reading aloud…";
@@ -402,7 +407,7 @@ public class AssistantPage : Gtk.Box {
             audio = null;
             entry.text = text;
             set_state (State.IDLE);
-            submit (true);
+            submit.begin (true);
         } catch (Error e) {
             if (session != audio) return;
             audio = null;
@@ -424,6 +429,7 @@ public class AssistantPage : Gtk.Box {
 
     public bool stop () {
         if (state == State.IDLE) return false;
+        if (command != null) { command.cancel (); command = null; }
         if (audio != null) { audio.cancel (); audio = null; }
         if (request != null) {
             var old = request;
@@ -436,7 +442,7 @@ public class AssistantPage : Gtk.Box {
         return true;
     }
 
-    private void submit (bool voice) {
+    private async void submit (bool voice) {
         var words = entry.text.strip ();
         if (state != State.IDLE || words == "") return;
         sheet.question = words;
@@ -455,7 +461,17 @@ public class AssistantPage : Gtk.Box {
             if (voice && aloud.active) speak.begin ();
             return;
         }
-        var reply = guide ? null : Assistant.desktop_reply (words, new DateTime.now_local ());
+        string? reply = null;
+        if (!guide) {
+            sheet.text = "";
+            var current = new Cancellable ();
+            command = current;
+            set_state (State.DESKTOP);
+            reply = yield Assistant.system_reply (words, current);
+            if (command != current) return;
+            command = null;
+            if (reply == null) reply = Assistant.desktop_reply (words, new DateTime.now_local ());
+        }
         if (reply != null) {
             sheet.text = reply;
             readable = true;

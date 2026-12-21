@@ -54,7 +54,7 @@ if get_option('app')
   # The optional Models app provides the helper at runtime. Keep recording, voice preferences
   # and desktop requests identical in both interfaces.
   voice = []
-  foreach part : ['client/helper', 'src/assistant', 'src/desktop', 'src/speech', 'src/microphone']
+  foreach part : ['client/helper', 'src/assistant', 'src/desktop', 'src/system', 'src/speech', 'src/microphone']
     voice += configure_file(input: '../apps/models/' + part + '.vala', output: 'models-' + part.split('/')[1] + '.vala', copy: true)
   endforeach
   executable('crimson-shell', session, voice, 'src/voice.vala', gauge, theme, theme_resources, pictures, built,

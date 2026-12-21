@@ -29,6 +29,7 @@ expect "Resources, read by Planner's tests" "apps/resources/src/store.vala" "res
 expect "the shared theme" "crimson-gtk/theme.vala" "$GTK"
 expect "the signed exchange" "apps/exchange/signed.vala" "council resources planner exchange"
 expect "Models' client, compiled into Shell and Planner" "apps/models/client/helper.vala" "models shell planner"
+expect "Assistant system commands" "apps/models/src/system.vala" "models shell"
 expect "Local app commands" "apps/models/src/desktop.vala" "models shell"
 expect "Weather answers and live tiles" "apps/weather/src/forecast.vala" "weather models shell"
 expect "Voice Assistant in Models and the taskbar" "apps/models/src/speech.vala" "models shell"

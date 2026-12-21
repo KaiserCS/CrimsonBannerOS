@@ -2,7 +2,7 @@
 // The Assistant page and taskbar handle these requests before contacting a model.
 // Only the user's words arrive here. App data and generated answers are never commands.
 namespace Models.Assistant {
-    public string? desktop_reply (string words, DateTime now) {
+    public string command_text (string words) {
         var text = normalise (words);
         foreach (var prefix in new string[] { "can you ", "could you ", "would you " })
             if (text.has_prefix (prefix)) { text = text.substring (prefix.length); break; }
@@ -10,6 +10,11 @@ namespace Models.Assistant {
         if (text.has_suffix (" please")) text = text.substring (0, text.length - 7).strip ();
         if (text.has_suffix (",")) text = text.substring (0, text.length - 1);
 
+        return text;
+    }
+
+    public string? desktop_reply (string words, DateTime now) {
+        var text = command_text (words);
         foreach (var verb in new string[] { "open ", "launch ", "start " }) {
             if (!text.has_prefix (verb)) continue;
             var name = text.substring (verb.length).strip ();

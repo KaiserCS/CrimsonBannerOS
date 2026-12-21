@@ -54,7 +54,7 @@ switch away. Anyone within microphone range can trigger a request.
 
 ### Personality
 
-Say **Hello** or choose **What are your values?** to meet the assistant.
+Say **Hello** or ask **What are your values?** to meet the assistant.
 These replies work without a language model. **Preview voice** plays the same
 greeting. Both the Assistant page and the taskbar use this personality.
 
@@ -153,6 +153,29 @@ model prompt. Generated text never runs commands.
   **What's on my calendar today?** limits the search to today.
 - **How much free space do I have?** checks the drive holding your home folder.
   **What time is it?** and **What's today's date?** use the local clock.
+
+### System controls
+
+Choose **What can you control?** on the Assistant page for examples. These
+commands also work from the taskbar microphone and with a saved wake word.
+They take effect immediately. Anyone within microphone range can use them
+while you are listening.
+
+| Try saying | What happens |
+| --- | --- |
+| “What's my battery level?” or “Network status” | Reports the battery percentage or connection type from the desktop panel. |
+| “How many unread notifications do I have?” | Reports the count without opening notifications or marking them read. |
+| “Turn on Do Not Disturb” or “Turn off Night Light” | Sets the requested switch. Ask “Is Night Light on?” or “Is Do Not Disturb on?” to check. Night Light keeps its existing schedule. |
+| “Switch to dark mode” or “Switch to light mode” | Changes the desktop theme in Settings. |
+| “Show Task View” or “Lock my screen” | Calls the same desktop controls as the shell. Unlocking still uses the lock screen. |
+| “Open Wi-Fi settings” | Opens the relevant Settings page. Also try sound, display, Bluetooth, accessibility, appearance, power, keyboard, mouse or update settings. |
+| “What's the volume?” or “Set volume to 40 percent” | Reads or sets the default output level. Use a number from 0 to 100. |
+| “Volume up”, “Volume down”, “Mute sound” or “Unmute sound” | Adjusts the volume by five percentage points or changes mute independently. |
+
+Panel status, desktop switches, Task View and locking require the running
+Crimson Banner OS shell. Sound commands use `pactl` from `libpulse`. The
+assistant only sends predefined requests to the desktop. It cannot unlock
+the screen, restart the computer or run arbitrary commands.
 
 These are specific requests. Opening an app gives the assistant no additional
 access to its contents. Other questions go to the selected local model as usual.

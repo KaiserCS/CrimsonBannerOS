@@ -15,6 +15,7 @@ public class VoicePanel : Gtk.Box {
     private Gtk.Button setup = new Gtk.Button.with_label ("Voice setup");
     private Models.Speech? audio;
     private Models.Request? request;
+    private Cancellable? command;
     private uint tick;
     private int elapsed;
     private bool live;
@@ -123,6 +124,7 @@ public class VoicePanel : Gtk.Box {
 
     public void cancel () {
         stop_timer ();
+        if (command != null) { command.cancel (); command = null; }
         if (audio != null) { audio.cancel (); audio = null; }
         if (request != null) {
             var old = request;
@@ -141,7 +143,7 @@ public class VoicePanel : Gtk.Box {
     }
 
     public void listen () {
-        if (!get_mapped () || audio != null || request != null) return;
+        if (!get_mapped () || audio != null || command != null || request != null) return;
         answer.label = "";
         transcript.visible = false;
         setup.visible = Environment.find_program_in_path ("crimson-models") != null;
@@ -192,7 +194,13 @@ public class VoicePanel : Gtk.Box {
                 else discover (guide_words, true);
                 return;
             }
-            var reply = Models.Assistant.desktop_reply (text, new DateTime.now_local ());
+            var current = new Cancellable ();
+            command = current;
+            show_status ("Checking the desktop…", "Microphone off");
+            var reply = yield Models.Assistant.system_reply (text, current);
+            if (command != current) return;
+            command = null;
+            if (reply == null) reply = Models.Assistant.desktop_reply (text, new DateTime.now_local ());
             if (reply != null) respond.begin (reply);
             else discover (text, false);
         } catch (Error e) {

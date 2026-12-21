@@ -256,7 +256,7 @@ void test_audio () {
 
 int main (string[] args) {
     string config;
-    try { config = DirUtils.make_tmp ("models-config-XXXXXX"); }
+    try { config = DirUtils.make_tmp ("crimson-models-config-XXXXXX"); }
     catch (FileError e) { assert_not_reached (); }
     Environment.set_variable ("XDG_CONFIG_HOME", config, true);
     Test.init (ref args);
@@ -271,6 +271,7 @@ int main (string[] args) {
     Test.add_func ("/models/assistant/audio", test_audio);
     Test.add_func ("/models/assistant/reply-voice", test_reply_voice);
     Test.add_func ("/models/assistant/wake-word", test_wake_word);
+    Test.add_func ("/models/assistant/system", test_system);
     int result = Test.run ();
     DirUtils.remove (config);
     return result;
