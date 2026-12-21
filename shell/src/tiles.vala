@@ -583,7 +583,7 @@ public class TileBoard : Gtk.Box {
         return faces.lookup (face_id (app));
     }
 
-    /// A large Weather tile's coming hours, along its foot in a sunken glass well: each hour, its sky, its temperature.
+    /// A large Weather tile's coming hours, along its foot on the same pane of glass as Weather's instruments: each hour, its sky, its temperature.
     /// It takes the corner the app's picture has on other tiles: the sky already says whose tile it is.
     private Gtk.Widget coming_hours (Session.Live.Face face) {
         var well = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
