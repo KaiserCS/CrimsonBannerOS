@@ -1,6 +1,6 @@
 # Crimson Banner OS roadmap
 
-**First, finish delivering 26.12.6 and verify that installed systems recover safely.**
+**First, sign and verify the 26.12.7 installer.**
 Then shorten the time it takes to check a change, consolidate shared application code
 and finish the exchange of records between Resources, Planner and Council.
 
@@ -8,23 +8,15 @@ Security incidents, data loss and regressions take precedence throughout.
 The [archived roadmap](ROADMAP-ARCHIVE.md) preserves earlier decisions, release evidence
 and the scope of [Gates A, B and C](ROADMAP-ARCHIVE.md#8-after-the-conversion-depth-before-breadth).
 
-## P0 — Finish distribution of 26.12.6
+## P0 — Verify the 26.12.7 installer
 
-The [26.12.6 release](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/v26.12.6)
-was published on 15 Dec 2026 at signed tag commit `39848bb`.
-[Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715653)
-and [Installer ISOs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756)
-passed. The [release gate](tools/release-gate.py) now checks both recovery jobs.
+The [26.12.7 release](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/v26.12.7)
+was published on 18 Dec 2026. [Installer ISOs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/50318984315)
+passed, but the [release assets](https://github.com/KaiserCS/CrimsonBannerOS/releases/expanded_assets/v26.12.7)
+list the ISO and checksum without a detached ISO signature.
 
-- [ ] **Verify the published ISO.** The downloaded image matched the
-  [tested digest](SIGNING.md#26126-release-handoff) on 15 Dec. Complete
-  [offline signing](SIGNING.md#installer-iso-signatures), upload the detached signature
-  and verify a fresh download.
-- [ ] **Verify the installed update.** On 18 Dec the [stable repository](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/os-x86_64)
-  served 26.12.6-1. The database signature and all six 26.12.6 package signatures
-  and checksums [verified](SIGNING.md#26126-release-handoff). Use 26.12.6 as the
-  upgrade baseline for 26.12.7. The earlier upgrade from 26.12.4 still needs a
-  reboot and graphical login test. The 26.12.6 tagged run covered 26.12.5.
+- [ ] **Sign and verify the published ISO.** Complete [offline signing](SIGNING.md#installer-iso-signatures),
+  upload the `.iso.sig` and verify a fresh download against the project key.
 
 ## P1 — Shorten the development cycle
 
@@ -256,8 +248,26 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   MusicBrainz lookup, copy tracks to FLAC or Opus and support personal playlists,
   local lyrics and multi-disc playback.
 
+## P3 — Verify routine version upgrades
+
+Keep the existing automated upgrade check. The
+[26.12.7 tag check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/50318984206)
+passed the upgrade from the previous tagged release through the signed testing channel.
+
+- [ ] **Verify the public stable upgrade from 26.12.6 to 26.12.7.** Upgrade a
+  disposable installed system through the [stable repository](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/os-x86_64).
+  Record the installed versions, reboot and confirm graphical login. Check for
+  the pre-upgrade recovery point where supported.
+- [ ] **Finish the older 26.12.4 upgrade check.** Record the outstanding reboot
+  and graphical login separately. The 26.12.7 test does not cover this path.
+
+These manual checks are not release blockers by default. Upgrade regressions that
+cause data loss or prevent boot or login still take precedence.
+
 ## Later work and dependencies
 
+- [ ] Finish the [26.12.6 ISO signing follow-up](SIGNING.md#26126-release-handoff)
+  separately from the current installer.
 - [ ] Once exchange formats have held up in use, connect production orders,
   scheduling and actual output to Planner. Map resources and infrastructure in Atlas.
 - [ ] Keep Accounts budgets and costs separate from Planner's labour arithmetic.
