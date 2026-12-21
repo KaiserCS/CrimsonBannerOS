@@ -49,4 +49,5 @@ if get_option('app')
     dependencies: base + [gtk], install: true)
   install_data('crimson-models.desktop', 'crimson-assistant.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-models.png')
+  install_data('assistant.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-assistant.png')
 endif

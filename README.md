@@ -41,6 +41,7 @@ They have their own release schedules. Availability depends on the published cat
 | [Atlas](apps/atlas/README.md) | Explore local maps and save places |
 | [News](apps/news/README.md) | Follow sites' news feeds and read them as text, without the sites watching |
 | [Weather](apps/weather/README.md) | Follow the forecast for your places, from Open-Meteo |
+| [Models](apps/models/README.md) | Download AI models and ask them questions on your own computer |
 
 Planner can [send a signed proposal to Council](apps/exchange/README.md).
 Council considers it under its own rules and [sends a signed decision back](apps/exchange/README.md#send-a-decision-back).
@@ -49,9 +50,8 @@ at the end of each period.
 
 ### Local AI models
 
-[Models](apps/models/README.md) is an optional app in the same catalogue. Download
-a verified Qwen GGUF or import a trusted local file. **Ask locally** uses llama.cpp
-on the CPU without a cloud account. [Voice Assistant](apps/models/README.md#voice-assistant)
+In [Models](apps/models/README.md), download a verified Qwen GGUF or import a
+trusted local file. **Ask model** uses llama.cpp on the CPU without a cloud account. [Voice Assistant](apps/models/README.md#voice-assistant)
 accepts spoken or typed questions, reads answers aloud and opens desktop apps
 by name. Select the microphone beside Task View to start listening
 in a taskbar popup. Right-click the taskbar to hide or restore the button.
