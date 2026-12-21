@@ -25,6 +25,31 @@ public string sky_css (string selector) {
     return css.str;
 }
 
+/// A pane laid over a sky, in the manner of the desktop's own glass: a gloss <gloss> pixels deep with a hard edge, a
+/// leaning reflection, a dark edge outside and a lit one inside. Its colour is glass_colour's; its corners and padding
+/// are the caller's.
+public string glass_css (string selector, int gloss) {
+    return """%s { border: 1px solid rgba(0, 0, 0, 0.55); color: #FFFFFF;
+        background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08) %dpx, transparent %dpx),
+            linear-gradient(123deg, transparent 20%%, rgba(255, 255, 255, 0.07) 38%%, transparent 38.3%%,
+                transparent 66%%, rgba(255, 255, 255, 0.05) 80%%, transparent 94%%);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 1px rgba(255, 255, 255, 0.46), 0 3px 8px rgba(0, 0, 0, 0.30); }
+    """.printf (selector, gloss, gloss + 1);
+}
+
+/// That pane's colour, from the taskbar's tint (as Crimson.Theme.taskbar_tint draws it) and opacity in per cent: never
+/// under half opaque, and a coloured tint, lighter than the smoked glass, deeper and less clear, so the white words on
+/// it keep 4.5:1 over the lightest sky.
+public string glass_colour (int r, int g, int b, int opacity) {
+    int solid = int.max (opacity, 50);
+    if (Crimson.Theme.luminance (r / 255.0, g / 255.0, b / 255.0) > 0.05) {
+        r = r * 5 / 8; g = g * 5 / 8; b = b * 5 / 8;
+        solid = int.max (solid, 76);
+    }
+    var alpha = solid >= 100 ? "1" : "0.%02d".printf (solid);     // (%f would follow the locale: "0,60")
+    return "rgba(%d, %d, %d, %s)".printf (r, g, b, alpha);
+}
+
 public class SkyArt : Gtk.DrawingArea {
     private Sky sky;
     private bool night;
@@ -38,6 +63,7 @@ public class SkyArt : Gtk.DrawingArea {
         this.sky = Conditions.sky (code);
         this.night = night;
         this.mini = mini > 0;
+        bare = Crimson.Theme.high_contrast_from_settings ();       // no gloss in high contrast
         if (this.mini) {
             set_content_width (mini);
             set_content_height (mini);
@@ -58,6 +84,7 @@ public class SkyArt : Gtk.DrawingArea {
     }
 
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
+        if (!mini && !bare) words_shade (cr, w);
         // the unit: the tile's height on a wide tile; less on a square one, so the words keep their room; a large
         // tile's sky is bigger, above its coming hours
         double u = w >= 1.8 * h ? h : h > 120 ? h * 0.64 : h * 0.78;
@@ -321,8 +348,41 @@ public class SkyArt : Gtk.DrawingArea {
         cr.stroke ();
     }
 
-    /// The pane over it all: a sheen across the top half, light along the top edge, shadow along the bottom.
+    /// Shade at the left, behind the sky's things and under the words.
+    private void words_shade (Cairo.Context cr, int w) {
+        var shade = new Cairo.Pattern.linear (0, 0, w, 0);
+        shade.add_color_stop_rgba (0, 0, 0, 0, 0.32);
+        shade.add_color_stop_rgba (0.6, 0, 0, 0, 0.20);
+        shade.add_color_stop_rgba (1, 0, 0, 0, 0);
+        cr.set_source (shade);
+        cr.paint ();
+    }
+
+    /// A reflection leaning to the right across the pane, between two shares of its width: brightest at its right edge
+    /// and cut off there (<hard>), or soft on both sides.
+    private void streak (Cairo.Context cr, int w, int h, double from, double to, double light, bool hard) {
+        double lean = 0.65;                           // how far a line runs left for each pixel down
+        double span = w + h * lean, x0 = from * span, x1 = to * span;
+        // across the streak: the gradient's line stands square to it
+        double nx = 1 / Math.sqrt (1 + lean * lean), ny = lean * nx;
+        var g = new Cairo.Pattern.linear (x0 * nx * nx, x0 * nx * ny, x1 * nx * nx, x1 * nx * ny);
+        g.add_color_stop_rgba (0, 1, 1, 1, 0);
+        g.add_color_stop_rgba (hard ? 1 : 0.5, 1, 1, 1, light);
+        if (!hard) g.add_color_stop_rgba (1, 1, 1, 1, 0);
+        cr.move_to (x0, 0);
+        cr.line_to (x1, 0);
+        cr.line_to (x1 - h * lean, h);
+        cr.line_to (x0 - h * lean, h);
+        cr.close_path ();
+        cr.set_source (g);
+        cr.fill ();
+    }
+
+    /// The pane over it all: two reflections leaning across it (one with a hard
+    /// edge, as on Weather's own window), a sheen across the top half and shadow along the bottom.
     private void pane (Cairo.Context cr, int w, int h) {
+        streak (cr, w, h, 0.10, 0.36, 0.13, true);
+        streak (cr, w, h, 0.56, 0.86, 0.08, false);
         var sheen = new Cairo.Pattern.linear (0, 0, 0, h * 0.5);
         sheen.add_color_stop_rgba (0, 1, 1, 1, 0.16);
         sheen.add_color_stop_rgba (1, 1, 1, 1, 0);

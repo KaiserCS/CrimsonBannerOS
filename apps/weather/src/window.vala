@@ -68,13 +68,8 @@ public class WeatherWindow : Gtk.ApplicationWindow {
                     transparent 58%, rgba(255, 255, 255, 0.07) 72%, transparent 88%),
                 linear-gradient(to right, rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0.16) 45%, rgba(0, 0, 0, 0.0)); }
         .sky-words { padding: 14px 24px 16px; }
-        /* panes laid over the sky, in the desktop's own glass (its tint and opacity: glass_css): a gloss with a hard
-           edge, a leaning reflection, a dark edge outside and a lit one inside */
-        .weather-glass { border-radius: 10px; border: 1px solid rgba(0, 0, 0, 0.55); color: #FFFFFF;
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08) 26px, transparent 26.5px),
-                linear-gradient(123deg, transparent 20%, rgba(255, 255, 255, 0.07) 38%, transparent 38.3%,
-                    transparent 66%, rgba(255, 255, 255, 0.05) 80%, transparent 94%);
-            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 1px rgba(255, 255, 255, 0.46), 0 3px 8px rgba(0, 0, 0, 0.30); }
+        /* panes laid over the sky, in the desktop's own glass (skyart.vala, glass_css) */
+        .weather-glass { border-radius: 10px; }
         .weather-glass.instruments { padding: 16px 10px 14px; }
         .weather-glass.gadget { padding: 7px; }
         .instruments label.caption { color: rgba(255, 255, 255, 0.90); }
@@ -164,7 +159,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         });
 
         var css = new Gtk.CssProvider ();
-        css.load_from_string (STYLE + glass_css () + sky_css (".sky-window") + sky_css (".sky-small"));
+        css.load_from_string (panes () + STYLE + sky_css (".sky-window") + sky_css (".sky-small"));
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
         // F5 and Ctrl+R: refresh the place on screen
@@ -220,19 +215,12 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         });
     }
 
-    /// The colour of the panes over the sky: the taskbar's glass, its tint and opacity as Settings has them, but never
-    /// under half opaque, so the words on it read over any sky.
-    private static string glass_css () {
+    /// The panes over the sky, in the taskbar's glass: its tint and opacity as Settings has them.
+    private static string panes () {
         int r, g, b, opacity;
         Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
-        opacity = int.max (opacity, 50);
-        if (Crimson.Theme.luminance (r / 255.0, g / 255.0, b / 255.0) > 0.05) {
-            // a coloured glass is lighter than the smoked one: deeper and less clear over a light sky
-            r = r * 2 / 3; g = g * 2 / 3; b = b * 2 / 3;
-            opacity = int.max (opacity, 70);
-        }
-        var alpha = opacity >= 100 ? "1" : "0.%02d".printf (opacity);     // (%f would follow the locale: "0,60")
-        return ".weather-glass { background-color: rgba(%d, %d, %d, %s); }\n".printf (r, g, b, alpha);
+        return glass_css (".weather-glass", 26)
+            + ".weather-glass { background-color: %s; }\n".printf (glass_colour (r, g, b, opacity));
     }
 
     private int64 now () { return sample ? Sample.now () : get_real_time () / 1000000; }
