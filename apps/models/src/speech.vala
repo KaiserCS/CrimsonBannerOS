@@ -60,6 +60,43 @@ public class Speech : Object {
         return Path.build_filename (Environment.get_user_config_dir (), "crimson-models", key);
     }
 
+    public static bool valid_wake_word (string phrase) {
+        return phrase.char_count () <= 40 && /^[\p{L}\p{N}]+( [\p{L}\p{N}]+)*$/.match (phrase);
+    }
+
+    public static string wake_word () {
+        string value;
+        try {
+            FileUtils.get_contents (preference_file ("wake-word"), out value);
+            if (value.validate () && valid_wake_word (value)) return value;
+        } catch (FileError e) {}
+        return "";
+    }
+
+    public static void remember_wake_word (string value) throws FileError {
+        var file = preference_file ("wake-word");
+        DirUtils.create_with_parents (Path.get_dirname (file), 0700);
+        FileUtils.set_contents (file, value);
+    }
+
+    // null means unrelated speech. An empty command means the speaker paused after the phrase.
+    public static string? wake_command (string text, string phrase) {
+        if (phrase == "") return null;
+        var rest = text.strip ();
+        foreach (var word in phrase.split (" ")) {
+            MatchInfo match;
+            if (!/^([\p{L}\p{N}]+)([\s,.!?:]+|$)/.match (rest, 0, out match)
+                || match.fetch (1).casefold () != word.casefold ()) return null;
+            rest = rest.substring (match.fetch (0).length);
+        }
+        return rest;
+    }
+
+    public static string manual_command (string text) {
+        var command = wake_command (text, wake_word ());
+        return command == null || command == "" ? text : command;
+    }
+
     public static bool speak_replies () {
         string value;
         try {
@@ -168,26 +205,28 @@ public class Speech : Object {
         }
     }
 
-    public async Bytes record () throws Error {
+    public async Bytes record (int seconds = SECONDS) throws Error {
         var pcm = yield run ({ "ffmpeg", "-nostdin", "-loglevel", "error", "-f", "pulse", "-i", "default",
-            "-t", SECONDS.to_string (), "-ac", "1", "-ar", RATE.to_string (), "-f", "s16le", "pipe:1" }, null, SECONDS + 4,
+            "-t", seconds.to_string (), "-ac", "1", "-ar", RATE.to_string (), "-f", "s16le", "pipe:1" }, null, seconds + 4,
             "Couldn’t record. Check the microphone and the default audio input.");
         if (pcm.get_size () < RATE / 2 || pcm.get_size () > RATE * 2 * SECONDS)
             throw new IOError.FAILED ("No usable recording. Try speaking a little longer.");
         return wav (pcm);
     }
 
-    public async string recognise (Bytes audio) throws Error {
+    public async string recognise (Bytes audio, bool waiting = false) throws Error {
         // With stdin as the input name, recent whisper-cli also defaults the output
         // basename to "-" and disables its stdout callback. No file formats are enabled.
         var bytes = yield run ({ "whisper-cli", "-m", model_path (), "-nt", "-np", "-of", "/dev/null", "-f", "-" }, audio, 120,
             "Couldn’t transcribe the recording. Check the Whisper model and whisper-cli.");
+        if (waiting && bytes.get_size () == 0) return "";
         if (bytes.get_size () == 0 || bytes.get_size () > 8192) throw new IOError.FAILED ("No clear speech. Try again.");
         var buffer = new StringBuilder ();
         buffer.append_len ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
         var text = buffer.str;
         if (text.length != bytes.get_size () || !text.validate ()) throw new IOError.FAILED ("Invalid text from whisper-cli.");
         text = text.strip ().replace ("\n", " ").replace ("\r", " ");
+        if (waiting && (text == "" || text == "[BLANK_AUDIO]")) return "";
         if (text == "" || text == "[BLANK_AUDIO]" || text.char_count () > Assistant.LIMIT)
             throw new IOError.FAILED ("No clear question. Try a shorter recording.");
         return text;

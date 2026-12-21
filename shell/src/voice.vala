@@ -13,10 +13,8 @@ public class VoicePanel : Gtk.Box {
     private Gtk.Button action = new Gtk.Button ();
     private Gtk.Button close_key = new Gtk.Button.with_label ("Cancel");
     private Gtk.Button setup = new Gtk.Button.with_label ("Voice setup");
-    private Gtk.Button launch = new Gtk.Button.with_label ("Open");
     private Models.Speech? audio;
     private Models.Request? request;
-    private AppInfo? pending;
     private uint tick;
     private int elapsed;
     private bool live;
@@ -70,19 +68,6 @@ public class VoicePanel : Gtk.Box {
         close_key.clicked.connect (() => dismiss ());
         close_key.add_css_class ("footer");
         foot.append (close_key);
-        launch.visible = false;
-        launch.clicked.connect (() => {
-            if (pending == null) return;
-            try {
-                pending.launch (null, null);
-                dismiss ();
-            } catch (Error e) {
-                cancel ();
-                ready ("Couldn’t open the app. Check that it’s installed.");
-            }
-        });
-        launch.add_css_class ("footer");
-        foot.append (launch);
         action.add_css_class ("footer");
         action.add_css_class ("voice-action");
         action.clicked.connect (toggle);
@@ -138,7 +123,6 @@ public class VoicePanel : Gtk.Box {
 
     public void cancel () {
         stop_timer ();
-        pending = null;
         if (audio != null) { audio.cancel (); audio = null; }
         if (request != null) {
             var old = request;
@@ -153,15 +137,13 @@ public class VoicePanel : Gtk.Box {
         close_key.label = "Close";
         action.label = "Talk";
         action.visible = action.sensitive = Models.Speech.missing () == null;
-        launch.visible = pending != null;
         show_status (action.visible ? "Ready to talk" : "Speech input needs setup", detail);
     }
 
     public void listen () {
         if (!get_mapped () || audio != null || request != null) return;
-        pending = null;
         answer.label = "";
-        transcript.visible = launch.visible = false;
+        transcript.visible = false;
         setup.visible = Environment.find_program_in_path ("crimson-models") != null;
         var missing = Models.Speech.missing ();
         if (missing != null) {
@@ -201,9 +183,10 @@ public class VoicePanel : Gtk.Box {
             var text = yield session.recognise (recording);
             if (session != audio) return;
             audio = null;
+            text = Models.Speech.manual_command (text);
             answer.label = text;
             transcript.visible = true;
-            var reply = Models.Assistant.desktop_reply (text, new DateTime.now_local (), out pending);
+            var reply = Models.Assistant.desktop_reply (text, new DateTime.now_local ());
             if (reply != null) respond.begin (reply);
             else discover (text);
         } catch (Error e) {

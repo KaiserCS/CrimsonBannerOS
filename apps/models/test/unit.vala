@@ -117,8 +117,7 @@ void test_commands () {
     assert (Assistant.local_reply ("What time is it?", instant) == "It's 13:52.");
     assert (Assistant.local_reply ("What’s today's date?", instant).contains ("2026"));
     assert (Assistant.local_reply ("What time is it in Madrid?", instant) == null);
-    AppInfo? pending;
-    assert (Assistant.desktop_reply ("How does rain form?", instant, out pending) == null && pending == null);
+    assert (Assistant.desktop_reply ("How does rain form?", instant) == null);
     try {
         var root = DirUtils.make_tmp ("installed-apps-XXXXXX");
         var dir = Path.build_filename (root, "applications");
@@ -131,17 +130,16 @@ void test_commands () {
             if (fixtures[i] == "Hidden") entry += "NoDisplay=true\n";
             FileUtils.set_contents (Path.build_filename (dir, "%d.desktop".printf (i)), entry);
         }
-        assert (Assistant.desktop_reply ("Could you open Weather?", instant, out pending) == "Open Weather?");
-        assert (pending != null && pending.get_name () == "Weather");
-        assert (Assistant.desktop_reply ("Open the Weather app.", instant, out pending) == "Open Weather?");
-        assert (Assistant.desktop_reply ("Open Weather app", instant, out pending) == "Open Weather?");
-        assert (Assistant.desktop_reply ("Launch Settings", instant, out pending) == "Open System Settings?");
-        assert (Assistant.desktop_reply ("Start Task Manager.", instant, out pending) == "Open Task Manager?");
-        assert (Assistant.desktop_reply ("Open Firefox, please!", instant, out pending) == "Open Firefox?");
+        assert (Assistant.desktop_reply ("Could you open Weather?", instant) == "Opened Weather.");
+        assert (Assistant.desktop_reply ("Open the Weather app.", instant) == "Opened Weather.");
+        assert (Assistant.desktop_reply ("Open Weather app", instant) == "Opened Weather.");
+        assert (Assistant.desktop_reply ("Launch Settings", instant) == "Opened System Settings.");
+        assert (Assistant.desktop_reply ("Start Task Manager.", instant) == "Opened Task Manager.");
+        assert (Assistant.desktop_reply ("Open Firefox, please!", instant) == "Opened Firefox.");
         foreach (var bad in new string[] { "/bin/sh", "paint; id", "paint --help", "paint and files", "paint\nopen files",
                                         "unknown", "hidden", "double" }) {
-            var reply = Assistant.desktop_reply ("Open " + bad, instant, out pending);
-            assert (reply != null && pending == null);
+            var reply = Assistant.desktop_reply ("Open " + bad, instant);
+            assert (reply != null);
         }
         for (int i = 0; i < fixtures.length; i++) FileUtils.remove (Path.build_filename (dir, "%d.desktop".printf (i)));
         DirUtils.remove (dir);
@@ -192,8 +190,7 @@ void test_personality () {
     assert (Assistant.local_reply ("What are your values?", now).contains ("socialist values"));
     assert (Assistant.local_reply ("Thanks.", now) != null);
     assert (Assistant.local_reply ("Hello, how does rain form?", now) == null);
-    AppInfo? pending;
-    assert (Assistant.desktop_reply ("Hello, open Paint", now, out pending) == null && pending == null);
+    assert (Assistant.desktop_reply ("Hello, open Paint", now) == null);
     var req = Assistant.question ("chosen", "How does rain form?");
     assert (req.get_string_member ("task") == "ask" && req.get_string_member ("model") == "chosen");
     assert (req.get_boolean_member ("assistant"));
@@ -208,6 +205,32 @@ void test_reply_voice () {
     assert (Speech.VOICES[Speech.voice_index ("Heart")] == "Heart");
 }
 
+void test_wake_word () {
+    assert (!Speech.valid_wake_word (""));
+    assert (!Speech.valid_wake_word ("..."));
+    assert (!Speech.valid_wake_word ("Hey  Crimson"));
+    assert (!Speech.valid_wake_word (string.nfill (41, 'a')));
+    assert (Speech.valid_wake_word ("Hey Crimson"));
+    assert (Speech.wake_command ("Hey, CRIMSON! Open Paint.", "Hey Crimson") == "Open Paint.");
+    assert (Speech.wake_command ("Étoile?", "étoile") == "");
+    assert (Speech.wake_command ("Crimsonite open Paint", "Crimson") == null);
+    assert (Speech.wake_command ("Say Crimson, open Paint", "Crimson") == null);
+    assert (Speech.wake_command ("Open Paint", "") == null);
+    assert (Speech.wake_command ("", "Crimson") == null);
+    try {
+        assert (Speech.wake_word () == "");
+        Speech.remember_wake_word ("Hey Crimson");
+        assert (Speech.wake_word () == "Hey Crimson");
+        assert (Speech.manual_command ("Hey Crimson, open Paint") == "open Paint");
+        assert (Speech.manual_command ("Open Paint") == "Open Paint");
+        Speech.remember_wake_word ("");
+        assert (Speech.wake_word () == "");
+        var dir = Path.build_filename (Environment.get_user_config_dir (), "crimson-models");
+        FileUtils.remove (Path.build_filename (dir, "wake-word"));
+        DirUtils.remove (dir);
+    } catch (FileError e) { assert_not_reached (); }
+}
+
 void test_audio () {
     uint8[] pcm = { 0x34, 0x12, 0x78, 0x56 };
     try {
@@ -220,6 +243,10 @@ void test_audio () {
 }
 
 int main (string[] args) {
+    string config;
+    try { config = DirUtils.make_tmp ("models-config-XXXXXX"); }
+    catch (FileError e) { assert_not_reached (); }
+    Environment.set_variable ("XDG_CONFIG_HOME", config, true);
     Test.init (ref args);
     Test.add_func ("/models/discover", test_discover);
     Test.add_func ("/models/words", test_words);
@@ -230,5 +257,8 @@ int main (string[] args) {
     Test.add_func ("/models/assistant/app-data", test_app_data);
     Test.add_func ("/models/assistant/audio", test_audio);
     Test.add_func ("/models/assistant/reply-voice", test_reply_voice);
-    return Test.run ();
+    Test.add_func ("/models/assistant/wake-word", test_wake_word);
+    int result = Test.run ();
+    DirUtils.remove (config);
+    return result;
 }

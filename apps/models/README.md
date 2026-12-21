@@ -36,7 +36,21 @@ Open **Voice Assistant** from Start, choose **Assistant** in Models or run
 `crimson-models --page assistant`. The shortcut works when Models is already
 open. Type a question and press **Enter**, or use **Talk** and **Finish**.
 **Ctrl+Space** toggles recording while on this page. The microphone is off on
-startup. There is no wake word or background listener.
+startup.
+
+### Wake word
+
+In **Voice setup**, enter a word or phrase such as **Hey Crimson** and choose
+**Save**. Save a blank field to remove it. Once speech input is ready, choose
+**Listen for wake word** on the Assistant page and say “Hey Crimson, open
+Paint”. If you say just the phrase, wait for the listening prompt, then give
+your request within eight seconds.
+
+While waiting, Assistant checks five-second recordings locally with Whisper.
+It pauses recording during transcription and discards unrelated speech.
+Listening ends after one request, when you choose **Stop**, or when you
+switch away. Anyone within microphone range can trigger a request.
+**Talk** and the taskbar microphone still work with or without the phrase.
 
 ### Personality
 
@@ -81,7 +95,7 @@ sign-out. Hiding the button leaves the Start shortcut available.
    Under **Voice setup** → **Choose speech model**, select that file or a
    trusted English whisper.cpp model you already have. **Talk** appears
    when all three requirements are met. The microphone stays off until
-   you press **Talk** or **Ctrl+Space** on the Assistant page.
+   you press **Talk**, **Ctrl+Space** or **Listen for wake word**.
    The app remembers the path in `$XDG_CONFIG_HOME/crimson-models/whisper-model`
    (normally under `~/.config`). With no selection it looks in
    `$XDG_DATA_HOME/crimson-models/ggml-base.en.bin`.
@@ -108,9 +122,9 @@ a GGUF or llama.cpp. App data stays on this computer and is kept out of the
 model prompt. Generated text never runs commands.
 
 - **Open Paint**, **Launch Weather** or **Start Firefox** looks up the visible
-  installed app by name. Use its full name from Start. The assistant offers
-  **Open** only for a single match. Press it to launch, or **Clear** on the
-  Assistant page to cancel.
+  installed app by name. Use its full name from Start. The assistant opens
+  a single match immediately for spoken and typed requests. If several apps
+  share the name, none opens.
 - **What's the weather?** and **Will it rain tomorrow?** use Weather's saved
   forecast for the last place shown, in your chosen units. With no selection,
   the assistant uses the most recent saved forecast. Open Weather and refresh
@@ -127,7 +141,7 @@ For a manual check, start Models on Library, use the Start shortcut and ask
 a question using the microphone. Check that the transcript and selected model
 appear and the microphone is off before speech plays. Cancel a second recording
 and switch pages during a third. Neither should submit a question. Test
-**Open Paint** once with **Clear** and once with **Open**.
+**Open Paint** in both interfaces. Paint should open without a second click.
 
 ### Reply voices
 

@@ -2,8 +2,7 @@
 // The Assistant page and taskbar handle these requests before contacting a model.
 // Only the user's words arrive here. App data and generated answers are never commands.
 namespace Models.Assistant {
-    public string? desktop_reply (string words, DateTime now, out AppInfo? pending) {
-        pending = null;
+    public string? desktop_reply (string words, DateTime now) {
         var text = normalise (words);
         foreach (var prefix in new string[] { "can you ", "could you ", "would you " })
             if (text.has_prefix (prefix)) { text = text.substring (prefix.length); break; }
@@ -14,9 +13,12 @@ namespace Models.Assistant {
         foreach (var verb in new string[] { "open ", "launch ", "start " }) {
             if (!text.has_prefix (verb)) continue;
             var name = text.substring (verb.length).strip ();
-            pending = find_app (name);
-            if (pending == null) return "I couldn’t match one installed app. Try the full name shown in Start.";
-            return "Open %s?".printf (pending.get_name ());
+            var app = find_app (name);
+            if (app == null) return "I couldn’t match one installed app. Try the full name shown in Start.";
+            try {
+                if (app.launch (null, null)) return "Opened %s.".printf (app.get_name ());
+            } catch (Error e) {}
+            return "Couldn’t open %s. Check that it’s installed.".printf (app.get_name ());
         }
 
         var config = Environment.get_user_config_dir ();
