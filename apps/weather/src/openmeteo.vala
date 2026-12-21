@@ -70,30 +70,10 @@ public class OpenMeteo : Object {
     }
 
     private async string fetch (string url, string who, Cancellable? cancel) throws Error {
-        var msg = new Soup.Message ("GET", url);
-        if (msg == null) throw new NetError.FAILED ("The address of %s isn't usable. Check it in Settings.", who);
-        Bytes bytes;
-        try {
-            bytes = yield session.send_and_read_async (msg, Priority.DEFAULT, cancel);
-        } catch (Error e) {
-            if (e is IOError.CANCELLED) throw e;
-            if (e is IOError.TIMED_OUT) throw new NetError.FAILED ("%s took too long to answer. Try again in a while.", capital (who));
-            throw new NetError.FAILED ("%s couldn't be reached. Check the connection and try again.", capital (who));
-        }
-        var body = text_of (bytes);
-        check (msg.status_code, body, who);
+        uint code;
+        var body = yield Web.get (session, url, who, cancel, out code);
+        check (code, body, who);
         return body;
-    }
-
-    private static string capital (string s) { return s.substring (0, 1).up () + s.substring (1); }
-
-    private static string text_of (Bytes b) {
-        unowned uint8[] d = b.get_data ();
-        var z = new uint8[d.length + 1];
-        Memory.copy (z, d, d.length);
-        z[d.length] = 0;
-        string t = (string) z;
-        return t.validate () ? t : t.make_valid ();
     }
 
     /// A server's refusal in plain words, with its code; its own reason when it gave one (Open-Meteo's
@@ -108,7 +88,7 @@ public class OpenMeteo : Object {
             if (root != null && root.get_node_type () == Json.NodeType.OBJECT)
                 reason = root.get_object ().get_string_member_with_default ("reason", "");
         } catch (Error e) { }
-        var w = capital (who);
+        var w = Web.capital (who);
         switch (code) {
         case 400:
             throw new NetError.FAILED ("%s didn't accept the request%s (400).", w, reason != null && reason != "" ? ": " + reason : "");
@@ -119,6 +99,37 @@ public class OpenMeteo : Object {
         default:
             throw new NetError.FAILED ("%s answered %u%s.", w, code, reason != null && reason != "" ? " (" + reason + ")" : "");
         }
+    }
+}
+
+/// One request to a server, for the forecasts, the place search and the alerts.
+namespace Web {
+    /// The answer's text and its code. Not being answered at all is an error in plain words.
+    internal async string get (Soup.Session session, string url, string who, Cancellable? cancel, out uint code) throws Error {
+        code = 0;
+        var msg = new Soup.Message ("GET", url);
+        if (msg == null) throw new NetError.FAILED ("The address of %s isn't usable. Check it in Settings.", who);
+        Bytes bytes;
+        try {
+            bytes = yield session.send_and_read_async (msg, Priority.DEFAULT, cancel);
+        } catch (Error e) {
+            if (e is IOError.CANCELLED) throw e;
+            if (e is IOError.TIMED_OUT) throw new NetError.FAILED ("%s took too long to answer. Try again in a while.", capital (who));
+            throw new NetError.FAILED ("%s couldn't be reached. Check the connection and try again.", capital (who));
+        }
+        code = msg.status_code;
+        return text_of (bytes);
+    }
+
+    internal string capital (string s) { return s.substring (0, 1).up () + s.substring (1); }
+
+    private string text_of (Bytes b) {
+        unowned uint8[] d = b.get_data ();
+        var z = new uint8[d.length + 1];
+        Memory.copy (z, d, d.length);
+        z[d.length] = 0;
+        string t = (string) z;
+        return t.validate () ? t : t.make_valid ();
     }
 }
 

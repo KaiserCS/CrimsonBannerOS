@@ -128,7 +128,7 @@ namespace Models.Assistant {
         try {
             switch (text) {
             case "what can you control": case "show system commands": case "what can you do":
-                return "Ask about battery level, network status or unread notifications. Try “Set volume to 40 percent”, "
+                return "Try “Read the headlines” or “Any weather alerts?”. Ask about battery level, network status or unread notifications. Try “Set volume to 40 percent”, "
                     + "“Volume up”, “Mute sound”, “Unmute sound”, “Open display settings”, “Switch to dark mode”, “Turn on Night Light”, "
                     + "“Turn off Do Not Disturb”, “Show Task View” or “Lock my screen”.";
             case "volume up": case "turn up volume": case "increase volume":

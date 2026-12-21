@@ -58,11 +58,16 @@ The phrase can't start with a command word such as Open or What.
 
 ### Personality
 
+Every local model is asked to be a loyal, helpful comrade: honest and practical,
+never flattering. It advises on economic matters, from a household budget to a
+workplace or a plan, by explaining the choices, who gains, who pays and what is
+uncertain. It also helps with day-to-day tasks. Check important advice yourself.
+
 Say **Hello** or ask **What are your values?** to meet the assistant.
 These replies work without a language model. **Preview voice** plays the same
 greeting. Both the Assistant page and the taskbar use this personality.
 
-Every local model run starts with the same short statement of socialist values:
+Every run also starts with the same short statement of socialist values:
 solidarity, workers' dignity and democratic control of shared resources. It
 applies to every model and to Assistant, **Ask model** and Planner alike, and
 is written once, as `VALUES` in [helper.py](helper.py). Values guide advice.
@@ -88,11 +93,14 @@ views from project decisions. Expand **Sources** below an answer to see which
 references the model received. Check the original sources before relying on a summary.
 
 Policy sections are used only when a question is about this project or how its
-people work together, so everyday questions get no sources. When a question names
-Marx, Engels or Lenin and no reading covers it, the answer says that it comes
-from the model's memory. Desktop commands still run locally before model
-inference. No archive connection is needed. Do not paste personal or
-workplace records. **Ask model** and Planner don't use these sources.
+people work together, so everyday questions get no sources. General and historical
+questions can use a reading without naming an author: try “What is alienation?”
+or “How did the Soviet Union approach planning?” The model is told to treat a
+note as one author's argument, add general knowledge and say when it is unsure.
+When a question names Marx, Engels, Lenin, Luxemburg, Mao or Stalin and no
+reading covers it, the answer says that it comes from the model's memory. Desktop commands still run
+locally before model inference. No archive connection is needed. Do not paste
+personal or workplace records. **Ask model** and Planner don't use these sources.
 
 #### Reading list
 
@@ -100,22 +108,33 @@ The [offline catalogue](guide_readings.py) contains short paraphrases.
 Each link opens the cited text at the [Marxists Internet Archive](https://www.marxists.org/).
 Dates identify the works and can differ from the dates of publication or translation.
 
+- [Karl Marx, Economic and Philosophic Manuscripts (1844), first manuscript, “Estranged Labour”](https://www.marxists.org/archive/marx/works/1844/manuscripts/labour.htm)
 - [Karl Marx, Theses on Feuerbach (1845), II, III and XI](https://www.marxists.org/archive/marx/works/1845/theses/theses.htm)
 - [Friedrich Engels, The Principles of Communism (1847), questions 1–3](https://www.marxists.org/archive/marx/works/1847/11/prin-com.htm)
+- [Karl Marx, Wage Labour and Capital (1847), “Relation of Wage-Labour to Capital”](https://www.marxists.org/archive/marx/works/1847/wage-labour/ch06.htm)
 - [Karl Marx and Friedrich Engels, Manifesto of the Communist Party (1848), chapter I](https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch01.htm)
 - [Karl Marx, A Contribution to the Critique of Political Economy (1859), preface](https://www.marxists.org/archive/marx/works/1859/critique-pol-economy/preface.htm)
 - [Karl Marx, Value, Price and Profit (1865), sections VII–IX](https://www.marxists.org/archive/marx/works/1865/value-price-profit/ch02.htm)
 - [Karl Marx, Capital, Volume I (1867), chapter 1, sections 1 and 4](https://www.marxists.org/archive/marx/works/1867-c1/ch01.htm)
+- [Karl Marx, The Civil War in France (1871), third address, “The Paris Commune”](https://www.marxists.org/archive/marx/works/1871/civil-war-france/ch05.htm)
 - [Karl Marx, Critique of the Gotha Programme (1875), part I, point 3](https://www.marxists.org/archive/marx/works/1875/gotha/ch01.htm)
 - [Friedrich Engels, Socialism: Utopian and Scientific (1880), chapter III](https://www.marxists.org/archive/marx/works/1880/soc-utop/ch03.htm)
+- [Friedrich Engels, The Origin of the Family, Private Property and the State (1884), chapter II, part 3, “The Pairing Family”](https://www.marxists.org/archive/marx/works/1884/origin-family/ch02c.htm)
+- [Rosa Luxemburg, Reform or Revolution (1899), chapter VIII](https://www.marxists.org/archive/luxemburg/1900/reform-revolution/ch08.htm)
+- [V. I. Lenin, What Is to Be Done? (1902), chapter IV, section C](https://www.marxists.org/archive/lenin/works/1901/witbd/iv.htm)
 - [V. I. Lenin, The Three Sources and Three Component Parts of Marxism (1913), introduction and I–III](https://www.marxists.org/archive/lenin/works/1913/mar/x01.htm)
 - [V. I. Lenin, Imperialism, the Highest Stage of Capitalism (1916), chapter VII](https://www.marxists.org/archive/lenin/works/1916/imp-hsc/ch07.htm)
 - [V. I. Lenin, The State and Revolution (1917), chapter I, sections 1–2](https://www.marxists.org/archive/lenin/works/1917/staterev/ch01.htm)
+- [Mao Zedong, On Practice (1937), paragraphs 5–8 and conclusion](https://www.marxists.org/reference/archive/mao/selected-works/volume-1/mswv1_16.htm)
+- [Mao Zedong, On Contradiction (1937), section IV](https://www.marxists.org/reference/archive/mao/selected-works/volume-1/mswv1_17.htm)
+- [Mao Zedong, Some Questions Concerning Methods of Leadership (1943), points 2 and 4](https://www.marxists.org/reference/archive/mao/selected-works/volume-3/mswv3_13.htm)
+- [J. V. Stalin, Economic Problems of Socialism in the USSR (1951), remarks, section 3](https://www.marxists.org/reference/archive/stalin/works/1951/economic-problems/ch04.htm)
 
 To add a reading, check the cited section, write an original summary and
-record the author, work, date, section, archive path and topic phrases in
-`guide_readings.py`. Add a representative question to `test_helper.py`.
-Run `python3 -B test_helper.py -k guide` from this directory. The tests run
+record the author, work, date, section, path from the site root and topic phrases
+in `guide_readings.py`. List a topic that is also an everyday phrase in
+`EVERYDAY` in `project_guide.py`, so it needs an author or a theoretical or
+historical question. Add a representative question to `test_helper.py`. Run `python3 -B test_helper.py -k guide` from this directory. The tests run
 offline, so check links and summaries against the archive separately.
 
 ### Taskbar microphone
@@ -183,6 +202,17 @@ model prompt. Generated text never runs commands.
   forecast for the last place shown, in your chosen units. With no selection,
   the assistant uses the most recent saved forecast. Open Weather and refresh
   if the forecast is missing or at least 24 hours old.
+- **Any weather alerts?** reads the official alerts Weather last kept for the same
+  place: up to four by name, the gravest first, with when they're in force and when
+  Weather checked. Open Weather for what to do. After an hour the assistant no longer
+  says there are none, and after 24 hours it doesn't use them. Weather has official
+  alerts only for the United States and its territories, and the reply says when it
+  has none to read. It then gives what the saved forecast itself shows for today and
+  tomorrow: thunderstorms, heavy or freezing rain, heavy snow or showers, freezing
+  fog, 50 mm of rain or snow, wind of 62 km/h, heat of 35 °C or cold of −15 °C.
+- **Read the headlines** or **What's the news?** gives the five newest unread
+  headlines saved by News, with their sources and when News last checked. It
+  fetches nothing and marks nothing as read. Open News to add feeds or check them.
 - **What's next on my calendar?** reads the next saved event from Calendar.
   **What's on my calendar today?** lists what is left of today.
 - **How much free space do I have?** checks the drive holding your home folder.

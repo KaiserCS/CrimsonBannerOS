@@ -8,6 +8,10 @@ public class WeatherWindow : Gtk.ApplicationWindow {
     /// How old the forecast on screen may get before it's fetched again (while keep_updated is on).
     public const int64 STALE = 30 * 60;
 
+    /// How old the alerts may get before they're asked for again, and the last answer before it no longer says there are none.
+    public const int64 ALERTS_STALE = 5 * 60 - 30;
+    public const int64 ALERTS_OLD = 60 * 60;
+
     private PlaceList places;
     private WeatherSettings settings;
     private ForecastCache cache;
@@ -18,6 +22,17 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     private HashTable<string, Forecast> forecasts = new HashTable<string, Forecast> (str_hash, str_equal);
     private HashTable<string, string> problems = new HashTable<string, string> (str_hash, str_equal);
+    private AlertService alert_service = new AlertService ();
+    private AlertCache alert_cache;
+    private HashTable<string, Alerts> alerts = new HashTable<string, Alerts> (str_hash, str_equal);
+    private HashTable<string, string> alert_problems = new HashTable<string, string> (str_hash, str_equal);
+    private Place? alerts_fetching;
+    private Cancellable? alerts_cancel;
+    private uint alerts_timer;
+    /// The alerts' part of the page. It's drawn on its own, so a check every few minutes leaves the page where it's scrolled.
+    private Gtk.Box? alerts_box;
+    private Gtk.Label? alerts_note;
+    private string alerts_drawn = "";
     private Place? shown;
     private Place? fetching;
     private Cancellable? fetch_cancel;
@@ -86,6 +101,8 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         .weather-chart:focus:focus-visible { outline-offset: -3px; }
         .weather-chart { border-radius: 3px; background-color: #FBF8EF; color: #2A2823;
             background-image: linear-gradient(to bottom, rgba(70, 50, 20, 0.12), rgba(70, 50, 20, 0) 10px); }
+        .weather-alert { border-left: 4px solid @danger; padding: 2px 0 2px 12px; }
+        window.high-contrast .weather-alert { border-left-color: white; }
         .weather-found > box { padding: 8px 0; border-bottom: 1px solid @rule; }
         .weather-found { padding: 4px 14px; border-radius: 10px; }
         .weather-found > box:last-child { border-bottom: none; }
@@ -103,6 +120,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         this.places = places;
         this.settings = settings;
         this.cache = cache;
+        alert_cache = new AlertCache (cache.folder);
         this.sample = sample;
         h24 = sample ? false : WeatherSettings.clock_24h ();
         net = new OpenMeteo (settings.forecast_server, settings.search_server);
@@ -167,7 +185,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         keys.scope = Gtk.ShortcutScope.GLOBAL;
         foreach (var k in new string[] { "F5", "<Control>r" })
             keys.add_shortcut (new Gtk.Shortcut (Gtk.ShortcutTrigger.parse_string (k),
-                new Gtk.CallbackAction (() => { if (shown != null && page == "place") update (shown); return true; })));
+                new Gtk.CallbackAction (() => { if (shown != null && page == "place") refresh (shown); return true; })));
         add_controller (keys);
 
         search.placeholder_text = "City or town, such as Springfield, Illinois";
@@ -190,6 +208,8 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         close_request.connect (() => {
             if (fetch_cancel != null) fetch_cancel.cancel ();
             if (search_cancel != null) search_cancel.cancel ();
+            if (alerts_cancel != null) alerts_cancel.cancel ();
+            if (alerts_timer != 0) { GLib.Source.remove (alerts_timer); alerts_timer = 0; }
             if (timer != 0) { GLib.Source.remove (timer); timer = 0; }
             save_settings ();
             return false;
@@ -211,6 +231,11 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         // while the window is open: the place on screen once its forecast is over half an hour old
         if (!sample) timer = Timeout.add_seconds (15 * 60, () => {
             if (settings.keep_updated && shown != null) maybe_update (shown);
+            return GLib.Source.CONTINUE;
+        });
+        // and its alerts, which can be short warnings, every 5 minutes; those that are over go
+        if (!sample) alerts_timer = Timeout.add_seconds (5 * 60, () => {
+            if (shown != null) { maybe_update_alerts (shown); draw_alerts (shown); }
             return GLib.Source.CONTINUE;
         });
     }
@@ -334,15 +359,21 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             Forecast? f = sample ? sample_forecast (p) : cache.load (p);
             if (f != null) forecasts.insert (p.key, f);
         }
+        if (alerts.lookup (p.key) == null && settings.alerts) {
+            Alerts? a = sample ? new Alerts () : alert_cache.load (p);
+            if (sample) a.fetched = now ();
+            if (a != null) alerts.insert (p.key, a);
+        }
         navigating = false;
         lay_out ();
         show_page ("place");
-        if (!sample) maybe_update (p);
+        if (!sample) { maybe_update (p); maybe_update_alerts (p); }
     }
 
     public void show_page (string id) {
         page = id;
         if (id == "place" && shown == null) page = "add";
+        alerts_box = null;
         Gtk.Widget? c;
         while ((c = body.get_first_child ()) != null) body.remove (c);
         fill_nav ();
@@ -410,9 +441,9 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         actions.valign = Gtk.Align.START;
         actions.margin_top = 6;
         var refresh = Crimson.pill ("Refresh");
-        refresh.tooltip_text = "Get the forecast again (F5)";
+        refresh.tooltip_text = "Get the forecast and alerts again (F5)";
         refresh.sensitive = fetching != p;
-        refresh.clicked.connect (() => update (p));
+        refresh.clicked.connect (() => this.refresh (p));
         actions.append (refresh);
         var remove = Crimson.pill ("Remove");
         remove.tooltip_text = "Stop following this place";
@@ -429,6 +460,11 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             if (f == null) panel.append (Crimson.muted ("The forecast is kept on this computer once it's here, for when the network isn't."));
             col.append (panel);
         }
+
+        alerts_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        alerts_drawn = "";
+        draw_alerts (p);
+        col.append (alerts_box);
 
         if (f == null) {
             if (problem == null || fetching == p) {
@@ -463,6 +499,97 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         col.append (fine);
         col.append (credit);
         return col;
+    }
+
+    /// The official alerts in force, the gravest first, each with what to do and the service's own words folded away.
+    /// Under them, or alone when there are none, whose they are and when they were checked.
+    private void draw_alerts (Place p) {
+        if (alerts_box == null || page != "place" || shown != p) return;
+        var t = now ();
+        var a = settings.alerts ? alerts.lookup (p.key) : null;
+        var active = a != null ? a.active (t) : new GenericArray<Alert> ();
+        var note = alerts_words (p, a, active.length, t);
+        var drawing = "drawn";
+        for (int i = 0; i < active.length; i++) drawing += "\n%s %s".printf (active[i].id, active[i].when (t, h24));
+        if (drawing == alerts_drawn) {      // (an alert being read stays open)
+            alerts_note.label = note;
+            return;
+        }
+        alerts_drawn = drawing;
+        Gtk.Widget? c;
+        while ((c = alerts_box.get_first_child ()) != null) alerts_box.remove (c);
+        var into = alerts_box;
+        if (active.length > 0) {
+            into = Crimson.panel (Gtk.Orientation.VERTICAL, 14);
+            into.append (Crimson.kicker (active.length == 1 ? "Official alert" : "%d official alerts".printf (active.length), true));
+            alerts_box.append (into);
+        }
+        for (int i = 0; i < active.length; i++) into.append (alert_row (active[i], t));
+        alerts_note = new Gtk.Label (note);
+        alerts_note.add_css_class ("caption");
+        alerts_note.xalign = 0;
+        alerts_note.wrap = true;
+        alerts_note.accessible_role = Gtk.AccessibleRole.STATUS;
+        into.append (alerts_note);
+    }
+
+    private string alerts_words (Place p, Alerts? a, int active, int64 t) {
+        if (!settings.alerts) return "Official weather alerts are off in Settings.";
+        if (a != null && !a.covered)
+            return "Weather has no official alerts for this place. Check with its own weather service.";
+        var problem = alert_problems.lookup (p.key);
+        if (a == null) {
+            if (alerts_fetching == p) return "Checking for official alerts…";
+            return problem != null ? "Official alerts couldn't be checked. " + problem
+                : "Official alerts haven't been checked. Press Refresh when this computer is online.";
+        }
+        var checked = Clock.updated (a.fetched, t, h24).replace ("Updated ", "");
+        if (problem != null) return "Official alerts were last checked %s, and couldn't be checked again. %s".printf (checked, problem);
+        if (t - a.fetched >= ALERTS_OLD) return "Official alerts were last checked %s. Press Refresh for any since.".printf (checked);
+        if (sample && active > 0) return "Example alerts, made up for the pictures.";
+        return active > 0 ? "From the National Weather Service. Checked %s.".printf (checked)
+            : "No official alerts in force from the National Weather Service. Checked %s.".printf (checked);
+    }
+
+    private Gtk.Widget alert_row (Alert a, int64 t) {
+        var row = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        row.add_css_class ("weather-alert");
+        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        top.append (new Gtk.Image.from_icon_name ("dialog-warning-symbolic"));
+        var name = h2 (a.event);
+        top.append (name);
+        if (a.severity != "") {
+            var badge = Crimson.badge (a.severity);
+            badge.valign = Gtk.Align.CENTER;
+            top.append (badge);
+        }
+        row.append (top);
+        var when = a.when (t, h24);
+        if (when != "") {
+            var l = new Gtk.Label (when.substring (0, 1).up () + when.substring (1));
+            l.xalign = 0;
+            l.wrap = true;
+            row.append (l);
+        }
+        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        words.margin_top = 6;
+        string[] parts = { "What to do", a.instruction, "The alert", a.description, "Where", a.area, "Issued by", a.sender };
+        for (int i = 0; i < parts.length; i += 2) {
+            if (parts[i + 1].strip () == "") continue;
+            words.append (Crimson.kicker (parts[i]));
+            var l = new Gtk.Label (Alert.flow (parts[i + 1]));
+            l.xalign = 0;
+            l.wrap = true;
+            l.wrap_mode = Pango.WrapMode.WORD_CHAR;
+            words.append (l);
+        }
+        if (words.get_first_child () != null) {
+            var more = new Gtk.Expander ("What to do and details");
+            more.update_property (Gtk.AccessibleProperty.LABEL, "What to do and details: " + a.event, -1);
+            more.child = words;
+            row.append (more);
+        }
+        return row;
     }
 
     /// "Updated 2:05 PM · 3:20 PM there", "Updating…", "An example forecast, made up for the pictures".
@@ -765,6 +892,59 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         if (f == null || now () - f.fetched > STALE) update (p);
     }
 
+    private void refresh (Place p) {
+        update (p);
+        update_alerts (p);
+    }
+
+    private void maybe_update_alerts (Place p) {
+        if (!settings.keep_updated) return;
+        var a = alerts.lookup (p.key);
+        // where the service looks after doesn't change from day to day: Refresh asks again
+        if (a == null || (a.covered && now () - a.fetched > ALERTS_STALE)) update_alerts (p);
+    }
+
+    /// Asks for a place's official alerts now. A forecast that can't come doesn't stop them, nor they it.
+    private void update_alerts (Place p) {
+        if (sample || !settings.alerts || alerts_fetching == p) return;
+        if (alerts_cancel != null) alerts_cancel.cancel ();
+        var cancel = new Cancellable ();
+        alerts_cancel = cancel;
+        alerts_fetching = p;
+        draw_alerts (p);
+        alert_service.alerts.begin (p, cancel, (o, r) => {
+            try {
+                var body = alert_service.alerts.end (r);
+                if (cancel.is_cancelled ()) return;
+                var a = body != null ? Alerts.parse (body) : new Alerts ();
+                a.covered = body != null;
+                a.fetched = now ();
+                alerts.insert (p.key, a);
+                alert_problems.remove (p.key);
+                try { alert_cache.save (p, body, a.fetched); }
+                catch (Error e) { warning ("the alerts couldn't be kept: %s", e.message); }
+            } catch (Error e) {
+                if (cancel.is_cancelled ()) return;
+                alert_problems.insert (p.key, e.message);
+            }
+            alerts_fetching = null;
+            alerts_cancel = null;
+            draw_alerts (p);
+        });
+    }
+
+    private void stop_alerts () {
+        if (alerts_cancel != null) alerts_cancel.cancel ();
+        alerts_cancel = null;
+        alerts_fetching = null;
+    }
+
+    private void forget_alerts (Place p) {
+        alerts.remove (p.key);
+        alert_problems.remove (p.key);
+        if (!sample) alert_cache.forget (p);
+    }
+
     /// Fetches a place's forecast now (one at a time: a new request stops the last).
     public void update (Place p) {
         if (sample) return;
@@ -798,10 +978,12 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     private async void remove_place (Place p) {
         var answer = yield Crimson.ask (this, "Remove %s?".printf (p.name),
-            "Its forecast is forgotten too. You can add it again from Add a place.", { "Remove", "Cancel" }, 1, 0, true);
+            "Its forecast and alerts are forgotten too. You can add it again from Add a place.", { "Remove", "Cancel" }, 1, 0, true);
         if (answer != 0) return;
         places.remove (p);
         if (!sample) cache.forget (p);
+        if (alerts_fetching == p) stop_alerts ();
+        forget_alerts (p);
         forecasts.remove (p.key);
         problems.remove (p.key);
         save_places ();
@@ -980,6 +1162,33 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         updates.append (Crimson.muted ("On: the place on screen is fetched again when it's shown and every 15 minutes while its forecast is over half an hour old. Off: only when you press Refresh or add a place. Nothing is fetched while Weather is closed."));
         col.append (updates);
 
+        var official = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+        official.append (Crimson.kicker ("Official alerts"));
+        var arow = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        const string ALERTS = "Show weather alerts from the National Weather Service";
+        var al = new Gtk.Label (ALERTS);
+        al.xalign = 0;
+        al.hexpand = true;
+        al.wrap = true;
+        arow.append (al);
+        var asw = new Gtk.Switch ();
+        asw.active = settings.alerts;
+        asw.valign = Gtk.Align.CENTER;
+        asw.update_property (Gtk.AccessibleProperty.LABEL, ALERTS, -1);
+        asw.notify["active"].connect (() => {
+            settings.alerts = asw.active;
+            save_settings ();
+            // off, none are left behind to be read as if they were still being checked
+            if (!asw.active) {
+                stop_alerts ();
+                for (int i = 0; i < places.items.length; i++) forget_alerts (places.items[i]);
+            }
+        });
+        arow.append (asw);
+        official.append (arow);
+        official.append (Crimson.muted ("For the United States and its territories. While Weather is open, the place on screen is checked every 5 minutes, or only when you press Refresh if keeping up to date is off. Voice Assistant can read out the alerts kept here. Weather gives no warning while it's closed, so keep another way to hear of danger."));
+        col.append (official);
+
         var servers = Crimson.panel (Gtk.Orientation.VERTICAL, 10);
         servers.append (Crimson.kicker ("Servers"));
         servers.append (Crimson.muted ("Open-Meteo's server is free software (AGPL-3.0), so an organisation can run its own and give its address here."));
@@ -1064,9 +1273,10 @@ public class WeatherWindow : Gtk.ApplicationWindow {
         string[] sections = {
             "Open-Meteo", "A weather service run by OpenMeteo GmbH in Switzerland, free for non-commercial use, without an account. Its server is free software (AGPL-3.0) that anyone may run. Its forecasts are shared under CC BY 4.0: they may be used and passed on, with credit.",
             "The weather services behind it", "Open-Meteo combines the open forecast models of national and international weather services, among them NOAA (the United States), the Canadian Meteorological Centre, Germany's DWD, Météo-France, the Norwegian Meteorological Institute, the UK Met Office and the European Centre for Medium-Range Weather Forecasts. Each picks the best model for the place.",
+            "Official alerts", "Weather alerts come from the National Weather Service, a public agency of the United States, and are shown in its own words. It looks after the United States and its territories, so Weather has none for places elsewhere. The service neither runs nor endorses Weather.",
             "Finding places", "Searching for a place sends what you type to Open-Meteo's place search, which answers from GeoNames, a gazetteer anyone may edit. Places given by their coordinates need no search.",
-            "What leaves this computer", "Only when Weather is open: a place's coordinates, rounded to about a kilometre, when its forecast is fetched, and what you type when you search. The requests name Weather, and no account, address book or location service is used. With \"Keep the forecast up to date\" off in Settings, nothing is fetched until you ask.",
-            "On this computer", "Your places and settings are in %s; the last forecast of each place is kept in %s, so it can be read without the network.".printf (
+            "What leaves this computer", "Only when Weather is open: a place's coordinates, rounded to about a kilometre, when its forecast is fetched and, in or near the United States, when its alerts are, and what you type when you search. The requests name Weather, and no account, address book or location service is used. With \"Keep the forecast up to date\" off in Settings, nothing is fetched until you ask.",
+            "On this computer", "Your places and settings are in %s; the last forecast and alerts of each place are kept in %s, so they can be read without the network.".printf (
                 tilde (Path.get_dirname (places.file)), tilde (cache.folder))
         };
         for (int i = 0; i < sections.length; i += 2) {
@@ -1089,7 +1299,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
 
     // ───────── the screenshots ─────────
 
-    /// For the screenshots: a place (place, night), a clear night (night), Add a place with a search's answer (add), Settings, About, or
+    /// For the screenshots: a place (place, night), its alerts (alerts), a clear night (night), Add a place with a search's answer (add), Settings, About, or
     /// a place with no forecast and the network gone (offline).
     public void show_sample (string id) {
         switch (id) {
@@ -1102,6 +1312,17 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             found.add (new Place ("Springfield", 39.92, -83.81, "Ohio", "United States"));
             found.add (new Place ("Springfield", 44.05, -123.02, "Oregon", "United States"));
             show_page ("add");
+            break;
+        case "alerts":
+            show_place (places.items[0]);
+            try {
+                var a = Alerts.parse (Sample.alerts_json ());
+                a.fetched = now ();
+                alerts.insert (shown.key, a);
+            } catch (Error e) { warning ("the example alerts: %s", e.message); }
+            show_page ("place");
+            for (var c = alerts_box.get_first_child ().get_first_child (); c != null; c = c.get_next_sibling ())
+                if (c.has_css_class ("weather-alert")) { ((Gtk.Expander) c.get_last_child ()).expanded = true; break; }
             break;
         case "night":
             show_place (places.items[0]);

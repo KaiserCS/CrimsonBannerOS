@@ -53,9 +53,11 @@ if get_option('app')
   # the painted skies, shared with Weather's own window
   skyart = configure_file(input: '../apps/weather/src/skyart.vala', output: 'weather-skyart.vala', copy: true)
   gauge = configure_file(input: '../utilities/src/gauge.vala', output: 'gauge.vala', copy: true)
+  # Weather's kept alerts, for the taskbar's assistant (no GTK, no network)
+  alerts = configure_file(input: '../apps/weather/src/alerts.vala', output: 'weather-alerts.vala', copy: true)
   # The optional Models app provides the helper at runtime. Keep recording, voice preferences
   # and desktop requests identical in both interfaces.
-  voice = []
+  voice = [alerts]
   foreach part : ['client/helper', 'src/assistant', 'src/desktop', 'src/system', 'src/speech', 'src/microphone']
     voice += configure_file(input: '../apps/models/' + part + '.vala', output: 'models-' + part.split('/')[1] + '.vala', copy: true)
   endforeach

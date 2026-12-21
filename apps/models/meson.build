@@ -11,7 +11,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the helper's client (shared with Planner) and the library with its words: no GTK, so the tests run anywhere
 forecast = configure_file(input: get_option('tree') / 'apps/weather/src/forecast.vala', output: 'weather-forecast.vala', copy: true)
-model = [forecast] + files('client/helper.vala', 'src/library.vala', 'src/assistant.vala', 'src/desktop.vala', 'src/system.vala', 'src/speech.vala')
+alerts = configure_file(input: get_option('tree') / 'apps/weather/src/alerts.vala', output: 'weather-alerts.vala', copy: true)
+model = [forecast, alerts] + files('client/helper.vala', 'src/library.vala', 'src/assistant.vala', 'src/desktop.vala', 'src/system.vala', 'src/speech.vala')
 unit = executable('models-unit', model, 'test/unit.vala', 'test/system.vala', dependencies: base)
 test('discover read, each model once, the sentences, answers kept in memory', unit)
 
@@ -19,8 +20,9 @@ python = find_program('python3', required: false)
 if python.found()
   test('Kokoro voice files and spoken text', python, args: ['-B', meson.current_source_dir() / 'test_voice.py'],
     workdir: meson.current_source_dir())
+  # alone: it checks that no socket folder is left in /tmp, where the test below makes its own
   test('the helper against a stand-in llama-server', python, args: ['-B', meson.current_source_dir() / 'test_helper.py'],
-    workdir: meson.current_source_dir(), timeout: 120)
+    workdir: meson.current_source_dir(), timeout: 120, is_parallel: false)
   test('downloads, imports and the sandbox', python, args: ['-B', meson.current_source_dir() / 'test_models.py'],
     workdir: meson.current_source_dir())
 endif

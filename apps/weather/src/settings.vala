@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Weather's settings (~/.config/crimson-weather/settings.json): the units, whether to keep the forecast up to date
-// while the window is open, the two servers, and the place last shown. The 24-hour clock is the desktop's own
+// while the window is open, official alerts, the two servers, and the place last shown. The 24-hour clock is the desktop's own
 // setting (~/.config/redstaros/settings.json, Clock24h). No GTK here.
 namespace Weather {
 
@@ -8,6 +8,8 @@ public class WeatherSettings : Object {
     public Units units = new Units ();
     /// While the window is open, fetch the place on screen again when its forecast is over half an hour old.
     public bool keep_updated = true;
+    /// Ask the National Weather Service for official alerts, for places it looks after.
+    public bool alerts = true;
     public string forecast_server = OpenMeteo.FORECAST_SERVER;
     public string search_server = OpenMeteo.SEARCH_SERVER;
     /// The place last shown (its key).
@@ -47,6 +49,7 @@ public class WeatherSettings : Object {
             default: break;
             }
             s.keep_updated = o.get_boolean_member_with_default ("KeepUpdated", true);
+            s.alerts = o.get_boolean_member_with_default ("Alerts", true);
             var f = o.get_string_member_with_default ("ForecastServer", "");
             if (OpenMeteo.usable_server (f)) s.forecast_server = f;
             var g = o.get_string_member_with_default ("SearchServer", "");
@@ -66,6 +69,7 @@ public class WeatherSettings : Object {
         b.set_member_name ("Wind"); b.add_string_value (parts[1]);
         b.set_member_name ("Rain"); b.add_string_value (parts[2]);
         b.set_member_name ("KeepUpdated"); b.add_boolean_value (keep_updated);
+        b.set_member_name ("Alerts"); b.add_boolean_value (alerts);
         b.set_member_name ("ForecastServer"); b.add_string_value (forecast_server);
         b.set_member_name ("SearchServer"); b.add_string_value (search_server);
         b.set_member_name ("Shown"); if (shown != null) b.add_string_value (shown); else b.add_null_value ();

@@ -11,7 +11,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         cc.find_library('m', required: false)]
 
 # the forecast, places, settings, the server and the pictures: no GTK, so the tests run anywhere
-model = files('src/forecast.vala', 'src/places.vala', 'src/settings.vala', 'src/openmeteo.vala', 'src/sample.vala',
+model = files('src/forecast.vala', 'src/places.vala', 'src/settings.vala', 'src/openmeteo.vala', 'src/alerts.vala',
+              'src/nws.vala', 'src/sample.vala',
               'src/glyph.vala')
 
 unit = executable('weather-unit', model, 'test/unit.vala', dependencies: base)

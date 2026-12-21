@@ -23,7 +23,7 @@ prepare() {
   # the parts of the tree Models is built from, laid out as in it
   rm -rf "$srcdir/tree"
   mkdir -p "$srcdir/tree/apps/weather/src"
-  cp "$CRIMSON_TREE/apps/weather/src/forecast.vala" "$srcdir/tree/apps/weather/src/"
+  cp "$CRIMSON_TREE/apps/weather/src/forecast.vala" "$CRIMSON_TREE/apps/weather/src/alerts.vala" "$srcdir/tree/apps/weather/src/"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/models" "$srcdir/tree/apps/"
   cp "$CRIMSON_TREE/PRINCIPLES.md" "$srcdir/tree/"
