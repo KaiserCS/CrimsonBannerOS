@@ -208,16 +208,65 @@ void test_alerts () {
         var reply = Assistant.alerts_reply (settings, dir, now);
         assert (reply.contains ("Leeds") && reply.contains ("today, thunderstorm and wind up to 62 mph"));
         assert (reply.contains ("tomorrow, heat up to 36°") && !reply.contains ("hail") && !reply.contains ("cold"));
-        assert (reply.contains ("can’t see official alerts"));
+        assert (reply.has_suffix ("Weather has no recent official alerts saved, so open it to check, or ask your weather service."));
         assert (Assistant.alerts_reply (settings, dir, now + 86400).has_prefix ("Open Weather"));
         FileUtils.set_contents (cache, FORECAST.printf (now - 120, day - 86400, day, day + 604800, 95, 100).replace ("36", "20"));
         reply = Assistant.alerts_reply (settings, dir, now);
         // only today is in this one, so nothing is said of tomorrow
-        assert (reply.has_prefix ("Nothing severe for today in ") && reply.contains ("can’t see official alerts"));
+        assert (reply.has_prefix ("Nothing severe for today in ") && reply.contains ("no recent official alerts"));
         FileUtils.set_contents (cache, "broken");
         assert (Assistant.alerts_reply (settings, dir, now).has_prefix ("Open Weather"));
         FileUtils.remove (settings);
         FileUtils.remove (cache);
+        DirUtils.remove (dir);
+    } catch (Error e) { assert_not_reached (); }
+}
+
+void test_official_alerts () {
+    try {
+        var dir = DirUtils.make_tmp ("official-XXXXXX");
+        var settings = Path.build_filename (dir, "settings.json");
+        var forecast = Path.build_filename (dir, "forecast-1.00_2.00.json");
+        var file = Path.build_filename (dir, "alerts-1.00_2.00.json");
+        int64 now = new DateTime.utc (2026, 11, 8, 13, 52, 0).to_unix ();
+        int64 day = new DateTime.utc (2026, 11, 8, 0, 0, 0).to_unix ();
+        const string KEPT = """{"Fetched":%lld,"Covered":true,"Alerts":{"features":[%s]}}""";
+        const string ONE = """{"properties":{"id":"%s","status":"Actual","event":"%s","severity":"%s","ends":"2026-11-0%dT18:00:00+00:00"}}""";
+        FileUtils.set_contents (settings, """{"Temperature":"celsius","Shown":"1.00_2.00"}""");
+        var both = ONE.printf ("a", "Wind\\n Advisory.", "Moderate", 8) + "," + ONE.printf ("b", "Flood Warning", "Severe", 9)
+            + "," + ONE.printf ("c", "Flood Warning", "Severe", 9) + "," + ONE.printf ("d", "Old Warning", "Extreme", 7);
+        FileUtils.set_contents (file, KEPT.printf (now - 60, both));
+        // with no forecast kept, still the alerts: the gravest first, the same words once, none that are over
+        var reply = Assistant.alerts_reply (settings, dir, now);
+        assert (reply.has_prefix ("Take care. Official alerts from the National Weather Service, checked "));
+        assert (reply.has_suffix (": Flood Warning until tomorrow 18:00; Wind Advisory until 18:00. Open Weather for what to do."));
+        reply = Assistant.alerts_reply (settings, dir, now + 7200);
+        assert (reply.has_suffix ("Open Weather for what to do and to check for any since."));
+
+        FileUtils.set_contents (forecast, """{"Fetched":%lld,"Place":{"Name":"Leeds"},"Forecast":{"latitude":1,"longitude":2,
+            "daily":{"time":[%lld],"temperature_2m_max":[36],"temperature_2m_min":[5],"weather_code":[1]}}}""".printf (now - 60, day));
+        reply = Assistant.alerts_reply (settings, dir, now);
+        assert (reply.contains ("Flood Warning") && reply.has_suffix (" shows: today, heat up to 36°."));
+        FileUtils.set_contents (file, KEPT.printf (now - 60, ""));
+        reply = Assistant.alerts_reply (settings, dir, now);
+        assert (reply.has_prefix ("No official alerts in force from the National Weather Service, checked ") && reply.contains ("36°"));
+        // an old answer never says that there are none, and after a day it isn't used
+        reply = Assistant.alerts_reply (settings, dir, now + 7200);
+        assert (reply.has_prefix ("Weather last checked for official alerts ") && !reply.contains ("No official"));
+        FileUtils.set_contents (file, KEPT.printf (now - 86400, both));
+        reply = Assistant.alerts_reply (settings, dir, now);
+        assert (!reply.contains ("Flood") && reply.contains ("no recent official alerts"));
+        FileUtils.set_contents (file, """{"Fetched":%lld,"Covered":false,"Alerts":null}""".printf (now - 60));
+        assert (Assistant.alerts_reply (settings, dir, now).contains ("no official alerts for this place"));
+        foreach (var bad in new string[] { "broken", "[]", """{"Fetched":%lld}""".printf (now), KEPT.printf (now - 60, "7") }) {
+            FileUtils.set_contents (file, bad);
+            assert (Assistant.alerts_reply (settings, dir, now).contains ("no recent official alerts"));
+        }
+        // with no place chosen, the newest forecast's
+        FileUtils.set_contents (settings, "{}");
+        FileUtils.set_contents (file, KEPT.printf (now - 60, both));
+        assert (Assistant.alerts_reply (settings, dir, now).contains ("Flood Warning"));
+        foreach (var f in new string[] { settings, forecast, file }) FileUtils.remove (f);
         DirUtils.remove (dir);
     } catch (Error e) { assert_not_reached (); }
 }
@@ -450,6 +499,7 @@ int main (string[] args) {
     Test.add_func ("/models/assistant/open-questions", test_open_questions);
     Test.add_func ("/models/assistant/app-data", test_app_data);
     Test.add_func ("/models/assistant/alerts", test_alerts);
+    Test.add_func ("/models/assistant/official-alerts", test_official_alerts);
     Test.add_func ("/models/assistant/headlines", test_headlines);
     Test.add_func ("/models/assistant/briefing-requests", test_briefing_requests);
     Test.add_func ("/models/assistant/audio", test_audio);

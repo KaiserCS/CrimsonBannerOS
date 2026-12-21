@@ -69,6 +69,10 @@ async void server_test () throws Error {
     var stand = new Stand ((path, query, msg) => {
         var name = query != null ? query.lookup ("name") : null;
         if (path == "/v1/forecast") Stand.reply (msg, 200, forecast);
+        else if (path == "/alerts/active" && query.lookup ("point") == "41.85,-87.65") Stand.reply (msg, 200, Sample.alerts_json ());
+        else if (path == "/alerts/active" && query.lookup ("point") == "43.65,-79.38")
+            Stand.reply (msg, 400, """{"title":"Invalid Parameter","status":400,"detail":"Parameter \"point\" is invalid: out of bounds"}""");
+        else if (path == "/alerts/active") Stand.reply (msg, 400, """{"title":"Bad Request","detail":"Bad Request"}""");
         else if (path == "/v1/search" && name == "Springfield, Illinois") Stand.reply (msg, 200, SEARCH);
         else if (path == "/v1/search" && name == "Atlantis") Stand.reply (msg, 200, """{"generationtime_ms":0.2}""");
         else if (path == "/bad/v1/forecast") Stand.reply (msg, 400, """{"error":true,"reason":"Latitude must be in range of -90 to 90°. Given: 91.0."}""");
@@ -123,6 +127,24 @@ async void server_test () throws Error {
         yield new OpenMeteo (stand.base_url + "/slow-down", stand.base_url).forecast (place);
         error ("too many");
     } catch (NetError e) { yes (e.message.contains ("(429)") && e.message.has_prefix ("The forecast server"), e.message); }
+
+    // the official alerts: the same rounding, and nothing else about the person
+    var service = new AlertService (stand.base_url);
+    asked = stand.asked.length;
+    var alerts = Alerts.parse (yield service.alerts (place));
+    yes (alerts.items.length == 2 && alerts.covered, "two alerts");
+    eq (stand.queries[asked].lookup ("point"), "41.85,-87.65", "the place, rounded");
+    yes (stand.queries[asked].size () == 2 && stand.queries[asked].lookup ("status") == "actual", "real alerts only");
+    eq (stand.agents[asked], "CrimsonWeather/1.0", "the program's name and no more");
+    yes ((yield service.alerts (new Place ("Toronto", 43.65, -79.38))) == null, "a place the service doesn't look after");
+    asked = stand.asked.length;
+    foreach (var far in new Place[] { new Place ("London", 51.51, -0.13), new Place ("Sydney", -33.87, 151.21) })
+        yes ((yield service.alerts (far)) == null, far.name + " has none");
+    yes (stand.asked.length == asked, "and the service isn't told of either");
+    try {
+        yield service.alerts (new Place ("Denver", 39.74, -104.98));
+        error ("a refusal read as no alerts");
+    } catch (NetError e) { yes (e.message.has_prefix ("The National Weather Service") && e.message.contains ("(400)"), e.message); }
 
     // a server that isn't there (nothing listens on port 1)
     try {
@@ -358,17 +380,20 @@ int main (string[] args) {
     Test.add_func ("/settings", () => {
         var file = temp_file ("settings/settings.json");
         var s = WeatherSettings.load (file, "en_US.UTF-8");
+        yes (s.alerts, "official alerts");
         yes (s.units.temp == TempUnit.FAHRENHEIT && s.keep_updated, "the region's units, kept up to date");
         eq (s.forecast_server, OpenMeteo.FORECAST_SERVER, "Open-Meteo's forecasts");
         s.units.temp = TempUnit.CELSIUS;
         s.units.wind = WindUnit.MS;
         s.keep_updated = false;
+        s.alerts = false;
         s.forecast_server = "https://weather.example.org";
         s.shown = "41.85_-87.65";
         try { s.save (); } catch (Error e) { error (e.message); }
         var back = WeatherSettings.load (file, "en_US.UTF-8");
         yes (back.units.temp == TempUnit.CELSIUS && back.units.wind == WindUnit.MS && back.units.rain == RainUnit.INCH, "units read back");
         yes (!back.keep_updated, "not kept up to date");
+        yes (!back.alerts, "no alerts");
         eq (back.forecast_server, "https://weather.example.org", "an organisation's own server");
         eq (back.search_server, OpenMeteo.SEARCH_SERVER, "the search unchanged");
         eq (back.shown, "41.85_-87.65", "the place last shown");
@@ -377,6 +402,7 @@ int main (string[] args) {
         try { FileUtils.set_contents (odd, """{"Temperature":"kelvin","ForecastServer":"ftp://x","SearchServer":"https://","KeepUpdated":"yes"}"""); }
         catch (Error e) { error (e.message); }
         var o = WeatherSettings.load (odd, "de_DE.UTF-8");
+        yes (o.alerts, "settings from before the alerts have them on");
         yes (o.units.temp == TempUnit.CELSIUS, "an unknown unit: the region's");
         eq (o.forecast_server, OpenMeteo.FORECAST_SERVER, "an address that isn't a web server is ignored");
         eq (o.search_server, OpenMeteo.SEARCH_SERVER, "an address without a host is ignored");
@@ -409,6 +435,49 @@ int main (string[] args) {
         cache.forget (p);
         yes (!FileUtils.test (cache.path_for (p), FileTest.EXISTS), "forgotten");
         try { cache.save (p, "not json", 1); error ("kept something that isn't a forecast"); } catch (Error e) { }
+    });
+
+    Test.add_func ("/alerts", () => {
+        Alerts a;
+        try { a = Alerts.parse (Sample.alerts_json ()); } catch (Error e) { error (e.message); }
+        var t = Sample.now ();
+        eq (a.items[0].event, "Winter Storm Warning", "the gravest first");
+        eq (a.items[0].when (t, false), "from tomorrow 6:00 AM until Saturday 12:00 AM", "one to come, on the place's clock");
+        eq (a.items[1].when (t, true), "until 20:00", "one in force");
+        yes (a.active (t).length == 2 && a.active (t + 6 * 3600).length == 1 && a.active (t + 3 * 86400).length == 0,
+             "each goes when its weather ends, not when its message does");
+        eq (Alert.flow (a.items[0].description), "* WHAT...Heavy snow expected. Total snow accumulations of 5 to 8 inches.\n\n"
+            + "* IMPACTS...Travel could be very difficult.", "broken lines joined, paragraphs kept");
+        eq (Alert.flow ("Stage   Flow\n12 ft   300\n- one\n- two"), "Stage   Flow\n12 ft   300\n- one\n- two", "tables and lists kept");
+
+        const string LIST = """{"features":[{"properties":{"event":"Flood Watch","status":"%s","messageType":"%s","severity":"Unknown",
+            "onset":null,"ends":null,"expires":"%s","description":null}}]}""";
+        try {
+            var b = Alerts.parse (LIST.printf ("Actual", "Alert", "2026-12-17T21:00:00+00:00"));
+            eq (b.items[0].when (t, false) + b.items[0].severity + b.items[0].description, "", "nothing made up where the service is silent");
+            yes (b.active (t).length == 1 && b.active (t + 3600).length == 0, "without an end, it goes with its message");
+            yes (Alerts.parse (LIST.printf ("Exercise", "Alert", "")).items.length == 0, "no exercises");
+            yes (Alerts.parse (LIST.printf ("Actual", "Cancel", "")).items.length == 0, "no cancellations");
+            yes (Alerts.parse ("""{"features":[]}""").items.length == 0, "none");
+        } catch (Error e) { error (e.message); }
+        foreach (var bad in new string[] { "", "[]", "{}", """{"features":null}""", """{"features":[7]}""", """{"features":[{"properties":{}}]}""" }) {
+            try { Alerts.parse (bad); error ("read «%s» as no alerts", bad); } catch (Error e) { }
+        }
+
+        var cache = new AlertCache (temp_file ("alerts"));
+        var p = Sample.places ()[0];
+        yes (cache.load (p) == null, "nothing kept yet");
+        try { cache.save (p, Sample.alerts_json (), 1797000000); } catch (Error e) { error (e.message); }
+        var kept = cache.load (p);
+        yes (kept != null && kept.covered && kept.fetched == 1797000000 && kept.items.length == 2, "kept, with when they came");
+        try { cache.save (p, "not json", 1); error ("kept something that isn't alerts"); } catch (Error e) { }
+        yes (cache.load (p) != null, "a failed write leaves the last");
+        try { cache.save (p, null, 5); } catch (Error e) { error (e.message); }
+        yes (cache.load (p) != null && !cache.load (p).covered, "a place without alerts is remembered");
+        try { FileUtils.set_contents (cache.path_for (p), """{"Fetched":5,"Covered":true,"Alerts":"""); } catch (Error e) { error (e.message); }
+        yes (cache.load (p) == null, "a broken file isn't read as none");
+        cache.forget (p);
+        yes (!FileUtils.test (cache.path_for (p), FileTest.EXISTS), "forgotten");
     });
 
     Test.add_func ("/glyphs", () => {

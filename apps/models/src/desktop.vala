@@ -270,7 +270,7 @@ namespace Models.Assistant {
         return "Weather’s saved forecast for %s %s is %s.".printf (saved.place, tomorrow ? "tomorrow" : "today", string.joinv (", ", parts));
     }
 
-    // What in a day's forecast is worth a warning. Weather receives no official alerts, so these limits are ours.
+    // What in a day's forecast is worth a warning. These limits are ours, not an official warning's.
     private string[] severe (Weather.Day day, Weather.Units units) {
         const int[] CODES = { 48, 56, 57, 65, 66, 67, 75, 82, 86, 95, 96, 99 };
         string[] found = {};
@@ -282,22 +282,67 @@ namespace Models.Assistant {
         return found;
     }
 
-    public string alerts_reply (string settings, string folder, int64 now) {
-        var saved = saved_forecast (settings, folder, now);
-        if (saved == null) return NO_FORECAST;
-        string[] found = {}, checked = {}, names = { "today", "tomorrow" };
-        for (int i = 0; i < names.length; i++) {
-            var day = day_of (saved.forecast, now, i);
-            if (day == null) continue;
-            checked += names[i];
-            var notices = severe (day, saved.units);
-            if (notices.length > 0) found += names[i] + ", " + string.joinv (" and ", notices);
+    // The official alerts Weather last kept for the place it shows. Null when there are none from the past 24 hours.
+    private Weather.Alerts? saved_alerts (string settings, string folder, int64 now) {
+        var shown = "";
+        var p = new Json.Parser ();
+        try {
+            p.load_from_file (settings);
+            if (p.get_root () != null && p.get_root ().get_node_type () == Json.NodeType.OBJECT)
+                shown = p.get_root ().get_object ().get_string_member_with_default ("Shown", "");
+        } catch (Error e) {}
+        try {
+            var forecast = forecast_path (folder, shown);
+            if (forecast == null) return null;
+            var path = Path.build_filename (folder, "alerts-" + Path.get_basename (forecast).substring ("forecast-".length));
+            var alerts = Weather.Alerts.load (path);
+            return alerts == null || alerts.fetched <= 0 || alerts.fetched > now || now - alerts.fetched >= 86400 ? null : alerts;
+        } catch (Error e) { return null; }
+    }
+
+    // What the official alerts say. Names only: Weather shows each one's own words, which are too long to be heard.
+    private string official_reply (Weather.Alerts alerts, int64 now) {
+        const int MOST = 4;
+        const string SERVICE = "the National Weather Service";
+        var active = alerts.active (now);
+        var checked = Weather.Clock.updated (alerts.fetched, now, true).replace ("Updated ", "");
+        bool old = now - alerts.fetched >= 3600;
+        string[] lines = {};
+        for (int i = 0; i < active.length; i++) {
+            var when = active[i].when (now, true);
+            var line = one_line (active[i].event, 80) + (when == "" ? "" : " " + when);
+            if (!(line in lines)) lines += line;
         }
-        if (checked.length == 0) return NO_FORECAST;
+        if (lines.length == 0)
+            return old ? "Weather last checked for official alerts %s. Open Weather to check for any since.".printf (checked)
+                : "No official alerts in force from %s, checked %s.".printf (SERVICE, checked);
+        var more = lines.length > MOST ? " And %d more.".printf (lines.length - MOST) : "";
+        return "Take care. Official alerts from %s, checked %s: %s.%s Open Weather for what to do%s.".printf (SERVICE, checked,
+            string.joinv ("; ", lines.length > MOST ? lines[0:MOST] : lines), more, old ? " and to check for any since" : "");
+    }
+
+    // Official alerts first, for places that have them, then what the saved forecast itself shows.
+    public string alerts_reply (string settings, string folder, int64 now) {
+        var alerts = saved_alerts (settings, folder, now);
+        bool official = alerts != null && alerts.covered;
+        var first = official ? official_reply (alerts, now) + " " : "";
+        var saved = saved_forecast (settings, folder, now);
+        string[] found = {}, checked = {}, names = { "today", "tomorrow" };
+        if (saved != null)
+            for (int i = 0; i < names.length; i++) {
+                var day = day_of (saved.forecast, now, i);
+                if (day == null) continue;
+                checked += names[i];
+                var notices = severe (day, saved.units);
+                if (notices.length > 0) found += names[i] + ", " + string.joinv (" and ", notices);
+            }
+        if (checked.length == 0) return official ? first.strip () : NO_FORECAST;
         var source = "Weather’s saved forecast for %s (%s)".printf (saved.place, Weather.Clock.updated (saved.fetched, now, true).down ());
-        const string OFFICIAL = " I can’t see official alerts, so check your weather service for warnings.";
-        if (found.length == 0) return "Nothing severe for %s in %s.".printf (string.joinv (" or ", checked), source) + OFFICIAL;
-        return "Take care. %s shows: %s.".printf (source, string.joinv ("; ", found)) + OFFICIAL;
+        var last = official ? "" : alerts != null
+            ? " Weather has no official alerts for this place, so check your weather service for warnings."
+            : " Weather has no recent official alerts saved, so open it to check, or ask your weather service.";
+        if (found.length == 0) return first + "Nothing severe for %s in %s.".printf (string.joinv (" or ", checked), source) + last;
+        return first + "%s%s shows: %s.".printf (first == "" ? "Take care. " : "", source, string.joinv ("; ", found)) + last;
     }
 
     private class Headline {

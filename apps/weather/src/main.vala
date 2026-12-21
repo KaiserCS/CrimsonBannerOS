@@ -2,7 +2,7 @@
 // crimson-weather: Weather. It goes online only while its window is open, for the place on screen and for searches
 // the person makes; no telemetry, no location service.
 //   crimson-weather                      open Weather
-//   crimson-weather --sample PAGE        the example places and forecast: place, night, add, settings, about, offline;
+//   crimson-weather --sample PAGE        the example places and forecast: place, night, alerts, add, settings, about, offline;
 //                                        nothing fetched or saved
 //   crimson-weather --screenshot FILE    draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-weather --light              light, whatever the desktop says (with --screenshot)
@@ -21,7 +21,7 @@ int main (string[] args) {
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--sample" && i + 1 < args.length) sample = args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-weather [--sample place|night|add|settings|about|offline] [--metric] [--size WxH] [--screenshot FILE] [--light]\n");
+            print ("crimson-weather [--sample place|night|alerts|add|settings|about|offline] [--metric] [--size WxH] [--screenshot FILE] [--light]\n");
             return 0;
         }
     }

@@ -32,6 +32,7 @@ expect "Models' client, compiled into Shell and Planner" "apps/models/client/hel
 expect "Assistant system commands" "apps/models/src/system.vala" "models shell"
 expect "Local app commands" "apps/models/src/desktop.vala" "models shell"
 expect "Weather answers and live tiles" "apps/weather/src/forecast.vala" "weather models shell"
+expect "Weather's kept alerts, read by Voice Assistant" "apps/weather/src/alerts.vala" "weather models shell"
 expect "Weather's painted skies, on its live tile too" "apps/weather/src/skyart.vala" "weather shell"
 expect "Voice Assistant in Models and the taskbar" "apps/models/src/speech.vala" "models shell"
 expect "the installer's window, not its disk work" "installer/src/window.vala" "installer"

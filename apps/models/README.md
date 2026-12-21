@@ -202,11 +202,14 @@ model prompt. Generated text never runs commands.
   forecast for the last place shown, in your chosen units. With no selection,
   the assistant uses the most recent saved forecast. Open Weather and refresh
   if the forecast is missing or at least 24 hours old.
-- **Any weather alerts?** checks the same saved forecast for severe weather today
-  and tomorrow: thunderstorms, heavy or freezing rain, heavy snow or showers,
-  freezing fog, 50 mm of rain or snow, wind of 62 km/h, heat of 35 °C or cold of
-  −15 °C. Weather receives no official alerts, and the reply says so. Check your
-  weather service for warnings.
+- **Any weather alerts?** reads the official alerts Weather last kept for the same
+  place: up to four by name, the gravest first, with when they're in force and when
+  Weather checked. Open Weather for what to do. After an hour the assistant no longer
+  says there are none, and after 24 hours it doesn't use them. Weather has official
+  alerts only for the United States and its territories, and the reply says when it
+  has none to read. It then gives what the saved forecast itself shows for today and
+  tomorrow: thunderstorms, heavy or freezing rain, heavy snow or showers, freezing
+  fog, 50 mm of rain or snow, wind of 62 km/h, heat of 35 °C or cold of −15 °C.
 - **Read the headlines** or **What's the news?** gives the five newest unread
   headlines saved by News, with their sources and when News last checked. It
   fetches nothing and marks nothing as read. Open News to add feeds or check them.

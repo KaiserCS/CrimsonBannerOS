@@ -131,6 +131,21 @@ namespace Sample {
         return g.to_data (null);
     }
 
+    /// Two alerts in the shape the National Weather Service answers, made up for the example's Thursday.
+    public string alerts_json () {
+        return """{"type":"FeatureCollection","features":[
+            {"properties":{"id":"example-1","status":"Actual","messageType":"Alert","event":"Wind Advisory","severity":"Moderate",
+             "areaDesc":"Example County","senderName":"Example weather office",
+             "onset":"2026-12-17T12:00:00-06:00","expires":"2026-12-17T20:00:00-06:00","ends":"2026-12-17T20:00:00-06:00",
+             "description":"* WHAT...West winds 25 to 35 mph with gusts up to 50 mph.\n\n* WHEN...Until 8 PM CST this evening.",
+             "instruction":"Secure outdoor objects."}},
+            {"properties":{"id":"example-2","status":"Actual","messageType":"Alert","event":"Winter Storm Warning","severity":"Severe",
+             "areaDesc":"Example County; Lakeside","senderName":"Example weather office",
+             "onset":"2026-12-18T06:00:00-06:00","expires":"2026-12-18T00:00:00-06:00","ends":"2026-12-19T00:00:00-06:00",
+             "description":"* WHAT...Heavy snow expected. Total snow accumulations of\n5 to 8 inches.\n\n* IMPACTS...Travel could be very difficult.",
+             "instruction":"If you must travel, keep an extra flashlight, food and water in\nyour vehicle in case of an emergency."}}]}""";
+    }
+
     private void add_numbers (Json.Builder b, string name, double[] values) {
         b.set_member_name (name);
         b.begin_array ();

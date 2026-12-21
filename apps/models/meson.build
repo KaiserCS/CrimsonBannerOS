@@ -11,7 +11,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the helper's client (shared with Planner) and the library with its words: no GTK, so the tests run anywhere
 forecast = configure_file(input: get_option('tree') / 'apps/weather/src/forecast.vala', output: 'weather-forecast.vala', copy: true)
-model = [forecast] + files('client/helper.vala', 'src/library.vala', 'src/assistant.vala', 'src/desktop.vala', 'src/system.vala', 'src/speech.vala')
+alerts = configure_file(input: get_option('tree') / 'apps/weather/src/alerts.vala', output: 'weather-alerts.vala', copy: true)
+model = [forecast, alerts] + files('client/helper.vala', 'src/library.vala', 'src/assistant.vala', 'src/desktop.vala', 'src/system.vala', 'src/speech.vala')
 unit = executable('models-unit', model, 'test/unit.vala', 'test/system.vala', dependencies: base)
 test('discover read, each model once, the sentences, answers kept in memory', unit)
 
