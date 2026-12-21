@@ -78,8 +78,21 @@ OWN = {"mass line", "who holds the keys", "signing authority", "worker records",
 # Reading topics that are everyday words too ("How are wages taxed?") need an author or Marxism named.
 EVERYDAY = {"wages", "commodity", "commodities", "monopolies", "exploitation", "overproduction", "world market",
             "theory and practice", "what is the state", "about the state", "in capital", "three sources",
-            "change the world", "higher phase", "lower phase"}
-AUTHORS = {"marx": "Marx", "engels": "Engels", "lenin": "Lenin"}
+            "change the world", "higher phase", "lower phase", "alienation", "alienated", "estrangement",
+            "private property", "real wages", "nominal wages", "relative wages", "wages and profit", "profit",
+            "the commune", "recallable", "recall", "delegates", "right of recall", "origin of the family", "family",
+            "the family", "inheritance", "mother right", "patriarchy", "patriarchal family", "monogamy", "women",
+            "women s oppression", "oppression of women", "reform", "reforms", "social reform", "social reforms",
+            "legislative reform", "revisionism", "bernstein", "democracy", "what is to be done", "role of the party",
+            "organisation", "organization", "trade unions", "on practice", "practice", "knowledge",
+            "knowledge and practice", "theory of knowledge", "perceptual knowledge", "rational knowledge",
+            "on contradiction", "contradiction", "contradictions", "methods of leadership", "leadership",
+            "from the masses", "the masses", "planned economy", "planning", "five year plan", "five year plans",
+            "balanced development",
+            # Section 9 of PRINCIPLES.md answers this one unless the question is about theory.
+            "mass line"}
+AUTHORS = {"marx": "Marx", "engels": "Engels", "lenin": "Lenin", "luxemburg": "Luxemburg", "mao": "Mao",
+           "stalin": "Stalin"}
 
 
 def finder(question):
@@ -104,7 +117,9 @@ def references(question):
         if authors and not any(name in book.author.casefold() for name in authors):
             continue
         weight = score(book.topics, lambda term: theory or term not in EVERYDAY)
-        if mentions(normalized(book.title)):
+        title = normalized(book.title)
+        # "What is to be done about my tap?" isn't about Lenin, but the title on its own is.
+        if mentions(title) and (theory or title not in EVERYDAY or title == normalized(question)):
             named.append(book)
         if weight:
             matches.append((weight, book))

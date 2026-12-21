@@ -314,7 +314,7 @@ class Helper(unittest.TestCase):
 
     def test_author_without_a_reading(self):
         events, _ = self.run_one(dict(id="a", version=1, task="ask", assistant=True, model="Local - test",
-                                      prompt="What did Marx say about alienation?"))
+                                      prompt="What did Marx say about India?"))
         self.assertIn("doesn't cover this question about Marx", events[-1]["notice"])
         self.assertNotIn("source_note", events[-1])
         self.assertIn("never quote or cite a work", self.sent()[0]["messages"][0]["content"])
@@ -359,7 +359,7 @@ class Helper(unittest.TestCase):
         for book in project_guide.READINGS:
             with self.subTest(title=book.title):
                 self.assertEqual(project_guide.references(book.title), [book])
-                self.assertTrue(book.url.startswith("https://www.marxists.org/archive/"))
+                self.assertRegex(book.url, r"^https://www\.marxists\.org/(reference/)?archive/[a-z]+/.+\.htm$")
                 self.assertTrue(book.note and book.section)
         for question, title in [
             ("What is commodity fetishism?", "Capital, Volume I"),
@@ -369,9 +369,23 @@ class Helper(unittest.TestCase):
             ("Who are the bourgeoisie?", "Manifesto of the Communist Party"),
             ("Explain Engels’s scientific socialism.", "Socialism: Utopian and Scientific"),
             ("What is finance capital?", "Imperialism, the Highest Stage of Capitalism"),
+            ("What did Marx say about alienation?", "Economic and Philosophic Manuscripts"),
+            ("How does Marx distinguish real wages from nominal wages?", "Wage Labour and Capital"),
+            ("What did Marx say about recallable delegates?", "The Civil War in France"),
+            ("How does Engels explain the oppression of women?",
+             "The Origin of the Family, Private Property and the State"),
+            ("Why did Lenin want professional revolutionaries?", "What Is to Be Done?"),
+            ("What did Lenin argue in What Is to Be Done?", "What Is to Be Done?"),
+            ("What did Mao mean by the mass line?", "Some Questions Concerning Methods of Leadership"),
+            ("What did Mao say about knowledge and practice?", "On Practice"),
+            ("What is the principal contradiction?", "On Contradiction"),
+            ("What did Stalin say about the law of value?", "Economic Problems of Socialism in the USSR"),
+            ("Why did Luxemburg criticise reformism?", "Reform or Revolution"),
         ]:
             with self.subTest(question=question):
                 self.assertEqual(project_guide.references(question)[0].title, title)
+        policy, book = project_guide.references("How does Mao's mass line relate to our project policy?")
+        self.assertEqual((policy[0], book.title), (9, "Some Questions Concerning Methods of Leadership"))
         self.assertEqual(project_guide.references("What did Marx say about imperialism?"), [])
         self.assertEqual(project_guide.references("What are your values on privacy?")[0][0], 5)
         question = "Compare surplus value with our policy on worker records."
@@ -388,7 +402,11 @@ class Helper(unittest.TestCase):
                          "What are good privacy settings for Firefox?", "Is my home insurance policy online?",
                          "What does the foreign policy team do?", "What was the War of the Spanish Succession?",
                          "How are wages taxed in Germany?", "What commodities are traded in Chicago?",
-                         "How can we build a treehouse?", "What causes overproduction of mucus?"):
+                         "How can we build a treehouse?", "What causes overproduction of mucus?",
+                         "What is to be done about a leaking tap?", "How much time should I spend on practice?",
+                         "How does inheritance work in Python?", "Do you recall the capital of France?",
+                         "Is my mother right about bedtime?", "Write a five year plan for my career.",
+                         "How do I spot a contradiction in an essay?", "Who runs a family business?"):
             with self.subTest(question=question):
                 self.assertEqual(project_guide.references(question), [])
 
@@ -405,6 +423,7 @@ class Helper(unittest.TestCase):
             ("Does Crimson collect telemetry?", (5,)),
             ("Who decides our governance?", (8,)),
             ("How does the mass line work?", (9,)),
+            ("What is our mass line policy?", (9,)),
             ("Can we use productivity rankings?", (12,)),
         ]:
             self.assertEqual(tuple(row[0] for row in project_guide.references(question)), expected)
