@@ -444,7 +444,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             { "Assistant or Ask model?",
               "Assistant handles desktop commands, speech and questions about project policy or literature. Choose Ask model to skip those and adjust answer length and CPU use." },
             { "What is every model told?",
-              "Each local model run starts with the project’s socialist values: solidarity, workers’ dignity and democratic control of shared resources. They guide advice. They never replace facts, and Planner’s rules about figures still apply." },
+              "Each local model run is asked to be a loyal, helpful comrade who gives honest advice on economic matters and everyday tasks. It starts with the project’s socialist values: solidarity, workers’ dignity and democratic control of shared resources. They guide advice. They never replace facts, and Planner’s rules about figures still apply." },
             { "What stays private?",
               "Your questions and answers stay on this computer. Each question starts fresh. Closing the window clears the answers. Models remembers your last model and voice preferences." },
             { "When does Models go online?",

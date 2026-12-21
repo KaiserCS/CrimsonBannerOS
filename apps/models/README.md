@@ -58,11 +58,16 @@ The phrase can't start with a command word such as Open or What.
 
 ### Personality
 
+Every local model is asked to be a loyal, helpful comrade: honest and practical,
+never flattering. It advises on economic matters, from a household budget to a
+workplace or a plan, by explaining the choices, who gains, who pays and what is
+uncertain. It also helps with day-to-day tasks. Check important advice yourself.
+
 Say **Hello** or ask **What are your values?** to meet the assistant.
 These replies work without a language model. **Preview voice** plays the same
 greeting. Both the Assistant page and the taskbar use this personality.
 
-Every local model run starts with the same short statement of socialist values:
+Every run also starts with the same short statement of socialist values:
 solidarity, workers' dignity and democratic control of shared resources. It
 applies to every model and to Assistant, **Ask model** and Planner alike, and
 is written once, as `VALUES` in [helper.py](helper.py). Values guide advice.
@@ -88,9 +93,12 @@ views from project decisions. Expand **Sources** below an answer to see which
 references the model received. Check the original sources before relying on a summary.
 
 Policy sections are used only when a question is about this project or how its
-people work together, so everyday questions get no sources. When a question names
-Marx, Engels, Lenin, Luxemburg, Mao or Stalin and no reading covers it, the
-answer says that it comes from the model's memory. Desktop commands still run
+people work together, so everyday questions get no sources. General and historical
+questions can use a reading without naming an author: try “What is alienation?”
+or “How did the Soviet Union approach planning?” The model is told to treat a
+note as one author's argument, add general knowledge and say when it is unsure.
+When a question names Marx, Engels, Lenin, Luxemburg, Mao or Stalin and no
+reading covers it, the answer says that it comes from the model's memory. Desktop commands still run
 locally before model inference. No archive connection is needed. Do not paste
 personal or workplace records. **Ask model** and Planner don't use these sources.
 
@@ -125,8 +133,8 @@ Dates identify the works and can differ from the dates of publication or transla
 To add a reading, check the cited section, write an original summary and
 record the author, work, date, section, path from the site root and topic phrases
 in `guide_readings.py`. List a topic that is also an everyday phrase in
-`EVERYDAY` in `project_guide.py`, so it needs an author or Marxism named. Add a
-representative question to `test_helper.py`. Run `python3 -B test_helper.py -k guide` from this directory. The tests run
+`EVERYDAY` in `project_guide.py`, so it needs an author or a theoretical or
+historical question. Add a representative question to `test_helper.py`. Run `python3 -B test_helper.py -k guide` from this directory. The tests run
 offline, so check links and summaries against the archive separately.
 
 ### Taskbar microphone
@@ -194,6 +202,14 @@ model prompt. Generated text never runs commands.
   forecast for the last place shown, in your chosen units. With no selection,
   the assistant uses the most recent saved forecast. Open Weather and refresh
   if the forecast is missing or at least 24 hours old.
+- **Any weather alerts?** checks the same saved forecast for severe weather today
+  and tomorrow: thunderstorms, heavy or freezing rain, heavy snow or showers,
+  freezing fog, 50 mm of rain or snow, wind of 62 km/h, heat of 35 °C or cold of
+  −15 °C. Weather receives no official alerts, and the reply says so. Check your
+  weather service for warnings.
+- **Read the headlines** or **What's the news?** gives the five newest unread
+  headlines saved by News, with their sources and when News last checked. It
+  fetches nothing and marks nothing as read. Open News to add feeds or check them.
 - **What's next on my calendar?** reads the next saved event from Calendar.
   **What's on my calendar today?** lists what is left of today.
 - **How much free space do I have?** checks the drive holding your home folder.

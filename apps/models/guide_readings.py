@@ -189,6 +189,7 @@ READINGS = (
     Reading("J. V. Stalin", "Economic Problems of Socialism in the USSR", 1951, "remarks, section 3",
             "reference/archive/stalin/works/1951/economic-problems/ch04.htm",
             ("economic problems of socialism", "law of value", "economic planning", "planned economy", "planning",
+             "soviet economy", "soviet planning",
              "five year plan", "five year plans", "balanced development"),
             "Stalin argues that the law of value still operated in the Soviet economy, mainly in the exchange "
             "of consumer goods, and that planners had to account for costs and prices. He denies that it "

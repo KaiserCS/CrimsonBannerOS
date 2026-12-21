@@ -192,10 +192,81 @@ void test_app_data () {
     } catch (Error e) { assert_not_reached (); }
 }
 
+void test_alerts () {
+    try {
+        var dir = DirUtils.make_tmp ("alerts-XXXXXX");
+        var settings = Path.build_filename (dir, "settings.json");
+        var cache = Path.build_filename (dir, "forecast-1.json");
+        int64 now = new DateTime.utc (2026, 11, 8, 13, 52, 0).to_unix ();
+        int64 day = new DateTime.utc (2026, 11, 8, 0, 0, 0).to_unix ();
+        const string FORECAST = """{"Fetched":%lld,"Place":{"Name":"Leeds"},"Forecast":{"latitude":10,"longitude":20,
+            "daily":{"time":[%lld,%lld,%lld],"temperature_2m_max":[20,36,null],"temperature_2m_min":[5,12,-30],
+            "weather_code":[%d,1,99],"wind_speed_10m_max":[%d,null,10],"precipitation_sum":[null,2,0]}}}""";
+        assert (Assistant.alerts_reply (settings, dir, now).has_prefix ("Open Weather"));
+        FileUtils.set_contents (settings, """{"Temperature":"celsius","Wind":"mph"}""");
+        FileUtils.set_contents (cache, FORECAST.printf (now - 120, day, day + 86400, day + 172800, 95, 100));
+        var reply = Assistant.alerts_reply (settings, dir, now);
+        assert (reply.contains ("Leeds") && reply.contains ("today, thunderstorm and wind up to 62 mph"));
+        assert (reply.contains ("tomorrow, heat up to 36°") && !reply.contains ("hail") && !reply.contains ("cold"));
+        assert (reply.contains ("can’t see official alerts"));
+        assert (Assistant.alerts_reply (settings, dir, now + 86400).has_prefix ("Open Weather"));
+        FileUtils.set_contents (cache, FORECAST.printf (now - 120, day - 86400, day, day + 604800, 95, 100).replace ("36", "20"));
+        reply = Assistant.alerts_reply (settings, dir, now);
+        // only today is in this one, so nothing is said of tomorrow
+        assert (reply.has_prefix ("Nothing severe for today in ") && reply.contains ("can’t see official alerts"));
+        FileUtils.set_contents (cache, "broken");
+        assert (Assistant.alerts_reply (settings, dir, now).has_prefix ("Open Weather"));
+        FileUtils.remove (settings);
+        FileUtils.remove (cache);
+        DirUtils.remove (dir);
+    } catch (Error e) { assert_not_reached (); }
+}
+
+void test_headlines () {
+    try {
+        var dir = DirUtils.make_tmp ("news-XXXXXX");
+        var file = Path.build_filename (dir, "news.json");
+        var now = new DateTime.local (2026, 11, 8, 13, 52, 0);
+        assert (Assistant.headlines_reply (file, now).has_prefix ("News has no saved headlines"));
+        var kept = """{"version":1,"checked":%lld,"feeds":[{"title":"Union Post","articles":[
+            {"id":"1","title":"Old and read","published":900,"read":true},{"id":"2","title":"Dockers  win\npay rise.","published":500},
+            {"id":"3","title":7,"published":950}]},{"title":"Science","articles":[{"id":"4","title":"Open Paint","found":600},7]},
+            {"title":"Empty","articles":null}]}""";
+        FileUtils.set_contents (file, kept.printf (now.to_unix () - 60));
+        assert (Assistant.headlines_reply (file, now)
+            == "Newest unread in News: Open Paint, from Science. Dockers win pay rise, from Union Post. Updated 13:51.");
+        FileUtils.set_contents (file, kept.printf (now.to_unix () - 2 * 86400));
+        assert (Assistant.headlines_reply (file, now).has_suffix ("Open News to check for newer stories."));
+        FileUtils.set_contents (file, """{"version":1,"feeds":[{"title":"A","articles":[{"id":"1","title":"Seen","read":true}]}]}""");
+        assert (Assistant.headlines_reply (file, now).has_prefix ("You’ve read everything. The newest in News: Seen, from A."));
+        foreach (var bad in new string[] { "broken", "[]", """{"version":2,"feeds":[]}""" }) {
+            FileUtils.set_contents (file, bad);
+            assert (Assistant.headlines_reply (file, now).has_prefix ("I couldn’t read News"));
+        }
+        FileUtils.remove (file);
+        DirUtils.remove (dir);
+    } catch (Error e) { assert_not_reached (); }
+}
+
+void test_briefing_requests () {
+    var now = new DateTime.now_local ();
+    foreach (var words in new string[] { "Read the headlines", "Read me the news, please.", "What’s the news today?", "News",
+                                       "Can you read out the latest news headlines?", "What's in the news?", "Any news?" })
+        assert (Assistant.desktop_reply (words, now).contains ("News"));
+    foreach (var words in new string[] { "Any weather alerts?", "Are there any weather warnings today?", "Check for storm warnings",
+                                       "Tell me about any severe weather", "Is there severe weather coming?" })
+        assert (Assistant.desktop_reply (words, now).contains ("Weather"));
+    // questions for the model
+    foreach (var words in new string[] { "Tell me stories", "What is news?!x", "What was the news in 1917?", "How do weather alerts work?",
+                                       "Is there any news about Leeds?" })
+        assert (Assistant.desktop_reply (words, now) == null);
+}
+
 void test_personality () {
     var now = new DateTime.now_local ();
     assert (Assistant.local_reply (" Hello! ", now) == Assistant.GREETING);
     assert (Assistant.local_reply ("What are your values?", now).contains ("socialist values"));
+    assert (Assistant.local_reply ("Who are you?", now).contains ("comrade"));
     assert (Assistant.local_reply ("Thanks.", now) != null);
     assert (Assistant.local_reply ("Hello, how does rain form?", now) == null);
     assert (Assistant.desktop_reply ("Hello, open Paint", now) == null);
@@ -378,6 +449,9 @@ int main (string[] args) {
     Test.add_func ("/models/assistant/personality", test_personality);
     Test.add_func ("/models/assistant/open-questions", test_open_questions);
     Test.add_func ("/models/assistant/app-data", test_app_data);
+    Test.add_func ("/models/assistant/alerts", test_alerts);
+    Test.add_func ("/models/assistant/headlines", test_headlines);
+    Test.add_func ("/models/assistant/briefing-requests", test_briefing_requests);
     Test.add_func ("/models/assistant/audio", test_audio);
     Test.add_func ("/models/assistant/reply-voice", test_reply_voice);
     Test.add_func ("/models/assistant/wake-word", test_wake_word);

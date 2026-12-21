@@ -96,6 +96,8 @@ public class AssistantPage : Gtk.Box {
         example ("Open Paint", "applications-graphics-symbolic", 1, 0);
         example ("What can you control?", "preferences-system-symbolic", 0, 1);
         example ("What is surplus value?", "accessories-dictionary-symbolic", 1, 1);
+        example ("Read the headlines", "x-office-document-symbolic", 0, 2);
+        example ("Any weather alerts?", "dialog-warning-symbolic", 1, 2);
         welcome.append (examples);
         sheet.notify["visible"].connect (() => {
             welcome.visible = !sheet.visible;

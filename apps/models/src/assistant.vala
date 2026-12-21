@@ -28,8 +28,9 @@ namespace Models.Assistant {
         case "hello": case "hi": case "hey":
             return GREETING;
         case "who are you": case "what are your values": case "what do you stand for":
-            return "I’m the Voice Assistant for Crimson Banner OS. I’m guided by socialist values. "
-                + "That means standing with workers, sharing knowledge freely and helping every proletarian have a say.";
+            return "I’m the Voice Assistant for Crimson Banner OS, a loyal and helpful comrade guided by socialist values. "
+                + "I stand with workers. I can advise on economic matters, read your news headlines, check the forecast "
+                + "for severe weather and help with everyday tasks.";
         case "thanks": case "thank you":
             return "You’re welcome. Glad to lend a hand.";
         case "time": case "what time is it": case "what's the time": case "what is the time":

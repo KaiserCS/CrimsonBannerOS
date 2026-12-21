@@ -276,6 +276,7 @@ class Helper(unittest.TestCase):
         system, user = body["messages"]
         self.assertEqual(system["role"], "system")
         self.assertIn("solidarity", system["content"])
+        self.assertIn("loyal, helpful comrade", system["content"])
         self.assertIn("cannot see the desktop or take actions", system["content"])
         self.assertEqual(user, {"role": "user", "content": question})
         self.assertEqual(body["max_tokens"], 256)
@@ -384,6 +385,19 @@ class Helper(unittest.TestCase):
         ]:
             with self.subTest(question=question):
                 self.assertEqual(project_guide.references(question)[0].title, title)
+        # General and historical questions need no author.
+        for question, title in [
+            ("What is alienation?", "Economic and Philosophic Manuscripts"),
+            ("Explain patriarchy in simple terms.", "The Origin of the Family, Private Property and the State"),
+            ("What does private property mean?", "Economic and Philosophic Manuscripts"),
+            ("What happened to women under capitalism?", "The Origin of the Family, Private Property and the State"),
+            ("How did the Soviet Union approach planning?", "Economic Problems of Socialism in the USSR"),
+            ("How were delegates chosen in the Paris Commune?", "The Civil War in France"),
+            ("How did Chinese communists describe the mass line?", "Some Questions Concerning Methods of Leadership"),
+        ]:
+            with self.subTest(question=question):
+                self.assertEqual(project_guide.references(question)[0].title, title)
+        self.assertIn("general and historical questions", project_guide.SYSTEM)
         policy, book = project_guide.references("How does Mao's mass line relate to our project policy?")
         self.assertEqual((policy[0], book.title), (9, "Some Questions Concerning Methods of Leadership"))
         self.assertEqual(project_guide.references("What did Marx say about imperialism?"), [])
@@ -406,7 +420,8 @@ class Helper(unittest.TestCase):
                          "What is to be done about a leaking tap?", "How much time should I spend on practice?",
                          "How does inheritance work in Python?", "Do you recall the capital of France?",
                          "Is my mother right about bedtime?", "Write a five year plan for my career.",
-                         "How do I spot a contradiction in an essay?", "Who runs a family business?"):
+                         "How do I spot a contradiction in an essay?", "Who runs a family business?",
+                         "What is a recall?", "What is the best way to practice piano?", "What are wages like in Leeds?"):
             with self.subTest(question=question):
                 self.assertEqual(project_guide.references(question), [])
 
