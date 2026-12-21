@@ -198,6 +198,18 @@ void test_personality () {
     assert (req.get_int_member ("max_tokens") == 256);
 }
 
+void test_project_guide () {
+    assert (Assistant.guide_question ("PROJECT GUIDE, Who decides?") == "Who decides?");
+    assert (Assistant.guide_question ("Project guide: privacy") == "privacy");
+    assert (Assistant.guide_question ("Project guide.") == "");
+    assert (Assistant.guide_question ("Project guides and Paint") == null);
+    assert (Assistant.guide_question ("Open Paint") == null);
+    var req = Assistant.question ("chosen", "Open Paint", true);
+    assert (req.get_string_member ("task") == "project_guide");
+    assert (req.get_string_member ("prompt") == "Open Paint");
+    assert (!req.has_member ("assistant"));
+}
+
 void test_reply_voice () {
     assert (Speech.VOICES[Speech.voice_index ("")] == "Echo");
     assert (Speech.VOICES[Speech.voice_index ("unknown")] == "Echo");
@@ -254,6 +266,7 @@ int main (string[] args) {
     Test.add_func ("/models/answers-kept", test_answers_kept);
     Test.add_func ("/models/assistant/commands", test_commands);
     Test.add_func ("/models/assistant/personality", test_personality);
+    Test.add_func ("/models/assistant/project-guide", test_project_guide);
     Test.add_func ("/models/assistant/app-data", test_app_data);
     Test.add_func ("/models/assistant/audio", test_audio);
     Test.add_func ("/models/assistant/reply-voice", test_reply_voice);

@@ -38,10 +38,25 @@ namespace Models.Assistant {
         }
     }
 
-    public Json.Object question (string id, string text) {
-        var req = Helper.request ("ask");
+    // Explicit speech prefix. Never run the rest as a desktop command in this mode.
+    public string? guide_question (string words) {
+        var text = words.strip ();
+        const string prefix = "project guide";
+        if (!text.down ().has_prefix (prefix)) return null;
+        var rest = text.substring (prefix.length);
+        if (rest == "") return "";
+        if (!(rest.has_prefix (" ") || rest.has_prefix (":") || rest.has_prefix (",")
+              || rest.has_prefix (".") || rest.has_prefix ("?") || rest.has_prefix ("!"))) return null;
+        rest = rest.strip ();
+        while (rest.has_prefix (":") || rest.has_prefix (",") || rest.has_prefix (".")
+               || rest.has_prefix ("?") || rest.has_prefix ("!")) rest = rest.substring (1).strip ();
+        return rest;
+    }
+
+    public Json.Object question (string id, string text, bool guide = false) {
+        var req = Helper.request (guide ? "project_guide" : "ask");
         req.set_string_member ("model", id);
-        req.set_boolean_member ("assistant", true);
+        if (!guide) req.set_boolean_member ("assistant", true);
         req.set_string_member ("prompt", text);
         req.set_int_member ("max_tokens", 256);
         req.set_int_member ("threads", int.min (2, (int) get_num_processors ()));

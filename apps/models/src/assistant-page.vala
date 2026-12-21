@@ -21,6 +21,7 @@ public class AssistantPage : Gtk.Box {
     private Gtk.Button clear = new Gtk.Button.with_label ("Clear");
     private Gtk.CheckButton aloud = new Gtk.CheckButton.with_label ("Speak voice replies");
     private Gtk.Entry entry = new Gtk.Entry ();
+    private Gtk.CheckButton project_guide = new Gtk.CheckButton.with_label ("Project Guide");
     private Gtk.DropDown voices = new Gtk.DropDown (null, null);
     private Gtk.MenuButton setup = new Gtk.MenuButton ();
     private Gtk.Box examples = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -107,6 +108,11 @@ public class AssistantPage : Gtk.Box {
         send.clicked.connect (() => submit (false));
         input.append (send);
         append (input);
+        project_guide.toggled.connect (() => {
+            entry.placeholder_text = project_guide.active ? "Ask about Crimson Banner’s principles" : "Ask a question or type a command";
+        });
+        project_guide.tooltip_text = "Use public project principles offline. Desktop commands are off in this mode.";
+        append (project_guide);
         availability.add_css_class ("caption");
         append (availability);
         examples.append (Crimson.kicker ("Try"));
@@ -115,6 +121,13 @@ public class AssistantPage : Gtk.Box {
             key.clicked.connect (() => { entry.text = phrase; submit (false); });
             examples.append (key);
         }
+        var guide_example = new Gtk.Button.with_label ("Try Project Guide");
+        guide_example.clicked.connect (() => {
+            project_guide.active = true;
+            entry.text = "How do we handle a team falling behind?";
+            submit (false);
+        });
+        examples.append (guide_example);
         append (examples);
 
         read.clicked.connect (() => speak.begin ());
@@ -302,7 +315,7 @@ public class AssistantPage : Gtk.Box {
         bool idle = next == State.IDLE;
         bool live = next == State.RECORDING;
         if (!live && tick != 0) { Source.remove (tick); tick = 0; }
-        models.sensitive = setup.sensitive = examples.sensitive = entry.sensitive = idle;
+        models.sensitive = setup.sensitive = examples.sensitive = entry.sensitive = project_guide.sensitive = idle;
         aloud.sensitive = idle && Speech.can_speak ();
         send.sensitive = idle && entry.text.strip () != "";
         var missing = idle ? Speech.missing () : null;
@@ -432,7 +445,17 @@ public class AssistantPage : Gtk.Box {
         sheet.mark (null);
         sheet.note = "";
         readable = false;
-        var reply = Assistant.desktop_reply (words, new DateTime.now_local ());
+        var guide_words = Assistant.guide_question (words);
+        bool guide = project_guide.active || guide_words != null;
+        if (guide && guide_words == "") {
+            sheet.who_line = "Project Guide";
+            sheet.text = "Ask about offline use, privacy, who decides, worker feedback or worker records.";
+            readable = true;
+            set_state (State.IDLE);
+            if (voice && aloud.active) speak.begin ();
+            return;
+        }
+        var reply = guide ? null : Assistant.desktop_reply (words, new DateTime.now_local ());
         if (reply != null) {
             sheet.text = reply;
             readable = true;
@@ -447,11 +470,11 @@ public class AssistantPage : Gtk.Box {
             return;
         }
         var id = ids[models.selected];
-        sheet.who_line = "Answer from " + lib.model (id).name;
+        sheet.who_line = (guide ? "Project Guide · " : "Answer from ") + lib.model (id).name;
         sheet.text = "";
         win.remember_last (id);
         set_state (State.ASKING);
-        var turn = new Request (win.program, Assistant.question (id, words), 900);
+        var turn = new Request (win.program, Assistant.question (id, guide_words ?? words, guide), 900);
         request = turn;
         string turn_id = turn.id;
         turn.status.connect ((msg) => { if (request != null && request.id == turn_id) status.label = msg; });
@@ -463,11 +486,15 @@ public class AssistantPage : Gtk.Box {
             sheet.note = msg;
             set_state (State.IDLE);
         });
-        turn.done.connect (() => {
+        turn.done.connect ((event) => {
             if (request == null || request.id != turn_id) return;
             request = null;
             readable = sheet.text.strip () != "";
-            sheet.note = readable ? "Model answers can be wrong. Check important details." : "The model returned no answer.";
+            var sources = guide ? Discovery.text_of (event, "source_note") : "";
+            if (!readable) sheet.note = "The model returned no answer.";
+            else if (sources != "") sheet.note = sources + "\nModel summary. Check the cited sections.";
+            else if (guide) sheet.note = "";
+            else sheet.note = "Model answers can be wrong. Check important details.";
             set_state (State.IDLE);
             sheet.announce ("Answer from " + lib.model (id).name, Gtk.AccessibleAnnouncementPriority.MEDIUM);
             if (voice && aloud.active) speak.begin ();

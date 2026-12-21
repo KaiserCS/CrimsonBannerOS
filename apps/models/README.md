@@ -65,6 +65,26 @@ about their needs and agreeing on a rotation together. Everyday questions
 should get a direct answer. Results depend on the model. The **Ask** page
 and Planner keep their own behaviour.
 
+### Project Guide
+
+In Models → **Assistant**, turn on **Project Guide** or choose **Try Project
+Guide**. On the taskbar microphone, start the question with “Project Guide,”
+for example: “Project Guide, how do we handle a team falling behind?”
+This mode needs the same local model as ordinary Assistant questions.
+
+The helper picks from a small set of public passages in
+[Principles](../../PRINCIPLES.md), covering offline use, privacy, authority,
+feedback and workers' records. It shows the sections it supplied to the model
+below the answer. Those references are selected by the helper, not generated
+by the model. Answers are summaries, not committee decisions; read the full
+sections when a decision depends on them. If no topic matches, the Guide
+says so without asking the model to improvise.
+
+The Guide adds no network lookup or access to documents. Do not paste personal
+or workplace records. Desktop commands are not interpreted in this mode.
+Switch it off for ordinary Assistant questions. **Ask locally** and Planner's
+model tools are unchanged.
+
 ### Taskbar microphone
 
 Select the microphone next to **Task View** to open the popup and start

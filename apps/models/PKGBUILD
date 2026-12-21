@@ -26,6 +26,7 @@ prepare() {
   cp "$CRIMSON_TREE/apps/weather/src/forecast.vala" "$srcdir/tree/apps/weather/src/"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/models" "$srcdir/tree/apps/"
+  cp "$CRIMSON_TREE/PRINCIPLES.md" "$srcdir/tree/"
   rm -rf "$srcdir/tree/apps/models/build" "$srcdir/tree/apps/models/build-model" "$srcdir/tree/crimson-gtk/build"
 }
 

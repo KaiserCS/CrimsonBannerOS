@@ -46,10 +46,11 @@ import time
 from pathlib import Path
 
 import engine
+import project_guide
 
 PROTOCOL = 1
 TASKS = ("discover", "explain_proposal", "advise_plan", "suggest_changes", "ask", "download", "import", "remove",
-         "check")
+         "check", "project_guide")
 MAX_REQUEST = 64 * 1024
 MAX_PROMPT = 8000
 
@@ -381,6 +382,19 @@ def run(request, out, stop):
     if task in ("download", "import", "remove", "check"):
         library(task, request, root, out, stop)
         return
+    guide_system = guide_sources = None
+    if task == "project_guide":
+        question = request.get("prompt")
+        if not isinstance(question, str) or not question.strip():
+            raise RequestError("bad_request", "Write a Project Guide question first.")
+        if len(question) > 1500:
+            raise RequestError("too_large", "Project Guide questions can be up to 1500 characters.")
+        sections = project_guide.references(question)
+        if not sections:
+            out.send("delta", text=project_guide.NO_MATCH)
+            out.send("done", words=len(project_guide.NO_MATCH.split()), source_note="")
+            return
+        guide_system, guide_sources = project_guide.prepare(sections)
     path = model_path(root, request.get("model"))
     threads = number_in(request, "threads", 1, max(1, os.cpu_count() or 1), min(2, os.cpu_count() or 1))
     schema, context = None, 4096
@@ -407,7 +421,7 @@ def run(request, out, stop):
             raise RequestError("bad_request", "Write a question first.")
         if len(prompt) > MAX_PROMPT:
             raise RequestError("too_large", f"Questions can be up to {MAX_PROMPT} characters.")
-        system = ASSISTANT_SYSTEM if request.get("assistant") is True else None
+        system = guide_system if task == "project_guide" else (ASSISTANT_SYSTEM if request.get("assistant") is True else None)
         tokens = number_in(request, "max_tokens", 16, 2048, 512)
     if not shutil.which("llama-server"):
         raise RequestError("no_runtime", "Install llama.cpp (llama-server) to use a model.")
@@ -428,7 +442,10 @@ def run(request, out, stop):
     except ValueError as error:
         code = "load_failed" if not words else "generation_failed"
         raise RequestError(code, str(error)) from None
-    out.send("done", words=len("".join(words).split()))
+    if guide_sources is not None:
+        out.send("done", words=len("".join(words).split()), source_note=guide_sources)
+    else:
+        out.send("done", words=len("".join(words).split()))
 
 
 def library(task, request, root, out, stop):

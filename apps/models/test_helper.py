@@ -3,6 +3,7 @@
 import glob
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import socket
@@ -16,6 +17,7 @@ import time
 import unittest
 
 import engine
+import project_guide
 
 HELPER = Path(__file__).with_name("helper.py")
 GGUF = struct.pack("<4sIQQ", b"GGUF", 3, 10, 5) + bytes(100)
@@ -263,6 +265,49 @@ class Helper(unittest.TestCase):
         self.assertEqual(user, {"role": "user", "content": question})
         self.assertEqual(body["max_tokens"], 256)
         self.assertNotIn(question, stderr)
+
+    def test_guide_uses_bundled_principles(self):
+        question = "How do we handle a team falling behind?"
+        found, stderr = self.run_one(dict(id="g", version=1, task="project_guide", model="Local - test",
+                                          prompt=question, source_note="untrusted", max_tokens=256))
+        self.assertEqual(found[-1]["event"], "done")
+        self.assertIn("§9", found[-1]["source_note"])
+        self.assertIn("§12", found[-1]["source_note"])
+        self.assertNotIn("untrusted", found[-1]["source_note"])
+        body, _ = self.sent()
+        system, user = body["messages"]
+        self.assertIn("voluntary conversations", system["content"])
+        self.assertIn("no individual productivity scores", system["content"])
+        self.assertIn("open questions", system["content"])
+        self.assertEqual(user, {"role": "user", "content": question})
+        self.assertNotIn(question, stderr)
+
+    def test_guide_stays_within_its_sources(self):
+        found, _ = self.run_one(dict(id="g", version=1, task="project_guide", prompt="Open Paint"))
+        self.assertEqual(found[-1]["event"], "done")
+        self.assertEqual(found[-1]["source_note"], "")
+        self.assertIn("couldn't find a relevant section", found[0]["text"])
+        self.assertFalse(self.home.joinpath("request.json").exists())
+        for question in ("", "x" * 1501):
+            found, _ = self.run_one(dict(id="g", version=1, task="project_guide", prompt=question))
+            self.assertEqual(found[-1]["code"], "bad_request" if not question else "too_large")
+
+    def test_guide_passages_match_adopted_text(self):
+        policy = (HELPER.parents[2] / "PRINCIPLES.md").read_text()
+        for number, title, _, passages in project_guide.SECTIONS:
+            section = policy.split(f"## {number}. {title}\n", 1)[1].split("\n## ", 1)[0]
+            section = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", section)
+            section = " ".join(section.split())
+            for passage in passages:
+                self.assertIn(passage, section)
+        for question, expected in [
+            ("Can we build offline without GitHub?", (4,)),
+            ("Does Crimson collect telemetry?", (5,)),
+            ("Who decides appeals and governance?", (8,)),
+            ("How does the mass line work?", (9,)),
+            ("Can we use productivity rankings?", (12,)),
+        ]:
+            self.assertEqual(tuple(row[0] for row in project_guide.references(question)), expected)
 
     def plan_task(self, task, **extra):
         return dict(dict(id="p", version=1, task=task, model="Local - test", facts=PLAN), **extra)
