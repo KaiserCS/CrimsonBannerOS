@@ -2,7 +2,7 @@
 # Models: local GGUF models, downloaded or added, asked on this computer (README.md, PLAN.md). The window is Vala and
 # GTK 4 on Crimson Banner's GTK theme (crimson-gtk/); the helper it drives, crimson-models-helper, is Python's
 # standard library over engine.py. Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib meson ninja python
-project('crimson-models', ['vala', 'c'], version: '0.2.0', license: 'GPL-3.0-or-later',
+project('crimson-models', ['vala', 'c'], version: '0.2.1', license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')
@@ -10,7 +10,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         dependency('json-glib-1.0', version: '>= 1.6'), cc.find_library('m', required: false)]
 
 # the helper's client (shared with Planner) and the library with its words: no GTK, so the tests run anywhere
-model = files('client/helper.vala', 'src/library.vala', 'src/assistant.vala', 'src/speech.vala')
+forecast = configure_file(input: get_option('tree') / 'apps/weather/src/forecast.vala', output: 'weather-forecast.vala', copy: true)
+model = [forecast] + files('client/helper.vala', 'src/library.vala', 'src/assistant.vala', 'src/desktop.vala', 'src/speech.vala')
 unit = executable('models-unit', model, 'test/unit.vala', dependencies: base)
 test('discover read, each model once, the sentences, answers kept in memory', unit)
 

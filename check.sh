@@ -62,7 +62,7 @@ GTK_SHARED='^(crimson-gtk/|vapi/|assets/)'
 section version     "static"                  "Version (VERSION, tools/version.sh)"            '^(VERSION$|tools/(version|release|test-version)\.sh$|packaging/arch/PKGBUILD$)'
 section greeter-scripts "static unit"         "Login screen scripts (packaging/greeter)"       '^(packaging/greeter/|tools/test-greeter\.sh$)'
 section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
-section models      "unit screenshot"         "Models (apps/models)"                           "$GTK_SHARED|^apps/models/"
+section models      "unit screenshot"         "Models (apps/models)"                           "$GTK_SHARED|^apps/models/|^apps/weather/src/forecast\.vala$"
 section principles  "static unit"             "Principles and the network's settings"         '^(PRINCIPLES\.md$|tools/test-principles\.sh$|packaging/network/)'
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
 section compositor  "desktop"                 "Wayland compositor (compositor/)"               '^compositor/'
@@ -71,7 +71,7 @@ section gtk         "unit ui screenshot"      "GTK theme and login screen (crims
 section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|unit\.vala)$)"
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
 section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|^utilities/|^shell/test/(office-accessibility\.py|keys\.c)$"
-section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|^(shell/|utilities/|apps/models/(client/helper|src/(assistant|speech|microphone))\.vala$)"
+section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|^(shell/|utilities/|apps/weather/src/forecast\.vala$|apps/models/(client/helper|src/(assistant|desktop|speech|microphone))\.vala$)"
 section council     "unit screenshot"         "Council (apps/council)"                         "$GTK_SHARED|^apps/(council|exchange)/"
 section resources   "unit screenshot"         "Resources (apps/resources)"                     "$GTK_SHARED|^apps/(resources|exchange)/"
 section planner     "unit screenshot"         "Planner (apps/planner)"                         "$GTK_SHARED|^apps/(planner|exchange|resources|models/client)/"

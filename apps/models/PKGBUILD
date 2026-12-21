@@ -3,7 +3,7 @@
 # Its window is built on Crimson Banner's GTK theme (crimson-gtk/), so it's built from the source tree:
 # tools/publish-app.sh sets $CRIMSON_TREE to it; by hand: CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
 pkgname=crimson-models
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc='Models: download, add and ask local GGUF models with llama.cpp, on this computer (Crimson Banner OS)'
 arch=(x86_64 aarch64)
@@ -22,7 +22,8 @@ prepare() {
   : "${CRIMSON_TREE:?Models is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
   # the parts of the tree Models is built from, laid out as in it
   rm -rf "$srcdir/tree"
-  mkdir -p "$srcdir/tree/apps"
+  mkdir -p "$srcdir/tree/apps/weather/src"
+  cp "$CRIMSON_TREE/apps/weather/src/forecast.vala" "$srcdir/tree/apps/weather/src/"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/models" "$srcdir/tree/apps/"
   rm -rf "$srcdir/tree/apps/models/build" "$srcdir/tree/apps/models/build-model" "$srcdir/tree/crimson-gtk/build"

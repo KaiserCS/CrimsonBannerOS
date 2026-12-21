@@ -14,6 +14,7 @@ public class AssistantPage : Gtk.Box {
     private Gtk.Label hint = Crimson.muted ("");
     private Gtk.Label setup_info = Crimson.muted ("");
     private Gtk.Button talk = Crimson.pill ("Talk", true);
+    private Gtk.Button setup_input = Crimson.pill ("Set up input", true);
     private Gtk.Button send = Crimson.pill ("Ask");
     private Gtk.Button stop_key = Crimson.pill ("Stop");
     private Gtk.Button read = new Gtk.Button.with_label ("Read aloud");
@@ -28,8 +29,7 @@ public class AssistantPage : Gtk.Box {
     private AnswerSheet sheet = new AnswerSheet ();
     private Request? request;
     private Speech? audio;
-    private string? pending;
-    private string app_name = "";
+    private AppInfo? pending;
     private uint tick;
     private int elapsed;
     private bool readable;
@@ -68,10 +68,12 @@ public class AssistantPage : Gtk.Box {
         info.append (status);
         info.append (hint);
         row.append (info);
-        talk.valign = stop_key.valign = Gtk.Align.CENTER;
+        talk.valign = setup_input.valign = stop_key.valign = Gtk.Align.CENTER;
         talk.clicked.connect (toggle_talk);
+        setup_input.clicked.connect (() => setup.popup ());
         stop_key.clicked.connect (() => stop ());
         row.append (talk);
+        row.append (setup_input);
         row.append (stop_key);
         panel.append (row);
         panel.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
@@ -110,7 +112,7 @@ public class AssistantPage : Gtk.Box {
         availability.add_css_class ("caption");
         append (availability);
         examples.append (Crimson.kicker ("Try"));
-        foreach (string phrase in new string[] { "What time is it?", "Open Paint", "What are your values?" }) {
+        foreach (string phrase in new string[] { "What’s the weather?", "Open Paint", "What are your values?" }) {
             var key = new Gtk.Button.with_label (phrase);
             key.clicked.connect (() => { entry.text = phrase; submit (false); });
             examples.append (key);
@@ -148,9 +150,13 @@ public class AssistantPage : Gtk.Box {
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         box.margin_start = box.margin_end = box.margin_top = box.margin_bottom = 12;
         box.append (Crimson.kicker ("Local speech", true));
-        var details = Crimson.muted ("Talk uses FFmpeg and whisper.cpp with a trusted English Whisper model (.bin).");
+        var details = Crimson.muted ("Download a Whisper model from Hugging Face in your browser, then choose the saved .bin file. You can also use a trusted model you already have.");
         details.max_width_chars = setup_info.max_width_chars = 38;
         box.append (details);
+        var download = new Gtk.LinkButton.with_label (
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin",
+            "Download Whisper Base English (148 MB)");
+        box.append (download);
         box.append (setup_info);
         var pick = Crimson.pill ("Choose speech model…");
         pick.clicked.connect (() => {
@@ -216,7 +222,9 @@ public class AssistantPage : Gtk.Box {
         box.append (library);
         pop.child = box;
         pop.show.connect (() => {
-            setup_info.label = (Speech.missing () ?? "Speech input ready.") + "\n" + Path.get_basename (Speech.model_path ());
+            var missing = Speech.missing ();
+            details.visible = download.visible = !FileUtils.test (Speech.model_path (), FileTest.IS_REGULAR);
+            setup_info.label = missing ?? "Speech input ready · " + Path.get_basename (Speech.model_path ());
             voices.visible = Speech.has_kokoro ();
             install.visible = !voices.visible;
             preview.sensitive = Speech.can_speak ();
@@ -267,9 +275,11 @@ public class AssistantPage : Gtk.Box {
         models.sensitive = setup.sensitive = examples.sensitive = entry.sensitive = idle;
         aloud.sensitive = idle && Speech.can_speak ();
         send.sensitive = idle && entry.text.strip () != "";
-        talk.visible = idle || live;
+        var missing = idle ? Speech.missing () : null;
+        setup_input.visible = missing != null;
+        talk.visible = (idle && missing == null) || live;
         talk.label = live ? "Finish" : "Talk";
-        talk.sensitive = live || Speech.missing () == null;
+        talk.sensitive = true;
         stop_key.visible = !idle;
         stop_key.label = live ? "Cancel" : "Stop";
         read.visible = idle && readable && Speech.can_speak ();
@@ -287,8 +297,8 @@ public class AssistantPage : Gtk.Box {
             hint.label = (Speech.has_kokoro () ? Speech.VOICES[voices.selected] : "eSpeak NG") + " · Microphone off";
             break;
         default:
-            status.label = "Microphone off";
-            hint.label = message ?? Speech.missing () ?? "Press Talk or Ctrl+Space to start.";
+            status.label = missing == null ? "Ready to talk" : "Speech input needs setup";
+            hint.label = message ?? missing ?? "Microphone off until you press Talk or Ctrl+Space.";
             break;
         }
         status.announce (message ?? status.label, Gtk.AccessibleAnnouncementPriority.MEDIUM);
@@ -298,7 +308,13 @@ public class AssistantPage : Gtk.Box {
         if (state == State.RECORDING) {
             audio.finish ();
             talk.sensitive = false;
-        } else if (state == State.IDLE && Speech.missing () == null) listen.begin ();
+        } else if (state == State.IDLE) {
+            if (Speech.missing () == null) listen.begin ();
+            else {
+                set_state (State.IDLE);
+                setup.popup ();
+            }
+        }
     }
 
     private async void listen () {
@@ -365,13 +381,9 @@ public class AssistantPage : Gtk.Box {
         sheet.mark (null);
         sheet.note = "";
         readable = false;
-        pending = Assistant.application (words);
-        var reply = Assistant.local_reply (words, new DateTime.now_local ());
-        if (pending != null || reply != null) {
-            if (pending != null) {
-                app_name = Assistant.app_name (pending);
-                sheet.text = "Open %s?".printf (app_name);
-            } else sheet.text = reply;
+        var reply = Assistant.desktop_reply (words, new DateTime.now_local (), out pending);
+        if (reply != null) {
+            sheet.text = reply;
             readable = true;
             set_state (State.IDLE);
             if (voice && aloud.active) speak.begin ();
@@ -414,8 +426,8 @@ public class AssistantPage : Gtk.Box {
     private void open_pending () {
         if (pending == null || state != State.IDLE) return;
         try {
-            new Subprocess.newv ({ pending }, SubprocessFlags.NONE);
-            sheet.text = "Opened %s.".printf (app_name);
+            pending.launch (null, null);
+            sheet.text = "Opened %s.".printf (pending.get_name ());
         } catch (Error e) { sheet.text = "Couldn’t open that app. Check that it’s installed."; }
         pending = null;
         launch.visible = false;

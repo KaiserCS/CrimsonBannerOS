@@ -52,9 +52,9 @@ if get_option('app')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
   gauge = configure_file(input: '../utilities/src/gauge.vala', output: 'gauge.vala', copy: true)
   # The optional Models app provides the helper at runtime. Keep recording, voice preferences
-  # and the allowlist of desktop commands identical in both interfaces.
+  # and desktop requests identical in both interfaces.
   voice = []
-  foreach part : ['client/helper', 'src/assistant', 'src/speech', 'src/microphone']
+  foreach part : ['client/helper', 'src/assistant', 'src/desktop', 'src/speech', 'src/microphone']
     voice += configure_file(input: '../apps/models/' + part + '.vala', output: 'models-' + part.split('/')[1] + '.vala', copy: true)
   endforeach
   executable('crimson-shell', session, voice, 'src/voice.vala', gauge, theme, theme_resources, pictures, built,

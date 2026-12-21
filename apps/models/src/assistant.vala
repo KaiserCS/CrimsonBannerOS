@@ -38,26 +38,6 @@ namespace Models.Assistant {
         }
     }
 
-    // These are executable names from utilities/meson.build. No arguments, paths or shell.
-    public string? application (string words) {
-        var text = normalise (words);
-        foreach (string verb in new string[] { "open ", "launch ", "start " }) {
-            if (!text.has_prefix (verb)) continue;
-            var name = text.substring (verb.length).strip ();
-            switch (name) {
-            case "paint": case "notes": case "calculator": case "files": case "clock":
-            case "calendar": case "settings": case "studio": case "music":
-                return "crimson-" + name;
-            }
-        }
-        return null;
-    }
-
-    public string app_name (string program) {
-        var name = program.substring ("crimson-".length);
-        return name.substring (0, 1).up () + name.substring (1);
-    }
-
     public Json.Object question (string id, string text) {
         var req = Helper.request ("ask");
         req.set_string_member ("model", id);

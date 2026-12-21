@@ -29,6 +29,8 @@ expect "Resources, read by Planner's tests" "apps/resources/src/store.vala" "res
 expect "the shared theme" "crimson-gtk/theme.vala" "$GTK"
 expect "the signed exchange" "apps/exchange/signed.vala" "council resources planner exchange"
 expect "Models' client, compiled into Shell and Planner" "apps/models/client/helper.vala" "models shell planner"
+expect "Local app commands" "apps/models/src/desktop.vala" "models shell"
+expect "Weather answers and live tiles" "apps/weather/src/forecast.vala" "weather models shell"
 expect "Voice Assistant in Models and the taskbar" "apps/models/src/speech.vala" "models shell"
 expect "the installer's window, not its disk work" "installer/src/window.vala" "installer"
 expect "the installer's disk work" "installer/crimson-install-system" "installer-disk packaging"
@@ -46,7 +48,6 @@ expect "the office accessibility test, which is the utilities'" "shell/test/offi
 expect "the key presser the accessibility tests type with" "shell/test/keys.c" "shell utilities software"
 expect "the desktop, which opens Files" "utilities/src/files.vala" "utilities shell"
 expect "one app: News's feeds" "apps/news/src/feed.vala" "news"
-expect "one app: Weather's forecast" "apps/weather/src/forecast.vala" "weather"
 expect "Weather's package" "apps/weather/PKGBUILD" "weather publishing"
 
 [ "$fails" = 0 ] && echo "check.sh --changed: all passed" || { echo "check.sh --changed: $fails failed"; exit 1; }

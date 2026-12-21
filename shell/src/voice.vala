@@ -16,7 +16,7 @@ public class VoicePanel : Gtk.Box {
     private Gtk.Button launch = new Gtk.Button.with_label ("Open");
     private Models.Speech? audio;
     private Models.Request? request;
-    private string? pending;
+    private AppInfo? pending;
     private uint tick;
     private int elapsed;
     private bool live;
@@ -71,7 +71,16 @@ public class VoicePanel : Gtk.Box {
         close_key.add_css_class ("footer");
         foot.append (close_key);
         launch.visible = false;
-        launch.clicked.connect (() => { if (pending != null) open_program ({ pending }); });
+        launch.clicked.connect (() => {
+            if (pending == null) return;
+            try {
+                pending.launch (null, null);
+                dismiss ();
+            } catch (Error e) {
+                cancel ();
+                ready ("Couldn’t open the app. Check that it’s installed.");
+            }
+        });
         launch.add_css_class ("footer");
         foot.append (launch);
         action.add_css_class ("footer");
@@ -145,7 +154,7 @@ public class VoicePanel : Gtk.Box {
         action.label = "Talk";
         action.visible = action.sensitive = Models.Speech.missing () == null;
         launch.visible = pending != null;
-        show_status ("Microphone off", detail);
+        show_status (action.visible ? "Ready to talk" : "Speech input needs setup", detail);
     }
 
     public void listen () {
@@ -194,9 +203,7 @@ public class VoicePanel : Gtk.Box {
             audio = null;
             answer.label = text;
             transcript.visible = true;
-            pending = Models.Assistant.application (text);
-            var reply = Models.Assistant.local_reply (text, new DateTime.now_local ());
-            if (pending != null) reply = "Open %s?".printf (Models.Assistant.app_name (pending));
+            var reply = Models.Assistant.desktop_reply (text, new DateTime.now_local (), out pending);
             if (reply != null) respond.begin (reply);
             else discover (text);
         } catch (Error e) {

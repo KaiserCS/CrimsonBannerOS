@@ -74,11 +74,14 @@ sign-out. Hiding the button leaves the Start shortcut available.
    `sudo pacman -S --needed ffmpeg whisper-cpp libpulse python-pip`. Recording uses the
    default PulseAudio input, including PipeWire's PulseAudio compatibility
    service. The text field works without any of these programs.
-2. Choose a trusted English whisper.cpp speech model under **Voice setup** →
-   **Choose speech model**. For example, the
-   [whisper.cpp model collection](https://huggingface.co/ggerganov/whisper.cpp/tree/main)
-   provides `ggml-base.en.bin` and the smaller `ggml-tiny.en.bin`. Models does
-   not download one for you. Opening the link contacts Hugging Face.
+2. If you see **Set up input**, select it to see what is missing. For speech
+   recognition, use **Download Whisper Base English** to open
+   [ggml-base.en.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin)
+   on Hugging Face in your browser (148 MB). Save it somewhere permanent.
+   Under **Voice setup** → **Choose speech model**, select that file or a
+   trusted English whisper.cpp model you already have. **Talk** appears
+   when all three requirements are met. The microphone stays off until
+   you press **Talk** or **Ctrl+Space** on the Assistant page.
    The app remembers the path in `$XDG_CONFIG_HOME/crimson-models/whisper-model`
    (normally under `~/.config`). With no selection it looks in
    `$XDG_DATA_HOME/crimson-models/ggml-base.en.bin`.
@@ -98,11 +101,27 @@ It keeps only the current exchange on the page. **Clear** removes it.
 **Read aloud** also works after a typed question. Recognition and generated
 answers can be wrong.
 
-**What time is it?** and **What's today's date?** use the local clock.
-**Open Paint** offers an **Open** button. Only pressing that button starts
-the program. The same command works for Notes, Files, Settings, Calendar,
-Clock, Studio, Music and Calculator. These commands work without a GGUF or
-llama.cpp. Generated text never goes through the command matcher.
+### Desktop requests
+
+On the Assistant page and in the taskbar popup, these requests work without
+a GGUF or llama.cpp. App data stays on this computer and is kept out of the
+model prompt. Generated text never runs commands.
+
+- **Open Paint**, **Launch Weather** or **Start Firefox** looks up the visible
+  installed app by name. Use its full name from Start. The assistant offers
+  **Open** only for a single match. Press it to launch, or **Clear** on the
+  Assistant page to cancel.
+- **What's the weather?** and **Will it rain tomorrow?** use Weather's saved
+  forecast for the last place shown, in your chosen units. With no selection,
+  the assistant uses the most recent saved forecast. Open Weather and refresh
+  if the forecast is missing or at least 24 hours old.
+- **What's next on my calendar?** reads the next saved event from Calendar.
+  **What's on my calendar today?** limits the search to today.
+- **How much free space do I have?** checks the drive holding your home folder.
+  **What time is it?** and **What's today's date?** use the local clock.
+
+These are specific requests. Opening an app gives the assistant no additional
+access to its contents. Other questions go to the selected local model as usual.
 
 For a manual check, start Models on Library, use the Start shortcut and ask
 a question using the microphone. Check that the transcript and selected model

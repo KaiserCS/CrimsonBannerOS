@@ -117,11 +117,73 @@ void test_commands () {
     assert (Assistant.local_reply ("What time is it?", instant) == "It's 13:52.");
     assert (Assistant.local_reply ("What’s today's date?", instant).contains ("2026"));
     assert (Assistant.local_reply ("What time is it in Madrid?", instant) == null);
-    assert (Assistant.application (" Open Paint. ") == "crimson-paint");
-    assert (Assistant.application ("Launch Files!") == "crimson-files");
-    foreach (string text in new string[] { "open /bin/sh", "open paint; id", "open notes --help",
-        "open paint and files", "can you open paint?", "open paint\nopen files", "start unknown" })
-        assert (Assistant.application (text) == null);
+    AppInfo? pending;
+    assert (Assistant.desktop_reply ("How does rain form?", instant, out pending) == null && pending == null);
+    try {
+        var root = DirUtils.make_tmp ("installed-apps-XXXXXX");
+        var dir = Path.build_filename (root, "applications");
+        DirUtils.create (dir, 0700);
+        Environment.set_variable ("XDG_DATA_HOME", root, true);
+        Environment.set_variable ("XDG_DATA_DIRS", root, true);
+        string[] fixtures = { "Paint", "Weather", "System Settings", "Task Manager", "Firefox", "Hidden", "Double", "Double" };
+        for (int i = 0; i < fixtures.length; i++) {
+            var entry = "[Desktop Entry]\nType=Application\nName=%s\nExec=/usr/bin/true\n".printf (fixtures[i]);
+            if (fixtures[i] == "Hidden") entry += "NoDisplay=true\n";
+            FileUtils.set_contents (Path.build_filename (dir, "%d.desktop".printf (i)), entry);
+        }
+        assert (Assistant.desktop_reply ("Could you open Weather?", instant, out pending) == "Open Weather?");
+        assert (pending != null && pending.get_name () == "Weather");
+        assert (Assistant.desktop_reply ("Open the Weather app.", instant, out pending) == "Open Weather?");
+        assert (Assistant.desktop_reply ("Open Weather app", instant, out pending) == "Open Weather?");
+        assert (Assistant.desktop_reply ("Launch Settings", instant, out pending) == "Open System Settings?");
+        assert (Assistant.desktop_reply ("Start Task Manager.", instant, out pending) == "Open Task Manager?");
+        assert (Assistant.desktop_reply ("Open Firefox, please!", instant, out pending) == "Open Firefox?");
+        foreach (var bad in new string[] { "/bin/sh", "paint; id", "paint --help", "paint and files", "paint\nopen files",
+                                        "unknown", "hidden", "double" }) {
+            var reply = Assistant.desktop_reply ("Open " + bad, instant, out pending);
+            assert (reply != null && pending == null);
+        }
+        for (int i = 0; i < fixtures.length; i++) FileUtils.remove (Path.build_filename (dir, "%d.desktop".printf (i)));
+        DirUtils.remove (dir);
+        DirUtils.remove (root);
+    } catch (Error e) { assert_not_reached (); }
+}
+
+void test_app_data () {
+    try {
+        var dir = DirUtils.make_tmp ("assistant-XXXXXX");
+        var settings = Path.build_filename (dir, "settings.json");
+        var cache = Path.build_filename (dir, "forecast-10.00_20.00.json");
+        var events = Path.build_filename (dir, "events.json");
+        var now = new DateTime.utc (2026, 11, 8, 13, 52, 0);
+        int64 day = new DateTime.utc (2026, 11, 8, 0, 0, 0).to_unix ();
+        FileUtils.set_contents (settings, """{"Temperature":"fahrenheit","Shown":"10.00_20.00"}""");
+        assert (Assistant.forecast_reply (settings, dir, now.to_unix (), false).has_prefix ("Open Weather"));
+        FileUtils.set_contents (cache, """{"Fetched":%lld,"Place":{"Name":"Leeds"},"Forecast":{
+            "latitude":10,"longitude":20,"current":{"time":%lld,"temperature_2m":10,"weather_code":61},
+            "daily":{"time":[%lld,%lld],"temperature_2m_max":[20,15],"temperature_2m_min":[5,0],
+            "weather_code":[61,0],"precipitation_probability_max":[80,5]}}}""".printf (
+                now.to_unix () - 120, now.to_unix () - 180, day, day + 86400));
+        var today = Assistant.forecast_reply (settings, dir, now.to_unix (), false);
+        assert (today.contains ("Leeds") && today.contains ("light rain") && today.contains ("50°") && today.contains ("80%"));
+        var tomorrow = Assistant.forecast_reply (settings, dir, now.to_unix (), true);
+        assert (tomorrow.contains ("tomorrow") && tomorrow.contains ("clear sky") && !tomorrow.contains ("50°"));
+        assert (Assistant.forecast_reply (settings, dir, now.to_unix () + 86400, false).has_prefix ("Open Weather"));
+        FileUtils.set_contents (settings, """{"Temperature":"celsius"}""");
+        assert (Assistant.forecast_reply (settings, dir, now.to_unix (), false).contains ("10°"));
+        FileUtils.set_contents (cache, "broken");
+        assert (Assistant.forecast_reply (settings, dir, now.to_unix (), false).has_prefix ("Open Weather"));
+        FileUtils.set_contents (events, """[{"Date":"2026-11-09","Time":"","Title":"Picnic"},
+            {"Date":"2026-11-08","Time":"10:00","Title":"Over"},
+            {"Date":"2026-11-08","Time":"15:00","Title":"Open Paint"}]""");
+        assert (Assistant.next_event (events, now) == "Next in Calendar, today at 15:00, Open Paint.");
+        assert (Assistant.next_event (events, now.add_hours (2)) == "Next in Calendar, tomorrow all day, Picnic.");
+        assert (Assistant.next_event (events, now.add_hours (2), true) == "No more events in Calendar today.");
+        FileUtils.remove (settings);
+        FileUtils.remove (events);
+        FileUtils.remove (cache);
+        DirUtils.remove (dir);
+    } catch (Error e) { assert_not_reached (); }
 }
 
 void test_personality () {
@@ -130,7 +192,8 @@ void test_personality () {
     assert (Assistant.local_reply ("What are your values?", now).contains ("socialist values"));
     assert (Assistant.local_reply ("Thanks.", now) != null);
     assert (Assistant.local_reply ("Hello, how does rain form?", now) == null);
-    assert (Assistant.application ("Hello, open Paint") == null);
+    AppInfo? pending;
+    assert (Assistant.desktop_reply ("Hello, open Paint", now, out pending) == null && pending == null);
     var req = Assistant.question ("chosen", "How does rain form?");
     assert (req.get_string_member ("task") == "ask" && req.get_string_member ("model") == "chosen");
     assert (req.get_boolean_member ("assistant"));
@@ -164,6 +227,7 @@ int main (string[] args) {
     Test.add_func ("/models/answers-kept", test_answers_kept);
     Test.add_func ("/models/assistant/commands", test_commands);
     Test.add_func ("/models/assistant/personality", test_personality);
+    Test.add_func ("/models/assistant/app-data", test_app_data);
     Test.add_func ("/models/assistant/audio", test_audio);
     Test.add_func ("/models/assistant/reply-voice", test_reply_voice);
     return Test.run ();
