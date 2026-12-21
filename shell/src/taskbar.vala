@@ -749,7 +749,10 @@ public class Taskbar : Gtk.ApplicationWindow {
             tip_text = "%s\n%s".printf (t.app.name, t.windows[0].title);
         set_tip (b, tip_text);
         attach_preview (t, b);
-        b.update_property (Gtk.AccessibleProperty.LABEL, t.name + (t.running ? (t.windows.length > 1 ? ", %d windows".printf (t.windows.length) : ", open") : ""), -1);
+        string spoken = t.name;
+        if (t.running && t.windows.length > 1) spoken += ", %d windows".printf (t.windows.length);
+        else if (t.running) spoken += ", open";
+        b.update_property (Gtk.AccessibleProperty.LABEL, spoken, -1);
         b.clicked.connect (() => press (t, b));
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((key, code, mods) => {
