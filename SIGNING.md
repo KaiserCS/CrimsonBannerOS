@@ -142,7 +142,7 @@ signs a probe. It checks both that signature and the completed tag against
 the pinned project primary in an isolated keyring. The signing subkey must
 already be in the public certificate. An unrelated `REDSTAR_REPO_KEY` fails.
 
-To verify a release yourself, run `tools/verify-release.sh v26.12.5` from
+To verify a release yourself, run `tools/verify-release.sh vYY.MM.N` from
 a trusted checkout with the tags fetched. It prints the signed commit ID.
 Add `HEAD` as the second argument to require that exact checkout. If final
 signing fails after the release commit, inspect the commit, fix the signing
@@ -173,7 +173,7 @@ signing machine. Reassemble split images first using trusted tools. Replace
 the example version with the new signed release number on both machines.
 
 ```bash
-tag=v26.12.6
+tag=vYY.MM.N
 iso="out/crimson-banner-${tag#v}-x86_64.iso"
 tools/iso-signature.sh sign "$tag" "$iso"
 ```
@@ -206,41 +206,3 @@ and Installer ISOs runs for that tag and commit must succeed, including the
 signed upgrade and both recovery steps. Missing or skipped steps block
 publication. Inspect the failed run and rerun the relevant checks on the
 same tag if needed. A main-branch rehearsal cannot qualify a release tag.
-
-### 26.12.6 release handoff
-
-On 15 Dec 2026 the signed tag `v26.12.6` verified at
-`39848bb719bccbff22cc63c3edf1b5db2f7cc290`. Both [Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715653)
-and [Installer ISOs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756)
-passed the publication gate at `0b944db`. The downloaded ISO matched the
-release checksum and the digest in the [Btrfs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152303307888),
-[ext4](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152303307908)
-and [publication](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152313722711)
-jobs. The detached signature was still outstanding.
-
-From a trusted checkout on the online machine, retrieve the two files into
-a fresh directory and compare against the reviewed digest before transfer.
-
-```bash
-set -e
-tag=v26.12.6
-iso=out/crimson-banner-26.12.6-x86_64.iso
-test "$(tools/verify-release.sh "$tag")" = 39848bb719bccbff22cc63c3edf1b5db2f7cc290
-gh release download "$tag" -R KaiserCS/CrimsonBannerOS -D out \
-  -p "${iso##*/}" -p "${iso##*/}.sha256"
-(cd out && sha256sum -c "${iso##*/}.sha256")
-printf '%s  %s\n' a6ee8ec28189f1a7a37a276a13e8a7b0af400db05d5f18dfcdd895956ac92344 "$iso" | sha256sum -c -
-```
-
-Follow [installer ISO signatures](#installer-iso-signatures) above to sign offline,
-publish the detached signature and verify a clean download.
-
-On 18 Dec 2026 the [stable database](https://github.com/KaiserCS/CrimsonBannerOS/releases/download/os-x86_64/crimson-banner.db)
-had SHA-256 `32f6673aa0e9cd1b3ba76ca00aae02ab44228b157b1b75139b7d76b0310598b2`.
-Its signature and the detached signatures of the six 26.12.6-1 packages verified
-against the project key ending in `8C5187D4`. The downloaded packages matched
-the SHA-256 checksums in that database. The stable channel moves with each update.
-
-The database checked on 15 Dec still contained the 26.12.4 desktop packages.
-Test a full upgrade from that version on a disposable installation. Record the
-installed versions, reboot and graphical login before closing the task.

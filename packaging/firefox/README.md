@@ -71,8 +71,9 @@ theme gets a new name: raise `version` in `manifest.json`, the file names in bot
 ## Signing
 
 Release Firefox installs only add-ons signed by Mozilla, themes included
-([Mozilla's page](https://support.mozilla.org/kb/add-on-signing-in-firefox)). Until the theme is signed,
-the package carries an unsigned build: release Firefox refuses it (the Browser Console says why) and keeps
+([Mozilla's page](https://support.mozilla.org/kb/add-on-signing-in-firefox)). Version 1.1 is signed
+and the package carries it. When `theme/` changes after signing, the package falls back to an unsigned
+build until the new version is signed: release Firefox refuses it (the Browser Console says why) and keeps
 its own theme, which already follows the system's GTK colours through `crimson-gtk/data/base-gtk3.css`.
 Firefox ESR, Developer Edition and Nightly install it unsigned when
 `xpinstall.signatures.required` is `false`.

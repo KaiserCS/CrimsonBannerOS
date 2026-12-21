@@ -1,6 +1,6 @@
 # Resources (design, 15 Dec 2026)
 
-The second of Planner's sister apps (ROADMAP, 3b): **what there is to plan with.** A council keeps in Resources what it
+The second of Planner's sister apps ([ROADMAP-ARCHIVE](ROADMAP-ARCHIVE.md), 3b): **what there is to plan with.** A council keeps in Resources what it
 holds (raw materials, finished goods, spare parts), where it's kept, what comes in and goes out, the equipment its
 workplaces make things with and how that equipment is kept up, and what it has asked for. At the end of each period
 Resources hands Planner the figures Planner now gets by hand: the council's report (made, handed out, left in stock)
@@ -47,7 +47,7 @@ organisation's rules say (in Council), and Resources keeps the decision's refere
 - **Offline, ours, nothing new.** Vala and GTK 4 on `crimson-gtk`, GPL-3.0-or-later, published to Software like
   Planner (`apps/resources`, `crimson-resources`). It uses GLib, GTK 4, json-glib and GnuPG, all already accepted in
   PRINCIPLES.md: no new dependency, so no new row. Nothing goes over the network; Messenger can carry the files.
-- **No money.** Prices, costs and budgets are Accounts' (ROADMAP, 3b), kept apart because they measure something
+- **No money.** Prices, costs and budgets are Accounts' ([ROADMAP-ARCHIVE](ROADMAP-ARCHIVE.md), 3b), kept apart because they measure something
   else. Resources counts things in their own units.
 
 ## What a person should be able to do
@@ -120,7 +120,7 @@ Stock at a place is the sum of the movements there; "lasts" is stock ÷ the item
 Periods come from **Planner's plan file** (answer 3), so every council's period 5 is the same weeks. Planner's plan
 gains a period calendar (when period 1 begins, and each period's length, or each period's dates where they differ),
 set in Planner and kept in the plan file. Resources is pointed at that plan file once; it reads the calendar and
-the products from it, and reads it again when the file changes. Where the plan file lives on another computer, the
+the products from it, and reads it again when asked (**Follow the plan file again**). Where the plan file lives on another computer, the
 planner sends it (or a signed copy of its calendar), and Resources takes the new one in. Until a plan file is
 chosen, Resources records movements with their dates and puts them in periods once it has the calendar.
 
@@ -229,7 +229,7 @@ changes need their own worked example in its tests before they're used.
 4. Periods: closing, Planner's report and capacity, signed; quotas in. In Planner: the period calendar in the
    plan file, the capacity import, and report version 2 with losses.
 5. Requests: sending one to Council, and its decision back.
-6. Later: Production takes quotas and stock from here; Atlas's layer shows where resources are (ROADMAP, 3b).
+6. Later: Production takes quotas and stock from here; Atlas's layer shows where resources are ([ROADMAP-ARCHIVE](ROADMAP-ARCHIVE.md), 3b).
 
 ## The owner's answers (15 Dec 2026)
 

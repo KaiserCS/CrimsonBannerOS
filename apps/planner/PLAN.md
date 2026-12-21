@@ -5,14 +5,16 @@ inputs, compare alternatives and determine whether the enacted plan met needs.
 
 Read the [suite guide](../PLANNING-SUITE.md), [current behaviour](README.md)
 and [signed proposal contract](../exchange/README.md). Planner already calculates
-requirements, records decisions and exports proposals. The checklist below is
+requirements, records decisions and exports proposals. Unchecked items below are
 proposed work. Preserve both simple and advanced views.
 
 ## 1. Start with the period and next action
 
-- [ ] In [plan.vala](src/plan.vala) add a versioned calendar and stable product
-  mappings. Preview dates before applying them to a legacy plan. Test variable
-  period lengths, boundary dates, renamed products and reopening old files.
+- [x] Add a period calendar to [plan.vala](src/plan.vala): when period 1 begins and
+  one length for every period. (16 Dec 2026, the `/calendar` test.)
+- [ ] Preview dates before applying them to a legacy plan. Add calendar revisions,
+  stable product mappings and periods of different lengths. Test boundary dates,
+  renamed products and reopening old files.
 - [ ] In [simple.vala](src/simple.vala) show the organisation, period, expected
   versus received reports, outstanding decisions and a **Continue planning**
   action. Link every warning to its source. Distinguish missing, stale, disputed
@@ -31,11 +33,12 @@ silently reduce an estimate to zero.
 
 ## 2. Make needs and supply comparable
 
-- [ ] In [csv.vala](src/csv.vala) and [ledger.vala](src/ledger.vala), accept
+- [x] In [csv.vala](src/csv.vala) and [ledger.vala](src/ledger.vala), accept
   [version 2 reports and capacity](../../RESOURCES-PLAN.md#files-exchanged).
   Six-column reports keep their original hashes and default losses to zero.
   Preserve clearly marked unsigned manual imports. A bad signature must never
   fall back to unsigned acceptance.
+  (16 Dec 2026, the `/losses` and `/capacity-import` tests and `apps/exchange/test.sh`.)
 - [ ] Add **Needs** with request ID, amount, unit, period due, accepted deliveries,
   cancellations, outstanding balance, stockout duration and source. Separate
   essential needs, recurring use, replacement, maintenance, reserves, expansion
@@ -67,7 +70,8 @@ inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
   LOCAL-AI-PLAN worked example, unknown capacity, labour scaling and the
   example's sums. CI draws it as `planner-explain.png`. Its foot holds the
   [local AI pilot](../../LOCAL-AI-PLAN.md#3-pilot-planner-with-example-data),
-  **Explain locally**, for the example economy only: [local.vala](src/local.vala),
+  **Explain locally**, for any plan when Models can make its sandbox and for the
+  example economy otherwise: [local.vala](src/local.vala),
   [local-panel.vala](src/local-panel.vala), drawn as `planner-explain-locally.png`.)
 - [x] An optional copilot, adopted by the owner on 16 Dec 2026: a model on this
   computer answers questions about the plan and drafts changes to its own settings
@@ -106,7 +110,7 @@ Add worked arithmetic cases in [unit.vala](test/unit.vala) before changing the e
   Record reasons for variances and compare forecast with actual requirements.
   Explain denominators and leave undefined rates unavailable. Report essential
   shortages separately. Never sum incompatible units into a coverage figure.
-- [ ] Carry unresolved requests once into the next period. Keep closed plans
+- [x] Carry unresolved requests once into the next period. Keep closed plans
   inspectable. Require a linked correction and review before revising a close.
   *17 Dec 2026: done: carrying once (`/needs`, `/ashford`); closing a period,
   sealed and inspectable, and revising a close by reopening it with a named

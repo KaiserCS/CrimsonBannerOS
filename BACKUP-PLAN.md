@@ -1,6 +1,6 @@
 # Disk encryption and personal backups (design, 11 Dec 2026)
 
-A plan for the first of the missing features (ROADMAP): keeping a person's files safe from a lost or stolen computer,
+A plan for the first of the missing features ([ROADMAP-ARCHIVE](ROADMAP-ARCHIVE.md)): keeping a person's files safe from a lost or stolen computer,
 and from a dead disk. The owner answered the open questions on 11 Dec 2026 (the end of this page); the plan below
 follows those answers.
 
@@ -137,7 +137,7 @@ encryption, restore. A guided in-place encryption from the live ISO can come lat
 | Dependency | Used for | Controlled by | Licence | Status |
 |---|---|---|---|---|
 | UDisks2 | drives: format with encryption, unlock, lock, change passphrase | freedesktop.org (community) | GPL-2.0-or-later (daemon), LGPL-2.0+ (library) | already recorded in PRINCIPLES.md and used by Disks and Files |
-| cryptsetup | the recovery key's key slot, through our helper; systemd-cryptenroll for the TPM option (systemd, already accepted) | the cryptsetup project (community, Milan Brož and others) | GPL-2.0-or-later | already on every install; to be recorded in PRINCIPLES.md when the helper is added |
+| cryptsetup | the recovery key's key slot, through our helper; systemd-cryptenroll for the TPM option (systemd, already accepted) | the cryptsetup project (community, Milan Brož and others) | GPL-2.0-or-later | already on every install; recorded in PRINCIPLES.md |
 | rsync | making each backup | Samba team / Wayne Davison (community) | GPL-3.0-or-later | new; in Arch's core repository |
 | systemd user timers, polkit | the hourly backup, the helper's administrator check | community | LGPL-2.1+ | already accepted |
 

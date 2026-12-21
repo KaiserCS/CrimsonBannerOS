@@ -1,6 +1,7 @@
 # Planning suite implementation guide
 
-**Proposed work.** Start with [Planner](planner/PLAN.md), [Resources](resources/PLAN.md)
+**The exchange between the three apps is built. Closing one full period end to end is still
+to be exercised.** Start with [Planner](planner/PLAN.md), [Resources](resources/PLAN.md)
 or [Council](council/PLAN.md) for app-specific tasks. This page owns shared
 terminology, handoffs and acceptance tests. Read [agent guidance](../AGENTS.md)
 and the [roadmap](../ROADMAP.md) first. Preserve the decisions in
@@ -18,22 +19,22 @@ Raise conflicts for review before changing a format or governance rule.
 | What target applies? | Planner checks the plan's separate decision requirements | Issue enacted allocations to councils |
 | What happened? | Resources records actual production, loss and dispatch | Confirm receipt and reconcile against the plan in Planner |
 
-Today the apps have independent files. Signed quota proposals travel from Planner
-to Council. Returning decisions is manual. The remaining handoffs below are proposed.
+The apps have independent files. Signed quota proposals travel from Planner to Council and
+[signed decisions travel back](exchange/README.md#send-a-decision-back). Resources sends Planner signed
+[period reports and capacity](resources/README.md#periods), and sends Council signed requests.
+Open work is in the [roadmap](../ROADMAP.md#p2--connect-resources-planner-and-council) and each app's plan.
 Keep standalone use and offline exchange by file or removable drive throughout.
 
 ## Order of work
 
-1. Define product, unit and calendar compatibility with a small shared example.
-   Reuse Resources’ existing equipment and capacity records. Let Planner prototype its overview
-   with existing reports in parallel.
-2. Implement the Planner calendar, version 2 reports and capacity import with
-   corresponding Resources exports. Add unmet requirements and deterministic
-   explanations before advanced calculation changes.
-3. Complete the signed decision return path. Then add requests from Resources
-   and responses from Council. Exercise both directions before adding transport.
-4. Reconcile one period and carry outstanding needs into the next. Pilot with
-   volunteers before optimising production or adding [optional AI](../LOCAL-AI-PLAN.md).
+The calendar, version 2 reports, capacity, needs, explanations, signed decisions and signed
+requests were built on 16 and 17 Dec 2026. What remains, in order:
+
+1. Exercise one complete offline period with the [Ashford example](#ashford-acceptance-exercise),
+   including cancellation, repeated imports, a correction and reopening saved files.
+2. Record reasons for variances and compare forecasts with actual requirements.
+3. Preview imports, and identify obsolete or duplicate records before they are committed.
+4. Pilot with volunteers before optimising production or extending [optional AI](../LOCAL-AI-PLAN.md).
 
 For each handoff, agree the smallest example and rejection cases first. Change
 the reader and its tests before enabling the writer. Document version, units,

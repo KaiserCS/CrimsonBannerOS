@@ -1,18 +1,39 @@
 # Crimson Banner OS design guideline
 
-Every screen in Crimson Banner OS is graphite with one crimson accent, quiet until it needs your attention, and written in plain words.
+Crimson Banner OS looks like one well-made piece of equipment: a graphite deck with smoked glass laid over it, lit from above, with a single crimson signal. It is quiet until it needs your attention, and written in plain words.
 
 This file is the guideline in the repository; the shared copy is a Claude doc kept in step with it. When the two differ, change both in the same change.
 
 ## Principles
 
-The look is a piece of equipment: a graphite deck with one crimson signal. Five rules decide between options.
+The deck is the equipment you work on. The glass is what the desktop lays over your work. Both sit under the same light and carry the same accent, so they read as one object. Six rules decide between options.
 
 1. **Graphite is the room, the accent is the signal.** Backdrops and panels are near-neutral dark greys. The accent (crimson unless the person picks another) marks only what is on, chosen, or the one action to take.
-2. **Quiet until needed.** Hover, focus and selection show; everything else rests. A border, label or colour that carries no information is removed.
-3. **One construction everywhere.** Every program of ours (the desktop, the login screen, the utilities, Software and our apps) shares `crimson-gtk/`: the tokens (`data/dark.css`, `data/light.css`) and the classes (`data/base.css`) in GTK CSS, with the names the C# shell's `Shell.axaml` gave them. Apps use the classes; they don't restyle controls. A token changes in both in the same change.
-4. **Plain words.** Sentence case, the action on the button, numbers with units, no emoji.
-5. **Works for everyone, everywhere.** Dark and light, high contrast, reduced motion, keyboard only, and without the network.
+2. **Deck to work on, glass to look through.** An app's window is solid deck. Glass is for what lies over something else: the taskbar, Start, the sidebar, notifications, window frames. [Materials](#materials) says which to use.
+3. **Quiet until needed.** Hover, focus and selection show; everything else rests. A border, label, reflection or colour that carries no information is removed or kept faint.
+4. **One construction everywhere.** Every program of ours (the desktop, the login screen, the utilities, Software and our apps) shares `crimson-gtk/`: the tokens (`data/dark.css`, `data/light.css`) and the classes (`data/base.css`) in GTK CSS. Apps use the classes; they don't restyle controls. A token changes in both in the same change.
+5. **Plain words.** Sentence case, the action on the button, numbers with units, no emoji.
+6. **Works for everyone, everywhere.** Dark and light, high contrast, reduced motion, keyboard only, and without the network.
+
+## Materials
+
+Pick the material by what the thing does, not by how it would look.
+
+| Material | Use it for | Follows |
+| --- | --- | --- |
+| **Deck**: solid graphite, raised keys, sunk trays ([Deck](#deck)) | app windows, dialogs, everything a person works in for a while | light and dark, and the accent |
+| **Desktop glass**: a tinted pane that shows what is behind it ([Glass](#glass)) | the desktop's own surfaces that lie over windows or the wallpaper, and Weather's panes over its sky | the person's glass tint and opacity; the same in light and dark |
+| **Fixed smoked glass**: dark, nearly solid, never tinted ([Glass](#glass)) | surfaces shown for a moment or before anyone has signed in: Alt+Tab, signs, tooltips, the lock and login screens | nothing; always dark |
+| **Display glass**: a solid dark face with a sheen | figures and pictures behind a cover: LCD readouts, dials, Terminal's and Video's screens | nothing; it keeps its colours |
+| **Paper, wood, metal and leather** | a few apps whose object is made of them: Notes, Calendar, Paint, Music | nothing; they keep their colours |
+
+What holds them together:
+
+- **One light.** It comes from above. Every raised thing has a lit top edge, a dark outline and a short shadow below. Every sunk thing has its shadow inside the top and a lit lip below.
+- **One set of states.** A key presses in, a chosen thing carries the accent, and focus is a ring, on deck and glass alike ([states](#components)).
+- **One accent, one tint.** The accent marks. The glass tint only colours the pane. They may be the same colour, and the marks must still show when they are.
+- **One set of shapes.** Pills for keys with words, rounds for keys with icons, 12 to 14 for panels ([shapes](#space-shape-and-depth)).
+- **Two materials meet at an edge.** Set one into the other, as Start's brushed graphite foot is set into its glass, rather than fading between them. Don't stack a see-through pane on another; what sits on glass is a lighter part of the same pane.
 
 ## Colour
 
@@ -20,33 +41,35 @@ Use the tokens by name (`@accent`, `@fg` and the rest in GTK CSS), never a raw h
 
 | Token | Value | Use it for |
 | --- | --- | --- |
-| `ShellBackdropBrush` | `#1C1C1F` → `#09090A`, top to bottom | every window's background |
-| `ShellPanelBrush` | white at 5.5% (`#0EFFFFFF`) | panels and cards lifted off the backdrop |
-| `ShellPanelBorderBrush` | white at 9% (`#18FFFFFF`) | the hairline round a panel |
-| `ShellCardBrush` | white at 7% (`#12FFFFFF`) | pills, badges, pressed panels |
-| `ShellHoverBrush` | white at 10% (`#1AFFFFFF`) | anything under the pointer |
-| `ShellBorderBrush` | white at 15% (`#26FFFFFF`) | dividers, menu edges, pill outlines |
-| `ShellFieldBrush` | black at 30% (`#4D000000`) | text fields and status wells, sunk into the panel |
-| `ShellMutedBrush` | `#969AA0` | captions, secondary text, kickers |
-| `ShellAccentBrush` | `#C8102E` (crimson) by default | the selected thing, the primary action, today |
-| `ShellAccentSoftBrush` | the accent at 23% | a selected row, a pill that is on, a drop target |
-| `ShellAccentTextBrush` | the accent mixed 45% with white on dark (crimson: `#E17C8C`); the accent on light | small text in the accent: links, accent kickers, pills that are on |
-| `RedStarBrush` | `#C8102E`, always | the brand mark only, whatever the accent |
-| `ShellDangerBrush` | `#E81123` | destructive actions, a window's close button on hover |
-| Menus and flyouts | `#1C1C20` at 96%, white 15% edge | every menu, drop-down and flyout |
-| Taskbar | `#101014` at 60% (light smoked glass; Settings → Desktop & Taskbar → Taskbar opacity sets 30–100% and Taskbar tint any colour, deepened to keep white labels at 4.5:1; solid black in high contrast) with a faint frost, a sheen from the top, one faint reflection leaning across it every 220 px, white 30% top edge, 48 px | the taskbar, always dark |
-| Start, sidebar and notification pop-up | the taskbar's glass and tint, halfway from its opacity to solid (60% gives 80%), lit from above with reflections leaning across it as on glass title bars; white text, cards a lighter pane, keys raised glass, wells sunk (`window.crimson-panel.glass`, `window.crimson-toast .toast`, `.start-panel`); solid in high contrast | Start, the sidebar (notifications and Quick Settings), the clipboard history, Ctrl+Alt+Delete's menu and the pop-up, always dark like the taskbar |
+| `@backdrop_top` → `@backdrop_bottom` | `#1C1C1F` → `#09090A`, top to bottom | every window's background |
+| `@panel` | white at 5.5% (`#0EFFFFFF`) | panels and cards lifted off the backdrop |
+| `@panel_border` | white at 9% (`#18FFFFFF`) | the hairline round a panel |
+| `@card` | white at 7% (`#12FFFFFF`) | pills, badges, pressed panels |
+| `@hover` | white at 10% (`#1AFFFFFF`) | anything under the pointer |
+| `@border` | white at 15% (`#26FFFFFF`) | dividers, menu edges, pill outlines |
+| `@field` | black at 30% (`#4D000000`) | text fields and status wells, sunk into the panel |
+| `@muted` | `#969AA0` | captions, secondary text, kickers |
+| `@accent` | `#C8102E` (crimson) by default | the selected thing, the primary action, today |
+| `@accent_soft` | the accent at 23% | a selected row, a pill that is on, a drop target |
+| `@accent_text` | the accent mixed 45% with white on dark (crimson: `#E17C8C`); the accent on light | small text in the accent: links, accent kickers, pills that are on |
+| `@brand` | `#C8102E`, always | the brand mark only, whatever the accent |
+| `@danger` | `#E81123` | destructive actions, a window's close button on hover |
+| Menus and flyouts (`@menu`) | `#1C1C20` at 96%, white 15% edge | every menu, drop-down and flyout |
+| Glass tint | `#101014`, the smoked glass, unless the person picks the accent or any other colour; a pale one is deepened | the [desktop glass](#glass) |
+| Taskbar | the glass tint at 60% (the person's choice, 30–100%) | the taskbar and glass title bars |
+| Start, sidebar and notification pop-up | the glass tint halfway from the taskbar's opacity to solid (60% gives 80%) | glass that holds text: also the clipboard history, Ctrl+Alt+Delete's menu, window previews and Voice Assistant's pop-up |
 | LCD readout | `#F02028` digits on `#0C0C0E` glass (`lcd_glass`, `lcd_edge`, `lcd_label`, `lcd_digit`, `lcd_text`), the same in both themes | figures that matter (sizes, counts, totals) |
-| Warning | `#D99A1E` (`#A86A00` on light) | something to look at soon, never the accent: a drive nearly full, a copy under way |
+| Warning (`@warning`) | `#D99A1E` (`#A86A00` on light) | something to look at soon, never the accent: a drive nearly full, a copy under way |
 | Tag colours | rose `#D65DB1`, amber, green, blue, violet, orange, teal (`tag_rose` … `tag_teal`, darker on light) | the person's own tags in Files; none is the default accent, so a tag never reads as selected |
 
-The person can swap the accent for Blue `#0078D4`, Green `#107C10`, Orange `#D83B01`, Purple `#744DA9`, Teal `#00828A` or Gray `#5D5A58`, or for a theme pack's own colour ([theme packs](crimson-gtk/THEME-PACKS.md)). A pack's colour must keep white text on it at 4.5:1 and show against the dark backdrop at 2:1, as the listed accents do. Design so any of them works: never write "red" or "crimson" in a label, and keep the brand mark on `RedStarBrush`.
+The person can swap the accent for Blue `#0078D4`, Green `#107C10`, Orange `#D83B01`, Purple `#744DA9`, Teal `#00828A` or Gray `#5D5A58`, or for a theme pack's own colour ([theme packs](crimson-gtk/THEME-PACKS.md)). A pack's colour must keep white text on it at 4.5:1 and show against the dark backdrop at 2:1, as the listed accents do. Design so any of them works: never write "red" or "crimson" in a label, and keep the brand mark on `@brand`.
 
 Rules:
 
 - One filled accent element per view: the primary button (on the deck, the glossy accent key), or today, or the active tile. Others that are on are pressed in with an accent edge, or use the soft accent with an accent hairline off the deck. Two kinds of small fill are exempt because they report state rather than ask for a press: status lamps (the taskbar's run lamps, Welcome's steps, a REC light) and your own messages in Messenger.
-- Text on the accent is white. Text on graphite is the default foreground, or `ShellMutedBrush` when secondary.
-- Errors use words and `ShellDangerBrush` for the destructive action, not the accent; with a crimson accent the two must not be confused.
+- Text on the accent is white. Text on graphite is the default foreground, or `@muted` when secondary. Text on desktop glass is white in both themes, or white at 72–74% when secondary, with a short dark shadow; a glass title bar is the one exception, with dark letters on a white glow.
+- The accent on glass is an edge, a wash of about 30% with white text on it, or a lamp. Accent-coloured text (`@accent_text`) stays on the deck, because a tint can be any colour.
+- Errors use words and `@danger` for the destructive action, not the accent; with a crimson accent the two must not be confused.
 - The compositor receives the accent too (snap previews, active title bars): don't hard-code crimson in C either. Two places keep crimson on purpose: the installer, which runs before anyone has chosen an accent, and Crimson Online's toolbar, whose C sheet has no accent token yet.
 
 ## Type
@@ -56,13 +79,13 @@ One sans family for the interface, a serif for long reading and a monospace for 
 | Role | Family | Size (pt) | Weight | Where |
 | --- | --- | --- | --- | --- |
 | Clock | system sans (Noto Sans) | 40, seconds 20 at 45% | Light | the clock panel |
-| Display | system sans | 30 | Bold | an app page's title (`TextBlock.display`) |
+| Display | system sans | 30 | Bold | an app page's title (`.display`) |
 | Window or panel title | system sans | 15–21 | SemiBold or Bold | the top of a panel, an app's name in its sidebar |
 | Body | system sans | 13–14 | Regular | most text |
-| Caption | system sans | 12 | Regular, `ShellMutedBrush` | dates, sizes, hints (`TextBlock.caption`) |
-| Kicker | system sans | 11, letter spacing 0.8 | Bold, muted or accent | a section's label, written in capitals (`TextBlock.kicker`) |
-| Badge | system sans | 10, letter spacing 0.5 | Bold | a status word in capitals (`Border.badge`) |
-| LCD digits | DejaVu Sans Mono | 26 (label 10) | Bold | readouts (`Border.lcd`) |
+| Caption | system sans | 12 | Regular, `@muted` | dates, sizes, hints (`.caption`) |
+| Kicker | system sans | 11, letter spacing 0.8 | Bold, muted or accent | a section's label, written in capitals (`.kicker`) |
+| Badge | system sans | 10, letter spacing 0.5 | Bold | a status word in capitals (`.badge`) |
+| LCD digits | DejaVu Sans Mono | 26 (label 10) | Bold | readouts (`.lcd`) |
 | Reading | Noto Serif | 12–34, the reader's choice | Regular | People's Archive's reading room |
 | Code and Terminal | DejaVu Sans Mono | 12–13 | Regular | Terminal, code views |
 
@@ -82,16 +105,18 @@ Spacing runs on 2-point steps: 2, 4, 6, 8, 10, 12, 14, 16, 18, 24. Inside a pane
 | Fields, drop-downs, buttons off the deck | 8 | 14, 7 |
 | Word keys on the deck (a button with a label) | 999 (pills) | 14–18, 4–7 |
 | Icon keys on the deck | round, or 8 on a toolbar | 6–8 |
-| Sidebar items (`Button.nav`) | 10 | 12, 9 |
+| Sidebar items (`button.nav`) | 10 | 12, 9 |
 | Cards and panels | 12 | 14 (card), 18, 16 (panel) |
 | Menus, flyouts and dialogs | 12 | 4–8 |
-| The shell's flyouts (Start, Quick Settings, clock) | 14 | 16–18 |
+| The desktop's glass panels (Start, the sidebar) | 14 | 16–18 |
+| A pane of glass inside a window (`.weather-glass`) | 10 | 16, 10 |
+| Window corners | 10 metal, 8 glass, square when maximised | none |
 | Pills, badges, status wells | 999 (fully round) | 14, 6 (pill), 8, 1 (badge) |
 | App icon tiles | 54 on 240 (22.5% of the side) | the picture sits in 40–216 of 256 |
 | Small selections (desktop icons, list rows) | 6 | 2–6 |
 | The snap preview | 10, inset 6 from the zone | none |
 
-Depth is the deck's (see [Deck](#deck)): things you can press are raised keys lit from above, things that hold content are raised panels, and places to type or that hold a set of keys are sunk. A panel off the deck is still the backdrop plus 5.5% white with a 1-point white 9% edge, and a sunk area goes darker (`ShellFieldBrush`). The compositor adds a soft shadow under whole windows (Settings → Desktop & Taskbar can turn it off). Translucent overlays (Snap Assist, flyouts) fall back to solid graphite when there is no compositor or "Opaque popups" is on.
+Depth is the same on both materials: things you can press are raised and lit from above, things that hold content are raised panels, and places to type or that hold a set of keys are sunk. A panel off the deck is still the backdrop plus 5.5% white with a 1-point white 9% edge, and a sunk area goes darker (`@field`). On glass a card is the pane plus 7% white, a key is the pane plus 10% white, and a well is 28% black. The compositor adds a soft shadow under whole windows (Settings → Desktop & Taskbar can turn it off).
 
 ## Icons
 
@@ -106,9 +131,9 @@ There are two kinds, and no emoji anywhere in the interface.
 - Sources: `branding/app-icons.py` draws them with the materials in `branding/deck_art.py` into `branding/src/apps/*.svg` (Software's apps into `branding/src/app-*.svg`); `branding/render.py` renders them to `assets/apps/{id}.png` at 128 px and `apps/*/icon.png`.
 - An app without a picture gets its line icon, or its initial, white on the same key (`Icons.plate` in `shell/src/look.vala`).
 - **Other programs** follow the same rules through the **Crimson Banner icon theme** (`icons/CrimsonBanner`, `branding/icon-theme.py`): a program with a general job gets a drawing of it on the key; a program with a brand keeps its own mark. Never redraw another project's logo.
-- **Firefox** takes the house look through a theme of its own (`packaging/firefox`): the key's graphite and the taskbar's sheen on the tab strip when dark, soft grey and white when light. It names no accent, so Firefox uses the one chosen in Settings, which reaches it through GTK.
+- **Firefox** takes the house look through a theme of its own (`packaging/firefox`): the key's graphite and the taskbar's sheen on the tab strip when dark, soft grey and white when light. It names its accent keys as `AccentColor` and `AccentColorText`, so Firefox uses the one chosen in Settings, which reaches it through GTK.
 
-**Line icons** label actions, menu items, settings and file kinds: the icon theme's symbolic icons, and our own drawn on the same grid where one is missing (the C# shell kept about 100 in `Icons.cs`).
+**Line icons** label actions, menu items, settings and file kinds: the icon theme's symbolic icons, and our own drawn on the same grid where one is missing.
 
 - A 24 grid; everything drawn inside 2.5–21.5.
 - 2-unit strokes, round caps and joins; corners rounded at radius 2 (2.5–3 on large boxes); circles as true arcs.
@@ -118,56 +143,58 @@ There are two kinds, and no emoji anywhere in the interface.
 
 ## Components
 
-Reach for these before making anything new; they are classes in `crimson-gtk/data/base.css`, under the names below (which are the C# shell's; the widget types are GTK's equivalents).
+Reach for these before making anything new; they are classes in `crimson-gtk/data/base.css` or helpers in `crimson-gtk/theme.vala`, under the names below.
 
 | Component | Class or helper | Looks | Use it for |
 | --- | --- | --- | --- |
-| Primary button | `Button.primary`; on the deck `.raised-key.accent`, `button.pill.accent` | the glossy accent key: accent fill, white text, a highlight from the top (flat accent, radius 8, off the deck) | the one main action of a dialog or page |
-| Flat button | `Button.flat` | no fill until hovered | toolbars, secondary actions, icon buttons |
-| Pill | `Button.pill`, `Deck.Pill` (`.accent`, `.on`, `.large`) | fully round, 11.5 bold | actions in an app's pages; `.on` for a choice that is set |
-| Sidebar item | `Button.nav` (`.on`) | radius 10, accent wash when on | an app's pages, Settings' sections |
-| Panel and card | `Border.panel`, `Border.card`, `Deck.Panel` | 5.5% white, hairline, radius 12 | a group of related content |
-| Quick tile | `Button.tile` (`.on`) | accent fill when on | Quick Settings toggles |
-| Kicker | `TextBlock.kicker`, `Deck.Kicker` | 11 bold capitals, spaced | a section's label above its content |
-| Badge | `Border.badge` (`.accent`) | round, 10 bold capitals | a state word: OPEN, EXAMPLE, ON THIS COMPUTER |
-| LCD readout | `Border.lcd`, `Deck.Lcd` | dark glass, red digits | figures that matter: counts, sizes, totals |
+| Primary button | `button.primary`; on the deck `.raised-key.accent`, `button.pill.accent` | the glossy accent key: accent fill, white text, a highlight from the top (flat accent, radius 8, off the deck) | the one main action of a dialog or page |
+| Flat button | `button.flat` | no fill until hovered | toolbars, secondary actions, icon buttons |
+| Pill | `button.pill`, `Crimson.pill` (`.accent`, `.on`, `.large`) | fully round, 11.5 bold | actions in an app's pages; `.on` for a choice that is set |
+| Sidebar item | `button.nav` (`.on`) | radius 10, accent wash when on | an app's pages, Settings' sections |
+| Panel and card | `.panel`, `.card`, `Crimson.panel` | 5.5% white, hairline, radius 12 | a group of related content |
+| Quick tile | `button.tile` (`.on`) | accent fill when on | Quick Settings toggles |
+| Kicker | `.kicker`, `Crimson.kicker` | 11 bold capitals, spaced | a section's label above its content |
+| Badge | `.badge` (`.accent`) | round, 10 bold capitals | a state word: OPEN, EXAMPLE, ON THIS COMPUTER |
+| LCD readout | `.lcd`, `Crimson.lcd` | dark glass, red digits | figures that matter: counts, sizes, totals |
 | Menus and flyouts | GTK's popovers, restyled (`crimson-gtk/data/popovers.css`) | graphite at 96%, hairline, radius 12, a 16 px line icon on each item | context menus, drop-downs, the shell's panels |
-| Toast | `Border.toast` | graphite card, app icon, title, one line | notifications |
-| Field | `TextBox.pill-field` and the default `TextBox` | sunk (`ShellFieldBrush`), radius 8 | text input, search |
+| Toast | `.toast` | graphite card, app icon, title, one line | notifications |
+| Field | `entry.pill-field` and the default `entry` | sunk (`@field`), radius 8 | text input, search |
 | Tabs | `.deck-seg` round pills, or `stackswitcher.deck-tabs` | pill keys in a sunk tray, the chosen one pressed in with an accent edge | a window's two or three views (Clock, Messenger, Start) |
-| App header | `AppHeader` (`AppId`, `Heading`, `Subtitle`) | the app's picture at 30, its name 17 semibold; the app's own actions on the right | the top of a small app: Calculator, Clock, Calendar, Camera, Notes, Voice Memos, Screenshot, Screen Recorder, Disks |
+| App header | `Crimson.app_header`, `.app-header` | the app's picture at 30, its name 17 semibold; the app's own actions on the right | the top of a small app: Calculator, Clock, Calendar, Camera, Notes, Voice Memos, Screenshot, Screen Recorder, Disks |
 | Empty state | a centred stack: line icon at 22–28 (55%), a semibold line, a caption | quiet, inside the panel it stands for | an empty list or preview: say what goes here and how to put it there |
 | Notepad | `RuledPage`, `NoteRibbon` (`utilities/src/notepaper.vala`), `.notepad` and `.note-cards` (`utilities/src/common.vala`) | skeuomorphic: cream paper with blue rules under each laid-out line and a double red margin, the first line set as a bold serif heading, under a stitched binding in the accent's leather (`shade(@accent)`), a few sheets' edges and a shadow below; a ribbon in the accent hangs from the binding while the note is pinned; the list is paper index cards, the open one marked by an accent edge. The paper keeps its colours in both themes, as the LCD's glass does; high contrast turns it black with white edges | Notes only |
 | Deck keys | `.raised-key` (`.accent`, `.latched`, `.fn`), `.key-tray`, `.lcd-glass`, `.lit-pill` (`.on`), `list.till-roll`, `list.cassette-labels`, (`utilities/src/common.vala`); for a whole window `window.deck-look` with `.deck-seg`, `.deck-sunk`, `.deck-raised`, `.deck-dome`, `button.deck-key` (`crimson-gtk/data/deck.css`, in every program's own sheet but not GTK 4's theme folder) | raised keys, sunk trays, LCD glass, lit pills, domes; see [Deck](#deck) | every restyled app and the desktop |
-| Capture deck | `CaptureDeck` (`utilities/src/capturedeck.vala`) | the stage (the take, the camera or a list of takes) with its actions and the status under it and the newest takes below; a column of 232 on the right with the readout (`Border.lcd`), the one main button, what to capture as `.on` pills and the options; under 640 wide the column moves under the stage | apps that capture something: Screenshot, Screen Recorder, Voice Memos, Camera |
+| Capture deck | `CaptureDeck` (`utilities/src/capturedeck.vala`) | the stage (the take, the camera or a list of takes) with its actions and the status under it and the newest takes below; a column of 232 on the right with the readout (`.lcd`), the one main button, what to capture as `.on` pills and the options; under 640 wide the column moves under the stage | apps that capture something: Screenshot, Screen Recorder, Voice Memos, Camera |
 
-**Button order.** The action comes first and Cancel last, at the right of the row: `Save`, `Cancel`; `Erase and format`, `Cancel`. The main action is `Button.primary` (or `.danger` when it destroys something), Cancel is plain and answers Esc. Close-only dialogs have one button, Close.
+**Button order.** The action comes first and Cancel last, at the right of the row: `Save`, `Cancel`; `Erase and format`, `Cancel`. The main action is `button.primary` (or `.danger` when it destroys something), Cancel is plain and answers Esc. Close-only dialogs have one button, Close.
 
 States are the same everywhere:
 
-| State | What changes |
-| --- | --- |
-| Hover | background +10% white (`ShellHoverBrush`) |
-| Pressed | on the deck, pressed in: an inner shadow and down a point; elsewhere back to 7% white, or the accent at 75% |
-| Selected or on | on the deck, pressed in with an accent edge; elsewhere the soft accent fill with an accent hairline; the filled accent only for the single main one |
-| Keyboard focus | a 2-point accent ring, 2 outside the control, only after Tab |
-| Disabled | 45% opacity, no hover |
+| State | On the deck | On glass |
+| --- | --- | --- |
+| Hover | background +10% white (`@hover`); a raised key brightens its gloss | +10% white; a raised glass key goes to 16% |
+| Pressed | an inner shadow, down a point | an inner shadow over 22% black |
+| Selected or on | pressed in with a 1-point accent edge and a faint glow, text in `@accent_text` | a 26–30% accent wash with a 1-point accent edge and a faint glow, text white |
+| Keyboard focus | a 2-point accent ring, 2 outside the control, only after Tab | the same ring; on the taskbar and in Start it is white and 3 inside |
+| Disabled | 45% opacity, no hover | the same |
+
+Off the deck, in a plain GTK window, pressed is 7% white (or the accent at 75%) and selected is the soft accent fill with an accent hairline. The filled accent is kept for the single main action.
 
 ## Deck
 
-The deck is the skeuomorphic look every program of ours now wears: a piece of equipment made of the theme's own backdrop, so it follows dark and light, lit from above.
+The deck is what every program of ours is built from: a piece of equipment made of the theme's own backdrop, so it follows dark and light, lit from above.
 
 | Part | How it's made | Class |
 | --- | --- | --- |
 | Raised key | a gloss from the top, a 1-point inner highlight, a dark outer edge and a short drop shadow; presses in by a point while held | `.raised-key`, `button.pill` and `button.deck-key` in `.deck-look` |
 | Glossy accent key | the raised key in the accent with white text; the one main action | `.accent` |
 | Latched key | pressed in and held while something runs (Record, Play, Shuffle) | `.latched` |
-| On or chosen | pressed in with a 1-point accent edge and a faint accent glow; the text in `ShellAccentTextBrush` | `.on`, `:checked`, `.lit-pill.on` |
+| On or chosen | pressed in with a 1-point accent edge and a faint accent glow; the text in `@accent_text` | `.on`, `:checked`, `.lit-pill.on` |
 | Sunk tray or well | darker, with an inner shadow from the top and a light lip below; holds a set of keys, a list or a field | `.key-tray`, `.deck-seg`, `.deck-sunk`, `stackswitcher.deck-tabs` |
 | Raised panel | a panel or card lifted the same way as a key, without the press | `.deck-raised`, panels and cards in `.deck-look` |
 | Slider | a raised round knob in a sunk groove, the part up to it lit in the accent | `scale` in `.deck-look` |
 | Glossy dome | a round with a highlight across its top: avatars, counts, lamps | `.deck-dome` |
-| LCD glass | red digits under glass: an inner shadow and a sheen | `.lcd-glass` |
+| Display glass | red digits, a dial or a screen under a cover: an inner shadow and a sheen over a solid dark face | `.lcd-glass`, `Gauge`, `.term-glass` |
 | Paper | cream paper that keeps its colours in both themes: Notes' notepad, the till roll, cassette labels, Calendar's pad | `RuledPage`, `list.till-roll`, `list.cassette-labels` |
 
 Shapes: a key with words is a pill; a key with only an icon is round, or a rounded square of 8 on a toolbar; trays round their keys' shape.
@@ -176,7 +203,80 @@ Where the classes live: the keys, trays, LCD glass, lit pills and paper for the 
 
 High contrast flattens all of it: no gradients, shadows or glow, black with white edges, and a 2-point `#FFD700` edge on whatever is on, chosen or latched.
 
+## Glass
+
+Glass is the desktop's own material. It lets the person's wallpaper and windows show through, so the desktop feels laid over their work rather than in front of it. It is smoked, tinted and lightly frosted, with the same light as the deck.
+
+### How a pane is made
+
+From the back to the front:
+
+1. **The tint** at the pane's opacity: `Crimson.Theme.taskbar_tint ()` gives the colour, and `Crimson.Theme.glass_from_settings ()` the colour and opacity together.
+2. **A frost**: a white wash of 5–6%, so it reads as a pane and not a hole. Start has a faint graphite gradient instead. redstar-comp has no blur, so nothing may depend on one.
+3. **The light from above**: a white sheen that is strongest at the top edge and gone by about the middle.
+4. **Reflections**: one or two wide, soft streaks leaning across the pane, 3% white on the taskbar, title bars, sidebar and pop-ups, at most 4.5% on Start and 7% on Weather's small panes. They never move, and they stay put when the pane is resized. Anything stronger shimmers on a long bar.
+5. **The edges**: a dark line outside (55–62% black) and a lit line inside (16% white or more, brightest along the top).
+
+### Tint and opacity
+
+The person sets one glass for the whole desktop in Settings → Desktop & Taskbar, or takes it from a [theme pack](crimson-gtk/THEME-PACKS.md).
+
+| Setting | Values | What it does |
+| --- | --- | --- |
+| Taskbar tint, or Glass tint (`TaskbarTint`) | unset for the smoked `#101014`, `accent`, or any `#RRGGBB` | colours every pane; a pale colour is deepened in its own hue until white text would keep 4.5:1 on the solid colour, and Settings shows that deeper shade |
+| Taskbar opacity, or Glass opacity (`TaskbarOpacity`) | 30–100%, 60% at first | sets the taskbar; the rest follow it, below |
+| Window title bars (`WindowChrome`) | `metal` (the default) or `glass` | whether windows are framed in the same glass |
+
+| Surface | How opaque | At 30% | At 60% |
+| --- | --- | --- | --- |
+| Taskbar, and the frame of the window in use | as set | 30% | 60% |
+| Frames of the other windows | three quarters of that, at least 20% | 23% | 45% |
+| Start, the sidebar, the clipboard history, Ctrl+Alt+Delete's menu, notifications, window previews, Voice Assistant's pop-up | halfway from that to solid (`Panels.glass_alpha ()`) | 65% | 80% |
+| Weather's panes and the coming hours on its large tile | as set, at least 50%; with a coloured tint, a deeper shade of it and at least 76% (`glass_colour ()`) | 50% or 76% | 60% or 76% |
+
+The more words a pane holds, the more solid it is. A new surface takes one of these four rules rather than an opacity of its own.
+
+### What sits on glass
+
+Parts on a pane are made of the same glass, lit the same way:
+
+| Part | How it's made |
+| --- | --- |
+| Card or tile | 7% white with a gloss over its upper half, a lit top edge and a dark outline |
+| Raised key | 10% white with a hard-edged gloss over its upper half and a short shadow; the main one is the glossy accent key |
+| Well, search or field | 28% black with an inner shadow and a lit lip below; the accent edge while typing |
+| Chosen row or key that is on | the accent wash and edge from the [states](#components) |
+| Rule | a dark hairline with a light one beside it |
+| Set-in metal | brushed graphite, for a strip of keys such as Start's foot |
+
+### Fixed smoked glass
+
+Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the taskbar's tooltips, the lock screen's field and the login card are smoked glass with colours of their own. They are always dark and take no tint: 92–96% opaque over windows, and about 60–80% over the lock and login screens' darkened wallpaper. They show for a moment over anything, or before anyone has signed in and chosen one. They have the lit top edge, dark outline and shadow of every pane, and no reflections.
+
+### Rules for glass
+
+- Use it for the desktop's surfaces. An app's window, its panels and its dialogs are deck. An app may lay glass over a picture of its own, as Weather does over its sky. It is never a decoration for a plain panel.
+- Take the tint and opacity from the settings through the helpers above. Never write a glass colour into a view.
+- Design every pane over a white window, a dark window and a busy photo, with the smoked glass, the accent and a pale tint, at 30%, 60% and 100%.
+- Keep paragraphs off the taskbar and title bars. Long text goes in a more solid pane, a well or the deck.
+- Keep it cheap. Title bars are redrawn on the thread that moves the pointer, and `compositor/test/titlebar-shot.c` fails a glass bar that takes over 20 ms.
+- High contrast has no glass. Panes go solid black with white edges, title bars go back to metal, and what is on or chosen gets a 2-point `#FFD700` edge.
+
+### Where glass lives
+
+| Code | Draws |
+| --- | --- |
+| `Crimson.Theme.taskbar_tint ()`, `glass_from_settings ()` in `crimson-gtk/theme.vala` | the tint and opacity, for everyone |
+| `Look.taskbar_glass ()` in `shell/src/look.vala` | the taskbar, Start, notifications and window previews |
+| `panel_glass ()` in `utilities/src/panels.vala` | the sidebar, the clipboard history and Ctrl+Alt+Delete's menu, `window.crimson-panel.glass` |
+| `glass_css ()`, `glass_colour ()` in `apps/weather/src/skyart.vala` | Weather's panes, `.weather-glass`, and its Start tile's hours, `.live-hours` |
+| `glass_paint ()`, `titlebar_glass_side ()` in `compositor/titlebar.c` | glass window frames |
+
+## Where it's used
+
 ### The apps
+
+Every app is deck. These notes say what each adds to it.
 
 - **Calculator**: keypad in a tray, the display, 2nd and hyp, its history on a till roll.
 - **Clock**: the stopwatch and the timer on the display, raised keys, laps on a till roll.
@@ -201,7 +301,7 @@ High contrast flattens all of it: no gradients, shadows or glow, black with whit
 - **Settings** (`.deck-look`, `data/settings.css`): the sidebar's page in use pressed in, the search sunk, each group a raised panel, the theme miniatures as raised keys that press in when chosen, the menus as raised keys, the accent colours as drops of glossy enamel drawn in Cairo.
 - **Software** (its own sheet, `window.sw-window`, since it builds apart from the utilities): the programs' cards, sources, chips and pills as raised keys, the chosen place, source or filter pressed in with an accent edge, the hero a raised panel, the search sunk, the letter icons glossy tiles.
 - **Welcome** (`.deck-look`): the themes as raised keys pressed in when chosen, the accent colours as round glossy enamel, the steps as lamps lit in the accent, the shortcuts as raised keycaps.
-- **Weather** (`.deck-look`, `apps/weather/src/station.vala`): a weather station. The conditions now are written on a pane of glass with the sky behind it, painted as on Start's Weather tile (`SkyArt` and `sky_css ()` in `apps/weather/src/skyart.vala`, shared with the shell), reflections leaning across it, `.sky-window`. Laid over the sky are two panes of the desktop's glass (`.weather-glass`, `glass_css ()` and `glass_colour ()` in `skyart.vala`: the taskbar's tint and opacity, never under half opaque, a coloured tint deeper and at least 76%; a gloss with a hard edge, a leaning reflection, a dark edge outside and a lit one inside; white text in both themes; solid black in high contrast). One frames the display with today's high, low and chance of rain. The other holds six instruments drawn in Cairo with their figures beneath: wind on a compass, pressure, humidity and the UV index on dials (`Dial`), the day's light on a 24-hour face, and rain in a glass gauge. The next 24 hours are on a recorder's chart paper in a sunk tray (`HourChart`, `.weather-chart`): the temperature a line in the accent's ink, the chance of rain blue bars, the night shaded. The week's days and the sidebar's places have small panes of their skies, `.sky-small`, and each day's range is a filled tube. Under 1100 wide the instruments stand three to a row; under 820 the display moves under the sky and the places fold behind a key. Official alerts stand above the station on a raised panel, each with a warning sign, its name, how grave it is in a badge and a red edge, so nothing rests on the colour alone; with none in force there is only a line of small text.
+- **Weather** (`.deck-look`, `apps/weather/src/station.vala`): a weather station. The conditions now are written on a pane of glass with the sky behind it, painted as on Start's Weather tile (`SkyArt` and `sky_css ()` in `apps/weather/src/skyart.vala`, shared with the shell), reflections leaning across it, `.sky-window`. Laid over the sky are two panes of the desktop's [glass](#glass), `.weather-glass`, with a harder-edged gloss than the desktop's own. One frames the display with today's high, low and chance of rain. The other holds six instruments drawn in Cairo with their figures beneath: wind on a compass, pressure, humidity and the UV index on dials (`Dial`), the day's light on a 24-hour face, and rain in a glass gauge. The next 24 hours are on a recorder's chart paper in a sunk tray (`HourChart`, `.weather-chart`): the temperature a line in the accent's ink, the chance of rain blue bars, the night shaded. The week's days and the sidebar's places have small panes of their skies, `.sky-small`, and each day's range is a filled tube. Under 1100 wide the instruments stand three to a row; under 820 the display moves under the sky and the places fold behind a key. Official alerts stand above the station on a raised panel, each with a warning sign, its name, how grave it is in a badge and a red edge, so nothing rests on the colour alone; with none in force there is only a line of small text.
 - **Planner, Council, Resources, Atlas, News, People's Archive and Models**: `.deck-look` alone.
 - **The password prompt** (`.deck-look`): the lock a glossy dome, Authenticate the glossy accent key.
 
@@ -209,10 +309,11 @@ High contrast flattens all of it: no gradients, shadows or glow, black with whit
 
 All in `shell/src/look.vala` unless named.
 
-- **Taskbar**: 48 px of light smoked glass, 60% opaque unless the person sets Taskbar opacity (30–100%, `TaskbarOpacity`), with a sheen along its top. Taskbar tint (`TaskbarTint`: unset for the smoked glass, `accent`, or any `#RRGGBB`) colours the glass; `Crimson.Theme.taskbar_tint ()` deepens a pale choice in its own hue until the white labels keep 4.5:1, Settings' swatches and position tiles show that deeper shade, and `Look.taskbar_glass ()` applies opacity and tint together. Settings offers the smoked glass, the accent, six deep presets and GTK's colour picker for any other colour. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. Task View's glyph sits on a glazed plate like the apps' icons.
+- **Taskbar**: 48 px of [glass](#glass), with a sheen along its top and one faint reflection every 220 px. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent.
 - **Start's banner**: a white star on crimson cloth with a gold stitch inside its edge. With the taskbar at the foot it rises 3 px (`Taskbar.OVERHANG`) above the bar, over the windows' edge, with no rod, and Start opens that much higher; redstar-comp makes the taskbar that much taller than the space it keeps, and the strip beside the banner takes no clicks. On the other edges it hangs from a short rod along the bar's edge.
-- **Start**: a raised panel with its search sunk, its tabs as keys in a sunk tray, the chosen row pressed in, its tiles glazed with a name too long for one line on two, Recent in a recessed sidebar, the Weather tile's sky with the same leaning reflections as Weather's window and its coming hours on the same pane of glass (`.live-hours`), fine rules and folding arrows at group headings, and a brushed graphite strip with the account, Settings and Power keys.
-- **The shell's panels**: each tile a raised panel, the toggles raised keys pressed in with an accent edge while on, today and the count as glossy domes, the cover sunk, the player's keys round raised keys. Task View's pop-ups and the notifications are raised glass.
+- **Start**: a pane of glass with its search, tabs and Recent sunk into it, the chosen row washed in the accent, its tiles glazed graphite with a name too long for one line on two, the Weather tile's sky with the same leaning reflections as Weather's window and its coming hours on the same pane of glass (`.live-hours`), fine rules and folding arrows at group headings, and a brushed graphite strip with the account, Settings and Power keys.
+- **The sidebar, the clipboard history and Ctrl+Alt+Delete's menu**: panes of glass. Each tile is a lighter card, the toggles raised glass keys pressed in with an accent edge while on, today and the count glossy domes, the cover sunk, the player's keys round.
+- **Notifications**: a small pane of the same glass, its buttons raised glass keys.
 - **Task View, Alt+Tab and Snap Assist** (`src/taskview.vala`, `src/switcher.vala`, `src/windowcard.vala`, `src/desktoptray.vala`): a monitor wall, dark in both themes because it shows other windows. Each window is a monitor, its picture in a raised graphite bezel over a label strip with the program's icon and title; the window that was in front when Task View opened has a lit tally lamp beside its title. The wall picks one to five columns so every window fits without scrolling (`Switching.wall_columns`, cards at most 460 px wide). Below it a line of keycaps names what the keys do, and the desktops are raised keys in a sunk tray, the one shown pressed in with an accent edge and the one in use with a lit lamp; resting on a desktop's key for 250 ms, or moving onto it with the keyboard, shows its windows on the wall. Alt+Tab is one row of the same monitors in a raised panel, scrolling with the chosen one centred and faded at the ends, over a readout with the chosen window's name, its desktop (when Alt+Tab shows every desktop) and "3 of 8". Settings → Desktop & Taskbar → "Alt+Tab shows windows as" offers **A stack** (`AltTabStyle`): the windows in perspective, leaning back towards the left, the chosen one in front and taking up most of the screen (its picture fitted into 58% of the screen's width and 55% of its height, `Switching.stack_picture`) with an accent top edge and the rest darker the further back they are; the readout is a pill below. Stack needs the GPU renderer and falls back to the row with Cairo. In high contrast the wall is black with white edges, and the lit lamps, the shown desktop, the chosen window and focus are #FFD700.
 - **Lock screen**: the field sunk glass, its keys round glossy domes 40 px across, the account picture (here and in Start) under a dome's highlight. With Crimson Banner's login screen installed, a **Switch user** pill key in the same glass sits bottom left, opposite Restart and Shut down. Start's Power menu offers Switch user after Lock.
 - **Login screen** (`greeter/src/window.vala`), to match the lock screen: its card raised smoked glass, the fields sunk glass, Sign in the glossy accent key, the picture and letters glossy domes, and Sleep, Restart, Shut down and the desktop's menu raised glass keys. The people sit in a sunk tray. A tile lifts to a raised key under the pointer, and the chosen person is pressed in with an accent edge. Someone already signed in has a status lamp lit on their dome, cut out by a dark ring so it reads on a crimson letter, with "Signed in" under their name. Their card replaces the password with "Signed in since 9:14 AM" and a **Switch to …** key, and states that switching shows their lock screen. After a desktop's Switch user, a raised glass **Back to …** key sits top right, opposite the computer's name, and Esc does the same. In high contrast the tray has a white edge, and the chosen tile and the lamps are #FFD700.
@@ -221,13 +322,18 @@ All in `shell/src/look.vala` unless named.
 
 ## Window title bars
 
-A window's title bar (redstar-comp, drawn by `compositor/titlebar.c`, which `compositor/test/titlebar-shot.c` draws to a picture without wlroots): 38 points of brushed metal lit from above, dark or light with the theme (the shell sends `theme\tlight|dark`), the sides and foot of the frame the bar's foot colour; its top corners rounded 10 points unless it's maximised; the accent's 2-point rule along the top of the active window, glossy towards the middle; the red star on the left in `RedStarBrush`'s red with a shadow under it (dimmed by half when the window isn't active), then the title in Noto Sans semibold 13, engraved; the buttons raised keycaps, 28 by 22 in 32-point slots 8 points in from the right, lighter while the pointer is on one, Close then in the danger red. GTK programs' own controls (`crimson-gtk/`) follow the deck look.
+A window's title bar (redstar-comp, drawn by `compositor/titlebar.c`, which `compositor/test/titlebar-shot.c` draws to a picture without wlroots): 38 points of brushed metal lit from above, dark or light with the theme (the shell sends `theme\tlight|dark`), the sides and foot of the frame the bar's foot colour; its top corners rounded 10 points unless it's maximised; the accent's 2-point rule along the top of the active window, glossy towards the middle; the red star on the left in `@brand`'s red with a shadow under it (dimmed by half when the window isn't active), then the title in Noto Sans semibold 13, engraved; the buttons raised keycaps, 28 by 22 in 32-point slots 8 points in from the right, lighter while the pointer is on one, Close then in the danger red. GTK programs' own controls (`crimson-gtk/`) follow the deck look.
 
-Glass chrome (Settings → Desktop & Taskbar → Window title bars → Glass, `WindowChrome`: `metal` or `glass`) is a pane of frosted glass round the whole window, in the spirit of the mid-2000s glass desktops. It uses the glass tint, the same colour as the taskbar (`TaskbarTint`, deepened by `Crimson.Theme.taskbar_tint ()`; the shell sends `chrome\tglass\t#RRGGBB\t<percent>`, or `chrome\tmetal`). It is as opaque as the taskbar: the one slider, labelled Glass opacity once glass title bars are offered (`TaskbarOpacity`, 30–100%, 60% at first), sets the active window's glass, and the others get three quarters of that, but never less than 20%. There is also a 6% white frost so it reads as a pane, not a hole. The sides and foot are 7 points thick instead of metal's 3, and are painted as one pane with the bar (`titlebar_glass_side ()`): the same glass, the reflections running on down them, the dark outer edge and lit inner line all the way round, and a fine dark line round the window inside. The side pieces stop above the foot so no corner is painted twice. The pane is lit from above and has long soft streaks of reflection leaning across it every 260 points, anchored to the left so they stay put on resize. Its edge is dark outside with a lit line inside. The title is near-black Noto Sans semibold 13 on a soft white glow (a stack of soft rounded rectangles behind it and a one-point white halo round the letters; keep any glow this cheap, because bars are redrawn on the thread that moves the pointer, and `test/titlebar-shot.c` fails a glass bar that takes over 20 ms), and the red star has a glow too. The buttons are one glossy strip hanging just inside the top edge (the frame's dark outer edge runs on over it), 6 points in from the right, its lower corners rounded and its upper half glossed with a hard edge. Minimise and Maximise are 27 points of clear glass and Close is 46 points of red glass. Under the pointer a button lights from below: a bright core along its foot, a glow filling it, and a soft elliptical glow that spills out under the strip onto the glass round it. That light is cool blue-white for Minimise and Maximise and hot orange-red for Close. Glass has no accent rule, and it looks the same in the light and dark themes. High contrast keeps the metal. redstar-comp has no blur, so the glass is frosted by a wash rather than blurred.
+Glass title bars (Settings → Desktop & Taskbar → Window title bars → Glass) frame the whole window in one pane of the desktop's [glass](#glass), in the spirit of the mid-2000s glass desktops. They look the same in the light and dark themes. The shell sends `chrome\tglass\t#RRGGBB\t<percent>`, or `chrome\tmetal`.
+
+- **The frame.** The bar is 38 points as in metal, and the sides and foot are 7 points instead of 3. All of it is one pane, with the reflections running on from the bar down the sides every 260 points and a fine dark line round the window inside. The side pieces stop above the foot so no corner is painted twice.
+- **The title.** Near-black Noto Sans semibold 13 on a soft white glow, so it reads on whatever shows through. The red star has a glow too. There is no accent rule along the top.
+- **The buttons.** One glossy strip hanging just inside the top edge, 6 points in from the right, its lower corners rounded and its upper half glossed with a hard edge. Minimise and Maximise are 27 points of clear glass and Close is 46 points of red glass.
+- **Under the pointer.** A button lights from below: a bright core along its foot, a glow filling it, and a soft one that spills onto the glass under the strip. The light is cool blue-white for Minimise and Maximise and hot orange-red for Close.
 
 ## Motion and feedback
 
-Things move only because the person did something, and they answer at once. Nothing loops except progress and a slideshow the person started.
+Things move only because the person did something, and they answer at once. Glass keeps still: its reflections don't follow the pointer or the window. Nothing loops except progress and a slideshow the person started.
 
 | Moment | Timing |
 | --- | --- |
@@ -269,24 +375,37 @@ The aim is WCAG 2.2 AA: 4.5:1 for text, 3:1 for large text, icons and edges. Mea
 | Muted text on a panel (`#28282B`) | 5.20:1 | passes (the token was lightened from `#8A8E94`, which gave 4.46:1) |
 | LCD digits (`#F02028`) on their glass | 4.6:1 | passes |
 | Crimson text (`#C8102E`) on the backdrop | 2.89:1 | fails for text: the accent itself is a fill, a ring or an icon; small text uses the accent-text token |
-| Accent text (`ShellAccentTextBrush`: crimson mixed 45% with white, `#E17C8C`) on a panel | 5.22:1 | passes; every accent choice comes out at 5.2:1 or better |
+| Accent text (`@accent_text`: crimson mixed 45% with white, `#E17C8C`) on a panel | 5.22:1 | passes; every accent choice comes out at 5.2:1 or better |
 
-Both gaps found while writing this are closed: muted text is now `#969AA0`, and small accent-coloured text (`Button.callink`, `TextBlock.kicker.accent`, pills that are on) uses `ShellAccentTextBrush`, the accent mixed 45% with white on dark and the accent itself on light.
+On desktop glass the contrast depends on what is behind it. These are worked out from the tint, the opacity and a 5% frost, without the sheen or the text's shadow, over the worst case of a pure white window:
+
+| White text on | Smoked glass | Crimson tint | Deepened yellow tint |
+| --- | --- | --- | --- |
+| The taskbar at 30% | 1.9:1 | 1.7:1 | 1.4:1 |
+| The taskbar at 60% | 4.5:1 | 2.9:1 | 2.2:1 |
+| Start, the sidebar and pop-ups with the taskbar at 60% (80%) | 8.9:1 | 4.2:1 | 3.0:1 |
+| Any of them at 100% | 17.0:1 | 5.6:1 | 4.2:1 |
+
+The smoked glass at its first setting passes. Coloured or fainter glass can fall short of 4.5:1 over a white window, because deepening a tint only accounts for the solid colour and not for the frost or for what shows through. Until that is closed, keep the first settings as they are, keep the shadow under text on glass, and treat a more solid pane or high contrast as the way out.
+
+Both gaps found on the deck are closed: muted text is now `#969AA0`, and small accent-coloured text (links, `.kicker.accent`, pills that are on) uses `@accent_text`, the accent mixed 45% with white on dark and the accent itself on light.
 
 Also:
 
 - Colour never carries meaning alone: Gems' stones differ in shape, today is bold as well as filled, errors are written out.
 - Every action has a keyboard path; Tab shows the focus ring, on the focused widget only (GTK 4 also marks every widget round it `:focus-visible`, so write focus rings as `:focus:focus-visible`); games read their keys before any button can take them.
 - Targets are at least 28 points (taskbar buttons 40, calendar days 36).
-- High contrast (Settings) reaches every window of every program: `crimson-gtk`'s `Theme.apply ()` reads it and marks each window `.high-contrast` as it opens. It swaps the focus ring to yellow `#FFD700` and flattens the deck (see [Deck](#deck)). The class sits on the window itself, so write rules as `window.high-contrast …` or `.high-contrast button`, never `.high-contrast window.…`, which matches nothing. Reduce motion turns off animation.
+- High contrast (Settings) reaches every window of every program: `crimson-gtk`'s `Theme.apply ()` reads it and marks each window `.high-contrast` as it opens. It swaps the focus ring to yellow `#FFD700` and flattens the deck and the glass (see [Deck](#deck) and [Glass](#glass)). The class sits on the window itself, so write rules as `window.high-contrast …` or `.high-contrast button`, never `.high-contrast window.…`, which matches nothing. Reduce motion turns off animation.
 
 Before a screen ships:
 
+- [ ] The right [material](#materials): deck for a window, glass only over something else
 - [ ] Only `crimson-gtk` classes and tokens; no new colours or raw hex in views
 - [ ] At most one filled accent element in view (status lamps and your own messages aside)
 - [ ] Line icons on the grid above, or the app pictures; no emoji
 - [ ] Looks right dark and light, with another accent, and in high contrast
+- [ ] Glass takes its tint and opacity from the settings, and was looked at over white, dark and a photo, with a pale tint, at 30%, 60% and 100%
 - [ ] Works with the keyboard alone, focus visible
-- [ ] Text passes the contrast table above; small accent-coloured text uses `ShellAccentTextBrush`
+- [ ] Text passes the contrast table above; small accent-coloured text uses `@accent_text`
 - [ ] Words: sentence case, the action on the button, errors say what to do
-- [ ] A picture of it drawn headless in CI (`crimson-gtk/test/headless.sh`, printed in the log), looked at
+- [ ] A picture of it drawn headless in CI (`crimson-gtk/test/headless.sh`, kept in the run's `screens-PART` artifacts), looked at

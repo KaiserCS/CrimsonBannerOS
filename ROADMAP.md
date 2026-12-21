@@ -42,15 +42,15 @@ leave unrelated utilities and installer disk tests alone.
 - [ ] Index Vala files, namespaces and functions once per compilation group in
   [the linter](tools/lint-vala.py). Include the installer. Check known collisions
   and valid fixtures before comparing diagnostics and timing across the tree.
-- [x] Keep plain `./check.sh` as the authoritative local run. Add `--list`, `--quick`,
+- [x] ~~Keep plain `./check.sh` as the authoritative local run. Add `--list`, `--quick`,
   `--changed`, `--app NAME` and selectable unit, desktop, UI and screenshot groups.
   Keep `--packages`, reject unknown options and provide a strict run that fails
-  when required checks cannot run. *16 Dec 2026: with `--only KINDS` (also `disk`
+  when required checks cannot run.~~ *16 Dec 2026: with `--only KINDS` (also `disk`
   for the installer's loop disks) and `--strict`; see [Development](DEVELOPMENT.md#building-and-testing).*
-- [x] Select tests by component and shared dependency. Give installer disk work
+- [x] ~~Select tests by component and shared dependency. Give installer disk work
   its own selection rule. Exercise the rules with app-only, shared theme, exchange,
   installer backend, packaging and documentation changes. Run everything for unknown
-  ranges, shared check infrastructure, tags, scheduled runs and full manual runs.
+  ranges, shared check infrastructure, tags, scheduled runs and full manual runs.~~
   *16 Dec 2026, locally: `./check.sh --changed` selects sections by their paths and
   shared dependencies, gives the loop-disk test its own `installer-disk` section, ignores
   documentation and runs everything for an unreadable range or a change to the checks;
@@ -134,11 +134,12 @@ runs before retiring any duplicate job.
   Intel Mesa laptop. Cover lid, battery, Wi-Fi after resume, brightness, docking,
   mixed scaling, display rollback, firmware diagnostics, keyboard and Orca.
   Compare reports across releases. Existing results cover the tested AMD desktop.
+  Publish memory, storage and startup results from the same computer.
 - [ ] **Arch snapshots.** Agree on hosting and mirrors with the committee. Pin dated
   package sets in `os-testing` and verify ISO install, upgrade from the distributed
   stable version and desktop login before promotion.
-- [ ] **Boot support.** Document the current Secure Boot limitation and evaluate
-  shim signing later.
+- [ ] **Boot support.** Evaluate shim signing for Secure Boot. The current limitation
+  is in the [requirements](README.md#installing) and [Recovery](RECOVERY.md).
 
 ## P2 — Share application infrastructure
 
@@ -212,8 +213,19 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   Still open: qualifying the Models package, hardware and accessibility checks, the
   remaining Planner cases, the before-and-after comparison and the volunteer review.*
 
-- [ ] **Desktop.** Extend Start search with local providers for settings, recent
-  files, contacts, calendar, calculations, actions and software. Keep indexing optional.
+- [ ] **Voice Assistant.** The owner adopted [Voice Assistant](apps/models/README.md#voice-assistant)
+  as a feature of Models and the taskbar, separately from the pilot above. It is built and
+  in the catalogue. Still open: set up speech on a clean Arch installation, try the
+  microphone, wake word and reply voices on the reference desktop and an older laptop,
+  and check keyboard use, Orca, both appearances and small windows.
+- [ ] **News and Weather.** Try [News](apps/news/README.md), [Weather](apps/weather/README.md)
+  and their Start tiles on hardware, offline and after resume, with Orca and by keyboard.
+- [ ] **Theme packs and Firefox.** Check in release Firefox that the
+  [signed 1.1 theme](packaging/firefox/README.md#checking-it) follows the default accent
+  and another one. Try opening and sharing a [theme pack](crimson-gtk/THEME-PACKS.md) on
+  an installed system.
+- [ ] **Desktop.** Start already searches apps, Settings pages, files, Software and the
+  web, and does sums. Add contacts, calendar and actions. Keep indexing optional.
   Restore windows, desktops and documents with application opt-outs and a clean
   session after repeated failures.
 - [ ] **Switching people.** Let a second person sign in while the first stays signed
@@ -224,12 +236,10 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   and polkit on an installed system. Still open: entering the password on the login
   screen once for a signed-in person, and notifying a locked desktop when someone else
   shuts the computer down.*
-- [ ] **Accessibility and consistency.** Add a shortcut reference and conflict checks.
-  Review keyboard traversal, scaling, contrast and reduced motion. Finish visual
-  passes for Files, Notes, Calendar, Clock and Task Manager against [Design](DESIGN.md).
-  *17 Dec 2026: Files' pass is done: one filled accent, kinds by shape with tag colours
-  and the LCD readout as theme tokens, the Shelf as a tray over the copy strip (which shows
-  the selection and Shelf counts), an icon rail in narrow windows. Not yet tried on hardware.*
+- [ ] **Accessibility and consistency.** Add conflict checks for shortcuts. Welcome
+  and Settings already list them. Review keyboard traversal, scaling, contrast and reduced
+  motion. The visual passes for Files, Notes, Calendar, Clock and Task Manager are done and
+  recorded in [Design](DESIGN.md). Try them on hardware.
 - [ ] **Files and notifications.** Unify Open With, defaults, previews, recent files,
   conflict handling and undo where safe. Add notification history, per-app controls,
   scheduled quiet hours and capture indicators. Show permissions the system can enforce.
@@ -239,8 +249,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   layouts, presenter tools and reporting of unsupported objects. Preserve originals.
 - [ ] **Software.** Show package origin, trust, dependencies, space and duplicates
   across sources. Record installation history and explain interrupted operations.
-- [ ] **Crimson Online.** Restore sessions, recover downloads and improve site
-  permissions, browser data controls, keyboard access and default application behavior.
+- [ ] **Crimson Online.** Reopen tabs after a crash (they already reopen after
+  a normal close) and recover interrupted downloads. Improve the controls for remembered site
+  permissions, browser data, keyboard access and default application behavior.
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.
@@ -258,24 +269,25 @@ passed the upgrade from the previous tagged release through the signed testing c
   disposable installed system through the [stable repository](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/os-x86_64).
   Record the installed versions, reboot and confirm graphical login. Check for
   the pre-upgrade recovery point where supported.
-- [ ] **Finish the older 26.12.4 upgrade check.** Record the outstanding reboot
-  and graphical login separately. The 26.12.7 test does not cover this path.
 
-These manual checks are not release blockers by default. Upgrade regressions that
+This manual check is not a release blocker by default. Upgrade regressions that
 cause data loss or prevent boot or login still take precedence.
+
+The checks left over from 26.12.6 were dropped on 21 Dec 2026, because 26.12.7 replaced it.
+The 26.12.6 ISO was never signed, and the upgrade from 26.12.4 was never followed through
+to a reboot and graphical login. The [handoff record](ROADMAP-ARCHIVE.md#26126-release-handoff)
+is in the archive.
 
 ## Later work and dependencies
 
-- [ ] Finish the [26.12.6 ISO signing follow-up](SIGNING.md#26126-release-handoff)
-  separately from the current installer.
 - [ ] Once exchange formats have held up in use, connect production orders,
   scheduling and actual output to Planner. Map resources and infrastructure in Atlas.
 - [ ] Keep Accounts budgets and costs separate from Planner's labour arithmetic.
   Labor may share aggregate availability and training needs only. Preserve the
   prohibition on scoring workers in [Principles §12](PRINCIPLES.md).
-- [ ] Prepare a user guide, contributor guide and issue templates. Start translations
-  after beta. Update public branding as code changes while preserving installed IDs,
-  session names and configuration paths.
+- [ ] Prepare a user guide, contributor guide and issue templates. Prepare interfaces
+  for translation now and start translating after beta. Update public branding as code
+  changes while preserving installed IDs, session names and configuration paths.
 - [ ] Revisit the libre and Intel Mac ISO recipes when hardware and testing capacity permit.
 
 ## How we review changes
@@ -283,16 +295,19 @@ cause data loss or prevent boot or login still take precedence.
 Use the [development checklist](DEVELOPMENT.md#change-checklist) when reviewing
 features. Each new harness should identify the behaviour existing tests cannot cover.
 
+At each monthly review:
+
+- Review funding, replacement effort and the practical effect of losing critical
+  dependencies. Record unknowns and revisit [exceptions](PRINCIPLES.md#7-exceptions-are-reviewed)
+  by their due dates. Document decisions and link the evidence.
+- Check Resources labels, notes and future exports for personal information.
+  Exercise small-group reports against [worker privacy rules](PRINCIPLES.md#12-a-workers-record-is-their-own).
+
+One task remains to be finished:
+
 - [ ] Ask the Party to settle the [open governance questions](PRINCIPLES.md#8-who-decides-and-who-holds-the-keys)
   before expanding authority. Document succession, appeals, voting and custody
   arrangements when agreed.
-- [ ] Review funding, replacement effort and the practical effect of losing critical
-  dependencies. Record unknowns and revisit [exceptions](PRINCIPLES.md#7-exceptions-are-reviewed)
-  by their due dates. Document decisions and link the evidence.
-- [ ] Check Resources labels, notes and future exports for personal information.
-  Exercise small-group reports against [worker privacy rules](PRINCIPLES.md#12-a-workers-record-is-their-own).
-- [ ] Publish memory, storage and startup results on an affordable reference computer.
-  Prepare interfaces for translation while keeping the post-beta translation schedule.
 
 The Digital Infrastructure Committee head is responsible for unassigned work.
 Record an owner and deadline when agreed. Work through priorities in order,

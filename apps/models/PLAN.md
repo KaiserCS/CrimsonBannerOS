@@ -96,6 +96,9 @@ llama-server (llama.cpp, separately installed)
 
 ## Design
 
+This is the original design. The window has since gained a fourth page, **Assistant**, and opens on
+it. The [README](README.md) describes the app as it is now.
+
 DESIGN.md is the brief: graphite, one accent, crimson-gtk's classes and tokens
 only, plain words. The window is built like the planning suite's (Planner,
 Resources, Council): a sidebar with the app's name and three pages, **Library**,

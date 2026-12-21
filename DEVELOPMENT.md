@@ -34,7 +34,7 @@ changed. `--only KINDS` selects static, unit, desktop, ui, screenshot or disk
 checks; `--quick` means `--only static`. The installer's loop-disk test, which needs root,
 is its own section, `installer-disk`. `--help` describes them. Use
 `./check.sh --packages` for Arch package builds. [CI](.github/workflows/check.yml) selects jobs by change and adds
-checks such as accessibility, portal integration and signed record exchange. Its Vala programs run as parallel parts,
+checks such as accessibility and portal integration. Its Vala programs run as parallel parts,
 picked by the same sections as `--changed`; `tools/ci-part.sh PART` runs one locally as CI does, its pictures in
 `screens/PART`, and CI keeps them as the run's `screens-PART` artifacts.
 

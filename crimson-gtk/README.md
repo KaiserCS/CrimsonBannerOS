@@ -1,12 +1,12 @@
 # crimson-gtk
 
-Crimson Banner's look for GTK 4 programs: the shell's colour tokens and components (`the C# shell's Shell.axaml`,
-`DESIGN.md`) as GTK CSS, and the common parts built in code. Everything that moves off .NET and Avalonia uses it
-(ROADMAP, 5), starting with the login screen (`greeter/`).
+Crimson Banner's look for GTK 4 programs: the colour tokens and components in
+[DESIGN.md](../DESIGN.md) as GTK CSS, and the common parts built in code. The desktop, the login screen and the
+apps all use it.
 
-- `data/dark.css`, `data/light.css`: the colour tokens, the same values as the shell's dark and light dictionaries.
-  Change a token in both places in the same change.
-- `data/base.css`: the components under the shell's class names (`.panel`, `.card`, `.kicker`, `.display`,
+- `data/dark.css`, `data/light.css`: the colour tokens, the same values as the table in DESIGN.md.
+  Change a token in all three in the same change.
+- `data/base.css`: the components under DESIGN.md's class names (`.panel`, `.card`, `.kicker`, `.display`,
   `.muted`, `.caption`, `button.pill` with `.accent`/`.on`/`.large`, `button.nav`, `button.primary`, `.flat`,
   `.danger`, `.badge`, `.status`, `.lcd`, `entry.pill-field`, `.app-header`, `.empty-state`), and GTK's own controls
   restyled to match: buttons, fields, drop-downs, popovers, switches, checks, sliders, progress, header bars.

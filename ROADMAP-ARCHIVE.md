@@ -27,7 +27,7 @@ Security incidents, data loss and regressions always come first.
       for `39848bb`. [Regression tests](tools/test-release-gate.py) reject missing, failed,
       skipped and mismatched recovery evidence.
 - [ ] **Publish the [detached ISO signature](SIGNING.md#installer-iso-signatures).** On 15 Dec 2026
-      the downloaded image matched the [tested digest](SIGNING.md#26126-release-handoff).
+      the downloaded image matched the [tested digest](#26126-release-handoff).
       Offline signing, signature upload and verification of a fresh download remain open.
 - [ ] **Deliver the signed update to installed systems.** The [stable repository](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/os-x86_64)
       database verified on 15 Dec 2026 still serves 26.12.4. Publish from the signed `v26.12.6` tag
@@ -91,7 +91,7 @@ Now that people can install it, a bad release reaches every installed system at 
 - NVIDIA isn't a focus (decided 29 Nov 2026): its driver is proprietary, against PRINCIPLES.md, and wlroots
   supports it least. Nouveau (free) works as far as Mesa does; nothing is done for the proprietary driver.
 - [x] ~~**Wayland only**~~ (12 Dec 2026, with the C# shell, as the owner asked; before the hardware checklist): the X11
-      session, redstar-wm and its packages are gone (DESKTOP-PLAN.md "Retiring the X11 session"), the login screen's
+      session, redstar-wm and its packages are gone (DESKTOP-PLAN-ARCHIVE.md "Retiring the X11 session"), the login screen's
       X11 fallback with them. X11 programs keep running through Xwayland. Computers with no KMS display device can't
       run the desktop; the login screen says so. **Signed off by the owner, 12 Dec 2026.**
 
@@ -338,7 +338,7 @@ upkeep, not self-reliance).
           chooser went with its one caller: "Change wallpaper" opens Wallpapers to choose a picture.
     - [x] ~~Last, the desktop itself: the taskbar, Start, Alt+Tab, Task View and the lock screen~~ (12 Dec 2026: the
           session at the login screen, "Crimson Banner OS"; the C# shell removed). Planned in
-          DESKTOP-PLAN.md (10 Dec 2026, decided the same day): `shell/`, one process, nested redstar-comp, X11 kept.
+          DESKTOP-PLAN-ARCHIVE.md (10 Dec 2026, decided the same day): `shell/`, one process, nested redstar-comp, X11 kept.
           The services (programs, search, windows, virtual desktops) and the desktop and taskbar, as a second
           login-screen session, "Crimson Banner OS (new desktop, testing)", the same day; then the C# shell's Start
           (rail, tabs, tiles, recent, grouped search with Settings and the web) and its banner, ported as they were;
@@ -484,3 +484,45 @@ so section 1 comes first: tests like the install test are what let the pace cont
 ## Reviews
 
 - **31 Dec 2026:** the first monthly review.
+
+## 26.12.6 release handoff
+
+> Moved from [Signing](SIGNING.md) on 21 Dec 2026. 26.12.7 replaced this release before its ISO
+> was signed, so the signature described below was never made and the 26.12.4 upgrade check was
+> dropped. The steps are kept as a record. Use the [current signing steps](SIGNING.md#installer-iso-signatures).
+
+On 15 Dec 2026 the signed tag `v26.12.6` verified at
+`39848bb719bccbff22cc63c3edf1b5db2f7cc290`. Both [Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715653)
+and [Installer ISOs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756)
+passed the publication gate at `0b944db`. The downloaded ISO matched the
+release checksum and the digest in the [Btrfs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152303307888),
+[ext4](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152303307908)
+and [publication](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49471715756/job/152313722711)
+jobs. The detached signature was still outstanding.
+
+From a trusted checkout on the online machine, retrieve the two files into
+a fresh directory and compare against the reviewed digest before transfer.
+
+```bash
+set -e
+tag=v26.12.6
+iso=out/crimson-banner-26.12.6-x86_64.iso
+test "$(tools/verify-release.sh "$tag")" = 39848bb719bccbff22cc63c3edf1b5db2f7cc290
+gh release download "$tag" -R KaiserCS/CrimsonBannerOS -D out \
+  -p "${iso##*/}" -p "${iso##*/}.sha256"
+(cd out && sha256sum -c "${iso##*/}.sha256")
+printf '%s  %s\n' a6ee8ec28189f1a7a37a276a13e8a7b0af400db05d5f18dfcdd895956ac92344 "$iso" | sha256sum -c -
+```
+
+Follow [installer ISO signatures](SIGNING.md#installer-iso-signatures) to sign offline,
+publish the detached signature and verify a clean download.
+
+On 18 Dec 2026 the [stable database](https://github.com/KaiserCS/CrimsonBannerOS/releases/download/os-x86_64/crimson-banner.db)
+had SHA-256 `32f6673aa0e9cd1b3ba76ca00aae02ab44228b157b1b75139b7d76b0310598b2`.
+Its signature and the detached signatures of the six 26.12.6-1 packages verified
+against the project key ending in `8C5187D4`. The downloaded packages matched
+the SHA-256 checksums in that database. The stable channel moves with each update.
+
+The database checked on 15 Dec still contained the 26.12.4 desktop packages.
+Test a full upgrade from that version on a disposable installation. Record the
+installed versions, reboot and graphical login before closing the task.
