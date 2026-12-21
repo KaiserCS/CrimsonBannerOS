@@ -583,7 +583,7 @@ public class TileBoard : Gtk.Box {
         return faces.lookup (face_id (app));
     }
 
-    /// A large Weather tile's coming hours, along its foot in a sunken glass well: each hour, its sky, its temperature.
+    /// A large Weather tile's coming hours, along its foot on the same pane of glass as Weather's instruments: each hour, its sky, its temperature.
     /// It takes the corner the app's picture has on other tiles: the sky already says whose tile it is.
     private Gtk.Widget coming_hours (Session.Live.Face face) {
         var well = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
@@ -596,7 +596,7 @@ public class TileBoard : Gtk.Box {
             var when = new Gtk.Label (face.hours[i]);
             when.add_css_class ("live-hour");
             hour.append (when);
-            hour.append (new SkyArt (face.hour_codes[i], face.hour_nights[i], 26));
+            hour.append (new Weather.SkyArt (face.hour_codes[i], face.hour_nights[i], 26));
             var temp = new Gtk.Label (face.hour_temps[i]);
             temp.add_css_class ("live-hour-temp");
             hour.append (temp);
@@ -708,7 +708,7 @@ public class TileBoard : Gtk.Box {
                 lw.hexpand = true;
             }
             col.set_size_request (px (t.size.cols ()) - 34, -1);
-            Gtk.Widget? art = face.sky != "" ? new SkyArt (face.code, face.night) : null;
+            Gtk.Widget? art = face.sky != "" ? new Weather.SkyArt (face.code, face.night) : null;
             bool hours = false;
             if (art != null) {
                 // the sky fills the tile to its edges, so the words keep the tile's padding as margins

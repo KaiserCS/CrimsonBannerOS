@@ -62,6 +62,34 @@ namespace Conditions {
         default: return Sky.UNKNOWN;
         }
     }
+
+    /// The colours behind a code's sky, by day or night, as a CSS class (skyart.vala, sky_css): "sky-clear-day",
+    /// "sky-rain-night"; "" when unknown. Clouds, rain, snow and the rest share a few looks.
+    public string sky_class (int code, bool night) {
+        string kind;
+        switch (sky (code)) {
+        case Sky.CLEAR: kind = "clear"; break;
+        case Sky.FEW_CLOUDS: case Sky.PARTLY_CLOUDY: kind = "cloudy"; break;
+        case Sky.OVERCAST: kind = "overcast"; break;
+        case Sky.FOG: kind = "fog"; break;
+        case Sky.DRIZZLE: case Sky.RAIN: case Sky.SHOWERS: kind = "rain"; break;
+        case Sky.FREEZING: case Sky.SNOW: case Sky.SNOW_SHOWERS: kind = "snow"; break;
+        case Sky.STORM: kind = "storm"; break;
+        default: return "";
+        }
+        return "sky-%s-%s".printf (kind, night ? "night" : "day");
+    }
+
+    /// The UV index in the World Health Organization's words: "Low" to "Extreme"; "" when not known.
+    public string uv_words (double index) {
+        if (index.is_nan ()) return "";
+        var i = (int) Math.round (index);
+        if (i <= 2) return "Low";
+        if (i <= 5) return "Moderate";
+        if (i <= 7) return "High";
+        if (i <= 10) return "Very high";
+        return "Extreme";
+    }
 }
 
 /// The conditions at the time the server gave (its "current" block).

@@ -50,6 +50,8 @@ if get_option('app')
   pictures = gnome.compile_resources('shell-resources', 'data/shell.gresource.xml',
     source_dir: ['../assets/apps', '../assets'], c_name: 'shell')
   built = configure_file(input: 'src/built.vala.in', output: 'built.vala', configuration: {'VERSION': meson.project_version()})
+  # the painted skies, shared with Weather's own window
+  skyart = configure_file(input: '../apps/weather/src/skyart.vala', output: 'weather-skyart.vala', copy: true)
   gauge = configure_file(input: '../utilities/src/gauge.vala', output: 'gauge.vala', copy: true)
   # The optional Models app provides the helper at runtime. Keep recording, voice preferences
   # and desktop requests identical in both interfaces.
@@ -57,9 +59,9 @@ if get_option('app')
   foreach part : ['client/helper', 'src/assistant', 'src/desktop', 'src/system', 'src/speech', 'src/microphone']
     voice += configure_file(input: '../apps/models/' + part + '.vala', output: 'models-' + part.split('/')[1] + '.vala', copy: true)
   endforeach
-  executable('crimson-shell', session, voice, 'src/voice.vala', gauge, theme, theme_resources, pictures, built,
+  executable('crimson-shell', session, voice, 'src/voice.vala', gauge, skyart, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
-    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/skyart.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
+    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
   # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
   executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])

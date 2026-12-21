@@ -32,10 +32,12 @@ telemetry; nothing is fetched while Weather is closed.
 
 ## Using it
 
-- **A place:** the temperature now and what it feels like, the conditions, today's high, low and chance of rain or
-  snow (the readout), wind and gusts with their direction, humidity, pressure at sea level, sunrise, sunset, today's
-  rain and snow and the UV index; then the next 24 hours, then the next 7 days, each day's low and high drawn against
-  the week's. Times are the place's own (a place in another time zone shows its time beside **Updated**), on the
+- **A place:** the temperature now, what it feels like and the conditions, on a window on the sky; today's high, low
+  and chance of rain or snow on the display beside it. Under them the instruments: wind and gusts (the arrow points to
+  where the wind comes from), pressure at sea level, humidity, today's rain and snow, the UV index, and the hours of
+  daylight with sunrise and sunset. Then the next 24 hours on a paper chart, the temperature as a line and the chance
+  of rain or snow as bars (the arrow keys move along it where it doesn't all fit), and the next 7 days, each day's low
+  and high drawn against the week's. In a narrow window **Places** shows the side bar. Times are the place's own (a place in another time zone shows its time beside **Updated**), on the
   desktop's 12- or 24-hour clock.
 - **Add a place:** by name ("Springfield, Illinois" narrows it), or by its coordinates: latitude first, as
   `41.85, -87.65`, `41.85N 87.65W` or `41.85° N, 87.65° W`. **Remove** stops following a place (after asking).
@@ -69,6 +71,8 @@ Weather is Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`), like A
 | `src/places.vala`, `src/settings.vala` | places (found, typed as coordinates, kept) and the settings |
 | `src/openmeteo.vala` | the forecast and place search servers (libsoup), and the kept forecasts |
 | `src/glyph.vala` | the weather pictures, drawn with cairo as line icons in the text's colour |
+| `src/skyart.vala` | the painted skies and their colours; Start's Weather tile is built with this file too |
+| `src/station.vala` | the instruments and the next 24 hours' chart, drawn with cairo |
 | `src/sample.vala` | an example week, made up, for the screenshots and the tests |
 | `src/widgets.vala`, `src/window.vala`, `src/main.vala` | the window: places, Add a place, Settings, About the forecasts |
 | `test/unit.vala` | the tests: codes, units, the forecast, clocks, coordinates, places and settings written and read back, the kept forecasts, every picture drawn, and both servers through a stand-in on this computer, so no test goes online |
@@ -80,5 +84,5 @@ apps/weather/build/crimson-weather --sample place               # the example we
 tools/publish-app.sh apps/weather                               # build, sign and publish it to Software
 ```
 
-`--sample` takes `place`, `add`, `settings`, `about` or `offline`; `--metric` shows the example in °C, km/h and mm,
-and `--light` draws it light.
+`--sample` takes `place`, `night`, `add`, `settings`, `about` or `offline`; `--metric` shows the example in °C, km/h and mm,
+`--light` draws it light, and `--size 460x860` sets the window's size.

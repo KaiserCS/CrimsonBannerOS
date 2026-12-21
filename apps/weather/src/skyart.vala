@@ -1,22 +1,69 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Weather tile's sky, painted rather than drawn as a line icon: a sun with its glow, a moon with its craters,
-// clouds lit from above with a shadow under them, rain, snow, fog and lightning, rising past the tile's top right
-// corner. The sky's colours behind it are the tile's CSS (look.vala, "sky-…"); a glassy sheen and an inner shadow
+// A sky, painted rather than drawn as a line icon: a sun with its glow, a moon with its craters, clouds lit from
+// above with a shadow under them, rain, snow, fog and lightning, rising past the pane's top right corner. Weather
+// shows it in its window on the sky and Start on its Weather tile (shell/meson.build copies this file). The sky's
+// colours behind it are CSS, the same in both (sky_css, "sky-…"); a glassy sheen and an inner shadow
 // are painted over everything, as on a pane. Still: nothing moves. Places are shares of the tile's height, so the
 // picture keeps its shape from a medium tile to a large one, smaller on the square ones beside the words.
-namespace Shell {
+namespace Weather {
+
+/// The skies' colours for the places named by <selector> ("button.tile"), one rule for each of Conditions.sky_class's
+/// names: darker at the top left, under the words.
+public string sky_css (string selector) {
+    string[] skies = {
+        "clear-day", "#1C5AA6", "#3E8ED6",      "clear-night", "#0D1838", "#24305E",
+        "cloudy-day", "#2C629C", "#7393B0",     "cloudy-night", "#17203D", "#39415E",
+        "overcast-day", "#47505B", "#707A85",   "overcast-night", "#252A32", "#3C424C",
+        "fog-day", "#50575E", "#737980",        "fog-night", "#292D32", "#464B51",
+        "rain-day", "#1D3B57", "#3C6886",       "rain-night", "#0E1C2B", "#21374B",
+        "snow-day", "#3A5672", "#6A86A2",       "snow-night", "#1B283A", "#384A60",
+        "storm-day", "#2A1F3F", "#564066",      "storm-night", "#150E23", "#342744"
+    };
+    var css = new StringBuilder ();
+    for (int i = 0; i + 2 < skies.length; i += 3)
+        css.append_printf ("%s.sky-%s { background-image: linear-gradient(160deg, %s, %s); }\n", selector, skies[i], skies[i + 1], skies[i + 2]);
+    return css.str;
+}
+
+/// A pane laid over a sky, in the manner of the desktop's own glass: a gloss <gloss> pixels deep with a hard edge, a
+/// leaning reflection, a dark edge outside and a lit one inside. Its colour is glass_colour's; its corners and padding
+/// are the caller's.
+public string glass_css (string selector, int gloss) {
+    return """%s { border: 1px solid rgba(0, 0, 0, 0.55); color: #FFFFFF;
+        background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08) %dpx, transparent %dpx),
+            linear-gradient(123deg, transparent 20%%, rgba(255, 255, 255, 0.07) 38%%, transparent 38.3%%,
+                transparent 66%%, rgba(255, 255, 255, 0.05) 80%%, transparent 94%%);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 1px rgba(255, 255, 255, 0.46), 0 3px 8px rgba(0, 0, 0, 0.30); }
+    """.printf (selector, gloss, gloss + 1);
+}
+
+/// That pane's colour, from the taskbar's tint (as Crimson.Theme.taskbar_tint draws it) and opacity in per cent: never
+/// under half opaque, and a coloured tint, lighter than the smoked glass, deeper and less clear, so the white words on
+/// it keep 4.5:1 over the lightest sky.
+public string glass_colour (int r, int g, int b, int opacity) {
+    int solid = int.max (opacity, 50);
+    if (Crimson.Theme.luminance (r / 255.0, g / 255.0, b / 255.0) > 0.05) {
+        r = r * 5 / 8; g = g * 5 / 8; b = b * 5 / 8;
+        solid = int.max (solid, 76);
+    }
+    var alpha = solid >= 100 ? "1" : "0.%02d".printf (solid);     // (%f would follow the locale: "0,60")
+    return "rgba(%d, %d, %d, %s)".printf (r, g, b, alpha);
+}
 
 public class SkyArt : Gtk.DrawingArea {
-    private Weather.Sky sky;
+    private Sky sky;
     private bool night;
     private bool mini;
+    private bool bare;
+    private int clear;
 
     /// The whole tile's sky; or, <mini>, a small picture of one hour's (the large tile's coming hours): the same
     /// things, centred in <size> pixels, without the glows, stars and pane, which want room.
     public SkyArt (int code, bool night, int mini = 0) {
-        this.sky = Weather.Conditions.sky (code);
+        this.sky = Conditions.sky (code);
         this.night = night;
         this.mini = mini > 0;
+        bare = Crimson.Theme.high_contrast_from_settings ();       // no gloss in high contrast
         if (this.mini) {
             set_content_width (mini);
             set_content_height (mini);
@@ -28,11 +75,20 @@ public class SkyArt : Gtk.DrawingArea {
         set_draw_func (draw);
     }
 
+    /// A sky with no pane of its own: the sheen and shadow are left to the glass it's shown behind.
+    /// <clear> pixels at the right have something laid over them, so the sun and clouds stay to their left.
+    public SkyArt.open (int code, bool night, int clear = 0) {
+        this (code, night);
+        bare = true;
+        this.clear = clear;
+    }
+
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
+        if (!mini && !bare) words_shade (cr, w);
         // the unit: the tile's height on a wide tile; less on a square one, so the words keep their room; a large
         // tile's sky is bigger, above its coming hours
         double u = w >= 1.8 * h ? h : h > 120 ? h * 0.64 : h * 0.78;
-        double cx = w - 0.30 * u, cy = 0.28 * u;     // where the sky's main thing sits
+        double cx = w - clear - 0.30 * u, cy = 0.28 * u;     // where the sky's main thing sits
         if (mini) {
             // the things span about 0.6 of the unit: fit them to the square
             u = double.min (w, h) / 0.62;
@@ -40,44 +96,44 @@ public class SkyArt : Gtk.DrawingArea {
             cy = h / 2.0 - 0.07 * u;
         }
         switch (sky) {
-        case Weather.Sky.CLEAR:
-            if (night) { stars (cr, w, h); moon (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.26 * u : 0.20 * u); }
+        case Sky.CLEAR:
+            if (night) { stars (cr, w - clear, h); moon (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.26 * u : 0.20 * u); }
             else sun (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.25 * u : 0.19 * u);
             break;
-        case Weather.Sky.FEW_CLOUDS:
-        case Weather.Sky.PARTLY_CLOUDY:
-            if (night) { stars (cr, w, h); moon (cr, cx + 0.06 * u, cy - 0.06 * u, 0.15 * u); }
+        case Sky.FEW_CLOUDS:
+        case Sky.PARTLY_CLOUDY:
+            if (night) { stars (cr, w - clear, h); moon (cr, cx + 0.06 * u, cy - 0.06 * u, 0.15 * u); }
             else sun (cr, cx + 0.06 * u, cy - 0.06 * u, 0.15 * u);
             cloud (cr, cx - 0.10 * u, cy + 0.12 * u, 0.50 * u, Shade.WHITE);
             break;
-        case Weather.Sky.OVERCAST:
+        case Sky.OVERCAST:
             cloud (cr, cx + 0.12 * u, cy - 0.04 * u, 0.42 * u, Shade.GREY);
             cloud (cr, cx - 0.08 * u, cy + 0.10 * u, 0.56 * u, Shade.WHITE);
             break;
-        case Weather.Sky.FOG:
+        case Sky.FOG:
             cloud (cr, cx, cy - 0.02 * u, 0.48 * u, Shade.GREY);
             fog (cr, w, h);
             break;
-        case Weather.Sky.DRIZZLE:
-        case Weather.Sky.RAIN:
-        case Weather.Sky.SHOWERS:
-            rain (cr, cx - 0.06 * u, cy + 0.20 * u, 0.40 * u, (sky == Weather.Sky.DRIZZLE ? 4 : 6) - (mini ? 2 : 0));
+        case Sky.DRIZZLE:
+        case Sky.RAIN:
+        case Sky.SHOWERS:
+            rain (cr, cx - 0.06 * u, cy + 0.20 * u, 0.40 * u, (sky == Sky.DRIZZLE ? 4 : 6) - (mini ? 2 : 0));
             cloud (cr, cx - 0.06 * u, cy + 0.02 * u, 0.56 * u, Shade.DARK);
             break;
-        case Weather.Sky.FREEZING:
-        case Weather.Sky.SNOW:
-        case Weather.Sky.SNOW_SHOWERS:
+        case Sky.FREEZING:
+        case Sky.SNOW:
+        case Sky.SNOW_SHOWERS:
             snow (cr, cx - 0.06 * u, cy + 0.22 * u, 0.40 * u);
             cloud (cr, cx - 0.06 * u, cy + 0.02 * u, 0.56 * u, Shade.WHITE);
             break;
-        case Weather.Sky.STORM:
+        case Sky.STORM:
             bolt (cr, cx - 0.02 * u, cy + 0.18 * u, 0.30 * u);
             cloud (cr, cx - 0.06 * u, cy + 0.02 * u, 0.56 * u, Shade.STORM);
             break;
         default:
             break;
         }
-        if (!mini) pane (cr, w, h);
+        if (!mini && !bare) pane (cr, w, h);
     }
 
     // ── the sky's things ──
@@ -292,8 +348,41 @@ public class SkyArt : Gtk.DrawingArea {
         cr.stroke ();
     }
 
-    /// The pane over it all: a sheen across the top half, light along the top edge, shadow along the bottom.
+    /// Shade at the left, behind the sky's things and under the words.
+    private void words_shade (Cairo.Context cr, int w) {
+        var shade = new Cairo.Pattern.linear (0, 0, w, 0);
+        shade.add_color_stop_rgba (0, 0, 0, 0, 0.32);
+        shade.add_color_stop_rgba (0.6, 0, 0, 0, 0.20);
+        shade.add_color_stop_rgba (1, 0, 0, 0, 0);
+        cr.set_source (shade);
+        cr.paint ();
+    }
+
+    /// A reflection leaning to the right across the pane, between two shares of its width: brightest at its right edge
+    /// and cut off there (<hard>), or soft on both sides.
+    private void streak (Cairo.Context cr, int w, int h, double from, double to, double light, bool hard) {
+        double lean = 0.65;                           // how far a line runs left for each pixel down
+        double span = w + h * lean, x0 = from * span, x1 = to * span;
+        // across the streak: the gradient's line stands square to it
+        double nx = 1 / Math.sqrt (1 + lean * lean), ny = lean * nx;
+        var g = new Cairo.Pattern.linear (x0 * nx * nx, x0 * nx * ny, x1 * nx * nx, x1 * nx * ny);
+        g.add_color_stop_rgba (0, 1, 1, 1, 0);
+        g.add_color_stop_rgba (hard ? 1 : 0.5, 1, 1, 1, light);
+        if (!hard) g.add_color_stop_rgba (1, 1, 1, 1, 0);
+        cr.move_to (x0, 0);
+        cr.line_to (x1, 0);
+        cr.line_to (x1 - h * lean, h);
+        cr.line_to (x0 - h * lean, h);
+        cr.close_path ();
+        cr.set_source (g);
+        cr.fill ();
+    }
+
+    /// The pane over it all: two reflections leaning across it (one with a hard
+    /// edge, as on Weather's own window), a sheen across the top half and shadow along the bottom.
     private void pane (Cairo.Context cr, int w, int h) {
+        streak (cr, w, h, 0.10, 0.36, 0.13, true);
+        streak (cr, w, h, 0.56, 0.86, 0.08, false);
         var sheen = new Cairo.Pattern.linear (0, 0, 0, h * 0.5);
         sheen.add_color_stop_rgba (0, 1, 1, 1, 0.16);
         sheen.add_color_stop_rgba (1, 1, 1, 1, 0);

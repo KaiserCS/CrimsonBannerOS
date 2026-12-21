@@ -403,7 +403,7 @@ namespace Live {
             if (f.big == "" && f.small == "") return null;
             f.code = code;
             f.night = night;
-            f.sky = sky_class (code, night);
+            f.sky = Weather.Conditions.sky_class (code, night);
             coming_hours (f, fc, now, units, clock_24h);
             return f;
         } catch (Error e) { return null; }
@@ -433,23 +433,6 @@ namespace Live {
         f.hour_temps = temps;
         f.hour_codes = codes;
         f.hour_nights = nights;
-    }
-
-    /// The Weather tile's sky for a WMO code, by day or night: "sky-clear-day", "sky-rain-night"; "" when unknown.
-    /// Clouds, rain, snow and the rest share a few looks (look.vala has one for each).
-    public string sky_class (int code, bool night) {
-        string kind;
-        switch (Weather.Conditions.sky (code)) {
-            case Weather.Sky.CLEAR: kind = "clear"; break;
-            case Weather.Sky.FEW_CLOUDS: case Weather.Sky.PARTLY_CLOUDY: kind = "cloudy"; break;
-            case Weather.Sky.OVERCAST: kind = "overcast"; break;
-            case Weather.Sky.FOG: kind = "fog"; break;
-            case Weather.Sky.DRIZZLE: case Weather.Sky.RAIN: case Weather.Sky.SHOWERS: kind = "rain"; break;
-            case Weather.Sky.FREEZING: case Weather.Sky.SNOW: case Weather.Sky.SNOW_SHOWERS: kind = "snow"; break;
-            case Weather.Sky.STORM: kind = "storm"; break;
-            default: return "";
-        }
-        return "sky-%s-%s".printf (kind, night ? "night" : "day");
     }
 
     private Json.Object? section (Json.Object fc, string name) {
