@@ -1,4 +1,4 @@
-# Gate B hardware checks
+# Hardware checks
 
 **Gate B passed for the maintainer’s Ryzen 7 5700X / Radeon RX 7600 desktop.**
 The next priority is an older, affordable Intel Mesa laptop.
@@ -22,7 +22,7 @@ After working through the checks below, run this once per machine and build.
 Choose a fresh filename for each run.
 
 ```sh
-crimson-hardware-report --record > "gate-b-$(date +%Y%m%d-%H%M%S).md"
+crimson-hardware-report --record > "hardware-$(date +%Y%m%d-%H%M%S).md"
 ```
 
 From a checkout, use `./packaging/crimson-hardware-report` in place of the

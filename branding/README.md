@@ -37,8 +37,8 @@ tools: run it again only after changing a source.
 - **Colours:** crimson `#C8102E` (the accent; brighter `#E8243A` where it's lit, deeper `#7E0A1C` in shade), the
   display's red `#F02028`, and graphite from `#1C1C1F` to `#09090A`. In the light theme, `#F6F6F8` to `#E8E8EC`.
 - **Shapes:** panels with 12 px corners lifted off a backdrop, pill buttons, small spaced capitals for labels, and
-  figures in red digits on a dark display (`crimson-gtk/data/base.css`, "Panels"; Music's own in
-  `Styles/Deck.axaml`).
+  figures in red digits on a dark display (`crimson-gtk/data/base.css`, "Panels"; the deck's keys and
+  glass in `crimson-gtk/data/deck.css`).
 - **App icons** (DESIGN.md, "Icons"): an object on the deck's glossy graphite key (corners of 54 on 240, a gloss over
   its upper half, a light rim inside a dark edge), lit from above with a soft shadow, in the deck's materials:
   porcelain, chrome, cream paper, dark glass, the LCD's red, walnut, maple, brass and the accent's leather. One

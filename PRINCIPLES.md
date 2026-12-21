@@ -64,8 +64,8 @@ and check the desktop offline. Keep [check.sh](check.sh) the local entry point.
 Report skipped checks. New required checks must have a documented local path.
 
 **Current limits.** [Hosted CI](.github/workflows/check.yml) selects jobs by change
-and includes checks outside the local runner, including signed exchange, portal
-and accessibility tests. [ISO construction](tools/iso.sh) can fetch packages.
+and includes checks outside the local runner, including portal and accessibility
+tests. [ISO construction](tools/iso.sh) can fetch packages.
 Normal [stable publication](tools/publish-os.sh) verifies the remote tag and
 requires [GitHub workflow evidence](tools/release-gate.py). Local repository
 generation with `--local` does not establish equivalent release evidence.

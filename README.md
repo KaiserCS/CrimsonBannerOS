@@ -43,17 +43,17 @@ They have their own release schedules. Availability depends on the published cat
 | [Weather](apps/weather/README.md) | Follow the forecast for your places, from Open-Meteo |
 
 Planner can [send a signed proposal to Council](apps/exchange/README.md).
-Council considers it under its own rules. Recording the decision back in Planner
-is still manual. Signed return decisions and [stock and capacity reports](RESOURCES-PLAN.md)
-are planned.
+Council considers it under its own rules and [sends a signed decision back](apps/exchange/README.md#send-a-decision-back).
+Resources gives Planner [signed stock and capacity reports](apps/resources/README.md#periods)
+at the end of each period.
 
 ### Local AI models
 
-[Models](apps/models/README.md) is an optional app available from source. Download
+[Models](apps/models/README.md) is an optional app in the same catalogue. Download
 a verified Qwen GGUF or import a trusted local file. **Ask locally** uses llama.cpp
 on the CPU without a cloud account. [Voice Assistant](apps/models/README.md#voice-assistant)
-accepts spoken or typed questions, reads answers aloud and opens selected desktop
-apps after confirmation. Select the microphone beside Task View to start listening
+accepts spoken or typed questions, reads answers aloud and opens desktop apps
+by name. Select the microphone beside Task View to start listening
 in a taskbar popup. Right-click the taskbar to hide or restore the button.
 
 ### Desktop and everyday work
@@ -140,9 +140,9 @@ Erase the disk.** Check the target drive and every partition operation before co
 ### Choose an installation method
 
 - **New installation.** Check [Releases](https://github.com/KaiserCS/CrimsonBannerOS/releases)
-  for the standard Linux ISO **and its matching signature**. The
-  [26.12.6 handoff](SIGNING.md#26126-release-handoff) recorded the signature as
-  outstanding at that time. Check the actual release assets before proceeding.
+  for the standard Linux ISO **and its matching signature**. On 21 Dec 2026 the
+  26.12.7 ISO was still [waiting for its signature](ROADMAP.md#p0--verify-the-26127-installer).
+  Check the actual release assets before proceeding.
 - **Existing Arch, CachyOS or EndeavourOS system.** Follow the
   [local build instructions](INSTALLATION.md#install-on-an-existing-system).
   `install-arch.sh` builds the selected checkout and configures pacman to trust

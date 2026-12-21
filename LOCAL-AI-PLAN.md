@@ -1,8 +1,11 @@
 # Local AI integration plan
 
-**Status — proposed, except [Planner's copilot](#planners-copilot), which the
-owner adopted on 16 Dec 2026.** [Models](apps/models/README.md) runs independently
-today. The first integration helps someone understand one product in
+**Status — the helper, Planner's explanation and [Planner's copilot](#planners-copilot)
+are built. Qualifying them on real hardware and evaluating them with volunteers are still
+open.** The owner adopted the copilot on 16 Dec 2026, and adopted
+[Voice Assistant](apps/models/README.md#voice-assistant) as a separate feature of Models.
+Neither depends on the outcome of the pilot. [Models](apps/models/README.md) also runs
+on its own. The first integration helps someone understand one product in
 [Planner](apps/planner/README.md); the copilot reads the whole plan and drafts
 changes to its settings. No other application needs to adopt AI for this work
 to succeed.
@@ -16,9 +19,9 @@ same plan, calculations, votes, exports and recovery options available.
 | Available in the source tree | Still to establish |
 | --- | --- |
 | GTK 4 library, three pinned Qwen3 downloads, resume and SHA-256 checks | Arch installation, upgrade and removal on a clean machine |
-| Local GGUF import with a header check | Provenance for imported files and practical memory limits |
-| CPU inference through llama.cpp, streaming, cancellation and a temporary Unix socket | A versioned interface usable by Vala applications |
-| Offline fixtures and a successful local Qwen3 0.6B smoke test | Accuracy on real planning questions, accessibility and older hardware performance |
+| Local GGUF import with a header check and a provenance record | Practical memory limits |
+| CPU inference through llama.cpp, streaming, cancellation and a temporary Unix socket, behind a [versioned helper](apps/models/helper.py) that Planner uses from Vala | Peak memory and time to first token on the reference desktop and an older laptop |
+| Offline fixtures and a successful local Qwen3 0.6B smoke test | Accuracy on real planning questions, and accessibility |
 | Runtime isolation with bubblewrap (16 Dec 2026) | Isolation tested on the reference desktop and an older laptop |
 
 The [engine](apps/models/engine.py) starts a fresh process for each prompt, on a
@@ -237,7 +240,8 @@ drawn with a stand-in helper (`planner-copilot.png`, `planner-copilot-drafts.png
 Each client needs a separate data review and explicit user action. Treat document
 text as untrusted content. Generated text must never invoke tools, execute commands
 or authorise operations. Defer desktop-wide search, background agents and automatic
-document access. Consider Vulkan only after CPU measurements identify a need.
+document access. Voice Assistant was adopted on its own and is outside this table.
+Consider Vulkan only after CPU measurements identify a need.
 
 ## Verification and maintenance
 
