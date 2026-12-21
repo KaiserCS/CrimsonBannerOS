@@ -82,6 +82,8 @@ if get_option('app')
   # the games' pictures (the ball, Mahjongg's tile sets), only in the games that draw them
   game_pictures = gnome.compile_resources('games-resources', 'data/games.gresource.xml', source_dir: 'data', c_name: 'games')
   blocks_music = gnome.compile_resources('blocks-music', 'data/blocks.gresource.xml', source_dir: 'data', c_name: 'blocks_music')
+  paint_unit = executable('paint-unit', 'src/paintdocument.vala', 'test/paint-unit.vala', dependencies: [gtk] + pixbuf)
+  test('Paint colour sampling, transparency and save targets', paint_unit)
   paint_icons = gnome.compile_resources('paint-icons', 'data/paint.gresource.xml', source_dir: 'data', c_name: 'paint_icons')
   settings_picture = gnome.compile_resources('settings-picture', 'data/settings.gresource.xml', source_dir: 'data', c_name: 'settings_picture')
   chess_art = gnome.compile_resources('chess-art', 'data/chess.gresource.xml', source_dir: 'data', c_name: 'chess_art')
@@ -91,7 +93,7 @@ if get_option('app')
   foreach p : [['crimson-calculator', ['src/calculator.vala'], 'calculator'], ['crimson-clock', ['src/clock.vala'], 'clock'],
                ['crimson-notes', ['src/notes.vala', 'src/notepaper.vala'], 'notes'], ['crimson-voice-memos', ['src/voicememos.vala', 'src/capturedeck.vala', 'src/cassette.vala'], 'voicememos'],
                ['crimson-image-viewer', ['src/imageviewer.vala'], 'imageviewer'],
-               ['crimson-paint', ['src/paint.vala', 'src/paintwheel.vala', paint_icons], 'paint'], ['crimson-camera', ['src/camera.vala', 'src/capturedeck.vala'], 'camera'],
+               ['crimson-paint', ['src/paint.vala', 'src/paintwheel.vala', 'src/paintdocument.vala', paint_icons], 'paint'], ['crimson-camera', ['src/camera.vala', 'src/capturedeck.vala'], 'camera'],
                ['crimson-screenshot', ['src/screenshot.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'screenshot'],
                ['crimson-screen-recorder', ['src/screenrecorder.vala', 'src/capture.vala', 'src/capturedeck.vala'], 'recorder'],
                ['crimson-calendar', ['src/calendar.vala'], 'calendar'],

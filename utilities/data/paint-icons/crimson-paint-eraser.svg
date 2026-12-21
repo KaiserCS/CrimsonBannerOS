@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop offset="0" stop-color="#527086"/>
+      <stop offset="0.5" stop-color="#365268"/>
+      <stop offset="1" stop-color="#294558"/>
+    </linearGradient>
+    <linearGradient id="vinyl" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffffa"/>
+      <stop offset="0.5" stop-color="#f0ece1"/>
+      <stop offset="1" stop-color="#d9d4c8"/>
+    </linearGradient>
+  </defs>
+  <path fill="#372f26" opacity=".2" d="M9 27h16l-3 1H8Z"/>
+  <g transform="rotate(-38 16 16)">
+    <path fill="#a29c8e" stroke="#5a564d" stroke-width=".8" d="M3 11h24l2 2v9q0 1.4-1.6 1.4H4L2 20Z"/>
+    <rect x="2" y="8.5" width="26" height="11.7" rx="1.6" fill="url(#vinyl)" stroke="#777268" stroke-width=".8"/>
+    <path fill="url(#paper)" d="M10 8h14v12.7H10Z"/>
+    <path fill="#172e40" d="M10 20.7h14l1.5 3H11.6Z"/>
+    <path stroke="#bdc8ca" stroke-width=".85" d="M12 8v12.7m10.1-12.7v12.7"/>
+    <path stroke="#fff" opacity=".45" d="M4 9.5h22"/>
+  </g>
+</svg>

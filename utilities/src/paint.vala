@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Paint's native GTK workspace. Drawing is kept in image pixels independently of the view zoom.
 private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
-    private enum Tool { BRUSH, ERASER, LINE, RECTANGLE, ELLIPSE, PICKER, SELECT, FILL, PENCIL, FREE, TEXT, ZOOM, SHAPES }
-    private const string[] TOOL_NAMES = { "Brush", "Eraser", "Line", "Rectangle", "Ellipse", "Colour picker", "Select", "Fill", "Pencil", "Free-form select", "Text", "Magnifier", "Shapes" };
-    private const string[] TOOL_ICONS = { "brush", "eraser", "line", "rectangle", "ellipse", "picker", "select", "fill", "pencil", "free", "text", "zoom", "shapes" };
+    private enum Tool { BRUSH, PENCIL, ERASER, FILL, SELECT, FREE, PICKER, TEXT, LINE, RECTANGLE, ELLIPSE, SHAPES, ZOOM }
+    private const string[] TOOL_NAMES = { "Brush", "Pencil", "Eraser", "Fill", "Select", "Free-form select", "Colour picker",
+        "Text", "Line", "Rectangle", "Ellipse", "Shapes", "Magnifier" };
+    private const string[] TOOL_CAPTIONS = { "Brush", "Pencil", "Eraser", "Fill", "Select", "Lasso", "Picker", "Text",
+        "Line", "Box", "Oval", "Shapes", "Zoom" };
+    private const string[] TOOL_ICONS = { "brush", "pencil", "eraser", "fill", "select", "free", "picker", "text",
+        "line", "rectangle", "ellipse", "shapes", "zoom" };
 
     private Cairo.ImageSurface image = new Cairo.ImageSurface (Cairo.Format.ARGB32, 800, 480);
     private PaintHistory undo_stack = new PaintHistory ();
@@ -13,6 +17,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
     private Gtk.Label size_label = new Gtk.Label ("");
     private Gtk.Label zoom_label = new Gtk.Label ("");
     private Gtk.Label tool_label = new Gtk.Label ("");
+    private Gtk.Label tool_hint = new Gtk.Label ("");
     private Gtk.SpinButton width_control = new Gtk.SpinButton.with_range (1, 60, 1);
     private Gtk.DropDown fill_mode = new Gtk.DropDown.from_strings ({"Outline", "Outline + fill", "Solid fill"});
     private Gtk.DropDown brushes = new Gtk.DropDown.from_strings ({"Round", "Square", "Calligraphy", "Airbrush", "Marker", "Crayon"});
@@ -60,7 +65,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
     private Gtk.Button crop_button = new Gtk.Button.with_label ("Crop");
 
     public PaintWindow (Gtk.Application app, bool sample) {
-        Object (application: app, default_width: 1080, default_height: 720);
+        Object (application: app, default_width: 1140, default_height: 760);
         paint_css ();
         reset_background ();
         smooth.active = true;
@@ -137,7 +142,12 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         bar.append_submenu ("View", view);
         var menus = new Gtk.PopoverMenuBar.from_model (bar);
         menus.hexpand = true;
+        top.add_css_class ("paint-bar");
         top.append (menus);
+        top.append (action_button ("document-new-symbolic", "New", "win.new"));
+        top.append (action_button ("document-open-symbolic", "Open", "win.open"));
+        top.append (action_button ("document-save-symbolic", "Save", "win.save"));
+        top.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
         top.append (action_button ("edit-undo-symbolic", "Undo", "win.undo"));
         top.append (action_button ("edit-redo-symbolic", "Redo", "win.redo"));
         top.margin_end = 8;
@@ -149,24 +159,26 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         workspace.vexpand = true;
         var taboret = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
         taboret.add_css_class ("paint-taboret");
-        taboret.width_request = 204;
 
         var tray = new Gtk.Grid ();
         tray.add_css_class ("paint-tray");
         tray.row_spacing = 6;
         tray.column_spacing = 6;
-        tray.halign = Gtk.Align.CENTER;
+        tray.column_homogeneous = true;
         Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/paint/icons");
         for (int i = 0; i < TOOL_NAMES.length; i++) {
             Tool selected = (Tool) i;
             var button = new Gtk.ToggleButton ();
-            var glyph = new Gtk.Image.from_icon_name ("crimson-paint-" + TOOL_ICONS[i] + "-symbolic");
-            glyph.pixel_size = 18;
-            button.child = glyph;
+            var glyph = new Gtk.Image.from_icon_name ("crimson-paint-" + TOOL_ICONS[i]);
+            var key = new Gtk.Box (selected == Tool.ZOOM ? Gtk.Orientation.HORIZONTAL : Gtk.Orientation.VERTICAL,
+                selected == Tool.ZOOM ? 6 : 1);
+            glyph.pixel_size = selected == Tool.ZOOM ? 22 : 32;
+            key.valign = Gtk.Align.CENTER;
+            key.append (glyph);
+            key.append (new Gtk.Label (TOOL_CAPTIONS[i]));
+            button.child = key;
             button.tooltip_text = TOOL_NAMES[i];
             button.update_property (Gtk.AccessibleProperty.LABEL, TOOL_NAMES[i], -1);
-            button.set_size_request (38, 38);
-            button.add_css_class ("raised-key");
             button.add_css_class ("paint-tool");
             if (i > 0) button.set_group (tools[0]);
             tools += button;
@@ -174,7 +186,14 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
                 if (button.active) select_tool (selected);
                 else button.remove_css_class ("on");
             });
-            tray.attach (button, i % 4, i / 4);
+            if (selected == Tool.ZOOM) {
+                button.add_css_class ("flat");
+                top.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
+                top.append (button);
+            } else {
+                button.add_css_class ("raised-key");
+                tray.attach (button, i % 4, i / 4);
+            }
         }
         taboret.append (tray);
 
@@ -184,6 +203,11 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         tool_label.add_css_class ("heading");
         tool_label.xalign = 0;
         settings.append (tool_label);
+        tool_hint.add_css_class ("caption");
+        tool_hint.xalign = 0;
+        tool_hint.wrap = true;
+        tool_hint.max_width_chars = 28;
+        settings.append (tool_hint);
         var width_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var width_name = new Gtk.Label ("Size");
         width_name.add_css_class ("caption");
@@ -364,6 +388,44 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
 
     private delegate void Action ();
 
+    private static void draw_drop (Cairo.Context cr, int w, int h, Gdk.RGBA colour) {
+        double r = double.min (w, h) / 2.0, cx = w / 2.0, cy = h / 2.0;
+        cr.arc (cx, cy, r, 0, 2 * Math.PI);
+        Gdk.cairo_set_source_rgba (cr, colour);
+        cr.fill ();
+        var shine = new Cairo.Pattern.radial (cx - r * 0.35, cy - r * 0.4, 0, cx - r * 0.35, cy - r * 0.4, r * 0.8);
+        shine.add_color_stop_rgba (0, 1, 1, 1, 0.45);
+        shine.add_color_stop_rgba (1, 1, 1, 1, 0);
+        cr.set_source (shine);
+        cr.arc (cx, cy, r, 0, 2 * Math.PI);
+        cr.fill ();
+        cr.arc (cx, cy, r - 0.5, 0, 2 * Math.PI);
+        cr.set_source_rgba (0, 0, 0, 0.3);
+        cr.set_line_width (1);
+        cr.stroke ();
+    }
+
+    private Gtk.Button preset (string name, string value) {
+        var colour = Gdk.RGBA ();
+        colour.parse (value);
+        var button = new Gtk.Button ();
+        button.add_css_class ("paint-well");
+        button.tooltip_text = name;
+        button.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+        var drop = new Gtk.DrawingArea ();
+        drop.set_size_request (18, 18);
+        drop.can_target = false;
+        drop.set_draw_func ((area, cr, w, h) => draw_drop (cr, w, h, colour));
+        button.child = drop;
+        button.clicked.connect (() => colours[0].rgba = colour);
+        return button;
+    }
+
+    private static string hex_colour (Gdk.RGBA colour) {
+        return "#%02X%02X%02X".printf ((int) Math.round (colour.red * 255),
+            (int) Math.round (colour.green * 255), (int) Math.round (colour.blue * 255));
+    }
+
     /// A colour in use as a round well of paint: the colour button keeps the colour, and this shows it as a circle and
     /// opens the same chooser.
     private Gtk.Button colour_well (int i) {
@@ -374,24 +436,9 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         b.tooltip_text = source.title;
         b.update_property (Gtk.AccessibleProperty.LABEL, source.title, -1);
         var drop = new Gtk.DrawingArea ();
-        drop.set_size_request (36, 36);
+        drop.set_size_request (32, 32);
         drop.can_target = false;
-        drop.set_draw_func ((area, cr, w, h) => {
-            double r = double.min (w, h) / 2.0, cx = w / 2.0, cy = h / 2.0;
-            cr.arc (cx, cy, r, 0, 2 * Math.PI);
-            Gdk.cairo_set_source_rgba (cr, source.rgba);
-            cr.fill ();
-            var shine = new Cairo.Pattern.radial (cx - r * 0.35, cy - r * 0.4, 0, cx - r * 0.35, cy - r * 0.4, r * 0.8);
-            shine.add_color_stop_rgba (0, 1, 1, 1, 0.45);
-            shine.add_color_stop_rgba (1, 1, 1, 1, 0);
-            cr.set_source (shine);
-            cr.arc (cx, cy, r, 0, 2 * Math.PI);
-            cr.fill ();
-            cr.arc (cx, cy, r - 0.5, 0, 2 * Math.PI);
-            cr.set_source_rgba (0, 0, 0, 0.3);
-            cr.set_line_width (1);
-            cr.stroke ();
-        });
+        drop.set_draw_func ((area, cr, w, h) => draw_drop (cr, w, h, source.rgba));
         b.child = drop;
         source.notify["rgba"].connect (() => drop.queue_draw ());
         b.clicked.connect (() => {
@@ -407,29 +454,52 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
 
     /// The wooden palette: the two colours in use and the swap, then the colour wheel and its brightness.
     private Gtk.Widget palette_of_paints () {
-        var palette = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        var palette = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         palette.add_css_class ("paint-palette");
-        var now = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        var now = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 3);
         for (int i = 0; i < colours.length; i++) {
-            var well = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-            var label = new Gtk.Label ("Colour %d".printf (i + 1));
+            var colour = colours[i];
+            var well = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 3);
+            var details = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+            var label = new Gtk.Label (colour.title);
             label.add_css_class ("caption");
+            details.append (label);
+            var readout = new Gtk.Label (hex_colour (colour.rgba));
+            readout.add_css_class ("paint-hex");
+            readout.selectable = true;
+            readout.update_property (Gtk.AccessibleProperty.LABEL, colour.title + " hex code", -1);
+            colour.notify["rgba"].connect (() => readout.label = hex_colour (colour.rgba));
+            details.append (readout);
             well.append (colour_well (i));
-            well.append (label);
+            well.append (details);
             now.append (well);
         }
         var swap = new Gtk.Button.from_icon_name ("object-flip-horizontal-symbolic");
         swap.add_css_class ("flat");
         swap.tooltip_text = "Swap colours";
         swap.update_property (Gtk.AccessibleProperty.LABEL, "Swap colours", -1);
-        swap.valign = Gtk.Align.START;
+        swap.valign = Gtk.Align.CENTER;
+        swap.hexpand = true;
+        swap.add_css_class ("paint-swap");
         swap.clicked.connect (() => {
             var colour = colours[0].rgba;
             colours[0].rgba = colours[1].rgba;
             colours[1].rgba = colour;
         });
-        now.append (swap);
+        now.insert_child_after (swap, now.get_first_child ());
         palette.append (now);
+        var presets = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        presets.halign = Gtk.Align.CENTER;
+        presets.append (preset ("Black", "#151921"));
+        presets.append (preset ("White", "#FFFFFF"));
+        presets.append (preset ("Crimson", "#DA153B"));
+        presets.append (preset ("Orange", "#FF8024"));
+        presets.append (preset ("Yellow", "#FFDA23"));
+        presets.append (preset ("Green", "#32AD50"));
+        presets.append (preset ("Blue", "#1674DB"));
+        presets.append (preset ("Violet", "#843AC6"));
+        palette.append (presets);
+
         // the colour wheel, and under it its brightness; both follow colour 1 when it's chosen another way
         var wheel = new ColourWheel ();
         wheel.halign = Gtk.Align.CENTER;
@@ -487,25 +557,36 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         css_added = true;
         var p = new Gtk.CssProvider ();
         p.load_from_string ("""
+            .paint-bar { padding: 4px 0; background-image: linear-gradient(rgba(255,255,255,0.06), transparent); }
+            .paint-bar separator { margin: 3px 4px; }
+            .paint-bar button.flat { padding: 0 9px; min-height: 30px; }
+            .paint-tool image { -gtk-icon-style: regular; }
+            .high-contrast .paint-tool image { -gtk-icon-style: symbolic; }
             scrolledwindow.paint-taboret-wood { background-color: #4A3221;
-                background-image: linear-gradient(90deg, #5C3E28, #432C1C 30%, #573A25 62%, #3E2919);
+                background-image: repeating-linear-gradient(92deg, transparent 0px, rgba(255,198,118,0.045) 3px, transparent 4px, rgba(0,0,0,0.08) 9px, transparent 11px),
+                    linear-gradient(90deg, #5C3E28, #432C1C 30%, #573A25 62%, #3E2919);
                 box-shadow: inset -1px 0 rgba(0, 0, 0, 0.55), inset -3px 0 6px rgba(0, 0, 0, 0.25); }
             .paint-taboret { padding: 12px; }
-            .paint-settings > box > label, .paint-settings > checkbutton > label { color: #F1E6D4; }
+            .paint-settings > label.caption, .paint-settings > box > label, .paint-settings > checkbutton > label { color: #F1E6D4; }
             .paint-settings > label.heading { color: #FFF6E6; text-shadow: 0 1px rgba(0, 0, 0, 0.5); }
             .paint-tray { padding: 8px; border-radius: 12px; background-color: rgba(0, 0, 0, 0.22);
                 box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); }
-            .paint-tray button.paint-tool { padding: 0; border-radius: 8px; min-width: 38px; min-height: 38px; }
+            .paint-tray button.paint-tool { padding: 0; border-radius: 8px; min-width: 49px; min-height: 54px; }
+            .paint-tray button.paint-tool label { font-size: 11px; font-weight: 700; color: #382716; text-shadow: none; }
+            .paint-tray button.paint-tool:checked label { color: #9F102B; }
             .paint-tray button.paint-tool:checked, .paint-tray button.paint-tool.on, .paint-settings button:active {
-                background-image: linear-gradient(to bottom, #DDD0B3, #E9DFC8); color: @accent;
-                box-shadow: inset 0 2px 4px rgba(50, 30, 10, 0.45), 0 0 0 1px rgba(50, 30, 10, 0.60), inset 0 0 0 1px alpha(@accent, 0.75);
+                background-image: linear-gradient(to bottom, #EBD5B8, #FFF1D9); color: @accent;
+                box-shadow: inset 0 2px 4px rgba(50, 30, 10, 0.45), 0 0 0 1px rgba(50, 30, 10, 0.60), inset 0 0 0 2px @accent;
                 transform: translateY(1px); }
             .paint-settings { padding: 4px 2px; }
-            .paint-palette { padding: 12px; border-radius: 16px; background-color: #C89A64;
+            .paint-palette { padding: 9px; border-radius: 16px; background-color: #C89A64;
                 background-image: linear-gradient(160deg, #DDB27C, #C2925C 45%, #A87A45);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 -2px 4px rgba(60, 35, 10, 0.40), 0 0 0 1px rgba(40, 25, 10, 0.6),
                     0 4px 10px rgba(0, 0, 0, 0.45); }
             .paint-palette label { color: #2E1F10; }
+            .paint-palette label.paint-hex { font-family: monospace; font-size: 11px; font-weight: 700;
+                padding: 5px 3px; background: rgba(255,244,216,0.64); border-radius: 5px; box-shadow: inset 0 1px 3px rgba(45,20,0,0.45); }
+            .paint-palette button.paint-swap { min-width: 20px; padding: 0 2px; }
             .paint-palette button.flat { color: #2E1F10; }
             .paint-palette button.flat:hover { background-color: rgba(255, 255, 255, 0.18); }
             .paint-wheel:focus-visible { outline: 2px solid #2E1F10; outline-offset: 2px; border-radius: 999px; }
@@ -537,6 +618,9 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             .paint-canvas { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 2px 3px rgba(0, 0, 0, 0.40), 0 10px 24px rgba(0, 0, 0, 0.45); }
             .high-contrast scrolledwindow.paint-taboret-wood, .high-contrast .paint-tray, .high-contrast .paint-palette { background: black; box-shadow: none; border: 1px solid white; }
             .high-contrast .paint-settings label, .high-contrast .paint-palette label, .high-contrast .paint-palette button.flat { color: white; text-shadow: none; }
+            .high-contrast .paint-palette label.paint-hex { background: black; color: white; }
+            .high-contrast .paint-tray button.paint-tool label { color: white; }
+            .high-contrast .paint-tray button.paint-tool:checked label { color: #FFD700; }
             .high-contrast .paint-desk { background: black; }
             .high-contrast .paint-canvas { box-shadow: 0 0 0 1px white; }
             .high-contrast .paint-tray button.paint-tool, .high-contrast .paint-settings button, .high-contrast .paint-settings spinbutton,
@@ -555,6 +639,9 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         }
         tool = selected;
         tool_label.label = TOOL_NAMES[(int) tool];
+        tool_hint.visible = tool == Tool.PICKER || tool == Tool.ZOOM;
+        if (tool == Tool.PICKER) tool_hint.label = "Click for colour 1. Right-click for colour 2.";
+        if (tool == Tool.ZOOM) tool_hint.label = "Click to zoom in. Right-click to zoom out.";
         tools[(int) tool].add_css_class ("on");
         bool selecting = tool == Tool.SELECT || tool == Tool.FREE;
         width_control.visible = tool == Tool.BRUSH || tool == Tool.ERASER || is_shape ();
@@ -564,7 +651,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         crop_button.visible = selecting;
         transparent.visible = selecting;
         fill_mode.visible = is_shape () && tool != Tool.LINE;
-        canvas.set_cursor_from_name (tool == Tool.TEXT ? "text" : "crosshair");
+        canvas.set_cursor_from_name (tool == Tool.TEXT ? "text" : tool == Tool.ZOOM ? "zoom-in" : "crosshair");
         canvas.queue_draw ();
         tools[(int) tool].grab_focus ();
     }
@@ -605,11 +692,8 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             return;
         }
         if (tool == Tool.PICKER) {
-            var pixel = Gdk.pixbuf_get_from_surface (image, (int) start_x, (int) start_y, 1, 1);
-            if (pixel != null) {
-                var data = pixel.get_pixels ();
-                colours[colour_index].rgba = { data[0] / 255.0f, data[1] / 255.0f, data[2] / 255.0f, 1 };
-            }
+            var picked = PaintDocument.sample (image, (int) start_x, (int) start_y);
+            if (picked != null) colours[colour_index].rgba = picked;
             tools[(int) previous_tool].active = true;
             return;
         }
@@ -925,8 +1009,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             var expand_cr = new Cairo.Context (expanded);
             Gdk.cairo_set_source_rgba (expand_cr, colours[1].rgba);
             expand_cr.paint ();
-            expand_cr.set_source_surface (image, 0, 0);
-            expand_cr.paint ();
+            PaintDocument.copy_pixels (expand_cr, image);
             image = expanded;
         } else checkpoint ();
         var cr = new Cairo.Context (content);
@@ -1072,6 +1155,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         }
         int output_w = (int) bounds_w;
         int output_h = (int) bounds_h;
+        if (sx == 0 && sy == 0 && output_w == source.get_width () && output_h == source.get_height ()) return;
         var result = new Cairo.ImageSurface (Cairo.Format.ARGB32, output_w, output_h);
         if (result.status () != Cairo.Status.SUCCESS) return;
         if (selected && floating == null) lift_selection ();
@@ -1090,9 +1174,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             cr.transform (matrix);
             cr.scale ((double) width / source.get_width (), (double) height / source.get_height ());
         }
-        cr.set_source_surface (source, 0, 0);
-        cr.rectangle (0, 0, source.get_width (), source.get_height ());
-        cr.fill ();
+        PaintDocument.copy_pixels (cr, source);
         if (selected) {
             floating = result;
             selection.width = output_w;
@@ -1579,12 +1661,14 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
             dialog.save.begin (this, null, (object, result) => {
                 try {
                     var chosen = dialog.save.end (result);
-                    string name = chosen.get_basename ();
-                    if (!name.contains (".")) {
-                        var parent = chosen.get_parent ();
-                        if (parent != null) chosen = parent.get_child (name + ".png");
-                    }
-                    if (save_path (chosen) && after != null) after ();
+                    var target = PaintDocument.save_target (chosen);
+                    // The chooser only confirmed overwrites of the exact name it returned.
+                    if (!target.equal (chosen) && target.query_exists ()) {
+                        Crimson.ask.begin (this, "Replace %s?".printf (target.get_basename ()),
+                            "A file with that name already exists.", { "Cancel", "Replace" }, 0, 1, true, (o, r) => {
+                            if (Crimson.ask.end (r) == 1 && save_path (target) && after != null) after ();
+                        });
+                    } else if (save_path (target) && after != null) after ();
                 } catch (Error error) { }
             });
         } else {
@@ -1665,7 +1749,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
                 int response = alert.choose.end (result);
                 if (response == 1) proceed ();
                 else if (response == 0) {
-                    if (file == null) choose_file (true, proceed);
+                    if (file == null) choose_file (true, (owned) proceed);
                     else if (save_path (file)) proceed ();
                 }
             } catch (Error error) { }

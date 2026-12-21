@@ -13,5 +13,18 @@
     <file alias="scalable/actions/crimson-paint-text-symbolic.svg">paint-icons/crimson-paint-text-symbolic.svg</file>
     <file alias="scalable/actions/crimson-paint-zoom-symbolic.svg">paint-icons/crimson-paint-zoom-symbolic.svg</file>
     <file alias="scalable/actions/crimson-paint-shapes-symbolic.svg">paint-icons/crimson-paint-shapes-symbolic.svg</file>
+    <file alias="scalable/actions/crimson-paint-brush.svg">paint-icons/crimson-paint-brush.svg</file>
+    <file alias="scalable/actions/crimson-paint-eraser.svg">paint-icons/crimson-paint-eraser.svg</file>
+    <file alias="scalable/actions/crimson-paint-line.svg">paint-icons/crimson-paint-line.svg</file>
+    <file alias="scalable/actions/crimson-paint-rectangle.svg">paint-icons/crimson-paint-rectangle.svg</file>
+    <file alias="scalable/actions/crimson-paint-ellipse.svg">paint-icons/crimson-paint-ellipse.svg</file>
+    <file alias="scalable/actions/crimson-paint-picker.svg">paint-icons/crimson-paint-picker.svg</file>
+    <file alias="scalable/actions/crimson-paint-select.svg">paint-icons/crimson-paint-select.svg</file>
+    <file alias="scalable/actions/crimson-paint-fill.svg">paint-icons/crimson-paint-fill.svg</file>
+    <file alias="scalable/actions/crimson-paint-pencil.svg">paint-icons/crimson-paint-pencil.svg</file>
+    <file alias="scalable/actions/crimson-paint-free.svg">paint-icons/crimson-paint-free.svg</file>
+    <file alias="scalable/actions/crimson-paint-text.svg">paint-icons/crimson-paint-text.svg</file>
+    <file alias="scalable/actions/crimson-paint-zoom.svg">paint-icons/crimson-paint-zoom.svg</file>
+    <file alias="scalable/actions/crimson-paint-shapes.svg">paint-icons/crimson-paint-shapes.svg</file>
   </gresource>
 </gresources>
