@@ -61,10 +61,13 @@ class Voice(unittest.TestCase):
             self.assertEqual(config.read_text(), "version = 3.12.0")
             self.assertTrue((Path(root) / "kokoro-ready").exists())
 
-    def test_readable_text(self):
-        text = "## **Today**\n- Visit [Models](https://example.org/test).\n- Click `Ask`."
-        self.assertEqual(voice.spoken_text(text), "Today\nVisit Models.\nClick Ask.")
-        self.assertEqual(voice.spoken_text("It was -5 degrees."), "It was -5 degrees.")
+    def test_every_package_is_pinned(self):
+        path = voice.requirements()
+        entries = path.read_text().replace("\\\n", " ").splitlines()
+        packages = [line for line in entries if line and not line.lstrip().startswith("#")]
+        self.assertTrue(any(line.startswith("kokoro-onnx==0.6.1 ") for line in packages))
+        for line in packages:
+            self.assertRegex(line, r"^[a-z0-9-]+==\S+ .*--hash=sha256:[0-9a-f]{64}")
 
     def test_verified_file_is_reused_offline(self):
         data = b"test voice"

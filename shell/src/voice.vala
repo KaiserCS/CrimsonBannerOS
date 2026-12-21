@@ -229,7 +229,7 @@ public class VoicePanel : Gtk.Box {
                 if (reply.len == 0) ready ("The model returned no answer.");
                 else {
                     var sources = Models.Discovery.text_of (answer_event, "source_note");
-                    respond.begin (reply.str, sources);
+                    respond.begin (reply.str, sources, Models.Discovery.text_of (answer_event, "notice"));
                 }
             });
         });
@@ -241,9 +241,10 @@ public class VoicePanel : Gtk.Box {
         ready (message);
     }
 
-    private async void respond (string reply, string sources = "") {
+    private async void respond (string reply, string sources = "", string notice = "") {
         answer.label += "\n\n" + reply;
         if (sources != "") answer.label += "\n\n" + sources + "\nModel summary. Check the cited sections.";
+        if (notice != "") answer.label += "\n\n" + notice;
         answer.announce (reply, Gtk.AccessibleAnnouncementPriority.MEDIUM);
         if (!Models.Speech.speak_replies () || !Models.Speech.can_speak ()) { ready (); return; }
         var session = new Models.Speech ();

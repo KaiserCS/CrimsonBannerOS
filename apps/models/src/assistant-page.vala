@@ -258,7 +258,7 @@ public class AssistantPage : Gtk.Box {
         save.clicked.connect (() => {
             var value = phrase.text.strip ();
             if (value != "" && !Speech.valid_wake_word (value)) {
-                help.label = "Use letters or numbers with single spaces, up to 40 characters.";
+                help.label = "Use up to 40 letters or numbers with single spaces. Don’t start with a command word such as Open or What.";
                 return;
             }
             try {
@@ -291,9 +291,7 @@ public class AssistantPage : Gtk.Box {
                         set_state (State.IDLE, "Choose a local Whisper .bin file.");
                         return;
                     }
-                    var file = Speech.config_file ();
-                    DirUtils.create_with_parents (Path.get_dirname (file), 0700);
-                    FileUtils.set_contents (file, path);
+                    Speech.remember_model (path);
                     set_state (State.IDLE);
                 } catch (Gtk.DialogError e) {
                     if (!(e is Gtk.DialogError.DISMISSED)) set_state (State.IDLE, "Couldn’t choose a speech model.");
@@ -433,7 +431,7 @@ public class AssistantPage : Gtk.Box {
         switch (next) {
         case State.WAITING:
             status.label = "Listening for “%s”…".printf (Speech.wake_word ());
-            hint.label = "Say the phrase and your request together. Stop or switch away to turn off the microphone.";
+            hint.label = "Microphone on. Say the phrase and your request. Stop or switch away to turn it off.";
             break;
         case State.RECORDING:
             status.label = "Listening…";
@@ -476,27 +474,33 @@ public class AssistantPage : Gtk.Box {
             string? text = null;
             if (phrase != "") {
                 set_state (State.WAITING);
-                while (text == null) {
-                    var sample = yield session.record (5);
+                session.start_listening ();
+                bool called = false;
+                while (text == null || text == "") {
+                    var sample = yield session.next_utterance (called ? 8 : 0);
                     if (session != audio) return;
-                    hint.label = "Checking locally… Microphone off.";
+                    if (sample == null) throw new IOError.FAILED ("I didn’t hear a request. Choose Listen for wake word to try again.");
                     var heard = yield session.recognise (sample, true);
                     if (session != audio) return;
-                    text = Speech.wake_command (heard, phrase);
-                    hint.label = "Say the phrase and your request together.";
+                    var command = Speech.wake_command (heard, phrase);
+                    text = called ? command ?? heard : command;
+                    if (text == "" && !called) {
+                        called = true;
+                        status.label = "I heard you. What’s your request?";
+                        hint.label = "Microphone on. Start speaking within eight seconds.";
+                        status.announce (status.label, Gtk.AccessibleAnnouncementPriority.MEDIUM);
+                    }
                 }
-            }
-            if (text == null || text == "") {
+                session.cancel ();
+            } else {
                 set_state (State.RECORDING);
-                int limit = phrase == "" ? Speech.SECONDS : 8;
-                if (phrase != "") hint.label = "I heard you. Say your request now. Up to 8 seconds.";
                 elapsed = 0;
                 tick = Timeout.add_seconds (1, () => {
                     status.label = "Listening… %d s".printf (++elapsed);
-                    if (elapsed >= limit) { tick = 0; toggle_talk (); return Source.REMOVE; }
+                    if (elapsed >= Speech.SECONDS) { tick = 0; toggle_talk (); return Source.REMOVE; }
                     return Source.CONTINUE;
                 });
-                var recording = yield session.record (limit);
+                var recording = yield session.record ();
                 if (session != audio) return;
                 set_state (State.TRANSCRIBING);
                 var heard = yield session.recognise (recording);
@@ -509,6 +513,7 @@ public class AssistantPage : Gtk.Box {
             submit.begin (true);
         } catch (Error e) {
             if (session != audio) return;
+            session.cancel ();
             audio = null;
             set_state (State.IDLE, e.message);
         }
@@ -602,7 +607,10 @@ public class AssistantPage : Gtk.Box {
                 citations.label = note.has_prefix ("Sources: ") ? note.substring (9) : note;
                 sources.visible = true;
             }
-            else sheet.note = "Model answers can be wrong. Check important details.";
+            else {
+                var notice = Discovery.text_of (event, "notice");
+                sheet.note = notice != "" ? notice : "Model answers can be wrong. Check important details.";
+            }
             set_state (State.IDLE);
             sheet.announce ("Answer from " + lib.model (id).name, Gtk.AccessibleAnnouncementPriority.MEDIUM);
             if (voice && aloud.active) speak.begin ();

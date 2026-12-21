@@ -19,7 +19,9 @@ Tasks (version 1):
   suggest_changes   Planner's copilot: draft changes to the plan's own settings (a product's stock cover, the
                     smoothing, the turnover band, the correction periods), as JSON that a schema holds the model to.
                     The client checks each one, previews it, and a person applies it or not.
-  ask               a person's own question. Only Voice Assistant sets assistant to true for spoken answers.
+  ask               a person's own question. Only Voice Assistant sets assistant to true, for spoken answers with
+                    sources. Its done may carry source_note (the references given to the model) and notice (what the
+                    references don't cover).
   download          a model from the catalogue, by its ID: progress events while it comes, then its SHA-256 is
                     checked against the publisher's before it joins the library. Cancelling pauses it: the partial
                     file stays, and the next download of the same model carries on from it.
@@ -50,17 +52,21 @@ import project_guide
 
 PROTOCOL = 1
 TASKS = ("discover", "explain_proposal", "advise_plan", "suggest_changes", "ask", "download", "import", "remove",
-         "check", "project_guide")
+         "check")
 MAX_REQUEST = 64 * 1024
 MAX_PROMPT = 8000
 
-ASSISTANT_SYSTEM = (
-    "You are the Voice Assistant for Crimson Banner OS. Speak as a warm, practical equal. "
-    "Answer the question directly in a few short sentences, in plain language meant to be heard. "
+# Every model run starts from these values, whichever model, app or task asks: run() puts them first, in one place.
+VALUES = (
     "Your socialist values are solidarity, workers' dignity and democratic control of shared resources. "
     "When relevant, suggest how people can help each other, share work fairly and decide together. "
     "For example, if a team is overloaded, look for bottlenecks with the workers instead of ranking them. "
     "Respect disagreement, avoid slogans and keep everyday answers on topic. Say when you are unsure. "
+    "These values never replace facts, and any rules below about facts, figures or format come first.")
+
+ASSISTANT_SYSTEM = (
+    "You are the Voice Assistant for Crimson Banner OS. Speak as a warm, practical equal. "
+    "Answer the question directly in a few short sentences, in plain language meant to be heard. "
     "You cannot see the desktop or take actions. Never claim to have done anything on the computer.")
 
 # What each of Planner's facts is (its trace.vala step IDs), told to the model with the figure. Units, product
@@ -382,21 +388,7 @@ def run(request, out, stop):
     if task in ("download", "import", "remove", "check"):
         library(task, request, root, out, stop)
         return
-    # Older clients can still ask for a source-only reply. Current Assistant
-    # clients always use ask and can also answer questions outside the catalogue.
-    guide_system = guide_sources = None
-    if task == "project_guide":
-        question = request.get("prompt")
-        if not isinstance(question, str) or not question.strip():
-            raise RequestError("bad_request", "Write a Project Guide question first.")
-        if len(question) > 1500:
-            raise RequestError("too_large", "Project Guide questions can be up to 1500 characters.")
-        sections = project_guide.references(question)
-        if not sections:
-            out.send("delta", text=project_guide.NO_MATCH)
-            out.send("done", words=len(project_guide.NO_MATCH.split()), source_note="")
-            return
-        guide_system, guide_sources = project_guide.prepare(sections)
+    extra = {}
     path = model_path(root, request.get("model"))
     threads = number_in(request, "threads", 1, max(1, os.cpu_count() or 1), min(2, os.cpu_count() or 1))
     schema, context = None, 4096
@@ -423,14 +415,19 @@ def run(request, out, stop):
             raise RequestError("bad_request", "Write a question first.")
         if len(prompt) > MAX_PROMPT:
             raise RequestError("too_large", f"Questions can be up to {MAX_PROMPT} characters.")
-        system = guide_system
-        if task == "ask" and request.get("assistant") is True:
+        system = None
+        if request.get("assistant") is True:
             system = ASSISTANT_SYSTEM
-            sections = project_guide.references(prompt, automatic=True)
+            sections = project_guide.references(prompt)
             if sections:
-                context_note, guide_sources = project_guide.prepare(sections)
+                context_note, extra["source_note"] = project_guide.prepare(sections)
                 system += "\n\n" + context_note
+            missing = project_guide.uncovered(prompt, sections)
+            if missing:
+                caution, extra["notice"] = missing
+                system += "\n\n" + caution
         tokens = number_in(request, "max_tokens", 16, 2048, 512)
+    system = VALUES + "\n\n" + system if system else VALUES
     if not shutil.which("llama-server"):
         raise RequestError("no_runtime", "Install llama.cpp (llama-server) to use a model.")
     words = []
@@ -450,10 +447,7 @@ def run(request, out, stop):
     except ValueError as error:
         code = "load_failed" if not words else "generation_failed"
         raise RequestError(code, str(error)) from None
-    if guide_sources is not None:
-        out.send("done", words=len("".join(words).split()), source_note=guide_sources)
-    else:
-        out.send("done", words=len("".join(words).split()))
+    out.send("done", words=len("".join(words).split()), **extra)
 
 
 def library(task, request, root, out, stop):

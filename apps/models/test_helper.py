@@ -17,6 +17,7 @@ import time
 import unittest
 
 import engine
+import helper
 import project_guide
 
 HELPER = Path(__file__).with_name("helper.py")
@@ -214,7 +215,7 @@ class Helper(unittest.TestCase):
         done = found[0]
         self.assertEqual((done["id"], done["event"], done["protocol"]), ("d", "done", 1))
         self.assertEqual(done["tasks"], ["discover", "explain_proposal", "advise_plan", "suggest_changes", "ask",
-                                         "download", "import", "remove", "check", "project_guide"])
+                                         "download", "import", "remove", "check"])
         self.assertTrue(done["runtime"])
         self.assertEqual(done["isolation"], "none")
         self.assertEqual(done["models"], [dict(id="Local - test", name="test", size=len(GGUF),
@@ -249,8 +250,22 @@ class Helper(unittest.TestCase):
                                           prompt="Private question 4417"))
         self.assertEqual(found[-1]["event"], "done")
         sent = json.loads(self.home.joinpath("request.json").read_text())
-        self.assertEqual([m["role"] for m in sent["messages"]], ["user"])
+        self.assertEqual(sent["messages"], [{"role": "system", "content": helper.VALUES},
+                                            {"role": "user", "content": "Private question 4417"}])
         self.assertNotIn("4417", stderr)
+
+    def test_every_run_keeps_the_values(self):
+        for request in (dict(task="ask", prompt="How does rain form?"),
+                        dict(task="ask", prompt="How does rain form?", assistant=True),
+                        dict(task="ask", prompt="What is surplus value?", assistant=True),
+                        dict(task="explain_proposal", facts=FACTS),
+                        dict(task="advise_plan", facts=PLAN), dict(task="suggest_changes", facts=PLAN)):
+            with self.subTest(task=request["task"], assistant=request.get("assistant")):
+                found, _ = self.run_one(dict(request, id="v", version=1, model="Local - test"))
+                self.assertEqual(found[-1]["event"], "done", found)
+                system = self.sent()[0]["messages"][0]
+                self.assertEqual(system["role"], "system")
+                self.assertTrue(system["content"].startswith(helper.VALUES))
 
     def test_assistant(self):
         question = "How can we share the weekend shifts?"
@@ -275,6 +290,7 @@ class Helper(unittest.TestCase):
             ("How do I build a spreadsheet?", None),
             ("How do I connect a second monitor?", None),
             ("How does rain form?", None),
+            ("What is an overloaded function in C++?", None),
         ]:
             with self.subTest(question=question):
                 events, _ = self.run_one(dict(id="a", version=1, task="ask", assistant=True, model="Local - test",
@@ -294,11 +310,20 @@ class Helper(unittest.TestCase):
         events, _ = self.run_one(dict(id="a", version=1, task="ask", model="Local - test",
                                       prompt="What is surplus value?"))
         self.assertNotIn("source_note", events[-1])
-        self.assertEqual([m["role"] for m in self.sent()[0]["messages"]], ["user"])
+        self.assertNotIn("Historical reading note", self.sent()[0]["messages"][0]["content"])
+
+    def test_author_without_a_reading(self):
+        events, _ = self.run_one(dict(id="a", version=1, task="ask", assistant=True, model="Local - test",
+                                      prompt="What did Marx say about alienation?"))
+        self.assertIn("doesn't cover this question about Marx", events[-1]["notice"])
+        self.assertNotIn("source_note", events[-1])
+        self.assertIn("never quote or cite a work", self.sent()[0]["messages"][0]["content"])
+        for question in ("What did Marx say about communism?", "How does rain form?"):
+            self.assertIsNone(project_guide.uncovered(question, project_guide.references(question)))
 
     def test_guide_uses_bundled_principles(self):
         question = "How do we handle a team falling behind?"
-        found, stderr = self.run_one(dict(id="g", version=1, task="project_guide", model="Local - test",
+        found, stderr = self.run_one(dict(id="g", version=1, task="ask", assistant=True, model="Local - test",
                                           prompt=question, source_note="untrusted", max_tokens=256))
         self.assertEqual(found[-1]["event"], "done")
         self.assertIn("§9", found[-1]["source_note"])
@@ -314,7 +339,7 @@ class Helper(unittest.TestCase):
 
     def test_guide_uses_bundled_readings(self):
         question = "How does Marx explain surplus value?"
-        found, stderr = self.run_one(dict(id="g", version=1, task="project_guide", model="Local - test",
+        found, stderr = self.run_one(dict(id="g", version=1, task="ask", assistant=True, model="Local - test",
                                           prompt=question, source_note="untrusted", max_tokens=256))
         self.assertEqual(found[-1]["event"], "done", found)
         note = found[-1]["source_note"]
@@ -356,15 +381,16 @@ class Helper(unittest.TestCase):
         self.assertIn("no individual productivity scores", system)
         self.assertIn("Historical reading note", system)
 
-    def test_guide_stays_within_its_sources(self):
-        found, _ = self.run_one(dict(id="g", version=1, task="project_guide", prompt="Open Paint"))
-        self.assertEqual(found[-1]["event"], "done")
-        self.assertEqual(found[-1]["source_note"], "")
-        self.assertIn("couldn't find a relevant section", found[0]["text"])
-        self.assertFalse(self.home.joinpath("request.json").exists())
-        for question in ("", "x" * 1501):
-            found, _ = self.run_one(dict(id="g", version=1, task="project_guide", prompt=question))
-            self.assertEqual(found[-1]["code"], "bad_request" if not question else "too_large")
+    def test_everyday_questions_get_no_sources(self):
+        for question in ("How do I use maps offline?", "What is an overloaded function in C++?",
+                         "How do I improve my productivity while studying?",
+                         "How do I build a birdhouse for my school project?", "Which team won the World Cup project?",
+                         "What are good privacy settings for Firefox?", "Is my home insurance policy online?",
+                         "What does the foreign policy team do?", "What was the War of the Spanish Succession?",
+                         "How are wages taxed in Germany?", "What commodities are traded in Chicago?",
+                         "How can we build a treehouse?", "What causes overproduction of mucus?"):
+            with self.subTest(question=question):
+                self.assertEqual(project_guide.references(question), [])
 
     def test_guide_passages_match_adopted_text(self):
         policy = (HELPER.parents[2] / "PRINCIPLES.md").read_text()
@@ -375,9 +401,9 @@ class Helper(unittest.TestCase):
             for passage in passages:
                 self.assertIn(passage, section)
         for question, expected in [
-            ("Can we build offline without GitHub?", (4,)),
+            ("Can Crimson build offline without GitHub?", (4,)),
             ("Does Crimson collect telemetry?", (5,)),
-            ("Who decides appeals and governance?", (8,)),
+            ("Who decides our governance?", (8,)),
             ("How does the mass line work?", (9,)),
             ("Can we use productivity rankings?", (12,)),
         ]:
@@ -680,7 +706,7 @@ class Sandbox(Helper):
         (self.home / "written").unlink(missing_ok=True)
 
     def test_guide_reaches_nothing(self):
-        found, _ = self.run_one(dict(id="g", version=1, task="project_guide", model="Local - test",
+        found, _ = self.run_one(dict(id="g", version=1, task="ask", assistant=True, model="Local - test",
                                      prompt="Does Crimson collect telemetry?"))
         self.assertEqual(found[-1]["event"], "done", found)
         self.assertIn("§5", found[-1]["source_note"])
@@ -688,7 +714,7 @@ class Sandbox(Helper):
         self.assertFalse((self.home / "written").exists())
 
     # Prompt inspection needs the ordinary stand-in, which writes its request log.
-    test_assistant_automatic_sources = None
+    test_assistant_automatic_sources = test_author_without_a_reading = test_every_run_keeps_the_values = None
     test_guide_uses_bundled_principles = test_guide_uses_bundled_readings = None
     # the protocol tests are Helper's, against the ordinary stand-in
     test_explain = test_ask = test_assistant = test_advise_plan = test_suggest_changes = test_bad_plans = None

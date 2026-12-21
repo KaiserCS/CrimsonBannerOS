@@ -116,6 +116,7 @@ void test_commands () {
     var instant = new DateTime.local (2026, 11, 8, 13, 52, 0);
     assert (Assistant.local_reply ("What time is it?", instant) == "It's 13:52.");
     assert (Assistant.local_reply ("What’s today's date?", instant).contains ("2026"));
+    assert (Assistant.local_reply ("What time is it now?", instant) == "It's 13:52.");
     assert (Assistant.local_reply ("What time is it in Madrid?", instant) == null);
     assert (Assistant.desktop_reply ("How does rain form?", instant) == null);
     try {
@@ -131,6 +132,7 @@ void test_commands () {
             FileUtils.set_contents (Path.build_filename (dir, "%d.desktop".printf (i)), entry);
         }
         assert (Assistant.desktop_reply ("Could you open Weather?", instant) == "Opened Weather.");
+        assert (Assistant.desktop_reply ("Open up Paint", instant) == "Opened Paint.");
         assert (Assistant.desktop_reply ("Open the Weather app.", instant) == "Opened Weather.");
         assert (Assistant.desktop_reply ("Open Weather app", instant) == "Opened Weather.");
         assert (Assistant.desktop_reply ("Launch Settings", instant) == "Opened System Settings.");
@@ -177,6 +179,12 @@ void test_app_data () {
         assert (Assistant.next_event (events, now) == "Next in Calendar, today at 15:00, Open Paint.");
         assert (Assistant.next_event (events, now.add_hours (2)) == "Next in Calendar, tomorrow all day, Picnic.");
         assert (Assistant.next_event (events, now.add_hours (2), true) == "No more events in Calendar today.");
+        FileUtils.set_contents (events, """[{"Date":"2026-11-08","Time":"","Title":"Solstice"},
+            {"Date":"2026-11-08","Time":"16:00","Title":"Council"},{"Date":"2026-11-08","Time":"15:00","Title":"Dentist"},
+            {"Date":"2026-11-09","Time":"09:00","Title":"Later"}]""");
+        assert (Assistant.next_event (events, now) == "Next in Calendar, today at 15:00, Dentist.");
+        assert (Assistant.next_event (events, now, true)
+            == "Still on your calendar today: Solstice (all day), Dentist at 15:00, Council at 16:00.");
         FileUtils.remove (settings);
         FileUtils.remove (events);
         FileUtils.remove (cache);
@@ -198,20 +206,14 @@ void test_personality () {
     assert (req.get_int_member ("max_tokens") == 256);
 }
 
-void test_project_guide () {
-    assert (Assistant.guide_question ("PROJECT GUIDE, Who decides?") == "Who decides?");
-    assert (Assistant.guide_question ("Project guide: privacy") == "privacy");
-    assert (Assistant.guide_question ("Project guide.") == "");
-    assert (Assistant.guide_question ("Project guides and Paint") == null);
-    assert (Assistant.guide_question ("Open Paint") == null);
-    foreach (var phrase in new string[] { "What is surplus value?", "Project Guide, What is surplus value?" }) {
-        var req = Assistant.question ("chosen", phrase);
-        assert (req.get_string_member ("task") == "ask" && req.get_boolean_member ("assistant"));
-        assert (req.get_string_member ("prompt") == "What is surplus value?");
-    }
+void test_open_questions () {
+    // Not app names: these go on to the model.
     var now = new DateTime.now_local ();
-    assert (Assistant.desktop_reply ("Project Guide, open Paint", now) == null);
-    assert (Assistant.desktop_reply ("Project Guide.", now) == Assistant.GUIDE_HELP);
+    foreach (var words in new string[] { "Open source software: what is it?", "Start with the basics of surplus value",
+                                       "Can you start a list of ways to share chores?", "Open questions in our governance policy?" })
+        assert (Assistant.desktop_reply (words, now) == null);
+    assert (Assistant.desktop_reply ("Open Pait", now) != null);
+    assert (Assistant.desktop_reply ("Open the drawing tool", now) != null);
 }
 
 void test_reply_voice () {
@@ -233,6 +235,12 @@ void test_wake_word () {
     assert (Speech.wake_command ("Say Crimson, open Paint", "Crimson") == null);
     assert (Speech.wake_command ("Open Paint", "") == null);
     assert (Speech.wake_command ("", "Crimson") == null);
+    foreach (var heard in new string[] { "Hey-Crimson, open Paint", "\"Hey Crimson, open Paint\"", "- Hey Crimson… open Paint",
+                                       "Um, hey Crimson — open Paint" })
+        assert (Speech.wake_command (heard, "Hey Crimson") == "open Paint");
+    assert (Speech.wake_command ("Crimson's logo", "Crimson") == null);
+    assert (Speech.wake_command ("Oh Crimson, open Paint", "Oh Crimson") == "open Paint");
+    foreach (var command in new string[] { "Open", "What", "Turn it", "Start Crimson" }) assert (!Speech.valid_wake_word (command));
     try {
         assert (Speech.wake_word () == "");
         Speech.remember_wake_word ("Hey Crimson");
@@ -245,6 +253,104 @@ void test_wake_word () {
         FileUtils.remove (Path.build_filename (dir, "wake-word"));
         DirUtils.remove (dir);
     } catch (FileError e) { assert_not_reached (); }
+}
+
+void test_spoken_words () {
+    foreach (var noise in new string[] { "[Music]", "(wind blowing)", "[BLANK_AUDIO] [BLANK_AUDIO]", "[ Silence ]", "♪ ♪", "...", "" })
+        assert (Speech.spoken_words (noise) == "");
+    assert (Speech.spoken_words ("[Music] Open Paint. (laughs)") == "Open Paint.");
+    assert (Speech.spoken_words ("What is praxis?") == "What is praxis?");
+    assert (Speech.plain_text ("## **Today**\n- Visit [Models](https://example.org/test).\n- Click `Ask`.") == "Today\nVisit Models.\nClick Ask.");
+    assert (Speech.plain_text ("It was -5 degrees.\n-5 again") == "It was -5 degrees.\n-5 again");
+}
+
+// Tenths of a second of a tone at one level, in uneven pieces as a pipe delivers them.
+private void hear (Utterances u, int tenths, int16 level) {
+    var pcm = new ByteArray ();
+    for (int i = 0; i < tenths * 1600; i++) {
+        int16 sample = i % 2 == 0 ? level : -level;
+        pcm.append ({ (uint8) (sample & 0xff), (uint8) ((sample >> 8) & 0xff) });
+    }
+    for (uint at = 0; at < pcm.len; at += 1234) u.push (pcm.data[at:uint.min (at + 1234, pcm.len)]);
+}
+
+private double seconds (Bytes? pcm) {
+    return pcm == null ? 0 : pcm.get_size () / 32000.0;
+}
+
+void test_utterances () {
+    foreach (int16 room in new int16[] { 0, 40, 300 }) {
+        var u = new Utterances ();
+        hear (u, 30, room);
+        assert (!u.speaking && u.next () == null);
+        // longer than the old five-second window, with a breath in it
+        hear (u, 30, 4000);
+        assert (u.speaking);
+        hear (u, 4, room);
+        hear (u, 30, 4000);
+        hear (u, 10, room);
+        double length = seconds (u.next ());
+        assert (length > 6.4 && length < 8);
+        assert (!u.speaking && u.next () == null);
+        // the next one is kept apart
+        hear (u, 10, 4000);
+        hear (u, 10, room);
+        length = seconds (u.next ());
+        assert (length > 1 && length < 3);
+    }
+    // a noise that never stops can't grow without bound
+    var u = new Utterances ();
+    hear (u, 5, 0);
+    hear (u, 1200, 4000);
+    int waiting = 0;
+    Bytes? piece;
+    while ((piece = u.next ()) != null) { waiting++; assert (seconds (piece) <= 12); }
+    assert (waiting <= 4);
+}
+
+// The real recorder and recogniser are stood in for, so this needs no microphone.
+void test_listening () {
+    try {
+        var dir = DirUtils.make_tmp ("listening-XXXXXX");
+        var tool = Path.build_filename (dir, "ffmpeg");
+        FileUtils.set_contents (tool, """#!/usr/bin/env python3
+import os, struct, sys, time
+def say(tenths, level):
+    sys.stdout.buffer.write(struct.pack("<2h", level, -level) * 800 * tenths)
+    sys.stdout.buffer.flush()
+say(10, 0); say(30, 4000); say(10, 0)
+if os.environ.get("LISTEN_TEST") != "ends":
+    time.sleep(20)
+""");
+        FileUtils.chmod (tool, 0700);
+        var path = Environment.get_variable ("PATH");
+        Environment.set_variable ("PATH", dir + ":" + path, true);
+        var loop = new MainLoop ();
+        listening.begin ((o, res) => { listening.end (res); loop.quit (); });
+        loop.run ();
+        Environment.set_variable ("PATH", path, true);
+        FileUtils.remove (tool);
+        DirUtils.remove (dir);
+    } catch (Error e) { error ("%s", e.message); }
+}
+
+private async void listening () {
+    try {
+        var session = new Speech ();
+        session.start_listening ();
+        assert ((yield session.next_utterance ()).get_size () > 32000 * 3);
+        assert ((yield session.next_utterance (1)) == null);      // nobody spoke in time
+        Timeout.add (100, () => { session.cancel (); return Source.REMOVE; });
+        assert ((yield session.next_utterance ()) == null);       // Stop, while waiting
+        Environment.set_variable ("LISTEN_TEST", "ends", true);
+        session = new Speech ();
+        session.start_listening ();
+        assert ((yield session.next_utterance ()) != null);
+        bool failed = false;
+        try { yield session.next_utterance (); } catch (Error e) { failed = "microphone" in e.message; }
+        assert (failed);                                           // the recorder stopped by itself
+        session.cancel ();
+    } catch (Error e) { error ("%s", e.message); }
 }
 
 void test_audio () {
@@ -270,11 +376,14 @@ int main (string[] args) {
     Test.add_func ("/models/answers-kept", test_answers_kept);
     Test.add_func ("/models/assistant/commands", test_commands);
     Test.add_func ("/models/assistant/personality", test_personality);
-    Test.add_func ("/models/assistant/project-guide", test_project_guide);
+    Test.add_func ("/models/assistant/open-questions", test_open_questions);
     Test.add_func ("/models/assistant/app-data", test_app_data);
     Test.add_func ("/models/assistant/audio", test_audio);
     Test.add_func ("/models/assistant/reply-voice", test_reply_voice);
     Test.add_func ("/models/assistant/wake-word", test_wake_word);
+    Test.add_func ("/models/assistant/spoken-words", test_spoken_words);
+    Test.add_func ("/models/assistant/utterances", test_utterances);
+    Test.add_func ("/models/assistant/listening", test_listening);
     Test.add_func ("/models/assistant/system", test_system);
     int result = Test.run ();
     DirUtils.remove (config);

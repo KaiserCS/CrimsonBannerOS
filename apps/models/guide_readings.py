@@ -57,7 +57,7 @@ READINGS = (
     Reading("Karl Marx", "Value, Price and Profit", 1865, "sections VII–IX",
             "marx/works/1865/value-price-profit/ch02.htm",
             ("value price and profit", "surplus value", "surplus labour", "labour power", "wage labour",
-             "wages", "unpaid labour", "exploitation"),
+             "wages", "unpaid labour", "exploitation", "capitalist exploitation"),
             "Marx distinguishes the capacity to work, which the employer buys for a time, from the work "
             "performed. Part of the working day replaces the value of that capacity. Work beyond that "
             "point creates surplus value for the capitalist. Paying a wage for the day can obscure the "
@@ -73,7 +73,7 @@ READINGS = (
             "social relations among producers appear as properties of things they exchange."),
     Reading("Karl Marx", "Critique of the Gotha Programme", 1875, "part I, point 3",
             "marx/works/1875/gotha/ch01.htm",
-            ("gotha", "from each according to", "to each according to", "distribution according to need",
+            ("gotha", "communism", "from each according to", "to each according to", "distribution according to need",
              "higher phase", "lower phase", "first phase of communism", "phases of communism", "common funds"),
             "Marx sets aside resources for replacing equipment, reserves and shared services before "
             "individual consumption. In an early phase of communist society, distribution according to "

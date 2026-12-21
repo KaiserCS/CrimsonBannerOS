@@ -4,7 +4,6 @@
 import asyncio
 import hashlib
 import os
-import re
 from pathlib import Path
 import subprocess
 import sys
@@ -14,6 +13,7 @@ from urllib.request import urlopen
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "crimson-models/voice"
 SPEAKERS = {"Echo": "am_echo", "Michael": "am_michael", "Heart": "af_heart"}
 DEFAULT_VOICE = "Echo"
+REQUIREMENTS = "voice-requirements.txt"
 MODEL = "kokoro-v1.0.onnx"
 VOICES = "voices-v1.0.bin"
 BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
@@ -62,6 +62,15 @@ def installer_python():
                      "is on PATH and run --install again.")
 
 
+def requirements():
+    """Every package Kokoro needs, pinned by version and SHA-256: beside this file, or where Models installs it."""
+    here = Path(__file__).resolve()
+    for path in (here.with_name(REQUIREMENTS), here.parents[1] / "lib/crimson-models" / REQUIREMENTS):
+        if path.is_file():
+            return path
+    raise SystemExit(f"{REQUIREMENTS} is missing. Reinstall Models and retry.")
+
+
 def run_step(step, command, **options):
     try:
         subprocess.run(command, check=True, **options)
@@ -89,7 +98,7 @@ def install():
             if builder:
                 run_step("environment setup", [builder, "-I", "-m", "venv", env])
             run_step("package installation", [python, "-I", "-m", "pip", "install",
-                                               "--only-binary=:all:", "kokoro-onnx==0.6.1"])
+                                               "--only-binary=:all:", "--require-hashes", "-r", requirements()])
             for name, (size, digest) in FILES.items():
                 fetch(name, size, digest)
             run_step("voice test", [python, "-I", __file__, "--synthesise"],
@@ -102,14 +111,6 @@ def install():
                 previous.rename(env)
             raise
     print("Echo, Michael and Heart are ready. Open Voice setup in Models to preview them.")
-
-
-def spoken_text(text):
-    """Keep link labels and sentence punctuation, dropping common Markdown decoration."""
-    text = re.sub(r"!?\[([^\]\n]+)\]\(https?://[^)\n]+\)", r"\1", text)
-    text = re.sub(r"(?m)^\s*(?:#{1,6}|[-*+] |>)\s*", "", text)
-    text = re.sub(r"(\*\*|__|`)(.+?)\1", r"\2", text)
-    return text.strip()
 
 
 async def synthesise(text, speaker):
@@ -140,7 +141,7 @@ if __name__ == "__main__":
             words = sys.stdin.buffer.read(32769)
             if not words.strip() or len(words) > 32768:
                 raise ValueError()
-            asyncio.run(synthesise(spoken_text(words.decode("utf-8")), speaker))
+            asyncio.run(synthesise(words.decode("utf-8").strip(), speaker))
         except Exception:
             # Never let a tokenizer or runtime diagnostic disclose a reply.
             sys.exit(1)

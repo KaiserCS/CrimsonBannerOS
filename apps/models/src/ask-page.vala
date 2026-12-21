@@ -95,7 +95,7 @@ public class AskPage : Gtk.Box {
         scroll.vexpand = true;
         body.add_named (scroll, "answers");
         var welcome = Crimson.empty_state ("document-edit-symbolic", "Ask the model directly",
-            "Write a question or paste text below. This bypasses Assistant instructions and desktop commands.");
+            "Write a question or paste text below. It skips desktop commands and sources. Every local model run here starts with the project’s socialist values.");
         body.add_named (welcome, "welcome");
         empty_slot.vexpand = true;
         body.add_named (empty_slot, "empty");
