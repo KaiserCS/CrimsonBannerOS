@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Library page (PLAN.md, "Library"): each model once, on this computer or to download from Qwen, a row saying
-// what it is in a sentence, progress on its row, and Ask on the model used last the one filled accent.
+// Installed models highlight the Assistant selection. Downloads show progress in place.
 namespace Models {
 
 public class LibraryPage : Gtk.Box {
@@ -27,7 +26,7 @@ public class LibraryPage : Gtk.Box {
         import_bar = null;
 
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        var title = Crimson.display ("Your models");
+        var title = Crimson.display ("Library");
         title.hexpand = true;
         top.append (title);
         var add = Crimson.pill ("Add a model file…");
@@ -36,7 +35,7 @@ public class LibraryPage : Gtk.Box {
         add.clicked.connect (() => win.choose_file.begin ());
         top.append (add);
         append (top);
-        append (Crimson.muted ("Models you can ask, kept in your account. You can also drop a GGUF file on this window."));
+        append (Crimson.muted ("Drop a GGUF file here or choose a model below."));
         message_slot = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         append (message_slot);
         show_message ();
@@ -49,7 +48,7 @@ public class LibraryPage : Gtk.Box {
         append (Crimson.lcd ({ "Free on this drive", "Models", "Memory" },
                              { Words.size (lib.free), "%u".printf (lib.models.length), lib.memory > 0 ? Words.size (lib.memory) : "—" }));
 
-        append (Crimson.kicker ("On this computer", true));
+        append (Crimson.kicker ("Installed", true));
         if (win.importing != "") {
             var p = Crimson.panel (Gtk.Orientation.HORIZONTAL, 14);
             var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
@@ -83,8 +82,8 @@ public class LibraryPage : Gtk.Box {
 
         var offered = lib.to_download ();
         if (offered.length > 0) {
-            append (Crimson.kicker ("Download from Qwen", true));
-            append (Crimson.muted ("Hugging Face sends the file only when you choose one. It sees your IP address and which file you asked for."));
+            append (Crimson.kicker ("Available from Qwen", true));
+            append (Crimson.muted ("Downloads share your IP address and the file name with Hugging Face."));
             var list = Crimson.panel (Gtk.Orientation.VERTICAL, 0);
             for (int i = 0; i < offered.length; i++) {
                 if (i > 0) list.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
@@ -100,6 +99,7 @@ public class LibraryPage : Gtk.Box {
     }
 
     public void show_message () {
+        message_slot.visible = win.message != "";
         for (var c = message_slot.get_first_child (); c != null; c = message_slot.get_first_child ()) message_slot.remove (c);
         if (win.message == "") return;
         var l = new Gtk.Label (win.message);
@@ -118,6 +118,7 @@ public class LibraryPage : Gtk.Box {
         l.add_css_class ("h2");
         l.xalign = 0;
         l.wrap = true;
+        l.wrap_mode = Pango.WrapMode.WORD_CHAR;
         return l;
     }
 
@@ -126,6 +127,7 @@ public class LibraryPage : Gtk.Box {
         l.add_css_class ("caption");
         l.xalign = 0;
         l.wrap = true;
+        l.wrap_mode = Pango.WrapMode.WORD_CHAR;
         l.max_width_chars = 70;
         return l;
     }
@@ -167,11 +169,16 @@ public class LibraryPage : Gtk.Box {
             bars.insert (m.id, bar);
         }
         row.append (size_label (m.size));
-        var ask = Crimson.pill ("Ask", m.id == win.last_used);
+        bool selected = win.assistant.selected_model == m.id;
+        var ask = Crimson.pill (selected ? "Assistant" : "Use model", selected);
         ask.name = "ask:" + m.id;
         ask.valign = Gtk.Align.CENTER;
-        ask.update_property (Gtk.AccessibleProperty.LABEL, "Ask %s".printf (m.name), -1);
-        ask.clicked.connect (() => win.ask_with (m.id));
+        ask.update_property (Gtk.AccessibleProperty.LABEL, "Use %s in Assistant".printf (m.name), -1);
+        ask.tooltip_text = selected ? "Open Assistant with this model" : "Use this model in Assistant";
+        ask.clicked.connect (() => {
+            win.show_page ("assistant");
+            win.assistant.choose (m.id);
+        });
         row.append (ask);
 
         var more = new Gtk.MenuButton ();
@@ -183,6 +190,7 @@ public class LibraryPage : Gtk.Box {
         more.update_property (Gtk.AccessibleProperty.LABEL, "More for %s".printf (m.name), -1);
         var pop = new Gtk.Popover ();
         var items = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        items.append (menu_item ("Ask model directly", pop, () => win.ask_with (m.id)));
         items.append (menu_item ("Check again", pop, () => win.check (m), !checking));
         items.append (menu_item ("Details", pop, () => win.details.begin (m)));
         items.append (menu_item ("Remove…", pop, () => win.remove.begin (m), !checking));
@@ -231,6 +239,12 @@ public class LibraryPage : Gtk.Box {
             pause.clicked.connect (() => win.downloads.pause (e.id));
             row.append (pause);
         } else if (e.partial > 0) {
+            if (e.size > 0) {
+                var progress = new Gtk.ProgressBar ();
+                progress.fraction = ((double) e.partial / e.size).clamp (0, 1);
+                progress.update_property (Gtk.AccessibleProperty.LABEL, "Paused download of %s".printf (e.name), -1);
+                words.append (progress);
+            }
             var discard = Crimson.pill ("Discard…");
             discard.name = "discard:" + e.id;
             discard.valign = Gtk.Align.CENTER;

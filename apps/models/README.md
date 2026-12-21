@@ -32,7 +32,8 @@ and published to Software's Crimson Banner tab with `tools/publish-app.sh apps/m
 
 ## Voice Assistant
 
-Open **Voice Assistant** from Start, choose **Assistant** in Models or run
+Models opens on **Assistant** by default. You can also open **Voice Assistant**
+from Start or run
 `crimson-models --page assistant`. The shortcut works when Models is already
 open. Type a question and press **Enter**, or use **Talk** and **Finish**.
 **Ctrl+Space** toggles recording while on this page. The microphone is off on
@@ -40,7 +41,7 @@ startup.
 
 ### Wake word
 
-In **Voice setup**, enter a word or phrase such as **Hey Crimson** and choose
+In **Voice setup** → **Wake word**, enter a word or phrase such as **Hey Crimson** and choose
 **Save**. Save a blank field to remove it. Once speech input is ready, choose
 **Listen for wake word** on the Assistant page and say “Hey Crimson, open
 Paint”. If you say just the phrase, wait for the listening prompt, then give
@@ -62,28 +63,51 @@ For other questions, the local model gets a short instruction to speak as an
 equal and draw on socialist values when relevant. Try asking **How can we
 share weekend shifts fairly?** The assistant might suggest asking everyone
 about their needs and agreeing on a rotation together. Everyday questions
-should get a direct answer. Results depend on the model. The **Ask** page
+should get a direct answer. Results depend on the model. The **Ask model** page
 and Planner keep their own behaviour.
 
-### Project Guide
+### Project policy and Marxist literature
 
-In Models → **Assistant**, turn on **Project Guide** or choose **Try Project
-Guide**. On the taskbar microphone, start the question with “Project Guide,”
-for example: “Project Guide, how do we handle a team falling behind?”
-This mode needs the same local model as ordinary Assistant questions.
+Ask directly in **Assistant** or through the taskbar microphone. For example,
+try “What did Marx mean by surplus value?”, “How does Lenin describe
+imperialism?” or “How do we handle a team falling behind?” You can also ask
+how a reading relates to project policy. No mode switch or prefix is required.
 
-The helper picks from a small set of public passages in
-[Principles](../../PRINCIPLES.md), covering offline use, privacy, authority,
-feedback and workers' records. It shows the sections it supplied to the model
-below the answer. Those references are selected by the helper, not generated
-by the model. Answers are summaries, not committee decisions; read the full
-sections when a decision depends on them. If no topic matches, the Guide
-says so without asking the model to improvise.
+For every question sent to the Assistant’s local model, the helper checks
+[Principles](../../PRINCIPLES.md) and the reading notes below. It selects
+relevant passages by title, author and topic. Only Principles establishes
+project policy. The assistant asks the model to distinguish the authors’
+views from project decisions. Expand **Sources** below an answer to see which
+references the model received. Check the original sources before relying on a summary.
 
-The Guide adds no network lookup or access to documents. Do not paste personal
-or workplace records. Desktop commands are not interpreted in this mode.
-Switch it off for ordinary Assistant questions. **Ask locally** and Planner's
-model tools are unchanged.
+Questions without a match use the ordinary local model. The microphone
+controls are unchanged. Desktop commands still run locally before model
+inference. No archive connection is needed. Do not paste personal or
+workplace records. **Ask locally** and Planner keep their existing behaviour.
+
+#### Reading list
+
+The [offline catalogue](guide_readings.py) contains short paraphrases.
+Each link opens the cited text at the [Marxists Internet Archive](https://www.marxists.org/).
+Dates identify the works and can differ from the dates of publication or translation.
+
+- [Karl Marx, Theses on Feuerbach (1845), II, III and XI](https://www.marxists.org/archive/marx/works/1845/theses/theses.htm)
+- [Friedrich Engels, The Principles of Communism (1847), questions 1–3](https://www.marxists.org/archive/marx/works/1847/11/prin-com.htm)
+- [Karl Marx and Friedrich Engels, Manifesto of the Communist Party (1848), chapter I](https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch01.htm)
+- [Karl Marx, A Contribution to the Critique of Political Economy (1859), preface](https://www.marxists.org/archive/marx/works/1859/critique-pol-economy/preface.htm)
+- [Karl Marx, Value, Price and Profit (1865), sections VII–IX](https://www.marxists.org/archive/marx/works/1865/value-price-profit/ch02.htm)
+- [Karl Marx, Capital, Volume I (1867), chapter 1, sections 1 and 4](https://www.marxists.org/archive/marx/works/1867-c1/ch01.htm)
+- [Karl Marx, Critique of the Gotha Programme (1875), part I, point 3](https://www.marxists.org/archive/marx/works/1875/gotha/ch01.htm)
+- [Friedrich Engels, Socialism: Utopian and Scientific (1880), chapter III](https://www.marxists.org/archive/marx/works/1880/soc-utop/ch03.htm)
+- [V. I. Lenin, The Three Sources and Three Component Parts of Marxism (1913), introduction and I–III](https://www.marxists.org/archive/lenin/works/1913/mar/x01.htm)
+- [V. I. Lenin, Imperialism, the Highest Stage of Capitalism (1916), chapter VII](https://www.marxists.org/archive/lenin/works/1916/imp-hsc/ch07.htm)
+- [V. I. Lenin, The State and Revolution (1917), chapter I, sections 1–2](https://www.marxists.org/archive/lenin/works/1917/staterev/ch01.htm)
+
+To add a reading, check the cited section, write an original summary and
+record the author, work, date, section, archive path and topic phrases in
+`guide_readings.py`. Add a representative question to `test_helper.py`.
+Run `python3 -B test_helper.py -k guide` from this directory. The tests run
+offline, so check links and summaries against the archive separately.
 
 ### Taskbar microphone
 
@@ -112,7 +136,7 @@ sign-out. Hiding the button leaves the Start shortcut available.
    recognition, use **Download Whisper Base English** to open
    [ggml-base.en.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin)
    on Hugging Face in your browser (148 MB). Save it somewhere permanent.
-   Under **Voice setup** → **Choose speech model**, select that file or a
+   Under **Voice setup** → **Input** → **Choose speech model**, select that file or a
    trusted English whisper.cpp model you already have. **Talk** appears
    when all three requirements are met. The microphone stays off until
    you press **Talk**, **Ctrl+Space** or **Listen for wake word**.
@@ -131,7 +155,8 @@ Press **Finish** to transcribe and submit, or wait for the 30-second limit.
 the page also stops a turn. Changing windows while recording cancels capture.
 The app passes audio in memory to `whisper-cli`, which runs as your user.
 It keeps only the current exchange on the page. **Clear** removes it.
-**Speak voice replies** controls automatic playback for spoken questions.
+Under **Voice setup** → **Reply voice**, **Speak voice replies** controls
+automatic playback for spoken questions.
 **Read aloud** also works after a typed question. Recognition and generated
 answers can be wrong.
 
@@ -225,8 +250,8 @@ both synthesis and playback.
 
 ## Use a model
 
-1. **Library** lists each model once: under *On this computer* when it's ready,
-   under *Download from Qwen* until then. A row says where the model came from,
+1. **Library** lists each model once: under *Installed* when it's ready,
+   under *Available from Qwen* until then. A row says where the model came from,
    with a badge: VERIFIED (matches the SHA-256 Qwen published), YOUR FILE, or
    DOESN'T MATCH (a download that has changed since; remove it and download it again).
 2. **Download** contacts Hugging Face and its delivery hosts, only when you
@@ -241,10 +266,13 @@ both synthesis and playback.
 4. **Add a model file…**, or dropping a `.gguf` on the window, copies a file of
    your own into the library after asking. Only the header is checked: nothing
    can establish where it came from. Choose files you trust.
-5. Each row's **⋯** menu has **Check again** (hash the file again and record
+5. **Use model** selects a model and opens Assistant. The highlighted
+   **Assistant** button opens the current selection. Each installed model’s
+   **⋮** menu includes **Ask model directly**, **Check again** (hash the file again and record
    the result), **Details** (address, revision, digests, licence) and
    **Remove…** (delete the library's copy; an original you added is untouched).
-6. **Ask** asks the chosen model. **Ctrl+Enter** asks too; **Ask** turns into
+6. On **Ask model**, **Ask** sends the prompt directly to the chosen model
+   without Assistant commands or reading notes. **Ctrl+Enter** asks too; **Ask** turns into
    **Stop** while it writes, and **Escape** stops. Each question is asked on its
    own, with a fresh CPU process and a 4,096-token context. The answer length
    (Short, Medium or Long: 256, 512 or 1,024 tokens) and the cores it may use
@@ -269,7 +297,7 @@ name and size is a verified download, anything else is your own file. Removing
 the package leaves the folder. Copy a complete GGUF to another computer to add
 it there. Keep enough free space for the file plus a 64 MiB reserve. Models
 remembers the name of the last model asked in `~/.config/crimson-models/last-model`
-so its **Ask** stays highlighted. The optional speech model path is stored separately.
+and restores it on startup. The optional speech model path is stored separately.
 
 ## Provenance and privacy
 

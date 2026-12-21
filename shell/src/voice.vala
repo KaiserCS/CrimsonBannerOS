@@ -133,7 +133,7 @@ public class VoicePanel : Gtk.Box {
         }
     }
 
-    private void ready (string detail = "Press Talk. Say “Project Guide” before a question about the project.") {
+    private void ready (string detail = "Press Talk to ask another question.") {
         stop_timer ();
         audio = null;
         close_key.label = "Close";
@@ -160,7 +160,7 @@ public class VoicePanel : Gtk.Box {
         action.grab_focus ();
         live = true;
         elapsed = 0;
-        show_status ("Listening…", "Say “Project Guide” before a question about the project. Press Finish when done.");
+        show_status ("Listening…", "Ask a question or give a command. Press Finish when done.");
         tick = Timeout.add_seconds (1, () => {
             status.label = "Listening…  0:%02d".printf (++elapsed);
             if (elapsed >= Models.Speech.SECONDS) {
@@ -188,12 +188,6 @@ public class VoicePanel : Gtk.Box {
             text = Models.Speech.manual_command (text);
             answer.label = text;
             transcript.visible = true;
-            var guide_words = Models.Assistant.guide_question (text);
-            if (guide_words != null) {
-                if (guide_words == "") respond.begin ("Ask about offline use, privacy, who decides, worker feedback or worker records.");
-                else discover (guide_words, true);
-                return;
-            }
             var current = new Cancellable ();
             command = current;
             show_status ("Checking the desktop…", "Microphone off");
@@ -202,13 +196,13 @@ public class VoicePanel : Gtk.Box {
             command = null;
             if (reply == null) reply = Models.Assistant.desktop_reply (text, new DateTime.now_local ());
             if (reply != null) respond.begin (reply);
-            else discover (text, false);
+            else discover (text);
         } catch (Error e) {
             if (session == audio) ready (e.message);
         }
     }
 
-    private void discover (string text, bool guide) {
+    private void discover (string text) {
         show_status ("Checking Models…", "Microphone off");
         var program = Models.Helper.find ();
         request = new Models.Request (program, Models.Helper.request ("discover"), 30);
@@ -224,8 +218,8 @@ public class VoicePanel : Gtk.Box {
             var model = library.models[0];
             var last = Models.Assistant.last_model ();
             foreach (var item in library.models) if (item.id == last) model = item;
-            show_status ((guide ? "Project Guide · " : "Asking ") + model.name + "…", library.isolation == "bubblewrap" ? "Microphone off" : "Running without a sandbox");
-            request = new Models.Request (program, Models.Assistant.question (model.id, text, guide), 900);
+            show_status ("Asking " + model.name + "…", library.isolation == "bubblewrap" ? "Microphone off" : "Running without a sandbox");
+            request = new Models.Request (program, Models.Assistant.question (model.id, text), 900);
             request.failed.connect (failed);
             var reply = new StringBuilder ();
             request.delta.connect ((part) => reply.append (part));
@@ -234,7 +228,7 @@ public class VoicePanel : Gtk.Box {
                 request = null;
                 if (reply.len == 0) ready ("The model returned no answer.");
                 else {
-                    var sources = guide ? Models.Discovery.text_of (answer_event, "source_note") : "";
+                    var sources = Models.Discovery.text_of (answer_event, "source_note");
                     respond.begin (reply.str, sources);
                 }
             });

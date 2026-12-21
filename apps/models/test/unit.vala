@@ -204,10 +204,14 @@ void test_project_guide () {
     assert (Assistant.guide_question ("Project guide.") == "");
     assert (Assistant.guide_question ("Project guides and Paint") == null);
     assert (Assistant.guide_question ("Open Paint") == null);
-    var req = Assistant.question ("chosen", "Open Paint", true);
-    assert (req.get_string_member ("task") == "project_guide");
-    assert (req.get_string_member ("prompt") == "Open Paint");
-    assert (!req.has_member ("assistant"));
+    foreach (var phrase in new string[] { "What is surplus value?", "Project Guide, What is surplus value?" }) {
+        var req = Assistant.question ("chosen", phrase);
+        assert (req.get_string_member ("task") == "ask" && req.get_boolean_member ("assistant"));
+        assert (req.get_string_member ("prompt") == "What is surplus value?");
+    }
+    var now = new DateTime.now_local ();
+    assert (Assistant.desktop_reply ("Project Guide, open Paint", now) == null);
+    assert (Assistant.desktop_reply ("Project Guide.", now) == Assistant.GUIDE_HELP);
 }
 
 void test_reply_voice () {

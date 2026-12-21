@@ -8,7 +8,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
     public Library? lib = null;
     public string? program;
     public Downloads downloads;
-    /// The model asked last: its Ask is the one filled with the accent.
+    /// The last model asked, also used by the taskbar microphone.
     public string last_used = "";
     /// The page's message: what was just done, or what went wrong.
     public string message = "";
@@ -25,7 +25,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
     private string discover_error = "";
 
     private Gtk.Stack stack = new Gtk.Stack ();
-    private string page = "library";
+    private string page = "assistant";
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Button[] nav_buttons = {};
     private Gtk.ScrolledWindow library_scroll = new Gtk.ScrolledWindow ();
@@ -33,7 +33,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
     public AskPage ask_page;
     public AssistantPage assistant;
 
-    private const string[] PAGES = { "library", "Library", "ask", "Ask", "assistant", "Assistant", "how", "How it works" };
+    private const string[] PAGES = { "assistant", "Assistant", "ask", "Ask model", "library", "Library", "how", "How it works" };
 
     public ModelsWindow (Gtk.Application app, Downloads downloads) {
         Object (application: app, title: "Models");
@@ -44,22 +44,31 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         last_used = Assistant.last_model ();
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        side.width_request = 230;
+        side.width_request = 168;
         side.margin_start = 14;
         side.margin_top = 16;
-        side.margin_end = 6;
+        side.margin_end = 14;
         side.margin_bottom = 14;
         var k = Crimson.kicker ("Crimson Banner OS", true);
+        k.wrap = false;
         k.margin_start = 10;
         side.append (k);
         var name = Crimson.display ("Models");
+        name.wrap = false;
         name.margin_start = 10;
         name.margin_bottom = 14;
         side.append (name);
+        string[] icons = { "audio-input-microphone-symbolic", "document-edit-symbolic",
+                           "folder-symbolic", "help-about-symbolic" };
         nav.accessible_role = Gtk.AccessibleRole.LIST;
         for (int i = 0; i < PAGES.length; i += 2) {
             var id = PAGES[i];
             var b = Crimson.nav (PAGES[i + 1]);
+            var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+            line.append (new Gtk.Image.from_icon_name (icons[i / 2]));
+            line.append (new Gtk.Label (PAGES[i + 1]));
+            b.child = line;
+            b.update_property (Gtk.AccessibleProperty.LABEL, PAGES[i + 1], -1);
             b.clicked.connect (() => show_page (id));
             nav.append (b);
             nav_buttons += b;
@@ -68,11 +77,9 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         var spacer = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         spacer.vexpand = true;
         side.append (spacer);
-        var foot = new Gtk.Label ("Runs on this computer. Nothing leaves it unless you download a model.");
+        var foot = new Gtk.Label ("Questions stay on\nthis computer.");
         foot.add_css_class ("caption");
         foot.xalign = 0;
-        foot.wrap = true;
-        foot.max_width_chars = 26;
         foot.margin_start = 10;
         foot.margin_end = 6;
         side.append (foot);
@@ -84,10 +91,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         ask_page = new AskPage (this);
         stack.add_named (ask_page, "ask");
         assistant = new AssistantPage (this);
-        var assistant_scroll = new Gtk.ScrolledWindow ();
-        assistant_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
-        assistant_scroll.child = assistant;
-        stack.add_named (assistant_scroll, "assistant");
+        stack.add_named (assistant, "assistant");
         var how_scroll = new Gtk.ScrolledWindow ();
         how_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         how_scroll.child = how_page ();
@@ -97,6 +101,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
 
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         root.append (side);
+        root.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
         root.append (stack);
         child = root;
 
@@ -152,7 +157,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             return false;
         });
 
-        show_page ("library");
+        show_page ("assistant");
         refresh ();
     }
 
@@ -165,6 +170,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             else nav_buttons[i / 2].remove_css_class ("on");
         }
         if (id == "ask") ask_page.focus_question ();
+        if (id == "library" && lib != null) library_page.build ();
     }
 
     public string current_page { get { return page; } }
@@ -200,9 +206,9 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         var v = library_scroll.vadjustment.value;
         var focused = get_focus ();
         string? focus_name = focused != null ? focused.name : null;
-        library_page.build ();
         ask_page.models_changed ();
         assistant.models_changed ();
+        library_page.build ();
         Idle.add (() => {
             library_scroll.vadjustment.value = v;
             // refreshing redraws rows; focus stays on the control that was used (PLAN.md, "Keyboard")
@@ -391,6 +397,31 @@ public class ModelsWindow : Gtk.ApplicationWindow {
 
     // ── asking ──
 
+    // Leave room for Voice setup alongside long imported filenames.
+    public static void limit_model_name (Gtk.DropDown dropdown) {
+        dropdown.factory = model_labels (false);
+        dropdown.list_factory = model_labels (true);
+    }
+
+    private static Gtk.ListItemFactory model_labels (bool menu) {
+        var factory = new Gtk.SignalListItemFactory ();
+        factory.setup.connect ((obj) => {
+            var label = new Gtk.Label (null);
+            label.xalign = 0;
+            label.ellipsize = Pango.EllipsizeMode.MIDDLE;
+            label.max_width_chars = menu ? 42 : 22;
+            if (menu) label.width_chars = 26;
+            ((Gtk.ListItem) obj).child = label;
+        });
+        factory.bind.connect ((obj) => {
+            var item = (Gtk.ListItem) obj;
+            var name = ((Gtk.StringObject) item.item).string;
+            ((Gtk.Label) item.child).label = name;
+            item.child.tooltip_text = name;
+        });
+        return factory;
+    }
+
     public void ask_with (string id) {
         ask_page.choose (id);
         show_page ("ask");
@@ -409,24 +440,36 @@ public class ModelsWindow : Gtk.ApplicationWindow {
     private Gtk.Widget how_page () {
         var col = page_column ();
         col.append (Crimson.display ("How it works"));
-        var p = Crimson.panel (Gtk.Orientation.VERTICAL, 14);
-        string[] paragraphs = {
-            "Everything runs on this computer. A model answers with this computer's processor and memory, and nothing you ask is sent anywhere.",
-            "Downloads happen only when you choose one. Hugging Face, where Qwen publishes its models, then sees this computer's IP address and which file it asked for. Each file is checked against the SHA-256 Qwen published before it joins your library.",
-            "A download carries on after you close this window, until it finishes or you pause it. Models tells you with a notification as soon as you close it, and again when it's done.",
-            "Answers stay only until you close this window. They're never saved, and each question is asked on its own: earlier answers aren't sent with the next one.",
-            "A model file of your own is copied as it is, not checked: only add one from somewhere you trust. A model's answers can be wrong, however sure they sound. That's why they're set in a different typeface from everything else here: those words came from a model.",
+        string[,] topics = {
+            { "Assistant or Ask model?",
+              "Assistant handles desktop commands, speech and questions about project policy or literature. Choose Ask model to send text straight to a model and adjust answer length and CPU use." },
+            { "What stays private?",
+              "Your questions and answers stay on this computer. Each question starts fresh. Closing the window clears the answers. Models remembers your last model and voice preferences." },
+            { "When does Models go online?",
+              "Only downloads you request contact their hosts. Hugging Face sees your IP address and the requested model. Downloads continue after you close Models. Pause or resume them in Library." },
+            { "Which files can I trust?",
+              "Models checks catalogue downloads against the SHA-256 published by Qwen. Imported files have no publisher check. Only import files you trust. Even verified models can give wrong answers." },
+            { "Where are the models stored?",
+              "Each model is a GGUF file. You can copy it to another computer and add it there. Removing Models leaves this folder in place." }
         };
-        foreach (var t in paragraphs) {
-            var l = new Gtk.Label (t);
-            l.wrap = true;
-            l.xalign = 0;
-            l.max_width_chars = 80;
-            p.append (l);
+        for (int i = 0; i < topics.length[0]; i++) {
+            var title = new Gtk.Label (topics[i, 0]);
+            title.add_css_class ("h2");
+            title.xalign = 0;
+            title.wrap = true;
+            var section = new Gtk.Box (Gtk.Orientation.VERTICAL, 5);
+            section.append (title);
+            var detail = new Gtk.Label (topics[i, 1]);
+            detail.xalign = 0;
+            detail.wrap = true;
+            detail.max_width_chars = 78;
+            section.append (detail);
+            col.append (section);
         }
-        col.append (p);
-        col.append (Crimson.kicker ("Where the models are", true));
-        col.append (Crimson.muted ("In %s. A model is a single .gguf file: copy it to another computer and add it there from the Library. Removing Models leaves this folder as it is.".printf (library_folder ())));
+        var path = Crimson.muted (library_folder ());
+        path.selectable = true;
+        path.wrap_mode = Pango.WrapMode.WORD_CHAR;
+        col.append (path);
         return col;
     }
 

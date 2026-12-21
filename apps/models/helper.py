@@ -382,6 +382,8 @@ def run(request, out, stop):
     if task in ("download", "import", "remove", "check"):
         library(task, request, root, out, stop)
         return
+    # Older clients can still ask for a source-only reply. Current Assistant
+    # clients always use ask and can also answer questions outside the catalogue.
     guide_system = guide_sources = None
     if task == "project_guide":
         question = request.get("prompt")
@@ -421,7 +423,13 @@ def run(request, out, stop):
             raise RequestError("bad_request", "Write a question first.")
         if len(prompt) > MAX_PROMPT:
             raise RequestError("too_large", f"Questions can be up to {MAX_PROMPT} characters.")
-        system = guide_system if task == "project_guide" else (ASSISTANT_SYSTEM if request.get("assistant") is True else None)
+        system = guide_system
+        if task == "ask" and request.get("assistant") is True:
+            system = ASSISTANT_SYSTEM
+            sections = project_guide.references(prompt, automatic=True)
+            if sections:
+                context_note, guide_sources = project_guide.prepare(sections)
+                system += "\n\n" + context_note
         tokens = number_in(request, "max_tokens", 16, 2048, 512)
     if not shutil.which("llama-server"):
         raise RequestError("no_runtime", "Install llama.cpp (llama-server) to use a model.")

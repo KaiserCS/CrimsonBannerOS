@@ -125,6 +125,8 @@ int main (string[] args) {
         }
     }
 
+    if (start == null && download != null) start = "library";
+    if (start == null && (question != null || sample != null)) start = "ask";
     var app = new ModelsApp (shot == null);
     app.light = light;
     app.activate.connect (() => {

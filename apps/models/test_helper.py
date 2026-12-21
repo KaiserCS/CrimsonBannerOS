@@ -266,6 +266,36 @@ class Helper(unittest.TestCase):
         self.assertEqual(body["max_tokens"], 256)
         self.assertNotIn(question, stderr)
 
+    def test_assistant_automatic_sources(self):
+        for question, expected in [
+            ("How does Marx explain surplus value?", "Value, Price and Profit"),
+            ("Who holds the keys?", "PRINCIPLES.md §8"),
+            ("How do we handle a team falling behind?", "PRINCIPLES.md §9"),
+            ("What is Crimson Banner's privacy policy?", "PRINCIPLES.md §5"),
+            ("How do I build a spreadsheet?", None),
+            ("How do I connect a second monitor?", None),
+            ("How does rain form?", None),
+        ]:
+            with self.subTest(question=question):
+                events, _ = self.run_one(dict(id="a", version=1, task="ask", assistant=True, model="Local - test",
+                                              prompt=question, source_note="untrusted"))
+                self.assertEqual(events[-1]["event"], "done", events)
+                body, _ = self.sent()
+                system, user = body["messages"]
+                self.assertIn("Voice Assistant", system["content"])
+                self.assertEqual(user["content"], question)
+                if expected:
+                    self.assertIn(expected, events[-1]["source_note"])
+                    self.assertIn(expected, system["content"])
+                    self.assertNotIn("untrusted", events[-1]["source_note"])
+                else:
+                    self.assertNotIn("source_note", events[-1])
+                    self.assertNotIn("PRINCIPLES.md", system["content"])
+        events, _ = self.run_one(dict(id="a", version=1, task="ask", model="Local - test",
+                                      prompt="What is surplus value?"))
+        self.assertNotIn("source_note", events[-1])
+        self.assertEqual([m["role"] for m in self.sent()[0]["messages"]], ["user"])
+
     def test_guide_uses_bundled_principles(self):
         question = "How do we handle a team falling behind?"
         found, stderr = self.run_one(dict(id="g", version=1, task="project_guide", model="Local - test",
@@ -281,6 +311,50 @@ class Helper(unittest.TestCase):
         self.assertIn("open questions", system["content"])
         self.assertEqual(user, {"role": "user", "content": question})
         self.assertNotIn(question, stderr)
+
+    def test_guide_uses_bundled_readings(self):
+        question = "How does Marx explain surplus value?"
+        found, stderr = self.run_one(dict(id="g", version=1, task="project_guide", model="Local - test",
+                                          prompt=question, source_note="untrusted", max_tokens=256))
+        self.assertEqual(found[-1]["event"], "done", found)
+        note = found[-1]["source_note"]
+        self.assertIn("Karl Marx, Value, Price and Profit (1865), sections VII–IX", note)
+        self.assertIn("https://www.marxists.org/archive/marx/works/1865/value-price-profit/ch02.htm", note)
+        self.assertNotIn("untrusted", note)
+        body, _ = self.sent()
+        system, user = body["messages"]
+        self.assertIn("Only PRINCIPLES.md establishes project policy", system["content"])
+        self.assertIn("Historical reading note (paraphrase)", system["content"])
+        self.assertIn("division between necessary and surplus labour", system["content"])
+        self.assertNotIn("https://", system["content"])
+        self.assertEqual(user, {"role": "user", "content": question})
+        self.assertNotIn(question, stderr)
+
+    def test_guide_reading_selection(self):
+        for book in project_guide.READINGS:
+            with self.subTest(title=book.title):
+                self.assertEqual(project_guide.references(book.title), [book])
+                self.assertTrue(book.url.startswith("https://www.marxists.org/archive/"))
+                self.assertTrue(book.note and book.section)
+        for question, title in [
+            ("What is commodity fetishism?", "Capital, Volume I"),
+            ("How does Marx define labor-power?", "Value, Price and Profit"),
+            ("How does Lenin explain surplus value?", "The Three Sources and Three Component Parts of Marxism"),
+            ("What did Lenin say about the state?", "The State and Revolution"),
+            ("Who are the bourgeoisie?", "Manifesto of the Communist Party"),
+            ("Explain Engels’s scientific socialism.", "Socialism: Utopian and Scientific"),
+            ("What is finance capital?", "Imperialism, the Highest Stage of Capitalism"),
+        ]:
+            with self.subTest(question=question):
+                self.assertEqual(project_guide.references(question)[0].title, title)
+        self.assertEqual(project_guide.references("What did Marx say about imperialism?"), [])
+        self.assertEqual(project_guide.references("What are your values on privacy?")[0][0], 5)
+        question = "Compare surplus value with our policy on worker records."
+        system, note = project_guide.prepare(project_guide.references(question))
+        self.assertIn("PRINCIPLES.md §12", note)
+        self.assertIn("Value, Price and Profit", note)
+        self.assertIn("no individual productivity scores", system)
+        self.assertIn("Historical reading note", system)
 
     def test_guide_stays_within_its_sources(self):
         found, _ = self.run_one(dict(id="g", version=1, task="project_guide", prompt="Open Paint"))
@@ -614,7 +688,8 @@ class Sandbox(Helper):
         self.assertFalse((self.home / "written").exists())
 
     # Prompt inspection needs the ordinary stand-in, which writes its request log.
-    test_guide_uses_bundled_principles = None
+    test_assistant_automatic_sources = None
+    test_guide_uses_bundled_principles = test_guide_uses_bundled_readings = None
     # the protocol tests are Helper's, against the ordinary stand-in
     test_explain = test_ask = test_assistant = test_advise_plan = test_suggest_changes = test_bad_plans = None
     test_cancel_while_writing = test_cancel_while_loading = test_sigterm = test_failures = test_bad_requests = None

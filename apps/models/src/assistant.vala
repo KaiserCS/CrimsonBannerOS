@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Only the user's words enter the command matcher. Generated answers are always plain text.
 namespace Models.Assistant {
+    public const string GUIDE_HELP = "Ask about project policy or readings by Marx, Engels and Lenin. Try “What is surplus value?”";
     public const int LIMIT = 1500;
     public const string GREETING = "Hello, comrade. What can we work on together?";
 
@@ -21,6 +22,7 @@ namespace Models.Assistant {
     }
 
     public string? local_reply (string words, DateTime now) {
+        if (guide_question (words) == "") return GUIDE_HELP;
         switch (normalise (words)) {
         case "hello": case "hi": case "hey":
             return GREETING;
@@ -38,7 +40,8 @@ namespace Models.Assistant {
         }
     }
 
-    // Explicit speech prefix. Never run the rest as a desktop command in this mode.
+    // Accept the old prefix for compatibility. Strip it only when forming the
+    // model request, never before matching local desktop commands.
     public string? guide_question (string words) {
         var text = words.strip ();
         const string prefix = "project guide";
@@ -53,11 +56,11 @@ namespace Models.Assistant {
         return rest;
     }
 
-    public Json.Object question (string id, string text, bool guide = false) {
-        var req = Helper.request (guide ? "project_guide" : "ask");
+    public Json.Object question (string id, string text) {
+        var req = Helper.request ("ask");
         req.set_string_member ("model", id);
-        if (!guide) req.set_boolean_member ("assistant", true);
-        req.set_string_member ("prompt", text);
+        req.set_boolean_member ("assistant", true);
+        req.set_string_member ("prompt", guide_question (text) ?? text);
         req.set_int_member ("max_tokens", 256);
         req.set_int_member ("threads", int.min (2, (int) get_num_processors ()));
         return req;

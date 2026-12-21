@@ -53,7 +53,7 @@ window.deck-look entry, window.deck-look spinbutton { border-color: transparent;
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 window.deck-look entry:focus-within, window.deck-look spinbutton:focus-within {
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 0 0 1px alpha(@accent, 0.85); }
-window.deck-look dropdown > button { border: none;
+window.deck-look dropdown > button, window.deck-look menubutton.deck-dropdown > button { border: none;
     background-color: mix(@backdrop_top, @fg, 0.04);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
@@ -75,6 +75,7 @@ window.high-contrast.deck-look button.nav, window.high-contrast.deck-look menubu
 window.high-contrast.deck-look .deck-seg > button, window.high-contrast.deck-look .deck-seg,
 window.high-contrast.deck-look .deck-sunk, window.high-contrast.deck-look .deck-raised,
 window.high-contrast.deck-look .deck-dome, window.high-contrast.deck-look dropdown > button,
+window.high-contrast.deck-look menubutton.deck-dropdown > button,
 window.high-contrast.deck-look entry, window.high-contrast.deck-look spinbutton,
 window.high-contrast.deck-look scale > trough, window.high-contrast.deck-look scale > trough > slider {
     background: black; color: white; box-shadow: none; text-shadow: none; transform: none; border: 1px solid white;

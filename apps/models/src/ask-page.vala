@@ -40,10 +40,11 @@ public class AskPage : Gtk.Box {
         margin_bottom = 20;
 
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        var title = Crimson.display ("Ask");
+        var title = Crimson.display ("Ask model");
         title.hexpand = true;
         top.append (title);
         model_choice = new Gtk.DropDown (model_names, null);
+        ModelsWindow.limit_model_name (model_choice);
         model_choice.valign = Gtk.Align.CENTER;
         model_choice.update_property (Gtk.AccessibleProperty.LABEL, "Model", -1);
         model_choice.notify["selected"].connect (() => { var id = chosen (); if (id != "") wanted = id; });
@@ -66,6 +67,7 @@ public class AskPage : Gtk.Box {
         threads.value_changed.connect (() => say_threads (cores));
         say_threads (cores);
         var settings = settings_button;
+        settings.add_css_class ("deck-dropdown");
         settings.icon_name = "emblem-system-symbolic";
         settings.valign = Gtk.Align.CENTER;
         settings.tooltip_text = "Settings for asking";
@@ -92,6 +94,9 @@ public class AskPage : Gtk.Box {
         scroll.child = list_col;
         scroll.vexpand = true;
         body.add_named (scroll, "answers");
+        var welcome = Crimson.empty_state ("document-edit-symbolic", "Ask the model directly",
+            "Write a question or paste text below. This bypasses Assistant instructions and desktop commands.");
+        body.add_named (welcome, "welcome");
         empty_slot.vexpand = true;
         body.add_named (empty_slot, "empty");
         body.vexpand = true;
@@ -121,7 +126,7 @@ public class AskPage : Gtk.Box {
         question.add_controller (keys);
 
         var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        var hint = new Gtk.Label ("Ctrl+Enter asks. Each question is asked on its own. Answers are kept until you close this window, never saved.");
+        var hint = new Gtk.Label ("Ctrl+Enter to send. Each prompt starts fresh. Answers disappear when you close the window.");
         hint.add_css_class ("caption");
         hint.xalign = 0;
         hint.wrap = true;
@@ -133,6 +138,7 @@ public class AskPage : Gtk.Box {
         forget_button.clicked.connect (forget);
         foot.append (forget_button);
         ask_button = Crimson.pill ("Ask", true);
+        question.buffer.changed.connect (() => update_send ());
         ask_button.valign = Gtk.Align.CENTER;
         ask_button.clicked.connect (() => { if (writing != null) stop (); else ask (); });
         foot.append (ask_button);
@@ -218,7 +224,7 @@ public class AskPage : Gtk.Box {
             empty_slot.append (empty);
             body.visible_child_name = "empty";
         } else {
-            body.visible_child_name = "answers";
+            body.visible_child_name = answers.list.length == 0 ? "welcome" : "answers";
         }
         // the choices only once there's something to ask with
         bool choosing = (lib != null && lib.runtime && ids.length > 0) || answers.list.length > 0;
@@ -227,7 +233,11 @@ public class AskPage : Gtk.Box {
         bool field = can_ask || writing != null;
         question_frame.visible = field;
         ask_button.get_parent ().visible = field || answers.list.length > 0;
-        ask_button.sensitive = can_ask || writing != null;
+        update_send ();
+    }
+
+    private void update_send () {
+        ask_button.sensitive = writing != null || (chosen () != "" && question.buffer.text.strip () != "");
     }
 
     private void open_software () {
@@ -244,6 +254,7 @@ public class AskPage : Gtk.Box {
         string text = question.buffer.text.strip ();
         if (id == "" || writing != null) return;
         if (text == "") { question.grab_focus (); return; }
+        body.visible_child_name = "answers";
         var a = answers.add (new Answer (id, chosen_name (), text));
         var sheet = new AnswerSheet ();
         sheet.question = text;
@@ -308,6 +319,7 @@ public class AskPage : Gtk.Box {
         ask_button.label = on ? "STOP" : "ASK";
         ask_button.update_property (Gtk.AccessibleProperty.LABEL, on ? "Stop the answer" : "Ask", -1);
         model_choice.sensitive = !on;
+        update_send ();
     }
 
     /// Stop the answer being written; false when there isn't one.
