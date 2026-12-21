@@ -82,7 +82,7 @@ internal class TileArt : TilePainter {
         canvas.hexpand = canvas.vexpand = true;
         canvas.can_target = false;
         canvas.add_css_class ("tile-art");
-        var content = face ?? new Session.Live.Face ("", name);
+        var content = face ?? new Session.Live.Face ("", id == "crimson-news" ? "" : name);
         canvas.set_draw_func ((area, cr, width, height) => {
             var art = new TileArt (cr, size, id, content, area.get_color (), width, height);
             var root = area.get_root () as Gtk.Widget;
@@ -108,6 +108,7 @@ internal class TileArt : TilePainter {
     }
 
     private void draw (bool photo, bool contrast) {
+        if (id == "crimson-news") { newspaper (contrast); return; }
         if (id == "studio") { studio (contrast); return; }
         if (contrast && !mini) {
             // Keep real photographs and their captions. Other materials give
@@ -137,6 +138,67 @@ internal class TileArt : TilePainter {
             case "voicememos": cassette (); break;
             case "recorder": slate (); break;
             case "camera": case "screenshot": case "imageviewer": frame (photo); break;
+        }
+    }
+
+    // The crimson masthead and stacked sheets of News' icon. The smallest
+    // edition keeps its engraved columns even when there are unread articles.
+    private void newspaper (bool contrast) {
+        int edge = mini ? 3 : medium ? 6 : 9;
+        int bar = mini ? 14 : medium ? 20 : large ? 33 : 23;
+        int width = w - 2 * edge;
+        int type = contrast ? WHITE : INK;
+        int spot = contrast ? 0xFFD700 : RED;
+        int reverse = contrast ? 0 : WHITE;
+        if (contrast) {
+            box (0, 0, w, h, 0);
+            box (0, 0, w, bar, spot);
+        } else {
+            shade (0, 0, w, h, 0xFFFDF6, 0xEDE4CB);
+            shade (0, 0, w, bar, 0xCA1836, 0x880B21);
+            box (0, 0, w, 1, WHITE, 0.36);
+            for (int y = h - 4; y < h; y += 2) {
+                box (0, y, w, 1, INK, 0.28);
+                box (0, y + 1, w, 1, WHITE, 0.58);
+            }
+        }
+        box (0, bar + 1, w, 1, spot);
+        label ("News", edge, mini ? 0 : 1, width, mini ? 10 : medium ? 14 : large ? 22 : 16,
+               reverse, true, 1, mini || medium, "Noto Serif");
+        if (!mini && !medium && f.unread > 0)
+            label ("%d unread".printf (f.unread), 91, large ? 9 : 5, 76, 11, reverse, true, 1, true);
+
+        if (mini || f.unread == 0) {
+            // A small print block and columns stand in for a front page.
+            int top = bar + (mini ? 5 : 9);
+            int bottom = h - (mini ? 7 : 10);
+            if (!mini && f.big != "") {
+                label (f.big, edge, top - 3, width, medium ? 10 : 15, type, true, 1, true, "Noto Serif");
+                top += medium ? 17 : 24;
+            }
+            int col = width / 2 - 2;
+            int step = mini ? 4 : large ? 8 : 5;
+            int rows = (bottom - top) / step;
+            int block = int.max (1, rows * 2 / 3);
+            box (edge, top, col, block * step - 2, type, 0.46);
+            for (int i = 0; i < rows; i++) {
+                int y = top + i * step;
+                if (i >= block) box (edge, y, col, 2, type, 0.55);
+                box (w - edge - col, y, i % 3 == 2 ? col * 0.72 : col, 2, type, 0.55);
+            }
+            return;
+        }
+
+        int y = bar + (large ? 6 : 3);
+        if (f.kicker != "") {
+            label (f.kicker, edge, y, width, large ? 12 : 10, spot, true);
+            y += large ? 19 : 14;
+        }
+        label (f.big, edge, y, width, medium ? 11 : large ? 16 : 11.5, type, true,
+               large && f.small == "" ? 5 : 3, false, "Noto Serif");
+        if (large && f.small != "") {
+            box (edge, 129, width, 1, type, 0.45);
+            label (f.small, edge, 133, width, 11, type, false, 3);
         }
     }
 

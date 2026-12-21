@@ -38,6 +38,13 @@ tell when you read; a picture's description is shown in its place, and a line sa
 - The text is set in a book face (Noto Serif) at a size you choose: A− and A+, or Ctrl and + − 0.
 - A feed that couldn't be checked says why, in words, in Manage feeds and at the top of its list; the others carry on.
 
+## News on Start
+
+Pin News to Start and right-click its tile to choose a size. Small shows a newspaper without reading your feeds.
+Medium shows the source and newest unread headline. Wide adds the unread count, and Large adds the article summary
+when available. Start reads the local copy when it opens and every 30 seconds while open. It never checks the sites.
+Choose **Turn live tile off** to hide the preview and stop Start reading the file.
+
 ## What's kept, and where
 
 Everything is in one file, `~/.local/share/crimson-news/news.json` (readable by you only): the feeds, their articles

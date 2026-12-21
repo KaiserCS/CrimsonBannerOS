@@ -211,11 +211,12 @@ public class TileBoard : Gtk.Box {
         rebuild ();
     }
 
-    /// Which live face a program has: ours by name, others (Weather) by their .desktop file's.
+    /// Which live face a program has: ours by name, others (Weather and News) by their .desktop file's.
     private static string face_id (Session.App app) { return app.builtin != "" ? app.builtin : app.file_id; }
 
     /// What the live tiles that are pinned say, read again from what's on the computer (nothing is fetched).
     private void read_faces () {
+        var previous_news = faces.lookup ("crimson-news");
         faces.remove_all ();
         wanted.remove_all ();
         foreach (var g in tiles.groups) foreach (var t in g.tiles) {
@@ -227,8 +228,33 @@ public class TileBoard : Gtk.Box {
         recent = {};
         foreach (var id in document_apps)
             if (wanted.contains (id)) { recent = StartMenu.recent_files_list (60); break; }
-        foreach (var id in wanted.get_values ()) read_face (id);
+        foreach (var id in wanted.get_values ()) {
+            if (id == "crimson-news") {
+                if (previous_news != null) faces.insert (id, previous_news);
+                read_news ();
+            } else read_face (id);
+        }
         if (wanted.contains ("cdplayer")) playing.refresh.begin ();
+    }
+
+    // The store includes full articles. Never block opening Start on parsing it.
+    private bool reading_news;
+    private void read_news () {
+        if (reading_news) return;
+        reading_news = true;
+        var path = Path.build_filename (Environment.get_user_data_dir (), "crimson-news", "news.json");
+        new Thread<void> ("news-tile", () => {
+            var face = Session.Live.news (path);
+            Idle.add (() => {
+                reading_news = false;
+                if (wanted.contains ("crimson-news")) {
+                    if (face == null) faces.remove ("crimson-news");
+                    else faces.insert ("crimson-news", face);
+                    repaint ("crimson-news");
+                }
+                return Source.REMOVE;
+            });
+        });
     }
 
     private const string[] document_apps = { "files", "writer", "sheets", "slides", "imageviewer" };
@@ -604,9 +630,9 @@ public class TileBoard : Gtk.Box {
         var o = new Gtk.Overlay ();
         b.child = o;
         b.overflow = Gtk.Overflow.HIDDEN;
-        string id = app != null ? app.builtin : "";
+        string id = app != null ? face_id (app) : "";
         bool mini = t.size == Session.TileSize.SMALL;
-        var face = app != null && Session.Live.needs_data (t, face_id (app)) ? face_of (app) : null;
+        var face = app != null && Session.Live.needs_data (t, id) ? face_of (app) : null;
         Gdk.Texture? tex = null;
         if (t.live && app != null && app.builtin == "notes") {
             b.add_css_class ("notepad");
@@ -635,6 +661,10 @@ public class TileBoard : Gtk.Box {
                 }
             }
             string description = face != null ? string.join (" ", face.kicker, face.big, face.small).strip () : "";
+            if (id == "crimson-news" && face != null) {
+                description = string.join (" ", face.kicker, face.big, t.size == Session.TileSize.LARGE ? face.small : "").strip ();
+                if (face.unread > 0) description = "%d unread. %s".printf (face.unread, description);
+            }
             if (id == "studio") description = "Writer, Sheets and Slides";
             if (mini && id == "calendar") description = Session.Live.long_date (new DateTime.now_local ());
             if (id == "cdplayer" && face != null && face.progress >= 0)
@@ -785,7 +815,7 @@ public class TileBoard : Gtk.Box {
             items += new Item (s.label (), () => { tiles.resize (key, size); save (); }, t.size == s);
         }
         items += new Item ("", () => {});
-        if (face_of (app) != null || !t.live || (app != null && (app.builtin == "notes" || Session.Live.has_object (app.builtin))))
+        if (face_of (app) != null || !t.live || (app != null && (app.builtin == "notes" || Session.Live.has_object (face_id (app)))))
             items += new Item (t.live ? "Turn live tile off" : "Turn live tile on", () => { t.live = !t.live; save (); });
         items += new Item ("Move to a new group", () => { tiles.move_to_new_group (key); save (); });
         if (app != null) {

@@ -1211,6 +1211,7 @@ void browser_and_diagnostics_tests () {
 
 void live_tests () {
     var tile = new Session.Tile ("rs:camera", Session.TileSize.SMALL);
+    yes (!Session.Live.needs_data (tile, "crimson-news"), "small News keeps headlines private");
     yes (!Session.Live.needs_data (tile, "camera") && !Session.Live.needs_data (tile, "files")
          && !Session.Live.needs_data (tile, "calendar"), "small tiles skip photos, files and appointments");
     yes (Session.Live.needs_data (tile, "taskmgr") && Session.Live.needs_data (tile, "disks"),
@@ -1221,8 +1222,10 @@ void live_tests () {
          "stationary pins do not start live refreshes");
     yes (Session.Live.needs_data (tile, "crimson-weather") && Session.Live.needs_data (tile, "notes")
          && Session.Live.needs_data (tile, "cdplayer"), "forecast, notes and playback still refresh");
+    yes (Session.Live.needs_data (tile, "crimson-news"), "wide News reads articles");
     yes (Session.Live.needs_data (tile, "camera"), "growing a tile enables its preview");
     tile.live = false;
+    yes (!Session.Live.needs_data (tile, "crimson-news"), "stationary News skips articles");
     yes (!Session.Live.needs_data (tile, "camera") && !Session.Live.needs_data (tile, "disks"),
          "switching off a tile stops both previews and instruments");
     var now = new DateTime.local (2026, 12, 10, 12, 0, 0);
@@ -1255,6 +1258,21 @@ void live_tests () {
          && Session.Live.day_word ("2026-12-30", now) == "30 Dec", "a weekday this week, else the date");
     try {
         var dir = DirUtils.make_tmp ("live-XXXXXX");
+        var file = Path.build_filename (dir, "news.json");
+        foreach (string bad in new string[] { "{", "[]", """{"version":2,"feeds":[{}]}""", """{"version":1,"feeds":[]}""" }) {
+            FileUtils.set_contents (file, bad);
+            yes (Session.Live.news (file) == null, "no headlines from broken, newer or empty stores");
+        }
+        FileUtils.set_contents (file, """{"version":1,"feeds":[{"articles":[{"title":"Read","read":true}]}]}""");
+        var news = Session.Live.news (file);
+        yes (news != null && news.unread == 0 && news.big == "All caught up", "no unread stories");
+        FileUtils.set_contents (file, """{"version":1,"feeds":[
+            {"title":"First","articles":[{"title":"Old","published":10,"found":90},{"read":true,"published":50}]},
+            {"title":"Second","articles":[{"title":"Vote","found":20,"summary":"Today","content":"<img>"}]}]}""");
+        news = Session.Live.news (file);
+        yes (news != null && news.unread == 2 && news.kicker == "Second" && news.big == "Vote" && news.small == "Today",
+             "newest unread across feeds, falling back to discovery time, plain summary only");
+        FileUtils.remove (file);
         FileUtils.set_contents (Path.build_filename (dir, "old.txt"), "Old note");
         File.new_for_path (Path.build_filename (dir, "old.txt")).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 100, FileQueryInfoFlags.NONE);
         FileUtils.set_contents (Path.build_filename (dir, "new.txt"), "Print shop\n\nask about 500 more leaflets\n");

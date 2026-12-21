@@ -154,7 +154,7 @@ namespace Live {
     }
 
     // The pin's live flag defaults to true even for stationary applications.
-    private const string[] OBJECTS = { "studio", "calendar", "files", "writer", "sheets", "slides", "taskmgr", "disks",
+    private const string[] OBJECTS = { "crimson-news", "studio", "calendar", "files", "writer", "sheets", "slides", "taskmgr", "disks",
                                        "cdplayer", "voicememos", "recorder", "imageviewer", "camera", "screenshot" };
 
     public bool has_object (string id) { return id in OBJECTS; }
@@ -173,6 +173,7 @@ namespace Live {
         public string kicker = "";
         public string big = "";
         public string small = "";
+        public int unread;                 // News
         public double progress = -1;
         public string? picture = null;
         public DateTime? page = null;      // Calendar's page
@@ -188,6 +189,46 @@ namespace Live {
         public bool[] hour_nights = {};
 
         public Face (string kicker, string big = "", string small = "") { this.kicker = kicker; this.big = big; this.small = small; }
+    }
+
+    // News keeps plain summaries alongside the original HTML. Only the former
+    // belong on Start. Follow the reader's date order, including undated posts.
+    public Face? news (string path) {
+        var parser = new Json.Parser ();
+        try { parser.load_from_file (path); } catch (Error e) { return null; }
+        var root = parser.get_root ();
+        if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return null;
+        var store = root.get_object ();
+        if (store.get_int_member_with_default ("version", 0) != 1) return null;
+        var feeds = news_array (store, "feeds");
+        if (feeds == null || feeds.get_length () == 0) return null;
+        var face = new Face ("", "All caught up");
+        int64 newest = 0;
+        foreach (var node in feeds.get_elements ()) {
+            if (node.get_node_type () != Json.NodeType.OBJECT) continue;
+            var feed = node.get_object ();
+            var articles = news_array (feed, "articles");
+            if (articles == null) continue;
+            foreach (var item in articles.get_elements ()) {
+                if (item.get_node_type () != Json.NodeType.OBJECT) continue;
+                var article = item.get_object ();
+                if (article.get_boolean_member_with_default ("read", false)) continue;
+                int64 date = article.get_int_member_with_default ("published", 0);
+                if (date <= 0) date = article.get_int_member_with_default ("found", 0);
+                if (++face.unread > 1 && date <= newest) continue;
+                newest = date;
+                face.kicker = feed.get_string_member_with_default ("title", "").strip ();
+                face.big = article.get_string_member_with_default ("title", "").strip ();
+                if (face.big == "") face.big = "Untitled article";
+                face.small = article.get_string_member_with_default ("summary", "").strip ();
+            }
+        }
+        return face;
+    }
+
+    private unowned Json.Array? news_array (Json.Object obj, string key) {
+        unowned var node = obj.get_member (key);
+        return node != null && node.get_node_type () == Json.NodeType.ARRAY ? node.get_array () : null;
     }
 
     public delegate bool NameFilter (string name);
