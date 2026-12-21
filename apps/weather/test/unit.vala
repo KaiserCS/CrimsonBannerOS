@@ -156,6 +156,15 @@ int main (string[] args) {
         yes (Conditions.sky (-1) == Sky.UNKNOWN, "unknown");
     });
 
+    Test.add_func ("/skies", () => {
+        yes (Conditions.sky_class (0, false) == "sky-clear-day" && Conditions.sky_class (82, true) == "sky-rain-night"
+             && Conditions.sky_class (67, false) == "sky-snow-day", "each sky's colours");
+        yes (Conditions.sky_class (42, false) == "" && Conditions.sky_class (-1, true) == "", "none for a code that isn't known");
+        yes (Conditions.uv_words (0) == "Low" && Conditions.uv_words (2.4) == "Low" && Conditions.uv_words (2.5) == "Moderate"
+             && Conditions.uv_words (7) == "High" && Conditions.uv_words (8) == "Very high" && Conditions.uv_words (11) == "Extreme"
+             && Conditions.uv_words (double.NAN) == "", "the UV index in words");
+    });
+
     Test.add_func ("/units", () => {
         var us = Units.for_locale ("en_US.UTF-8");
         yes (us.temp == TempUnit.FAHRENHEIT && us.wind == WindUnit.MPH && us.rain == RainUnit.INCH, "the United States");

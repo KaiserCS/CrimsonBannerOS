@@ -1,20 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Weather tile's sky, painted rather than drawn as a line icon: a sun with its glow, a moon with its craters,
-// clouds lit from above with a shadow under them, rain, snow, fog and lightning, rising past the tile's top right
-// corner. The sky's colours behind it are the tile's CSS (look.vala, "sky-…"); a glassy sheen and an inner shadow
+// A sky, painted rather than drawn as a line icon: a sun with its glow, a moon with its craters, clouds lit from
+// above with a shadow under them, rain, snow, fog and lightning, rising past the pane's top right corner. Weather
+// shows it in its window on the sky and Start on its Weather tile (shell/meson.build copies this file). The sky's
+// colours behind it are CSS, the same in both (sky_css, "sky-…"); a glassy sheen and an inner shadow
 // are painted over everything, as on a pane. Still: nothing moves. Places are shares of the tile's height, so the
 // picture keeps its shape from a medium tile to a large one, smaller on the square ones beside the words.
-namespace Shell {
+namespace Weather {
+
+/// The skies' colours for the places named by <selector> ("button.tile"), one rule for each of Conditions.sky_class's
+/// names: darker at the top left, under the words.
+public string sky_css (string selector) {
+    string[] skies = {
+        "clear-day", "#1C5AA6", "#3E8ED6",      "clear-night", "#0D1838", "#24305E",
+        "cloudy-day", "#2C629C", "#7393B0",     "cloudy-night", "#17203D", "#39415E",
+        "overcast-day", "#47505B", "#707A85",   "overcast-night", "#252A32", "#3C424C",
+        "fog-day", "#50575E", "#737980",        "fog-night", "#292D32", "#464B51",
+        "rain-day", "#1D3B57", "#3C6886",       "rain-night", "#0E1C2B", "#21374B",
+        "snow-day", "#3A5672", "#6A86A2",       "snow-night", "#1B283A", "#384A60",
+        "storm-day", "#2A1F3F", "#564066",      "storm-night", "#150E23", "#342744"
+    };
+    var css = new StringBuilder ();
+    for (int i = 0; i + 2 < skies.length; i += 3)
+        css.append_printf ("%s.sky-%s { background-image: linear-gradient(160deg, %s, %s); }\n", selector, skies[i], skies[i + 1], skies[i + 2]);
+    return css.str;
+}
 
 public class SkyArt : Gtk.DrawingArea {
-    private Weather.Sky sky;
+    private Sky sky;
     private bool night;
     private bool mini;
 
     /// The whole tile's sky; or, <mini>, a small picture of one hour's (the large tile's coming hours): the same
     /// things, centred in <size> pixels, without the glows, stars and pane, which want room.
     public SkyArt (int code, bool night, int mini = 0) {
-        this.sky = Weather.Conditions.sky (code);
+        this.sky = Conditions.sky (code);
         this.night = night;
         this.mini = mini > 0;
         if (this.mini) {
@@ -40,37 +59,37 @@ public class SkyArt : Gtk.DrawingArea {
             cy = h / 2.0 - 0.07 * u;
         }
         switch (sky) {
-        case Weather.Sky.CLEAR:
+        case Sky.CLEAR:
             if (night) { stars (cr, w, h); moon (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.26 * u : 0.20 * u); }
             else sun (cr, cx, cy + (mini ? 0.07 * u : 0), mini ? 0.25 * u : 0.19 * u);
             break;
-        case Weather.Sky.FEW_CLOUDS:
-        case Weather.Sky.PARTLY_CLOUDY:
+        case Sky.FEW_CLOUDS:
+        case Sky.PARTLY_CLOUDY:
             if (night) { stars (cr, w, h); moon (cr, cx + 0.06 * u, cy - 0.06 * u, 0.15 * u); }
             else sun (cr, cx + 0.06 * u, cy - 0.06 * u, 0.15 * u);
             cloud (cr, cx - 0.10 * u, cy + 0.12 * u, 0.50 * u, Shade.WHITE);
             break;
-        case Weather.Sky.OVERCAST:
+        case Sky.OVERCAST:
             cloud (cr, cx + 0.12 * u, cy - 0.04 * u, 0.42 * u, Shade.GREY);
             cloud (cr, cx - 0.08 * u, cy + 0.10 * u, 0.56 * u, Shade.WHITE);
             break;
-        case Weather.Sky.FOG:
+        case Sky.FOG:
             cloud (cr, cx, cy - 0.02 * u, 0.48 * u, Shade.GREY);
             fog (cr, w, h);
             break;
-        case Weather.Sky.DRIZZLE:
-        case Weather.Sky.RAIN:
-        case Weather.Sky.SHOWERS:
-            rain (cr, cx - 0.06 * u, cy + 0.20 * u, 0.40 * u, (sky == Weather.Sky.DRIZZLE ? 4 : 6) - (mini ? 2 : 0));
+        case Sky.DRIZZLE:
+        case Sky.RAIN:
+        case Sky.SHOWERS:
+            rain (cr, cx - 0.06 * u, cy + 0.20 * u, 0.40 * u, (sky == Sky.DRIZZLE ? 4 : 6) - (mini ? 2 : 0));
             cloud (cr, cx - 0.06 * u, cy + 0.02 * u, 0.56 * u, Shade.DARK);
             break;
-        case Weather.Sky.FREEZING:
-        case Weather.Sky.SNOW:
-        case Weather.Sky.SNOW_SHOWERS:
+        case Sky.FREEZING:
+        case Sky.SNOW:
+        case Sky.SNOW_SHOWERS:
             snow (cr, cx - 0.06 * u, cy + 0.22 * u, 0.40 * u);
             cloud (cr, cx - 0.06 * u, cy + 0.02 * u, 0.56 * u, Shade.WHITE);
             break;
-        case Weather.Sky.STORM:
+        case Sky.STORM:
             bolt (cr, cx - 0.02 * u, cy + 0.18 * u, 0.30 * u);
             cloud (cr, cx - 0.06 * u, cy + 0.02 * u, 0.56 * u, Shade.STORM);
             break;

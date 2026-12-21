@@ -236,8 +236,9 @@ weather)
   model apps/weather
   apps/weather/build.sh
   # the example week (made up: nothing fetched), each page, light, metric, and a place whose forecast couldn't come
-  for page in place add settings about offline; do draw weather-$page apps/weather/build/crimson-weather --sample $page; done
+  for page in place night add settings about offline; do draw weather-$page apps/weather/build/crimson-weather --sample $page; done
   draw weather-place-light apps/weather/build/crimson-weather --sample place --light --metric
+  draw weather-narrow apps/weather/build/crimson-weather --sample place --size 460x1200
   ;;
 
 models)
