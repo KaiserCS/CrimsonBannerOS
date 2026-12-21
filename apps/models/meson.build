@@ -27,7 +27,7 @@ endif
 
 # the helper: Python's standard library, installed beside its catalogue, run by a two-line wrapper
 libdir = get_option('prefix') / 'lib' / 'crimson-models'
-install_data('engine.py', 'helper.py', 'project_guide.py', 'guide_readings.py', 'catalog.json', install_dir: libdir)
+install_data('engine.py', 'helper.py', 'project_guide.py', 'guide_readings.py', 'catalog.json', 'voice-requirements.txt', install_dir: libdir)
 wrapper = configure_file(output: 'crimson-models-helper', configuration: {'LIBDIR': libdir},
   input: 'crimson-models-helper.in')
 install_data('voice.py', rename: 'crimson-models-voice', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')

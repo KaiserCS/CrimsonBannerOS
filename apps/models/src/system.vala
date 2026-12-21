@@ -72,7 +72,8 @@ namespace Models.Assistant {
                 level = int.parse (match.fetch (1));
                 if (action == "read") return "Volume is %d%%.".printf (level);
                 if (action == "up" && level >= 100) return "Volume is already at or above 100%.";
-                level = (level + (action == "up" ? 5 : -5)).clamp (0, 100);
+                // a level already above 100% comes down a step at a time too
+                level = action == "up" ? int.min (100, level + 5) : int.max (0, level - 5);
             }
             yield pactl ("set-sink-volume", "%d%%".printf (level), cancel);
             return "Volume set to %d%%.".printf (level);
@@ -95,9 +96,21 @@ namespace Models.Assistant {
         }
     }
 
+    // The same request however it's phrased: "Turn the Night Light on" is "turn on night light". Words are only dropped or
+    // moved, never guessed, and the whole request still has to match.
+    private string canonical (string words) {
+        string[] kept = {};
+        foreach (var word in command_text (words).split (" ")) if (!(word in new string[] { "", "the", "my" })) kept += word;
+        if (kept.length > 2 && kept[0] == "turn" && (kept[kept.length - 1] in new string[] { "on", "off", "up", "down" })) {
+            var way = kept[kept.length - 1];
+            return "turn " + way + " " + string.joinv (" ", kept[1:kept.length - 1]);
+        }
+        return string.joinv (" ", kept);
+    }
+
     // Only match a complete request. Never pass a transcript to a shell, a D-Bus method name or a setting key.
     public async string? system_reply (string words, Cancellable cancel) {
-        var text = command_text (words);
+        var text = canonical (words);
         var page = settings_page (text);
         if (page != null) {
             try {
@@ -106,9 +119,9 @@ namespace Models.Assistant {
                 return "Opening Settings for %s.".printf (page);
             } catch (Error e) { return "Couldn’t open System Settings. Check that it’s installed."; }
         }
-        if (text.has_prefix ("set volume to ") || text.has_prefix ("set the volume to ")) {
+        if (text.has_prefix ("set volume to ") || text.has_prefix ("set volume at ")) {
             MatchInfo match;
-            if (!/^set (the )?volume to (100|[0-9]{1,2})( ?%| percent)?$/.match (text, 0, out match))
+            if (!/^set volume (to|at) (100|[0-9]{1,2})( ?%| percent)?$/.match (text, 0, out match))
                 return "Use a volume from 0 to 100 percent, like “Set volume to 40 percent”.";
             return yield sound ("set", cancel, int.parse (match.fetch (2)));
         }
@@ -118,20 +131,20 @@ namespace Models.Assistant {
                 return "Ask about battery level, network status or unread notifications. Try “Set volume to 40 percent”, "
                     + "“Volume up”, “Mute sound”, “Unmute sound”, “Open display settings”, “Switch to dark mode”, “Turn on Night Light”, "
                     + "“Turn off Do Not Disturb”, “Show Task View” or “Lock my screen”.";
-            case "volume up": case "turn up the volume": case "turn the volume up": case "increase volume":
+            case "volume up": case "turn up volume": case "increase volume":
                 return yield sound ("up", cancel);
-            case "volume down": case "turn down the volume": case "turn the volume down": case "decrease volume":
+            case "volume down": case "turn down volume": case "decrease volume":
                 return yield sound ("down", cancel);
-            case "volume level": case "what's the volume": case "what is the volume": case "what's my volume":
+            case "volume level": case "what's volume": case "what is volume":
                 return yield sound ("read", cancel);
-            case "mute": case "mute sound": case "mute audio": case "mute the volume":
+            case "mute": case "mute sound": case "mute audio": case "mute volume":
                 return yield sound ("mute", cancel);
-            case "unmute": case "unmute sound": case "unmute audio": case "unmute the volume":
+            case "unmute": case "unmute sound": case "unmute audio": case "unmute volume":
                 return yield sound ("unmute", cancel);
-            case "battery level": case "battery status": case "what's my battery level": case "what is my battery level":
+            case "battery level": case "battery status": case "what's battery level": case "what is battery level":
             case "how much battery do i have left": case "how much battery is left":
                 return yield status_reply ("battery", cancel);
-            case "what is my network status": case "network status": case "what's my network status": case "am i connected to wi-fi": case "am i connected":
+            case "what is network status": case "network status": case "what's network status": case "am i connected to wi-fi": case "am i connected":
                 return yield status_reply ("network", cancel);
             case "how many notifications do i have": case "how many unread notifications do i have": case "unread notifications": case "do i have any notifications":
                 return yield status_reply ("unread", cancel);
@@ -152,7 +165,7 @@ namespace Models.Assistant {
             case "show task view": case "open task view":
                 yield shell_call ("ShowTaskView", null, "()", cancel);
                 return "Task View requested.";
-            case "lock screen": case "lock the screen": case "lock my screen": case "lock my computer":
+            case "lock screen": case "lock computer":
                 yield shell_call ("LockScreen", null, "()", cancel);
                 return "Screen lock requested.";
             default: return null;

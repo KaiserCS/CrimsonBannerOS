@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Only the user's words enter the command matcher. Generated answers are always plain text.
 namespace Models.Assistant {
-    public const string GUIDE_HELP = "Ask about project policy or readings by Marx, Engels and Lenin. Try “What is surplus value?”";
     public const int LIMIT = 1500;
     public const string GREETING = "Hello, comrade. What can we work on together?";
 
@@ -22,8 +21,10 @@ namespace Models.Assistant {
     }
 
     public string? local_reply (string words, DateTime now) {
-        if (guide_question (words) == "") return GUIDE_HELP;
-        switch (normalise (words)) {
+        var text = normalise (words);
+        foreach (var suffix in new string[] { " right now", " now" })
+            if (text.has_suffix (suffix)) { text = text.substring (0, text.length - suffix.length); break; }
+        switch (text) {
         case "hello": case "hi": case "hey":
             return GREETING;
         case "who are you": case "what are your values": case "what do you stand for":
@@ -40,27 +41,11 @@ namespace Models.Assistant {
         }
     }
 
-    // Accept the old prefix for compatibility. Strip it only when forming the
-    // model request, never before matching local desktop commands.
-    public string? guide_question (string words) {
-        var text = words.strip ();
-        const string prefix = "project guide";
-        if (!text.down ().has_prefix (prefix)) return null;
-        var rest = text.substring (prefix.length);
-        if (rest == "") return "";
-        if (!(rest.has_prefix (" ") || rest.has_prefix (":") || rest.has_prefix (",")
-              || rest.has_prefix (".") || rest.has_prefix ("?") || rest.has_prefix ("!"))) return null;
-        rest = rest.strip ();
-        while (rest.has_prefix (":") || rest.has_prefix (",") || rest.has_prefix (".")
-               || rest.has_prefix ("?") || rest.has_prefix ("!")) rest = rest.substring (1).strip ();
-        return rest;
-    }
-
     public Json.Object question (string id, string text) {
         var req = Helper.request ("ask");
         req.set_string_member ("model", id);
         req.set_boolean_member ("assistant", true);
-        req.set_string_member ("prompt", guide_question (text) ?? text);
+        req.set_string_member ("prompt", text);
         req.set_int_member ("max_tokens", 256);
         req.set_int_member ("threads", int.min (2, (int) get_num_processors ()));
         return req;

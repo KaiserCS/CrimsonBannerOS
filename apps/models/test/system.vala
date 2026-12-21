@@ -53,8 +53,13 @@ private void check_desktop (string root) throws Error {
     assert (ask_desktop ("Is Do Not Disturb on?").contains ("off"));
     ask_desktop ("Could you turn on Do Not Disturb, please?");
     assert (shell.last == "DoNotDisturb=true");
+    shell.last = "";
+    ask_desktop ("Turn Do Not Disturb on");
+    assert (shell.last == "DoNotDisturb=true");
     ask_desktop ("Switch to light mode");
     assert (shell.last == "Theme=Light");
+    assert (ask_desktop ("Turn on the Night Light").contains ("Couldn’t"));
+    assert (shell.last == "NightLight=true");
     assert (ask_desktop ("Enable Night Light").contains ("Couldn’t"));
     assert (shell.last == "NightLight=true");
     ask_desktop ("Show Task View");
@@ -63,6 +68,9 @@ private void check_desktop (string root) throws Error {
                                         "Please explain how to lock screen", "Open Paint", "How does rain form?" })
         assert (ask_desktop (phrase) == null);
     assert (shell.last == "tasks");
+    ask_desktop ("Lock the computer");
+    assert (shell.last == "lock");
+    shell.last = "";
     ask_desktop ("Lock my screen.");
     assert (shell.last == "lock");
     bus.unregister_object (registration);
@@ -83,7 +91,12 @@ private void check_desktop (string root) throws Error {
     assert (ask_desktop ("Turn up the volume") == "Volume set to 100%.");
     FileUtils.get_contents (log, out args);
     assert (args == "set-sink-volume @DEFAULT_SINK@ 100%");
-    assert (ask_desktop ("Volume down") == "Volume set to 93%.");
+    assert (ask_desktop ("Turn the volume down") == "Volume set to 93%.");
+    assert (ask_desktop ("Set volume at 40%") == "Volume set to 40%.");
+    Environment.set_variable ("TEST_VOLUME", "130", true);
+    assert (ask_desktop ("Volume down") == "Volume set to 125%.");
+    assert (ask_desktop ("Volume up") == "Volume is already at or above 100%.");
+    Environment.unset_variable ("TEST_VOLUME");
     FileUtils.remove (log);
 }
 
@@ -102,7 +115,7 @@ void test_system () {
         var pactl = Path.build_filename (root, "pactl");
         FileUtils.set_contents (pactl, """#!/bin/sh
 if [ "$1" = get-sink-volume ]; then
-    echo 'Volume: front-left: 64225 / 98% / -0.53 dB'
+    echo "Volume: front-left: 64225 / ${TEST_VOLUME:-98}% / -0.53 dB"
 else
     printf %s "$*" > "$XDG_CONFIG_HOME/args"
 fi

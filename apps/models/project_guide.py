@@ -26,7 +26,7 @@ SECTIONS = (
       "Local repository generation with `--local` does not establish equivalent release evidence.")),
     (5, "Nothing reports home",
      ("telemetry", "privacy", "reports home", "crash reports", "analytics", "cloud account",
-      "collect data", "collect my data", "crash logs", "reporting", "network", "online"),
+      "collect data", "collect my data", "my recordings", "track me", "crash logs", "reporting", "network", "online"),
      ("No telemetry, analytics or automatic crash reports leave the machine.",
       "No external account or cloud service is required for ordinary local use.",
       "Enabling a service never authorises unrelated collection.",
@@ -59,37 +59,43 @@ SECTIONS = (
       "Combine or withhold small groups where individuals could be identified.")),
 )
 
-NO_MATCH = ("I couldn't find a relevant section in the Project Guide. Try privacy, worker feedback, "
-            "class struggle, surplus value or imperialism. For general questions, use Ask locally.")
-
-
 def normalized(text):
     return " ".join("labour" if word == "labor" else word for word in re.findall(r"\w+", text.casefold()))
 
 
-# Everyday questions can share isolated words with the catalogue ("build a
-# spreadsheet", "second monitor"). Require project context for these terms.
-AMBIGUOUS = {
-    "vendor", "cloud", "build", "dependency", "dependencies", "network", "online", "reporting",
-    "ai", "decision", "decide", "authority", "appeal", "appeals", "team", "suggestion", "suggestions",
-    "feedback", "participation", "bottleneck", "rank", "scores", "monitor", "monitoring", "aggregate",
-    "worker", "workers", "personal time", "what is the state", "about the state", "in capital",
-    "three sources", "change the world", "higher phase", "lower phase",
-}
+# A policy topic is an everyday word ("offline", "overloaded", "privacy"), so it only counts when the question is about
+# this project. A source under an unrelated answer is worse than none.
+PROJECT = ("crimson", "this project", "the project", "our project", "our policy", "project policy", "project s",
+           "project values", "project principles", "your values", "your policy", "principles md",
+           "this app", "this assistant", "this desktop", "this system")
+# Topics about working together also count when people ask about themselves: "How do we handle a team falling behind?"
+OURS = ("we", "our", "us")
+COLLECTIVE = {"governance", "succession", "who decides", "mass line", "worker feedback", "falling behind", "workload",
+              "productivity", "rankings", "worker records", "workers", "telemetry", "without github"}
+# These mean the project whoever asks.
+OWN = {"mass line", "who holds the keys", "signing authority", "worker records", "worker feedback", "reports home",
+       "my recordings"}
+# Reading topics that are everyday words too ("How are wages taxed?") need an author or Marxism named.
+EVERYDAY = {"wages", "commodity", "commodities", "monopolies", "exploitation", "overproduction", "world market",
+            "theory and practice", "what is the state", "about the state", "in capital", "three sources",
+            "change the world", "higher phase", "lower phase"}
+AUTHORS = {"marx": "Marx", "engels": "Engels", "lenin": "Lenin"}
 
 
-def references(question, *, automatic=False):
+def finder(question):
     words = " " + normalized(question) + " "
+    return lambda *terms: any(f" {term} " in words for term in terms)
 
-    def mentions(term):
-        return f" {term} " in words
 
-    project = any(mentions(term) for term in ("project", "crimson", "policy", "principles md"))
-    authors = [name for name in ("marx", "engels", "lenin") if mentions(name)]
+def references(question):
+    mentions = finder(question)
+    project = mentions(*PROJECT)
+    ours = mentions(*OURS)
+    authors = [name for name in AUTHORS if mentions(name)]
+    theory = authors or mentions("marxism", "marxist", "marxists")
 
-    def score(terms, contextual=False):
-        return sum(len(term.split()) for term in terms if mentions(term)
-                   and (not automatic or contextual or term not in AMBIGUOUS))
+    def score(terms, counts):
+        return sum(len(term.split()) for term in terms if mentions(term) and counts(term))
 
     # Look up a specific work or concept before considering broad project values.
     matches = []
@@ -97,7 +103,7 @@ def references(question, *, automatic=False):
     for book in READINGS:
         if authors and not any(name in book.author.casefold() for name in authors):
             continue
-        weight = score(book.topics, bool(authors))
+        weight = score(book.topics, lambda term: theory or term not in EVERYDAY)
         if mentions(normalized(book.title)):
             named.append(book)
         if weight:
@@ -105,19 +111,30 @@ def references(question, *, automatic=False):
     matches.sort(key=lambda pair: pair[0], reverse=True)
     readings = named[:2] or [book for _, book in matches[:2]]
 
-    ranked = [(score(row[2], project), row) for row in SECTIONS]
+    ranked = [(score(row[2], lambda term: project or term in OWN or (ours and term in COLLECTIVE)), row)
+              for row in SECTIONS]
     ranked.sort(key=lambda pair: pair[0], reverse=True)
     policies = [row for weight, row in ranked if weight]
     if readings:
-        # Words like "workers" alone shouldn't turn a history question into a policy claim.
-        if policies and (project or mentions("our")):
-            return [policies[0], readings[0]]
-        return readings
+        # A history question is about policy too only when it says so.
+        return [policies[0], readings[0]] if policies and project else readings
     if policies:
         return policies[:2]
-    if any(mentions(term) for term in ("your values", "project values", "project principles")):
+    if mentions("your values", "project values", "project principles"):
         return [row for row in SECTIONS if row[0] in (4, 9, 12)]
     return []
+
+
+def uncovered(question, rows):
+    """When a question names an author and no reading fits: what to tell the model, and what to tell the person."""
+    mentions = finder(question)
+    authors = [shown for name, shown in AUTHORS.items() if mentions(name)]
+    if not authors or any(isinstance(row, Reading) for row in rows):
+        return None
+    names = " and ".join(authors)
+    return (f"No reading note is supplied on this question about {names}. Say that you are answering from general "
+            "knowledge, and never quote or cite a work.",
+            f"The reading list doesn't cover this question about {names}. This answer is from the model's memory.")
 
 
 def prepare(rows):

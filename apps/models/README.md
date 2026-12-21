@@ -44,13 +44,16 @@ startup.
 In **Voice setup** → **Wake word**, enter a word or phrase such as **Hey Crimson** and choose
 **Save**. Save a blank field to remove it. Once speech input is ready, choose
 **Listen for wake word** on the Assistant page and say “Hey Crimson, open
-Paint”. If you say just the phrase, wait for the listening prompt, then give
-your request within eight seconds.
+Paint”. If you say just the phrase, wait for the prompt, then start
+speaking within eight seconds.
 
-While waiting, Assistant checks five-second recordings locally with Whisper.
-It pauses recording during transcription and discards unrelated speech.
+The microphone stays on while Assistant waits, and the red ring shows it.
+Assistant keeps only what is being said now and up to four earlier phrases in
+memory, checks each one locally with Whisper once the speaker pauses, and
+discards unrelated speech. A request is heard whole for up to 12 seconds.
 Listening ends after one request, when you choose **Stop**, or when you
 switch away. Anyone within microphone range can trigger a request.
+The phrase can't start with a command word such as Open or What.
 **Talk** and the taskbar microphone still work with or without the phrase.
 
 ### Personality
@@ -59,12 +62,16 @@ Say **Hello** or ask **What are your values?** to meet the assistant.
 These replies work without a language model. **Preview voice** plays the same
 greeting. Both the Assistant page and the taskbar use this personality.
 
-For other questions, the local model gets a short instruction to speak as an
-equal and draw on socialist values when relevant. Try asking **How can we
-share weekend shifts fairly?** The assistant might suggest asking everyone
-about their needs and agreeing on a rotation together. Everyday questions
-should get a direct answer. Results depend on the model. The **Ask model** page
-and Planner keep their own behaviour.
+Every local model run starts with the same short statement of socialist values:
+solidarity, workers' dignity and democratic control of shared resources. It
+applies to every model and to Assistant, **Ask model** and Planner alike, and
+is written once, as `VALUES` in [helper.py](helper.py). Values guide advice.
+They never replace facts, and Planner's rules about figures still come first.
+
+Assistant also asks for short spoken answers. Try **How can we share weekend
+shifts fairly?** It might suggest asking everyone about their needs and
+agreeing on a rotation together. Everyday questions should get a direct
+answer. Results depend on the model.
 
 ### Project policy and Marxist literature
 
@@ -80,10 +87,12 @@ project policy. The assistant asks the model to distinguish the authors’
 views from project decisions. Expand **Sources** below an answer to see which
 references the model received. Check the original sources before relying on a summary.
 
-Questions without a match use the ordinary local model. The microphone
-controls are unchanged. Desktop commands still run locally before model
+Policy sections are used only when a question is about this project or how its
+people work together, so everyday questions get no sources. When a question names
+Marx, Engels or Lenin and no reading covers it, the answer says that it comes
+from the model's memory. Desktop commands still run locally before model
 inference. No archive connection is needed. Do not paste personal or
-workplace records. **Ask locally** and Planner keep their existing behaviour.
+workplace records. **Ask model** and Planner don't use these sources.
 
 #### Reading list
 
@@ -175,7 +184,7 @@ model prompt. Generated text never runs commands.
   the assistant uses the most recent saved forecast. Open Weather and refresh
   if the forecast is missing or at least 24 hours old.
 - **What's next on my calendar?** reads the next saved event from Calendar.
-  **What's on my calendar today?** limits the search to today.
+  **What's on my calendar today?** lists what is left of today.
 - **How much free space do I have?** checks the drive holding your home folder.
   **What time is it?** and **What's today's date?** use the local clock.
 
@@ -235,7 +244,8 @@ If an earlier attempt left a Python 3.14 environment, rerun the updated
 installer. It replaces that environment after finding a compatible Python,
 restores it if setup fails and reuses verified voice files.
 It contacts the configured Python package
-index (normally PyPI) for kokoro-onnx and its dependencies, then GitHub for
+index (normally PyPI) for the packages in [voice-requirements.txt](voice-requirements.txt),
+each pinned by version and SHA-256, then GitHub for
 [the two Kokoro 1.0 data files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
 (354 MB total). It verifies the pinned sizes and SHA-256 digests before replacing
 either file, then tests synthesis. A compatible binary wheel is required for
@@ -272,7 +282,7 @@ both synthesis and playback.
    the result), **Details** (address, revision, digests, licence) and
    **Remove…** (delete the library's copy; an original you added is untouched).
 6. On **Ask model**, **Ask** sends the prompt directly to the chosen model
-   without Assistant commands or reading notes. **Ctrl+Enter** asks too; **Ask** turns into
+   without Assistant commands or reading notes. The shared values still apply. **Ctrl+Enter** asks too; **Ask** turns into
    **Stop** while it writes, and **Escape** stops. Each question is asked on its
    own, with a fresh CPU process and a 4,096-token context. The answer length
    (Short, Medium or Long: 256, 512 or 1,024 tokens) and the cores it may use

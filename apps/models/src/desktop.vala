@@ -15,10 +15,11 @@ namespace Models.Assistant {
 
     public string? desktop_reply (string words, DateTime now) {
         var text = command_text (words);
-        foreach (var verb in new string[] { "open ", "launch ", "start " }) {
+        foreach (var verb in new string[] { "open up ", "open ", "launch ", "start " }) {
             if (!text.has_prefix (verb)) continue;
             var name = text.substring (verb.length).strip ();
             var app = find_app (name);
+            if (app == null && !app_like (name)) break;
             if (app == null) return "I couldn’t match one installed app. Try the full name shown in Start.";
             try {
                 if (app.launch (null, null)) return "Opened %s.".printf (app.get_name ());
@@ -71,6 +72,11 @@ namespace Models.Assistant {
         return local_reply (words, now);
     }
 
+    // “Open Pait” is a mistyped app. “Start with the basics of surplus value” is a question for the model.
+    private bool app_like (string name) {
+        return name.split (" ").length <= 3 && !/[:,?]|^(a|an|by|from|with|over) /.match (name);
+    }
+
     // Use the installed desktop entry and its own launch rules, never a command line from speech.
     private AppInfo? find_app (string requested) {
         var name = requested;
@@ -95,10 +101,18 @@ namespace Models.Assistant {
         return null;
     }
 
+    private class Event {
+        public string date;
+        public string time;
+        public string title;
+        public string key { owned get { return date + " " + time; } }
+        public string words () { return title + (time == "" ? " (all day)" : " at " + time); }
+    }
+
     public string next_event (string file, DateTime now, bool today_only = false) {
         var today = now.format ("%Y-%m-%d");
         var clock = now.format ("%H:%M");
-        string first = "", title = "";
+        var events = new GenericArray<Event> ();
         try {
             var p = new Json.Parser ();
             p.load_from_file (file);
@@ -107,26 +121,34 @@ namespace Models.Assistant {
             root.get_array ().foreach_element ((a, i, n) => {
                 if (n.get_node_type () != Json.NodeType.OBJECT) return;
                 var o = n.get_object ();
-                string date = o.get_string_member_with_default ("Date", "");
-                string time = o.get_string_member_with_default ("Time", "");
-                string event = o.get_string_member_with_default ("Title", "").strip ();
-                if (today_only && date != today) return;
-                if (date.length != 10 || date < today || (date == today && time != "" && time < clock) || event == "") return;
-                var key = date + " " + time;
-                if (first == "" || key < first) {
-                    first = key;
-                    title = event;
-                }
+                var e = new Event ();
+                e.date = o.get_string_member_with_default ("Date", "");
+                e.time = o.get_string_member_with_default ("Time", "");
+                e.title = o.get_string_member_with_default ("Title", "").strip ();
+                if (today_only && e.date != today) return;
+                if (e.date.length != 10 || e.date < today || (e.date == today && e.time != "" && e.time < clock) || e.title == "") return;
+                events.add (e);
             });
         } catch (Error e) {
             return "I couldn’t read Calendar. Open Calendar to check your events.";
         }
-        if (first == "") return today_only ? "No more events in Calendar today." : "There are no upcoming events in Calendar.";
-        var day = first.substring (0, 10);
-        if (day == today) day = "Today";
-        else if (day == now.add_days (1).format ("%Y-%m-%d")) day = "Tomorrow";
-        var at = first.substring (11);
-        return "Next in Calendar, %s %s, %s.".printf (day.down (), at == "" ? "all day" : "at " + at, title);
+        if (events.length == 0) return today_only ? "No more events in Calendar today." : "There are no upcoming events in Calendar.";
+        events.sort ((a, b) => strcmp (a.key, b.key));
+        if (today_only) {
+            const int MOST = 6;
+            string[] parts = {};
+            for (int i = 0; i < events.length && i < MOST; i++) parts += events[i].words ();
+            if (events.length > MOST) parts += "%d more".printf (events.length - MOST);
+            return "Still on your calendar today: %s.".printf (string.joinv (", ", parts));
+        }
+        // an all-day event doesn't hide the first timed one on the same day
+        var next = events[0];
+        for (int i = 0; i < events.length && events[i].date == events[0].date; i++)
+            if (events[i].time != "") { next = events[i]; break; }
+        var day = next.date;
+        if (day == today) day = "today";
+        else if (day == now.add_days (1).format ("%Y-%m-%d")) day = "tomorrow";
+        return "Next in Calendar, %s %s, %s.".printf (day, next.time == "" ? "all day" : "at " + next.time, next.title);
     }
 
     // Read the last selected place. With no selection, use the newest cached forecast as Start does.
