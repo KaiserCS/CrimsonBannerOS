@@ -5,11 +5,11 @@
 # is a check.sh section; .github/scripts/changes.sh picks the parts a push touched, and they run side by side.
 #   tools/ci-part.sh PART [FOLDER]     FOLDER defaults to screens/PART
 # Parts: gtk (the theme, the login screen, the gallery, redstar-comp's window frames), installer, utilities, shell,
-# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, theater, models. Needs what CI's Arch container installs, and builds
+# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, theater, models. Needs what CI's Arch container installs, and builds
 # redstar-comp first if it isn't built.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, theater, models)}"
+PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, theater, models)}"
 OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -41,7 +41,7 @@ key_presser() {
 }
 
 case "$PART" in
-  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|theater|models) ;;
+  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|whiteboard|theater|models) ;;
   *) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
 esac
 # every part but the signed exchange is drawn inside redstar-comp
@@ -260,6 +260,17 @@ lessons)
   draw lessons-session-end $L --example --page session --scroll 1
   draw lessons-session-light $L --example --page session --light
   draw lessons-narrow $L --example --page session --size 420x760
+  ;;
+
+whiteboard)
+  model apps/whiteboard
+  apps/whiteboard/build.sh
+  B=apps/whiteboard/build/crimson-whiteboard
+  draw whiteboard-list $B
+  draw whiteboard-board $B --example
+  for page in timer dark full; do draw whiteboard-$page $B --example --page $page; done
+  draw whiteboard-light $B --example --light
+  draw whiteboard-narrow $B --example --page timer --size 420x760
   ;;
 
 theater)

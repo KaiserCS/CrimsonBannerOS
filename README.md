@@ -43,6 +43,7 @@ They have their own release schedules. Availability depends on the published cat
 | [Weather](apps/weather/README.md) | Follow the forecast for your places, from Open-Meteo |
 | [Quizzes](apps/quizzes/README.md) | Write questions, practise them with cards, present them to a group and print them |
 | [Lessons](apps/lessons/README.md) | Plan a course session by session, print handouts, date it and pass it on in one file |
+| [Whiteboard](apps/whiteboard/README.md) | Draw and write with a group on pages without edges, with a large timer |
 | [Theater Mode](apps/theater/README.md) | Watch films and shows, play music and browse websites from the couch |
 | [Models](apps/models/README.md) | Download AI models and ask them questions on your own computer |
 

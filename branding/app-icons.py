@@ -341,6 +341,15 @@ APPS = {
         *[rect(x, y, w, 8, 4, "#8A8A94") for x, y, w in ((60, 104, 48), (60, 124, 52), (60, 144, 40), (150, 124, 48), (150, 144, 40))],
         rect(60, 82, 40, 10, 5, "#3A3A42"), rect(150, 86, 46, 26, 5, "url(#sky)", "#5A5A63", 1),
         path("M 121 70 L 121 212 L 128 203 L 135 212 L 135 70 Z", "url(#red)", "#5E0614", 1))),
+    "app-whiteboard": ("a white board on walnut legs, a crimson arrow drawn on it and a pen in its tray", lift(
+        path("M 84 184 L 60 226 L 76 226 L 100 184 Z", "url(#walnut)", "#2A160A", 1.5),
+        path("M 172 184 L 196 226 L 180 226 L 156 184 Z", "url(#walnut)", "#2A160A", 1.5),
+        rect(34, 46, 188, 134, 10, "url(#walnut)", "#2A160A", 1.5),
+        rect(44, 56, 168, 114, 5, "url(#paper)", "#000000", 1),
+        path("M 62 142 C 84 90 104 90 116 118 S 150 142 184 88", "none", "#C8102E", 9),
+        path("M 160 88 L 186 84 L 190 110", "none", "#C8102E", 9),
+        rect(58, 72, 52, 8, 4, "#3A3A42"),
+        rect(52, 178, 152, 11, 4, "#5A5A63", "#2A2A2E", 1), rect(120, 171, 58, 9, 4, "url(#red)", "#5E0614", 1))),
 }
 
 

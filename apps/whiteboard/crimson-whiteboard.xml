@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Whiteboard's own files (.board): JSON inside, known by their name -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-crimson-board">
+    <comment>Whiteboard</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.board"/>
+    <generic-icon name="x-office-drawing"/>
+  </mime-type>
+</mime-info>

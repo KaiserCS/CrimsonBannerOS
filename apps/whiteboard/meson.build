@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Whiteboard: pages without edges to draw and write on with a group (README.md). Vala and GTK 4 on Crimson Banner's
+# GTK theme (crimson-gtk/). Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib meson ninja
+project('crimson-whiteboard', ['vala', 'c'], version: '1.0.0', license: 'GPL-3.0-or-later',
+  default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
+
+base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
+        dependency('json-glib-1.0', version: '>= 1.6'), dependency('cairo'), dependency('pangocairo'),
+        meson.get_compiler('c').find_library('m', required: false)]
+
+# the board, its file, how it's drawn and the timer: no GTK, so the tests run anywhere
+model = files('src/model.vala', 'src/drawing.vala', 'src/countdown.vala', 'src/example.vala')
+
+unit = executable('whiteboard-unit', model, 'test/unit.vala', dependencies: base, vala_args: ['--pkg=posix'])
+test('the board, its file, undo, drawing and the timer', unit)
+
+if get_option('app')
+  gtk = dependency('gtk4', version: '>= 4.12')
+  gnome = import('gnome')
+  # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside
+  # the project's folder)
+  tree = get_option('tree')
+  theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
+    source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
+  executable('crimson-whiteboard', model, theme, theme_resources, 'src/canvas.vala', 'src/window.vala', 'src/main.vala',
+    dependencies: base + gtk, install: true)
+  install_data('crimson-whiteboard.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('crimson-whiteboard.xml', install_dir: get_option('datadir') / 'mime/packages')
+  install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-whiteboard.png')
+endif
