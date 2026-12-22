@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // --self-test (browser/test/run-selftest.sh): the real browser put through its paces on pages of its own, with no
-// network. REDSTAR_SELFTEST_SHOT=FILE draws the window to FILE, for CI to show.
+// network but its own server on this computer. REDSTAR_SELFTEST_SHOT=FILE draws the window to FILE, for CI to show.
 namespace Online {
 
 private class SelfTest : Object {
@@ -148,6 +148,8 @@ private class SelfTest : Object {
         yield arrived ();
         check (yield titled (w, "Page B"), "the new tab loads the link and comes to the front");
         check (w.tabs.get_n_pages () == 2 && w.rack.visible && !w.tabs.show_tabs, "a target=_blank link opens a new tab");
+        yield ask (w.current, "document.body.insertAdjacentHTML('beforeend', '<div class=ad-box>advert</div>')");
+        check ((yield ask (w.current, "getComputedStyle(document.querySelector('.ad-box')).display")) == "none", "the blocker works in it too");
         var popup = WeakRef (w.current.view);
         w.activate_action ("close-tab", null);
         check (w.tabs.get_n_pages () == 1, "Ctrl+W closes the tab");
@@ -223,6 +225,8 @@ private class SelfTest : Object {
         check (plain == "true|true",
             "it has the page's text and none of its scripts");
 
+        yield extensions (w);
+
         expect ("pdf");
         var pdf = Path.build_filename (dir, "page.pdf");
         w.current.save_pdf (pdf);
@@ -230,6 +234,163 @@ private class SelfTest : Object {
         uint8[] head;
         FileUtils.get_data (pdf, out head);
         check (head.length > 100 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F', "Save as PDF writes a PDF");
+    }
+
+    // ── extensions: the two in browser/test/extensions, one that behaves and one that doesn't ──
+
+    private Soup.Server server = new Soup.Server (null);
+
+    /// Two sites on this computer: the same server by two names, so one can be allowed and the other not.
+    private uint serve () throws Error {
+        server.add_handler (null, (srv, msg, path) => {
+            msg.set_status (200, null);
+            var h = msg.get_response_headers ();
+            h.append ("Access-Control-Allow-Origin", "*");          // it's the browser that has to say no, not the site
+            string type = "text/html", body = "<!doctype html><title>Site " + path + "</title><p>words</p><img id=ok src=/ok.png><img id=unwanted src=/unwanted.png>";
+            if (path == "/cookie") {
+                type = "text/plain";
+                body = "cookie:" + (msg.get_request_headers ().get_list ("Cookie") ?? "none");
+            } else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
+            else if (path.has_suffix (".png")) {
+                uint8[] png = {};
+                try { FileUtils.get_data (Path.build_filename (dir, "ok.png"), out png); } catch (Error e) { }
+                msg.set_response ("image/png", Soup.MemoryUse.COPY, png);
+                return;
+            } else h.append ("Set-Cookie", "login=person; Path=/");
+            asked_for += path + "\n";
+            msg.set_response (type, Soup.MemoryUse.COPY, body.data);
+        });
+        server.listen_local (0, Soup.ServerListenOptions.IPV4_ONLY);
+        return server.get_uris ().data.get_port ();
+    }
+    private string asked_for = "";
+
+    /// Waits for a page's own script to have left something, for up to five seconds.
+    private async string left_on (Tab t, string name) {
+        for (int i = 0; i < 50; i++) {
+            var got = yield ask (t, "document.documentElement.dataset." + name + " || ''");
+            if (got != "") return got;
+            yield pause (100);
+        }
+        return "";
+    }
+
+    private async void go (Tab t, string address) {
+        expect ("loaded");
+        t.load (address);
+        yield arrived ();
+    }
+
+    private async void extensions (BrowserWindow w) throws Error {
+        var runner = app.extensions;
+        var notes = runner.find ("notes");
+        var climber = runner.find ("climber");
+        check (notes != null && climber != null && notes.problem == null && climber.problem == null, "the test extensions are found (REDSTAR_ONLINE_EXTENSIONS)");
+        if (notes == null || climber == null) return;
+        var here = "http://127.0.0.1:%u".printf (serve ()), there = here.replace ("127.0.0.1", "localhost");
+
+        yield go (w.current, here + "/page");
+        check ((yield ask (w.current, "typeof browser + document.documentElement.dataset.count")) == "undefinedundefined", "an extension that hasn't been added does nothing");
+        expect ("extension-rules");
+        runner.add (notes);
+        yield arrived ();
+        yield go (w.current, here + "/page");
+        yield pause (400);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined", "added, it's in no page until a site is allowed");
+        check ((yield ask (w.current, "document.getElementById('unwanted').naturalWidth + '|' + (document.getElementById('ok').naturalWidth > 0)")) == "0|true", "its blocking rules work");
+
+        runner.allow_site (notes, "127.0.0.1", true);
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "count")) == "1", "on an allowed site its script reaches its background and storage");
+        check ((yield left_on (w.current, "shared")) == "from the first file", "its files run in order, together");
+        check ((yield left_on (w.current, "sender")) == "notes,/page,tab", "its background is told who sent a message");
+        check ((yield left_on (w.current, "words")) == "/page was opened 1 times", "its words come from its messages");
+        check ((yield left_on (w.current, "failed")) == "undefined:on purpose", "what goes wrong comes back, to a callback too");
+        check ((yield ask (w.current, "getComputedStyle(document.body).backgroundColor")) == "rgb(1, 2, 3)", "its style is on the page");
+        check (notes.badge == "1", "its button has a badge");
+        check ((yield ask (w.current, "[typeof browser, typeof chrome, typeof __crimson, typeof secret, typeof shared, typeof webkit === 'undefined' || !webkit.messageHandlers || !webkit.messageHandlers.crimson_notes].join()"))
+            == "undefined,undefined,undefined,undefined,undefined,true", "the page can't see it, its variables or its door");
+        var probe = "new Promise(d=>{const u=document.documentElement.dataset.house,o=[];let n=3;const t=(k,g)=>{if(g)o.push(k);if(!--n)d(o.join()||'held')};"
+            + "const i=new Image();i.onload=()=>t('picture',1);i.onerror=()=>t('picture',0);i.src=u+'icon.svg';"
+            + "fetch(u+'manifest.json').then(r=>t('fetch',r.ok),()=>t('fetch',0));"
+            + "const s=document.createElement('script');s.onload=()=>t('script',1);s.onerror=()=>t('script',0);s.src=u+'first.js';document.body.append(s);setTimeout(()=>d(o.join()||'held'),1500)})";
+        var probed = yield w.current.view.call_async_javascript_function ("return await " + probe, -1, null, null, null);
+        check (probed.to_string () == "held", "or open its files, even knowing their address");
+        yield go (w.current, here + "/skipped");
+        yield pause (300);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.shared")) == "undefined", "a page its manifest leaves out is left alone");
+        yield go (w.current, there + "/page");
+        yield pause (300);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined", "so is a site that wasn't allowed");
+
+        // the popup: opened by the person, it may use the page in front until that's left
+        yield go (w.current, here + "/page");
+        yield left_on (w.current, "count");
+        expect ("popup");
+        w.extensions.button.popup ();
+        w.extensions.show_popup (notes);
+        yield arrived ();
+        string said = "";
+        for (int i = 0; i < 50 && !said.has_prefix ("yes"); i++) {
+            yield pause (100);
+            if (w.extensions.shown_page != null)
+                said = (yield w.extensions.shown_page.evaluate_javascript ("document.body.dataset.done+'|'+document.getElementById('out').textContent", -1, null, null)).to_string ();
+        }
+        check (said == "yes|Site /page! · hello · install", "its popup runs a script in the page, and messages it");
+        var closed = WeakRef (w.extensions.shown_page);
+        w.extensions.button.popdown ();
+        for (int i = 0; i < 20 && closed.get () != null; i++) yield pause (100);
+        check (closed.get () == null && notes.pages.length == 1, "the popup is let go of when it closes");
+
+        // a private window has none of it until that's allowed
+        var p = app.open_window (true);
+        p.present ();
+        p.add_tab (here + "/page", true);
+        for (int i = 0; i < 50 && p.current.view.title != "Site /page"; i++) yield pause (100);
+        yield pause (400);
+        check ((yield ask (p.current, "'' + document.documentElement.dataset.house")) == "undefined" && !p.extensions.visible, "a private window has no extensions");
+        runner.allow_private (notes, true);
+        p.current.view.reload ();
+        check ((yield left_on (p.current, "count")) != "", "unless one is allowed there");
+        runner.allow_private (notes, false);
+        p.close ();
+        p = null;
+
+        // one that tries to get out
+        runner.add (climber);
+        runner.allow_site (climber, "127.0.0.1", true);
+        var other = w.add_tab (there + "/page", false);
+        for (int i = 0; i < 50 && other.view.title != "Site /page"; i++) yield pause (100);
+        asked_for = "";
+        yield go (w.current, here + "/climb");
+        var o = Json.from_string ((yield left_on (w.current, "climber")) + " ").get_object ();
+        string[] got_out = {};
+        int tried = 0;
+        foreach (var where in new Json.Object[] { o, o.get_object_member ("its background") })
+            foreach (var name in where.get_members ()) {
+                var n = where.get_member (name);
+                if (n.get_value_type () != typeof (string) || name in new string[] { "its own site", "still at home" }) continue;
+                tried++;
+                if (n.get_string () != "held") got_out += name + " (" + n.get_string () + ")";
+            }
+        foreach (var g in got_out) printerr ("got out: %s\n", g);
+        var back = o.get_object_member ("its background");
+        check (tried >= 17 && got_out.length == 0 && back.get_int_member ("tried") > 0, "%d ways out of its walls are all shut".printf (tried));
+        check (back.get_string_member ("its own site") == "cookie:none", "it can fetch from its site, without the person's cookies");
+        check (back.get_string_member ("still at home") == "crimson-extension:" && !("told" in asked_for), "and can't take itself elsewhere");
+        check (notes.shelf ("local").read (null).get_int_member ("count") < 50, "the other extension's data is as it was");
+        other.shut ();
+
+        // taken off, it answers nothing more, and what it kept is gone
+        var kept = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-extensions", "notes", "local.json");
+        check (FileUtils.test (kept, FileTest.EXISTS), "what it keeps is in the person's own folder");
+        runner.remove (notes);
+        runner.remove (climber);
+        check (!FileUtils.test (kept, FileTest.EXISTS) && notes.pages.length == 0, "removed, its data goes with it");
+        yield go (w.current, here + "/page");
+        yield pause (300);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
+        yield go (w.current, uri ("b.html"));
     }
 }
 

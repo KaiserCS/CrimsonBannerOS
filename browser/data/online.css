@@ -61,3 +61,6 @@ window.online-window.high-contrast .rack .lamp { background: black; border: 1px 
 window.online-window.high-contrast .rack .rack-key.on .lamp { background: #FFD700; border-color: #FFD700; box-shadow: none; }
 window.online-window.high-contrast notebook > header > tabs > tab { border: 1px solid transparent; border-radius: 999px; box-shadow: none; }
 window.online-window.high-contrast notebook > header > tabs > tab:checked { border: 2px solid white; box-shadow: none; }
+
+/* the Extensions button's list (extension-pages.vala) */
+popover.extension-tray .extension-row { padding: 6px 4px; }

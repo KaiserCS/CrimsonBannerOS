@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs Crimson Online's self-test: the real browser, headless inside redstar-comp (wlroots' virtual screen), on local
 # pages — the blocker, address bar, back, bookmarks, history, find, new tabs, closing and reopening, private windows,
-# downloads, the reader view, Save as PDF (browser/src/selftest.vala).
+# downloads, the reader view, Save as PDF, extensions and the walls round them (browser/src/selftest.vala).
 #   browser/test/run-selftest.sh [path/to/redstar-online] [path/to/redstar-comp]
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,9 +22,9 @@ export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_H
 export GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 GDK_BACKEND=wayland NO_AT_BRIDGE=1
 status=0
-RUN="$ONLINE --self-test"
-# REDSTAR_SELFTEST_SHOT=FILE: the window drawn to FILE (passed on the command line: redstar-comp starts its client
-# with an environment of its own)
+# (redstar-comp starts its client with an environment of its own, so what the test needs goes on the command line)
+RUN="env REDSTAR_ONLINE_EXTENSIONS='$HERE/extensions' $ONLINE --self-test"
+# REDSTAR_SELFTEST_SHOT=FILE: the window drawn to FILE
 [ -n "${REDSTAR_SELFTEST_SHOT:-}" ] && RUN="env REDSTAR_SELFTEST_SHOT='$REDSTAR_SELFTEST_SHOT' $RUN"
 # REDSTAR_SELFTEST_GDB=1: under gdb, with a backtrace if it crashes
 if [ "${REDSTAR_SELFTEST_GDB:-}" = 1 ] && command -v gdb >/dev/null 2>&1; then

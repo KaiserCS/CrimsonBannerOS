@@ -256,6 +256,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   C code behind it, with its tabs in a rack that folds, a tuner for the address and numbered
   presets on a new tab (the owner's decisions). Open tabs are saved as they change, so they reopen after a crash
   (`browser/test/run-selftest.sh`).*
+  *22 Dec 2026: it has a runner of its own for [extensions](browser/EXTENSIONS.md), at the owner's decision, until
+  WebKitGTK offers one. None ships yet: rules for what's listed and who reviews it are still to be adopted, and the
+  runner needs an independent security review first.*
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.

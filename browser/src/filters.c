@@ -15,7 +15,8 @@ static const struct { const char *id, *name, *url; } lists[] = {
 };
 
 struct _OnlineFilters {
-	WebKitUserContentManager *ucm;
+	GPtrArray *ucms;                  /* the tabs', not owned: each leaves as it's freed */
+	GPtrArray *filters;               /* the compiled lists in place */
 	WebKitUserContentFilterStore *store;
 	char *list_dir;
 	char *only;                       /* tests: just this list */
@@ -41,10 +42,20 @@ typedef struct {
 
 static void job_free(Job *j) { g_free(j->id); g_free(j->text); g_free(j); }
 
-OnlineFilters *online_filters_new(WebKitUserContentManager *ucm, const char *cache_dir)
+static void ucm_gone(gpointer data, GObject *was) { g_ptr_array_remove_fast(((OnlineFilters *)data)->ucms, was); }
+
+void online_filters_follow(OnlineFilters *f, WebKitUserContentManager *ucm)
+{
+	g_ptr_array_add(f->ucms, ucm);
+	g_object_weak_ref(G_OBJECT(ucm), ucm_gone, f);
+	for (guint i = 0; i < f->filters->len; i++) webkit_user_content_manager_add_filter(ucm, f->filters->pdata[i]);
+}
+
+OnlineFilters *online_filters_new(const char *cache_dir)
 {
 	OnlineFilters *f = g_new0(OnlineFilters, 1);
-	f->ucm = g_object_ref(ucm);
+	f->ucms = g_ptr_array_new();
+	f->filters = g_ptr_array_new_with_free_func((GDestroyNotify)webkit_user_content_filter_unref);
 	gchar *store_dir = g_build_filename(cache_dir, "content-filters", NULL);
 	f->list_dir = g_build_filename(cache_dir, "filter-lists", NULL);
 	g_mkdir_with_parents(store_dir, 0700);
@@ -95,7 +106,8 @@ static void job_done(Job *j, WebKitUserContentFilter *filter)
 	OnlineFilters *f = j->f;
 	if (j->generation == f->generation) {
 		if (filter) {
-			webkit_user_content_manager_add_filter(f->ucm, filter);
+			g_ptr_array_add(f->filters, webkit_user_content_filter_ref(filter));
+			for (guint i = 0; i < f->ucms->len; i++) webkit_user_content_manager_add_filter(f->ucms->pdata[i], filter);
 			f->installed++;
 			f->rules += j->rules;
 		}
@@ -185,7 +197,10 @@ void online_filters_apply(OnlineFilters *f, gboolean enabled, const char *const 
 	f->installed = f->rules = 0;
 	if (ready) { f->ready = ready; f->ready_data = data; }   /* a newer apply still tells whoever waited */
 	g_ptr_array_set_size(f->ids, 0);
-	webkit_user_content_manager_remove_all_filters(f->ucm);
+	/* only ours: an extension's rules stay (extensions.vala) */
+	for (guint i = 0; i < f->ucms->len; i++)
+		for (guint k = 0; k < f->filters->len; k++) webkit_user_content_manager_remove_filter(f->ucms->pdata[i], f->filters->pdata[k]);
+	g_ptr_array_set_size(f->filters, 0);
 	f->pending = 1;                        /* held until every job is queued */
 	if (enabled) {
 		if (f->only) add_job(f, "test", f->only);

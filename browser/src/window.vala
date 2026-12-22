@@ -24,6 +24,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private Gtk.Button back;
     private Gtk.Button forward;
     private Gtk.Button reload;
+    public Ext.Tray extensions;
     private Gtk.MenuButton downloads = new Gtk.MenuButton ();
     private Gtk.MenuButton menu = new Gtk.MenuButton ();
     private Gtk.ScrolledWindow bookmarks_bar = new Gtk.ScrolledWindow ();
@@ -44,7 +45,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
         { "bookmark", act_bookmark }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
-        { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads },
+        { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
     };
 
@@ -83,7 +84,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             Idle.add (() => {                       // the window can close first
                 if (closing) return Source.REMOVE;
                 update ();
-                if (current != null) rack.reveal (current);
+                if (current != null) { rack.reveal (current); this.app.extensions.tab_event (current, "activated"); }
                 return Source.REMOVE;
             });
             find_bar.visible = false;
@@ -172,6 +173,9 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
         new_tab = tool ("tab-new-symbolic", "New tab", "Ctrl+T", "win.new-tab");
         toolbar.append (new_tab);
+        extensions = new Ext.Tray (this);
+        label_tool (extensions.button, "Extensions", null);
+        toolbar.append (extensions);
         downloads.icon_name = "folder-download-symbolic";
         label_tool (downloads, "Downloads", "Ctrl+J");
         downloads.popover = app.downloads.popover ();
@@ -246,6 +250,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         show_address ();
         show_star ();
         show_security ();
+        extensions.show_state ();
         update_title ();
         var site = (SimpleAction) lookup_action ("block-site");
         var name = host (t != null ? t.view.uri : null);
@@ -343,6 +348,8 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         if (closing) return;
         var t = (Tab) page;
         t.gone = true;
+        app.extensions.forget (t.view);
+        app.extensions.tab_event (t, "removed");
         rack.follow (tabs);
         if (!private_window && t.address () != "") closed.add (t.address ());
         if (tabs.get_n_pages () == 0) { close (); return; }
@@ -353,7 +360,12 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private bool closing_down () {
         app.window_closing (this);
         closing = true;
-        for (int i = 0; i < tabs.get_n_pages (); i++) ((Tab) tabs.get_nth_page (i)).gone = true;
+        extensions.shut ();
+        for (int i = 0; i < tabs.get_n_pages (); i++) {
+            var t = (Tab) tabs.get_nth_page (i);
+            t.gone = true;
+            app.extensions.forget (t.view);
+        }
         return false;
     }
 
@@ -467,6 +479,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         m.append_section (null, choices);
 
         var tools = new Menu ();
+        if (app.extensions.all.length > 0) tools.append ("Extensions…", "win.extensions");
         tools.append ("Developer Tools", "win.inspector");
         m.append_section (null, tools);
         menu.menu_model = m;
@@ -584,6 +597,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void act_move_on () { move_by (1); }
     private void act_fullscreen () { if (fullscreened) unfullscreen (); else fullscreen (); }
     private void act_downloads () { show_downloads (true); }
+    private void act_extensions () { app.show_extensions (this); }
     private void act_block_site (SimpleAction a, Variant? on) {
         if (current == null) return;
         var site = host (current.view.uri);

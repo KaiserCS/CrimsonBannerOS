@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Where the person meets their extensions: the button in the toolbar, the window that lists what's on this computer, and
+// an extension's own settings window.
+namespace Online.Ext {
+
+/// Its picture, or the ordinary one.
+private Gtk.Image picture (Extension x, int size) {
+    var i = new Gtk.Image.from_icon_name ("application-x-addon-symbolic");
+    var file = x.icon_file ();
+    if (file != null) try { i.set_from_paintable (Gdk.Texture.from_filename (file)); } catch (Error e) { }
+    i.pixel_size = size;
+    i.accessible_role = Gtk.AccessibleRole.PRESENTATION;
+    return i;
+}
+
+private async void said (Gtk.Window? w, Error e) { yield Crimson.tell (w, "That couldn't be saved", e.message); }
+
+/// The toolbar's button: each extension that's on, whether it may see the site in front, and what it opens.
+public class Tray : Gtk.Box {
+    public Gtk.MenuButton button = new Gtk.MenuButton ();
+    private unowned BrowserWindow win;
+    private Gtk.Popover pop = new Gtk.Popover ();
+    private Extension? open;
+    private WebKit.WebView? page;
+
+    public Tray (BrowserWindow win) {
+        this.win = win;
+        button.icon_name = "application-x-addon-symbolic";
+        button.popover = pop;
+        append (button);
+        pop.add_css_class ("extension-tray");
+        pop.show.connect (list);
+        pop.closed.connect (() => Idle.add (() => { if (!pop.visible) shut (); return Source.REMOVE; }));      // not under the click that closed it
+        win.app.extensions.changed.connect (show_state);
+        show_state ();
+    }
+
+    public void show_state () {
+        bool any = false;
+        var r = win.app.extensions;
+        for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window)) any = true;
+        visible = any;
+        if (!any && pop.visible) pop.popdown ();
+    }
+
+    private void list () {
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        box.width_request = 300;
+        var r = win.app.extensions;
+        for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window)) box.append (row (r.all[i]));
+        var all = new Gtk.Button.with_label ("Extensions…");
+        all.add_css_class ("flat");
+        all.clicked.connect (() => { pop.popdown (); win.app.show_extensions (win); });
+        box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        box.append (all);
+        pop.child = box;
+    }
+
+    private Gtk.Widget row (Extension x) {
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        box.add_css_class ("extension-row");
+        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        top.append (picture (x, 20));
+        var name = new Gtk.Label (x.name);
+        name.xalign = 0;
+        name.hexpand = true;
+        name.ellipsize = Pango.EllipsizeMode.END;
+        top.append (name);
+        if (x.badge != "") top.append (Crimson.badge (x.badge));
+        if (x.manifest.has_action) {
+            var go = new Gtk.Button.with_label ("Open");
+            go.tooltip_text = x.title;
+            go.update_property (Gtk.AccessibleProperty.LABEL, "Open " + x.name, -1);
+            go.clicked.connect (() => show_popup (x));
+            top.append (go);
+        }
+        box.append (top);
+
+        var at = win.current != null ? win.current.shown_uri : "";
+        var site = Choice.site_of (at);
+        bool asks = false;
+        var places = x.manifest.sites ();
+        for (int i = 0; i < places.length; i++) if (places[i].matches (at)) asks = true;
+        if (asks && Pattern.is_host (site)) {
+            if (x.choice.everywhere) box.append (Crimson.muted ("On for every site it asks for"));
+            else {
+                var on = new Gtk.CheckButton.with_label ("Let it read and change " + site);
+                on.active = x.choice.has_site (site);
+                // not from a private window: the choice is saved with the site's name
+                on.sensitive = !win.private_window;
+                on.toggled.connect (() => {
+                    try { win.app.extensions.allow_site (x, site, on.active); } catch (Error e) { said.begin (win, e); }
+                    if (win.current != null) win.current.view.reload ();
+                });
+                box.append (on);
+            }
+        }
+        return box;
+    }
+
+    public void show_popup (Extension x) {
+        var t = win.current;
+        if (t != null) win.app.extensions.opened_on (x, t);
+        if (x.manifest.popup == null) { pop.popdown (); return; }
+        drop ();
+        open = x;
+        page = win.app.extensions.open_page (x, x.manifest.popup);
+        page.set_size_request (340, 120);
+        page.update_property (Gtk.AccessibleProperty.LABEL, x.name, -1);
+        page.load_changed.connect ((v, ev) => { if (ev == WebKit.LoadEvent.FINISHED) fit.begin (v); });
+        page.close.connect ((v) => { if (page == v) pop.popdown (); });
+        pop.child = page;
+        page.grab_focus ();
+    }
+
+    /// As big as what's on it, within reason.
+    private async void fit (WebKit.WebView v) {
+        try {
+            var got = yield v.evaluate_javascript ("document.documentElement.scrollWidth+'x'+Math.ceil(document.body.getBoundingClientRect().bottom+parseFloat(getComputedStyle(document.body).marginBottom))", -1, null, null);
+            var size = got.to_string ().split ("x");
+            if (page != v || size.length != 2) return;
+            v.set_size_request (int.parse (size[0]).clamp (200, 640), int.parse (size[1]).clamp (60, 560));
+            win.app.happened ("popup");
+        } catch (Error e) { }
+    }
+
+    /// For the self-test.
+    public WebKit.WebView? shown_page { get { return page; } }
+
+    private void drop () {
+        if (page == null) return;
+        var old = page;
+        page = null;
+        pop.child = null;
+        win.app.extensions.close_page (open, old);
+        open = null;
+    }
+
+    /// The popup goes with the popover, as everywhere else.
+    public void shut () { drop (); pop.child = null; }
+}
+
+/// An extension's settings, or another page of its own.
+public class PageWindow : Gtk.Window {
+    public PageWindow (App app, Extension x, string path) {
+        Object (application: app, title: x.name, default_width: 640, default_height: 560);
+        var page = app.extensions.open_page (x, path);
+        page.update_property (Gtk.AccessibleProperty.LABEL, x.name, -1);
+        Crimson.glass_window (this);
+        child = Crimson.deck_sheet (page);
+        page.close.connect ((v) => ((Gtk.Window) v.get_root ()).close ());
+        var runner = app.extensions;
+        // closed with the extension, when it's taken off
+        ulong h = runner.changed.connect (() => { if (!x.running) Idle.add (() => { close (); return Source.REMOVE; }); });
+        close_request.connect (() => { runner.disconnect (h); runner.close_page (x, page); return false; });
+    }
+}
+
+/// What's on this computer: add, take off, and what each may do.
+public class Manager : Gtk.Window {
+    private unowned App app;
+    private Gtk.Box list = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
+
+    public Manager (App app) {
+        Object (application: app, title: "Extensions", default_width: 720, default_height: 620);
+        this.app = app;
+        Crimson.glass_window (this);
+        add_css_class ("online-window");
+        list.margin_start = list.margin_end = 22;
+        list.margin_top = list.margin_bottom = 20;
+        var scroll = new Gtk.ScrolledWindow ();
+        scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        scroll.child = list;
+        child = Crimson.deck_sheet (scroll);
+        app.extensions.changed.connect (fill);
+        fill ();
+    }
+
+    private void fill () {
+        Gtk.Widget? old;
+        while ((old = list.get_first_child ()) != null) list.remove (old);
+        list.append (Crimson.display ("Extensions"));
+        list.append (Crimson.muted ("These came with the system. An extension does nothing until you add it, and then sees only the sites you allow."));
+        if (app.extensions.choices.damaged)
+            list.append (Crimson.muted ("Your choices couldn't be read, so no extension is on. The file is online-extensions.json, in ~/.config/redstaros."));
+        var all = app.extensions.all;
+        if (all.length == 0) list.append (Crimson.empty_state ("application-x-addon-symbolic", "None on this computer", "Extensions arrive with system updates."));
+        for (int i = 0; i < all.length; i++) list.append (panel (all[i]));
+    }
+
+    private Gtk.Widget panel (Extension x) {
+        var p = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
+        top.append (picture (x, 32));
+        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        words.hexpand = true;
+        var name = new Gtk.Label (x.name);
+        name.xalign = 0;
+        name.wrap = true;
+        name.add_css_class ("heading");
+        words.append (name);
+        words.append (Crimson.muted (x.problem != null ? "It can't be used: %s.".printf (x.problem) : x.manifest.description));
+        top.append (words);
+        p.append (top);
+        if (x.problem != null) return p;
+
+        var act = Crimson.pill (x.waiting ? "Review" : x.choice.on ? "Remove" : "Add", !x.choice.on || x.waiting);
+        act.valign = Gtk.Align.CENTER;
+        act.update_property (Gtk.AccessibleProperty.LABEL, act.label + " " + x.name, -1);
+        act.clicked.connect (() => { if (x.running) take_off.begin (x); else bring_in.begin (x); });
+        top.append (act);
+        if (x.waiting) p.append (Crimson.muted ("Off: this version asks for more than you agreed to."));
+        if (!x.running) return p;
+
+        p.append (Crimson.kicker ("What it can do"));
+        foreach (var w in x.manifest.in_words ()) p.append (Crimson.muted (w));
+        var runner = app.extensions;
+        if (x.manifest.sites ().length > 0) {
+            p.append (tick ("On every site it asks for", x.choice.everywhere, (on) => runner.allow_everywhere (x, on)));
+            if (!x.choice.everywhere) {
+                if (x.choice.sites.length == 0) p.append (Crimson.muted ("No sites yet. Allow one from the Extensions button while you're on it."));
+                for (int i = 0; i < x.choice.sites.length; i++) {
+                    var site = x.choice.sites[i];
+                    p.append (tick (site, true, (on) => runner.allow_site (x, site, on)));
+                }
+            }
+        }
+        p.append (tick ("In private windows too (what it saves there is kept)", x.choice.in_private, (on) => runner.allow_private (x, on)));
+        if (x.manifest.options != null) {
+            var b = Crimson.pill ("Settings");
+            b.halign = Gtk.Align.START;
+            b.update_property (Gtk.AccessibleProperty.LABEL, x.name + " settings", -1);
+            b.clicked.connect (() => app.show_extension_settings (x));
+            p.append (b);
+        }
+        return p;
+    }
+
+    private delegate void Turn (bool on) throws Error;
+    private Gtk.Widget tick (string words, bool on, owned Turn turn) {
+        var c = new Gtk.CheckButton.with_label (words);
+        c.active = on;
+        c.toggled.connect (() => {
+            bool now = c.active;
+            // not while it's still being clicked: the list is made again
+            Idle.add (() => { try { turn (now); } catch (Error e) { said.begin (this, e); } return Source.REMOVE; });
+        });
+        return c;
+    }
+
+    private async void bring_in (Extension x) {
+        var can = "It can:\n• " + string.joinv ("\n• ", x.manifest.in_words ());
+        if ((yield Crimson.ask (this, "Add %s?".printf (x.name), can, { "Cancel", "Add" }, 0, 1)) != 1) return;
+        try { app.extensions.add (x); } catch (Error e) { said.begin (this, e); }
+    }
+
+    private async void take_off (Extension x) {
+        if ((yield Crimson.ask (this, "Remove %s?".printf (x.name), "Its settings and data are deleted. You can add it again from here.", { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
+        try { app.extensions.remove (x); } catch (Error e) { said.begin (this, e); }
+    }
+}
+
+}

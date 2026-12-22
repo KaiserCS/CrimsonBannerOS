@@ -13,10 +13,10 @@ public const string START_URL = "redstar:start";
 public class App : Gtk.Application {
     public Store store;
     public WebKit.NetworkSession session;
-    public WebKit.UserContentManager ucm;
     public WebKit.Settings web_settings;
     public Downloads downloads;
     public Filters filters;
+    public Ext.Runner extensions;
     public bool self_test;
     public bool dark;
     public int exit_status = 0;
@@ -75,7 +75,6 @@ public class App : Gtk.Application {
             happened ("download");
         });
 
-        ucm = new WebKit.UserContentManager ();
         web_settings = new WebKit.Settings ();
         if (!plain ("settings")) {
             web_settings.enable_developer_extras = true;
@@ -91,7 +90,9 @@ public class App : Gtk.Application {
             req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
         });
 
-        filters = new Filters (ucm, cache);
+        filters = new Filters (cache);
+        extensions = new Ext.Runner (this, cache);
+        if (!plain ("extensions")) extensions.start ();
         add_action_entries (ACTIONS, this);
         set_keys ();
         sync_actions ();
@@ -105,7 +106,7 @@ public class App : Gtk.Application {
 
     /// REDSTAR_ONLINE_PLAIN leaves out some of our WebKit setup, to find which part a problem comes from (WebKit's own
     /// MiniBrowser uses none of it): "all", or a comma list of session (WebKit's default data folders), itp, cookies,
-    /// favicons, filters, settings.
+    /// favicons, filters, extensions, settings.
     private static bool plain (string what) {
         var p = Environment.get_variable ("REDSTAR_ONLINE_PLAIN");
         return p != null && (p == "all" || what in p.split (","));
@@ -228,6 +229,19 @@ public class App : Gtk.Application {
         return w;
     }
 
+    /// The ordinary window used last, or a new one.
+    public BrowserWindow ordinary_window () {
+        var w = last_window (false);
+        if (w == null) { w = open_window (false); w.present (); }
+        return w;
+    }
+
+    public delegate void TabFunc (Tab t);
+    public void each_tab (TabFunc f) {
+        foreach (var w in browsers.copy ())
+            for (int i = 0; i < w.tabs.get_n_pages (); i++) f ((Tab) w.tabs.get_nth_page (i));
+    }
+
     private BrowserWindow? last_window (bool private_window) {
         foreach (var w in browsers) if (w.private_window == private_window) return w;
         return null;
@@ -301,6 +315,22 @@ public class App : Gtk.Application {
                 }
             }
         if (string.joinv ("\n", urls) != string.joinv ("\n", store.session ())) store.set_session (urls);
+    }
+
+    // ── extensions' own windows (extension-pages.vala) ──
+
+    private Ext.Manager? manager;
+    public void show_extensions (Gtk.Window? over) {
+        if (manager == null) {
+            manager = new Ext.Manager (this);
+            manager.close_request.connect (() => { manager = null; return false; });
+        }
+        manager.transient_for = over;
+        manager.present ();
+    }
+    public void show_extension_settings (Ext.Extension x) { show_extension_page (x, x.manifest.options); }
+    public void show_extension_page (Ext.Extension x, string path) {
+        new Ext.PageWindow (this, x, path).present ();
     }
 
     // ── the blocker, and what's cleared ──

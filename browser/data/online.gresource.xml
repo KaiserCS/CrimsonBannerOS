@@ -3,6 +3,7 @@
   <gresource prefix="/org/redstaros/Online">
     <file>filters-builtin.txt</file>
     <file>reader.js</file>
+    <file>ext-shim.js</file>
     <file>online.css</file>
   </gresource>
 </gresources>

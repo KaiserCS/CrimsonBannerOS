@@ -62,11 +62,15 @@ namespace Online {
 	[Compact]
 	[CCode (cname = "OnlineFilters", cprefix = "online_filters_", lower_case_cprefix = "online_filters_", free_function = "", cheader_filename = "filters.h")]
 	public class Filters {
-		public Filters (WebKit.UserContentManager ucm, string cache_dir);
+		public Filters (string cache_dir);
+		public void follow (WebKit.UserContentManager ucm);
 		public void use_only (string filters);
 		public void apply (bool enabled, [CCode (array_length = false, array_null_terminated = true)] string[]? allow_sites, FiltersReady? ready);
 		public void update (bool force);
 	}
+
+	[CCode (cname = "adblock_to_webkit", cheader_filename = "adblock.h")]
+	public string filters_to_webkit (string filters, [CCode (array_length = false, array_null_terminated = true)] string[]? allow_sites, bool cosmetic, void* stats);
 
 	[CCode (cheader_filename = "util.h")]
 	public string? url_from_input (string? text, string search_template);

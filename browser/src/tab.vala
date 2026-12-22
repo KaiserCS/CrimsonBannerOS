@@ -19,6 +19,14 @@ public class Tab : Gtk.Box {
     public string? uri { get; private set; }
     /// Closed, or its window is: what was still on its way (a question, a script's answer) leaves it alone.
     public bool gone = false;
+    /// What extensions have in this tab (extensions.vala).
+    public Ext.Seat seat = new Ext.Seat ();
+    /// The address of the page that's really there. The view's own is already the next one's while that's on its way.
+    public string shown_uri { get; private set; default = ""; }
+    public bool in_private { get { return win.private_window; } }
+    public bool in_front { get { return win.current == this; } }
+    public int place { get { return win.tabs.page_num (this); } }
+    public uint window_id { get { return win.get_id (); } }
 
     private unowned BrowserWindow win;
     private unowned App app;
@@ -34,11 +42,15 @@ public class Tab : Gtk.Box {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
         win = owner;
         app = win.app;
+        seat.tab = this;
+        app.filters.follow (seat.ucm);
+        app.extensions.settle (seat, win.private_window);
+        // (one a page opened would share the other tab's, and its extensions' messages would seem to come from there)
         if (related != null)
-            view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "related-view", related);
+            view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "related-view", related, "user-content-manager", seat.ucm);
         else
             view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", win.session,
-                "user-content-manager", app.ucm, "settings", app.web_settings);
+                "user-content-manager", seat.ucm, "settings", app.web_settings);
         view.hexpand = true;
         view.vexpand = true;
 
@@ -147,6 +159,8 @@ public class Tab : Gtk.Box {
 
     private void named () {
         var u = view.uri;
+        // a page can change its own address without a load, on its own site only
+        if (u != null && !view.is_loading && Ext.Choice.site_of (u) == Ext.Choice.site_of (shown_uri)) shown_uri = u;
         if (u != null && u != uri) {
             uri = u;
             if (!win.private_window) app.session_changed ();
@@ -170,6 +184,8 @@ public class Tab : Gtk.Box {
         if (ev == WebKit.LoadEvent.STARTED) recorded = arrived = false;
         if (ev == WebKit.LoadEvent.COMMITTED) {
             arrived = true;
+            shown_uri = view.uri ?? "";
+            app.extensions.went (this);
             if (entering_reader) entering_reader = false; else reader = false;
             var site = host (view.uri);
             view.zoom_level = site != "" ? app.store.zoom (site) : 1.0;
@@ -182,6 +198,7 @@ public class Tab : Gtk.Box {
             }
             app.happened ("loaded");
         }
+        if (ev == WebKit.LoadEvent.COMMITTED || ev == WebKit.LoadEvent.FINISHED) app.extensions.tab_event (this, "updated");
         if (win.current == this) win.update ();
     }
 

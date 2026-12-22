@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Page notes" },
+  "about": { "message": "Counts the pages you open on the sites you allow. For testing the runner." },
+  "count": { "message": "$WHERE$ was opened $2 times", "placeholders": { "where": { "content": "$1" } } }
+}
