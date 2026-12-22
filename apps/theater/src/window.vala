@@ -59,6 +59,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         this.choices = choices;
         this.sample = sample;
         pages = new Pages (this);
+        notify["focus-widget"].connect (move_ring);
         add_css_class ("theater");
         add_css_class ("deck-look");
         set_default_size (1280, 720);
@@ -109,6 +110,24 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
 
     // ── building ──
 
+    /// The ring goes to what has the window's focus, and the marquee names it. (Not GTK's :focus or has-focus: those go
+    /// out while another window is in front, and a remote's next press should still show where it starts.)
+    private weak Gtk.Widget? ringed;
+    private void move_ring () {
+        var w = focus_widget;
+        if (w == ringed) return;
+        if (ringed != null) ringed.remove_css_class ("here");
+        ringed = w;
+        if (w == null) return;
+        w.add_css_class ("here");
+        for (int i = 0; i < place_keys.length; i++) if (place_keys[i] == w) {
+            if (i < PLACE_NAMES.length) place_words (i); else say (w.tooltip_text, "", "");
+            return;
+        }
+        var wall = (Wall?) w.get_ancestor (typeof (Wall));
+        if (wall != null && w is Tile) wall.pointed ((Tile) w);
+    }
+
     private void build () {
         var front = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         front.add_css_class ("front");
@@ -120,7 +139,6 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
             k.add_css_class ("place");
             int i = (int) place_keys.length;
             k.clicked.connect (() => { place ((Place) i); enter_wall (); });
-            k.notify["has-focus"].connect (() => { if (k.has_focus) place_words (i); });
             place_keys.add (k);
             places.append (k);
         }
@@ -176,7 +194,6 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         k.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
         Done act = (owned) then;
         k.clicked.connect (() => act ());
-        k.notify["has-focus"].connect (() => { if (k.has_focus) say (name, "", ""); });
         place_keys.add (k);
         box.append (k);
     }
@@ -297,7 +314,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         return ok;
     }
     private void enter_places () { place_keys[here == Place.SETTINGS ? 7 : (int) here].grab_focus (); }
-    private bool in_places () { foreach (var k in place_keys) if (k.has_focus) return true; return false; }
+    private bool in_places () { foreach (var k in place_keys) if (k == ringed) return true; return false; }
 
     /// The page again, with what's changed.
     public void refresh () {
@@ -411,7 +428,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         bool top = in_places ();
         if (top) {
             int i = 0;
-            while (i < place_keys.length && !place_keys[i].has_focus) i++;
+            while (i < place_keys.length && place_keys[i] != ringed) i++;
             switch (a) {
             case Action.LEFT: if (i > 0) place_keys[i - 1].grab_focus (); return;
             case Action.RIGHT: if (i + 1 < place_keys.length) place_keys[i + 1].grab_focus (); return;

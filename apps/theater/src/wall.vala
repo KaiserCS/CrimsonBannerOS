@@ -310,7 +310,6 @@ public class Wall : Gtk.Box {
     public void add_row (Row r) {
         rows.add (r);
         column.append (r);
-        foreach (var t in r.tiles) follow (r, t);
         if (rows.length <= 4) r.want_near (r.at);
     }
     public void add_widget (Gtk.Widget w) { column.append (w); }
@@ -329,18 +328,19 @@ public class Wall : Gtk.Box {
         }
     }
 
-    private void follow (Row r, Tile t) {
-        t.notify["has-focus"].connect (() => {
-            if (!t.has_focus) return;
-            uint i = 0, n = 0;
-            if (!rows.find (r, out i) || !r.tiles.find (t, out n)) return;
-            row = (int) i;
-            r.at = (int) n;
+    /// The ring came to one of its tiles.
+    public void pointed (Tile t) {
+        for (int i = 0; i < rows.length; i++) {
+            uint n;
+            if (!rows[i].tiles.find (t, out n)) continue;
+            row = i;
+            rows[i].at = (int) n;
             chosen = t;
             grow (0);
             choice (t);
             show_chosen (false);
-        });
+            return;
+        }
     }
 
     private void show_chosen (bool at_once) {

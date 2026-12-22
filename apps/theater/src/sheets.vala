@@ -213,7 +213,7 @@ public class KeyboardSheet : Gtk.Box, Sheet {
 
     public bool act (Action a) {
         // (a mouse may have moved the focus)
-        for (int r = 0; r < keys.length; r++) for (int c = 0; c < keys[r].length; c++) if (keys[r][c].has_focus) { row = r; col = c; }
+        for (int r = 0; r < keys.length; r++) for (int c = 0; c < keys[r].length; c++) if (keys[r][c].has_css_class ("here")) { row = r; col = c; }
         switch (a) {
         case Action.LEFT: choose (row, col == 0 ? keys[row].length - 1 : col - 1); break;
         case Action.RIGHT: choose (row, (col + 1) % keys[row].length); break;
