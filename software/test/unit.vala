@@ -82,14 +82,6 @@ string? which_pacman (string p) { return p == "pacman" ? "/usr/bin/pacman" : nul
 string? which_flatpak (string p) { return p == "flatpak" ? "/usr/bin/flatpak" : null; }
 string? which_none (string p) { return null; }
 
-int run (string[] argv) {
-    try {
-        var p = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
-        p.wait ();
-        return p.get_if_exited () ? p.get_exit_status () : -1;
-    } catch (Error e) { return -1; }
-}
-
 string? verify (uint8[] data, uint8[] sig, string keyring) {
     var loop = new MainLoop ();
     string? result = null;
@@ -190,16 +182,15 @@ int main (string[] args) {
     });
 
     Test.add_func ("/catalog/signature", () => {
-        if (Environment.find_program_in_path ("gpg") == null || Environment.find_program_in_path ("gpgv") == null) { Test.skip ("no gpg"); return; }
-        var dir = temp_dir ();
-        var home = Path.build_filename (dir, "gnupg");
-        DirUtils.create (home, 0700);
-        yes (run ({ "gpg", "--homedir", home, "--batch", "--passphrase", "", "--quick-gen-key", "Test <t@example.invalid>", "ed25519", "sign", "never" }) == 0, "a key");
-        var data = Path.build_filename (dir, "catalog.json");
-        try { FileUtils.set_contents (data, "{ \"format\": 1, \"software\": [] }"); } catch (Error e) { }
-        yes (run ({ "gpg", "--homedir", home, "--batch", "--detach-sign", "-o", data + ".sig", data }) == 0, "signed");
-        var keyring = Path.build_filename (dir, "key.gpg");
-        yes (run ({ "gpg", "--homedir", home, "--batch", "-o", keyring, "--export", "t@example.invalid" }) == 0, "the public key");
+        if (Environment.find_program_in_path ("gpgv") == null) { Test.skip ("no gpgv"); return; }
+        // Signed beforehand, by a throwaway key nobody kept: signing here would start gpg-agent and its smart card
+        // daemon, which can wait forever on a real computer's card reader. gpgv starts neither. To make them again, in
+        // a new GNUPGHOME whose gpg-agent.conf says disable-scdaemon:
+        //   gpg --batch --passphrase '' --quick-gen-key 'Test <t@example.invalid>' ed25519 sign never
+        //   gpg --batch --detach-sign catalog.json && gpg --batch -o key.gpg --export t@example.invalid
+        var signed = Path.build_filename (Environment.get_variable ("SOFTWARE_SOURCE") ?? ".", "test", "fixtures", "signed");
+        var data = Path.build_filename (signed, "catalog.json");
+        var keyring = Path.build_filename (signed, "key.gpg");
         uint8[] bytes, sig;
         try { FileUtils.get_data (data, out bytes); FileUtils.get_data (data + ".sig", out sig); } catch (Error e) { error (e.message); }
         yes (verify (bytes, sig, keyring) == null, "a good signature");
@@ -207,9 +198,7 @@ int main (string[] args) {
         changed[3] ^= 1;
         yes (verify (changed, sig, keyring) != null, "a changed catalogue");
         yes (verify (bytes, new uint8[] { 1, 2, 3 }, keyring) != null, "not a signature");
-        yes (verify (bytes, sig, Path.build_filename (dir, "none.gpg")) != null, "no key");
-        run ({ "gpgconf", "--homedir", home, "--kill", "all" });
-        remove_tree (dir);
+        yes (verify (bytes, sig, Path.build_filename (signed, "none.gpg")) != null, "no key");
     });
 
     Test.add_func ("/appimagehub", () => {
