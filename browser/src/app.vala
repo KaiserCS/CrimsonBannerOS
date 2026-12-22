@@ -171,7 +171,7 @@ public class App : Gtk.Application {
         string[,] keys = {
             { "win.new-tab", "<Control>t" }, { "win.close-tab", "<Control>w <Control>F4" }, { "win.reopen-tab", "<Control><Shift>t" },
             { "win.focus-address", "<Control>l <Alt>d F6" }, { "win.reload", "<Control>r F5" },
-            { "win.reload-hard", "<Control><Shift>r <Shift>F5" }, { "win.back", "<Alt>Left Back" }, { "win.forward", "<Alt>Right Forward" },
+            { "win.reload-hard", "<Control><Shift>r <Shift>F5" }, { "win.back", "<Alt>Left Back" }, { "win.forward", "<Alt>Right Forward" }, { "win.home", "<Alt>Home HomePage" },
             { "win.find", "<Control>f" }, { "win.find-next", "<Control>g" }, { "win.find-prev", "<Control><Shift>g" },
             { "win.zoom-in", "<Control>plus <Control>equal <Control>KP_Add" }, { "win.zoom-out", "<Control>minus <Control>KP_Subtract" },
             { "win.zoom-reset", "<Control>0 <Control>KP_0" }, { "win.print", "<Control>p" }, { "win.reader", "F9 <Control><Alt>r" },

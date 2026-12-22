@@ -39,7 +39,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private const ActionEntry[] ACTIONS = {
         { "new-tab", act_new_tab }, { "close-tab", act_close_tab }, { "reopen-tab", act_reopen_tab },
         { "focus-address", act_focus_address }, { "reload", act_reload }, { "reload-hard", act_reload_hard },
-        { "back", act_back }, { "forward", act_forward }, { "open", act_open, "s" }, { "nothing", act_nothing },
+        { "back", act_back }, { "forward", act_forward }, { "home", act_home }, { "open", act_open, "s" }, { "nothing", act_nothing },
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
@@ -137,6 +137,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         toolbar.append (back);
         toolbar.append (forward);
         toolbar.append (reload);
+        toolbar.append (tool ("go-home-symbolic", "Home", "Alt+Home", "win.home"));
         if (private_window) {                       // in words too: colour alone wouldn't say it
             var badge = Crimson.badge ("Private");
             badge.margin_start = 6;
@@ -522,6 +523,14 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     // ── actions ──
 
+    /// Home in the tab that's in front: Back returns to the page.
+    private void act_home () {
+        var t = current;
+        if (t == null) { add_tab (START_URL, true); return; }
+        editing = false;
+        t.load (START_URL);
+        t.view.grab_focus ();                       // the arrow keys flip through it
+    }
     private void act_new_tab () { add_tab (START_URL, true); }
     private void act_close_tab () { if (current != null) close_tab (current); }
     private void act_reopen_tab () {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The pages Crimson Online writes itself: a new tab, what went wrong, and the reader view.
+// The pages Crimson Online writes itself: home, what went wrong, and the reader view.
 namespace Online.Pages {
 
     private string style () {
@@ -13,74 +13,85 @@ a.btn{display:inline-block;margin-top:18px;
 padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decoration:none}code{word-break:break-all}</style>""".replace ("ACCENT", accent);
     }
 
-    /// The new tab's front panel: a deck like an app's own (deck.css), in light, dark and high contrast.
-    private string panel_style () {
+    private string part (string name) {
+        try { return (string) resources_lookup_data ("/org/redstaros/Online/" + name, ResourceLookupFlags.NONE).get_data (); }
+        catch (Error e) { GLib.error ("%s", e.message); }
+    }
+
+    /// The home page's colours: a deck like an app's own (deck.css), in light, dark and high contrast.
+    private string home_colours (bool contrast) {
         Crimson.Mode mode;
         string accent;
         Crimson.Theme.from_settings (out mode, out accent);
-        string colours, key, tray, scheme = mode == Crimson.Mode.DARK ? "dark" : "light";
-        if (Crimson.Theme.high_contrast_from_settings ()) {
-            scheme = "dark";
-            accent = "#FFD700";
-            colours = "--fg:#fff;--muted:#fff;--rule:#fff;background:#000";
-            key = "background:#000;border:1px solid #fff";
-            tray = "border:1px solid #fff";
-        } else if (mode == Crimson.Mode.DARK) {
-            colours = "--fg:#fff;--muted:#a3a7ad;--rule:#ffffff1a;background:linear-gradient(#1c1c1f,#09090a) fixed";
-            key = "background:linear-gradient(#ffffff26,#ffffff08 55%,#0000001f),#26262a;box-shadow:inset 0 1px #ffffff33,0 0 0 1px #0009,0 3px #0000008c,0 6px 10px #0006";
-            tray = "background:#00000057;box-shadow:inset 0 2px 6px #0009,0 1px #ffffff17";
-        } else {
-            colours = "--fg:#1a1a1e;--muted:#5c5f65;--rule:#0000001a;background:linear-gradient(#f6f6f8,#e8e8ec) fixed";
-            key = "background:linear-gradient(#fff,#f1f1f4 55%,#e4e4e9);box-shadow:inset 0 1px #fff,0 0 0 1px #00000029,0 3px #00000024,0 5px 9px #0000001f";
-            tray = "background:#0000000d;box-shadow:inset 0 2px 5px #00000024,0 1px #fff";
-        }
-        return "<style>html{color-scheme:" + scheme + "}body{" + colours + ";color:var(--fg);font:15px/1.45 system-ui,sans-serif;margin:0;padding:40px clamp(16px,5vw,56px)}"
-            + "main{max-width:860px;margin:auto}header{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;align-items:baseline;margin-bottom:22px}"
-            + "h1{font-size:26px;font-weight:600;margin:0}h2{font-size:16px;font-weight:600;margin:30px 0 4px}p{max-width:560px}.muted{color:var(--muted)}a{color:inherit;text-decoration:none}"
-            + "a:focus-visible{outline:2px solid " + accent + ";outline-offset:2px}"
-            + ".tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:14px;padding:16px;border-radius:20px;" + tray + "}"
-            + ".key{display:flex;flex-direction:column;justify-content:space-between;height:84px;padding:14px 16px;border-radius:14px;min-width:0;" + key + "}"
-            + ".key:active{transform:translateY(2px)}.key b{font-weight:300;font-size:30px;line-height:1}.key span,.row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
-            + ".key .name{font-size:16px;font-weight:600;display:block}.key .muted{font-size:13px;display:block}"
-            + ".row{display:flex;justify-content:space-between;gap:20px;padding:11px 4px;border-bottom:1px solid var(--rule)}.row:hover{text-decoration:underline}"
-            + ".row .muted{flex:none;max-width:45%}@media(prefers-reduced-motion:reduce){.key:active{transform:none}}</style>";
+        if (contrast) return ":root{color-scheme:dark;--accent:#ffd700;--fg:#fff;--muted:#fff;--rule:#fff;--key:#000;--raised:0 0 0 1px #fff;background:#000}";
+        if (mode == Crimson.Mode.DARK) return @":root{color-scheme:dark;--accent:$accent;--fg:#fff;--muted:#a3a7ad;--rule:#ffffff1a;--floor:#111113;"
+            + "--key:linear-gradient(#ffffff26,#ffffff08 55%,#0000001f),#26262a;--raised:inset 0 1px #ffffff33,0 0 0 1px #0009,0 2px #0000008c;background:linear-gradient(#1c1c1f,#09090a) fixed}";
+        return @":root{color-scheme:light;--accent:$accent;--fg:#1a1a1e;--muted:#5c5f65;--rule:#0000001a;--floor:#e8e8ec;"
+            + "--key:linear-gradient(#fff,#f1f1f4 55%,#e4e4e9);--raised:inset 0 1px #fff,0 0 0 1px #00000029,0 2px #00000024;background:linear-gradient(#f6f6f8,#dcdce2) fixed}";
     }
 
-    private void row (StringBuilder h, Link l) {
-        string url = html_escape (l.url), title = html_escape (l.title != "" ? l.title : l.url), site = html_escape (host (l.url));
-        h.append (@"<a class=row href=\"$url\" title=\"$url\"><span>$title</span><span class=muted>$site</span></a>");
-    }
-
-    /// How many bookmarks have a key with a number.
+    /// How many bookmarks have a number, and how many covers there are at most. The rest of the bookmarks are a list.
     private const int PRESETS = 9;
+    private const int COVERS = 60;
+    private const int VISITED = 8;
 
-    /// A new tab: the first bookmarks as numbered keys (Alt and the number opens one from anywhere, the number alone
-    /// from here), the rest of them, and outside private windows the pages visited last. The address bar is the search.
+    /// One sleeve. Nothing is fetched for it and no picture of the page is kept: it's drawn from the site's
+    /// name, in another ink than the one before it. Gives back its ink.
+    private uint cover (StringBuilder h, Link l, int number, uint before) {
+        string plain = l.title != "" ? l.title : l.url, site = host (l.url);
+        uint look = str_hash (site != "" ? site : l.url);
+        uint ink = look % 5 != before ? look % 5 : (look + 1) % 5;
+        unichar first = 0x2022;
+        for (int i = 0; plain.get_next_char (ref i, out first);) if (first.isalnum ()) break;
+        if (!first.isalnum ()) first = 0x2022;
+        string url = html_escape (l.url), title = html_escape (plain), at = html_escape (site), letter = first.toupper ().to_string ();
+        h.append_printf ("<li><a class='cover i%u s%u' href=\"%s\" title=\"%s\" data-site=\"%s\"", ink, look / 5 % 6, url, title, at);
+        if (number > 0) h.append_printf (" data-key=%d aria-keyshortcuts=\"Alt+%d\"", number, number);
+        h.append_printf (" draggable=false><span class=art></span><span class=letter aria-hidden=true>%s</span><span class=print><span>%s</span>", letter, title);
+        if (number > 0) h.append_printf ("<b aria-hidden=true>%d</b>", number);
+        h.append ("</span></a></li>");
+        return ink;
+    }
+
+    /// The home page, which a new tab opens with: the bookmarks as covers to flip through, the first nine with a number
+    /// (Alt and the number opens one from anywhere, the number alone from here), then, outside private windows, the pages
+    /// visited last. The address bar is the search.
     public string start (Store store, bool private_window) {
-        var h = new StringBuilder ("<!doctype html><html lang=en><head><meta charset=utf-8><title>New tab</title>");
-        h.append (panel_style ());
-        h.append ("</head><body><main><header><h1>Presets</h1>");
+        bool contrast = Crimson.Theme.high_contrast_from_settings ();
+        var h = new StringBuilder ("<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Home</title><style>");
+        h.append (home_colours (contrast));
+        h.append (part ("home.css"));
+        h.append (contrast ? "</style></head><body class=contrast><h1>Home</h1>" : "</style></head><body><h1>Home</h1>");
         var marks = store.bookmarks ();
-        if (marks.length == 0) h.append ("</header><p class=muted>Your bookmarks go here. Press Ctrl+D on a page to add it.</p>");
-        else {
-            h.append ("<span class=muted>Alt and a number opens one</span></header><nav class=tray aria-label=Presets>");
-            for (int i = 0; i < marks.length && i < PRESETS; i++) {
-                string url = html_escape (marks[i].url), title = html_escape (marks[i].title != "" ? marks[i].title : marks[i].url);
-                string site = html_escape (host (marks[i].url)), n = (i + 1).to_string ();
-                h.append (@"<a class=key href=\"$url\" title=\"$url\" aria-keyshortcuts=\"Alt+$n\"><b aria-hidden=true>$n</b><span><span class=name>$title</span><span class=muted>$site</span></span></a>");
+        int shown = int.min (marks.length, COVERS), covers = shown;
+        var known = new GenericSet<string> (str_hash, str_equal);
+        for (int i = 0; i < marks.length; i++) known.add (marks[i].url);
+        var list = new StringBuilder ();
+        uint ink = 9;
+        for (int i = 0; i < shown; i++) ink = cover (list, marks[i], i < PRESETS ? i + 1 : 0, ink);
+        if (!private_window) {
+            var seen = store.history (VISITED);
+            for (int i = 0; i < seen.length; i++) if (!known.contains (seen[i].url)) { ink = cover (list, seen[i], 0, ink); covers++; }
+        }
+        if (covers > 0) {
+            h.append ("<nav aria-label='Bookmarks and pages visited lately'><ol class=flow>");
+            h.append (list.str);
+            h.append_printf ("</ol></nav><div class=now><a tabindex=-1></a><span class=muted></span></div><div class=dial><button aria-label=Previous>‹</button>"
+                + "<input type=range min=0 max=%d value=0 aria-label='Flip through'><button aria-label=Next>›</button></div>", covers - 1);
+        }
+        if (marks.length == 0) h.append ("<p class='note muted'>Your bookmarks go here. Press Ctrl+D on a page to add it.</p>");
+        if (private_window) h.append ("<p class='note muted'>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark are kept.</p>");
+        if (marks.length > shown) {
+            h.append ("<div class=more><h2>More bookmarks</h2>");
+            for (int i = shown; i < marks.length; i++) {
+                string url = html_escape (marks[i].url), title = html_escape (marks[i].title != "" ? marks[i].title : marks[i].url), site = html_escape (host (marks[i].url));
+                h.append (@"<a class=row href=\"$url\" title=\"$url\"><span>$title</span><span class=muted>$site</span></a>");
             }
-            h.append ("</nav>");
+            h.append ("</div>");
         }
-        if (private_window) h.append ("<p class=muted>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark are kept.</p>");
-        else {
-            var seen = store.history (6);
-            if (seen.length > 0) h.append ("<h2>Visited lately</h2>");
-            for (int i = 0; i < seen.length; i++) row (h, seen[i]);
-        }
-        if (marks.length > PRESETS) h.append ("<h2>More bookmarks</h2>");
-        for (int i = PRESETS; i < marks.length; i++) row (h, marks[i]);
-        h.append ("</main><script>addEventListener('keydown',function(e){if(e.ctrlKey||e.altKey||e.metaKey||!/^[1-9]$/.test(e.key))return;");
-        h.append ("var k=document.querySelectorAll('.key')[e.key-1];if(k)k.click()})</script></body></html>");
+        h.append ("<script>");
+        h.append (part ("home.js"));
+        h.append ("</script></body></html>");
         return h.str;
     }
 
