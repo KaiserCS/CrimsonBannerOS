@@ -401,6 +401,18 @@ int main (string[] args) {
         eq (pg.files_for (1342)[0], "https://gutenberg.pglaf.org/cache/epub/1342/pg1342-images-3.epub", "the best file");
     });
 
+    // the real catalogue is 21 MB: reading one has to take time in step with its size (4 MB took minutes when it didn't)
+    Test.add_func ("/gutenberg-large-catalogue", () => {
+        var csv = new StringBuilder ("Text#,Type,Issued,Title,Language,Authors,Subjects,LoCC,Bookshelves\n");
+        for (int i = 1; i <= 40000; i++)
+            csv.append_printf ("%d,Text,2000-01-01,\"Book %d, or \"\"The Large Catalogue\"\"\",en,\"Author, Ann, 1850-1900\",Fiction,PR,\r\n", i, i);
+        var timer = new Timer ();
+        var list = GutenbergSource.parse (csv.str, null);
+        yes (list.length == 40000, "every book");
+        eq (list[39999].title, "Book 40000, or \"The Large Catalogue\"", "the last book");
+        yes (timer.elapsed () < 30, "read in %.1f s".printf (timer.elapsed ()));
+    });
+
     Test.add_func ("/gutenberg", () => { wait_gutenberg_test (); });
 
     Test.add_func ("/catalogues", () => {

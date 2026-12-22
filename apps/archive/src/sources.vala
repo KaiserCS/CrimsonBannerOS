@@ -726,16 +726,19 @@ namespace Csv {
         var row = new GenericArray<string> ();
         var f = new StringBuilder ();
         bool q = false;
-        for (int i = 0; i < text.length; i++) {
+        // a string's length is counted afresh each time it's asked for: once here, not once a character, or Project
+        // Gutenberg's catalogue (21 MB) takes hours
+        int n = text.length;
+        for (int i = 0; i < n; i++) {
             char c = text[i];
             if (q) {
-                if (c == '"' && i + 1 < text.length && text[i + 1] == '"') { f.append_c ('"'); i++; }
+                if (c == '"' && i + 1 < n && text[i + 1] == '"') { f.append_c ('"'); i++; }
                 else if (c == '"') q = false;
                 else f.append_c (c);
             } else if (c == '"') q = true;
             else if (c == ',') { row.add (f.str); f.truncate (); }
             else if (c == '\n' || c == '\r') {
-                if (c == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+                if (c == '\r' && i + 1 < n && text[i + 1] == '\n') i++;
                 row.add (f.str); f.truncate ();
                 if (row.length > 1 || row[0].length > 0) rows.add (row);
                 row = new GenericArray<string> ();
