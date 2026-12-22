@@ -83,5 +83,13 @@ void main (string[] args) {
         turned.transform = 1;
         at (DisplayArrange.plan ({ a, b }, b, a, turned, "above")[0], "b", 0, -1280);
     });
+    Test.add_func ("/displays/dragged", () => {
+        var a = screen ("a", 1920, 1080, 0, 0);
+        var b = screen ("b", 1280, 720, 1920, 0);
+        assert (DisplayArrange.nearest_side (b, a, 0, 40) == "right");
+        assert (DisplayArrange.nearest_side (b, a, -3300, 100) == "left");
+        assert (DisplayArrange.nearest_side (b, a, -1600, -800) == "above");
+        assert (DisplayArrange.nearest_side (b, a, -1600, 1100) == "below");
+    });
     Test.run ();
 }

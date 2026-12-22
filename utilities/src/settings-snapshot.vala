@@ -14,16 +14,16 @@ internal class SystemSnapshot : Gtk.Box {
         facts.row_spacing = 8;
         panel.append (facts);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        var refresh = new Gtk.Button.with_label ("Refresh");
+        var refresh = Crimson.pill ("Refresh");
         refresh.clicked.connect (read_snapshot);
         actions.append (refresh);
-        var copy = new Gtk.Button.with_label ("Copy summary");
+        var copy = Crimson.pill ("Copy summary");
         copy.clicked.connect (() => {
             get_clipboard ().set_text (report);
             feedback.label = "Summary copied.";
         });
         actions.append (copy);
-        var save = new Gtk.Button.with_label ("Save summary…");
+        var save = Crimson.pill ("Save summary…");
         save.clicked.connect (() => save_summary.begin ());
         actions.append (save);
         panel.append (actions);

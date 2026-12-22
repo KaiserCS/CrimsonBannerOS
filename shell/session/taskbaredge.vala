@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Which edge of the screen the taskbar runs along (Settings → Desktop & Taskbar → Taskbar position, the
+// Which edge of the screen the taskbar runs along (Settings → Taskbar → Taskbar position, the
 // TaskbarPosition key): the bottom, as it always was, or the top, the left or the right. Kept free of GTK so the
 // sums the shell and redstar-comp share (the room it keeps, where its menus open) are tested on their own.
 namespace Session {

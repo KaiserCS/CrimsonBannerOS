@@ -6,19 +6,19 @@ private class DiagnosticsControls : Gtk.Box {
     private Gtk.TextBuffer facts = new Gtk.TextBuffer (null);
     private Gtk.TextBuffer crashes = new Gtk.TextBuffer (null);
     private Gtk.TextBuffer browser = new Gtk.TextBuffer (null);
-    private Gtk.Button copy = new Gtk.Button.with_label ("Copy system facts");
-    private Gtk.Button export_button = new Gtk.Button.with_label ("Export diagnostics…");
-    private Gtk.Button clear = new Gtk.Button.with_label ("Clear logs…");
+    private Gtk.Button copy = Crimson.pill ("Copy system facts");
+    private Gtk.Button export_button = Crimson.pill ("Export diagnostics…");
+    private Gtk.Button clear = Crimson.pill ("Clear logs…");
 
     public DiagnosticsControls (DBusConnection? bus, bool sample) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 12);
         this.bus = bus;
         this.sample = sample;
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        export_button.add_css_class ("primary");
+        export_button.add_css_class ("accent");
         actions.append (export_button);
         actions.append (copy);
-        var open = new Gtk.Button.with_label ("Open logs folder");
+        var open = Crimson.pill ("Open logs folder");
         var log_actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         log_actions.append (open);
         log_actions.append (clear);

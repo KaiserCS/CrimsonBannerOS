@@ -614,7 +614,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (menu_up != null || tasks.busy || touched) { rebuild_waiting = true; return; }
         var windows = sample ? desk.comp.windows.all ()
             : Session.Tasks.on_screen (desk.comp.windows.all (), screen, first, desk.taskbar_screens (), desk.settings.taskbar_all_screens);
-        // the desktop in use's windows (Settings → Desktop & Taskbar can list every desktop's)
+        // the desktop in use's windows (Settings → Taskbar can list every desktop's)
         var desktops = desk.settings.get_bool ("TaskbarAllDesktops", false) ? null : desk.comp.desktops;
         items = Session.Tasks.build (desk.settings.pinned_apps, windows, desk.apps, desktops);
         // a preview up stays up, on the new button for the same program
@@ -1092,7 +1092,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         menu_item (box, pop, voice ? "Hide the Voice Assistant button" : "Show the Voice Assistant button",
                    "audio-input-microphone-symbolic", () => desk.set_shell_setting ("VoiceAssistantButton", voice ? "false" : "true"));
         rule (box);
-        menu_item (box, pop, "Taskbar settings", "emblem-system-symbolic", () => desk.open_settings ("Desktop & Taskbar"));
+        menu_item (box, pop, "Taskbar settings", "emblem-system-symbolic", () => desk.open_settings ("Taskbar"));
         pop.child = box;
         pop.popup ();
     }
@@ -1274,7 +1274,7 @@ public class Taskbar : Gtk.ApplicationWindow {
 /// Start as the banner: the desktop's banner, small, a white star on crimson cloth with a gold stitch inside its edge;
 /// on a taskbar at the foot it rises Taskbar.OVERHANG above the bar's edge with no rod, on the other edges it hangs
 /// from a short rod along the bar's edge. Pointed at it hangs a little lower and lighter, open lower and lighter still, eased over
-/// 150 ms (at once with Reduce motion). Settings → Desktop & Taskbar can make it the round badge instead.
+/// 150 ms (at once with Reduce motion). Settings → Taskbar can make it the round badge instead.
 public class Banner : Gtk.DrawingArea {
     private unowned Session.Settings settings;
     private double hang = 1.0;          // the cloth's length: 1 at rest, 1.08 pointed at, 1.21 open

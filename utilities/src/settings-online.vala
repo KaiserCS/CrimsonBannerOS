@@ -47,7 +47,7 @@ private class BrowserDataControls : Gtk.Box {
         cache.active = true;
         var site = new Gtk.CheckButton.with_label ("Permissions and zoom chosen for sites");
         foreach (var check in new Gtk.CheckButton[] { history, cookies, cache, site }) card.append (check);
-        var clear = new Gtk.Button.with_label ("Clear data");
+        var clear = Crimson.pill ("Clear data");
         clear.halign = Gtk.Align.START;
         clear.add_css_class ("destructive-action");
         clear.clicked.connect (() => {

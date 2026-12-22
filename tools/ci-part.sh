@@ -100,7 +100,7 @@ utilities)
   done
   draw util-unpack-empty $U/crimson-unpack
   # Settings' routes take encoded page names, including on a fresh start
-  for p in 'Wi-Fi%20%26%20Network' 'Software%20Updates' About 'Desktop%20%26%20Taskbar' Tablet%20mode Displays Users Account Printers Bluetooth 'Crimson%20Online'; do
+  for p in 'Wi-Fi%20%26%20Network' 'Software%20Updates' About Taskbar 'Windows%20%26%20desktops' Notifications Tablet%20mode Displays Sound Mouse 'Power%20%26%20battery' Users Account Printers Bluetooth 'Crimson%20Online'; do
     draw "settings-${p//%20/-}" $U/crimson-settings --sample "crimson-settings:$p"
   done
   # Terminal: tabs and a split, the find bar, the profiles window, and light

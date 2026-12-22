@@ -24,18 +24,6 @@ private class InstalledPrograms : Object {
     }
 }
 
-private Gtk.Box settings_labelled_row (string title, Gtk.Widget control, string tooltip = "") {
-    var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-    var text = new Gtk.Label (title);
-    text.xalign = 0;
-    text.wrap = true;
-    text.hexpand = true;
-    row.append (text);
-    row.append (control);
-    if (tooltip != "") row.tooltip_text = tooltip;
-    return row;
-}
-
 private class DefaultAppControls : Gtk.Box {
     private DBusConnection? bus;
     private bool sample;
@@ -128,7 +116,7 @@ private class StartupControls : Gtk.Box {
             pick.enable_search = true;
             pick.hexpand = true;
             pick.update_property (Gtk.AccessibleProperty.LABEL, "Installed program", -1);
-            var add = new Gtk.Button.with_label ("Add");
+            var add = Crimson.pill ("Add");
             add.sensitive = false;
             pick.notify["selected"].connect (() => add.sensitive = pick.selected > 0 && pick.selected <= installed.ids.length);
             add.clicked.connect (() => {
@@ -183,7 +171,7 @@ private class StartupControls : Gtk.Box {
         var controls = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         controls.append (toggle);
         if (user_entry) {
-            var remove = new Gtk.Button.with_label ("Remove");
+            var remove = Crimson.pill ("Remove");
             remove.update_property (Gtk.AccessibleProperty.LABEL, "Remove " + title, -1);
             remove.clicked.connect (() => change ("remove", id));
             controls.append (remove);

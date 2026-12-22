@@ -125,6 +125,7 @@ private class Accounts : Object {
 // Two password fields and a button, in a popover: "the password, and again".
 private Gtk.MenuButton password_button (string label, string action, owned PasswordChosen chosen) {
     var button = new Gtk.MenuButton ();
+    button.add_css_class ("pill");
     button.label = label;
     button.always_show_arrow = false;
     var pop = new Gtk.Popover ();
@@ -141,8 +142,8 @@ private Gtk.MenuButton password_button (string label, string action, owned Passw
     again.placeholder_text = "The same again";
     again.update_property (Gtk.AccessibleProperty.LABEL, "New password again", -1);
     var problem = Utility.status_line ();
-    var go = new Gtk.Button.with_label (action);
-    go.add_css_class ("suggested-action");
+    var go = Crimson.pill (action);
+    go.add_css_class ("accent");
     go.halign = Gtk.Align.END;
     box.append (first);
     box.append (again);
@@ -258,6 +259,7 @@ private class UsersControls : Gtk.Box {
 
     private Gtk.MenuButton add_button () {
         var button = new Gtk.MenuButton ();
+        button.add_css_class ("pill");
         button.label = "Add a user…";
         button.halign = Gtk.Align.START;
         button.always_show_arrow = false;
@@ -285,8 +287,8 @@ private class UsersControls : Gtk.Box {
         again.update_property (Gtk.AccessibleProperty.LABEL, "Password again", -1);
         var admin = new Gtk.CheckButton.with_label ("Administrator (can install software and change the system)");
         var problem = Utility.status_line ();
-        var go = new Gtk.Button.with_label ("Add user");
-        go.add_css_class ("suggested-action");
+        var go = Crimson.pill ("Add user");
+        go.add_css_class ("accent");
         go.halign = Gtk.Align.END;
         foreach (var w in new Gtk.Widget[] { real, login, password, again, admin, problem, go }) box.append (w);
         pop.child = box;

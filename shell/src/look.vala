@@ -774,7 +774,7 @@ namespace Look {
     private Gtk.CssProvider? glass = null;
     private string? glass_now = null;
 
-    /// The taskbar's glass: how much of it shows (Settings → Desktop & Taskbar, TaskbarOpacity, 30–100%; 60 at first)
+    /// The taskbar's glass: how much of it shows (Settings → Appearance → Glass, TaskbarOpacity, 30–100%; 60 at first)
     /// and its tint (TaskbarTint: "" the smoked glass, "accent", or any #RRGGBB, deepened by Crimson.Theme.taskbar_tint
     /// so the labels stay readable). The notification pop-up, Start and the window previews are the same glass. High contrast keeps them solid.
     public void taskbar_glass (int percent, string tint, string accent) {

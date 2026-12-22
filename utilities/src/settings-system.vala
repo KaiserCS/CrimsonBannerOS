@@ -3,7 +3,7 @@
 private class AccountOverview : Gtk.Box {
     private Gtk.Image photo = new Gtk.Image ();
     private Gtk.Label state = Utility.status_line ();
-    private Gtk.Button choose = new Gtk.Button.with_label ("Browse photos…");
+    private Gtk.Button choose = Crimson.pill ("Browse photos…");
     private Gtk.FlowBox gallery = new Gtk.FlowBox ();
     private DBusConnection? bus;
     private string fallback;

@@ -30,6 +30,11 @@ public class ScreenInfo : Object {
 
     public string mode () { return mhz > 0 ? "%dx%d@%d".printf (width, height, mhz) : "%dx%d".printf (width, height); }
 
+    public bool same_as (ScreenInfo o) {
+        return on == o.on && width == o.width && height == o.height && mhz == o.mhz && Math.fabs (scale - o.scale) < 0.001
+               && x == o.x && y == o.y && transform == o.transform;
+    }
+
     /// What the compositor is told about a screen, to change or to put back.
     public ScreenInfo placed () {
         var s = new ScreenInfo ();
@@ -53,6 +58,15 @@ namespace DisplayArrange {
         if (screen.x + screen.logical_width () <= main.x) return "left";
         if (screen.y + screen.logical_height () <= main.y) return "above";
         return screen.y >= main.y + main.logical_height () ? "below" : "right";
+    }
+
+    /// The side of the main screen a screen is nearest to once it's been dragged this far.
+    public string nearest_side (ScreenInfo screen, ScreenInfo main, int by_x, int by_y) {
+        double w = (screen.logical_width () + main.logical_width ()) / 2.0, h = (screen.logical_height () + main.logical_height ()) / 2.0;
+        double x = (screen.x + by_x + screen.logical_width () / 2.0 - main.x - main.logical_width () / 2.0) / w;
+        double y = (screen.y + by_y + screen.logical_height () / 2.0 - main.y - main.logical_height () / 2.0) / h;
+        if (Math.fabs (x) >= Math.fabs (y)) return x < 0 ? "left" : "right";
+        return y < 0 ? "above" : "below";
     }
 
     private bool overlap (int a, int a_length, int b, int b_length) { return a < b + b_length && b < a + a_length; }

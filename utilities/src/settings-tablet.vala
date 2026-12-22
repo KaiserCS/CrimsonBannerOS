@@ -263,22 +263,8 @@ internal partial class SettingsWindow {
 
     private void tablet_page () {
         section ("When it's on");
-        string[] modes = { "off", "auto", "on" }, names = { "Off", "Automatic", "On" };
-        var tray = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        tray.add_css_class ("deck-seg");
-        tray.homogeneous = true;
-        Gtk.ToggleButton? first = null;
-        for (int i = 0; i < modes.length; i++) {
-            string mode = modes[i];
-            var key = new Gtk.ToggleButton.with_label (names[i]);
-            if (first == null) first = key;
-            else key.set_group (first);
-            key.active = values.lookup ("TabletMode") == mode;
-            key.toggled.connect (() => { if (key.active && values.lookup ("TabletMode") != mode) tablet_change.begin (mode); });
-            tray.append (key);
-        }
-        tray.update_property (Gtk.AccessibleProperty.LABEL, "Tablet mode", -1);
-        group.append (tray);
+        group.append (settings_tray ("Tablet mode", { "Off", "Automatic", "On" }, { "off", "auto", "on" }, values.lookup ("TabletMode") ?? "",
+                                     (mode) => { if (values.lookup ("TabletMode") != mode) tablet_change.begin (mode); }));
         tablet_now = new Gtk.Label (tablet_words ());
         tablet_now.xalign = 0;
         tablet_now.wrap = true;

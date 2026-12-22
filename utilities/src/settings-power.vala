@@ -5,7 +5,7 @@ private class PowerProfiles : Gtk.Box {
     private const string[] PATHS = { "/org/freedesktop/UPower/PowerProfiles", "/net/hadess/PowerProfiles" };
     private const string[] PROFILE_IDS = { "power-saver", "balanced", "performance" };
     private const string[] PROFILE_LABELS = { "Power saver", "Balanced", "Performance" };
-    private Gtk.DropDown profile = new Gtk.DropDown (null, null);
+    private Gtk.Box profile = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.Label status = Utility.status_line ();
     private string[] available = {};
     private DBusConnection? bus;
@@ -16,17 +16,10 @@ private class PowerProfiles : Gtk.Box {
     public PowerProfiles (bool sample) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 12);
         this.sample = sample;
-        profile.halign = Gtk.Align.START;
-        profile.set_size_request (160, -1);
-        profile.update_property (Gtk.AccessibleProperty.LABEL, "Power mode", -1);
         append (profile);
         append (status);
 
         profile.sensitive = false;
-        profile.notify["selected"].connect (() => {
-            if (loading || sample || profile.selected >= available.length) return;
-            change.begin (available[profile.selected]);
-        });
         if (sample) {
             show_profiles (PROFILE_IDS, "balanced");
         } else {
@@ -79,17 +72,16 @@ private class PowerProfiles : Gtk.Box {
 
     private void show_profiles (string[] ids, string current) {
         loading = true;
-        var names = new Gtk.StringList (null);
+        string[] names = {};
         available = {};
-        uint selected = Gtk.INVALID_LIST_POSITION;
         for (int i = 0; i < PROFILE_IDS.length; i++) {
             if (!(PROFILE_IDS[i] in ids)) continue;
-            if (PROFILE_IDS[i] == current) selected = (uint) available.length;
             available += PROFILE_IDS[i];
-            names.append (PROFILE_LABELS[i]);
+            names += PROFILE_LABELS[i];
         }
-        profile.model = names;
-        profile.selected = selected;
+        clear_rows (profile);
+        if (available.length > 0)
+            profile.append (settings_tray ("Power mode", names, available, current, (id) => { if (!loading && !sample) change.begin (id); }));
         profile.sensitive = available.length > 0;
         status.label = available.length > 0
             ? "Power saver uses less energy. Performance prioritises speed."
