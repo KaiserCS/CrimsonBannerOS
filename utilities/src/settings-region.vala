@@ -6,8 +6,8 @@ private class KeyboardControls : Gtk.Box {
     private string[] selected = {};
     private Gtk.DropDown layouts = new Gtk.DropDown (null, null);
     private Gtk.DropDown variants = new Gtk.DropDown (null, null);
-    private Gtk.Button add = new Gtk.Button.with_label ("Add");
-    private Gtk.Button login = new Gtk.Button.with_label ("Use these layouts at the login screen");
+    private Gtk.Button add = Crimson.pill ("Add");
+    private Gtk.Button login = Crimson.pill ("Use these layouts at the login screen");
     private Gtk.Box active = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
     private Gtk.Label status = Utility.status_line ();
 
@@ -117,7 +117,7 @@ private class KeyboardControls : Gtk.Box {
             int index = i;
             var title = display_name (selected[i]);
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-            var up = new Gtk.Button.with_label ("Move up");
+            var up = Crimson.pill ("Move up");
             up.sensitive = i > 0;
             up.update_property (Gtk.AccessibleProperty.LABEL, "Move up " + title, -1);
             up.clicked.connect (() => {
@@ -127,7 +127,7 @@ private class KeyboardControls : Gtk.Box {
                 values[index - 1] = item;
                 save (values);
             });
-            var remove = new Gtk.Button.with_label ("Remove");
+            var remove = Crimson.pill ("Remove");
             remove.update_property (Gtk.AccessibleProperty.LABEL, "Remove " + title, -1);
             remove.clicked.connect (() => {
                 string[] values = {};

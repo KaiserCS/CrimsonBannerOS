@@ -55,12 +55,25 @@ button.settings-swatch:checked { background: none; }
 .settings-window .tablet-screen { border-radius: 5px; background-image: url("resource:///org/redstaros/settings/settings-desktop.jpg");
     background-size: cover; background-position: center; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.90); }
 .settings-window .panel .tablet-screen dropdown > button { padding: 6px 12px; }
-.high-contrast .settings-window .tablet-body, .high-contrast.settings-window .tablet-body { background-image: none; background-color: #000000;
+.high-contrast.settings-window .tablet-body { background-image: none; background-color: #000000;
     box-shadow: 0 0 0 2px #FFFFFF; }
 .high-contrast.settings-window .tablet-screen { background-image: none; background-color: #000000; box-shadow: 0 0 0 1px #FFFFFF; }
 .settings-window .panel entry, .settings-window .panel spinbutton { border: none; background-color: alpha(@fg, 0.04);
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
-.high-contrast .settings-window .panel, .high-contrast .settings-window button.settings-theme, .high-contrast .settings-window .panel dropdown > button,
-.high-contrast .settings-window .settings-sidebar entry{
-    background-image: none; box-shadow: none; border: 1px solid white; }
-.high-contrast .settings-window button.settings-theme:checked, .high-contrast .settings-window .settings-sidebar button.nav.on { border: 2px solid #FFD700; }
+.high-contrast.settings-window .panel, .high-contrast.settings-window button.settings-theme, .high-contrast.settings-window .panel dropdown > button,
+.high-contrast.settings-window .settings-sidebar entry{
+    background-image: none; background-color: #000000; box-shadow: none; border: 1px solid white; }
+.high-contrast.settings-window button.settings-theme:checked, .high-contrast.settings-window .settings-sidebar button.nav.on { border: 2px solid #FFD700; }
+
+/* A page's rows (settings-rows.vala): a hairline between one and the next, as far from both. */
+.settings-window .settings-row { min-height: 32px; }
+.settings-window .settings-row + .settings-row { border-top: 1px solid @panel_border; padding-top: 12px; }
+.settings-window .settings-figure { font-size: 30px; font-weight: bold; }
+.settings-window button.settings-mute { min-width: 32px; min-height: 32px; padding: 0; border-radius: 999px; }
+.settings-window menubutton.pill > button { border-radius: 999px; padding: 6px 14px; min-height: 16px; font-size: 11.5px; font-weight: bold; }
+.settings-window button.pill.destructive-action { color: #FFFFFF; background-color: @danger; }
+/* where a picture stands: a sunk place in the panel (settings-pictures.vala) */
+.settings-window .settings-stage { border-radius: 10px; background-color: @field;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
+.high-contrast.settings-window .settings-stage { background-color: #000000; box-shadow: 0 0 0 1px #FFFFFF; }
+.high-contrast.settings-window .settings-row + .settings-row { border-top-color: #FFFFFF; }

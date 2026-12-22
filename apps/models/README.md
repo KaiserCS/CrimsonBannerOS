@@ -151,7 +151,7 @@ applies to both interfaces.
 
 Right-click the taskbar and choose **Hide the Voice Assistant button** or
 **Show the Voice Assistant button**. You can also change this in **Settings**
-→ **Desktop & Taskbar**. The setting applies to every display and survives
+→ **Taskbar**. The setting applies to every display and survives
 sign-out. Hiding the button leaves the Start shortcut available.
 
 ### Enable English speech on Arch

@@ -6,7 +6,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.Box preferences = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
     private Gtk.Label page_title = Crimson.display ("Appearance");
     private Gtk.Label page_blurb = Crimson.muted ("");
-    private const string[] NATIVE_PAGES = {"Appearance", "Desktop & Taskbar", "Tablet mode", "Sound", "Accessibility",
+    private const string[] NATIVE_PAGES = {"Appearance", "Taskbar", "Windows & desktops", "Notifications", "Tablet mode", "Sound", "Accessibility",
                                             "Power & battery", "Date & time", "Games", "Diagnostics",
                                             "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Mouse", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
     private const string[] LOCAL_PAGES = {"Sound", "Date & time", "Games", "Diagnostics", "About"};
@@ -19,7 +19,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.Box pages = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.Label status = status_line ();
     private Gtk.ScrolledWindow nav_scroll = new Gtk.ScrolledWindow ();
-    private Gtk.Button retry = new Gtk.Button.with_label ("Try again");
+    private Gtk.Button retry = Crimson.pill ("Try again");
     private DBusConnection? bus;
     private bool sample;
     private bool busy;
@@ -36,6 +36,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         Object (application: app, title: "System Settings", default_width: 1040, default_height: 700);
         Crimson.glass_window (this);
         add_css_class ("settings-window");
+        add_css_class ("deck-look");
         this.sample = sample;
         var styles = new Gtk.CssProvider ();
         styles.load_from_resource ("/org/redstaros/settings/settings.css");
@@ -113,6 +114,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     public void open_location (File location) {
         string uri = location.get_uri ();
+        // one page before 26.12.8: the taskbar's settings are what links to it were for
+        if (uri == "redstar-settings:///desktop-taskbar" || uri == "crimson-settings:Desktop%20&%20Taskbar"
+            || uri == "crimson-settings:Desktop%20%26%20Taskbar") uri = "crimson-settings:Taskbar";
         // "crimson-settings:Mouse/Pointer speed" is a setting on a page
         string place = uri.has_prefix ("crimson-settings:") ? Uri.unescape_string (uri.substring ("crimson-settings:".length)) ?? "" : "";
         var parts = place.split ("/", 2);
@@ -153,6 +157,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                                    "Teal\t#0B7285", "Blue\t#1C7ED6", "Violet\t#5F3DC4", "Graphite\t#6B7280" };
                 values.insert ("Accent", Crimson.Theme.DEFAULT_ACCENT);
                 values.insert ("UiScale", "1");
+                values.insert ("UiFontSize", "14");
+                values.insert ("QtStyle", "gtk");
                 values.insert ("Theme", "Dark");
                 values.insert ("Sounds", "true");
                 values.insert ("BrowserSearchEngines", "DuckDuckGo\nGoogle\nBing\nBrave\nStartpage\nWikipedia");
@@ -198,6 +204,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("AvatarChoices", Environment.get_variable ("CRIMSON_AVATARS") ?? "");
                 values.insert ("ComputerName", "crimson-laptop");
                 values.insert ("InRedStarComp", "true");
+                values.insert ("BatteryPercent", "72");
+                values.insert ("BatteryCharging", "false");
             } else {
                 bus = yield Bus.get (BusType.SESSION);
                 var settings = yield request ("GetSettings", null, "(a{ss})");
@@ -269,15 +277,17 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private void section (string heading) {
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         box.append (Crimson.kicker (heading));
-        group = Crimson.panel ();
+        group = Crimson.panel (Gtk.Orientation.VERTICAL, 12);
         box.append (group);
         preferences.append (box);
     }
 
     private static string blurb_for (string page) {
         switch (page) {
-        case "Appearance": return "Light or dark, the accent colour, fonts and the pointer.";
-        case "Desktop & Taskbar": return "What the taskbar shows, how windows snap, notifications and pinned apps.";
+        case "Appearance": return "Light or dark, the accent colour, the glass, fonts and other programs.";
+        case "Taskbar": return "Where the taskbar is, what it shows and the apps pinned to it.";
+        case "Windows & desktops": return "Snapping, Alt+Tab, shadows and the desktops windows are on.";
+        case "Notifications": return "When messages from apps may interrupt you.";
         case "Tablet mode": return "Larger controls, windows that fill the screen and swipes, for using this computer by touch.";
         case "Accessibility": return "Larger text, high contrast, less motion, the screen reader and the on-screen keyboard.";
         case "Wi-Fi & Network": return "Wireless networks nearby, airplane mode and this computer's connections.";
@@ -326,17 +336,19 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             section ("Movement");
             add_choice ("MouseSpeed", "Pointer speed", {"50%", "75%", "100%", "125%", "150%", "175%", "200%"},
                         {"50", "75", "100", "125", "150", "175", "200"});
-            add_toggle ("NaturalScrolling", "Reverse the scroll wheel direction");
+            add_toggle ("NaturalScrolling", "Reverse the scroll wheel direction", "The page follows your finger, as on a phone.");
+            section ("Try it");
+            group.append (new MousePad ());
             section ("Pointer");
             installed_choice ("CursorTheme", "Pointer theme");
-            var install_cursor = new Gtk.Button.with_label ("Install cursor theme…");
+            var install_cursor = Crimson.pill ("Install cursor theme…");
             install_cursor.sensitive = !sample;
             install_cursor.clicked.connect (() => install_cursor_theme.begin ());
-            group.append (install_cursor);
-            group.append (Crimson.muted ("Choose a ZIP or tar archive containing one Xcursor theme."));
+            install_cursor.tooltip_text = "A ZIP or tar archive with one Xcursor theme in it";
             add_choice ("CursorSize", "Pointer size", {"24 px", "32 px", "40 px", "48 px", "64 px", "96 px"},
                         {"24", "32", "40", "48", "64", "96"});
-            add_toggle ("LargeCursor", "Keep the pointer at least 48 px");
+            add_toggle ("LargeCursor", "Keep the pointer at least 48 px", "Also on Accessibility, as the large mouse pointer.");
+            settings_key (group, install_cursor);
             break;
         case "Displays": displays_page (); break;
         case "Printers": printers_page (); break;
@@ -440,15 +452,22 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 palette.insert (swatch, -1);
             }
             group.append (palette);
+            if (values.contains ("TaskbarOpacity") || values.contains ("TaskbarTint") || values.contains ("WindowChrome")) {
+                section ("Glass");
+                if (values.contains ("TaskbarOpacity")) taskbar_opacity ();
+                if (values.contains ("TaskbarTint")) taskbar_tint ();
+                if (values.contains ("WindowChrome")) window_chrome ();
+            }
             if (sample || values.contains ("UiFontSize")) {
                 section ("Fonts");
                 installed_choice ("UiFont", "Interface font");
                 add_choice ("UiFontSize", "Text size", {"11 px", "12 px", "13 px", "14 px", "15 px", "16 px", "18 px", "20 px"},
                             {"11", "12", "13", "14", "15", "16", "18", "20"});
                 section ("Other programs");
-                add_toggle ("StyleOtherApps", "Apply Crimson Banner styling to GTK and Qt programs");
+                add_toggle ("StyleOtherApps", "Apply Crimson Banner styling to GTK and Qt programs",
+                            "Off leaves other programs with the themes chosen in them.");
                 var parent_box = group;
-                group = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+                group = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
                 parent_box.append (group);
                 other_controls = group;
                 group.sensitive = values.lookup ("StyleOtherApps") == "true";
@@ -463,20 +482,21 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Accessibility":
             section ("Text and controls");
             add_choice ("UiScale", "Desktop scale", {"100%", "125%", "150%", "175%", "200%"},
-                        {"1", "1.25", "1.5", "1.75", "2"});
+                        {"1", "1.25", "1.5", "1.75", "2"},
+                        "Makes everything bigger, from the next sign-in.");
             section ("Visibility and motion");
-            add_toggle ("HighContrast", "Use high contrast");
-            add_toggle ("ReduceMotion", "Reduce motion on the desktop");
+            add_toggle ("HighContrast", "Use high contrast", "Strong edges, with no glass or shadows.");
+            add_toggle ("ReduceMotion", "Reduce motion on the desktop", "Windows and panels appear without sliding or fading.");
             if (values.contains ("LargeCursor")) {
                 add_toggle ("LargeCursor", "Use a large mouse pointer");
                 section ("Hearing");
                 add_toggle ("Sounds", "Play system sounds");
-                var test = new Gtk.Button.with_label ("Preview notification sound");
+                var test = Crimson.pill ("Preview notification sound");
                 test.clicked.connect (() => preview_sound.begin ("notify"));
-                group.append (test);
+                settings_key (group, test);
                 section ("Keyboard and screen reader");
                 if (values.lookup ("ScreenReaderInstalled") == "true")
-                    add_toggle ("ScreenReaderOn", "Read the screen aloud with Orca");
+                    add_toggle ("ScreenReaderOn", "Read the screen aloud with Orca", "Super+Alt+S turns it on and off anywhere.");
                 else group.append (Crimson.muted ("Install Orca to enable the screen reader."));
                 string unavailable = values.lookup ("KeyboardUnavailable") ?? "";
                 if (unavailable == "") settings_utility ("Show the on-screen keyboard", "keyboard");
@@ -486,51 +506,42 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 settings_utility ("Show keyboard shortcuts", "shortcuts");
             }
             break;
-        case "Desktop & Taskbar":
+        case "Taskbar":
             if (values.contains ("TaskbarPosition")) {
                 section ("Taskbar position");
                 taskbar_position ();
             }
-            section ("Taskbar");
-            if (values.contains ("TaskbarOpacity")) taskbar_opacity ();
-            if (values.contains ("TaskbarTint")) taskbar_tint ();
-            if (values.contains ("WindowChrome")) window_chrome ();
-            add_toggle ("TaskbarLabels", "Show window titles next to taskbar icons");
+            section ("What it shows");
+            add_toggle ("TaskbarLabels", "Show window titles next to taskbar icons", "Off shows icons only, so more fit.");
             add_toggle ("TaskbarPreviews", "Show window previews when I point at a taskbar button");
-            add_toggle ("Clock24h", "Use a 24-hour clock");
-            section ("Windows and desktops");
-            add_toggle ("TaskViewButton", "Show Task View next to Start");
+            add_toggle ("TaskViewButton", "Show Task View next to Start", "Super+Tab opens it either way.");
             if (values.contains ("VoiceAssistantButton")) add_toggle ("VoiceAssistantButton", "Show Voice Assistant on the taskbar");
-            add_toggle ("TaskbarAllDesktops", "Show windows from every desktop on the taskbar");
-            if (values.contains ("TaskbarAllScreens")) add_toggle ("TaskbarAllScreens", "Show windows from every screen on each screen's taskbar");
-            add_toggle ("SnapAssist", "Suggest another window when I snap a window");
             if (values.contains ("StartBanner")) {
-                add_toggle ("AltTabAllDesktops", "Include windows from all desktops in Alt+Tab");
+                add_toggle ("StartBanner", "Show the banner on the Start button");
+                add_toggle ("PeekDesktop", "Peek at the desktop when I point at Show desktop", "Windows turn clear until the pointer moves away.");
+            }
+            section ("Which windows it lists");
+            add_toggle ("TaskbarAllDesktops", "Show windows from every desktop on the taskbar", "Off lists only the desktop you’re on.");
+            if (values.contains ("TaskbarAllScreens")) add_toggle ("TaskbarAllScreens", "Show windows from every screen on each screen's taskbar", "Off lists only the windows on that screen.");
+            if (values.contains ("StartBanner")) pinned_apps ();
+            break;
+        case "Windows & desktops":
+            section ("Arranging windows");
+            add_toggle ("SnapAssist", "Suggest another window when I snap a window", "Fills the other half of the screen with one click.");
+            if (values.contains ("StartBanner")) {
+                add_toggle ("WindowShadows", "Draw shadows under windows after the next sign-in", "Turn off on a slow graphics card.");
+                section ("Switching between them");
                 if (values.contains ("AltTabStyle"))
                     add_choice ("AltTabStyle", "Alt+Tab shows windows as", {"A row", "A stack"}, {"standard", "stack"});
-                add_toggle ("StartBanner", "Show the banner on the Start button");
-                add_toggle ("PeekDesktop", "Peek at the desktop when I point at Show desktop");
-                add_toggle ("WindowShadows", "Draw shadows under windows after the next sign-in");
+                add_toggle ("AltTabAllDesktops", "Include windows from all desktops in Alt+Tab", "Off keeps to the desktop you’re on.");
                 settings_utility ("Open Task View", "task-view");
-                section ("Notifications");
-                add_toggle ("DoNotDisturb", "Keep notifications in the centre without showing pop-ups");
-                section ("Pinned apps");
-                var pins = new GLib.List<string> ();
-                values.foreach ((key, value) => { if (key.has_prefix ("TaskbarPin.")) pins.append (key); });
-                pins.sort_with_data ((a, b) => strcmp (values.lookup ("TaskbarPinLabel." + a.substring ("TaskbarPin.".length)),
-                                            values.lookup ("TaskbarPinLabel." + b.substring ("TaskbarPin.".length))));
-                var expander = new Gtk.Expander ("Choose pinned apps");
-                var pin_list = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
-                pin_list.margin_start = 22;
-                pin_list.margin_top = 8;
-                expander.child = pin_list;
-                group.append (expander);
-                group = pin_list;
-                foreach (var key in pins) add_toggle (key, values.lookup ("TaskbarPinLabel." + key.substring ("TaskbarPin.".length)));
                 section ("Session options");
-                group.append (Crimson.muted ("Changes apply when Crimson Banner next starts."));
-                add_toggle ("WaylandApps", "Run other programs natively on Wayland");
+                add_toggle ("WaylandApps", "Run other programs natively on Wayland", "Sharper on scaled screens. Applies when Crimson Banner next starts.");
             }
+            break;
+        case "Notifications":
+            section ("Pop-ups");
+            add_toggle ("DoNotDisturb", "Keep notifications in the centre without showing pop-ups", "Do not disturb. They wait in the sidebar until you open it.");
             break;
         case "Power & battery":
             power_page ();
@@ -550,19 +561,15 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             string[] labels = {"Ping Pong · Best solo rally", "Ping Pong · Wins against the computer",
                                "Blocks · Best score", "Brick Breaker · Best score", "Gems · Best score", "Mahjongg · Boards cleared"};
             for (int i = 0; i < keys.length; i++) {
-                var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-                var label = new Gtk.Label (labels[i]);
-                label.xalign = 0;
-                label.hexpand = true;
-                row.append (label);
-                row.append (new Gtk.Label (Games.grouped (scores == null ? 0 : scores.number (keys[i]))));
-                group.append (row);
+                var score = new Gtk.Label (Games.grouped (scores == null ? 0 : scores.number (keys[i])));
+                score.add_css_class ("numeric");
+                group.append (settings_labelled_row (labels[i], score));
             }
-            var reset = new Gtk.Button.with_label ("Reset scores…");
+            var reset = Crimson.pill ("Reset scores…");
             reset.halign = Gtk.Align.START;
             reset.sensitive = !sample;
             reset.clicked.connect (() => reset_scores.begin ());
-            group.append (reset);
+            settings_key (group, reset);
             break;
         case "Diagnostics":
             var snapshot = new SystemSnapshot ();
@@ -577,9 +584,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             break;
         case "Sound":
             section ("Output");
-            group.append (new AudioControls (true));
+            group.append (new AudioControls (true, sample));
             section ("Microphone");
-            group.append (new AudioControls (false));
+            group.append (new AudioControls (false, sample));
             if (shell_available || sample) {
                 section ("Desktop sounds");
                 add_toggle ("Sounds", "Play system sounds");
@@ -587,6 +594,22 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             }
             break;
         }
+    }
+
+    private void pinned_apps () {
+        section ("Pinned apps");
+        var pins = new GLib.List<string> ();
+        values.foreach ((key, value) => { if (key.has_prefix ("TaskbarPin.")) pins.append (key); });
+        pins.sort_with_data ((a, b) => strcmp (values.lookup ("TaskbarPinLabel." + a.substring ("TaskbarPin.".length)),
+                                    values.lookup ("TaskbarPinLabel." + b.substring ("TaskbarPin.".length))));
+        var expander = new Gtk.Expander ("Choose pinned apps");
+        var pin_list = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        pin_list.margin_start = 22;
+        pin_list.margin_top = 12;
+        expander.child = pin_list;
+        group.append (expander);
+        group = pin_list;
+        foreach (var key in pins) add_toggle (key, values.lookup ("TaskbarPinLabel." + key.substring ("TaskbarPin.".length)));
     }
 
     private async void reset_scores () {
@@ -616,7 +639,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         string[] names = {"Start-up", "Sign-in", "Notification", "Error", "Screenshot"};
         for (int i = 0; i < events.length; i++) {
             string id = events[i];
-            var button = new Gtk.Button.with_label (names[i]);
+            var button = Crimson.pill (names[i]);
             button.clicked.connect (() => preview_sound.begin (id));
             buttons.insert (button, -1);
         }
@@ -693,11 +716,11 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     }
 
     private void settings_utility (string label, string id) {
-        var button = new Gtk.Button.with_label (label);
+        var button = Crimson.pill (label);
         button.halign = Gtk.Align.START;
         button.sensitive = !sample;
         button.clicked.connect (() => open_utility.begin (id));
-        group.append (button);
+        settings_key (group, button);
     }
 
     private async void open_utility (string id) {
@@ -706,10 +729,10 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     }
 
     private void add_tool (string label, string id) {
-        var button = new Gtk.Button.with_label (label);
+        var button = Crimson.pill (label);
         button.halign = Gtk.Align.START;
         button.clicked.connect (() => launch_tool.begin (id, label));
-        group.append (button);
+        settings_key (group, button);
     }
 
     private async void launch_tool (string id, string label) {
@@ -1187,7 +1210,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         cr.fill ();
     }
 
-    private void add_choice (string key, string label, string[] names, string[] options) {
+    private void add_choice (string key, string label, string[] names, string[] options, string detail = "") {
         var dropdown = Utility.choice (names, 150);
         dropdown.enable_search = options.length > 12;
         dropdown.selected = Gtk.INVALID_LIST_POSITION;
@@ -1198,26 +1221,16 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         dropdown.notify["selected"].connect (() => {
             if (dropdown.selected < choices.length) change.begin (key, choices[dropdown.selected]);
         });
-        var row = form_row (label, dropdown);
-        row.get_first_child ().hexpand = true;
-        group.append (row);
+        group.append (settings_labelled_row (label, dropdown, detail));
     }
 
     // A setting that's on or off: its words, and a switch at the end of the row, as on every other page.
-    private void add_toggle (string key, string label) {
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        var text = new Gtk.Label (label);
-        text.xalign = 0;
-        text.hexpand = true;
-        text.wrap = true;
-        row.append (text);
+    private void add_toggle (string key, string label, string detail = "") {
         var control = new Gtk.Switch ();
-        control.valign = Gtk.Align.CENTER;
         control.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
         control.active = values.lookup (key) == "true";
         control.notify["active"].connect (() => change.begin (key, control.active ? "true" : "false"));
-        row.append (control);
-        group.append (row);
+        group.append (settings_labelled_row (label, control, detail));
     }
 
     private async void change (string key, string value) {
@@ -1357,6 +1370,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 if (inside != null) return inside;
             } else if (label.label == text || (label.has_css_class ("kicker") && label.label == text.up ())) {
                 var parent = label.get_parent ();
+                var row = parent.get_parent ();
+                if (row != null && row.has_css_class ("settings-row")) return row;
                 var box = parent as Gtk.Box;
                 return box != null && box.orientation == Gtk.Orientation.VERTICAL ? label.get_next_sibling () : parent;
             }
@@ -1366,7 +1381,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     private static string category_for (string page) {
         switch (page) {
-        case "Appearance": case "Wallpapers": case "Desktop & Taskbar": case "Tablet mode": case "Accessibility":
+        case "Appearance": case "Wallpapers": case "Taskbar": case "Windows & desktops": case "Notifications": case "Tablet mode": case "Accessibility":
             return "Personalization";
         case "Wi-Fi & Network": case "Sound": case "Bluetooth": case "Mouse": case "Displays": case "Printers":
             return "Devices";
@@ -1410,7 +1425,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private static string icon_for (string page) {
         switch (page) {
         case "Appearance": return "applications-graphics-symbolic";
-        case "Desktop & Taskbar": return "user-desktop-symbolic";
+        case "Taskbar": return "user-desktop-symbolic";
+        case "Windows & desktops": return "focus-windows-symbolic";
+        case "Notifications": return "preferences-system-notifications-symbolic";
         case "Tablet mode": return "tablet-symbolic";
         case "Wallpapers": return "image-x-generic-symbolic";
         case "Wi-Fi & Network": return "network-wireless-symbolic";

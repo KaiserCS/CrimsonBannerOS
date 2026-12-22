@@ -6090,7 +6090,7 @@ int main(int argc, char **argv)
 	s->lock_cover = wlr_scene_rect_create(s->l_lock, 0, 0, (float[4]){ 0.063f, 0.063f, 0.071f, 1.0f });
 	wlr_scene_node_set_enabled(&s->l_lock->node, false);
 	const char *shadows = getenv("REDSTAR_SHADOWS");
-	if (!shadows || strcmp(shadows, "0") != 0) make_shadow_image();   /* Settings → Desktop & Taskbar → shadows */
+	if (!shadows || strcmp(shadows, "0") != 0) make_shadow_image();   /* Settings → Windows & desktops → shadows */
 
 	struct wlr_session_lock_manager_v1 *locks = wlr_session_lock_manager_v1_create(s->display);
 	s->new_lock.notify = new_lock;

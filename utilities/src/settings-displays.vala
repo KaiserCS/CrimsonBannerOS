@@ -3,11 +3,17 @@
 // (redstar-comp) sets them, through the desktop. A change that isn't kept
 // within 15 seconds is undone, so a screen that goes black comes back by itself.
 
+private delegate void SettingsRedraw ();
+
 private class DisplayControls : Gtk.Box {
     private const string[] ROTATIONS = { "Normal", "90°", "180°", "270°" };
     private const double[] SCALES = { 1, 1.25, 1.5, 1.75, 2, 2.5, 3 };
     private const string[] PLACES = { "right", "left", "above", "below", "mirror" };
-    private Gtk.Box screens = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
+    private Gtk.Box screens = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
+    private Gtk.Box card = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    private ScreensPicture picture;
+    private Gtk.DropDown? place = null;
+    private string chosen = "";
     private Gtk.Label status = Utility.status_line ();
     private DBusConnection? bus;
     private bool sample;
@@ -47,11 +53,54 @@ private class DisplayControls : Gtk.Box {
         }
         ScreenInfo main = found[0];
         foreach (var s in found) if (comp ? (s.on && s.x == 0 && s.y == 0) : s.primary) { main = s; break; }
-        foreach (var s in found) {
-            if (screens.get_first_child () != null) screens.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-            screens.append (screen_card (s, main, found));
-        }
+        show_screens (found, main);
         status.label = message;
+    }
+
+    // The screens as they stand, a key for each when there's more than one, and what the chosen one is set to.
+    // (Every list of screens here is owned: valac lends a plain array parameter, and a closure would keep it after it's freed.)
+    private void show_screens (owned ScreenInfo[] all, ScreenInfo main) {
+        bool there = false;
+        foreach (var s in all) if (s.name == chosen) there = true;
+        if (!there) chosen = main.name;
+        picture = new ScreensPicture ();
+        picture.screens = all;
+        picture.main_screen = main;
+        picture.chosen = chosen;
+        picture.update_property (Gtk.AccessibleProperty.LABEL, "The screens as they stand beside each other", -1);
+        screens.append (picture);
+        Gtk.Box? tray = null;
+        string[] ids = {}, names = {};
+        foreach (var s in all) {
+            ids += s.name;
+            names += s.description != "" ? s.description : s.name;
+        }
+        if (all.length > 1) {
+            screens.append (Crimson.muted ("Drag a screen to the side of the main one it stands on, or choose it here and set its position."));
+            tray = settings_tray ("Screen to change", names, ids, chosen, (id) => {
+                if (id == chosen) return;
+                chosen = picture.chosen = id;
+                show_card (all, main);
+            });
+            screens.append (tray);
+        }
+        card = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        screens.append (card);
+        show_card (all, main);
+        picture.picked.connect ((name) => {
+            int i = 0;
+            for (var key = tray != null ? tray.get_first_child () : null; key != null; key = key.get_next_sibling ())
+                if (ids[i++] == name) ((Gtk.ToggleButton) key).active = true;
+        });
+        picture.put.connect ((name, side) => {
+            if (name != chosen || place == null) return;
+            for (int i = 0; i < PLACES.length; i++) if (PLACES[i] == side) place.selected = i;
+        });
+    }
+
+    private void show_card (ScreenInfo[] all, ScreenInfo main) {
+        clear_rows (card);
+        foreach (var s in all) if (s.name == chosen) card.append (screen_card (s, main, all));
     }
 
     private static ScreenInfo[] sample_screens () {
@@ -120,26 +169,14 @@ private class DisplayControls : Gtk.Box {
         return text;
     }
 
-    private Gtk.Widget screen_card (ScreenInfo screen, ScreenInfo main, ScreenInfo[] all) {
+    private Gtk.Widget screen_card (ScreenInfo screen, ScreenInfo main, owned ScreenInfo[] all) {
         bool several = all.length > 1;
-        var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
-        var title = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        title.append (new Gtk.Image.from_icon_name ("video-display-symbolic"));
-        var name = new Gtk.Label ((screen.description != "" ? screen.description + " · " : "") + screen.name
-                                  + (screen == main && several ? " (main)" : ""));
-        name.add_css_class ("heading");
-        name.xalign = 0;
-        name.hexpand = true;
-        name.ellipsize = Pango.EllipsizeMode.END;
-        title.append (name);
+        var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        string name = screen.description != "" ? screen.description : screen.name;
         var on = new Gtk.Switch ();
         on.active = screen.on;
-        on.valign = Gtk.Align.CENTER;
-        on.tooltip_text = "On";
-        on.update_property (Gtk.AccessibleProperty.LABEL, "%s on".printf (screen.name), -1);
-        on.sensitive = several;
-        title.append (on);
-        card.append (title);
+        on.update_property (Gtk.AccessibleProperty.LABEL, "%s on".printf (name), -1);
+        if (several) card.append (settings_labelled_row ("Use this screen", on, screen == main ? "The main screen, connected to " + screen.name + "." : "Connected to " + screen.name + "."));
 
         string[] labels = {};
         uint current = 0;
@@ -166,19 +203,20 @@ private class DisplayControls : Gtk.Box {
             if (chosen == SCALES.length) scales += "%d%%".printf ((int) Math.round (screen.scale * 100));
             scale = new Gtk.DropDown.from_strings (scales);
             scale.selected = chosen;
-            card.append (settings_labelled_row ("Scale", scale, "Makes everything bigger on this screen"));
+            card.append (settings_labelled_row ("Scale", scale, "Makes everything on this screen bigger."));
         }
         var rotation = Utility.choice (ROTATIONS, -1);
         rotation.selected = screen.transform;
         card.append (settings_labelled_row ("Rotation", rotation));
 
-        Gtk.DropDown? place = null;
+        place = null;
         if (screen != main) {
-            string[] places = { "Right of " + main.name, "Left of " + main.name, "Above " + main.name, "Below " + main.name };
-            if (!comp) places += "The same as " + main.name + " (mirrored)";
+            string beside = main.description != "" ? main.description : main.name;
+            string[] places = { "Right of " + beside, "Left of " + beside, "Above " + beside, "Below " + beside };
+            if (!comp) places += "The same as " + beside + " (mirrored)";
             place = new Gtk.DropDown.from_strings (places);
-            string side = DisplayArrange.side (screen, main);
-            for (int i = 0; i < PLACES.length; i++) if (PLACES[i] == side) place.selected = i;
+            string stands = DisplayArrange.side (screen, main);
+            for (int i = 0; i < PLACES.length; i++) if (PLACES[i] == stands) place.selected = i;
             card.append (settings_labelled_row ("Position", place));
         }
         Gtk.Switch? primary = null;
@@ -187,10 +225,13 @@ private class DisplayControls : Gtk.Box {
             primary.active = screen.primary;
             card.append (device_switch ("Main screen (the taskbar's)", primary));
         }
-        var apply = new Gtk.Button.with_label ("Apply");
-        apply.add_css_class ("suggested-action");
+        var apply = Crimson.pill ("Apply");
+        apply.add_css_class ("accent");
         apply.halign = Gtk.Align.END;
-        apply.clicked.connect (() => {
+        // what the controls above come to, for the picture and for Apply
+        var side = place;
+        ScreenInfo[] planned = {};
+        SettingsRedraw replan = () => {
             int pick = (int) resolution.selected;
             if (pick < 0 || pick >= modes.length) pick = 0;
             int w, h, mhz;
@@ -202,13 +243,29 @@ private class DisplayControls : Gtk.Box {
             next.mhz = mhz;
             next.transform = (int) rotation.selected;
             if (scale != null && scale.selected < SCALES.length) next.scale = SCALES[scale.selected];
-            apply_screen.begin (all, DisplayArrange.plan (all, screen, main, next, place != null ? PLACES[place.selected] : ""));
-        });
+            planned = DisplayArrange.plan (all, screen, main, next, side != null ? PLACES[side.selected] : "");
+            apply.sensitive = planned.length > 1 || !next.same_as (screen);
+            ScreenInfo[] shown = {};
+            foreach (var s in all) {
+                var now_at = s;
+                foreach (var p in planned) if (p.name == s.name) now_at = p;
+                now_at.description = s.description;
+                shown += now_at;
+            }
+            picture.screens = shown;
+            foreach (var s in shown) if (s.name == main.name) picture.main_screen = s;
+            picture.queue_draw ();
+        };
+        foreach (var drop in new Gtk.DropDown?[] { resolution, scale, rotation, side })
+            if (drop != null) drop.notify["selected"].connect (() => replan ());
+        on.notify["active"].connect (() => replan ());
+        replan ();
+        apply.clicked.connect (() => apply_screen.begin (all, planned));
         card.append (apply);
         return card;
     }
 
-    private async void apply_screen (ScreenInfo[] all, ScreenInfo[] changes) {
+    private async void apply_screen (owned ScreenInfo[] all, owned ScreenInfo[] changes) {
         if (sample) { status.label = "Example screens: nothing changes."; return; }
         sensitive = false;
         string? why = null;

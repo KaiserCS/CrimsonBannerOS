@@ -41,7 +41,7 @@ private Gtk.Box device_row (string icon, string title, string detail, Gtk.Widget
 }
 
 private Gtk.Button row_button (string label, string tip) {
-    var b = new Gtk.Button.with_label (label);
+    var b = Crimson.pill (label);
     b.update_property (Gtk.AccessibleProperty.LABEL, tip, -1);
     return b;
 }
@@ -125,7 +125,7 @@ private class NetworkControls : Gtk.Box {
     private Gtk.Label status = Utility.status_line ();
     private Gtk.Switch wifi = new Gtk.Switch ();
     private Gtk.Switch airplane = new Gtk.Switch ();
-    private Gtk.Button scan = new Gtk.Button.with_label ("Scan for networks");
+    private Gtk.Button scan = Crimson.pill ("Scan for networks");
     private bool busy = true;
     private bool sample;
     private DBusConnection? bus;
@@ -273,20 +273,20 @@ private class NetworkControls : Gtk.Box {
             row.append (forget);
         }
         if (connected) {
-            var off = new Gtk.Button.with_label ("Disconnect");
+            var off = Crimson.pill ("Disconnect");
             off.valign = Gtk.Align.CENTER;
             off.sensitive = profile != null;
             off.clicked.connect (() => run_wifi.begin ({ "connection", "down", "uuid", profile }, "Disconnected from " + ssid + "."));
             row.append (off);
         } else if (profile != null || security == "") {
-            var on = new Gtk.Button.with_label ("Connect");
+            var on = Crimson.pill ("Connect");
             on.valign = Gtk.Align.CENTER;
             if (profile != null) on.clicked.connect (() => run_wifi.begin ({ "connection", "up", "uuid", profile }, "Connected to " + ssid + ".", 45));
             else on.clicked.connect (() => run_wifi.begin ({ "device", "wifi", "connect", ssid }, "Connected to " + ssid + ".", 45));
             row.append (on);
         } else if (security.contains ("802.1X")) {
             // a user name, certificates and more: NetworkManager's own editor asks for them
-            var on = new Gtk.Button.with_label ("Set up…");
+            var on = Crimson.pill ("Set up…");
             on.valign = Gtk.Align.CENTER;
             on.clicked.connect (() => {
                 var editor = Environment.find_program_in_path ("nm-connection-editor");
@@ -302,6 +302,7 @@ private class NetworkControls : Gtk.Box {
             row.append (on);
         } else {
             var on = new Gtk.MenuButton ();
+            on.add_css_class ("pill");
             on.label = "Connect";
             on.valign = Gtk.Align.CENTER;
             on.always_show_arrow = false;
@@ -319,8 +320,8 @@ private class NetworkControls : Gtk.Box {
             password.width_chars = 24;
             password.update_property (Gtk.AccessibleProperty.LABEL, "Wi-Fi password", -1);
             ask.append (password);
-            var go = new Gtk.Button.with_label ("Connect");
-            go.add_css_class ("suggested-action");
+            var go = Crimson.pill ("Connect");
+            go.add_css_class ("accent");
             go.halign = Gtk.Align.END;
             ask.append (go);
             pop.child = ask;
@@ -412,13 +413,13 @@ private class SavedConnections : Gtk.Box {
         append (status);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         actions.append (hidden_button ());
-        var vpn = new Gtk.Button.with_label ("Add a VPN from a file…");
+        var vpn = Crimson.pill ("Add a VPN from a file…");
         vpn.tooltip_text = "A WireGuard (.conf) or OpenVPN (.ovpn) file from your VPN's provider";
         vpn.clicked.connect (() => import_vpn.begin ());
         actions.append (vpn);
         var editor = Environment.find_program_in_path ("nm-connection-editor");
         if (editor != null) {
-            var more = new Gtk.Button.with_label ("Every detail…");
+            var more = Crimson.pill ("Every detail…");
             more.tooltip_text = "NetworkManager's connection editor: addresses, DNS, proxies, 802.1X";
             more.clicked.connect (() => {
                 try { new Subprocess.newv ({ editor }, SubprocessFlags.NONE); }
@@ -487,6 +488,7 @@ private class SavedConnections : Gtk.Box {
 
     private Gtk.MenuButton hidden_button () {
         var button = new Gtk.MenuButton ();
+        button.add_css_class ("pill");
         button.label = "Join a hidden network…";
         button.always_show_arrow = false;
         var pop = new Gtk.Popover ();
@@ -504,8 +506,8 @@ private class SavedConnections : Gtk.Box {
         password.placeholder_text = "Password (empty for an open network)";
         password.update_property (Gtk.AccessibleProperty.LABEL, "Password", -1);
         box.append (password);
-        var go = new Gtk.Button.with_label ("Join");
-        go.add_css_class ("suggested-action");
+        var go = Crimson.pill ("Join");
+        go.add_css_class ("accent");
         go.halign = Gtk.Align.END;
         box.append (go);
         pop.child = box;
@@ -578,7 +580,7 @@ private class BluetoothControls : Gtk.Box {
     private Gtk.Box devices = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
     private Gtk.Label status = Utility.status_line ();
     private Gtk.Switch power = new Gtk.Switch ();
-    private Gtk.Button scan = new Gtk.Button.with_label ("Search for devices");
+    private Gtk.Button scan = Crimson.pill ("Search for devices");
     private string? bluetooth;
     private bool busy = true;
     private bool sample;
@@ -722,11 +724,11 @@ private class PrinterControls : Gtk.Box {
         append (status);
         append (printers);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        var add = new Gtk.Button.with_label ("Add a printer…");
+        var add = Crimson.pill ("Add a printer…");
         add.tooltip_text = "Printer setup (system-config-printer), or CUPS's own page in the browser";
         add.clicked.connect (() => add_printer.begin ());
         actions.append (add);
-        var again = new Gtk.Button.with_label ("Refresh");
+        var again = Crimson.pill ("Refresh");
         again.clicked.connect (() => load.begin ());
         actions.append (again);
         append (actions);

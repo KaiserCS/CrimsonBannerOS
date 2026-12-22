@@ -546,7 +546,7 @@ void shell_settings_tests () {
     yes ("Startpage" in view.lookup ("BrowserSearchEngines").split ("\n"), "the browser's search engines");
     yes (view.lookup ("AvatarChoices") == Session.Paths.avatars_dir () && view.contains ("AvatarPath"),
          "SettingsOverview: the folder of account pictures to choose from");
-    yes (Crimson.SettingsIndex.PAGES.length == 23 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
+    yes (Crimson.SettingsIndex.PAGES.length == 25 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
     yes (shared.get ("MouseSpeed") == "100" && shared.get ("NaturalScrolling") == "false"
          && shared.check ("MouseSpeed", "125") == null && shared.check ("MouseSpeed", "0") != null,
          "mouse defaults and speed choices");

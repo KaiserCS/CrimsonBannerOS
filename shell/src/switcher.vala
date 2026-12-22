@@ -4,7 +4,7 @@
 // click on a window switches too. redstar-comp gives the shell every key while it's open ("key switcher-…"). A quick
 // Alt+Tab switches without showing anything, so it doesn't flash.
 //
-// Two styles (Settings → Desktop & Taskbar, AltTabStyle):
+// Two styles (Settings → Windows & desktops, AltTabStyle):
 //   standard  a row of sources in a sunk bus on raised glass, in the middle of the screen (WindowCard, small), the
 //             chosen one pressed in, and under the row a readout with the chosen window's whole title, its desktop
 //             (when every desktop's windows are shown) and where it is in the list. Past what fits, the row scrolls to

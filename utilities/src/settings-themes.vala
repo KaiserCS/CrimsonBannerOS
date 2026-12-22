@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings → Appearance → Theme packs: the accent, the glass and the title bars in one file (crimson-gtk/themepack.vala,
 // crimson-gtk/THEME-PACKS.md). Choose one of the installed packs, open one someone has shared, or save the look you
-// have now as a pack to share. Applying a pack sets the same settings the rest of Appearance and Desktop & Taskbar do,
+// have now as a pack to share. Applying a pack sets the same settings the rest of Appearance does,
 // through the desktop, so it checks every value and everything that follows those settings follows the pack.
 
 private class ThemePackControls : Gtk.Box {
@@ -36,9 +36,9 @@ private class ThemePackControls : Gtk.Box {
         packs.row_spacing = 8;
         append (packs);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        var open = new Gtk.Button.with_label ("Open a theme pack…");
+        var open = Crimson.pill ("Open a theme pack…");
         open.clicked.connect (() => open_pack.begin ());
-        var share = new Gtk.Button.with_label ("Save this look as a pack…");
+        var share = Crimson.pill ("Save this look as a pack…");
         share.clicked.connect (() => save_pack.begin ());
         actions.append (open);
         actions.append (share);

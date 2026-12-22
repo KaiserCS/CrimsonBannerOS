@@ -3,7 +3,7 @@ namespace Utility {
 
 // systemd-timedated applies changes through the system's existing polkit policy.
 internal class TimeControls : Gtk.Box {
-    private Gtk.Box fields = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+    private Gtk.Box fields = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private Gtk.Label note = status_line ();
     private DBusConnection? bus;
     private const string DEST = "org.freedesktop.timedate1";
@@ -13,7 +13,7 @@ internal class TimeControls : Gtk.Box {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 8);
         append (fields);
         append (note);
-        var retry = new Gtk.Button.with_label ("Refresh");
+        var retry = Crimson.pill ("Refresh");
         retry.halign = Gtk.Align.START;
         retry.clicked.connect (() => load_settings.begin ());
         append (retry);
@@ -43,16 +43,17 @@ internal class TimeControls : Gtk.Box {
             picker.update_property (Gtk.AccessibleProperty.LABEL, "Time zone", -1);
             picker.selected = Gtk.INVALID_LIST_POSITION;
             for (int i = 0; i < names.length; i++) if (names[i] == zone) picker.selected = i;
-            fields.append (picker);
+            fields.append (settings_labelled_row ("Time zone", picker));
             picker.notify["selected"].connect (() => {
                 if (picker.selected < names.length)
                     apply_change.begin ("SetTimezone", new Variant ("(sb)", names[picker.selected], true));
             });
-            var automatic = new Gtk.CheckButton.with_label ("Set the time automatically");
+            var automatic = new Gtk.Switch ();
+            automatic.update_property (Gtk.AccessibleProperty.LABEL, "Set the time automatically", -1);
             automatic.active = ntp;
             automatic.sensitive = can_sync;
-            automatic.toggled.connect (() => apply_change.begin ("SetNTP", new Variant ("(bb)", automatic.active, true)));
-            fields.append (automatic);
+            automatic.notify["active"].connect (() => apply_change.begin ("SetNTP", new Variant ("(bb)", automatic.active, true)));
+            fields.append (settings_labelled_row ("Set the time automatically", automatic, "From time servers on the internet."));
             note.label = Panels.long_date (new DateTime.now_local ()) + ", " + new DateTime.now_local ().format ("%-l:%M %p") + " · " + zone;
             if (ntp) note.label += synced ? " · Synchronized" : " · Waiting for network time";
         } catch (Error e) {

@@ -15,13 +15,13 @@ internal partial class SettingsWindow {
         group.append (about_row ("Licence", "GPL-3.0-or-later: free to use, study, change and share"));
         group.append (about_row ("Kept by", "The Workers Party of America's Digital Infrastructure Committee"));
         var links = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        var source = new Gtk.Button.with_label ("Source code");
+        var source = Crimson.pill ("Source code");
         source.clicked.connect (() => open_page (SOURCE_URL));
         links.append (source);
-        var principles = new Gtk.Button.with_label ("Principles");
+        var principles = Crimson.pill ("Principles");
         principles.clicked.connect (() => open_page (SOURCE_URL + "/blob/main/PRINCIPLES.md"));
         links.append (principles);
-        var plan = new Gtk.Button.with_label ("Roadmap");
+        var plan = Crimson.pill ("Roadmap");
         plan.clicked.connect (() => open_page (SOURCE_URL + "/blob/main/ROADMAP.md"));
         links.append (plan);
         group.append (links);
@@ -55,7 +55,7 @@ internal partial class SettingsWindow {
         include.active = true;
         group.append (include);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        var copy = new Gtk.Button.with_label ("Copy");
+        var copy = Crimson.pill ("Copy");
         copy.tooltip_text = "Copy it, to send by Messenger or any other way";
         copy.clicked.connect (() => {
             string text = suggestion_text (subject.text, body.buffer.text, include.active);
@@ -64,8 +64,8 @@ internal partial class SettingsWindow {
             status.label = "Copied. Paste it into Messenger, an email or anywhere you like.";
         });
         actions.append (copy);
-        var issue = new Gtk.Button.with_label ("Open as an issue…");
-        issue.add_css_class ("suggested-action");
+        var issue = Crimson.pill ("Open as an issue…");
+        issue.add_css_class ("accent");
         issue.tooltip_text = "Opens the project's issue page in the browser, filled in; you send it there";
         issue.clicked.connect (() => {
             if (subject.text.strip () == "" && body.buffer.text.strip () == "") { status.label = "Write the suggestion first."; return; }

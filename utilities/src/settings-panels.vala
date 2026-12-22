@@ -41,7 +41,7 @@ internal partial class SettingsWindow {
     private void displays_page () {
         panel ("Screens").append (new DisplayControls (bus, sample, this.values.lookup ("InRedStarComp") == "true"));
         var night = panel ("Night light");
-        toggle (night, "Use warmer screen colours", "NightLight");
+        toggle (night, "Use warmer screen colours", "NightLight", null, "Less blue light in the evening.");
         if (this.values.lookup ("NightLightSupported") == "false")
             add_note (night, "This session’s display does not support night light.");
         string[] levels = {};
@@ -66,7 +66,7 @@ internal partial class SettingsWindow {
         to.update_property (Gtk.AccessibleProperty.LABEL, "Night light end time", -1);
         hours.append (settings_labelled_row ("Turn on at", from));
         hours.append (settings_labelled_row ("Turn off at", to));
-        var save = new Gtk.Button.with_label ("Save hours");
+        var save = Crimson.pill ("Save hours");
         save.halign = Gtk.Align.START;
         save.sensitive = ready;
         save.clicked.connect (() => {
@@ -80,7 +80,7 @@ internal partial class SettingsWindow {
         hours.append (save);
         night.append (hours);
         var size = panel ("Text and app size");
-        var open_size = new Gtk.Button.with_label ("Open Accessibility");
+        var open_size = Crimson.pill ("Open Accessibility");
         open_size.halign = Gtk.Align.START;
         open_size.clicked.connect (() => open_location (File.new_for_uri ("redstar-settings:///accessibility")));
         size.append (open_size);
@@ -97,8 +97,8 @@ internal partial class SettingsWindow {
         toggle (search, "Show bookmarks beside the page", "BrowserShowBookmarksBar");
         toggle (search, "Reopen the previous tabs when Crimson Online starts", "BrowserRestoreSession");
         var privacy = panel ("Privacy and safety");
-        toggle (privacy, "Remember browsing history", "BrowserSaveHistory");
-        toggle (privacy, "Block ads and trackers", "BrowserBlockTrackers");
+        toggle (privacy, "Remember browsing history", "BrowserSaveHistory", null, "Kept on this computer only.");
+        toggle (privacy, "Block ads and trackers", "BrowserBlockTrackers", null, "Pages load faster and fewer companies follow you between sites.");
         add_note (privacy, "Enter one blocked site per line. Its subdomains are blocked too.");
         var blocked = new Gtk.TextView ();
         blocked.buffer.text = this.values.lookup ("BrowserBlockedSites") ?? "";
@@ -108,7 +108,7 @@ internal partial class SettingsWindow {
         scroll.min_content_height = 100;
         scroll.child = blocked;
         privacy.append (scroll);
-        var save = new Gtk.Button.with_label ("Save blocked sites");
+        var save = Crimson.pill ("Save blocked sites");
         save.halign = Gtk.Align.START;
         save.sensitive = ready && blocked.editable;
         save.clicked.connect (() => {
@@ -151,7 +151,7 @@ internal partial class SettingsWindow {
         var again = new Gtk.PasswordEntry ();
         again.placeholder_text = "The new lock password again";
         again.update_property (Gtk.AccessibleProperty.LABEL, "New lock password again", -1);
-        var change_lock = new Gtk.Button.with_label ("Change the lock password");
+        var change_lock = Crimson.pill ("Change the lock password");
         change_lock.halign = Gtk.Align.START;
         change_lock.sensitive = ready;
         change_lock.clicked.connect (() => {
@@ -241,7 +241,7 @@ internal partial class SettingsWindow {
     private void updates_page () {
         var installed = panel ("Installed system");
         if (ready) add_note (installed, "%s  ·  %s".printf (this.values.lookup ("InstalledVersion") ?? "", this.values.lookup ("InstallKind") ?? ""));
-        toggle (installed, "Check for updates after I sign in", "AutoUpdateCheck");
+        toggle (installed, "Check for updates after I sign in", "AutoUpdateCheck", null, "Looks at the repositories a few minutes after you sign in. Nothing is installed.");
         panel ("Update channel").append (new ChannelControls (sample));
         panel ("System packages").append (new PackageUpdates (sample));
     }
@@ -249,22 +249,14 @@ internal partial class SettingsWindow {
     // The same card as section (): a heading above it, the rows inside.
     private Gtk.Box panel (string title) {
         section (title);
-        group.set_spacing (12);
         return group;
     }
 
     private delegate void SelectionApplied (string value);
 
     private void choice (Gtk.Box box, string label, string key, string[] names, owned string[] values,
-                         owned SelectionApplied? applied = null, bool searchable = false) {
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        var text = new Gtk.Label (label);
-        text.xalign = 0;
-        text.hexpand = true;
-        text.wrap = true;
-        row.append (text);
+                         owned SelectionApplied? applied = null, string detail = "") {
         var drop = new Gtk.DropDown.from_strings (names);
-        drop.enable_search = searchable;
         drop.set_size_request (160, -1);
         drop.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
         uint selected = Gtk.INVALID_LIST_POSITION;
@@ -288,19 +280,11 @@ internal partial class SettingsWindow {
                 updating = false;
             }
         });
-        row.append (drop);
-        box.append (row);
+        box.append (settings_labelled_row (label, drop, detail));
     }
 
-    private void toggle (Gtk.Box box, string label, string key, owned SelectionApplied? applied = null) {
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        var text = new Gtk.Label (label);
-        text.xalign = 0;
-        text.hexpand = true;
-        text.wrap = true;
-        row.append (text);
+    private void toggle (Gtk.Box box, string label, string key, owned SelectionApplied? applied = null, string detail = "") {
         var control = new Gtk.Switch ();
-        control.valign = Gtk.Align.CENTER;
         control.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
         control.active = this.values.lookup (key) == "true";
         control.sensitive = ready && this.values.contains (key);
@@ -315,8 +299,7 @@ internal partial class SettingsWindow {
                 updating = false;
             }
         });
-        row.append (control);
-        box.append (row);
+        box.append (settings_labelled_row (label, control, detail));
     }
 
     private void add_note (Gtk.Box box, string text) {
@@ -329,31 +312,32 @@ internal partial class SettingsWindow {
         var level = this.values.lookup ("BatteryPercent");
         if (level != null) {
             var battery = panel ("Battery");
+            int percent = int.parse (level).clamp (0, 100);
             bool charging = this.values.lookup ("BatteryCharging") == "true";
-            var label = new Gtk.Label (charging ? "%s%%, charging".printf (level) : "%s%%".printf (level));
-            label.xalign = 0;
-            battery.append (label);
-            var progress = new Gtk.ProgressBar ();
-            progress.fraction = (int.parse (level) / 100.0).clamp (0, 1);
-            progress.update_property (Gtk.AccessibleProperty.LABEL, "Battery level", -1);
-            battery.append (progress);
+            var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
+            line.append (new BatteryPicture (percent, charging));
+            var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            words.valign = Gtk.Align.CENTER;
+            var figure = new Gtk.Label ("%d%%".printf (percent));
+            figure.add_css_class ("settings-figure");
+            figure.xalign = 0;
+            words.append (figure);
+            words.append (Crimson.muted (charging ? "Charging" : percent <= 20 ? "On battery. Plug in soon." : "On battery"));
+            line.append (words);
+            battery.append (line);
         }
 
         var idle = panel ("When I’m away");
+        string detail = "";
         if (ready) {
             var inhibitors = this.values.lookup ("IdleInhibitors") ?? "";
-            string detail;
             if (this.values.lookup ("SessionManagesIdle") == "false") detail = "Your host desktop manages the screen and sleep timers for this session.";
             else if (inhibitors == "") detail = "Video playback can keep the screen on.";
             else detail = "Keeping the screen on right now: " + inhibitors + ".";
-            var notice = Crimson.muted (detail);
-            notice.xalign = 0;
-            notice.wrap = true;
-            idle.append (notice);
         }
         choice (idle, "Turn the screen off", "ScreenOffMinutes",
             { "Never", "After 1 minute", "After 2 minutes", "After 5 minutes", "After 10 minutes", "After 15 minutes",
-              "After 30 minutes", "After 1 hour" }, { "0", "1", "2", "5", "10", "15", "30", "60" });
+              "After 30 minutes", "After 1 hour" }, { "0", "1", "2", "5", "10", "15", "30", "60" }, null, detail);
         choice (idle, "Put the computer to sleep", "SleepMinutes",
             { "Never", "After 10 minutes", "After 15 minutes", "After 30 minutes", "After 1 hour", "After 2 hours" },
             { "0", "10", "15", "30", "60", "120" });
@@ -367,7 +351,7 @@ internal partial class SettingsWindow {
 
     private void startup_page () {
         var section_box = panel ("Sign-in");
-        toggle (section_box, "Start these programs when I sign in", "RunAutostart");
+        toggle (section_box, "Start these programs when I sign in", "RunAutostart", null, "Off keeps the list below but starts none of it.");
         if (ready && this.values.lookup ("SessionManagesIdle") == "false")
             add_note (section_box, "Your host desktop starts these programs. Changes here also apply there.");
         panel ("Startup programs").append (new StartupControls (bus, sample));
@@ -376,11 +360,10 @@ internal partial class SettingsWindow {
     private void diagnostics_page () {
         var graphics = panel ("Graphics acceleration");
         choice (graphics, "Rendering mode", "Graphics", { "Automatic", "Always use the GPU", "Software only" },
-            { "auto", "gpu", "software" });
-        add_note (graphics, "Changes take effect the next time Crimson Banner OS starts.");
+            { "auto", "gpu", "software" }, null, "Takes effect the next time Crimson Banner OS starts.");
         var pointer = panel ("Pointer activity");
-        toggle (pointer, "Record which controls the pointer enters and leaves", "TracePointer");
-        add_note (pointer, "Sign out and back in to start recording. This can help diagnose flickering highlights.");
+        toggle (pointer, "Record which controls the pointer enters and leaves", "TracePointer", null,
+                "Helps find the cause of flickering highlights. Sign out and back in to start.");
         panel ("System and logs").append (new DiagnosticsControls (bus, sample));
     }
 
@@ -398,7 +381,7 @@ internal partial class SettingsWindow {
     }
 
     private void shell_action_button (Gtk.Box row, string label, string method, string error_message) {
-        var action = new Gtk.Button.with_label (label);
+        var action = Crimson.pill (label);
         action.halign = Gtk.Align.START;
         action.sensitive = ready;
         action.clicked.connect (() => {

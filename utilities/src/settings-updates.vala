@@ -87,8 +87,8 @@ private class ChannelControls : Gtk.Box {
 private class PackageUpdates : Gtk.Box {
     private Gtk.Label summary = new Gtk.Label ("");
     private Gtk.Box list = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-    private Gtk.Button check = new Gtk.Button.with_label ("Check now");
-    private Gtk.Button install = new Gtk.Button.with_label ("Install updates");
+    private Gtk.Button check = Crimson.pill ("Check now");
+    private Gtk.Button install = Crimson.pill ("Install updates");
     private Gtk.Label status = Utility.status_line ();
     private string? checkupdates;
     private string? pkcon;
@@ -106,7 +106,7 @@ private class PackageUpdates : Gtk.Box {
         append (summary);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         if (pacman) install.label = "Install in Software";
-        install.add_css_class ("suggested-action");
+        install.add_css_class ("accent");
         install.tooltip_text = pacman ? "Software installs them, with your programs' own updates" : "PackageKit installs them; you'll be asked for the administrator password";
         check.clicked.connect (() => load.begin ());
         install.clicked.connect (() => install_updates.begin ());
