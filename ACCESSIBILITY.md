@@ -20,7 +20,7 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | Menu or Shift+F10 in Music | Open a focused song's menu (Play next, Add to Up next) or an episode's (Mark as heard) |
 | Super+N | Open the sidebar with focus on Do Not Disturb |
 | F6 in the sidebar | Switch between notifications and Quick Settings |
-| Ctrl+F in Settings | Find a page, press Down to focus a result and Enter to reach its controls |
+| Ctrl+F in Settings | Find a page or a single setting, press Down to focus a result and Enter to reach its controls |
 | F6 in Settings | Switch between the selected page in the sidebar and its controls |
 | Ctrl+F in Software | Search for programs and packages, press Down to focus a result and Enter to see details |
 | F6 in Software | Move between the sidebar and page. In a build review, focus Cancel |

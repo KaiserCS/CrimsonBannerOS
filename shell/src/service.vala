@@ -79,7 +79,7 @@ public class Api : Object {
 
     public string[] accents () throws DBusError, IOError { return Session.ShellSettings.ACCENTS; }
 
-    public string[] settings_pages () throws DBusError, IOError { return Session.ShellSettings.PAGES; }
+    public string[] settings_pages () throws DBusError, IOError { return Crimson.SettingsIndex.PAGES; }
 
     public string[] appearance_options () throws DBusError, IOError {
         shared.find_themes ();

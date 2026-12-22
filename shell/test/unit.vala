@@ -144,7 +144,14 @@ void search_tests () {
     string a;
     yes (Session.Search.calculate ("12*7", out a) && a == "84", "a sum");
     var st = Session.Search.settings ("wifi");
-    yes (st.length == 1 && st[0].title == "Wi-Fi & Network" && st[0].kind == "setting", "a Settings page by a word");
+    yes (st.length > 1 && st[0].title == "Wi-Fi & Network" && st[0].kind == "setting", "a Settings page by a word, first");
+    st = Session.Search.settings ("size  TEXT");
+    bool found = false;
+    foreach (var s in st) if (s.title == "Text size" && s.subtitle == "Settings · Appearance" && s.target == "Appearance/Text size") found = true;
+    yes (found, "one setting, by its words in any order");
+    st = Session.Search.settings ("swipe");
+    yes (st.length > 1 && st[0].title == "Tablet mode" && st.length <= 7, "every page is there");
+    yes (Session.Search.settings ("pointer wallpaper").length == 0, "every word has to match");
     yes (Session.Search.settings ("volume").length >= 1 && Session.Search.settings ("x").length == 0, "pages, not for one letter");
     yes (Session.Search.web ("gnu.org").title == "Open gnu.org", "a site");
     yes (Session.Search.web ("red flags").title.has_prefix ("Search the web") && Session.Search.web ("3.5").title.has_prefix ("Search"),
@@ -539,7 +546,7 @@ void shell_settings_tests () {
     yes ("Startpage" in view.lookup ("BrowserSearchEngines").split ("\n"), "the browser's search engines");
     yes (view.lookup ("AvatarChoices") == Session.Paths.avatars_dir () && view.contains ("AvatarPath"),
          "SettingsOverview: the folder of account pictures to choose from");
-    yes (Session.ShellSettings.PAGES.length == 23 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
+    yes (Crimson.SettingsIndex.PAGES.length == 23 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
     yes (shared.get ("MouseSpeed") == "100" && shared.get ("NaturalScrolling") == "false"
          && shared.check ("MouseSpeed", "125") == null && shared.check ("MouseSpeed", "0") != null,
          "mouse defaults and speed choices");

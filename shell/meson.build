@@ -17,7 +17,9 @@ holidays = configure_file(input: '../utilities/src/holidays.vala', output: 'holi
 forecast = configure_file(input: '../apps/weather/src/forecast.vala', output: 'weather-forecast.vala', copy: true)
 # theme packs, for the accents they may have (crimson-gtk/themepack.vala: GLib only)
 themepack = configure_file(input: '../crimson-gtk/themepack.vala', output: 'themepack.vala', copy: true)
-session = [holidays, forecast, themepack] + files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
+# Settings' pages and settings, for Start's search
+settingsindex = configure_file(input: '../crimson-gtk/settingsindex.vala', output: 'settingsindex.vala', copy: true)
+session = [holidays, forecast, themepack, settingsindex] + files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
                 'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
                 'session/status.vala', 'session/tasks.vala', 'session/switching.vala', 'session/autostart.vala',
                 'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',

@@ -70,6 +70,8 @@ if get_option('app')
   theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   # theme packs (Settings → Appearance), GLib only
   themepack = configure_file(input: '../crimson-gtk/themepack.vala', output: 'themepack.vala', copy: true)
+  # Settings' pages and settings, which its search and Start's share, GLib only
+  settingsindex = configure_file(input: '../crimson-gtk/settingsindex.vala', output: 'settingsindex.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', '../crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
   # the shell's own app pictures, for each one's header
@@ -79,7 +81,7 @@ if get_option('app')
   pixbuf = [dependency('gdk-pixbuf-2.0'), dependency('cairo'), dependency('pangocairo')]
   # the theme and what every program shares, compiled once; the resources stay in each program, as nothing calls
   # them by name and a static library's linker would leave them out
-  common_lib = static_library('utilities-common', theme, themepack, 'src/common.vala', link_with: model_lib,
+  common_lib = static_library('utilities-common', theme, themepack, settingsindex, 'src/common.vala', link_with: model_lib,
     dependencies: base + [gtk, posix] + pixbuf)
   common = [theme_resources, pictures]
   shared = [common_lib, model_lib]

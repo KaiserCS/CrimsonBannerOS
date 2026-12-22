@@ -395,6 +395,7 @@ public class Desk : Gtk.Application {
     }
 
     /// Settings at a page (Start's search, the account in Start's foot).
+    /// A page, or a setting on one ("Mouse/Pointer speed").
     public void open_settings (string page) {
         if (page == "Wallpapers" && start_program ({ "crimson-wallpaper" })) return;
         if (!start_program ({ "crimson-settings", "crimson-settings:" + Uri.escape_string (page, null, true) })) open_app ("settings");

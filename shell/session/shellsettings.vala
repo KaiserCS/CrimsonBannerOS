@@ -103,33 +103,6 @@ public class ShellSettings : Object {
     public const string[] ACCENTS = { "Blue\t#0078D4", "Crimson\t#C8102E", "Green\t#107C10", "Orange\t#D83B01",
                                       "Purple\t#744DA9", "Teal\t#00828A", "Gray\t#5D5A58" };
 
-    /// Settings' pages and the words that find them (the C# shell's SettingsLauncher.PageDirectory).
-    public const string[] PAGES = {
-        "Appearance\ttheme dark light accent colour color font",
-        "Desktop & Taskbar\ttaskbar pinned labels desktop icons virtual desktops task view position top left right bottom move tint colour color opacity transparency glass title bars window chrome frame",
-        "Tablet mode\ttouch touchscreen finger swipe edge gesture fold convertible 2-in-1 detach on-screen keyboard large controls",
-        "Wallpapers\tbackground picture slideshow wallpaper search download",
-        "Wi-Fi & Network\twifi wi-fi internet ethernet wired airplane network vpn hidden",
-        "Sound\tvolume speaker headphones microphone audio output input",
-        "Bluetooth\theadphones pair device mouse keyboard",
-        "Mouse\tpointer cursor speed wheel natural scrolling size theme",
-        "Displays\tscreen monitor resolution rotate mirror projector scale night light warm blue light",
-        "Printers\tprint printer cups queue test page",
-        "Default apps\topen with browser default program",
-        "Startup apps\tsign in autostart programs",
-        "Power & battery\tidle sleep lock power mode",
-        "Date & time\ttimezone clock date",
-        "Users\taccounts login password add user administrator",
-        "Region & keyboard\tlanguage layout locale",
-        "Crimson Online\tweb browser privacy history bookmarks cookies cache permissions zoom import",
-        "Accessibility\tsize scale bigger text zoom contrast motion animation cursor pointer sounds keyboard screen reader orca",
-        "Account\tpassword user photo child parental lock screen",
-        "Software Updates\tupdate upgrade version release channel testing packages",
-        "Diagnostics\tcrash log error bug report system info toolbox tools memory uptime kernel storage disks processes task manager software",
-        "Games\tpong blocks mahjongg gems scores",
-        "About\tversion licence license source code suggestion feedback committee",
-    };
-
     public const int WARMEST = 2000;
     public const int COOLEST = 5500;
     private const string PIN = "TaskbarPin.";
