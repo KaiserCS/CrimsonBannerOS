@@ -192,7 +192,7 @@ The deck is what the work in every program of ours is built from: a piece of equ
 | On or chosen | pressed in with a 1-point accent edge and a faint accent glow; the text in `@accent_text` | `.on`, `:checked`, `.lit-pill.on` |
 | Sunk tray or well | darker, with an inner shadow from the top and a light lip below; holds a set of keys, a list or a field | `.key-tray`, `.deck-seg`, `.deck-sunk`, `stackswitcher.deck-tabs` |
 | Sheet | the work's ground: the backdrop's gradient with corners of 10, a dark outline and a lit lip, set into the window's glass | `.deck-sheet`, `Crimson.deck_sheet ()` |
-| Open documents | raised pills side by side, the one in front pressed in as a chosen key is | `.deck-tab`, `.on` |
+| Open documents | raised pills side by side, the one in front pressed in as a chosen key is; each is one key, so its label has no face of its own and its close button only a round under the pointer | `.deck-tab`, `.on` |
 | Raised panel | a panel or card lifted the same way as a key, without the press | `.deck-raised`, panels and cards in `.deck-look` |
 | Slider | a raised round knob in a sunk groove, the part up to it lit in the accent | `scale` in `.deck-look` |
 | Glossy dome | a round with a highlight across its top: avatars, counts, lamps | `.deck-dome` |

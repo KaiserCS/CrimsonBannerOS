@@ -854,7 +854,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             t.label = label; face.append (label); select.child = face;
             select.clicked.connect (() => { if (!tab_busy) switch_tab (index); }); tab.append (select);
             var shut = tool ("window-close-symbolic", "Close presentation tab", () => { if (!tab_busy) close_tab.begin (index); });
-            shut.add_css_class ("tab-close"); tab.append (shut);
+            shut.add_css_class ("tab-close"); shut.valign = Gtk.Align.CENTER; tab.append (shut);
             tab_strip.append (tab);
         }
         tab_strip.append (tool ("list-add-symbolic", "New presentation tab (Ctrl+N)", () => new_deck ()));

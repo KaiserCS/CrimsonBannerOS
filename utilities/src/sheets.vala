@@ -726,7 +726,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
             var face=new Gtk.Box(Gtk.Orientation.HORIZONTAL,5);var pic=new Gtk.Image.from_paintable(picture("sheets"));pic.pixel_size=18;face.append(pic);
             var label=new Gtk.Label((t.dirty?"• ":"")+(t.path==null?"Untitled":Path.get_basename(t.path)));label.ellipsize=Pango.EllipsizeMode.END;label.max_width_chars=24;label.add_css_class("caption");t.label=label;face.append(label);select.child=face;
             select.clicked.connect(()=>{if(!tab_busy)switch_tab(index);});tab.append(select);
-            var shut=tool("window-close-symbolic","Close spreadsheet tab",()=>{if(!tab_busy)close_tab.begin(index);});shut.add_css_class("tab-close");tab.append(shut);
+            var shut=tool("window-close-symbolic","Close spreadsheet tab",()=>{if(!tab_busy)close_tab.begin(index);});shut.add_css_class("tab-close");shut.valign=Gtk.Align.CENTER;tab.append(shut);
             tab_strip.append(tab);
         }
         tab_strip.append(tool("list-add-symbolic","New spreadsheet tab (Ctrl+N)",()=>new_sheet()));tab_bar.visible=documents.length>1;
