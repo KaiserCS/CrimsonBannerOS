@@ -25,8 +25,8 @@ namespace Utility.Office {
             .office-status button { min-height: 26px; min-width: 26px; padding: 0; }
             .office-swatch { min-width: 22px; min-height: 22px; padding: 0; border-radius: 5px; border: 1px solid alpha(@fg, 0.25); }
             .office-colour-line { min-width: 16px; min-height: 3px; border-radius: 1px; }
-            .office-tabs { padding: 8px 10px 0; }
-            .office-tab { margin: 0 4px 2px 0; padding: 0 2px 0 6px; }
+            .office-tabs { padding: 4px 7px 0; }
+            .office-tab { margin: 4px 1px 4px 3px; padding: 0 4px 0 6px; }
             .office-tab button.tab-select { background: none; border: none; padding: 2px 4px; min-height: 26px; }
             .office-tab button.tab-close { min-height: 22px; min-width: 22px; padding: 0; }
             .office-tab button.tab-close { border-radius: 999px; }

@@ -129,7 +129,9 @@ public void files_css () {
            sunk tray and the status under glass in a bezel. High contrast flattens it to black and white. */
         /* Keep the spacing around the tab controls on the controls themselves. */
         window.files-window .fm-tabs { padding: 0; }
-        window.files-window .fm-tabs > scrolledwindow { margin: 10px 0 4px 14px; }
+        /* the room for a tab's outline and glow is on the tab: the scroller cuts off what's past its edge */
+        window.files-window .fm-tabs > scrolledwindow { margin: 6px 0 0 10px; }
+        window.files-window .fm-tabs box.deck-tab { margin: 4px 1px 4px 3px; }
         window.files-window .fm-tabs > button { margin: 10px 14px 4px 0; }
         window.files-window .fm-tabs box.deck-tab button.tab-select { padding: 4px 6px 4px 16px; }
         /* A lone tab has no close button. Keep its width and center the folder name. */

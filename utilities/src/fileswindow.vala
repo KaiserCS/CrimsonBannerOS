@@ -539,6 +539,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         // the close button beside the tab's button, not inside it: there the tab's button took its clicks, so a
         // tab couldn't be closed by its ×
         t.button.child = t.label;
+        t.button.add_css_class ("flat");         // the tab is the key: its button has no face of its own
         t.button.add_css_class ("tab-select");
         t.button.clicked.connect (() => switch_to (t));
         t.close.add_css_class ("flat");
