@@ -249,9 +249,12 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   layouts, presenter tools and reporting of unsupported objects. Preserve originals.
 - [ ] **Software.** Show package origin, trust, dependencies, space and duplicates
   across sources. Record installation history and explain interrupted operations.
-- [ ] **Crimson Online.** Reopen tabs after a crash (they already reopen after
-  a normal close) and recover interrupted downloads. Improve the controls for remembered site
-  permissions, browser data, keyboard access and default application behavior.
+- [ ] **Crimson Online.** Rebuild the window in Vala on `crimson-gtk/`, keeping WebKitGTK and
+  the tested C code behind it (the owner's decision, 22 Dec 2026). Recover interrupted
+  downloads. Improve the controls for remembered site permissions, browser data, keyboard
+  access and default application behavior.
+  *22 Dec 2026: open tabs are saved as they change, so they reopen after a crash
+  (`browser/test/run-selftest.sh`).*
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.

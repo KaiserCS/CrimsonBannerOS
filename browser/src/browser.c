@@ -48,6 +48,7 @@ struct Browser {
 	gboolean private, editing;
 	WebKitNetworkSession *session;
 	GPtrArray *closed;          /* URLs of closed tabs, for Ctrl+Shift+T */
+	GHashTable *answers;        /* a private window's answers to permission requests, "host|kind" to 1 or 0: never saved */
 };
 
 typedef struct {
@@ -77,6 +78,7 @@ static void rebuild_bookmarks(void);
 static void rebuild_menus(void);
 static void selftest_start(void);
 static void selftest_event(const char *what);
+static void session_changed(void);
 
 static Tab *tab_of(GtkWidget *page) { return page ? g_object_get_data(G_OBJECT(page), "tab") : NULL; }
 static Tab *current_tab(Browser *b)
@@ -236,7 +238,8 @@ static void browser_update(Browser *b)
 	GAction *site = g_action_map_lookup_action(G_ACTION_MAP(b->win), "block-site");
 	if (site && t) {
 		gchar *host = online_host(webkit_web_view_get_uri(t->view));
-		g_simple_action_set_enabled(G_SIMPLE_ACTION(site), *host && online_store_settings(app.store)->block_trackers);
+		/* not from a private window: the choice is saved with the site's name */
+		g_simple_action_set_enabled(G_SIMPLE_ACTION(site), *host && !b->private && online_store_settings(app.store)->block_trackers);
 		g_simple_action_set_state(G_SIMPLE_ACTION(site), g_variant_new_boolean(!*host || online_store_site_blocking(app.store, host)));
 		g_free(host);
 	}
@@ -250,7 +253,7 @@ static void tab_title_changed(WebKitWebView *v, GParamSpec *p, Tab *t)
 	(void)p;
 	const char *title = webkit_web_view_get_title(v);
 	const char *uri = webkit_web_view_get_uri(v);
-	if (uri && g_strcmp0(uri, t->uri)) { g_free(t->uri); t->uri = g_strdup(uri); }
+	if (uri && g_strcmp0(uri, t->uri)) { g_free(t->uri); t->uri = g_strdup(uri); if (!t->b->private) session_changed(); }
 	gtk_label_set_text(GTK_LABEL(t->title), title && *title ? title : uri && strcmp(uri, START_URL) ? uri : "New tab");
 	gtk_widget_set_tooltip_text(t->label_box, title && *title ? title : uri);
 	if (!t->b->private && title && *title) online_store_update_title(app.store, uri, title);
@@ -467,17 +470,34 @@ static gboolean tab_decide(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPoli
 	return FALSE;
 }
 
-// permissions: ask once per site, remember the answer
-typedef struct { WebKitPermissionRequest *req; char *host, *kind; } Ask;
+// permissions: ask once per site, remember the answer (a private window only until it closes, and only for itself)
+typedef struct { WebKitPermissionRequest *req; GHashTable *answers; char *host, *kind; } Ask;
+
+static int permission_known(GHashTable *answers, const char *host, const char *kind)
+{
+	if (!answers) return online_store_permission(app.store, host, kind);
+	gchar *key = g_strconcat(host, "|", kind, NULL);
+	gpointer v;
+	int known = g_hash_table_lookup_extended(answers, key, NULL, &v) ? GPOINTER_TO_INT(v) : -1;
+	g_free(key);
+	return known;
+}
+
+static void permission_remember(GHashTable *answers, const char *host, const char *kind, gboolean allow)
+{
+	if (answers) g_hash_table_insert(answers, g_strconcat(host, "|", kind, NULL), GINT_TO_POINTER(allow ? 1 : 0));
+	else online_store_set_permission(app.store, host, kind, allow);
+}
 
 static void permission_answered(GObject *src, GAsyncResult *res, gpointer data)
 {
 	Ask *a = data;
 	int choice = gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(src), res, NULL);
 	gboolean allow = choice == 1;
-	if (choice >= 0 && a->host && *a->host) online_store_set_permission(app.store, a->host, a->kind, allow);
+	if (choice >= 0 && a->host && *a->host) permission_remember(a->answers, a->host, a->kind, allow);
 	if (allow) webkit_permission_request_allow(a->req); else webkit_permission_request_deny(a->req);
 	g_object_unref(a->req);
+	if (a->answers) g_hash_table_unref(a->answers);
 	g_free(a->host); g_free(a->kind); g_free(a);
 }
 
@@ -496,7 +516,7 @@ static gboolean tab_permission(WebKitWebView *v, WebKitPermissionRequest *req, T
 	else if (WEBKIT_IS_POINTER_LOCK_PERMISSION_REQUEST(req)) { webkit_permission_request_allow(req); return TRUE; }   /* games: Esc releases it */
 	else { webkit_permission_request_deny(req); return TRUE; }
 	gchar *host = online_host(webkit_web_view_get_uri(v));
-	int known = online_store_permission(app.store, host, kind);
+	int known = permission_known(t->b->answers, host, kind);
 	if (known >= 0 || app.self_test) {
 		if (known == 1) webkit_permission_request_allow(req); else webkit_permission_request_deny(req);
 		g_free(host);
@@ -504,10 +524,12 @@ static gboolean tab_permission(WebKitWebView *v, WebKitPermissionRequest *req, T
 	}
 	Ask *a = g_new0(Ask, 1);
 	a->req = g_object_ref(req);
+	a->answers = t->b->answers ? g_hash_table_ref(t->b->answers) : NULL;     /* the window can close before the answer */
 	a->host = host;
 	a->kind = g_strdup(kind);
 	GtkAlertDialog *dlg = gtk_alert_dialog_new("Let %s %s?", *host ? host : "this page", what);
-	gtk_alert_dialog_set_detail(dlg, "Crimson Online remembers your answer for this site.");
+	gtk_alert_dialog_set_detail(dlg, t->b->private ? "Your answer is forgotten when this private window closes."
+		: "Crimson Online remembers your answer for this site.");
 	const char *buttons[] = { "Block", "Allow", NULL };
 	gtk_alert_dialog_set_buttons(dlg, buttons);
 	gtk_alert_dialog_set_cancel_button(dlg, 0);
@@ -1359,18 +1381,28 @@ static void reload_clicked(GtkButton *btn, Browser *b)
 	else webkit_web_view_reload(t->view);
 }
 
+/* the window can close first */
+static void update_if_open(Browser *b) { if (g_list_find(app.windows, b)) browser_update(b); }
+
 static void switch_page(GtkNotebook *nb, GtkWidget *page, guint n, Browser *b)
 {
 	(void)nb; (void)n; (void)page;
-	g_idle_add_once((GSourceOnceFunc)browser_update, b);
+	g_idle_add_once((GSourceOnceFunc)update_if_open, b);
 	gtk_search_bar_set_search_mode(b->find_bar, FALSE);
 }
 
 static void page_removed(GtkNotebook *nb, GtkWidget *page, guint n, Browser *b)
 {
 	(void)page; (void)n;
-	if (gtk_notebook_get_n_pages(nb) == 0) gtk_window_close(b->win);
-	else browser_update(b);
+	if (gtk_notebook_get_n_pages(nb) == 0) { gtk_window_close(b->win); return; }
+	browser_update(b);
+	if (!b->private) session_changed();
+}
+
+static void page_reordered(GtkNotebook *nb, GtkWidget *page, guint n, Browser *b)
+{
+	(void)nb; (void)page; (void)n;
+	if (!b->private) session_changed();
 }
 
 static void find_changed(GtkSearchEntry *e, Browser *b)
@@ -1441,6 +1473,50 @@ static void window_active(GtkWindow *w, GParamSpec *p, Browser *b)
 	browser_update(b);
 }
 
+// ── the tabs to bring back next time: kept as they change, so a crash or a power cut doesn't lose them ──
+static guint session_pending;
+
+/* the tabs of the ordinary windows, the window used longest ago first; nothing when "Reopen Tabs at Start" is off */
+static void session_save(void)
+{
+	if (session_pending) { g_source_remove(session_pending); session_pending = 0; }
+	GPtrArray *urls = g_ptr_array_new_with_free_func(g_free);
+	gboolean ordinary = FALSE;
+	for (GList *l = g_list_last(app.windows); l; l = l->prev) {
+		Browser *b = l->data;
+		if (b->private) continue;
+		ordinary = TRUE;
+		if (!online_store_settings(app.store)->restore_session) continue;
+		for (int i = 0; i < gtk_notebook_get_n_pages(b->tabs); i++) {
+			Tab *t = tab_of(gtk_notebook_get_nth_page(b->tabs, i));
+			const char *u = webkit_web_view_get_uri(t->view);
+			if (!u) u = t->uri;
+			if (u && *u && strcmp(u, START_URL) && strcmp(u, "about:blank")) g_ptr_array_add(urls, g_strdup(u));
+		}
+	}
+	g_ptr_array_add(urls, NULL);
+	if (ordinary) {                                 /* else the last one saved its own as it closed */
+		char **was = online_store_session(app.store);
+		if (!g_strv_equal((const gchar *const *)was, (const gchar *const *)urls->pdata))
+			online_store_set_session(app.store, (const char *const *)urls->pdata);
+		g_strfreev(was);
+	}
+	g_ptr_array_unref(urls);
+}
+
+static gboolean session_save_later(gpointer data)
+{
+	(void)data;
+	session_pending = 0;
+	session_save();
+	return G_SOURCE_REMOVE;
+}
+
+static void session_changed(void)
+{
+	if (!app.self_test && !session_pending) session_pending = g_timeout_add_seconds(2, session_save_later, NULL);
+}
+
 static gboolean window_close(GtkWindow *w, Browser *b)
 {
 	(void)w;
@@ -1449,17 +1525,9 @@ static gboolean window_close(GtkWindow *w, Browser *b)
 		for (GList *l = app.windows; l; l = l->next) if (l->data != b && !((Browser *)l->data)->private) last = FALSE;
 		if (last) {
 			/* the last ordinary window: its tabs come back next time */
-			GPtrArray *urls = g_ptr_array_new_with_free_func(g_free);
-			if (online_store_settings(app.store)->restore_session)
-				for (int i = 0; i < gtk_notebook_get_n_pages(b->tabs); i++) {
-					const char *u = webkit_web_view_get_uri(tab_of(gtk_notebook_get_nth_page(b->tabs, i))->view);
-					if (u && strcmp(u, START_URL)) g_ptr_array_add(urls, g_strdup(u));
-				}
-			g_ptr_array_add(urls, NULL);
-			if (!app.self_test) online_store_set_session(app.store, (const char *const *)urls->pdata);
-			g_ptr_array_unref(urls);
+			if (!app.self_test) session_save();
 			online_store_flush(app.store);
-		}
+		} else session_changed();
 	}
 	app.windows = g_list_remove(app.windows, b);
 	g_signal_handlers_disconnect_by_data(b->tabs, b);    /* tabs going away now aren't "closed tabs" to reopen */
@@ -1469,7 +1537,7 @@ static gboolean window_close(GtkWindow *w, Browser *b)
 	return FALSE;
 }
 
-static void window_destroyed(GtkWidget *w, Browser *b) { (void)w; g_ptr_array_unref(b->closed); g_object_unref(b->menu); g_free(b); }
+static void window_destroyed(GtkWidget *w, Browser *b) { (void)w; g_ptr_array_unref(b->closed); g_object_unref(b->menu); if (b->answers) g_hash_table_unref(b->answers); g_free(b); }
 
 static void hide_banner(GtkButton *btn, GtkWidget *bar) { (void)btn; gtk_widget_set_visible(bar, FALSE); }
 
@@ -1480,6 +1548,8 @@ static Browser *browser_new(gboolean private)
 	b->closed = g_ptr_array_new_with_free_func(g_free);
 	if (private) {
 		b->session = webkit_network_session_new_ephemeral();
+		webkit_network_session_set_itp_enabled(b->session, TRUE);     /* off in a new session, private ones too */
+		b->answers = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 		g_signal_connect(b->session, "download-started", G_CALLBACK(download_started), NULL);
 	} else b->session = app.session;
 	b->win = GTK_WINDOW(gtk_application_window_new(app.gtk));
@@ -1604,6 +1674,7 @@ static Browser *browser_new(gboolean private)
 	g_signal_connect(b->tabs, "switch-page", G_CALLBACK(switch_page), b);
 	g_signal_connect(b->tabs, "switch-page", G_CALLBACK(find_follow), b);
 	g_signal_connect(b->tabs, "page-removed", G_CALLBACK(page_removed), b);
+	g_signal_connect(b->tabs, "page-reordered", G_CALLBACK(page_reordered), b);
 	gtk_box_append(GTK_BOX(box), GTK_WIDGET(b->tabs));
 	gtk_window_set_child(b->win, box);
 
@@ -1847,8 +1918,10 @@ static int command_line(GApplication *gapp, GApplicationCommandLine *cl, gpointe
 
 	Browser *b = new_window ? NULL : last_window(private);
 	if (!b) {
+		/* the first ordinary window, with an address to open too: those tabs would be replaced by the ones saved from now on */
+		gboolean first = !private && !last_window(FALSE);
 		b = browser_new(private);
-		if (!urls->len && !private && online_store_settings(app.store)->restore_session) {
+		if (first && online_store_settings(app.store)->restore_session) {
 			char **sess = online_store_session(app.store);
 			for (char **s = sess; *s; s++) tab_new(b, NULL, *s, s == sess);
 			g_strfreev(sess);
@@ -1995,6 +2068,11 @@ static void selftest_next(void)
 	}
 	case 3: {
 		const char *title = webkit_web_view_get_title(t->view);
+		if (g_strcmp0(title, "Page B") && st.retries++ < 50) {       /* it can arrive just after the load ends */
+			st.step--;
+			g_timeout_add_once(100, (GSourceOnceFunc)selftest_next, NULL);
+			break;
+		}
 		check(!g_strcmp0(title, "Page B"), "typing an address opens it");
 		check(strstr(gtk_window_get_title(b->win), "Page B") != NULL, "the window title follows the page");
 		g_action_group_activate_action(G_ACTION_GROUP(b->win), "back", NULL);
@@ -2079,6 +2157,28 @@ static void selftest_next(void)
 		g_file_get_contents(st.pdf, &head, &n, NULL);
 		check(head && n > 100 && g_str_has_prefix(head, "%PDF"), "Save as PDF writes a PDF");
 		g_free(head);
+		/* a private window leaves nothing behind, and the open tabs are kept without closing the window */
+		Browser *pb = browser_new(TRUE);
+		check(webkit_network_session_get_itp_enabled(pb->session), "a private window has WebKit's tracking prevention");
+		permission_remember(pb->answers, "private.example", "camera", TRUE);
+		check(permission_known(pb->answers, "private.example", "camera") == 1, "a private window remembers a permission while it's open");
+		gchar *saved = NULL;
+		g_file_get_contents(online_store_path(app.store), &saved, NULL, NULL);
+		check(permission_known(NULL, "private.example", "camera") == -1 && saved && !strstr(saved, "private.example"),
+			"and doesn't save it");
+		g_free(saved);
+		permission_remember(NULL, "ordinary.example", "camera", TRUE);
+		check(permission_known(NULL, "ordinary.example", "camera") == 1 && permission_known(pb->answers, "ordinary.example", "camera") == -1,
+			"an ordinary window's answers are saved, and a private one asks for itself");
+		gchar *priv = test_uri("ok.png");
+		tab_new(pb, NULL, priv, FALSE);
+		g_free(priv);
+		gtk_window_present(pb->win);                /* a window never shown can't be closed */
+		session_save();
+		char **sess = online_store_session(app.store);
+		check(g_strv_length(sess) == 2 && strstr(sess[0], "a.html") && strstr(sess[1], "b.html"),
+			"the open tabs are saved while the window is open, private ones left out");
+		g_strfreev(sess);
 		if (st.timeout) g_source_remove(st.timeout);
 		st.timeout = 0;
 		selftest_finish();
