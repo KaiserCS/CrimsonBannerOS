@@ -337,6 +337,8 @@ public class Choice : Object {
     /// On every site it asks for, not only those in `sites`.
     public bool everywhere;
     public bool in_private;
+    /// The person's own extension: the folder they chose. Null for one that came with the system.
+    public string? folder;
     /// What was agreed to when it was added. A version that asks for more waits until that's agreed to as well.
     public string[] agreed = {};
     public GenericArray<string> sites = new GenericArray<string> ();
@@ -376,6 +378,8 @@ public class Choices : Object {
     private HashTable<string, Choice> all = new HashTable<string, Choice> (str_hash, str_equal);
     /// The file is there but can't be read: it's left alone, nothing is on, and nothing is saved over it.
     public bool damaged { get; private set; }
+    /// Developer mode: the person's own extensions may be loaded and run.
+    public bool developer;
 
     public Choices (string path) {
         this.path = path;
@@ -385,6 +389,7 @@ public class Choices : Object {
             p.load_from_file (path);
             var o = Manifest.as_object (p.get_root ());
             if (o == null || o.get_int_member_with_default ("Format", 0) != 1) { damaged = true; return; }
+            developer = o.get_boolean_member_with_default ("Developer", false);
             var list = Manifest.as_object (o.get_member ("Extensions"));
             if (list == null) return;
             foreach (var id in list.get_members ()) {
@@ -395,6 +400,7 @@ public class Choices : Object {
                 c.everywhere = e.get_boolean_member_with_default ("Everywhere", false);
                 c.in_private = e.get_boolean_member_with_default ("Private", false);
                 c.agreed = Manifest.texts (e, "Agreed");
+                if (is_own (id)) c.folder = Manifest.member_text (e, "Folder");
                 foreach (var s in Manifest.texts (e, "Sites")) if (Pattern.is_host (s)) c.sites.add (s);
                 all[id] = c;
             }
@@ -406,15 +412,32 @@ public class Choices : Object {
         return all[id];
     }
 
+    /// Names given to the person's own start so, and the system's can't: neither passes for the other.
+    public static bool is_own (string id) { return id.has_prefix ("own-"); }
+
+    /// The same folder has the same name every time, so what it keeps is found again.
+    public static string own_id (string folder) { return "own-" + Checksum.compute_for_string (ChecksumType.SHA256, folder).substring (0, 16); }
+
+    public GenericArray<string> own () {
+        var ids = new GenericArray<string> ();
+        foreach (unowned string id in all.get_keys ()) if (is_own (id) && all[id].folder != null) ids.add (id);
+        ids.sort (strcmp);
+        return ids;
+    }
+
+    public void put (string id, Choice c) { all[id] = c; }
+    public void forget (string id) { all.remove (id); }
+
     public void save () throws Error {
         if (damaged) throw new FileError.INVAL ("%s can't be read, so it was left as it is", path);
         var b = new Json.Builder ();
-        b.begin_object ().set_member_name ("Format").add_int_value (1).set_member_name ("Extensions").begin_object ();
+        b.begin_object ().set_member_name ("Format").add_int_value (1).set_member_name ("Developer").add_boolean_value (developer).set_member_name ("Extensions").begin_object ();
         var ids = all.get_keys ();
         ids.sort (strcmp);
         foreach (unowned string id in ids) {
             var c = all[id];
             b.set_member_name (id).begin_object ();
+            if (c.folder != null) b.set_member_name ("Folder").add_string_value (c.folder);
             b.set_member_name ("On").add_boolean_value (c.on);
             b.set_member_name ("Everywhere").add_boolean_value (c.everywhere);
             b.set_member_name ("Private").add_boolean_value (c.in_private);

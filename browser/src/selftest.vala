@@ -390,7 +390,60 @@ private class SelfTest : Object {
         yield go (w.current, here + "/page");
         yield pause (300);
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
+        yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));
+    }
+
+    private static string refused (Ext.Runner r, string folder) { try { r.open_own (folder); return ""; } catch (Error e) { return e.message; } }
+
+    /// Developer mode: an extension of the person's own, written here, changed and taken off.
+    private async void own (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var folder = Path.build_filename (dir, "mine");
+        DirUtils.create_with_parents (folder, 0700);
+        var manifest = Path.build_filename (folder, "manifest.json"), script = Path.build_filename (folder, "a.js");
+        var plain = "{\"manifest_version\":3,\"name\":\"Mine\",\"version\":\"1\",\"content_scripts\":[{\"matches\":[\"http://127.0.0.1/*\"],\"js\":[\"a.js\"]}]}";
+        FileUtils.set_contents (script, "document.documentElement.dataset.mine = 'first';");
+        check (refused (runner, folder) == "Developer mode is off", "with developer mode off, nobody's own extension loads");
+        runner.set_developer (true);
+        check ("no manifest.json" in refused (runner, folder), "a folder without one says so");
+        FileUtils.set_contents (manifest, "{ broken");
+        check (refused (runner, folder) != "", "so does a broken one");
+        FileUtils.set_contents (manifest, plain);
+        var x = runner.open_own (folder);
+        check (runner.find (x.id) == null, "looking at one doesn't add it");
+        runner.add (x);
+        runner.allow_site (x, "127.0.0.1", true);
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "mine")) == "first", "the person's own runs, on the site they allowed");
+        check (refused (runner, folder) == "Mine is already here", "once each");
+        FileUtils.set_contents (script, "document.documentElement.dataset.mine = 'second';");
+        runner.reload (x);
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "mine")) == "second", "Reload reads the folder again");
+        FileUtils.set_contents (manifest, plain.replace ("\"content_scripts\"", "\"permissions\":[\"tabs\"],\"content_scripts\""));
+        runner.reload (x);
+        check (x.waiting && !x.running, "if it asks for more then, it waits to be agreed to");
+        runner.add (x);
+        check (x.running && x.choice.has_site ("127.0.0.1"), "and goes on from there");
+
+        runner.set_developer (false);
+        check (runner.find (x.id) == null && saved_choices ().contains (folder), "developer mode off, it leaves the list and is remembered");
+        yield go (w.current, here + "/page");
+        yield pause (300);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.mine")) == "undefined", "and is in no page");
+        runner.set_developer (true);
+        var back = runner.find (x.id);
+        yield go (w.current, here + "/page");
+        check (back != null && back.running && (yield left_on (w.current, "mine")) == "second", "back on, it carries on");
+        runner.remove (back);
+        check (runner.find (x.id) == null && !saved_choices ().contains (folder) && FileUtils.test (script, FileTest.EXISTS), "removed, it's forgotten and the folder is left alone");
+        runner.set_developer (false);
+    }
+
+    private static string saved_choices () {
+        string text = "";
+        try { FileUtils.get_contents (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "online-extensions.json"), out text); } catch (Error e) { }
+        return text;
     }
 }
 

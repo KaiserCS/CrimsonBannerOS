@@ -479,7 +479,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         m.append_section (null, choices);
 
         var tools = new Menu ();
-        if (app.extensions.all.length > 0) tools.append ("Extensions…", "win.extensions");
+        tools.append ("Extensions…", "win.extensions");
         tools.append ("Developer Tools", "win.inspector");
         m.append_section (null, tools);
         menu.menu_model = m;

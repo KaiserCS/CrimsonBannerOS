@@ -86,6 +86,20 @@ void chosen () throws Error {
     var less = new Manifest (made ("one", "{\"manifest_version\":3,\"name\":\"One\",\"version\":\"3\",\"host_permissions\":[\"https://*.example.org/*\"]}"));
     check (!again.of ("one").covers (more) && again.of ("one").covers (less), "a version that asks for more waits, one that asks for less doesn't");
 
+    check (!again.developer && again.own ().length == 0, "developer mode is off until it's turned on");
+    var mine = new Choice ();
+    mine.folder = "/home/x/my extension";
+    var id = Choices.own_id (mine.folder);
+    again.developer = true;
+    again.put (id, mine);
+    again.save ();
+    var third = new Choices (path);
+    check (third.developer && third.own ().length == 1 && third.of (id).folder == mine.folder && !third.of (id).on, "it's kept, with the person's own folders");
+    check (Choices.is_own (id) && id != Choices.own_id (mine.folder + "2") && !Choices.is_own ("one"), "each folder has a name no other has");
+    third.forget (id);
+    third.save ();
+    check (new Choices (path).own ().length == 0, "and can be taken out");
+
     FileUtils.set_contents (path, "{ broken");
     var hurt = new Choices (path);
     bool refused = false;

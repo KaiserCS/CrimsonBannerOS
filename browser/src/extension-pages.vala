@@ -66,6 +66,7 @@ public class Tray : Gtk.Box {
         name.hexpand = true;
         name.ellipsize = Pango.EllipsizeMode.END;
         top.append (name);
+        if (x.own) top.append (Crimson.badge ("Yours"));
         if (x.badge != "") top.append (Crimson.badge (x.badge));
         if (x.manifest.has_action) {
             var go = new Gtk.Button.with_label ("Open");
@@ -180,12 +181,50 @@ public class Manager : Gtk.Window {
         Gtk.Widget? old;
         while ((old = list.get_first_child ()) != null) list.remove (old);
         list.append (Crimson.display ("Extensions"));
-        list.append (Crimson.muted ("These came with the system. An extension does nothing until you add it, and then sees only the sites you allow."));
+        list.append (Crimson.muted ("An extension does nothing until you add it, and then sees only the sites you allow. They come with the system, reviewed first."));
         if (app.extensions.choices.damaged)
             list.append (Crimson.muted ("Your choices couldn't be read, so no extension is on. The file is online-extensions.json, in ~/.config/redstaros."));
         var all = app.extensions.all;
         if (all.length == 0) list.append (Crimson.empty_state ("application-x-addon-symbolic", "None on this computer", "Extensions arrive with system updates."));
-        for (int i = 0; i < all.length; i++) list.append (panel (all[i]));
+        for (int i = 0; i < all.length; i++) if (!all[i].own) list.append (panel (all[i]));
+        developer ();
+    }
+
+    /// The person's own, at the end and marked: anyone may, for their own account.
+    private void developer () {
+        var r = app.extensions;
+        list.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        var on = new Gtk.CheckButton.with_label ("Developer mode");
+        on.active = r.choices.developer;
+        on.toggled.connect (() => { bool now = on.active; Idle.add (() => { turn_developer.begin (now); return Source.REMOVE; }); });
+        list.append (on);
+        if (!r.choices.developer) {
+            list.append (Crimson.muted ("Load extensions of your own from a folder. Nobody has reviewed those."));
+            return;
+        }
+        list.append (Crimson.muted ("Extensions from your own folders. Nobody has reviewed them. Turning this off stops them all."));
+        for (int i = 0; i < r.all.length; i++) if (r.all[i].own) list.append (panel (r.all[i]));
+        var load = Crimson.pill ("Load a folder…");
+        load.halign = Gtk.Align.START;
+        load.clicked.connect (() => load_own.begin ());
+        list.append (load);
+    }
+
+    private async void turn_developer (bool on) {
+        if (on && (yield Crimson.ask (this, "Turn on developer mode?",
+            "You can then load any extension from a folder on this computer. Nobody has checked it, and on the sites you allow it can read everything, passwords too. Only load one you wrote or trust.",
+            { "Cancel", "Turn On" }, 0, 1, true)) != 1) { fill (); return; }
+        try { app.extensions.set_developer (on); } catch (Error e) { fill (); said.begin (this, e); }
+    }
+
+    private async void load_own () {
+        var d = new Gtk.FileDialog ();
+        d.title = "Load an Extension's Folder";
+        File? f = null;
+        try { f = yield d.select_folder (this, null); } catch (Error e) { return; }     // cancelled
+        if (f == null || f.get_path () == null) return;
+        try { yield bring_in (app.extensions.open_own (f.get_path ())); }
+        catch (Error e) { yield Crimson.tell (this, "That extension can't be loaded", e.message); }
     }
 
     private Gtk.Widget panel (Extension x) {
@@ -199,9 +238,31 @@ public class Manager : Gtk.Window {
         name.wrap = true;
         name.add_css_class ("heading");
         words.append (name);
+        if (x.own) words.append (Crimson.muted (x.root));
         words.append (Crimson.muted (x.problem != null ? "It can't be used: %s.".printf (x.problem) : x.manifest.description));
         top.append (words);
         p.append (top);
+        if (x.own) {
+            var tools = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+            var again = Crimson.pill ("Reload");
+            again.tooltip_text = "Read its folder again";
+            again.update_property (Gtk.AccessibleProperty.LABEL, "Reload " + x.name, -1);
+            again.clicked.connect (() => Idle.add (() => { app.extensions.reload (x); return Source.REMOVE; }));
+            tools.append (again);
+            if (x.background != null) {
+                var look = Crimson.pill ("Inspect Background");
+                look.update_property (Gtk.AccessibleProperty.LABEL, "Inspect the background of " + x.name, -1);
+                look.clicked.connect (() => { if (x.background != null) x.background.get_inspector ().show (); });
+                tools.append (look);
+            }
+            p.append (tools);
+            if (x.problem != null) {
+                var off = Crimson.pill ("Remove");
+                off.update_property (Gtk.AccessibleProperty.LABEL, "Remove " + x.name, -1);
+                off.clicked.connect (() => take_off.begin (x));
+                tools.append (off);
+            }
+        }
         if (x.problem != null) return p;
 
         var act = Crimson.pill (x.waiting ? "Review" : x.choice.on ? "Remove" : "Add", !x.choice.on || x.waiting);
@@ -249,13 +310,13 @@ public class Manager : Gtk.Window {
     }
 
     private async void bring_in (Extension x) {
-        var can = "It can:\n• " + string.joinv ("\n• ", x.manifest.in_words ());
+        var can = (x.own ? "Nobody has reviewed this one. " : "") + "It can:\n• " + string.joinv ("\n• ", x.manifest.in_words ());
         if ((yield Crimson.ask (this, "Add %s?".printf (x.name), can, { "Cancel", "Add" }, 0, 1)) != 1) return;
         try { app.extensions.add (x); } catch (Error e) { said.begin (this, e); }
     }
 
     private async void take_off (Extension x) {
-        if ((yield Crimson.ask (this, "Remove %s?".printf (x.name), "Its settings and data are deleted. You can add it again from here.", { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
+        if ((yield Crimson.ask (this, "Remove %s?".printf (x.name), x.own ? "Its settings and data are deleted. Your folder isn't touched." : "Its settings and data are deleted. You can add it again from here.", { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
         try { app.extensions.remove (x); } catch (Error e) { said.begin (this, e); }
     }
 }

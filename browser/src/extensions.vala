@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Crimson Online's own runner for extensions in the standard format, until WebKitGTK has one that a browser can use. What
-// ships with the system is in EXTENSIONS_DIR, one folder each, and does nothing until the person adds it.
+// ships with the system is in EXTENSIONS_DIR, one folder each, and does nothing until the person adds it. In developer mode
+// the person's own, from any folder, run too, inside the same walls.
 //
 // How they're kept apart:
 //   • An extension's scripts in a page run in a world of their own (WebKit's), so the page can't see or change them, nor
@@ -42,6 +43,19 @@ public class Extension : Object {
     public Extension (string id, string root, Choice choice) {
         Object (id: id, root: root);
         this.choice = choice;
+        read_again ();
+    }
+
+    /// The person's own, from a folder they chose: nobody has reviewed it.
+    public bool own { get { return Choices.is_own (id); } }
+
+    public void read_again () {
+        manifest = null;
+        problem = null;
+        filters.length = 0;
+        filters_made = false;
+        crashes = 0;
+        badge = "";
         try { manifest = new Manifest (root); title = manifest.name; }
         catch (Error e) { problem = e.message; }
     }
@@ -49,7 +63,7 @@ public class Extension : Object {
     /// Added, usable, and what it asks for is what the person agreed to.
     public bool running { get { return problem == null && choice.on && choice.covers (manifest); } }
     public bool waiting { get { return problem == null && choice.on && !choice.covers (manifest); } }
-    public string name { get { return manifest != null ? manifest.name : id; } }
+    public string name { owned get { if (manifest != null) return manifest.name; return own ? Path.get_basename (root) : id; } }
     public string? icon_file () { return manifest != null && manifest.icon != null ? file_in (root, Uri.escape_string (manifest.icon, "/")) : null; }
 
     private static string data_dir (string id) { return Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-extensions", id); }
@@ -186,15 +200,62 @@ public class Runner : Object {
         try {
             var d = Dir.open (dir);
             unowned string? n;
-            while ((n = d.read_name ()) != null) if (good_id (n) && FileUtils.test (Path.build_filename (dir, n, "manifest.json"), FileTest.EXISTS)) names.add (n);
-        } catch (Error e) { return; }           // none here
+            while ((n = d.read_name ()) != null) if (good_id (n) && FileUtils.test (Path.build_filename (dir, n, "manifest.json"), FileTest.EXISTS)
+                && !Choices.is_own (n)) names.add (n);
+        } catch (Error e) { }           // none here
         names.sort (strcmp);
         for (int i = 0; i < names.length; i++) {
             var x = new Extension (names[i], Path.build_filename (dir, names[i]), choices.of (names[i]));
             if (x.problem != null) printerr ("online: extension %s: %s\n", x.id, x.problem);
             all.add (x);
         }
+        if (choices.developer) list_own ();
         for (int i = 0; i < all.length; i++) if (all[i].running) wake (all[i], "startup");
+    }
+
+    private void list_own () {
+        var ids = choices.own ();
+        for (int i = 0; i < ids.length; i++) if (find (ids[i]) == null) all.add (new Extension (ids[i], choices.of (ids[i]).folder, choices.of (ids[i])));
+    }
+
+    // ── developer mode: the person's own extensions ──
+
+    /// Turned off, their own stop and leave the list. What was chosen for them, and what they kept, waits for it to come
+    /// back on.
+    public void set_developer (bool on) throws Error {
+        if (choices.developer == on) return;
+        choices.developer = on;
+        try { choices.save (); } catch (Error e) { choices.developer = !on; throw e; }
+        if (on) {
+            list_own ();
+            for (int i = 0; i < all.length; i++) if (all[i].own && all[i].running) wake (all[i], "startup");
+        } else for (int i = all.length - 1; i >= 0; i--) if (all[i].own) { stop (all[i]); all.remove_index (i); }
+        settle_all ();
+    }
+
+    /// Reads the extension in `folder`. It's in no list and does nothing until `add`.
+    public Extension open_own (string folder) throws Error {
+        if (!choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+        var real = Posix.realpath (folder);
+        if (real == null) throw new IOError.NOT_FOUND ("That folder can't be opened");
+        var id = Choices.own_id (real);
+        if (find (id) != null) throw new IOError.EXISTS ("%s is already here", find (id).name);
+        if (!FileUtils.test (Path.build_filename (real, "manifest.json"), FileTest.EXISTS)) throw new IOError.NOT_FOUND ("There's no manifest.json in that folder");
+        var choice = new Choice ();
+        choice.folder = real;
+        var x = new Extension (id, real, choice);
+        if (x.problem != null) throw new IOError.FAILED ("%s", x.problem);
+        return x;
+    }
+
+    /// Reads one of the person's own again, after they've changed it. It starts afresh, and keeps its data. If it asks
+    /// for more now, it waits.
+    public void reload (Extension x) {
+        if (!x.own || !all.find (x)) return;
+        stop (x);
+        x.read_again ();
+        if (x.running) wake (x, "installed", "{\"reason\":\"update\"}");
+        settle_all ();
     }
 
     private static bool good_id (string s) {
@@ -214,16 +275,24 @@ public class Runner : Object {
 
     /// Adds it, agreeing to all it asks for now. It sees no site until one is allowed.
     public void add (Extension x) throws Error {
-        bool update = x.waiting;
+        bool update = x.waiting, fresh = find (x.id) == null;
+        if (x.own && !choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var before = x.choice.agreed;
         x.choice.on = true;
         x.choice.agreed = x.manifest.asks ();
-        try { choices.save (); } catch (Error e) { x.choice.on = update; x.choice.agreed = before; throw e; }
+        if (fresh) choices.put (x.id, x.choice);
+        try { choices.save (); } catch (Error e) {
+            x.choice.on = update;
+            x.choice.agreed = before;
+            if (fresh) choices.forget (x.id);
+            throw e;
+        }
+        if (fresh) all.add (x);
         wake (x, "installed", update ? "{\"reason\":\"update\"}" : "{\"reason\":\"install\"}");
         settle_all ();
     }
 
-    /// Takes it off, with all it kept.
+    /// Takes it off, with all it kept. The person's own leaves the list too. Their folder isn't touched.
     public void remove (Extension x) throws Error {
         x.choice.on = false;
         try { choices.save (); } catch (Error e) { x.choice.on = true; throw e; }
@@ -232,6 +301,7 @@ public class Runner : Object {
         x.choice.agreed = {};
         x.choice.sites.length = 0;
         x.forget_data ();
+        if (x.own) { all.remove (x); choices.forget (x.id); }
         choices.save ();
         settle_all ();
     }
@@ -480,7 +550,7 @@ public class Runner : Object {
         x.background = null;
         while (x.pages.length > 0) close_page (x, x.pages[0]);
         x.badge = "";
-        x.title = x.manifest.name;
+        x.title = x.name;
     }
 
     private async void make_rules (Extension x) {

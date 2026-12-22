@@ -258,7 +258,7 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   (`browser/test/run-selftest.sh`).*
   *22 Dec 2026: it has a runner of its own for [extensions](browser/EXTENSIONS.md), at the owner's decision, until
   WebKitGTK offers one. None ships yet: rules for what's listed and who reviews it are still to be adopted, and the
-  runner needs an independent security review first.*
+  runner needs an independent security review first. Developer mode lets anyone load their own (the owner's decision).*
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.
