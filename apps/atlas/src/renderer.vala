@@ -35,9 +35,9 @@ public class Palette : Object {
                 p.forest = Rgb (0xADD19E); p.park = Rgb (0xC8FACC); p.grass = Rgb (0xCDEBB0); p.farm = Rgb (0xEEF0D5);
                 p.residential = Rgb (0xE0DFDF); p.industrial = Rgb (0xEBDBE8); p.sand = Rgb (0xF5E9C6); p.wetland = Rgb (0xD6E7D9);
                 p.ice = Rgb (0xF6FBFF); p.building = Rgb (0xD9D0C9); p.building_line = Rgb (0xC4B6AB);
-                p.motorway = Rgb (0xE892A2); p.motorway_case = Rgb (0xC8102E); p.trunk = Rgb (0xF9B29C); p.primary = Rgb (0xFCD6A4);
+                p.motorway = Rgb (0xF0A95C); p.motorway_case = Rgb (0xB8702A); p.trunk = Rgb (0xF6C27E); p.primary = Rgb (0xFADDA6);
                 p.secondary = Rgb (0xF7FABF); p.tertiary = Rgb (0xFFFFFF); p.minor = Rgb (0xFFFFFF); p.casing = Rgb (0xB8B4AE);
-                p.path = Rgb (0xC86A5A); p.rail = Rgb (0x707074); p.boundary = Rgb (0x9E7CA8); p.runway = Rgb (0xBBBBCC);
+                p.path = Rgb (0xA88468); p.rail = Rgb (0x707074); p.boundary = Rgb (0x9E7CA8); p.runway = Rgb (0xBBBBCC);
                 p.label_argb = (uint32) 0xFF1D1D1F; p.halo_argb = (uint32) 0xE6FFFFFF; p.water_label_argb = (uint32) 0xFF2E6A8C;
                 day_ = p;
             }
@@ -54,9 +54,9 @@ public class Palette : Object {
                 p.forest = Rgb (0x1C2B20); p.park = Rgb (0x1F3022); p.grass = Rgb (0x222E20); p.farm = Rgb (0x242620);
                 p.residential = Rgb (0x26262A); p.industrial = Rgb (0x2A242A); p.sand = Rgb (0x332E24); p.wetland = Rgb (0x1E2A2A);
                 p.ice = Rgb (0x30343A); p.building = Rgb (0x33333A); p.building_line = Rgb (0x404048);
-                p.motorway = Rgb (0xC8102E); p.motorway_case = Rgb (0x5A0814); p.trunk = Rgb (0xA03A30); p.primary = Rgb (0x8A6A3A);
-                p.secondary = Rgb (0x6A6648); p.tertiary = Rgb (0x55555C); p.minor = Rgb (0x44444A); p.casing = Rgb (0x101012);
-                p.path = Rgb (0x8A4A44); p.rail = Rgb (0x606068); p.boundary = Rgb (0x8A6096); p.runway = Rgb (0x444450);
+                p.motorway = Rgb (0xB5803C); p.motorway_case = Rgb (0x4A3214); p.trunk = Rgb (0x94703F); p.primary = Rgb (0x7A6444);
+                p.secondary = Rgb (0x625C4C); p.tertiary = Rgb (0x55555C); p.minor = Rgb (0x44444A); p.casing = Rgb (0x101012);
+                p.path = Rgb (0x6E5A4C); p.rail = Rgb (0x606068); p.boundary = Rgb (0x8A6096); p.runway = Rgb (0x444450);
                 p.label_argb = (uint32) 0xFFE6E6EA; p.halo_argb = (uint32) 0xD0101012; p.water_label_argb = (uint32) 0xFF7FB0D0;
                 night_ = p;
             }

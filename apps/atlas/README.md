@@ -21,7 +21,7 @@ it uses none of Mapsforge's code.
 ## Using it
 
 - **Map:** drag to move, the wheel or + − to zoom (2 to 19), the arrow keys to pan, a double click to look closer.
-  Day and Night colours; the scale at the middle; "Whole map" to see all of it.
+  Day and Night colours; the scale and the position of the middle; the last of the round keys shows the whole map.
 - **Names and useful places:** street names from zoom 13 to 16 by importance, river names from 12, road numbers from 8,
   and some 55 kinds of useful place (hospitals, stations, schools, shops, places to eat and stay…) from 12 to 17. Resting
   the pointer on a symbol says what it is. **Show** hides or shows the names and each group.
@@ -36,7 +36,7 @@ it uses none of Mapsforge's code.
 - **Measure:** click points on the map to add up the straight distance between them, with each part's length on the line.
   Undo (Backspace) takes the last point away, Done (Escape) stops. With the keyboard, the arrows move (with Shift, a
   little) and Enter adds the middle of the map. Distances follow the earth's curve, so a long line is drawn curved.
-- **Maps:** the maps on this computer (open, remove) and the server's, by continent. Any Mapsforge `.map` file opened
+- **Get and manage maps:** the maps on this computer, which are also in the sidebar (open, remove) and the server's, by continent. Any Mapsforge `.map` file opened
   with Atlas is copied in with them.
 - An example island (`Example Island.map`, written by Atlas itself) is there before any map is downloaded.
 - Maps are kept in `~/.local/share/crimson-atlas/maps`; the map last open and where are in
@@ -87,6 +87,7 @@ Archive. The maps, the places index (`<map>.places.json`) and the settings are t
 | `src/measure.vala` | distances measured between points |
 | `src/renderer.vala`, `src/places.vala` | tiles drawn with cairo; the places on a map, and search |
 | `src/mirror.vala` | the Mapsforge server's lists and resumed downloads (libsoup), and the maps on this computer |
+| `src/mappieces.vala` | the maps' small pictures, and the arrows beside a route's steps |
 | `src/mapview.vala`, `src/routepanel.vala`, `src/window.vala`, `src/main.vala` | the map, the route panel, the window (Map, Maps, About the maps) |
 | `test/unit.vala` | the tests: map files written and read back, tiles drawn, places, routes, distances, and the server through a stand-in on this computer, so no test goes online |
 

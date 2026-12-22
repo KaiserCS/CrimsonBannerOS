@@ -4,7 +4,7 @@
 namespace Atlas {
 
 public class RoutePanel : Gtk.Box {
-    public const int WIDTH = 380;
+    public const int WIDTH = 398;
 
     /// The places that match what's typed, the best first (the window knows the map's places).
     public delegate GenericArray<Place> Finder (string text);
@@ -35,16 +35,13 @@ public class RoutePanel : Gtk.Box {
     public RoutePanel (MapView view, owned Finder finder, bool synchronous) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 8);
         this.view = view; this.finder = (owned) finder; this.synchronous = synchronous;
-        add_css_class ("panel");
         width_request = WIDTH;
-        halign = Gtk.Align.START;
-        valign = Gtk.Align.START;
 
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        var title = Crimson.kicker ("PLAN A ROUTE", true);
+        var title = Crimson.kicker ("Plan a route");
         title.hexpand = true;
         head.append (title);
-        var swap = Crimson.pill ("Swap");
+        var swap = AtlasWindow.glass_key ("Swap");
         swap.tooltip_text = "Go the other way: swap the start and the destination";
         swap.clicked.connect (() => {
             var p = from.place;
@@ -53,7 +50,7 @@ public class RoutePanel : Gtk.Box {
             find ();
         });
         head.append (swap);
-        var close = Crimson.pill ("Close");
+        var close = AtlasWindow.glass_key ("Close");
         close.tooltip_text = "Close the panel and take the route off the map";
         close.clicked.connect (() => { clear (); closed (); });
         head.append (close);
@@ -66,7 +63,7 @@ public class RoutePanel : Gtk.Box {
         foreach (var t in new Travel[] { Travel.CAR, Travel.BICYCLE, Travel.FOOT }) {
             var way = t;
             var b = new Gtk.ToggleButton.with_label (way.label ());
-            b.add_css_class ("pill");
+            b.add_css_class ("glass-key");
             if (first == null) first = b; else b.group = first;
             b.active = way == by;
             b.toggled.connect (() => { if (b.active && by != way) { by = way; find (); } });
@@ -175,7 +172,7 @@ public class RoutePanel : Gtk.Box {
         l.wrap = true;
         l.xalign = 0;
         l.max_width_chars = 44;
-        if (bad) l.add_css_class ("error");
+        if (bad) { l.remove_css_class ("muted"); l.add_css_class ("trouble"); }
         return l;
     }
 
@@ -242,12 +239,8 @@ public class RoutePanel : Gtk.Box {
     private new void show (Route r) {
         route = r;
         view.show_route (r);
-        view.fit_route (WIDTH + 20);
-        var sum = new Gtk.Label ("%s · %s".printf (r.time_text, Nearby.distance (r.metres)));
-        sum.add_css_class ("title-3");
-        sum.add_css_class ("h2");
-        sum.xalign = 0;
-        answer.append (sum);
+        view.fit_route (WIDTH + 24);
+        answer.append (AtlasWindow.display_glass ({ "Time", "Distance" }, { r.time_text, Nearby.distance (r.metres) }));
         if (r.ferry) answer.append (note ("This route takes a ferry. Check when it sails: waiting isn't counted."));
         if (r.private_road) answer.append (note ("Part of this route is marked private. Check that you may use it."));
         var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -256,7 +249,7 @@ public class RoutePanel : Gtk.Box {
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.propagate_natural_height = true;
         scroll.min_content_height = 120;
-        scroll.max_content_height = 420;
+        scroll.max_content_height = 400;
         scroll.child = list;
         answer.append (scroll);
         var about = note ("The time is an estimate. The map doesn't hold speed limits, banned turns, closures or traffic, so follow the signs.");
@@ -265,12 +258,13 @@ public class RoutePanel : Gtk.Box {
     }
 
     private Gtk.Widget step_row (RouteStep s) {
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        row.append (new StepArrow (s));
         var t = new Gtk.Label (s.text);
         t.xalign = 0;
         t.hexpand = true;
         t.wrap = true;
-        t.max_width_chars = 30;
+        t.max_width_chars = 26;
         row.append (t);
         if (s.metres > 0) {
             var d = Crimson.muted (Nearby.distance (s.metres));
@@ -282,9 +276,10 @@ public class RoutePanel : Gtk.Box {
         }
         var b = new Gtk.Button ();
         b.add_css_class ("flat");
+        b.add_css_class ("step");
         b.tooltip_text = "Show this on the map";
         b.child = row;
-        b.clicked.connect (() => view.show_step (s.lat, s.lon, WIDTH + 20));
+        b.clicked.connect (() => view.show_step (s.lat, s.lon, WIDTH + 24));
         return b;
     }
 }

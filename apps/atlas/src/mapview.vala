@@ -79,7 +79,14 @@ public class MapView : Gtk.DrawingArea {
     private double wheel;
     private HashTable<string, Pango.Layout> texts = new HashTable<string, Pango.Layout> (str_hash, str_equal);
 
+    /// What marks the route, the pin and what's measured: the person's accent.
+    private Gdk.RGBA accent;
+
     construct {
+        Crimson.Mode mode;
+        string chosen;
+        Crimson.Theme.from_settings (out mode, out chosen);
+        if (!accent.parse (chosen)) accent.parse (Crimson.Theme.DEFAULT_ACCENT);
         focusable = true;
         hexpand = true;
         vexpand = true;
@@ -187,6 +194,11 @@ public class MapView : Gtk.DrawingArea {
         if (m == null) { queue_draw (); view_changed (); return; }
         double lat = at != null ? at[0] : (m.min_lat + m.max_lat) / 2, lon = at != null ? at[1] : (m.min_lon + m.max_lon) / 2;
         go_to (lat, lon, fit_zoom >= 0 ? fit_zoom : fit (m));
+    }
+
+    /// All of the map, with the pin, the route and what's measured left where they are.
+    public void show_whole () {
+        if (map != null) go_to ((map.min_lat + map.max_lat) / 2, (map.min_lon + map.max_lon) / 2, fit (map));
     }
 
     /// The zoom at which the whole map fits the view.
@@ -485,7 +497,7 @@ public class MapView : Gtk.DrawingArea {
         draw_route_ends (cr, left, top);
         if (has_pin) draw_pin (cr, pin_lat, pin_lon, left, top);
         if (measuring) draw_measure (cr, left, top, width, height);
-        draw_scale (cr, height);
+        draw_scale (cr, width, height);
         draw_attribution (cr, width, height);
     }
 
@@ -642,7 +654,7 @@ public class MapView : Gtk.DrawingArea {
     private void draw_number (Cairo.Context cr, LineName l, Pango.Layout layout, double px, double py, double w, double h, int tw, int th) {
         bool motorway = l.road == "motorway";
         rounded (cr, px - w / 2, py - h / 2, w, h, 3.5);
-        if (motorway) cr.set_source_rgb (0xA8 / 255.0, 0x0C / 255.0, 0x24 / 255.0);
+        if (motorway) cr.set_source_rgb (0x8A / 255.0, 0x50 / 255.0, 0x16 / 255.0);
         else argb (cr, palette.halo_argb | (uint32) 0xFF000000);
         cr.fill_preserve ();
         if (motorway) cr.set_source_rgb (1, 1, 1); else argb (cr, palette.label_argb);
@@ -737,7 +749,7 @@ public class MapView : Gtk.DrawingArea {
         cr.set_source_rgb (1, 1, 1);
         cr.set_line_width (8.5);
         cr.stroke_preserve ();
-        cr.set_source_rgb (0x1D / 255.0, 0x6F / 255.0, 0xD8 / 255.0);
+        Gdk.cairo_set_source_rgba (cr, accent);
         cr.set_line_width (5.5);
         cr.stroke ();
     }
@@ -797,7 +809,7 @@ public class MapView : Gtk.DrawingArea {
         cr.set_source_rgb (1, 1, 1);
         cr.set_line_width (5.5);
         cr.stroke_preserve ();
-        cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
+        Gdk.cairo_set_source_rgba (cr, accent);
         cr.set_line_width (2.5);
         if (dashed) cr.set_dash ({ 7, 5 }, 0);
         cr.stroke ();
@@ -817,12 +829,12 @@ public class MapView : Gtk.DrawingArea {
         Pango.cairo_show_layout (cr, layout);
     }
 
-    private static void ring (Cairo.Context cr, double x, double y, double r) {
+    private void ring (Cairo.Context cr, double x, double y, double r) {
         cr.new_path ();
         cr.arc (x, y, r, 0, 2 * Math.PI);
         cr.set_source_rgb (1, 1, 1);
         cr.fill_preserve ();
-        cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
+        Gdk.cairo_set_source_rgba (cr, accent);
         cr.set_line_width (3.5);
         cr.stroke ();
     }
@@ -835,7 +847,7 @@ public class MapView : Gtk.DrawingArea {
         cr.arc (px, py - 20, 10, Math.PI, 2 * Math.PI);
         cr.curve_to (px + 10, py - 12, px + 3, py - 8, px, py);
         cr.close_path ();
-        cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
+        Gdk.cairo_set_source_rgba (cr, accent);
         cr.fill_preserve ();
         cr.set_source_rgb (1, 1, 1);
         cr.set_line_width (1.6);
@@ -853,8 +865,8 @@ public class MapView : Gtk.DrawingArea {
         return layout;
     }
 
-    /// A scale bar of a round length (1, 2 or 5 times a power of ten), at the middle's latitude.
-    private void draw_scale (Cairo.Context cr, int height) {
+    /// A scale bar, above the credit at the lower right, of a round length (1, 2 or 5 times a power of ten), at the middle's latitude.
+    private void draw_scale (Cairo.Context cr, int width, int height) {
         double lat, lon;
         center (out lat, out lon);
         double mpp = Mercator.metres_per_pixel (lat, zoom);
@@ -864,9 +876,12 @@ public class MapView : Gtk.DrawingArea {
                 if (m * p <= target && m * p > nice) nice = m * p;
         double px = nice / mpp;
         var label = nice >= 1000 ? "%s km".printf (trim_number (nice / 1000)) : "%.0f m".printf (nice);
-        double x = 14, y = height - 20;
+        var layout = small (label, 11);
+        int tw, th;
+        layout.get_pixel_size (out tw, out th);
+        double x = width - px - tw - 22, y = height - 38;
         argb (cr, palette.halo_argb);
-        rounded (cr, x - 6, y - 20, px + 60, 30, 4);
+        rounded (cr, x - 6, y - th - 2, px + tw + 18, th + 8, 4);
         cr.fill ();
         argb (cr, palette.label_argb);
         cr.set_line_width (2);
@@ -875,9 +890,6 @@ public class MapView : Gtk.DrawingArea {
         cr.move_to (x, y - 5); cr.line_to (x, y);
         cr.move_to (x + px, y - 5); cr.line_to (x + px, y);
         cr.stroke ();
-        var layout = small (label, 11);
-        int tw, th;
-        layout.get_pixel_size (out tw, out th);
         cr.move_to (x + px + 6, y - th + 2);
         Pango.cairo_show_layout (cr, layout);
     }

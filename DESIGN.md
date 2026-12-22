@@ -22,7 +22,7 @@ Pick the material by what the thing does, not by how it would look.
 | Material | Use it for | Follows |
 | --- | --- | --- |
 | **Deck**: solid graphite, raised keys, sunk trays ([Deck](#deck)) | app windows, dialogs, everything a person works in for a while | light and dark, and the accent |
-| **Desktop glass**: a tinted pane that shows what is behind it ([Glass](#glass)) | the desktop's own surfaces that lie over windows or the wallpaper, and Weather's panes over its sky | the person's glass tint and opacity; the same in light and dark |
+| **Desktop glass**: a tinted pane that shows what is behind it ([Glass](#glass)) | the desktop's own surfaces that lie over windows or the wallpaper, Weather's panes over its sky and Atlas's over its map | the person's glass tint and opacity; the same in light and dark |
 | **Fixed smoked glass**: dark, nearly solid, never tinted ([Glass](#glass)) | surfaces shown for a moment or before anyone has signed in: Alt+Tab, signs, tooltips, the lock and login screens | nothing; always dark |
 | **Display glass**: a solid dark face with a sheen | figures and pictures behind a cover: LCD readouts, dials, Terminal's and Video's screens | nothing; it keeps its colours |
 | **Paper, wood, metal and leather** | a few apps whose object is made of them: Notes, Calendar, Paint, Music | nothing; they keep their colours |
@@ -109,7 +109,7 @@ Spacing runs on 2-point steps: 2, 4, 6, 8, 10, 12, 14, 16, 18, 24. Inside a pane
 | Cards and panels | 12 | 14 (card), 18, 16 (panel) |
 | Menus, flyouts and dialogs | 12 | 4–8 |
 | The desktop's glass panels (Start, the sidebar) | 14 | 16–18 |
-| A pane of glass inside a window (`.weather-glass`) | 10 | 16, 10 |
+| A pane of glass inside a window (`.weather-glass`, `.atlas-glass`) | 10–12 | 16, 10 |
 | Window corners | 10 metal, 8 glass, square when maximised | none |
 | Pills, badges, status wells | 999 (fully round) | 14, 6 (pill), 8, 1 (badge) |
 | App icon tiles | 54 on 240 (22.5% of the side) | the picture sits in 40–216 of 256 |
@@ -234,7 +234,9 @@ The person sets one glass for the whole desktop in Settings → Desktop & Taskba
 | Start, the sidebar, the clipboard history, Ctrl+Alt+Delete's menu, notifications, window previews, Voice Assistant's pop-up | halfway from that to solid (`Panels.glass_alpha ()`) | 65% | 80% |
 | Weather's panes and the coming hours on its large tile | as set, at least 50%; with a coloured tint, a deeper shade of it and at least 76% (`glass_colour ()`) | 50% or 76% | 60% or 76% |
 
-The more words a pane holds, the more solid it is. A new surface takes one of these four rules rather than an opacity of its own.
+| Atlas's panes over its map | as Start, at least 90%, since the map under them has words of its own | 90% | 90% |
+
+The more words a pane holds, the more solid it is. A new surface takes one of these five rules rather than an opacity of its own.
 
 ### What sits on glass
 
@@ -255,7 +257,7 @@ Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the task
 
 ### Rules for glass
 
-- Use it for the desktop's surfaces. An app's window, its panels and its dialogs are deck. An app may lay glass over a picture of its own, as Weather does over its sky. It is never a decoration for a plain panel.
+- Use it for the desktop's surfaces. An app's window, its panels and its dialogs are deck. An app may lay glass over a picture of its own, as Weather does over its sky and Atlas over its map. It is never a decoration for a plain panel.
 - Take the tint and opacity from the settings through the helpers above. Never write a glass colour into a view.
 - Design every pane over a white window, a dark window and a busy photo, with the smoked glass, the accent and a pale tint, at 30%, 60% and 100%.
 - Keep paragraphs off the taskbar and title bars. Long text goes in a more solid pane, a well or the deck.
@@ -269,7 +271,7 @@ Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the task
 | `Crimson.Theme.taskbar_tint ()`, `glass_from_settings ()` in `crimson-gtk/theme.vala` | the tint and opacity, for everyone |
 | `Look.taskbar_glass ()` in `shell/src/look.vala` | the taskbar, Start, notifications and window previews |
 | `panel_glass ()` in `utilities/src/panels.vala` | the sidebar, the clipboard history and Ctrl+Alt+Delete's menu, `window.crimson-panel.glass` |
-| `glass_css ()`, `glass_colour ()` in `apps/weather/src/skyart.vala` | Weather's panes, `.weather-glass`, and its Start tile's hours, `.live-hours` |
+| `Crimson.glass_css ()`, `Crimson.glass_colour ()` in `crimson-gtk/theme.vala` | panes an app lays over a picture of its own: Weather's, `.weather-glass`, and its Start tile's hours, `.live-hours`; Atlas's, `.atlas-glass` |
 | `glass_paint ()`, `titlebar_glass_side ()` in `compositor/titlebar.c` | glass window frames |
 
 ## Where it's used
@@ -302,7 +304,8 @@ Every app is deck. These notes say what each adds to it.
 - **Software** (its own sheet, `window.sw-window`, since it builds apart from the utilities): the programs' cards, sources, chips and pills as raised keys, the chosen place, source or filter pressed in with an accent edge, the hero a raised panel, the search sunk, the letter icons glossy tiles.
 - **Welcome** (`.deck-look`): the themes as raised keys pressed in when chosen, the accent colours as round glossy enamel, the steps as lamps lit in the accent, the shortcuts as raised keycaps.
 - **Weather** (`.deck-look`, `apps/weather/src/station.vala`): a weather station. The conditions now are written on a pane of glass with the sky behind it, painted as on Start's Weather tile (`SkyArt` and `sky_css ()` in `apps/weather/src/skyart.vala`, shared with the shell), reflections leaning across it, `.sky-window`. Laid over the sky are two panes of the desktop's [glass](#glass), `.weather-glass`, with a harder-edged gloss than the desktop's own. One frames the display with today's high, low and chance of rain. The other holds six instruments drawn in Cairo with their figures beneath: wind on a compass, pressure, humidity and the UV index on dials (`Dial`), the day's light on a 24-hour face, and rain in a glass gauge. The next 24 hours are on a recorder's chart paper in a sunk tray (`HourChart`, `.weather-chart`): the temperature a line in the accent's ink, the chance of rain blue bars, the night shaded. The week's days and the sidebar's places have small panes of their skies, `.sky-small`, and each day's range is a filled tube. Under 1100 wide the instruments stand three to a row; under 820 the display moves under the sky and the places fold behind a key. Official alerts stand above the station on a raised panel, each with a warning sign, its name, how grave it is in a badge and a red edge, so nothing rests on the colour alone; with none in force there is only a line of small text.
-- **Planner, Council, Resources, Atlas, News, People's Archive and Models**: `.deck-look` alone.
+- **Atlas** (`.deck-look`, its own parts in `apps/atlas/src/window.vala`): a chart under glass. The map fills the window, set in a raised metal bezel, `.chart-bezel`. Panes of the desktop's [glass](#glass) lie over it, `.atlas-glass`: finding a place, with Route and Measure as raised glass keys; the route's panel in its place, each step with an arrow bent the way to turn (`StepArrow`); what's shown and its colours; and round keys to zoom. The position, a route's time and distance and a measured distance are under LCD glass. The maps on this computer are in the sidebar, each with a small print of itself (`MapThumb`). On the map, roads are amber and sand so that the accent marks only the route, the pin and what's measured. Under 900 wide the sidebar gives way to a Menu key.
+- **Planner, Council, Resources, News, People's Archive and Models**: `.deck-look` alone.
 - **The password prompt** (`.deck-look`): the lock a glossy dome, Authenticate the glossy accent key.
 
 ### The desktop

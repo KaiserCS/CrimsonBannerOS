@@ -386,6 +386,33 @@ public class Theme : Object {
     }
 }
 
+// ── glass over an app's own picture ──
+
+/// A pane an app lays over a picture of its own (Weather's sky, Atlas's map), in the manner of the desktop's own glass: a gloss <gloss> pixels deep with a hard edge, a
+/// leaning reflection, a dark edge outside and a lit one inside. Its colour is glass_colour's; its corners and padding
+/// are the caller's.
+public string glass_css (string selector, int gloss) {
+    return """%s { border: 1px solid rgba(0, 0, 0, 0.55); color: #FFFFFF;
+        background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08) %dpx, transparent %dpx),
+            linear-gradient(123deg, transparent 20%%, rgba(255, 255, 255, 0.07) 38%%, transparent 38.3%%,
+                transparent 66%%, rgba(255, 255, 255, 0.05) 80%%, transparent 94%%);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 1px rgba(255, 255, 255, 0.46), 0 3px 8px rgba(0, 0, 0, 0.30); }
+    """.printf (selector, gloss, gloss + 1);
+}
+
+/// That pane's colour, from the taskbar's tint (as Theme.taskbar_tint draws it) and opacity in per cent: never
+/// under half opaque, and a coloured tint, lighter than the smoked glass, deeper and less clear, so the white words on
+/// it keep 4.5:1 over the lightest sky. A pane that holds more words asks for a more solid one (DESIGN.md, "Glass").
+public string glass_colour (int r, int g, int b, int opacity) {
+    int solid = int.max (opacity, 50);
+    if (Theme.luminance (r / 255.0, g / 255.0, b / 255.0) > 0.05) {
+        r = r * 5 / 8; g = g * 5 / 8; b = b * 5 / 8;
+        solid = int.max (solid, 76);
+    }
+    var alpha = solid >= 100 ? "1" : "0.%02d".printf (solid);     // (%f would follow the locale: "0,60")
+    return "rgba(%d, %d, %d, %s)".printf (r, g, b, alpha);
+}
+
 // ── the common parts, as the shell's Deck builds them ──
 
 /// A section's label: small spaced capitals (written in capitals here, as the shell does).
