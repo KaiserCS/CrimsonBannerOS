@@ -47,6 +47,40 @@ int main (string[] args) {
         } catch (Error e) { error ("%s", e.message); }
     });
 
+    Test.add_func ("/file/pressure", () => {
+        try {
+            var soft = new Mark (Kind.PEN, "ink", 10, { 0, 0, 50, 0, 100, 0 }, "", { 0, 0.254, 1 });
+            var b = new Board ("x");
+            b.page.marks.add (soft.moved (5, 5));
+            var back = Board.from_text (b.to_text ()).page.marks[0];
+            assert (back.pressure.length == 3 && back.pressure[0] == 0 && back.pressure[1] == 0.25 && back.pressure[2] == 1);
+            assert (soft.width_at (0.5) == 10 && soft.width_at (0) > 0 && soft.bounds.h == soft.width_at (1));
+            assert (soft.near (100, 8, 0) && !soft.near (100, 10, 0));
+            // a mouse's path says nothing of pressure, in the file or to an older one's reader
+            b.page.marks[0] = new Mark (Kind.PEN, "ink", 10, { 0, 0, 50, 0 });
+            assert (!b.to_text ().contains ("pressure") && b.page.marks[0].bounds.h == 10);
+            assert (Board.from_text (with_mark ("""{"kind":"pen","width":"2","points":"1,1 2,2","pressure":"50"}""")).page.marks[0].pressure.length == 0);
+            assert (Board.from_text (with_mark ("""{"kind":"pen","width":"2","points":"1,1 2,2","pressure":"-5 900"}""")).page.marks[0].pressure[1] == 1);
+            assert (refusal (with_mark ("""{"kind":"pen","width":"2","points":"1,1 2,2","pressure":"hard 5"}""")).contains ("pressure"));
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/marks/pressure-drawn", () => {
+        var s = new Cairo.ImageSurface (Cairo.Format.RGB24, 200, 60);
+        var cr = new Cairo.Context (s);
+        cr.set_source_rgb (1, 1, 1);
+        cr.paint ();
+        Drawing.mark (cr, new Mark (Kind.PEN, "ink", 10, { 10, 30, 60, 30, 100, 30, 140, 30, 190, 30 }, "", { 0, 0, 0.5, 1, 1 }), false);
+        s.flush ();
+        int[] thick = {};
+        foreach (int x in new int[] { 30, 180 }) {
+            int n = 0;
+            for (int y = 0; y < 60; y++) if (s.get_data ()[y * s.get_stride () + x * 4] < 128) n++;
+            thick += n;
+        }
+        assert (thick[0] >= 1 && thick[0] <= 4 && thick[1] >= 16 && thick[1] <= 19);
+    });
+
     Test.add_func ("/file/place", () => {
         try {
             var dir = DirUtils.make_tmp ("whiteboard-XXXXXX");

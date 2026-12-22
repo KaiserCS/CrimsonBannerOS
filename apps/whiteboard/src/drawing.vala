@@ -91,15 +91,19 @@ namespace Drawing {
             cr.stroke ();
             break;
         default:
-            path (cr, p);
+            path (cr, m);
             cr.stroke ();
             break;
         }
         cr.restore ();
     }
 
-    /// A pen's path, rounded between its points.
-    private void path (Cairo.Context cr, double[] p) {
+    /// A pen's path, rounded between its points. Where a pen tablet said how hard it was pressed, each piece is drawn on
+    /// its own, as wide as that.
+    private void path (Cairo.Context cr, Mark m) {
+        unowned double[] p = m.points;
+        bool varies = m.pressure.length > 0;
+        if (varies) cr.set_line_width (m.width_at (m.pressure[0]));
         cr.move_to (p[0], p[1]);
         if (p.length < 6) {
             cr.line_to (p[p.length - 2], p[p.length - 1]);      // a dot is a line to where it starts
@@ -110,6 +114,10 @@ namespace Drawing {
             double nx = (p[i] + p[i + 2]) / 2, ny = (p[i + 1] + p[i + 3]) / 2;
             cr.curve_to (x + (p[i] - x) * 2 / 3, y + (p[i + 1] - y) * 2 / 3, nx + (p[i] - nx) * 2 / 3, ny + (p[i + 1] - ny) * 2 / 3, nx, ny);
             x = nx; y = ny;
+            if (!varies) continue;
+            cr.set_line_width (m.width_at (m.pressure[i / 2]));
+            cr.stroke ();
+            cr.move_to (x, y);
         }
         cr.line_to (p[p.length - 2], p[p.length - 1]);
     }

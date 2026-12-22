@@ -226,8 +226,7 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] **Learning suite.** Independent apps for study circles and classes, after the owner's decision of 22 Dec 2026
   to develop them in-house. [Quizzes](apps/quizzes/README.md), [Lessons](apps/lessons/README.md) and
   [Whiteboard](apps/whiteboard/README.md) are built and tested in a headless session. Still open: try them with a study circle, on paper from a real printer, on a projector
-  and with Orca, and decide who may sign a course pack. The compositor needs to take pen tablets and touchscreens, which it ignores
-  today, before Whiteboard can be drawn on with them here. A class book is a proposal.
+  and with Orca, and decide who may sign a course pack. A class book is a proposal.
 - [ ] **Theme packs and Firefox.** Check in release Firefox that the
   [signed 1.1 theme](packaging/firefox/README.md#checking-it) follows the default accent
   and another one. Try opening and sharing a [theme pack](crimson-gtk/THEME-PACKS.md) on

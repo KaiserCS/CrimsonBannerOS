@@ -2,7 +2,7 @@
   "id": "whiteboard",
   "name": "Whiteboard",
   "summary": "Draw and write with a group on pages without edges",
-  "description": "Whiteboard is for explaining something to a group, or working it out together.\n\nDraw with a pen, add lines, arrows, boxes, ovals and words, and move or recolour them afterwards. A page has no edges: move about it, zoom in, and bring everything back into view with one key. Add as many pages as you need, and undo up to 200 steps.\n\nA large timer sits over the board for group work. Full screen, a dark board and a grid of dots are there when you want them.\n\nPrint a board or save it as a PDF to hand out, or pass on the board itself, one open file that can travel on a USB drive or go in a Lessons course.\n\nIt works with a mouse or a touchpad, without the internet or an account.",
+  "description": "Whiteboard is for explaining something to a group, or working it out together.\n\nDraw with a pen, add lines, arrows, boxes, ovals and words, and move or recolour them afterwards. A page has no edges: move about it, zoom in, and bring everything back into view with one key. Add as many pages as you need, and undo up to 200 steps.\n\nA large timer sits over the board for group work. Full screen, a dark board and a grid of dots are there when you want them.\n\nPrint a board or save it as a PDF to hand out, or pass on the board itself, one open file that can travel on a USB drive or go in a Lessons course.\n\nIt works with a mouse, a touchpad, a touchscreen or a pen tablet, whose line follows how hard you press, without the internet or an account.",
   "license": "GPL-3.0-or-later",
   "developer": "Crimson Banner OS",
   "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/whiteboard",

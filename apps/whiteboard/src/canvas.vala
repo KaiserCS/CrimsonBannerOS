@@ -37,6 +37,9 @@ public class Canvas : Gtk.DrawingArea {
     private GenericArray<Mark> chosen = new GenericArray<Mark> ();
     private Cairo.ImageSurface? settled = null;         // everything but what's being drawn or moved
     private double[] path = {};         // what's being drawn, or the box choosing
+    private double[] pressure = {};     // how hard the pen pressed along it; empty without a pen tablet
+    private bool pressing = false;      // a button, a pen or a finger is down, and what it does hasn't been dropped
+    private bool turned = false;        // it's the pen's other end, which rubs whatever tool is chosen
     private bool drawing = false;
     private bool moving = false;
     private bool panning = false;
@@ -70,22 +73,33 @@ public class Canvas : Gtk.DrawingArea {
             uint b = drag.get_current_button ();
             if (b > 2) { drag.set_state (Gtk.EventSequenceState.DENIED); return; }
             grab_focus ();
+            pressure = {};
+            turned = false;
+            var pen = pen_of (drag);
+            if (pen != null) {
+                turned = pen.tool_type == Gdk.DeviceToolType.ERASER;
+                pressure = { strength (drag, 0) };
+            }
             begin (sx, sy, b == 2, (drag.get_current_event_state () & Gdk.ModifierType.SHIFT_MASK) != 0);
         });
         drag.drag_update.connect ((dx, dy) => {
             double sx, sy;
-            if (drag.get_start_point (out sx, out sy)) go_on (sx + dx, sy + dy, (drag.get_current_event_state () & Gdk.ModifierType.SHIFT_MASK) != 0);
+            if (drag.get_start_point (out sx, out sy)) go_on (sx + dx, sy + dy, pressure.length > 0 ? strength (drag, pressure[pressure.length - 1]) : 0, (drag.get_current_event_state () & Gdk.ModifierType.SHIFT_MASK) != 0);
         });
         drag.drag_end.connect (() => finish ());
         drag.cancel.connect (() => drop ());
         add_controller (drag);
 
         var pinch = new Gtk.GestureZoom ();
-        double start = 1;
-        pinch.begin.connect (() => { drop (); start = zoom; });
-        pinch.scale_changed.connect ((s) => {
+        double start = 1, last_x = 0, last_y = 0;
+        pinch.begin.connect (() => { drop (); start = zoom; pinch.get_bounding_box_center (out last_x, out last_y); });
+        pinch.update.connect (() => {
             double cx, cy;
-            if (pinch.get_bounding_box_center (out cx, out cy)) zoom_to (start * s, cx, cy);
+            if (!pinch.get_bounding_box_center (out cx, out cy)) return;
+            pan (last_x - cx, last_y - cy);         // the page goes with the fingers
+            zoom_to (start * pinch.get_scale_delta (), cx, cy);
+            last_x = cx;
+            last_y = cy;
         });
         add_controller (pinch);
 
@@ -142,13 +156,13 @@ public class Canvas : Gtk.DrawingArea {
     /// For what's drawn next, and what's chosen now.
     public void choose_colour (string c) {
         colour = c;
-        if (chosen.length > 0) replace_chosen ((m) => new Mark (m.kind, c, m.width, m.points, m.text));
+        if (chosen.length > 0) replace_chosen ((m) => new Mark (m.kind, c, m.width, m.points, m.text, m.pressure));
         moved ();
     }
 
     public void choose_weight (int w) {
         weight = w;
-        if (chosen.length > 0) replace_chosen ((m) => new Mark (m.kind, m.colour, m.kind == Kind.TEXT ? LETTERS[w] : WIDTHS[w], m.points, m.text));
+        if (chosen.length > 0) replace_chosen ((m) => new Mark (m.kind, m.colour, m.kind == Kind.TEXT ? LETTERS[w] : WIDTHS[w], m.points, m.text, m.pressure));
         moved ();
     }
 
@@ -256,7 +270,7 @@ public class Canvas : Gtk.DrawingArea {
             cr.translate (by_x, by_y);
             for (int i = 0; i < chosen.length; i++) Drawing.mark (cr, chosen[i], board.dark);
         }
-        if (drawing && tool != Tool.CHOOSE) Drawing.mark (cr, new Mark (tool.kind (), colour, WIDTHS[weight], path), board.dark);
+        if (drawing && tool != Tool.CHOOSE) Drawing.mark (cr, new Mark (tool.kind (), colour, WIDTHS[weight], path, "", pressure), board.dark);
         double r, g, b;
         Drawing.rgb ("blue", board.dark, out r, out g, out b);
         cr.set_source_rgb (r, g, b);
@@ -287,9 +301,25 @@ public class Canvas : Gtk.DrawingArea {
 
     // ── the pointer ──
 
+    /// The pen a gesture is made with; null for a mouse, a finger or a tablet's own mouse.
+    private static Gdk.DeviceTool? pen_of (Gtk.GestureSingle gesture) {
+        var e = gesture.get_current_event ();
+        var t = e == null ? null : e.get_device_tool ();
+        return t == null || t.tool_type == Gdk.DeviceToolType.MOUSE || t.tool_type == Gdk.DeviceToolType.LENS ? null : t;
+    }
+
+    /// How hard the pen is pressed now, or `last` when the event doesn't say. One that can't tell presses evenly.
+    private static double strength (Gtk.GestureSingle gesture, double last) {
+        var pen = pen_of (gesture);
+        if (pen == null) return last;
+        double p;
+        if ((pen.axes & Gdk.AxisFlags.PRESSURE) == 0) return 0.5;
+        return gesture.get_current_event ().get_axis (Gdk.AxisUse.PRESSURE, out p) ? p.clamp (0, 1) : last;
+    }
+
     private void begin (double sx, double sy, bool middle, bool more) {
         drop ();
-        placed = true;
+        pressing = placed = true;
         from_x = x + sx / zoom;
         from_y = y + sy / zoom;
         if (middle || tool == Tool.HAND) {
@@ -299,6 +329,7 @@ public class Canvas : Gtk.DrawingArea {
             return;
         }
         double reach = 6 / zoom;
+        if (turned) { rub (from_x, from_y); return; }
         switch (tool) {
         case Tool.RUBBER:
             rub (from_x, from_y);
@@ -334,7 +365,8 @@ public class Canvas : Gtk.DrawingArea {
         }
     }
 
-    private void go_on (double sx, double sy, bool straight) {
+    private void go_on (double sx, double sy, double strength, bool straight) {
+        if (!pressing) return;
         if (panning) {
             x = was_x - sx / zoom;
             y = was_y - sy / zoom;
@@ -344,13 +376,14 @@ public class Canvas : Gtk.DrawingArea {
         }
         double px = x + sx / zoom, py = y + sy / zoom;
         if (moving) { by_x = px - from_x; by_y = py - from_y; }
-        else if (tool == Tool.RUBBER) { rub (px, py); return; }
+        else if (turned || tool == Tool.RUBBER) { rub (px, py); return; }
         else if (!drawing) return;
         else if (tool == Tool.PEN) {
             int n = path.length;
             if (Math.hypot (px - path[n - 2], py - path[n - 1]) * zoom < 1.5) return;
             path += px;
             path += py;
+            if (pressure.length > 0) pressure += strength;
         } else {
             double dx = px - from_x, dy = py - from_y;
             if (straight && (tool == Tool.LINE || tool == Tool.ARROW)) {
@@ -368,8 +401,10 @@ public class Canvas : Gtk.DrawingArea {
 
     private void finish () {
         bool drew = drawing, shifted = moving;
-        drawing = moving = rubbed = false;
+        if (!pressing) return;
+        pressing = drawing = moving = rubbed = false;
         if (panning) { panning = false; return; }
+        if (turned) return;
         if (shifted) {
             if (Math.hypot (by_x, by_y) * zoom < 3) { redraw (); return; }       // a click
             replace_chosen ((m) => m.moved (by_x, by_y));
@@ -386,14 +421,14 @@ public class Canvas : Gtk.DrawingArea {
         } else if (drew) {
             if (tool != Tool.PEN && Math.hypot (path[2] - path[0], path[3] - path[1]) * zoom < 3) { queue_draw (); return; }
             board.remember ();
-            board.page.marks.add (new Mark (tool.kind (), colour, WIDTHS[weight], path));
+            board.page.marks.add (new Mark (tool.kind (), colour, WIDTHS[weight], path, "", pressure));
             done ();
         }
     }
 
     /// Leaves what was being done half way.
     private void drop () {
-        drawing = moving = panning = rubbed = false;
+        pressing = drawing = moving = panning = rubbed = false;
         settled = null;
         queue_draw ();
     }

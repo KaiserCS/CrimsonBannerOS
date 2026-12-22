@@ -34,8 +34,15 @@ What you draw is saved as you draw it. Undo goes back 200 steps, until the board
 Words can be placed, moved and changed from the keyboard, and a screen reader is given the words on the page. Drawing
 lines and shapes needs a pointer.
 
-**Pen tablets and touchscreens** don't work on Crimson Banner OS yet, because its compositor takes only keyboards and
-pointers ([roadmap](../../ROADMAP.md)).
+## Pen tablets and touchscreens
+
+- **A pen tablet**, such as a Wacom, draws thicker the harder you press. The width chosen is the one at half strength.
+- **The pen's other end** rubs marks out, whichever tool is chosen. The pen's lower button held down moves about the
+  page.
+- **One finger** does what the mouse does. **Two fingers** move the page, and zoom as they part or close.
+
+On Crimson Banner OS these need a desktop whose compositor takes pens and touch. They're tested with a simulated tablet
+and touchscreen; real ones are still to be tried ([roadmap](../../ROADMAP.md)).
 
 ## The file
 
@@ -57,7 +64,8 @@ elsewhere:
 
 A page is a list of marks from back to front. `kind` is `pen`, `line`, `arrow`, `box`, `oval` or `text`. Lines and
 shapes have two points, a text its top left, and its `width` is the letters' height. Units are a screen's pixels at 100%.
-Colours are `ink`, `red`, `blue`, `green` and `orange`, each drawn darker on a light board and lighter on a dark one.
+A pen's mark drawn with a tablet also has `pressure`, how hard it was pressed at each point from 0 to 100
+(`"0 35 80"`). Without it the line is even, and one that doesn't match the points is ignored. Colours are `ink`, `red`, `blue`, `green` and `orange`, each drawn darker on a light board and lighter on a dark one.
 
 A higher `version` is refused rather than opened with parts missing. A save replaces the file whole, so an interrupted
 one leaves the old file.

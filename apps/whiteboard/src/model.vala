@@ -51,14 +51,17 @@ public class Mark : Object {
     public double width { get; private set; }   // of the line; of a text, its letters' height
     public double[] points;                     // x, y, x, y…: a pen's path; a shape's two corners; a text's top left
     public string text { get; private set; }
+    public double[] pressure;                   // of a pen tablet, 0 to 1 at each of a path's points; empty: a mouse's or a finger's
     public Rect bounds { get; private set; }
 
-    public Mark (Kind kind, string colour, double width, double[] points, string text = "") {
+    public Mark (Kind kind, string colour, double width, double[] points, string text = "", double[]? pressure = null) {
         this.kind = kind;
         this.colour = colour in COLOURS ? colour : "ink";
         this.width = width.clamp (1, 400);
         this.points = points;
         this.text = text;
+        if (kind == Kind.PEN && pressure != null && pressure.length == points.length / 2) this.pressure = pressure;
+        else this.pressure = {};
         if (kind == Kind.TEXT) {
             double w, h;
             Drawing.measure (text, this.width, out w, out h);
@@ -71,11 +74,20 @@ public class Mark : Object {
             t = double.min (t, points[i + 1]); b = double.max (b, points[i + 1]);
         }
         Rect all = { l, t, r - l, b - t };
-        bounds = all.grown (this.width / 2 + (kind == Kind.ARROW ? head () : 0));
+        bounds = all.grown (widest () / 2 + (kind == Kind.ARROW ? head () : 0));
     }
 
     /// How long an arrow's head is.
     public double head () { return 8 + width * 3; }
+
+    /// How wide the line is where the pen pressed that hard: the width chosen at half its strength.
+    public double width_at (double pressure) { return width * (0.25 + 1.5 * pressure); }
+
+    private double widest () {
+        double most = pressure.length == 0 ? 0.5 : 0;
+        foreach (var p in pressure) most = double.max (most, p);
+        return width_at (most);
+    }
 
     public Mark moved (double dx, double dy) {
         var p = new double[points.length];
@@ -83,13 +95,13 @@ public class Mark : Object {
             p[i] = (points[i] + dx).clamp (-FAR, FAR);
             p[i + 1] = (points[i + 1] + dy).clamp (-FAR, FAR);
         }
-        return new Mark (kind, colour, width, p, text);
+        return new Mark (kind, colour, width, p, text, pressure);
     }
 
     /// Whether the mark passes within `reach` of a place. A box or an oval is its line, not what's inside it.
     public bool near (double x, double y, double reach) {
         if (!bounds.meets ({ x - reach, y - reach, 2 * reach, 2 * reach })) return false;
-        double r = reach + width / 2;
+        double r = reach + widest () / 2;
         switch (kind) {
         case Kind.TEXT: return true;
         case Kind.BOX:
@@ -133,6 +145,11 @@ public class Mark : Object {
             s.append (number (points[i + 1]));
         }
         put (b, "points", s.str);
+        if (pressure.length > 0) {
+            string[] each = {};
+            foreach (var p in pressure) each += "%d".printf ((int) Math.round (p * 100));
+            put (b, "pressure", string.joinv (" ", each));
+        }
         if (kind == Kind.TEXT) put (b, "text", text);
         b.end_object ();
     }
@@ -153,7 +170,14 @@ public class Mark : Object {
         }
         bool enough = kind == Kind.PEN ? p.length >= 2 : p.length == (kind == Kind.TEXT ? 2 : 4);
         if (!enough) throw new BoardError.FORMAT ("%s has a mark that isn't whole".printf (where));
-        return new Mark (kind, Whiteboard.text (o, "colour", where), width, p, Whiteboard.text (o, "text", where));
+        double[] pressure = {};
+        foreach (var part in Whiteboard.text (o, "pressure", where).split (" ")) {
+            double n;
+            if (part == "") continue;
+            if (!parse (part, out n)) throw new BoardError.FORMAT ("%s has a mark whose pressure can't be read".printf (where));
+            pressure += (n / 100).clamp (0, 1);
+        }
+        return new Mark (kind, Whiteboard.text (o, "colour", where), width, p, Whiteboard.text (o, "text", where), pressure);
     }
 
     /// To a tenth, with a point whatever the language: 12, 12.5.
