@@ -3,6 +3,8 @@
   <gresource prefix="/org/redstaros/Online">
     <file>filters-builtin.txt</file>
     <file>reader.js</file>
+    <file>home.css</file>
+    <file>home.js</file>
     <file>ext-shim.js</file>
     <file>passkeys.js</file>
     <file>passkeys-door.js</file>

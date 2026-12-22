@@ -1,0 +1,71 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The home page (pages.vala): the bookmarks as sleeves in a bin, to flip through. pages.vala adds the theme's colours. */
+html { height: 100%; }
+body { min-height: 100%; box-sizing: border-box; margin: 0; padding: 20px 0; color: var(--fg); font: 15px/1.45 system-ui, sans-serif;
+  display: flex; flex-direction: column; justify-content: center; overflow-x: hidden; --size: clamp(130px, min(40vw, 42vh), 300px); }
+a { color: inherit; text-decoration: none; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.muted { color: var(--muted); }
+h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.flow { list-style: none; margin: 0; padding: 0; position: relative; height: calc(var(--size) * 1.42); perspective: calc(var(--size) * 3.2);
+  overflow: hidden; isolation: isolate; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.flow li { position: absolute; left: 50%; top: calc(var(--size) * .08); width: var(--size); height: var(--size); margin-left: calc(var(--size) / -2);
+  transition: transform .38s cubic-bezier(.2, .7, .2, 1), opacity .38s; transform-origin: 50% 100%; -webkit-box-reflect: below 3px; }
+/* the floor they stand on, over their reflections */
+.flow::after { content: ""; position: absolute; inset: calc(var(--size) * 1.08 + 1px) 0 0; z-index: 2000; pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--floor) 72%, transparent), var(--floor) 88%); }
+.flow.dragging li { transition: none; }
+.flow li.far { opacity: 0; pointer-events: none; }
+.cover { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 4px; background: var(--paper); color: var(--ink);
+  box-shadow: 0 0 0 1px #0005, 0 14px 30px #0006; -webkit-user-drag: none; }
+.cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, #fff3, #fff0 34%, #0000 70%, #0003); }
+.cover:focus-visible { outline-offset: -6px; outline-color: #fff; box-shadow: 0 0 0 4px var(--accent); }
+
+/* what's printed on them: five inks and six shapes, picked by the site's name */
+.i0 { --paper: #c8102e; --ink: #fff; --shape: #1a1215; }
+.i1 { --paper: #ece3cf; --ink: #1c1a18; --shape: #c8102e; }
+.i2 { --paper: #1d1e22; --ink: #f3ead8; --shape: #c8102e; }
+.i3 { --paper: #d9a13b; --ink: #1b1509; --shape: #7c1720; }
+.i4 { --paper: #24505c; --ink: #fff; --shape: #e0a94a; }
+.art { position: absolute; inset: 0; }
+.s0 .art { background: radial-gradient(circle at 70% 34%, var(--shape) 34%, #0000 34.5%); }
+.s1 .art { background: var(--shape); clip-path: polygon(100% 0, 100% 70%, 18% 34%); }
+.s2 .art { background: repeating-linear-gradient(135deg, var(--shape) 0 9%, #0000 9% 18%); clip-path: polygon(38% 0, 100% 0, 100% 62%); }
+.s3 .art { background: repeating-conic-gradient(from 0deg at 100% 0, var(--shape) 0 7.5deg, #0000 7.5deg 15deg); clip-path: inset(0 0 34% 0); }
+.s4 .art { background: linear-gradient(var(--shape), var(--shape)) 78% 0 / 11% 66% no-repeat, linear-gradient(var(--shape), var(--shape)) 58% 0 / 11% 46% no-repeat,
+  linear-gradient(var(--shape), var(--shape)) 98% 0 / 11% 54% no-repeat; }
+.s5 .art { background: repeating-radial-gradient(circle at 100% 0, var(--shape) 0 7%, #0000 7% 14%); clip-path: circle(66% at 100% 0); }
+.letter { position: absolute; left: 7%; top: 1%; font-size: calc(var(--size) * .46); line-height: 1.1; font-weight: 800; }
+.print { position: absolute; left: 8%; right: 8%; bottom: 7%; display: flex; gap: 8px; align-items: flex-end; font-size: max(12px, calc(var(--size) * .058)); line-height: 1.25; }
+.print span { flex: 1; font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.print b { flex: none; min-width: 1.7em; box-sizing: border-box; padding: .1em .35em; border-radius: 99px; text-align: center; background: var(--ink); color: var(--paper); }
+
+/* the one in front, and the dial that finds the rest */
+.now { text-align: center; padding: 0 24px; min-height: 52px; }
+.now a { display: block; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 640px; margin: 0 auto; }
+.now a:hover { text-decoration: underline; }
+.dial { display: flex; align-items: center; gap: 12px; width: min(560px, calc(100% - 32px)); margin: 18px auto 0; }
+.dial button { flex: none; width: 40px; height: 40px; border: 0; border-radius: 99px; color: var(--fg); font: 20px/1 system-ui, sans-serif; background: var(--key); box-shadow: var(--raised); }
+.dial button:active { transform: translateY(1px); }
+.dial button:disabled { opacity: .4; }
+.dial input { flex: 1; min-width: 0; height: 40px; margin: 0; padding: 0 10px; box-sizing: border-box; appearance: none; -webkit-appearance: none; border-radius: 12px;
+  background: linear-gradient(90deg, #ffffff61 1px, #0000 1px) 0 100% / 12px 9px repeat-x content-box, linear-gradient(#ffffff1a, #ffffff08 48%, #0000 49%), linear-gradient(#1b1b1f, #0c0c0e 45%);
+  box-shadow: inset 0 2px 6px #000c, 0 0 0 1px #0009; }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 40px; border: 0; background: linear-gradient(#ff3b45, #ff3b45) 50% 50% / 3px 28px no-repeat; }
+.note { max-width: 560px; margin: 18px auto 0; padding: 0 24px; text-align: center; font-size: 13px; }
+.more { width: min(720px, calc(100% - 48px)); margin: 28px auto 0; }
+.more h2 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+.row { display: flex; justify-content: space-between; gap: 20px; padding: 11px 4px; border-bottom: 1px solid var(--rule); }
+.row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .muted { flex: none; max-width: 45%; }
+.row:hover { text-decoration: underline; }
+
+/* high contrast: words on black, and the one in front has the thick edge */
+.contrast li { -webkit-box-reflect: unset; }
+.contrast .cover { background: #000; color: #fff; border: 2px solid #fff; box-sizing: border-box; box-shadow: none; --ink: #fff; --paper: #000; }
+.contrast .flow::after, .contrast .cover::after, .contrast .art { display: none; }
+.contrast li.front .cover { border: 6px solid #ffd700; }
+.contrast .dial input { background: #000; border: 1px solid #fff; box-shadow: none; }
+.contrast .dial input::-webkit-slider-thumb { background: linear-gradient(#ffd700, #ffd700) 50% 50% / 5px 30px no-repeat; }
+@media (prefers-reduced-motion: reduce) { .flow li { transition: none; } .dial button:active { transform: none; } }

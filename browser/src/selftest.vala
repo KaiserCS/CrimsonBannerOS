@@ -175,12 +175,21 @@ private class SelfTest : Object {
         expect ("loaded");
         w.activate_action ("new-tab", null);
         yield arrived ();
-        check ((yield ask (w.current, "document.querySelectorAll('.key').length+'|'+document.querySelector('.key .name').textContent")) == "1|Page A",
-            "a new tab has the bookmark on a numbered key");
+        check ((yield ask (w.current, "document.querySelectorAll('[data-key]').length+'|'+document.querySelector('[data-key=\"1\"]').title")) == "1|Page A",
+            "a new tab is home, with the bookmark on a numbered cover");
+        check ((yield ask (w.current, FLIP)) == "true|true|true|true|true", "its covers flip by key, dial and click, and a cover at the side comes forward before it opens");
         expect ("loaded");
         w.activate_action ("preset", new Variant.int32 (1));
         yield arrived ();
         check (yield titled (w, "Page A"), "Alt+1 opens it");
+        expect ("loaded");
+        w.activate_action ("home", null);
+        yield arrived ();
+        check ((yield titled (w, "Home")) && w.address.text == "" && w.lookup_action ("back").enabled, "the Home button goes home in the same tab");
+        expect ("loaded");
+        w.activate_action ("back", null);
+        yield arrived ();
+        check (yield titled (w, "Page A"), "and Back returns to the page");
         w.activate_action ("close-tab", null);
         w.tabs.set_current_page (1);
 
@@ -236,6 +245,16 @@ private class SelfTest : Object {
         FileUtils.get_data (pdf, out head);
         check (head.length > 100 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F', "Save as PDF writes a PDF");
     }
+
+    /// The home page's covers, worked as a person would.
+    private const string FLIP = """(() => {
+        const c = [...document.querySelectorAll('.cover')], at = () => c.findIndex(x => x.parentNode.className === 'front'), out = [c.length > 1];
+        const key = k => dispatchEvent(new KeyboardEvent('keydown', { key: k })), dial = document.querySelector('.dial input');
+        key('End'); out.push(at() === c.length - 1);
+        key('ArrowLeft'); out.push(at() === c.length - 2 && document.querySelector('.now a').href === c[at()].href);
+        dial.value = 0; dial.dispatchEvent(new Event('input')); out.push(at() === 0);
+        const e = new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }); c[1].dispatchEvent(e); out.push(at() === 1 && e.defaultPrevented);
+        return out.join('|'); })()""";
 
     // ── extensions: the two in browser/test/extensions, one that behaves and one that doesn't ──
 
