@@ -152,7 +152,7 @@ jobs:
     steps:
       - name: WebKitGTK, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf webkitgtk-6.0 gtk4 json-glib libsoup3 \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala webkitgtk-6.0 gtk4 json-glib libsoup3 \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu dbus gdb
 

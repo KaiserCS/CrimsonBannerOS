@@ -40,9 +40,10 @@ and the affected app’s `PLAN.md`. Treat unchecked work as proposals.
 
 ## Architecture and compatibility
 
-- Use Vala, GTK 4 and GLib/GIO for desktop apps, C and wlroots for the compositor,
-  and C, GTK 4 and WebKitGTK for Crimson Online. Follow existing Meson, Ninja,
-  shell, Python and Arch packaging conventions in the affected component.
+- Use Vala, GTK 4 and GLib/GIO for desktop apps, and C and wlroots for the compositor.
+  Crimson Online's window is Vala on WebKitGTK; its blocker, data file and address
+  rules stay in C. Follow existing Meson, Ninja, shell, Python and Arch packaging
+  conventions in the affected component.
 - Reuse existing services, widgets, persistence helpers and test fixtures.
   Keep models testable without GTK where practical. Separate unrelated sources
   so changing one utility does not force others to rebuild.

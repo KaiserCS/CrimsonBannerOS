@@ -1,10 +1,10 @@
 #!/bin/sh
 # Builds Crimson Online into browser/build/redstar-online.
-# Arch / CachyOS: sudo pacman -S --needed webkitgtk-6.0 gtk4 json-glib libsoup3 meson ninja
+# Arch / CachyOS: sudo pacman -S --needed vala webkitgtk-6.0 gtk4 json-glib libsoup3 meson ninja
 set -e
 cd "$(dirname "$0")"
-if ! pkg-config --exists webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0; then
-	echo "Crimson Online needs WebKitGTK 6.0, GTK 4, json-glib and libsoup 3 (Arch/CachyOS: sudo pacman -S webkitgtk-6.0 gtk4 json-glib libsoup3)" >&2
+if ! command -v valac >/dev/null 2>&1 || ! pkg-config --exists webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0; then
+	echo "Crimson Online needs Vala, WebKitGTK 6.0, GTK 4, json-glib and libsoup 3 (Arch/CachyOS: sudo pacman -S vala webkitgtk-6.0 gtk4 json-glib libsoup3)" >&2
 	exit 1
 fi
 # a set-up build folder has build.ninja; one a failed setup left behind is set up again

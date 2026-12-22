@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The parts of Crimson Online kept in C (src/*.h), for the window in Vala.
+[CCode (lower_case_cprefix = "online_")]
+namespace Online {
+	[Compact]
+	[CCode (cname = "OnlineLink", free_function = "online_link_free", cheader_filename = "store.h")]
+	public class Link {
+		public string title;
+		public string url;
+	}
+
+	[Compact]
+	[CCode (cname = "const OnlineSettings", free_function = "", cheader_filename = "store.h")]
+	public class Choices {
+		public unowned string search_engine;
+		public bool show_bookmarks_bar;
+		public bool block_trackers;
+		public bool restore_session;
+		public bool save_history;
+		public unowned string? blocked_sites;
+		[CCode (array_length = false, array_null_terminated = true)]
+		public unowned string[]? allow_sites;
+	}
+
+	[Compact]
+	[CCode (cname = "OnlineStore", cprefix = "online_store_", lower_case_cprefix = "online_store_", free_function = "online_store_free", cheader_filename = "store.h")]
+	public class Store {
+		public Store (string path);
+		public unowned string path ();
+		public bool refresh ();
+		public unowned Choices settings ();
+		public unowned string search_template ();
+		[CCode (array_length = false, array_null_terminated = true)]
+		public static unowned string[] engines ();
+		public void set_engine (string name);
+		public void set_flag (string setting, bool on);
+		public void set_site_blocking (string host, bool block);
+		public bool site_blocking (string host);
+		public GLib.GenericArray<unowned Link> bookmarks ();
+		public bool is_bookmarked (string url);
+		public bool toggle_bookmark (string url, string? title);
+		public GLib.GenericArray<unowned Link> history (uint max);
+		public void record_visit (string url, string? title, bool any_scheme);
+		public void update_title (string? url, string title);
+		public void clear_history ();
+		public void flush ();
+		[CCode (array_length = false, array_null_terminated = true)]
+		public string[] session ();
+		public void set_session ([CCode (array_length = false, array_null_terminated = true)] string[] urls);
+		public double zoom (string host);
+		public void set_zoom (string host, double zoom);
+		public int permission (string host, string permission);
+		public void set_permission (string host, string permission, bool allow);
+	}
+
+	[CCode (cname = "OnlineFiltersReady", cheader_filename = "filters.h")]
+	public delegate void FiltersReady ();
+
+	// one for the whole run, as in C: never freed
+	[Compact]
+	[CCode (cname = "OnlineFilters", cprefix = "online_filters_", lower_case_cprefix = "online_filters_", free_function = "", cheader_filename = "filters.h")]
+	public class Filters {
+		public Filters (WebKit.UserContentManager ucm, string cache_dir);
+		public void use_only (string filters);
+		public void apply (bool enabled, [CCode (array_length = false, array_null_terminated = true)] string[]? allow_sites, FiltersReady? ready);
+		public void update (bool force);
+	}
+
+	[CCode (cheader_filename = "util.h")]
+	public string? url_from_input (string? text, string search_template);
+	[CCode (cheader_filename = "util.h")]
+	public string host (string? url);
+	[CCode (cheader_filename = "util.h")]
+	public bool site_blocked (string? blocked_sites, string url);
+	[CCode (cheader_filename = "util.h")]
+	public string unique_path (string dir, string? name);
+	[CCode (cheader_filename = "util.h")]
+	public string menu_label (string? title, string? url, uint max);
+	[CCode (cheader_filename = "util.h")]
+	public string html_escape (string? text);
+
+	[CCode (cname = "REDSTAR_VERSION", cheader_filename = "version.h")]
+	public const string VERSION;
+
+	// What Vala's own WebKitGTK binding is missing, named here so that a later one that has them doesn't clash.
+	// (its MediaError.LOAD comes out in C as a name WebKit doesn't have)
+	[CCode (cname = "WEBKIT_MEDIA_ERROR_WILL_HANDLE_LOAD", cheader_filename = "webkit/webkit.h")]
+	public const int MEDIA_ERROR_WILL_HANDLE_LOAD;
+
+	[CCode (cname = "WebKitClipboardPermissionRequest", cheader_filename = "webkit/webkit.h", type_id = "webkit_clipboard_permission_request_get_type ()")]
+	public class ClipboardPermissionRequest : GLib.Object, WebKit.PermissionRequest {
+		[CCode (has_construct_function = false)]
+		protected ClipboardPermissionRequest ();
+	}
+}

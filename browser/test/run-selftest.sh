@@ -1,12 +1,13 @@
 #!/bin/sh
-# Runs Red Star Online's self-test: the real browser, headless inside redstar-comp (wlroots' virtual screen), on local
-# pages — the blocker, address bar, back, bookmarks, history, find, new tabs, closing and reopening, downloads.
+# Runs Crimson Online's self-test: the real browser, headless inside redstar-comp (wlroots' virtual screen), on local
+# pages — the blocker, address bar, back, bookmarks, history, find, new tabs, closing and reopening, private windows,
+# downloads, the reader view, Save as PDF (browser/src/selftest.vala).
 #   browser/test/run-selftest.sh [path/to/redstar-online] [path/to/redstar-comp]
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ONLINE="${1:-$HERE/../build/redstar-online}"
 COMP="${2:-$HERE/../../compositor/build/redstar-comp}"
-[ -x "$ONLINE" ] || { echo "build Red Star Online first (browser/build.sh)" >&2; exit 1; }
+[ -x "$ONLINE" ] || { echo "build Crimson Online first (browser/build.sh)" >&2; exit 1; }
 [ -x "$COMP" ] || { echo "build redstar-comp first (compositor/build.sh)" >&2; exit 1; }
 WORK="$(mktemp -d)"
 chmod 700 "$WORK"

@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A browser window: one pane of the desktop's glass (DESIGN.md, "An app's window") with the toolbar, the bookmarks and
+// the tabs on it, and the page on the sheet set into it.
+namespace Online {
+
+public class BrowserWindow : Gtk.ApplicationWindow {
+    public unowned App app { get; private set; }
+    public bool private_window { get; private set; }
+    public WebKit.NetworkSession session { get; private set; }
+    public Permissions permissions { get; private set; }
+    public Gtk.Notebook tabs = new Gtk.Notebook ();
+    public Gtk.Entry address = new Gtk.Entry ();
+    public Gtk.SearchEntry find_entry = new Gtk.SearchEntry ();
+    public Gtk.Box bookmarks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+    public Tab? current { get { return tabs.get_nth_page (tabs.get_current_page ()) as Tab; } }
+
+    private Gtk.Box toolbar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+    private Gtk.Button back;
+    private Gtk.Button forward;
+    private Gtk.Button reload;
+    private Gtk.MenuButton downloads = new Gtk.MenuButton ();
+    private Gtk.MenuButton menu = new Gtk.MenuButton ();
+    private Gtk.ScrolledWindow bookmarks_bar = new Gtk.ScrolledWindow ();
+    private Gtk.Box find_bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+    private Gtk.Label find_count = Crimson.muted ("");
+    /// Typing in the address bar: the page's address stays out of it.
+    private bool editing;
+    private bool closing;
+    /// The addresses of closed tabs, for Ctrl+Shift+T.
+    private GenericArray<string> closed = new GenericArray<string> ();
+
+    private const ActionEntry[] ACTIONS = {
+        { "new-tab", act_new_tab }, { "close-tab", act_close_tab }, { "reopen-tab", act_reopen_tab },
+        { "focus-address", act_focus_address }, { "reload", act_reload }, { "reload-hard", act_reload_hard },
+        { "back", act_back }, { "forward", act_forward }, { "open", act_open, "s" }, { "nothing", act_nothing },
+        { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
+        { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
+        { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
+        { "bookmark", act_bookmark }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "select-tab", act_select_tab, "i" }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads },
+        { "block-site", null, null, "true", act_block_site }
+    };
+
+    public BrowserWindow (App app, bool private_window) {
+        Object (application: app, title: "Crimson Online", icon_name: "web-browser");
+        this.app = app;
+        this.private_window = private_window;
+        set_default_size (1200, 820);
+        Crimson.glass_window (this);
+        add_css_class ("online-window");
+        permissions = new Permissions (app.store, private_window);
+        if (private_window) {
+            add_css_class ("private");
+            session = new WebKit.NetworkSession.ephemeral ();
+            session.set_itp_enabled (true);         // off in a new session, private ones too
+            app.downloads.follow (session);
+        } else session = app.session;
+        add_action_entries (ACTIONS, this);
+
+        var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        build_toolbar ();
+        page.append (toolbar);
+        if (!Playback.media_ok ()) page.append (media_notice ());
+        bookmarks_bar.set_policy (Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER);
+        bookmarks_bar.child = bookmarks;
+        bookmarks_bar.add_css_class ("bookmarks-bar");
+        Crimson.on_glass (bookmarks_bar);
+        page.append (bookmarks_bar);
+        build_find ();
+        page.append (find_bar);
+        tabs.scrollable = true;
+        tabs.show_border = false;
+        tabs.vexpand = true;
+        Crimson.on_glass (tabs);
+        tabs.switch_page.connect ((p, n) => {
+            Idle.add (() => { if (!closing) update (); return Source.REMOVE; });     // the window can close first
+            find_bar.visible = false;
+        });
+        tabs.page_removed.connect (removed);
+        tabs.page_reordered.connect ((p, n) => { if (!this.private_window) this.app.session_changed (); });
+        page.append (tabs);
+        child = page;
+
+        notify["is-active"].connect (() => { if (is_active && !closing) this.app.activated (this); });
+        notify["fullscreened"].connect (lay_out);
+        close_request.connect (closing_down);
+        rebuild_menu ();
+        rebuild_bookmarks ();
+    }
+
+    // ── building it ──
+
+    private static Gtk.Button tool (string icon, string name, string? key, string action) {
+        var b = new Gtk.Button.from_icon_name (icon);
+        b.action_name = action;
+        label_tool (b, name, key);
+        return b;
+    }
+
+    private static void label_tool (Gtk.Widget b, string name, string? key) {
+        b.add_css_class ("online-tool");
+        b.valign = Gtk.Align.CENTER;
+        b.tooltip_text = key != null ? "%s (%s)".printf (name, key) : name;
+        b.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+    }
+
+    private void build_toolbar () {
+        toolbar.add_css_class ("online-toolbar");
+        Crimson.on_glass (toolbar);
+        back = tool ("go-previous-symbolic", "Back", "Alt+Left", "win.back");
+        forward = tool ("go-next-symbolic", "Forward", "Alt+Right", "win.forward");
+        reload = new Gtk.Button.from_icon_name ("view-refresh-symbolic");
+        label_tool (reload, "Reload", "Ctrl+R");
+        reload.clicked.connect (() => {
+            var t = current;
+            if (t == null) return;
+            if (t.view.is_loading) t.view.stop_loading (); else t.view.reload ();
+        });
+        toolbar.append (back);
+        toolbar.append (forward);
+        toolbar.append (reload);
+        if (private_window) {                       // in words too: colour alone wouldn't say it
+            var badge = Crimson.badge ("Private");
+            badge.margin_start = 6;
+            toolbar.append (badge);
+        }
+
+        address.placeholder_text = private_window ? "Search privately or type an address" : "Search the web or type an address";
+        address.update_property (Gtk.AccessibleProperty.LABEL, "Address and search", -1);
+        address.input_purpose = Gtk.InputPurpose.URL;
+        address.hexpand = true;
+        address.width_request = 160;
+        address.primary_icon_activatable = false;
+        address.margin_start = 6;
+        address.margin_end = 6;
+        address.add_css_class ("online-address");
+        address.activate.connect (() => {
+            var to = url_from_input (address.text, app.store.search_template ());
+            if (to == null) return;
+            editing = false;
+            var t = current ?? add_tab (null, true);
+            t.load (to);
+            t.view.grab_focus ();
+        });
+        address.icon_press.connect ((pos) => { if (pos == Gtk.EntryIconPosition.SECONDARY) activate_action ("bookmark", null); });
+        var focus = new Gtk.EventControllerFocus ();
+        focus.enter.connect (() => {
+            editing = true;
+            Idle.add (() => { if (editing) address.select_region (0, -1); return Source.REMOVE; });
+        });
+        focus.leave.connect (() => { editing = false; if (!closing) show_address (); });
+        address.add_controller (focus);
+        var keys = new Gtk.EventControllerKey ();
+        keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        keys.key_pressed.connect ((key, code, mods) => {
+            if (key != Gdk.Key.Escape) return false;
+            editing = false;
+            show_address ();
+            if (current != null) current.view.grab_focus ();
+            return true;
+        });
+        address.add_controller (keys);
+        toolbar.append (address);
+
+        toolbar.append (tool ("tab-new-symbolic", "New tab", "Ctrl+T", "win.new-tab"));
+        downloads.icon_name = "folder-download-symbolic";
+        label_tool (downloads, "Downloads", "Ctrl+J");
+        downloads.popover = app.downloads.popover ();
+        downloads.visible = app.downloads.count > 0;
+        toolbar.append (downloads);
+        menu.icon_name = "open-menu-symbolic";
+        label_tool (menu, "Menu", null);
+        menu.primary = true;                        // F10 opens it
+        toolbar.append (menu);
+    }
+
+    private Gtk.Widget media_notice () {
+        var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        bar.add_css_class ("media-notice");
+        Crimson.on_glass (bar);
+        var words = new Gtk.Label (Playback.MEDIA_HINT);
+        words.wrap = true;
+        words.selectable = true;
+        words.xalign = 0;
+        words.hexpand = true;
+        var shut = new Gtk.Button.from_icon_name ("window-close-symbolic");
+        shut.add_css_class ("flat");
+        shut.valign = Gtk.Align.CENTER;
+        shut.update_property (Gtk.AccessibleProperty.LABEL, "Dismiss", -1);
+        shut.clicked.connect ((b) => { b.get_parent ().visible = false; });
+        bar.append (words);
+        bar.append (shut);
+        return bar;
+    }
+
+    private void build_find () {
+        find_bar.add_css_class ("find-bar");
+        Crimson.on_glass (find_bar);
+        find_bar.halign = Gtk.Align.CENTER;
+        find_bar.visible = false;
+        find_entry.width_request = 160;
+        find_entry.max_width_chars = 32;
+        find_entry.placeholder_text = "Find in this page";
+        find_entry.update_property (Gtk.AccessibleProperty.LABEL, "Find in this page", -1);
+        find_entry.search_changed.connect (find_changed);
+        find_entry.activate.connect (() => step (true));
+        find_entry.stop_search.connect (find_close);
+        find_bar.append (find_entry);
+        find_bar.append (tool ("go-up-symbolic", "Previous match", "Ctrl+Shift+G", "win.find-prev"));
+        find_bar.append (tool ("go-down-symbolic", "Next match", "Ctrl+G", "win.find-next"));
+        find_count.width_chars = 11;
+        find_count.xalign = 0;
+        find_bar.append (find_count);
+        var shut = new Gtk.Button.from_icon_name ("window-close-symbolic");
+        label_tool (shut, "Close", "Esc");
+        shut.clicked.connect (find_close);
+        find_bar.append (shut);
+        find_bar.notify["visible"].connect (() => {
+            if (find_bar.visible) return;
+            for (int i = 0; i < tabs.get_n_pages (); i++) ((Tab) tabs.get_nth_page (i)).view.get_find_controller ().search_finish ();
+        });
+    }
+
+    // ── the controls follow the tab in front ──
+
+    public void update () {
+        var t = current;
+        bool loading = t != null && t.view.is_loading;
+        ((SimpleAction) lookup_action ("back")).set_enabled (t != null && t.view.can_go_back ());
+        ((SimpleAction) lookup_action ("forward")).set_enabled (t != null && t.view.can_go_forward ());
+        var icon = loading ? "process-stop-symbolic" : "view-refresh-symbolic";
+        if (reload.icon_name != icon) {
+            reload.icon_name = icon;
+            label_tool (reload, loading ? "Stop" : "Reload", loading ? null : "Ctrl+R");
+        }
+        address.progress_fraction = loading ? t.view.estimated_load_progress : 0;
+        show_address ();
+        show_star ();
+        show_security ();
+        update_title ();
+        var site = (SimpleAction) lookup_action ("block-site");
+        var name = host (t != null ? t.view.uri : null);
+        // not from a private window: the choice is saved with the site's name
+        site.set_enabled (name != "" && !private_window && app.store.settings ().block_trackers);
+        site.set_state (name == "" || app.store.site_blocking (name));
+        lay_out ();
+    }
+
+    private void show_address () { if (!editing) address.text = current != null ? current.address () : ""; }
+
+    private void show_star () {
+        bool on = current != null && current.view.uri != null && app.store.is_bookmarked (current.view.uri);
+        address.secondary_icon_name = on ? "starred-symbolic" : "non-starred-symbolic";
+        address.secondary_icon_tooltip_text = on ? "Remove bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
+    }
+
+    private void show_security () {
+        string icon = "system-search-symbolic";       // the field searches too
+        string? tip = null;
+        // nothing is known about a connection until the page starts to arrive
+        var at = current != null && current.arrived ? current.view.uri ?? "" : "";
+        if (at.has_prefix ("https://")) {
+            unowned TlsCertificate cert;
+            TlsCertificateFlags flags;
+            bool good = current.view.get_tls_info (out cert, out flags) && flags == 0;
+            icon = good ? "channel-secure-symbolic" : "channel-insecure-symbolic";
+            tip = good ? "Secure connection" : "This site's certificate has a problem";
+        } else if (at.has_prefix ("http://")) {
+            icon = "channel-insecure-symbolic";
+            tip = "Not secure: the connection isn't encrypted";
+        }
+        address.primary_icon_name = icon;
+        address.primary_icon_tooltip_text = tip;
+    }
+
+    public void update_title () {
+        var name = current != null ? current.view.title ?? "" : "";
+        title = (name != "" ? name + " — " : "") + (private_window ? "Private — " : "") + "Crimson Online";
+    }
+
+    /// Full screen (F11, or a page's video) is the page alone.
+    private void lay_out () {
+        bool bare = fullscreened;
+        toolbar.visible = !bare;
+        bookmarks_bar.visible = !bare && app.store.settings ().show_bookmarks_bar && bookmarks.get_first_child () != null;
+        tabs.show_tabs = !bare && tabs.get_n_pages () > 1;
+        for (int i = 0; i < tabs.get_n_pages (); i++) Crimson.sheet_place (((Tab) tabs.get_nth_page (i)).sheet, bare ? "bare" : "under-bar");
+    }
+
+    // ── tabs ──
+
+    public Tab add_tab (string? to, bool front, WebKit.WebView? from = null) {
+        var t = new Tab (this, from);
+        int at = tabs.insert_page (t, t.head, from != null || !front ? tabs.get_current_page () + 1 : -1);
+        tabs.set_tab_reorderable (t, true);
+        if (front) tabs.set_current_page (at);
+        if (to != null) t.load (to);
+        if (front) { if (to == null || to == START_URL) address.grab_focus (); else t.view.grab_focus (); }
+        update ();
+        return t;
+    }
+
+    public void close_tab (Tab t) {
+        int i = tabs.page_num (t);
+        if (i >= 0) tabs.remove_page (i);
+    }
+
+    private void removed (Gtk.Widget page, uint n) {
+        if (closing) return;
+        var t = (Tab) page;
+        t.gone = true;
+        if (!private_window && t.address () != "") closed.add (t.address ());
+        if (tabs.get_n_pages () == 0) { close (); return; }
+        update ();
+        if (!private_window) app.session_changed ();
+    }
+
+    private bool closing_down () {
+        app.window_closing (this);
+        closing = true;
+        for (int i = 0; i < tabs.get_n_pages (); i++) ((Tab) tabs.get_nth_page (i)).gone = true;
+        return false;
+    }
+
+    // ── bookmarks and the menu ──
+
+    public void rebuild_bookmarks () {
+        Gtk.Widget? old;
+        while ((old = bookmarks.get_first_child ()) != null) bookmarks.remove (old);
+        var list = app.store.bookmarks ();
+        for (int i = 0; i < list.length; i++) bookmarks.append (bookmark (list[i].title, list[i].url));
+        lay_out ();
+        show_star ();
+    }
+
+    private Gtk.Button bookmark (string title, string to) {
+        var words = new Gtk.Label (title != "" ? title : to);
+        // a long one is cut short; the bar scrolls sooner than squeezing them all to nothing
+        if (words.label.char_count () > 22) {
+            words.ellipsize = Pango.EllipsizeMode.END;
+            words.width_chars = 22;
+            words.max_width_chars = 22;
+        }
+        var b = new Gtk.Button ();
+        b.child = words;
+        b.tooltip_text = to;
+        b.action_name = "win.open";
+        b.action_target = new Variant.string (to);
+        var middle = new Gtk.GestureClick ();
+        middle.button = Gdk.BUTTON_MIDDLE;
+        middle.released.connect ((g, n, x, y) => add_tab (g.get_widget ().tooltip_text, false));
+        b.add_controller (middle);
+        return b;
+    }
+
+    private static void open_item (Menu m, Link l) {
+        // short, so one long title doesn't make the whole menu as wide as itself
+        var it = new MenuItem (menu_label (l.title, l.url, 48), null);
+        it.set_action_and_target_value ("win.open", new Variant.string (l.url));
+        m.append_item (it);
+    }
+
+    /// A fresh menu; false while the old one is open, since emptying a menu GTK is showing leaves it pointing at entries
+    /// that are gone.
+    public bool rebuild_menu () {
+        if (menu.popover != null && menu.popover.visible) return false;
+        var m = new Menu ();
+        var windows = new Menu ();
+        windows.append ("New Tab", "win.new-tab");
+        windows.append ("New Window", "app.new-window");
+        windows.append ("New Private Window", "app.new-private-window");
+        m.append_section (null, windows);
+
+        var places = new Menu ();
+        var marks = new Menu ();
+        var list = app.store.bookmarks ();
+        for (int i = list.length - 1; i >= 0 && list.length - i <= 30; i--) open_item (marks, list[i]);
+        if (list.length == 0) marks.append ("No bookmarks yet (Ctrl+D adds one)", "win.nothing");
+        places.append_submenu ("Bookmarks", marks);
+        if (!private_window) {
+            var visits = new Menu ();
+            var recent = new Menu ();
+            var seen = app.store.history (15);
+            for (int i = 0; i < seen.length; i++) open_item (recent, seen[i]);
+            if (seen.length == 0) recent.append ("Nothing yet", "win.nothing");
+            var clear = new Menu ();
+            clear.append ("Clear History", "app.clear-history");
+            visits.append_section (null, recent);
+            visits.append_section (null, clear);
+            places.append_submenu ("History", visits);
+        }
+        m.append_section (null, places);
+
+        var page = new Menu ();
+        page.append ("Find in Page…", "win.find");
+        var zoom = new Menu ();
+        zoom.append ("Zoom In", "win.zoom-in");
+        zoom.append ("Zoom Out", "win.zoom-out");
+        zoom.append ("Actual Size", "win.zoom-reset");
+        page.append_submenu ("Zoom", zoom);
+        page.append ("Reader View", "win.reader");
+        page.append ("Save as PDF…", "win.save-pdf");
+        page.append ("Print…", "win.print");
+        m.append_section (null, page);
+
+        var choices = new Menu ();
+        choices.append ("Block Ads and Trackers", "app.block-ads");
+        choices.append ("Block on This Site", "win.block-site");
+        var engines = new Menu ();
+        foreach (unowned string name in Store.engines ()) {
+            var it = new MenuItem (name, null);
+            it.set_action_and_target_value ("app.search-engine", new Variant.string (name));
+            engines.append_item (it);
+        }
+        choices.append_submenu ("Search Engine", engines);
+        var prefs = new Menu ();
+        prefs.append ("Show Bookmarks Bar", "app.show-bookmarks-bar");
+        prefs.append ("Remember History", "app.save-history");
+        prefs.append ("Reopen Tabs at Start", "app.restore-session");
+        choices.append_submenu ("Settings", prefs);
+        m.append_section (null, choices);
+
+        var tools = new Menu ();
+        tools.append ("Developer Tools", "win.inspector");
+        m.append_section (null, tools);
+        menu.menu_model = m;
+        return true;
+    }
+
+    public void show_downloads (bool open) {
+        downloads.visible = true;
+        if (open) downloads.popup ();
+    }
+
+    // ── find in page ──
+
+    private void find_changed () {
+        if (current == null) return;
+        var fc = current.view.get_find_controller ();
+        if (find_entry.text == "") { fc.search_finish (); find_count.label = ""; return; }
+        uint32 how = WebKit.FindOptions.CASE_INSENSITIVE | WebKit.FindOptions.WRAP_AROUND;
+        fc.count_matches (find_entry.text, how, 1000);
+        fc.search (find_entry.text, how, 1000);
+    }
+
+    public void find_counted (Tab t, uint n) {
+        if (t != current) return;
+        if (n == 0) find_count.label = "Not found";
+        else find_count.label = n == 1 ? "1 match" : "%u matches".printf (n);
+        app.happened (n > 0 ? "found" : "not-found");
+    }
+
+    private void step (bool next) {
+        if (current == null) return;
+        var fc = current.view.get_find_controller ();
+        if (next) fc.search_next (); else fc.search_previous ();
+    }
+
+    public void find_close () {
+        find_bar.visible = false;
+        if (current != null) current.view.grab_focus ();
+    }
+
+    // ── actions ──
+
+    private void act_new_tab () { add_tab (START_URL, true); }
+    private void act_close_tab () { if (current != null) close_tab (current); }
+    private void act_reopen_tab () {
+        if (closed.length == 0) return;
+        var last = closed[closed.length - 1];
+        closed.remove_index (closed.length - 1);
+        add_tab (last, true);
+    }
+    private void act_focus_address () { address.grab_focus (); }
+    private void act_reload () { if (current != null) current.view.reload (); }
+    private void act_reload_hard () { if (current != null) current.view.reload_bypass_cache (); }
+    private void act_back () { if (current != null) current.view.go_back (); }
+    private void act_forward () { if (current != null) current.view.go_forward (); }
+    private void act_open (SimpleAction a, Variant? to) {
+        if (current != null) current.load (to.get_string ()); else add_tab (to.get_string (), true);
+    }
+    private void act_nothing () { }
+    private void act_find () {
+        find_bar.visible = true;
+        find_entry.grab_focus ();
+        if (find_entry.text != "") find_changed ();
+    }
+    private void act_find_next () { step (true); }
+    private void act_find_prev () { step (false); }
+    private void act_zoom_in () { if (current != null) current.zoom_by (1.1); }
+    private void act_zoom_out () { if (current != null) current.zoom_by (1 / 1.1); }
+    private void act_zoom_reset () { if (current != null) current.zoom_by (0); }
+    private void act_print () { if (current != null) new WebKit.PrintOperation (current.view).run_dialog (this); }
+    private void act_inspector () { if (current != null) current.view.get_inspector ().show (); }
+    private void act_reader () { if (current != null) current.toggle_reader.begin (); }
+    private void act_save_pdf () { save_pdf.begin (); }
+    private async void save_pdf () {
+        var t = current;
+        if (t == null) return;
+        var d = new Gtk.FileDialog ();
+        d.title = "Save as PDF";
+        var name = t.view.title != null && t.view.title != "" ? t.view.title : "Page";
+        d.initial_name = (name + ".pdf").delimit ("/\\:*?\"<>|", '-');
+        var docs = Environment.get_user_special_dir (UserDirectory.DOCUMENTS);
+        if (docs != null) d.initial_folder = File.new_for_path (docs);
+        try {
+            var f = yield d.save (this, null);
+            if (f != null && f.get_path () != null && !t.gone) t.save_pdf (f.get_path ());
+        } catch (Error e) { }       // cancelled
+    }
+    private void act_bookmark () {
+        if (current == null || current.address () == "") return;
+        app.store.toggle_bookmark (current.address (), current.view.title);
+        app.bookmarks_changed ();
+    }
+    private void turn (int by) {
+        int n = tabs.get_n_pages ();
+        if (n > 1) tabs.set_current_page ((tabs.get_current_page () + n + by) % n);
+    }
+    private void act_next_tab () { turn (1); }
+    private void act_prev_tab () { turn (-1); }
+    private void act_select_tab (SimpleAction a, Variant? which) {
+        int i = which.get_int32 (), n = tabs.get_n_pages ();
+        tabs.set_current_page (i >= 9 || i > n ? n - 1 : i - 1);        // Ctrl+9: the last tab
+    }
+    private void act_fullscreen () { if (fullscreened) unfullscreen (); else fullscreen (); }
+    private void act_downloads () { show_downloads (true); }
+    private void act_block_site (SimpleAction a, Variant? on) {
+        if (current == null) return;
+        var site = host (current.view.uri);
+        if (site == "") return;
+        app.store.set_site_blocking (site, on.get_boolean ());
+        a.set_state (on);
+        app.apply_filters ();
+        current.view.reload ();
+    }
+}
+
+}

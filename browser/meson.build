@@ -1,8 +1,9 @@
-# Red Star Online: GTK 4 + WebKitGTK web browser (GPL-3.0-or-later)
-# Arch / CachyOS: sudo pacman -S --needed webkitgtk-6.0 gtk4 json-glib libsoup3 meson ninja
+# Crimson Online: GTK 4 + WebKitGTK web browser (GPL-3.0-or-later). The window is Vala on Crimson Banner's GTK theme
+# (crimson-gtk/); the blocker, the bookmarks and history file and the address bar's rules are C.
+# Arch / CachyOS: sudo pacman -S --needed vala webkitgtk-6.0 gtk4 json-glib libsoup3 meson ninja
 # For sound and video in pages (WebKit plays media through GStreamer): gst-plugins-good gst-plugins-bad gst-libav
-project('redstar-online', 'c', version: files('../VERSION'), license: 'GPL-3.0-or-later',
-  default_options: ['c_std=gnu11', 'warning_level=2', 'buildtype=debugoptimized'], meson_version: '>= 0.57')
+project('redstar-online', ['vala', 'c'], version: files('../VERSION'), license: 'GPL-3.0-or-later',
+  default_options: ['c_std=gnu11', 'warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 # Crimson Banner OS's version: the release in ../VERSION, and this build's full version from tools/version.sh
 version_h = vcs_tag(input: 'version.h.in', output: 'version.h',
@@ -22,9 +23,24 @@ gnome = import('gnome')
 resources = gnome.compile_resources('online-resources', 'data/online.gresource.xml',
   source_dir: 'data', c_name: 'online')
 
+# the C parts, with more warnings than Vala's generated C can take
+engine = static_library('online-engine', 'src/store.c', 'src/filters.c', 'src/adblock.c', 'src/util.c',
+  dependencies: [glib, gio, webkit, json, soup], override_options: ['warning_level=2'])
+
+# Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside the
+# project's folder)
+tree = get_option('tree')
+theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
+  source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
+
+vala = meson.get_compiler('vala')
 executable('redstar-online',
-  'src/browser.c', 'src/store.c', 'src/filters.c', 'src/adblock.c', 'src/util.c', resources, version_h,
-  dependencies: [glib, gio, gtk, webkit, json, soup, gst],
+  'src/app.vala', 'src/window.vala', 'src/tab.vala', 'src/pages.vala', 'src/permissions.vala', 'src/downloads.vala',
+  'src/playback.vala', 'src/selftest.vala', theme, theme_resources, resources, version_h,
+  dependencies: [glib, gio, gtk, webkit, json, soup, gst, vala.find_library('posix'),
+                 vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
+  link_with: engine, include_directories: include_directories('src'),
   install: true)
 
 unit = executable('online-unit', 'test/unit.c', 'src/adblock.c', 'src/util.c', dependencies: [glib])

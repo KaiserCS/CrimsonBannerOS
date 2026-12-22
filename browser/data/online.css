@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Crimson Online's own sizes and shapes. The colours, the glass and high contrast are crimson-gtk's (deck.css, glass.css). */
+window.online-window .online-toolbar { padding: 10px 12px 8px; }
+window.online-window button.online-tool, window.online-window menubutton.online-tool > button {
+    min-width: 34px; min-height: 34px; padding: 0; border-radius: 999px; }
+window.online-window button.online-tool:disabled { opacity: 0.45; }
+window.online-window entry.online-address { min-height: 34px; padding: 0 14px; border-radius: 999px; }
+window.online-window .bookmarks-bar { padding: 2px 12px 8px; }
+window.online-window .bookmarks-bar button { padding: 2px 12px; min-height: 24px; border-radius: 999px; }
+window.online-window .find-bar { padding: 0 12px 8px; }
+window.online-window .media-notice { padding: 0 12px 8px 16px; }
+window.online-window notebook > header { background: none; border: none; box-shadow: none; padding: 0 10px 6px; }
+window.online-window notebook > stack { background: none; }
+window.online-window notebook > header > tabs > tab { padding: 5px 8px 5px 14px; min-height: 0; }
+window.online-window notebook > header > tabs > tab button.tab-close { min-width: 20px; min-height: 20px; padding: 0; border-radius: 999px; }
+window.online-window .link-status { background-color: @menu; color: @fg; padding: 3px 10px; font-size: smaller; text-shadow: none;
+    border: 1px solid @border; border-left: none; border-bottom: none; border-top-right-radius: 8px; }
+window.online-window entry.online-address > progress > trough > progress { background-color: @accent; background-image: none; border-color: @accent; }
+window.online-window.high-contrast entry.online-address > progress > trough > progress { background-color: white; border-color: white; }
+window.online-window.high-contrast notebook > header > tabs > tab { border: 1px solid transparent; border-radius: 999px; box-shadow: none; }
+window.online-window.high-contrast notebook > header > tabs > tab:checked { border: 2px solid white; box-shadow: none; }
