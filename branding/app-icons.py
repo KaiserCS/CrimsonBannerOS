@@ -325,6 +325,14 @@ APPS = {
         '<ellipse cx="128" cy="130" rx="56" ry="28" fill="#FFFFFF" fill-opacity="0.12"/>',
         *[circle(x, y, 13, "url(#ball)", "#000000", 1) for x, y in ((50, 138), (206, 138), (84, 196), (128, 204), (172, 196), (84, 82), (172, 82))],
         rect(120, 36, 16, 34, 8, "url(#red)", "#5E0614", 1.5), circle(128, 80, 15, "url(#dome-red)", "#4A0410", 1.5))),
+
+    "app-quizzes": ("a stack of cream question cards, the top one's right answer ringed crimson", lift(
+        rect(70, 46, 134, 150, 10, "#CFC5A8", "#000000", 1), rect(60, 54, 134, 150, 10, "#E0D7BD", "#000000", 1),
+        rect(50, 62, 134, 150, 10, "url(#paper)", "#000000", 1.5),
+        rect(66, 80, 102, 12, 6, "#3A3A42"), rect(66, 100, 66, 12, 6, "#3A3A42"),
+        *[circle(78, y, 9, "none", "#6A6A74", 4) for y in (134, 190)],
+        circle(78, 162, 11, "url(#dome-red)", "#5E0614", 1.5),
+        *[rect(98, y, w, 9, 4.5, "#8A8A94") for y, w in ((130, 62), (186, 54))], rect(98, 157, 70, 10, 5, RED))),
 }
 
 

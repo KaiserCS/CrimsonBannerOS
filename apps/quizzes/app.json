@@ -1,0 +1,17 @@
+{
+  "id": "quizzes",
+  "name": "Quizzes",
+  "summary": "Write questions once, then practise, present or print them",
+  "description": "Quizzes is for study circles, classes and anyone learning something by heart. Write a question once and use it four ways.\n\nPractise with cards. A question you know comes back after longer and longer rests, and one you miss comes back the same day. Your results stay on your computer and are never part of the quiz's file.\n\nPresent to a group. One question at a time fills the screen, then its answer. Nobody's answers are asked for or kept.\n\nPrint a sheet with room to write, and an answer key on a sheet of its own, or save either as a PDF.\n\nPass a quiz on. It's one open file that can travel on a USB drive.\n\nQuestions can be multiple choice, short answer or for discussion, each with a note of where to read more. Many can be added at once from a spreadsheet. It all works without the internet or an account.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/quizzes",
+  "categories": [
+    "Education"
+  ],
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1.png"
+  ],
+  "package": "crimson-quizzes"
+}

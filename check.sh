@@ -80,6 +80,7 @@ section archive     "unit screenshot"         "People's Archive (apps/archive)" 
 section atlas       "unit screenshot"         "Atlas (apps/atlas)"                             "$GTK_SHARED|^apps/atlas/"
 section news        "unit screenshot"         "News (apps/news)"                               "$GTK_SHARED|^apps/news/"
 section weather     "unit screenshot"         "Weather (apps/weather)"                         "$GTK_SHARED|^apps/weather/"
+section quizzes     "unit screenshot"         "Quizzes (apps/quizzes)"                         "$GTK_SHARED|^apps/quizzes/"
 section theater     "unit ui screenshot"      "Theater Mode (apps/theater)"                    "$GTK_SHARED|^apps/theater/|^utilities/src/(model|videomodel|musicmodel|videoplayer|mpris)\.vala$|^browser/(vapi/|data/|src/(playback\.vala|(store|util|adblock|filters)\.[ch])$)"
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
@@ -427,6 +428,12 @@ sec_weather() {
   needs_pkgs libsoup-3.0 || return 0
   build_and_test "Weather" apps/weather || return 0
   with_comp screenshot "Weather drawn" && shot "the example week drawn" apps/weather/build/crimson-weather --sample place
+}
+
+sec_quizzes() {
+  requires "$GTK_NEEDS" gtk_ok || return 0
+  build_and_test "Quizzes" apps/quizzes || return 0
+  with_comp screenshot "Quizzes drawn" && shot "a card drawn" apps/quizzes/build/crimson-quizzes --example --page answer
 }
 
 sec_theater() {

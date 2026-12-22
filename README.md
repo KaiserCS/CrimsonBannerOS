@@ -41,6 +41,7 @@ They have their own release schedules. Availability depends on the published cat
 | [Atlas](apps/atlas/README.md) | Explore maps offline, find streets and useful places, plan routes, and measure distances |
 | [News](apps/news/README.md) | Follow sites' news feeds and read them as text, without the sites watching |
 | [Weather](apps/weather/README.md) | Follow the forecast for your places, from Open-Meteo |
+| [Quizzes](apps/quizzes/README.md) | Write questions, practise them with cards, present them to a group and print them |
 | [Theater Mode](apps/theater/README.md) | Watch films and shows, play music and browse websites from the couch |
 | [Models](apps/models/README.md) | Download AI models and ask them questions on your own computer |
 

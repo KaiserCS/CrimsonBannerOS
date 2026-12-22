@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Quizzes
+GenericName=Quizzes and cards
+Comment=Write questions once, then practise, present or print them
+Exec=crimson-quizzes %f
+Icon=crimson-quizzes
+Terminal=false
+Categories=Education;
+MimeType=application/x-crimson-quiz;
+Keywords=quiz;question;test;flashcard;cards;study;learn;teach;lesson;
+StartupWMClass=crimson-quizzes
+X-CrimsonBanner-App=true
