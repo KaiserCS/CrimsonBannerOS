@@ -220,6 +220,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   and check keyboard use, Orca, both appearances and small windows.
 - [ ] **News and Weather.** Try [News](apps/news/README.md), [Weather](apps/weather/README.md)
   and their Start tiles on hardware, offline and after resume, with Orca and by keyboard.
+- [ ] **Theater Mode.** Try [Theater Mode](apps/theater/README.md) on a television with an
+  infrared or HDMI-CEC remote and a gamepad, with Orca, and on an older laptop's graphics.
+  Try the directory's sites with the arrows. It's built and tested headless only.
 - [ ] **Theme packs and Firefox.** Check in release Firefox that the
   [signed 1.1 theme](packaging/firefox/README.md#checking-it) follows the default accent
   and another one. Try opening and sharing a [theme pack](crimson-gtk/THEME-PACKS.md) on

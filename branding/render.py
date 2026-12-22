@@ -185,6 +185,7 @@ def main():
     save(svg("app-news.svg", 256), "apps", "news", "icon.png")
     save(svg("app-council.svg", 256), "apps", "council", "icon.png")
     save(svg("app-weather.svg", 256), "apps", "weather", "icon.png")
+    save(svg("app-theater.svg", 256), "apps", "theater", "icon.png")
     save(svg("app-models.svg", 256), "apps", "models", "icon.png")
     save(svg("app-assistant.svg", 256), "apps", "models", "assistant.png")
     save(svg("app-resources.svg", 256), "apps", "resources", "icon.png")

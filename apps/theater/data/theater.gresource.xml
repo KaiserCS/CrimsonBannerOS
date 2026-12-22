@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/org/redstaros/Theater">
+    <file>theater.css</file>
+    <file>couch.js</file>
+    <file>sites.json</file>
+  </gresource>
+</gresources>

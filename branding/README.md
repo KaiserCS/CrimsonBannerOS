@@ -19,6 +19,7 @@ licence, GPL-3.0-or-later.
 | `src/app-assistant.svg` | Voice Assistant (`apps/models/assistant.png`, Models' second entry in Start): a chrome microphone in a crimson ring |
 | `src/app-resources.svg` | Resources (`apps/resources`): boxes on walnut shelves, one crimson |
 | `src/app-weather.svg` | Weather (`apps/weather`): a crimson sun behind a cloud, the icon theme's weather picture |
+| `src/app-theater.svg` | Theater Mode (`apps/theater`): a lit marquee over crimson curtains drawn back from the screen |
 | `src/avatars/*.svg` | **Account pictures** to choose from in Settings → Account: each emblem on a disc of its own colour (`assets/avatars/`, installed to `/usr/share/crimson-banner/avatars` beside the default `avatar.png`) |
 | `src/wallpaper-banner.svg` | **Banner**, the default wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`), and, blurred and dimmed, the login screen's backdrop |
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |

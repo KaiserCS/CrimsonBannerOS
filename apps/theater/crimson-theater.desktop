@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Theater Mode
+GenericName=Media center
+Comment=Your films, shows, music, pictures and websites from the couch
+Exec=crimson-theater
+Icon=crimson-theater
+Terminal=false
+Categories=AudioVideo;Player;
+Keywords=theater;theatre;tv;television;couch;media center;films;movies;shows;remote;gamepad;kodi;
+StartupWMClass=crimson-theater
+X-CrimsonBanner-App=true

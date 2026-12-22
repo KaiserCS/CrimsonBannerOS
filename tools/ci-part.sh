@@ -5,11 +5,11 @@
 # is a check.sh section; .github/scripts/changes.sh picks the parts a push touched, and they run side by side.
 #   tools/ci-part.sh PART [FOLDER]     FOLDER defaults to screens/PART
 # Parts: gtk (the theme, the login screen, the gallery, redstar-comp's window frames), installer, utilities, shell,
-# software, council, resources, planner, exchange, archive, atlas, news, weather, models. Needs what CI's Arch container installs, and builds
+# software, council, resources, planner, exchange, archive, atlas, news, weather, theater, models. Needs what CI's Arch container installs, and builds
 # redstar-comp first if it isn't built.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, models)}"
+PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, theater, models)}"
 OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -41,7 +41,7 @@ key_presser() {
 }
 
 case "$PART" in
-  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|models) ;;
+  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|theater|models) ;;
   *) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
 esac
 # every part but the signed exchange is drawn inside redstar-comp
@@ -240,6 +240,21 @@ weather)
   draw weather-place-light apps/weather/build/crimson-weather --sample place --light --metric
   draw weather-narrow apps/weather/build/crimson-weather --sample place --size 460x1200
   draw weather-alerts-narrow apps/weather/build/crimson-weather --sample alerts --light --size 460x1200
+  ;;
+
+theater)
+  model apps/theater
+  apps/theater/build.sh
+  T=apps/theater/build/crimson-theater
+  # couch.js in a real page, then the walls gone round with the arrows
+  crimson-gtk/test/in-compositor.sh env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \
+    dbus-run-session -- meson test -C apps/theater/build --print-errorlogs
+  apps/theater/test/navigate.sh
+  # the example library (posters drawn by the program: nothing read or fetched), each page, and other screens' shapes
+  for page in home films shows show music album pictures web directory settings found options keyboard film empty; do
+    draw theater-$page $T --sample $page --size 1280x720
+  done
+  draw theater-home-4-3 $T --sample home --size 800x600
   ;;
 
 models)

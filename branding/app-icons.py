@@ -290,6 +290,16 @@ APPS = {
         path("M 70 196 A 32 32 0 0 1 82 134 A 46 46 0 0 1 168 118 A 40 40 0 0 1 196 196 Z", "url(#porcelain)", "#000000", 1.5),
         path("M 84 136 A 46 46 0 0 1 166 120 A 40 40 0 0 1 200 160 L 60 160 A 32 32 0 0 1 84 136 Z", "url(#soft-sheen)"))),
 
+    "app-theater": ("a lit marquee with black letters over crimson curtains, drawn back from the screen", lift(
+        rect(48, 112, 160, 100, 4, "url(#glass)", "#000000", 1.5), rect(84, 122, 88, 74, 2, "url(#sky)"),
+        path("M 48 112 L 118 112 C 112 156 88 180 74 212 L 48 212 Z", "url(#red)", "#5E0614", 1.5),
+        path("M 208 112 L 138 112 C 144 156 168 180 182 212 L 208 212 Z", "url(#red)", "#5E0614", 1.5),
+        path("M 70 114 C 70 150 62 180 58 210 M 94 114 C 92 146 78 176 66 210 M 186 114 C 186 150 194 180 198 210 M 162 114 C 164 146 178 176 190 210",
+             "none", "#5E0614", 4, ' stroke-opacity="0.55"'),
+        rect(30, 44, 196, 76, 10, "url(#bezel)", "#000000", 1.5), rect(38, 52, 180, 60, 4, "url(#porcelain)"),
+        *[rect(x, 62, w, 24, 2, "#141416") for x, w in ((50, 18), (74, 18), (98, 8), (112, 18), (136, 18))],
+        rect(50, 96, 96, 7, 2, "url(#red)"), rect(38, 89, 180, 2, 0, "#000000", extra=' fill-opacity="0.3"'))),
+
     "app-models": ("a processor on its pins, the core under its lid lit crimson", lift(
         *[rect(x, y, 14, 30, 4, "url(#brass)", "#000000", 1) for x in (81, 121, 161) for y in (38, 188)],
         *[rect(x, y, 30, 14, 4, "url(#brass)", "#000000", 1) for x in (38, 188) for y in (81, 121, 161)],

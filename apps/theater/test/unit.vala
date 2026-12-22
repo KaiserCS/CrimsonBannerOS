@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Theater Mode's model: names of films and episodes, .nfo files, a library on disk, sites, the kept choices, a
+// gamepad's reports, where a press of an arrow lands, and the on-screen keyboard. Its argument is data/sites.json.
+using Theater;
+
+string dir;
+
+void eq (string? got, string? want, string what) {
+    if (got != want) error ("%s: got «%s», expected «%s»", what, got ?? "(null)", want ?? "(null)");
+}
+void yes (bool ok, string what) { if (!ok) error ("%s", what); }
+
+void put (string name, string words = "") {
+    var path = Path.build_filename (dir, name);
+    DirUtils.create_with_parents (Path.get_dirname (path), 0700);
+    try { FileUtils.set_contents (path, words); } catch (Error e) { error ("%s", e.message); }
+}
+
+void film (string name, string title, int year) {
+    string t;
+    int y;
+    film_name (name, out t, out y);
+    eq ("%s|%d".printf (t, y), "%s|%d".printf (title, year), name);
+}
+
+void episode (string name, string? want) {
+    string show, title;
+    int s, n;
+    eq (episode_name (name, out show, out s, out n, out title) ? "%s|%d|%d|%s".printf (show, s, n, title) : null, want, name);
+}
+
+void names () {
+    film ("Metropolis (1927)", "Metropolis", 1927);
+    film ("Nosferatu.1922.1080p.BluRay.x264", "Nosferatu", 1922);
+    film ("2001 A Space Odyssey (1968)", "2001 A Space Odyssey", 1968);
+    film ("1984", "1984", 0);
+    film ("The_General_[1926]", "The General", 1926);
+    film ("Dr. Mabuse the Gambler (1922)", "Dr. Mabuse the Gambler", 1922);
+    film ("Some.Film.720p.WEB-DL", "Some Film", 0);
+    film ("Holiday in the garden", "Holiday in the garden", 0);
+    film ("Blade Runner 2049 (2017)", "Blade Runner 2049", 2017);
+    film ("Броненосец Потёмкин (1925)", "Броненосец Потёмкин", 1925);
+    episode ("Show.Name.S01E02.The.Title.720p.HDTV", "Show Name|1|2|The Title");
+    episode ("Show Name 1x02", "Show Name|1|2|");
+    episode ("s03e10 - The last one", "|3|10|The last one");
+    episode ("Show S01E01-E02 Double", "Show|1|1|Double");
+    episode ("Metropolis (1927)", null);
+    episode ("Clip 1920x1080", null);
+    yes (season_folder ("Season 2") == 2 && season_folder ("S02") == 2 && season_folder ("Specials") == 0 && season_folder ("Summer") == -1, "season folders");
+}
+
+void nfo () {
+    var f = read_nfo ("<?xml version=\"1.0\"?>\n<movie><title>Strike &amp; win</title><year>1925</year><actor><name>A</name><title>no</title></actor><plot><![CDATA[A <b>strike</b>.]]></plot><director>One</director><director>Two</director></movie>\nhttps://example.org/");
+    eq (f.lookup ("title"), "Strike & win", "a title");
+    eq (f.lookup ("plot"), "A <b>strike</b>.", "a plot");
+    eq (f.lookup ("director"), "One", "the first director");
+    eq (f.lookup ("name"), null, "an actor's name isn't the film's");
+    yes (read_nfo ("https://example.org/film/1").size () == 0, "an address by itself");
+    yes (read_nfo ("").size () == 0, "nothing");
+}
+
+void library () {
+    put ("Metropolis (1927)/movie file.mkv");
+    put ("Metropolis (1927)/Poster.JPG");
+    put ("Metropolis (1927)/fanart.jpg");
+    put ("Metropolis (1927)/movie.nfo", "<movie><title>Metropolis</title><runtime>153</runtime><director>Fritz Lang</director></movie>");
+    put ("Metropolis (1927)/movie file-trailer.mkv");
+    put ("The General (1926).mp4");
+    put ("The General (1926)-poster.png");
+    put ("A Trip to the Moon (1902).mp4");
+    put ("garden.mp4");
+    put ("notes.txt");
+    put (".hidden (1950).mkv");
+    put ("Decoy/Season 1/Decoy S01E10.mkv");
+    put ("Decoy/Season 1/Decoy S01E02 Stranglehold.mkv");
+    put ("Decoy/Season 1/Decoy S01E02 Stranglehold.nfo", "<episodedetails><plot>Two.</plot></episodedetails>");
+    put ("Decoy/Specials/Decoy S00E01.mkv");
+    put ("Decoy/Season 2/Decoy S02E01.mkv");
+    put ("Decoy/poster.jpg");
+    put ("Decoy/tvshow.nfo", "<tvshow><title>Decoy: Police Woman</title><premiered>1957-10-14</premiered></tvshow>");
+    put ("Loose.Show.S01E01.mkv");
+    FileUtils.symlink (dir, Path.build_filename (dir, "Decoy", "round again"));
+    var l = Library.read ({ dir, dir });
+    var titles = "";
+    foreach (var f in l.films) titles += "%s (%d);".printf (f.title, f.year);
+    eq (titles, "The General (1926);Metropolis (1927);A Trip to the Moon (1902);", "films, in order without their articles");
+    var m = l.films[1];
+    yes (m.poster.has_suffix ("Poster.JPG") && m.still.has_suffix ("fanart.jpg") && m.minutes == 153, "Metropolis's pictures and length");
+    eq (m.facts (), "1927, 2 h 33 min, directed by Fritz Lang", "a film's facts");
+    yes (l.films[0].poster.has_suffix ("-poster.png") && l.films[2].poster == null, "a poster is its own film's");
+    yes (l.others.length == 1 && l.others[0].title == "garden", "a home video isn't a film");
+    yes (l.shows.length == 2, "two shows");
+    var s = l.shows[0];
+    eq (s.title, "Decoy: Police Woman", "the show's own name");
+    yes (s.year == 1957 && s.poster != null && s.episodes.length == 4, "the show");
+    var order = "";
+    foreach (var e in s.episodes) order += "%d.%d ".printf (e.season, e.number);
+    eq (order, "1.2 1.10 2.1 0.1 ", "episodes in order, specials last");
+    eq (s.episodes[0].label (), "Stranglehold", "an episode's name");
+    eq (s.episodes[0].plot, "Two.", "an episode's plot");
+    eq (s.episodes[1].label (), "Episode 10", "an episode without one");
+    eq (s.facts (), "2 seasons, 4 episodes", "a show's facts");
+    yes (s.after (s.episodes[1].path) == s.episodes[2] && s.after (s.episodes[3].path) == null, "what's next");
+    Show? of;
+    yes (l.episode_at (s.episodes[2].path, out of) == s.episodes[2] && of == s && l.film_at (m.path) == m, "found by file");
+    yes (Library.read ({ "/nowhere at all" }).films.length == 0, "a folder that isn't there");
+    yes (finds ("mel TRIP", "A Trip, Méliès") && !finds ("trip sun", "A Trip"), "finding");
+}
+
+void sites (string file) {
+    string json = "";
+    GenericArray<SiteGroup> d = new GenericArray<SiteGroup> ();
+    try { FileUtils.get_contents (file, out json); d = read_directory (json); } catch (Error e) { error ("sites.json: %s", e.message); }
+    int n = 0;
+    var seen = new GenericSet<string> (str_hash, str_equal);
+    foreach (var g in d) foreach (var s in g.sites) {
+        n++;
+        yes (s.url.has_prefix ("https://") && web_address (s.url), "%s is encrypted".printf (s.title));
+        yes (s.colour in ENAMELS && s.about != "" && s.by != "", "%s says what it is and who runs it".printf (s.title));
+        yes (seen.add (s.url), "%s is there once".printf (s.title));
+    }
+    yes (n >= 15, "the directory's sites");
+    eq (site_host ("https://www.Example.org/a?b"), "example.org", "a host");
+    yes (!web_address ("javascript:alert(1)") && !web_address ("file:///etc/passwd") && !web_address ("https://") && !web_address ("words"), "only web pages");
+
+    var c = new Choices (Path.build_filename (dir, "theater.json"));
+    yes (!c.load (), "no choices yet");
+    c.start_wall (d);
+    yes (c.sites.length == 7, "the wall to begin with");
+    int before = c.sites.length;
+    yes (c.toggle (new Site ("Example", "https://example.org/")) && c.sites.length == before + 1, "added");
+    yes (!c.toggle (new Site ("Example", "https://example.org")) && c.sites.length == before, "the same page without its slash, taken off");
+    c.toggle (new Site ("Example", "https://example.org/", "rose"));
+    c.move_first (c.on_wall ("https://example.org/"));
+    c.video_folders = { "/films" };
+    c.page_size = 1.75;
+    yes (c.save (), "saved");
+    var k = new Choices (c.file);
+    yes (k.load () && k.sites.length == c.sites.length && k.sites[0].title == "Example" && k.sites[0].colour == "rose", "the wall kept");
+    yes (k.page_size == 1.75 && "/films" in k.folders (), "the rest kept");
+    // a file someone else wrote to
+    put ("bad.json", """{"folders": [1, "/a"], "sites": [3, {"url": "javascript:alert(1)"}, {"url": "https://a.org/", "colour": "red; }"}], "page_size": 40}""");
+    var b = new Choices (Path.build_filename (dir, "bad.json"));
+    yes (b.load () && b.sites.length == 1 && b.sites[0].colour in ENAMELS && b.page_size == 2.0 && b.video_folders.length == 1, "a damaged file");
+    put ("worse.json", "{");
+    yes (!new Choices (Path.build_filename (dir, "worse.json")).load (), "half a file");
+}
+
+void remote () {
+    var p = new Pad ();
+    yes (p.report (Pad.BUTTON | Pad.FIRST, 0x130, 1) == Theater.Action.NONE, "a pad's first report isn't a press");
+    yes (p.report (Pad.BUTTON, 0x130, 1) == Theater.Action.OK && p.report (Pad.BUTTON, 0x130, 0) == Theater.Action.NONE, "A is OK, once");
+    yes (p.report (Pad.AXIS, 16, -32767) == Theater.Action.LEFT && p.held == Theater.Action.LEFT, "the direction pad is held");
+    p.report (Pad.AXIS, 16, 0);
+    yes (p.held == Theater.Action.NONE, "and let go");
+    p.report (Pad.AXIS, 0, 6000);
+    yes (p.left_x == 0 && p.leaning () == Theater.Action.NONE, "a resting stick");
+    p.report (Pad.AXIS, 0, 32767);
+    yes (p.left_x > 0.99 && p.leaning () == Theater.Action.RIGHT, "a leaning one");
+    p.report (Pad.AXIS, 1, -32768);
+    yes (p.left_y <= -0.99, "all the way up");
+
+    yes (nearest ({ 0, 100, 200 }, { 90, 90, 90 }, 150) == 1 && nearest ({}, {}, 1) == -1, "the nearest below");
+    yes (scrolled (0, 1000, 3000, 950, 200, 96) == 246, "scrolled just enough");
+    yes (scrolled (500, 1000, 3000, 550, 200, 96) == 454 && scrolled (0, 1000, 900, 700, 200, 96) == 0 && scrolled (0, 1000, 3000, 2900, 100, 96) == 2000, "back, and to the ends");
+
+    foreach (var symbols in new bool[] { false, true }) foreach (var shift in new bool[] { false, true }) foreach (var address in new bool[] { false, true }) {
+        var rows = keyboard_rows (symbols, shift, address);
+        yes (rows.length == 5 && rows[4].has_suffix ("done"), "the keyboard's rows");
+    }
+    yes ("Q W" in keyboard_rows (false, true, false)[1] && ".com" in keyboard_rows (false, false, true)[4], "capitals, and an address's keys");
+}
+
+void clear (string d) {
+    try {
+        var l = Dir.open (d);
+        string? n;
+        while ((n = l.read_name ()) != null) {
+            var p = Path.build_filename (d, n);
+            if (FileUtils.test (p, FileTest.IS_DIR) && !FileUtils.test (p, FileTest.IS_SYMLINK)) clear (p); else FileUtils.unlink (p);
+        }
+    } catch (Error e) { }
+    DirUtils.remove (d);
+}
+
+int main (string[] args) {
+    Intl.setlocale (LocaleCategory.ALL, "C.UTF-8");
+    try { dir = DirUtils.make_tmp ("theater-test-XXXXXX"); } catch (Error e) { error ("%s", e.message); }
+    names ();
+    nfo ();
+    library ();
+    sites (args[1]);
+    remote ();
+    clear (dir);
+    print ("theater: ok\n");
+    return 0;
+}

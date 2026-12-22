@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Couch test</title>
+<style>
+  body { margin: 0; font: 20px sans-serif; }
+  a, button, input, select { position: absolute; width: 160px; height: 50px; box-sizing: border-box; }
+  #shade { position: absolute; left: 600px; top: 100px; width: 200px; height: 60px; background: #ccc; z-index: 2; }
+</style>
+<a id="one" href="#one" style="left:40px;top:20px">One</a>
+<a id="two" href="#two" style="left:240px;top:20px">Two</a>
+<button id="three" style="left:40px;top:100px" onclick="document.title='pressed three'">Three</button>
+<input id="box" placeholder="Search here" style="left:240px;top:100px" onchange="this.dataset.changed=1">
+<a id="covered" href="#no" style="left:610px;top:105px">Covered</a><div id="shade"></div>
+<button id="off" disabled style="left:440px;top:100px">Off</button>
+<select id="pick" style="left:40px;top:180px"><option>Red</option><option>Black</option></select>
+<iframe id="frame" src="about:blank#x" style="position:absolute;left:240px;top:180px;width:160px;height:50px"></iframe>
+<a id="far" href="#far" style="left:40px;top:2400px">Far below</a>

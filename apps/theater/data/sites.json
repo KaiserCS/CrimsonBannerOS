@@ -1,0 +1,27 @@
+[
+  { "group": "Watch", "sites": [
+    { "title": "Internet Archive", "url": "https://archive.org/details/movies", "about": "Films out of copyright, newsreels and home movies", "by": "Internet Archive, a non-profit library", "colour": "amber" },
+    { "title": "Means TV", "url": "https://means.tv", "about": "Films, series and sport, by subscription", "by": "a worker-owned cooperative", "colour": "rose" },
+    { "title": "PeerTube", "url": "https://sepiasearch.org", "about": "Search the videos of hundreds of independent servers", "by": "Framasoft, a non-profit association", "colour": "orange" },
+    { "title": "Blender Films", "url": "https://studio.blender.org/films/", "about": "Animated films made with free software", "by": "Blender Studio", "colour": "blue" },
+    { "title": "Libreflix", "url": "https://libreflix.org", "about": "Independent films that may be freely shown, in Portuguese", "by": "volunteers in Brazil", "colour": "teal" },
+    { "title": "NASA+", "url": "https://plus.nasa.gov", "about": "Launches, spacewalks and documentaries", "by": "NASA, a United States public agency", "colour": "violet" },
+    { "title": "ARTE", "url": "https://www.arte.tv/en/", "about": "European films, concerts and documentaries", "by": "ARTE, a public broadcaster", "colour": "orange" },
+    { "title": "CCC Media", "url": "https://media.ccc.de", "about": "Talks from the Chaos Computer Club's congresses", "by": "Chaos Computer Club, an association", "colour": "green" },
+    { "title": "YouTube", "url": "https://www.youtube.com", "about": "Videos of every kind, with advertising", "by": "Google, a company", "colour": "rose" }
+  ] },
+  { "group": "Listen", "sites": [
+    { "title": "SomaFM", "url": "https://somafm.com", "about": "Internet radio without advertising", "by": "its listeners' donations", "colour": "blue" },
+    { "title": "Free Music Archive", "url": "https://freemusicarchive.org", "about": "Music under free and open licences", "by": "Tribe of Noise, a company", "colour": "teal" },
+    { "title": "LibriVox", "url": "https://librivox.org", "about": "Books out of copyright, read aloud", "by": "volunteers", "colour": "amber" }
+  ] },
+  { "group": "Read and learn", "sites": [
+    { "title": "Democracy Now!", "url": "https://www.democracynow.org", "about": "A daily news hour", "by": "Democracy Now! Productions, a non-profit", "colour": "green" },
+    { "title": "Marxists Internet Archive", "url": "https://www.marxists.org", "about": "Writing by Marxist authors, in many languages", "by": "volunteers", "colour": "rose" },
+    { "title": "Wikipedia", "url": "https://www.wikipedia.org", "about": "The encyclopedia anyone can edit", "by": "Wikimedia Foundation, a non-profit", "colour": "violet" },
+    { "title": "Wikimedia Commons", "url": "https://commons.wikimedia.org", "about": "Pictures, sound and film anyone may use", "by": "Wikimedia Foundation, a non-profit", "colour": "blue" }
+  ] },
+  { "group": "Play", "sites": [
+    { "title": "Lichess", "url": "https://lichess.org", "about": "Chess against people or the computer", "by": "Lichess.org, a non-profit", "colour": "amber" }
+  ] }
+]
