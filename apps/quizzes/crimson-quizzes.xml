@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Quizzes' own files (.quiz): JSON inside, known by their name -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-crimson-quiz">
+    <comment>Quiz</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.quiz"/>
+    <generic-icon name="x-office-document"/>
+  </mime-type>
+</mime-info>

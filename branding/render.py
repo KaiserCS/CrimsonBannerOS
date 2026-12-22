@@ -189,6 +189,7 @@ def main():
     save(svg("app-models.svg", 256), "apps", "models", "icon.png")
     save(svg("app-assistant.svg", 256), "apps", "models", "assistant.png")
     save(svg("app-resources.svg", 256), "apps", "resources", "icon.png")
+    save(svg("app-quizzes.svg", 256), "apps", "quizzes", "icon.png")
 
     # the installer ISO: the boot menu and Calamares
     save(splash(640, 480), "iso", "profile", "syslinux", "splash.png")
