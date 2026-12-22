@@ -138,7 +138,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         Gtk.Box actions;
         b.append (header ("settings", "Wallpapers", out actions));
         var seg = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-        seg.add_css_class ("wall-seg");
+        seg.add_css_class ("deck-seg");
         tab_online = new Gtk.Button.with_label ("Find online");
         tab_local = new Gtk.Button.with_label ("My wallpapers");
         tab_online.clicked.connect (() => show_tab ("online"));
@@ -151,7 +151,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         tabs.add_named (local_page (), "local");
         tabs.vexpand = true;
         b.append (tabs);
-        child = b;
+        child = glass_page (this, b);
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, c, m) => { if (k == Gdk.Key.Escape) { close (); return true; } return false; });
         ((Gtk.Widget) b).add_controller (keys);
@@ -167,9 +167,6 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         if (css_added) return;
         css_added = true;
         var css = new StringBuilder ("""
-            .wall-seg { background-color: @field; border: 1px solid @border; border-radius: 999px; padding: 3px; }
-            .wall-seg button { border: none; background: none; border-radius: 999px; padding: 4px 12px; min-height: 0; color: @muted; font-weight: 600; }
-            .wall-seg button.on { background-color: @accent; color: #FFFFFF; }
             button.wall-card { padding: 7px; border-radius: 3px; border: none; background-color: #4A3424;
                 background-image: linear-gradient(135deg, #74513A, #3E2A1A 40%, #5E412A 68%, #33231A);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), inset 0 -1px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.6),

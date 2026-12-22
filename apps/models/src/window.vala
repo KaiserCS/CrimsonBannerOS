@@ -40,7 +40,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         this.downloads = downloads;
         program = downloads.program;
         set_default_size (1040, 760);
-        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
+        Crimson.glass_window (this);   // DESIGN.md, "Glass"
         last_used = Assistant.last_model ();
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
@@ -100,9 +100,9 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         stack.vexpand = true;
 
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        Crimson.on_glass (side);
         root.append (side);
-        root.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
-        root.append (stack);
+        root.append (Crimson.deck_sheet (stack, "beside"));
         child = root;
 
         // F6 moves between the sidebar and the page, as in Settings and Software; Escape stops an answer

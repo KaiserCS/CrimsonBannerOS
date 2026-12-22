@@ -1,0 +1,100 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* An app's window as one pane of the desktop's glass (DESIGN.md, "Glass"), in the look of the sidebar's panel. The
+   window (.glass-look, Crimson.glass_window) is the pane; what steers the app, its places, its bar and its foot, sits
+   straight on it (.on-glass, Crimson.on_glass); the work is a sheet of solid deck set into it (.deck-sheet, whose own
+   rules are in deck.css). The pane is the same in light and dark, so what's on it is white in both.
+   Theme.load_glass puts this sheet above every program's own and defines @glass_pane, the person's tint and opacity.
+   High contrast leaves the whole sheet out, so nothing here needs undoing for it. */
+window.glass-look { background-color: @glass_pane;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 64px, rgba(255, 255, 255, 0.0) 180px),
+        linear-gradient(148deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.03) 14%, rgba(255, 255, 255, 0.0) 20%,
+            rgba(255, 255, 255, 0.0) 58%, rgba(255, 255, 255, 0.025) 64%, rgba(255, 255, 255, 0.0) 70%),
+        linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px rgba(255, 255, 255, 0.28); }
+
+/* words and pictures */
+window.glass-look .on-glass { color: #FFFFFF; background: none; border: none; box-shadow: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+window.glass-look .on-glass .muted, window.glass-look .on-glass .caption, window.glass-look .on-glass .dim-label,
+window.glass-look .on-glass .kicker, window.glass-look .on-glass .kicker.accent { color: rgba(255, 255, 255, 0.84); opacity: 1; }
+window.glass-look .on-glass separator { background-color: rgba(0, 0, 0, 0.40); box-shadow: 1px 1px rgba(255, 255, 255, 0.10); }
+window.glass-look .on-glass link, window.glass-look .on-glass button.link { color: #FFFFFF; text-decoration: underline; }
+window.glass-look .on-glass list, window.glass-look .on-glass row { color: #FFFFFF; background: none; }
+window.glass-look .on-glass scrollbar { background: none; border: none; }
+window.glass-look .on-glass scrollbar slider { background-color: rgba(255, 255, 255, 0.45); }
+
+/* keys: raised glass with a hard-edged gloss */
+window.glass-look .on-glass button:not(.flat):not(.nav):not(.accent):not(.primary):not(.danger) {
+    color: #FFFFFF; border: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); background-color: rgba(255, 255, 255, 0.10);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.04) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.10));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 3px rgba(0, 0, 0, 0.30); }
+window.glass-look .on-glass button:not(.flat):not(.nav):not(.accent):not(.primary):not(.danger):hover { background-color: rgba(255, 255, 255, 0.16); }
+window.glass-look .on-glass button:not(.flat):not(.nav):not(.accent):not(.primary):not(.danger):active { background-color: rgba(0, 0, 0, 0.22);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), rgba(255, 255, 255, 0.04));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 1px rgba(255, 255, 255, 0.10); }
+window.glass-look .on-glass button.accent, window.glass-look .on-glass button.primary { color: #FFFFFF; border: none;
+    text-shadow: 0 -1px rgba(0, 0, 0, 0.45); background-color: @accent;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35); }
+window.glass-look .on-glass button.danger { color: #FFFFFF; border: none; text-shadow: 0 -1px rgba(0, 0, 0, 0.45); background-color: @danger;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.0) 55%, rgba(0, 0, 0, 0.22));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 2px 3px rgba(0, 0, 0, 0.35); }
+window.glass-look .on-glass button.accent:hover, window.glass-look .on-glass button.primary:hover { background-color: shade(@accent, 1.08); }
+window.glass-look .on-glass button.accent:active, window.glass-look .on-glass button.primary:active {
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45); }
+window.glass-look .on-glass button.flat, window.glass-look .on-glass button.nav { color: #FFFFFF; background: none; border-color: transparent; box-shadow: none; }
+window.glass-look .on-glass button.flat:hover, window.glass-look .on-glass button.nav:hover, window.glass-look .on-glass row:hover { background-color: rgba(255, 255, 255, 0.10); }
+window.glass-look .on-glass button.flat:active, window.glass-look .on-glass button.nav:active { background-color: rgba(0, 0, 0, 0.22); }
+
+/* chosen or on: an accent wash with an accent edge, the words white */
+window.glass-look .on-glass button.nav.on, window.glass-look .on-glass button.nav:checked, window.glass-look .on-glass row:selected,
+window.glass-look .on-glass button.flat.on, window.glass-look .on-glass button.flat:checked,
+window.glass-look .on-glass button:not(.flat):not(.nav):not(.accent):not(.primary):not(.danger).on,
+window.glass-look .on-glass button:not(.flat):not(.nav):not(.accent):not(.primary):not(.danger).latched,
+window.glass-look .on-glass button:not(.flat):not(.nav):not(.accent):not(.primary):not(.danger):checked {
+    color: #FFFFFF; background-color: alpha(@accent, 0.30);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.05));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px alpha(@accent, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.40), 0 0 8px alpha(@accent, 0.35); }
+
+/* what's open, side by side: pills of raised glass, the one in front pressed in as a chosen key is */
+window.glass-look .on-glass .deck-tab, window.glass-look notebook.on-glass > header > tabs > tab {
+    color: rgba(255, 255, 255, 0.85); border: none; border-radius: 999px; background-color: rgba(255, 255, 255, 0.08);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.10));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 3px rgba(0, 0, 0, 0.30); }
+window.glass-look notebook.on-glass > header > tabs > tab { margin: 2px 4px 2px 0; }
+window.glass-look .on-glass .deck-tab.on, window.glass-look notebook.on-glass > header > tabs > tab:checked {
+    color: #FFFFFF; background-color: alpha(@accent, 0.30);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.05));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px alpha(@accent, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.40), 0 0 8px alpha(@accent, 0.35); }
+
+/* sunk into the pane: fields, and trays that hold a set of keys */
+window.glass-look .on-glass entry, window.glass-look .on-glass spinbutton,
+window.glass-look .on-glass .deck-seg, window.glass-look .on-glass stackswitcher.deck-tabs {
+    color: #FFFFFF; border-color: transparent; background-color: rgba(0, 0, 0, 0.28);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px rgba(255, 255, 255, 0.10); }
+window.glass-look .on-glass entry { caret-color: #FFFFFF; }
+window.glass-look .on-glass entry:focus-within, window.glass-look .on-glass spinbutton:focus-within {
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px @accent, 0 0 6px alpha(@accent, 0.45); }
+window.glass-look .on-glass entry > placeholder, window.glass-look .on-glass entry > text > placeholder,
+window.glass-look .on-glass entry > image { color: rgba(255, 255, 255, 0.84); }
+window.glass-look .on-glass scale > trough, window.glass-look .on-glass progressbar > trough { background-color: rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); }
+window.glass-look .on-glass .badge, window.glass-look .on-glass .count, window.glass-look .on-glass .monogram {
+    color: #FFFFFF; background-color: rgba(0, 0, 0, 0.28); background-image: none; border-color: rgba(255, 255, 255, 0.18); }
+
+/* a menu opened from the pane is a menu like any other: a surface of its own, in the theme's colours */
+window.glass-look .on-glass popover { color: @fg; text-shadow: none; }
+window.glass-look .on-glass popover .muted, window.glass-look .on-glass popover .caption, window.glass-look .on-glass popover .dim-label,
+window.glass-look .on-glass popover .kicker, window.glass-look .on-glass popover .kicker.accent { color: @muted; }
+window.glass-look .on-glass popover separator { background-color: @border; box-shadow: none; }
+window.glass-look .on-glass popover scrollbar slider { background-color: alpha(@fg, 0.40); }
+window.glass-look .on-glass popover list, window.glass-look .on-glass popover row { color: @fg; }
+window.glass-look .on-glass popover row:hover, window.glass-look .on-glass popover button.flat:hover { background-color: @hover; }
+window.glass-look .on-glass popover row:selected { color: @fg; background: none; box-shadow: none; }
+window.glass-look .on-glass popover button.flat { color: @fg; text-shadow: none; }
+window.glass-look .on-glass popover button:not(.flat):not(.nav):not(.accent):not(.primary):not(.danger) { color: @fg; text-shadow: none;
+    background-color: mix(@backdrop_top, @fg, 0.04);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32); }
+window.glass-look .on-glass popover entry, window.glass-look .on-glass popover spinbutton { color: @fg; caret-color: @fg; background-color: @field; }
+window.glass-look .on-glass popover entry > text > placeholder, window.glass-look .on-glass popover entry > image { color: @muted; }

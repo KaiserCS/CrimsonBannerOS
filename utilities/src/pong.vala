@@ -75,7 +75,7 @@ class PongWindow : Gtk.ApplicationWindow {
         var case_ = cabinet (field);
         case_.margin_start = 12; case_.margin_end = 12; case_.margin_top = 12; case_.margin_bottom = 12;
         root.append (case_);
-        child = root;
+        child = Crimson.glass_page (this, root, bar);
 
         mode.notify["selected"].connect (() => { vs_ai = mode.selected == 1; new_game (); });
         level_box.notify["selected"].connect (() => { scores.put ("PongLevel", (int) level_box.selected); new_game (); });

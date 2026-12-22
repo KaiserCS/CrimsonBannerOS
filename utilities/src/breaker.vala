@@ -60,7 +60,7 @@ class BreakerWindow : Gtk.ApplicationWindow {
         hint.margin_bottom = 8;
         hint.wrap = true;
         root.append (hint);
-        child = root;
+        child = Crimson.glass_page (this, root, bar);
 
         var mouse = new Gtk.EventControllerMotion ();
         mouse.motion.connect ((x, y) => {

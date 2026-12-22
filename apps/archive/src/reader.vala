@@ -32,6 +32,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         this.lib = lib; this.entry = entry; this.settings = settings;
         book = Book.open (lib.path_of (entry));
         add_tone_css ();
+        Crimson.glass_window (this);
 
         // the contents
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -155,14 +156,15 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         scroll.child = column;
         scroll.add_css_class ("reading-paper");
         scroll.overflow = Gtk.Overflow.HIDDEN;
-        scroll.margin_start = 12; scroll.margin_end = 12; scroll.margin_bottom = 12;
         // a measure of about 70 characters, centred, whatever the window's width
         text.add_tick_callback ((w, clock) => { measure (); return GLib.Source.CONTINUE; });
         var main = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         main.hexpand = true;
+        Crimson.on_glass (bar);
         main.append (bar);
-        main.append (scroll);
+        main.append (Crimson.deck_sheet (scroll, "under-bar beside"));
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        Crimson.on_glass (side);
         root.append (side);
         root.append (main);
         child = root;
@@ -250,7 +252,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
     }
 
     private void show_mark () {
-        mark.label = entry.has_bookmark (chapter) ? "BOOKMARKED" : "BOOKMARK";
+        mark.label = entry.has_bookmark (chapter) ? "Bookmarked" : "Bookmark";
         if (entry.has_bookmark (chapter)) mark.add_css_class ("accent"); else mark.remove_css_class ("accent");
     }
 

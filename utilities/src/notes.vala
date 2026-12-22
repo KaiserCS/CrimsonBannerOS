@@ -168,7 +168,7 @@ class NotesWindow : Gtk.ApplicationWindow {
         cols.append (left);
         cols.append (right);
         b.append (cols);
-        child = b;
+        child = glass_page (this, b);
 
         var keys = new Gtk.ShortcutController ();
         keys.scope = Gtk.ShortcutScope.GLOBAL;

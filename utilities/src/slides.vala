@@ -147,7 +147,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     public SlidesWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Slides");
         set_default_size (1320, 820);
-        add_css_class ("deck-look");
+        Crimson.glass_window (this);
         Office.install_css ();
         var css = new Gtk.CssProvider ();
         css.load_from_string ("""
@@ -164,7 +164,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
 
         // Open presentations, shown only once there are two or more; the header names the one in front.
-        tab_bar.add_css_class ("office-tabs");
+        tab_bar.add_css_class ("office-tabs"); Crimson.on_glass (tab_bar);
         var tab_scroll = new Gtk.ScrolledWindow ();
         tab_scroll.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC; tab_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         tab_scroll.propagate_natural_height = true; tab_scroll.hexpand = true; tab_scroll.child = tab_strip; tab_bar.append (tab_scroll);
@@ -220,6 +220,10 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         present.tooltip_text = "Present from the beginning (F5)";
         present.clicked.connect (() => present_deck (0));
         root.append (Office.header (name_label, state_label, new Gtk.Widget[] { save_as, present }, menu, "Open, export, edit, slide show, close"));
+
+        // The work, on the sheet set into the window's glass.
+        var work = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        root.append (Crimson.deck_sheet (work, "under-bar over-foot"));
 
         // One row of tools: history, slides, text, insert; the slide's own look sits at the end.
         var t = Office.tools_row ();
@@ -284,7 +288,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         look.append (menu_item ("Move down", () => move_slide (1), sm.popover));
         look.append (menu_item ("Delete slide", () => remove_slide (), sm.popover));
         t.append (sm);
-        root.append (t);
+        work.append (t);
 
         // The selected object's own tools, while one is picked.
         var strip = Office.strip ("SHAPE");
@@ -311,7 +315,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         strip.append (tool ("user-trash-symbolic", "Delete (Del)", () => remove_object ()));
         object_strip.child = strip;
         object_strip.transition_type = Gtk.RevealerTransitionType.SLIDE_DOWN;
-        root.append (object_strip);
+        work.append (object_strip);
 
         // The slides beside the stage, as Writer's outline sits beside its pages.
         var body = new Gtk.Paned (Gtk.Orientation.HORIZONTAL); body.vexpand = true;
@@ -366,7 +370,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         var note_scroll = new Gtk.ScrolledWindow (); note_scroll.min_content_height = 64; note_scroll.child = notes;
         note_box.append (note_scroll); editor.append (note_box);
         body.end_child = editor; body.position = 210;
-        root.append (body);
+        work.append (body);
         // Inline editing is attached to the stage, rather than a permanent inspector.
         notes.update_property (Gtk.AccessibleProperty.LABEL, "Speaker notes", -1);
         words.update_property (Gtk.AccessibleProperty.LABEL, "Slide text", -1);
@@ -840,8 +844,8 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         while (tab_strip.get_first_child () != null) tab_strip.remove (tab_strip.get_first_child ());
         for (int i = 0; i < documents.length; i++) {
             int index = i; var t = documents[i];
-            var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2); tab.add_css_class ("office-tab");
-            if (i == active_tab) tab.add_css_class ("active");
+            var tab = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2); tab.add_css_class ("deck-tab"); tab.add_css_class ("office-tab");
+            if (i == active_tab) tab.add_css_class ("on");
             var select = new Gtk.Button (); select.add_css_class ("flat"); select.add_css_class ("tab-select");
             var face = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 5);
             var icon = new Gtk.Image.from_paintable (picture ("slides")); icon.pixel_size = 18; face.append (icon);

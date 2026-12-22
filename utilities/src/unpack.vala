@@ -62,7 +62,6 @@ class Window : Gtk.ApplicationWindow, Utility.Opener {
         add_css_class ("unpack-window");
         notify["default-width"].connect (fit);
         var page = body ();
-        child = page;
         Gtk.Box actions;
         page.append (header ("unpack", "Unpack", out actions));
         open_button = raised_key ("Open archive…");
@@ -130,6 +129,7 @@ class Window : Gtk.ApplicationWindow, Utility.Opener {
         show_result.clicked.connect (() => show_folder (this, output));
         message.append (show_result);
         page.append (message);
+        child = glass_page (this, page);
         set_loaded (false);
         open.grab_focus ();
 

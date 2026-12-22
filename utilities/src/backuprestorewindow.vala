@@ -150,7 +150,7 @@ class RestoreWindow : Gtk.Window {
         restore.clicked.connect (() => do_restore.begin ());
         foot.append (restore);
         b.append (foot);
-        child = b;
+        child = glass_page (this, b, foot);
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, c, m) => {

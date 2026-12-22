@@ -191,7 +191,7 @@ private class DisplayControls : Gtk.Box {
             scale.selected = chosen;
             card.append (settings_labelled_row ("Scale", scale, "Makes everything bigger on this screen"));
         }
-        var rotation = new Gtk.DropDown.from_strings (ROTATIONS);
+        var rotation = Utility.choice (ROTATIONS, -1);
         rotation.selected = screen.transform;
         card.append (settings_labelled_row ("Rotation", rotation));
 
@@ -304,13 +304,12 @@ private class DisplayControls : Gtk.Box {
         box.append (count);
         var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         buttons.halign = Gtk.Align.END;
-        var revert = new Gtk.Button.with_label ("Go back");
-        var keep = new Gtk.Button.with_label ("Keep");
-        keep.add_css_class ("suggested-action");
+        var revert = Crimson.pill ("Go back");
+        var keep = Crimson.pill ("Keep", true);
         buttons.append (revert);
         buttons.append (keep);
         box.append (buttons);
-        dialog.child = box;
+        dialog.child = Crimson.glass_page (dialog, box, null, buttons);
         bool kept = false;
         bool finished = false;
         uint timer = 0;

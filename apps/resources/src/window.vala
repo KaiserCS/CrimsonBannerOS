@@ -64,7 +64,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         this.store = store;
         this.persist = persist;
         set_default_size (1240, 860);
-        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
+        Crimson.glass_window (this);   // DESIGN.md, "Glass"
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         side.width_request = 230;
@@ -108,8 +108,9 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         scroll.hexpand = true;
         scroll.vexpand = true;
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        Crimson.on_glass (side);
         root.append (side);
-        root.append (scroll);
+        root.append (Crimson.deck_sheet (scroll, "beside"));
         child = root;
 
         // Ctrl+R: record something, from anywhere

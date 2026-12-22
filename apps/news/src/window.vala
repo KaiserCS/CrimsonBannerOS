@@ -32,6 +32,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
     private bool picking;
 
     private Gtk.Box side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.Box work_sheet;
     private Gtk.Box list_side = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.Button home_button;
@@ -71,14 +72,13 @@ public class NewsWindow : Gtk.ApplicationWindow {
     public NewsWindow (Gtk.Application app, Store store, bool offline = false) {
         Object (application: app, title: "News");
         set_default_size (1240, 820);
-        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
+        Crimson.glass_window (this);   // DESIGN.md, "Glass"
         this.store = store;
         this.offline = offline;
         clock24 = Words.clock_24h ();
         add_css ();
 
         // ── the sidebar ──
-        side.add_css_class ("news-sidebar");
         side.width_request = 220;
         side.hexpand = false;       // the labels inside expand within it, not it within the window
         side.margin_start = 14; side.margin_top = 16; side.margin_end = 6; side.margin_bottom = 14;
@@ -96,14 +96,14 @@ public class NewsWindow : Gtk.ApplicationWindow {
         status.xalign = 0;
         status.wrap = true;
         status.max_width_chars = 26;
-        var add = new Gtk.Button.with_label ("+  Add feed");
+        var add = Crimson.pill ("Add feed");
         add.clicked.connect (() => {
             show_page ("feeds");
             if (add_entry != null) add_entry.grab_focus ();
         });
         foot.append (add);
         foot.append (status);
-        check_button = new Gtk.Button.with_label ("↻  Check now");
+        check_button = Crimson.pill ("Check now");
         check_button.halign = Gtk.Align.FILL;
         check_button.tooltip_text = "Ask every feed for new articles (Ctrl+R)";
         check_button.clicked.connect (() => check_now.begin ());
@@ -195,6 +195,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         stack.hhomogeneous = false;
         stack.vexpand = true;
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        Crimson.on_glass (side);
         root.append (side);
         var right = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         bar.add_css_class ("reading-bar");
@@ -218,9 +219,13 @@ public class NewsWindow : Gtk.ApplicationWindow {
         bar.append (next_story);
         focus_mode.clicked.connect (() => { focused_reader = !focused_reader; layout_pages (); });
         bar.append (focus_mode);
+        Crimson.on_glass (bar);
         right.append (bar);
-        right.append (position);
-        right.append (stack);
+        var work = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        work.append (position);
+        work.append (stack);
+        work_sheet = Crimson.deck_sheet (work, "beside");
+        right.append (work_sheet);
         root.append (right);
         child = root;
         reader_scroll.vadjustment.changed.connect (update_progress);
@@ -267,8 +272,9 @@ public class NewsWindow : Gtk.ApplicationWindow {
     private void layout_pages () {
         bool articles = page != "front" && page != "feeds";
         side.visible = !focused_reader && (!compact || navigating);
-        stack.visible = !(compact && navigating);
         bar.visible = compact || (articles && reading != null);
+        work_sheet.visible = !(compact && navigating);
+        Crimson.sheet_place (work_sheet, (bar.visible ? "under-bar" : "") + (side.visible ? " beside" : ""));
         position.visible = articles && reading != null;
         menu.visible = compact && !focused_reader;
         back.visible = single && viewing && articles && !focused_reader && !navigating;
@@ -318,7 +324,6 @@ public class NewsWindow : Gtk.ApplicationWindow {
         css.load_from_string ("""
             .article-list, .article-list > row:not(:selected):not(:hover) { background-color: transparent; }
             .article-list > row { border-radius: 6px; margin: 0 8px; }
-            .news-sidebar { border-right: 1px solid @border; padding-right: 12px; }
             .masthead {
                 background-image: linear-gradient(#ca1b39, #930f26);
                 box-shadow: inset 0 1px rgba(255,255,255,0.36), 0 2px 3px rgba(0,0,0,0.24);
@@ -786,7 +791,7 @@ public class NewsWindow : Gtk.ApplicationWindow {
         var c = new Cancellable ();
         checking = c;
         check_button.sensitive = false;
-        check_button.label = "CHECKING…";
+        check_button.label = "Checking…";
         progress = "Checking…";
         show_status ();
         int added = yield check_all (store, net, c, (done, total, f) => {

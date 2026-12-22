@@ -26,17 +26,12 @@ button.settings-swatch:checked { background: none; }
     border-radius: 5px;
 }
 
-/* Settings on the deck (DESIGN.md, "Deck keys"): the sidebar a raised column with the page in use pressed in, the
-   search sunk, each group a raised panel, the theme miniatures as raised keys that press in when chosen, the menus
+/* Settings on the deck (DESIGN.md, "Deck keys"): the places on the window's glass (glass.css), each group a raised panel, the theme miniatures as raised keys that press in when chosen, the menus
    as raised keys and the accent colours as drops of glossy enamel. Made of the theme's own backdrop. */
-.settings-window .settings-sidebar button.nav { border: none; border-radius: 10px; }
-.settings-window .settings-sidebar button.nav.on, .settings-window button.settings-theme:checked {
+.settings-window button.settings-theme:checked {
     color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
     background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
-.settings-window .settings-sidebar entry { border: none; background-color: alpha(@fg, 0.04);
-    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
-.settings-window .settings-sidebar entry:focus-within { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px alpha(@accent, 0.80); }
 .settings-window .panel { border: none; background-color: mix(@backdrop_top, @fg, 0.035);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 40%, rgba(0, 0, 0, 0.05));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.18); }
@@ -53,6 +48,6 @@ button.settings-swatch:checked { background: none; }
 .settings-window .panel entry, .settings-window .panel spinbutton { border: none; background-color: alpha(@fg, 0.04);
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 .high-contrast .settings-window .panel, .high-contrast .settings-window button.settings-theme, .high-contrast .settings-window .panel dropdown > button,
-.high-contrast .settings-window .settings-sidebar entry, .high-contrast .settings-window .settings-sidebar button.nav.on {
+.high-contrast .settings-window .settings-sidebar entry{
     background-image: none; box-shadow: none; border: 1px solid white; }
 .high-contrast .settings-window button.settings-theme:checked, .high-contrast .settings-window .settings-sidebar button.nav.on { border: 2px solid #FFD700; }

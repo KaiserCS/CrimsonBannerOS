@@ -13,6 +13,9 @@ apps all use it.
 - `theme.vala`: `Crimson.Theme.apply ()` follows the person's theme and accent (the shell's settings file);
   `apply_mode ()` fixes them (the login screen is always dark). `Crimson.kicker`, `pill`, `panel`, `badge`, `lcd`,
   `nav`, `app_header`, `empty_state` build the parts; `save_screenshot` draws a window to a PNG.
+- `data/glass.css`: an app's window as a pane of the person's glass (DESIGN.md, "An app's window"). It loads above the
+  app's own sheet and is left out in high contrast. `Crimson.glass_page (window, box, head, foot)` lays out a simple
+  window or dialog. Larger ones call `glass_window`, `on_glass` for the bars and `deck_sheet` for the work.
 
 - `themepack.vala`: theme packs, the accent, the glass and the title bars in one file people can share
   ([THEME-PACKS.md](THEME-PACKS.md)). `crimson-theme` (`theme-tool.vala`) lists, checks, installs, applies and

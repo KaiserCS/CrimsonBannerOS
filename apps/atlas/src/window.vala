@@ -70,6 +70,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     private Mirror mirror = new Mirror ();
     internal MapView view = new MapView ();
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.Box sheet;
     private Gtk.Box side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
     private Gtk.Button menu = Crimson.pill ("Menu");
@@ -204,7 +205,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     public AtlasWindow (Gtk.Application app, MapStore store, bool offline = false) {
         Object (application: app, title: "Atlas");
         set_default_size (1220, 820);
-        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
+        Crimson.glass_window (this);   // DESIGN.md, "Glass"
         this.store = store;
         this.offline = offline;
         settings = offline ? new AtlasSettings () : AtlasSettings.load ();
@@ -240,11 +241,14 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         body.vexpand = true;
         menu.halign = Gtk.Align.START;
         menu.clicked.connect (() => { navigating = !navigating; lay_out (); });
-        bar.margin_start = 14; bar.margin_top = 14; bar.margin_end = 14;
+        bar.margin_start = 14; bar.margin_top = 10; bar.margin_bottom = 10; bar.margin_end = 14;
+        Crimson.on_glass (bar);
         bar.append (menu);
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        Crimson.on_glass (side);
         root.append (side);
-        root.append (body);
+        sheet = Crimson.deck_sheet (body, "beside");
+        root.append (sheet);
         // the window may go narrower than the arrangement on screen needs, so the next one can take over
         var spread = new Gtk.ScrolledWindow ();
         spread.vscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -424,7 +428,8 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         side.visible = !compact || navigating;
         side.hexpand = compact;
         side.margin_end = compact ? 14 : 6;
-        body.visible = !compact || !navigating;
+        sheet.visible = !compact || !navigating;
+        Crimson.sheet_place (sheet, compact ? "under-bar" : "beside");
         menu.label = navigating ? "Back" : "Menu";
     }
 

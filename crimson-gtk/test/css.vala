@@ -67,6 +67,34 @@ int main (string[] args) {
         // a bad accent falls back to crimson
         assert (Crimson.Theme.css_for (Crimson.Mode.DARK, "nope").contains ("@define-color accent #C8102E;"));
     });
+    // an app's window as a pane of the desktop's glass (DESIGN.md, "Glass"): GTK reads its sheet, and the words on it keep
+    // 4.5:1 over a white window, in every tint and at every opacity the taskbar takes
+    Test.add_func ("/theme/window-glass", () => {
+        foreach (var tint in new string[] { "", "accent", "#0078D4", "#107C10", "#FFFFFF", "#FFEB3B", "#00FF00" })
+            foreach (var opacity in new int[] { 30, 60, 100 }) {
+                int r, g, b;
+                Crimson.Theme.taskbar_tint (tint, "#C8102E", out r, out g, out b);
+                var pane = Gdk.RGBA ();
+                assert (pane.parse (Crimson.window_glass_colour (r, g, b, opacity)));
+                assert (pane.alpha > 0.755 && (opacity < 100 || pane.alpha == 1));
+                double[] ground = {}, muted = {};
+                foreach (var c in new double[] { pane.red, pane.green, pane.blue }) {
+                    double shown = c * pane.alpha + (1 - pane.alpha);       // a white window behind
+                    shown += (1 - shown) * 0.05;                            // the frost
+                    shown += (1 - shown) * 0.105;                           // the sheen where a bar's words begin
+                    ground += shown;
+                    muted += shown + (1 - shown) * 0.84;
+                }
+                double under = Crimson.Theme.luminance (ground[0], ground[1], ground[2]) + 0.05;
+                assert (1.05 / under >= 4.5);
+                assert ((Crimson.Theme.luminance (muted[0], muted[1], muted[2]) + 0.05) / under >= 4.5);
+                var problems = 0;
+                var p = new Gtk.CssProvider ();
+                p.parsing_error.connect ((section, error) => { printerr ("%s: %s\n", section.to_string (), error.message); problems++; });
+                p.load_from_string (Crimson.Theme.glass_sheet (r, g, b, opacity));
+                assert (problems == 0);
+            }
+    });
     // the theme folder other programs use, read by GTK 4 itself: it needs a display, for GTK's own theme to start from
     var folder = args.length > 1 ? args[1] : null;
     if (folder != null) Test.add_data_func ("/theme/folder", () => {

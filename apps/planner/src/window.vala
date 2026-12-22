@@ -48,7 +48,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     public PlannerWindow (Gtk.Application app, string? file, bool save = true) {
         Object (application: app, title: "Planner");
         set_default_size (1240, 820);
-        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
+        Crimson.glass_window (this);   // DESIGN.md, "Glass"
         autosave = save;
         simple_pages = new SimplePages (this);
         period_pages = new PeriodPages (this);
@@ -99,8 +99,9 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         scroll.hexpand = true;
         scroll.vexpand = true;
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        Crimson.on_glass (side);
         root.append (side);
-        root.append (scroll);
+        root.append (Crimson.deck_sheet (scroll, "beside"));
         child = root;
 
         // a plan or councils' reports dropped on the window are opened or taken in

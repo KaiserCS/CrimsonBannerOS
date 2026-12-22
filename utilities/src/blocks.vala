@@ -29,21 +29,23 @@ class BlocksWindow : Gtk.ApplicationWindow {
 
     public BlocksWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Blocks");
-        set_default_size (584, 720);
+        set_default_size (600, 720);
 
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         well.hexpand = true;
         well.vexpand = true;
         well.set_draw_func (draw_well);
         var case_ = cabinet (well);
-        case_.margin_start = 16; case_.margin_top = 16; case_.margin_bottom = 16;
-        root.append (case_);
+        case_.margin_start = 12; case_.margin_end = 12; case_.margin_top = 12; case_.margin_bottom = 12;
+        Crimson.glass_window (this);
+        root.append (Crimson.deck_sheet (case_));
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         side.width_request = 184;
         side.hexpand = false;
         well.width_request = 180;
-        side.margin_start = 14; side.margin_end = 16; side.margin_top = 16; side.margin_bottom = 16;
+        Crimson.on_glass (side);
+        side.margin_start = 8; side.margin_end = 16; side.margin_top = 16; side.margin_bottom = 16;
         side.append (score_lcd ("Score", score));
         side.append (row ("Best", best));
         side.append (row ("Level", level));

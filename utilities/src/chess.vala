@@ -101,7 +101,7 @@ class ChessWindow : Gtk.ApplicationWindow {
         footer.append (status);
         footer.append (info);
         root.append (footer);
-        child = root;
+        child = Crimson.glass_page (this, root, bar, footer);
 
         var drag = new Gtk.GestureDrag ();
         drag.drag_begin.connect ((x, y) => {
@@ -177,7 +177,6 @@ class ChessWindow : Gtk.ApplicationWindow {
             return true;
         });
         ((Gtk.Widget) window).add_controller (keys);
-        window.child = box;
         return box;
     }
 
@@ -203,7 +202,9 @@ class ChessWindow : Gtk.ApplicationWindow {
             changed ();
             w.close ();
         });
+        start.halign = Gtk.Align.END;
         box.append (start);
+        w.child = Crimson.glass_page (w, box, null, start);
         w.present ();
     }
 
@@ -230,7 +231,9 @@ class ChessWindow : Gtk.ApplicationWindow {
             board.queue_draw ();
             w.close ();
         });
+        done.halign = Gtk.Align.END;
         box.append (done);
+        w.child = Crimson.glass_page (w, box, null, done);
         w.present ();
     }
 
@@ -254,7 +257,9 @@ class ChessWindow : Gtk.ApplicationWindow {
         box.append (scroll);
         var done = raised_key ("Close");
         done.clicked.connect (() => w.close ());
+        done.halign = Gtk.Align.END;
         box.append (done);
+        w.child = Crimson.glass_page (w, box, null, done);
         w.present ();
     }
 

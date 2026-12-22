@@ -73,10 +73,14 @@ class BackupWindow : Gtk.ApplicationWindow {
         settings = sample ? new BackupSettings () : BackupSettings.load ();
         history = sample ? new BackupHistory () : BackupHistory.load ();
 
-        var b = body ();
+        Crimson.glass_window (this);
+        var b = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         Gtk.Box actions;
-        b.append (header ("backup", "Backup", out actions));
-        var cols = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
+        var head = header ("backup", "Backup", out actions);
+        head.margin_start = 18; head.margin_end = 16; head.margin_top = 12; head.margin_bottom = 12;
+        Crimson.on_glass (head);
+        b.append (head);
+        var cols = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         cols.vexpand = true;
         side = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         side.width_request = 180;
@@ -86,13 +90,15 @@ class BackupWindow : Gtk.ApplicationWindow {
         nav_history.clicked.connect (() => show_page ("history"));
         side.append (nav_backups);
         side.append (nav_history);
+        side.margin_start = 10; side.margin_end = 10;
+        Crimson.on_glass (side);
         cols.append (side);
 
         pages.hexpand = true;
         pages.add_named (scrolled (backups_page), "backups");
         pages.add_named (scrolled (history_page), "history");
         pages.add_named (scrolled (everything_page), "everything");
-        cols.append (pages);
+        cols.append (Crimson.deck_sheet (pages, everything ? "under-bar" : "under-bar beside"));
         b.append (cols);
         child = b;
         show_page ("backups");
@@ -117,7 +123,8 @@ class BackupWindow : Gtk.ApplicationWindow {
         var s = new Gtk.ScrolledWindow ();
         s.hscrollbar_policy = Gtk.PolicyType.NEVER;
         s.vexpand = true;
-        content.margin_end = 6;
+        // inside the scroller, whose edge would cut the panels' shadows off
+        content.margin_start = 18; content.margin_end = 18; content.margin_top = 14; content.margin_bottom = 14;
         s.child = content;
         return s;
     }
@@ -606,8 +613,9 @@ class BackupWindow : Gtk.ApplicationWindow {
         buttons.halign = Gtk.Align.END;
         buttons.margin_top = 12;
         var go = new Gtk.Button.with_label ("Erase and use");
+        go.add_css_class ("pill");
         go.add_css_class ("danger");
-        var cancel = new Gtk.Button.with_label ("Cancel");
+        var cancel = Crimson.pill ("Cancel");
         buttons.append (go);
         buttons.append (cancel);
         box.append (buttons);
@@ -630,7 +638,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         keys.key_pressed.connect ((k, c, m) => { if (k == Gdk.Key.Escape) { dlg.close (); return true; } return false; });
         box.add_controller (keys);
         dlg.close_request.connect (() => { Idle.add ((owned) resume); return false; });
-        dlg.child = box;
+        dlg.child = Crimson.glass_page (dlg, box, null, buttons);
         dlg.present ();
         cancel.grab_focus ();       // erasing: Enter doesn't act
         yield;
@@ -673,7 +681,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         keys.key_pressed.connect ((k, c, m) => { if (k == Gdk.Key.Escape) { dlg.close (); return true; } return false; });
         box.add_controller (keys);
         dlg.close_request.connect (() => { Idle.add ((owned) resume); return false; });
-        dlg.child = box;
+        dlg.child = Crimson.glass_page (dlg, box, null, buttons);
         dlg.present ();
         pw.grab_focus ();
         yield;
@@ -843,7 +851,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         buttons.append (add);
         buttons.append (close);
         box.append (buttons);
-        dlg.child = box;
+        dlg.child = Crimson.glass_page (dlg, box, null, buttons);
         dlg.present ();
         close.grab_focus ();
     }

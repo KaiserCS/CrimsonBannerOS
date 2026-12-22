@@ -39,7 +39,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     public SettingsWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "System Settings", default_width: 1040, default_height: 700);
-        add_css_class ("deck-look");
+        Crimson.glass_window (this);
         add_css_class ("settings-window");
         this.sample = sample;
         var styles = new Gtk.CssProvider ();
@@ -51,6 +51,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         sidebar.width_request = 212;
         sidebar.margin_start = sidebar.margin_end = 12;
         sidebar.margin_top = 20;
+        Crimson.on_glass (sidebar);
         sidebar.margin_bottom = 12;
         sidebar.append (Crimson.kicker ("Crimson Banner OS", true));
         sidebar.append (Crimson.display ("Settings"));
@@ -65,7 +66,6 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         nav_scroll.child = pages;
         sidebar.append (nav_scroll);
         root.append (sidebar);
-        root.append (new Gtk.Separator (Gtk.Orientation.VERTICAL));
 
         var content = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
         content.margin_start = content.margin_end = 32;
@@ -86,7 +86,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         scroll.set_policy (Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
         scroll.hexpand = true;
         scroll.child = content;
-        root.append (scroll);
+        root.append (Crimson.deck_sheet (scroll, "beside"));
         set_child (root);
         // Ctrl+F finds a setting, as in every other program; Esc in the search clears it.
         var keys = new Gtk.EventControllerKey ();

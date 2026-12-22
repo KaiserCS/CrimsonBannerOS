@@ -21,26 +21,18 @@ namespace Utility.Office {
             .office-side list, .office-side viewport, .office-side scrolledwindow { background: none; }
             .office-side row { border-radius: 6px; padding: 6px 8px; margin: 0 6px; }
             .office-side row:selected { background-color: alpha(@fg, 0.08); box-shadow: inset 3px 0 @accent; color: @fg; }
-            .office-status { border-top: 1px solid @rule; padding: 4px 14px; }
+            .office-status { padding: 2px 16px 8px; }
             .office-status button { min-height: 26px; min-width: 26px; padding: 0; }
             .office-swatch { min-width: 22px; min-height: 22px; padding: 0; border-radius: 5px; border: 1px solid alpha(@fg, 0.25); }
             .office-colour-line { min-width: 16px; min-height: 3px; border-radius: 1px; }
-            .office-tabs { border-bottom: 1px solid @rule; padding: 4px 10px 0; }
-            .office-tab { border-bottom: 2px solid transparent; padding: 0 2px 0 6px; }
-            .office-tab.active { border-bottom-color: @accent; }
-            .office-tab.active label { color: @fg; }
+            .office-tabs { padding: 8px 10px 0; }
+            .office-tab { margin: 0 4px 2px 0; padding: 0 2px 0 6px; }
             .office-tab button.tab-select { background: none; border: none; padding: 2px 4px; min-height: 26px; }
             .office-tab button.tab-close { min-height: 22px; min-width: 22px; padding: 0; }
-            .office-tabs { border-bottom: none; padding: 6px 10px 4px; box-shadow: inset 0 -1px @rule; }
-            .office-tab { border-bottom: none; border-radius: 999px; margin: 0 4px 2px 0; background-color: mix(@backdrop_top, @fg, 0.04);
-                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.36), 0 2px rgba(0, 0, 0, 0.30); }
-            .office-tab.active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
-                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
             .office-tab button.tab-close { border-radius: 999px; }
             /* on the deck (DESIGN.md, "Deck keys"): the tools as small raised keys on a raised bar, a format that is on
-               pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk,
-               the status line a raised foot. Made of the theme's own backdrop, so it follows dark and light. */
+               pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk.
+               Made of the theme's own backdrop, so it follows dark and light. */
             .office-tools { border: none; padding: 7px 10px 8px; background-color: mix(@backdrop_top, @fg, 0.03);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.06));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 1px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.18), 0 -1px rgba(0, 0, 0, 0.25); }
@@ -65,10 +57,7 @@ namespace Utility.Office {
             .office-side row:selected { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
                 background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
                 box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70); }
-            .office-status { border-top: none; background-color: mix(@backdrop_top, @fg, 0.03);
-                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.05));
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 -1px rgba(0, 0, 0, 0.40); }
-            .high-contrast .office-tools, .high-contrast .office-strip, .high-contrast .office-side, .high-contrast .office-status, .high-contrast .office-tools button.tool,
+            .high-contrast .office-tools, .high-contrast .office-strip, .high-contrast .office-side, .high-contrast .office-tools button.tool,
             .high-contrast .office-strip button.tool, .high-contrast .office-tools menubutton.tool > button, .high-contrast .office-tools dropdown > button,
             .high-contrast .office-strip dropdown > button, .high-contrast .office-side row:selected {
                 background-image: none; box-shadow: none; transform: none; }
@@ -82,7 +71,8 @@ namespace Utility.Office {
     /// Writer's header: the name in heading type, its state under it, the pills, then ⋯ with everything else.
     public Gtk.Box header (Gtk.Label name, Gtk.Label state, Gtk.Widget[] pills, GLib.MenuModel menu, string tip) {
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        head.margin_start = 16; head.margin_end = 12; head.margin_top = 10; head.margin_bottom = 8;
+        head.margin_start = 16; head.margin_end = 12; head.margin_top = 10; head.margin_bottom = 10;
+        Crimson.on_glass (head);
         var names = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         names.hexpand = true;
         names.valign = Gtk.Align.CENTER;
@@ -189,6 +179,7 @@ namespace Utility.Office {
     public Gtk.Box status_row () {
         var st = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
         st.add_css_class ("office-status");
+        Crimson.on_glass (st);
         return st;
     }
 }

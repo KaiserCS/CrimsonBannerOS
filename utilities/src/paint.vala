@@ -151,8 +151,9 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         top.append (action_button ("edit-undo-symbolic", "Undo", "win.undo"));
         top.append (action_button ("edit-redo-symbolic", "Redo", "win.redo"));
         top.margin_end = 8;
+        Crimson.glass_window (this);
+        Crimson.on_glass (top);
         layout.append (top);
-        layout.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
 
         // the taboret beside the canvas: the tools in a tray, the chosen tool's settings, and a palette of paints
         var workspace = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
@@ -311,12 +312,13 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         scroller.hexpand = true;
         scroller.child = canvas;
         workspace.append (scroller);
-        layout.append (workspace);
-        layout.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        layout.append (Crimson.deck_sheet (workspace, "under-bar over-foot"));
 
         var status = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        status.margin_start = 12;
+        status.margin_start = 16;
         status.margin_end = 12;
+        status.margin_bottom = 4;
+        Crimson.on_glass (status);
         size_label.add_css_class ("caption");
         size_label.xalign = 0;
         size_label.hexpand = true;
@@ -557,7 +559,7 @@ private class PaintWindow : Gtk.ApplicationWindow, Utility.Opener {
         css_added = true;
         var p = new Gtk.CssProvider ();
         p.load_from_string ("""
-            .paint-bar { padding: 4px 0; background-image: linear-gradient(rgba(255,255,255,0.06), transparent); }
+            .paint-bar { padding: 6px 0; }
             .paint-bar separator { margin: 3px 4px; }
             .paint-bar button.flat { padding: 0 9px; min-height: 30px; }
             .paint-tool image { -gtk-icon-style: regular; }

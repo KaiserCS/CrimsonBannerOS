@@ -57,7 +57,7 @@ class GemsWindow : Gtk.ApplicationWindow {
         var case_ = cabinet (board);
         case_.margin_start = 12; case_.margin_end = 12; case_.margin_top = 12; case_.margin_bottom = 12;
         root.append (case_);
-        child = root;
+        child = Crimson.glass_page (this, root, bar);
 
         var drag = new Gtk.GestureDrag ();
         drag.drag_begin.connect ((x, y) => pressed (x, y));

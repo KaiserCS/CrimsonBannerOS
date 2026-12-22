@@ -26,50 +26,33 @@ public bool is_folder_place (string loc) { return loc.has_prefix ("/"); }
 
 private bool files_css_added;
 
-public void files_css (bool sample) {
+public void files_css () {
     if (files_css_added) return;
     files_css_added = true;
     var css = new Gtk.CssProvider ();
-    int r, g, b, opacity;
-    if (sample) {
-        Crimson.Theme.taskbar_tint ("", Crimson.Theme.DEFAULT_ACCENT, out r, out g, out b);
-        opacity = 60;
-    } else Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
-    var glass = "@define-color fm_glass rgba(%d, %d, %d, %s);\n".printf (
-        r, g, b, (Panels.glass_alpha (opacity) / 100.0).to_string ());
-    css.load_from_string (glass + """
-        .fm-navigation, .fm-details { background-color: @panel; }
-        .fm-navigation { border-right: 1px solid @rule; }
+    css.load_from_string ("""
+        .fm-details { background-color: @panel; }
         .fm-side { padding: 18px 8px; }
         .fm-side button.nav { padding: 6px 10px; }
-        .fm-side button.nav.on { box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); background-color: @accent_soft; }
         .fm-side .group { margin: 14px 10px 4px 10px; }
-        .fm-side .note { font-size: 11px; color: @muted; font-feature-settings: "tnum"; }
+        .fm-side .note { font-size: 11px; color: alpha(currentColor, 0.74); font-feature-settings: "tnum"; }
         .fm-side button.eject { padding: 2px; min-height: 0; min-width: 0; }
         .fm-side.rail { padding: 14px 6px; }
         .fm-side.rail button.nav { padding: 8px; }
-        .fm-side.rail .group { margin: 10px 0 2px 0; min-height: 1px; background-color: @rule; }
-        .fm-tabs { padding: 8px 14px 0 14px; border-bottom: 1px solid @rule; }
-        .fm-tabs box.tab { border-radius: 8px 8px 0 0; color: @muted; }
-        .fm-tabs box.tab.on { color: @fg; box-shadow: inset 0 -2px @accent; }
-        .fm-tabs box.tab button.tab-select { border: none; background: none; box-shadow: none; padding: 5px 6px 5px 14px;
+        .fm-side.rail .group { margin: 10px 0 2px 0; min-height: 1px; }
+        .fm-tabs box.deck-tab button.tab-select { border: none; background: none; box-shadow: none; padding: 5px 6px 5px 14px;
                                              min-height: 0; color: inherit; }
-        .fm-tabs box.tab button.tab-close { padding: 1px; margin-right: 6px; min-height: 0; min-width: 0; }
-        .fm-tools { padding: 10px 14px 6px 14px; }
+        .fm-tabs box.deck-tab button.tab-close { padding: 1px; margin-right: 6px; min-height: 0; min-width: 0; }
+        .fm-tools .deck-seg > button { padding: 4px 8px; min-height: 0; }
         button.circle, menubutton.circle > button { border-radius: 8px; padding: 6px; min-width: 18px; min-height: 18px;
                                                     background: none; border: 1px solid transparent; box-shadow: none; }
         button.circle:hover, menubutton.circle > button:hover { background-color: @hover; }
         button.circle:disabled { opacity: 0.45; }
         .crumbs button { border: none; background: none; box-shadow: none; border-radius: 6px; padding: 4px 6px; min-height: 0;
-                         color: @muted; font-size: 13px; }
-        .crumbs button:hover { background-color: @hover; color: @fg; }
-        .crumbs button.here { color: @fg; font-weight: 600; }
-        .crumbs .sep { color: alpha(@muted, 0.6); }
+                         font-size: 13px; font-weight: normal; }
+        .crumbs button.here { font-weight: 600; }
+        .crumbs .sep { color: alpha(currentColor, 0.6); }
         .crumbs entry { min-height: 0; padding: 2px 10px; }
-        .seg { background-color: @field; border: 1px solid @border; border-radius: 9px; padding: 2px; }
-        .seg button { border: none; background: none; box-shadow: none; border-radius: 7px; padding: 3px 7px; min-height: 0; color: @muted; }
-        .seg button:hover { background-color: @hover; color: @fg; }
-        .seg button.on { background-color: @accent_soft; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); color: @fg; }
         button.kchip { border-radius: 999px; padding: 2px 12px; min-height: 0; border: 1px solid @panel_border; background: none; color: @muted; font-size: 12px; font-weight: 600; }
         button.kchip:hover { background-color: @hover; }
         button.kchip.on { background-color: @hover; border-color: @border; color: @fg; }
@@ -145,46 +128,33 @@ public void files_css (bool sample) {
            pressed in the same way, folders and files as raised cards in the grid and pictures as prints, the Shelf a
            sunk tray and the status under glass in a bezel. High contrast flattens it to black and white. */
         /* Keep the spacing around the tab controls on the controls themselves. */
-        window.files-window .fm-tabs { padding: 0; border-bottom: 1px solid @rule; }
+        window.files-window .fm-tabs { padding: 0; }
         window.files-window .fm-tabs > scrolledwindow { margin: 10px 0 4px 14px; }
         window.files-window .fm-tabs > button { margin: 10px 14px 4px 0; }
-        window.files-window .fm-tabs box.tab { margin: 2px 4px 4px 0; border-radius: 999px; color: @muted;
-            background-color: mix(@backdrop_top, @fg, 0.04);
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
-        window.files-window .fm-tabs box.tab.on { color: @fg;
-            background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30), 0 1px alpha(@fg, 0.08); }
-        window.files-window .fm-tabs box.tab button.tab-select { padding: 4px 6px 4px 16px; }
+        window.files-window .fm-tabs box.deck-tab button.tab-select { padding: 4px 6px 4px 16px; }
         /* A lone tab has no close button. Keep its width and center the folder name. */
-        window.files-window .fm-tabs box.tab:only-child button.tab-select { padding: 4px 11px; }
-        window.files-window .fm-tabs box.tab button.tab-close { border-radius: 999px; margin-right: 8px; }
-        window.files-window .fm-tabs box.tab button.tab-select { font-weight: 600; }
+        window.files-window .fm-tabs box.deck-tab:only-child button.tab-select { padding: 4px 11px; }
+        window.files-window .fm-tabs box.deck-tab button.tab-close { border-radius: 999px; margin-right: 8px; }
+        window.files-window .fm-tabs box.deck-tab button.tab-select { font-weight: 600; }
         window.files-window .fm-tools { padding: 12px 14px 8px 14px; }
 
-        window.files-window .seg { padding: 4px; border-radius: 11px; border: none; background-color: alpha(@fg, 0.035);
-            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
-        window.files-window .seg button, window.files-window button.circle, window.files-window menubutton.circle > button, window.files-window button.kchip,
+        window.files-window button.circle, window.files-window menubutton.circle > button, window.files-window button.kchip,
         window.files-window .fm-shelf button.pill, window.files-window .fm-details button.pill, window.files-window .fm-details menubutton.pill > button {
             border: none; color: @fg; text-shadow: 0 1px alpha(@backdrop_top, 0.7);
             background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
-        window.files-window .seg button { border-radius: 7px; padding: 4px 8px; }
         window.files-window button.circle { margin: 0 2px; }
-        window.files-window .seg button:hover, window.files-window button.circle:hover, window.files-window menubutton.circle > button:hover, window.files-window button.kchip:hover,
+        window.files-window button.circle:hover, window.files-window menubutton.circle > button:hover, window.files-window button.kchip:hover,
         window.files-window .fm-shelf button.pill:hover, window.files-window .fm-details button.pill:hover, window.files-window .fm-details menubutton.pill > button:hover {
             color: @fg; background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
-        window.files-window .seg button.on, window.files-window button.kchip.on, window.files-window .fm-side button.nav.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
+        window.files-window button.kchip.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
-        window.files-window .seg button.on { color: @accent_text; }
-        window.files-window .seg button:active, window.files-window button.circle:active, window.files-window button.kchip:active, window.files-window .fm-shelf button.pill:active,
+        window.files-window button.circle:active, window.files-window button.kchip:active, window.files-window .fm-shelf button.pill:active,
         window.files-window .fm-details button.pill:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); transform: translateY(1px); }
         window.files-window button.circle:disabled, window.files-window .fm-details button.pill:disabled { opacity: 0.45; }
-        window.files-window .fm-tools searchentry.pill-field { border: none; background-color: alpha(@fg, 0.035);
-            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
         window.files-window button.kchip { border-radius: 999px; padding: 2px 12px; margin: 2px 1px 4px 1px; color: @muted; }
         window.files-window .fm-shelf button.pill.accent, window.files-window .fm-details button.pill.accent { background-color: @accent; color: #FFFFFF;
             text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
@@ -192,20 +162,18 @@ public void files_css (bool sample) {
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
         window.files-window .fm-shelf button.pill.accent:hover, window.files-window .fm-details button.pill.accent:hover { background-color: shade(@accent, 1.08); }
 
-        window.files-window .fm-side button.nav.on { border-radius: 8px; }
         /* Recessed drive gauges with a glass highlight. High contrast uses the shared flat bars. */
         window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough {
-            min-height: 10px; border-radius: 2px; border: 1px solid alpha(@fg, 0.32);
-            background-image: linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.065), @backdrop_top 55%,
-                mix(@backdrop_top, @fg, 0.04));
+            min-height: 10px; border-radius: 2px; border: 1px solid alpha(white, 0.32);
+            background-image: linear-gradient(to bottom, alpha(black, 0.30), alpha(black, 0.42));
             box-shadow: inset 0 1px 2px alpha(black, 0.045), 0 1px alpha(white, 0.10); }
         window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough > progress {
-            min-height: 10px; border-radius: 1px; background-color: mix(@lcd_digit, @fg, 0.19);
+            min-height: 10px; border-radius: 1px; background-color: mix(@lcd_digit, white, 0.19);
             background-image: linear-gradient(to bottom, alpha(white, 0.15), alpha(white, 0.24) 46%,
                 alpha(black, 0.10) 50%, alpha(black, 0.02) 75%, alpha(white, 0.14));
             box-shadow: inset 1px 0 alpha(white, 0.24), inset -1px 0 alpha(black, 0.26); }
         window.files-window:not(.high-contrast) .fm-side progressbar.fill.full > trough > progress {
-            background-color: mix(@warning, @fg, 0.24); }
+            background-color: mix(@warning, white, 0.24); }
         window.files-window columnview > listview > row:selected, window.files-window listview.miller > row:selected {
             background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
 
@@ -256,45 +224,13 @@ public void files_css (bool sample) {
         window.files-window .fm-details .preview { border: none; background-color: alpha(@fg, 0.035);
             box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 
-        /* The shell's smoked glass over a dark backing keeps the tab strip legible in either theme. */
-        window.files-window:not(.high-contrast) .fm-tabs {
-            background-color: @fm_glass;
-            background-image: linear-gradient(to bottom, alpha(white, 0.12), alpha(white, 0.045) 46%,
-                    alpha(white, 0.02) 55%, alpha(white, 0.035)),
-                linear-gradient(alpha(black, 0.42), alpha(black, 0.42));
-            box-shadow: inset 0 1px alpha(white, 0.30), inset 0 -1px alpha(white, 0.14);
-            border-bottom-color: alpha(black, 0.60); }
-        window.files-window:not(.high-contrast) .fm-tabs box.tab {
-            background-color: alpha(black, 0.42); color: alpha(white, 0.85); }
-        window.files-window:not(.high-contrast) .fm-tabs box.tab.on {
-            background-color: alpha(black, 0.52); color: white; }
-        window.files-window:not(.high-contrast) .fm-tabs button { color: white; }
-        window.files-window:not(.high-contrast) .fm-tabs button.tab-select { color: inherit; }
-        window.files-window:not(.high-contrast) .fm-tabs button.flat:hover { background-color: alpha(white, 0.15); }
-
-        /* A softer tint on the two tall panes leaves their theme colours and previews readable. */
-        window.files-window:not(.high-contrast) .fm-navigation,
-        window.files-window:not(.high-contrast) .fm-details {
-            background-color: mix(@backdrop_top, @fm_glass, 0.12);
-            background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.02) 90px, transparent 190px),
-                linear-gradient(148deg, transparent 11%, alpha(white, 0.026) 19%, transparent 26%,
-                    transparent 53%, alpha(white, 0.017) 61%, transparent 70%),
-                linear-gradient(to bottom, alpha(white, 0.035), transparent);
-            box-shadow: inset 0 1px alpha(white, 0.30), inset 0 0 0 1px alpha(white, 0.10); }
-        window.files-window:not(.high-contrast) .fm-navigation .group,
-        window.files-window:not(.high-contrast) .fm-navigation .note,
-        window.files-window:not(.high-contrast) .fm-details .fact-key {
-            color: mix(@muted, @fg, 0.30); }
-        window.files-window:not(.high-contrast) .fm-tools {
-            background-image: linear-gradient(to bottom, alpha(black, 0.12), transparent 4px); }
-
-        window.high-contrast.files-window .fm-tabs box.tab, window.high-contrast.files-window button.kchip, window.high-contrast.files-window .seg button,
+        window.high-contrast.files-window button.kchip,
         window.high-contrast.files-window button.circle, window.high-contrast.files-window menubutton.circle > button, window.high-contrast.files-window .fm-shelf,
         window.high-contrast.files-window .fm-shelf .shelf-item, window.high-contrast.files-window .fm-shelf button.pill, window.high-contrast.files-window .fm-details button.pill,
         window.high-contrast.files-window .fm-details menubutton.pill > button, window.high-contrast.files-window .fm-side button.nav.on, window.high-contrast.files-window .tile-pic,
-        window.high-contrast.files-window .fm-details .preview, window.high-contrast.files-window .seg, window.high-contrast.files-window .fm-status {
+        window.high-contrast.files-window .fm-details .preview, window.high-contrast.files-window .fm-status {
             background: black; color: white; box-shadow: none; text-shadow: none; border: 1px solid white; transform: none; }
-        window.high-contrast.files-window .fm-tabs box.tab.on, window.high-contrast.files-window .seg button.on, window.high-contrast.files-window button.kchip.on,
+        window.high-contrast.files-window button.kchip.on,
         window.high-contrast.files-window .fm-side button.nav.on { border: 2px solid #FFD700; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);

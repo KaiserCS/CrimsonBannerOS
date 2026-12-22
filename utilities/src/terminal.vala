@@ -33,20 +33,14 @@ private void term_css () {
     term_css_added = true;
     var css = new Gtk.CssProvider ();
     css.load_from_string ("""
-        .term-tabs > header { padding: 6px 8px 0 8px; border-bottom: none;
-            background-image: linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.10), mix(@backdrop_top, @fg, 0.07)); }
-        .term-tabs > stack { padding: 8px 12px 16px;
-            background-image: linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.07), mix(@backdrop_top, @fg, 0.04) 60%, mix(@backdrop_top, #000000, 0.10));
-            box-shadow: inset 0 -1px rgba(0, 0, 0, 0.30); }
+        /* the screens are set straight into the window's glass */
+        .term-tabs, .term-tabs > stack { background: none; }
+        .term-tabs > header { padding: 8px 8px 0 8px; border-bottom: none; background: none; }
+        .term-tabs > stack { padding: 8px; }
         .term-tabs > header tab { padding: 4px 6px 4px 12px; min-height: 26px; }
         .term-tabs > header tab label { font-size: 13px; }
         .term-tabs > header tab button { padding: 2px; min-height: 18px; min-width: 18px; }
-        .term-tabs > header .bell { color: @accent_text; }
-        .term-tabs > header tab, .term-tabs > header tab:hover { box-shadow: none; }
-        .term-tabs > header tab { border-radius: 8px 8px 0 0; }
-        .term-tabs > header tab:checked { background-color: mix(@backdrop_top, @fg, 0.03);
-            box-shadow: inset 0 -2px @accent, inset 0 1px alpha(@fg, 0.10); }
-        .term-tabs > header tab:hover { background-color: @hover; }
+        .term-tabs > header .bell { color: @accent; }
         .term-pane { border: 2px solid #000000; border-radius: 12px; background-color: #000000; }
         .term-pane vte-terminal { padding: 10px 14px 8px; }            /* the text clear of the screen's rounded corners */
         .term-pane.active { border-color: alpha(@accent, 0.75); }
@@ -65,10 +59,9 @@ private void term_css () {
                 linear-gradient(165deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 34%),
                 radial-gradient(ellipse at center, rgba(255, 184, 64, 0.07), rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.38));
             box-shadow: inset 0 0 40px rgba(255, 184, 64, 0.10), inset 0 0 14px rgba(0, 0, 0, 0.55), inset 0 2px 5px rgba(0, 0, 0, 0.5); }
-        .high-contrast .term-tabs > header, .high-contrast .term-tabs > stack { background-image: none; box-shadow: none; }
         .high-contrast .term-glass, .high-contrast .term-pane.phosphor .term-glass { background: none; box-shadow: none; }
         .high-contrast .term-pane { border-color: white; }
-        .term-find { padding: 6px 10px; border-top: 1px solid @rule; }
+        .term-find { padding: 2px 12px 8px; }
         .term-help { font-family: monospace; font-size: 12.5px; }
         .scheme-swatch { border-radius: 4px; min-width: 18px; min-height: 18px; }
         .term-tabs paned > separator { min-width: 10px; min-height: 10px; background: none; }
@@ -213,6 +206,8 @@ public class TermWindow : Gtk.ApplicationWindow {
         settings = sample ? sample_settings () : TermSettings.load (term_settings_file ());
 
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        Crimson.glass_window (this);
+        Crimson.on_glass (tabs);
         tabs.add_css_class ("term-tabs");
         tabs.scrollable = true;
         tabs.show_border = false;
@@ -299,6 +294,7 @@ public class TermWindow : Gtk.ApplicationWindow {
     private Gtk.Widget find_row () {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         row.add_css_class ("term-find");
+        Crimson.on_glass (row);
         find_entry.placeholder_text = "Find in the scrollback";
         find_entry.hexpand = true;
         find_entry.activate.connect (() => find (false));
@@ -752,7 +748,7 @@ public class TermWindow : Gtk.ApplicationWindow {
         ok.margin_top = 14;
         ok.clicked.connect (() => w.close ());
         b.append (ok);
-        w.child = b;
+        w.child = Crimson.glass_page (w, b, null, ok);
         w.present ();
     }
 
@@ -809,7 +805,6 @@ public class TermProfilesWindow : Gtk.Window {
         Gtk.Box actions;
         b.append (Crimson.app_header (picture ("terminal"), "Profiles and colours", "What each new tab or pane looks like and starts", out actions));
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        top.margin_top = 12;
         which.width_request = 220;
         which.notify["selected"].connect (() => {
             if (filling) return;
@@ -830,7 +825,7 @@ public class TermProfilesWindow : Gtk.Window {
         form.margin_top = 14;
         scroll.child = form;
         b.append (scroll);
-        child = b;
+        child = glass_page (this, b);
         fill ();
     }
 

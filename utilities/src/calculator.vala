@@ -131,7 +131,7 @@ class CalcWindow : Gtk.ApplicationWindow {
         side.hexpand = false;
         row.row.append (side);
         page.append (row);
-        child = page;
+        child = glass_page (this, page);
 
         calc.notify["display"].connect (() => { figure.label = calc.display; refresh_readouts (); });
         calc.notify["pending"].connect (() => pending.label = calc.pending.length > 0 ? calc.pending : " ");
