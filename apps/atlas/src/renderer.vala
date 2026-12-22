@@ -87,6 +87,8 @@ public class TileImage : Object {
     public int size;
     public Cairo.ImageSurface surface;
     public GenericArray<MapLabel> labels;
+    public GenericArray<LineName> line_names = new GenericArray<LineName> ();
+    public GenericArray<Mark> marks = new GenericArray<Mark> ();
 
     /// A pixel's blue, green and red (for the tests).
     public uint8[] bgr (int px, int py) {
@@ -119,7 +121,8 @@ namespace Renderer {
         public double scale;
     }
 
-    public TileImage render (MapFile map, int z, int x, int y, Palette th, double scale = 1) {
+    /// A tile; zoomed far out, detail false leaves out the water and woods that take longer to read (overview.vala).
+    public TileImage render (MapFile map, int z, int x, int y, Palette th, double scale = 1, bool detail = true) {
         int size = (int) Math.round (Mercator.TILE_SIZE * scale);
         var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, size, size);
         var cr = new Cairo.Context (surface);
@@ -139,7 +142,8 @@ namespace Renderer {
         cr.rectangle (ax, ay, bx - ax, by - ay);
         cr.clip ();
         TileData data;
-        try { data = map.read (z, x, y); }
+        var far = map.overview != null && map.overview.covers (z) ? map.overview : null;
+        try { data = far != null ? far.read (z, x, y, detail) : map.read (z, x, y); }
         catch (Error e) { cr.restore (); surface.flush (); return img; }
         set (cr, data.water ? th.sea : th.land);
         cr.rectangle (ax, ay, bx - ax, by - ay);
@@ -176,9 +180,23 @@ namespace Renderer {
             }
         }
         for (int i = 0; i < data.pois.length; i++) label_for (data.pois[i], z, labels);
+        if (far == null && z >= 8) img.line_names = LineNames.along (data, z, x, y);
+        if (z >= 12) marks_for (data, z, x, y, img.marks);
         cr.restore ();
         surface.flush ();
         return img;
+    }
+
+    /// The useful places in a tile that show at its zoom.
+    private void marks_for (TileData data, int z, int x, int y, GenericArray<Mark> marks) {
+        var found = Useful.among (data);
+        for (int i = 0; i < found.length; i++) {
+            var f = found[i];
+            if (z < f.kind.from + (f.name == null && f.kind.symbol == "parking" ? 1 : 0)) continue;
+            double px = Mercator.lon_to_x (f.lon, z), py = Mercator.lat_to_y (f.lat, z);
+            if (Math.floor (px / Mercator.TILE_SIZE) != x || Math.floor (py / Mercator.TILE_SIZE) != y) continue;
+            marks.add (new Mark (f.kind, f.name, px, py));
+        }
     }
 
     private void set (Cairo.Context cr, Rgb c, double alpha = 1) {
@@ -282,6 +300,8 @@ namespace Renderer {
             if (has) {
                 var s = shape (w, order, fill, true);
                 if (building && z >= 15) { s.has_outline = true; s.outline = th.building_line; }
+                // zoomed far out, each area comes in many pieces: its own colour around them hides the seams
+                if (z < 8) { s.has_outline = true; s.outline = fill; }
                 shapes.add (s);
                 if (order == 30 && w.name != null && w.name.strip ().length > 0 && z >= 12 && w.has_label)
                     labels.add (new MapLabel (w.name, Mercator.lon_to_x (w.label_lon, z), Mercator.lat_to_y (w.label_lat, z), 5, "water"));
@@ -299,8 +319,8 @@ namespace Renderer {
             double width = 0;
             Rgb colour = th.minor;
             switch (kind) {
-            case "motorway": from = 5; width = 12; colour = th.motorway; importance = 9; break;
-            case "trunk": from = 6; width = 11; colour = th.trunk; importance = 8; break;
+            case "motorway": from = 4; width = 12; colour = th.motorway; importance = 9; break;
+            case "trunk": from = 5; width = 11; colour = th.trunk; importance = 8; break;
             case "primary": from = 8; width = 10; colour = th.primary; importance = 7; break;
             case "secondary": from = 9; width = 9; colour = th.secondary; importance = 6; break;
             case "tertiary": from = 10; width = 8; colour = th.tertiary; importance = 5; break;
@@ -312,8 +332,9 @@ namespace Renderer {
                 from = 15; width = 1.4; colour = th.path; importance = 1; break;
             default: break;
             }
-            if (z < from) return;
-            double w2 = double.max ((importance >= 5 ? 0.9 : 0.6) * scale, width * k);
+            // zoomed far out, the slip roads are only clutter and the lines are finer
+            if (z < from || (z < 8 && kind != hw)) return;
+            double w2 = double.max ((importance >= 5 && z > 5 ? 0.9 : 0.6) * scale, width * k);
             bool thin = importance <= 2;
             if (z >= 12 && !thin)
                 shapes.add (shape (w, 50 + importance, kind == "motorway" ? th.motorway_case : th.casing, false,
@@ -322,7 +343,7 @@ namespace Renderer {
             return;
         }
         var ww = w.tag ("waterway") ?? "";
-        if ((ww == "river" || ww == "canal") && z >= 8) { shapes.add (shape (w, 35, th.water, false, double.max (0.8 * scale, (ww == "river" ? 6 : 4) * k))); return; }
+        if ((ww == "river" || ww == "canal") && z >= 6) { shapes.add (shape (w, 35, th.water, false, double.max ((z >= 8 ? 0.8 : 0.6) * scale, (ww == "river" ? 6 : 4) * k))); return; }
         if ((ww == "stream" || ww == "ditch" || ww == "drain") && z >= 13) { shapes.add (shape (w, 35, th.water, false, double.max (0.6 * scale, 2 * k))); return; }
         var rw = w.tag ("railway") ?? "";
         if ((rw == "rail" || rw == "light_rail" || rw == "narrow_gauge" || rw == "tram" || rw == "subway") && z >= 10 && !(rw == "subway" && tunnel)) {

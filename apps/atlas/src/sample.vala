@@ -63,9 +63,9 @@ namespace Atlas.SampleMap {
         f.add (Feature.line (null, { -30.34, -20.20, -30.36, -20.205, -30.374, -20.214, -30.383, -20.215 }).tag ("waterway", "stream"));
 
         f.add (Feature.line ("Harvest Road", { -30.452, -20.258, -30.444, -20.230, -30.437, -20.190, -30.425, -20.150,
-            -30.410, -20.115, -30.395, -20.090 }).tag ("highway", "primary"));
+            -30.410, -20.115, -30.395, -20.090 }).tag ("highway", "primary").numbered ("1"));
         f.add (Feature.line ("Coast Road", { -30.452, -20.258, -30.440, -20.300, -30.420, -20.340, -30.395, -20.360,
-            -30.360, -20.350, -30.330, -20.310 }).tag ("highway", "secondary"));
+            -30.360, -20.350, -30.330, -20.310 }).tag ("highway", "secondary").numbered ("12"));
         f.add (Feature.line ("Ironvale Road", { -30.437, -20.190, -30.410, -20.185, -30.385, -20.170, -30.360, -20.165,
             -30.335, -20.160 }).tag ("highway", "tertiary"));
         f.add (Feature.line (null, { -30.425, -20.150, -30.440, -20.135, -30.452, -20.120 }).tag ("highway", "unclassified"));
@@ -86,6 +86,17 @@ namespace Atlas.SampleMap {
         peak.has_elevation = true;
         peak.elevation = 812;
         f.add (peak);
+
+        // useful places: most a point, the hospital its grounds
+        f.add (Feature.area ("Port Solidarity Hospital", { -30.4478, -20.2496, -30.4478, -20.2474, -30.4494, -20.2474, -30.4494, -20.2496 }).tag ("amenity", "hospital"));
+        f.add (Feature.point (-30.4420, -20.2145, "Port Solidarity Central").tag ("railway", "station"));
+        f.add (Feature.point (-30.4482, -20.2598, "Dockers' Library").tag ("amenity", "library"));
+        f.add (Feature.point (-30.4507, -20.2546, "People's Pharmacy").tag ("amenity", "pharmacy"));
+        f.add (Feature.point (-30.4532, -20.2606, "Harbour Canteen").tag ("amenity", "restaurant"));
+        f.add (Feature.point (-30.4508, -20.2646, "Co-operative Store").tag ("shop", "supermarket"));
+        f.add (Feature.point (-30.4457, -20.2560, "Fire Station").tag ("amenity", "fire_station"));
+        f.add (Feature.point (-30.4531, -20.2521, null).tag ("amenity", "drinking_water"));
+        f.add (Feature.point (-30.4495, -20.2585, "May Day Street").tag ("highway", "bus_stop"));
 
         // the port's streets and buildings
         for (int i = 0; i < 5; i++) {

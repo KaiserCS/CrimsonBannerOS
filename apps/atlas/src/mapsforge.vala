@@ -54,6 +54,55 @@ public class Way : Object {
     }
 
     public string? tag (string k) { return tags.lookup (k); }
+
+    // where it lies, once measured
+    private double min_lat = 90;
+    private double min_lon = 180;
+    private double max_lat = -90;
+    private double max_lon = -180;
+
+    public void measure () {
+        for (int k = 0; k < rings.length; k++)
+            for (int i = 0; i < rings[k].count; i++) {
+                double lat = rings[k].lat (i), lon = rings[k].lon (i);
+                min_lat = double.min (min_lat, lat); max_lat = double.max (max_lat, lat);
+                min_lon = double.min (min_lon, lon); max_lon = double.max (max_lon, lon);
+            }
+    }
+
+    /// The middle of an area's outer ring, by its bounds.
+    public void middle (out double lat, out double lon) {
+        double a = 90, b = -90, c = 180, d = -180;
+        for (int i = 0; i < rings[0].count; i++) {
+            a = double.min (a, rings[0].lat (i)); b = double.max (b, rings[0].lat (i));
+            c = double.min (c, rings[0].lon (i)); d = double.max (d, rings[0].lon (i));
+        }
+        lat = (a + b) / 2; lon = (c + d) / 2;
+    }
+
+    /// Its longer side, in degrees (measured first).
+    public double extent { get { return double.max (max_lat - min_lat, max_lon - min_lon); } }
+
+    /// Whether its bounds meet a box (measured first).
+    public bool touches (double lat0, double lon0, double lat1, double lon1) {
+        return max_lat >= lat0 && min_lat <= lat1 && max_lon >= lon0 && min_lon <= lon1;
+    }
+
+    /// Leaves out points closer than this (in degrees) to the one kept before, but never a ring's first or last.
+    public void thin (double apart) {
+        for (int k = 0; k < rings.length; k++) {
+            var r = rings[k];
+            if (r.count <= 2) continue;
+            double[] kept = { r.lat (0), r.lon (0) };
+            for (int i = 1; i < r.count - 1; i++) {
+                int n = kept.length;
+                if (Math.fabs (r.lat (i) - kept[n - 2]) < apart && Math.fabs (r.lon (i) - kept[n - 1]) < apart) continue;
+                kept += r.lat (i); kept += r.lon (i);
+            }
+            kept += r.lat (r.count - 1); kept += r.lon (r.count - 1);
+            rings[k] = new Ring ((owned) kept);
+        }
+    }
 }
 
 public class ZoomInterval : Object {
@@ -101,6 +150,9 @@ public class MapFile : Object {
     public GenericArray<string> poi_tags = new GenericArray<string> ();
     public GenericArray<string> way_tags = new GenericArray<string> ();
     public GenericArray<ZoomInterval> intervals = new GenericArray<ZoomInterval> ();
+
+    /// What it shows at its lowest zooms (null: only what the file has there).
+    public Overview? overview { get; private set; }
 
     private FileInputStream file;
     private Mutex lock_;
@@ -154,6 +206,7 @@ public class MapFile : Object {
             z.top = Mercator.lat_to_tile_y (max_lat, z.base_zoom); z.bottom = Mercator.lat_to_tile_y (min_lat, z.base_zoom);
             intervals.add (z);
         }
+        overview = Overview.of (this);
     }
 
     private uint8[] read_at (int64 pos, int length) throws Error {
@@ -199,15 +252,15 @@ public class MapFile : Object {
         return data;
     }
 
-    /// One tile at an interval's base zoom, with what it has up to a zoom (for an index of places).
-    public TileData read_base (ZoomInterval iv, int tx, int ty, int zoom, bool ways = true) throws Error {
+    /// One tile at an interval's base zoom, with what it has up to a zoom; only ways with a tag marked in only, if given.
+    public TileData read_base (ZoomInterval iv, int tx, int ty, int zoom, bool ways = true, bool[]? only = null) throws Error {
         var d = new TileData ();
-        d.water = read_base_tile (iv, tx, ty, zoom.clamp (iv.min, iv.max), d, ways);
+        d.water = read_base_tile (iv, tx, ty, zoom.clamp (iv.min, iv.max), d, ways, only);
         return d;
     }
 
     /// One tile at an interval's base zoom; true when it's all water.
-    private bool read_base_tile (ZoomInterval iv, int tx, int ty, int zoom, TileData into, bool read_ways) throws Error {
+    private bool read_base_tile (ZoomInterval iv, int tx, int ty, int zoom, TileData into, bool read_ways, bool[]? only = null) throws Error {
         int64 index = (int64) (ty - iv.top) * iv.width + (tx - iv.left);
         int64 index_start = iv.start + (debug ? 16 : 0);
         int64 total = (int64) iv.width * iv.height;
@@ -234,7 +287,7 @@ public class MapFile : Object {
         if (!read_ways) return water;
         r.pos = ways_at;
         for (int i = 0; i < ways && r.pos < r.length; i++) {
-            var w = read_way (r, lat0, lon0);
+            var w = read_way (r, lat0, lon0, only);
             if (w != null) into.ways.add (w);
         }
         return water;
@@ -255,7 +308,7 @@ public class MapFile : Object {
         return p;
     }
 
-    private Way? read_way (Reader r, double lat0, double lon0) throws Error {
+    private Way? read_way (Reader r, double lat0, double lon0, bool[]? only) throws Error {
         if (debug) r.skip (32);
         int size = (int) r.vbe_u ();
         int end = r.pos + size;
@@ -263,7 +316,7 @@ public class MapFile : Object {
         int special = r.u8 ();
         var w = new Way ();
         w.layer = (special >> 4) - 5;
-        read_tags (r, special & 0x0F, way_tags, w.tags);
+        if (!read_tags (r, special & 0x0F, way_tags, w.tags, only)) { r.pos = end; return null; }
         int flags = r.u8 ();
         if ((flags & 0x80) != 0) w.name = display (r.text ());
         if ((flags & 0x40) != 0) r.text ();           // house number
@@ -301,10 +354,16 @@ public class MapFile : Object {
         return w;
     }
 
-    /// Tags by number; a tag such as "ele=%i" has its value in the data, after the numbers.
-    private static void read_tags (Reader r, int count, GenericArray<string> names, HashTable<string, string> into) throws Error {
+    /// Tags by number; a tag such as "ele=%i" has its value in the data, after the numbers. False, with nothing more
+    /// read, when only is given and marks none of them.
+    private static bool read_tags (Reader r, int count, GenericArray<string> names, HashTable<string, string> into, bool[]? only = null) throws Error {
         var ids = new int[count];
-        for (int i = 0; i < count; i++) ids[i] = (int) r.vbe_u ();
+        bool any = only == null;
+        for (int i = 0; i < count; i++) {
+            ids[i] = (int) r.vbe_u ();
+            if (!any && ids[i] >= 0 && ids[i] < only.length) any = only[ids[i]];
+        }
+        if (!any) return false;
         foreach (var id in ids) {
             if (id < 0 || id >= names.length) continue;
             var t = names[id];
@@ -328,12 +387,18 @@ public class MapFile : Object {
             }
             into.insert (key, value);
         }
+        return true;
     }
 
-    /// A name in several languages ("Name\rde\bName…"): the first, the local one.
-    private static string display (string name) {
-        var i = name.index_of ("\r");
-        return i < 0 ? name : name.substring (0, i);
+    /// A name in several languages ("Name\rde\bName…"): the first, the local one. With no local one ("en\bName…"), the
+    /// first there is.
+    internal static string display (string name) {
+        foreach (unowned string part in name.split ("\r")) {
+            if (part.length == 0) continue;
+            var b = part.index_of ("\b");
+            return part.substring (b + 1);
+        }
+        return "";
     }
 
     internal static int big_int (uint8[] b, int i) { return (int) (((uint) b[i] << 24) | ((uint) b[i + 1] << 16) | ((uint) b[i + 2] << 8) | b[i + 3]); }

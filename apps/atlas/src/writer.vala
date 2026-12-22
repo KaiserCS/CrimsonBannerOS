@@ -8,6 +8,7 @@ public class Feature : Object {
     public GenericArray<string> keys = new GenericArray<string> ();
     public GenericArray<string> values = new GenericArray<string> ();
     public string? name;
+    public string? reference;
     public GenericArray<Ring> rings = new GenericArray<Ring> ();
     public int layer;
     public bool has_elevation;
@@ -20,6 +21,9 @@ public class Feature : Object {
         keys.add (k); values.add (v);
         return this;
     }
+
+    /// A road's number.
+    public Feature numbered (string r) { reference = r; return this; }
 
     public static Feature point (double lat, double lon, string? name = null) {
         var f = new Feature ();
@@ -105,8 +109,9 @@ namespace MapWriter {
                     body.u8 (0xFF); body.u8 (0xFF);                       // every sub-tile
                     body.u8 ((uint8) (((w.layer + 5) << 4) | w.keys.length));
                     for (int k = 0; k < w.keys.length; k++) body.vbe_u (id (way_tags, w.keys[k] + "=" + w.values[k]));
-                    body.u8 ((uint8) ((w.name != null ? 0x80 : 0) | (double_delta ? 0x04 : 0)));   // one block
+                    body.u8 ((uint8) ((w.name != null ? 0x80 : 0) | (w.reference != null ? 0x20 : 0) | (double_delta ? 0x04 : 0)));   // one block
                     if (w.name != null) body.text (w.name);
+                    if (w.reference != null) body.text (w.reference);
                     body.vbe_u (w.rings.length);
                     for (int k = 0; k < w.rings.length; k++) {
                         var ring = w.rings[k];

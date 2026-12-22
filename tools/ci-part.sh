@@ -221,7 +221,7 @@ archive)
 atlas)
   model apps/atlas
   apps/atlas/build.sh
-  for page in map map-search map-street maps about; do draw atlas-$page apps/atlas/build/crimson-atlas --sample $page; done
+  for page in map map-search map-street map-route map-measure maps about; do draw atlas-$page apps/atlas/build/crimson-atlas --sample $page; done
   draw atlas-map-day apps/atlas/build/crimson-atlas --sample map-street --palette day --light
   ;;
 

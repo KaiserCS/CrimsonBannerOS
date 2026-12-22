@@ -36,6 +36,51 @@ uint8[] pixel (TileImage img, double lat, double lon) {
     return img.bgr (px, py);
 }
 
+Route route_of (MapFile m, Travel by, double lat0, double lon0, double lat1, double lon1) {
+    try { return Router.find (m, by, lat0, lon0, lat1, lon1); } catch (Error e) { error ("no route: %s", e.message); }
+}
+
+string route_error (MapFile m, Travel by, double lat0, double lon0, double lat1, double lon1) {
+    try { Router.find (m, by, lat0, lon0, lat1, lon1); return "a route"; }
+    catch (RouteError.NO_START e) { return "no start"; }
+    catch (RouteError.NO_END e) { return "no end"; }
+    catch (RouteError.NO_WAY e) { return "no way"; }
+    catch (Error e) { return e.message; }
+}
+
+string steps_of (Route r) {
+    string[] s = {};
+    for (int i = 0; i < r.steps.length; i++) s += r.steps[i].text;
+    return string.joinv (" | ", s);
+}
+
+/// A map like Mapsforge's own: zooms 0 to 7 from one list, 8 to 21 from another that begins the same (so their tags are
+/// numbered alike), made by joining two files of one interval each.
+string two_intervals (string name, GenericArray<Feature> low, GenericArray<Feature> next, double min_lat, double min_lon, double max_lat, double max_lon) {
+    var file = Path.build_filename (dir, name);
+    uint8[] a, b;
+    try {
+        MapWriter.write (file, low, min_lat, min_lon, max_lat, max_lon, 5, 0, 7);
+        FileUtils.get_data (file, out a);
+        MapWriter.write (file, next, min_lat, min_lon, max_lat, max_lon, 10, 8, 21);
+        FileUtils.get_data (file, out b);
+        // after the magic and its size, a header ends with the number of intervals and one interval of 19 bytes
+        int head_a = 24 + MapFile.big_int (a, 20), head_b = 24 + MapFile.big_int (b, 20);
+        int sub_a = a.length - head_a, sub_b = b.length - head_b;
+        var o = new MapWriter.Out ();
+        o.append (b[0:20]);
+        o.i32 (head_b - 24 + 19);
+        o.append (b[24:head_b - 20]);
+        o.u8 (2);
+        o.u8 (5); o.u8 (0); o.u8 (7); o.i64 (head_b + 19); o.i64 (sub_a);
+        o.u8 (10); o.u8 (8); o.u8 (21); o.i64 (head_b + 19 + sub_a); o.i64 (sub_b);
+        o.append (a[head_a:a.length]);
+        o.append (b[head_b:b.length]);
+        FileUtils.set_data (file, o.data);
+    } catch (Error e) { error (e.message); }
+    return file;
+}
+
 /// A server on this computer answering in place of the Mapsforge servers; it notes what was asked.
 class Stand : Object {
     public delegate void Answer (string path, Soup.ServerMessage msg);
@@ -339,6 +384,123 @@ int main (string[] args) {
         yes (peak, "the peak, with its height");
     });
 
+    Test.add_func ("/zoomed-out", () => {
+        // as in Mapsforge's maps, the lowest interval has the motorway and the next one the lake, the wood and a pond
+        var low = new GenericArray<Feature> (), next = new GenericArray<Feature> ();
+        var road = Feature.line (null, { 41.0, -93.0, 41.0, -87.0 }).tag ("highway", "motorway");
+        var slip = Feature.line (null, { 41.5, -93.0, 41.5, -87.0 }).tag ("highway", "motorway_link");
+        low.add (road); low.add (slip); next.add (road); next.add (slip);
+        next.add (Feature.area (null, { 42.0, -92.0, 44.0, -92.0, 44.0, -90.0, 42.0, -90.0 }).tag ("natural", "water"));
+        next.add (Feature.area (null, { 42.0, -89.0, 44.0, -89.0, 44.0, -87.0, 42.0, -87.0 }).tag ("natural", "wood"));
+        next.add (Feature.area (null, { 40.5, -90.001, 40.501, -90.001, 40.501, -90.0, 40.5, -90.0 }).tag ("natural", "water"));
+        next.add (Feature.line (null, { 40.2, -93.0, 40.2, -87.0 }).tag ("highway", "primary"));
+        var m = open_map (two_intervals ("region.map", low, next, 40.0, -94.0, 45.0, -86.0));
+        yes (m.intervals.length == 2 && m.overview != null, "two intervals, and an overview");
+        yes (m.overview.covers (7) && !m.overview.covers (8), "up to zoom 7");
+
+        for (int z = 7; z >= 3; z--) {
+            int x = Mercator.lon_to_tile_x (-91.0, z), y = Mercator.lat_to_tile_y (43.0, z);
+            if (z == 7) {
+                yes (!m.overview.ready (z, x, y), "not read yet");
+                var quick = Renderer.render (m, z, x, y, Palette.day, 1, false);
+                yes (rgb_is (pixel (quick, 43.0, -91.0), Palette.day.land), "the lake left for later");
+            }
+            var lake = Renderer.render (m, z, x, y, Palette.day);
+            yes (m.overview.ready (z, x, y), "read");
+            yes (rgb_is (pixel (lake, 43.0, -91.0), Palette.day.water), "the lake at zoom %d".printf (z));
+            var wood = Renderer.render (m, z, Mercator.lon_to_tile_x (-88.0, z), y, Palette.day);
+            yes (rgb_is (pixel (wood, 43.0, -88.0), Palette.day.forest), "the wood at zoom %d".printf (z));
+            if (z < 4) continue;
+            var motorway = Renderer.render (m, z, x, Mercator.lat_to_tile_y (41.0, z), Palette.day);
+            yes (!rgb_is (pixel (motorway, 41.0, -91.0), Palette.day.land), "the motorway at zoom %d".printf (z));
+        }
+        // only what can be seen, and only water and woods, comes from the next interval
+        TileData d;
+        try { d = m.overview.read (6, Mercator.lon_to_tile_x (-90.0, 6), Mercator.lat_to_tile_y (40.5, 6)); } catch (Error e) { error (e.message); }
+        for (int i = 0; i < d.ways.length; i++) {
+            yes (d.ways[i].tag ("highway") != "primary", "no primary road");
+            yes (d.ways[i].tag ("natural") != "water" || d.ways[i].extent > 0.01, "no pond");
+        }
+        // a map of one interval has everything there already
+        yes (open_map (sample ()).overview == null, "the island has no overview");
+    });
+
+    Test.add_func ("/languages", () => {
+        eq (MapFile.display ("Wien"), "Wien", "one name");
+        eq (MapFile.display ("Wien\ren\bVienna"), "Wien", "the local one");
+        eq (MapFile.display ("en\bVienna\rfr\bVienne"), "Vienna", "none local");
+        eq (MapFile.display ("\ren\bVienna"), "Vienna", "an empty one");
+    });
+
+    Test.add_func ("/line-names", () => {
+        // a street in three pieces, one drawn the other way: joined, and named once in its middle
+        var parts = new GenericArray<Feature> ();
+        parts.add (Feature.line ("Long Street", { 10.0, 20.000, 10.0, 20.004 }).tag ("highway", "residential"));
+        parts.add (Feature.line ("Long Street", { 10.0, 20.008, 10.0, 20.004 }).tag ("highway", "residential"));
+        parts.add (Feature.line ("Long Street", { 10.0, 20.008, 10.0, 20.012 }).tag ("highway", "residential"));
+        // too short for its name, and one with a sharp corner in the middle of each stretch
+        parts.add (Feature.line ("An Alley with a Long Name", { 10.004, 20.000, 10.004, 20.0004 }).tag ("highway", "residential"));
+        double[] zigzag = {};
+        for (int i = 0; i < 20; i++) { zigzag += 10.006 + (i % 2) * 0.0006; zigzag += 20.0 + i * 0.0006; }
+        parts.add (Feature.line ("Switchback Road", zigzag).tag ("highway", "residential"));
+        // runs west and down: its name still reads left to right
+        parts.add (Feature.line ("Hill Street", { 9.999, 20.012, 9.990, 20.003 }).tag ("highway", "primary").numbered ("7;8"));
+        var file = Path.build_filename (dir, "streets.map");
+        try { MapWriter.write (file, parts, 9.98, 19.99, 10.02, 20.03, 14); } catch (Error e) { error (e.message); }
+        var m = open_map (file);
+        int streets = 0, hills = 0, numbers = 0;
+        for (int y = Mercator.lat_to_tile_y (10.02, 16); y <= Mercator.lat_to_tile_y (9.98, 16); y++)
+            for (int x = Mercator.lon_to_tile_x (19.99, 16); x <= Mercator.lon_to_tile_x (20.03, 16); x++) {
+                var t = Renderer.render (m, 16, x, y, Palette.day);
+                for (int i = 0; i < t.line_names.length; i++) {
+                    var l = t.line_names[i];
+                    yes (l.text != "An Alley with a Long Name", "no room for it");
+                    yes (l.text != "Switchback Road", "too crooked");
+                    if (l.text == "Long Street") {
+                        streets++;
+                        near (Mercator.x_to_lon (l.world_x, 16), 20.006, 1e-5, "its middle");
+                        near (l.angle, 0, 1e-6, "level");
+                    }
+                    if (l.text == "Hill Street") { hills++; yes (l.angle < 0 && l.angle > -Math.PI / 2, "left to right, rising"); }
+                    if (l.kind == "ref") { numbers++; eq (l.text, "7", "the first number"); yes (l.angle == 0, "level"); }
+                }
+            }
+        yes (streets == 1, "Long Street once: %d".printf (streets));
+        yes (hills >= 1 && numbers >= 1, "Hill Street and its number");
+    });
+
+    Test.add_func ("/useful-places", () => {
+        var m = open_map (sample ());
+        int hospitals = 0, stops = 0;
+        for (int z = 15; z <= 17; z += 2)
+            for (int y = Mercator.lat_to_tile_y (-30.440, z); y <= Mercator.lat_to_tile_y (-30.456, z); y++)
+                for (int x = Mercator.lon_to_tile_x (-20.275, z); x <= Mercator.lon_to_tile_x (-20.240, z); x++) {
+                    var t = Renderer.render (m, z, x, y, Palette.day);
+                    for (int i = 0; i < t.marks.length; i++) {
+                        if (t.marks[i].kind.tag == "highway=bus_stop") { yes (z == 17, "bus stops only up close"); stops++; }
+                        if (t.marks[i].kind.tag != "amenity=hospital") continue;
+                        hospitals++;
+                        eq (t.marks[i].name, "Port Solidarity Hospital", "its name");
+                        eq (t.marks[i].kind.group, "health", "its group");
+                        near (Mercator.y_to_lat (t.marks[i].world_y, z), -30.4486, 1e-5, "in the middle of its grounds");
+                    }
+                }
+        yes (hospitals == 2 && stops == 1, "each in one tile only: %d, %d".printf (hospitals, stops));
+
+        Nearby n;
+        try { n = new Nearby (m, SampleMap.PORT_LAT, SampleMap.PORT_LON); } catch (Error e) { error (e.message); }
+        var found = n.search ("may day");
+        yes (found.length == 2 && (found[0].kind == "street" || found[1].kind == "street"), "the street and its stop");
+        found = n.search ("PHARMACY");
+        yes (found.length == 1, "by its kind");
+        eq (found[0].name, "People's Pharmacy", "the pharmacy");
+        yes (found[0].kind_text.has_prefix ("Pharmacy · ") && found[0].kind_text.has_suffix (" m"), found[0].kind_text);
+        eq (n.search ("drinking")[0].name, "Drinking water", "one with no name goes by its kind");
+        yes (n.search ("atlantis").length == 0 && n.search ("p").length == 0, "nothing");
+        yes (n.serves (m.path, -30.46, -20.26) && !n.serves (m.path, -30.2, -20.26) && !n.serves ("other.map", -30.46, -20.26), "while the view is near");
+        eq (Nearby.distance (12), "50 m", "near"); eq (Nearby.distance (1234), "1.2 km", "km"); eq (Nearby.distance (14600), "15 km", "far");
+    });
+
     Test.add_func ("/places", () => {
         var m = open_map (sample ());
         GenericArray<Place> list;
@@ -366,6 +528,89 @@ int main (string[] args) {
         accented.add (new Place ("Kraków", "city", 50, 19, "pl"));
         accented.add (new Place ("Krakowiec", "village", 50, 23, "pl"));
         eq (Places.search (accented, "krakow")[0].name, "Kraków", "Kraków");
+    });
+
+    Test.add_func ("/routes", () => {
+        // the example island: from the port up the road that turns off to Ironvale, over many tiles
+        var m = open_map (sample ());
+        Route r = route_of (m, Travel.CAR, SampleMap.PORT_LAT, SampleMap.PORT_LON, -30.338, -20.160);
+        yes (r.metres > 17000 && r.metres < 19000, "some 18 km: %.0f".printf (r.metres));
+        eq (steps_of (r), "Head east along Harvest Road (1) | Turn left onto Ironvale Road | Arrive", "the way to Ironvale");
+        near (r.pts[0], SampleMap.PORT_LAT, 1e-9, "it starts at the start");
+        near (r.pts[r.pts.length - 1], -20.160, 1e-9, "and ends at the end");
+        double length = 0;
+        for (int i = 2; i < r.pts.length; i += 2) {
+            double d = Mercator.metres (r.pts[i - 2], r.pts[i - 1], r.pts[i], r.pts[i + 1]);
+            length += d;
+            yes (d < 6000, "no jump between tiles");
+        }
+        yes (Math.fabs (length - r.metres) < 700, "the line is as long as it says");
+        Route walk = route_of (m, Travel.FOOT, SampleMap.PORT_LAT, SampleMap.PORT_LON, -30.338, -20.160);
+        yes (walk.seconds > r.seconds * 5, "walking takes longer");
+        eq (Route.time_of (59 * 60 + 40), "1 h", "an hour");
+        eq (Route.time_of (3 * 3600 + 125), "3 h 2 min", "hours and minutes");
+        eq (Route.time_of (3), "1 min", "at least a minute");
+        // no road at sea
+        eq (route_error (m, Travel.CAR, SampleMap.PORT_LAT, SampleMap.PORT_LON, -30.27, -19.97), "no end", "at sea");
+        eq (route_error (m, Travel.CAR, -30.27, -19.97, SampleMap.PORT_LAT, SampleMap.PORT_LON), "no start", "from the sea");
+        var c = new Cancellable ();
+        c.cancel ();
+        try { Router.find (m, Travel.CAR, SampleMap.PORT_LAT, SampleMap.PORT_LON, -30.338, -20.160, c); error ("it wasn't cancelled"); }
+        catch (Error e) { yes (e is IOError.CANCELLED, "cancelled: " + e.message); }
+    });
+
+    Test.add_func ("/route-rules", () => {
+        // a square of streets: the south side is one way, eastward; the east side is closed to motor vehicles
+        var f = new GenericArray<Feature> ();
+        f.add (Feature.line ("South Street", { 10.000, 20.000, 10.000, 20.010 }).tag ("highway", "residential").tag ("oneway", "yes"));
+        f.add (Feature.line ("East Street", { 10.000, 20.010, 10.010, 20.010 }).tag ("highway", "residential").tag ("motor_vehicle", "no"));
+        f.add (Feature.line ("North Street", { 10.010, 20.010, 10.010, 20.000 }).tag ("highway", "residential"));
+        f.add (Feature.line ("West Street", { 10.010, 20.000, 10.000, 20.000 }).tag ("highway", "residential"));
+        f.add (Feature.line (null, { 10.010, 20.010, 10.010, 20.020 }).tag ("highway", "steps"));
+        f.add (Feature.line ("Far Street", { 10.010, 20.020, 10.010, 20.030 }).tag ("highway", "residential"));
+        // a bridge over North Street, which doesn't join it
+        f.add (Feature.line ("High Road", { 10.008, 20.005, 10.012, 20.005 }).tag ("highway", "motorway").tag ("oneway", "no"));
+        // an island, and its ferry
+        f.add (Feature.line ("Harbour Ferry", { 10.000, 20.000, 10.000, 19.950 }).tag ("route", "ferry"));
+        f.add (Feature.line ("Quay", { 10.000, 19.950, 10.005, 19.950 }).tag ("highway", "residential"));
+        var file = Path.build_filename (dir, "rules.map");
+        try { MapWriter.write (file, f, 9.98, 19.93, 10.03, 20.05, 14); } catch (Error e) { error (e.message); }
+        var m = open_map (file);
+        eq (steps_of (route_of (m, Travel.CAR, 10.000, 20.002, 10.000, 20.008)), "Head east along South Street | Arrive", "along the one way");
+        eq (route_error (m, Travel.CAR, 10.000, 20.008, 10.000, 20.002), "no way", "a car can't turn back in it, nor go on");
+        eq (steps_of (route_of (m, Travel.BICYCLE, 10.000, 20.008, 10.000, 20.002)),
+            "Head east along South Street | Turn left onto East Street | Turn left onto North Street | Turn left onto West Street | Turn left onto South Street | Arrive", "a bicycle goes round");
+        eq (steps_of (route_of (m, Travel.FOOT, 10.000, 20.008, 10.000, 20.002)), "Head west along South Street | Arrive", "walkers may go against it");
+        eq (route_error (m, Travel.CAR, 10.010, 20.002, 10.010, 20.028), "no way", "no car on steps");
+        eq (steps_of (route_of (m, Travel.FOOT, 10.010, 20.002, 10.010, 20.028)), "Head east along North Street | Take the steps | Carry on along Far Street | Arrive", "on foot, up the steps");
+        var over = route_of (m, Travel.CAR, 10.005, 20.000, 10.004, 19.950);
+        yes (over.ferry, "it takes the ferry");
+        eq (steps_of (over), "Head south along West Street | Take the ferry: Harbour Ferry | Turn right onto Quay | Arrive", "to the island");
+    });
+
+    Test.add_func ("/measure", () => {
+        near (Measure.between (0, 0, 0, 1), 111195.08, 0.1, "a degree along the equator");
+        near (Measure.between (60, 0, 60, 180) , 60 * 111195.08, 10, "over the pole");
+        near (Measure.between (51.4700, -0.4543, 40.6413, -73.7781), 5540000, 5000, "London to New York, by their airports");
+        near (Measure.between (-17, 179.9, -17, -179.9), Measure.between (-17, 0, -17, 0.2), 0.01, "across the date line");
+        var m = new Measure ();
+        near (m.metres (), 0, 0, "nothing yet");
+        m.add (0, 0); m.add (0, 1); m.add (1, 1);
+        near (m.metres (), 2 * 111195.08, 0.2, "two parts");
+        m.undo ();
+        yes (m.count == 2, "one taken away");
+        near (m.metres (), 111195.08, 0.1, "one part");
+        m.undo (); m.undo (); m.undo ();
+        yes (m.count == 0, "none left to take away");
+        // a long line is the great circle's: north of a level one, and as long as measured
+        var line = Measure.line (50, 0, 50, 90);
+        yes (line[line.length / 4 * 2] > 58, "it curves north");
+        double all = 0;
+        for (int i = 2; i < line.length; i += 2) all += Measure.between (line[i - 2], line[i - 1], line[i], line[i + 1]);
+        near (all, Measure.between (50, 0, 50, 90), 1, "as long as measured");
+        yes (Measure.line (50, 0, 50.1, 0).length == 4, "a short one is straight");
+        eq (Measure.text (0), "0 m", "0"); eq (Measure.text (999.7), "1.00 km", "a kilometre");
+        eq (Measure.text (12340), "12.3 km", "12 km"); eq (Measure.text (537200), "537 km", "far");
     });
 
     Test.add_func ("/listing", () => {

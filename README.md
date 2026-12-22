@@ -38,7 +38,7 @@ They have their own release schedules. Availability depends on the published cat
 | [Planner](apps/planner/README.md) | Trace proposed quotas back to council reports and compare them with local decisions |
 | [Resources](apps/resources/README.md) | Record movements between stores, take stock and review the ledger |
 | [People’s Archive](apps/archive/README.md) | Collect books and read downloaded works offline |
-| [Atlas](apps/atlas/README.md) | Explore local maps and save places |
+| [Atlas](apps/atlas/README.md) | Explore maps offline, find streets and useful places, plan routes, and measure distances |
 | [News](apps/news/README.md) | Follow sites' news feeds and read them as text, without the sites watching |
 | [Weather](apps/weather/README.md) | Follow the forecast for your places, from Open-Meteo |
 | [Models](apps/models/README.md) | Download AI models and ask them questions on your own computer |
