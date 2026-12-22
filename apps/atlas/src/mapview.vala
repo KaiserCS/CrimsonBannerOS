@@ -32,6 +32,19 @@ public class MapView : Gtk.DrawingArea {
 
     public signal void view_changed ();
 
+    /// What's hidden: "names" (streets, rivers and road numbers), or a group of useful places (useful.vala).
+    private GenericSet<string> hidden = new GenericSet<string> (str_hash, str_equal);
+    public bool shows (string what) { return !hidden.contains (what); }
+    public void set_shown (string what, bool on) {
+        if (on) hidden.remove (what); else hidden.add (what);
+        queue_draw ();
+    }
+
+    // the useful places drawn last, to say what's under the pointer
+    private GenericArray<Mark> drawn_marks = new GenericArray<Mark> ();
+    private double drawn_left;
+    private double drawn_top;
+
     private double cx;            // the middle of the view, in pixels at the zoom
     private double cy;
     private HashTable<string, Tile> tiles = new HashTable<string, Tile> (str_hash, str_equal);
@@ -86,6 +99,17 @@ public class MapView : Gtk.DrawingArea {
             return true;
         });
         add_controller (scroll);
+
+        has_tooltip = true;
+        query_tooltip.connect ((x, y, keyboard, tip) => {
+            for (int i = 0; i < drawn_marks.length && !keyboard; i++) {
+                var m = drawn_marks[i];
+                if (Math.hypot (m.world_x - drawn_left - x, m.world_y - drawn_top - y) > Symbols.RADIUS + 2) continue;
+                tip.set_text (m.name == null || m.name == m.kind.text ? m.kind.text : "%s\n%s".printf (m.name, m.kind.text));
+                return true;
+            }
+            return false;
+        });
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((val, code, state) => {
@@ -300,6 +324,8 @@ public class MapView : Gtk.DrawingArea {
         visible (out x0, out y0, out x1, out y1);
         int n = 1 << zoom;
         var labels = new GenericArray<MapLabel> ();
+        var line_names = new GenericArray<LineName> ();
+        var marks = new GenericArray<Mark> ();
         // the middle first, so it's asked for soonest
         int[] xs = {}, ys = {};
         for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { xs += x; ys += y; }
@@ -321,6 +347,8 @@ public class MapView : Gtk.DrawingArea {
             if (t != null) {
                 paint (cr, t.image, dx, dy, 0, 0, 1);
                 for (int k = 0; k < t.image.labels.length; k++) labels.add (t.image.labels[k]);
+                if (shows ("names")) for (int k = 0; k < t.image.line_names.length; k++) line_names.add (t.image.line_names[k]);
+                for (int k = 0; k < t.image.marks.length; k++) if (shows (t.image.marks[k].kind.group)) marks.add (t.image.marks[k]);
                 continue;
             }
             // not drawn yet: a lower zoom's tile, enlarged
@@ -332,7 +360,13 @@ public class MapView : Gtk.DrawingArea {
                 break;
             }
         }
-        draw_labels (cr, labels, left, top, width, height);
+        // the most important first: each takes its room, and what comes after goes where there's some left
+        var room = new Room ();
+        draw_labels (cr, labels, left, top, width, height, room);
+        draw_line_names (cr, line_names, true, left, top, width, height, room);
+        draw_marks (cr, marks, left, top, width, height, room);
+        draw_line_names (cr, line_names, false, left, top, width, height, room);
+        draw_mark_names (cr, left, top, room);
         draw_pin (cr, left, top);
         draw_scale (cr, height);
         draw_attribution (cr, width, height);
@@ -377,9 +411,8 @@ public class MapView : Gtk.DrawingArea {
         return layout;
     }
 
-    private void draw_labels (Cairo.Context cr, GenericArray<MapLabel> labels, double left, double top, int width, int height) {
+    private void draw_labels (Cairo.Context cr, GenericArray<MapLabel> labels, double left, double top, int width, int height, Room room) {
         labels.sort ((a, b) => a.rank != b.rank ? a.rank - b.rank : a.text.length - b.text.length);
-        double[] placed = {};
         var seen = new GenericSet<string> (str_hash, str_equal);
         for (int i = 0; i < labels.length; i++) {
             var l = labels[i];
@@ -395,11 +428,7 @@ public class MapView : Gtk.DrawingArea {
             bool marked = l.kind == "city" || l.kind == "town" || l.kind == "village" || l.kind == "peak";
             double ax = px - tw / 2.0, ay = marked ? py - th - 4 : py - th / 2.0;
             double bx0 = ax - 5, by0 = ay - 2, bx1 = ax + tw + 5, by1 = ay + th + 2;
-            bool clash = false;
-            for (int k = 0; k < placed.length && !clash; k += 4)
-                clash = bx0 < placed[k + 2] && bx1 > placed[k] && by0 < placed[k + 3] && by1 > placed[k + 1];
-            if (clash) continue;
-            placed += bx0; placed += by0; placed += bx1; placed += by1;
+            if (!room.take (bx0, by0, bx1, by1)) continue;
             if (marked) {
                 cr.new_path ();
                 if (l.kind == "peak") {
@@ -420,6 +449,146 @@ public class MapView : Gtk.DrawingArea {
             cr.stroke_preserve ();
             argb (cr, l.kind == "water" ? palette.water_label_argb : palette.label_argb);
             cr.fill ();
+        }
+    }
+
+    /// The parts of the view that have a name or symbol on them.
+    private class Room {
+        private double[] taken = {};
+        public bool free (double x0, double y0, double x1, double y1) {
+            for (int k = 0; k < taken.length; k += 4)
+                if (x0 < taken[k + 2] && x1 > taken[k] && y0 < taken[k + 3] && y1 > taken[k + 1]) return false;
+            return true;
+        }
+        public void add (double x0, double y0, double x1, double y1) { taken += x0; taken += y0; taken += x1; taken += y1; }
+        public bool take (double x0, double y0, double x1, double y1) {
+            if (!free (x0, y0, x1, y1)) return false;
+            add (x0, y0, x1, y1);
+            return true;
+        }
+    }
+
+    /// Roads' numbers, level on small plates; or the names of streets and rivers, along them.
+    private void draw_line_names (Cairo.Context cr, GenericArray<LineName> names, bool numbers, double left, double top, int width, int height, Room room) {
+        var list = new GenericArray<LineName> ();
+        for (int i = 0; i < names.length; i++) {
+            var l = names[i];
+            if ((l.kind == "ref") != numbers) continue;
+            double px = l.world_x - left, py = l.world_y - top;
+            if (px > -80 && py > -80 && px < width + 80 && py < height + 80) list.add (l);
+        }
+        // in the same order whichever tile came first, so names keep their places as the map moves
+        list.sort ((a, b) => a.rank != b.rank ? a.rank - b.rank : a.text != b.text ? strcmp (a.text, b.text)
+            : a.world_x != b.world_x ? (a.world_x < b.world_x ? -1 : 1) : a.world_y < b.world_y ? -1 : a.world_y > b.world_y ? 1 : 0);
+        var where = new HashTable<string, GenericArray<LineName>> (str_hash, str_equal);
+        double apart = numbers ? 230 : 260;
+        for (int i = 0; i < list.length; i++) {
+            var l = list[i];
+            var same = where.lookup (l.text);
+            bool close = false;
+            for (int k = 0; same != null && k < same.length && !close; k++) close = Math.hypot (same[k].world_x - l.world_x, same[k].world_y - l.world_y) < apart;
+            if (close) continue;
+            double px = Math.round (l.world_x - left), py = Math.round (l.world_y - top);
+            var layout = line_text (l.text, l.kind);
+            int tw, th;
+            layout.get_pixel_size (out tw, out th);
+            if (numbers) {
+                double w = double.max (tw + 8, 20), h = th + 2;
+                if (!room.take (px - w / 2 - 2, py - h / 2 - 2, px + w / 2 + 2, py + h / 2 + 2)) continue;
+                draw_number (cr, l, layout, px, py, w, h, tw, th);
+            } else {
+                if (tw > l.room * 1.1) continue;
+                // the slanted name as a row of squares
+                double c = Math.cos (l.angle), s = Math.sin (l.angle), half = th / 2.0;
+                int n = int.max (2, (int) Math.ceil (tw / (double) th));
+                bool ok = true;
+                for (int k = 0; k < n && ok; k++) {
+                    double d = -tw / 2.0 + half + k * (tw - th) / (double) (n - 1);
+                    ok = room.free (px + d * c - half, py + d * s - half, px + d * c + half, py + d * s + half);
+                }
+                if (!ok) continue;
+                for (int k = 0; k < n; k++) {
+                    double d = -tw / 2.0 + half + k * (tw - th) / (double) (n - 1);
+                    room.add (px + d * c - half, py + d * s - half, px + d * c + half, py + d * s + half);
+                }
+                cr.save ();
+                cr.translate (px, py);
+                cr.rotate (l.angle);
+                write (cr, layout, -tw / 2.0, -th / 2.0, l.kind == "water" ? palette.water_label_argb : palette.label_argb, 2.6);
+                cr.restore ();
+            }
+            if (same == null) { same = new GenericArray<LineName> (); where.insert (l.text, same); }
+            same.add (l);
+        }
+    }
+
+    private void draw_number (Cairo.Context cr, LineName l, Pango.Layout layout, double px, double py, double w, double h, int tw, int th) {
+        bool motorway = l.road == "motorway";
+        rounded (cr, px - w / 2, py - h / 2, w, h, 3.5);
+        if (motorway) cr.set_source_rgb (0xA8 / 255.0, 0x0C / 255.0, 0x24 / 255.0);
+        else argb (cr, palette.halo_argb | (uint32) 0xFF000000);
+        cr.fill_preserve ();
+        if (motorway) cr.set_source_rgb (1, 1, 1); else argb (cr, palette.label_argb);
+        cr.set_line_width (1);
+        cr.stroke ();
+        cr.move_to (px - tw / 2.0, py - th / 2.0);
+        Pango.cairo_show_layout (cr, layout);
+    }
+
+    /// A name with its halo.
+    private void write (Cairo.Context cr, Pango.Layout layout, double x, double y, uint32 colour, double halo) {
+        cr.new_path ();
+        cr.move_to (x, y);
+        Pango.cairo_layout_path (cr, layout);
+        argb (cr, palette.halo_argb);
+        cr.set_line_width (halo);
+        cr.set_line_join (Cairo.LineJoin.ROUND);
+        cr.stroke_preserve ();
+        argb (cr, colour);
+        cr.fill ();
+    }
+
+    private Pango.Layout line_text (string s, string kind) {
+        var k = "%s|line|%s".printf (s, kind);
+        var cached = texts.lookup (k);
+        if (cached != null) return cached;
+        var layout = small (s, kind == "ref" ? 10.5 : 11.5);
+        if (kind == "ref") { var f = layout.get_font_description ().copy (); f.set_weight (Pango.Weight.BOLD); layout.set_font_description (f); }
+        if (kind == "water") { var f = layout.get_font_description ().copy (); f.set_style (Pango.Style.ITALIC); layout.set_font_description (f); }
+        if (texts.size () > 4000) texts.remove_all ();
+        texts.insert (k, layout);
+        return layout;
+    }
+
+    private void draw_marks (Cairo.Context cr, GenericArray<Mark> marks, double left, double top, int width, int height, Room room) {
+        drawn_marks = new GenericArray<Mark> ();
+        drawn_left = left; drawn_top = top;
+        marks.sort ((a, b) => a.kind.rank != b.kind.rank ? a.kind.rank - b.kind.rank
+            : (a.name == null) != (b.name == null) ? (a.name == null ? 1 : -1)
+            : a.world_x != b.world_x ? (a.world_x < b.world_x ? -1 : 1) : a.world_y < b.world_y ? -1 : a.world_y > b.world_y ? 1 : 0);
+        double r = Symbols.RADIUS + 1;
+        for (int i = 0; i < marks.length; i++) {
+            var m = marks[i];
+            double px = Math.round (m.world_x - left), py = Math.round (m.world_y - top);
+            if (px < -r || py < -r || px > width + r || py > height + r) continue;
+            if (!room.take (px - r, py - r, px + r, py + r)) continue;
+            Symbols.draw (cr, m.kind.symbol, m.kind.group, px, py);
+            drawn_marks.add (m);
+        }
+    }
+
+    /// The useful places' names, under their symbols where there's room.
+    private void draw_mark_names (Cairo.Context cr, double left, double top, Room room) {
+        for (int i = 0; i < drawn_marks.length; i++) {
+            var m = drawn_marks[i];
+            if (m.name == null || zoom < int.max (15, m.kind.from)) continue;
+            var layout = line_text (m.name, "mark");
+            int tw, th;
+            layout.get_pixel_size (out tw, out th);
+            if (tw > 190) continue;
+            double px = Math.round (m.world_x - left), y = Math.round (m.world_y - top) + Symbols.RADIUS + 2;
+            if (!room.take (px - tw / 2.0 - 3, y, px + tw / 2.0 + 3, y + th)) continue;
+            write (cr, layout, px - tw / 2.0, y, palette.label_argb, 2.6);
         }
     }
 

@@ -22,8 +22,14 @@ it uses none of Mapsforge's code.
 
 - **Map:** drag to move, the wheel or + − to zoom (2 to 19), the arrow keys to pan, a double click to look closer.
   Day and Night colours; the scale at the middle; "Whole map" to see all of it.
+- **Names and useful places:** street names from zoom 13 to 16 by importance, river names from 12, road numbers from 8,
+  and some 55 kinds of useful place (hospitals, stations, schools, shops, places to eat and stay…) from 12 to 17. Resting
+  the pointer on a symbol says what it is. **Show** hides or shows the names and each group.
 - **Search:** the places on the open map (cities, towns, villages, suburbs, islands, peaks), found once when a map is
   first opened and kept beside it as `<map>.places.json`. Case and accents don't matter: `lodz` finds Łódź.
+  Streets and useful places are searched within 15 km of the middle of the map, by name or by kind (`pharmacy`), the
+  nearest first. They're read from the map file when a person searches, which takes a second or two in a large city, and
+  nothing about them is saved. Only what OpenStreetMap's data marks as such in the map file can be found by kind.
 - **Maps:** the maps on this computer (open, remove) and the server's, by continent. Any Mapsforge `.map` file opened
   with Atlas is copied in with them.
 - An example island (`Example Island.map`, written by Atlas itself) is there before any map is downloaded.
@@ -53,6 +59,8 @@ Archive. The maps, the places index (`<map>.places.json`) and the settings are t
 | `src/mercator.vala`, `src/mapsforge.vala` | Web Mercator, and the Mapsforge map file reader |
 | `src/overview.vala` | what a map shows zoomed far out |
 | `src/writer.vala`, `src/sample.vala` | a small Mapsforge writer, and the example island it writes |
+| `src/linenames.vala`, `src/useful.vala`, `src/symbols.vala` | names along roads and rivers; the kinds of useful place, and their symbols |
+| `src/nearby.vala` | streets and useful places around a point, for search |
 | `src/renderer.vala`, `src/places.vala` | tiles drawn with cairo; the places on a map, and search |
 | `src/mirror.vala` | the Mapsforge server's lists and resumed downloads (libsoup), and the maps on this computer |
 | `src/mapview.vala`, `src/window.vala`, `src/main.vala` | the map, the window (Map, Maps, About the maps) |

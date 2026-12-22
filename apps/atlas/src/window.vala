@@ -12,6 +12,8 @@ public class AtlasSettings : Object {
     public double lon;
     public int zoom;
     public string? theme;
+    /// What the map doesn't show, by its name in MapView.
+    public string[] hidden = {};
     public bool keep = true;
 
     private static string file () { return Path.build_filename (Environment.get_user_config_dir (), "crimson-atlas", "settings.json"); }
@@ -29,6 +31,11 @@ public class AtlasSettings : Object {
             if (o.has_member ("Lon")) s.lon = o.get_double_member ("Lon");
             if (o.has_member ("Zoom") && o.get_member ("Zoom").get_value_type () != typeof (void)) s.zoom = (int) o.get_int_member ("Zoom");
             if (o.has_member ("Theme") && o.get_member ("Theme").get_value_type () == typeof (string)) s.theme = o.get_string_member ("Theme");
+            if (o.has_member ("Hidden") && o.get_member ("Hidden").get_node_type () == Json.NodeType.ARRAY) {
+                string[] hidden = {};
+                foreach (var n in o.get_array_member ("Hidden").get_elements ()) if (n.get_value_type () == typeof (string)) hidden += n.get_string ();
+                s.hidden = hidden;
+            }
         } catch (Error e) { }
         return s;
     }
@@ -42,6 +49,10 @@ public class AtlasSettings : Object {
         b.set_member_name ("Lon"); b.add_double_value (lon);
         b.set_member_name ("Zoom"); b.add_int_value (zoom);
         b.set_member_name ("Theme"); if (theme != null) b.add_string_value (theme); else b.add_null_value ();
+        b.set_member_name ("Hidden");
+        b.begin_array ();
+        foreach (var h in hidden) b.add_string_value (h);
+        b.end_array ();
         b.end_object ();
         var g = new Json.Generator ();
         g.set_root (b.get_root ());
@@ -65,12 +76,14 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     private Gtk.Widget? map_page_;
     private GenericArray<Place> places = new GenericArray<Place> ();
     private Cancellable? indexing;
+    private Nearby? nearby;             // streets and useful places around the middle, once a search has read them
+    private Cancellable? reading;
     internal Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Box results = Crimson.panel (Gtk.Orientation.VERTICAL, 2);
     private Gtk.DropDown map_pick = new Gtk.DropDown (new Gtk.StringList (null), null);
     private GenericArray<string> pick_files = new GenericArray<string> ();
     private bool filling_pick;
-    private bool chosen;          // the search box was filled with the place chosen: no results for that
+    private string? chosen;       // the place chosen, whose name the search box was filled with: no results for that
     private Gtk.Button theme_button;
     private Gtk.Label where = new Gtk.Label ("");
 
@@ -152,11 +165,14 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         theme_button.label = view.palette == Palette.day ? "NIGHT" : "DAY";
         theme_button.tooltip_text = "Day or night colours";
         view.view_changed.connect (() => where.label = where_text ());
-        search.placeholder_text = "Search places on this map";
-        search.width_request = 320;
+        foreach (var h in settings.hidden) view.set_shown (h, false);
+        search.placeholder_text = "Search places";
+        search.tooltip_text = "Search places on this map, and streets and useful places near its middle";
+        search.width_request = 220;
         search.search_changed.connect (show_results);
         search.activate.connect (() => {
             var found = Places.search (places, search.text, 1);
+            if (found.length == 0 && nearby != null && serves ()) found = nearby.search (search.text, 1);
             if (found.length > 0) choose (found[0]);
         });
         results.halign = Gtk.Align.START;
@@ -175,6 +191,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         });
         close_request.connect (() => {
             if (indexing != null) indexing.cancel ();
+            if (reading != null) reading.cancel ();
             if (download_cancel != null) download_cancel.cancel ();
             if (!offline && view.map != null) {
                 double lat, lon;
@@ -291,6 +308,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         bar.append (whole);
         bar.append (minus);
         bar.append (plus);
+        bar.append (shown_button ());
         bar.append (theme_button);
 
         var frame = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -308,6 +326,40 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         overlay.child = col;
         overlay.add_overlay (results);
         return overlay;
+    }
+
+    /// "Show": what's on the map, each kind of thing with a switch.
+    private Gtk.Widget shown_button () {
+        var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        list.margin_start = 8; list.margin_end = 8; list.margin_top = 8; list.margin_bottom = 8;
+        list.append (Crimson.kicker ("ON THE MAP"));
+        string[] all = { "names", "Street and river names, road numbers" };
+        foreach (unowned string g in Useful.GROUPS) all += g;
+        for (int i = 0; i < all.length; i += 2) {
+            var id = all[i];
+            var check = new Gtk.CheckButton.with_label (all[i + 1]);
+            check.active = view.shows (id);
+            check.toggled.connect (() => {
+                view.set_shown (id, check.active);
+                string[] hidden = {};
+                for (int k = 0; k < all.length; k += 2) if (!view.shows (all[k])) hidden += all[k];
+                settings.hidden = hidden;
+            });
+            list.append (check);
+        }
+        var note = muted ("Useful places appear as you zoom in, from zoom 13.");
+        note.add_css_class ("caption");
+        note.max_width_chars = 28;
+        list.append (note);
+        var pop = new Gtk.Popover ();
+        pop.child = list;
+        var b = new Gtk.MenuButton ();
+        b.label = "Show";
+        b.add_css_class ("pill");
+        b.tooltip_text = "Choose what the map shows";
+        b.valign = Gtk.Align.CENTER;
+        b.popover = pop;
+        return b;
     }
 
     private void fill_map_pick () {
@@ -341,13 +393,15 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         fill_map_pick ();
         where.label = where_text ();
         places = new GenericArray<Place> ();
+        nearby = null;
+        if (reading != null) { reading.cancel (); reading = null; }
         if (indexing != null) indexing.cancel ();
         var c = new Cancellable ();
         indexing = c;
-        search.placeholder_text = "Finding the places on this map…";
+        search.placeholder_text = "Finding the places…";
         if (offline) {
             try { places = Places.build (m); } catch (Error e) { }
-            search.placeholder_text = "Search %d places on this map".printf (places.length);
+            search.placeholder_text = "Search %d places".printf (places.length);
             return;
         }
         new Thread<void*> ("places", () => {
@@ -356,7 +410,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             Idle.add (() => {
                 if (c.is_cancelled () || list == null) return GLib.Source.REMOVE;
                 places = list;
-                search.placeholder_text = "Search %d places on this map".printf (list.length);
+                search.placeholder_text = "Search %d places".printf (list.length);
                 if (search.text.strip ().length > 0) show_results ();
                 return GLib.Source.REMOVE;
             });
@@ -371,39 +425,83 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         return "%.3f° %s  %.3f° %s  ·  zoom %d".printf (Math.fabs (lat), lat >= 0 ? "N" : "S", Math.fabs (lon), lon >= 0 ? "E" : "W", view.zoom);
     }
 
+    /// Whether the streets and useful places read are those around the middle of the view.
+    private bool serves () {
+        if (nearby == null || view.map == null) return false;
+        double lat, lon;
+        view.center (out lat, out lon);
+        return nearby.serves (view.map.path, lat, lon);
+    }
+
+    /// Reads the streets and useful places around the middle of the view, then shows the results again.
+    private void read_nearby () {
+        if (view.map == null || reading != null) return;
+        var m = view.map;
+        double lat, lon;
+        view.center (out lat, out lon);
+        if (offline) { try { nearby = new Nearby (m, lat, lon); } catch (Error e) { } return; }
+        var c = new Cancellable ();
+        reading = c;
+        new Thread<void*> ("nearby", () => {
+            Nearby? n = null;
+            try { n = new Nearby (m, lat, lon, c); } catch (Error e) { }
+            Idle.add (() => {
+                if (c.is_cancelled ()) return GLib.Source.REMOVE;
+                reading = null;
+                if (n == null) return GLib.Source.REMOVE;
+                nearby = n;
+                if (results.visible) show_results ();
+                return GLib.Source.REMOVE;
+            });
+            return null;
+        });
+    }
+
     internal void show_results () {
         var q = search.text.strip ();
-        if (chosen) { chosen = false; return; }
+        if (chosen != null && q == chosen.strip ()) { results.visible = false; return; }
+        if (q.length > 0) chosen = null;
         if (q.length == 0) { results.visible = false; return; }
-        var found = Places.search (places, q, 8);
+        if (!serves ()) read_nearby ();
+        bool ready = serves ();
+        var found = Places.search (places, q, 5);
+        var near = ready ? nearby.search (q, 13 - int.max (5, found.length)) : new GenericArray<Place> ();
         Gtk.Widget? old;
         while ((old = results.get_first_child ()) != null) results.remove (old);
         var col = results;
-        if (found.length == 0)
-            col.append (muted (places.length == 0 ? "The places on this map are still being found." : "No place on this map has that name."));
-        for (int i = 0; i < found.length; i++) {
-            var p = found[i];
-            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-            var n = new Gtk.Label (p.name);
-            n.add_css_class ("h2");
-            n.xalign = 0;
-            n.hexpand = true;
-            n.ellipsize = Pango.EllipsizeMode.END;
-            row.append (n);
-            var k = Crimson.muted (p.kind_text);
-            k.add_css_class ("caption");
-            row.append (k);
-            var b = new Gtk.Button ();
-            b.add_css_class ("flat");
-            b.child = row;
-            b.clicked.connect (() => choose (p));
-            col.append (b);
+        if (found.length == 0 && near.length == 0)
+            col.append (muted (places.length == 0 || !ready ? "The places on this map are still being found."
+                : "No town on this map has that name, and no street or useful place within %.0f km of its middle.".printf (Nearby.REACH)));
+        for (int i = 0; i < found.length; i++) col.append (result_row (found[i]));
+        if (near.length > 0) {
+            var k = Crimson.kicker ("NEAR THE MIDDLE OF THE MAP");
+            k.margin_start = 10; k.margin_top = 6; k.margin_bottom = 2;
+            col.append (k);
+            for (int i = 0; i < near.length; i++) col.append (result_row (near[i]));
         }
         results.visible = true;
     }
 
+    private Gtk.Widget result_row (Place p) {
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        var n = new Gtk.Label (p.name);
+        n.add_css_class ("h2");
+        n.xalign = 0;
+        n.hexpand = true;
+        n.ellipsize = Pango.EllipsizeMode.END;
+        row.append (n);
+        var k = Crimson.muted (p.kind_text);
+        k.add_css_class ("caption");
+        row.append (k);
+        var b = new Gtk.Button ();
+        b.add_css_class ("flat");
+        b.child = row;
+        b.clicked.connect (() => choose (p));
+        return b;
+    }
+
     internal void choose (Place p) {
-        chosen = true;
+        chosen = p.name;
         search.text = p.name;
         results.visible = false;
         view.pin (p.lat, p.lon, p.zoom);
@@ -637,7 +735,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             "OpenStreetMap", "The map of the world made by its own people: millions of volunteers who survey their streets, villages and rivers. Its data is © OpenStreetMap contributors, free under the Open Database Licence (ODbL): it may be used, shared and changed, with credit, and what's made from it stays as free.",
             "The Mapsforge project", "A community project that turns OpenStreetMap into compact files, one per country or region, remade every few weeks, and offers them free. Atlas downloads them from the university mirror the project points programs to (Hochschule Esslingen), or from its own server if the mirror can't be reached.",
             "On this computer", "Maps are kept in %s. Atlas goes online only when you ask for the list of maps or download one; it sends nothing about where you look. A download that stops carries on from where it was.".printf (store.folder),
-            "Drawing", "Land, sea and water, woods and fields, buildings, roads by importance, railways and borders, with the names of places placed so they don't overlap. Day for paper colours, Night for the dark. Drag to move, the wheel or + − to zoom, the arrow keys to pan, a double click to look closer."
+            "Drawing", "Land, sea and water, woods and fields, buildings, roads by importance, railways and borders, with the names of places, streets and rivers, and useful places such as hospitals and stations, placed so they don't overlap. Show chooses which. Day for paper colours, Night for the dark. Drag to move, the wheel or + − to zoom, the arrow keys to pan, a double click to look closer."
         };
         for (int i = 0; i < sections.length; i += 2) {
             var s = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);

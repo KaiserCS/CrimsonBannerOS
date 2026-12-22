@@ -26,6 +26,12 @@ namespace Atlas.Mercator {
     public double tile_x_to_lon (int64 x, int zoom) { return x_to_lon (x * (double) TILE_SIZE, zoom); }
     public double tile_y_to_lat (int64 y, int zoom) { return y_to_lat (y * (double) TILE_SIZE, zoom); }
 
+    /// Metres between two points, near enough for a map's search (as if the ground between them were flat).
+    public double metres (double lat0, double lon0, double lat1, double lon1) {
+        double k = Math.cos ((lat0 + lat1) / 2 * Math.PI / 180);
+        return Math.hypot (lat1 - lat0, (lon1 - lon0) * k) * Math.PI / 180 * 6371000;
+    }
+
     /// Metres a pixel covers at a latitude and zoom.
     public double metres_per_pixel (double lat, double zoom) {
         return Math.cos (lat * Math.PI / 180) * 2 * Math.PI * 6378137 / map_size (zoom);

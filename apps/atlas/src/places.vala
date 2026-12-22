@@ -10,6 +10,8 @@ public class Place : Object {
     public double lat;
     public double lon;
     public string map;
+    /// What to say beside its name, in place of its kind (null: the kind).
+    public string? detail;
 
     public Place (string name, string kind, double lat, double lon, string map) {
         this.name = name; this.kind = kind; this.lat = lat; this.lon = lon; this.map = map;
@@ -33,6 +35,7 @@ public class Place : Object {
 
     public string kind_text {
         get {
+            if (detail != null) return detail;
             switch (kind) {
             case "city": return "City";
             case "town": return "Town";
@@ -59,6 +62,7 @@ public class Place : Object {
             case "town": return 13;
             case "island": return 12;
             case "peak": return 14;
+            case "street": case "useful": return 17;
             default: return 15;
             }
         }

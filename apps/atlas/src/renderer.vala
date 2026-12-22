@@ -87,6 +87,8 @@ public class TileImage : Object {
     public int size;
     public Cairo.ImageSurface surface;
     public GenericArray<MapLabel> labels;
+    public GenericArray<LineName> line_names = new GenericArray<LineName> ();
+    public GenericArray<Mark> marks = new GenericArray<Mark> ();
 
     /// A pixel's blue, green and red (for the tests).
     public uint8[] bgr (int px, int py) {
@@ -178,9 +180,23 @@ namespace Renderer {
             }
         }
         for (int i = 0; i < data.pois.length; i++) label_for (data.pois[i], z, labels);
+        if (far == null && z >= 8) img.line_names = LineNames.along (data, z, x, y);
+        if (z >= 12) marks_for (data, z, x, y, img.marks);
         cr.restore ();
         surface.flush ();
         return img;
+    }
+
+    /// The useful places in a tile that show at its zoom.
+    private void marks_for (TileData data, int z, int x, int y, GenericArray<Mark> marks) {
+        var found = Useful.among (data);
+        for (int i = 0; i < found.length; i++) {
+            var f = found[i];
+            if (z < f.kind.from + (f.name == null && f.kind.symbol == "parking" ? 1 : 0)) continue;
+            double px = Mercator.lon_to_x (f.lon, z), py = Mercator.lat_to_y (f.lat, z);
+            if (Math.floor (px / Mercator.TILE_SIZE) != x || Math.floor (py / Mercator.TILE_SIZE) != y) continue;
+            marks.add (new Mark (f.kind, f.name, px, py));
+        }
     }
 
     private void set (Cairo.Context cr, Rgb c, double alpha = 1) {

@@ -407,6 +407,82 @@ int main (string[] args) {
         yes (open_map (sample ()).overview == null, "the island has no overview");
     });
 
+    Test.add_func ("/languages", () => {
+        eq (MapFile.display ("Wien"), "Wien", "one name");
+        eq (MapFile.display ("Wien\ren\bVienna"), "Wien", "the local one");
+        eq (MapFile.display ("en\bVienna\rfr\bVienne"), "Vienna", "none local");
+        eq (MapFile.display ("\ren\bVienna"), "Vienna", "an empty one");
+    });
+
+    Test.add_func ("/line-names", () => {
+        // a street in three pieces, one drawn the other way: joined, and named once in its middle
+        var parts = new GenericArray<Feature> ();
+        parts.add (Feature.line ("Long Street", { 10.0, 20.000, 10.0, 20.004 }).tag ("highway", "residential"));
+        parts.add (Feature.line ("Long Street", { 10.0, 20.008, 10.0, 20.004 }).tag ("highway", "residential"));
+        parts.add (Feature.line ("Long Street", { 10.0, 20.008, 10.0, 20.012 }).tag ("highway", "residential"));
+        // too short for its name, and one with a sharp corner in the middle of each stretch
+        parts.add (Feature.line ("An Alley with a Long Name", { 10.004, 20.000, 10.004, 20.0004 }).tag ("highway", "residential"));
+        double[] zigzag = {};
+        for (int i = 0; i < 20; i++) { zigzag += 10.006 + (i % 2) * 0.0006; zigzag += 20.0 + i * 0.0006; }
+        parts.add (Feature.line ("Switchback Road", zigzag).tag ("highway", "residential"));
+        // runs west and down: its name still reads left to right
+        parts.add (Feature.line ("Hill Street", { 9.999, 20.012, 9.990, 20.003 }).tag ("highway", "primary").numbered ("7;8"));
+        var file = Path.build_filename (dir, "streets.map");
+        try { MapWriter.write (file, parts, 9.98, 19.99, 10.02, 20.03, 14); } catch (Error e) { error (e.message); }
+        var m = open_map (file);
+        int streets = 0, hills = 0, numbers = 0;
+        for (int y = Mercator.lat_to_tile_y (10.02, 16); y <= Mercator.lat_to_tile_y (9.98, 16); y++)
+            for (int x = Mercator.lon_to_tile_x (19.99, 16); x <= Mercator.lon_to_tile_x (20.03, 16); x++) {
+                var t = Renderer.render (m, 16, x, y, Palette.day);
+                for (int i = 0; i < t.line_names.length; i++) {
+                    var l = t.line_names[i];
+                    yes (l.text != "An Alley with a Long Name", "no room for it");
+                    yes (l.text != "Switchback Road", "too crooked");
+                    if (l.text == "Long Street") {
+                        streets++;
+                        near (Mercator.x_to_lon (l.world_x, 16), 20.006, 1e-5, "its middle");
+                        near (l.angle, 0, 1e-6, "level");
+                    }
+                    if (l.text == "Hill Street") { hills++; yes (l.angle < 0 && l.angle > -Math.PI / 2, "left to right, rising"); }
+                    if (l.kind == "ref") { numbers++; eq (l.text, "7", "the first number"); yes (l.angle == 0, "level"); }
+                }
+            }
+        yes (streets == 1, "Long Street once: %d".printf (streets));
+        yes (hills >= 1 && numbers >= 1, "Hill Street and its number");
+    });
+
+    Test.add_func ("/useful-places", () => {
+        var m = open_map (sample ());
+        int hospitals = 0, stops = 0;
+        for (int z = 15; z <= 17; z += 2)
+            for (int y = Mercator.lat_to_tile_y (-30.440, z); y <= Mercator.lat_to_tile_y (-30.456, z); y++)
+                for (int x = Mercator.lon_to_tile_x (-20.275, z); x <= Mercator.lon_to_tile_x (-20.240, z); x++) {
+                    var t = Renderer.render (m, z, x, y, Palette.day);
+                    for (int i = 0; i < t.marks.length; i++) {
+                        if (t.marks[i].kind.tag == "highway=bus_stop") { yes (z == 17, "bus stops only up close"); stops++; }
+                        if (t.marks[i].kind.tag != "amenity=hospital") continue;
+                        hospitals++;
+                        eq (t.marks[i].name, "Port Solidarity Hospital", "its name");
+                        eq (t.marks[i].kind.group, "health", "its group");
+                        near (Mercator.y_to_lat (t.marks[i].world_y, z), -30.4486, 1e-5, "in the middle of its grounds");
+                    }
+                }
+        yes (hospitals == 2 && stops == 1, "each in one tile only: %d, %d".printf (hospitals, stops));
+
+        Nearby n;
+        try { n = new Nearby (m, SampleMap.PORT_LAT, SampleMap.PORT_LON); } catch (Error e) { error (e.message); }
+        var found = n.search ("may day");
+        yes (found.length == 2 && (found[0].kind == "street" || found[1].kind == "street"), "the street and its stop");
+        found = n.search ("PHARMACY");
+        yes (found.length == 1, "by its kind");
+        eq (found[0].name, "People's Pharmacy", "the pharmacy");
+        yes (found[0].kind_text.has_prefix ("Pharmacy · ") && found[0].kind_text.has_suffix (" m"), found[0].kind_text);
+        eq (n.search ("drinking")[0].name, "Drinking water", "one with no name goes by its kind");
+        yes (n.search ("atlantis").length == 0 && n.search ("p").length == 0, "nothing");
+        yes (n.serves (m.path, -30.46, -20.26) && !n.serves (m.path, -30.2, -20.26) && !n.serves ("other.map", -30.46, -20.26), "while the view is near");
+        eq (Nearby.distance (12), "50 m", "near"); eq (Nearby.distance (1234), "1.2 km", "km"); eq (Nearby.distance (14600), "15 km", "far");
+    });
+
     Test.add_func ("/places", () => {
         var m = open_map (sample ());
         GenericArray<Place> list;

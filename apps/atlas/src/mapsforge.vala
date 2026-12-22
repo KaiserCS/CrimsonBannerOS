@@ -70,6 +70,16 @@ public class Way : Object {
             }
     }
 
+    /// The middle of an area's outer ring, by its bounds.
+    public void middle (out double lat, out double lon) {
+        double a = 90, b = -90, c = 180, d = -180;
+        for (int i = 0; i < rings[0].count; i++) {
+            a = double.min (a, rings[0].lat (i)); b = double.max (b, rings[0].lat (i));
+            c = double.min (c, rings[0].lon (i)); d = double.max (d, rings[0].lon (i));
+        }
+        lat = (a + b) / 2; lon = (c + d) / 2;
+    }
+
     /// Its longer side, in degrees (measured first).
     public double extent { get { return double.max (max_lat - min_lat, max_lon - min_lon); } }
 
@@ -380,10 +390,15 @@ public class MapFile : Object {
         return true;
     }
 
-    /// A name in several languages ("Name\rde\bName…"): the first, the local one.
-    private static string display (string name) {
-        var i = name.index_of ("\r");
-        return i < 0 ? name : name.substring (0, i);
+    /// A name in several languages ("Name\rde\bName…"): the first, the local one. With no local one ("en\bName…"), the
+    /// first there is.
+    internal static string display (string name) {
+        foreach (unowned string part in name.split ("\r")) {
+            if (part.length == 0) continue;
+            var b = part.index_of ("\b");
+            return part.substring (b + 1);
+        }
+        return "";
     }
 
     internal static int big_int (uint8[] b, int i) { return (int) (((uint) b[i] << 24) | ((uint) b[i + 1] << 16) | ((uint) b[i + 2] << 8) | b[i + 3]); }
