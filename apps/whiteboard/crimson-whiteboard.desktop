@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Whiteboard
+GenericName=Whiteboard
+Comment=Draw and write with a group on pages without edges
+Exec=crimson-whiteboard %f
+Icon=crimson-whiteboard
+Terminal=false
+Categories=Education;
+MimeType=application/x-crimson-board;
+Keywords=whiteboard;blackboard;draw;diagram;sketch;teach;timer;present;
+StartupWMClass=crimson-whiteboard
+X-CrimsonBanner-App=true
