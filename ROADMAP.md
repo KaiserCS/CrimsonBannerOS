@@ -223,6 +223,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] **Theater Mode.** Try [Theater Mode](apps/theater/README.md) on a television with an
   infrared or HDMI-CEC remote and a gamepad, with Orca, and on an older laptop's graphics.
   Try the directory's sites with the arrows. It's built and tested headless only.
+- [ ] **Pen tablets and touchscreens.** The compositor takes both, tested with simulated ones
+  (`compositor/test/pentouchtest.c`). Still open: try a Wacom tablet, a pen display beside another screen and a
+  touchscreen on hardware, turned screens included, and add a Settings page to choose a tablet's screen and buttons.
 - [ ] **Learning suite.** Independent apps for study circles and classes, after the owner's decision of 22 Dec 2026
   to develop them in-house. [Quizzes](apps/quizzes/README.md), [Lessons](apps/lessons/README.md) and
   [Whiteboard](apps/whiteboard/README.md) are built and tested in a headless session. Still open: try them with a study circle, on paper from a real printer, on a projector

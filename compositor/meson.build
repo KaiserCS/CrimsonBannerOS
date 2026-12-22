@@ -97,7 +97,7 @@ foreach name, spec : client_protocols
 endforeach
 
 executable('redstar-comp',
-  ['redstar-comp.c', 'nested.c', 'titlebar.c', version_h] + protocol_src,
+  ['redstar-comp.c', 'nested.c', 'pentouch.c', 'simulated-input.c', 'titlebar.c', version_h] + protocol_src,
   dependencies: [wlroots, wayland_server, wayland_client, xkbcommon, xcb, xcb_icccm, cairo, cairo_ft, fontconfig, libdrm, pixman, math],
   install: true)
 
