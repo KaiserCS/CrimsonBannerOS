@@ -13,7 +13,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 # map files, drawing, places and the download server: no GTK, so the tests run anywhere
 model = files('src/mercator.vala', 'src/mapsforge.vala', 'src/overview.vala', 'src/writer.vala', 'src/sample.vala', 'src/places.vala',
               'src/useful.vala', 'src/linenames.vala',
-              'src/nearby.vala', 'src/renderer.vala', 'src/mirror.vala')
+              'src/nearby.vala', 'src/roads.vala', 'src/routing.vala', 'src/renderer.vala', 'src/mirror.vala')
 
 unit = executable('atlas-unit', model, 'test/unit.vala', dependencies: base)
 test('map files, tiles, places and the server (through a stand-in server)', unit, timeout: 120)
@@ -27,7 +27,8 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-atlas', model, theme, theme_resources, 'src/symbols.vala', 'src/mapview.vala', 'src/window.vala', 'src/main.vala',
+  executable('crimson-atlas', model, theme, theme_resources, 'src/symbols.vala', 'src/mapview.vala',
+    'src/routepanel.vala', 'src/window.vala', 'src/main.vala',
     dependencies: base + [gtk, dependency('pangocairo')], install: true)
   install_data('crimson-atlas.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-atlas.png')

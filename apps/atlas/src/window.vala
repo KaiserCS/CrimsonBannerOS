@@ -80,6 +80,12 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     private Cancellable? reading;
     internal Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Box results = Crimson.panel (Gtk.Orientation.VERTICAL, 2);
+    private RoutePanel routes;
+    private Gtk.Button route_button = Crimson.pill ("Route");
+    private Place? pinned;       // the place found last: where a route asked for next goes
+    private Gtk.Popover here = new Gtk.Popover ();
+    private double here_lat;
+    private double here_lon;
     private Gtk.DropDown map_pick = new Gtk.DropDown (new Gtk.StringList (null), null);
     private GenericArray<string> pick_files = new GenericArray<string> ();
     private bool filling_pick;
@@ -184,6 +190,19 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         var esc = new Gtk.EventControllerKey ();
         esc.key_pressed.connect ((val, code, state) => { if (val == Gdk.Key.Escape) { results.visible = false; return true; } return false; });
         search.add_controller (esc);
+        routes = new RoutePanel (view, find_places, offline);
+        routes.margin_start = 10;
+        routes.margin_top = 56;
+        routes.margin_bottom = 26;
+        routes.visible = false;
+        routes.closed.connect (() => { show_routes (false); view.grab_focus (); });
+        route_button.tooltip_text = "Plan a route by car, by bicycle or on foot";
+        route_button.clicked.connect (() => {
+            if (routes.visible) { routes.clear (); show_routes (false); return; }
+            show_routes (true);
+            if (pinned != null) routes.go_to (pinned); else routes.ask ();
+        });
+        here_menu ();
         map_pick.notify["selected"].connect (() => {
             if (filling_pick) return;
             var i = (int) map_pick.selected;
@@ -286,9 +305,10 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         bar.margin_start = 10; bar.margin_top = 14; bar.margin_end = 16; bar.margin_bottom = 10;
         bar.append (search);
-        map_pick.width_request = 200;
+        map_pick.width_request = 180;
         map_pick.tooltip_text = "The map to show";
         bar.append (map_pick);
+        bar.append (route_button);
         var gap = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         gap.hexpand = true;
         bar.append (gap);
@@ -296,6 +316,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         where.add_css_class ("muted");
         where.add_css_class ("numeric");
         where.valign = Gtk.Align.CENTER;
+        where.ellipsize = Pango.EllipsizeMode.END;      // the first to give way in a narrow window
         bar.append (where);
         var whole = Crimson.pill ("Whole map");
         whole.clicked.connect (() => { if (view.map != null) view.open (view.map); });
@@ -324,6 +345,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         col.append (frame);
         var overlay = new Gtk.Overlay ();
         overlay.child = col;
+        overlay.add_overlay (routes);
         overlay.add_overlay (results);
         return overlay;
     }
@@ -389,6 +411,8 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             show_page ("maps");
             return;
         }
+        routes.clear ();
+        pinned = null;
         view.open (m, at, zoom);
         fill_map_pick ();
         where.label = where_text ();
@@ -451,6 +475,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
                 if (n == null) return GLib.Source.REMOVE;
                 nearby = n;
                 if (results.visible) show_results ();
+                routes.refresh_matches ();
                 return GLib.Source.REMOVE;
             });
             return null;
@@ -482,13 +507,64 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         results.visible = true;
     }
 
-    private Gtk.Widget result_row (Place p) {
+    /// The places that match, for the route panel: towns first, then streets and useful places near the middle.
+    private GenericArray<Place> find_places (string text) {
+        var found = Places.search (places, text, 4);
+        if (!serves ()) read_nearby ();
+        if (serves ()) {
+            var near = nearby.search (text, 8 - found.length);
+            for (int i = 0; i < near.length; i++) found.add (near[i]);
+        }
+        return found;
+    }
+
+    private void show_routes (bool on) {
+        routes.visible = on;
+        results.visible = false;
+        if (on) route_button.add_css_class ("on"); else route_button.remove_css_class ("on");
+    }
+
+    /// The right click's menu: a route from there, or to there.
+    private void here_menu () {
+        var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        string[] texts = { "Route from here", "Route to here" };
+        for (int i = 0; i < 2; i++) {
+            bool start = i == 0;
+            var b = new Gtk.Button.with_label (texts[i]);
+            b.add_css_class ("flat");
+            b.clicked.connect (() => {
+                here.popdown ();
+                show_routes (true);
+                var p = new Place ("Place on the map", "point", here_lat, here_lon, "");
+                if (start) routes.start_from (p); else routes.go_to (p);
+            });
+            list.append (b);
+        }
+        here.child = list;
+        here.set_parent (view);
+        view.destroy.connect (() => here.unparent ());
+        view.place_asked.connect ((x, y, lat, lon) => {
+            here_lat = lat; here_lon = lon;
+            Gdk.Rectangle at = { (int) x, (int) y, 1, 1 };
+            here.pointing_to = at;
+            here.popup ();
+        });
+    }
+
+    private Gtk.Widget result_row (Place p) { return place_row (p, () => choose (p)); }
+
+    public delegate void Chosen ();
+
+    /// A place found, as a row to press.
+    internal static Gtk.Widget place_row (Place p, owned Chosen chosen) {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var n = new Gtk.Label (p.name);
         n.add_css_class ("h2");
         n.xalign = 0;
         n.hexpand = true;
         n.ellipsize = Pango.EllipsizeMode.END;
+        n.max_width_chars = 24;
+        n.tooltip_text = p.name;
         row.append (n);
         var k = Crimson.muted (p.kind_text);
         k.add_css_class ("caption");
@@ -496,7 +572,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         var b = new Gtk.Button ();
         b.add_css_class ("flat");
         b.child = row;
-        b.clicked.connect (() => choose (p));
+        b.clicked.connect (() => chosen ());
         return b;
     }
 
@@ -504,6 +580,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         chosen = p.name;
         search.text = p.name;
         results.visible = false;
+        pinned = p;
         view.pin (p.lat, p.lon, p.zoom);
         view.grab_focus ();
     }
@@ -735,7 +812,8 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             "OpenStreetMap", "The map of the world made by its own people: millions of volunteers who survey their streets, villages and rivers. Its data is © OpenStreetMap contributors, free under the Open Database Licence (ODbL): it may be used, shared and changed, with credit, and what's made from it stays as free.",
             "The Mapsforge project", "A community project that turns OpenStreetMap into compact files, one per country or region, remade every few weeks, and offers them free. Atlas downloads them from the university mirror the project points programs to (Hochschule Esslingen), or from its own server if the mirror can't be reached.",
             "On this computer", "Maps are kept in %s. Atlas goes online only when you ask for the list of maps or download one; it sends nothing about where you look. A download that stops carries on from where it was.".printf (store.folder),
-            "Drawing", "Land, sea and water, woods and fields, buildings, roads by importance, railways and borders, with the names of places, streets and rivers, and useful places such as hospitals and stations, placed so they don't overlap. Show chooses which. Day for paper colours, Night for the dark. Drag to move, the wheel or + − to zoom, the arrow keys to pan, a double click to look closer."
+            "Drawing", "Land, sea and water, woods and fields, buildings, roads by importance, railways and borders, with the names of places, streets and rivers, and useful places such as hospitals and stations, placed so they don't overlap. Show chooses which. Day for paper colours, Night for the dark. Drag to move, the wheel or + − to zoom, the arrow keys to pan, a double click to look closer.",
+            "Routes", "Atlas finds the way by car, by bicycle or on foot from the roads in the map file, on this computer: nothing about where you go is sent or saved. The map doesn't hold speed limits, banned turns, closures or traffic, so the time is an estimate and signs on the road come first. A route stays within one map."
         };
         for (int i = 0; i < sections.length; i += 2) {
             var s = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
@@ -752,7 +830,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         return col;
     }
 
-    /// For the screenshots: the example island (map, map-search, map-street), the Maps page with a server's list, or
+    /// For the screenshots: the example island (map, map-search, map-street, map-route), the Maps page with a server's list, or
     /// About.
     public void sample (string id) {
         var p = id;
@@ -762,6 +840,11 @@ public class AtlasWindow : Gtk.ApplicationWindow {
                 search.text = "Port";
                 Idle.add (() => { show_results (); return GLib.Source.REMOVE; });
             } else if (p == "map-street") view.go_to (-30.4505, -20.257, 16);
+            else if (p == "map-route") {
+                show_routes (true);
+                routes.start_from (Places.search (places, "Port Solidarity", 1)[0]);
+                routes.go_to (Places.search (places, "Ironvale", 1)[0]);
+            }
             p = "map";
         }
         if (p == "maps") {

@@ -36,6 +36,24 @@ uint8[] pixel (TileImage img, double lat, double lon) {
     return img.bgr (px, py);
 }
 
+Route route_of (MapFile m, Travel by, double lat0, double lon0, double lat1, double lon1) {
+    try { return Router.find (m, by, lat0, lon0, lat1, lon1); } catch (Error e) { error ("no route: %s", e.message); }
+}
+
+string route_error (MapFile m, Travel by, double lat0, double lon0, double lat1, double lon1) {
+    try { Router.find (m, by, lat0, lon0, lat1, lon1); return "a route"; }
+    catch (RouteError.NO_START e) { return "no start"; }
+    catch (RouteError.NO_END e) { return "no end"; }
+    catch (RouteError.NO_WAY e) { return "no way"; }
+    catch (Error e) { return e.message; }
+}
+
+string steps_of (Route r) {
+    string[] s = {};
+    for (int i = 0; i < r.steps.length; i++) s += r.steps[i].text;
+    return string.joinv (" | ", s);
+}
+
 /// A map like Mapsforge's own: zooms 0 to 7 from one list, 8 to 21 from another that begins the same (so their tags are
 /// numbered alike), made by joining two files of one interval each.
 string two_intervals (string name, GenericArray<Feature> low, GenericArray<Feature> next, double min_lat, double min_lon, double max_lat, double max_lon) {
@@ -510,6 +528,64 @@ int main (string[] args) {
         accented.add (new Place ("Kraków", "city", 50, 19, "pl"));
         accented.add (new Place ("Krakowiec", "village", 50, 23, "pl"));
         eq (Places.search (accented, "krakow")[0].name, "Kraków", "Kraków");
+    });
+
+    Test.add_func ("/routes", () => {
+        // the example island: from the port up the road that turns off to Ironvale, over many tiles
+        var m = open_map (sample ());
+        Route r = route_of (m, Travel.CAR, SampleMap.PORT_LAT, SampleMap.PORT_LON, -30.338, -20.160);
+        yes (r.metres > 17000 && r.metres < 19000, "some 18 km: %.0f".printf (r.metres));
+        eq (steps_of (r), "Head east along Harvest Road (1) | Turn left onto Ironvale Road | Arrive", "the way to Ironvale");
+        near (r.pts[0], SampleMap.PORT_LAT, 1e-9, "it starts at the start");
+        near (r.pts[r.pts.length - 1], -20.160, 1e-9, "and ends at the end");
+        double length = 0;
+        for (int i = 2; i < r.pts.length; i += 2) {
+            double d = Mercator.metres (r.pts[i - 2], r.pts[i - 1], r.pts[i], r.pts[i + 1]);
+            length += d;
+            yes (d < 6000, "no jump between tiles");
+        }
+        yes (Math.fabs (length - r.metres) < 700, "the line is as long as it says");
+        Route walk = route_of (m, Travel.FOOT, SampleMap.PORT_LAT, SampleMap.PORT_LON, -30.338, -20.160);
+        yes (walk.seconds > r.seconds * 5, "walking takes longer");
+        eq (Route.time_of (59 * 60 + 40), "1 h", "an hour");
+        eq (Route.time_of (3 * 3600 + 125), "3 h 2 min", "hours and minutes");
+        eq (Route.time_of (3), "1 min", "at least a minute");
+        // no road at sea
+        eq (route_error (m, Travel.CAR, SampleMap.PORT_LAT, SampleMap.PORT_LON, -30.27, -19.97), "no end", "at sea");
+        eq (route_error (m, Travel.CAR, -30.27, -19.97, SampleMap.PORT_LAT, SampleMap.PORT_LON), "no start", "from the sea");
+        var c = new Cancellable ();
+        c.cancel ();
+        try { Router.find (m, Travel.CAR, SampleMap.PORT_LAT, SampleMap.PORT_LON, -30.338, -20.160, c); error ("it wasn't cancelled"); }
+        catch (Error e) { yes (e is IOError.CANCELLED, "cancelled: " + e.message); }
+    });
+
+    Test.add_func ("/route-rules", () => {
+        // a square of streets: the south side is one way, eastward; the east side is closed to motor vehicles
+        var f = new GenericArray<Feature> ();
+        f.add (Feature.line ("South Street", { 10.000, 20.000, 10.000, 20.010 }).tag ("highway", "residential").tag ("oneway", "yes"));
+        f.add (Feature.line ("East Street", { 10.000, 20.010, 10.010, 20.010 }).tag ("highway", "residential").tag ("motor_vehicle", "no"));
+        f.add (Feature.line ("North Street", { 10.010, 20.010, 10.010, 20.000 }).tag ("highway", "residential"));
+        f.add (Feature.line ("West Street", { 10.010, 20.000, 10.000, 20.000 }).tag ("highway", "residential"));
+        f.add (Feature.line (null, { 10.010, 20.010, 10.010, 20.020 }).tag ("highway", "steps"));
+        f.add (Feature.line ("Far Street", { 10.010, 20.020, 10.010, 20.030 }).tag ("highway", "residential"));
+        // a bridge over North Street, which doesn't join it
+        f.add (Feature.line ("High Road", { 10.008, 20.005, 10.012, 20.005 }).tag ("highway", "motorway").tag ("oneway", "no"));
+        // an island, and its ferry
+        f.add (Feature.line ("Harbour Ferry", { 10.000, 20.000, 10.000, 19.950 }).tag ("route", "ferry"));
+        f.add (Feature.line ("Quay", { 10.000, 19.950, 10.005, 19.950 }).tag ("highway", "residential"));
+        var file = Path.build_filename (dir, "rules.map");
+        try { MapWriter.write (file, f, 9.98, 19.93, 10.03, 20.05, 14); } catch (Error e) { error (e.message); }
+        var m = open_map (file);
+        eq (steps_of (route_of (m, Travel.CAR, 10.000, 20.002, 10.000, 20.008)), "Head east along South Street | Arrive", "along the one way");
+        eq (route_error (m, Travel.CAR, 10.000, 20.008, 10.000, 20.002), "no way", "a car can't turn back in it, nor go on");
+        eq (steps_of (route_of (m, Travel.BICYCLE, 10.000, 20.008, 10.000, 20.002)),
+            "Head east along South Street | Turn left onto East Street | Turn left onto North Street | Turn left onto West Street | Turn left onto South Street | Arrive", "a bicycle goes round");
+        eq (steps_of (route_of (m, Travel.FOOT, 10.000, 20.008, 10.000, 20.002)), "Head west along South Street | Arrive", "walkers may go against it");
+        eq (route_error (m, Travel.CAR, 10.010, 20.002, 10.010, 20.028), "no way", "no car on steps");
+        eq (steps_of (route_of (m, Travel.FOOT, 10.010, 20.002, 10.010, 20.028)), "Head east along North Street | Take the steps | Carry on along Far Street | Arrive", "on foot, up the steps");
+        var over = route_of (m, Travel.CAR, 10.005, 20.000, 10.004, 19.950);
+        yes (over.ferry, "it takes the ferry");
+        eq (steps_of (over), "Head south along West Street | Take the ferry: Harbour Ferry | Turn right onto Quay | Arrive", "to the island");
     });
 
     Test.add_func ("/listing", () => {

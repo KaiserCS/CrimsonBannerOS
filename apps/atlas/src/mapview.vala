@@ -31,6 +31,8 @@ public class MapView : Gtk.DrawingArea {
     public bool synchronous { get; set; }
 
     public signal void view_changed ();
+    /// A right click: what may be done at that place.
+    public signal void place_asked (double x, double y, double lat, double lon);
 
     /// What's hidden: "names" (streets, rivers and road numbers), or a group of useful places (useful.vala).
     private GenericSet<string> hidden = new GenericSet<string> (str_hash, str_equal);
@@ -60,6 +62,13 @@ public class MapView : Gtk.DrawingArea {
     private bool has_pin;
     private double pin_lat;
     private double pin_lon;
+    private Route? route;
+    // the route in pixels at the zoom, without the points that wouldn't show
+    private double[] route_line = {};
+    private int route_zoom = -1;
+    private bool has_step;
+    private double step_lat;
+    private double step_lon;
     private double drag_x;
     private double drag_y;
     private double wheel;
@@ -84,6 +93,14 @@ public class MapView : Gtk.DrawingArea {
         var click = new Gtk.GestureClick ();
         click.pressed.connect ((n, x, y) => { if (n == 2) zoom_by (1, x, y); });
         add_controller (click);
+
+        var other = new Gtk.GestureClick ();
+        other.button = Gdk.BUTTON_SECONDARY;
+        other.pressed.connect ((n, x, y) => {
+            if (map == null) return;
+            place_asked (x, y, Mercator.y_to_lat (cy + y - get_height () / 2.0, zoom), Mercator.x_to_lon (cx + x - get_width () / 2.0, zoom));
+        });
+        add_controller (other);
 
         var scroll = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL);
         double mouse_x = -1, mouse_y = -1;
@@ -137,6 +154,7 @@ public class MapView : Gtk.DrawingArea {
         map = m;
         clear ();
         has_pin = false;
+        show_route (null);
         if (m == null) { queue_draw (); view_changed (); return; }
         double lat = at != null ? at[0] : (m.min_lat + m.max_lat) / 2, lon = at != null ? at[1] : (m.min_lon + m.max_lon) / 2;
         go_to (lat, lon, fit_zoom >= 0 ? fit_zoom : fit (m));
@@ -164,6 +182,43 @@ public class MapView : Gtk.DrawingArea {
         go_to (lat, lon, z);
         has_pin = true; pin_lat = lat; pin_lon = lon;
         queue_draw ();
+    }
+
+    /// Puts a route on the map in place of the last one and of the pin; null: takes it off.
+    public void show_route (Route? r) {
+        if (r != null) has_pin = false;
+        route = r;
+        route_zoom = -1;
+        has_step = false;
+        queue_draw ();
+    }
+
+    /// Moves so all of the route shows, clear of what covers the left of the view.
+    public void fit_route (int covered) {
+        if (route == null || route.pts.length < 2) return;
+        double x0 = double.MAX, y0 = double.MAX, x1 = -double.MAX, y1 = -double.MAX;
+        for (int i = 0; i < route.pts.length; i += 2) {
+            double x = Mercator.lon_to_x (route.pts[i + 1], 0), y = Mercator.lat_to_y (route.pts[i], 0);
+            x0 = double.min (x0, x); x1 = double.max (x1, x); y0 = double.min (y0, y); y1 = double.max (y1, y);
+        }
+        double w = double.max (100, (get_width () > 0 ? get_width () : 1000) - covered - 80), h = double.max (100, (get_height () > 0 ? get_height () : 700) - 110);
+        int z = 17;
+        while (z > MIN_ZOOM && ((x1 - x0) * (1 << z) > w || (y1 - y0) * (1 << z) > h)) z--;
+        go_beside ((x0 + x1) / 2, (y0 + y1) / 2, z, covered);
+    }
+
+    /// Looks closely at one place on the route, and marks it.
+    public void show_step (double lat, double lon, int covered) {
+        has_step = true; step_lat = lat; step_lon = lon;
+        go_beside (Mercator.lon_to_x (lon, 0), Mercator.lat_to_y (lat, 0), int.max (zoom, 16), covered);
+    }
+
+    /// Goes to a place (in pixels at zoom 0), in the middle of the part of the view that isn't covered.
+    private void go_beside (double x, double y, int z, int covered) {
+        zoom = z.clamp (MIN_ZOOM, MAX_ZOOM);
+        cx = x * (1 << zoom) - covered / 2.0;
+        cy = y * (1 << zoom);
+        changed ();
     }
 
     public void use_palette (Palette p) {
@@ -360,6 +415,7 @@ public class MapView : Gtk.DrawingArea {
                 break;
             }
         }
+        draw_route (cr, left, top, width, height);
         // the most important first: each takes its room, and what comes after goes where there's some left
         var room = new Room ();
         draw_labels (cr, labels, left, top, width, height, room);
@@ -367,7 +423,8 @@ public class MapView : Gtk.DrawingArea {
         draw_marks (cr, marks, left, top, width, height, room);
         draw_line_names (cr, line_names, false, left, top, width, height, room);
         draw_mark_names (cr, left, top, room);
-        draw_pin (cr, left, top);
+        draw_route_ends (cr, left, top);
+        if (has_pin) draw_pin (cr, pin_lat, pin_lon, left, top);
         draw_scale (cr, height);
         draw_attribution (cr, width, height);
     }
@@ -592,9 +649,60 @@ public class MapView : Gtk.DrawingArea {
         }
     }
 
-    private void draw_pin (Cairo.Context cr, double left, double top) {
-        if (!has_pin) return;
-        double px = Mercator.lon_to_x (pin_lon, zoom) - left, py = Mercator.lat_to_y (pin_lat, zoom) - top;
+    /// The route, over the roads and under the names.
+    private void draw_route (Cairo.Context cr, double left, double top, int width, int height) {
+        if (route == null) return;
+        if (route_zoom != zoom) {
+            double[] line = {};
+            for (int i = 0; i < route.pts.length; i += 2) {
+                double x = Mercator.lon_to_x (route.pts[i + 1], zoom), y = Mercator.lat_to_y (route.pts[i], zoom);
+                int n = line.length;
+                if (n > 0 && i < route.pts.length - 2 && Math.hypot (x - line[n - 2], y - line[n - 1]) < 1.5) continue;
+                line += x; line += y;
+            }
+            route_line = line;
+            route_zoom = zoom;
+        }
+        cr.new_path ();
+        bool on = false;
+        for (int i = 2; i < route_line.length; i += 2) {
+            double x0 = route_line[i - 2] - left, y0 = route_line[i - 1] - top, x1 = route_line[i] - left, y1 = route_line[i + 1] - top;
+            if (double.max (x0, x1) < -20 || double.max (y0, y1) < -20 || double.min (x0, x1) > width + 20 || double.min (y0, y1) > height + 20) { on = false; continue; }
+            if (!on) cr.move_to (x0, y0);
+            cr.line_to (x1, y1);
+            on = true;
+        }
+        cr.set_line_join (Cairo.LineJoin.ROUND);
+        cr.set_line_cap (Cairo.LineCap.ROUND);
+        cr.set_source_rgb (1, 1, 1);
+        cr.set_line_width (8.5);
+        cr.stroke_preserve ();
+        cr.set_source_rgb (0x1D / 255.0, 0x6F / 255.0, 0xD8 / 255.0);
+        cr.set_line_width (5.5);
+        cr.stroke ();
+    }
+
+    /// A ring where the route starts, a pin where it ends, and a dot at the step being looked at.
+    private void draw_route_ends (Cairo.Context cr, double left, double top) {
+        if (route == null || route.pts.length < 4) return;
+        int n = route.pts.length;
+        ring (cr, Mercator.lon_to_x (route.pts[1], zoom) - left, Mercator.lat_to_y (route.pts[0], zoom) - top, 7);
+        if (has_step) ring (cr, Mercator.lon_to_x (step_lon, zoom) - left, Mercator.lat_to_y (step_lat, zoom) - top, 9);
+        draw_pin (cr, route.pts[n - 2], route.pts[n - 1], left, top);
+    }
+
+    private static void ring (Cairo.Context cr, double x, double y, double r) {
+        cr.new_path ();
+        cr.arc (x, y, r, 0, 2 * Math.PI);
+        cr.set_source_rgb (1, 1, 1);
+        cr.fill_preserve ();
+        cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
+        cr.set_line_width (3.5);
+        cr.stroke ();
+    }
+
+    private void draw_pin (Cairo.Context cr, double lat, double lon, double left, double top) {
+        double px = Mercator.lon_to_x (lon, zoom) - left, py = Mercator.lat_to_y (lat, zoom) - top;
         cr.new_path ();
         cr.move_to (px, py);
         cr.curve_to (px - 3, py - 8, px - 10, py - 12, px - 10, py - 20);

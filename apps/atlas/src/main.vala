@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // crimson-atlas: Atlas. It goes online only to list the maps and download the one a person picks; no telemetry.
 //   crimson-atlas [FILE.map]            open Atlas, with a Mapsforge map given (copied in with the others)
-//   crimson-atlas --sample PAGE         the example island: map, map-search, map-street, maps, about; nothing saved
+//   crimson-atlas --sample PAGE         the example island: map, map-search, map-street, map-route, maps, about; nothing saved
 //   crimson-atlas --palette day|night   the map's colours (with --sample)
 //   crimson-atlas --screenshot FILE     draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-atlas --light               light, whatever the desktop says (with --screenshot)
@@ -16,7 +16,7 @@ int main (string[] args) {
         else if (args[i] == "--sample" && i + 1 < args.length) sample = args[++i];
         else if (args[i] == "--palette" && i + 1 < args.length) palette = args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-atlas [FILE.map] [--sample map|map-search|map-street|maps|about] [--palette day|night] [--screenshot FILE] [--light]\n");
+            print ("crimson-atlas [FILE.map] [--sample map|map-search|map-street|map-route|maps|about] [--palette day|night] [--screenshot FILE] [--light]\n");
             return 0;
         }
         else if (!args[i].has_prefix ("-")) file = args[i];

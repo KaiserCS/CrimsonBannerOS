@@ -30,6 +30,9 @@ it uses none of Mapsforge's code.
   Streets and useful places are searched within 15 km of the middle of the map, by name or by kind (`pharmacy`), the
   nearest first. They're read from the map file when a person searches, which takes a second or two in a large city, and
   nothing about them is saved. Only what OpenStreetMap's data marks as such in the map file can be found by kind.
+- **Route:** the way from one place to another by car, by bicycle or on foot, with its time, distance and what to do at
+  each turn. Type both ends, take the middle of the map, or right-click the map ("Route from here", "Route to here").
+  Press a step to see it on the map. Nothing about a route is sent or saved.
 - **Maps:** the maps on this computer (open, remove) and the server's, by continent. Any Mapsforge `.map` file opened
   with Atlas is copied in with them.
 - An example island (`Example Island.map`, written by Atlas itself) is there before any map is downloaded.
@@ -49,6 +52,22 @@ file's zoom 8 detail, simplified. It reads them a square at a time as they're ne
 open; `MapView` shows the roads and borders meanwhile. State lines appear only where the map file marks them as such:
 the United States maps mostly don't.
 
+## How it finds routes
+
+Mapsforge's files are made for drawing, but at their most detailed zooms roads keep all their points, and roads that
+meet share one. `RoadTile` (`src/roads.vala`) turns a tile's roads into a network, cut exactly on the tile's edges so it
+joins the next tile's; `Router` (`src/routing.vala`) searches it with A*, reading tiles as it comes to them. Near both ends
+every road counts; further off only the larger ones, and all of them on a second try if those don't join up. A trip across
+a city takes well under a second and one of 1,000 km some 10 seconds.
+
+What the map files don't hold, a route can't know:
+
+- Speed limits, closures and traffic. Times come from a usual speed for each kind of road, less a little at junctions.
+- Banned turns, and which rings are roundabouts. One-way roads are kept to; a small round ring is taken as a roundabout.
+- Roads outside the open map. A route stays within one map file.
+
+Private roads are used only when there's no better way, and the panel says so, as it does for ferries.
+
 ## Building
 
 Atlas 2.0 is Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`), like Council, Planner and People's
@@ -61,10 +80,11 @@ Archive. The maps, the places index (`<map>.places.json`) and the settings are t
 | `src/writer.vala`, `src/sample.vala` | a small Mapsforge writer, and the example island it writes |
 | `src/linenames.vala`, `src/useful.vala`, `src/symbols.vala` | names along roads and rivers; the kinds of useful place, and their symbols |
 | `src/nearby.vala` | streets and useful places around a point, for search |
+| `src/roads.vala`, `src/routing.vala` | a tile's roads as a network; the way from one place to another, and its directions |
 | `src/renderer.vala`, `src/places.vala` | tiles drawn with cairo; the places on a map, and search |
 | `src/mirror.vala` | the Mapsforge server's lists and resumed downloads (libsoup), and the maps on this computer |
-| `src/mapview.vala`, `src/window.vala`, `src/main.vala` | the map, the window (Map, Maps, About the maps) |
-| `test/unit.vala` | the tests: map files written and read back, tiles drawn, places, and the server through a stand-in on this computer, so no test goes online |
+| `src/mapview.vala`, `src/routepanel.vala`, `src/window.vala`, `src/main.vala` | the map, the route panel, the window (Map, Maps, About the maps) |
+| `test/unit.vala` | the tests: map files written and read back, tiles drawn, places, routes, and the server through a stand-in on this computer, so no test goes online |
 
 ```bash
 sudo pacman -S --needed vala gtk4 json-glib libsoup3 cairo pango meson ninja
