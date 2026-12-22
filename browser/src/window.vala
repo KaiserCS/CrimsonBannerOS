@@ -274,9 +274,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         // nothing is known about a connection until the page starts to arrive
         var at = current != null && current.arrived ? current.view.uri ?? "" : "";
         if (at.has_prefix ("https://")) {
-            unowned TlsCertificate cert;
-            TlsCertificateFlags flags;
-            bool good = current.view.get_tls_info (out cert, out flags) && flags == 0;
+            bool good = current.encrypted;
             icon = good ? "channel-secure-symbolic" : "channel-insecure-symbolic";
             tip = good ? "Secure connection" : "This site's certificate has a problem";
         } else if (at.has_prefix ("http://")) {
@@ -349,6 +347,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         var t = (Tab) page;
         t.gone = true;
         app.extensions.forget (t.view);
+        app.keys.left (t);
         app.extensions.tab_event (t, "removed");
         rack.follow (tabs);
         if (!private_window && t.address () != "") closed.add (t.address ());
@@ -365,6 +364,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             var t = (Tab) tabs.get_nth_page (i);
             t.gone = true;
             app.extensions.forget (t.view);
+            app.keys.left (t);
         }
         return false;
     }

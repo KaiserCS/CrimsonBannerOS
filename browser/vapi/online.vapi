@@ -69,6 +69,54 @@ namespace Online {
 		public void update (bool force);
 	}
 
+	namespace Keys {
+		[CCode (cname = "OnlineKeyStep", cprefix = "ONLINE_KEY_", cheader_filename = "seckey.h", has_type_id = false)]
+		public enum Step { INSERT, CHOOSE, WORKING, PIN, NEW_PIN, TOUCH, ACCOUNT, DONE, FAILED }
+		[CCode (cname = "OnlineKeyWish", cprefix = "ONLINE_KEY_", cheader_filename = "seckey.h", has_type_id = false)]
+		public enum Wish { NO, IF_CAN, MUST }
+		[CCode (cname = "OnlineKeyFunc", cheader_filename = "seckey.h")]
+		public delegate void Told (Step step, int number);
+		[CCode (cname = "online_key_is_fake", cheader_filename = "seckey.h")]
+		public bool is_fake ();
+
+		// the tests' pretend key: only when is_fake ()
+		[CCode (lower_case_cprefix = "online_fake_key_", cheader_filename = "fake-key.h")]
+		namespace Fake {
+			public void reset ();
+			public void count (int n);
+			[CCode (cname = "online_fake_key_touch")]
+			public void wait_for_touch (bool wait);
+			public void press (int which);
+			public void pin (string? pin);
+			public bool blinking ();
+			public int asked ();
+			public int held ();
+		}
+
+		[Compact]
+		[CCode (cname = "OnlineKeyJob", cprefix = "online_key_job_", lower_case_cprefix = "online_key_job_", free_function = "online_key_job_free", cheader_filename = "seckey.h")]
+		public class Job {
+			public Job (bool create, string rp_id, [CCode (array_length_type = "gsize")] uint8[] client_hash);
+			public void set_user ([CCode (array_length_type = "gsize")] uint8[] id, string name, string display, string rp_name);
+			public void add_algorithm (int cose);
+			public void add_credential ([CCode (array_length_type = "gsize")] uint8[] id);
+			public void set_wishes (Wish verify, Wish keep);
+			public void start (owned Told told);
+			public void answer (string pin);
+			public void pick (int account);
+			public unowned string? account (int account);
+			public unowned string? error ();
+			public unowned string? why ();
+			public GLib.Bytes? credential_id ();
+			public GLib.Bytes? auth_data ();
+			public GLib.Bytes? signature ();
+			public GLib.Bytes? user_id ();
+			public GLib.Bytes? public_key ();
+			public int algorithm ();
+			public bool kept ();
+		}
+	}
+
 	[CCode (cname = "adblock_to_webkit", cheader_filename = "adblock.h")]
 	public string filters_to_webkit (string filters, [CCode (array_length = false, array_null_terminated = true)] string[]? allow_sites, bool cosmetic, void* stats);
 

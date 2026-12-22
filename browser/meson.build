@@ -1,6 +1,6 @@
 # Crimson Online: GTK 4 + WebKitGTK web browser (GPL-3.0-or-later). The window is Vala on Crimson Banner's GTK theme
 # (crimson-gtk/); the blocker, the bookmarks and history file and the address bar's rules are C.
-# Arch / CachyOS: sudo pacman -S --needed vala webkitgtk-6.0 gtk4 json-glib libsoup3 meson ninja
+# Arch / CachyOS: sudo pacman -S --needed vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 meson ninja
 # For sound and video in pages (WebKit plays media through GStreamer): gst-plugins-good gst-plugins-bad gst-libav
 project('redstar-online', ['vala', 'c'], version: files('../VERSION'), license: 'GPL-3.0-or-later',
   default_options: ['c_std=gnu11', 'warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
@@ -16,6 +16,7 @@ gtk = dependency('gtk4', version: '>= 4.12')
 webkit = dependency('webkitgtk-6.0', version: '>= 2.42')
 json = dependency('json-glib-1.0', version: '>= 1.6')
 soup = dependency('libsoup-3.0')
+fido = dependency('libfido2', version: '>= 1.12')     # security keys on USB
 gst = dependency('gstreamer-1.0')     # only to check that WebKit's media plugins are there
 
 gnome = import('gnome')
@@ -24,8 +25,8 @@ resources = gnome.compile_resources('online-resources', 'data/online.gresource.x
   source_dir: 'data', c_name: 'online')
 
 # the C parts, with more warnings than Vala's generated C can take
-engine = static_library('online-engine', 'src/store.c', 'src/filters.c', 'src/adblock.c', 'src/util.c',
-  dependencies: [glib, gio, webkit, json, soup], override_options: ['warning_level=2'])
+engine = static_library('online-engine', 'src/store.c', 'src/filters.c', 'src/adblock.c', 'src/util.c', 'src/seckey.c',
+  dependencies: [glib, gio, webkit, json, soup, fido], override_options: ['warning_level=2'])
 
 # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside the
 # project's folder)
@@ -35,18 +36,29 @@ theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crims
   source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
 
 vala = meson.get_compiler('vala')
-executable('redstar-online',
+needs = [glib, gio, gtk, webkit, json, soup, gst, meson.get_compiler('c').find_library('m', required: false)]
+browser = static_library('online-browser',
   'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/permissions.vala', 'src/downloads.vala',
-  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/extensions.vala', 'src/extension-pages.vala', theme, theme_resources, resources, version_h,
-  dependencies: [glib, gio, gtk, webkit, json, soup, gst, vala.find_library('posix'),
-                 meson.get_compiler('c').find_library('m', required: false), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
-  link_with: engine, include_directories: include_directories('src'),
-  install: true)
+  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/passkey-model.vala', 'src/passkeys.vala', theme, theme_resources, resources, version_h,
+  dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
+  include_directories: include_directories('src', 'test'))
+executable('redstar-online', link_whole: browser, link_with: engine, dependencies: needs + [fido], install: true)
+
+# the same browser with a pretend security key in it, for the self-test: never installed
+cbor = dependency('libcbor')
+crypto = dependency('libcrypto')
+executable('redstar-online-fake-key', 'test/fake-key.c', link_whole: browser, link_with: engine, dependencies: needs + [fido, cbor, crypto])
 
 unit = executable('online-unit', 'test/unit.c', 'src/adblock.c', 'src/util.c', dependencies: [glib])
 store_test = executable('online-store-test', 'test/store-test.c', 'src/store.c', dependencies: [glib, gio, json])
 ext_test = executable('online-ext-test', 'test/ext-test.vala', 'src/ext-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
 test('extensions: manifests, sites, choices and rules', ext_test, args: [meson.current_source_dir() / 'test/extensions'])
+key_test = executable('online-key-test', 'test/seckey-test.c', 'test/fake-key.c', 'src/seckey.c', dependencies: [glib, fido, cbor, crypto])
+passkey_test = executable('online-passkey-test', 'test/passkey-test.vala', 'src/passkey-model.vala',
+  dependencies: [glib, gio, json, soup, webkit, gtk, vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
+  include_directories: include_directories('src'))
+test('security keys: registering, signing in, PINs', key_test)
+test('security keys: which site may ask for what', passkey_test)
 test('converter and address bar', unit)
 test('bookmarks and history file', store_test)
 

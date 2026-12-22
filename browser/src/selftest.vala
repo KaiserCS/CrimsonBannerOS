@@ -226,6 +226,7 @@ private class SelfTest : Object {
             "it has the page's text and none of its scripts");
 
         yield extensions (w);
+        if (Keys.is_fake ()) yield keys (w); else print ("SKIP security keys: they need redstar-online-fake-key\n");
 
         expect ("pdf");
         var pdf = Path.build_filename (dir, "page.pdf");
@@ -250,7 +251,8 @@ private class SelfTest : Object {
             if (path == "/cookie") {
                 type = "text/plain";
                 body = "cookie:" + (msg.get_request_headers ().get_list ("Cookie") ?? "none");
-            } else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
+            } else if (path == "/keys") body = KEYS_PAGE;
+            else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
             else if (path.has_suffix (".png")) {
                 uint8[] png = {};
                 try { FileUtils.get_data (Path.build_filename (dir, "ok.png"), out png); } catch (Error e) { }
@@ -438,6 +440,193 @@ private class SelfTest : Object {
         runner.remove (back);
         check (runner.find (x.id) == null && !saved_choices ().contains (folder) && FileUtils.test (script, FileTest.EXISTS), "removed, it's forgotten and the folder is left alone");
         runner.set_developer (false);
+    }
+
+    // ── security keys, with the pretend one (browser/test/fake-key.c) ──
+
+    /// A site that uses them, and checks what it gets as its server would.
+    private const string KEYS_PAGE = """<!doctype html><title>Keys</title><iframe src=/framed></iframe><script>
+        const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+        const bytes = s => new TextEncoder().encode(s), out = document.documentElement.dataset, known = {};
+        const made = (user, more = {}, rp = {}) => navigator.credentials.create({ publicKey: { challenge: bytes('make ' + user), rp: { name: 'Site', ...rp },
+          user: { id: bytes(user), name: user, displayName: user }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], extensions: { credProps: true }, ...more } });
+        const signed = (more = {}) => navigator.credentials.get({ publicKey: { challenge: bytes('sign in'), ...more } });
+        const allowed = (...users) => users.map(u => ({ type: 'public-key', id: known[u].rawId }));
+        const tell = p => { delete out.said; p.then(v => out.said = v, e => out.said = e.name + ''); };
+        const seen = c => { const d = JSON.parse(new TextDecoder().decode(c.response.clientDataJSON)); return [d.type, atob(d.challenge.replace(/-/g, '+').replace(/_/g, '/')), d.origin === location.origin, d.crossOrigin].join(); };
+        async function register(user, more, rp) {
+          const c = known[user] = await made(user, more, rp), a = new Uint8Array(c.response.getAuthenticatorData());
+          const rpid = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes('localhost')));
+          return [c instanceof PublicKeyCredential && c.id === b64(c.rawId) && c.response instanceof AuthenticatorAttestationResponse, seen(c), rpid.every((x, i) => x === a[i]),
+            a[32] & 5, a.slice(37, 53).every(x => x === 0), new TextDecoder('latin1').decode(c.response.attestationObject).includes('fmtdnone'), c.getClientExtensionResults().credProps.rk, c.toJSON().response.publicKeyAlgorithm].join('|');
+        }
+        async function login(user, more) {
+          const c = await signed(user ? { allowCredentials: allowed(user), ...more } : more), r = c.response, a = new Uint8Array(r.authenticatorData);
+          const whose = r.userHandle ? new TextDecoder().decode(r.userHandle) : user;
+          const key = await crypto.subtle.importKey('spki', known[whose].response.getPublicKey(), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+          // the signature's two numbers, out of their wrapping
+          const s = new Uint8Array(r.signature), one = 4 + s[3], raw = [s.slice(4, one), s.slice(one + 2)].flatMap(n => [...n.length > 32 ? n.slice(n.length - 32) : [...Array(32 - n.length).fill(0), ...n]]);
+          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', r.clientDataJSON));
+          return [whose, seen(c), a[32] & 5, await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, new Uint8Array(raw), new Uint8Array([...a, ...hash]))].join('|');
+        }
+        </script>""";
+
+    /// The prompt, once it says `words`.
+    private async Keys.Prompt? prompted (string words) {
+        for (int i = 0; i < 60; i++) {
+            if (app.keys.prompt != null && words in app.keys.prompt.shown_words) return app.keys.prompt;
+            yield pause (50);
+        }
+        return null;
+    }
+
+    private async void start (Tab t, string script) { yield ask (t, "tell(" + script + "), 0"); }
+
+    /// Asks, and says what came back when nobody was asked anything.
+    private async string at_once (Tab t, string script) {
+        yield start (t, script);
+        var said = yield left_on (t, "said");
+        return app.keys.prompt == null ? said : "prompted";
+    }
+
+    private async void keys (BrowserWindow w) throws Error {
+        uint port = server.get_uris ().data.get_port ();
+        string site = "http://localhost:%u".printf (port), number = "http://127.0.0.1:%u".printf (port);
+        Keys.Fake.reset ();
+        yield go (w.current, site + "/keys");
+        yield titled (w, "Keys");
+        var probe = yield w.current.view.call_async_javascript_function ("return [typeof PublicKeyCredential, await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(), "
+            + "typeof crimsonPage, typeof webkit === 'undefined' || !webkit.messageHandlers || !webkit.messageHandlers.crimson_key, typeof frames[0].PublicKeyCredential, "
+            + "(() => { try { new PublicKeyCredential(); return 'made'; } catch (e) { return e.name; } })()].join()", -1, null, null, null);
+        check (probe.to_string () == "function,false,undefined,true,undefined,TypeError", "a page finds security keys on offer, its frames don't, and it can't reach what's behind them (%s)".printf (probe.to_string ()));
+
+        // registering, with a key that isn't plugged in yet
+        Keys.Fake.count (0);
+        Keys.Fake.wait_for_touch (true);
+        yield start (w.current, "register('ana')");
+        var p = yield prompted ("Plug in");
+        check (p != null && p.shown_site == "localhost" && p.modal, "registering asks for the key, naming the site");
+        check ((yield at_once_while (w.current, "signed()")) == "NotAllowedError", "one request at a time");
+        Keys.Fake.count (1);
+        check ((yield prompted ("Touch your key")) != null && Keys.Fake.held () == 0, "plugged in, it waits to be touched");
+        Keys.Fake.press (0);
+        yield left_on (w.current, "said");
+        Keys.Fake.wait_for_touch (false);
+        yield start (w.current, "register('bo')");
+        var got = yield left_on (w.current, "said");
+        check (got == "true|webauthn.create,make bo,true,false|true|1|true|true|false|-7", "touched, the site gets a key of its own, and not which model it is (%s)".printf (got));
+        yield start (w.current, "login('bo')");
+        got = yield left_on (w.current, "said");
+        check (got == "bo|webauthn.get,sign in,true,false|1|true", "signing in, the signature is right (%s)".printf (got));
+        yield start (w.current, "register('bo', { excludeCredentials: allowed('ana', 'bo') })");
+        p = yield prompted ("already registered");
+        check (p != null && (yield ask (w.current, "'' + out.said")) == "undefined", "a key that's registered already says so, to the person first");
+        if (p != null) p.press_cancel ();
+        check ((yield left_on (w.current, "said")) == "InvalidStateError", "and then to the site");
+
+        // the PIN
+        Keys.Fake.pin ("2580");
+        yield start (w.current, "login('bo', { userVerification: 'required' })");
+        p = yield prompted ("Type the key's PIN");
+        check (p != null && p.wants_pin, "a key with a PIN asks for it");
+        if (p != null) p.type ("1111");
+        p = yield prompted ("7 tries are left");
+        check (p != null, "a wrong one says how many tries are left");
+        if (p != null) p.type ("2580");
+        got = yield left_on (w.current, "said");
+        check (got == "bo|webauthn.get,sign in,true,false|5|true", "the right one signs in, and the site is told it was checked (%s)".printf (got));
+        foreach (unowned string who in new string[] { "cy", "di" }) {
+            yield start (w.current, "register('" + who + "', { authenticatorSelection: { residentKey: 'required', userVerification: 'required' } })");
+            p = yield prompted ("Type the key's PIN");
+            if (p != null) p.type ("2580");
+            got = yield left_on (w.current, "said");
+        }
+        check (got.has_suffix ("|5|true|true|true|-7"), "an account can be kept on the key (%s)".printf (got));
+        yield start (w.current, "login(null, { userVerification: 'required' })");
+        p = yield prompted ("Type the key's PIN");
+        if (p != null) p.type ("2580");
+        p = yield prompted ("Which account");
+        check (p != null, "with several there, the person picks");
+        if (p != null) p.press_account (1);
+        got = yield left_on (w.current, "said");
+        check (got.has_prefix ("di|") && got.has_suffix ("|5|true"), "and signs in as that one (%s)".printf (got));
+        Keys.Fake.pin (null);
+
+        // sites that lie, or ask from where they may not
+        int asked = Keys.Fake.asked ();
+        string[] lies = {};
+        foreach (unowned string rp in new string[] { "example.org", "com", "", "127.0.0.1", "localhost.example.org" }) {
+            lies += yield at_once (w.current, "register('x', {}, { id: '" + rp + "' })");
+            lies += yield at_once (w.current, "signed({ rpId: '" + rp + "' })");
+        }
+        bool all = true;
+        foreach (var l in lies) if (l != "SecurityError") all = false;
+        check (all && lies.length == 10, "asking for another site's keys is refused, and nobody is asked (%s)".printf (string.joinv (" ", lies)));
+        var forged = "{\"op\":\"get\",\"n\":1,\"challenge\":\"AAEC\",\"page\":\"%s\"}";
+        check ("NotAllowedError" in (yield app.keys.hear (w.current, forged.printf ("another page's"))) && "NotAllowedError" in (yield app.keys.hear (w.current, forged.printf (""))),
+            "a message that isn't from the page that's there is refused");
+        check ("TypeError" in (yield app.keys.hear (w.current, "[]")) && "error" in (yield app.keys.hear (w.current, "{")), "so is nonsense");
+        yield go (w.current, number + "/keys");
+        check ((yield at_once (w.current, "signed()")) == "SecurityError", "and a site with no encryption and no name");
+        check (Keys.Fake.asked () == asked, "the key heard of none of it");
+
+        // called off
+        Keys.Fake.wait_for_touch (true);
+        yield go (w.current, site + "/keys");
+        yield start (w.current, "(window.stop1 = new AbortController(), navigator.credentials.get({ signal: stop1.signal, publicKey: { challenge: bytes('x') } }))");
+        check ((yield prompted ("Touch")) != null, "the prompt is up");
+        yield ask (w.current, "stop1.abort(), 0");
+        yield done ();
+        check ((yield left_on (w.current, "said")) == "AbortError" && !(yield still_blinking ()), "the site calls it off: the prompt goes, and the key stops");
+        yield start (w.current, "signed()");
+        yield prompted ("Touch");
+        yield go (w.current, site + "/page");
+        check (app.keys.prompt == null && !(yield still_blinking ()), "so it does when the page is left");
+        yield go (w.current, site + "/keys");
+        string[] times = {};
+        for (int i = 0; i < 3; i++) {
+            yield start (w.current, "signed()");
+            p = yield prompted ("Touch");
+            if (p != null) p.press_cancel ();
+            times += yield left_on (w.current, "said");
+            yield done ();
+        }
+        check (string.joinv (" ", times) == "NotAllowedError NotAllowedError NotAllowedError", "Cancel tells the site only that it wasn't allowed");
+        check ((yield at_once (w.current, "signed()")) == "NotAllowedError", "after three, the page can't go on asking");
+        yield go (w.current, site + "/keys");
+        yield start (w.current, "setTimeout(() => tell(signed()), 300) && new Promise(() => {})");
+        w.add_tab (uri ("a.html"), true);
+        yield pause (800);
+        check (app.keys.prompt == null && Keys.Fake.asked () > asked, "a tab behind another can't ask");
+        w.close_tab (w.current);
+        WeakRef tab;
+        expect ("loaded");
+        w.add_tab (site + "/keys", true);
+        yield arrived ();
+        tab = WeakRef (w.current);
+        yield start (w.current, "signed()");
+        p = yield prompted ("Touch");
+        check (p != null, "another tab can");
+        p = null;
+        w.close_tab (w.current);
+        yield done ();
+        check (!(yield still_blinking ()), "closing it calls it off");
+        for (int i = 0; i < 20 && tab.get () != null; i++) yield pause (100);
+        check (tab.get () == null, "and it's let go of");
+        Keys.Fake.reset ();
+    }
+
+    private async string at_once_while (Tab t, string script) {
+        yield ask (t, script + ".then(() => out.second = 'made', e => out.second = e.name), 0");
+        return yield left_on (t, "second");
+    }
+
+    /// The request is over.
+    private async void done () { for (int i = 0; i < 60 && app.keys.prompt != null; i++) yield pause (50); }
+
+    private async bool still_blinking () {
+        for (int i = 0; i < 20 && Keys.Fake.blinking (); i++) yield pause (50);
+        return Keys.Fake.blinking ();
     }
 
     private static string saved_choices () {

@@ -152,6 +152,8 @@ public class Seat : Object {
     public int number;
     /// Extensions opened from the toolbar on the page in the tab, by id: the site they may see until it's left.
     public HashTable<string, string> lent = new HashTable<string, string> (str_hash, str_equal);
+    /// The browser's own scripts for pages (security keys): no extension's, and always there.
+    public GenericArray<WebKit.UserScript> scripts = new GenericArray<WebKit.UserScript> ();
     internal GenericArray<Door> doors = new GenericArray<Door> ();
     internal GenericArray<WebKit.UserContentFilter> filters = new GenericArray<WebKit.UserContentFilter> ();
     private static int last = 0;
@@ -349,6 +351,7 @@ public class Runner : Object {
     public void settle (Seat seat, bool private_window) {
         var ucm = seat.ucm;
         ucm.remove_all_scripts ();
+        for (int i = 0; i < seat.scripts.length; i++) ucm.add_script (seat.scripts[i]);
         ucm.remove_all_style_sheets ();
         for (int i = 0; i < seat.doors.length; i++) seat.doors[i].shut ();
         seat.doors.length = 0;

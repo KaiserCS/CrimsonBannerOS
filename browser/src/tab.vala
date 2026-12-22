@@ -26,6 +26,17 @@ public class Tab : Gtk.Box {
     public bool in_private { get { return win.private_window; } }
     public bool in_front { get { return win.current == this; } }
     public int place { get { return win.tabs.page_num (this); } }
+    public Gtk.Window window { get { return win; } }
+    /// Times in a row this page asked for a security key and was turned down: it isn't let go on for ever.
+    public int key_refusals = 0;
+    /// The page came over a connection whose certificate is good.
+    public bool encrypted {
+        get {
+            unowned TlsCertificate cert;
+            TlsCertificateFlags flags;
+            return view.get_tls_info (out cert, out flags) && flags == 0;
+        }
+    }
     public uint window_id { get { return win.get_id (); } }
 
     private unowned BrowserWindow win;
@@ -44,6 +55,7 @@ public class Tab : Gtk.Box {
         app = win.app;
         seat.tab = this;
         app.filters.follow (seat.ucm);
+        app.keys.follow (this);
         app.extensions.settle (seat, win.private_window);
         // (one a page opened would share the other tab's, and its extensions' messages would seem to come from there)
         if (related != null)
@@ -186,6 +198,8 @@ public class Tab : Gtk.Box {
             arrived = true;
             shown_uri = view.uri ?? "";
             app.extensions.went (this);
+            app.keys.left (this);
+            key_refusals = 0;
             if (entering_reader) entering_reader = false; else reader = false;
             var site = host (view.uri);
             view.zoom_level = site != "" ? app.store.zoom (site) : 1.0;

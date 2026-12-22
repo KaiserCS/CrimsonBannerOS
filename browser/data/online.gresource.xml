@@ -4,6 +4,8 @@
     <file>filters-builtin.txt</file>
     <file>reader.js</file>
     <file>ext-shim.js</file>
+    <file>passkeys.js</file>
+    <file>passkeys-door.js</file>
     <file>online.css</file>
   </gresource>
 </gresources>

@@ -17,6 +17,8 @@ public class App : Gtk.Application {
     public Downloads downloads;
     public Filters filters;
     public Ext.Runner extensions;
+    /// Security keys, for sites (passkeys.vala).
+    public Keys.Desk keys;
     public bool self_test;
     public bool dark;
     public int exit_status = 0;
@@ -92,6 +94,7 @@ public class App : Gtk.Application {
 
         filters = new Filters (cache);
         extensions = new Ext.Runner (this, cache);
+        keys = new Keys.Desk (this);
         if (!plain ("extensions")) extensions.start ();
         add_action_entries (ACTIONS, this);
         set_keys ();
