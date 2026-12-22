@@ -5,6 +5,7 @@
 #   titlebar-shot  the title bars drawn on their own (titlebar.c, without wlroots)
 #   inputtest   a virtual keyboard and mouse: Alt+Tab and the other shortcuts, menus closing on outside clicks,
 #               title-bar double-click and buttons, menus that reach past their window
+#   pentouchtest  a simulated pen tablet and touchscreen: as themselves, as a mouse, and at the lock screen
 #   compositor/test/run-tests.sh [path/to/redstar-comp]
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -23,6 +24,11 @@ for x in "$WP/stable/xdg-shell/xdg-shell.xml" "$WP/unstable/xdg-decoration/xdg-d
 done
 gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/nativetest" "$HERE/nativetest.c" "$WORK"/*-protocol.c $(pkg-config --cflags --libs wayland-client)
 gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/inputtest" "$HERE/inputtest.c" "$WORK"/*-protocol.c $(pkg-config --cflags --libs wayland-client xkbcommon)
+mkdir "$WORK/tablet"
+wayland-scanner client-header "$WP/stable/tablet/tablet-v2.xml" "$WORK/tablet/tablet-v2-client-protocol.h"
+wayland-scanner private-code "$WP/stable/tablet/tablet-v2.xml" "$WORK/tablet/tablet-v2.c"
+gcc -O2 -Wall -Wextra -Werror -I"$WORK" -I"$WORK/tablet" -o "$WORK/pentouchtest" "$HERE/pentouchtest.c" "$WORK/tablet/tablet-v2.c" "$WORK"/xdg-*-protocol.c \
+	$(pkg-config --cflags --libs wayland-client) -lm
 gcc -O2 -Wall -Wextra -Werror -o "$WORK/refreshprobe" "$HERE/refreshprobe.c" $(pkg-config --cflags --libs wayland-client)
 for proto in ext-image-capture-source ext-image-copy-capture ext-foreign-toplevel-list; do
 	xml="$WP/staging/$proto/$proto-v1.xml"
@@ -52,6 +58,7 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror -o "$WORK/titlebar-shot" "$HERE/titlebar-
 	$(pkg-config --cflags --libs cairo cairo-ft fontconfig) -lm
 "$WORK/titlebar-shot" "$WORK/titlebars.png" || exit 1
 REDSTAR_TEST_CAPTURE="$WORK/locktest" WLR_HEADLESS_OUTPUTS=2 timeout 20 "$COMP" -- "$WORK/locktest" 2>"$WORK/lock.log" || { tail -40 "$WORK/lock.log"; exit 1; }
+timeout 60 "$COMP" -- "$WORK/pentouchtest" 2>"$WORK/pentouch.log" || { tail -40 "$WORK/pentouch.log"; exit 1; }
 # exec keeps the session PID for the native client that tests shell-only thumbnails.
 REDSTAR_TRUSTED_INPUT="$WORK/inputtest" timeout 150 "$COMP" -- sh -c '"$1" && echo "--- keyboard and mouse ---" && "$3" && echo "--- nested (a window on another desktop) ---" && "$4" && echo "--- native Wayland window ---" && exec "$2"' \
 	sh "$WORK/comptest" "$WORK/nativetest" "$WORK/inputtest" "$WORK/nested.sh" \

@@ -18,6 +18,7 @@
  *   • click to focus and raise; the desktop window stays at the bottom and full screen; docks and notifications on top;
  *   • Alt+drag moves, Alt+right-drag resizes, dragging to the top edge maximises, to the left/right edge snaps half,
  *     to a corner a quarter, with a preview of where it will go in the shell's accent;
+ *   • pen tablets and touchscreens (pentouch.c): as themselves for programs that know them, else as the mouse;
  *   • Alt+F4 closes; Ctrl+Alt+Backspace quits; Ctrl+Alt+F1…F12 switch consoles when running on the hardware;
  *   • for X11 apps it keeps the EWMH bits the Red Star shell reads: _NET_WORKAREA (minus the taskbar's strut),
  *     _NET_FRAME_EXTENTS, _NET_MOVERESIZE_WINDOW (snapping), _NET_CLOSE_WINDOW, and the compositing-manager selection
@@ -117,6 +118,8 @@
 #include <wlr/util/region.h>
 
 #include "nested.h"
+#include "pentouch.h"
+#include "simulated-input.h"
 #include "titlebar.h"
 
 /* ───────────────────────── types ───────────────────────── */
@@ -271,6 +274,7 @@ struct server {
 	struct wlr_pointer_constraints_v1 *constraints;
 	struct wlr_pointer_constraint_v1 *constraint;       /* the one in force, if any */
 	struct wl_listener new_constraint;
+	struct pentouch *pentouch;              /* pen tablets and touchscreens */
 	struct wlr_seat *seat;
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *xcursor;
@@ -398,6 +402,7 @@ static bool token_take(struct view *v, const char *title);
 static void shell_token_line(struct view *v, struct ipc_client *only);
 static void role_command(struct server *s, char *arg, bool owner);
 static void lock_set(struct server *s, bool on);
+static int64_t mono_ms(void);
 static void dock_place(struct view *v);
 static void shell_screen_line(struct view *v, struct ipc_client *only);
 static bool stack_listed(struct view *v);
@@ -1397,11 +1402,15 @@ static struct view *view_at(struct server *s, double lx, double ly, struct wlr_s
 
 /* ───────────────────────── interactive move / resize ───────────────────────── */
 
+static bool can_grab(struct view *v, enum grab mode)
+{
+	return !v->fullscreen && v->kind != K_DESKTOP && v->kind != K_DOCK && !(mode == G_RESIZE && v->maximized);
+}
+
 static void begin_grab(struct view *v, enum grab mode, uint32_t edges)
 {
 	struct server *s = v->server;
-	if (v->fullscreen || v->kind == K_DESKTOP || v->kind == K_DOCK) return;
-	if (mode == G_RESIZE && v->maximized) return;
+	if (!can_grab(v, mode)) return;
 	s->grab = mode;
 	s->grab_view = v;
 	s->grab_x = s->cursor->x;
@@ -1419,13 +1428,19 @@ static void grab_motion(struct server *s);
  *    pointer until the next click;
  *  - it starts from where the button went down, so the window doesn't trail the pointer;
  *  - the client's pointer focus is cleared, so it isn't left thinking the button is still held on its title bar
- *    (it never gets the release, which ends the move here); the next press then reaches it as a fresh one. */
+ *    (it never gets the release, which ends the move here); the next press then reaches it as a fresh one.
+ * A pen or finger pressing the title bar becomes the pointer for the rest of the move (pentouch_take_over). */
 static void client_grab(struct view *v, enum grab mode, uint32_t edges)
 {
 	struct server *s = v->server;
-	if (s->buttons_down <= 0 || s->grab != G_NONE) return;
+	struct wlr_surface *surface = view_surface(v);
+	if (s->grab != G_NONE || !can_grab(v, mode)) return;
+	if (s->buttons_down <= 0) {
+		if (!surface || !pentouch_take_over(s->pentouch, wl_resource_get_client(surface->resource), 0,
+			&s->press_x, &s->press_y)) return;
+		s->buttons_down = 1;
+	}
 	begin_grab(v, mode, edges);
-	if (s->grab != mode) return;
 	s->grab_x = s->press_x;
 	s->grab_y = s->press_y;
 	wlr_seat_pointer_notify_clear_focus(s->seat);
@@ -3104,6 +3119,10 @@ static void ipc_command(struct ipc_client *c, char *line)
 	if (strcmp(line, "outputs") == 0) { outputs_describe(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-unplug") == 0) { test_unplug(s, c); return; }
 	if (getenv("REDSTAR_TEST_HOTPLUG") && strcmp(line, "test-plug") == 0) { test_plug(s, c); return; }
+	if (getenv("REDSTAR_TEST_HOTPLUG") && arg && strcmp(line, "test-input") == 0) {
+		ipc_send(s, c, simulated_input(s->backend, arg) ? "test-input-done" : "test-input-failed");
+		return;
+	}
 	if (strcmp(line, "role") == 0) { if (arg) role_command(s, arg, c->session_owner); return; }
 	if (strcmp(line, "lock") == 0) { lock_set(s, true); return; }
 	if (strcmp(line, "unlock") == 0) { if (c->session_owner && !s->ext_lock) lock_set(s, false); return; }
@@ -3499,6 +3518,7 @@ static void revoke_capture(struct server *s)
 static void lock_set(struct server *s, bool on)
 {
 	if (s->locked == on) return;
+	pentouch_cancel(s->pentouch);            /* a pen or finger still down belongs to neither side any more */
 	s->locked = on;
 	if (on) {
 		revoke_capture(s);
@@ -4049,6 +4069,7 @@ static void update_capabilities(struct server *s)
 {
 	uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
 	if (!wl_list_empty(&s->keyboards)) caps |= WL_SEAT_CAPABILITY_KEYBOARD;
+	if (pentouch_has_touch(s->pentouch)) caps |= WL_SEAT_CAPABILITY_TOUCH;
 	wlr_seat_set_capabilities(s->seat, caps);
 }
 
@@ -4077,6 +4098,9 @@ static void new_input(struct wl_listener *l, void *data)
 	switch (dev->type) {
 	case WLR_INPUT_DEVICE_KEYBOARD: new_keyboard(s, dev); break;
 	case WLR_INPUT_DEVICE_POINTER: wlr_cursor_attach_input_device(s->cursor, dev); break;
+	case WLR_INPUT_DEVICE_TOUCH:
+	case WLR_INPUT_DEVICE_TABLET:
+	case WLR_INPUT_DEVICE_TABLET_PAD: pentouch_add(s->pentouch, dev); break;
 	default: break;
 	}
 	update_capabilities(s);
@@ -4126,6 +4150,15 @@ static void surface_find_iter(struct wlr_scene_buffer *b, int x, int y, void *da
 	if (ss && ss->surface == f->surface) { f->x = x; f->y = y; f->found = true; }
 }
 
+/* false, and the point left alone, when it isn't shown */
+static bool surface_origin(struct server *s, struct wlr_surface *surface, double *x, double *y)
+{
+	struct surface_find f = { surface, 0, 0, false };
+	wlr_scene_node_for_each_buffer(&s->scene->tree.node, surface_find_iter, &f);
+	if (f.found) { *x = f.x; *y = f.y; }
+	return f.found;
+}
+
 static void process_motion(struct server *s, uint32_t time)
 {
 	if (s->grab == G_MOVE || s->grab == G_RESIZE) {
@@ -4135,9 +4168,7 @@ static void process_motion(struct server *s, uint32_t time)
 	if (s->press_surface && s->buttons_down > 0 && s->seat->pointer_state.focused_surface == s->press_surface) {
 		/* measured from where the surface is now: one that moves while held (Start growing upwards from its
 		 * top edge) got points from where it was at the press, so each step of a resize undid the last */
-		struct surface_find f = { s->press_surface, 0, 0, false };
-		wlr_scene_node_for_each_buffer(&s->scene->tree.node, surface_find_iter, &f);
-		if (f.found) { s->press_ox = f.x; s->press_oy = f.y; }
+		surface_origin(s, s->press_surface, &s->press_ox, &s->press_oy);
 		wlr_seat_pointer_notify_motion(s->seat, time, s->cursor->x - s->press_ox, s->cursor->y - s->press_oy);
 		return;
 	}
@@ -4229,12 +4260,25 @@ static void dismiss_popups(struct server *s, struct wlr_surface *clicked)
 	}
 }
 
-static void cursor_button(struct wl_listener *l, void *data)
+/* A press brings its window to the front and closes the menus it wasn't on. */
+static void press_on(struct server *s, struct view *v, struct wlr_surface *surface)
 {
-	struct server *s = wl_container_of(l, s, cursor_button);
-	struct wlr_pointer_button_event *e = data;
-	input_activity(s);
-	uint32_t state = e->state;
+	dismiss_popups(s, surface);
+	if (v && !v->unmanaged) focus_view(v);
+	else if (v && v->unmanaged && wlr_xwayland_surface_override_redirect_wants_focus(v->xs)) focus_view(v);
+}
+
+/* Alt+drag moves and resizes this window, whatever is under the pointer */
+static bool alt_drags(struct server *s, struct view *v)
+{
+	struct wlr_keyboard *kb = wlr_seat_get_keyboard(s->seat);
+	return !s->locked && v && !v->unmanaged && v->kind != K_DESKTOP &&
+		kb && (wlr_keyboard_get_modifiers(kb) & WLR_MODIFIER_ALT);
+}
+
+/* A mouse button, or a pen or finger standing in for one. */
+static void pointer_button(struct server *s, uint32_t time, uint32_t button, uint32_t state)
+{
 	bool pressed = state == WL_POINTER_BUTTON_STATE_PRESSED;
 	if (pressed) { s->buttons_down++; s->press_x = s->cursor->x; s->press_y = s->cursor->y; }
 	else if (s->buttons_down > 0) s->buttons_down--;
@@ -4259,16 +4303,16 @@ static void cursor_button(struct wl_listener *l, void *data)
 			/* a client's own move or resize (client_grab cleared its pointer focus): the seat's count of held
 			   buttons kept right, with no client to hear it, then the window under the pointer gets focus back */
 			if (!s->seat->pointer_state.focused_surface) {
-				wlr_seat_pointer_notify_button(s->seat, e->time_msec, e->button, state);
-				process_motion(s, e->time_msec);
+				wlr_seat_pointer_notify_button(s->seat, time, button, state);
+				process_motion(s, time);
 			}
 			return;
 		}
-		wlr_seat_pointer_notify_button(s->seat, e->time_msec, e->button, state);
+		wlr_seat_pointer_notify_button(s->seat, time, button, state);
 		if (s->buttons_down == 0 && s->press_surface) {
 			/* all buttons up: the pointer goes back to whatever is under it */
 			s->press_surface = NULL;
-			process_motion(s, e->time_msec);
+			process_motion(s, time);
 		}
 		return;
 	}
@@ -4278,16 +4322,11 @@ static void cursor_button(struct wl_listener *l, void *data)
 	int part;
 	uint32_t edges;
 	struct view *v = view_at(s, s->cursor->x, s->cursor->y, &surface, &sx, &sy, &part, &edges);
-	dismiss_popups(s, surface);
-	if (v && !v->unmanaged) focus_view(v);
-	else if (v && v->unmanaged && wlr_xwayland_surface_override_redirect_wants_focus(v->xs)) focus_view(v);
+	press_on(s, v, surface);
 
-	struct wlr_keyboard *kb = wlr_seat_get_keyboard(s->seat);
-	uint32_t mods = kb ? wlr_keyboard_get_modifiers(kb) : 0;
-	if (!s->locked && v && !v->unmanaged && (mods & WLR_MODIFIER_ALT) && v->kind != K_DESKTOP &&
-		(e->button == BTN_LEFT || e->button == BTN_RIGHT)) {
+	if (alt_drags(s, v) && (button == BTN_LEFT || button == BTN_RIGHT)) {
 		/* Alt+drag moves, Alt+right-drag resizes (from the nearest corner) */
-		if (e->button == BTN_LEFT) begin_grab(v, G_MOVE, 0);
+		if (button == BTN_LEFT) begin_grab(v, G_MOVE, 0);
 		else {
 			uint32_t ed = 0;
 			ed |= s->cursor->x < v->x + v->w / 2.0 ? WLR_EDGE_LEFT : WLR_EDGE_RIGHT;
@@ -4304,10 +4343,10 @@ static void cursor_button(struct wl_listener *l, void *data)
 			s->press_ox = s->cursor->x - sx;
 			s->press_oy = s->cursor->y - sy;
 		}
-		wlr_seat_pointer_notify_button(s->seat, e->time_msec, e->button, state);
+		wlr_seat_pointer_notify_button(s->seat, time, button, state);
 		return;
 	}
-	if (e->button != BTN_LEFT) return;
+	if (button != BTN_LEFT) return;
 	switch (part) {
 	case P_MIN:
 	case P_MAX:
@@ -4320,19 +4359,113 @@ static void cursor_button(struct wl_listener *l, void *data)
 		begin_grab(v, G_RESIZE, edges);
 		break;
 	case P_TITLE:
-		if (s->last_click_view == v && e->time_msec - s->last_click_time < 400) {
+		if (s->last_click_view == v && time - s->last_click_time < 400) {
 			s->last_click_view = NULL;
 			view_set_maximized(v, !v->maximized);
 			break;
 		}
 		s->last_click_view = v;
-		s->last_click_time = e->time_msec;
+		s->last_click_time = time;
 		begin_grab(v, G_MOVE, 0);
 		break;
 	default:
 		break;
 	}
 }
+
+static void cursor_button(struct wl_listener *l, void *data)
+{
+	struct server *s = wl_container_of(l, s, cursor_button);
+	struct wlr_pointer_button_event *e = data;
+	input_activity(s);
+	pointer_button(s, e->time_msec, e->button, e->state);
+}
+
+/* ── what pen tablets and touchscreens ask of us (pentouch.h) ── */
+
+static struct wlr_surface *pt_surface_at(struct server *s, double lx, double ly, double *sx, double *sy)
+{
+	struct wlr_surface *surface;
+	int part;
+	uint32_t edges;
+	view_at(s, lx, ly, &surface, sx, sy, &part, &edges);
+	return surface;
+}
+
+static bool pt_takes_press(struct server *s, double lx, double ly)
+{
+	struct wlr_surface *surface;
+	double sx, sy;
+	int part;
+	uint32_t edges;
+	return alt_drags(s, view_at(s, lx, ly, &surface, &sx, &sy, &part, &edges));
+}
+
+static void pt_press(struct server *s, double lx, double ly)
+{
+	struct wlr_surface *surface;
+	double sx, sy;
+	int part;
+	uint32_t edges;
+	struct view *v = view_at(s, lx, ly, &surface, &sx, &sy, &part, &edges);
+	press_on(s, v, surface);
+}
+
+static void pt_pointer_move(struct server *s, uint32_t time)
+{
+	process_motion(s, time);
+	wlr_seat_pointer_notify_frame(s->seat);
+}
+
+static void pt_pointer_button(struct server *s, uint32_t time, uint32_t button, bool pressed)
+{
+	pointer_button(s, time, button, pressed ? WL_POINTER_BUTTON_STATE_PRESSED : WL_POINTER_BUTTON_STATE_RELEASED);
+	wlr_seat_pointer_notify_frame(s->seat);
+}
+
+static void pt_pointer_wheel(struct server *s, uint32_t time, double degrees)
+{
+	wlr_seat_pointer_notify_axis(s->seat, time, WL_POINTER_AXIS_VERTICAL_SCROLL, degrees,
+		(int32_t)lround(degrees / 15 * WLR_POINTER_AXIS_DISCRETE_STEP), WL_POINTER_AXIS_SOURCE_WHEEL,
+		WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL);
+	wlr_seat_pointer_notify_frame(s->seat);
+}
+
+static void pt_pointer_leave(struct server *s)
+{
+	if (s->buttons_down > 0) return;             /* the mouse is dragging something */
+	set_hover(s, NULL, P_NONE);
+	if (!s->seat->pointer_state.focused_surface) return;
+	wlr_seat_pointer_notify_clear_focus(s->seat);
+	update_constraint(s);
+}
+
+static void pt_pointer_cancel(struct server *s, uint32_t button)
+{
+	struct view *v = s->grab_view;
+	if (v && s->grab == G_RESIZE && !v->x11 && v->xdg) wlr_xdg_toplevel_set_resizing(v->xdg, false);
+	snap_preview_hide(s);
+	s->grab = G_NONE;
+	s->grab_view = NULL;
+	s->press_surface = NULL;
+	if (s->buttons_down > 0) s->buttons_down--;
+	/* no program may take the release for a click, nor a drag for a drop */
+	if (wlr_seat_pointer_has_grab(s->seat)) wlr_seat_pointer_end_grab(s->seat);
+	wlr_seat_pointer_clear_focus(s->seat);
+	wlr_seat_pointer_notify_button(s->seat, (uint32_t)mono_ms(), button, WL_POINTER_BUTTON_STATE_RELEASED);
+	update_constraint(s);
+}
+
+static void pt_cursor_arrow(struct server *s) { set_cursor(s, "default"); }
+static void pt_cursor_client(struct server *s) { s->cursor_name = NULL; }
+
+static const struct pentouch_host pentouch_host = {
+	.surface_at = pt_surface_at, .surface_origin = surface_origin, .takes_press = pt_takes_press, .press = pt_press,
+	.pointer_move = pt_pointer_move, .pointer_button = pt_pointer_button, .pointer_wheel = pt_pointer_wheel,
+	.pointer_leave = pt_pointer_leave, .pointer_cancel = pt_pointer_cancel,
+	.cursor_arrow = pt_cursor_arrow, .cursor_client = pt_cursor_client,
+	.activity = input_activity, .capabilities = update_capabilities,
+};
 
 static void cursor_axis(struct wl_listener *l, void *data)
 {
@@ -4369,8 +4502,9 @@ static void request_shape(struct wl_listener *l, void *data)
 {
 	struct server *s = wl_container_of(l, s, request_shape);
 	struct wlr_cursor_shape_manager_v1_request_set_shape_event *e = data;
-	if (e->device_type != WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_POINTER) return;
-	if (s->seat->pointer_state.focused_client != e->seat_client) return;
+	if (e->device_type == WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_TABLET_TOOL) {
+		if (!pentouch_shape_allowed(s->pentouch, e)) return;
+	} else if (s->seat->pointer_state.focused_client != e->seat_client) return;
 	s->cursor_name = NULL;                   /* a client's choice: the next frame-drawn cursor is set again */
 	wlr_cursor_set_xcursor(s->cursor, s->xcursor, wlr_cursor_shape_v1_name(e->shape));
 }
@@ -4756,7 +4890,16 @@ static void request_drag(struct wl_listener *l, void *data)
 	struct wlr_seat_request_start_drag_event *e = data;
 	if (!s->locked && wlr_seat_validate_pointer_grab_serial(s->seat, e->origin, e->serial))
 		wlr_seat_start_pointer_drag(s->seat, e->drag, e->serial);
-	else
+	else if (!s->locked && s->buttons_down == 0 && e->origin && pentouch_take_over(s->pentouch,
+		wl_resource_get_client(e->origin->resource), e->serial, &s->press_x, &s->press_y)) {
+		/* a pen or finger drags as the pointer; its press is the drag's own, which no window hears */
+		uint32_t now = (uint32_t)mono_ms();
+		s->buttons_down = 1;
+		s->press_surface = NULL;
+		wlr_seat_start_pointer_drag(s->seat, e->drag, e->serial);
+		wlr_seat_pointer_notify_button(s->seat, now, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
+		process_motion(s, now);
+	} else
 		wlr_data_source_destroy(e->drag->source);
 }
 
@@ -5531,6 +5674,7 @@ static void layout_change(struct wl_listener *l, void *data)
 	struct lock_view *lv;
 	wl_list_for_each(lv, &s->lock_views, link) lock_arrange(lv);
 	lock_ready(s);
+	if (s->pentouch) pentouch_screens_changed(s->pentouch);
 	struct wlr_box all;
 	wlr_output_layout_get_box(s->layout, NULL, &all);
 	output_manager_update(s);
@@ -5826,6 +5970,8 @@ int main(int argc, char **argv)
 	s->new_input.notify = new_input;
 	wl_signal_add(&s->backend->events.new_input, &s->new_input);
 	s->seat = wlr_seat_create(s->display, "seat0");
+	s->pentouch = pentouch_create(s->display, s->seat, s->cursor, s->layout, &pentouch_host, s);
+	if (!s->pentouch) { wlr_log(WLR_ERROR, "could not set up pen and touch input"); return 1; }
 	/* the on-screen keyboard (Squeekboard): a layer-shell surface that types through input-method v2 into the
 	 * programs' text boxes (text-input v3), and shows itself when one is chosen */
 	s->layer_shell = wlr_layer_shell_v1_create(s->display, 4);
@@ -5926,6 +6072,7 @@ int main(int argc, char **argv)
 	wl_list_remove(&s->new_decoration.link);
 	wl_list_remove(&s->new_kde_decoration.link);
 	wl_list_remove(&s->new_constraint.link);
+	pentouch_destroy(s->pentouch);
 	wl_list_remove(&s->cursor_motion.link);
 	wl_list_remove(&s->cursor_motion_abs.link);
 	wl_list_remove(&s->cursor_button.link);
