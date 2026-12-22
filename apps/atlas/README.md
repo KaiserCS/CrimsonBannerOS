@@ -37,6 +37,12 @@ land, then the sea polygons the Mapsforge files carry, land cover, water, buildi
 then fill, by importance, sized for the zoom), railways and borders. `MapView` keeps the tiles near the view, shows a
 lower zoom's tile enlarged until a new one is ready, and places the names over the tiles with Pango so none overlap.
 
+Mapsforge's maps hold little for zooms below 8: only sea and borders to zoom 5, main roads and cities from 6. There
+`Overview` (`src/overview.vala`) shows those roads and cities from further out, and adds lakes, rivers and woods from the
+file's zoom 8 detail, simplified. It reads them a square at a time as they're needed and keeps them while the map is
+open; `MapView` shows the roads and borders meanwhile. State lines appear only where the map file marks them as such:
+the United States maps mostly don't.
+
 ## Building
 
 Atlas 2.0 is Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`), like Council, Planner and People's
@@ -45,6 +51,7 @@ Archive. The maps, the places index (`<map>.places.json`) and the settings are t
 | File | What it is |
 |---|---|
 | `src/mercator.vala`, `src/mapsforge.vala` | Web Mercator, and the Mapsforge map file reader |
+| `src/overview.vala` | what a map shows zoomed far out |
 | `src/writer.vala`, `src/sample.vala` | a small Mapsforge writer, and the example island it writes |
 | `src/renderer.vala`, `src/places.vala` | tiles drawn with cairo; the places on a map, and search |
 | `src/mirror.vala` | the Mapsforge server's lists and resumed downloads (libsoup), and the maps on this computer |

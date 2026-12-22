@@ -2,7 +2,7 @@
 # Atlas: maps of the world that work without the network (README.md). Vala and GTK 4 on Crimson Banner's GTK theme
 # (crimson-gtk/); the maps drawn with cairo and their names with Pango.
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib libsoup3 cairo pango meson ninja
-project('crimson-atlas', ['vala', 'c'], version: '2.0.0', license: 'GPL-3.0-or-later',
+project('crimson-atlas', ['vala', 'c'], version: '2.0.1', license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')
@@ -11,7 +11,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         cc.find_library('m', required: false)]
 
 # map files, drawing, places and the download server: no GTK, so the tests run anywhere
-model = files('src/mercator.vala', 'src/mapsforge.vala', 'src/writer.vala', 'src/sample.vala', 'src/places.vala',
+model = files('src/mercator.vala', 'src/mapsforge.vala', 'src/overview.vala', 'src/writer.vala', 'src/sample.vala', 'src/places.vala',
               'src/renderer.vala', 'src/mirror.vala')
 
 unit = executable('atlas-unit', model, 'test/unit.vala', dependencies: base)

@@ -36,6 +36,33 @@ uint8[] pixel (TileImage img, double lat, double lon) {
     return img.bgr (px, py);
 }
 
+/// A map like Mapsforge's own: zooms 0 to 7 from one list, 8 to 21 from another that begins the same (so their tags are
+/// numbered alike), made by joining two files of one interval each.
+string two_intervals (string name, GenericArray<Feature> low, GenericArray<Feature> next, double min_lat, double min_lon, double max_lat, double max_lon) {
+    var file = Path.build_filename (dir, name);
+    uint8[] a, b;
+    try {
+        MapWriter.write (file, low, min_lat, min_lon, max_lat, max_lon, 5, 0, 7);
+        FileUtils.get_data (file, out a);
+        MapWriter.write (file, next, min_lat, min_lon, max_lat, max_lon, 10, 8, 21);
+        FileUtils.get_data (file, out b);
+        // after the magic and its size, a header ends with the number of intervals and one interval of 19 bytes
+        int head_a = 24 + MapFile.big_int (a, 20), head_b = 24 + MapFile.big_int (b, 20);
+        int sub_a = a.length - head_a, sub_b = b.length - head_b;
+        var o = new MapWriter.Out ();
+        o.append (b[0:20]);
+        o.i32 (head_b - 24 + 19);
+        o.append (b[24:head_b - 20]);
+        o.u8 (2);
+        o.u8 (5); o.u8 (0); o.u8 (7); o.i64 (head_b + 19); o.i64 (sub_a);
+        o.u8 (10); o.u8 (8); o.u8 (21); o.i64 (head_b + 19 + sub_a); o.i64 (sub_b);
+        o.append (a[head_a:a.length]);
+        o.append (b[head_b:b.length]);
+        FileUtils.set_data (file, o.data);
+    } catch (Error e) { error (e.message); }
+    return file;
+}
+
 /// A server on this computer answering in place of the Mapsforge servers; it notes what was asked.
 class Stand : Object {
     public delegate void Answer (string path, Soup.ServerMessage msg);
@@ -337,6 +364,47 @@ int main (string[] args) {
         bool peak = false;
         for (int i = 0; i < hill.labels.length; i++) if (hill.labels[i].text == "Mount Unity (812 m)" && hill.labels[i].kind == "peak") peak = true;
         yes (peak, "the peak, with its height");
+    });
+
+    Test.add_func ("/zoomed-out", () => {
+        // as in Mapsforge's maps, the lowest interval has the motorway and the next one the lake, the wood and a pond
+        var low = new GenericArray<Feature> (), next = new GenericArray<Feature> ();
+        var road = Feature.line (null, { 41.0, -93.0, 41.0, -87.0 }).tag ("highway", "motorway");
+        var slip = Feature.line (null, { 41.5, -93.0, 41.5, -87.0 }).tag ("highway", "motorway_link");
+        low.add (road); low.add (slip); next.add (road); next.add (slip);
+        next.add (Feature.area (null, { 42.0, -92.0, 44.0, -92.0, 44.0, -90.0, 42.0, -90.0 }).tag ("natural", "water"));
+        next.add (Feature.area (null, { 42.0, -89.0, 44.0, -89.0, 44.0, -87.0, 42.0, -87.0 }).tag ("natural", "wood"));
+        next.add (Feature.area (null, { 40.5, -90.001, 40.501, -90.001, 40.501, -90.0, 40.5, -90.0 }).tag ("natural", "water"));
+        next.add (Feature.line (null, { 40.2, -93.0, 40.2, -87.0 }).tag ("highway", "primary"));
+        var m = open_map (two_intervals ("region.map", low, next, 40.0, -94.0, 45.0, -86.0));
+        yes (m.intervals.length == 2 && m.overview != null, "two intervals, and an overview");
+        yes (m.overview.covers (7) && !m.overview.covers (8), "up to zoom 7");
+
+        for (int z = 7; z >= 3; z--) {
+            int x = Mercator.lon_to_tile_x (-91.0, z), y = Mercator.lat_to_tile_y (43.0, z);
+            if (z == 7) {
+                yes (!m.overview.ready (z, x, y), "not read yet");
+                var quick = Renderer.render (m, z, x, y, Palette.day, 1, false);
+                yes (rgb_is (pixel (quick, 43.0, -91.0), Palette.day.land), "the lake left for later");
+            }
+            var lake = Renderer.render (m, z, x, y, Palette.day);
+            yes (m.overview.ready (z, x, y), "read");
+            yes (rgb_is (pixel (lake, 43.0, -91.0), Palette.day.water), "the lake at zoom %d".printf (z));
+            var wood = Renderer.render (m, z, Mercator.lon_to_tile_x (-88.0, z), y, Palette.day);
+            yes (rgb_is (pixel (wood, 43.0, -88.0), Palette.day.forest), "the wood at zoom %d".printf (z));
+            if (z < 4) continue;
+            var motorway = Renderer.render (m, z, x, Mercator.lat_to_tile_y (41.0, z), Palette.day);
+            yes (!rgb_is (pixel (motorway, 41.0, -91.0), Palette.day.land), "the motorway at zoom %d".printf (z));
+        }
+        // only what can be seen, and only water and woods, comes from the next interval
+        TileData d;
+        try { d = m.overview.read (6, Mercator.lon_to_tile_x (-90.0, 6), Mercator.lat_to_tile_y (40.5, 6)); } catch (Error e) { error (e.message); }
+        for (int i = 0; i < d.ways.length; i++) {
+            yes (d.ways[i].tag ("highway") != "primary", "no primary road");
+            yes (d.ways[i].tag ("natural") != "water" || d.ways[i].extent > 0.01, "no pond");
+        }
+        // a map of one interval has everything there already
+        yes (open_map (sample ()).overview == null, "the island has no overview");
     });
 
     Test.add_func ("/places", () => {

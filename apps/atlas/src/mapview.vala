@@ -21,6 +21,7 @@ public class MapView : Gtk.DrawingArea {
         public int y;
         public int generation;
         public double scale;
+        public bool shown;          // its roads and borders are on the map already
     }
 
     public MapFile? map { get; private set; }
@@ -221,11 +222,24 @@ public class MapView : Gtk.DrawingArea {
     /// On a worker: draws a tile still wanted, and hands it to the main loop.
     private void work (owned Job job) {
         TileImage? img = null;
-        if (job.generation == AtomicInt.get (ref generation) && near (job.z, job.x, job.y))
+        if (job.generation == AtomicInt.get (ref generation) && near (job.z, job.x, job.y)) {
+            // zoomed far out, every tile's roads and borders first: a large region's water and woods take a while to read
+            var far = job.map.overview;
+            if (!job.shown && far != null && far.covers (job.z) && !far.ready (job.z, job.x, job.y)) {
+                show (job, Renderer.render (job.map, job.z, job.x, job.y, job.palette, job.scale, false), false);
+                job.shown = true;
+                try { workers.add (job); return; } catch (ThreadError e) { }      // else the rest now
+            }
             img = Renderer.render (job.map, job.z, job.x, job.y, job.palette, job.scale);
+        }
+        show (job, img, true);
+    }
+
+    /// From a worker: puts a drawn tile on the map (img null: it wasn't wanted any more); finished when no better one follows.
+    private void show (Job job, TileImage? img, bool finished) {
         Idle.add (() => {
             var k = key (job.z, job.x, job.y);
-            pending.remove (k);
+            if (finished && job.generation == AtomicInt.get (ref generation)) pending.remove (k);
             if (img != null && job.generation == AtomicInt.get (ref generation)) {
                 var t = new Tile ();
                 t.image = img;
