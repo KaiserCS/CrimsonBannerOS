@@ -42,6 +42,15 @@ static int answer(int n, const struct pam_message **msg, struct pam_response **r
 	return PAM_SUCCESS;
 }
 
+/* whether libpam is here at all, so Settings can say which password the lock screen takes */
+int crimson_pam_available(void)
+{
+	void *lib = dlopen("libpam.so.0", RTLD_NOW | RTLD_LOCAL);
+	if (!lib) return 0;
+	dlclose(lib);
+	return 1;
+}
+
 /* 0: accepted, 1: refused, 2: PAM couldn't say (missing, misconfigured) */
 int crimson_pam_check(const char *service, const char *user, const char *password)
 {

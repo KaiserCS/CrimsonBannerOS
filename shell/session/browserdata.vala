@@ -36,6 +36,68 @@ namespace Session.BrowserData {
         return a.data;
     }
 
+    /// The search engines Crimson Online has, in its order (browser/src/store.c).
+    public const string[] ENGINES = { "DuckDuckGo", "Google", "Bing", "Brave", "Startpage", "Wikipedia" };
+
+    /// Settings' names for the browser's own settings, and the browser's: all of them on or off but the last two.
+    private const string[,] KEYS = {
+        { "BrowserShowBookmarksBar", "ShowBookmarksBar" }, { "BrowserRestoreSession", "RestoreSession" },
+        { "BrowserSaveHistory", "SaveHistory" }, { "BrowserBlockTrackers", "BlockTrackers" },
+        { "BrowserSearchEngine", "SearchEngine" }, { "BrowserBlockedSites", "BlockedSites" }
+    };
+
+    public string[] keys () {
+        string[] list = {};
+        for (int i = 0; i < KEYS.length[0]; i++) list += KEYS[i, 0];
+        return list;
+    }
+
+    private string? own_name (string key) {
+        for (int i = 0; i < KEYS.length[0]; i++) if (KEYS[i, 0] == key) return KEYS[i, 1];
+        return null;
+    }
+
+    private bool is_text (string key) { return key == "BrowserSearchEngine" || key == "BrowserBlockedSites"; }
+
+    /// One of the browser's settings as Settings reads it, with the browser's own default when it isn't set.
+    public string get_setting (string key, string? path = null) {
+        var name = own_name (key);
+        if (name == null) return "";
+        var settings = member (load (path ?? file ()), "Settings");
+        var n = settings != null ? settings.get_member (name) : null;
+        bool value = n != null && n.get_node_type () == Json.NodeType.VALUE;
+        if (is_text (key)) {
+            var text = value && n.get_value_type () == typeof (string) ? n.get_string () : "";
+            return key == "BrowserSearchEngine" && !(text in ENGINES) ? ENGINES[0] : text;
+        }
+        return value && n.get_value_type () == typeof (bool) && !n.get_boolean () ? "false" : "true";
+    }
+
+    /// Whether the browser's setting takes the value.
+    public bool takes (string key, string value) {
+        if (own_name (key) == null) return false;
+        if (key == "BrowserSearchEngine") return value in ENGINES;
+        return key == "BrowserBlockedSites" || value == "true" || value == "false";
+    }
+
+    /// Changes one, keeping everything else in the file; a file that can't be read is left alone.
+    public void set_setting (string key, string value, string? path = null) throws Error {
+        var p = path ?? file ();
+        var o = new Json.Object ();
+        if (FileUtils.test (p, FileTest.EXISTS)) {
+            var parser = new Json.Parser ();
+            parser.load_from_file (p);
+            var root = parser.get_root ();
+            if (root == null || root.get_node_type () != Json.NodeType.OBJECT) throw new IOError.INVALID_DATA ("Crimson Online's settings can't be read");
+            o = root.get_object ();
+        } else DirUtils.create_with_parents (Path.get_dirname (p), 0700);
+        if (member (o, "Settings") == null) o.set_object_member ("Settings", new Json.Object ());
+        var settings = o.get_object_member ("Settings");
+        if (is_text (key)) settings.set_string_member (own_name (key), value);
+        else settings.set_boolean_member (own_name (key), value == "true");
+        store (p, o);
+    }
+
     /// "permission\t<host|permission>\ttrue", "zoom\t<host>\t125", permissions first, each by name.
     public string[] site_data (string? path = null) {
         string[] rows = {};

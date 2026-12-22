@@ -3,35 +3,6 @@
 // (redstar-comp) sets them, through the desktop. A change that isn't kept
 // within 15 seconds is undone, so a screen that goes black comes back by itself.
 
-private class ScreenInfo : Object {
-    public string name = "";
-    public string description = "";
-    public bool on;
-    public bool primary;
-    public bool nested;
-    public int width;
-    public int height;
-    public int mhz;
-    public double scale = 1;
-    public int x;
-    public int y;
-    public int transform;                 // 0 normal, 1 = 90°, 2 = 180°, 3 = 270°
-    public string[] modes = {};           // "WxH@mHz"
-    public string preferred = "";
-
-    public int logical_width () {
-        int w = transform % 2 == 1 ? height : width;
-        return (int) Math.round (w / double.max (0.5, scale));
-    }
-
-    public int logical_height () {
-        int h = transform % 2 == 1 ? width : height;
-        return (int) Math.round (h / double.max (0.5, scale));
-    }
-
-    public string mode () { return mhz > 0 ? "%dx%d@%d".printf (width, height, mhz) : "%dx%d".printf (width, height); }
-}
-
 private class DisplayControls : Gtk.Box {
     private const string[] ROTATIONS = { "Normal", "90°", "180°", "270°" };
     private const double[] SCALES = { 1, 1.25, 1.5, 1.75, 2, 2.5, 3 };
@@ -78,7 +49,7 @@ private class DisplayControls : Gtk.Box {
         foreach (var s in found) if (comp ? (s.on && s.x == 0 && s.y == 0) : s.primary) { main = s; break; }
         foreach (var s in found) {
             if (screens.get_first_child () != null) screens.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-            screens.append (screen_card (s, main, found.length > 1));
+            screens.append (screen_card (s, main, found));
         }
         status.label = message;
     }
@@ -119,13 +90,14 @@ private class DisplayControls : Gtk.Box {
             s.y = int.parse (f[7]);
             s.transform = int.parse (f[8]) % 4;
             s.nested = f[9] == "1";
+            string[] modes = {};
             foreach (var m in f[10].split (",")) {
                 if (m == "") continue;
                 string bare = m.has_suffix ("*") ? m.substring (0, m.length - 1) : m;
                 if (m.has_suffix ("*") && s.preferred == "") s.preferred = bare;
-                s.modes += bare;
+                modes += bare;
             }
-            if (s.modes.length == 0) s.modes = { s.mode () };
+            s.modes = modes.length > 0 ? modes : new string[] { s.mode () };
             found += s;
         }
         return found;
@@ -148,7 +120,8 @@ private class DisplayControls : Gtk.Box {
         return text;
     }
 
-    private Gtk.Widget screen_card (ScreenInfo screen, ScreenInfo main, bool several) {
+    private Gtk.Widget screen_card (ScreenInfo screen, ScreenInfo main, ScreenInfo[] all) {
+        bool several = all.length > 1;
         var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
         var title = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         title.append (new Gtk.Image.from_icon_name ("video-display-symbolic"));
@@ -171,9 +144,12 @@ private class DisplayControls : Gtk.Box {
         string[] labels = {};
         uint current = 0;
         string now = screen.on ? screen.mode () : screen.preferred;
-        for (int i = 0; i < screen.modes.length; i++) {
-            labels += mode_label (screen.modes[i], screen.preferred);
-            if (screen.modes[i] == now) current = i;
+        string[] modes = {};
+        foreach (var m in screen.modes) modes += m;
+        if (now != "" && !(now in modes)) modes += now;      // one set by hand: shown, and kept by Apply
+        for (int i = 0; i < modes.length; i++) {
+            labels += mode_label (modes[i], screen.preferred);
+            if (modes[i] == now) current = i;
         }
         var resolution = new Gtk.DropDown.from_strings (labels);
         resolution.selected = current;
@@ -182,11 +158,12 @@ private class DisplayControls : Gtk.Box {
         Gtk.DropDown? scale = null;
         if (comp) {
             string[] scales = {};
-            uint chosen = 0;
+            uint chosen = SCALES.length;
             for (int i = 0; i < SCALES.length; i++) {
                 scales += "%d%%".printf ((int) (SCALES[i] * 100));
                 if (Math.fabs (SCALES[i] - screen.scale) < 0.01) chosen = i;
             }
+            if (chosen == SCALES.length) scales += "%d%%".printf ((int) Math.round (screen.scale * 100));
             scale = new Gtk.DropDown.from_strings (scales);
             scale.selected = chosen;
             card.append (settings_labelled_row ("Scale", scale, "Makes everything bigger on this screen"));
@@ -200,9 +177,8 @@ private class DisplayControls : Gtk.Box {
             string[] places = { "Right of " + main.name, "Left of " + main.name, "Above " + main.name, "Below " + main.name };
             if (!comp) places += "The same as " + main.name + " (mirrored)";
             place = new Gtk.DropDown.from_strings (places);
-            int mw = main.logical_width (), mh = main.logical_height ();
-            place.selected = screen.x >= main.x + mw ? 0 : screen.x + screen.logical_width () <= main.x ? 1
-                           : screen.y + screen.logical_height () <= main.y ? 2 : screen.y >= main.y + mh ? 3 : 0;
+            string side = DisplayArrange.side (screen, main);
+            for (int i = 0; i < PLACES.length; i++) if (PLACES[i] == side) place.selected = i;
             card.append (settings_labelled_row ("Position", place));
         }
         Gtk.Switch? primary = null;
@@ -216,42 +192,49 @@ private class DisplayControls : Gtk.Box {
         apply.halign = Gtk.Align.END;
         apply.clicked.connect (() => {
             int pick = (int) resolution.selected;
-            if (pick < 0 || pick >= screen.modes.length) pick = 0;
-            string mode = screen.modes.length > 0 ? screen.modes[pick] : screen.mode ();
-            int turn = (int) rotation.selected;
-            double sc = scale != null ? SCALES[scale.selected] : 1;
-            string where = place != null ? PLACES[place.selected] : "";
-            apply_screen.begin (screen, main, on.active, mode, sc, turn, where, primary != null && primary.active);
+            if (pick < 0 || pick >= modes.length) pick = 0;
+            int w, h, mhz;
+            parse_mode (modes.length > 0 ? modes[pick] : screen.mode (), out w, out h, out mhz);
+            var next = screen.placed ();
+            next.on = on.active;
+            next.width = w;
+            next.height = h;
+            next.mhz = mhz;
+            next.transform = (int) rotation.selected;
+            if (scale != null && scale.selected < SCALES.length) next.scale = SCALES[scale.selected];
+            apply_screen.begin (all, DisplayArrange.plan (all, screen, main, next, place != null ? PLACES[place.selected] : ""));
         });
         card.append (apply);
         return card;
     }
 
-    private async void apply_screen (ScreenInfo screen, ScreenInfo main, bool on, string mode, double sc, int turn, string where,
-                                     bool primary) {
+    private async void apply_screen (ScreenInfo[] all, ScreenInfo[] changes) {
         if (sample) { status.label = "Example screens: nothing changes."; return; }
         sensitive = false;
         string? why = null;
-        try {
-            why = yield apply_comp (screen, main, on, mode, sc, turn, where);
-        } catch (Error error) {
-            DBusError.strip_remote_error (error);
-            why = error.message;
+        int done = 0;
+        foreach (var change in changes) {
+            why = yield set_output (change);
+            if (why != null) break;
+            done++;
         }
         if (why != null) {
+            yield put_back (all, changes[0:done]);
             sensitive = true;
             yield load ("The screen didn’t take that setting: " + why);
             return;
         }
         bool kept = yield ask_to_keep ();
         string message = kept ? "Kept." : "Went back to how it was.";
-        try {
-            if (kept) yield shell ("SaveDisplayOutputs", null, "()");
-            else yield shell ("SetDisplayOutput", new Variant ("(sbiiiiidi)", screen.name, screen.on, screen.width, screen.height,
-                                                               screen.mhz, screen.x, screen.y, screen.scale, screen.transform), "(s)");
-        } catch (Error error) {
-            DBusError.strip_remote_error (error);
-            message = "Couldn’t go back to the old setting: " + error.message;
+        if (kept) {
+            try { yield shell ("SaveDisplayOutputs", null, "()"); }
+            catch (Error error) {
+                DBusError.strip_remote_error (error);
+                message = "Couldn’t keep the setting for the next sign-in: " + error.message;
+            }
+        } else {
+            string? back = yield put_back (all, changes);
+            if (back != null) message = "Couldn’t go back to the old setting: " + back;
         }
         sensitive = true;
         yield load (message);
@@ -262,24 +245,25 @@ private class DisplayControls : Gtk.Box {
                                new VariantType (reply), DBusCallFlags.NO_AUTO_START, 10000);
     }
 
-    private async string? apply_comp (ScreenInfo screen, ScreenInfo main, bool on, string mode, double sc, int turn, string where)
-        throws Error {
-        int w, h, mhz;
-        parse_mode (mode, out w, out h, out mhz);
-        int x = screen.x, y = screen.y;
-        if (screen != main && where != "") {
-            int lw = (int) Math.round ((turn % 2 == 1 ? h : w) / sc), lh = (int) Math.round ((turn % 2 == 1 ? w : h) / sc);
-            int mw = main.logical_width (), mh = main.logical_height ();
-            switch (where) {
-            case "left": x = main.x - lw; y = main.y; break;
-            case "above": x = main.x; y = main.y - lh; break;
-            case "below": x = main.x; y = main.y + mh; break;
-            default: x = main.x + mw; y = main.y; break;
-            }
+    /// Sets one screen; why it couldn't, or null.
+    private async string? set_output (ScreenInfo s) {
+        try {
+            var reply = yield shell ("SetDisplayOutput", new Variant ("(sbiiiiidi)", s.name, s.on, s.width, s.height, s.mhz, s.x, s.y,
+                                                                      s.scale, s.transform), "(s)");
+            string why = reply.get_child_value (0).get_string ();
+            return why == "" ? null : why;
+        } catch (Error error) {
+            DBusError.strip_remote_error (error);
+            return error.message;
         }
-        var reply = yield shell ("SetDisplayOutput", new Variant ("(sbiiiiidi)", screen.name, on, w, h, mhz, x, y, sc, turn), "(s)");
-        string why = reply.get_child_value (0).get_string ();
-        return why == "" ? null : why;
+    }
+
+    /// The screens that were changed, as they were; why one couldn't be, or null.
+    private async string? put_back (ScreenInfo[] all, ScreenInfo[] changes) {
+        string? why = null;
+        foreach (var change in changes)
+            foreach (var old in all) if (old.name == change.name) why = (yield set_output (old)) ?? why;
+        return why;
     }
 
     // "Keep these display settings?": without an answer in 15 seconds, they're undone.

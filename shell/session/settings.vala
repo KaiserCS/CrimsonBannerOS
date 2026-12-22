@@ -162,7 +162,7 @@ public class Settings : Object {
     /// Start's recent programs, newest first (Start's keys, as the pins).
     public string[] recent_apps { owned get { return get_strv ("RecentApps"); } }
     public string? avatar_path { owned get { return get_optional ("AvatarPath"); } }
-    /// "Admin", "Standard" or "Child" (a child sees only our own apps).
+    /// "Admin" or "Child" (a child sees only our own apps).
     public string account_type { owned get { return get_string ("AccountType", "Admin"); } }
 
     /// A virtual desktop's name: the one given, or "Desktop n" (n from 1).
