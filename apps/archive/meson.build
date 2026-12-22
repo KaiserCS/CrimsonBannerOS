@@ -2,7 +2,7 @@
 # People's Archive: free books from public archives, kept on a shelf of your own and read in a quiet reading room
 # (README.md). Vala and GTK 4 on Crimson Banner's GTK theme (crimson-gtk/).
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib libsoup3 libxml2 libarchive meson ninja
-project('crimson-archive', ['vala', 'c'], version: '2.0.0', license: 'GPL-3.0-or-later',
+project('crimson-archive', ['vala', 'c'], version: '2.0.1', license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')
