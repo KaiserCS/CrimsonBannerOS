@@ -42,6 +42,7 @@ They have their own release schedules. Availability depends on the published cat
 | [News](apps/news/README.md) | Follow sites' news feeds and read them as text, without the sites watching |
 | [Weather](apps/weather/README.md) | Follow the forecast for your places, from Open-Meteo |
 | [Quizzes](apps/quizzes/README.md) | Write questions, practise them with cards, present them to a group and print them |
+| [Lessons](apps/lessons/README.md) | Plan a course session by session, print handouts, date it and pass it on in one file |
 | [Theater Mode](apps/theater/README.md) | Watch films and shows, play music and browse websites from the couch |
 | [Models](apps/models/README.md) | Download AI models and ask them questions on your own computer |
 

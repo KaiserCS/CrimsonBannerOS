@@ -333,6 +333,14 @@ APPS = {
         *[circle(78, y, 9, "none", "#6A6A74", 4) for y in (134, 190)],
         circle(78, 162, 11, "url(#dome-red)", "#5E0614", 1.5),
         *[rect(98, y, w, 9, 4.5, "#8A8A94") for y, w in ((130, 62), (186, 54))], rect(98, 157, 70, 10, 5, RED))),
+
+    "app-lessons": ("an open cream book on a walnut lectern, a crimson ribbon down its fold", lift(
+        path("M 44 176 L 212 176 L 224 206 L 32 206 Z", "url(#walnut)", "#2A160A", 1.5),
+        path("M 128 74 C 104 56 68 54 42 62 L 42 176 C 70 168 104 170 128 186 Z", "url(#paper)", "#000000", 1.5),
+        path("M 128 74 C 152 56 188 54 214 62 L 214 176 C 186 168 152 170 128 186 Z", "url(#paper)", "#000000", 1.5),
+        *[rect(x, y, w, 8, 4, "#8A8A94") for x, y, w in ((60, 104, 48), (60, 124, 52), (60, 144, 40), (150, 124, 48), (150, 144, 40))],
+        rect(60, 82, 40, 10, 5, "#3A3A42"), rect(150, 86, 46, 26, 5, "url(#sky)", "#5A5A63", 1),
+        path("M 121 70 L 121 212 L 128 203 L 135 212 L 135 70 Z", "url(#red)", "#5E0614", 1))),
 }
 
 

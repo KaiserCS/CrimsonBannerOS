@@ -79,7 +79,7 @@ tools/publish-app.sh apps/quizzes                               # build, sign an
 | `src/model.vala` | questions, the quiz and its file |
 | `src/import.vala` | questions from a spreadsheet |
 | `src/practice.vala` | the boxes, and a round of cards |
-| `src/sheet.vala` | the printed sheet and the answer key |
+| `src/sheet.vala` | the printed sheet and the answer key, on `apps/learning/pages.vala` |
 | `src/example.vala` | the quiz for `--example` and the tests |
 | `src/window.vala`, `src/present.vala`, `src/main.vala` | the window and the full-screen view |
 | `test/unit.vala` | tests of everything but the windows |

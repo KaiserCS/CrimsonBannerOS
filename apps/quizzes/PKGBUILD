@@ -18,6 +18,7 @@ prepare() {
   rm -rf "$srcdir/tree"
   mkdir -p "$srcdir/tree/apps"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
+  cp -a "$CRIMSON_TREE/apps/learning" "$srcdir/tree/apps/"
   cp -a "$CRIMSON_TREE/apps/quizzes" "$srcdir/tree/apps/"
   rm -rf "$srcdir/tree/apps/quizzes/build" "$srcdir/tree/apps/quizzes/build-model" "$srcdir/tree/crimson-gtk/build"
 }

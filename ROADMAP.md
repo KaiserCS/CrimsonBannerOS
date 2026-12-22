@@ -224,9 +224,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   infrared or HDMI-CEC remote and a gamepad, with Orca, and on an older laptop's graphics.
   Try the directory's sites with the arrows. It's built and tested headless only.
 - [ ] **Learning suite.** Independent apps for study circles and classes, after the owner's decision of 22 Dec 2026
-  to develop them in-house. [Quizzes](apps/quizzes/README.md) is built and tested in a headless session. Still open:
-  try it with a study circle, on paper from a real printer, on a projector and with Orca. A lesson planner, a
-  whiteboard and a class book are proposals.
+  to develop them in-house. [Quizzes](apps/quizzes/README.md) and [Lessons](apps/lessons/README.md) are built and
+  tested in a headless session. Still open: try them with a study circle, on paper from a real printer, on a projector
+  and with Orca, and decide who may sign a course pack. A whiteboard and a class book are proposals.
 - [ ] **Theme packs and Firefox.** Check in release Firefox that the
   [signed 1.1 theme](packaging/firefox/README.md#checking-it) follows the default accent
   and another one. Try opening and sharing a [theme pack](crimson-gtk/THEME-PACKS.md) on

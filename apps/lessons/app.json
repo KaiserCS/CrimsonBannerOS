@@ -1,0 +1,17 @@
+{
+  "id": "lessons",
+  "name": "Lessons",
+  "summary": "Lay a course out as sessions, print it, date it and pass it on",
+  "description": "Lessons is for anyone planning a course, a study circle or a run of trainings.\n\nLay it out session by session: the aim, what to read, questions to discuss, how it runs and notes for whoever leads. Keep slides, quizzes and documents with the session that uses them.\n\nGive the sessions dates one at a time or all at once, a week apart or however you meet, and put them in Calendar.\n\nPrint a handout for everyone, or the full plan for whoever leads, or save either as a PDF.\n\nPass the whole course on as one course pack. It can travel on a USB drive, and whoever opens it gets a copy of their own to adapt.\n\nReadings can be picked from your People's Archive shelf. Lessons keeps no list of learners, and it all works without the internet or an account.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/lessons",
+  "categories": [
+    "Education"
+  ],
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1.png"
+  ],
+  "package": "crimson-lessons"
+}

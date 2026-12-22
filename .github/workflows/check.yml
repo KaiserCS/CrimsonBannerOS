@@ -316,6 +316,12 @@ jobs:
           pacman -Sy --noconfirm crimson-quizzes
           test -x /usr/bin/crimson-quizzes && test -f /usr/share/applications/crimson-quizzes.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-quizzes.png
           pacman -Rns --noconfirm crimson-quizzes
+          # Lessons, the same way
+          sudo -u builder -H tools/publish-app.sh --local apps/lessons
+          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/lessons/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='lessons'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-lessons'}], a"
+          pacman -Sy --noconfirm crimson-lessons
+          test -x /usr/bin/crimson-lessons && test -f /usr/share/applications/crimson-lessons.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-lessons.png
+          pacman -Rns --noconfirm crimson-lessons
           # Theater Mode, the same way (built with parts of utilities/ and browser/)
           sudo -u builder -H tools/publish-app.sh --local apps/theater
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/theater/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='theater'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-theater'}], a"
