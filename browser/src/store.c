@@ -123,6 +123,8 @@ static void read_settings(OnlineStore *s)
 	s->settings.block_trackers = boolean(set, "BlockTrackers", TRUE);
 	s->settings.restore_session = boolean(set, "RestoreSession", TRUE);
 	s->settings.save_history = boolean(set, "SaveHistory", TRUE);
+	s->settings.fold_tabs = boolean(set, "FoldTabs", FALSE);
+	s->settings.tabs_on_top = boolean(set, "TabsOnTop", FALSE);
 	s->settings.blocked_sites = g_strdup(str(set, "BlockedSites"));
 	GPtrArray *allow = g_ptr_array_new();
 	if (holds(set, "TrackerAllowSites", JSON_NODE_ARRAY)) {

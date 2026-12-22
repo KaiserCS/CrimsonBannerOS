@@ -14,6 +14,7 @@ typedef struct {
 typedef struct {
 	char *search_engine;       /* "DuckDuckGo", "Google"… */
 	gboolean show_bookmarks_bar, block_trackers, restore_session, save_history;
+	gboolean fold_tabs, tabs_on_top;   /* the rack folded to the sites' pictures; the tabs in a row instead of the rack */
 	char *blocked_sites;       /* one host per line */
 	char **allow_sites;        /* where the blocker is off */
 } OnlineSettings;

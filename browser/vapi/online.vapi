@@ -17,6 +17,8 @@ namespace Online {
 		public bool block_trackers;
 		public bool restore_session;
 		public bool save_history;
+		public bool fold_tabs;
+		public bool tabs_on_top;
 		public unowned string? blocked_sites;
 		[CCode (array_length = false, array_null_terminated = true)]
 		public unowned string[]? allow_sites;

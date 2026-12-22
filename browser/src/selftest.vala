@@ -129,7 +129,7 @@ private class SelfTest : Object {
         w.activate_action ("bookmark", null);
         check (app.store.is_bookmarked (w.current.view.uri), "Ctrl+D bookmarks the page");
         check (saved ().contains ("a.html") && saved ().contains ("\"Bookmarks\""), "the bookmark is saved where the shell reads it");
-        check (w.bookmarks.get_first_child () != null, "it appears on the bookmarks bar");
+        check (w.bookmarks.get_first_child () != null, "it appears with the bookmarks");
         app.store.flush ();
         bool visited = false;
         var h = app.store.history (5);
@@ -147,7 +147,7 @@ private class SelfTest : Object {
         yield ask (w.current, "document.getElementById('popup').click()");
         yield arrived ();
         check (yield titled (w, "Page B"), "the new tab loads the link and comes to the front");
-        check (w.tabs.get_n_pages () == 2 && w.tabs.show_tabs, "a target=_blank link opens a new tab");
+        check (w.tabs.get_n_pages () == 2 && w.rack.visible && !w.tabs.show_tabs, "a target=_blank link opens a new tab");
         var popup = WeakRef (w.current.view);
         w.activate_action ("close-tab", null);
         check (w.tabs.get_n_pages () == 1, "Ctrl+W closes the tab");
@@ -158,6 +158,29 @@ private class SelfTest : Object {
         check (w.tabs.get_n_pages () == 2, "Ctrl+Shift+T brings it back");
         yield arrived ();
         yield titled (w, "Page B");
+
+        w.activate_action ("move-tab-back", null);
+        check (w.tabs.get_current_page () == 0 && w.rack.names () == "Page B|Page A", "Ctrl+Shift+Page Up moves the tab up the rack");
+        w.activate_action ("move-tab-on", null);
+        check (w.rack.names () == "Page A|Page B", "and Ctrl+Shift+Page Down back down");
+        w.activate_action ("fold-tabs", null);
+        check (w.rack.has_css_class ("folded") && saved ().contains ("\"FoldTabs\":true"), "F4 folds the rack in a wide window, and it's remembered");
+        w.activate_action ("fold-tabs", null);
+        check (!w.rack.has_css_class ("folded"), "and unfolds it");
+        app.activate_action ("tabs-on-top", null);
+        check (!w.rack.visible && w.tabs.show_tabs, "the tabs can go across the top instead");
+        app.activate_action ("tabs-on-top", null);
+        expect ("loaded");
+        w.activate_action ("new-tab", null);
+        yield arrived ();
+        check ((yield ask (w.current, "document.querySelectorAll('.key').length+'|'+document.querySelector('.key .name').textContent")) == "1|Page A",
+            "a new tab has the bookmark on a numbered key");
+        expect ("loaded");
+        w.activate_action ("preset", new Variant.int32 (1));
+        yield arrived ();
+        check (yield titled (w, "Page A"), "Alt+1 opens it");
+        w.activate_action ("close-tab", null);
+        w.tabs.set_current_page (1);
 
         // the tabs saved while the window is open; a private window leaves nothing behind
         var p = app.open_window (true);

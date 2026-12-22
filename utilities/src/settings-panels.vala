@@ -94,7 +94,7 @@ internal partial class SettingsWindow {
         var search = panel ("Search and tabs");
         var engines = (this.values.lookup ("BrowserSearchEngines") ?? "").split ("\n");
         choice (search, "Search engine", "BrowserSearchEngine", engines, engines);
-        toggle (search, "Show the bookmarks bar", "BrowserShowBookmarksBar");
+        toggle (search, "Show bookmarks beside the page", "BrowserShowBookmarksBar");
         toggle (search, "Reopen the previous tabs when Crimson Online starts", "BrowserRestoreSession");
         var privacy = panel ("Privacy and safety");
         toggle (privacy, "Remember browsing history", "BrowserSaveHistory");

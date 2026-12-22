@@ -36,10 +36,10 @@ theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crims
 
 vala = meson.get_compiler('vala')
 executable('redstar-online',
-  'src/app.vala', 'src/window.vala', 'src/tab.vala', 'src/pages.vala', 'src/permissions.vala', 'src/downloads.vala',
+  'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/permissions.vala', 'src/downloads.vala',
   'src/playback.vala', 'src/selftest.vala', theme, theme_resources, resources, version_h,
   dependencies: [glib, gio, gtk, webkit, json, soup, gst, vala.find_library('posix'),
-                 vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
+                 meson.get_compiler('c').find_library('m', required: false), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
   link_with: engine, include_directories: include_directories('src'),
   install: true)
 

@@ -37,6 +37,7 @@ public class App : Gtk.Application {
         { "new-window", act_new_window }, { "new-private-window", act_new_private },
         { "clear-history", act_clear_history }, { "quit", act_quit },
         { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
+        { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
         { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
         { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
     };
@@ -111,11 +112,11 @@ public class App : Gtk.Application {
     }
 
     private void load_css () {
+        // both above the glass's own sheet (theme.vala, load_glass)
         var css = new Gtk.CssProvider ();
         css.load_from_resource ("/org/redstaros/Online/online.css");
-        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
-        // above the glass's own sheet (theme.vala, load_glass)
-        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), private_glass, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 11);
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 11);
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), private_glass, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 12);
     }
 
     /// Settings → Appearance: light or dark, the accent and high contrast, now and as they change (the glass follows by
@@ -172,11 +173,15 @@ public class App : Gtk.Application {
             { "win.zoom-reset", "<Control>0 <Control>KP_0" }, { "win.print", "<Control>p" }, { "win.reader", "F9 <Control><Alt>r" },
             { "win.save-pdf", "<Control>s" }, { "win.inspector", "F12 <Control><Shift>i" }, { "win.bookmark", "<Control>d" },
             { "win.next-tab", "<Control>Tab <Control>Page_Down" }, { "win.prev-tab", "<Control><Shift>Tab <Control>Page_Up" },
-            { "win.fullscreen", "F11" }, { "win.downloads", "<Control>j" }, { "app.new-window", "<Control>n" },
+            { "win.move-tab-back", "<Control><Shift>Page_Up" }, { "win.move-tab-on", "<Control><Shift>Page_Down" },
+            { "win.fold-tabs", "F4" }, { "win.fullscreen", "F11" }, { "win.downloads", "<Control>j" }, { "app.new-window", "<Control>n" },
             { "app.new-private-window", "<Control><Shift>n <Control><Shift>p" }, { "app.quit", "<Control>q" }
         };
         for (int i = 0; i < keys.length[0]; i++) set_accels_for_action (keys[i, 0], keys[i, 1].split (" "));
-        for (int n = 1; n <= 9; n++) set_accels_for_action ("win.select-tab(%d)".printf (n), { "<Control>%d".printf (n) });
+        for (int n = 1; n <= 9; n++) {
+            set_accels_for_action ("win.select-tab(%d)".printf (n), { "<Control>%d".printf (n) });
+            set_accels_for_action ("win.preset(%d)".printf (n), { "<Alt>%d".printf (n) });
+        }
     }
 
     protected override int command_line (ApplicationCommandLine cl) {
@@ -354,6 +359,8 @@ public class App : Gtk.Application {
         unowned var s = store.settings ();
         set_state ("block-ads", s.block_trackers);
         set_state ("show-bookmarks-bar", s.show_bookmarks_bar);
+        set_state ("fold-tabs", s.fold_tabs);
+        set_state ("tabs-on-top", s.tabs_on_top);
         set_state ("save-history", s.save_history);
         set_state ("restore-session", s.restore_session);
         set_state ("search-engine", s.search_engine);
@@ -368,6 +375,8 @@ public class App : Gtk.Application {
         foreach (var w in browsers) w.update ();
     }
     private void act_show_bar (SimpleAction a, Variant? on) { turn (a, "ShowBookmarksBar", on); foreach (var w in browsers) w.rebuild_bookmarks (); }
+    private void act_fold (SimpleAction a, Variant? on) { turn (a, "FoldTabs", on); foreach (var w in browsers) w.update (); }
+    private void act_on_top (SimpleAction a, Variant? on) { turn (a, "TabsOnTop", on); foreach (var w in browsers) w.update (); }
     private void act_save_history (SimpleAction a, Variant? on) { turn (a, "SaveHistory", on); }
     private void act_restore (SimpleAction a, Variant? on) { turn (a, "RestoreSession", on); }
     private void act_engine (SimpleAction a, Variant? name) { store.set_engine (name.get_string ()); a.set_state (name); }

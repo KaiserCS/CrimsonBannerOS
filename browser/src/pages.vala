@@ -8,38 +8,79 @@ namespace Online.Pages {
         Crimson.Theme.from_settings (out mode, out accent);
         return """<style>:root{color-scheme:light dark;font-family:system-ui,sans-serif}
 body{max-width:860px;margin:8vh auto;padding:0 24px}h1{font-weight:600;margin:0 0 6px}
-.muted{opacity:.75}form{display:flex;margin:28px 0}input{flex:1;font-size:18px;padding:12px 16px;border-radius:24px;
-border:1px solid #8886;background:Canvas;color:CanvasText}input:focus-visible,a:focus-visible{outline:2px solid ACCENT;outline-offset:2px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:14px}
-.grid a{display:block;padding:12px 14px;border-radius:10px;background:#8881;color:inherit;text-decoration:none;
-overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grid a:hover{background:#8883}
-h2{font-size:15px;font-weight:600;margin-top:28px}.star{color:#c8102e}a.btn{display:inline-block;margin-top:18px;
+.muted{opacity:.75}a:focus-visible{outline:2px solid ACCENT;outline-offset:2px}
+a.btn{display:inline-block;margin-top:18px;
 padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decoration:none}code{word-break:break-all}</style>""".replace ("ACCENT", accent);
     }
 
-    private void links (StringBuilder h, string heading, GenericArray<unowned Link> list, int max, bool newest_last) {
-        if (list.length == 0) return;
-        h.append ("<h2>" + heading + "</h2><div class=grid>");
-        for (int n = 0; n < list.length && n < max; n++) {
-            unowned Link l = list[newest_last ? list.length - 1 - n : n];
-            string url = html_escape (l.url), title = html_escape (l.title);
-            h.append (@"<a href=\"$url\" title=\"$url\">$title</a>");
+    /// The new tab's front panel: a deck like an app's own (deck.css), in light, dark and high contrast.
+    private string panel_style () {
+        Crimson.Mode mode;
+        string accent;
+        Crimson.Theme.from_settings (out mode, out accent);
+        string colours, key, tray, scheme = mode == Crimson.Mode.DARK ? "dark" : "light";
+        if (Crimson.Theme.high_contrast_from_settings ()) {
+            scheme = "dark";
+            accent = "#FFD700";
+            colours = "--fg:#fff;--muted:#fff;--rule:#fff;background:#000";
+            key = "background:#000;border:1px solid #fff";
+            tray = "border:1px solid #fff";
+        } else if (mode == Crimson.Mode.DARK) {
+            colours = "--fg:#fff;--muted:#a3a7ad;--rule:#ffffff1a;background:linear-gradient(#1c1c1f,#09090a) fixed";
+            key = "background:linear-gradient(#ffffff26,#ffffff08 55%,#0000001f),#26262a;box-shadow:inset 0 1px #ffffff33,0 0 0 1px #0009,0 3px #0000008c,0 6px 10px #0006";
+            tray = "background:#00000057;box-shadow:inset 0 2px 6px #0009,0 1px #ffffff17";
+        } else {
+            colours = "--fg:#1a1a1e;--muted:#5c5f65;--rule:#0000001a;background:linear-gradient(#f6f6f8,#e8e8ec) fixed";
+            key = "background:linear-gradient(#fff,#f1f1f4 55%,#e4e4e9);box-shadow:inset 0 1px #fff,0 0 0 1px #00000029,0 3px #00000024,0 5px 9px #0000001f";
+            tray = "background:#0000000d;box-shadow:inset 0 2px 5px #00000024,0 1px #fff";
         }
-        h.append ("</div>");
+        return "<style>html{color-scheme:" + scheme + "}body{" + colours + ";color:var(--fg);font:15px/1.45 system-ui,sans-serif;margin:0;padding:40px clamp(16px,5vw,56px)}"
+            + "main{max-width:860px;margin:auto}header{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;align-items:baseline;margin-bottom:22px}"
+            + "h1{font-size:26px;font-weight:600;margin:0}h2{font-size:16px;font-weight:600;margin:30px 0 4px}p{max-width:560px}.muted{color:var(--muted)}a{color:inherit;text-decoration:none}"
+            + "a:focus-visible{outline:2px solid " + accent + ";outline-offset:2px}"
+            + ".tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:14px;padding:16px;border-radius:20px;" + tray + "}"
+            + ".key{display:flex;flex-direction:column;justify-content:space-between;height:84px;padding:14px 16px;border-radius:14px;min-width:0;" + key + "}"
+            + ".key:active{transform:translateY(2px)}.key b{font-weight:300;font-size:30px;line-height:1}.key span,.row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+            + ".key .name{font-size:16px;font-weight:600;display:block}.key .muted{font-size:13px;display:block}"
+            + ".row{display:flex;justify-content:space-between;gap:20px;padding:11px 4px;border-bottom:1px solid var(--rule)}.row:hover{text-decoration:underline}"
+            + ".row .muted{flex:none;max-width:45%}@media(prefers-reduced-motion:reduce){.key:active{transform:none}}</style>";
     }
 
-    /// A new tab: the search field, the bookmarks and, outside private windows, the pages visited last.
+    private void row (StringBuilder h, Link l) {
+        string url = html_escape (l.url), title = html_escape (l.title != "" ? l.title : l.url), site = html_escape (host (l.url));
+        h.append (@"<a class=row href=\"$url\" title=\"$url\"><span>$title</span><span class=muted>$site</span></a>");
+    }
+
+    /// How many bookmarks have a key with a number.
+    private const int PRESETS = 9;
+
+    /// A new tab: the first bookmarks as numbered keys (Alt and the number opens one from anywhere, the number alone
+    /// from here), the rest of them, and outside private windows the pages visited last. The address bar is the search.
     public string start (Store store, bool private_window) {
-        var h = new StringBuilder ("<!doctype html><html><head><meta charset=utf-8><title>New tab</title>");
-        h.append (style ());
-        h.append ("</head><body><h1><span class=star>★</span> Crimson Online</h1>");
-        if (private_window) h.append ("<p class=muted>Private window: nothing you do here is remembered when it closes.</p>");
-        h.append ("<form id=f><input id=q aria-label=\"Search the web or type an address\" placeholder=\"Search the web or type an address\" autofocus></form>");
-        h.append ("<script>document.getElementById('f').onsubmit=function(e){e.preventDefault();var v=document.getElementById('q').value.trim();");
-        h.append ("if(v)location.href=\"" + store.search_template ().escape () + "\".replace('{0}',encodeURIComponent(v));};</script>");
-        links (h, "Bookmarks", store.bookmarks (), 24, true);
-        if (!private_window) links (h, "Recently visited", store.history (8), 8, false);
-        h.append ("</body></html>");
+        var h = new StringBuilder ("<!doctype html><html lang=en><head><meta charset=utf-8><title>New tab</title>");
+        h.append (panel_style ());
+        h.append ("</head><body><main><header><h1>Presets</h1>");
+        var marks = store.bookmarks ();
+        if (marks.length == 0) h.append ("</header><p class=muted>Your bookmarks go here. Press Ctrl+D on a page to add it.</p>");
+        else {
+            h.append ("<span class=muted>Alt and a number opens one</span></header><nav class=tray aria-label=Presets>");
+            for (int i = 0; i < marks.length && i < PRESETS; i++) {
+                string url = html_escape (marks[i].url), title = html_escape (marks[i].title != "" ? marks[i].title : marks[i].url);
+                string site = html_escape (host (marks[i].url)), n = (i + 1).to_string ();
+                h.append (@"<a class=key href=\"$url\" title=\"$url\" aria-keyshortcuts=\"Alt+$n\"><b aria-hidden=true>$n</b><span><span class=name>$title</span><span class=muted>$site</span></span></a>");
+            }
+            h.append ("</nav>");
+        }
+        if (private_window) h.append ("<p class=muted>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark are kept.</p>");
+        else {
+            var seen = store.history (6);
+            if (seen.length > 0) h.append ("<h2>Visited lately</h2>");
+            for (int i = 0; i < seen.length; i++) row (h, seen[i]);
+        }
+        if (marks.length > PRESETS) h.append ("<h2>More bookmarks</h2>");
+        for (int i = PRESETS; i < marks.length; i++) row (h, marks[i]);
+        h.append ("</main><script>addEventListener('keydown',function(e){if(e.ctrlKey||e.altKey||e.metaKey||!/^[1-9]$/.test(e.key))return;");
+        h.append ("var k=document.querySelectorAll('.key')[e.key-1];if(k)k.click()})</script></body></html>");
         return h.str;
     }
 

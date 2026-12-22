@@ -1,21 +1,63 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Crimson Online's own sizes and shapes. The colours, the glass and high contrast are crimson-gtk's (deck.css, glass.css). */
-window.online-window .online-toolbar { padding: 10px 12px 8px; }
+window.online-window .online-toolbar { padding: 8px 12px 10px; }
 window.online-window button.online-tool, window.online-window menubutton.online-tool > button {
-    min-width: 34px; min-height: 34px; padding: 0; border-radius: 999px; }
+    min-width: 38px; min-height: 38px; padding: 0; border-radius: 999px; }
 window.online-window button.online-tool:disabled { opacity: 0.45; }
-window.online-window entry.online-address { min-height: 34px; padding: 0 14px; border-radius: 999px; }
 window.online-window .bookmarks-bar { padding: 2px 12px 8px; }
 window.online-window .bookmarks-bar button { padding: 2px 12px; min-height: 24px; border-radius: 999px; }
 window.online-window .find-bar { padding: 0 12px 8px; }
 window.online-window .media-notice { padding: 0 12px 8px 16px; }
+window.online-window .link-status { background-color: @menu; color: @fg; padding: 3px 10px; font-size: smaller; text-shadow: none;
+    border: 1px solid @border; border-left: none; border-bottom: none; border-top-right-radius: 8px; }
+
+/* the address, on display glass (tuner.vala): dark in every theme */
+window.online-window .tuner { margin: 0 4px; border-radius: 12px; background-color: #0C0C0E;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03) 48%, rgba(255, 255, 255, 0) 49%),
+        linear-gradient(to bottom, #1B1B1F, #0C0C0E 45%);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.80), 0 0 0 1px rgba(0, 0, 0, 0.60), 0 1px 0 1px rgba(255, 255, 255, 0.12); }
+window.online-window .tuner:focus-within { box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.80), 0 0 0 1px @accent, 0 0 7px alpha(@accent, 0.55); }
+window.online-window .tuner tunerface { min-height: 48px; color: @lcd_digit; }
+window.online-window .tuner .tuner-row { min-height: 34px; padding: 0 6px 0 14px; color: @lcd_text; }
+window.online-window .tuner entry.online-address, window.online-window .tuner entry.online-address:focus-within {
+    min-height: 32px; padding: 0; color: @lcd_text; background: none; border: none; box-shadow: none; outline: none; }
+window.online-window .tuner .tuner-percent { color: #FF6B72; font-size: smaller; font-weight: 600; font-feature-settings: "tnum"; }
+window.online-window .tuner button.tuner-star { min-width: 28px; min-height: 28px; padding: 0; color: @lcd_text; border-radius: 999px; }
+
+/* the rack (rack.vala) */
+window.online-window .rack { min-width: 224px; padding: 0 8px 10px 12px; }
+window.online-window .rack.folded { min-width: 44px; padding: 0 8px 10px 8px; }
+window.online-window .rack button.online-tool { min-width: 30px; min-height: 30px; }
+window.online-window .rack .rack-title { font-size: smaller; font-weight: 600; padding: 4px 14px; }
+window.online-window .rack .rack-keys { padding: 3px; }
+window.online-window .rack .rack-key { border-radius: 12px; min-height: 42px; }
+window.online-window .rack .rack-key button.tab-select { min-height: 42px; padding: 0 4px 0 14px; border-radius: 12px; font-weight: normal; }
+window.online-window .rack .rack-key.folded button.tab-select { min-width: 42px; padding: 0; font-weight: 600; }
+window.online-window .rack .rack-key button.tab-close { min-width: 26px; min-height: 26px; padding: 0; margin-right: 6px; opacity: 0; }
+window.online-window .rack .rack-key.on button.tab-close, window.online-window .rack .rack-key:hover button.tab-close,
+window.online-window .rack .rack-key:focus-within button.tab-close { opacity: 1; }
+window.online-window .rack .lamp { min-width: 8px; min-height: 8px; margin-right: 12px; border-radius: 999px; background-color: rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.60), 0 1px rgba(255, 255, 255, 0.12); }
+window.online-window .rack .rack-key.on .lamp { background-color: mix(@accent, white, 0.30); box-shadow: 0 0 6px @accent, inset 0 1px rgba(255, 255, 255, 0.70); }
+window.online-window .rack separator { margin: 8px 6px 6px; }
+window.online-window .rack button.flat.text-button, window.online-window .rack viewport > box > button.flat { min-height: 32px; padding: 0 14px; border-radius: 10px; font-weight: normal; }
+
+/* the tabs in a row, for who prefers them */
 window.online-window notebook > header { background: none; border: none; box-shadow: none; padding: 0 10px 6px; }
 window.online-window notebook > stack { background: none; }
 window.online-window notebook > header > tabs > tab { padding: 5px 8px 5px 14px; min-height: 0; }
 window.online-window notebook > header > tabs > tab button.tab-close { min-width: 20px; min-height: 20px; padding: 0; border-radius: 999px; }
-window.online-window .link-status { background-color: @menu; color: @fg; padding: 3px 10px; font-size: smaller; text-shadow: none;
-    border: 1px solid @border; border-left: none; border-bottom: none; border-top-right-radius: 8px; }
-window.online-window entry.online-address > progress > trough > progress { background-color: @accent; background-image: none; border-color: @accent; }
-window.online-window.high-contrast entry.online-address > progress > trough > progress { background-color: white; border-color: white; }
+
+/* high contrast: black and white, and nothing told by colour or light alone */
+window.online-window.high-contrast .tuner { background: black; border: 1px solid white; box-shadow: none; }
+window.online-window.high-contrast .tuner:focus-within { border-color: #FFD700; box-shadow: 0 0 0 2px #FFD700; }
+window.online-window.high-contrast .tuner tunerface { color: #FFD700; }
+window.online-window.high-contrast .tuner .tuner-percent { color: white; }
+window.online-window.high-contrast .rack .rack-key { background: black; border: 1px solid white; box-shadow: none; color: white; }
+window.online-window.high-contrast .rack .rack-key button { background: none; border: none; box-shadow: none; }
+window.online-window.high-contrast .rack .rack-key button:focus-visible { outline: 2px solid #FFD700; outline-offset: -4px; }
+window.online-window.high-contrast .rack .rack-key.on { border: 3px solid #FFD700; }
+window.online-window.high-contrast .rack .lamp { background: black; border: 1px solid white; box-shadow: none; }
+window.online-window.high-contrast .rack .rack-key.on .lamp { background: #FFD700; border-color: #FFD700; box-shadow: none; }
 window.online-window.high-contrast notebook > header > tabs > tab { border: 1px solid transparent; border-radius: 999px; box-shadow: none; }
 window.online-window.high-contrast notebook > header > tabs > tab:checked { border: 2px solid white; box-shadow: none; }

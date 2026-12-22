@@ -8,6 +8,9 @@ public class Tab : Gtk.Box {
     /// The tab's key: the site's picture, the title and the close button.
     public Gtk.Box head { get; private set; }
     public Gtk.Box sheet { get; private set; }
+    /// Its key in the rack (rack.vala).
+    public RackKey key { get; private set; }
+    public string shown_title { get { return title.label; } }
     /// Showing the reader view of `reader_of`.
     public bool reader { get; private set; }
     /// The page shown has started to arrive, so its address and connection are its own.
@@ -81,6 +84,7 @@ public class Tab : Gtk.Box {
         view.notify["favicon"].connect (() => {
             var picture = view.get_favicon ();
             if (picture != null) icon.set_from_paintable (picture); else icon.icon_name = "web-browser-symbolic";
+            key.show_tab ();
         });
         view.load_changed.connect (load_changed);
         view.load_failed.connect (load_failed);
@@ -112,6 +116,7 @@ public class Tab : Gtk.Box {
             win.permissions.ask.begin (req, host (view.uri), win, app.self_test);
             return true;
         });
+        key = new RackKey (this);
         view.get_find_controller ().counted_matches.connect ((n) => win.find_counted (this, n));
     }
 
@@ -120,7 +125,10 @@ public class Tab : Gtk.Box {
         return self.win.add_tab (null, true, view).view;
     }
 
-    private void shut () { win.close_tab (this); }
+    public void shut () { win.close_tab (this); }
+    public void come_forward () { win.bring (this); }
+    /// `other` moves to where this one is. False when it's another window's.
+    public bool take_place (Tab other) { return win.move_tab (other, this); }
 
     public void load (string address) {
         recorded = false;
@@ -148,6 +156,7 @@ public class Tab : Gtk.Box {
         else if (address () != "") title.label = address ();
         else title.label = "New tab";
         head.tooltip_text = title.label;
+        key.show_tab ();
         if (!win.private_window && has_title) app.store.update_title (u, view.title);
         if (win.current == this) win.update_title ();
     }

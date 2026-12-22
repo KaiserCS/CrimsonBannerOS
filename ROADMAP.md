@@ -253,7 +253,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   downloads. Improve the controls for remembered site permissions, browser data, keyboard
   access and default application behavior.
   *22 Dec 2026: the window is rebuilt in Vala on `crimson-gtk/`, keeping WebKitGTK and the
-  C code behind it (the owner's decision). Open tabs are saved as they change, so they reopen after a crash
+  C code behind it, with its tabs in a rack that folds, a tuner for the address and numbered
+  presets on a new tab (the owner's decisions). Open tabs are saved as they change, so they reopen after a crash
   (`browser/test/run-selftest.sh`).*
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,

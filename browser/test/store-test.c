@@ -44,6 +44,8 @@ static void test_reads_the_shells_file(void)
 	g_assert_cmpstr(st->search_engine, ==, "Brave");
 	g_assert_cmpstr(online_store_search_template(s), ==, "https://search.brave.com/search?q={0}");
 	g_assert_false(st->show_bookmarks_bar);
+	g_assert_false(st->fold_tabs);                                       /* a file from before the rack */
+	g_assert_false(st->tabs_on_top);
 	g_assert_cmpstr(st->blocked_sites, ==, "casino.test");
 	g_assert_false(online_store_site_blocking(s, "bank.test"));
 	g_assert_true(online_store_site_blocking(s, "news.test"));
@@ -80,6 +82,7 @@ static void test_changes_keep_everything_else(void)
 
 	online_store_set_engine(s, "Wikipedia");
 	online_store_set_flag(s, "ShowBookmarksBar", TRUE);
+	online_store_set_flag(s, "FoldTabs", TRUE);
 	online_store_set_site_blocking(s, "bank.test", TRUE);
 	online_store_set_site_blocking(s, "shop.test", FALSE);
 	online_store_set_zoom(s, "big.test", 1.0);                              /* back to normal: forgotten */
@@ -92,6 +95,7 @@ static void test_changes_keep_everything_else(void)
 	s = online_store_new(path);                                             /* read back fresh */
 	g_assert_cmpstr(online_store_settings(s)->search_engine, ==, "Wikipedia");
 	g_assert_true(online_store_settings(s)->show_bookmarks_bar);
+	g_assert_true(online_store_settings(s)->fold_tabs);
 	g_assert_true(online_store_site_blocking(s, "bank.test"));
 	g_assert_false(online_store_site_blocking(s, "shop.test"));
 	g_assert_cmpfloat(online_store_zoom(s, "big.test"), ==, 1.0);
