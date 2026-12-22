@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Sizes for fingers (DESIGN.md, "Tablet mode"): what can be pressed is 44 pt high, in every program, while tablet mode
+   is on. Theme.apply_mode puts this after the rest of the theme's own sheet and before the programs': only sizes are
+   here, never a colour, and a size a program sets for itself (a piano's keys, a board's squares) stays as it is. */
+button { min-height: 28px; }
+button.flat, button.pill { min-height: 30px; }
+button.nav, .settings-sidebar button.nav { min-height: 24px; padding: 9px 12px; }
+button.flat.image-button, button.pill.image-button, button.image-button { min-width: 24px; }
+entry, spinbutton { min-height: 28px; }
+dropdown > button, combobox > button, menubutton > button { min-height: 28px; }
+popover modelbutton, popover listview > row, popover list > row { min-height: 30px; }
+popover button.flat { min-height: 30px; }
+list > row, listview > row { min-height: 40px; }
+notebook > header > tabs > tab { min-height: 34px; }
+switch { min-height: 26px; }
+switch > slider, switch:checked > slider, switch:hover > slider { min-width: 26px; min-height: 26px; }
+checkbutton { min-height: 40px; }
+checkbutton > check, checkbutton > radio { min-width: 22px; min-height: 22px; }
+scale { min-height: 40px; }
+scale > trough > slider, window.deck-look scale > trough > slider { min-width: 28px; min-height: 28px; margin: -12px; }
+scrollbar.vertical slider { min-width: 12px; min-height: 48px; }
+scrollbar.horizontal slider { min-height: 12px; min-width: 48px; }
+
+/* parts of another control, and those a program packs closely */
+spinbutton > button, entry button, calendar button, colorswatch, .tab-close, .deck-tab button.tab-close { min-height: 0; }
+windowcontrols > button { min-width: 40px; min-height: 34px; margin: 6px 3px; }

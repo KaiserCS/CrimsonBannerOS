@@ -10,6 +10,10 @@
  * own. `mode` says which of the two ways it goes, and is settled when it starts. One pen or finger at a time drives
  * the pointer (`owner`).
  *
+ * In tablet mode a finger swept in from the screen's edge is the shell's. One that goes down there is held back
+ * until it has moved in far enough; if it's lifted, moves along the edge or rests instead, it's a press like any
+ * other, from where it went down, so buttons and scroll bars at the edge still work.
+ *
  * Licence: GPL-3.0-or-later.
  */
 #define _GNU_SOURCE
@@ -28,6 +32,8 @@
 #include <wlr/types/wlr_tablet_tool.h>
 #include <wlr/types/wlr_tablet_v2.h>
 #include <wlr/types/wlr_touch.h>
+#include <wlr/util/box.h>
+#include <wlr/util/edges.h>
 #include <wlr/util/log.h>
 #include "pentouch.h"
 
@@ -35,6 +41,7 @@ enum mode {
 	M_NONE,       /* not on anything yet */
 	M_NATIVE,     /* the program gets it as a pen or a finger */
 	M_POINTER,    /* it drives the mouse pointer */
+	M_EDGE,       /* went down at the screen's edge: a sweep in, or a press like any other, not known yet */
 	M_DEAD,       /* cancelled while down: ignored until it's lifted */
 };
 
@@ -44,6 +51,7 @@ struct pentouch {
 	struct wlr_output_layout *layout;
 	const struct pentouch_host *host;
 	struct server *server;
+	struct wl_event_loop *loop;
 	struct wlr_tablet_manager_v2 *manager;
 	struct wl_list devices, pens, fingers;
 	const void *owner;                  /* the pen or finger holding the mouse pointer's button */
@@ -71,6 +79,10 @@ struct finger {
 	uint32_t serial;
 	double x, y, down_x, down_y;
 	double ox, oy;                      /* its surface's corner, last seen */
+	struct pentouch *pt;
+	uint32_t edges;                     /* M_EDGE: the edges it's at (two in a corner) */
+	uint32_t time;                      /* …when it was last heard of */
+	struct wl_event_source *rest;       /* …and how long it may stay undecided */
 };
 
 #define MAX_HELD 4
@@ -164,9 +176,16 @@ static struct finger *finger_find(struct pentouch *pt, struct wlr_touch *touch, 
 	return NULL;
 }
 
+static void finger_decided(struct finger *f)
+{
+	if (f->rest) wl_event_source_remove(f->rest);
+	f->rest = NULL;
+}
+
 static void finger_free(struct pentouch *pt, struct finger *f)
 {
 	if (pt->owner == f) pt->owner = NULL;
+	finger_decided(f);
 	wl_list_remove(&f->link);
 	free(f);
 }
@@ -192,43 +211,139 @@ static void finger_cancel(struct pentouch *pt, struct finger *f)
 		pt->host->pointer_cancel(pt->server, BTN_LEFT);
 		if (pt->owner == f) pt->owner = NULL;
 	}
+	finger_decided(f);
 	f->mode = M_DEAD;
 }
 
-static void on_touch_down(struct wl_listener *l, void *data)
+/* A finger goes down where it went down, on whatever is there. */
+static void finger_press(struct pentouch *pt, struct finger *f, uint32_t time)
 {
-	struct pentouch *pt = wl_container_of(l, pt, touch_down);
-	struct wlr_touch_down_event *e = data;
 	const struct pentouch_host *h = pt->host;
-	h->activity(pt->server);
-	struct finger *f = finger_find(pt, e->touch, e->touch_id);
-	if (f) { finger_cancel(pt, f); finger_free(pt, f); }      /* it was never lifted: start again */
-	f = calloc(1, sizeof *f);
-	if (!f) return;
-	f->touch = e->touch;
-	f->id = e->touch_id;
-	f->mode = M_DEAD;
-	wlr_cursor_absolute_to_layout_coords(pt->cursor, &e->touch->base, e->x, e->y, &f->x, &f->y);
-	f->down_x = f->x;
-	f->down_y = f->y;
-	wl_list_insert(&pt->fingers, &f->link);
-
 	double sx, sy;
-	struct wlr_surface *surface = h->surface_at(pt->server, f->x, f->y, &sx, &sy);
-	if (surface && wlr_surface_accepts_touch(surface, pt->seat) && !h->takes_press(pt->server, f->x, f->y)) {
-		f->ox = f->x - sx;
-		f->oy = f->y - sy;
-		h->press(pt->server, f->x, f->y);
-		f->serial = wlr_seat_touch_notify_down(pt->seat, surface, e->time_msec, f->id, sx, sy);
+	f->mode = M_DEAD;
+	struct wlr_surface *surface = h->surface_at(pt->server, f->down_x, f->down_y, &sx, &sy);
+	if (surface && wlr_surface_accepts_touch(surface, pt->seat) && !h->takes_press(pt->server, f->down_x, f->down_y)) {
+		f->ox = f->down_x - sx;
+		f->oy = f->down_y - sy;
+		h->press(pt->server, f->down_x, f->down_y);
+		f->serial = wlr_seat_touch_notify_down(pt->seat, surface, time, f->id, sx, sy);
 		if (f->serial) f->mode = M_NATIVE;
 		return;
 	}
 	if (pt->owner) return;
 	pt->owner = f;
 	f->mode = M_POINTER;
-	wlr_cursor_warp_closest(pt->cursor, NULL, f->x, f->y);
-	h->pointer_move(pt->server, e->time_msec);
-	h->pointer_button(pt->server, e->time_msec, BTN_LEFT, true);
+	wlr_cursor_warp_closest(pt->cursor, NULL, f->down_x, f->down_y);
+	h->pointer_move(pt->server, time);
+	h->pointer_button(pt->server, time, BTN_LEFT, true);
+}
+
+static void finger_move(struct pentouch *pt, struct finger *f, uint32_t time)
+{
+	if (f->mode == M_NATIVE) {
+		struct wlr_touch_point *p = wlr_seat_touch_get_point(pt->seat, f->id);
+		if (!p || !p->surface) return;                      /* its window has gone */
+		double sx, sy;
+		local_point(pt, p->surface, f->x, f->y, &f->ox, &f->oy, &sx, &sy);
+		wlr_seat_touch_notify_motion(pt->seat, time, f->id, sx, sy);
+	} else if (f->mode == M_POINTER) {
+		wlr_cursor_warp_closest(pt->cursor, NULL, f->x, f->y);
+		pt->host->pointer_move(pt->server, time);
+	}
+}
+
+/* ── sweeps in from the edge (tablet mode) ── */
+
+#define EDGE_DEPTH 14          /* how near the edge a sweep starts, in points: narrower than anything meant to be touched */
+#define EDGE_TRAVEL 48         /* how far in it goes */
+#define EDGE_SLIP 20           /* how far along the edge before it's something else: a scroll, a drag */
+#define EDGE_REST_MS 300       /* how long it may rest before it's a press */
+
+/* The edges, of those asked for, that a point is at: of the screen it's on, whatever is beside that screen. */
+static uint32_t edges_at(struct pentouch *pt, double x, double y)
+{
+	double unit = 1;
+	uint32_t want = pt->host->edges(pt->server, &unit), at = 0;
+	if (!want) return 0;
+	double cx, cy;
+	wlr_output_layout_closest_point(pt->layout, NULL, x, y, &cx, &cy);
+	struct wlr_output *o = wlr_output_layout_output_at(pt->layout, cx, cy);
+	if (!o) return 0;
+	struct wlr_box b;
+	wlr_output_layout_get_box(pt->layout, o, &b);
+	double depth = EDGE_DEPTH * unit;
+	if (x < b.x + depth) at |= WLR_EDGE_LEFT;
+	if (x >= b.x + b.width - depth) at |= WLR_EDGE_RIGHT;
+	if (y < b.y + depth) at |= WLR_EDGE_TOP;
+	if (y >= b.y + b.height - depth) at |= WLR_EDGE_BOTTOM;
+	return at & want;
+}
+
+/* It isn't a sweep: the press it was held back from, then to where it is now. */
+static void edge_give_up(struct pentouch *pt, struct finger *f)
+{
+	finger_decided(f);
+	finger_press(pt, f, f->time);
+	wlr_seat_touch_notify_frame(pt->seat);
+	if (f->x != f->down_x || f->y != f->down_y) finger_move(pt, f, f->time);
+}
+
+static int edge_rested(void *data)
+{
+	struct finger *f = data;
+	struct pentouch *pt = f->pt;
+	f->time += EDGE_REST_MS;
+	edge_give_up(pt, f);
+	wlr_seat_touch_notify_frame(pt->seat);
+	return 0;
+}
+
+static void edge_move(struct pentouch *pt, struct finger *f)
+{
+	static const uint32_t all[] = { WLR_EDGE_LEFT, WLR_EDGE_RIGHT, WLR_EDGE_TOP, WLR_EDGE_BOTTOM };
+	double unit = 1, dx = f->x - f->down_x, dy = f->y - f->down_y;
+	pt->host->edges(pt->server, &unit);
+	bool hope = false;
+	for (int i = 0; i < 4; i++) {
+		if (!(f->edges & all[i])) continue;
+		double in = all[i] == WLR_EDGE_LEFT ? dx : all[i] == WLR_EDGE_RIGHT ? -dx : all[i] == WLR_EDGE_TOP ? dy : -dy;
+		double along = fabs(all[i] & (WLR_EDGE_LEFT | WLR_EDGE_RIGHT) ? dy : dx);
+		if (in >= EDGE_TRAVEL * unit && in > along) {
+			finger_decided(f);
+			f->mode = M_DEAD;                    /* the rest of it is nobody's */
+			pt->host->edge_swept(pt->server, all[i]);
+			return;
+		}
+		if (along < EDGE_SLIP * unit || in > along) hope = true;
+	}
+	if (!hope) edge_give_up(pt, f);
+}
+
+static void on_touch_down(struct wl_listener *l, void *data)
+{
+	struct pentouch *pt = wl_container_of(l, pt, touch_down);
+	struct wlr_touch_down_event *e = data;
+	pt->host->activity(pt->server);
+	struct finger *f = finger_find(pt, e->touch, e->touch_id), *other;
+	if (f) { finger_cancel(pt, f); finger_free(pt, f); }      /* it was never lifted: start again */
+	/* two fingers are a pinch or a scroll, never a sweep */
+	wl_list_for_each(other, &pt->fingers, link) if (other->mode == M_EDGE) edge_give_up(pt, other);
+	bool alone = wl_list_empty(&pt->fingers);
+	f = calloc(1, sizeof *f);
+	if (!f) return;
+	f->pt = pt;
+	f->touch = e->touch;
+	f->id = e->touch_id;
+	f->time = e->time_msec;
+	wlr_cursor_absolute_to_layout_coords(pt->cursor, &e->touch->base, e->x, e->y, &f->x, &f->y);
+	f->down_x = f->x;
+	f->down_y = f->y;
+	wl_list_insert(&pt->fingers, &f->link);
+	f->edges = alone && !pt->owner ? edges_at(pt, f->x, f->y) : 0;
+	if (f->edges && (f->rest = wl_event_loop_add_timer(pt->loop, edge_rested, f))) {
+		f->mode = M_EDGE;
+		wl_event_source_timer_update(f->rest, EDGE_REST_MS);
+	} else finger_press(pt, f, e->time_msec);
 }
 
 static void on_touch_motion(struct wl_listener *l, void *data)
@@ -239,16 +354,9 @@ static void on_touch_motion(struct wl_listener *l, void *data)
 	struct finger *f = finger_find(pt, e->touch, e->touch_id);
 	if (!f) return;
 	wlr_cursor_absolute_to_layout_coords(pt->cursor, &e->touch->base, e->x, e->y, &f->x, &f->y);
-	if (f->mode == M_NATIVE) {
-		struct wlr_touch_point *p = wlr_seat_touch_get_point(pt->seat, f->id);
-		if (!p || !p->surface) return;                      /* its window has gone */
-		double sx, sy;
-		local_point(pt, p->surface, f->x, f->y, &f->ox, &f->oy, &sx, &sy);
-		wlr_seat_touch_notify_motion(pt->seat, e->time_msec, f->id, sx, sy);
-	} else if (f->mode == M_POINTER) {
-		wlr_cursor_warp_closest(pt->cursor, NULL, f->x, f->y);
-		pt->host->pointer_move(pt->server, e->time_msec);
-	}
+	f->time = e->time_msec;
+	if (f->mode == M_EDGE) edge_move(pt, f);
+	else finger_move(pt, f, e->time_msec);
 }
 
 static void on_touch_up(struct wl_listener *l, void *data)
@@ -258,6 +366,7 @@ static void on_touch_up(struct wl_listener *l, void *data)
 	pt->host->activity(pt->server);
 	struct finger *f = finger_find(pt, e->touch, e->touch_id);
 	if (!f) return;
+	if (f->mode == M_EDGE) { f->time = e->time_msec; edge_give_up(pt, f); }      /* a tap */
 	enum mode mode = f->mode;
 	int32_t id = f->id;
 	finger_free(pt, f);
@@ -732,6 +841,7 @@ struct pentouch *pentouch_create(struct wl_display *display, struct wlr_seat *se
 	pt->layout = layout;
 	pt->host = host;
 	pt->server = server;
+	pt->loop = wl_display_get_event_loop(display);
 	wl_list_init(&pt->devices);
 	wl_list_init(&pt->pens);
 	wl_list_init(&pt->fingers);

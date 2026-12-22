@@ -41,6 +41,10 @@ struct pentouch_host {
 	void (*activity)(struct server *s);
 	/* A touchscreen came or went. */
 	void (*capabilities)(struct server *s);
+	/* The screen edges a finger may be swept in from now (WLR_EDGE_*, 0: none), and a point's size… */
+	uint32_t (*edges)(struct server *s, double *unit);
+	/* …and one was, from that edge. */
+	void (*edge_swept)(struct server *s, uint32_t edge);
 };
 
 struct pentouch *pentouch_create(struct wl_display *display, struct wlr_seat *seat, struct wlr_cursor *cursor,

@@ -68,6 +68,7 @@ public class Desktop : Gtk.ApplicationWindow {
             }
         });
         overlay.add_controller (click);
+        on_hold (overlay, (x, y) => menu (x, y));
         if (mirror == null) {
             make_band ();
             make_drop ();
@@ -269,9 +270,9 @@ public class Desktop : Gtk.ApplicationWindow {
         layout.cell_size (out cw, out ch, out ic);
         // the icons start clear of the taskbar, on whichever edge it is
         var edge = desk.settings.taskbar_edge;
-        icons.margin_start = PAD + (edge == Session.TaskbarEdge.LEFT ? Taskbar.HEIGHT : 0);
-        icons.margin_top = PAD + (edge == Session.TaskbarEdge.TOP ? Taskbar.HEIGHT : 0);
-        int across = edge.vertical () ? Taskbar.HEIGHT : 0, down = edge.vertical () ? 0 : Taskbar.HEIGHT;
+        icons.margin_start = PAD + (edge == Session.TaskbarEdge.LEFT ? desk.bar_depth : 0);
+        icons.margin_top = PAD + (edge == Session.TaskbarEdge.TOP ? desk.bar_depth : 0);
+        int across = edge.vertical () ? desk.bar_depth : 0, down = edge.vertical () ? 0 : desk.bar_depth;
         int rows = int.max (1, (h - 2 * PAD - down) / ch), cols = int.max (1, (w - 2 * PAD - across) / cw);
         if (rows == last_rows && cols == last_cols) return;
         last_rows = rows; last_cols = cols;

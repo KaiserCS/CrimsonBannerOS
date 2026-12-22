@@ -336,6 +336,7 @@ public class Theme : Object {
         apply_mode (high_contrast ? Mode.DARK : mode, accent);
         set_high_contrast (high_contrast);
         watch_glass ();
+        watch_touch ();
     }
 
     // ── the glass an app's window is made of ──
@@ -397,6 +398,40 @@ public class Theme : Object {
         } catch (Error e) { return false; }
     }
 
+    // ── sizes for fingers ──
+
+    /// Set before apply () by a program that has sizes of its own for tablet mode (the desktop).
+    public static bool own_touch_sizes = false;
+    private static bool touch_sizes = false;
+    private static Mode mode_now = Mode.DARK;
+    private static string accent_now = DEFAULT_ACCENT;
+    private static FileMonitor? touch_monitor;
+
+    /// The mark the desktop leaves while tablet mode makes controls larger. It's in the session's own folder, not in
+    /// the settings: how things are now, gone with the session.
+    public static string touch_mark () {
+        return Path.build_filename (Environment.get_user_runtime_dir (), "crimson-tablet-mode");
+    }
+
+    /// The desktop's part: larger controls in every program from now on, or not.
+    public static void set_touch_sizes (bool on) {
+        if (!on) { FileUtils.unlink (touch_mark ()); return; }
+        if (FileUtils.test (touch_mark (), FileTest.EXISTS)) return;
+        try { FileUtils.set_contents (touch_mark (), ""); } catch (Error e) { warning ("tablet mode: %s", e.message); }
+    }
+
+    /// The programs' part: touch.css at the end of the theme's sheet while the mark is there.
+    private static void watch_touch () {
+        if (own_touch_sizes || touch_monitor != null) return;
+        try { touch_monitor = File.new_for_path (touch_mark ()).monitor_file (FileMonitorFlags.NONE); }
+        catch (Error e) { return; }         // the sizes then change the next time the program starts
+        touch_monitor.changed.connect (() => {
+            if (touch_asked () != touch_sizes) apply_mode (mode_now, accent_now);
+        });
+    }
+
+    private static bool touch_asked () { return !own_touch_sizes && FileUtils.test (touch_mark (), FileTest.EXISTS); }
+
     private static bool high_contrast = false;
     private static bool watching_windows = false;
 
@@ -424,7 +459,10 @@ public class Theme : Object {
         if (display == null) return;
         if (provider != null) Gtk.StyleContext.remove_provider_for_display (display, provider);
         provider = new Gtk.CssProvider ();
-        provider.load_from_string (css_for (mode, accent));
+        mode_now = mode;
+        accent_now = accent;
+        touch_sizes = touch_asked ();
+        provider.load_from_string (css_for (mode, accent) + (touch_sizes ? resource ("touch.css") : ""));
         Gtk.StyleContext.add_provider_for_display (display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
         load_glass ();
         // GTK's own pieces in the same light: GTK 4.20's colour scheme where it's there, else the older switch

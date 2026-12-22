@@ -158,6 +158,19 @@ Check that the saved content is spoken and can be edited again.
 - [ ] In Slides, press F6 and cycle objects with Left and Right. Check
       the title prompt, edit it with Enter and return with Escape.
 
+## Tablet mode
+
+Automated tests simulate the touchscreen and the folding switch. On a folding or detachable computer:
+
+- [ ] Fold the keyboard back or take it off. Check that the taskbar grows, open windows fill the screen and
+      Settings → Tablet mode says why it's on. Unfold it and check that windows return to their size and place.
+- [ ] Swipe in from each edge, over a window, over a game and with the taskbar on each side. Check that scrolling
+      and drawing near an edge still reach the program.
+- [ ] Hold a finger on a desktop icon, a taskbar button and an app in Start. Check that each menu opens once.
+- [ ] With Squeekboard, tap a text field and check that the keyboard comes up without covering it.
+- [ ] Turn tablet mode off in the sidebar while folded, then unfold and fold again. Check that it comes back.
+- [ ] Lock while folded. Check that swipes open nothing until you unlock.
+
 ## Result template
 
 | Date and OS build | Machine, GPU and driver | Screens and scale | Check and app version | Result | Observation or issue |

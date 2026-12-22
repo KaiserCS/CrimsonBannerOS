@@ -528,13 +528,58 @@ void shell_settings_tests () {
          "SettingsOverview: this desktop's version (not the system's name)");
     yes (view.lookup ("AvatarChoices") == Session.Paths.avatars_dir () && view.contains ("AvatarPath"),
          "SettingsOverview: the folder of account pictures to choose from");
-    yes (Session.ShellSettings.PAGES.length == 22 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
+    yes (Session.ShellSettings.PAGES.length == 23 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
     yes (shared.get ("MouseSpeed") == "100" && shared.get ("NaturalScrolling") == "false"
          && shared.check ("MouseSpeed", "125") == null && shared.check ("MouseSpeed", "0") != null,
          "mouse defaults and speed choices");
     yes ("UiFont\tInter" in shared.appearance (false) && "SoundTheme\tcrimson-banner\tCrimson Banner" in shared.appearance (true)
          && !("SoundTheme\tcrimson-banner\tCrimson Banner" in shared.appearance (false)), "the appearance choices");
     FileUtils.remove (tmp);
+}
+
+void tablet_tests () {
+    var s = new Session.Settings (Path.build_filename (Environment.get_tmp_dir (), "shell-tablet-%d.json".printf ((int) Posix.getpid ())));
+    var t = new Session.TabletMode (s);
+    int heard = 0;
+    t.changed.connect (() => heard++);
+    var comp = new Session.Comp (null);
+    comp.tablet_hardware.connect ((touch, reports, folded) => t.hardware (touch, reports, folded));
+    yes (!t.on && t.comp_line () == "tablet\toff" && t.action_for ("left") == "none" && !t.keyboard, "tablet mode: off to begin with");
+    comp.handle ("tablet-hardware\t1\t1\t0");
+    yes (!t.on && t.touchscreen && t.reports && heard == 1, "tablet mode: a touchscreen alone doesn't turn it on");
+    comp.handle ("tablet-hardware\t1\t1\t0");
+    comp.handle ("tablet-hardware\t1");
+    yes (heard == 1, "tablet mode: the same again, or a short line, is no news");
+    comp.handle ("tablet-hardware\t1\t1\t1");
+    yes (t.on && t.fills && t.large_controls && t.keyboard && t.comp_line () == "tablet\ton\t1\tlrtb", "tablet mode: folded, it's on");
+    yes (t.action_for ("left") == "task-view" && t.action_for ("right") == "sidebar" && t.action_for ("top") == "desktop"
+         && t.action_for ("bottom") == "start" && t.action_for ("middle") == "none", "tablet mode: what each edge opens");
+    yes (!t.toggle () && !t.on && s.get_string ("TabletMode", "auto") == "auto", "tablet mode: turned off by hand, still Automatic");
+    comp.handle ("tablet-hardware\t1\t1\t0");
+    comp.handle ("tablet-hardware\t1\t1\t1");
+    yes (t.on, "tablet mode: folding it again turns it back on");
+    s.set_string ("TabletEdgeTop", "none");
+    s.set_string ("TabletEdgeLeft", "keyboard");
+    s.set_bool ("TabletFill", false);
+    s.set_bool ("TabletControls", false);
+    s.set_bool ("TabletKeyboard", false);
+    t.evaluate ();
+    yes (t.comp_line () == "tablet\ton\t0\tlrb" && !t.large_controls && !t.keyboard && t.action_for ("left") == "keyboard",
+         "tablet mode: each choice of its page");
+    s.set_string ("TabletMode", "off");
+    t.evaluate ();
+    yes (!t.on, "tablet mode: Off, though folded");
+    yes (t.toggle () && t.on && s.get_string ("TabletMode", "") == "on", "tablet mode: by hand from Off, it's the setting that changes");
+    comp.handle ("tablet-hardware\t0\t0\t0");
+    yes (t.on, "tablet mode: On, with nothing to fold");
+    s.set_bool ("OnScreenKeyboardAuto", true);
+    s.set_string ("TabletMode", "off");
+    t.evaluate ();
+    yes (t.keyboard, "the on-screen keyboard Accessibility turns on stays outside tablet mode");
+    var shared = new Session.ShellSettings (s, new Session.Apps ());
+    yes (shared.get ("TabletEdgeRight") == "sidebar" && shared.check ("TabletEdgeRight", "keyboard") == null
+         && shared.check ("TabletEdgeRight", "format-disk") != null && shared.check ("TabletMode", "maybe") != null,
+         "tablet mode: only choices there are");
 }
 
 void put_file (string path, string text) {
@@ -1738,6 +1783,7 @@ void icon_tiles_tests () {
 int main (string[] args) {
     settings_tests ();
     shell_settings_tests ();
+    tablet_tests ();
     autostart_tests ();
     default_apps_tests ();
     night_light_tests ();

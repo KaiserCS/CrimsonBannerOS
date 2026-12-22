@@ -82,6 +82,7 @@
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_subcompositor.h>
+#include <wlr/types/wlr_switch.h>
 #include <wlr/types/wlr_viewporter.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_cursor_shape_v1.h>
@@ -153,6 +154,8 @@ struct view {
 	int x, y, w, h;                     /* the client area, layout coordinates */
 	struct wlr_box saved;               /* before maximise / full screen / snap */
 	bool mapped, decorated, maximized, fullscreen, minimized, snapped;
+	bool tablet_filled;                 /* maximised by tablet mode, not by anyone: goes back when that ends */
+	int zone;                           /* where it's snapped (enum zone) */
 	enum kind kind;
 	int hover;                          /* title-bar button under the pointer */
 	int title_w, title_active, title_hover;   /* what the title bar was last drawn for */
@@ -221,6 +224,13 @@ struct keyboard {
 	bool own_keymap;                    /* a virtual keyboard's: left as it is */
 };
 
+/* a switch of the computer's: its lid, or whether it's folded into a tablet */
+struct fold_switch {
+	struct server *server;
+	bool on;
+	struct wl_listener toggle, destroy;
+};
+
 struct server {
 	struct wlr_ext_foreign_toplevel_list_v1 *share_list;
 	struct wl_listener share_request;
@@ -255,6 +265,9 @@ struct server {
 	struct wlr_scene_tree *desktop_scene, *l_lock;
 	struct wlr_scene_rect *lock_cover;
 	bool locked, lock_pending;
+	bool tablet, tablet_fills;              /* tablet mode, and whether windows fill the screen in it */
+	uint32_t tablet_edges;                  /* the edges a finger sweeps in from (WLR_EDGE_*) */
+	bool fold_reported, folded;             /* the hardware's tablet switch */
 	struct wlr_session_lock_v1 *ext_lock;
 	struct wl_list lock_views;
 	struct wl_listener new_lock, lock_surface, lock_unlock, lock_destroy;
@@ -354,6 +367,7 @@ struct server {
 /* ───────────────────────── look (matches redstar-wm) ───────────────────────── */
 
 static double ui_scale = 1.0;
+static double title_scale = 1.0;        /* the title bars': a quarter larger in tablet mode */
 static bool want_fullscreen = true;     /* on another desktop: one full-screen window (-w: an ordinary window) */
 static char *host_display;              /* the X11 desktop we run on, if any (DISPLAY is ours once Xwayland is up) */
 static int TH = 38, BW = 3, SHADOW = 18;   /* the title bar as tall as the skeuomorphic mockup's */
@@ -395,6 +409,10 @@ static void never_zero_hz(struct wlr_output *wo);
 static bool child_of_desktop(struct view *v);
 static void update_capabilities(struct server *s);
 struct ipc_client;
+static void view_refit(struct view *v);
+static void tablet_fill(struct view *v);
+static void tablet_set(struct server *s, bool on, bool fills, const char *edges);
+static void shell_tablet_line(struct server *s, struct ipc_client *only);
 static void desk_switch(struct server *s, int d, struct view *keep);
 static void shell_desk_line(struct view *v, struct ipc_client *only);
 static void night_set(struct server *s, struct ipc_client *c, char *arg);
@@ -516,14 +534,14 @@ static bool can_maximize(struct view *v)
 static void title_buttons(struct view *v, int fw, int *x_min, int *x_max, int *x_close)
 {
 	int slot;
-	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &slot, x_min, x_max, x_close);
+	titlebar_slots(fw, title_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &slot, x_min, x_max, x_close);
 }
 
 /* How a window's frame looks now: its bar's look, which glass chrome's sides and foot share. */
 static void title_look_for(struct view *v, int fw, bool active, struct title_look *l)
 {
 	*l = (struct title_look){
-		.width = fw, .height = TH, .scale = ui_scale, .active = active, .maximized = v->maximized,
+		.width = fw, .height = TH, .scale = title_scale, .active = active, .maximized = v->maximized,
 		.light = frame_light, .hover = v->hover == P_MIN ? TITLE_MIN : v->hover == P_MAX ? TITLE_MAX
 			: v->hover == P_CLOSE ? TITLE_CLOSE : TITLE_NONE,
 		.title = v->title,
@@ -534,7 +552,7 @@ static void title_look_for(struct view *v, int fw, bool active, struct title_loo
 		.opacity = glass_opacity,
 		.side = deco_side(v),
 	};
-	titlebar_slots(fw, ui_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &l->slot, &l->x_min, &l->x_max,
+	titlebar_slots(fw, title_scale, can_maximize(v), v->kind == K_NORMAL, frame_glass, &l->slot, &l->x_min, &l->x_max,
 		&l->x_close);
 }
 
@@ -1013,6 +1031,7 @@ static void focus_next(struct server *s, struct view *except)
 static void view_set_maximized(struct view *v, bool on)
 {
 	if (v->kind == K_DESKTOP || v->fullscreen || v->maximized == on) return;
+	v->tablet_filled = false;               /* from here on it's whoever asks who chose its size */
 	if (on && !can_maximize(v)) {
 		/* a popup asked to be maximised: it's told it isn't, so its own maximise state stays right */
 		if (!v->x11 && v->xdg && v->xdg->base->initialized) wlr_xdg_surface_schedule_configure(v->xdg->base);
@@ -1047,10 +1066,8 @@ static void view_set_fullscreen(struct view *v, bool on)
 		v->x = ob.x; v->y = ob.y; v->w = ob.width; v->h = ob.height;
 	} else {
 		v->fullscreen = false;
-		if (v->maximized) {
-			v->maximized = false;
-			view_set_maximized(v, true);
-		} else if (v->saved.width > 0) {
+		if (v->maximized || (v->snapped && v->zone)) view_refit(v);
+		else if (v->saved.width > 0) {
 			v->x = v->saved.x; v->y = v->saved.y; v->w = v->saved.width; v->h = v->saved.height;
 		}
 	}
@@ -1121,6 +1138,7 @@ static void view_snap_zone(struct view *v, int zone, bool tell)
 	if (v->maximized) view_set_maximized(v, false);
 	if (!v->snapped) v->saved = (struct wlr_box){ v->x, v->y, v->w, v->h };
 	v->snapped = true;
+	v->zone = zone;
 	struct wlr_box b = zone_box(workarea_for(v), zone);
 	int top = deco_top(v), side = deco_side(v);
 	v->x = b.x + side;
@@ -1129,6 +1147,21 @@ static void view_snap_zone(struct view *v, int zone, bool tell)
 	v->h = b.height - top - side;
 	view_apply_geometry(v);
 	if (tell) ipc_send(v->server, NULL, "snapped\t%llu\t%s", (unsigned long long)view_shell_id(v), ZONE_NAMES[zone]);
+}
+
+/* The room for windows changed, or the title bars' height: a maximised or snapped one takes its place again. What it
+ * goes back to, and who maximised it, stay as they were. */
+static void view_refit(struct view *v)
+{
+	if (v->fullscreen) return;                   /* fitted when it leaves full screen */
+	struct wlr_box saved = v->saved;
+	bool filled = v->tablet_filled;
+	if (v->maximized) {
+		v->maximized = false;
+		view_set_maximized(v, true);
+	} else if (v->snapped) view_snap_zone(v, v->zone, false);
+	v->saved = saved;
+	v->tablet_filled = filled;
 }
 
 static void view_snap(struct view *v, int dir) { view_snap_zone(v, dir < 0 ? ZONE_LEFT : ZONE_RIGHT, false); }
@@ -1417,6 +1450,7 @@ static void begin_grab(struct view *v, enum grab mode, uint32_t edges)
 	s->grab_y = s->cursor->y;
 	s->grab_box = (struct wlr_box){ v->x, v->y, v->w, v->h };
 	s->grab_edges = edges;
+	if (mode == G_RESIZE) v->zone = ZONE_NONE;      /* its own size from now on, when the screen's room changes */
 	if (mode == G_RESIZE && !v->x11 && v->xdg) wlr_xdg_toplevel_set_resizing(v->xdg, true);
 }
 
@@ -1599,6 +1633,7 @@ static void xdg_map(struct wl_listener *l, void *data)
 	if (v->token[0]) shell_token_line(v, NULL);
 	if (v->xdg->requested.maximized) view_set_maximized(v, true);
 	if (v->xdg->requested.fullscreen) view_set_fullscreen(v, true);
+	else tablet_fill(v);
 }
 
 static void xdg_unmap(struct wl_listener *l, void *data)
@@ -2056,7 +2091,7 @@ static void update_workarea(struct server *s)
 	/* refit maximised windows, the desktop and the shell's notification (one shown before the taskbar was there) */
 	wl_list_for_each(v, &s->views, link) {
 		if (!v->mapped || v->unmanaged) continue;
-		if (v->maximized) { v->maximized = false; view_set_maximized(v, true); }
+		if (v->maximized || v->snapped) view_refit(v);
 		else if (v->kind == K_DESKTOP || (v->kind == K_NOTIFY && !v->x11 && !v->panel)) { view_place(v, false); view_apply_geometry(v); }
 	}
 }
@@ -2100,6 +2135,7 @@ static void x_map(struct wl_listener *l, void *data)
 	view_map(v, xs->surface);
 	if (xs->maximized_vert && xs->maximized_horz) view_set_maximized(v, true);
 	if (xs->fullscreen) view_set_fullscreen(v, true);
+	else tablet_fill(v);
 	if (v->kind == K_DOCK || v->strut[3] || v->strut[2]) update_workarea(v->server);
 }
 
@@ -2356,6 +2392,7 @@ static int xcb_readable(int fd, uint32_t mask, void *data)
 					if (v->maximized) { v->maximized = false; wlr_xwayland_surface_set_maximized(v->xs, false, false); }
 					if (!v->snapped) v->saved = (struct wlr_box){ v->x, v->y, v->w, v->h };
 					v->snapped = true;
+					v->zone = 0;                         /* wherever the shell put it */
 					v->x = x; v->y = y; v->w = w; v->h = h;
 					view_apply_geometry(v);
 				}
@@ -2442,13 +2479,18 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *                                                    snap-left, snap-right, maximize, minimize, clipboard, desktop,
  *                                                    files, lock, terminal, search, task-view, desktop-next,
  *                                                    desktop-prev, desktop-move-next, desktop-move-prev,
- *                                                    desktop-new, desktop-close
+ *                                                    desktop-new, desktop-close, and in tablet mode
+ *                                                    edge-left, edge-right, edge-top, edge-bottom: a finger swept
+ *                                                    in from that edge of the screen
  *     desktops <count> <shown>                       the virtual desktops: how many, and the one shown (from 0)
  *     on-desktop <id> <n>                            the desktop a taskbar window is on (-1: every desktop)
  *     screen <id> <name>                             the screen a taskbar window is on (its output's name), when
  *                                                    it changes and on hello
  *     nightlight <applied> <failed>                  the answer to nightlight: screens tinted, and screens without a
  *                                                    gamma ramp (nested, headless)
+ *     tablet-hardware <touch> <reports> <folded>     (each 1 or 0) whether there is a touchscreen, whether a switch has
+ *                                                    ever said if the computer is folded into a tablet, and whether it
+ *                                                    is; on hello, and when one changes
  *     locked 1|0                                     the session was locked (Super+L, or the shell asked) or
  *                                                    unlocked; sent on hello too while locked
  *     clip <base64>                                  part of a text copied anywhere (while the shell watches; not
@@ -2465,6 +2507,10 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     accent #RRGGBB                                 the shell's accent: snap previews and the active title bar
  *     chrome metal|glass [#RRGGBB [percent]]         the title bars' material: brushed metal, or glass in the tint
  *                                                    and as opaque as the taskbar (30–100)
+ *     tablet on|off [1|0 [<edges>]]                  tablet mode: title bars a quarter larger; with 1, main windows
+ *                                                    fill the screen as they open (those open now do too, and go
+ *                                                    back when it's off); a finger swept in from one of the edges
+ *                                                    named (letters of "lrtb") is the shell's, as a key line
  *     peek on|off                                    every window nearly see-through, or solid again (Show desktop)
  *     switcher-end                                   the switcher was closed with the mouse
  *     desktops <n>                                   how many virtual desktops (1–20; windows on ones that go move to
@@ -3002,6 +3048,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 		ipc_send(s, c, "active\t%llu", (unsigned long long)active);
 		s->last_active = active;
 		s->last_stack[0] = 0;
+		shell_tablet_line(s, c);
 		if (s->locked && !s->ext_lock) ipc_send(s, c, "locked\t1");    /* a shell that started again shows its lock screen */
 		shell_stack(s);
 		return;
@@ -3097,6 +3144,13 @@ static void ipc_command(struct ipc_client *c, char *line)
 				view_apply_geometry(v);              /* glass's sides are thicker: the frame changes size */
 			}
 		}
+		return;
+	}
+	if (strcmp(line, "tablet") == 0) {               /* "tablet\ton|off\t<fill 0|1>\t<edges>" */
+		char *fill = arg ? strchr(arg, '\t') : NULL, *edges = NULL;
+		if (fill) *fill++ = 0;
+		if (fill && (edges = strchr(fill, '\t'))) *edges++ = 0;
+		tablet_set(s, arg && strcmp(arg, "on") == 0, fill && *fill == '1', edges ? edges : "");
 		return;
 	}
 	if (strcmp(line, "peek") == 0) {                 /* "peek\ton|off": every window nearly see-through (Show desktop) */
@@ -4065,12 +4119,99 @@ static void add_keyboard(struct server *s, struct wlr_input_device *dev, bool ow
 
 static void new_keyboard(struct server *s, struct wlr_input_device *dev) { add_keyboard(s, dev, false); }
 
+/* ───────────────────────── tablet mode ─────────────────────────
+ *
+ * The shell decides when it's on (Settings' Tablet mode) and says so with "tablet"; here are the parts only the
+ * compositor can do: the hardware's own switch, windows that fill the screen, title bars a finger can hit, and
+ * sweeps in from the screen's edges (pentouch.c). */
+
+static void shell_tablet_line(struct server *s, struct ipc_client *only)
+{
+	ipc_send(s, only, "tablet-hardware\t%d\t%d\t%d", pentouch_has_touch(s->pentouch), s->fold_reported, s->folded);
+}
+
+/* An ordinary window fills the screen, unless it's already placed: snapped beside another, or full screen. */
+static void tablet_fill(struct view *v)
+{
+	if (!v->server->tablet || !v->server->tablet_fills || !v->mapped || v->maximized || v->snapped || v->fullscreen ||
+		!can_maximize(v)) return;
+	view_set_maximized(v, true);
+	v->tablet_filled = v->maximized;
+}
+
+static void tablet_set(struct server *s, bool on, bool fills, const char *edges)
+{
+	static const struct { char letter; uint32_t edge; } names[] = {
+		{ 'l', WLR_EDGE_LEFT }, { 'r', WLR_EDGE_RIGHT }, { 't', WLR_EDGE_TOP }, { 'b', WLR_EDGE_BOTTOM } };
+	s->tablet_edges = 0;
+	for (size_t i = 0; on && i < sizeof names / sizeof names[0]; i++)
+		if (strchr(edges, names[i].letter)) s->tablet_edges |= names[i].edge;
+	fills = on && fills;
+	if (on == s->tablet && fills == s->tablet_fills) return;
+	bool resized = on != s->tablet;
+	s->tablet = on;
+	s->tablet_fills = fills;
+	if (resized) {
+		title_scale = on ? ui_scale * 1.25 : ui_scale;
+		TH = (int)(38 * title_scale + 0.5);
+	}
+	struct view *v;
+	wl_list_for_each(v, &s->views, link) {
+		if (!v->mapped || v->unmanaged) continue;
+		if (resized && v->decorated) {
+			v->title_w = -1;                             /* drawn again, at the other size */
+			if (v->maximized || v->snapped) view_refit(v);
+			else if (!v->fullscreen) {
+				struct wlr_box wa = workarea_for(v);     /* a taller bar mustn't go off the top */
+				if (v->y - TH < wa.y) v->y = wa.y + TH;
+				view_apply_geometry(v);
+			}
+		}
+		if (fills) tablet_fill(v);
+		else if (v->tablet_filled && v->maximized) view_set_maximized(v, false);
+	}
+	wlr_log(WLR_INFO, "tablet mode %s", on ? "on" : "off");
+}
+
+static void on_switch(struct wl_listener *l, void *data)
+{
+	struct fold_switch *f = wl_container_of(l, f, toggle);
+	struct wlr_switch_toggle_event *e = data;
+	if (e->switch_type != WLR_SWITCH_TYPE_TABLET_MODE) return;       /* the lid is logind's */
+	f->server->fold_reported = true;
+	f->server->folded = f->on = e->switch_state == WLR_SWITCH_STATE_ON;
+	shell_tablet_line(f->server, NULL);
+}
+
+static void on_switch_destroy(struct wl_listener *l, void *data)
+{
+	(void)data;
+	struct fold_switch *f = wl_container_of(l, f, destroy);
+	if (f->on) { f->server->folded = false; shell_tablet_line(f->server, NULL); }
+	wl_list_remove(&f->toggle.link);
+	wl_list_remove(&f->destroy.link);
+	free(f);
+}
+
+static void new_switch(struct server *s, struct wlr_input_device *dev)
+{
+	struct fold_switch *f = calloc(1, sizeof *f);
+	if (!f) return;
+	f->server = s;
+	f->toggle.notify = on_switch;
+	wl_signal_add(&wlr_switch_from_input_device(dev)->events.toggle, &f->toggle);
+	f->destroy.notify = on_switch_destroy;
+	wl_signal_add(&dev->events.destroy, &f->destroy);
+}
+
 static void update_capabilities(struct server *s)
 {
 	uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
 	if (!wl_list_empty(&s->keyboards)) caps |= WL_SEAT_CAPABILITY_KEYBOARD;
-	if (pentouch_has_touch(s->pentouch)) caps |= WL_SEAT_CAPABILITY_TOUCH;
+	bool touch = pentouch_has_touch(s->pentouch), had = s->seat->capabilities & WL_SEAT_CAPABILITY_TOUCH;
+	if (touch) caps |= WL_SEAT_CAPABILITY_TOUCH;
 	wlr_seat_set_capabilities(s->seat, caps);
+	if (touch != had) shell_tablet_line(s, NULL);
 }
 
 /* Virtual input (wtype, ydotool-style tools, and the headless tests, which press Alt+Tab and click outside menus):
@@ -4101,6 +4242,7 @@ static void new_input(struct wl_listener *l, void *data)
 	case WLR_INPUT_DEVICE_TOUCH:
 	case WLR_INPUT_DEVICE_TABLET:
 	case WLR_INPUT_DEVICE_TABLET_PAD: pentouch_add(s->pentouch, dev); break;
+	case WLR_INPUT_DEVICE_SWITCH: new_switch(s, dev); break;
 	default: break;
 	}
 	update_capabilities(s);
@@ -4456,6 +4598,19 @@ static void pt_pointer_cancel(struct server *s, uint32_t button)
 	update_constraint(s);
 }
 
+static uint32_t pt_edges(struct server *s, double *unit)
+{
+	*unit = ui_scale;
+	return s->locked || s->ext_lock ? 0 : s->tablet_edges;
+}
+
+static void pt_edge_swept(struct server *s, uint32_t edge)
+{
+	dismiss_popups(s, NULL);             /* as a press outside a menu does: it would stay over what opens */
+	shell_key(s, edge == WLR_EDGE_LEFT ? "edge-left" : edge == WLR_EDGE_RIGHT ? "edge-right"
+		: edge == WLR_EDGE_TOP ? "edge-top" : "edge-bottom");
+}
+
 static void pt_cursor_arrow(struct server *s) { set_cursor(s, "default"); }
 static void pt_cursor_client(struct server *s) { s->cursor_name = NULL; }
 
@@ -4465,6 +4620,7 @@ static const struct pentouch_host pentouch_host = {
 	.pointer_leave = pt_pointer_leave, .pointer_cancel = pt_pointer_cancel,
 	.cursor_arrow = pt_cursor_arrow, .cursor_client = pt_cursor_client,
 	.activity = input_activity, .capabilities = update_capabilities,
+	.edges = pt_edges, .edge_swept = pt_edge_swept,
 };
 
 static void cursor_axis(struct wl_listener *l, void *data)
@@ -5820,6 +5976,7 @@ int main(int argc, char **argv)
 	}
 	const char *sc = getenv("REDSTAR_UI_SCALE");
 	if (sc && *sc) { double v = atof(sc); if (v >= 1 && v <= 4) ui_scale = v; }
+	title_scale = ui_scale;
 	TH = S(38); BW = S(3); SHADOW = S(18); GLASS_BW = S(TITLE_GLASS_SIDE);
 
 	struct server srv = {0};

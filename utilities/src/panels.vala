@@ -113,6 +113,7 @@ HashTable<string, string> sample_state () {
     var t = new HashTable<string, string> (str_hash, str_equal);
     t["user"] = "comrade"; t["host"] = "crimson-desk"; t["avatar"] = "";
     t["dark"] = "true"; t["dnd"] = "false"; t["nightlight"] = "true"; t["nightlight-status"] = "On until 07:00";
+    t["tablet"] = "false"; t["tablet-offered"] = "true";
     t["desktops"] = "2"; t["network-kind"] = "wifi"; t["network"] = "192.168.1.24";
     t["battery"] = "76"; t["charging"] = "true"; t["session"] = "true"; t["clock24h"] = "false";
     return t;
@@ -223,9 +224,19 @@ class PanelWindow : Gtk.ApplicationWindow {
                         args.get ("(s)", out what);
                         if (what == panel) build ();
                         else if (what == "notifications" && panel == "sidebar") show_notifications.begin ();
+                        else if (what == "state" && panel == "sidebar") follow_tablet.begin ();
                     });
             } catch (Error e) { }
         }
+    }
+
+    /// Folded or unfolded, or tablet mode turned on in Settings, while the sidebar is open.
+    private async void follow_tablet () {
+        var now = state_of (yield shell_ask ("PanelState"));
+        if (get_or (now, "tablet") == get_or (state, "tablet")
+            && get_or (now, "tablet-offered") == get_or (state, "tablet-offered")) return;
+        state = now;
+        build ();
     }
 
     private void act (string action, bool then_close = true) {
@@ -243,6 +254,8 @@ class PanelWindow : Gtk.ApplicationWindow {
         string? keep = current != null ? current.get_data<string> ("control") : null;
         focus_notes = quick == null || (current != null && notes_box != null && current.is_ancestor (notes_box));
         quiet_switch = null;
+        if (get_or (state, "tablet") == "true") add_css_class ("tablet");
+        else remove_css_class ("tablet");
         clear ();
         switch (panel) {
         case "sidebar":
@@ -354,6 +367,15 @@ class PanelWindow : Gtk.ApplicationWindow {
         row.append (pill ("night-light-symbolic", "Night light", "Night light: " + get_or (state, "nightlight-status", Panels.on_off (night)),
                           night, false, () => toggle ("nightlight")));
         quick = row.get_first_child ();
+        // a computer to be touched has a fourth: two rows of two, so their names still fit
+        if (get_or (state, "tablet-offered") == "true") {
+            bool tablet = get_or (state, "tablet") == "true";
+            content.append (row);
+            row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            row.homogeneous = true;
+            row.append (pill ("tablet-symbolic", "Tablet mode", tablet ? "Tablet mode is on" : "Tablet mode is off", tablet, false,
+                              () => toggle ("tablet")));
+        }
         string kind = get_or (state, "network-kind", "offline");
         row.append (pill (kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic",
                           kind == "wifi" ? "Wi-Fi" : kind == "wired" ? "Wired" : "Offline",
@@ -737,7 +759,10 @@ class PanelWindow : Gtk.ApplicationWindow {
             foreach (var e in events.on (date_key (day))) {
                 if (d == 0 && e.time != "" && e.time < at_now) continue;
                 string at = e.time == "" ? "" : " at " + (clock24 ? e.time : twelve_hour (e.time));
-                string day_name = d == 0 ? (e.time == "" ? "Today" : "Next") : d == 1 ? "Tomorrow" : day.format ("%A");
+                // set apart: in one expression with the constants, the name of the day is freed before it's used
+                string day_name = day.format ("%A");
+                if (d == 0) day_name = e.time == "" ? "Today" : "Next";
+                else if (d == 1) day_name = "Tomorrow";
                 return "%s: %s%s".printf (day_name, e.title, at);
             }
         }
@@ -1415,6 +1440,7 @@ void add_panel_css () {
         window.crimson-panel button.pill.on { background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
                 box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
         window.crimson-panel button.pill.on image { color: @accent_text; }
+        window.crimson-panel.tablet button.pill { min-height: 32px; font-size: 13px; }
         window.crimson-panel button.pill .chevron { -gtk-icon-size: 12px; opacity: 0.6; }
         /* a notification's row: its text in line with the program's picture above it, the highlight out in the margin;
            its cross under the count (4 px of its 24 out in the margin the same way) and level with the row's first line */

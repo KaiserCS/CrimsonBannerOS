@@ -8,6 +8,7 @@
  *   touch plug | touch unplug | touch down ID X Y | touch motion ID X Y | touch up ID | touch cancel ID
  *   pen plug | pen unplug | pen in X Y | pen eraser X Y | pen out
  *   pen move X Y PRESSURE TILTX TILTY | pen tip 0|1 | pen button CODE 0|1 | pen pad BUTTON 0|1
+ *   fold plug | fold unplug | fold 0|1          a computer's switch that says it's folded into a tablet
  *
  * Licence: GPL-3.0-or-later.
  */
@@ -19,12 +20,14 @@
 #include <wlr/backend.h>
 #include <wlr/backend/headless.h>
 #include <wlr/backend/multi.h>
+#include <wlr/interfaces/wlr_switch.h>
 #include <wlr/interfaces/wlr_tablet_pad.h>
 #include <wlr/interfaces/wlr_tablet_tool.h>
 #include <wlr/interfaces/wlr_touch.h>
 #include "simulated-input.h"
 
 static const struct wlr_touch_impl touch_impl = { .name = "simulated-touch" };
+static const struct wlr_switch_impl switch_impl = { .name = "simulated-switch" };
 static const struct wlr_tablet_impl tablet_impl = { .name = "simulated-tablet" };
 static const struct wlr_tablet_pad_impl pad_impl = { .name = "simulated-pad" };
 static struct wlr_touch touch;
@@ -33,7 +36,8 @@ static struct wlr_tablet_pad pad;
 static struct wlr_tablet_pad_group pad_group;
 static unsigned int pad_buttons[] = { 0, 1 };
 static struct wlr_tablet_tool pen, eraser, *near;
-static bool have_touch, have_tablet;
+static struct wlr_switch fold;
+static bool have_touch, have_tablet, have_fold;
 
 static uint32_t now(void)
 {
@@ -164,10 +168,32 @@ static bool pen_command(struct wlr_backend *backend, const char *c)
 	return true;
 }
 
+static bool fold_command(struct wlr_backend *backend, const char *c)
+{
+	if (strcmp(c, "plug") == 0 && !have_fold) {
+		wlr_switch_init(&fold, &switch_impl, "Simulated tablet switch");
+		have_fold = true;
+		wl_signal_emit_mutable(&backend->events.new_input, &fold.base);
+		return true;
+	}
+	if (!have_fold) return false;
+	if (strcmp(c, "unplug") == 0) {
+		have_fold = false;
+		wlr_switch_finish(&fold);
+		return true;
+	}
+	if (strcmp(c, "0") != 0 && strcmp(c, "1") != 0) return false;
+	struct wlr_switch_toggle_event e = { .time_msec = now(), .switch_type = WLR_SWITCH_TYPE_TABLET_MODE,
+		.switch_state = *c == '1' ? WLR_SWITCH_STATE_ON : WLR_SWITCH_STATE_OFF };
+	wl_signal_emit_mutable(&fold.events.toggle, &e);
+	return true;
+}
+
 bool simulated_input(struct wlr_backend *backend, const char *command)
 {
 	if (!only_headless(backend)) return false;
 	if (strncmp(command, "touch ", 6) == 0) return touch_command(backend, command + 6);
 	if (strncmp(command, "pen ", 4) == 0) return pen_command(backend, command + 4);
+	if (strncmp(command, "fold ", 5) == 0) return fold_command(backend, command + 5);
 	return false;
 }

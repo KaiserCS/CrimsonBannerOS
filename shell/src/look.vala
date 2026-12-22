@@ -246,6 +246,14 @@ namespace Look {
             .taskbar menubutton.start > button:hover, .taskbar menubutton.start > button:checked { background: none; }
             .taskbar button.task { padding: 0 8px; min-height: 40px; min-width: 26px; }
             .taskbar button.task-view { padding: 0; min-width: 0; }
+            /* tablet mode: every button 54 px, a finger's size; the room between the program buttons is the row's */
+            .taskbar.tablet button.task { min-height: 54px; min-width: 38px; }
+            .taskbar.tablet button.status-area { min-height: 54px; }
+            .taskbar.tablet popover.menu button.flat { min-height: 32px; }
+            .taskbar.tablet button.tray-icon { min-width: 44px; min-height: 44px; }
+            .taskbar.tablet .time { font-size: 16px; }
+            .taskbar.tablet .date, .taskbar.tablet .small { font-size: 12px; }
+            .taskbar.tablet.vertical .time { font-size: 14px; }
             .taskbar .runbar { min-height: 3px; min-width: 0; border-radius: 2px; background-color: transparent; }
             .taskbar button.running .runbar { min-width: 6px; background-color: rgba(255, 255, 255, 0.6); }
             .taskbar button.running.many .runbar { min-width: 12px; }
@@ -299,6 +307,7 @@ namespace Look {
             .taskbar.edge-top { border-top: none; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
             .taskbar.edge-left { border-top: none; border-right: 1px solid rgba(255, 255, 255, 0.18); padding: 0 0 8px 0; }
             .taskbar.edge-right { border-top: none; border-left: 1px solid rgba(255, 255, 255, 0.18); padding: 0 0 8px 0; }
+            .taskbar.tablet button.show-desktop { min-width: 26px; }
             .taskbar.vertical button.show-desktop { min-width: 0; min-height: 14px; margin: 6px 0 -8px 0; border-left: none;
                                                     border-top: 1px solid rgba(255, 255, 255, 0.18); }
             .taskbar.vertical .runbar { min-width: 3px; min-height: 0; }

@@ -226,6 +226,10 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] **Pen tablets and touchscreens.** The compositor takes both, tested with simulated ones
   (`compositor/test/pentouchtest.c`). Still open: try a Wacom tablet, a pen display beside another screen and a
   touchscreen on hardware, turned screens included, and add a Settings page to choose a tablet's screen and buttons.
+- [ ] **Tablet mode.** Built ([Design](DESIGN.md#tablet-mode)) and tested with a simulated touchscreen and folding switch
+  only. Still open: try a folding and a detachable computer, with [these checks](HARDWARE.md#tablet-mode). Turning the picture
+  as the computer turns needs an orientation service (a new dependency, for the committee), and Settings needs a layout for
+  screens narrower than 800 px.
 - [ ] **Learning suite.** Independent apps for study circles and classes, after the owner's decision of 22 Dec 2026
   to develop them in-house. [Quizzes](apps/quizzes/README.md), [Lessons](apps/lessons/README.md) and
   [Whiteboard](apps/whiteboard/README.md) are built and tested in a headless session. Still open: try them with a study circle, on paper from a real printer, on a projector

@@ -39,6 +39,18 @@ and Do Not Disturb is off. To read the message, open the sidebar.
 See [accessibility test results](HARDWARE.md#keyboard-and-orca) for the
 checks completed so far.
 
+## Touch and tablet mode
+
+Settings → Tablet mode makes buttons, lists, the taskbar and title bars larger, opens windows
+filling the screen and turns on swipes from the edges. **Automatic** follows the computer's own
+switch when a keyboard is folded back or taken off. **On** works on any computer, with or without
+a touchscreen, for anyone who prefers larger targets. Hold a finger on something to open its menu.
+
+Everything a swipe opens is also on the taskbar or a key: Start (**Super**), Task View
+(**Super+Tab**) and Quick Settings (**Super+N**). Set an edge to **Nothing** if it gets in the way. With
+[Squeekboard](https://gitlab.gnome.org/World/Phosh/squeekboard) installed, the on-screen keyboard comes up in text
+fields, and the taskbar has a key to show or hide it.
+
 ## Screen sharing and screenshots
 
 See the [hardware results and real-call checklist](HARDWARE.md) for verification steps.

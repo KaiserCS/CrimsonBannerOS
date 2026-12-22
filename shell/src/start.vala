@@ -586,6 +586,11 @@ public class StartMenu : Gtk.Widget {
             item_menu (it, row);
         });
         lb.add_controller (menu_click);
+        on_hold (lb, (x, y) => {
+            var row = lb.get_row_at_y ((int) y);
+            var it = row != null ? row.get_data<StartItem> ("item") : null;
+            if (it != null && (it.app != null || it.is_path)) item_menu (it, row);
+        });
     }
 
     /// At most the size fit () gave: a long name or path is cut short instead of widening Start.
@@ -642,7 +647,8 @@ public class StartMenu : Gtk.Widget {
         show_recent.active = desk.settings.get_bool ("StartShowRecent", true);
         full.active = desk.settings.get_bool ("StartFullScreen", false);
         syncing = false;
-        if (full.active) { size_to (screen_w, screen_h); return; }
+        full.visible = !desk.tablet.on;         // it fills the screen in tablet mode whatever was chosen
+        if (full.active || desk.tablet.on) { size_to (screen_w, screen_h); return; }
         size_to (desk.settings.get_int ("StartWidth", screen_w >= 1200 ? 884 : 750), desk.settings.get_int ("StartHeight", 600));
     }
 
@@ -659,7 +665,7 @@ public class StartMenu : Gtk.Widget {
         show_recent.tooltip_text = show_recent.active ? "Hide Recent" : "Show Recent";
         side.visible = show_recent.visible && show_recent.active;
         board_head.visible = !side.visible;
-        board.unit = full.active && cur_w >= 1400 ? 52 : 44;
+        board.unit = desk.tablet.on || (full.active && cur_w >= 1400) ? 52 : 44;
         board.relayout (board_width ());
         show_rail ();
     }

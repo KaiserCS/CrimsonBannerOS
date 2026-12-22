@@ -6,12 +6,12 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.Box preferences = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
     private Gtk.Label page_title = Crimson.display ("Appearance");
     private Gtk.Label page_blurb = Crimson.muted ("");
-    private const string[] NATIVE_PAGES = {"Appearance", "Desktop & Taskbar", "Sound", "Accessibility",
+    private const string[] NATIVE_PAGES = {"Appearance", "Desktop & Taskbar", "Tablet mode", "Sound", "Accessibility",
                                             "Power & battery", "Date & time", "Games", "Diagnostics",
                                             "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Mouse", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
     private const string[] LOCAL_PAGES = {"Sound", "Date & time", "Games", "Diagnostics", "About"};
     // The sidebar's order, by kind, whatever order the desktop lists its pages in.
-    private const string[] PAGE_ORDER = {"Appearance", "Wallpapers", "Desktop & Taskbar", "Accessibility",
+    private const string[] PAGE_ORDER = {"Appearance", "Wallpapers", "Desktop & Taskbar", "Tablet mode", "Accessibility",
                                          "Wi-Fi & Network", "Bluetooth", "Mouse", "Displays", "Sound", "Printers",
                                          "Default apps", "Startup apps", "Crimson Online", "Games",
                                          "Account", "Users", "Region & keyboard", "Date & time", "Power & battery",
@@ -70,7 +70,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         var content = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
         content.margin_start = content.margin_end = 32;
         content.margin_top = content.margin_bottom = 24;
-        content.width_request = 520;
+        content.width_request = 480;       // with the sidebar, inside a tablet held upright (800 wide)
         var heading = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         heading.append (page_title);
         page_blurb.xalign = 0;
@@ -174,6 +174,14 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("TaskbarTint", "");
                 values.insert ("WindowChrome", "metal");
                 values.insert ("AltTabStyle", "standard");
+                values.insert ("TabletMode", "auto");
+                values.insert ("TabletEdgeLeft", "task-view");
+                values.insert ("TabletEdgeRight", "sidebar");
+                values.insert ("TabletEdgeTop", "none");
+                values.insert ("TabletEdgeBottom", "start");
+                foreach (string key in new string[] {"TabletFill", "TabletControls", "TabletKeyboard", "TabletActive",
+                                                       "TabletTouchscreen", "TabletReports", "TabletFolded"})
+                    values.insert (key, "true");
                 foreach (string key in new string[] {"Clock24h", "TaskbarAllDesktops", "TaskbarAllScreens", "AltTabAllDesktops", "DoNotDisturb",
                                                        "HighContrast", "LargeCursor", "NightLight", "StyleOtherApps"})
                     values.insert (key, "false");
@@ -192,7 +200,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("ComputerName", "crimson-laptop");
                 values.insert ("InRedStarComp", "true");
                 directory = { "Appearance\ttheme accent colour fonts", "Wallpapers\tbackground picture",
-                              "Desktop & Taskbar\tclock previews pins notifications", "Accessibility\ttext motion contrast screen reader orca",
+                              "Desktop & Taskbar\tclock previews pins notifications", "Tablet mode\ttouch swipe edge keyboard", "Accessibility\ttext motion contrast screen reader orca",
                               "Wi-Fi & Network\tinternet wireless airplane", "Bluetooth\tdevices pairing",
                               "Mouse\tpointer cursor speed wheel natural scrolling size theme", "Displays\tmonitor resolution night light", "Sound\taudio volume microphone",
                               "Printers\tprint queue", "Default apps\tbrowser mail open with", "Startup apps\tsign-in autostart",
@@ -270,6 +278,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         switch (page) {
         case "Appearance": return "Light or dark, the accent colour, fonts and the pointer.";
         case "Desktop & Taskbar": return "What the taskbar shows, how windows snap, notifications and pinned apps.";
+        case "Tablet mode": return "Larger controls, windows that fill the screen and swipes, for using this computer by touch.";
         case "Accessibility": return "Larger text, high contrast, less motion, the screen reader and the on-screen keyboard.";
         case "Wi-Fi & Network": return "Wireless networks nearby, airplane mode and this computer's connections.";
         case "Bluetooth": return "Turn Bluetooth on and see the devices around you.";
@@ -297,6 +306,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         other_controls = null;
         edge_screens = {};
         chrome_screens = {};
+        tablet_now = null;
         if (page_title.label != selected) detail_scroll.vadjustment.value = 0;
         page_title.label = selected;
         page_blurb.label = blurb_for (selected);
@@ -331,6 +341,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Displays": displays_page (); break;
         case "Printers": printers_page (); break;
         case "Users": users_page (); break;
+        case "Tablet mode": tablet_page (); break;
         case "Crimson Online": online_page (); break;
         case "Account": account_page (); break;
         case "Software Updates": updates_page (); break;
@@ -1127,7 +1138,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     /// A small screen's taskbar: the desktop's dark band along `edge`, a hairline on its inner side, Start's crimson
     /// banner hanging from its first end and a few buttons after it. The screen itself is the tile's wallpaper.
-    private static void draw_taskbar_on (Cairo.Context cr, int w, int h, string edge, Gdk.RGBA tint) {
+    internal static void draw_taskbar_on (Cairo.Context cr, int w, int h, string edge, Gdk.RGBA tint) {
         const double DEPTH = 9;
         bool vertical = edge == "left" || edge == "right";
         double bx = edge == "right" ? w - DEPTH : 0, by = edge == "bottom" ? h - DEPTH : 0;
@@ -1270,7 +1281,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     private static string category_for (string page) {
         switch (page) {
-        case "Appearance": case "Wallpapers": case "Desktop & Taskbar": case "Accessibility":
+        case "Appearance": case "Wallpapers": case "Desktop & Taskbar": case "Tablet mode": case "Accessibility":
             return "Personalization";
         case "Wi-Fi & Network": case "Sound": case "Bluetooth": case "Mouse": case "Displays": case "Printers":
             return "Devices";
@@ -1314,6 +1325,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         switch (page) {
         case "Appearance": return "applications-graphics-symbolic";
         case "Desktop & Taskbar": return "user-desktop-symbolic";
+        case "Tablet mode": return "tablet-symbolic";
         case "Wallpapers": return "image-x-generic-symbolic";
         case "Wi-Fi & Network": return "network-wireless-symbolic";
         case "Sound": return "audio-volume-high-symbolic";

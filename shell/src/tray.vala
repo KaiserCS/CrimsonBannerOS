@@ -67,6 +67,7 @@ public class TrayIcons : Gtk.Box {
             if (item.menu_path != "") open_menu (b, item); else tray.context_menu (item);
         });
         b.add_controller (right);
+        on_hold (b, () => { if (item.menu_path != "") open_menu (b, item); else tray.context_menu (item); });
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((key, code, mods) => {
             if (!b.has_focus || !StartMenu.menu_key (key, mods)) return false;
