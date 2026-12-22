@@ -339,7 +339,7 @@ namespace Look {
             button.tile.sky.large .live-big { font-size: 44px; }
             /* its coming hours on a pane of glass over the sky, as Weather's own instruments are; its colour is
                taskbar_glass's */
-        """ + Weather.glass_css ("button.tile .live-hours", 21) + """
+        """ + Crimson.glass_css ("button.tile .live-hours", 21) + """
             button.tile .live-hours { padding: 6px 2px 5px 2px; border-radius: 7px; }
             .high-contrast button.tile.sky label { color: white; }
             .high-contrast button.tile .live-hours { background: black; box-shadow: none; border: 1px solid white; }
@@ -728,7 +728,7 @@ namespace Look {
         css += "\nwindow:not(.high-contrast) popover.task-preview > contents { background-color: rgba(%d, %d, %d, %s); }".printf (
             r, g, b, panel_alpha);
         // and the Weather tile's coming hours
-        css += "\nwindow:not(.high-contrast) button.tile .live-hours { background-color: %s; }".printf (Weather.glass_colour (r, g, b, percent));
+        css += "\nwindow:not(.high-contrast) button.tile .live-hours { background-color: %s; }".printf (Crimson.glass_colour (r, g, b, percent));
         if (css == glass_now) return;
         glass_now = css;
         if (glass == null) {

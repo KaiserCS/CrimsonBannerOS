@@ -2,7 +2,7 @@
 # Atlas: maps of the world that work without the network (README.md). Vala and GTK 4 on Crimson Banner's GTK theme
 # (crimson-gtk/); the maps drawn with cairo and their names with Pango.
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib libsoup3 cairo pango meson ninja
-project('crimson-atlas', ['vala', 'c'], version: '2.1.0', license: 'GPL-3.0-or-later',
+project('crimson-atlas', ['vala', 'c'], version: '2.2.0', license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')
@@ -27,7 +27,7 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-atlas', model, theme, theme_resources, 'src/symbols.vala', 'src/mapview.vala',
+  executable('crimson-atlas', model, theme, theme_resources, 'src/symbols.vala', 'src/mappieces.vala', 'src/mapview.vala',
     'src/routepanel.vala', 'src/window.vala', 'src/main.vala',
     dependencies: base + [gtk, dependency('pangocairo')], install: true)
   install_data('crimson-atlas.desktop', install_dir: get_option('datadir') / 'applications')

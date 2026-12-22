@@ -70,7 +70,11 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     private Mirror mirror = new Mirror ();
     internal MapView view = new MapView ();
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-    private Gtk.Label map_line = new Gtk.Label ("");
+    private Gtk.Box side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+    private Gtk.Button menu = Crimson.pill ("Menu");
+    private bool compact;               // too narrow for the sidebar beside the page: a key changes between them
+    private bool navigating;
     private Gtk.Box body = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private string page = "map";
     private Gtk.Widget? map_page_;
@@ -79,24 +83,23 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     private Nearby? nearby;             // streets and useful places around the middle, once a search has read them
     private Cancellable? reading;
     internal Gtk.SearchEntry search = new Gtk.SearchEntry ();
-    private Gtk.Box results = Crimson.panel (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.Box results = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+    private Gtk.Box finder = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
     private RoutePanel routes;
-    private Gtk.Button route_button = Crimson.pill ("Route");
-    private Gtk.Button measure_button = Crimson.pill ("Measure");
-    private Gtk.Box measuring = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+    private Gtk.Button route_button = glass_key ("Route");
+    private Gtk.Button measure_button = glass_key ("Measure");
+    private Gtk.Box measuring = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
     private Gtk.Label measured = new Gtk.Label ("");
-    private Gtk.Button measure_undo = Crimson.pill ("Undo");
-    private Gtk.Button measure_clear = Crimson.pill ("Clear");
+    private Gtk.Button measure_undo = glass_key ("Undo");
+    private Gtk.Button measure_clear = glass_key ("Clear");
     private Place? pinned;       // the place found last: where a route asked for next goes
     private Gtk.Popover here = new Gtk.Popover ();
     private double here_lat;
     private double here_lon;
-    private Gtk.DropDown map_pick = new Gtk.DropDown (new Gtk.StringList (null), null);
-    private GenericArray<string> pick_files = new GenericArray<string> ();
-    private bool filling_pick;
     private string? chosen;       // the place chosen, whose name the search box was filled with: no results for that
     private Gtk.Button theme_button;
-    private Gtk.Label where = new Gtk.Label ("");
+    private Gtk.Label[] position = { new Gtk.Label (""), new Gtk.Label (""), new Gtk.Label ("") };      // latitude, longitude, zoom
+    private Gtk.Widget? position_pane;
 
     // the Maps page
     internal string folder = "";
@@ -108,6 +111,94 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     internal int64 got;
     internal int64 total = -1;
     private Cancellable? download_cancel;
+
+    /// The window's width under which the sidebar gives way to a key.
+    private const int COMPACT = 900;
+
+    /// Atlas's own parts (DESIGN.md, "The apps"); the deck's keys, wells and panels are deck.css's.
+    private const string STYLE = """
+        .atlas-brand { font-size: 21px; font-weight: bold; margin: 0 0 14px 12px; }
+        button.nav.atlas-map { padding: 6px 10px 6px 8px; margin-bottom: 2px; }
+        .map-thumb { border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.30); }
+        /* the chart: the map set in a bezel of the deck's metal, its glass lit along the top */
+        .chart-bezel { padding: 9px; border-radius: 16px; }
+        .chart-map { border-radius: 9px; }
+        .chart-rim { border-radius: 9px; box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.62); }
+        /* panes laid over the map, in the desktop's own glass (Crimson.glass_css) */
+        .atlas-glass { border-radius: 12px; padding: 10px; }
+        .atlas-glass label { color: #FFFFFF; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+        .atlas-glass label.muted, .atlas-glass label.kicker { color: rgba(255, 255, 255, 0.80); }
+        .atlas-glass image { color: #FFFFFF; }
+        .atlas-glass entry { color: #FFFFFF; caret-color: #FFFFFF; background-color: rgba(0, 0, 0, 0.28); border-color: transparent;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px rgba(255, 255, 255, 0.12); }
+        .atlas-glass entry:focus-within { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px @accent, 0 0 6px alpha(@accent, 0.45); }
+        .atlas-glass entry > text > placeholder { color: rgba(255, 255, 255, 0.74); }
+        .atlas-glass button.flat { padding: 7px 8px; border-radius: 8px; }
+        .atlas-glass button.flat:hover { background-color: rgba(255, 255, 255, 0.10); }
+        .atlas-glass button.flat:active { background-color: rgba(0, 0, 0, 0.22); }
+        .atlas-glass .step + .step { border-top: 1px solid rgba(0, 0, 0, 0.30); }
+        .atlas-glass .step { border-radius: 0; box-shadow: inset 0 1px rgba(255, 255, 255, 0.07); }
+        .atlas-glass .answer { font-size: 15px; font-weight: 600; }
+        .atlas-glass .trouble { border-left: 3px solid @danger; padding: 2px 0 2px 10px; }
+        button.glass-key, menubutton.glass-key > button { color: #FFFFFF; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); border: none; border-radius: 999px;
+            padding: 6px 14px; min-height: 18px; font-size: 11.5px; font-weight: bold; background-color: rgba(255, 255, 255, 0.10);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.07) 50%, transparent 50%);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 3px rgba(0, 0, 0, 0.35); }
+        button.glass-key:hover, menubutton.glass-key > button:hover { background-color: rgba(255, 255, 255, 0.16); }
+        button.glass-key:active, menubutton.glass-key > button:active { background-image: none; background-color: rgba(0, 0, 0, 0.22); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(0, 0, 0, 0.50); }
+        button.glass-key.on, button.glass-key:checked, menubutton.glass-key > button:checked { background-image: none; background-color: alpha(@accent, 0.30);
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px @accent, 0 0 8px alpha(@accent, 0.40); }
+        button.glass-key:disabled { opacity: 0.45; }
+        button.glass-key.round { padding: 0; min-width: 34px; min-height: 34px; }
+        .atlas-lcd { border: none; border-radius: 7px; padding: 8px 14px;
+            background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 42%);
+            box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000000, 0 1px rgba(255, 255, 255, 0.10); }
+        .atlas-lcd .lcd-digits { font-size: 21px; color: @lcd_digit; text-shadow: 0 0 8px rgba(196, 20, 28, 0.8); }
+        .atlas-lcd .lcd-label { color: @lcd_label; }
+        .atlas-lcd.small .lcd-digits { font-size: 14px; }
+        .atlas-lcd.small .lcd-label { font-size: 9px; }
+        .atlas-glass.gadget { padding: 6px; }
+        window.high-contrast .atlas-glass, window.high-contrast .atlas-lcd, window.high-contrast .atlas-glass entry,
+        window.high-contrast button.glass-key, window.high-contrast menubutton.glass-key > button {
+            background: black; color: white; box-shadow: none; text-shadow: none; border: 1px solid white; }
+        window.high-contrast .chart-rim, window.high-contrast .map-thumb { box-shadow: none; }
+        window.high-contrast button.glass-key.on, window.high-contrast button.glass-key:checked,
+        window.high-contrast menubutton.glass-key > button:checked { border: 2px solid #FFD700; }
+    """;
+
+    /// The panes over the map, in the taskbar's glass: its tint, and halfway from its opacity to solid but at least 90%,
+    /// as they hold words over the map's own words (DESIGN.md, "Tint and opacity").
+    private static string panes () {
+        int r, g, b, opacity;
+        Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+        return Crimson.glass_css (".atlas-glass", 22)
+            + ".atlas-glass { background-color: %s; }\n".printf (Crimson.glass_colour (r, g, b, int.max (90, (opacity + 100) / 2)));
+    }
+
+    /// A raised key of the panes' glass.
+    internal static Gtk.Button glass_key (string text) {
+        var b = new Gtk.Button.with_label (text);
+        b.add_css_class ("glass-key");
+        b.valign = Gtk.Align.CENTER;
+        return b;
+    }
+
+    /// A round one with an icon, and what it does for the tooltip and a screen reader.
+    private static Gtk.Button round_key (string icon, string does) {
+        var b = new Gtk.Button.from_icon_name (icon);
+        b.add_css_class ("glass-key");
+        b.add_css_class ("round");
+        b.tooltip_text = does;
+        b.update_property (Gtk.AccessibleProperty.LABEL, does, -1);
+        return b;
+    }
+
+    /// Figures under the display's glass.
+    internal static Gtk.Box display_glass (string[] labels, string[] values) {
+        var d = Crimson.lcd (labels, values);
+        d.add_css_class ("atlas-lcd");
+        return d;
+    }
 
     /// offline: the screenshots' example; nothing fetched or saved.
     public AtlasWindow (Gtk.Application app, MapStore store, bool offline = false) {
@@ -124,88 +215,82 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         Crimson.Theme.from_settings (out mode, out accent);
         view.use_palette (Palette.named (settings.theme ?? (mode == Crimson.Mode.LIGHT ? "day" : "night")));
 
-        var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        side.width_request = 206;
+        side.width_request = 214;
+        side.hexpand = false;
         side.margin_start = 14; side.margin_top = 16; side.margin_end = 6; side.margin_bottom = 14;
-        var brand = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        brand.margin_start = 10;
-        brand.margin_bottom = 18;
-        brand.append (Crimson.kicker ("CRIMSON BANNER OS", true));
-        var name = new Gtk.Label ("Atlas");
-        name.add_css_class ("display");
-        name.xalign = 0;
-        brand.append (name);
+        var brand = new Gtk.Label ("Atlas");
+        brand.add_css_class ("atlas-brand");
+        brand.xalign = 0;
         side.append (brand);
-        side.append (nav);
-        var spacer = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        spacer.vexpand = true;
-        side.append (spacer);
-        var foot = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
-        foot.margin_start = 10;
-        foot.margin_end = 4;
-        // where the map is: here, as the bar over the map has no room for it
-        where.add_css_class ("caption");
-        where.add_css_class ("muted");
-        where.add_css_class ("numeric");
-        where.xalign = 0;
-        where.margin_bottom = 8;
-        foot.append (where);
-        foot.append (Crimson.kicker ("THE WORLD, OFFLINE"));
-        map_line.add_css_class ("caption");
-        map_line.add_css_class ("muted");
-        map_line.xalign = 0;
-        map_line.wrap = true;
-        map_line.wrap_mode = Pango.WrapMode.WORD_CHAR;
-        map_line.max_width_chars = 24;
-        foot.append (map_line);
+        nav.accessible_role = Gtk.AccessibleRole.LIST;
+        var nav_scroll = new Gtk.ScrolledWindow ();
+        nav_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        nav_scroll.vexpand = true;
+        nav_scroll.child = nav;
+        side.append (nav_scroll);
+        var foot = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        foot.margin_start = 10; foot.margin_end = 4; foot.margin_top = 8;
+        foot.append (Crimson.kicker ("The world, offline"));
+        var line = muted ("Maps by the Mapsforge project, from OpenStreetMap");
+        line.add_css_class ("caption");
+        line.max_width_chars = 26;
+        foot.append (line);
         side.append (foot);
-        string[] pages = { "map", "Map", "maps", "Maps", "about", "About the maps" };
-        for (int i = 0; i < pages.length; i += 2) {
-            var id = pages[i];
-            var b = Crimson.nav (pages[i + 1]);
-            b.set_data<string> ("page", id);
-            b.clicked.connect (() => show_page (id));
-            nav.append (b);
-        }
         body.hexpand = true;
         body.vexpand = true;
+        menu.halign = Gtk.Align.START;
+        menu.clicked.connect (() => { navigating = !navigating; lay_out (); });
+        bar.margin_start = 14; bar.margin_top = 14; bar.margin_end = 14;
+        bar.append (menu);
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         root.append (side);
         root.append (body);
-        child = root;
+        // the window may go narrower than the arrangement on screen needs, so the next one can take over
+        var spread = new Gtk.ScrolledWindow ();
+        spread.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        spread.hscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
+        spread.hexpand = spread.vexpand = true;
+        spread.child = root;
+        var whole = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        whole.append (bar);
+        whole.append (spread);
+        child = whole;
+        lay_out ();
+        ((Gtk.Widget) this).realize.connect (() => {
+            get_surface ().layout.connect ((w, h) => {
+                if (compact != (w < COMPACT)) Idle.add (() => { fit (w); return GLib.Source.REMOVE; });
+            });
+        });
+        var css = new Gtk.CssProvider ();
+        css.load_from_string (panes () + STYLE);
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
-        theme_button = Crimson.pill ("Day");
+        theme_button = glass_key ("Day");
         theme_button.clicked.connect (() => {
             view.use_palette (view.palette == Palette.day ? Palette.night : Palette.day);
             settings.theme = view.palette.name;
-            theme_button.label = (view.palette == Palette.day ? "NIGHT" : "DAY");
+            theme_button.label = (view.palette == Palette.day ? "Night" : "Day");
         });
-        theme_button.label = view.palette == Palette.day ? "NIGHT" : "DAY";
-        theme_button.tooltip_text = "Day or night colours";
-        view.view_changed.connect (() => where.label = where_text ());
+        theme_button.label = view.palette == Palette.day ? "Night" : "Day";
+        theme_button.tooltip_text = "Change between day and night colours";
+        view.view_changed.connect (say_where);
         foreach (var h in settings.hidden) view.set_shown (h, false);
         search.placeholder_text = "Search places";
         search.tooltip_text = "Search places on this map, and streets and useful places near its middle";
-        search.width_request = 220;
+        search.hexpand = true;
+        search.width_chars = 8;
+        search.update_property (Gtk.AccessibleProperty.LABEL, "Search places", -1);
         search.search_changed.connect (show_results);
         search.activate.connect (() => {
             var found = Places.search (places, search.text, 1);
             if (found.length == 0 && nearby != null && serves ()) found = nearby.search (search.text, 1);
             if (found.length > 0) choose (found[0]);
         });
-        results.halign = Gtk.Align.START;
-        results.valign = Gtk.Align.START;
-        results.margin_start = 10;
-        results.margin_top = 56;
-        results.width_request = 360;
         results.visible = false;
         var esc = new Gtk.EventControllerKey ();
         esc.key_pressed.connect ((val, code, state) => { if (val == Gdk.Key.Escape) { results.visible = false; return true; } return false; });
         search.add_controller (esc);
         routes = new RoutePanel (view, find_places, offline);
-        routes.margin_start = 10;
-        routes.margin_top = 56;
-        routes.margin_bottom = 26;
         routes.visible = false;
         routes.closed.connect (() => { show_routes (false); view.grab_focus (); });
         route_button.tooltip_text = "Plan a route by car, by bicycle or on foot";
@@ -222,11 +307,6 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         });
         view.measure_changed.connect (say_measured);
         measure_panel ();
-        map_pick.notify["selected"].connect (() => {
-            if (filling_pick) return;
-            var i = (int) map_pick.selected;
-            if (i >= 0 && i < pick_files.length && (view.map == null || pick_files[i] != view.map.path)) open_map (pick_files[i]);
-        });
         close_request.connect (() => {
             if (indexing != null) indexing.cancel ();
             if (reading != null) reading.cancel ();
@@ -260,16 +340,12 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     /// The map's colours, by name ("day", "night").
     public void use_colours (string name) {
         view.use_palette (Palette.named (name));
-        theme_button.label = view.palette == Palette.day ? "NIGHT" : "DAY";
+        theme_button.label = view.palette == Palette.day ? "Night" : "Day";
     }
 
     public void show_page (owned string id) {
         page = id;
-        for (var c = nav.get_first_child (); c != null; c = c.get_next_sibling ()) {
-            if (c.get_data<string> ("page") == id) c.add_css_class ("on"); else c.remove_css_class ("on");
-        }
-        where.visible = id == "map";
-        map_line.label = "Maps are kept in " + store.folder;
+        fill_nav ();
         Gtk.Widget? c;
         while ((c = body.get_first_child ()) != null) body.remove (c);
         results.visible = false;
@@ -285,6 +361,73 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         body.append (scroll);
     }
 
+    /// The sidebar: the maps on this computer, each with its picture, then the other pages.
+    private void fill_nav () {
+        Gtk.Widget? c;
+        while ((c = nav.get_first_child ()) != null) nav.remove (c);
+        var maps = store.maps ();
+        for (int i = 0; i < maps.length; i++) {
+            var file = maps[i];
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+            row.append (new MapThumb (file, 40, 28, offline));
+            var name = new Gtk.Label (map_name (file));
+            name.xalign = 0;
+            name.hexpand = true;
+            name.ellipsize = Pango.EllipsizeMode.END;
+            row.append (name);
+            var b = new Gtk.Button ();
+            b.add_css_class ("nav");
+            b.add_css_class ("atlas-map");
+            b.child = row;
+            b.tooltip_text = map_name (file);
+            bool open = view.map != null && view.map.path == file;
+            if (open && page == "map") b.add_css_class ("on");
+            b.clicked.connect (() => {
+                navigating = false;
+                lay_out ();
+                if (view.map == null || view.map.path != file) { if (!open_map (file)) return; }
+                show_page ("map");
+            });
+            nav.append (b);
+        }
+        if (maps.length > 0) {
+            var sep = new Gtk.Separator (Gtk.Orientation.HORIZONTAL);
+            sep.margin_top = 8; sep.margin_bottom = 8; sep.margin_start = 10; sep.margin_end = 10;
+            nav.append (sep);
+        }
+        string[] pages = { "maps", "Get and manage maps", "folder-download-symbolic", "about", "About the maps", "help-about-symbolic" };
+        for (int i = 0; i < pages.length; i += 3) {
+            var id = pages[i];
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+            row.append (new Gtk.Image.from_icon_name (pages[i + 2]));
+            row.append (new Gtk.Label (pages[i + 1]));
+            var b = new Gtk.Button ();
+            b.add_css_class ("nav");
+            b.child = row;
+            if (page == id) b.add_css_class ("on");
+            b.clicked.connect (() => { navigating = false; lay_out (); show_page (id); });
+            nav.append (b);
+        }
+    }
+
+    /// Arranges the window for a width.
+    private void fit (int width) {
+        compact = width < COMPACT;
+        navigating = false;
+        lay_out ();
+        refresh ();
+    }
+
+    /// The sidebar beside the page; in a narrow window, one or the other.
+    private void lay_out () {
+        bar.visible = compact;
+        side.visible = !compact || navigating;
+        side.hexpand = compact;
+        side.margin_end = compact ? 14 : 6;
+        body.visible = !compact || !navigating;
+        menu.label = navigating ? "Back" : "Menu";
+    }
+
     private void refresh () { if (page != "map") show_page (page); }
 
     private void say (string text, bool bad = false) { message = text; message_bad = bad; }
@@ -297,11 +440,10 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         return l;
     }
 
-    private Gtk.Box page_box (string kicker, string title, string about) {
+    private Gtk.Box page_box (string title, string about) {
         var col = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
-        col.margin_start = 22; col.margin_top = 18; col.margin_end = 28; col.margin_bottom = 32;
+        col.margin_start = compact ? 14 : 22; col.margin_top = 18; col.margin_end = compact ? 14 : 28; col.margin_bottom = 32;
         var head = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-        head.append (Crimson.kicker (kicker, true));
         head.append (Crimson.display (title));
         head.append (muted (about));
         col.append (head);
@@ -322,55 +464,89 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     // ───────── the map ─────────
 
     private Gtk.Widget map_page () {
-        var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        bar.margin_start = 10; bar.margin_top = 14; bar.margin_end = 16; bar.margin_bottom = 10;
-        bar.append (search);
-        map_pick.width_request = 180;
-        map_pick.tooltip_text = "The map to show";
-        bar.append (map_pick);
-        bar.append (route_button);
-        bar.append (measure_button);
-        var gap = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        gap.hexpand = true;
-        bar.append (gap);
-        var whole = Crimson.pill ("Whole map");
-        whole.clicked.connect (() => { if (view.map != null) view.open (view.map); });
-        var minus = Crimson.pill ("−");
-        minus.tooltip_text = "Zoom out (−)";
-        minus.clicked.connect (() => view.zoom_by (-1));
-        var plus = Crimson.pill ("+");
-        plus.tooltip_text = "Zoom in (+)";
-        plus.clicked.connect (() => view.zoom_by (1));
-        bar.append (whole);
-        bar.append (minus);
-        bar.append (plus);
-        bar.append (shown_button ());
-        bar.append (theme_button);
+        // at the left: finding a place, with its results; planning a route in its place; and measuring under them
+        var keys = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        keys.append (search);
+        keys.append (route_button);
+        keys.append (measure_button);
+        finder.append (keys);
+        finder.append (results);
+        finder.width_request = RoutePanel.WIDTH;
+        foreach (var w in new Gtk.Widget[] { finder, routes, measuring }) w.add_css_class ("atlas-glass");
+        var left = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
+        left.halign = Gtk.Align.START;
+        left.valign = Gtk.Align.START;
+        left.margin_start = 12; left.margin_top = 12; left.margin_bottom = 12;
+        left.append (finder);
+        left.append (routes);
+        left.append (measuring);
 
-        var frame = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        frame.add_css_class ("map-frame");
-        frame.overflow = Gtk.Overflow.HIDDEN;
-        frame.margin_start = 10; frame.margin_end = 16; frame.margin_bottom = 16;
-        frame.append (view);
-        var css = new Gtk.CssProvider ();
-        css.load_from_string (".map-frame { border-radius: 8px; }");
-        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-        var col = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        col.append (bar);
-        col.append (frame);
-        var overlay = new Gtk.Overlay ();
-        overlay.child = col;
-        overlay.add_overlay (measuring);
-        overlay.add_overlay (routes);
-        overlay.add_overlay (results);
-        return overlay;
+        // at the right: what's shown and its colours, and moving closer or away
+        var looks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        looks.add_css_class ("atlas-glass");
+        looks.halign = Gtk.Align.END;
+        looks.valign = Gtk.Align.START;
+        looks.margin_end = 12; looks.margin_top = 12;
+        looks.append (shown_button ());
+        looks.append (theme_button);
+        var zoom = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        zoom.add_css_class ("atlas-glass");
+        zoom.halign = Gtk.Align.END;
+        zoom.valign = Gtk.Align.END;
+        zoom.margin_end = 12; zoom.margin_bottom = 74;      // above the scale and the credit
+        var plus = round_key ("list-add-symbolic", "Zoom in (+)");
+        plus.clicked.connect (() => view.zoom_by (1));
+        var minus = round_key ("list-remove-symbolic", "Zoom out (−)");
+        minus.clicked.connect (() => view.zoom_by (-1));
+        var whole = round_key ("zoom-fit-best-symbolic", "Show the whole map");
+        whole.clicked.connect (() => view.show_whole ());
+        zoom.append (plus);
+        zoom.append (minus);
+        zoom.append (whole);
+
+        var figures = display_glass ({ "Latitude", "Longitude", "Zoom" }, { "", "", "" });
+        figures.add_css_class ("small");
+        figures.spacing = 18;
+        int i = 0;
+        for (var c = figures.get_first_child (); c != null; c = c.get_next_sibling ()) position[i++] = (Gtk.Label) c.get_last_child ();
+        var gadget = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        gadget.add_css_class ("atlas-glass");
+        gadget.add_css_class ("gadget");
+        gadget.halign = Gtk.Align.START;
+        gadget.valign = Gtk.Align.END;
+        gadget.margin_start = 12; gadget.margin_bottom = 12;
+        gadget.append (figures);
+        position_pane = gadget;
+        say_where ();
+
+        var rim = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        rim.add_css_class ("chart-rim");
+        rim.can_target = false;
+        var chart = new Gtk.Overlay ();
+        chart.add_css_class ("chart-map");
+        chart.overflow = Gtk.Overflow.HIDDEN;
+        view.width_request = 540;
+        view.height_request = 420;
+        chart.child = view;
+        chart.add_overlay (rim);
+        chart.add_overlay (gadget);
+        chart.add_overlay (zoom);
+        chart.add_overlay (looks);
+        chart.add_overlay (left);
+        view.resize.connect ((w, h) => Idle.add (() => { place_position (); return GLib.Source.REMOVE; }));
+        var bezel = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        bezel.add_css_class ("deck-raised");
+        bezel.add_css_class ("chart-bezel");
+        bezel.margin_start = 10; bezel.margin_top = 14; bezel.margin_end = 16; bezel.margin_bottom = 16;
+        bezel.append (chart);
+        return bezel;
     }
 
     /// "Show": what's on the map, each kind of thing with a switch.
     private Gtk.Widget shown_button () {
         var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         list.margin_start = 8; list.margin_end = 8; list.margin_top = 8; list.margin_bottom = 8;
-        list.append (Crimson.kicker ("ON THE MAP"));
+        list.append (Crimson.kicker ("On the map"));
         string[] all = { "names", "Street and river names, road numbers" };
         foreach (unowned string g in Useful.GROUPS) all += g;
         for (int i = 0; i < all.length; i += 2) {
@@ -393,25 +569,11 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         pop.child = list;
         var b = new Gtk.MenuButton ();
         b.label = "Show";
-        b.add_css_class ("pill");
+        b.add_css_class ("glass-key");
         b.tooltip_text = "Choose what the map shows";
         b.valign = Gtk.Align.CENTER;
         b.popover = pop;
         return b;
-    }
-
-    private void fill_map_pick () {
-        filling_pick = true;
-        pick_files = store.maps ();
-        string[] names = {};
-        uint at = 0;
-        for (int i = 0; i < pick_files.length; i++) {
-            names += map_name (pick_files[i]);
-            if (view.map != null && pick_files[i] == view.map.path) at = i;
-        }
-        map_pick.model = new Gtk.StringList (names);
-        map_pick.selected = at;
-        filling_pick = false;
     }
 
     private static string map_name (string file) {
@@ -419,19 +581,19 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         return b.has_suffix (".map") ? b.substring (0, b.length - 4) : b;
     }
 
-    public void open_map (string file, double[]? at = null, int zoom = -1) {
+    /// Opens a map; false, and why on the Maps page, when it can't be.
+    public bool open_map (string file, double[]? at = null, int zoom = -1) {
         MapFile m;
         try { m = new MapFile (file); }
         catch (Error e) {
             say ("%s couldn't be opened: %s".printf (Path.get_basename (file), e.message), true);
             show_page ("maps");
-            return;
+            return false;
         }
         routes.clear ();
         pinned = null;
         view.open (m, at, zoom);
-        fill_map_pick ();
-        where.label = where_text ();
+        fill_nav ();
         places = new GenericArray<Place> ();
         nearby = null;
         if (reading != null) { reading.cancel (); reading = null; }
@@ -442,7 +604,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         if (offline) {
             try { places = Places.build (m); } catch (Error e) { }
             search.placeholder_text = "Search %d places".printf (places.length);
-            return;
+            return true;
         }
         new Thread<void*> ("places", () => {
             GenericArray<Place>? list = null;
@@ -456,13 +618,21 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             });
             return null;
         });
+        return true;
     }
 
-    private string where_text () {
-        if (view.map == null) return "";
+    /// The position goes where there's no room for it: beside the map's credit, or under a route's steps.
+    private void place_position () {
+        if (position_pane != null) position_pane.visible = view.get_width () >= 760 && !routes.visible;
+    }
+
+    private void say_where () {
+        if (view.map == null) { foreach (var l in position) l.label = "–"; return; }
         double lat, lon;
         view.center (out lat, out lon);
-        return "%.3f° %s  %.3f° %s\nZoom %d".printf (Math.fabs (lat), lat >= 0 ? "N" : "S", Math.fabs (lon), lon >= 0 ? "E" : "W", view.zoom);
+        position[0].label = "%.3f° %s".printf (Math.fabs (lat), lat >= 0 ? "N" : "S");
+        position[1].label = "%.3f° %s".printf (Math.fabs (lon), lon >= 0 ? "E" : "W");
+        position[2].label = "%d".printf (view.zoom);
     }
 
     /// Whether the streets and useful places read are those around the middle of the view.
@@ -515,7 +685,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
                 : "No town on this map has that name, and no street or useful place within %.0f km of its middle.".printf (Nearby.REACH)));
         for (int i = 0; i < found.length; i++) col.append (result_row (found[i]));
         if (near.length > 0) {
-            var k = Crimson.kicker ("NEAR THE MIDDLE OF THE MAP");
+            var k = Crimson.kicker ("Near the middle of the map");
             k.margin_start = 10; k.margin_top = 6; k.margin_bottom = 2;
             col.append (k);
             for (int i = 0; i < near.length; i++) col.append (result_row (near[i]));
@@ -536,32 +706,32 @@ public class AtlasWindow : Gtk.ApplicationWindow {
 
     private void show_routes (bool on) {
         routes.visible = on;
+        finder.visible = !on;
+        place_position ();
         results.visible = false;
         if (on) route_button.add_css_class ("on"); else route_button.remove_css_class ("on");
     }
 
     /// The distance measured, over the map's upper right.
     private void measure_panel () {
-        measuring.halign = Gtk.Align.END;
-        measuring.valign = Gtk.Align.START;
-        measuring.margin_top = 72;
-        measuring.margin_end = 26;
         measuring.visible = false;
-        measuring.append (Crimson.kicker ("DISTANCE", true));
-        measured.add_css_class ("title-3");
-        measured.add_css_class ("h2");
-        measured.xalign = 0;
-        measuring.append (measured);
-        var about = muted ("Click the map to add points. With the keyboard, move with the arrows (Shift for small steps) and press Enter.");
+        measuring.width_request = RoutePanel.WIDTH;
+        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        var figures = display_glass ({ "Distance" }, { "" });
+        measured = (Gtk.Label) figures.get_first_child ().get_last_child ();
+        top.append (figures);
+        var about = muted ("Click the map to add points. With the keyboard, use the arrows (Shift for small steps) and Enter.");
         about.add_css_class ("caption");
-        about.max_width_chars = 34;
-        measuring.append (about);
+        about.max_width_chars = 28;
+        about.valign = Gtk.Align.CENTER;
+        top.append (about);
+        measuring.append (top);
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         measure_undo.tooltip_text = "Take away the last point (Backspace)";
         measure_undo.clicked.connect (() => { view.undo_measure (); view.grab_focus (); });
         measure_clear.tooltip_text = "Take away all the points";
         measure_clear.clicked.connect (() => { view.clear_measure (); view.grab_focus (); });
-        var done = Crimson.pill ("Done");
+        var done = glass_key ("Done");
         done.tooltip_text = "Stop measuring (Escape)";
         done.clicked.connect (() => { view.measuring = false; view.grab_focus (); });
         row.append (measure_undo);
@@ -573,8 +743,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     private void say_measured () {
         measuring.visible = view.measuring;
         if (view.measuring) measure_button.add_css_class ("on"); else measure_button.remove_css_class ("on");
-        if (view.measure_count > 1) measured.label = Measure.text (view.measured);
-        else measured.label = view.measure_count == 0 ? "Choose a first point" : "Choose the next point";
+        measured.label = Measure.text (view.measured);
         measure_undo.sensitive = measure_clear.sensitive = view.measure_count > 0;
     }
 
@@ -642,20 +811,22 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     // ───────── maps: on this computer, and to download ─────────
 
     private Gtk.Widget maps_page () {
-        var col = page_box ("MAPS · ON THIS COMPUTER", "Maps",
+        var col = page_box ("Maps",
             "Each map is a country or region, made from OpenStreetMap by the Mapsforge project. Download one and it works without the network: roads, towns, rivers, and search.");
         var maps = store.maps ();
         int64 size = 0;
         for (int i = 0; i < maps.length; i++) size += file_size (maps[i]);
-        col.append (Crimson.lcd ({ "MAPS", "ON DISK", "SOURCE" }, { "%02d".printf (maps.length), Mirror.size_text (size).up (), "MAPSFORGE" }));
+        col.append (Crimson.lcd ({ "Maps", "On disk" }, { "%d".printf (maps.length), Mirror.size_text (size) }));
+        col.append (Crimson.kicker ("On this computer"));
         var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         for (int i = 0; i < maps.length; i++) list.append (map_row (maps[i]));
         col.append (list);
 
-        col.append (Crimson.kicker ("DOWNLOAD A MAP", true));
+        col.append (Crimson.kicker ("Download a map"));
         if (downloading != null) col.append (download_panel (downloading));
         var crumbs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        var top = Crimson.pill ("The world", folder == "");
+        var top = Crimson.pill ("The world");
+        if (folder == "") top.add_css_class ("on");
         top.clicked.connect (() => browse.begin (""));
         crumbs.append (top);
         var acc = "";
@@ -666,7 +837,8 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             var sep = Crimson.muted ("›");
             sep.valign = Gtk.Align.CENTER;
             crumbs.append (sep);
-            var b = Crimson.pill (Mirror.pretty (part), here == folder);
+            var b = Crimson.pill (Mirror.pretty (part));
+            if (here == folder) b.add_css_class ("on");
             b.clicked.connect (() => browse.begin (here));
             crumbs.append (b);
         }
@@ -716,8 +888,10 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         } catch (Error e) { about = "This file couldn't be read: " + e.message; }
         bool open = view.map != null && view.map.path == file;
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        row.append (new MapThumb (file, 96, 64, offline));
         var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 3);
         text.hexpand = true;
+        text.valign = Gtk.Align.CENTER;
         var title = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var t = new Gtk.Label (name);
         t.add_css_class ("title-3");
@@ -730,14 +904,14 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         row.append (text);
         var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         buttons.valign = Gtk.Align.CENTER;
-        var o = Crimson.pill ("Open", !open);
-        o.clicked.connect (() => { open_map (file); show_page ("map"); });
+        var o = Crimson.pill ("Open");
+        o.clicked.connect (() => { if (open_map (file)) show_page ("map"); });
         buttons.append (o);
         if (!sample) {
             var del = Crimson.pill ("Remove");
             bool sure = false;
             del.clicked.connect (() => {
-                if (!sure) { sure = true; del.label = "REMOVE FOR GOOD?"; del.add_css_class ("danger"); return; }
+                if (!sure) { sure = true; del.label = "Remove for good?"; del.add_css_class ("danger"); return; }
                 if (view.map != null && view.map.path == file) view.open (null);
                 store.remove_map (file);
                 say (name + " was removed.");
@@ -753,6 +927,12 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         var p = Crimson.panel ();
         p.append (row);
         return p;
+    }
+
+    /// A server's date (2026-11-02), written out; as it came when it isn't one.
+    private static string written (string date) {
+        var d = new DateTime.from_iso8601 (date + "T00:00:00Z", new TimeZone.utc ());
+        return d != null ? d.format ("%-d %b %Y") : date;
     }
 
     private Gtk.Widget region_card (Region r) {
@@ -774,13 +954,13 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         } else {
             var bits = new GenericArray<string> ();
             if (r.size_text.length > 0) bits.add (r.size_text);
-            if (r.date != null) bits.add (r.date);
+            if (r.date != null) bits.add (written (r.date));
             col.append (muted (string.joinv (" · ", bits.data)));
             var part = store.partial (r);
             if (store.has (r)) { var b = Crimson.badge ("On this computer", true); b.halign = Gtk.Align.START; col.append (b); }
             else if (downloading == r) { var b = Crimson.badge ("Downloading", true); b.halign = Gtk.Align.START; col.append (b); }
             else {
-                var b = Crimson.pill (part >= 0 ? "Carry on (%s here)".printf (Mirror.size_text (part)) : "Download", true);
+                var b = Crimson.pill (part >= 0 ? "Carry on (%s here)".printf (Mirror.size_text (part)) : "Download");
                 b.halign = Gtk.Align.START;
                 b.sensitive = downloading == null;
                 b.clicked.connect (() => download.begin (r));
@@ -846,7 +1026,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             }, c);
             say ("%s is on this computer. Open it from the list, or pick it on the map.".printf (r.name));
             downloading = null;
-            fill_map_pick ();
+            fill_nav ();
             if (view.map == null || Path.get_basename (view.map.path) == SampleMap.FILE_NAME) open_map (file);
         } catch (Error e) {
             if (e is IOError.CANCELLED) say ("The download of %s was stopped. What came is kept: it carries on from there.".printf (r.name));
@@ -860,7 +1040,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     // ───────── about ─────────
 
     private Gtk.Widget about_page () {
-        var col = page_box ("ABOUT THE MAPS", "Where the maps come from",
+        var col = page_box ("Where the maps come from",
             "Atlas draws its maps itself, on this computer, from map files anyone may download and share.");
         string[] sections = {
             "OpenStreetMap", "The map of the world made by its own people: millions of volunteers who survey their streets, villages and rivers. Its data is © OpenStreetMap contributors, free under the Open Database Licence (ODbL): it may be used, shared and changed, with credit, and what's made from it stays as free.",

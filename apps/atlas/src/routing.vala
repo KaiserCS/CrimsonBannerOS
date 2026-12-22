@@ -9,6 +9,11 @@ public errordomain RouteError { NO_START, NO_END, NO_WAY }
 
 /// One instruction: what to do, where, and how far to the next.
 public class RouteStep : Object {
+    /// START, ON (with its turn), FERRY or END.
+    public enum Kind { START, ON, FERRY, END }
+    public Kind kind = Kind.ON;
+    /// How far to turn there, in degrees: right more than 0.
+    public double turn;
     public string text;
     public double lat;
     public double lon;
@@ -481,18 +486,20 @@ namespace Directions {
             var s = list[i];
             var step = new RouteStep ();
             step.lat = s.pts[0]; step.lon = s.pts[1]; step.metres = s.metres;
+            step.kind = s.tag == "ferry" ? RouteStep.Kind.FERRY : i == 0 ? RouteStep.Kind.START : RouteStep.Kind.ON;
+            if (i > 0) step.turn = turn (list[i - 1].pts, s.pts);
             if (s.tag == "ferry") step.text = s.named ? "Take the ferry: " + s.describe () : "Take the ferry";
             else if (i == 0) step.text = "Head %s along %s".printf (compass (heading (s.pts, true)), s.describe ());
             else if (s.tag == "steps" && !s.named) step.text = "Take the steps";
             else if (s.link && !s.named) {
-                double t = turn (list[i - 1].pts, s.pts);
-                step.text = Math.fabs (t) < 8 ? "Take the slip road" : "Take the slip road on the %s".printf (t < 0 ? "left" : "right");
+                step.text = Math.fabs (step.turn) < 8 ? "Take the slip road" : "Take the slip road on the %s".printf (step.turn < 0 ? "left" : "right");
             }
-            else step.text = "%s %s".printf (turn_text (turn (list[i - 1].pts, s.pts)), s.describe ());
+            else step.text = "%s %s".printf (turn_text (step.turn), s.describe ());
             route.steps.add (step);
         }
         var end = new RouteStep ();
         end.lat = lat; end.lon = lon;
+        end.kind = RouteStep.Kind.END;
         end.text = "Arrive";
         route.steps.add (end);
     }

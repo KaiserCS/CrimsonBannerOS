@@ -83,7 +83,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
                     transparent 58%, rgba(255, 255, 255, 0.07) 72%, transparent 88%),
                 linear-gradient(to right, rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0.16) 45%, rgba(0, 0, 0, 0.0)); }
         .sky-words { padding: 14px 24px 16px; }
-        /* panes laid over the sky, in the desktop's own glass (skyart.vala, glass_css) */
+        /* panes laid over the sky, in the desktop's own glass (Crimson.glass_css) */
         .weather-glass { border-radius: 10px; }
         .weather-glass.instruments { padding: 16px 10px 14px; }
         .weather-glass.gadget { padding: 7px; }
@@ -244,8 +244,8 @@ public class WeatherWindow : Gtk.ApplicationWindow {
     private static string panes () {
         int r, g, b, opacity;
         Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
-        return glass_css (".weather-glass", 26)
-            + ".weather-glass { background-color: %s; }\n".printf (glass_colour (r, g, b, opacity));
+        return Crimson.glass_css (".weather-glass", 26)
+            + ".weather-glass { background-color: %s; }\n".printf (Crimson.glass_colour (r, g, b, opacity));
     }
 
     private int64 now () { return sample ? Sample.now () : get_real_time () / 1000000; }
