@@ -106,7 +106,6 @@ class WelcomeWindow : Gtk.ApplicationWindow {
                 box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
             .theme-preview { border-radius: 8px; padding: 10px; min-width: 130px; min-height: 66px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.35); }
             .theme-preview.light { background-color: #F3F3F3; } .theme-preview.dark { background-color: #202020; }
-            .theme-preview.system { background-image: linear-gradient(90deg, #F3F3F3 50%, #202020 50%); }
             .bar-strong { min-height: 10px; min-width: 80px; border-radius: 3px; }
             .bar-soft { min-height: 8px; min-width: 110px; border-radius: 3px; }
             .light .bar-strong, .light .bar-soft { background-color: #202020; } .dark .bar-strong, .dark .bar-soft { background-color: #F3F3F3; }
@@ -304,11 +303,11 @@ class WelcomeWindow : Gtk.ApplicationWindow {
     }
 
     private Gtk.Widget look () {
-        var p = page ("Choose your look", "Light or dark, or as the system says. The accent colour is used for buttons, selections and highlights.");
+        var p = page ("Choose your look", "Light or dark. The accent colour is used for buttons, selections and highlights.");
         p.append (section ("Theme"));
         var themes = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         Gtk.Button[] cards = {};
-        string[] names = { "Light", "Dark", "System" };
+        string[] names = { "Light", "Dark" };
         foreach (var name in names) {
             var b = new Gtk.Button ();
             b.add_css_class ("theme-card");
@@ -326,7 +325,7 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             inner.append (new Gtk.Label (name));
             b.child = inner;
             b.tooltip_text = name + " theme";
-            if (settings.lookup ("Theme") == name) b.add_css_class ("on");
+            if ((settings.lookup ("Theme") == "Light" ? "Light" : "Dark") == name) b.add_css_class ("on");
             cards += b;
             themes.append (b);
         }

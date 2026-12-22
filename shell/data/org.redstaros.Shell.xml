@@ -48,6 +48,7 @@
     <method name="SetDefaultApp"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="b" direction="in"/></method>
     <method name="SetStartupEntry"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
     <method name="SetSetting"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+    <method name="SetAccountType"><arg type="s" direction="in"/></method>
     <method name="BrowserSources"><arg type="as" direction="out"/></method>
     <method name="ImportBrowser"><arg type="s" direction="in"/><arg type="b" direction="in"/><arg type="b" direction="in"/><arg type="i" direction="out"/><arg type="i" direction="out"/><arg type="s" direction="out"/></method>
     <method name="PanelState"><arg type="a{ss}" direction="out"/></method>

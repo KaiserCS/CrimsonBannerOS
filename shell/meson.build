@@ -32,6 +32,8 @@ install_subdir('../assets/wallpapers', install_dir: get_option('datadir') / 'bac
 # the account pictures to choose from, and beside them the default one (Settings → Account)
 install_subdir('../assets/avatars', install_dir: get_option('datadir') / 'crimson-banner' / 'avatars', strip_directory: true)
 install_data('../assets/avatar.png', install_dir: get_option('datadir') / 'crimson-banner')
+# an administrator's password for turning a child's account back (SetAccountType)
+install_data('data/org.redstaros.shell.policy', install_dir: get_option('datadir') / 'polkit-1' / 'actions')
 
 unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
 test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,

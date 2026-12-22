@@ -138,33 +138,3 @@ private class AccountOverview : Gtk.Box {
         choose.sensitive = gallery.sensitive = true;
     }
 }
-
-private class ReleaseCheck : Gtk.Box {
-    private Gtk.Button check = new Gtk.Button.with_label ("Check for a new release");
-    private Gtk.Label status = Utility.status_line ();
-    private DBusConnection? bus;
-
-    public ReleaseCheck (DBusConnection? bus) {
-        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 8);
-        this.bus = bus;
-        check.halign = Gtk.Align.START;
-        check.sensitive = bus != null;
-        check.clicked.connect (() => check_release.begin ());
-        append (check);
-        append (status);
-    }
-
-    private async void check_release () {
-        check.sensitive = false;
-        status.label = "Checking for a new release…";
-        try {
-            var reply = yield bus.call ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell", "CheckShellUpdate",
-                null, new VariantType ("(s)"), DBusCallFlags.NO_AUTO_START, 30000);
-            status.label = reply.get_child_value (0).get_string ();
-        } catch (Error error) {
-            DBusError.strip_remote_error (error);
-            status.label = "Could not check for updates. " + error.message;
-        }
-        check.sensitive = true;
-    }
-}

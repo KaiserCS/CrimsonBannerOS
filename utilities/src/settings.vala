@@ -29,6 +29,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private DBusConnection? bus;
     private bool sample;
     private bool busy;
+    private string[] waiting = {};        // "key\nvalue": changes made while the settings were being read
     private bool shell_available;
     private string[] directory = {};
     private HashTable<string, string> values = new HashTable<string, string> (str_hash, str_equal);
@@ -157,6 +158,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("UiScale", "1");
                 values.insert ("Theme", "Dark");
                 values.insert ("Sounds", "true");
+                values.insert ("BrowserSearchEngines", "DuckDuckGo\nGoogle\nBing\nBrave\nStartpage\nWikipedia");
+                values.insert ("BrowserSearchEngine", "DuckDuckGo");
+                values.insert ("BrowserBlockedSites", "");
                 values.insert ("MouseSpeed", "100");
                 values.insert ("NaturalScrolling", "false");
                 values.insert ("CursorSize", "24");
@@ -187,8 +191,6 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                     values.insert (key, "false");
                 values.insert ("InstalledVersion", "Crimson Banner OS 26.12.2");
                 values.insert ("InstallKind", "Installed from the ISO");
-                values.insert ("SelfUpdating", "true");
-                values.insert ("LastUpdateCheck", "today at 09:12");
                 values.insert ("NightLightKelvin", "4000");
                 values.insert ("NightLightSchedule", "off");
                 values.insert ("LockWithSystemPassword", "true");
@@ -232,7 +234,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             }
             shell_available = !sample;
             string print = fingerprint ();
-            if (print != built_from) {
+            if (print != built_from && waiting.length == 0) {
                 built_from = print;
                 show_section ();
                 show_pages ();
@@ -253,8 +255,17 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             show_pages ();
             status.label = "Desktop controls are unavailable. Start the Crimson Banner desktop and try again.";
             retry.visible = true;
+            waiting = {};
         }
         busy = false;
+        run_waiting ();
+    }
+
+    private void run_waiting () {
+        if (busy || waiting.length == 0) return;
+        var next = waiting[0].split ("\n", 2);
+        waiting = waiting[1:waiting.length];
+        change.begin (next[0], next[1]);
     }
 
     // Every value and page the window was built from, in one string.
@@ -355,7 +366,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             var modes = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
             modes.homogeneous = true;
             Gtk.ToggleButton? first = null;
-            foreach (string name in new string[] {"Light", "Dark", "System"}) {
+            foreach (string name in new string[] {"Light", "Dark"}) {
                 string mode = name;
                 var button = new Gtk.ToggleButton ();
                 if (first == null) first = button;
@@ -389,7 +400,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 button.add_css_class ("settings-theme");
                 button.child = tile;
                 button.update_property (Gtk.AccessibleProperty.LABEL, mode, -1);
-                button.active = values.lookup ("Theme") == mode;
+                button.active = (values.lookup ("Theme") == "Light" ? "Light" : "Dark") == mode;
                 tick.visible = button.active;
                 button.toggled.connect (() => {
                     tick.visible = button.active;
@@ -456,7 +467,6 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 installed_choice ("IconTheme", "Icon theme");
                 add_choice ("QtStyle", "Qt programs", {"Follow GTK", "Use qt6ct", "Leave unchanged"}, {"gtk", "qt6ct", "off"});
                 section ("Desktop");
-                add_toggle ("Fullscreen", "Use the full screen for the desktop");
                 settings_utility ("Choose a wallpaper…", "wallpaper");
                 settings_utility ("Show the welcome tour", "welcome");
             }
@@ -591,7 +601,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     }
 
     private async void reset_scores () {
-        if ((yield Crimson.ask (this, "Reset game scores?", "Clear the five scores on this computer?",
+        if ((yield Crimson.ask (this, "Reset game scores?", "Clear the scores on this computer?",
                                 {"Cancel", "Reset scores"}, 0, 1, true)) != 1) return;
         try {
             new Games.Scores ().reset_scores ();
@@ -1222,7 +1232,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     }
 
     private async void change (string key, string value) {
-        if (busy) return;
+        if (busy) { waiting += key + "\n" + value; return; }
         busy = true;
         var previous = get_focus ();
         preferences.sensitive = false;
@@ -1245,11 +1255,13 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 previous.grab_focus ();
         } catch (Error e) {
             busy = false;
+            built_from = "";              // rebuild, so the control goes back to the setting it has
             yield refresh ();
             status.label = "Couldn’t save the change. Check the desktop connection and try again.";
             return;
         }
         busy = false;
+        run_waiting ();
     }
 
     private void show_pages () {

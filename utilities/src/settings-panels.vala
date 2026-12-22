@@ -134,8 +134,15 @@ internal partial class SettingsWindow {
                 (value) => { own.visible = !(value == "true" && pam); });
         if (!pam) add_note (lock_card, "The system's sign-in checks (PAM) aren't available here, so the lock screen has a password of its own.");
         own.visible = !(this.values.lookup ("LockWithSystemPassword") == "true" && pam);
+        var unset = Crimson.muted (pam ? "There isn’t a lock password yet. Until you set one, the lock screen asks for your Linux password."
+                                       : "There isn’t a lock password yet.");
+        unset.xalign = 0;
+        unset.wrap = true;
+        unset.visible = this.values.lookup ("HasLockPassword") != "true";
+        own.append (unset);
         var current = new Gtk.PasswordEntry ();
-        current.placeholder_text = this.values.lookup ("HasLockPassword") == "false" ? "Current lock password (there isn't one)" : "Current lock password";
+        current.placeholder_text = "Current lock password";
+        unset.bind_property ("visible", current, "visible", BindingFlags.SYNC_CREATE | BindingFlags.INVERT_BOOLEAN);
         current.update_property (Gtk.AccessibleProperty.LABEL, "Current lock password", -1);
         var fresh = new Gtk.PasswordEntry ();
         fresh.show_peek_icon = true;
@@ -149,7 +156,10 @@ internal partial class SettingsWindow {
         change_lock.sensitive = ready;
         change_lock.clicked.connect (() => {
             if (fresh.text != again.text) { status.label = "The two new lock passwords aren't the same."; return; }
-            set_lock_password.begin (current.text, fresh.text);
+            set_lock_password.begin (current.text, fresh.text, (o, result) => {
+                set_lock_password.end (result);
+                unset.visible = this.values.lookup ("HasLockPassword") != "true";
+            });
             current.text = "";
             fresh.text = "";
             again.text = "";
@@ -159,11 +169,11 @@ internal partial class SettingsWindow {
         panel ("Linux password").append (new OwnPassword (sample));
         // what kind of account this is
         var kind = panel ("Account type");
-        string[] ids = { "Admin", "Developer", "Child" };
-        string[] names = { "Administrator", "Developer", "Child" };
-        string[] what = { "Can install software and change the system.", "The same as an administrator account, for now.",
-                          "Online apps and installed Linux apps are hidden from the Start menu." };
-        Gtk.CheckButton? first = null;
+        string[] ids = { "Admin", "Child" };
+        string[] names = { "Administrator", "Child" };
+        string[] what = { "Everything on this computer is in the Start menu.",
+                          "Online apps and installed Linux apps are hidden from the Start menu. Changing back needs an administrator’s password." };
+        Gtk.CheckButton[] options = {};
         for (int i = 0; i < ids.length; i++) {
             string id = ids[i];
             var option = new Gtk.CheckButton ();
@@ -177,15 +187,42 @@ internal partial class SettingsWindow {
             line.add_css_class ("caption");
             text.append (line);
             option.child = text;
-            if (first == null) first = option; else option.group = first;
+            if (i > 0) option.group = options[0];
             option.active = (this.values.lookup ("AccountType") ?? "Admin") == id;
-            option.sensitive = ready;
-            option.toggled.connect (() => {
-                if (updating || !option.active || this.values.lookup ("AccountType") == id) return;
-                if (set_setting ("AccountType", id)) status.label = "This is now %s account.".printf (id == "Admin" ? "an administrator" : id == "Child" ? "a child's" : "a developer");
-            });
+            options += option;
             kind.append (option);
         }
+        kind.sensitive = ready;
+        for (int i = 0; i < ids.length; i++) {
+            string id = ids[i];
+            var option = options[i], other = options[1 - i];
+            option.toggled.connect (() => {
+                if (!option.active || this.values.lookup ("AccountType") == id) return;
+                set_account_type.begin (id, kind, (o, result) => {
+                    if (!set_account_type.end (result)) other.active = true;
+                });
+            });
+        }
+    }
+
+    // The desktop asks for an administrator's password when a child's account is changed back.
+    private async bool set_account_type (string id, Gtk.Widget controls) {
+        string done = id == "Child" ? "This is now a child’s account." : "This is now an administrator’s account.";
+        if (sample) return set_setting ("AccountType", id);
+        controls.sensitive = false;
+        bool changed = false;
+        try {
+            yield bus.call ("org.redstaros.Shell", "/org/redstaros/Shell", "org.redstaros.Shell", "SetAccountType",
+                            new Variant ("(s)", id), null, DBusCallFlags.NO_AUTO_START, 130000);
+            this.values.insert ("AccountType", id);
+            status.label = done;
+            changed = true;
+        } catch (Error error) {
+            DBusError.strip_remote_error (error);
+            status.label = "The account type stays as it was. " + error.message;
+        }
+        controls.sensitive = true;
+        return changed;
     }
 
     private async void set_lock_password (string current, string fresh) {
@@ -202,40 +239,10 @@ internal partial class SettingsWindow {
     }
 
     private void updates_page () {
-        bool self_updating = this.values.lookup ("SelfUpdating") == "true";
         var installed = panel ("Installed system");
-        if (ready) {
-            add_note (installed, "%s  ·  %s".printf (this.values.lookup ("InstalledVersion") ?? "", this.values.lookup ("InstallKind") ?? ""));
-            if (self_updating) {
-                toggle (installed, "Check for Crimson Banner OS updates automatically", "AutoUpdateCheck");
-                var last = this.values.lookup ("LastUpdateCheck") ?? "";
-                if (last != "") add_note (installed, "Last checked " + last);
-                if (this.values.lookup ("HasUpdateFeed") == "true" || sample) installed.append (new ReleaseCheck (bus));
-                // where releases are announced: a GitHub "releases/latest" address; empty is the build's own
-                var source = new Gtk.Entry ();
-                source.text = this.values.lookup ("UpdateUrl") ?? "";
-                source.placeholder_text = "The build's own (https://api.github.com/repos/…/releases/latest)";
-                source.hexpand = true;
-                source.update_property (Gtk.AccessibleProperty.LABEL, "Update source", -1);
-                var keep = new Gtk.Button.with_label ("Save");
-                keep.clicked.connect (() => {
-                    if (set_setting ("UpdateUrl", source.text.strip ())) status.label = "Update source saved.";
-                    else status.label = "Write an https:// address, or leave it empty for the build's own.";
-                });
-                source.activate.connect (() => keep.clicked ());
-                var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-                row.append (source);
-                row.append (keep);
-                installed.append (settings_labelled_row ("Update source", row));
-                string skipped = this.values.lookup ("SkippedVersion") ?? "";
-                if (skipped != "") {
-                    var unskip = new Gtk.Button.with_label ("Don't skip it");
-                    unskip.clicked.connect (() => { if (set_setting ("SkippedVersion", "")) unskip.sensitive = false; });
-                    installed.append (settings_labelled_row ("Skipped version " + skipped, unskip));
-                }
-            }
-        }
-        if (!self_updating) panel ("Update channel").append (new ChannelControls (sample));
+        if (ready) add_note (installed, "%s  ·  %s".printf (this.values.lookup ("InstalledVersion") ?? "", this.values.lookup ("InstallKind") ?? ""));
+        toggle (installed, "Check for updates after I sign in", "AutoUpdateCheck");
+        panel ("Update channel").append (new ChannelControls (sample));
         panel ("System packages").append (new PackageUpdates (sample));
     }
 

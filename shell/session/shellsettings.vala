@@ -29,7 +29,6 @@ public class ShellSettings : Object {
         { "GtkTheme", Kind.OPTIONAL, "", "" },
         { "IconTheme", Kind.OPTIONAL, "", "" },
         { "QtStyle", Kind.TEXT, "gtk", "gtk|qt6ct|off" },
-        { "Fullscreen", Kind.BOOL, "true", "" },
         { "UiScale", Kind.DOUBLE, "1", "1|1.25|1.5|1.75|2" },
         { "HighContrast", Kind.BOOL, "false", "" },
         { "ReduceMotion", Kind.BOOL, "false", "" },
@@ -57,7 +56,8 @@ public class ShellSettings : Object {
         { "AutoUpdateCheck", Kind.BOOL, "true", "" },
         { "UpdateUrl", Kind.OPTIONAL, "", "" },
         { "SkippedVersion", Kind.OPTIONAL, "", "" },
-        { "AccountType", Kind.TEXT, "Admin", "Admin|Developer|Child" },
+        { "AccountType", Kind.TEXT, "Admin", "Admin|Child" },
+        { "DoNotDisturb", Kind.BOOL, "false", "" },
         { "LockWithSystemPassword", Kind.BOOL, "true", "" },
         { "RunAutostart", Kind.BOOL, "true", "" },
         { "Graphics", Kind.TEXT, "auto", "auto|gpu|software" },
@@ -145,7 +145,8 @@ public class ShellSettings : Object {
     public string[] sound_themes = {};
     /// Where the system's data is (XDG_DATA_DIRS and the person's own), for finding themes.
     public string[] data_dirs;
-    public bool do_not_disturb = false;
+    /// Whether the system's sign-in (PAM) can check the lock screen's password: the desktop looks, as this has no libpam.
+    public bool system_auth_available = false;
     public bool screen_reader_installed = false;
     public bool keyboard_installed = false;
     /// Whether the screens took night light's tint: -1 not known yet (NightLight.supported).
@@ -262,7 +263,9 @@ public class ShellSettings : Object {
     public string get (string name) {
         if (name == "CursorTheme") return settings.cursor_theme == "AeroGlass" ? "" : settings.cursor_theme;
         if (name == "Sounds") return sounds_on () ? "true" : "false";
-        if (name == "DoNotDisturb") return do_not_disturb ? "true" : "false";
+        if (name in BrowserData.keys ()) return BrowserData.get_setting (name);
+        // an older desktop offered "Developer", the same as an administrator
+        if (name == "AccountType") return settings.account_type == "Child" ? "Child" : "Admin";
         if (name == "StyleOtherApps") return settings.get_bool (name, Environment.get_variable ("REDSTAR_SESSION") == "1") ? "true" : "false";
         if (name == "SoundTheme") return settings.get_optional (name) ?? "modern-minimal-ui";
         var k = key_of (name);
@@ -286,7 +289,8 @@ public class ShellSettings : Object {
     public HashTable<string, string> all (bool in_redstar_comp = true) {
         var t = new HashTable<string, string> (str_hash, str_equal);
         foreach (var k in KEYS) t.insert (k.name, get (k.name));
-        foreach (var n in new string[] { "Sounds", "DoNotDisturb", "StyleOtherApps" }) t.insert (n, get (n));
+        foreach (var n in new string[] { "Sounds", "StyleOtherApps" }) t.insert (n, get (n));
+        foreach (var n in BrowserData.keys ()) t.insert (n, get (n));
         if (!screen_reader_installed) t.remove ("ScreenReaderOn");
         if (!keyboard_installed) t.remove ("OnScreenKeyboardAuto");
         t.insert ("WallpaperPath", settings.get_optional ("WallpaperPath") ?? "");
@@ -296,8 +300,8 @@ public class ShellSettings : Object {
                   : "Install Squeekboard for an on-screen keyboard (Arch/CachyOS: pacman -S squeekboard · Debian/Ubuntu: apt install squeekboard).");
         t.insert ("OnScreenKeyboardAvailable", keyboard_installed ? "true" : "false");
         t.insert ("OnScreenKeyboardSupported", "true");
-        t.insert ("SystemAuthAvailable", "false");
-        t.insert ("HasLockPassword", "false");
+        t.insert ("SystemAuthAvailable", system_auth_available ? "true" : "false");
+        t.insert ("HasLockPassword", LockPassword.is_set (settings) ? "true" : "false");
         t.insert ("InRedStarComp", in_redstar_comp ? "true" : "false");
         t.insert ("Qt6ctInstalled", Environment.find_program_in_path ("qt6ct") != null ? "true" : "false");
         t.insert ("SessionManagesIdle", is_session () ? "true" : "false");
@@ -335,7 +339,7 @@ public class ShellSettings : Object {
         t.insert ("TabletFolded", tablet != null && tablet.folded ? "true" : "false");
         t.insert ("NightLightSupported", night_light_supported != 0 ? "true" : "false");
         t.insert ("CanScheduleSunset", NightLight.can_schedule_sunset () ? "true" : "false");
-        t.insert ("BrowserSearchEngines", "");
+        t.insert ("BrowserSearchEngines", string.joinv ("\n", BrowserData.ENGINES));
         t.insert ("AccountName", Environment.get_user_name ());
         t.insert ("ComputerName", Environment.get_host_name ());
         t.insert ("AccountType", get ("AccountType"));
@@ -366,7 +370,8 @@ public class ShellSettings : Object {
             if (apps == null || apps.find (name.substring (PIN.length)) == null) return "no such setting";
             return is_bool (value) ? null : "expected true or false";
         }
-        if (name == "Sounds" || name == "DoNotDisturb" || name == "StyleOtherApps")
+        if (name in BrowserData.keys ()) return BrowserData.takes (name, value) ? null : "not a value " + name + " takes";
+        if (name == "Sounds" || name == "StyleOtherApps")
             return is_bool (value) ? null : "expected true or false";
         var k = key_of (name);
         if (k == null) return "no such setting";
@@ -436,8 +441,8 @@ public class ShellSettings : Object {
             else FileUtils.remove (flag);
             changed (name);
             return true;
-        } else if (name == "DoNotDisturb") {
-            do_not_disturb = value == "true";
+        } else if (name in BrowserData.keys ()) {
+            BrowserData.set_setting (name, value);
             changed (name);
             return true;
         } else if (name == "StyleOtherApps") {
@@ -479,7 +484,7 @@ public class ShellSettings : Object {
     }
 
     /// Whether the key exists at all (for tests and the desktop).
-    public static bool known (string name) { return find_key (name) != null || name == "Sounds" || name == "DoNotDisturb" || name == "StyleOtherApps"; }
+    public static bool known (string name) { return find_key (name) != null || name == "Sounds" || name == "StyleOtherApps" || name in BrowserData.keys (); }
 }
 
 }

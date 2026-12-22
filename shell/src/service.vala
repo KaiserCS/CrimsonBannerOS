@@ -30,19 +30,26 @@ public class Service : Object {
     public void action (string what) { api.action (what); }
 }
 
+[CCode (cname = "crimson_pam_available")]
+extern bool pam_available ();
+
 [DBus (name = "org.redstaros.Shell")]
 public class Api : Object {
     private unowned Desk desk;
     private Session.ShellSettings shared;
     private bool dnd {
-        get { return shared.do_not_disturb; }
-        set { shared.do_not_disturb = value; }
+        get { return desk.settings.get_bool ("DoNotDisturb"); }
+        set {
+            desk.settings.set_bool ("DoNotDisturb", value);
+            try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
+        }
     }
 
     public Api (Desk desk) {
         this.desk = desk;
         shared = new Session.ShellSettings (desk.settings, desk.apps);
         shared.tablet = desk.tablet;
+        shared.system_auth_available = pam_available ();
         shared.find_themes ();
         string[] fonts = {};
         Pango.FontFamily[] families;
@@ -507,6 +514,9 @@ public class Api : Object {
     public void set_setting (string key, string value) throws DBusError, IOError {
         var why = shared.check (key, value);
         if (why != null) throw new DBusError.INVALID_ARGS ("%s: %s", key, why);
+        // leaving a child's account needs an administrator: SetAccountType asks for one
+        if (key == "AccountType" && desk.settings.account_type == "Child" && value != "Child")
+            throw new DBusError.ACCESS_DENIED ("An administrator has to change a child's account.");
         try { shared.set (key, value); }
         catch (Error e) { throw new DBusError.FAILED ("couldn't save the settings: %s", e.message); }
         if (key == "DoNotDisturb") panels_changed ("state");
@@ -517,6 +527,34 @@ public class Api : Object {
         }
         // at once, rather than when the settings watcher comes to it
         if (key == "OnScreenKeyboardAuto" || key.has_prefix ("Tablet")) desk.tablet.evaluate ();
+    }
+
+    /// Settings → Account: an administrator's account or a child's. A child's account goes back only with an
+    /// administrator's password, which polkit asks for (data/org.redstaros.shell.policy).
+    public async void set_account_type (string kind) throws DBusError, IOError {
+        var why = shared.check ("AccountType", kind);
+        if (why != null) throw new DBusError.INVALID_ARGS ("AccountType: %s", why);
+        if (desk.settings.account_type == "Child" && kind != "Child") {
+            bool allowed = false;
+            try {
+                var bus = yield Bus.get (BusType.SYSTEM);
+                var subject = new VariantDict ();
+                subject.insert_value ("name", new Variant.string (bus.unique_name));
+                var details = new VariantBuilder (new VariantType ("a{ss}"));
+                var reply = yield bus.call ("org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority",
+                    "org.freedesktop.PolicyKit1.Authority", "CheckAuthorization",
+                    new Variant ("((s@a{sv})s@a{ss}us)", "system-bus-name", subject.end (), "org.redstaros.shell.account-type",
+                                 details.end (), 1, ""),                       // 1: ask the person
+                    new VariantType ("((bba{ss}))"), DBusCallFlags.NONE, 120000);
+                allowed = reply.get_child_value (0).get_child_value (0).get_boolean ();
+            } catch (Error e) {
+                warning ("account type: %s", e.message);
+                throw new DBusError.ACCESS_DENIED ("An administrator's password couldn't be checked here.");
+            }
+            if (!allowed) throw new DBusError.ACCESS_DENIED ("It needs an administrator's password.");
+        }
+        try { shared.set ("AccountType", kind); }
+        catch (Error e) { throw new DBusError.FAILED ("couldn't save the settings: %s", e.message); }
     }
 
     private Variant state () {
@@ -581,7 +619,7 @@ public class Api : Object {
                 }
                 break;
             case "settings": desk.open_app ("settings"); break;
-            case "network-settings": desk.start_program ({ "crimson-settings", "crimson-settings:Network" }); break;
+            case "network-settings": desk.open_settings ("Wi-Fi & Network"); break;
             case "clipboard": desk.panel ("clipboard"); break;
             case "taskmgr": desk.open_app ("taskmgr"); break;
             case "calendar": desk.open_app ("calendar"); break;

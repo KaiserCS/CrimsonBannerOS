@@ -520,12 +520,23 @@ void shell_settings_tests () {
              "the tint follows the accent, goes back to the smoked glass, and refuses a broken colour");
         yes (again.get_optional ("UiFont") == null && !("files" in again.pinned_apps) && "online" in again.pinned_apps,
              "an emptied choice as unset, and the pin taken off");
+        yes (shared.get ("DoNotDisturb") == "false" && shared.set ("DoNotDisturb", "true")
+             && new Session.Settings (tmp).get_bool ("DoNotDisturb"), "do not disturb is kept for the next sign-in");
+        yes (shared.set ("AccountType", "Child") && shared.get ("AccountType") == "Child" && shared.check ("AccountType", "Developer") != null,
+             "an administrator's or a child's account");
+        file.set_string ("AccountType", "Developer");
+        yes (shared.get ("AccountType") == "Admin", "an older desktop's developer account is an administrator's");
         yes (shared.set_night_hours ("22:30", "06:15") && !shared.set_night_hours ("25:00", "06:00")
              && new Session.Settings (tmp).get_string ("NightLightFrom") == "22:30", "night light's hours");
     } catch (Error e) { yes (false, "saving: " + e.message); }
     var view = shared.overview ("26.12.0");
     yes (view.lookup ("InstalledVersion") == "26.12.0" && view.lookup ("AccountName") == Environment.get_user_name (),
          "SettingsOverview: this desktop's version (not the system's name)");
+    yes (shared.all ().lookup ("HasLockPassword") == "false" && shared.all ().lookup ("SystemAuthAvailable") == "false", "no lock password, no PAM");
+    file.set_string ("PasswordHash", "x");
+    shared.system_auth_available = true;
+    yes (shared.all ().lookup ("HasLockPassword") == "true" && shared.all ().lookup ("SystemAuthAvailable") == "true", "a lock password and PAM");
+    yes ("Startpage" in view.lookup ("BrowserSearchEngines").split ("\n"), "the browser's search engines");
     yes (view.lookup ("AvatarChoices") == Session.Paths.avatars_dir () && view.contains ("AvatarPath"),
          "SettingsOverview: the folder of account pictures to choose from");
     yes (Session.ShellSettings.PAGES.length == 23 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
@@ -1228,6 +1239,28 @@ void browser_and_diagnostics_tests () {
         string text;
         FileUtils.get_contents (data, out text);
         yes ("old.example" in text && !("new.example" in text) && "DuckDuckGo" in text, "older history and the rest kept");
+        // the browser's own settings, as Settings shows and changes them
+        yes (Session.BrowserData.get_setting ("BrowserSearchEngine", data) == "DuckDuckGo"
+             && Session.BrowserData.get_setting ("BrowserSaveHistory", data) == "true"
+             && Session.BrowserData.get_setting ("BrowserBlockedSites", data) == "", "the browser's settings, and its defaults");
+        Session.BrowserData.set_setting ("BrowserSaveHistory", "false", data);
+        Session.BrowserData.set_setting ("BrowserSearchEngine", "Startpage", data);
+        Session.BrowserData.set_setting ("BrowserBlockedSites", "casino.example\nads.example", data);
+        yes (Session.BrowserData.get_setting ("BrowserSaveHistory", data) == "false"
+             && Session.BrowserData.get_setting ("BrowserSearchEngine", data) == "Startpage"
+             && Session.BrowserData.get_setting ("BrowserBlockedSites", data) == "casino.example\nads.example", "changed");
+        FileUtils.get_contents (data, out text);
+        yes ("old.example" in text && "a.example|camera" in text && "Bookmarks" in text, "and the rest of the file kept");
+        yes (!Session.BrowserData.takes ("BrowserSearchEngine", "Nonsense") && !Session.BrowserData.takes ("BrowserSaveHistory", "yes")
+             && !Session.BrowserData.takes ("BrowserOther", "true"), "values and settings there aren't, refused");
+        var fresh = Path.build_filename (dir, "new", "browser-data.json");
+        Session.BrowserData.set_setting ("BrowserRestoreSession", "false", fresh);
+        yes (Session.BrowserData.get_setting ("BrowserRestoreSession", fresh) == "false", "before the browser's first start");
+        FileUtils.set_contents (fresh, "{ cut short");
+        bool left_alone = false;
+        try { Session.BrowserData.set_setting ("BrowserRestoreSession", "true", fresh); } catch (Error e) { left_alone = true; }
+        FileUtils.get_contents (fresh, out text);
+        yes (left_alone && text == "{ cut short", "a file that can't be read isn't written over");
         // importing: a mozLz4 block ("abc" and a match of 9 at 3), Chromium's bookmarks, the merge
         uint8[] lz = { 'm', 'o', 'z', 'L', 'z', '4', '0', 0, 12, 0, 0, 0, 0x35, 'a', 'b', 'c', 3, 0 };
         var plain = Session.BrowserImport.moz_lz4 (lz);
@@ -1667,7 +1700,7 @@ void dbus_description_tests () {
         foreach (var m in new string[] { "GetSettings", "SettingsOverview", "Accents", "SettingsPages", "AppearanceOptions",
                                          "AppearanceChoices", "SetSetting", "SetNightLightHours", "InstalledApps",
                                          "DefaultAppKinds", "SetDefaultApp", "StartupEntries", "SetStartupEntry",
-                                         "DisplayOutputs", "SetDisplayOutput", "SaveDisplayOutputs", "OpenUri" })
+                                         "DisplayOutputs", "SetDisplayOutput", "SaveDisplayOutputs", "OpenUri", "SetAccountType" })
             yes (shell.lookup_method (m) != null, m + ", which Settings asks this desktop");
     } catch (Error e) {
         yes (false, "the D-Bus description: " + e.message);
