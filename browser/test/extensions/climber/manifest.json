@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Wall climber",
+  "version": "1.0",
+  "description": "Tries to get out of its walls. For testing the runner; it should fail at everything.",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [{ "matches": ["http://127.0.0.1/*"], "js": ["content.js"] }]
+}

@@ -249,12 +249,19 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   layouts, presenter tools and reporting of unsupported objects. Preserve originals.
 - [ ] **Software.** Show package origin, trust, dependencies, space and duplicates
   across sources. Record installation history and explain interrupted operations.
-- [ ] **Crimson Online.** Rebuild the window in Vala on `crimson-gtk/`, keeping WebKitGTK and
-  the tested C code behind it (the owner's decision, 22 Dec 2026). Recover interrupted
+- [ ] **Crimson Online.** Check the rebuilt window with Orca and on real hardware. Recover interrupted
   downloads. Improve the controls for remembered site permissions, browser data, keyboard
   access and default application behavior.
-  *22 Dec 2026: open tabs are saved as they change, so they reopen after a crash
+  *22 Dec 2026: the window is rebuilt in Vala on `crimson-gtk/`, keeping WebKitGTK and the
+  C code behind it, with its tabs in a rack that folds, a tuner for the address and numbered
+  presets on a new tab (the owner's decisions). Open tabs are saved as they change, so they reopen after a crash
   (`browser/test/run-selftest.sh`).*
+  *22 Dec 2026: it has a runner of its own for [extensions](browser/EXTENSIONS.md), at the owner's decision, until
+  WebKitGTK offers one. None ships yet: rules for what's listed and who reviews it are still to be adopted, and the
+  runner needs an independent security review first. Developer mode lets anyone load their own (the owner's decision).*
+  *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
+  owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). It needs trying
+  with real ones, and an independent security review. Passkeys kept on the computer come after.*
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.

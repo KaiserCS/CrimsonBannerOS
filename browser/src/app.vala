@@ -1,0 +1,438 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Crimson Online: Crimson Banner OS's web browser, WebKitGTK in windows of our own. Bookmarks, history and settings are
+// shared with the desktop (store.h). It has no telemetry; what it asks the network for by itself is the ad blocker's
+// lists (filters.h).
+//   redstar-online [--private] [--new-window] [URL…]
+//   redstar-online --clear-data=cookies,cache     clears them and stops (Settings → Crimson Online)
+//   redstar-online --self-test                    selftest.vala
+//   redstar-online --version
+namespace Online {
+
+public const string START_URL = "redstar:start";
+
+public class App : Gtk.Application {
+    public Store store;
+    public WebKit.NetworkSession session;
+    public WebKit.Settings web_settings;
+    public Downloads downloads;
+    public Filters filters;
+    public Ext.Runner extensions;
+    /// Security keys, for sites (passkeys.vala).
+    public Keys.Desk keys;
+    public bool self_test;
+    public bool dark;
+    public int exit_status = 0;
+    /// The window used last comes first.
+    public List<BrowserWindow> browsers = new List<BrowserWindow> ();
+    /// For the self-test: a page loaded, words found, a file saved.
+    public signal void happened (string what);
+
+    private string? filters_applied;        // what the blocker was last set up with
+    private uint menus_pending;
+    private uint session_pending;
+    private FileMonitor? look;
+    private string look_was = "";
+    private Gtk.CssProvider private_glass = new Gtk.CssProvider ();
+    private const int[] VIOLET = { 92, 48, 122 };
+
+    private const ActionEntry[] ACTIONS = {
+        { "new-window", act_new_window }, { "new-private-window", act_new_private },
+        { "clear-history", act_clear_history }, { "quit", act_quit },
+        { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
+        { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
+        { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
+        { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
+    };
+
+    public App (bool self_test) {
+        Object (application_id: "org.redstaros.Online",
+                flags: ApplicationFlags.HANDLES_COMMAND_LINE | (self_test ? ApplicationFlags.NON_UNIQUE : 0));
+        this.self_test = self_test;
+    }
+
+    // ── starting ──
+
+    protected override void startup () {
+        base.startup ();
+        follow_look ();
+        load_css ();
+        store = new Store (config_file ("browser-data.json"));
+
+        var data = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online");
+        var cache = Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "online");
+        DirUtils.create_with_parents (cache, 0700);
+        if (Environment.get_variable ("REDSTAR_ONLINE_PLAIN") != null)
+            printerr ("online: REDSTAR_ONLINE_PLAIN=%s — some of the usual setup left out\n", Environment.get_variable ("REDSTAR_ONLINE_PLAIN"));
+        session = plain ("session") ? WebKit.NetworkSession.get_default () : new WebKit.NetworkSession (data, cache);
+        if (!plain ("itp")) session.set_itp_enabled (true);                 // WebKit's tracking prevention
+        if (!plain ("cookies")) session.get_cookie_manager ().set_accept_policy (WebKit.CookieAcceptPolicy.NO_THIRD_PARTY);
+        if (!plain ("favicons")) session.get_website_data_manager ().set_favicons_enabled (true);
+        downloads = new Downloads ();
+        downloads.follow (session);
+        downloads.added.connect (() => {
+            foreach (var w in browsers) w.show_downloads (!self_test && w == browsers.data);
+        });
+        downloads.completed.connect ((file) => {
+            notify_done ("Download finished", file);
+            happened ("download");
+        });
+
+        web_settings = new WebKit.Settings ();
+        if (!plain ("settings")) {
+            web_settings.enable_developer_extras = true;
+            web_settings.enable_back_forward_navigation_gestures = true;
+            web_settings.enable_smooth_scrolling = true;
+        }
+        if (self_test) web_settings.javascript_can_open_windows_automatically = true;
+        Playback.begin (web_settings);
+        WebKit.WebContext.get_default ().register_uri_scheme ("redstar", (req) => {
+            var from = req.get_web_view ().get_root () as BrowserWindow;
+            // one not in a window yet can't be told apart: nothing visited is shown to it
+            var html = Pages.start (store, from == null || from.private_window);
+            req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
+        });
+
+        filters = new Filters (cache);
+        extensions = new Ext.Runner (this, cache);
+        keys = new Keys.Desk (this);
+        if (!plain ("extensions")) extensions.start ();
+        add_action_entries (ACTIONS, this);
+        set_keys ();
+        sync_actions ();
+        if (!self_test && !plain ("filters")) {
+            apply_filters ();
+            filters.update (false);
+        }
+    }
+
+    private static string config_file (string name) { return Path.build_filename (Environment.get_user_config_dir (), "redstaros", name); }
+
+    /// REDSTAR_ONLINE_PLAIN leaves out some of our WebKit setup, to find which part a problem comes from (WebKit's own
+    /// MiniBrowser uses none of it): "all", or a comma list of session (WebKit's default data folders), itp, cookies,
+    /// favicons, filters, extensions, settings.
+    private static bool plain (string what) {
+        var p = Environment.get_variable ("REDSTAR_ONLINE_PLAIN");
+        return p != null && (p == "all" || what in p.split (","));
+    }
+
+    private void load_css () {
+        // both above the glass's own sheet (theme.vala, load_glass)
+        var css = new Gtk.CssProvider ();
+        css.load_from_resource ("/org/redstaros/Online/online.css");
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 11);
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), private_glass, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 12);
+    }
+
+    /// Settings → Appearance: light or dark, the accent and high contrast, now and as they change (the glass follows by
+    /// itself, theme.vala); and the pointer's size.
+    private void follow_look () {
+        apply_look ();
+        try {
+            look = File.new_for_path (config_file ("settings.json")).monitor_file (FileMonitorFlags.WATCH_MOVES);
+            look.changed.connect ((file, other, event) => { if (event != FileMonitorEvent.DELETED && file.query_exists ()) apply_look (); });
+        } catch (Error e) { }       // it then changes the next time the browser starts
+    }
+
+    /// A private window's pane is violet whatever tint the person has, so it's never mistaken for an ordinary one. It's
+    /// made as every app's window is, at the person's opacity.
+    private void tint_private () {
+        int r, g, b, opacity;
+        Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+        private_glass.load_from_string ("window.online-window.private.glass-look:not(.high-contrast) { background-color: %s; }"
+            .printf (Crimson.window_glass_colour (VIOLET[0], VIOLET[1], VIOLET[2], opacity)));
+    }
+
+    private void apply_look () {
+        tint_private ();
+        Crimson.Mode mode;
+        string accent;
+        Crimson.Theme.from_settings (out mode, out accent);
+        var now = "%d %s %s".printf (mode, accent, Crimson.Theme.high_contrast_from_settings ().to_string ());
+        if (now == look_was) return;
+        look_was = now;
+        dark = mode == Crimson.Mode.DARK;
+        Crimson.Theme.apply ();
+        // the pointer at the desktop's size, not whatever another desktop's settings say
+        int size = int.parse (Environment.get_variable ("XCURSOR_SIZE") ?? "0");
+        if (size <= 0) size = large_pointer () ? 48 : 24;
+        Gtk.Settings.get_default ().gtk_cursor_theme_size = size;
+    }
+
+    private static bool large_pointer () {
+        try {
+            var p = new Json.Parser ();
+            p.load_from_file (config_file ("settings.json"));
+            var o = p.get_root () != null && p.get_root ().get_node_type () == Json.NodeType.OBJECT ? p.get_root ().get_object () : null;
+            return o != null && o.get_boolean_member_with_default ("LargeCursor", false);
+        } catch (Error e) { return false; }
+    }
+
+    private void set_keys () {
+        string[,] keys = {
+            { "win.new-tab", "<Control>t" }, { "win.close-tab", "<Control>w <Control>F4" }, { "win.reopen-tab", "<Control><Shift>t" },
+            { "win.focus-address", "<Control>l <Alt>d F6" }, { "win.reload", "<Control>r F5" },
+            { "win.reload-hard", "<Control><Shift>r <Shift>F5" }, { "win.back", "<Alt>Left Back" }, { "win.forward", "<Alt>Right Forward" },
+            { "win.find", "<Control>f" }, { "win.find-next", "<Control>g" }, { "win.find-prev", "<Control><Shift>g" },
+            { "win.zoom-in", "<Control>plus <Control>equal <Control>KP_Add" }, { "win.zoom-out", "<Control>minus <Control>KP_Subtract" },
+            { "win.zoom-reset", "<Control>0 <Control>KP_0" }, { "win.print", "<Control>p" }, { "win.reader", "F9 <Control><Alt>r" },
+            { "win.save-pdf", "<Control>s" }, { "win.inspector", "F12 <Control><Shift>i" }, { "win.bookmark", "<Control>d" },
+            { "win.next-tab", "<Control>Tab <Control>Page_Down" }, { "win.prev-tab", "<Control><Shift>Tab <Control>Page_Up" },
+            { "win.move-tab-back", "<Control><Shift>Page_Up" }, { "win.move-tab-on", "<Control><Shift>Page_Down" },
+            { "win.fold-tabs", "F4" }, { "win.fullscreen", "F11" }, { "win.downloads", "<Control>j" }, { "app.new-window", "<Control>n" },
+            { "app.new-private-window", "<Control><Shift>n <Control><Shift>p" }, { "app.quit", "<Control>q" }
+        };
+        for (int i = 0; i < keys.length[0]; i++) set_accels_for_action (keys[i, 0], keys[i, 1].split (" "));
+        for (int n = 1; n <= 9; n++) {
+            set_accels_for_action ("win.select-tab(%d)".printf (n), { "<Control>%d".printf (n) });
+            set_accels_for_action ("win.preset(%d)".printf (n), { "<Alt>%d".printf (n) });
+        }
+    }
+
+    protected override int command_line (ApplicationCommandLine cl) {
+        bool private_window = false, new_window = false, cleared = false;
+        string[] urls = {};
+        var args = cl.get_arguments ();
+        for (int i = 1; i < args.length; i++) {
+            if (args[i].has_prefix ("--clear-data=")) { clear_data.begin (args[i].substring (13).split (",")); cleared = true; }
+            else if (args[i] == "--private") private_window = true;
+            else if (args[i] == "--new-window") new_window = true;
+            else if (args[i].has_prefix ("-")) continue;
+            else {
+                // a file next to the caller, or what the address bar would make of it
+                var f = cl.create_file_for_arg (args[i]);
+                var u = f.query_exists () ? f.get_uri () : url_from_input (args[i], store.search_template ());
+                if (u != null) urls += u;
+            }
+        }
+        if (self_test) { new SelfTest (this).run.begin (); return 0; }
+        if (cleared && urls.length == 0 && !private_window && !new_window) return 0;       // no window for that
+
+        var w = new_window ? null : last_window (private_window);
+        if (w == null) {
+            // the first ordinary window brings the tabs back, with an address to open too: the ones saved from now on
+            // would replace them
+            bool first = !private_window && last_window (false) == null;
+            w = open_window (private_window);
+            if (first && store.settings ().restore_session) {
+                bool front = true;
+                foreach (var u in store.session ()) { w.add_tab (u, front); front = false; }
+            }
+            if (urls.length == 0 && w.current == null) w.add_tab (START_URL, true);
+        }
+        foreach (var u in urls) w.add_tab (u, true);
+        w.present ();
+        return 0;
+    }
+
+    // ── windows ──
+
+    public BrowserWindow open_window (bool private_window) {
+        var w = new BrowserWindow (this, private_window);
+        browsers.prepend (w);
+        return w;
+    }
+
+    /// The ordinary window used last, or a new one.
+    public BrowserWindow ordinary_window () {
+        var w = last_window (false);
+        if (w == null) { w = open_window (false); w.present (); }
+        return w;
+    }
+
+    public delegate void TabFunc (Tab t);
+    public void each_tab (TabFunc f) {
+        foreach (var w in browsers.copy ())
+            for (int i = 0; i < w.tabs.get_n_pages (); i++) f ((Tab) w.tabs.get_nth_page (i));
+    }
+
+    private BrowserWindow? last_window (bool private_window) {
+        foreach (var w in browsers) if (w.private_window == private_window) return w;
+        return null;
+    }
+
+    /// A window came forward: it's the last used, and the desktop may have changed something meanwhile (Settings, an
+    /// import). Only then is anything rebuilt: doing it at every change of focus disturbed the menus.
+    public void activated (BrowserWindow w) {
+        browsers.remove (w);
+        browsers.prepend (w);
+        if (store.refresh ()) {
+            bookmarks_changed ();
+            if (filters_applied != null && filters_key () != filters_applied) {
+                apply_filters ();
+                if (store.settings ().block_trackers) filters.update (false);
+            }
+        }
+        w.update ();
+    }
+
+    public void window_closing (BrowserWindow w) {
+        if (!w.private_window) {
+            int ordinary = 0;
+            foreach (var other in browsers) if (!other.private_window) ordinary++;
+            if (ordinary == 1) {                    // the last one: its tabs come back next time
+                if (!self_test) session_save ();
+                store.flush ();
+            } else session_changed ();
+        }
+        browsers.remove (w);
+    }
+
+    public void bookmarks_changed () {
+        foreach (var w in browsers) w.rebuild_bookmarks ();
+        rebuild_menus ();
+    }
+
+    /// Fresh menus, when nothing is using the old ones: after the click that asked for it, and later where one is open.
+    public void rebuild_menus () {
+        sync_actions ();
+        if (menus_pending == 0) menus_pending = Idle.add (rebuild_menus_now);
+    }
+
+    private bool rebuild_menus_now () {
+        menus_pending = 0;
+        bool later = false;
+        foreach (var w in browsers) if (!w.rebuild_menu ()) later = true;
+        if (later) menus_pending = Timeout.add (400, rebuild_menus_now);
+        sync_actions ();
+        return Source.REMOVE;
+    }
+
+    // ── the tabs to bring back next time: kept as they change, so a crash or a power cut doesn't lose them ──
+
+    public void session_changed () {
+        if (self_test || session_pending != 0) return;
+        session_pending = Timeout.add_seconds (2, () => { session_pending = 0; session_save (); return Source.REMOVE; });
+    }
+
+    /// The ordinary windows' tabs, the window used longest ago first; none with "Reopen Tabs at Start" off.
+    public void session_save () {
+        if (session_pending != 0) { Source.remove (session_pending); session_pending = 0; }
+        if (last_window (false) == null) return;    // the last one saved its own as it closed
+        string[] urls = {};
+        if (store.settings ().restore_session)
+            for (unowned var l = browsers.last (); l != null; l = l.prev) {
+                if (l.data.private_window) continue;
+                for (int i = 0; i < l.data.tabs.get_n_pages (); i++) {
+                    var at = ((Tab) l.data.tabs.get_nth_page (i)).address ();
+                    if (at != "") urls += at;
+                }
+            }
+        if (string.joinv ("\n", urls) != string.joinv ("\n", store.session ())) store.set_session (urls);
+    }
+
+    // ── extensions' own windows (extension-pages.vala) ──
+
+    private Ext.Manager? manager;
+    public void show_extensions (Gtk.Window? over) {
+        if (manager == null) {
+            manager = new Ext.Manager (this);
+            manager.close_request.connect (() => { manager = null; return false; });
+        }
+        manager.transient_for = over;
+        manager.present ();
+    }
+    public void show_extension_settings (Ext.Extension x) { show_extension_page (x, x.manifest.options); }
+    public void show_extension_page (Ext.Extension x, string path) {
+        new Ext.PageWindow (this, x, path).present ();
+    }
+
+    // ── the blocker, and what's cleared ──
+
+    private string filters_key () {
+        unowned var s = store.settings ();
+        return s.block_trackers.to_string () + "\n" + (s.allow_sites != null ? string.joinv ("\n", s.allow_sites) : "");
+    }
+
+    public void apply_filters () {
+        filters_applied = filters_key ();
+        filters.apply (store.settings ().block_trackers, store.settings ().allow_sites, null);
+    }
+
+    /// Site data and the cache, for all time (Settings → Crimson Online).
+    private async void clear_data (string[] what) {
+        WebKit.WebsiteDataTypes types = 0;
+        if ("cookies" in what)
+            types |= WebKit.WebsiteDataTypes.COOKIES | WebKit.WebsiteDataTypes.LOCAL_STORAGE | WebKit.WebsiteDataTypes.INDEXEDDB_DATABASES
+                | WebKit.WebsiteDataTypes.SERVICE_WORKER_REGISTRATIONS | WebKit.WebsiteDataTypes.SESSION_STORAGE | WebKit.WebsiteDataTypes.HSTS_CACHE
+                | WebKit.WebsiteDataTypes.DOM_CACHE | WebKit.WebsiteDataTypes.ITP;
+        if ("cache" in what) types |= WebKit.WebsiteDataTypes.MEMORY_CACHE | WebKit.WebsiteDataTypes.DISK_CACHE;
+        if (types == 0) return;
+        hold ();                // until it's done, even with no window open
+        try { yield session.get_website_data_manager ().clear (types, 0, null); }
+        catch (Error e) { printerr ("online: couldn't clear browsing data: %s\n", e.message); }
+        release ();
+    }
+
+    public void print_to_file (WebKit.PrintOperation op, string path) {
+        op.ref ();                      // it finishes after this returns
+        op.finished.connect ((o) => {
+            notify_done ("Saved as PDF", Path.get_basename (path));
+            happened ("pdf");
+            Idle.add (() => { o.unref (); return Source.REMOVE; });
+        });
+        op.failed.connect ((err) => { Error e = err; printerr ("online: couldn't save %s as PDF: %s\n", path, e.message); });
+        op.print ();
+    }
+
+    private void notify_done (string what, string file) {
+        if (self_test) return;
+        var n = new Notification (what);
+        n.set_body (file);
+        send_notification (null, n);
+    }
+
+    // ── actions ──
+
+    private void act_new_window () { var w = open_window (false); w.add_tab (START_URL, true); w.present (); }
+    private void act_new_private () { var w = open_window (true); w.add_tab (START_URL, true); w.present (); }
+    private void act_clear_history () { store.clear_history (); rebuild_menus (); }
+    public void act_quit () { foreach (var w in browsers.copy ()) w.close (); }
+
+    private void sync_actions () {
+        unowned var s = store.settings ();
+        set_state ("block-ads", s.block_trackers);
+        set_state ("show-bookmarks-bar", s.show_bookmarks_bar);
+        set_state ("fold-tabs", s.fold_tabs);
+        set_state ("tabs-on-top", s.tabs_on_top);
+        set_state ("save-history", s.save_history);
+        set_state ("restore-session", s.restore_session);
+        set_state ("search-engine", s.search_engine);
+    }
+    private void set_state (string action, Variant state) { ((SimpleAction) lookup_action (action)).set_state (state); }
+
+    private void turn (SimpleAction a, string setting, Variant? on) { store.set_flag (setting, on.get_boolean ()); a.set_state (on); }
+    private void act_block_ads (SimpleAction a, Variant? on) {
+        turn (a, "BlockTrackers", on);
+        apply_filters ();
+        if (on.get_boolean ()) filters.update (false);
+        foreach (var w in browsers) w.update ();
+    }
+    private void act_show_bar (SimpleAction a, Variant? on) { turn (a, "ShowBookmarksBar", on); foreach (var w in browsers) w.rebuild_bookmarks (); }
+    private void act_fold (SimpleAction a, Variant? on) { turn (a, "FoldTabs", on); foreach (var w in browsers) w.update (); }
+    private void act_on_top (SimpleAction a, Variant? on) { turn (a, "TabsOnTop", on); foreach (var w in browsers) w.update (); }
+    private void act_save_history (SimpleAction a, Variant? on) { turn (a, "SaveHistory", on); }
+    private void act_restore (SimpleAction a, Variant? on) { turn (a, "RestoreSession", on); }
+    private void act_engine (SimpleAction a, Variant? name) { store.set_engine (name.get_string ()); a.set_state (name); }
+}
+
+int main (string[] args) {
+    if ("--version" in args) { print ("redstar-online %s\n", VERSION); return 0; }
+    Posix.signal (Posix.Signal.PIPE, Posix.SIG_IGN);
+    // Started by the desktop: our messages, and those of WebKit's page processes (they inherit these), go to its log
+    // file. A file, never a pipe: a pipe whose reader has gone kills the next writer with SIGPIPE.
+    var log = Environment.get_variable ("REDSTAR_ONLINE_LOG");
+    if (log != null && log != "") {
+        int fd = Posix.open (log, Posix.O_WRONLY | Posix.O_CREAT | Posix.O_APPEND, 0600);
+        if (fd >= 0) {
+            Posix.dup2 (fd, Posix.STDOUT_FILENO);
+            Posix.dup2 (fd, Posix.STDERR_FILENO);
+            if (fd > Posix.STDERR_FILENO) Posix.close (fd);
+        }
+    }
+    Environment.set_application_name ("Crimson Online");
+    var app = new App ("--self-test" in args);
+    int status = app.run (args);
+    return app.self_test ? app.exit_status : status;
+}
+
+}

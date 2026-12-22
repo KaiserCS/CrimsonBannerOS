@@ -66,7 +66,7 @@ section models      "unit screenshot"         "Models (apps/models)"            
 section principles  "static unit"             "Principles and the network's settings"         '^(PRINCIPLES\.md$|tools/test-principles\.sh$|packaging/network/)'
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
 section compositor  "desktop"                 "Wayland compositor (compositor/)"               '^compositor/'
-section browser     "unit desktop"            "Crimson Online (browser/)"                      '^(browser/|compositor/)'
+section browser     "unit desktop"            "Crimson Online (browser/)"                      "$GTK_SHARED|^(browser/|compositor/)"
 section gtk         "unit ui screenshot"      "GTK theme and login screen (crimson-gtk/, greeter/)" "$GTK_SHARED|^greeter/"
 section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|unit\.vala)$)"
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
@@ -308,8 +308,8 @@ sec_compositor() {
 }
 
 sec_browser() {
-  requires "it needs WebKitGTK 6.0, GTK 4, json-glib, libsoup 3 and meson — Arch/CachyOS: pacman -S webkitgtk-6.0 gtk4 json-glib libsoup3 meson" \
-    eval 'has_pkgs webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0 && has meson' || return 0
+  requires "it needs Vala, WebKitGTK 6.0, GTK 4, json-glib, libsoup 3, libfido2 and meson — Arch/CachyOS: pacman -S vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 meson" \
+    eval 'has_pkgs webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0 libfido2 && has valac meson' || return 0
   build_and_test "Crimson Online" browser || return 0
   with_comp desktop "the browser's self-test" && check desktop "the browser's self-test (browser/test/run-selftest.sh)" browser/test/run-selftest.sh
 }

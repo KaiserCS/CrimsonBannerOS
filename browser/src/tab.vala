@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// One tab: the page on its sheet, and the label in the row of tabs. What it finds out about its page goes to the
+// window (BrowserWindow.update) and to the store.
+namespace Online {
+
+public class Tab : Gtk.Box {
+    public WebKit.WebView view { get; private set; }
+    /// The tab's key: the site's picture, the title and the close button.
+    public Gtk.Box head { get; private set; }
+    public Gtk.Box sheet { get; private set; }
+    /// Its key in the rack (rack.vala).
+    public RackKey key { get; private set; }
+    public string shown_title { get { return title.label; } }
+    /// Showing the reader view of `reader_of`.
+    public bool reader { get; private set; }
+    /// The page shown has started to arrive, so its address and connection are its own.
+    public bool arrived;
+    /// Kept here because the view forgets it when its process is gone.
+    public string? uri { get; private set; }
+    /// Closed, or its window is: what was still on its way (a question, a script's answer) leaves it alone.
+    public bool gone = false;
+    /// What extensions have in this tab (extensions.vala).
+    public Ext.Seat seat = new Ext.Seat ();
+    /// The address of the page that's really there. The view's own is already the next one's while that's on its way.
+    public string shown_uri { get; private set; default = ""; }
+    public bool in_private { get { return win.private_window; } }
+    public bool in_front { get { return win.current == this; } }
+    public int place { get { return win.tabs.page_num (this); } }
+    public Gtk.Window window { get { return win; } }
+    /// Times in a row this page asked for a security key and was turned down: it isn't let go on for ever.
+    public int key_refusals = 0;
+    /// The page came over a connection whose certificate is good.
+    public bool encrypted {
+        get {
+            unowned TlsCertificate cert;
+            TlsCertificateFlags flags;
+            return view.get_tls_info (out cert, out flags) && flags == 0;
+        }
+    }
+    public uint window_id { get { return win.get_id (); } }
+
+    private unowned BrowserWindow win;
+    private unowned App app;
+    private Gtk.Image icon = new Gtk.Image.from_icon_name ("web-browser-symbolic");
+    private Gtk.Label title = new Gtk.Label ("New tab");
+    private Gtk.Label link = new Gtk.Label (null);
+    private bool recorded;              // this load's visit is in the history
+    private bool entering_reader;
+    private string? reader_of;
+
+    // (the window isn't called "win" here: a signal handler that uses a parameter keeps the whole tab alive for good)
+    public Tab (BrowserWindow owner, WebKit.WebView? related) {
+        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
+        win = owner;
+        app = win.app;
+        seat.tab = this;
+        app.filters.follow (seat.ucm);
+        app.keys.follow (this);
+        app.extensions.settle (seat, win.private_window);
+        // (one a page opened would share the other tab's, and its extensions' messages would seem to come from there)
+        if (related != null)
+            view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "related-view", related, "user-content-manager", seat.ucm);
+        else
+            view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", win.session,
+                "user-content-manager", seat.ucm, "settings", app.web_settings);
+        view.hexpand = true;
+        view.vexpand = true;
+
+        var over = new Gtk.Overlay ();
+        over.child = view;
+        link.ellipsize = Pango.EllipsizeMode.MIDDLE;
+        link.max_width_chars = 90;
+        link.halign = Gtk.Align.START;
+        link.valign = Gtk.Align.END;
+        link.add_css_class ("link-status");
+        link.can_target = false;
+        link.visible = false;
+        over.add_overlay (link);
+        sheet = Crimson.deck_sheet (over, "under-bar");
+        append (sheet);
+
+        head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        icon.pixel_size = 16;
+        title.ellipsize = Pango.EllipsizeMode.END;
+        title.width_chars = 14;
+        title.max_width_chars = 22;
+        title.hexpand = true;
+        title.xalign = 0;
+        var close = new Gtk.Button.from_icon_name ("window-close-symbolic");
+        close.add_css_class ("flat");
+        close.add_css_class ("tab-close");
+        close.tooltip_text = "Close tab (Ctrl+W)";
+        close.update_property (Gtk.AccessibleProperty.LABEL, "Close tab", -1);
+        close.clicked.connect (shut);
+        head.append (icon);
+        head.append (title);
+        head.append (close);
+        var middle = new Gtk.GestureClick ();
+        middle.button = Gdk.BUTTON_MIDDLE;
+        middle.released.connect ((n, x, y) => shut ());
+        head.add_controller (middle);
+
+        view.notify["title"].connect (named);
+        view.notify["uri"].connect (named);
+        view.notify["uri"].connect (state_changed);
+        view.notify["is-loading"].connect (state_changed);
+        view.notify["estimated-load-progress"].connect (state_changed);
+        view.notify["favicon"].connect (() => {
+            var picture = view.get_favicon ();
+            if (picture != null) icon.set_from_paintable (picture); else icon.icon_name = "web-browser-symbolic";
+            key.show_tab ();
+        });
+        view.load_changed.connect (load_changed);
+        view.load_failed.connect (load_failed);
+        view.load_failed_with_tls_errors.connect ((failing, cert, flags) => {
+            show_error (failing, "This connection isn't private",
+                "The site's certificate couldn't be verified, so someone could be reading or changing what you send and receive. "
+                + "Crimson Online didn't open it.");
+            return true;
+        });
+        view.web_process_terminated.connect ((why) => {
+            var at = view.uri ?? uri;
+            string detail;
+            if (Playback.crashed (app.web_settings, why, at, out detail)) {
+                if (at == null) return;
+                recorded = true;
+                view.load_uri (at);
+            } else show_error (at, "This page stopped working", detail);
+        });
+        view.mouse_target_changed.connect ((hit, mods) => {
+            bool on = hit.context_is_link ();
+            if (on) link.label = hit.get_link_uri ();
+            link.visible = on;
+        });
+        // (not connect (): Vala would hand WebKit a reference of its own to the new view, which nobody gives back)
+        Signal.connect (view, "create", (Callback) open_popup, this);
+        view.close.connect (shut);
+        view.decide_policy.connect (decide);
+        view.permission_request.connect ((req) => {
+            win.permissions.ask.begin (req, host (view.uri), win, app.self_test);
+            return true;
+        });
+        key = new RackKey (this);
+        view.get_find_controller ().counted_matches.connect ((n) => win.find_counted (this, n));
+    }
+
+    /// target=_blank and window.open: a new tab next to this one.
+    private static unowned Gtk.Widget open_popup (WebKit.WebView view, WebKit.NavigationAction action, Tab self) {
+        return self.win.add_tab (null, true, view).view;
+    }
+
+    public void shut () { win.close_tab (this); }
+    public void come_forward () { win.bring (this); }
+    /// `other` moves to where this one is. False when it's another window's.
+    public bool take_place (Tab other) { return win.move_tab (other, this); }
+
+    public void load (string address) {
+        recorded = false;
+        view.load_uri (address);
+    }
+
+    /// The page's address, "" for a new tab.
+    public string address () {
+        var u = view.uri ?? uri ?? "";
+        return u == START_URL || u == "about:blank" ? "" : u;
+    }
+
+    public void show_error (string? at, string heading, string detail) {
+        view.load_alternate_html (Pages.error (at, heading, detail), at ?? "about:blank", null);
+    }
+
+    private void named () {
+        var u = view.uri;
+        // a page can change its own address without a load, on its own site only
+        if (u != null && !view.is_loading && Ext.Choice.site_of (u) == Ext.Choice.site_of (shown_uri)) shown_uri = u;
+        if (u != null && u != uri) {
+            uri = u;
+            if (!win.private_window) app.session_changed ();
+        }
+        bool has_title = view.title != null && view.title != "";
+        if (has_title) title.label = view.title;
+        else if (address () != "") title.label = address ();
+        else title.label = "New tab";
+        head.tooltip_text = title.label;
+        key.show_tab ();
+        if (!win.private_window && has_title) app.store.update_title (u, view.title);
+        if (win.current == this) win.update_title ();
+    }
+
+    private void state_changed () {
+        icon.opacity = view.is_loading ? 0.45 : 1.0;
+        if (win.current == this) win.update ();
+    }
+
+    private void load_changed (WebKit.LoadEvent ev) {
+        if (ev == WebKit.LoadEvent.STARTED) recorded = arrived = false;
+        if (ev == WebKit.LoadEvent.COMMITTED) {
+            arrived = true;
+            shown_uri = view.uri ?? "";
+            app.extensions.went (this);
+            app.keys.left (this);
+            key_refusals = 0;
+            if (entering_reader) entering_reader = false; else reader = false;
+            var site = host (view.uri);
+            view.zoom_level = site != "" ? app.store.zoom (site) : 1.0;
+        }
+        if (ev == WebKit.LoadEvent.FINISHED) {
+            arrived = true;             // (one that became a download leaves the page before it)
+            if (!win.private_window && !recorded && address () != "") {
+                app.store.record_visit (view.uri, view.title, app.self_test);
+                recorded = true;
+            }
+            app.happened ("loaded");
+        }
+        if (ev == WebKit.LoadEvent.COMMITTED || ev == WebKit.LoadEvent.FINISHED) app.extensions.tab_event (this, "updated");
+        if (win.current == this) win.update ();
+    }
+
+    private bool load_failed (WebKit.LoadEvent ev, string failing, Error err) {
+        if (err.matches (WebKit.NetworkError.quark (), WebKit.NetworkError.CANCELLED)
+            || err.matches (WebKit.PolicyError.quark (), WebKit.PolicyError.FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE)
+            || err.matches (WebKit.MediaError.quark (), MEDIA_ERROR_WILL_HANDLE_LOAD)) return false;     // stopped, or a download now
+        show_error (failing, "This page didn't load", err.message);
+        return true;
+    }
+
+    private bool decide (WebKit.PolicyDecision d, WebKit.PolicyDecisionType type) {
+        if (type == WebKit.PolicyDecisionType.NAVIGATION_ACTION) {
+            var a = ((WebKit.NavigationPolicyDecision) d).get_navigation_action ();
+            var to = a.get_request ().uri;
+            if (site_blocked (app.store.settings ().blocked_sites, to)) {
+                d.ignore ();
+                show_error (to, "This site is blocked", "It's on the list of blocked sites in Crimson Online's settings.");
+                return true;
+            }
+            // middle click or Ctrl+click on a link: a new tab in the background
+            if (a.get_navigation_type () == WebKit.NavigationType.LINK_CLICKED
+                && (a.get_mouse_button () == 2 || (a.get_modifiers () & Gdk.ModifierType.CONTROL_MASK) != 0)) {
+                d.ignore ();
+                win.add_tab (to, false);
+                return true;
+            }
+        } else if (type == WebKit.PolicyDecisionType.RESPONSE) {
+            var r = (WebKit.ResponsePolicyDecision) d;
+            if (r.is_main_frame_main_resource () && !r.is_mime_type_supported ()) { d.download (); return true; }
+        }
+        return false;
+    }
+
+    public void zoom_by (double factor) {
+        double z = factor == 0 ? 1.0 : (view.zoom_level * factor).clamp (0.3, 5.0);
+        view.zoom_level = z;
+        var site = host (view.uri);
+        if (site != "" && !win.private_window) app.store.set_zoom (site, z);
+    }
+
+    // ── the reader view ──
+
+    /// The article on its own, or back to the page.
+    public async void toggle_reader () {
+        if (reader && reader_of != null) { load (reader_of); return; }
+        string? heading = null, body = null;
+        try {
+            var script = (string) resources_lookup_data ("/org/redstaros/Online/reader.js", ResourceLookupFlags.NONE).get_data ();
+            var found = yield view.evaluate_javascript (script, -1, null, null);
+            if (gone) return;
+            var p = new Json.Parser ();
+            p.load_from_data (found.to_string ());
+            var o = p.get_root ().get_object ();
+            heading = o.get_string_member ("title");
+            body = o.get_string_member ("html");
+        } catch (Error e) { printerr ("online: reader view: %s\n", e.message); return; }
+        if (gone || view.uri == null) return;
+        reader_of = view.uri;
+        reader = true;
+        entering_reader = true;
+        // the page's own address stays (and its links and pictures resolve against it); no scripts came along
+        view.load_alternate_html (Pages.reader (host (reader_of), heading, body, app.dark), reader_of, reader_of);
+    }
+
+    // ── a PDF: the page printed to a file ──
+
+    public void save_pdf (string path) {
+        var op = new WebKit.PrintOperation (view);
+        var to = new Gtk.PrintSettings ();
+        to.set_printer ("Print to File");
+        try { to.set (Gtk.PRINT_SETTINGS_OUTPUT_URI, Filename.to_uri (path)); }
+        catch (Error e) { printerr ("online: %s\n", e.message); return; }
+        to.set (Gtk.PRINT_SETTINGS_OUTPUT_FILE_FORMAT, "pdf");
+        op.set_print_settings (to);
+        app.print_to_file (op, path);
+    }
+}
+
+}

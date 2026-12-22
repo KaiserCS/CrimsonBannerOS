@@ -1,0 +1,4 @@
+[
+  { "id": 1, "action": { "type": "block" }, "condition": { "urlFilter": "/unwanted.png", "resourceTypes": ["image"] } },
+  { "id": 2, "action": { "type": "redirect", "redirect": { "url": "https://example.org/" } }, "condition": { "urlFilter": "/elsewhere" } }
+]

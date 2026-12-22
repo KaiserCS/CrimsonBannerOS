@@ -1,0 +1,639 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// --self-test (browser/test/run-selftest.sh): the real browser put through its paces on pages of its own, with no
+// network but its own server on this computer. REDSTAR_SELFTEST_SHOT=FILE draws the window to FILE, for CI to show.
+namespace Online {
+
+private class SelfTest : Object {
+    private App app;
+    private string dir;
+    private int failed = 0;
+    private string? wanted;
+    private bool came;
+    private SourceFunc? resume;
+    private string step = "starting";
+
+    public SelfTest (App app) {
+        this.app = app;
+        app.happened.connect ((what) => {
+            if (what != wanted) return;
+            wanted = null;
+            came = true;
+            if (resume != null) Idle.add ((owned) resume);
+        });
+    }
+
+    private void check (bool ok, string what) {
+        print ("%s %s\n", ok ? "PASS" : "FAIL", what);
+        stdout.flush ();
+        step = what;
+        if (!ok) failed++;
+    }
+
+    /// Say what's coming before doing what brings it, then wait for it.
+    private void expect (string what) { wanted = what; came = false; }
+    private async void arrived () {
+        if (came) return;
+        resume = arrived.callback;
+        yield;
+        resume = null;
+    }
+
+    private async void pause (uint ms) { Timeout.add (ms, () => { pause.callback (); return Source.REMOVE; }); yield; }
+
+    /// A title can arrive just after the load ends.
+    private async bool titled (BrowserWindow w, string title) {
+        for (int i = 0; i < 50 && (w.current == null || w.current.view.title != title); i++) yield pause (100);
+        return w.current != null && w.current.view.title == title;
+    }
+
+    private async string ask (Tab t, string script) {
+        try { return (yield t.view.evaluate_javascript (script, -1, null, null)).to_string (); }
+        catch (Error e) { return e.message; }
+    }
+
+    private string uri (string name) { return File.new_for_path (Path.build_filename (dir, name)).get_uri (); }
+
+    private string saved () {
+        string text = "";
+        try { FileUtils.get_contents (app.store.path (), out text); } catch (Error e) { }
+        return text;
+    }
+
+    private void write_pages () throws Error {
+        dir = DirUtils.make_tmp ("online-selftest-XXXXXX");
+        FileUtils.set_contents (Path.build_filename (dir, "a.html"), "<!doctype html><title>Page A</title><div class=ad-box>advert</div>"
+            + "<img id=blocked src=adimg.png><img id=ok src=ok.png><p>a needle in a haystack</p>"
+            + "<a id=popup href=b.html target=_blank>B in a new tab</a>");
+        FileUtils.set_contents (Path.build_filename (dir, "b.html"), "<!doctype html><title>Page B</title><p>second page</p>");
+        var png = Base64.decode ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
+        FileUtils.set_data (Path.build_filename (dir, "adimg.png"), png);
+        FileUtils.set_data (Path.build_filename (dir, "ok.png"), png);
+        FileUtils.set_data (Path.build_filename (dir, "file.bin"), { 1, 2, 3, 32, 110, 111, 116, 32, 97, 32, 112, 97, 103, 101 });
+    }
+
+    private void ready () { app.happened ("filters"); }
+
+    public async void run () {
+        app.hold ();
+        // GLib's timer, not a step's: a page that never loads ends the test too
+        Timeout.add_seconds (90, () => {
+            print ("FAIL timed out after: %s\n%d failed\n", step, failed + 1);
+            stdout.flush ();
+            Posix._exit (1);
+            return Source.REMOVE;
+        });
+        try { write_pages (); yield steps (); }
+        catch (Error e) { check (false, e.message); }
+        print ("%d failed\n", failed);
+        stdout.flush ();
+        app.exit_status = failed > 0 ? 1 : 0;
+        app.release ();
+        app.act_quit ();
+    }
+
+    private async void steps () throws Error {
+        expect ("filters");
+        app.filters.use_only ("! self-test\n##.ad-box\n/adimg.png\n");
+        app.filters.apply (true, null, ready);
+        yield arrived ();
+        check (true, "the blocker's rules compile in WebKit");
+
+        var w = app.open_window (false);
+        expect ("loaded");
+        w.add_tab (uri ("a.html"), true);
+        w.present ();
+        yield arrived ();
+        check (yield titled (w, "Page A"), "the page loads with its title");
+        var seen = (yield ask (w.current, "getComputedStyle(document.querySelector('.ad-box')).display+'|'"
+            + "+document.getElementById('blocked').naturalWidth+'|'+document.getElementById('ok').naturalWidth")).split ("|");
+        check (seen.length == 3, "the test page's script ran");
+        if (seen.length == 3) {
+            check (seen[0] == "none", "an element-hiding rule hides the ad box");
+            check (seen[1] == "0", "a network rule blocks the ad image");
+            check (seen[2] != "0", "other images still load");
+        }
+        check (!w.lookup_action ("back").enabled, "Back is off with nowhere to go");
+
+        expect ("loaded");
+        w.address.text = uri ("b.html");
+        w.address.activate ();
+        yield arrived ();
+        check (yield titled (w, "Page B"), "typing an address opens it");
+        check (w.title.contains ("Page B"), "the window title follows the page");
+        check (w.lookup_action ("back").enabled, "and Back is on");
+        expect ("loaded");
+        w.activate_action ("back", null);
+        yield arrived ();
+        check (yield titled (w, "Page A"), "Back returns to the previous page");
+
+        w.activate_action ("bookmark", null);
+        check (app.store.is_bookmarked (w.current.view.uri), "Ctrl+D bookmarks the page");
+        check (saved ().contains ("a.html") && saved ().contains ("\"Bookmarks\""), "the bookmark is saved where the shell reads it");
+        check (w.bookmarks.get_first_child () != null, "it appears with the bookmarks");
+        app.store.flush ();
+        bool visited = false;
+        var h = app.store.history (5);
+        for (int i = 0; i < h.length; i++) if (h[i].url.has_suffix ("b.html")) visited = true;
+        check (visited, "visited pages are in the history");
+
+        expect ("found");
+        w.activate_action ("find", null);
+        w.find_entry.text = "needle";
+        yield arrived ();
+        check (true, "Find in page finds text");
+        w.find_close ();
+
+        expect ("loaded");
+        yield ask (w.current, "document.getElementById('popup').click()");
+        yield arrived ();
+        check (yield titled (w, "Page B"), "the new tab loads the link and comes to the front");
+        check (w.tabs.get_n_pages () == 2 && w.rack.visible && !w.tabs.show_tabs, "a target=_blank link opens a new tab");
+        yield ask (w.current, "document.body.insertAdjacentHTML('beforeend', '<div class=ad-box>advert</div>')");
+        check ((yield ask (w.current, "getComputedStyle(document.querySelector('.ad-box')).display")) == "none", "the blocker works in it too");
+        var popup = WeakRef (w.current.view);
+        w.activate_action ("close-tab", null);
+        check (w.tabs.get_n_pages () == 1, "Ctrl+W closes the tab");
+        for (int i = 0; i < 20 && popup.get () != null; i++) yield pause (100);
+        check (popup.get () == null, "and its page is let go of");
+        expect ("loaded");
+        w.activate_action ("reopen-tab", null);
+        check (w.tabs.get_n_pages () == 2, "Ctrl+Shift+T brings it back");
+        yield arrived ();
+        yield titled (w, "Page B");
+
+        w.activate_action ("move-tab-back", null);
+        check (w.tabs.get_current_page () == 0 && w.rack.names () == "Page B|Page A", "Ctrl+Shift+Page Up moves the tab up the rack");
+        w.activate_action ("move-tab-on", null);
+        check (w.rack.names () == "Page A|Page B", "and Ctrl+Shift+Page Down back down");
+        w.activate_action ("fold-tabs", null);
+        check (w.rack.has_css_class ("folded") && saved ().contains ("\"FoldTabs\":true"), "F4 folds the rack in a wide window, and it's remembered");
+        w.activate_action ("fold-tabs", null);
+        check (!w.rack.has_css_class ("folded"), "and unfolds it");
+        app.activate_action ("tabs-on-top", null);
+        check (!w.rack.visible && w.tabs.show_tabs, "the tabs can go across the top instead");
+        app.activate_action ("tabs-on-top", null);
+        expect ("loaded");
+        w.activate_action ("new-tab", null);
+        yield arrived ();
+        check ((yield ask (w.current, "document.querySelectorAll('.key').length+'|'+document.querySelector('.key .name').textContent")) == "1|Page A",
+            "a new tab has the bookmark on a numbered key");
+        expect ("loaded");
+        w.activate_action ("preset", new Variant.int32 (1));
+        yield arrived ();
+        check (yield titled (w, "Page A"), "Alt+1 opens it");
+        w.activate_action ("close-tab", null);
+        w.tabs.set_current_page (1);
+
+        // the tabs saved while the window is open; a private window leaves nothing behind
+        var p = app.open_window (true);
+        p.add_tab (uri ("ok.png"), true);
+        p.present ();
+        app.session_save ();
+        var tabs = app.store.session ();
+        check (tabs.length == 2 && tabs[0].has_suffix ("a.html") && tabs[1].has_suffix ("b.html"),
+            "the open tabs are saved while the window is open, private ones left out");
+        check (p.session.get_itp_enabled () && p.session.is_ephemeral, "a private window has WebKit's tracking prevention");
+        p.permissions.remember ("private.example", "camera", true);
+        check (p.permissions.known ("private.example", "camera") == 1, "a private window remembers a permission while it's open");
+        check (w.permissions.known ("private.example", "camera") == -1 && !saved ().contains ("private.example"), "and doesn't save it");
+        w.permissions.remember ("ordinary.example", "camera", true);
+        check (w.permissions.known ("ordinary.example", "camera") == 1 && p.permissions.known ("ordinary.example", "camera") == -1,
+            "an ordinary window's answers are saved, and a private one asks for itself");
+        check (!p.lookup_action ("block-site").enabled, "a private window can't save a site to the blocker's list");
+        var gone = WeakRef (p);
+        p.close ();
+        p = null;
+        for (int i = 0; i < 20 && gone.get () != null; i++) yield pause (100);
+        check (gone.get () == null, "a closed private window is let go of, with its session");
+
+        var shot = Environment.get_variable ("REDSTAR_SELFTEST_SHOT");
+        if (shot != null && shot != "") {
+            yield pause (1500);
+            print (Crimson.save_screenshot (w, shot) ? "(drawn to %s)\n" : "(couldn't draw %s)\n", shot);
+        }
+
+        expect ("download");
+        w.current.view.download_uri (uri ("file.bin"));
+        yield arrived ();
+        check (FileUtils.test (Path.build_filename (Downloads.folder (), "file.bin"), FileTest.EXISTS), "a download is saved to Downloads");
+
+        expect ("loaded");
+        w.activate_action ("reader", null);
+        yield arrived ();
+        check (w.current.reader, "Reader view shows the article");
+        var plain = yield ask (w.current, "(document.querySelector('script')===null)+'|'+document.body.innerText.includes('second page')");
+        check (plain == "true|true",
+            "it has the page's text and none of its scripts");
+
+        yield extensions (w);
+        if (Keys.is_fake ()) yield keys (w); else print ("SKIP security keys: they need redstar-online-fake-key\n");
+
+        expect ("pdf");
+        var pdf = Path.build_filename (dir, "page.pdf");
+        w.current.save_pdf (pdf);
+        yield arrived ();
+        uint8[] head;
+        FileUtils.get_data (pdf, out head);
+        check (head.length > 100 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F', "Save as PDF writes a PDF");
+    }
+
+    // ── extensions: the two in browser/test/extensions, one that behaves and one that doesn't ──
+
+    private Soup.Server server = new Soup.Server (null);
+
+    /// Two sites on this computer: the same server by two names, so one can be allowed and the other not.
+    private uint serve () throws Error {
+        server.add_handler (null, (srv, msg, path) => {
+            msg.set_status (200, null);
+            var h = msg.get_response_headers ();
+            h.append ("Access-Control-Allow-Origin", "*");          // it's the browser that has to say no, not the site
+            string type = "text/html", body = "<!doctype html><title>Site " + path + "</title><p>words</p><img id=ok src=/ok.png><img id=unwanted src=/unwanted.png>";
+            if (path == "/cookie") {
+                type = "text/plain";
+                body = "cookie:" + (msg.get_request_headers ().get_list ("Cookie") ?? "none");
+            } else if (path == "/keys") body = KEYS_PAGE;
+            else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
+            else if (path.has_suffix (".png")) {
+                uint8[] png = {};
+                try { FileUtils.get_data (Path.build_filename (dir, "ok.png"), out png); } catch (Error e) { }
+                msg.set_response ("image/png", Soup.MemoryUse.COPY, png);
+                return;
+            } else h.append ("Set-Cookie", "login=person; Path=/");
+            asked_for += path + "\n";
+            msg.set_response (type, Soup.MemoryUse.COPY, body.data);
+        });
+        server.listen_local (0, Soup.ServerListenOptions.IPV4_ONLY);
+        return server.get_uris ().data.get_port ();
+    }
+    private string asked_for = "";
+
+    /// Waits for a page's own script to have left something, for up to five seconds.
+    private async string left_on (Tab t, string name) {
+        for (int i = 0; i < 50; i++) {
+            var got = yield ask (t, "document.documentElement.dataset." + name + " || ''");
+            if (got != "") return got;
+            yield pause (100);
+        }
+        return "";
+    }
+
+    private async void go (Tab t, string address) {
+        expect ("loaded");
+        t.load (address);
+        yield arrived ();
+    }
+
+    private async void extensions (BrowserWindow w) throws Error {
+        var runner = app.extensions;
+        var notes = runner.find ("notes");
+        var climber = runner.find ("climber");
+        check (notes != null && climber != null && notes.problem == null && climber.problem == null, "the test extensions are found (REDSTAR_ONLINE_EXTENSIONS)");
+        if (notes == null || climber == null) return;
+        var here = "http://127.0.0.1:%u".printf (serve ()), there = here.replace ("127.0.0.1", "localhost");
+
+        yield go (w.current, here + "/page");
+        check ((yield ask (w.current, "typeof browser + document.documentElement.dataset.count")) == "undefinedundefined", "an extension that hasn't been added does nothing");
+        expect ("extension-rules");
+        runner.add (notes);
+        yield arrived ();
+        yield go (w.current, here + "/page");
+        yield pause (400);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined", "added, it's in no page until a site is allowed");
+        check ((yield ask (w.current, "document.getElementById('unwanted').naturalWidth + '|' + (document.getElementById('ok').naturalWidth > 0)")) == "0|true", "its blocking rules work");
+
+        runner.allow_site (notes, "127.0.0.1", true);
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "count")) == "1", "on an allowed site its script reaches its background and storage");
+        check ((yield left_on (w.current, "shared")) == "from the first file", "its files run in order, together");
+        check ((yield left_on (w.current, "sender")) == "notes,/page,tab", "its background is told who sent a message");
+        check ((yield left_on (w.current, "words")) == "/page was opened 1 times", "its words come from its messages");
+        check ((yield left_on (w.current, "failed")) == "undefined:on purpose", "what goes wrong comes back, to a callback too");
+        check ((yield ask (w.current, "getComputedStyle(document.body).backgroundColor")) == "rgb(1, 2, 3)", "its style is on the page");
+        check (notes.badge == "1", "its button has a badge");
+        check ((yield ask (w.current, "[typeof browser, typeof chrome, typeof __crimson, typeof secret, typeof shared, typeof webkit === 'undefined' || !webkit.messageHandlers || !webkit.messageHandlers.crimson_notes].join()"))
+            == "undefined,undefined,undefined,undefined,undefined,true", "the page can't see it, its variables or its door");
+        var probe = "new Promise(d=>{const u=document.documentElement.dataset.house,o=[];let n=3;const t=(k,g)=>{if(g)o.push(k);if(!--n)d(o.join()||'held')};"
+            + "const i=new Image();i.onload=()=>t('picture',1);i.onerror=()=>t('picture',0);i.src=u+'icon.svg';"
+            + "fetch(u+'manifest.json').then(r=>t('fetch',r.ok),()=>t('fetch',0));"
+            + "const s=document.createElement('script');s.onload=()=>t('script',1);s.onerror=()=>t('script',0);s.src=u+'first.js';document.body.append(s);setTimeout(()=>d(o.join()||'held'),1500)})";
+        var probed = yield w.current.view.call_async_javascript_function ("return await " + probe, -1, null, null, null);
+        check (probed.to_string () == "held", "or open its files, even knowing their address");
+        yield go (w.current, here + "/skipped");
+        yield pause (300);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.shared")) == "undefined", "a page its manifest leaves out is left alone");
+        yield go (w.current, there + "/page");
+        yield pause (300);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined", "so is a site that wasn't allowed");
+
+        // the popup: opened by the person, it may use the page in front until that's left
+        yield go (w.current, here + "/page");
+        yield left_on (w.current, "count");
+        expect ("popup");
+        w.extensions.button.popup ();
+        w.extensions.show_popup (notes);
+        yield arrived ();
+        string said = "";
+        for (int i = 0; i < 50 && !said.has_prefix ("yes"); i++) {
+            yield pause (100);
+            if (w.extensions.shown_page != null)
+                said = (yield w.extensions.shown_page.evaluate_javascript ("document.body.dataset.done+'|'+document.getElementById('out').textContent", -1, null, null)).to_string ();
+        }
+        check (said == "yes|Site /page! · hello · install", "its popup runs a script in the page, and messages it");
+        var closed = WeakRef (w.extensions.shown_page);
+        w.extensions.button.popdown ();
+        for (int i = 0; i < 20 && closed.get () != null; i++) yield pause (100);
+        check (closed.get () == null && notes.pages.length == 1, "the popup is let go of when it closes");
+
+        // a private window has none of it until that's allowed
+        var p = app.open_window (true);
+        p.present ();
+        p.add_tab (here + "/page", true);
+        for (int i = 0; i < 50 && p.current.view.title != "Site /page"; i++) yield pause (100);
+        yield pause (400);
+        check ((yield ask (p.current, "'' + document.documentElement.dataset.house")) == "undefined" && !p.extensions.visible, "a private window has no extensions");
+        runner.allow_private (notes, true);
+        p.current.view.reload ();
+        check ((yield left_on (p.current, "count")) != "", "unless one is allowed there");
+        runner.allow_private (notes, false);
+        p.close ();
+        p = null;
+
+        // one that tries to get out
+        runner.add (climber);
+        runner.allow_site (climber, "127.0.0.1", true);
+        var other = w.add_tab (there + "/page", false);
+        for (int i = 0; i < 50 && other.view.title != "Site /page"; i++) yield pause (100);
+        asked_for = "";
+        yield go (w.current, here + "/climb");
+        var o = Json.from_string ((yield left_on (w.current, "climber")) + " ").get_object ();
+        string[] got_out = {};
+        int tried = 0;
+        foreach (var where in new Json.Object[] { o, o.get_object_member ("its background") })
+            foreach (var name in where.get_members ()) {
+                var n = where.get_member (name);
+                if (n.get_value_type () != typeof (string) || name in new string[] { "its own site", "still at home" }) continue;
+                tried++;
+                if (n.get_string () != "held") got_out += name + " (" + n.get_string () + ")";
+            }
+        foreach (var g in got_out) printerr ("got out: %s\n", g);
+        var back = o.get_object_member ("its background");
+        check (tried >= 17 && got_out.length == 0 && back.get_int_member ("tried") > 0, "%d ways out of its walls are all shut".printf (tried));
+        check (back.get_string_member ("its own site") == "cookie:none", "it can fetch from its site, without the person's cookies");
+        check (back.get_string_member ("still at home") == "crimson-extension:" && !("told" in asked_for), "and can't take itself elsewhere");
+        check (notes.shelf ("local").read (null).get_int_member ("count") < 50, "the other extension's data is as it was");
+        other.shut ();
+
+        // taken off, it answers nothing more, and what it kept is gone
+        var kept = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-extensions", "notes", "local.json");
+        check (FileUtils.test (kept, FileTest.EXISTS), "what it keeps is in the person's own folder");
+        runner.remove (notes);
+        runner.remove (climber);
+        check (!FileUtils.test (kept, FileTest.EXISTS) && notes.pages.length == 0, "removed, its data goes with it");
+        yield go (w.current, here + "/page");
+        yield pause (300);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
+        yield own (w, runner, here);
+        yield go (w.current, uri ("b.html"));
+    }
+
+    private static string refused (Ext.Runner r, string folder) { try { r.open_own (folder); return ""; } catch (Error e) { return e.message; } }
+
+    /// Developer mode: an extension of the person's own, written here, changed and taken off.
+    private async void own (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var folder = Path.build_filename (dir, "mine");
+        DirUtils.create_with_parents (folder, 0700);
+        var manifest = Path.build_filename (folder, "manifest.json"), script = Path.build_filename (folder, "a.js");
+        var plain = "{\"manifest_version\":3,\"name\":\"Mine\",\"version\":\"1\",\"content_scripts\":[{\"matches\":[\"http://127.0.0.1/*\"],\"js\":[\"a.js\"]}]}";
+        FileUtils.set_contents (script, "document.documentElement.dataset.mine = 'first';");
+        check (refused (runner, folder) == "Developer mode is off", "with developer mode off, nobody's own extension loads");
+        runner.set_developer (true);
+        check ("no manifest.json" in refused (runner, folder), "a folder without one says so");
+        FileUtils.set_contents (manifest, "{ broken");
+        check (refused (runner, folder) != "", "so does a broken one");
+        FileUtils.set_contents (manifest, plain);
+        var x = runner.open_own (folder);
+        check (runner.find (x.id) == null, "looking at one doesn't add it");
+        runner.add (x);
+        runner.allow_site (x, "127.0.0.1", true);
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "mine")) == "first", "the person's own runs, on the site they allowed");
+        check (refused (runner, folder) == "Mine is already here", "once each");
+        FileUtils.set_contents (script, "document.documentElement.dataset.mine = 'second';");
+        runner.reload (x);
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "mine")) == "second", "Reload reads the folder again");
+        FileUtils.set_contents (manifest, plain.replace ("\"content_scripts\"", "\"permissions\":[\"tabs\"],\"content_scripts\""));
+        runner.reload (x);
+        check (x.waiting && !x.running, "if it asks for more then, it waits to be agreed to");
+        runner.add (x);
+        check (x.running && x.choice.has_site ("127.0.0.1"), "and goes on from there");
+
+        runner.set_developer (false);
+        check (runner.find (x.id) == null && saved_choices ().contains (folder), "developer mode off, it leaves the list and is remembered");
+        yield go (w.current, here + "/page");
+        yield pause (300);
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.mine")) == "undefined", "and is in no page");
+        runner.set_developer (true);
+        var back = runner.find (x.id);
+        yield go (w.current, here + "/page");
+        check (back != null && back.running && (yield left_on (w.current, "mine")) == "second", "back on, it carries on");
+        runner.remove (back);
+        check (runner.find (x.id) == null && !saved_choices ().contains (folder) && FileUtils.test (script, FileTest.EXISTS), "removed, it's forgotten and the folder is left alone");
+        runner.set_developer (false);
+    }
+
+    // ── security keys, with the pretend one (browser/test/fake-key.c) ──
+
+    /// A site that uses them, and checks what it gets as its server would.
+    private const string KEYS_PAGE = """<!doctype html><title>Keys</title><iframe src=/framed></iframe><script>
+        const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+        const bytes = s => new TextEncoder().encode(s), out = document.documentElement.dataset, known = {};
+        const made = (user, more = {}, rp = {}) => navigator.credentials.create({ publicKey: { challenge: bytes('make ' + user), rp: { name: 'Site', ...rp },
+          user: { id: bytes(user), name: user, displayName: user }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], extensions: { credProps: true }, ...more } });
+        const signed = (more = {}) => navigator.credentials.get({ publicKey: { challenge: bytes('sign in'), ...more } });
+        const allowed = (...users) => users.map(u => ({ type: 'public-key', id: known[u].rawId }));
+        const tell = p => { delete out.said; p.then(v => out.said = v, e => out.said = e.name + ''); };
+        const seen = c => { const d = JSON.parse(new TextDecoder().decode(c.response.clientDataJSON)); return [d.type, atob(d.challenge.replace(/-/g, '+').replace(/_/g, '/')), d.origin === location.origin, d.crossOrigin].join(); };
+        async function register(user, more, rp) {
+          const c = known[user] = await made(user, more, rp), a = new Uint8Array(c.response.getAuthenticatorData());
+          const rpid = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes('localhost')));
+          return [c instanceof PublicKeyCredential && c.id === b64(c.rawId) && c.response instanceof AuthenticatorAttestationResponse, seen(c), rpid.every((x, i) => x === a[i]),
+            a[32] & 5, a.slice(37, 53).every(x => x === 0), new TextDecoder('latin1').decode(c.response.attestationObject).includes('fmtdnone'), c.getClientExtensionResults().credProps.rk, c.toJSON().response.publicKeyAlgorithm].join('|');
+        }
+        async function login(user, more) {
+          const c = await signed(user ? { allowCredentials: allowed(user), ...more } : more), r = c.response, a = new Uint8Array(r.authenticatorData);
+          const whose = r.userHandle ? new TextDecoder().decode(r.userHandle) : user;
+          const key = await crypto.subtle.importKey('spki', known[whose].response.getPublicKey(), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+          // the signature's two numbers, out of their wrapping
+          const s = new Uint8Array(r.signature), one = 4 + s[3], raw = [s.slice(4, one), s.slice(one + 2)].flatMap(n => [...n.length > 32 ? n.slice(n.length - 32) : [...Array(32 - n.length).fill(0), ...n]]);
+          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', r.clientDataJSON));
+          return [whose, seen(c), a[32] & 5, await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, new Uint8Array(raw), new Uint8Array([...a, ...hash]))].join('|');
+        }
+        </script>""";
+
+    /// The prompt, once it says `words`.
+    private async Keys.Prompt? prompted (string words) {
+        for (int i = 0; i < 60; i++) {
+            if (app.keys.prompt != null && words in app.keys.prompt.shown_words) return app.keys.prompt;
+            yield pause (50);
+        }
+        return null;
+    }
+
+    private async void start (Tab t, string script) { yield ask (t, "tell(" + script + "), 0"); }
+
+    /// Asks, and says what came back when nobody was asked anything.
+    private async string at_once (Tab t, string script) {
+        yield start (t, script);
+        var said = yield left_on (t, "said");
+        return app.keys.prompt == null ? said : "prompted";
+    }
+
+    private async void keys (BrowserWindow w) throws Error {
+        uint port = server.get_uris ().data.get_port ();
+        string site = "http://localhost:%u".printf (port), number = "http://127.0.0.1:%u".printf (port);
+        Keys.Fake.reset ();
+        yield go (w.current, site + "/keys");
+        yield titled (w, "Keys");
+        var probe = yield w.current.view.call_async_javascript_function ("return [typeof PublicKeyCredential, await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(), "
+            + "typeof crimsonPage, typeof webkit === 'undefined' || !webkit.messageHandlers || !webkit.messageHandlers.crimson_key, typeof frames[0].PublicKeyCredential, "
+            + "(() => { try { new PublicKeyCredential(); return 'made'; } catch (e) { return e.name; } })()].join()", -1, null, null, null);
+        check (probe.to_string () == "function,false,undefined,true,undefined,TypeError", "a page finds security keys on offer, its frames don't, and it can't reach what's behind them (%s)".printf (probe.to_string ()));
+
+        // registering, with a key that isn't plugged in yet
+        Keys.Fake.count (0);
+        Keys.Fake.wait_for_touch (true);
+        yield start (w.current, "register('ana')");
+        var p = yield prompted ("Plug in");
+        check (p != null && p.shown_site == "localhost" && p.modal, "registering asks for the key, naming the site");
+        check ((yield at_once_while (w.current, "signed()")) == "NotAllowedError", "one request at a time");
+        Keys.Fake.count (1);
+        check ((yield prompted ("Touch your key")) != null && Keys.Fake.held () == 0, "plugged in, it waits to be touched");
+        Keys.Fake.press (0);
+        yield left_on (w.current, "said");
+        Keys.Fake.wait_for_touch (false);
+        yield start (w.current, "register('bo')");
+        var got = yield left_on (w.current, "said");
+        check (got == "true|webauthn.create,make bo,true,false|true|1|true|true|false|-7", "touched, the site gets a key of its own, and not which model it is (%s)".printf (got));
+        yield start (w.current, "login('bo')");
+        got = yield left_on (w.current, "said");
+        check (got == "bo|webauthn.get,sign in,true,false|1|true", "signing in, the signature is right (%s)".printf (got));
+        yield start (w.current, "register('bo', { excludeCredentials: allowed('ana', 'bo') })");
+        p = yield prompted ("already registered");
+        check (p != null && (yield ask (w.current, "'' + out.said")) == "undefined", "a key that's registered already says so, to the person first");
+        if (p != null) p.press_cancel ();
+        check ((yield left_on (w.current, "said")) == "InvalidStateError", "and then to the site");
+
+        // the PIN
+        Keys.Fake.pin ("2580");
+        yield start (w.current, "login('bo', { userVerification: 'required' })");
+        p = yield prompted ("Type the key's PIN");
+        check (p != null && p.wants_pin, "a key with a PIN asks for it");
+        if (p != null) p.type ("1111");
+        p = yield prompted ("7 tries are left");
+        check (p != null, "a wrong one says how many tries are left");
+        if (p != null) p.type ("2580");
+        got = yield left_on (w.current, "said");
+        check (got == "bo|webauthn.get,sign in,true,false|5|true", "the right one signs in, and the site is told it was checked (%s)".printf (got));
+        foreach (unowned string who in new string[] { "cy", "di" }) {
+            yield start (w.current, "register('" + who + "', { authenticatorSelection: { residentKey: 'required', userVerification: 'required' } })");
+            p = yield prompted ("Type the key's PIN");
+            if (p != null) p.type ("2580");
+            got = yield left_on (w.current, "said");
+        }
+        check (got.has_suffix ("|5|true|true|true|-7"), "an account can be kept on the key (%s)".printf (got));
+        yield start (w.current, "login(null, { userVerification: 'required' })");
+        p = yield prompted ("Type the key's PIN");
+        if (p != null) p.type ("2580");
+        p = yield prompted ("Which account");
+        check (p != null, "with several there, the person picks");
+        if (p != null) p.press_account (1);
+        got = yield left_on (w.current, "said");
+        check (got.has_prefix ("di|") && got.has_suffix ("|5|true"), "and signs in as that one (%s)".printf (got));
+        Keys.Fake.pin (null);
+
+        // sites that lie, or ask from where they may not
+        int asked = Keys.Fake.asked ();
+        string[] lies = {};
+        foreach (unowned string rp in new string[] { "example.org", "com", "", "127.0.0.1", "localhost.example.org" }) {
+            lies += yield at_once (w.current, "register('x', {}, { id: '" + rp + "' })");
+            lies += yield at_once (w.current, "signed({ rpId: '" + rp + "' })");
+        }
+        bool all = true;
+        foreach (var l in lies) if (l != "SecurityError") all = false;
+        check (all && lies.length == 10, "asking for another site's keys is refused, and nobody is asked (%s)".printf (string.joinv (" ", lies)));
+        var forged = "{\"op\":\"get\",\"n\":1,\"challenge\":\"AAEC\",\"page\":\"%s\"}";
+        check ("NotAllowedError" in (yield app.keys.hear (w.current, forged.printf ("another page's"))) && "NotAllowedError" in (yield app.keys.hear (w.current, forged.printf (""))),
+            "a message that isn't from the page that's there is refused");
+        check ("TypeError" in (yield app.keys.hear (w.current, "[]")) && "error" in (yield app.keys.hear (w.current, "{")), "so is nonsense");
+        yield go (w.current, number + "/keys");
+        check ((yield at_once (w.current, "signed()")) == "SecurityError", "and a site with no encryption and no name");
+        check (Keys.Fake.asked () == asked, "the key heard of none of it");
+
+        // called off
+        Keys.Fake.wait_for_touch (true);
+        yield go (w.current, site + "/keys");
+        yield start (w.current, "(window.stop1 = new AbortController(), navigator.credentials.get({ signal: stop1.signal, publicKey: { challenge: bytes('x') } }))");
+        check ((yield prompted ("Touch")) != null, "the prompt is up");
+        yield ask (w.current, "stop1.abort(), 0");
+        yield done ();
+        check ((yield left_on (w.current, "said")) == "AbortError" && !(yield still_blinking ()), "the site calls it off: the prompt goes, and the key stops");
+        yield start (w.current, "signed()");
+        yield prompted ("Touch");
+        yield go (w.current, site + "/page");
+        check (app.keys.prompt == null && !(yield still_blinking ()), "so it does when the page is left");
+        yield go (w.current, site + "/keys");
+        string[] times = {};
+        for (int i = 0; i < 3; i++) {
+            yield start (w.current, "signed()");
+            p = yield prompted ("Touch");
+            if (p != null) p.press_cancel ();
+            times += yield left_on (w.current, "said");
+            yield done ();
+        }
+        check (string.joinv (" ", times) == "NotAllowedError NotAllowedError NotAllowedError", "Cancel tells the site only that it wasn't allowed");
+        check ((yield at_once (w.current, "signed()")) == "NotAllowedError", "after three, the page can't go on asking");
+        yield go (w.current, site + "/keys");
+        yield start (w.current, "setTimeout(() => tell(signed()), 300) && new Promise(() => {})");
+        w.add_tab (uri ("a.html"), true);
+        yield pause (800);
+        check (app.keys.prompt == null && Keys.Fake.asked () > asked, "a tab behind another can't ask");
+        w.close_tab (w.current);
+        WeakRef tab;
+        expect ("loaded");
+        w.add_tab (site + "/keys", true);
+        yield arrived ();
+        tab = WeakRef (w.current);
+        yield start (w.current, "signed()");
+        p = yield prompted ("Touch");
+        check (p != null, "another tab can");
+        p = null;
+        w.close_tab (w.current);
+        yield done ();
+        check (!(yield still_blinking ()), "closing it calls it off");
+        for (int i = 0; i < 20 && tab.get () != null; i++) yield pause (100);
+        check (tab.get () == null, "and it's let go of");
+        Keys.Fake.reset ();
+    }
+
+    private async string at_once_while (Tab t, string script) {
+        yield ask (t, script + ".then(() => out.second = 'made', e => out.second = e.name), 0");
+        return yield left_on (t, "second");
+    }
+
+    /// The request is over.
+    private async void done () { for (int i = 0; i < 60 && app.keys.prompt != null; i++) yield pause (50); }
+
+    private async bool still_blinking () {
+        for (int i = 0; i < 20 && Keys.Fake.blinking (); i++) yield pause (50);
+        return Keys.Fake.blinking ();
+    }
+
+    private static string saved_choices () {
+        string text = "";
+        try { FileUtils.get_contents (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "online-extensions.json"), out text); } catch (Error e) { }
+        return text;
+    }
+}
+
+}

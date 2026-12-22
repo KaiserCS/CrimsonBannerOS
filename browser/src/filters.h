@@ -7,7 +7,10 @@
 typedef struct _OnlineFilters OnlineFilters;
 typedef void (*OnlineFiltersReady)(gpointer data);
 
-OnlineFilters *online_filters_new(WebKitUserContentManager *ucm, const char *cache_dir);
+OnlineFilters *online_filters_new(const char *cache_dir);
+
+/* Blocks in the pages of ucm too, from now until it's gone: every tab has its own. */
+void online_filters_follow(OnlineFilters *f, WebKitUserContentManager *ucm);
 
 /* Only this list (tests): no built-in list, no downloads. */
 void online_filters_use_only(OnlineFilters *f, const char *filters);
