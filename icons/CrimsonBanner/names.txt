@@ -390,9 +390,6 @@ virt-manager
 web-browser
 x-office-address-book
 x-office-calendar
-x-office-document
-x-office-presentation
-x-office-spreadsheet
 xarchiver
 xed
 xfce4-power-manager

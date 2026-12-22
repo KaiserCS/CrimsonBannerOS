@@ -5,7 +5,7 @@
 // wallpaper (and following its slideshow) without the icons, as the C# shell and Windows keep them on one screen.
 // As on Windows, the home folder and the Trash can sit among the icons (View → Desktop icons); icons are chosen by
 // dragging a box round them or with the arrow keys and typing, dragged to other programs and onto folders or the
-// Trash, and files dragged in from other programs land where they're dropped. Pictures show as small pictures.
+// Trash, and files dragged in from other programs land where they're dropped. Pictures show as small prints.
 namespace Shell {
 
 public class Desktop : Gtk.ApplicationWindow {
@@ -303,6 +303,9 @@ public class Desktop : Gtk.ApplicationWindow {
         show_selection ();
     }
 
+    /// Our apps' pictures are in another accent (IconTiles): their icons drawn again, not while a name is being typed.
+    public void pictures_changed () { if (renaming == null) refresh (); }
+
     /// Lays the icons out again now (after a change here; the folder watch catches the rest).
     private void refresh () { last_rows = -1; fill (); }
 
@@ -451,13 +454,13 @@ public class Desktop : Gtk.ApplicationWindow {
     /// pictures bigger than this keep the kind's icon (reading them would hold the desktop up)
     private const int64 THUMB_LIMIT = 40 * 1024 * 1024;
 
-    /// A picture's own small picture in place of the icon, read without holding up the desktop.
+    /// A picture as a small print in place of the icon, read without holding up the desktop.
     private async void thumbnail (Gtk.Image image, string path, int size) {
         try {
             var stream = yield File.new_for_path (path).read_async (Priority.LOW, null);
             var pb = yield new Gdk.Pixbuf.from_stream_at_scale_async (stream, size, size, true, null);
             pb = pb.apply_embedded_orientation () ?? pb;
-            image.paintable = Gdk.Texture.for_pixbuf (pb);
+            image.paintable = Icons.print (pb, size);
         } catch (Error e) { }
     }
 

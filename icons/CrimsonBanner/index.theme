@@ -1,9 +1,9 @@
 [Icon Theme]
 Name=Crimson Banner
-Comment=Crimson Banner OS's app icons: every program as an object on the deck's glossy graphite key
+Comment=Crimson Banner OS's icons: every program as an object on the deck's glossy graphite key, folders and files in glass
 Inherits=Adwaita,breeze,hicolor
 Example=org.gnome.Nautilus
-Directories=scalable/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps
+Directories=scalable/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps,scalable/places,32x32/places,48x48/places,64x64/places,128x128/places,scalable/mimetypes,32x32/mimetypes,48x48/mimetypes,64x64/mimetypes,128x128/mimetypes
 
 [scalable/apps]
 Size=256
@@ -31,3 +31,57 @@ Context=Applications
 Size=128
 Type=Fixed
 Context=Applications
+
+[scalable/places]
+Size=256
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Places
+
+[32x32/places]
+Size=32
+Type=Fixed
+Context=Places
+
+[48x48/places]
+Size=48
+Type=Fixed
+Context=Places
+
+[64x64/places]
+Size=64
+Type=Fixed
+Context=Places
+
+[128x128/places]
+Size=128
+Type=Fixed
+Context=Places
+
+[scalable/mimetypes]
+Size=256
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=MimeTypes
+
+[32x32/mimetypes]
+Size=32
+Type=Fixed
+Context=MimeTypes
+
+[48x48/mimetypes]
+Size=48
+Type=Fixed
+Context=MimeTypes
+
+[64x64/mimetypes]
+Size=64
+Type=Fixed
+Context=MimeTypes
+
+[128x128/mimetypes]
+Size=128
+Type=Fixed
+Context=MimeTypes

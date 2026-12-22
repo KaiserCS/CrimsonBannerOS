@@ -1694,6 +1694,15 @@ void icon_tiles_tests () {
     Session.IconTiles.remove_unwanted (dir, kept, wanted);
     yes (FileUtils.test (Session.IconTiles.tile_path (dir, "firefox", 64), FileTest.EXISTS)
          && !FileUtils.test (Session.IconTiles.tile_path (dir, "discord", 64), FileTest.EXISTS), "an uninstalled program's tiles taken away");
+    // an update adds folders to the theme: the copy's index follows at once, but only in the shell's own copy
+    var copy_index = Path.build_filename (dir, "index.theme");
+    string index_now = "";
+    try { FileUtils.set_contents (copy_index, "[Icon Theme]\nName=older\n"); } catch (Error e) { error ("%s", e.message); }
+    bool first_time = Session.IconTiles.refresh_index (dir, theme), again = Session.IconTiles.refresh_index (dir, theme);
+    try { FileUtils.get_contents (copy_index, out index_now); } catch (Error e) { error ("%s", e.message); }
+    yes (first_time && !again && index_now.contains ("Name=Crimson Banner"), "the copy's index follows an updated theme, once");
+    yes (!Session.IconTiles.refresh_index (Path.build_filename (data, "none"), theme)
+         && !FileUtils.test (Path.build_filename (data, "none"), FileTest.EXISTS), "no copy, nothing made");
     try { FileUtils.set_contents (Path.build_filename (dir, Session.IconTiles.STAMP), "version 1\nfirefox\n"); } catch (Error e) { }
     yes (Session.IconTiles.read_stamp (dir) == null, "a copy for an older key is made again");
 

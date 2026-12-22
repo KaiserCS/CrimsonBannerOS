@@ -64,6 +64,8 @@ public class Desk : Gtk.Application {
         idle = new Session.IdleTimer (settings);
         notes = new Session.Notes ();
         Crimson.Theme.apply ();
+        use_icon_theme ();
+        IconTiles.reload ();
         Look.add ();
         Look.taskbar_glass (settings.get_int ("TaskbarOpacity", 60), settings.get_optional ("TaskbarTint") ?? "", settings.accent);
         shutdown.connect (() => {
@@ -165,6 +167,7 @@ public class Desk : Gtk.Application {
                     settings_later = 0;
                     settings.reload ();
                     Crimson.Theme.apply ();
+                    use_icon_theme ();
                     comp.accent (settings.accent);
                     send_chrome ();
                     defaults.load ();
@@ -178,6 +181,16 @@ public class Desk : Gtk.Application {
                 });
             });
         } catch (Error e) { warning ("settings: %s", e.message); }
+    }
+
+    /// The desktop's own folders and files from the icon theme in use, from the first sign-in and when other programs
+    /// are left as they are (GTK would only read it from what apply_other_programs wrote for them last time).
+    private void use_icon_theme () {
+        var icons = Session.LookAndFeel.icon_theme (settings);
+        var gtk = Gtk.Settings.get_default ();
+        var system = Session.IconTiles.system_dir ();
+        if (icons == Session.LookAndFeel.OUR_THEME && system != null) Session.IconTiles.refresh_index (Session.IconTiles.user_dir (), system);
+        if (icons != null && gtk != null && gtk.gtk_icon_theme_name != icons) gtk.gtk_icon_theme_name = icons;
     }
 
     /// The pointer and the keyboard to redstar-comp, the look and the sounds to other programs, and the environment

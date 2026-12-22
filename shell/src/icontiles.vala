@@ -56,6 +56,19 @@ public class IconTiles : Object {
         accent_pictures (dir, system);
     }
 
+    /// Has GTK read the icon theme's folders again, the person's own (~/.local/share/icons) first and last. GTK 4 lets
+    /// the last folder with a picture win, so the installed crimson pictures would hide the copy's in the accent; first
+    /// too, for a GTK that takes the first, and for the copy's index. GTK would otherwise look again only when something
+    /// new is asked for, and the folders and files on the desktop are shown already.
+    public static void reload () {
+        var theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
+        var own = Path.build_filename (Environment.get_user_data_dir (), "icons");
+        string[] path = { own };
+        foreach (var d in theme.search_path) if (d != own) path += d;
+        path += own;
+        theme.search_path = path;
+    }
+
     private Subprocess? painting = null;
 
     /// The shell's own pictures of its apps (Icons.app, Icons.glyph) from the copy while it's in this accent.
@@ -81,6 +94,8 @@ public class IconTiles : Object {
             painting = null;
             var now = desk.settings.accent;
             show_pictures (dir, now);
+            reload ();
+            if (desk.desktop != null) desk.desktop.pictures_changed ();
             // the accent changed again while they were drawn
             if (now.up () != accent.up ()) soon (2);
         });
