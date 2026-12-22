@@ -83,7 +83,7 @@ window.theater { background-color: #000000; color: @fg; font-size: 26u; }
 .enamel-add { background-color: #2A2A2F; }
 
 /* a key is narrower than the name under it: the keys line up with the margin, not the names */
-.sites .row-line { margin-left: 20u; margin-right: 20u; margin-bottom: 14u; }
+.sites .row-line { margin: 14u 6u 8u; }
 
 /* the launcher: sites as glossy keys, the shape every program's icon has */
 .site-key { border-radius: 39u; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 4u 10u rgba(0, 0, 0, 0.5); }
@@ -101,8 +101,10 @@ window.theater { background-color: #000000; color: @fg; font-size: 26u; }
 .theater button.site:hover .site-key { box-shadow: 0 0 0 3u alpha(@fg, 0.5); }
 .theater button.site.here .site-key { box-shadow: 0 0 0 5u #FFFFFF; outline: 6u solid @accent; outline-offset: 5u; }
 .theater button.site.here .site-name { font-weight: 700; }
-.launcher .row-line { margin-left: 20u; margin-right: 20u; margin-top: 16u; margin-bottom: 14u; }
-.dots { margin: 8u 0 16u; }
+/* (six keys and the room round them are as wide as the tray, so the next page's don't show) */
+.launcher .row-line { margin: 42u 54u 0; }
+.tray .launcher .row-heading { margin-left: 88u; }
+.dots { margin: 34u 0 30u; }
 .dot { min-width: 14u; min-height: 14u; border-radius: 7u; background-color: alpha(@fg, 0.28); }
 .dot.on { background-color: @fg; }
 

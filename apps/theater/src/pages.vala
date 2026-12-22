@@ -159,7 +159,7 @@ public class Pages : Object {
         }
         if (carry.tiles.length > 0) p.wall.add_row (carry);
         if (win.choices.sites.length > 0) {
-            var web = new Row ("On the web", 24, "sites");
+            var web = new Row ("On the web", 40, "sites");
             for (int i = 0; i < int.min (win.choices.sites.length, 16); i++) web.add (site_tile (win.choices.sites[i]));
             p.wall.add_tray ({ web });
         }
@@ -369,7 +369,7 @@ public class Pages : Object {
 
     // ── Web ──
 
-    public const int ACROSS = 7;
+    public const int ACROSS = 6;
 
     public Page web () {
         var p = new Page ("web", "Web");
@@ -400,10 +400,13 @@ public class Pages : Object {
         add.clicked.connect (() => win.go (directory ()));
         tiles.add (add);
         int per = 2 * ACROSS, pages = (tiles.length + per - 1) / per;
-        var upper = new Row (win.couch.open_sites.length > 0 ? "On the wall" : null, 34, "launcher");
-        var lower = new Row (null, 34, "launcher");
+        var upper = new Row (win.couch.open_sites.length > 0 ? "On the wall" : null, 52, "launcher");
+        var lower = new Row (null, 52, "launcher");
         for (int i = 0; i < tiles.length; i++) (i % per < ACROSS ? upper : lower).add (tiles[i]);
-        foreach (var r in new Row[] { upper, lower }) r.across = ACROSS;
+        foreach (var r in new Row[] { upper, lower }) {
+            r.across = ACROSS;
+            r.fill (pages * ACROSS);
+        }
         upper.twin = lower;
         lower.twin = upper;
         var dots = new Dots (pages);
@@ -522,7 +525,7 @@ public class Pages : Object {
             foreach (var t in a.tracks) { all.append (" "); all.append (t.title); }
             if (finds (words, all.str) && albums.tiles.length < 40) albums.add (album_tile (a));
         }
-        var sites = new Row ("On the web", 24, "sites");
+        var sites = new Row ("On the web", 40, "sites");
         foreach (var s in win.choices.sites) if (finds (words, s.title + " " + s.url)) sites.add (site_tile (s));
         foreach (var r in new Row[] { films, shows, episodes, albums, sites }) if (r.tiles.length > 0) {
             n += r.tiles.length;

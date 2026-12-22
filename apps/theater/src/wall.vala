@@ -152,6 +152,8 @@ public class PictureTile : Tile {
 
 /// A site's key on the wall: its own picture, or its first letter on enamel, with its name under it.
 public class SiteTile : Tile {
+    /// With the room its name may take.
+    public const int WIDTH = 240;
     private Gtk.Overlay key = new Gtk.Overlay ();
     private Gtk.Picture picture = new Gtk.Picture ();
     private Gtk.Label letter;
@@ -159,7 +161,7 @@ public class SiteTile : Tile {
     public SiteTile (string title, string detail, string letter_, string enamel) {
         base (title, "", detail);
         add_css_class ("site");
-        var b = new Gtk.Box (Gtk.Orientation.VERTICAL, u (14));
+        var b = new Gtk.Box (Gtk.Orientation.VERTICAL, u (20));
         key.add_css_class ("site-key");
         key.add_css_class ("enamel-" + enamel);
         key.set_size_request (u (172), u (172));
@@ -177,7 +179,7 @@ public class SiteTile : Tile {
         l.add_css_class ("site-name");
         l.ellipsize = Pango.EllipsizeMode.END;
         l.max_width_chars = 1;
-        l.width_request = u (212);
+        l.width_request = u (WIDTH);
         b.append (l);
         child = b;
     }
@@ -271,6 +273,15 @@ public class Row : Gtk.Box {
         if (t is PictureTile) { t.add_css_class ("stands"); add_css_class ("shelf"); }
     }
 
+    /// Room to the end of the last page, so it turns as the others do.
+    public void fill (int slots) {
+        int left = slots - tiles.length;
+        if (left <= 0) return;
+        var b = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        b.width_request = left * u (SiteTile.WIDTH) + (left - 1) * line.spacing;
+        line.append (b);
+    }
+
     public bool where (Tile t, out double x, out double width) {
         Graphene.Rect r;
         x = 0; width = 0;
@@ -300,10 +311,11 @@ public class Row : Gtk.Box {
         if (across > 0) {
             // whole pages: the first of each stands where the first of all does
             int page = i / across;
-            double first, fw;
-            if (!where (tiles[page * across], out first, out fw)) return;
-            double to = double.max (0, first - side);
-            to = double.max (to, s + w + side / 2 - a.page_size);       // (a narrow window hasn't room for a page)
+            double first = 0, start = 0, fw;
+            if (!where (tiles[page * across], out first, out fw) || !where (tiles[0], out start, out fw)) return;
+            double to = first - start;
+            double margin = (a.upper - line.get_width ()) / 2;
+            to = double.max (to, s + w + margin * 1.8 - a.page_size);       // (a narrow window hasn't room for a page)
             glide.go (to, at_once);
             if (twin != null) twin.glide.go (to, at_once);
             turned (page);
