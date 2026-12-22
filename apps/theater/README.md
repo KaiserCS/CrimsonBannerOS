@@ -105,5 +105,6 @@ apps/theater/build/crimson-theater --sample home                # an example lib
 | `src/pages.vala`, `src/window.vala` | each place's page, and moving, playing and gamepads |
 | `src/couch.vala`, `data/couch.js` | the websites, and moving around inside a page |
 | `data/sites.json` | the directory |
+| `data/fonts/` | the marquee's typeface, Noto Sans ExtraCondensed Bold, under the SIL Open Font License |
 
 Not yet tried: a real television, an infrared or HDMI-CEC remote, a gamepad, and Orca.

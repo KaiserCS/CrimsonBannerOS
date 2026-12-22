@@ -42,16 +42,22 @@ if get_option('app')
   online_resources = gnome.compile_resources('online-resources', tree / 'browser/data/online.gresource.xml',
     source_dir: tree / 'browser/data', c_name: 'online')
   playback = configure_file(input: online_src / 'playback.vala', output: 'online-playback.vala', copy: true)
+  face = 'NotoSans-ExtraCondensedBold.ttf'
+  face_args = ['-DINSTALLED_FACE="@0@"'.format(get_option('prefix') / get_option('datadir') / 'crimson-theater' / face),
+    '-DSOURCE_FACE="@0@"'.format(meson.current_source_dir() / 'data/fonts' / face)]
+  # (by itself: fontconfig has no Vala bindings to look for)
+  face_part = static_library('face', 'src/face.c', c_args: face_args, dependencies: [base[0], dependency('fontconfig')])
   executable('crimson-theater', model, theme, theme_resources, resources, playing, playback, online, online_resources, 'src/pad.c',
     'vapi/pad.vapi', files(tree / 'browser/vapi/online.vapi'),
     'src/look.vala', 'src/marquee.vala', 'src/wall.vala', 'src/sheets.vala', 'src/screens.vala', 'src/couch.vala', 'src/pages.vala',
     'src/window.vala', 'src/sample.vala', 'src/main.vala',
     include_directories: include_directories('src', tree / 'browser/src'),
     dependencies: base + [gtk, webkit, dependency('libsoup-3.0'), dependency('cairo'), dependency('pangocairo'), dependency('gdk-pixbuf-2.0'),
-      dependency('gio-unix-2.0')] + gst, install: true)
+      dependency('gio-unix-2.0')] + gst, link_with: face_part, install: true)
   # couch.js in a real page: hopping, scrolling, typing, choosing
   couch_test = executable('couch-test', 'test/couch.vala', resources, dependencies: base + [gtk, webkit])
   test('going round a web page with the arrows', couch_test, args: files('test/page.html'), timeout: 60)
+  install_data('data/fonts' / face, 'data/fonts/OFL.txt', install_dir: get_option('datadir') / 'crimson-theater')
   install_data('crimson-theater.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-theater.png')
 endif

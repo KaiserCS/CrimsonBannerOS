@@ -11,6 +11,9 @@
 //   crimson-theater --size WxH           the window at that size (1280x720 otherwise)
 using Theater;
 
+[CCode (cname = "theater_add_face")]
+extern void add_face ();
+
 int main (string[] args) {
     bool windowed = false;
     int width = 0, height = 0;
@@ -26,6 +29,7 @@ int main (string[] args) {
             return 0;
         }
     }
+    add_face ();
     unowned string[]? none = null;
     Gst.init (ref none);
     Environment.set_application_name ("Theater Mode");

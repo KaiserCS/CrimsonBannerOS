@@ -26,7 +26,7 @@ window.theater { background-color: #000000; color: @fg; font-size: 26u; }
 
 /* walls */
 .wall { padding: 26u 0 40u; }
-.row { margin-bottom: 10u; }
+.row { margin-bottom: 20u; }
 .row-heading { font-size: 28u; font-weight: 600; margin: 10u 96u 0; }
 .row-line { margin: 18u 96u 20u; }
 
