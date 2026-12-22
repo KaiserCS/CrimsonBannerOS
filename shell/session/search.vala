@@ -71,41 +71,13 @@ namespace Search {
         return r;
     }
 
-    /// Settings' pages (crimson-settings, the same list as the C# shell's SettingsLauncher.cs): name, then words
-    /// that find it.
-    public const string[] SETTINGS_PAGES = {
-        "Appearance", "theme dark light accent colour color font",
-        "Desktop & Taskbar", "taskbar pinned labels desktop icons virtual desktops task view start banner",
-        "Wallpapers", "background picture slideshow wallpaper search download",
-        "Wi-Fi & Network", "wifi wi-fi internet ethernet wired airplane network vpn hidden",
-        "Sound", "volume speaker headphones microphone audio output input",
-        "Bluetooth", "headphones pair device mouse keyboard",
-        "Mouse", "pointer cursor speed wheel natural scrolling size theme",
-        "Displays", "screen monitor resolution rotate mirror projector scale night light warm blue light",
-        "Printers", "print printer cups queue test page",
-        "Default apps", "open with browser default program",
-        "Startup apps", "sign in autostart programs",
-        "Power & battery", "idle sleep lock power mode",
-        "Date & time", "timezone clock date",
-        "Users", "accounts login password add user administrator",
-        "Region & keyboard", "language layout locale",
-        "Crimson Online", "web browser privacy history bookmarks cookies cache permissions zoom import",
-        "Accessibility", "size scale bigger text zoom contrast motion animation cursor pointer sounds keyboard screen reader",
-        "Account", "password user photo child parental lock screen",
-        "Software Updates", "update upgrade version release channel testing packages",
-        "Diagnostics", "crash log error bug report system info toolbox tools memory uptime kernel storage disks processes task manager software",
-        "Games", "pong blocks mahjongg gems scores",
-        "About", "version licence license source code suggestion feedback committee"
-    };
-
-    /// The Settings pages whose name or words hold what was typed.
+    /// Settings' pages, then at most five settings on them, that hold every word typed (crimson-gtk/settingsindex.vala).
     public Hit[] settings (string query) {
-        var q = query.strip ().casefold ();
         Hit[] r = {};
-        if (q.length < 2) return r;
-        for (int i = 0; i < SETTINGS_PAGES.length; i += 2)
-            if (SETTINGS_PAGES[i].casefold ().contains (q) || SETTINGS_PAGES[i + 1].casefold ().contains (q))
-                r += new Hit ("setting", SETTINGS_PAGES[i], "Settings", SETTINGS_PAGES[i]);
+        if (query.strip ().char_count () < 2) return r;
+        foreach (var m in Crimson.SettingsIndex.pages (query)) r += new Hit ("setting", m.page, "Settings", m.page);
+        foreach (var m in Crimson.SettingsIndex.settings (query, 5))
+            r += new Hit ("setting", m.setting, "Settings · " + m.page, Crimson.SettingsIndex.place (m));
         return r;
     }
 

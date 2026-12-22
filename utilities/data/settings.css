@@ -8,6 +8,8 @@
 }
 .settings-desktop .settings-preview { min-height: 44px; }
 .settings-sidebar .kicker { margin-top: 8px; margin-bottom: 2px; }
+/* the setting a search found, for a moment */
+.settings-found { border-radius: 6px; outline: 2px solid @accent; outline-offset: 4px; }
 /* the accent colours: round swatches, not buttons */
 button.settings-swatch { background: none; border: none; box-shadow: none; padding: 0; min-width: 36px; min-height: 36px; border-radius: 999px; }
 button.settings-swatch:hover { background-color: alpha(@fg, 0.06); }

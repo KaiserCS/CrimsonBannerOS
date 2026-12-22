@@ -10,13 +10,6 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                                             "Power & battery", "Date & time", "Games", "Diagnostics",
                                             "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Mouse", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
     private const string[] LOCAL_PAGES = {"Sound", "Date & time", "Games", "Diagnostics", "About"};
-    // The sidebar's order, by kind, whatever order the desktop lists its pages in.
-    private const string[] PAGE_ORDER = {"Appearance", "Wallpapers", "Desktop & Taskbar", "Tablet mode", "Accessibility",
-                                         "Wi-Fi & Network", "Bluetooth", "Mouse", "Displays", "Sound", "Printers",
-                                         "Default apps", "Startup apps", "Crimson Online", "Games",
-                                         "Account", "Users", "Region & keyboard", "Date & time", "Power & battery",
-                                         "Software Updates", "Diagnostics", "About"};
-    private const string ABOUT_ENTRY = "About\tversion licence source code suggestion feedback committee";
     private string selected = "Appearance";
     private string[] accent_entries = {};
     private string[] look_options = {};
@@ -25,6 +18,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.Widget? other_controls;
     private Gtk.Box pages = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.Label status = status_line ();
+    private Gtk.ScrolledWindow nav_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Button retry = new Gtk.Button.with_label ("Try again");
     private DBusConnection? bus;
     private bool sample;
@@ -61,7 +55,6 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         search.changed.connect (show_pages);
         search.activate.connect (() => pages.child_focus (Gtk.DirectionType.TAB_FORWARD));
         sidebar.append (search);
-        var nav_scroll = new Gtk.ScrolledWindow ();
         nav_scroll.set_policy (Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
         nav_scroll.vexpand = true;
         nav_scroll.child = pages;
@@ -120,9 +113,12 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     public void open_location (File location) {
         string uri = location.get_uri ();
+        // "crimson-settings:Mouse/Pointer speed" is a setting on a page
+        string place = uri.has_prefix ("crimson-settings:") ? Uri.unescape_string (uri.substring ("crimson-settings:".length)) ?? "" : "";
+        var parts = place.split ("/", 2);
         foreach (var page in NATIVE_PAGES) {
             if (uri != "redstar-settings:///" + page.down ().replace (" & ", "-") &&
-                !(uri.has_prefix ("crimson-settings:") && Uri.unescape_string (uri.substring ("crimson-settings:".length)) == page)) continue;
+                !(parts.length > 0 && parts[0] == page)) continue;
             if (!shell_available && directory.length > 0 && !sample && !(page in LOCAL_PAGES)) return;
             selected = page;
             search.text = "";
@@ -130,6 +126,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 show_section ();
                 show_pages ();
             }
+            if (parts.length == 2) seek (parts[1]);
             break;
         }
     }
@@ -201,19 +198,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("AvatarChoices", Environment.get_variable ("CRIMSON_AVATARS") ?? "");
                 values.insert ("ComputerName", "crimson-laptop");
                 values.insert ("InRedStarComp", "true");
-                directory = { "Appearance\ttheme accent colour fonts", "Wallpapers\tbackground picture",
-                              "Desktop & Taskbar\tclock previews pins notifications", "Tablet mode\ttouch swipe edge keyboard", "Accessibility\ttext motion contrast screen reader orca",
-                              "Wi-Fi & Network\tinternet wireless airplane", "Bluetooth\tdevices pairing",
-                              "Mouse\tpointer cursor speed wheel natural scrolling size theme", "Displays\tmonitor resolution night light", "Sound\taudio volume microphone",
-                              "Printers\tprint queue", "Default apps\tbrowser mail open with", "Startup apps\tsign-in autostart",
-                              "Crimson Online\tbrowser search privacy", "Games\tscores", "Account\tprofile picture password",
-                              "Users\tpeople accounts", "Region & keyboard\tlanguage layout", "Date & time\ttimezone clock",
-                              "Power & battery\tidle sleep lock", "Software Updates\tupgrade channel",
-                              "Diagnostics\ttools kernel memory uptime logs", ABOUT_ENTRY };
             } else {
                 bus = yield Bus.get (BusType.SESSION);
                 var settings = yield request ("GetSettings", null, "(a{ss})");
-                var entries = yield request ("SettingsPages", null, "(as)");
                 var accents = yield request ("Accents", null, "(as)");
                 accent_entries = accents.get_child_value (0).dup_strv ();
                 var iter = settings.get_child_value (0).iterator ();
@@ -223,16 +210,13 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 var overview = yield request ("SettingsOverview", null, "(a{ss})");
                 var details = overview.get_child_value (0).iterator ();
                 while (details.next ("{ss}", out key, out value)) values.insert (key, value);
-                directory = entries.get_child_value (0).dup_strv ();
-                bool has_about = false;
-                foreach (string entry in directory) if (entry.has_prefix ("About\t") || entry == "About") has_about = true;
-                if (!has_about) directory += ABOUT_ENTRY;
                 if (values.contains ("UiFontSize") && look_options.length == 0) {
                     var options = yield request ("AppearanceOptions", null, "(as)");
                     look_options = options.get_child_value (0).dup_strv ();
                 }
             }
             shell_available = !sample;
+            directory = page_names ();
             string print = fingerprint ();
             if (print != built_from && waiting.length == 0) {
                 built_from = print;
@@ -248,8 +232,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             shell_available = false;
             built_from = "";
             if (!(selected in LOCAL_PAGES)) selected = "Diagnostics";
-            directory = {"Sound\taudio microphone volume", "Games\tscores", "Date & time\ttimezone network clock",
-                         "Diagnostics\tsystem snapshot kernel memory uptime", ABOUT_ENTRY};
+            directory = LOCAL_PAGES;
             show_section ();
             preferences.sensitive = pages.sensitive = true;
             show_pages ();
@@ -266,6 +249,12 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         var next = waiting[0].split ("\n", 2);
         waiting = waiting[1:waiting.length];
         change.begin (next[0], next[1]);
+    }
+
+    private static string[] page_names () {
+        string[] names = {};
+        foreach (var match in Crimson.SettingsIndex.pages ("")) names += match.page;
+        return names;
     }
 
     // Every value and page the window was built from, in one string.
@@ -1266,29 +1255,113 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     private void show_pages () {
         clear_box (pages);
-        string query = search.text.strip ().casefold ();
         if (directory.length == 0) return;
+        string query = search.text.strip ();
         int matches = 0;
-        // The desktop's pages in the sidebar's own order; any it adds that the order doesn't know go last.
-        string[] ordered = {};
-        foreach (string name in PAGE_ORDER)
-            foreach (string entry in directory)
-                if (entry.split ("\t", 2)[0] == name) ordered += entry;
-        foreach (string entry in directory)
-            if (!(entry.split ("\t", 2)[0] in PAGE_ORDER)) ordered += entry;
-        foreach (string category in new string[] {"Personalization", "Devices", "Applications", "System"}) {
-            bool first = true;
-            foreach (string entry in ordered) {
-                if (!entry.casefold ().contains (query)) continue;
-                string page = entry.split ("\t", 2)[0];
-                if (category_for (page) != category) continue;
-                if (first && query == "" && directory.length > 1) pages.append (Crimson.kicker (category));
-                first = false;
-                add_page_button (page);
-                matches++;
+        string category = "";
+        foreach (var match in Crimson.SettingsIndex.pages (query)) {
+            if (!(match.page in directory)) continue;
+            if (query == "" && directory.length > 1 && category_for (match.page) != category) {
+                category = category_for (match.page);
+                pages.append (Crimson.kicker (category));
+            }
+            add_page_button (match.page);
+            matches++;
+        }
+        bool first = true;
+        foreach (var match in Crimson.SettingsIndex.settings (query)) {
+            if (!(match.page in directory)) continue;
+            if (first) pages.append (Crimson.kicker ("Single settings"));
+            first = false;
+            add_setting_button (match);
+            matches++;
+        }
+        if (matches == 0) pages.append (Crimson.muted ("No settings match your search."));
+        else if (query == "") Idle.add (() => { reveal_page (); return Source.REMOVE; });
+    }
+
+    // One setting the search found: it opens its page there.
+    private void add_setting_button (Crimson.SettingsIndex.Match match) {
+        var button = Crimson.nav (match.setting);
+        var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        var label = new Gtk.Label (match.setting);
+        label.xalign = 0;
+        label.wrap = true;
+        text.append (label);
+        var page = Crimson.muted (match.page);
+        page.add_css_class ("caption");
+        text.append (page);
+        button.child = text;
+        button.update_property (Gtk.AccessibleProperty.LABEL, "%s, %s".printf (match.setting, match.page), -1);
+        button.clicked.connect (() => {
+            selected = match.page;
+            status.label = "";
+            for (var item = pages.get_first_child (); item != null; item = item.get_next_sibling ()) {
+                var other = item.get_data<string> ("page");
+                if (other != null) mark_page (item, other == selected);
+            }
+            show_section ();
+            seek (match.setting);
+        });
+        pages.append (button);
+    }
+
+    // The sidebar scrolled so the page that's open is in it.
+    private void reveal_page () {
+        for (var item = pages.get_first_child (); item != null; item = item.get_next_sibling ())
+            if (item.has_css_class ("on")) bring_into (nav_scroll, item, false);
+    }
+
+    private static bool bring_into (Gtk.ScrolledWindow scroll, Gtk.Widget item, bool top) {
+        var viewport = scroll.child as Gtk.Viewport;
+        var content = viewport != null ? viewport.child : scroll.child;
+        Graphene.Rect at;
+        if (content == null || !item.get_mapped ()) return false;
+        if (!item.compute_bounds (content, out at)) return false;
+        var v = scroll.vadjustment;
+        if (at.size.height <= 0 || v.page_size <= 0) return false;
+        double y = at.origin.y;
+        if (y < v.value || y + at.size.height > v.value + v.page_size || top)
+            v.value = (y - v.page_size / 3).clamp (0, double.max (0, v.upper - v.page_size));
+        return true;
+    }
+
+    private string seeking = "";
+    private uint seek_timer = 0;
+
+    // Shows one setting on the page: scrolled to, marked for a moment, with the keyboard on its control. Some pages
+    // ask the system what they show, so it's looked for until it's there, for three seconds.
+    private void seek (string label) {
+        seeking = label;
+        if (seek_timer != 0) Source.remove (seek_timer);
+        int tries = 0;
+        seek_timer = Timeout.add (100, () => {
+            var row = busy ? null : row_of (preferences, seeking);
+            if (row != null && bring_into (detail_scroll, row, false)) {
+                row.add_css_class ("settings-found");
+                Timeout.add (2500, () => { row.remove_css_class ("settings-found"); return Source.REMOVE; });
+                if (!(row is Gtk.Button && row.grab_focus ())) row.child_focus (Gtk.DirectionType.TAB_FORWARD);
+            } else if (++tries < 30) return Source.CONTINUE;
+            seek_timer = 0;
+            return Source.REMOVE;
+        });
+    }
+
+    // What a label on the page names: its row, its button, or what's under it.
+    private static Gtk.Widget? row_of (Gtk.Widget from, string text) {
+        for (var w = from.get_first_child (); w != null; w = w.get_next_sibling ()) {
+            if (!w.get_mapped ()) continue;
+            var label = w as Gtk.Label;
+            if (label == null) {
+                var inside = row_of (w, text);
+                if (inside != null) return inside;
+            } else if (label.label == text || (label.has_css_class ("kicker") && label.label == text.up ())) {
+                var parent = label.get_parent ();
+                var box = parent as Gtk.Box;
+                return box != null && box.orientation == Gtk.Orientation.VERTICAL ? label.get_next_sibling () : parent;
             }
         }
-        if (matches == 0) pages.append (Crimson.muted ("No settings pages match your search."));
+        return null;
     }
 
     private static string category_for (string page) {
@@ -1318,6 +1391,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         row.append (label);
         button.child = row;
         button.update_property (Gtk.AccessibleProperty.LABEL, page, -1);
+        button.set_data<string> ("page", page);
         if (page in NATIVE_PAGES) mark_page (button, page == selected);
         button.clicked.connect (() => {
             if (page in NATIVE_PAGES) {
