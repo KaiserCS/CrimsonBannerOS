@@ -82,7 +82,7 @@ class TaskWindow : Gtk.ApplicationWindow {
         b.append (panel);
         status.margin_top = 8;
         b.append (status);
-        child = b;
+        child = glass_page (this, b);
 
         refresh ();
         timer = Timeout.add_seconds (2, () => { refresh (); return GLib.Source.CONTINUE; });

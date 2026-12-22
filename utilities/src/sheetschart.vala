@@ -181,8 +181,8 @@ public class SheetChartWindow : Gtk.Window {
     private Gtk.DropDown kind=choice({"Column","Bar","Line","Pie"},110);
     private Gtk.Entry title_entry=new Gtk.Entry();
     private Gtk.Label hint=new Gtk.Label("");
-    private Gtk.Button save=new Gtk.Button.with_label("Save as PNG…");
-    private Gtk.Button insert=new Gtk.Button.with_label("Insert chart");
+    private Gtk.Button save=Crimson.pill("Save as PNG…");
+    private Gtk.Button insert=Crimson.pill("Insert chart",true);
     public signal void accepted(SheetChartKind kind,string title);
     public SheetChartWindow(Gtk.Window owner,SheetChartData data,SheetEmbeddedChart? existing=null){
         Object(application:owner.application,transient_for:owner,title:"Chart");
@@ -193,13 +193,13 @@ public class SheetChartWindow : Gtk.Window {
         root.margin_start=10;root.margin_end=10;root.margin_top=10;root.margin_bottom=10;
         var bar=new Gtk.Box(Gtk.Orientation.HORIZONTAL,8);bar.append(new Gtk.Label("Type"));bar.append(kind);
         title_entry.placeholder_text="Chart title";title_entry.hexpand=true;title_entry.width_chars=14;bar.append(title_entry);
-        bar.append(save);insert.add_css_class("suggested-action");bar.append(insert);root.append(bar);
+        bar.append(save);bar.append(insert);root.append(bar);
         insert.clicked.connect(()=>{accepted(renderer.kind,renderer.chart_title);close();});
         kind.notify["selected"].connect(()=>{if(kind.selected<4)renderer.kind=(SheetChartKind)kind.selected;update_hint();area.queue_draw();});
         title_entry.changed.connect(()=>{renderer.chart_title=title_entry.text;area.queue_draw();});
         hint.add_css_class("caption");hint.xalign=0;hint.wrap=true;root.append(hint);
         area.hexpand=true;area.vexpand=true;area.set_draw_func((a,cr,w,h)=>renderer.draw(cr,w,h));root.append(area);
-        save.clicked.connect(()=>save_png.begin());child=root;update_hint();
+        save.clicked.connect(()=>save_png.begin());child=Crimson.glass_page(this,root,bar);update_hint();
     }
     private void update_hint(){
         string s=renderer.data.truncated?"Chart range limited to the first supported rows.":"";

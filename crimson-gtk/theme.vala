@@ -124,14 +124,18 @@ public class Theme : Object {
         var chosen = tint == "accent" ? accent : tint;
         var c = Gdk.RGBA ();
         if (tint == "" || !is_taskbar_tint (tint) || !c.parse (chosen)) c.parse (TASKBAR_SMOKE);
-        double cr = c.red, cg = c.green, cb = c.blue;
-        // the largest share of the colour that keeps white text at 4.5:1 (luminance at most 0.18; 1.05 / 0.23 = 4.57)
+        // white text keeps 4.5:1 on a luminance of at most 0.18 (1.05 / 0.23 = 4.57)
+        deepen (c.red, c.green, c.blue, 0.18, out r, out g, out b);
+    }
+
+    /// The largest share of a colour whose luminance is at most `most`, its hue kept.
+    internal static void deepen (double cr, double cg, double cb, double most, out int r, out int g, out int b) {
         double keep = 1;
-        if (luminance (cr, cg, cb) > 0.18) {
+        if (luminance (cr, cg, cb) > most) {
             double low = 0, high = 1;
             for (int i = 0; i < 16; i++) {
                 double mid = (low + high) / 2;
-                if (luminance (cr * mid, cg * mid, cb * mid) > 0.18) high = mid; else low = mid;
+                if (luminance (cr * mid, cg * mid, cb * mid) > most) high = mid; else low = mid;
             }
             keep = low;
         }
@@ -326,8 +330,55 @@ public class Theme : Object {
         Mode mode;
         string accent;
         from_settings (out mode, out accent);
-        apply_mode (mode, accent);
-        set_high_contrast (high_contrast_from_settings ());
+        glass_from_settings (out glass_r, out glass_g, out glass_b, out glass_opacity);
+        high_contrast = high_contrast_from_settings ();
+        // high contrast is black with white edges and words, so what it leaves alone has to be the dark theme's
+        apply_mode (high_contrast ? Mode.DARK : mode, accent);
+        set_high_contrast (high_contrast);
+        watch_glass ();
+    }
+
+    // ── the glass an app's window is made of ──
+
+    private static int glass_r = 0x10;          // the smoked glass at 60%, until the settings say otherwise
+    private static int glass_g = 0x10;
+    private static int glass_b = 0x14;
+    private static int glass_opacity = 60;
+    private static Gtk.CssProvider? glass_provider;
+    private static FileMonitor? glass_monitor;
+
+    /// The pane's sheet (glass.css) in a tint and an opacity. Public for the tests.
+    public static string glass_sheet (int r, int g, int b, int opacity) {
+        return "@define-color glass_pane %s;\n".printf (window_glass_colour (r, g, b, opacity)) + resource ("glass.css");
+    }
+
+    /// Puts the pane's sheet above the programs' own (they load theirs at APPLICATION + 1 to + 3), so what sits on the
+    /// glass looks the same in all of them. High contrast has no glass: the sheet is left out.
+    private static void load_glass () {
+        var display = Gdk.Display.get_default ();
+        if (display == null) return;
+        if (glass_provider == null) {
+            glass_provider = new Gtk.CssProvider ();
+            Gtk.StyleContext.add_provider_for_display (display, glass_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10);
+        }
+        glass_provider.load_from_string (high_contrast ? "" : glass_sheet (glass_r, glass_g, glass_b, glass_opacity));
+    }
+
+    /// Open windows follow the tint and the opacity as they're changed in Settings, as the taskbar does.
+    private static void watch_glass () {
+        if (glass_monitor != null) return;
+        try {
+            glass_monitor = File.new_for_path (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "settings.json"))
+                .monitor_file (FileMonitorFlags.WATCH_MOVES);
+        } catch (Error e) { return; }       // the glass then changes the next time the program starts
+        glass_monitor.changed.connect ((file, other, event) => {
+            if (event == FileMonitorEvent.DELETED || !file.query_exists ()) return;
+            int r, g, b, opacity;
+            glass_from_settings (out r, out g, out b, out opacity);
+            if (r == glass_r && g == glass_g && b == glass_b && opacity == glass_opacity) return;
+            glass_r = r; glass_g = g; glass_b = b; glass_opacity = opacity;
+            load_glass ();
+        });
     }
 
     /// Settings' "Use high contrast" (HighContrast in the shell's settings.json).
@@ -353,6 +404,7 @@ public class Theme : Object {
     /// deck.css and the programs' own sheets flatten their gloss and shadows under (DESIGN.md, Accessibility).
     public static void set_high_contrast (bool on) {
         high_contrast = on;
+        load_glass ();
         var windows = Gtk.Window.get_toplevels ();
         for (uint i = 0; i < windows.get_n_items (); i++) mark ((Gtk.Widget) windows.get_item (i));
         if (watching_windows) return;
@@ -374,6 +426,7 @@ public class Theme : Object {
         provider = new Gtk.CssProvider ();
         provider.load_from_string (css_for (mode, accent));
         Gtk.StyleContext.add_provider_for_display (display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+        load_glass ();
         // GTK's own pieces in the same light: GTK 4.20's colour scheme where it's there, else the older switch
         var settings = Gtk.Settings.get_default ();
         if (settings == null) return;
@@ -411,6 +464,85 @@ public string glass_colour (int r, int g, int b, int opacity) {
     }
     var alpha = solid >= 100 ? "1" : "0.%02d".printf (solid);     // (%f would follow the locale: "0,60")
     return "rgba(%d, %d, %d, %s)".printf (r, g, b, alpha);
+}
+
+/// The pane an app's window is made of: as Start's (halfway from the taskbar's opacity to solid) and never under 76%. A
+/// coloured tint is deepened further than the taskbar's and never under 88%, because a window holds more small words:
+/// white and the muted white on it (glass.css) keep 4.5:1 over a white window, under the pane's own sheen.
+public string window_glass_colour (int r, int g, int b, int opacity) {
+    int solid = int.max ((opacity + 100) / 2, 76);
+    if (Theme.luminance (r / 255.0, g / 255.0, b / 255.0) > 0.03) {
+        Theme.deepen (r / 255.0, g / 255.0, b / 255.0, 0.03, out r, out g, out b);
+        solid = int.max (solid, 88);
+    }
+    var alpha = solid >= 100 ? "1" : "0.%02d".printf (solid);     // (%f would follow the locale: "0,60")
+    return "rgba(%d, %d, %d, %s)".printf (r, g, b, alpha);
+}
+
+// ── an app's window: a pane of glass with the work set into it ──
+
+/// Makes a window one pane of the desktop's glass, with the deck's parts in it. Put what steers the app on the glass
+/// (on_glass) and the work on a sheet (deck_sheet): nothing else in the window has a ground of its own.
+public void glass_window (Gtk.Window w) {
+    w.add_css_class ("deck-look");
+    w.add_css_class ("glass-look");
+}
+
+/// Marks a sidebar, a bar or a foot as sitting straight on its window's glass: white words, keys of raised glass.
+public void on_glass (Gtk.Widget w) {
+    w.add_css_class ("on-glass");
+}
+
+/// The solid sheet of deck the app's work is on, set into the glass. `place` says what it's next to, so the gap isn't
+/// doubled: "under-bar", "over-foot" and "beside" (places on its left), with spaces between.
+public Gtk.Box deck_sheet (Gtk.Widget child, string place = "") {
+    var s = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    s.add_css_class ("deck-sheet");
+    sheet_place (s, place);
+    s.overflow = Gtk.Overflow.HIDDEN;       // the sheet's round corners cut what fills it
+    s.hexpand = true;
+    s.vexpand = true;
+    child.hexpand = true;
+    child.vexpand = true;
+    s.append (child);
+    return s;
+}
+
+/// Tells a sheet what it's next to now, where a narrow window moves its places or shows a bar. "bare" is the work alone,
+/// edge to edge (full screen).
+public void sheet_place (Gtk.Widget sheet, string place) {
+    foreach (var p in new string[] { "under-bar", "over-foot", "beside", "bare" })
+        if (p in place.split (" ")) sheet.add_css_class (p); else sheet.remove_css_class (p);
+}
+
+/// A whole window laid out so, from the box it was going to show: `head` and `foot`, two of the box's own children, stay
+/// on the glass, and everything else moves onto the sheet, with the margins the box had. Returns the same box, so what
+/// listens on it still hears the bars.
+public Gtk.Box glass_page (Gtk.Window w, Gtk.Box page, Gtk.Widget? head, Gtk.Widget? foot = null) {
+    glass_window (w);
+    // held here while they're out of the box: its reference may be the only one
+    Gtk.Widget? top = head, bottom = foot;
+    var work = new Gtk.Box (Gtk.Orientation.VERTICAL, page.spacing);
+    work.margin_start = page.margin_start; work.margin_end = page.margin_end;
+    work.margin_top = page.margin_top; work.margin_bottom = page.margin_bottom;
+    page.margin_start = 0; page.margin_end = 0; page.margin_top = 0; page.margin_bottom = 0;
+    page.spacing = 0;
+    var c = page.get_first_child ();
+    while (c != null) {
+        var next = c.get_next_sibling ();
+        page.remove (c);
+        if (c != top && c != bottom) work.append (c);
+        c = next;
+    }
+    foreach (var bar in new Gtk.Widget?[] { top, bottom }) {
+        if (bar == null) continue;
+        bar.margin_start = 18; bar.margin_end = 16;
+        on_glass (bar);
+    }
+    if (top != null) { top.margin_top = 12; top.margin_bottom = 12; page.append (top); }
+    page.append (deck_sheet (work, (top != null ? "under-bar" : "") + (bottom != null ? " over-foot" : "")));
+    if (bottom != null) { bottom.margin_top = 12; bottom.margin_bottom = 14; page.append (bottom); }
+    return page;
 }
 
 // ── the common parts, as the shell's Deck builds them ──
@@ -497,7 +629,6 @@ public async int ask (Gtk.Window? parent, string heading, string? detail, string
     }
     var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
     row.halign = Gtk.Align.END;
-    row.margin_top = 12;
     Gtk.Button? first = null;
     for (int i = 0; i < buttons.length; i++) {
         var b = pill (buttons[i], i == acting);
@@ -514,7 +645,7 @@ public async int ask (Gtk.Window? parent, string heading, string? detail, string
     });
     box.add_controller (keys);          // (the window's own add_controller takes only shortcut controllers here)
     w.close_request.connect (() => { Idle.add (() => { done (); return GLib.Source.REMOVE; }); return false; });
-    w.child = box;
+    w.child = glass_page (w, box, null, row);
     last_ask = w;
     w.present ();
     if (first != null) first.grab_focus ();

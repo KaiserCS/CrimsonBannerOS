@@ -46,7 +46,7 @@ class ClockWindow : Gtk.ApplicationWindow {
         b.append (stack);
         stack.add_titled (stopwatch_page (), "stopwatch", "Stopwatch");
         stack.add_titled (timer_page (), "timer", "Timer");
-        child = b;
+        child = glass_page (this, b);
 
         tick = Timeout.add (50, () => { update (); return GLib.Source.CONTINUE; });
         close_request.connect (() => { if (tick != 0) { GLib.Source.remove (tick); tick = 0; } return false; });

@@ -27,7 +27,6 @@ class StudioWindow : Gtk.ApplicationWindow {
         b.append (header ("studio", "Studio", out actions));
         var intro = Crimson.muted ("Writer, Sheets and Slides: documents, spreadsheets and presentations.");
         intro.xalign = 0;
-        intro.margin_top = -8;
         intro.margin_bottom = 16;
         b.append (intro);
 
@@ -77,7 +76,7 @@ class StudioWindow : Gtk.ApplicationWindow {
         recent_stack.vexpand = true;
         b.append (recent_stack);
         b.append (status);
-        child = b;
+        child = glass_page (this, b);
         notify["is-active"].connect (() => { if (is_active) refresh (); });
         refresh ();
     }

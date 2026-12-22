@@ -75,7 +75,7 @@ class MemosWindow : Gtk.ApplicationWindow {
         rename = deck.add_take_action ("Rename…", () => rename_memo ((Gtk.Widget) rename));
         deck.add_take_action ("Delete", delete_memo);
         b.append (deck);
-        child = b;
+        child = glass_page (this, b);
         close_request.connect (() => {
             if (rec != null) rec.stop ();
             if (player != null) player.stop (300);

@@ -153,16 +153,6 @@ public class Rail : Gtk.Widget {
     }
 
     private void draw_banner (Cairo.Context cr, int w, int h) {
-        // the backdrop, and its edge
-        var bg = new Cairo.Pattern.linear (0, 0, 0, h);
-        bg.add_color_stop_rgb (0, 0x14 / 255.0, 0x14 / 255.0, 0x16 / 255.0);
-        bg.add_color_stop_rgb (1, 0x09 / 255.0, 0x09 / 255.0, 0x0A / 255.0);
-        cr.set_source (bg);
-        cr.paint ();
-        cr.set_source_rgba (1, 1, 1, 0.06);
-        cr.rectangle (w - 1, 0, 1, h);
-        cr.fill ();
-
         // the cloth, with the swallowtail cut out of its foot
         double l = CLOTH_X, r = w - CLOTH_X, top = CLOTH_TOP, bottom = h - CLOTH_BOTTOM;
         cr.save ();

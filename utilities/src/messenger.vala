@@ -610,7 +610,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
         pages.add_named (network_page, "network");
         pages.vexpand = true;
         b.append (pages);
-        child = b;
+        child = glass_page (this, b);
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, c, m) => { if (k == Gdk.Key.Escape) { close (); return true; } return false; });
@@ -1030,7 +1030,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
         buttons.append (cancel);
         buttons.append (ok);
         box.append (buttons);
-        d.child = box;
+        d.child = Crimson.glass_page (d, box, null, buttons);
         Card? card = null;
         code.buffer.changed.connect (() => {
             card = Card.from_code (code.buffer.text);

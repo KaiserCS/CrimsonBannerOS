@@ -59,7 +59,7 @@ class DisksWindow : Gtk.ApplicationWindow {
         rs.child = detail;
         cols.append (rs);
         b.append (cols);
-        child = b;
+        child = glass_page (this, b);
 
         detail.append (Crimson.empty_state ("drive-harddisk-symbolic", "Looking for drives…", "Drives and USB sticks are listed on the left as soon as they're found."));
         if (sample) { fill_sample (); return; }
@@ -423,9 +423,10 @@ class DisksWindow : Gtk.ApplicationWindow {
         var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         buttons.halign = Gtk.Align.END;
         buttons.margin_top = 6;
-        var cancel = new Gtk.Button.with_label ("Cancel");
+        var cancel = Crimson.pill ("Cancel");
         cancel.clicked.connect (() => dlg.close ());
         var go = new Gtk.Button.with_label ("Erase and format");
+        go.add_css_class ("pill");
         go.add_css_class ("danger");
         go.clicked.connect (() => {
             var fs = FORMAT_TYPES[type.selected];
@@ -435,7 +436,7 @@ class DisksWindow : Gtk.ApplicationWindow {
         });
         buttons.append (cancel); buttons.append (go);
         box.append (buttons);
-        dlg.child = box;
+        dlg.child = Crimson.glass_page (dlg, box, null, buttons);
         dlg.present ();
         cancel.grab_focus ();
     }

@@ -49,7 +49,7 @@ class ShotWindow : Gtk.ApplicationWindow {
         recent = deck.add_recent ("Recent", "Screenshots you take are shown here.");
         recent.picked.connect ((f) => show_take (f, false));
         b.append (deck);
-        child = b;
+        child = glass_page (this, b);
 
         if (sample) {
             var pb = sample_picture (1280, 800, 0.6);

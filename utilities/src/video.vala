@@ -289,6 +289,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         Crimson.Theme.from_settings (out mode, out accent);
         Crimson.Theme.apply_mode (Crimson.Mode.DARK, accent);
         add_css_class ("video-window");
+        Crimson.glass_window (this);
+        Crimson.on_glass (face_slot);
         if (!sample) memory.load ();
         else { memory.volume = 80; memory.subtitles = true; }
         thumbs.sample = sample;
@@ -344,19 +346,18 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         css_added = true;
         var p = new Gtk.CssProvider ();
         p.load_from_string ("""
-            window.video-window { background-color: #09090A; }
             .video-stage { background-color: #000000; border-radius: 10px; }
-            .video-bezel { padding: 14px 16px 16px; background-color: #1B1B1E;
-                background-image: linear-gradient(to bottom, #2C2C31, #17171A 60%, #111113); }
+            /* the set stands in the window's glass: its case is dark metal round the screen */
+            .video-bezel { margin: 8px 8px 6px; padding: 12px; border-radius: 16px; background-color: #1B1B1E;
+                background-image: linear-gradient(to bottom, #2C2C31, #17171A 60%, #111113);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.62), 0 2px rgba(255, 255, 255, 0.16); }
             .video-bezel > .video-stage { box-shadow: 0 0 0 1px #000000, 0 0 0 3px #26262B, 0 1px 0 3px rgba(255, 255, 255, 0.08); }
-            .video-bezel.full { padding: 0; background: none; }
+            .video-bezel.full { margin: 0; padding: 0; background: none; box-shadow: none; }
             .video-bezel.full > .video-stage { border-radius: 0; box-shadow: none; }
             .video-glass { border-radius: 10px;
                 background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 38%);
                 box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55), inset 0 2px 6px rgba(0, 0, 0, 0.6); }
-            .video-face { background-color: #141417; border-top: 1px solid #000000; padding: 8px 16px 12px;
-                background-image: linear-gradient(to bottom, #1E1E22, #121215);
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.07); }
+            .video-face { padding: 4px 16px 14px; }
             .video-face.floating { background-color: rgba(20, 20, 23, 0.88); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 12px 18px 14px; }
             .video-time { font-size: 12px; color: @muted; font-feature-settings: "tnum"; }
             .video-lcd { border-radius: 8px; padding: 4px 12px; }
@@ -385,7 +386,6 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             menubutton.pill > button:hover { background-color: @hover; }
             menubutton.pill.on > button { background-color: @accent_soft; border-color: @accent; color: @accent_text; }
             .video-face button.pill { padding: 5px 12px; font-size: 11px; }
-            .video-list { background-color: #161619; border-left: 1px solid @rule; }
             .video-list list { background: none; }
             .video-list row { padding: 7px 8px; border-radius: 6px; margin: 1px 6px; }
             .video-list row.now { background-color: @accent_soft; box-shadow: inset 0 0 0 1px @accent; }
@@ -651,6 +651,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         transport.append (prev_key);
         play_key.add_css_class ("deck-key");
         play_key.add_css_class ("main");
+        play_key.add_css_class ("accent");
         play_key.valign = Gtk.Align.CENTER;
         play_key.clicked.connect (play_pause);
         transport.append (play_key);
@@ -729,6 +730,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private void build_list () {
         var panel = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         panel.add_css_class ("video-list");
+        Crimson.on_glass (panel);
         panel.width_request = 300;
         var head = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         head.margin_start = 14; head.margin_end = 14; head.margin_top = 14; head.margin_bottom = 8;
@@ -1118,10 +1120,10 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     }
 
     private void refresh_settings () {
-        speed_pill.label = "SPEED " + video_speed_text (memory.speed); speed_pill_fs.label = "SPEED " + video_speed_text (memory.speed);
+        speed_pill.label = "Speed " + video_speed_text (memory.speed); speed_pill_fs.label = "Speed " + video_speed_text (memory.speed);
         var speed = lookup_action ("speed") as SimpleAction;
         for (int i = 0; i < VIDEO_SPEEDS.length; i++) if (Math.fabs (VIDEO_SPEEDS[i] - memory.speed) < 0.001 && speed != null) speed.set_state (new Variant.int32 (i));
-        repeat_pill.label = "REPEAT: " + (memory.repeat == "one" ? "THIS ONE" : memory.repeat.up ());
+        repeat_pill.label = "Repeat: " + (memory.repeat == "one" ? "this one" : memory.repeat);
         if (memory.repeat != "off") { repeat_pill.add_css_class ("on"); flag_repeat.add_css_class ("on"); }
         else { repeat_pill.remove_css_class ("on"); flag_repeat.remove_css_class ("on"); }
         if (memory.show_list) list_pill.add_css_class ("on"); else list_pill.remove_css_class ("on");
@@ -1146,27 +1148,27 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         bool on = memory.subtitles && n_text > 0;
         var tracks = new GLib.Menu ();
         tracks.append (on ? "Off" : "✓ Off", "win.subtitle(-1)");
-        string chosen = "OFF";
+        string chosen = "off";
         for (int i = 0; i < n_text; i++) {
             var name = player != null ? player.track_name ("text", i) : (i == 0 ? "English" : "Spanish");
             bool this_one = on && i == cur_text;
-            if (this_one) chosen = name.up ();
+            if (this_one) chosen = name;
             tracks.append ((this_one ? "✓ " : "") + name, "win.subtitle(%d)".printf (i));
         }
         subs_menu.append_section (null, tracks);
         var more = new GLib.Menu ();
         more.append ("Load a subtitle file…", "win.subtitle(-2)");
         subs_menu.append_section (null, more);
-        subs_pill.label = "SUBTITLES: " + chosen; subs_pill_fs.label = "SUBTITLES: " + chosen;
+        subs_pill.label = "Subtitles: " + chosen; subs_pill_fs.label = "Subtitles: " + chosen;
         if (on) { subs_pill.add_css_class ("on"); subs_pill_fs.add_css_class ("on"); }
         else { subs_pill.remove_css_class ("on"); subs_pill_fs.remove_css_class ("on"); }
         string sound = "—";
         for (int i = 0; i < n_audio; i++) {
             var name = player != null ? player.track_name ("audio", i) : (i == 0 ? "English" : "French");
-            if (i == cur_audio) sound = name.up ();
+            if (i == cur_audio) sound = name;
             audio_menu.append ((i == cur_audio ? "✓ " : "") + name, "win.audio(%d)".printf (i));
         }
-        audio_pill.label = "AUDIO: " + sound;
+        audio_pill.label = "Audio: " + sound;
         audio_pill.visible = n_audio > 1;
     }
 

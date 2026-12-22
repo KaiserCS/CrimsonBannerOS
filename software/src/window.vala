@@ -39,10 +39,9 @@ public void add_css () {
     css_added = true;
     var css = new Gtk.CssProvider ();
     css.load_from_string ("""
-        .sw-side { border-right: 1px solid @rule; padding: 20px 14px 16px 14px; }
+        .sw-side { padding: 20px 14px 16px 14px; }
         .sw-side.narrow { padding: 20px 8px 16px 8px; }
         .sw-side button.nav { padding: 8px 10px; }
-        .sw-side button.nav.on { box-shadow: inset 3px 0 @accent; }
         .glow { background-image: linear-gradient(155deg, alpha(@accent, 0.19), transparent 55%); }
         .hero { padding: 24px 28px; }
         button.card { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 14px; min-height: 80px; }
@@ -89,9 +88,8 @@ public void add_css () {
         window.sw-window button.pill:hover, window.sw-window button.card:hover, window.sw-window button.src:hover, window.sw-window button.chip:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
         window.sw-window button.pill:active, window.sw-window button.card:active, window.sw-window button.src:active, window.sw-window button.chip:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); transform: translateY(1px); }
-        window.sw-window button.pill.on, window.sw-window button.src.on, window.sw-window button.chip.on, window.sw-window .sw-side button.nav.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+        window.sw-window button.pill.on, window.sw-window button.src.on, window.sw-window button.chip.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
-        window.sw-window .sw-side button.nav { border: none; border-radius: 10px; }
         window.sw-window button.pill.accent { background-color: @accent; color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
@@ -256,6 +254,7 @@ public class Window : Gtk.ApplicationWindow {
         Object (application: app, title: "Software");
         set_default_size (1120, 740);
         add_css_class ("sw-window");
+        Crimson.glass_window (this);
         system_item.id = "system";
         system_item.name = "The system";
         aur_item.id = "aur-updates";
@@ -268,13 +267,17 @@ public class Window : Gtk.ApplicationWindow {
         data_dir = FileUtils.test (Path.build_filename (Config.DATA, "catalog.json"), FileTest.EXISTS) ? Config.DATA : Config.SOURCE;
 
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        root.append (sidebar ());
+        var places = sidebar ();
+        Crimson.on_glass (places);
+        root.append (places);
         var main = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         main.hexpand = true;
-        main.append (top_bar ());
+        var top = top_bar ();
+        Crimson.on_glass (top);
+        main.append (top);
         page.hscrollbar_policy = Gtk.PolicyType.NEVER;
         page.vexpand = true;
-        main.append (page);
+        main.append (Crimson.deck_sheet (page, "under-bar beside"));
         root.append (main);
         child = root;
 
@@ -319,7 +322,7 @@ public class Window : Gtk.ApplicationWindow {
         base.size_allocate (width, height, baseline);
         bool n = width < NARROW;
         int cols = columns_for (250);
-        content_width = width - (n ? 64 : 236);
+        content_width = width - (n ? 64 : 236) - 8;      // the glass past the sheet
         if (n != narrow) {
             narrow = n;
             Idle.add (() => { fit_width (); return GLib.Source.REMOVE; });
@@ -402,7 +405,7 @@ public class Window : Gtk.ApplicationWindow {
 
     private Gtk.Widget top_bar () {
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        top.margin_start = 28; top.margin_end = 28; top.margin_top = 18; top.margin_bottom = 10;
+        top.margin_start = 12; top.margin_end = 16; top.margin_top = 12; top.margin_bottom = 12;
         var status = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         status.add_css_class ("status");
         status.valign = Gtk.Align.CENTER;

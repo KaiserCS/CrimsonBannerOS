@@ -109,7 +109,7 @@ class CameraWindow : Gtk.ApplicationWindow {
         strip = deck.add_recent ("Recent photos", "Pictures you take are saved in Pictures and shown here.");
         strip.picked.connect ((f) => open_file (this, f));
         b.append (deck);
-        child = b;
+        child = glass_page (this, b);
         close_request.connect (() => { cleanup (); return false; });
 
         if (sample) {

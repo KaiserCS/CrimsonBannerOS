@@ -29,7 +29,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         this.org = org;
         this.persist = persist;
         set_default_size (1240, 860);
-        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
+        Crimson.glass_window (this);   // DESIGN.md, "Glass"
 
         var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         side.width_request = 230;
@@ -77,8 +77,9 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         scroll.hexpand = true;
         scroll.vexpand = true;
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        Crimson.on_glass (side);
         root.append (side);
-        root.append (scroll);
+        root.append (Crimson.deck_sheet (scroll, "beside"));
         child = root;
         show_page ("overview");
     }
@@ -266,7 +267,8 @@ public class CouncilWindow : Gtk.ApplicationWindow {
     }
 
     private static Gtk.DropDown choice (string[] items, int selected) {
-        var d = new Gtk.DropDown.from_strings (items);
+        string[] ended = items;        // GTK reads to a NULL, which Vala's copy has and a const array needn't
+        var d = new Gtk.DropDown.from_strings (ended);
         if (selected >= 0 && selected < items.length) d.selected = (uint) selected;
         d.halign = Gtk.Align.START;
         return d;

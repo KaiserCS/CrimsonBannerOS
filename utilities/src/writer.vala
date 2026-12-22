@@ -85,7 +85,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         Object (application: app, title: "Writer");
         this.sample = sample;
         set_default_size (1180, 800);
-        add_css_class ("deck-look");
+        Crimson.glass_window (this);
         add_css_class ("writer-window");
         writer_css ();
         checker = sample ? null : Spelling.Checker.get_default ();
@@ -150,15 +150,15 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             .writer-outline { border-right: 1px solid @rule; }
             .writer-outline row { border-radius: 6px; padding: 5px 8px; margin: 0 6px; }
             .writer-outline row:selected { background-color: alpha(@fg, 0.08); box-shadow: inset 3px 0 @accent; color: @fg; }
-            .writer-status { border-top: 1px solid @rule; padding: 4px 14px; }
+            .writer-status { padding: 2px 16px 8px; }
             .writer-swatch { min-width: 22px; min-height: 22px; padding: 0; border-radius: 5px; border: 1px solid alpha(@fg, 0.25); }
             .template button { padding: 0; border-radius: 4px; background: none; }
             .template-sheet { background-color: #FFFFFF; border-radius: 4px; }
             .writer-recent row { border-radius: 8px; padding: 8px 8px; }
             .colour-line { min-height: 3px; border-radius: 1px; margin: 0 7px; }
             /* on the deck (DESIGN.md, "Deck keys"): the tools as small raised keys on a raised bar, a format that is on
-               pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk,
-               the status line a raised foot. Made of the theme's own backdrop, so it follows dark and light. */
+               pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk.
+               Made of the theme's own backdrop, so it follows dark and light. */
             .writer-tools { border: none; padding: 7px 10px 8px; background-color: mix(@backdrop_top, @fg, 0.03);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.06));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 1px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.18), 0 -1px rgba(0, 0, 0, 0.25); }
@@ -183,10 +183,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             .writer-outline row:selected { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
                 background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
                 box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70); }
-            .writer-status { border-top: none; background-color: mix(@backdrop_top, @fg, 0.03);
-                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.05));
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 -1px rgba(0, 0, 0, 0.40); }
-            .high-contrast .writer-tools, .high-contrast .writer-strip, .high-contrast .writer-outline, .high-contrast .writer-status, .high-contrast .writer-tools button.tool,
+            .high-contrast .writer-tools, .high-contrast .writer-strip, .high-contrast .writer-outline, .high-contrast .writer-tools button.tool,
             .high-contrast .writer-strip button.tool, .high-contrast .writer-tools menubutton.tool > button, .high-contrast .writer-tools dropdown > button,
             .high-contrast .writer-strip dropdown > button, .high-contrast .writer-outline row:selected {
                 background-image: none; box-shadow: none; transform: none; }
@@ -264,7 +261,8 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         // the name, its state, and what's done with the whole document
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        head.margin_start = 16; head.margin_end = 12; head.margin_top = 10; head.margin_bottom = 8;
+        head.margin_start = 16; head.margin_end = 12; head.margin_top = 10; head.margin_bottom = 10;
+        Crimson.on_glass (head);
         var names = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         names.hexpand = true;
         doc_name.xalign = 0;
@@ -325,6 +323,8 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         mb.append (menu_item ("Close document", () => close (), menu_pop));
         head.append (more);
         root.append (head);
+        var work = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        root.append (Crimson.deck_sheet (work, "under-bar over-foot"));
 
         // one row of tools
         var t = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
@@ -341,8 +341,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         style_box.tooltip_text = "Paragraph style (Ctrl+0, 1, 2, 3)";
         style_box.notify["selected"].connect (() => { if (!syncing) { view.set_style ((WStyle) style_box.selected); view.grab_focus (); } });
         t.append (style_box);
-        font_box = new Gtk.DropDown.from_strings (FONTS);
-        font_box.width_request = 150;
+        font_box = choice (FONTS, 150);
         font_box.tooltip_text = "Font";
         font_box.notify["selected"].connect (() => {
             if (syncing) return;
@@ -351,7 +350,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             view.grab_focus ();
         });
         t.append (font_box);
-        size_box = new Gtk.DropDown.from_strings (SIZES);
+        size_box = choice (SIZES, -1);
         size_box.width_request = 72;
         size_box.tooltip_text = "Size, in points";
         size_box.notify["selected"].connect (() => {
@@ -420,10 +419,10 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         gap.hexpand = true;
         t.append (gap);
         t.append (tool ("edit-find-symbolic", "Find and replace (Ctrl+F, Ctrl+H)", () => show_find (false)));
-        root.append (t);
+        work.append (t);
 
-        root.append (build_find ());
-        root.append (build_strips ());
+        work.append (build_find ());
+        work.append (build_strips ());
 
         // the outline beside the pages
         var body = new Gtk.Paned (Gtk.Orientation.HORIZONTAL);
@@ -456,11 +455,12 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         scroll.hexpand = true;
         body.end_child = scroll;
         body.position = 220;
-        root.append (body);
+        work.append (body);
 
         // the status line
         var st = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
         st.add_css_class ("writer-status");
+        Crimson.on_glass (st);
         foreach (var l in new Gtk.Label[] { st_page, st_words, st_spell }) { l.add_css_class ("caption"); l.add_css_class ("dim-label"); st.append (l); }
         var sgap = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         sgap.hexpand = true;
@@ -739,7 +739,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         rs.vexpand = true;
         rs.hscrollbar_policy = Gtk.PolicyType.NEVER;
         page.append (rs);
-        return page;
+        return Crimson.glass_page (this, page, head);
     }
 
     private static string recent_file () { return Path.build_filename (Environment.get_user_config_dir (), "redstar-writer", "recent.json"); }
@@ -1048,8 +1048,6 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         box.append (said);
         var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         foot.halign = Gtk.Align.END;
-        foot.vexpand = true;
-        foot.valign = Gtk.Align.END;
         var cancel = Crimson.pill ("Cancel");
         cancel.clicked.connect (() => w.close ());
         foot.append (cancel);
@@ -1080,7 +1078,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         });
         foot.append (ok);
         box.append (foot);
-        w.child = box;
+        w.child = Crimson.glass_page (w, box, null, foot);
         name.activate.connect (() => ok.clicked ());
         return w;
     }

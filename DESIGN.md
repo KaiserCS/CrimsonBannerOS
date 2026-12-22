@@ -1,15 +1,15 @@
 # Crimson Banner OS design guideline
 
-Crimson Banner OS looks like one well-made piece of equipment: a graphite deck with smoked glass laid over it, lit from above, with a single crimson signal. It is quiet until it needs your attention, and written in plain words.
+Crimson Banner OS looks like one well-made piece of equipment: graphite decks set into panes of smoked glass, lit from above, with a single crimson signal. It is quiet until it needs your attention, and written in plain words.
 
 This file is the guideline in the repository; the shared copy is a Claude doc kept in step with it. When the two differ, change both in the same change.
 
 ## Principles
 
-The deck is the equipment you work on. The glass is what the desktop lays over your work. Both sit under the same light and carry the same accent, so they read as one object. Six rules decide between options.
+The deck is the equipment you work on. The glass is what holds it: the desktop's own surfaces and every app's window. Both sit under the same light and carry the same accent, so they read as one object. Six rules decide between options.
 
 1. **Graphite is the room, the accent is the signal.** Backdrops and panels are near-neutral dark greys. The accent (crimson unless the person picks another) marks only what is on, chosen, or the one action to take.
-2. **Deck to work on, glass to look through.** An app's window is solid deck. Glass is for what lies over something else: the taskbar, Start, the sidebar, notifications, window frames. [Materials](#materials) says which to use.
+2. **Deck to work on, glass around it.** An app's window is one pane of the person's glass. What steers the app sits on the pane, and the work is on a sheet of solid deck set into it. Nothing a person reads or writes for a while is on glass. [Materials](#materials) says which to use.
 3. **Quiet until needed.** Hover, focus and selection show; everything else rests. A border, label, reflection or colour that carries no information is removed or kept faint.
 4. **One construction everywhere.** Every program of ours (the desktop, the login screen, the utilities, Software and our apps) shares `crimson-gtk/`: the tokens (`data/dark.css`, `data/light.css`) and the classes (`data/base.css`) in GTK CSS. Apps use the classes; they don't restyle controls. A token changes in both in the same change.
 5. **Plain words.** Sentence case, the action on the button, numbers with units, no emoji.
@@ -21,8 +21,8 @@ Pick the material by what the thing does, not by how it would look.
 
 | Material | Use it for | Follows |
 | --- | --- | --- |
-| **Deck**: solid graphite, raised keys, sunk trays ([Deck](#deck)) | app windows, dialogs, everything a person works in for a while | light and dark, and the accent |
-| **Desktop glass**: a tinted pane that shows what is behind it ([Glass](#glass)) | the desktop's own surfaces that lie over windows or the wallpaper, Weather's panes over its sky and Atlas's over its map | the person's glass tint and opacity; the same in light and dark |
+| **Deck**: solid graphite, raised keys, sunk trays ([Deck](#deck)) | the sheet an app's or a dialog's work is on, everything a person works in for a while | light and dark, and the accent |
+| **Desktop glass**: a tinted pane that shows what is behind it ([Glass](#glass)) | the desktop's own surfaces that lie over windows or the wallpaper, every app's window round its work ([an app's window](#an-apps-window)), Weather's panes over its sky and Atlas's over its map | the person's glass tint and opacity; the same in light and dark |
 | **Fixed smoked glass**: dark, nearly solid, never tinted ([Glass](#glass)) | surfaces shown for a moment or before anyone has signed in: Alt+Tab, signs, tooltips, the lock and login screens | nothing; always dark |
 | **Display glass**: a solid dark face with a sheen | figures and pictures behind a cover: LCD readouts, dials, Terminal's and Video's screens | nothing; it keeps its colours |
 | **Paper, wood, metal and leather** | a few apps whose object is made of them: Notes, Calendar, Paint, Music | nothing; they keep their colours |
@@ -33,7 +33,7 @@ What holds them together:
 - **One set of states.** A key presses in, a chosen thing carries the accent, and focus is a ring, on deck and glass alike ([states](#components)).
 - **One accent, one tint.** The accent marks. The glass tint only colours the pane. They may be the same colour, and the marks must still show when they are.
 - **One set of shapes.** Pills for keys with words, rounds for keys with icons, 12 to 14 for panels ([shapes](#space-shape-and-depth)).
-- **Two materials meet at an edge.** Set one into the other, as Start's brushed graphite foot is set into its glass, rather than fading between them. Don't stack a see-through pane on another; what sits on glass is a lighter part of the same pane.
+- **Two materials meet at an edge.** Set one into the other, as an app's sheet of deck and Start's brushed graphite foot are set into their glass, rather than fading between them. Don't stack a see-through pane on another; what sits on glass is a lighter part of the same pane.
 
 ## Colour
 
@@ -41,7 +41,7 @@ Use the tokens by name (`@accent`, `@fg` and the rest in GTK CSS), never a raw h
 
 | Token | Value | Use it for |
 | --- | --- | --- |
-| `@backdrop_top` → `@backdrop_bottom` | `#1C1C1F` → `#09090A`, top to bottom | every window's background |
+| `@backdrop_top` → `@backdrop_bottom` | `#1C1C1F` → `#09090A`, top to bottom | the sheet of deck in every window |
 | `@panel` | white at 5.5% (`#0EFFFFFF`) | panels and cards lifted off the backdrop |
 | `@panel_border` | white at 9% (`#18FFFFFF`) | the hairline round a panel |
 | `@card` | white at 7% (`#12FFFFFF`) | pills, badges, pressed panels |
@@ -67,7 +67,7 @@ The person can swap the accent for Blue `#0078D4`, Green `#107C10`, Orange `#D83
 Rules:
 
 - One filled accent element per view: the primary button (on the deck, the glossy accent key), or today, or the active tile. Others that are on are pressed in with an accent edge, or use the soft accent with an accent hairline off the deck. Two kinds of small fill are exempt because they report state rather than ask for a press: status lamps (the taskbar's run lamps, Welcome's steps, a REC light) and your own messages in Messenger.
-- Text on the accent is white. Text on graphite is the default foreground, or `@muted` when secondary. Text on desktop glass is white in both themes, or white at 72–74% when secondary, with a short dark shadow; a glass title bar is the one exception, with dark letters on a white glow.
+- Text on the accent is white. Text on graphite is the default foreground, or `@muted` when secondary. Text on desktop glass is white in both themes, or white at 72–74% when secondary (84% in an app's window, which holds more small words), with a short dark shadow; a glass title bar is the one exception, with dark letters on a white glow.
 - The accent on glass is an edge, a wash of about 30% with white text on it, or a lamp. Accent-coloured text (`@accent_text`) stays on the deck, because a tint can be any colour.
 - Errors use words and `@danger` for the destructive action, not the accent; with a crimson accent the two must not be confused.
 - The compositor receives the accent too (snap previews, active title bars): don't hard-code crimson in C either. Two places keep crimson on purpose: the installer, which runs before anyone has chosen an accent, and Crimson Online's toolbar, whose C sheet has no accent token yet.
@@ -182,7 +182,7 @@ Off the deck, in a plain GTK window, pressed is 7% white (or the accent at 75%) 
 
 ## Deck
 
-The deck is what every program of ours is built from: a piece of equipment made of the theme's own backdrop, so it follows dark and light, lit from above.
+The deck is what the work in every program of ours is built from: a piece of equipment made of the theme's own backdrop, so it follows dark and light, lit from above. In a window it is a sheet set into the [glass](#an-apps-window).
 
 | Part | How it's made | Class |
 | --- | --- | --- |
@@ -191,6 +191,8 @@ The deck is what every program of ours is built from: a piece of equipment made 
 | Latched key | pressed in and held while something runs (Record, Play, Shuffle) | `.latched` |
 | On or chosen | pressed in with a 1-point accent edge and a faint accent glow; the text in `@accent_text` | `.on`, `:checked`, `.lit-pill.on` |
 | Sunk tray or well | darker, with an inner shadow from the top and a light lip below; holds a set of keys, a list or a field | `.key-tray`, `.deck-seg`, `.deck-sunk`, `stackswitcher.deck-tabs` |
+| Sheet | the work's ground: the backdrop's gradient with corners of 10, a dark outline and a lit lip, set into the window's glass | `.deck-sheet`, `Crimson.deck_sheet ()` |
+| Open documents | raised pills side by side, the one in front pressed in as a chosen key is | `.deck-tab`, `.on` |
 | Raised panel | a panel or card lifted the same way as a key, without the press | `.deck-raised`, panels and cards in `.deck-look` |
 | Slider | a raised round knob in a sunk groove, the part up to it lit in the accent | `scale` in `.deck-look` |
 | Glossy dome | a round with a highlight across its top: avatars, counts, lamps | `.deck-dome` |
@@ -199,13 +201,13 @@ The deck is what every program of ours is built from: a piece of equipment made 
 
 Shapes: a key with words is a pill; a key with only an icon is round, or a rounded square of 8 on a toolbar; trays round their keys' shape.
 
-Where the classes live: the keys, trays, LCD glass, lit pills and paper for the utilities in `utilities/src/common.vala`; a whole window with `window.deck-look` and `.deck-seg`, `.deck-sunk`, `.deck-raised`, `.deck-dome`, `button.deck-key` in `crimson-gtk/data/deck.css`, which every program's own sheet includes but GTK 4's theme folder for other programs leaves out. In a `.deck-look` window the panels and cards are raised, the sidebar's place in use pressed in, the fields sunk and the pills raised keys (sentence case kept as each app has it). An app's own stylesheet must leave those properties alone, since it sits above the shared one.
+Where the classes live: the keys, trays, LCD glass, lit pills and paper for the utilities in `utilities/src/common.vala`; a whole window with `window.deck-look` and `.deck-seg`, `.deck-sunk`, `.deck-raised`, `.deck-dome`, `button.deck-key` in `crimson-gtk/data/deck.css`, which every program's own sheet includes but GTK 4's theme folder for other programs leaves out. In a `.deck-look` window the panels and cards are raised, the sidebar's place in use pressed in, the fields sunk and the pills raised keys (sentence case kept as each app has it). An app's own stylesheet must leave those properties alone, since it sits above the shared one. What sits on a window's glass is in `crimson-gtk/data/glass.css`, which loads above every app's own sheet.
 
-High contrast flattens all of it: no gradients, shadows or glow, black with white edges, and a 2-point `#FFD700` edge on whatever is on, chosen or latched.
+High contrast flattens all of it, whichever theme is chosen: no gradients, shadows or glow, black with white edges, and a 2-point `#FFD700` edge on whatever is on, chosen or latched.
 
 ## Glass
 
-Glass is the desktop's own material. It lets the person's wallpaper and windows show through, so the desktop feels laid over their work rather than in front of it. It is smoked, tinted and lightly frosted, with the same light as the deck.
+Glass is the system's own material: the desktop's surfaces and the frame of every app are panes of it. It lets the person's wallpaper and windows show through, so the desktop feels laid over their work rather than in front of it. It is smoked, tinted and lightly frosted, with the same light as the deck.
 
 ### How a pane is made
 
@@ -233,10 +235,20 @@ The person sets one glass for the whole desktop in Settings → Desktop & Taskba
 | Frames of the other windows | three quarters of that, at least 20% | 23% | 45% |
 | Start, the sidebar, the clipboard history, Ctrl+Alt+Delete's menu, notifications, window previews, Voice Assistant's pop-up | halfway from that to solid (`Panels.glass_alpha ()`) | 65% | 80% |
 | Weather's panes and the coming hours on its large tile | as set, at least 50%; with a coloured tint, a deeper shade of it and at least 76% (`glass_colour ()`) | 50% or 76% | 60% or 76% |
-
+| An app's window | as Start, at least 76%; with a coloured tint, a deeper shade of it and at least 88% (`window_glass_colour ()`) | 76% or 88% | 80% or 88% |
 | Atlas's panes over its map | as Start, at least 90%, since the map under them has words of its own | 90% | 90% |
 
-The more words a pane holds, the more solid it is. A new surface takes one of these five rules rather than an opacity of its own.
+The more words a pane holds, the more solid it is. A new surface takes one of these six rules rather than an opacity of its own.
+
+### An app's window
+
+Every window and dialog of ours is built the same way, so a person who knows one knows the rest:
+
+- **The pane is the window** (`Crimson.glass_window ()`). It is one piece of glass from edge to edge, the same in light and dark, and it follows the tint and opacity while the window is open.
+- **What steers the app sits straight on the pane** (`Crimson.on_glass ()`): the places on the left, the title and its keys along the top, open documents, the status and a dialog's buttons along the foot. These have no ground or border of their own.
+- **The work is on one sheet of deck** (`Crimson.deck_sheet ()`), which follows light and dark. Say what it is next to (`under-bar`, `over-foot`, `beside`), so the strip of glass round it is 8 points wide wherever there's no bar. Full screen has the work alone, `bare`.
+- **A simple window or dialog** hands its box to `Crimson.glass_page ()`, which leaves the head and the foot on the glass and moves the rest onto the sheet.
+- **An object keeps its own ground** where it is the work: Terminal's screens, Video's set and the game cabinets are set into the glass where the sheet would be.
 
 ### What sits on glass
 
@@ -257,7 +269,7 @@ Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the task
 
 ### Rules for glass
 
-- Use it for the desktop's surfaces. An app's window, its panels and its dialogs are deck. An app may lay glass over a picture of its own, as Weather does over its sky and Atlas over its map. It is never a decoration for a plain panel.
+- Use it for the desktop's surfaces and for an app's window as [above](#an-apps-window). Panels, cards, lists and pages are deck, on the sheet. An app may lay glass over a picture of its own, as Weather does over its sky and Atlas over its map. It is never a decoration for a plain panel.
 - Take the tint and opacity from the settings through the helpers above. Never write a glass colour into a view.
 - Design every pane over a white window, a dark window and a busy photo, with the smoked glass, the accent and a pale tint, at 30%, 60% and 100%.
 - Keep paragraphs off the taskbar and title bars. Long text goes in a more solid pane, a well or the deck.
@@ -272,13 +284,14 @@ Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the task
 | `Look.taskbar_glass ()` in `shell/src/look.vala` | the taskbar, Start, notifications and window previews |
 | `panel_glass ()` in `utilities/src/panels.vala` | the sidebar, the clipboard history and Ctrl+Alt+Delete's menu, `window.crimson-panel.glass` |
 | `Crimson.glass_css ()`, `Crimson.glass_colour ()` in `crimson-gtk/theme.vala` | panes an app lays over a picture of its own: Weather's, `.weather-glass`, and its Start tile's hours, `.live-hours`; Atlas's, `.atlas-glass` |
+| `Crimson.glass_window ()`, `on_glass ()`, `deck_sheet ()`, `glass_page ()` and `window_glass_colour ()` in `crimson-gtk/theme.vala`, `data/glass.css` | an app's window and what sits on its glass |
 | `glass_paint ()`, `titlebar_glass_side ()` in `compositor/titlebar.c` | glass window frames |
 
 ## Where it's used
 
 ### The apps
 
-Every app is deck. These notes say what each adds to it.
+Every app is a pane of glass with its work on a sheet of deck ([an app's window](#an-apps-window)). These notes say what each adds to it.
 
 - **Calculator**: keypad in a tray, the display, 2nd and hyp, its history on a till roll.
 - **Clock**: the stopwatch and the timer on the display, raised keys, laps on a till roll.
@@ -299,7 +312,7 @@ Every app is deck. These notes say what each adds to it.
 - **Files** (scoped to `window.files-window`): the tabs as raised pills, the open one pressed in with an accent edge; back, forward, the view keys, the menu and the kind filters as raised keys, the view keys in a sunk tray, the chosen ones and the place in use pressed in with an accent edge; folders and files as raised cards in the grid, a folder's with a tab, and pictures as prints; the Shelf an actual shelf, apart from the status: a recessed back wall and a ledge along its foot that its files, as raised cards, and its keys stand on, casting shadows, Move here the glossy accent key; the status under glass in a dark bezel; in the details the preview in a sunk well and the buttons as raised keys.
 - **Messenger** (`.deck-look`): the pages as keys in a sunk tray, the people in a sunk well with the chosen one pressed in, the conversation on a raised panel with its messages as glossy raised bubbles, yours in the accent; avatars, the unread count and the network lamp as glossy domes; the box to write in sunk; each Network card a raised panel.
 - **Studio** (`.deck-look`): the three new-file cards as large raised keys that press in, the recent files in a sunk well, `.studio-well`.
-- **Writer, Sheets and Slides** (`.deck-look`, from `office.vala` and Writer's own sheet): the tools as small raised keys on a raised bar, a format that is on pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk with the chosen row pressed in, the status line a raised foot, open documents' tabs as raised pills.
+- **Writer, Sheets and Slides** (`.deck-look`, from `office.vala` and Writer's own sheet): the tools as small raised keys on a raised bar, a format that is on pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk with the chosen row pressed in, the title, the open documents' tabs and the status line on the glass.
 - **Settings** (`.deck-look`, `data/settings.css`): the sidebar's page in use pressed in, the search sunk, each group a raised panel, the theme miniatures as raised keys that press in when chosen, the menus as raised keys, the accent colours as drops of glossy enamel drawn in Cairo.
 - **Software** (its own sheet, `window.sw-window`, since it builds apart from the utilities): the programs' cards, sources, chips and pills as raised keys, the chosen place, source or filter pressed in with an accent edge, the hero a raised panel, the search sunk, the letter icons glossy tiles.
 - **Welcome** (`.deck-look`): the themes as raised keys pressed in when chosen, the accent colours as round glossy enamel, the steps as lamps lit in the accent, the shortcuts as raised keycaps.
@@ -320,7 +333,7 @@ All in `shell/src/look.vala` unless named.
 - **Task View, Alt+Tab and Snap Assist** (`src/taskview.vala`, `src/switcher.vala`, `src/windowcard.vala`, `src/desktoptray.vala`): a monitor wall, dark in both themes because it shows other windows. Each window is a monitor, its picture in a raised graphite bezel over a label strip with the program's icon and title; the window that was in front when Task View opened has a lit tally lamp beside its title. The wall picks one to five columns so every window fits without scrolling (`Switching.wall_columns`, cards at most 460 px wide). Below it a line of keycaps names what the keys do, and the desktops are raised keys in a sunk tray, the one shown pressed in with an accent edge and the one in use with a lit lamp; resting on a desktop's key for 250 ms, or moving onto it with the keyboard, shows its windows on the wall. Alt+Tab is one row of the same monitors in a raised panel, scrolling with the chosen one centred and faded at the ends, over a readout with the chosen window's name, its desktop (when Alt+Tab shows every desktop) and "3 of 8". Settings → Desktop & Taskbar → "Alt+Tab shows windows as" offers **A stack** (`AltTabStyle`): the windows in perspective, leaning back towards the left, the chosen one in front and taking up most of the screen (its picture fitted into 58% of the screen's width and 55% of its height, `Switching.stack_picture`) with an accent top edge and the rest darker the further back they are; the readout is a pill below. Stack needs the GPU renderer and falls back to the row with Cairo. In high contrast the wall is black with white edges, and the lit lamps, the shown desktop, the chosen window and focus are #FFD700.
 - **Lock screen**: the field sunk glass, its keys round glossy domes 40 px across, the account picture (here and in Start) under a dome's highlight. With Crimson Banner's login screen installed, a **Switch user** pill key in the same glass sits bottom left, opposite Restart and Shut down. Start's Power menu offers Switch user after Lock.
 - **Login screen** (`greeter/src/window.vala`), to match the lock screen: its card raised smoked glass, the fields sunk glass, Sign in the glossy accent key, the picture and letters glossy domes, and Sleep, Restart, Shut down and the desktop's menu raised glass keys. The people sit in a sunk tray. A tile lifts to a raised key under the pointer, and the chosen person is pressed in with an accent edge. Someone already signed in has a status lamp lit on their dome, cut out by a dark ring so it reads on a crimson letter, with "Signed in" under their name. Their card replaces the password with "Signed in since 9:14 AM" and a **Switch to …** key, and states that switching shows their lock screen. After a desktop's Switch user, a raised glass **Back to …** key sits top right, opposite the computer's name, and Esc does the same. In high contrast the tray has a white edge, and the chosen tile and the lamps are #FFD700.
-- **Installer** (`installer/src/window.vala`): Next and Install the glossy accent key, Back and the rest raised dark keys, the fields sunk, the menus raised keys, the choices raised panels with the chosen one pressed in with an accent edge, the file systems keys in a sunk tray, the partition bar, the progress and the strength gauge glossy in sunk troughs, the tips a raised panel and the foot a raised bar.
+- **Installer** (`installer/src/window.vala`): Next and Install the glossy accent key, Back and the rest raised dark keys, the fields sunk, the menus raised keys, the choices raised panels with the chosen one pressed in with an accent edge, the file systems keys in a sunk tray, the partition bar, the progress and the strength gauge glossy in sunk troughs, and the tips a raised panel; the cloth with the steps and the foot are on the glass.
 - **Crimson Online's toolbar** (`browser/src/browser.c`, in the window's own colours so it follows light and dark): a raised bar with round raised keys, the address sunk, the tabs and bookmarks raised pills and the open tab pressed in with a crimson edge.
 
 ## Window title bars
@@ -389,7 +402,17 @@ On desktop glass the contrast depends on what is behind it. These are worked out
 | Start, the sidebar and pop-ups with the taskbar at 60% (80%) | 8.9:1 | 4.2:1 | 3.0:1 |
 | Any of them at 100% | 17.0:1 | 5.6:1 | 4.2:1 |
 
-The smoked glass at its first setting passes. Coloured or fainter glass can fall short of 4.5:1 over a white window, because deepening a tint only accounts for the solid colour and not for the frost or for what shows through. Until that is closed, keep the first settings as they are, keep the shadow under text on glass, and treat a more solid pane or high contrast as the way out.
+An app's window has its own rule, because it holds more words. White and the muted white (84%) on it, over the same white window:
+
+| On an app's window | Smoked glass | Crimson tint | Deepened yellow tint |
+| --- | --- | --- | --- |
+| With the taskbar at 30% | 7.7:1, muted 6.1:1 | 8.8:1, muted 6.7:1 | 7.8:1, muted 6.1:1 |
+| With the taskbar at 60% | 8.9:1, muted 6.9:1 | 8.8:1, muted 6.7:1 | 7.8:1, muted 6.1:1 |
+| With the taskbar at 100% | 17.0:1, muted 12.2:1 | 11.8:1, muted 8.7:1 | 11.3:1, muted 8.5:1 |
+
+`crimson-gtk/test/css.vala` checks that every tint and opacity keeps 4.5:1 there with the sheen counted too.
+
+On the desktop's own surfaces, the smoked glass at its first setting passes. Coloured or fainter glass can fall short of 4.5:1 over a white window, because deepening a tint only accounts for the solid colour and not for the frost or for what shows through. Until that is closed, keep the first settings as they are, keep the shadow under text on glass, and treat a more solid pane or high contrast as the way out.
 
 Both gaps found on the deck are closed: muted text is now `#969AA0`, and small accent-coloured text (links, `.kicker.accent`, pills that are on) uses `@accent_text`, the accent mixed 45% with white on dark and the accent itself on light.
 
@@ -402,7 +425,7 @@ Also:
 
 Before a screen ships:
 
-- [ ] The right [material](#materials): deck for a window, glass only over something else
+- [ ] The right [material](#materials): the window a pane of glass, the work on one sheet of deck, nothing long to read on the glass
 - [ ] Only `crimson-gtk` classes and tokens; no new colours or raw hex in views
 - [ ] At most one filled accent element in view (status lamps and your own messages aside)
 - [ ] Line icons on the grid above, or the app pictures; no emoji

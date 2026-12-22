@@ -55,7 +55,7 @@ class MineWindow : Gtk.ApplicationWindow {
         frame.child = grid;
         frame.vexpand = true;
         var bezel = cabinet (frame);
-        bezel.margin_start = bezel.margin_end = 12;
+        bezel.margin_start = bezel.margin_end = bezel.margin_top = 12;
         root.append (bezel);
         root.append (status);
         var help = new Gtk.Label ("Right-click or F to flag   ·   S to scan   ·   F1 for a new game");
@@ -63,7 +63,7 @@ class MineWindow : Gtk.ApplicationWindow {
         help.justify = Gtk.Justification.CENTER;
         help.margin_bottom = 10;
         root.append (help);
-        child = root;
+        child = Crimson.glass_page (this, root, bar);
         var keys = new Gtk.EventControllerKey ();
         keys.set_propagation_phase (Gtk.PropagationPhase.CAPTURE);
         keys.key_pressed.connect (on_key);

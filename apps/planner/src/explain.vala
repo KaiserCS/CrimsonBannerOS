@@ -133,12 +133,16 @@ public class ExplainWindow : Gtk.Window {
         var close = Crimson.pill ("Close");
         close.halign = Gtk.Align.END;
         close.clicked.connect (() => this.close ());
-        col.append (close);
 
         scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.child = col;
-        child = scroll;
+        scroll.hexpand = true;
+        scroll.vexpand = true;
+        var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        page.append (scroll);
+        page.append (close);
+        child = Crimson.glass_page (this, page, null, close);
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, c, m) => {

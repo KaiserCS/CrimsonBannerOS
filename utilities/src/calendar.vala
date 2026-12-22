@@ -138,7 +138,7 @@ class CalendarWindow : Gtk.ApplicationWindow {
         right.append (bottom);
         cols.append (right);
         b.append (cols);
-        child = b;
+        child = glass_page (this, b);
 
         month.day_selected.connect (refresh);
         month.next_month.connect (mark);

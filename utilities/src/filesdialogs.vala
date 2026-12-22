@@ -56,7 +56,7 @@ public async string? ask_text (Gtk.Window parent, string title, string question,
     entry.activate.connect (() => { result = entry.text.strip (); w.close (); });
     cancel.clicked.connect (() => w.close ());
     w.close_request.connect (() => { Idle.add (() => { done (); return GLib.Source.REMOVE; }); return false; });
-    w.child = b;
+    w.child = Crimson.glass_page (w, b, null, b.get_last_child ());
     w.present ();
     entry.grab_focus ();
     string stem, ext;
@@ -79,7 +79,7 @@ public async string? ask_pack (Gtk.Window parent, string initial, out int format
     entry.text = initial;
     entry.hexpand = true;
     row.append (entry);
-    var kinds = new Gtk.DropDown.from_strings (PACK_FORMATS);
+    var kinds = Utility.choice (PACK_FORMATS, -1);
     row.append (kinds);
     b.append (row);
     var hint = Crimson.muted (".zip opens anywhere; .tar.xz is smallest; .7z is 7-Zip's.");
@@ -92,7 +92,7 @@ public async string? ask_pack (Gtk.Window parent, string initial, out int format
     entry.activate.connect (() => { result = entry.text.strip (); chosen = (int) kinds.selected; w.close (); });
     cancel.clicked.connect (() => w.close ());
     w.close_request.connect (() => { Idle.add (() => { done (); return GLib.Source.REMOVE; }); return false; });
-    w.child = b;
+    w.child = Crimson.glass_page (w, b, null, b.get_last_child ());
     w.present ();
     entry.grab_focus ();
     yield;
@@ -185,7 +185,7 @@ public class BatchRenameWindow : Gtk.Window {
         go = Crimson.pill ("Rename", true);
         go.clicked.connect (() => apply ());
         b.append (buttons_row (cancel, go));
-        child = b;
+        child = Crimson.glass_page (this, b, null, b.get_last_child ());
         update ();
     }
 
@@ -236,7 +236,7 @@ public class BatchRenameWindow : Gtk.Window {
         problems.label = bad > 0 ? "%s: %s".printf (bad == 1 ? "One name can't be used" : "%d names can't be used".printf (bad), first_problem) : "";
         problems.visible = bad > 0;
         go.sensitive = changes > 0 && bad == 0;
-        go.label = changes > 0 ? "RENAME %s".printf (items_text (changes).up ()) : "RENAME";
+        go.label = changes > 0 ? "Rename %s".printf (items_text (changes)) : "Rename";
     }
 
     private void apply () {
@@ -309,7 +309,7 @@ public class ConnectWindow : Gtk.Window {
         var ok = Crimson.pill ("Connect", true);
         ok.clicked.connect (() => connect_now ());
         b.append (buttons_row (cancel, ok));
-        child = b;
+        child = Crimson.glass_page (this, b, null, b.get_last_child ());
     }
 
     private void connect_now () {
@@ -380,7 +380,7 @@ public class OpenWithWindow : Gtk.Window {
         var ok = Crimson.pill ("Open", true);
         ok.clicked.connect (() => { var r = list.get_selected_row (); if (r != null) open_with (apps[r.get_index ()]); });
         b.append (buttons_row (cancel, ok));
-        child = b;
+        child = Crimson.glass_page (this, b, null, b.get_last_child ());
     }
 
     private void open_with (AppInfo a) {
@@ -429,7 +429,7 @@ public Gtk.Window shortcuts_window (Gtk.Window parent) {
     ok.halign = Gtk.Align.END;
     ok.clicked.connect (() => w.close ());
     b.append (ok);
-    w.child = b;
+    w.child = Crimson.glass_page (w, b, null, b.get_last_child ());
     return w;
 }
 

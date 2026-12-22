@@ -59,7 +59,7 @@ class MahjonggWindow : Gtk.ApplicationWindow {
         board.set_draw_func (draw);
         board.add_css_class ("game-baize");
         root.append (board);
-        child = root;
+        child = Crimson.glass_page (this, root, bar);
 
         var click = new Gtk.GestureClick ();
         click.pressed.connect ((n, x, y) => clicked (x, y));

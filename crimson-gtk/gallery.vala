@@ -39,8 +39,7 @@ int main (string[] args) {
         Gtk.DropDown dropdown;
         var win = gallery (app, out menu_button, out dropdown);
         if (!other) {
-            win.add_css_class ("deck-look");
-            if (contrast) win.add_css_class ("high-contrast");
+            Crimson.Theme.set_high_contrast (contrast);
         }
         win.present ();
         if (drop_shot != null) Timeout.add (1200, () => {
@@ -74,7 +73,7 @@ Gtk.Window gallery (Gtk.Application app, out Gtk.MenuButton menu_button, out Gtk
     win.title = "Crimson Banner GTK";
     win.set_default_size (1180, 820);
 
-    // the sidebar, as Planner's
+    // the places on the window's glass, as Planner's
     var side = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     side.width_request = 200;
     side.margin_start = 14;
@@ -231,8 +230,10 @@ Gtk.Window gallery (Gtk.Application app, out Gtk.MenuButton menu_button, out Gtk
     scroll.child = col;
     scroll.hexpand = true;
     var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    Crimson.glass_window (win);
+    Crimson.on_glass (side);
     root.append (side);
-    root.append (scroll);
+    root.append (Crimson.deck_sheet (scroll, "beside"));
     win.child = root;
     return win;
 }

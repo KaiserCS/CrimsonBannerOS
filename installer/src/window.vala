@@ -16,7 +16,7 @@ public class InstallerWindow : Gtk.ApplicationWindow {
     public const string LOG = "/var/log/crimson-install.log";
 
     public const string CSS = """
-window.installer { background: linear-gradient(180deg, #1C1C1F 0%, #111113 100%); color: #FFFFFF; }
+window.installer { color: #FFFFFF; }
 window.installer, window.installer label, window.installer entry, window.installer button { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 .rail-step { font-size: 14px; color: #A2A5AB; }
 .rail-step.done { color: rgba(255, 255, 255, 0.82); }
@@ -31,7 +31,7 @@ window.installer, window.installer label, window.installer entry, window.install
 .note.bad { color: #FF8A95; }
 .note.good { color: #8FD3A9; }
 .body { font-size: 14px; color: #C9CBD0; }
-.foot { min-height: 40px; border-top: 1px solid rgba(255, 255, 255, 0.086); background: rgba(0, 0, 0, 0.18); padding: 16px 40px; }
+.foot { min-height: 40px; padding: 10px 24px 12px; }
 .foot-note { font-size: 13px; color: #A2A5AB; }
 button.primary, button.second { min-height: 40px; padding: 0 22px; border-radius: 8px; font-size: 14px; font-weight: 600; box-shadow: none; }
 button.primary { background: #C8102E; color: #FFFFFF; border: none; min-width: 68px; }
@@ -85,7 +85,7 @@ levelbar.strength block.empty { background: none; }
 /* On the deck, as the desktop and the login screen are (DESIGN.md, "Deck keys"): Next the glossy accent key, Back and
    the other buttons raised dark keys that press in, the fields sunk, the menus raised keys, the choices raised panels
    (the chosen one pressed in with an accent edge), the file systems keys in a sunk tray, the partition bar, the progress
-   and the strength gauge glossy in sunk troughs, the tips a raised panel, and the foot a raised bar. */
+   and the strength gauge glossy in sunk troughs, and the tips a raised panel. */
 button.primary { border-radius: 999px;
     background-image: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.0) 60%), linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.22));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), inset 0 -1px 2px rgba(0, 0, 0, 0.30), 0 0 0 1px #6E0818, 0 2px 8px rgba(200, 16, 46, 0.45); }
@@ -128,14 +128,11 @@ progressbar.install progress { box-shadow: 0 0 6px rgba(200, 16, 46, 0.60); }
 .tip-dot.on { min-width: 18px; box-shadow: 0 0 5px 1px rgba(200, 16, 46, 0.60);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.0) 60%); }
 .warning { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35); }
-.foot { border-top: none; background-color: rgba(255, 255, 255, 0.03);
-    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.0));
-    box-shadow: inset 0 1px rgba(0, 0, 0, 0.60), inset 0 2px rgba(255, 255, 255, 0.07); }
 .high-contrast button.primary, .high-contrast button.second, .high-contrast dropdown.field > button, .high-contrast entry.field,
 .high-contrast checkbutton.choice, .high-contrast .segments, .high-contrast .segments button:checked, .high-contrast .diskbar,
 .high-contrast .diskbar .boot, .high-contrast .diskbar .swap, .high-contrast .diskbar .root, .high-contrast progressbar.install trough,
 .high-contrast progressbar.install progress, .high-contrast levelbar.strength trough, .high-contrast levelbar.strength block.filled,
-.high-contrast .tip, .high-contrast .tip-dot, .high-contrast .warning, .high-contrast .foot { background-image: none; box-shadow: none; }
+.high-contrast .tip, .high-contrast .tip-dot, .high-contrast .warning { background-image: none; box-shadow: none; }
 .high-contrast checkbutton.choice, .high-contrast entry.field, .high-contrast button.second { border: 1px solid #FFFFFF; }
 .high-contrast checkbutton.choice:checked { border: 2px solid #FFD700; }
 """;
@@ -240,6 +237,7 @@ progressbar.install progress { box-shadow: 0 0 6px rgba(200, 16, 46, 0.60); }
         Object (application: app, title: "Install Crimson Banner OS", default_width: 970, default_height: 650);
         this.mode = mode;
         add_css_class ("installer");
+        Crimson.glass_window (this);
         laptop = is_laptop ();
 
         if (mode == Mode.SAMPLE) {
@@ -252,6 +250,7 @@ progressbar.install progress { box-shadow: 0 0 6px rgba(200, 16, 46, 0.60); }
 
         var whole = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         rail = new Rail ();
+        Crimson.on_glass (rail);
         whole.append (rail);
         var main = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         main.hexpand = true;
@@ -266,10 +265,11 @@ progressbar.install progress { box-shadow: 0 0 6px rgba(200, 16, 46, 0.60); }
         pages.add_named (installing_page (), "installing");
         pages.add_named (done_page (), "done");
         pages.add_named (failed_page (), "failed");
-        main.append (pages);
+        main.append (Crimson.deck_sheet (pages, "beside over-foot"));
 
         var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         foot.add_css_class ("foot");
+        Crimson.on_glass (foot);
         foot_note = new Gtk.Label ("");
         foot_note.add_css_class ("foot-note");
         foot_note.xalign = 0;
@@ -791,7 +791,7 @@ progressbar.install progress { box-shadow: 0 0 6px rgba(200, 16, 46, 0.60); }
         buttons.append (cancel);
         buttons.append (apply);
         box.append (buttons);
-        dialog.child = box;
+        dialog.child = Crimson.glass_page (dialog, box, null, buttons);
         dialog.default_widget = apply;
 
         // the role chosen, or why it can't be

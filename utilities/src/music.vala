@@ -110,6 +110,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         this.sample = sample;
         set_default_size (1180, 720);    // room for the deck's three columns; narrower puts the case away, then the booklet
         add_css_class ("music-window");
+        Crimson.glass_window (this);
         // the deck is dark, whatever the theme, as it always was
         Crimson.Mode mode;
         string accent;
@@ -186,9 +187,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         css_added = true;
         var p = new Gtk.CssProvider ();
         p.load_from_string ("""
-            window.music-window { background-color: #121214; }
-            .music-face { background-color: #141417; border-top: 1px solid #000000; padding: 10px 20px 12px;
-                background-image: linear-gradient(to bottom, #1F1F23, #121215); box-shadow: inset 0 1px rgba(255, 255, 255, 0.07); }
+            .music-face { padding: 6px 20px 14px; }
             .music-card.hifi { border: none; border-radius: 14px; background-color: #1B1B1E;
                 background-image: radial-gradient(circle, #9A9AA2 0px, #4A4A50 2px, #26262A 4px, rgba(0, 0, 0, 0) 5px),
                     radial-gradient(circle, #9A9AA2 0px, #4A4A50 2px, #26262A 4px, rgba(0, 0, 0, 0) 5px),
@@ -224,9 +223,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
                 rgba(255, 255, 255, 0) 39%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.07)); }
             button.album-tile:hover .case-sheen { background-color: rgba(255, 255, 255, 0.06); }
             .music-card { background-color: #1A1A1D; border: 1px solid @panel_border; border-radius: 12px; }
-            .music-seg { background-color: #1A1A1D; border: 1px solid @border; border-radius: 999px; padding: 3px; }
-            .music-seg button { border: none; background: none; border-radius: 999px; padding: 4px 14px; min-height: 0; color: @muted; font-weight: 600; }
-            .music-seg button.on { background-color: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
             .jewel { border: 1px solid rgba(255, 255, 255, 0.16); border-left: 6px solid rgba(255, 255, 255, 0.18); border-radius: 6px;
                      background-color: rgba(255, 255, 255, 0.05); padding: 14px; }
             .cover { border-radius: 6px; }
@@ -263,7 +259,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             window.music-window button.pill.accent { background-color: @accent; color: #FFFFFF;
                               background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
                               box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.40); }
-            .high-contrast .music-face, .high-contrast .music-card.hifi { background: black; box-shadow: none; border: 1px solid white; }
+            .high-contrast .music-card.hifi { background: black; box-shadow: none; border: 1px solid white; }
             .high-contrast .music-card.liner-notes { background: black; box-shadow: none; border: 1px solid white; }
             .high-contrast .liner-notes label, .high-contrast .liner-notes .dim-label { color: white; }
             .high-contrast .jewel-case { box-shadow: none; border: 1px solid white; }
@@ -319,7 +315,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         b.child = glyph (icon, small ? 15 : 18);
         b.add_css_class ("deck-key");
         if (small) b.add_css_class ("small");
-        if (main) b.add_css_class ("main");
+        if (main) { b.add_css_class ("main"); b.add_css_class ("accent"); }
         b.tooltip_text = tip;
         b.update_property (Gtk.AccessibleProperty.LABEL, tip, -1);
         b.valign = Gtk.Align.CENTER;
@@ -477,7 +473,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     private Gtk.Box tabs (bool albums_on) {
         var seg = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-        seg.add_css_class ("music-seg");
+        seg.add_css_class ("deck-seg");
         seg.valign = Gtk.Align.CENTER;
         var a = new Gtk.Button.with_label ("Albums");
         var p = new Gtk.Button.with_label ("Podcasts");
@@ -558,7 +554,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         shelf_or_empty.add_named (loading, "loading");
         shelf_or_empty.vexpand = true;
         page.append (shelf_or_empty);
-        return page;
+        return Crimson.glass_page (this, page, head);
     }
 
     private Gdk.Texture cover_of (Album? a) {
@@ -753,7 +749,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     private Gtk.Widget build_album_page () {
         album_page.margin_start = 24; album_page.margin_end = 24; album_page.margin_top = 16; album_page.margin_bottom = 14;
-        return album_page;
+        return Crimson.deck_sheet (album_page, "over-foot");
     }
 
     private void open_album (Album a) {
@@ -983,7 +979,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     private Gtk.Widget build_deck () {
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
-        page.margin_start = 20; page.margin_end = 20; page.margin_top = 14; page.margin_bottom = 10;
+        page.margin_start = 20; page.margin_end = 20; page.margin_top = 14; page.margin_bottom = 14;
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         deck_status.add_css_class ("music-status");
         deck_status.valign = Gtk.Align.CENTER;
@@ -1009,7 +1005,6 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var open = Crimson.pill ("Open…");
         open.clicked.connect (() => open_files.begin ());
         head.append (open);
-        page.append (head);
 
         // the disc in its case
         var left = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
@@ -1117,7 +1112,12 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         // in a large or maximised window the whole deck grows with it, rather than the faceplate stretching
         var zoom = new DeckZoom (page, DECK_BASE_WIDTH, DECK_BASE_HEIGHT, DECK_MAX_ZOOM);
         zoom.notify["zoom"].connect (() => { foreach (var d in deck_discs) d.zoom = zoom.zoom; });
-        return zoom;
+        zoom.hexpand = true;
+        zoom.vexpand = true;
+        var whole = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        whole.append (head);
+        whole.append (zoom);
+        return Crimson.glass_page (this, whole, head);
     }
 
     private void fill_booklet () {
@@ -1188,6 +1188,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         var cols = new SideColumns (left, mid, right, 20, true);
         var f = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         f.add_css_class ("music-face");
+        Crimson.on_glass (f);
         cols.hexpand = true;
         f.append (cols);
         return f;
@@ -1245,6 +1246,8 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         row.append (mv);
         col.append (row);
         box.append (col);
+        Crimson.glass_window (w);
+        Crimson.on_glass (box);
         w.child = box;
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect (on_key);
@@ -1326,7 +1329,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         right.append (es);
         body.append (right);
         page.append (body);
-        return page;
+        return Crimson.glass_page (this, page, head);
     }
 
     private Gdk.Texture? image_of (Podcast p) {
@@ -1867,7 +1870,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         close.clicked.connect (() => w.close ());
         foot.append (close);
         box.append (foot);
-        w.child = box;
+        w.child = Crimson.glass_page (w, box, null, foot);
 
         Act subscribe_feed = () => {
             sub.sensitive = false;
@@ -1954,7 +1957,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         b.valign = Gtk.Align.CENTER;
         b.clicked.connect (() => {
             b.sensitive = false;
-            b.label = "SUBSCRIBING…";
+            b.label = "Subscribing…";
             subscribe.begin (h.feed, auto.active, (o, r) => {
                 var why = subscribe.end (r);
                 b.label = why == null ? "SUBSCRIBED" : "SUBSCRIBE";

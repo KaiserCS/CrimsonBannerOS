@@ -77,7 +77,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
     public ArchiveWindow (Gtk.Application app, Library lib, bool offline = false) {
         Object (application: app, title: "People's Archive");
         set_default_size (1180, 800);
-        add_css_class ("deck-look");   // DESIGN.md, "Deck keys"
+        Crimson.glass_window (this);   // DESIGN.md, "Glass"
         this.lib = lib;
         this.offline = offline;
         settings = offline ? new ArchiveSettings () : ArchiveSettings.load ();
@@ -129,8 +129,9 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         scroll.hexpand = true;
         scroll.vexpand = true;
         var root = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        Crimson.on_glass (side);
         root.append (side);
-        root.append (scroll);
+        root.append (Crimson.deck_sheet (scroll, "beside"));
         child = root;
 
         // books dropped on the window join the shelf

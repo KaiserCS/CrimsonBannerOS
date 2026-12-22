@@ -165,6 +165,7 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Label status = new Gtk.Label ("No image");
     private Gtk.Box tools;
     private Gtk.Box status_bar;
+    private Gtk.Box sheet;
     private Gtk.ScrolledWindow strip_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Box strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
     private Gtk.Button slide_button;
@@ -182,9 +183,13 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
         try { settings.load_from_file (settings_file, KeyFileFlags.NONE); stage.fill = settings.get_boolean ("view", "zoom-to-fit"); }
         catch (Error e) { }
 
+        Crimson.glass_window (this);
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         tools = build_tools ();
         root.append (tools);
+        var work = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        sheet = Crimson.deck_sheet (work, "under-bar over-foot");
+        root.append (sheet);
 
         var overlay = new Gtk.Overlay ();
         overlay.vexpand = true;
@@ -193,7 +198,7 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
         hint.add_css_class ("viewer-hint");
         hint.can_target = false;
         overlay.add_overlay (hint);
-        root.append (overlay);
+        work.append (overlay);
         stage.changed.connect (update_status);
 
         strip.add_css_class ("viewer-strip");
@@ -201,10 +206,11 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
         strip_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         strip_scroll.height_request = 100;
         strip_scroll.visible = false;
-        root.append (strip_scroll);
+        work.append (strip_scroll);
 
         status_bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         status_bar.add_css_class ("viewer-status");
+        Crimson.on_glass (status_bar);
         status.add_css_class ("caption");
         status.xalign = 0;
         status.ellipsize = Pango.EllipsizeMode.END;
@@ -256,6 +262,7 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Box build_tools () {
         var t = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
         t.add_css_class ("viewer-tools");
+        Crimson.on_glass (t);
         t.append (tool ("document-open-symbolic", "Open a picture (Ctrl+O)", "open", "Open…"));
         t.append (tool ("go-previous-symbolic", "Previous picture (Left)", "prev"));
         t.append (tool ("go-next-symbolic", "Next picture (Right)", "next"));
@@ -603,6 +610,7 @@ class ViewerWindow : Gtk.ApplicationWindow, Opener {
         stage.mounted = !full;
         stage.refit ();
         status_bar.visible = !full;
+        Crimson.sheet_place (sheet, full ? "bare" : "under-bar over-foot");
         show_strip ();
     }
 

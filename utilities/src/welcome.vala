@@ -65,7 +65,7 @@ class WelcomeWindow : Gtk.ApplicationWindow {
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         root.append (pages);
         root.append (footer);
-        child = root;
+        child = Crimson.glass_page (this, root, null, footer);
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((k, c, m) => {
@@ -141,7 +141,7 @@ class WelcomeWindow : Gtk.ApplicationWindow {
         step = i.clamp (0, steps.length - 1);
         pages.visible_child_name = steps[step];
         back.visible = step > 0;
-        next.label = step == steps.length - 1 ? "START USING CRIMSON BANNER OS" : "NEXT";
+        next.label = step == steps.length - 1 ? "Start using Crimson Banner OS" : "Next";
         var c = dots.get_first_child ();
         while (c != null) { var n = c.get_next_sibling (); dots.remove (c); c = n; }
         for (int d = 0; d < steps.length; d++) {

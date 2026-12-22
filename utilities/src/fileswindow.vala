@@ -77,7 +77,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         this.hub = hub;
         set_default_size (1280, 800);
         add_css_class ("files-window");
-        files_css (hub.sample);
+        Crimson.glass_window (this);
+        files_css ();
         Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
         actions ();
@@ -159,7 +160,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         brand.append (name);
         side.append (brand);
         side.append (side_places);
-        side_scroll.add_css_class ("fm-navigation");
+        Crimson.on_glass (side_scroll);
         side_scroll.child = side;
         side_scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         side_scroll.width_request = 232;
@@ -170,6 +171,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         main.hexpand = true;
         var strip_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
         strip_row.add_css_class ("fm-tabs");
+        Crimson.on_glass (strip_row);
         var strip_scroll = new Gtk.ScrolledWindow ();
         strip_scroll.child = tab_strip;
         strip_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -183,7 +185,16 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         plus.action_name = "win.new-tab";
         strip_row.append (plus);
         main.append (strip_row);
-        main.append (toolbar ());
+        var tools = toolbar ();
+        Crimson.on_glass (tools);
+        main.append (tools);
+        // the work, set into the glass: the folder, the Shelf and the strip, with the details beside them
+        var work = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        var folder = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        folder.hexpand = true;
+        work.append (folder);
+        main.append (Crimson.deck_sheet (work, "under-bar beside"));
+        chips.margin_top = 12;
         chips.margin_start = 14;
         chips.margin_end = 14;
         chips.margin_bottom = 8;
@@ -192,16 +203,16 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         chips_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         chips_scroll.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
         chips_scroll.propagate_natural_height = true;
-        main.append (chips_scroll);
+        folder.append (chips_scroll);
         tab_stack.vexpand = true;
         tab_stack.hexpand = true;
         tab_stack.margin_start = 10;
         tab_stack.margin_end = 10;
         tab_stack.transition_type = Gtk.StackTransitionType.NONE;
         file_keys (tab_stack);
-        main.append (tab_stack);
-        main.append (build_shelf ());
-        main.append (build_status ());
+        folder.append (tab_stack);
+        folder.append (build_shelf ());
+        folder.append (build_status ());
         root.append (main);
 
         details.add_css_class ("fm-details-box");
@@ -212,7 +223,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         details_scroll.width_request = 300;
         details_scroll.hexpand = false;
         details_scroll.visible = hub.store.details;
-        root.append (details_scroll);
+        work.append (details_scroll);
         var dragged = new Gtk.DropControllerMotion ();
         dragged.enter.connect (() => { dragging_in = true; show_shelf (); });
         dragged.leave.connect (() => {
@@ -289,7 +300,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         row.append (search);
 
         var seg = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-        seg.add_css_class ("seg");
+        seg.add_css_class ("deck-seg");
         seg.valign = Gtk.Align.CENTER;
         // icons, so the path keeps the room; the words are in the tooltips and for screen readers
         string[] labels = { "List", "Grid", "Columns" };
@@ -535,7 +546,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         t.close.valign = Gtk.Align.CENTER;
         t.close.tooltip_text = "Close the tab (Ctrl+W)";
         t.close.clicked.connect (() => close_tab (t));
-        t.head.add_css_class ("tab");
+        t.head.add_css_class ("deck-tab");
         t.head.append (t.button);
         t.head.append (t.close);
         var middle = new Gtk.GestureClick ();
@@ -690,6 +701,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         while (c != null) { var n = c.get_next_sibling (); crumbs_box.remove (c); c = n; }
         if (!is_folder_place (p.location)) {
             var b = new Gtk.Button.with_label (p.location == SEARCH ? "Search: %s".printf (p.search_query) : p.title);
+            b.add_css_class ("flat");
             b.add_css_class ("here");
             crumbs_box.append (b);
             return;
@@ -709,6 +721,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             if (i > 0 && i < from) continue;
             if (i == from && from > 1) {
                 var more = new Gtk.Button.with_label ("…");
+                more.add_css_class ("flat");
                 more.tooltip_text = "Type a path (Ctrl+L)";
                 more.clicked.connect (() => edit_path ());
                 crumbs_box.append (more);
@@ -716,6 +729,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             }
             var cr = parts[i];
             var b = new Gtk.Button.with_label (cr.label);
+            b.add_css_class ("flat");
             if (i == parts.length - 1) b.add_css_class ("here");
             var path = cr.path;
             b.clicked.connect (() => { if (path != active.location) active.go (path); });
@@ -1412,7 +1426,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             acts.append (o);
             if (!e.is_dir && e.content_type != null) {
                 var w = new Gtk.MenuButton ();
-                w.label = "OPEN WITH…";
+                w.label = "Open with…";
                 w.add_css_class ("pill");
                 w.menu_model = open_with_menu (e);
                 acts.append (w);

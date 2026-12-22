@@ -196,17 +196,16 @@ class AuthDialog : Gtk.ApplicationWindow {
 
         var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         buttons.halign = Gtk.Align.END;
-        ok.add_css_class ("suggested-action");
-        ok.add_css_class ("deck-key");
+        ok.add_css_class ("pill");
         ok.add_css_class ("accent");
         ok.clicked.connect (attempt);
         buttons.append (ok);
         var cancel = new Gtk.Button.with_label ("Cancel");
-        cancel.add_css_class ("deck-key");
+        cancel.add_css_class ("pill");
         cancel.clicked.connect (() => end (false));
         buttons.append (cancel);
         b.append (buttons);
-        child = b;
+        child = Crimson.glass_page (this, b, null, buttons);
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((val, code, mods) => {

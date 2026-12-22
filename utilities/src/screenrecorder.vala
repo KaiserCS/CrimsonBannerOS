@@ -67,7 +67,7 @@ class RecorderWindow : Gtk.ApplicationWindow {
         deck.set_stage (list_stack);
         deck.add_take_action ("Play", play_selected);
         b.append (deck);
-        child = b;
+        child = glass_page (this, b);
         close_request.connect (() => { if (rec != null) rec.stop (); return false; });
 
         fill ();

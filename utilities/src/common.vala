@@ -93,6 +93,12 @@ public Gtk.Box body () {
     return b;
 }
 
+/// The app's window from its body: the header (its first part) on the window's glass, the work on the sheet set into it,
+/// and `foot`, where the window has a row of keys at the end, on the glass too.
+public Gtk.Box glass_page (Gtk.Window w, Gtk.Box b, Gtk.Widget? foot = null) {
+    return Crimson.glass_page (w, b, b.get_first_child (), foot);
+}
+
 /// A form row: its label in a column of 110, then the control.
 public Gtk.Box form_row (string label, Gtk.Widget control) {
     var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
@@ -107,7 +113,9 @@ public Gtk.Box form_row (string label, Gtk.Widget control) {
 
 /// A drop-down of fixed words.
 public Gtk.DropDown choice (string[] words, int width = 200) {
-    var d = new Gtk.DropDown.from_strings (words);
+    // GTK reads to a NULL at the end. Vala's copy of an array has one; a const array has whatever follows it.
+    string[] ended = words;
+    var d = new Gtk.DropDown.from_strings (ended);
     d.width_request = width;
     return d;
 }
@@ -212,11 +220,11 @@ private void add_css () {
         .high-contrast list.till-roll label, .high-contrast list.till-roll label.dim-label,
         .high-contrast list.till-roll label.muted { color: white; }
         /* Clock's keys and displays */
-        .clock-key { border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 600; }
+        .clock-key { border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 600; }
         .clock-lcd { min-width: 300px; padding: 10px 18px 12px; }
         /* The capture deck's keys (Screenshot, Screen Recorder, Voice Memos, Camera), and the memos and recordings
            as cassette labels (cream card, an accent band and a blue rule across the top) in both themes */
-        .capture-deck .raised-key { border-radius: 10px; font-weight: 600; }
+        .capture-deck .raised-key { border-radius: 999px; font-weight: 600; }
         .capture-deck .capture-go { padding: 12px 18px; font-size: 15px; }
         .cassette-well { border-radius: 14px; padding: 8px 8px 8px; background-color: alpha(@fg, 0.035);
             box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
@@ -283,7 +291,7 @@ private void add_css () {
         list.agenda-page > row:selected { background-color: alpha(@accent, 0.14); }
         list.agenda-page label { font-family: "Noto Serif", "DejaVu Serif", serif; font-size: 14px; }
         list.agenda-page label.heading, list.agenda-page label.caption { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 12px; }
-        .cal-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
+        .cal-key { border-radius: 999px; padding: 6px 16px; font-weight: 600; }
         .high-contrast .desk-calendar, .high-contrast .day-page, .high-contrast .agenda-paper {
             background: black; box-shadow: none; border: 1px solid white; }
         .high-contrast .desk-calendar-binding, .high-contrast .day-page-month { background: none; border-bottom: 1px solid white; }
@@ -307,7 +315,9 @@ private void add_css () {
         /* Task Manager and Disks: an instrument panel, dials with their figures under glass */
         .instrument .instrument-lcd { padding: 6px 12px; border-radius: 8px; }
         .instrument .lcd-digits { font-size: 18px; }
-        .tm-key, .disks-key, .word-key { border-radius: 9px; padding: 6px 16px; font-weight: 600; }
+        .tm-key, .disks-key, .word-key { border-radius: 999px; padding: 6px 16px; font-weight: 600; }
+        /* on a window's glass every word key is the pills' size */
+        .on-glass .word-key { padding: 6px 14px; min-height: 16px; font-size: 11.5px; font-weight: bold; }
         .disks-lcd, .backup-lcd { min-width: 120px; padding: 8px 14px; }
         .backup-lcd .lcd-digits { font-size: 20px; }
         .disks-lcd .lcd-digits { font-size: 20px; }
@@ -365,10 +375,7 @@ private void add_css () {
         .high-contrast .notepad-binding { background: black; box-shadow: none; border-bottom: 1px solid white; }
         .high-contrast .notepad-page { background: none; }
         .undo-bar { padding: 6px 12px; border-radius: 10px; background-color: @card; }
-        .viewer-tools { padding: 6px 10px; border-bottom: 1px solid @rule; }
-        .game-bar { padding: 10px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.35);
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.06));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.06); }
+        .viewer-tools { padding: 8px 10px; }
         .game-cabinet { padding: 10px; border-radius: 16px; background-color: #151518;
             background-image: linear-gradient(to bottom, #2C2C31, #16161A 55%, #0F0F11);
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.35); }
@@ -387,7 +394,6 @@ private void add_css () {
         .game-baize { background-color: #1F4A33;
             background-image: radial-gradient(ellipse at center, #2C6646, #1A3F2B 70%, #12301F),
                 repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 1px, rgba(0, 0, 0, 0.03) 1px, rgba(0, 0, 0, 0.03) 3px); }
-        .high-contrast .game-bar { background-image: none; box-shadow: none; }
         .high-contrast .game-cabinet { background: black; box-shadow: none; border: 1px solid white; }
         .high-contrast .game-cabinet > * { box-shadow: none; }
         .high-contrast .game-baize { background: black; }
@@ -410,7 +416,7 @@ private void add_css () {
         .high-contrast .viewer-strip { background: black; }
         .high-contrast .viewer-strip button { opacity: 1; box-shadow: none; }
         .high-contrast .viewer-strip button.on { border-color: #FFD700; }
-        .viewer-status { padding: 5px 12px; border-top: 1px solid @rule; }
+        .viewer-status { padding: 7px 18px 9px; }
         .camera-frame { background-color: #000000; border-radius: 12px; }
         .camera-frame .title { color: #FFFFFF; font-size: 17px; font-weight: 600; }
         .camera-frame .caption { color: rgba(255, 255, 255, 0.7); }
