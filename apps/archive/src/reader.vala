@@ -17,6 +17,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
     private Gtk.Button prev;
     private Gtk.Button next;
     private Gtk.Button mark;
+    private SummaryPanel summary = new SummaryPanel ();
     private Gtk.Box tones = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
     private uint save_timer;
     /// While a chapter is laid out: the place (0–1) to show once its height is known.
@@ -137,6 +138,10 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         bar.append (larger);
         bar.append (tones);
         bar.append (mark);
+        var summarise = Crimson.pill ("Summarise");
+        summarise.tooltip_text = "Summarise the passage selected, with a model on this computer (Ctrl+Shift+S)";
+        summarise.clicked.connect (summarise_selection);
+        bar.append (summarise);
 
         // the page
         text.editable = false;
@@ -167,7 +172,20 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         Crimson.on_glass (side);
         root.append (side);
         root.append (main);
+        summary.visible = false;
+        summary.follow.connect (show_line);
+        Crimson.on_glass (summary);
+        root.append (summary);
         child = root;
+        // in the page's own menu too, beside Copy
+        var menu = new Menu ();
+        menu.append ("Summarise the passage", "reader.summarise");
+        text.extra_menu = menu;
+        var actions = new SimpleActionGroup ();
+        var action = new SimpleAction ("summarise", null);
+        action.activate.connect (() => summarise_selection ());
+        actions.add_action (action);
+        insert_action_group ("reader", actions);
 
         scroll.vadjustment.value_changed.connect (() => {
             if (pending >= 0) return;
@@ -179,6 +197,8 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((val, code, state) => {
             bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
+            if (ctrl && (state & Gdk.ModifierType.SHIFT_MASK) != 0 && Gdk.keyval_to_lower (val) == Gdk.Key.s) { summarise_selection (); return true; }
+            if (val == Gdk.Key.Escape && summary.visible) { summary.shut (); text.grab_focus (); return true; }
             if (!ctrl && val == Gdk.Key.Right) { go (chapter + 1, 0); return true; }
             if (!ctrl && val == Gdk.Key.Left) { go (chapter - 1, 0); return true; }
             if (ctrl && (val == Gdk.Key.plus || val == Gdk.Key.equal || val == Gdk.Key.KP_Add)) { resize (+1); return true; }
@@ -186,10 +206,46 @@ public class ReaderWindow : Gtk.ApplicationWindow {
             return false;
         });
         ((Gtk.Widget) this).add_controller (keys);
-        close_request.connect (() => { remember (); return false; });
+        close_request.connect (() => { summary.shut (); remember (); return false; });
 
         chapter = entry.chapter.clamp (0, int.max (0, book.chapters.length - 1));
         go (chapter, entry.position);
+    }
+
+    /// Opens the summary beside the page, for the passage selected (its lines are the chapter's paragraphs).
+    public void summarise_selection () {
+        Gtk.TextIter a, b;
+        if (!text.buffer.get_selection_bounds (out a, out b)) { summary.offer (null, "", 0); return; }
+        summary.offer (new Passage (a.get_text (b), a.get_line ()), book.chapters[chapter].title, chapter);
+    }
+
+    /// The whole chapter selected and summarised at once (main.vala's --sample summary, for the pictures).
+    public void sample_summary () {
+        Gtk.TextIter a, b;
+        text.buffer.get_bounds (out a, out b);
+        text.buffer.select_range (a, b);
+        summary.ask_at_once = true;
+        summarise_selection ();
+    }
+
+    /// Shows a paragraph a summary refers to, selected.
+    private void show_line (int in_chapter, int line) {
+        bool here = in_chapter == chapter;
+        if (!here) go (in_chapter, 0);
+        // another chapter has to be laid out before a place in it is known (hold)
+        Timeout.add (here ? 0 : 700, () => {
+            Gtk.TextIter a, b;
+            if (!text.buffer.get_iter_at_line (out a, line)) return GLib.Source.REMOVE;
+            b = a;
+            if (!b.ends_line ()) b.forward_to_line_end ();
+            text.buffer.select_range (a, b);
+            Gdk.Rectangle r;
+            text.get_iter_location (a, out r);
+            int wx, wy;
+            text.buffer_to_window_coords (Gtk.TextWindowType.WIDGET, r.x, r.y, out wx, out wy);
+            scroll.vadjustment.value = double.max (0, wy - 40);
+            return GLib.Source.REMOVE;
+        });
     }
 
     /// The tones' colours (the paper is the book's, not the desktop's: it stays as chosen in light or dark).
@@ -204,6 +260,9 @@ public class ReaderWindow : Gtk.ApplicationWindow {
             scrolledwindow.reading-paper.sepia { background-color: #F1E7D0; }
             scrolledwindow.reading-paper.night { background-color: #141418; }
             textview.reading text selection { background-color: alpha(#C8102E, 0.25); }
+            .paper textview.reading text selection { color: #1D1D1F; }
+            .sepia textview.reading text selection { color: #3B2F22; }
+            .night textview.reading text selection { color: #D9D9DE; }
             .cover-button { padding: 0; border-radius: 6px; }
             .book-cover { border-radius: 6px; }
             .contents-list, .contents-list > row:not(:selected):not(:hover) { background-color: transparent; }

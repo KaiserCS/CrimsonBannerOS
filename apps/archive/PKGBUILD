@@ -11,6 +11,7 @@ url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
 depends=(gtk4 json-glib glib2 libsoup3 libxml2 libarchive)
 makedepends=(vala meson ninja)
+optdepends=('crimson-models: summarise a passage with a model on this computer')
 
 prepare() {
   : "${CRIMSON_TREE:?the archive is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
@@ -19,6 +20,8 @@ prepare() {
   mkdir -p "$srcdir/tree/apps"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/archive" "$srcdir/tree/apps/"
+  mkdir -p "$srcdir/tree/apps/models"
+  cp -a "$CRIMSON_TREE/apps/models/client" "$srcdir/tree/apps/models/"   # Models' helper client and answer sheet
   rm -rf "$srcdir/tree/apps/archive/build" "$srcdir/tree/apps/archive/build-model" "$srcdir/tree/crimson-gtk/build"
 }
 

@@ -45,10 +45,29 @@ class Models(unittest.TestCase):
         self.assertEqual(len({e["name"] for e in engine.CATALOG}), len(engine.CATALOG))
         for e in engine.CATALOG:
             self.assertRegex(e["name"], r"^[\w.-]+\.gguf$")
-            self.assertRegex(e["sha256"], "^[a-f0-9]{64}$")
-            self.assertRegex(e["url"], r"^https://huggingface\.co/Qwen/[^/]+/resolve/[a-f0-9]{40}/")
-            self.assertTrue(e["url"].endswith("/" + e["name"]))
-            self.assertGreater(e["size"], 24)
+            publisher = e.get("publisher", "Qwen")
+            self.assertIn(publisher, ("Qwen", "ggml-org", "unsloth", "mradermacher", "huihui-ai"))
+            for f in e.get("parts", [e]):
+                self.assertRegex(f["name"], r"^[\w.-]+\.gguf$")
+                self.assertRegex(f["sha256"], "^[a-f0-9]{64}$")
+                self.assertRegex(f["url"], rf"^https://huggingface\.co/{publisher}/[^/]+/resolve/[a-f0-9]{{40}}/")
+                self.assertTrue(f["url"].endswith("/" + f["name"]))
+                self.assertGreater(f["size"], 24)
+            self.assertEqual("abliterated" in e["name"], "abliterated_by" in e)
+            self.assertEqual("abliterated_by" in e, e["title"].endswith(" abliterated"))
+            if "parts" in e:
+                # llama.cpp finds the rest of a model by these names
+                count = len(e["parts"])
+                stem = e["parts"][0]["name"].rsplit("-", 3)[0]
+                self.assertEqual([p["name"] for p in e["parts"]],
+                                 [f"{stem}-{i:05}-of-{count:05}.gguf" for i in range(1, count + 1)])
+                self.assertEqual(e["size"], sum(p["size"] for p in e["parts"]))
+
+    def test_retired_models_keep_their_provenance(self):
+        old = [e for e in engine.CATALOG if e.get("retired")]
+        self.assertEqual([e["name"] for e in old],
+                         ["Qwen3-0.6B-Q8_0.gguf", "Qwen3-1.7B-Q8_0.gguf", "Qwen3-4B-Q4_K_M.gguf"])
+        self.assertTrue(any(not e.get("retired") for e in engine.CATALOG))
 
     def test_resume(self):
         with self.assertRaises(ValueError):
@@ -57,6 +76,50 @@ class Models(unittest.TestCase):
         self.assertEqual(self.part.stat().st_size, 40)
         self.assertEqual(self.get(reply(DATA[40:], 40)).read_bytes(), DATA)
         self.assertFalse(self.part.exists())
+
+    def test_model_in_parts(self):
+        pieces = [DATA, DATA + b"second", DATA + b"the third"]
+        entry = dict(name="big.gguf", size=sum(map(len, pieces)), url="https://invalid.example/tree", parts=[
+            dict(name=f"big-{i:05}-of-00003.gguf", url=f"https://invalid.example/{i}", size=len(d),
+                 sha256=hashlib.sha256(d).hexdigest()) for i, d in enumerate(pieces, 1)])
+        whole = {p["url"]: d for p, d in zip(entry["parts"], pieces)}
+        asked, broken = [], {entry["parts"][1]["url"]: DATA[:40]}
+
+        def fetch(url, offset):
+            asked.append((url[-1], offset))
+            data = broken.get(url, whole[url])[offset:]
+            response = io.BytesIO(data)
+            response.status = 206 if offset else 200
+            response.headers = {"Content-Range": f"bytes {offset}-{len(whole[url])-1}/{len(whole[url])}"}
+            return response
+
+        seen = []
+        with patch.object(engine, "fetch", side_effect=fetch), patch.object(engine, "CATALOG", [entry]):
+            with self.assertRaisesRegex(ValueError, "interrupted"):
+                engine.download(self.root, entry, self.stop, lambda *_: None)
+            self.assertEqual(engine.installed(self.root), [])
+            self.assertEqual(engine.size_of(self.root / "big.part"), len(DATA) + 40)
+            broken.clear()
+            path = engine.download(self.root, entry, self.stop, lambda stage, f: seen.append(f))
+            # the first file was finished and checked, the second carried on from where it stopped
+            self.assertEqual(asked, [("1", 0), ("2", 0), ("2", 40), ("3", 0)])
+            self.assertAlmostEqual(seen[-1], 1)
+            self.assertFalse((self.root / "big.part").exists())
+            self.assertEqual(engine.installed(self.root), [path])
+            self.assertEqual([f.read_bytes() for f in engine.files(path)], pieces)
+            self.assertTrue(engine.provenance(self.root, path)["matched"])
+            self.assertTrue(engine.check_again(self.root, path, self.stop, lambda *_: None))
+            with patch("engine.shutil.which", return_value="/usr/bin/bwrap"):
+                args = engine.sandbox("/usr/bin/llama-server", "/tmp/x", path)
+            self.assertEqual([a for a in args if a.startswith("/run/model/")],
+                             ["/run/model/" + p["name"] for p in entry["parts"]])
+            self.assertEqual(engine.sandboxed_model(path), "/run/model/big-00001-of-00003.gguf")
+            engine.files(path)[2].write_bytes(DATA + b"the thirD")
+            self.assertFalse(engine.check_again(self.root, path, self.stop, lambda *_: None))
+            engine.files(path)[2].unlink()
+            self.assertEqual(engine.installed(self.root), [], "a model with a file missing was listed")
+            engine.remove(self.root, path)
+            self.assertFalse(path.exists())
 
     def test_range(self):
         self.part.write_bytes(DATA[:40])
@@ -127,7 +190,8 @@ class Models(unittest.TestCase):
             stream.__iter__.return_value = [
                 b'data: {"choices":[{"delta":{"content":"Hello"}}]}', b'data: [DONE]']
             text = []
-            engine.answer(self.target, "private prompt", self.stop, text.append, lambda _: None)
+            cut = engine.answer(self.target, "private prompt", self.stop, text.append, lambda _: None)
+            self.assertFalse(cut)
             args = launch.call_args.args[0]
             self.assertIn("--offline", args)
             self.assertNotIn("private prompt", args)

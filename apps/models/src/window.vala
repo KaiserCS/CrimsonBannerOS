@@ -301,8 +301,8 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             checks.remove (id);
             bool matched = ev.has_member ("matched") && ev.get_boolean_member ("matched");
             if (source == "qwen")
-                say (matched ? "%s still matches the SHA-256 Qwen published.".printf (name)
-                             : "%s no longer matches the SHA-256 Qwen published. Remove it and download it again.".printf (name),
+                say (matched ? "%s still matches its published SHA-256.".printf (name)
+                             : "%s no longer matches its published SHA-256. Remove it and download it again.".printf (name),
                      !matched);
             else say ("%s is checked: its SHA-256 is recorded, in Details. There's no publisher's digest to compare it with.".printf (name));
             refresh ();
@@ -321,8 +321,11 @@ public class ModelsWindow : Gtk.ApplicationWindow {
         if (m.source == "qwen" && e != null) {
             lines.add ("Address: " + e.url);
             lines.add ("Revision: " + e.revision);
-            lines.add ("Published SHA-256: " + e.sha256);
-            if (m.sha256 != "" && m.sha256 != e.sha256) lines.add ("This file's SHA-256: " + m.sha256);
+            lines.add ("Published by: " + e.publisher);
+            if (e.abliterated_by != "") lines.add ("Abliterated by: " + e.abliterated_by);
+            if (e.files.length > 0) lines.add ("Published SHA-256 of each file:\n" + string.joinv ("\n", e.files));
+            else lines.add ("Published SHA-256: " + e.sha256);
+            if (e.files.length == 0 && m.sha256 != "" && m.sha256 != e.sha256) lines.add ("This file's SHA-256: " + m.sha256);
             lines.add ("Licence: " + e.licence);
         } else {
             if (m.original != "") lines.add ("Original file: " + m.original);
@@ -331,7 +334,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             lines.add ("Licence: not known. A model file doesn't say; ask whoever gave it to you.");
         }
         lines.add ("Size: " + Words.size (m.size));
-        lines.add ("File: " + m.id + ".gguf, in " + library_folder ());
+        lines.add ((e != null && e.files.length > 0 ? "Folder: " : "File: ") + m.id + ".gguf, in " + library_folder ());
         yield Crimson.tell (this, m.name, string.joinv ("\n", lines.data));
     }
 
@@ -450,7 +453,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             { "When does Models go online?",
               "Only downloads you request contact their hosts. Hugging Face sees your IP address and the requested model. Downloads continue after you close Models. Pause or resume them in Library." },
             { "Which files can I trust?",
-              "Models checks catalogue downloads against the SHA-256 published by Qwen. Imported files have no publisher check. Only import files you trust. Even verified models can give wrong answers." },
+              "Models checks catalogue downloads against the SHA-256 their publisher gives. Imported files have no publisher check. Only import files you trust. Even verified models can give wrong answers." },
             { "Where are the models stored?",
               "Each model is a GGUF file. You can copy it to another computer and add it there. Removing Models leaves this folder in place." }
         };

@@ -14,9 +14,17 @@ public class CatalogEntry : Object {
     public string sha256 = "";
     public string url = "";
     public string revision = "";
+    /// Who published the file: Qwen themselves, or whoever converted their model.
+    public string publisher = "Qwen";
+    /// Who changed the model so that it seldom refuses; "" when nobody did.
+    public string abliterated_by = "";
+    /// A model in several files: each one's name and published SHA-256, "name: digest".
+    public string[] files = {};
     /// Bytes of a paused or running download already on this computer.
     public int64 partial;
     public bool installed;
+    /// No longer offered, but still known for the copies people have.
+    public bool retired;
 }
 
 /// Everything discover says, for the window.
@@ -55,10 +63,24 @@ public class Library : Object {
                 e.sha256 = Discovery.text_of (o, "sha256");
                 e.url = Discovery.text_of (o, "url");
                 e.revision = Discovery.text_of (o, "revision");
+                var publisher = Discovery.text_of (o, "publisher");
+                if (publisher != "") e.publisher = publisher;
+                e.abliterated_by = Discovery.text_of (o, "abliterated_by");
+                if (o.has_member ("files") && o.get_member ("files").get_node_type () == Json.NodeType.ARRAY) {
+                    string[] files = {};
+                    o.get_array_member ("files").foreach_element ((fa, fi, fn) => {
+                        if (fn.get_node_type () != Json.NodeType.OBJECT) return;
+                        var f = fn.get_object ();
+                        files += "%s: %s".printf (Discovery.text_of (f, "name"), Discovery.text_of (f, "sha256"));
+                    });
+                    e.files = files;
+                }
                 e.size = number (o, "size");
                 e.partial = number (o, "partial");
                 e.installed = o.has_member ("installed") && o.get_member ("installed").get_value_type () == typeof (bool)
                               && o.get_boolean_member ("installed");
+                e.retired = o.has_member ("retired") && o.get_member ("retired").get_value_type () == typeof (bool)
+                            && o.get_boolean_member ("retired");
                 if (e.id != "") lib.catalog.add (e);
             });
         }
@@ -80,10 +102,11 @@ public class Library : Object {
         return null;
     }
 
-    /// The catalogue's models that aren't on this computer yet: each model is listed once, here or with the models.
+    /// The catalogue's models that aren't on this computer yet, without the retired ones unless a download of one is
+    /// waiting to be finished: each model is listed once, here or with the models.
     public GenericArray<CatalogEntry> to_download () {
         var list = new GenericArray<CatalogEntry> ();
-        foreach (var e in catalog) if (!e.installed && model (e.id) == null) list.add (e);
+        foreach (var e in catalog) if (!e.installed && model (e.id) == null && (!e.retired || e.partial > 0)) list.add (e);
         return list;
     }
 }
@@ -133,8 +156,14 @@ namespace Words {
                 if (e.quant != "") parts.add (e.quant);
                 if (parts.length > 0) tail = " " + string.joinv (", ", parts.data) + ".";
             }
-            if (m.verified) return "From Qwen, and matches the SHA-256 they published." + tail;
-            return "From Qwen, but it no longer matches the SHA-256 they published. Remove it and download it again.";
+            // the weights are always Qwen's; the file can be someone else's conversion of them
+            string from = "From Qwen";
+            if (e != null && e.abliterated_by != "")
+                from = "Qwen's model, changed by %s to seldom refuse%s".printf (e.abliterated_by,
+                    e.publisher != e.abliterated_by ? " and converted by " + e.publisher : "");
+            else if (e != null && e.publisher != "Qwen") from = "Qwen's model, converted by %s".printf (e.publisher);
+            if (m.verified) return from + ", and matches the SHA-256 they published." + tail;
+            return from + ", but it no longer matches the SHA-256 they published. Remove it and download it again.";
         }
         string when = date (m.added);
         string from = m.original != "" ? "Added from your own file, %s,".printf (m.original) : "Added from your own file";

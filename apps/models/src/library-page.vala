@@ -81,21 +81,34 @@ public class LibraryPage : Gtk.Box {
         }
 
         var offered = lib.to_download ();
-        if (offered.length > 0) {
-            append (Crimson.kicker ("Available from Qwen", true));
-            append (Crimson.muted ("Downloads share your IP address and the file name with Hugging Face."));
-            var list = Crimson.panel (Gtk.Orientation.VERTICAL, 0);
-            for (int i = 0; i < offered.length; i++) {
-                if (i > 0) list.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-                list.append (offer_row (offered[i]));
-            }
-            append (list);
-        }
-        var note = new Gtk.Label ("While it answers, a model takes more memory than its file. Close other programs if this computer has less than 8 GB.");
+        var plain = new GenericArray<CatalogEntry> ();
+        var abliterated = new GenericArray<CatalogEntry> ();
+        foreach (var e in offered) (e.abliterated_by == "" ? plain : abliterated).add (e);
+        if (plain.length > 0)
+            offer_list ("Available to download", "Downloads share your IP address and the file name with Hugging Face.", plain);
+        if (abliterated.length > 0)
+            offer_list ("Abliterated versions", "The same models, changed by huihui-ai, not by Qwen, so that they seldom refuse. " +
+                "They can write harmful or untrue things the originals would decline, and can be less accurate. " +
+                "Not for children, or for a computer people share.", abliterated);
+        var note = new Gtk.Label ("While it answers, a model can take more memory than its file. Close other programs if this computer has less than 8 GB.");
         note.add_css_class ("caption");
         note.xalign = 0;
         note.wrap = true;
         append (note);
+    }
+
+    private void offer_list (string title, string about, GenericArray<CatalogEntry> entries) {
+        append (Crimson.kicker (title, true));
+        var words = Crimson.muted (about);
+        words.wrap = true;
+        words.xalign = 0;
+        append (words);
+        var list = Crimson.panel (Gtk.Orientation.VERTICAL, 0);
+        for (int i = 0; i < entries.length; i++) {
+            if (i > 0) list.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+            list.append (offer_row (entries[i]));
+        }
+        append (list);
     }
 
     public void show_message () {

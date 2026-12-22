@@ -1,5 +1,131 @@
 [
   {
+    "name": "Qwen3.5-0.8B-Q8_0.gguf",
+    "title": "Qwen3.5 0.8B",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "publisher": "ggml-org",
+    "about": "The smallest: 0.8 billion parameters, Q8_0. Quick on most computers, and the best one to try first.",
+    "size": 833590240,
+    "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+    "url": "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q8_0.gguf"
+  },
+  {
+    "name": "Qwen3.5-2B-Q8_0.gguf",
+    "title": "Qwen3.5 2B",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "publisher": "unsloth",
+    "about": "2 billion parameters, Q8_0. Steadier answers, a little slower.",
+    "size": 2012012800,
+    "sha256": "1b04acba824817554f4ce23639bc8495ff70453b8fcb047900c731521021f2c1",
+    "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q8_0.gguf"
+  },
+  {
+    "name": "Qwen3.5-4B-Q4_K_M.gguf",
+    "title": "Qwen3.5 4B",
+    "quant": "Q4_K_M",
+    "licence": "Apache-2.0",
+    "publisher": "ggml-org",
+    "about": "4 billion parameters, Q4_K_M. The best answers of the small ones, and needs more memory.",
+    "size": 3032091584,
+    "sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+    "url": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
+  },
+  {
+    "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+    "title": "Qwen4 35B",
+    "quant": "Q4_K_M",
+    "licence": "Apache-2.0",
+    "publisher": "ggml-org",
+    "about": "The newest, and by far the largest: 35 billion parameters, 3 billion at work at a time, Q4_K_M. Expected to keep about 21 GB in memory (not measured yet), so only for a computer with 32 GB or more, and needs llama.cpp 1.1.1 or newer.",
+    "size": 32897838496,
+    "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "revision": "3491e7cd686ae33d406931faf76db98fc6cb9c06",
+    "parts": [
+      {
+        "name": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+        "size": 10948032,
+        "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c",
+        "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
+      },
+      {
+        "name": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+        "size": 27989660224,
+        "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634",
+        "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf"
+      },
+      {
+        "name": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+        "size": 4897230240,
+        "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7",
+        "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"
+      }
+    ]
+  },
+  {
+    "name": "Huihui-Qwen3.5-0.8B-abliterated.Q8_0.gguf",
+    "title": "Qwen3.5 0.8B abliterated",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "publisher": "mradermacher",
+    "abliterated_by": "huihui-ai",
+    "about": "0.8 billion parameters, Q8_0.",
+    "size": 811844064,
+    "sha256": "54e2a3903cbd0ff264b770f29ac59c1fc547d2865db2b42e4e3ef36700767946",
+    "url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q8_0.gguf"
+  },
+  {
+    "name": "Huihui-Qwen3.5-2B-abliterated.Q8_0.gguf",
+    "title": "Qwen3.5 2B abliterated",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "publisher": "mradermacher",
+    "abliterated_by": "huihui-ai",
+    "about": "2 billion parameters, Q8_0.",
+    "size": 2012012992,
+    "sha256": "fb724dfeb9c268e4752b944d35213e959b525cab39db021cc2bdf439901d4deb",
+    "url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF/resolve/7f5aee7d2dc4df18bd67eab85ea81e0bc2e98a2c/Huihui-Qwen3.5-2B-abliterated.Q8_0.gguf"
+  },
+  {
+    "name": "Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
+    "title": "Qwen3.5 4B abliterated",
+    "quant": "Q4_K_M",
+    "licence": "Apache-2.0",
+    "publisher": "mradermacher",
+    "abliterated_by": "huihui-ai",
+    "about": "4 billion parameters, Q4_K_M.",
+    "size": 2707514688,
+    "sha256": "423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c",
+    "url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF/resolve/9d3aebb998fcf084086a3d1c60c31035fcfbf8e1/Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf"
+  },
+  {
+    "name": "Huihui-Qwen4-35B-A3B-abliterated-UD-Q4_K_M.gguf",
+    "title": "Qwen4 35B abliterated",
+    "quant": "UD-Q4_K_M",
+    "licence": "Apache-2.0",
+    "publisher": "huihui-ai",
+    "abliterated_by": "huihui-ai",
+    "about": "35 billion parameters, 3 billion at work at a time, UD-Q4_K_M. Expected to keep about 24 GB in memory (not measured yet), so only for a computer with 32 GB or more, and needs llama.cpp 1.1.1 or newer.",
+    "size": 35184587040,
+    "url": "https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF/tree/cd4a6a66a2fa23be677e1fca1a415361aa894ecb/unsloth/UD-Q4_K_M",
+    "revision": "cd4a6a66a2fa23be677e1fca1a415361aa894ecb",
+    "parts": [
+      {
+        "name": "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+        "size": 23664328800,
+        "sha256": "b565fa2e0fab71d01e987948ac17048089072b2dbbf97dfa4d137088141997e0",
+        "url": "https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF/resolve/cd4a6a66a2fa23be677e1fca1a415361aa894ecb/unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"
+      },
+      {
+        "name": "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+        "size": 11520258240,
+        "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+        "url": "https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF/resolve/cd4a6a66a2fa23be677e1fca1a415361aa894ecb/unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+      }
+    ]
+  },
+  {
     "name": "Qwen3-0.6B-Q8_0.gguf",
     "title": "Qwen3 0.6B",
     "quant": "Q8_0",
@@ -7,7 +133,8 @@
     "about": "The smallest: 0.6 billion parameters, Q8_0. Quick on most computers, and the best one to try first.",
     "size": 639446688,
     "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
-    "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf"
+    "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf",
+    "retired": true
   },
   {
     "name": "Qwen3-1.7B-Q8_0.gguf",
@@ -17,16 +144,18 @@
     "about": "1.7 billion parameters, Q8_0. Steadier answers, a little slower.",
     "size": 1834426016,
     "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
-    "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf"
+    "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf",
+    "retired": true
   },
   {
     "name": "Qwen3-4B-Q4_K_M.gguf",
     "title": "Qwen3 4B",
     "quant": "Q4_K_M",
     "licence": "Apache-2.0",
-    "about": "The largest: 4 billion parameters, Q4_K_M. The best answers here, and needs the most memory.",
+    "about": "4 billion parameters, Q4_K_M. The best answers of the small ones, and needs more memory.",
     "size": 2497280256,
     "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
-    "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf"
+    "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf",
+    "retired": true
   }
 ]

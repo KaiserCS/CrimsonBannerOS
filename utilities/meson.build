@@ -46,6 +46,11 @@ slides_unit = executable('slides-unit', 'src/slidesmodel.vala', 'src/slidesodp.v
   dependencies: base)
 test('native Slides document round trips', slides_unit)
 
+# Writer's revisions by a local model: what a draft changes, without GTK
+revise_unit = executable('revise-unit', 'src/revisemodel.vala', 'test/revise-unit.vala', link_with: model_lib,
+  dependencies: base + [dependency('pango')])
+test('Writer: a draft read, its changes and figures, the formatting kept', revise_unit)
+
 chess_model = files('src/chessmodel.vala')
 chess_unit = executable('chess-unit', chess_model, 'test/chess-unit.vala', dependencies: base)
 test('Chess rules and computer moves', chess_unit)
@@ -163,8 +168,13 @@ if get_option('app')
   install_data('crimson-video.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/video.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-video.png')
-  # Writer: documents on real pages; libspelling (on Enchant's dictionaries) for spelling
-  executable('crimson-writer', common, 'src/writerview.vala', 'src/writer.vala',
+  # Writer: documents on real pages; libspelling (on Enchant's dictionaries) for spelling. Its revisions ask Models'
+  # helper (apps/models/client, copied as the theme is), which is needed only at run time, if at all
+  models_client = []
+  foreach f : ['helper', 'answer', 'picker']
+    models_client += configure_file(input: '../apps/models/client' / f + '.vala', output: 'models-' + f + '.vala', copy: true)
+  endforeach
+  executable('crimson-writer', common, models_client, 'src/revisemodel.vala', 'src/writerview.vala', 'src/writerrevise.vala', 'src/writer.vala',
     link_with: shared, dependencies: base + [gtk, dependency('libspelling-1')] + pixbuf,
     install: true)
   install_data('crimson-writer.desktop', install_dir: get_option('datadir') / 'applications')

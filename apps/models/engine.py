@@ -98,8 +98,36 @@ def verify(path, entry, stop, progress):
 def download(root, entry, stop, progress):
     with library_lock(root, entry["name"]):
         target = _download(root, entry, stop, progress)
-        record(root, target.name, source="qwen", sha256=entry["sha256"], matched=True)
+        record(root, target.name, source="qwen", sha256=entry.get("sha256", ""), matched=True)
         return target
+
+
+# A model published in several files (the catalogue's "parts") is a folder with the model's name, holding the files
+# under the names they were published with: llama.cpp is given the first and finds the rest beside it.
+def files(path):
+    """An installed model's files, in order: one, or a folder's."""
+    return sorted(p for p in path.iterdir() if p.is_file() and not p.is_symlink()) if path.is_dir() else [path]
+
+
+def size_of(path):
+    """The bytes of a model, or of what's here of a download."""
+    return sum(p.stat().st_size for p in files(path))
+
+
+def installed(root):
+    """Installed models: regular .gguf files in the library and complete folders of a catalogue model's, never links."""
+    found = []
+    for path in sorted(root.glob("*.gguf")):
+        if path.is_symlink():
+            continue
+        if path.is_dir():
+            entry = catalogue_entry(path.stem) or {}
+            names = [part["name"] for part in entry.get("parts", ())]
+            if names and names == [p.name for p in files(path)]:
+                found.append(path)
+        elif path.is_file():
+            found.append(path)
+    return found
 
 
 def _download(root, entry, stop, progress):
@@ -109,6 +137,26 @@ def _download(root, entry, stop, progress):
         raise ValueError("Remove the unexpected partial file link before downloading.")
     if target.exists():
         raise FileExistsError("This model is already installed.")
+    if "parts" not in entry:
+        return _download_file(root, target, part, entry, stop, progress)
+    part.mkdir(mode=0o700, exist_ok=True)
+    space(root, entry["size"] - size_of(part))
+    before = 0
+    for piece in entry["parts"]:
+        # a file has its own name only once its SHA-256 has matched, so a resumed download doesn't check it again
+        done, partial = part / piece["name"], part / (piece["name"] + ".part")
+        if done.is_symlink() or partial.is_symlink():
+            raise ValueError("Remove the unexpected partial file link before downloading.")
+        if not done.exists():
+            _download_file(root, done, partial, piece, stop, lambda stage, f, before=before, size=piece["size"]:
+                           progress(stage, (before + f * size) / entry["size"]))
+        before += piece["size"]
+    check(stop)
+    part.replace(target)
+    return target
+
+
+def _download_file(root, target, part, entry, stop, progress):
     size = entry["size"]
     offset = part.stat().st_size if part.exists() else 0
     if offset > size:
@@ -193,6 +241,11 @@ def catalogue_entry(model_id):
     return None
 
 
+def abliterated(path):
+    """Whether an installed model is one the catalogue lists as changed so that it seldom refuses."""
+    return "abliterated_by" in (catalogue_entry(path.stem) or {})
+
+
 def load_index(root):
     try:
         data = json.loads((Path(root) / INDEX).read_text())
@@ -238,7 +291,7 @@ def provenance(root, path, index=None):
     anything else is your own file, unchecked."""
     index = load_index(root) if index is None else index
     known = index.get(path.name)
-    size = path.stat().st_size
+    size = size_of(path)
     entry = catalogue_entry(path.stem)
     if known and known.get("source") in ("qwen", "your-file"):
         result = dict(source=known["source"], matched=bool(known.get("matched")), sha256=known.get("sha256") or "",
@@ -247,7 +300,7 @@ def provenance(root, path, index=None):
             result["matched"] = False
         return result
     if entry is not None and size == entry["size"]:
-        return dict(source="qwen", matched=True, sha256=entry["sha256"], added="", original="")
+        return dict(source="qwen", matched=True, sha256=entry.get("sha256", ""), added="", original="")
     return dict(source="your-file", matched=False, sha256="", added="", original="")
 
 
@@ -255,19 +308,25 @@ def check_again(root, path, stop, progress):
     """Hash an installed file again and keep the result in the index. A catalogue file matches when its digest is the
     publisher's; your own file has nothing to match, so the new digest is only recorded."""
     with library_lock(root, path.name):
-        digest = hashlib.sha256()
-        size = path.stat().st_size
-        with path.open("rb") as stream:
-            header(stream)
-            stream.seek(0)
-            while chunk := stream.read(BLOCK):
-                check(stop)
-                digest.update(chunk)
-                progress("Checking SHA-256", stream.tell() / max(1, size))
+        size = size_of(path)
+        digests, before = [], 0
+        for file in files(path):
+            digest = hashlib.sha256()
+            with file.open("rb") as stream:
+                header(stream)
+                stream.seek(0)
+                while chunk := stream.read(BLOCK):
+                    check(stop)
+                    digest.update(chunk)
+                    before += len(chunk)
+                    progress("Checking SHA-256", before / max(1, size))
+            digests.append(digest.hexdigest())
         old = provenance(root, path)
         entry = catalogue_entry(path.stem)
-        matched = old["source"] == "qwen" and entry is not None and digest.hexdigest() == entry["sha256"]
-        record(root, path.name, source=old["source"], sha256=digest.hexdigest(), matched=matched,
+        published = [piece["sha256"] for piece in entry.get("parts", [entry])] if entry is not None else None
+        matched = old["source"] == "qwen" and digests == published
+        # several files have several digests: the catalogue lists them
+        record(root, path.name, source=old["source"], sha256=digests[0] if not path.is_dir() else "", matched=matched,
                original=old["original"] or None, added=old["added"] or None)
         return matched
 
@@ -275,7 +334,10 @@ def check_again(root, path, stop, progress):
 def remove(root, path):
     """Delete an installed model, or a download's partial file, and its line in the index."""
     with library_lock(root, path.name if path.suffix == ".gguf" else path.with_suffix(".gguf").name):
-        path.unlink()
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
         if path.suffix == ".gguf":
             forget(root, path.name)
 
@@ -286,6 +348,7 @@ def remove(root, path):
 # folder for its socket. CRIMSON_MODELS_SANDBOX=off turns this off, for diagnosis and the protocol tests; discover
 # then says so.
 SANDBOX_MODEL = "/run/model/model.gguf"
+SANDBOX_PARTS = "/run/model/"
 SANDBOX_FOLDER = "/run/llama"
 _isolation = None
 
@@ -303,14 +366,24 @@ def _system_binds():
     return args
 
 
+def sandboxed_model(model):
+    """Where the sandbox has the file llama-server is given. A model in several files keeps their names, which is how
+    llama.cpp finds the rest."""
+    return SANDBOX_PARTS + files(model)[0].name if model.is_dir() else SANDBOX_MODEL
+
+
 def sandbox(binary, folder, model=None):
     """The command that runs binary in the sandbox, with folder as its working folder at SANDBOX_FOLDER and model,
-    if given, at SANDBOX_MODEL. A program outside /usr has its own folder too, read-only."""
+    if given, at sandboxed_model (model). A program outside /usr has its own folder too, read-only."""
     args = [shutil.which("bwrap"), "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
             "--setenv", "PATH", "/usr/bin", *_system_binds(), "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
             "--bind", str(folder), SANDBOX_FOLDER, "--chdir", SANDBOX_FOLDER]
     if model is not None:
-        args += ["--ro-bind", str(Path(model).absolute()), SANDBOX_MODEL]
+        if model.is_dir():
+            for file in files(model):
+                args += ["--ro-bind", str(file.absolute()), SANDBOX_PARTS + file.name]
+        else:
+            args += ["--ro-bind", str(model.absolute()), SANDBOX_MODEL]
     real = os.path.realpath(binary)
     if not real.startswith("/usr/"):
         args += ["--ro-bind", os.path.dirname(real), os.path.dirname(real)]
@@ -363,14 +436,15 @@ def generation_lock(root=None):
 
 
 def answer(model, prompt, stop, emit, status, threads=2, tokens=512, system=None, schema=None, context=4096):
-    """Stream one answer. schema: a JSON schema the answer must follow (llama.cpp's grammar keeps it to it)."""
+    """Stream one answer. schema: a JSON schema the answer must follow (llama.cpp's grammar keeps it to it).
+    True when the answer reached tokens and was cut off there."""
     binary = shutil.which("llama-server")
     if not binary:
         raise ValueError("Install llama.cpp with llama-server to run a model.")
-    with model.open("rb") as stream:
+    with files(model)[0].open("rb") as stream:
         header(stream)
     with generation_lock():
-        _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, schema, context)
+        return _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, schema, context)
 
 
 def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, schema, context):
@@ -379,9 +453,9 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, 
     with tempfile.TemporaryDirectory(prefix="models-", dir="/tmp") as folder:
         path = folder + "/local.sock"
         if isolation() == "bubblewrap":
-            cmd = sandbox(binary, folder, model) + ["-m", SANDBOX_MODEL, "--host", SANDBOX_FOLDER + "/local.sock"]
+            cmd = sandbox(binary, folder, model) + ["-m", sandboxed_model(model), "--host", SANDBOX_FOLDER + "/local.sock"]
         else:
-            cmd = [binary, "-m", str(model.absolute()), "--host", path]
+            cmd = [binary, "-m", str(files(model)[0].absolute()), "--host", path]
         cmd += ["--offline", "-t", str(threads), "-c", str(context), "-np", "1", "-ngl", "0"]
         with subprocess.Popen(cmd, env=env, cwd=folder, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
@@ -397,7 +471,8 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, 
             threading.Thread(target=watch, daemon=True).start()
             client = LocalConnection(path)
             try:
-                deadline = time.monotonic() + 180
+                # a large model has to be read from the drive first: 180 seconds, or longer at 50 MB a second
+                deadline = time.monotonic() + max(180, size_of(model) / 50e6)
                 while True:
                     check(stop)
                     if proc.poll() is not None:
@@ -428,7 +503,7 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, 
                 with client.getresponse() as response:
                     if response.status != 200:
                         raise ValueError("Request failed. Try a shorter prompt or a compatible chat model.")
-                    received = False
+                    received = cut = False
                     for line in response:
                         check(stop)
                         if not line.startswith(b"data:"):
@@ -437,8 +512,10 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, 
                         if data == b"[DONE]":
                             if not received:
                                 raise ValueError("No answer returned. Try another model or a longer output limit.")
-                            return
-                        token = json.loads(data)["choices"][0]["delta"].get("content")
+                            return cut
+                        choice = json.loads(data)["choices"][0]
+                        cut = cut or choice.get("finish_reason") == "length"
+                        token = choice["delta"].get("content")
                         if token:
                             emit(token)
                             received = True

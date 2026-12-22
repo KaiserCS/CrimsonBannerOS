@@ -3,7 +3,7 @@
 // row of tools; an outline of the headings beside real pages; find and replace; a strip of a table's or a
 // picture's tools while one is in hand; a start page of templates and recent documents. Its own format is .cbdoc;
 // OpenDocument and Word open and save too, Markdown, web pages and text as words. Spelling through libspelling.
-//   crimson-writer [FILE…] [--sample [doc|start|find|save]] [--screenshot FILE] [--light]
+//   crimson-writer [FILE…] [--sample [doc|start|find|save|revise]] [--screenshot FILE] [--light]
 using Utility;
 
 int main (string[] args) {
@@ -21,6 +21,7 @@ int main (string[] args) {
         Spelling.init ();
         var w = new WriterWindow (app, s, s ? page : "start");
         if (s && page == "save") return w.save_window (true);
+        if (s && page == "revise") return w.revise_window (true);
         return w;
     });
 }
@@ -299,6 +300,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         mb.append (menu_item ("Open…", () => open_dialog.begin (), menu_pop));
         mb.append (menu_item ("Save", () => save.begin (false), menu_pop));
         mb.append (menu_item ("Export as PDF…", () => export_pdf.begin (), menu_pop));
+        mb.append (menu_item ("Revise with a local model…", () => revise (), menu_pop));
         mb.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         var a4 = new Gtk.CheckButton.with_label ("A4 paper");
         var letter = new Gtk.CheckButton.with_label ("US Letter paper");
@@ -1208,6 +1210,25 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         e.grab_focus ();
     }
 
+    // ── a revision by a model on this computer ──
+
+    private ReviseWindow? revising;
+
+    private void revise () {
+        if (revising != null) { revising.present (); return; }
+        revise_window (false).present ();
+    }
+
+    public Gtk.Window revise_window (bool as_main) {
+        // the picture's: three paragraphs of the minutes, asked at once
+        if (as_main) view.select_between (view.doc.blocks[4].para, view.doc.blocks[6].para);
+        var w = new ReviseWindow (view, as_main);
+        if (as_main) w.application = application; else w.transient_for = this;
+        revising = w;
+        w.close_request.connect (() => { revising = null; view.grab_focus (); return false; });
+        return w;
+    }
+
     // ── find ──
 
     private void show_find (bool replace) {
@@ -1387,6 +1408,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         box.append (menu_item ("Paste", () => view.paste (), pop));
         box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         box.append (menu_item ("Link…", () => ask_link (), pop));
+        if (view.has_selection) box.append (menu_item ("Revise with a local model…", () => revise (), pop));
         pop.child = box;
         pop.closed.connect (() => { Idle.add (() => { pop.unparent (); return GLib.Source.REMOVE; }); });
         pop.popup ();
@@ -1417,7 +1439,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         case Gdk.Key.k: ask_link (); return true;
         case Gdk.Key.l: view.set_align (WAlign.LEFT); return true;
         case Gdk.Key.e: view.set_align (WAlign.CENTER); return true;
-        case Gdk.Key.r: view.set_align (WAlign.RIGHT); return true;
+        case Gdk.Key.r: if (shift) revise (); else view.set_align (WAlign.RIGHT); return true;
         case Gdk.Key.j: view.set_align (WAlign.JUSTIFY); return true;
         case Gdk.Key.@0: view.set_style (WStyle.NORMAL); return true;
         case Gdk.Key.@1: view.set_style (WStyle.H1); return true;
@@ -1450,6 +1472,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     }
 
     private void stop () {
+        if (revising != null) revising.close ();
         if (autosave != 0) { Source.remove (autosave); autosave = 0; }
     }
 

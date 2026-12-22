@@ -44,6 +44,7 @@ public class AnswerSheet : Gtk.Box {
         words = label ("answer");
         words.selectable = true;
         words.max_width_chars = 72;
+        words.activate_link.connect ((uri) => { link (uri); return true; });
         append (words);
         foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         caption = label ("caption");
@@ -67,6 +68,10 @@ public class AnswerSheet : Gtk.Box {
     public string question { set { asked.label = value; asked.visible = value != ""; } }
     /// The model's words (or, set aside, the app's own explanation in their place).
     public string text { set { words.label = value; words.visible = value != ""; } get { return words.label; } }
+    /// The model's words with Pango markup of the app's own around them (what changed, links to a page).
+    public string markup { set { words.set_markup (value); words.visible = value != ""; } }
+    /// A link in the markup was followed; its address.
+    public signal void link (string uri);
     /// Under the answer: how long it is, how it was stopped, what to do.
     public string note { set { caption.label = value; caption.visible = value != ""; } }
 

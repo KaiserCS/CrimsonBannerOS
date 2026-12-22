@@ -307,6 +307,25 @@ int main (string[] args) {
         eq (texts (b.chapter_blocks (0)), "Title: The Text Author: Some Writer | First para continues here. | Second.", "paragraphs");
     });
 
+    Test.add_func ("/passage", () => {
+        // from line 4: a heading, a blank, a picture on its own, a rule, a paragraph and part of another
+        var p = new Passage ("Bourgeois & Proletarians\n\n\xef\xbf\xbc\n⁂\nThe history of all\nFreeman and", 4);
+        assert (string.joinv ("|", p.paragraphs) == "Bourgeois & Proletarians|The history of all|Freeman and");
+        assert (p.lines.length == 3 && p.lines[0] == 4 && p.lines[1] == 8 && p.lines[2] == 9);
+        assert (p.problem () == "");
+        int known, unknown;
+        assert (p.markup ("Classes <struggle> {S2}. And {S1, S3}{S2}", out known, out unknown)
+                == "Classes &lt;struggle&gt; <a href=\"line:8\">¶9</a>. And <a href=\"line:4\">¶5</a> <a href=\"line:9\">¶10</a> <a href=\"line:8\">¶9</a>");
+        assert (known == 4 && unknown == 0);
+        // a reference to nothing in the passage is taken out, never linked
+        assert (p.markup ("So {S7}. Then {S0} {x}", out known, out unknown) == "So. Then {x}");
+        assert (known == 0 && unknown == 2);
+        assert (p.markup ("Half {S", out known, out unknown) == "Half {S");
+        assert (new Passage (" \n\n", 0).problem ().has_prefix ("Select a passage"));
+        assert (new Passage (string.nfill (12001, 'x'), 0).problem ().contains ("too much"));
+        assert (new Passage (string.nfill (12000, 'x'), 0).problem () == "");
+    });
+
     Test.add_func ("/opds", () => {
         var f = Opds.parse (FEED, "https://www.gutenberg.org/ebooks/search.opds/?query=marx", "PG", "pd");
         eq (f.next, "https://www.gutenberg.org/ebooks/search.opds/?query=marx&start_index=26", "next");

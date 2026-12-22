@@ -291,8 +291,9 @@ both synthesis and playback.
 ## Use a model
 
 1. **Library** lists each model once: under *Installed* when it's ready,
-   under *Available from Qwen* until then. A row says where the model came from,
-   with a badge: VERIFIED (matches the SHA-256 Qwen published), YOUR FILE, or
+   under *Available to download* or *Abliterated versions* until then. A row says
+   who published the model, with a badge: VERIFIED (matches the SHA-256 they
+   published), YOUR FILE, or
    DOESN'T MATCH (a download that has changed since; remove it and download it again).
 2. **Download** contacts Hugging Face and its delivery hosts, only when you
    choose it. They see your IP address and the file. Progress is on the row,
@@ -341,13 +342,30 @@ and restores it on startup. The optional speech model path is stored separately.
 
 ## Provenance and privacy
 
-[The bundled catalogue](catalog.json) pins the official Qwen3 GGUF repositories
-by revision, filename, byte count and SHA-256. The selected weights are labelled
-Apache-2.0 by Qwen. Review the model cards and licence before redistribution.
+[The bundled catalogue](catalog.json) pins each download by revision, filename,
+byte count and SHA-256. The weights are Qwen's, labelled Apache-2.0. Qwen publishes
+no GGUF of these models, so the files are others' conversions. Review the
+model cards and licence before redistribution.
 
-- [0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
-- [1.7B Q8_0](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF)
-- [4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF)
+| Model | File from | Abliterated version |
+| --- | --- | --- |
+| Qwen3.5 0.8B, Q8_0 | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF) |
+| Qwen3.5 2B, Q8_0 | [unsloth](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF) |
+| Qwen3.5 4B, Q4_K_M | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF) |
+| Qwen4 35B, Q4_K_M | [ggml-org](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF) |
+
+Qwen4 35B is the only Qwen 4 with open weights (22 Dec 2026). It's a 33 GB download
+(35 GB abliterated), in several files that Models checks one by one and keeps
+together in a folder named like the model. It needs llama.cpp 1.1.1 or newer and, by
+its file size, about 21 GB of memory (24 GB abliterated); neither has been measured.
+
+An abliterated model is one changed after training so that it seldom refuses.
+huihui-ai made these, not Qwen. They're in a section of their own with a warning,
+and an app never starts with one while another model is installed. The sandbox and
+the checks on what a model writes are the same for them.
+
+The Qwen3 models offered before (0.6B, 1.7B and 4B) are no longer listed. Copies
+already here stay, still verified, and a paused download of one can be finished.
 
 The app verifies downloads against the installed catalogue before renaming a
 partial file. Trust depends on the source of the app and catalogue. Weights
@@ -366,11 +384,12 @@ model. Check generated text against original sources.
 ## The helper
 
 `crimson-models-helper` is how other apps use a model: Planner's **Explain
-locally** and its **Copilot** are its clients. It reads one JSON request on standard input
+locally** and its **Copilot**, Writer's **Revise with a local model…** and People's
+Archive's **Summarise** are its clients. It reads one JSON request on standard input
 and writes events as JSON lines on standard output, as the [Local AI plan's
 interface](../../LOCAL-AI-PLAN.md#proposed-application-interface) describes;
-[helper.py](helper.py) lists its tasks and error codes: `discover`, `ask` and
-Planner's tasks, and the library's own, `download`, `import`, `remove` and
+[helper.py](helper.py) lists its tasks and error codes: `discover`, `ask`,
+Planner's tasks, `revise_text`, `summarise_passage`, and the library's own, `download`, `import`, `remove` and
 `check`, which report `progress` events. Models' window is a client like
 Planner, and only one answer is written at a time between them: a second request
 gets `busy` rather than waiting. Writing a library file takes that file's lock,
@@ -379,7 +398,7 @@ open while it waits; closing it stops the answer. The helper contacts no host an
 writes nothing of a request to standard error. `discover` reports
 `"isolation": "bubblewrap"` when llama-server will run in the sandbox above (it
 tries the sandbox once with `true`, never a model), and `"none"` otherwise;
-clients give a model a real plan's figures only in the sandbox.
+clients give a model a real plan's figures, or a document's text, only in the sandbox.
 `CRIMSON_MODELS_SANDBOX=off` turns the sandbox off, for diagnosis, and
 `discover` then says `"none"`.
 
