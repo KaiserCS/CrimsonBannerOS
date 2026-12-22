@@ -477,8 +477,8 @@ public class Api : Object {
         string[] data = {};
         foreach (var k in kinds) if (k == "cookies" || k == "cache") data += k;
         if (data.length > 0) {
-            bool ran = Environment.find_program_in_path ("crimson-online") != null
-                       && desk.start_program ({ "crimson-online", "--clear-data=" + string.joinv (",", data) });
+            bool ran = Environment.find_program_in_path ("redstar-online") != null
+                       && desk.start_program ({ "redstar-online", "--clear-data=" + string.joinv (",", data) });
             if (ran) foreach (var k in data) done += k == "cookies" ? "cookies and site data" : "the cache";
             else done += "(cookies and the cache need Crimson Online installed)";
         }

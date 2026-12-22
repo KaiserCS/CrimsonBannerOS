@@ -40,7 +40,7 @@ namespace Session.Diagnostics {
         foreach (var l in read ("/etc/os-release").split ("\n"))
             if (l.has_prefix ("PRETTY_NAME=")) os = l.substring (12).strip ().replace ("\"", "");
         var u = Posix.utsname ();
-        var online = Environment.find_program_in_path ("crimson-online");
+        var online = Environment.find_program_in_path ("redstar-online");
         var cache = Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "online");
         string[] off = {};
         if (FileUtils.test (Path.build_filename (cache, "hwdecode-off"), FileTest.EXISTS)) off += "hardware video decoding off";

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings → Crimson Online's site data (the C# shell's BrowserSiteData, ClearBrowserData and ForgetBrowserSite): the
 // sites' permissions and zoom, and the history, in browser-data.json, which Crimson Online (browser/) keeps and reads
-// again before it writes. Cookies and the cache are the browser's own: `crimson-online --clear-data=` clears them.
+// again before it writes. Cookies and the cache are the browser's own: `redstar-online --clear-data=` clears them.
 namespace Session.BrowserData {
 
     public string file () { return Paths.config_file ("browser-data.json"); }
