@@ -62,6 +62,11 @@ public class MapView : Gtk.DrawingArea {
     private bool has_pin;
     private double pin_lat;
     private double pin_lon;
+    private bool measuring_;
+    private Measure measure = new Measure ();
+    private double pointer_x = -1;       // where the pointer is, for the distance to it; less than 0: not over the map
+    private double pointer_y;
+    private bool by_keys;                // measured with the keyboard: from the middle, which a cross marks
     private Route? route;
     // the route in pixels at the zoom, without the points that wouldn't show
     private double[] route_line = {};
@@ -85,13 +90,18 @@ public class MapView : Gtk.DrawingArea {
         } catch (ThreadError e) { synchronous = true; }
 
         var drag = new Gtk.GestureDrag ();
-        drag.drag_begin.connect ((x, y) => { grab_focus (); drag_x = 0; drag_y = 0; set_cursor_from_name ("grabbing"); });
+        drag.drag_begin.connect ((x, y) => { grab_focus (); by_keys = false; drag_x = 0; drag_y = 0; set_cursor_from_name ("grabbing"); });
         drag.drag_update.connect ((dx, dy) => { pan_by (drag_x - dx, drag_y - dy); drag_x = dx; drag_y = dy; });
-        drag.drag_end.connect (() => set_cursor_from_name ("grab"));
+        drag.drag_end.connect ((dx, dy) => {
+            set_cursor_from_name (measuring ? "crosshair" : "grab");
+            double x, y;
+            // a click, not a drag: a point to measure to
+            if (measuring && Math.hypot (dx, dy) < 4 && drag.get_start_point (out x, out y)) measure_to (x, y);
+        });
         add_controller (drag);
 
         var click = new Gtk.GestureClick ();
-        click.pressed.connect ((n, x, y) => { if (n == 2) zoom_by (1, x, y); });
+        click.pressed.connect ((n, x, y) => { if (n == 2 && !measuring) zoom_by (1, x, y); });
         add_controller (click);
 
         var other = new Gtk.GestureClick ();
@@ -105,7 +115,13 @@ public class MapView : Gtk.DrawingArea {
         var scroll = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL);
         double mouse_x = -1, mouse_y = -1;
         var motion = new Gtk.EventControllerMotion ();
-        motion.motion.connect ((x, y) => { mouse_x = x; mouse_y = y; });
+        motion.motion.connect ((x, y) => {
+            mouse_x = x; mouse_y = y;
+            if (pointer_x == x && pointer_y == y) return;
+            pointer_x = x; pointer_y = y;
+            if (measuring) { by_keys = false; queue_draw (); }
+        });
+        motion.leave.connect (() => { pointer_x = -1; if (measuring) queue_draw (); });
         add_controller (motion);
         scroll.scroll.connect ((dx, dy) => {
             wheel -= dy;
@@ -131,6 +147,18 @@ public class MapView : Gtk.DrawingArea {
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((val, code, state) => {
             double step = int.min (get_width (), get_height ()) / 4.0;
+            if (measuring) {
+                by_keys = true;
+                queue_draw ();
+                switch (val) {
+                case Gdk.Key.Return: case Gdk.Key.KP_Enter: measure_to (get_width () / 2.0, get_height () / 2.0); return true;
+                case Gdk.Key.BackSpace: undo_measure (); return true;
+                case Gdk.Key.Escape: measuring = false; return true;
+                default: break;
+                }
+                // small steps with Shift, to point closely
+                if ((state & Gdk.ModifierType.SHIFT_MASK) != 0) step = 8;
+            }
             switch (val) {
             case Gdk.Key.Left: pan_by (-step, 0); return true;
             case Gdk.Key.Right: pan_by (step, 0); return true;
@@ -155,6 +183,7 @@ public class MapView : Gtk.DrawingArea {
         clear ();
         has_pin = false;
         show_route (null);
+        clear_measure ();
         if (m == null) { queue_draw (); view_changed (); return; }
         double lat = at != null ? at[0] : (m.min_lat + m.max_lat) / 2, lon = at != null ? at[1] : (m.min_lon + m.max_lon) / 2;
         go_to (lat, lon, fit_zoom >= 0 ? fit_zoom : fit (m));
@@ -183,6 +212,36 @@ public class MapView : Gtk.DrawingArea {
         has_pin = true; pin_lat = lat; pin_lon = lon;
         queue_draw ();
     }
+
+    /// Measuring: a click adds a point, in place of a double click looking closer. Its points go when it stops.
+    public bool measuring {
+        get { return measuring_; }
+        set {
+            if (measuring_ == value) return;
+            measuring_ = value;
+            measure.clear ();
+            by_keys = false;
+            set_cursor_from_name (value ? "crosshair" : "grab");
+            queue_draw ();
+            measure_changed ();
+        }
+    }
+    public int measure_count { get { return measure.count; } }
+    public double measured { get { return measure.metres (); } }
+    /// Measuring started or stopped, or its points changed.
+    public signal void measure_changed ();
+
+    /// Measures on to a point of the view.
+    private void measure_to (double x, double y) {
+        if (map == null) return;
+        // in whole pixels, as it's drawn
+        double left = Math.round (cx - get_width () / 2.0), top = Math.round (cy - get_height () / 2.0);
+        add_measure (Mercator.y_to_lat (top + y, zoom), Mercator.x_to_lon (left + x, zoom));
+    }
+
+    public void add_measure (double lat, double lon) { measure.add (lat, lon); queue_draw (); measure_changed (); }
+    public void undo_measure () { measure.undo (); queue_draw (); measure_changed (); }
+    public void clear_measure () { measure.clear (); queue_draw (); measure_changed (); }
 
     /// Puts a route on the map in place of the last one and of the pin; null: takes it off.
     public void show_route (Route? r) {
@@ -425,6 +484,7 @@ public class MapView : Gtk.DrawingArea {
         draw_mark_names (cr, left, top, room);
         draw_route_ends (cr, left, top);
         if (has_pin) draw_pin (cr, pin_lat, pin_lon, left, top);
+        if (measuring) draw_measure (cr, left, top, width, height);
         draw_scale (cr, height);
         draw_attribution (cr, width, height);
     }
@@ -689,6 +749,72 @@ public class MapView : Gtk.DrawingArea {
         ring (cr, Mercator.lon_to_x (route.pts[1], zoom) - left, Mercator.lat_to_y (route.pts[0], zoom) - top, 7);
         if (has_step) ring (cr, Mercator.lon_to_x (step_lon, zoom) - left, Mercator.lat_to_y (step_lat, zoom) - top, 9);
         draw_pin (cr, route.pts[n - 2], route.pts[n - 1], left, top);
+    }
+
+    /// The line measured, each part's length on it, and on to the pointer (or, with the keyboard, the middle).
+    private void draw_measure (Cairo.Context cr, double left, double top, int width, int height) {
+        int n = measure.count;
+        double ax = by_keys ? width / 2.0 : pointer_x, ay = by_keys ? height / 2.0 : pointer_y;
+        // not while it's still on the last point
+        bool on = n > 0 && ax >= 0 && Math.hypot (Mercator.lon_to_x (measure.lon (n - 1), zoom) - left - ax, Mercator.lat_to_y (measure.lat (n - 1), zoom) - top - ay) > 8;
+        double alat = Mercator.y_to_lat (top + ay, zoom), alon = Mercator.x_to_lon (left + ax, zoom);
+        for (int i = 1; i <= n; i++) {
+            if (i == n && !on) break;
+            measure_line (cr, measure.lat (i - 1), measure.lon (i - 1), i < n ? measure.lat (i) : alat, i < n ? measure.lon (i) : alon, i == n, left, top);
+        }
+        for (int i = 0; i < n; i++) ring (cr, Mercator.lon_to_x (measure.lon (i), zoom) - left, Mercator.lat_to_y (measure.lat (i), zoom) - top, 5);
+        for (int i = 1; i < n; i++) {
+            var line = Measure.line (measure.lat (i - 1), measure.lon (i - 1), measure.lat (i), measure.lon (i));
+            double x0 = Mercator.lon_to_x (line[1], zoom) - left, y0 = Mercator.lat_to_y (line[0], zoom) - top;
+            double x1 = Mercator.lon_to_x (line[line.length - 1], zoom) - left, y1 = Mercator.lat_to_y (line[line.length - 2], zoom) - top;
+            if (Math.hypot (x1 - x0, y1 - y0) < 90) continue;
+            // half way along; a straight line of two points has no point there
+            int half = line.length / 4 * 2;
+            double mx = line.length > 4 ? Mercator.lon_to_x (line[half + 1], zoom) - left : (x0 + x1) / 2;
+            double my = line.length > 4 ? Mercator.lat_to_y (line[half], zoom) - top : (y0 + y1) / 2;
+            plate (cr, Measure.text (Measure.between (measure.lat (i - 1), measure.lon (i - 1), measure.lat (i), measure.lon (i))), mx, my);
+        }
+        if (on) plate (cr, Measure.text (Measure.between (measure.lat (n - 1), measure.lon (n - 1), alat, alon)), ax, ay - 24);
+        if (by_keys) {
+            cr.new_path ();
+            cr.move_to (ax - 9, ay); cr.line_to (ax + 9, ay);
+            cr.move_to (ax, ay - 9); cr.line_to (ax, ay + 9);
+            argb (cr, palette.halo_argb);
+            cr.set_line_width (5);
+            cr.stroke_preserve ();
+            argb (cr, palette.label_argb);
+            cr.set_line_width (2);
+            cr.stroke ();
+        }
+    }
+
+    private void measure_line (Cairo.Context cr, double lat0, double lon0, double lat1, double lon1, bool dashed, double left, double top) {
+        var line = Measure.line (lat0, lon0, lat1, lon1);
+        cr.new_path ();
+        for (int i = 0; i < line.length; i += 2) cr.line_to (Mercator.lon_to_x (line[i + 1], zoom) - left, Mercator.lat_to_y (line[i], zoom) - top);
+        cr.set_line_join (Cairo.LineJoin.ROUND);
+        cr.set_line_cap (Cairo.LineCap.BUTT);
+        cr.set_source_rgb (1, 1, 1);
+        cr.set_line_width (5.5);
+        cr.stroke_preserve ();
+        cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
+        cr.set_line_width (2.5);
+        if (dashed) cr.set_dash ({ 7, 5 }, 0);
+        cr.stroke ();
+        cr.set_dash (null, 0);
+    }
+
+    /// A few words on a small plate, its middle at a point.
+    private void plate (Cairo.Context cr, string s, double x, double y) {
+        var layout = small (s, 11.5);
+        int tw, th;
+        layout.get_pixel_size (out tw, out th);
+        argb (cr, palette.halo_argb | (uint32) 0xFF000000);
+        rounded (cr, x - tw / 2.0 - 5, y - th / 2.0 - 2, tw + 10, th + 4, 3.5);
+        cr.fill ();
+        argb (cr, palette.label_argb);
+        cr.move_to (x - tw / 2.0, y - th / 2.0);
+        Pango.cairo_show_layout (cr, layout);
     }
 
     private static void ring (Cairo.Context cr, double x, double y, double r) {

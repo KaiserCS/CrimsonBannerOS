@@ -82,6 +82,11 @@ public class AtlasWindow : Gtk.ApplicationWindow {
     private Gtk.Box results = Crimson.panel (Gtk.Orientation.VERTICAL, 2);
     private RoutePanel routes;
     private Gtk.Button route_button = Crimson.pill ("Route");
+    private Gtk.Button measure_button = Crimson.pill ("Measure");
+    private Gtk.Box measuring = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+    private Gtk.Label measured = new Gtk.Label ("");
+    private Gtk.Button measure_undo = Crimson.pill ("Undo");
+    private Gtk.Button measure_clear = Crimson.pill ("Clear");
     private Place? pinned;       // the place found last: where a route asked for next goes
     private Gtk.Popover here = new Gtk.Popover ();
     private double here_lat;
@@ -138,6 +143,13 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         var foot = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         foot.margin_start = 10;
         foot.margin_end = 4;
+        // where the map is: here, as the bar over the map has no room for it
+        where.add_css_class ("caption");
+        where.add_css_class ("muted");
+        where.add_css_class ("numeric");
+        where.xalign = 0;
+        where.margin_bottom = 8;
+        foot.append (where);
         foot.append (Crimson.kicker ("THE WORLD, OFFLINE"));
         map_line.add_css_class ("caption");
         map_line.add_css_class ("muted");
@@ -203,6 +215,13 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             if (pinned != null) routes.go_to (pinned); else routes.ask ();
         });
         here_menu ();
+        measure_button.tooltip_text = "Measure distances on the map";
+        measure_button.clicked.connect (() => {
+            view.measuring = !view.measuring;
+            if (view.measuring) view.grab_focus ();
+        });
+        view.measure_changed.connect (say_measured);
+        measure_panel ();
         map_pick.notify["selected"].connect (() => {
             if (filling_pick) return;
             var i = (int) map_pick.selected;
@@ -249,6 +268,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         for (var c = nav.get_first_child (); c != null; c = c.get_next_sibling ()) {
             if (c.get_data<string> ("page") == id) c.add_css_class ("on"); else c.remove_css_class ("on");
         }
+        where.visible = id == "map";
         map_line.label = "Maps are kept in " + store.folder;
         Gtk.Widget? c;
         while ((c = body.get_first_child ()) != null) body.remove (c);
@@ -309,15 +329,10 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         map_pick.tooltip_text = "The map to show";
         bar.append (map_pick);
         bar.append (route_button);
+        bar.append (measure_button);
         var gap = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         gap.hexpand = true;
         bar.append (gap);
-        where.add_css_class ("caption");
-        where.add_css_class ("muted");
-        where.add_css_class ("numeric");
-        where.valign = Gtk.Align.CENTER;
-        where.ellipsize = Pango.EllipsizeMode.END;      // the first to give way in a narrow window
-        bar.append (where);
         var whole = Crimson.pill ("Whole map");
         whole.clicked.connect (() => { if (view.map != null) view.open (view.map); });
         var minus = Crimson.pill ("−");
@@ -345,6 +360,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         col.append (frame);
         var overlay = new Gtk.Overlay ();
         overlay.child = col;
+        overlay.add_overlay (measuring);
         overlay.add_overlay (routes);
         overlay.add_overlay (results);
         return overlay;
@@ -446,7 +462,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         if (view.map == null) return "";
         double lat, lon;
         view.center (out lat, out lon);
-        return "%.3f° %s  %.3f° %s  ·  zoom %d".printf (Math.fabs (lat), lat >= 0 ? "N" : "S", Math.fabs (lon), lon >= 0 ? "E" : "W", view.zoom);
+        return "%.3f° %s  %.3f° %s\nZoom %d".printf (Math.fabs (lat), lat >= 0 ? "N" : "S", Math.fabs (lon), lon >= 0 ? "E" : "W", view.zoom);
     }
 
     /// Whether the streets and useful places read are those around the middle of the view.
@@ -522,6 +538,44 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         routes.visible = on;
         results.visible = false;
         if (on) route_button.add_css_class ("on"); else route_button.remove_css_class ("on");
+    }
+
+    /// The distance measured, over the map's upper right.
+    private void measure_panel () {
+        measuring.halign = Gtk.Align.END;
+        measuring.valign = Gtk.Align.START;
+        measuring.margin_top = 72;
+        measuring.margin_end = 26;
+        measuring.visible = false;
+        measuring.append (Crimson.kicker ("DISTANCE", true));
+        measured.add_css_class ("title-3");
+        measured.add_css_class ("h2");
+        measured.xalign = 0;
+        measuring.append (measured);
+        var about = muted ("Click the map to add points. With the keyboard, move with the arrows (Shift for small steps) and press Enter.");
+        about.add_css_class ("caption");
+        about.max_width_chars = 34;
+        measuring.append (about);
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        measure_undo.tooltip_text = "Take away the last point (Backspace)";
+        measure_undo.clicked.connect (() => { view.undo_measure (); view.grab_focus (); });
+        measure_clear.tooltip_text = "Take away all the points";
+        measure_clear.clicked.connect (() => { view.clear_measure (); view.grab_focus (); });
+        var done = Crimson.pill ("Done");
+        done.tooltip_text = "Stop measuring (Escape)";
+        done.clicked.connect (() => { view.measuring = false; view.grab_focus (); });
+        row.append (measure_undo);
+        row.append (measure_clear);
+        row.append (done);
+        measuring.append (row);
+    }
+
+    private void say_measured () {
+        measuring.visible = view.measuring;
+        if (view.measuring) measure_button.add_css_class ("on"); else measure_button.remove_css_class ("on");
+        if (view.measure_count > 1) measured.label = Measure.text (view.measured);
+        else measured.label = view.measure_count == 0 ? "Choose a first point" : "Choose the next point";
+        measure_undo.sensitive = measure_clear.sensitive = view.measure_count > 0;
     }
 
     /// The right click's menu: a route from there, or to there.
@@ -812,7 +866,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
             "OpenStreetMap", "The map of the world made by its own people: millions of volunteers who survey their streets, villages and rivers. Its data is © OpenStreetMap contributors, free under the Open Database Licence (ODbL): it may be used, shared and changed, with credit, and what's made from it stays as free.",
             "The Mapsforge project", "A community project that turns OpenStreetMap into compact files, one per country or region, remade every few weeks, and offers them free. Atlas downloads them from the university mirror the project points programs to (Hochschule Esslingen), or from its own server if the mirror can't be reached.",
             "On this computer", "Maps are kept in %s. Atlas goes online only when you ask for the list of maps or download one; it sends nothing about where you look. A download that stops carries on from where it was.".printf (store.folder),
-            "Drawing", "Land, sea and water, woods and fields, buildings, roads by importance, railways and borders, with the names of places, streets and rivers, and useful places such as hospitals and stations, placed so they don't overlap. Show chooses which. Day for paper colours, Night for the dark. Drag to move, the wheel or + − to zoom, the arrow keys to pan, a double click to look closer.",
+            "Drawing", "Land, sea and water, woods and fields, buildings, roads by importance, railways and borders, with the names of places, streets and rivers, and useful places such as hospitals and stations, placed so they don't overlap. Show chooses which. Day for paper colours, Night for the dark. Drag to move, the wheel or + − to zoom, the arrow keys to pan, a double click to look closer. Measure adds up the straight distance between the points you click.",
             "Routes", "Atlas finds the way by car, by bicycle or on foot from the roads in the map file, on this computer: nothing about where you go is sent or saved. The map doesn't hold speed limits, banned turns, closures or traffic, so the time is an estimate and signs on the road come first. A route stays within one map."
         };
         for (int i = 0; i < sections.length; i += 2) {
@@ -830,7 +884,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         return col;
     }
 
-    /// For the screenshots: the example island (map, map-search, map-street, map-route), the Maps page with a server's list, or
+    /// For the screenshots: the example island (map, map-search, map-street, map-route, map-measure), the Maps page with a server's list, or
     /// About.
     public void sample (string id) {
         var p = id;
@@ -840,7 +894,13 @@ public class AtlasWindow : Gtk.ApplicationWindow {
                 search.text = "Port";
                 Idle.add (() => { show_results (); return GLib.Source.REMOVE; });
             } else if (p == "map-street") view.go_to (-30.4505, -20.257, 16);
-            else if (p == "map-route") {
+            else if (p == "map-measure") {
+                view.go_to (-30.40, -20.20, 12);
+                view.measuring = true;
+                view.add_measure (SampleMap.PORT_LAT, SampleMap.PORT_LON);
+                view.add_measure (-30.338, -20.160);
+                view.add_measure (-30.396, -20.092);
+            } else if (p == "map-route") {
                 show_routes (true);
                 routes.start_from (Places.search (places, "Port Solidarity", 1)[0]);
                 routes.go_to (Places.search (places, "Ironvale", 1)[0]);

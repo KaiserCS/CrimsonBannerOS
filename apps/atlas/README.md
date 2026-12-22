@@ -33,6 +33,9 @@ it uses none of Mapsforge's code.
 - **Route:** the way from one place to another by car, by bicycle or on foot, with its time, distance and what to do at
   each turn. Type both ends, take the middle of the map, or right-click the map ("Route from here", "Route to here").
   Press a step to see it on the map. Nothing about a route is sent or saved.
+- **Measure:** click points on the map to add up the straight distance between them, with each part's length on the line.
+  Undo (Backspace) takes the last point away, Done (Escape) stops. With the keyboard, the arrows move (with Shift, a
+  little) and Enter adds the middle of the map. Distances follow the earth's curve, so a long line is drawn curved.
 - **Maps:** the maps on this computer (open, remove) and the server's, by continent. Any Mapsforge `.map` file opened
   with Atlas is copied in with them.
 - An example island (`Example Island.map`, written by Atlas itself) is there before any map is downloaded.
@@ -81,10 +84,11 @@ Archive. The maps, the places index (`<map>.places.json`) and the settings are t
 | `src/linenames.vala`, `src/useful.vala`, `src/symbols.vala` | names along roads and rivers; the kinds of useful place, and their symbols |
 | `src/nearby.vala` | streets and useful places around a point, for search |
 | `src/roads.vala`, `src/routing.vala` | a tile's roads as a network; the way from one place to another, and its directions |
+| `src/measure.vala` | distances measured between points |
 | `src/renderer.vala`, `src/places.vala` | tiles drawn with cairo; the places on a map, and search |
 | `src/mirror.vala` | the Mapsforge server's lists and resumed downloads (libsoup), and the maps on this computer |
 | `src/mapview.vala`, `src/routepanel.vala`, `src/window.vala`, `src/main.vala` | the map, the route panel, the window (Map, Maps, About the maps) |
-| `test/unit.vala` | the tests: map files written and read back, tiles drawn, places, routes, and the server through a stand-in on this computer, so no test goes online |
+| `test/unit.vala` | the tests: map files written and read back, tiles drawn, places, routes, distances, and the server through a stand-in on this computer, so no test goes online |
 
 ```bash
 sudo pacman -S --needed vala gtk4 json-glib libsoup3 cairo pango meson ninja

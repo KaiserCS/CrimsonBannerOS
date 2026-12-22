@@ -588,6 +588,31 @@ int main (string[] args) {
         eq (steps_of (over), "Head south along West Street | Take the ferry: Harbour Ferry | Turn right onto Quay | Arrive", "to the island");
     });
 
+    Test.add_func ("/measure", () => {
+        near (Measure.between (0, 0, 0, 1), 111195.08, 0.1, "a degree along the equator");
+        near (Measure.between (60, 0, 60, 180) , 60 * 111195.08, 10, "over the pole");
+        near (Measure.between (51.4700, -0.4543, 40.6413, -73.7781), 5540000, 5000, "London to New York, by their airports");
+        near (Measure.between (-17, 179.9, -17, -179.9), Measure.between (-17, 0, -17, 0.2), 0.01, "across the date line");
+        var m = new Measure ();
+        near (m.metres (), 0, 0, "nothing yet");
+        m.add (0, 0); m.add (0, 1); m.add (1, 1);
+        near (m.metres (), 2 * 111195.08, 0.2, "two parts");
+        m.undo ();
+        yes (m.count == 2, "one taken away");
+        near (m.metres (), 111195.08, 0.1, "one part");
+        m.undo (); m.undo (); m.undo ();
+        yes (m.count == 0, "none left to take away");
+        // a long line is the great circle's: north of a level one, and as long as measured
+        var line = Measure.line (50, 0, 50, 90);
+        yes (line[line.length / 4 * 2] > 58, "it curves north");
+        double all = 0;
+        for (int i = 2; i < line.length; i += 2) all += Measure.between (line[i - 2], line[i - 1], line[i], line[i + 1]);
+        near (all, Measure.between (50, 0, 50, 90), 1, "as long as measured");
+        yes (Measure.line (50, 0, 50.1, 0).length == 4, "a short one is straight");
+        eq (Measure.text (0), "0 m", "0"); eq (Measure.text (999.7), "1.00 km", "a kilometre");
+        eq (Measure.text (12340), "12.3 km", "12 km"); eq (Measure.text (537200), "537 km", "far");
+    });
+
     Test.add_func ("/listing", () => {
         var eu = Mirror.parse_listing (APACHE, "europe/");
         eq (names (eu), "Albania | France | Germany | Ireland and Northern Ireland", "Europe");

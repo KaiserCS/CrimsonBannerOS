@@ -13,7 +13,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 # map files, drawing, places and the download server: no GTK, so the tests run anywhere
 model = files('src/mercator.vala', 'src/mapsforge.vala', 'src/overview.vala', 'src/writer.vala', 'src/sample.vala', 'src/places.vala',
               'src/useful.vala', 'src/linenames.vala',
-              'src/nearby.vala', 'src/roads.vala', 'src/routing.vala', 'src/renderer.vala', 'src/mirror.vala')
+              'src/nearby.vala', 'src/roads.vala', 'src/routing.vala', 'src/measure.vala', 'src/renderer.vala', 'src/mirror.vala')
 
 unit = executable('atlas-unit', model, 'test/unit.vala', dependencies: base)
 test('map files, tiles, places and the server (through a stand-in server)', unit, timeout: 120)
