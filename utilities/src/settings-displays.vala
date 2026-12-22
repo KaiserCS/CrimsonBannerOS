@@ -120,7 +120,7 @@ private class DisplayControls : Gtk.Box {
         return text;
     }
 
-    private Gtk.Widget screen_card (ScreenInfo screen, ScreenInfo main, ScreenInfo[] all) {
+    private Gtk.Widget screen_card (ScreenInfo screen, ScreenInfo main, owned ScreenInfo[] all) {
         bool several = all.length > 1;
         var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
         var title = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -208,7 +208,7 @@ private class DisplayControls : Gtk.Box {
         return card;
     }
 
-    private async void apply_screen (ScreenInfo[] all, ScreenInfo[] changes) {
+    private async void apply_screen (owned ScreenInfo[] all, owned ScreenInfo[] changes) {
         if (sample) { status.label = "Example screens: nothing changes."; return; }
         sensitive = false;
         string? why = null;
