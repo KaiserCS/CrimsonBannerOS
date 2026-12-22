@@ -183,6 +183,30 @@ void clear (string d) {
     DirUtils.remove (d);
 }
 
+/// However bright the picture, white words and the quieter ones (@quiet in theater.css) can be read on the wall.
+void lit_wall () {
+    var white = new uint8[LAMP_W * LAMP_H * 3];
+    for (int i = 0; i < white.length; i++) white[i] = 255;
+    var halves = new uint8[white.length];           // black, and the brightest yellow
+    for (int i = 0; i < halves.length; i++) halves[i] = (i / 3) % LAMP_W < LAMP_W / 2 || i % 3 == 2 ? 0 : 255;
+    double quiet = 0.2126 * linear (0xD2 / 255.0) + 0.7152 * linear (0xD4 / 255.0) + 0.0722 * linear (0xD8 / 255.0);
+    int n = 0;
+    foreach (var wall in new Bytes[] { new Bytes (wall_lit_by (white)), new Bytes (wall_lit_by (halves)), new Bytes (wall_lit_by (pool_of (1, 1, 1))) }) {
+        unowned uint8[] p = wall.get_data ();
+        yes (p.length == WALL_W * WALL_H * 3, "the wall's size");
+        double most = 0, least = 1;
+        for (int i = 0; i < p.length; i += 3) {
+            double l = 0.2126 * linear (p[i] / 255.0) + 0.7152 * linear (p[i + 1] / 255.0) + 0.0722 * linear (p[i + 2] / 255.0);
+            most = double.max (most, l);
+            least = double.min (least, l);
+        }
+        yes ((quiet + 0.05) / (most + 0.05) >= 4.5, "picture %d: words on a wall as light as %.3f".printf (n, most));
+        yes (most > 0.03, "picture %d: the wall is lit".printf (n));
+        yes (n != 1 || least < 0.001, "the dark half of a picture leaves the wall dark");
+        n++;
+    }
+}
+
 int main (string[] args) {
     Intl.setlocale (LocaleCategory.ALL, "C.UTF-8");
     try { dir = DirUtils.make_tmp ("theater-test-XXXXXX"); } catch (Error e) { error ("%s", e.message); }
@@ -191,6 +215,7 @@ int main (string[] args) {
     library ();
     sites (args[1]);
     remote ();
+    lit_wall ();
     clear (dir);
     print ("theater: ok\n");
     return 0;

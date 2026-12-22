@@ -10,6 +10,8 @@ public class Tile : Gtk.Button {
     public string detail = "";
     /// Its options (Menu), when it has any.
     public bool has_options;
+    /// What the room is lit by while it's chosen; without one the light stays as it was.
+    public Lamp? lamp;
     public signal void options ();
     /// It's close to being seen: time to read its picture.
     public signal void wanted ();
@@ -55,6 +57,7 @@ public class PictureTile : Tile {
         picture.can_shrink = true;
         face.child = picture;
         child = face;
+        glaze ();
     }
 
     /// What it shows without a picture: its name set large on enamel.
@@ -93,7 +96,37 @@ public class PictureTile : Tile {
         i.add_css_class ("tile-blank");
         blank_is (i);
     }
-    private void blank_is (Gtk.Widget w) { blank = w; w.can_target = false; face.add_overlay (w); }
+    private void blank_is (Gtk.Widget w) { blank = w; w.can_target = false; face.add_overlay (w); glaze (); }
+
+    /// The glass over it, above whatever else is on it.
+    private Gtk.Widget? glass;
+    private void glaze () {
+        if (glass != null) face.remove_overlay (glass);
+        glass = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        glass.add_css_class ("glaze");
+        glass.can_target = false;
+        face.add_overlay (glass);
+    }
+
+    /// It stands on a glass shelf, which shows its foot again upside down.
+    public override void snapshot (Gtk.Snapshot snap) {
+        if (has_css_class ("stands") && !contrast (this)) reflect (snap);
+        base.snapshot (snap);
+    }
+    private void reflect (Gtk.Snapshot snap) {
+        int deep = u (Row.SHELF);
+        snap.push_mask (Gsk.MaskMode.ALPHA);
+        Gsk.ColorStop[] fade = { { 0, { 1, 1, 1, 0.42f } }, { 1, { 1, 1, 1, 0 } } };
+        var strip = Graphene.Rect ().init (0, h, get_width (), deep);
+        snap.append_linear_gradient (strip, Graphene.Point ().init (0, h), Graphene.Point ().init (0, h + deep), fade);
+        snap.pop ();
+        snap.push_clip (strip);
+        snap.translate (Graphene.Point ().init (0, 2 * h));
+        snap.scale (1, -1);
+        snapshot_child (face, snap);
+        snap.pop ();
+        snap.pop ();
+    }
 
     public void paint (Gdk.Paintable? p) {
         if (p == null) return;
@@ -201,6 +234,10 @@ public class Row : Gtk.Box {
     public int across;
     /// The row that turns its pages with this one.
     public Row? twin;
+    /// How deep the shelf under a row of pictures is.
+    public const int SHELF = 40;
+    /// In a tray: how far its edge is from the screen's.
+    public int inset;
     public signal void turned (int page);
     private Gtk.Box line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
@@ -231,6 +268,7 @@ public class Row : Gtk.Box {
     public void add (Tile t) {
         tiles.add (t);
         line.append (t);
+        if (t is PictureTile) { t.add_css_class ("stands"); add_css_class ("shelf"); }
     }
 
     public bool where (Tile t, out double x, out double width) {
@@ -245,26 +283,27 @@ public class Row : Gtk.Box {
     /// The tile under this part of the screen.
     public int under (double x) {
         double[] starts = {}, widths = {};
-        foreach (var t in tiles) { double s, w; where (t, out s, out w); starts += s - glide.target; widths += w; }
+        foreach (var t in tiles) { double s, w; where (t, out s, out w); starts += s - glide.target + inset; widths += w; }
         return nearest (starts, widths, x);
     }
     public double middle (int i) {
         double s = 0, w = 0;
         where (tiles[i], out s, out w);
-        return s + w / 2 - glide.target;
+        return s + w / 2 - glide.target + inset;
     }
 
     public void bring (int i, bool at_once) {
         double s = 0, w = 0;
         if (i >= tiles.length || !where (tiles[i], out s, out w)) return;
         var a = scroll.hadjustment;
-        double side = u (96);
+        double side = u (96) - inset;
         if (across > 0) {
             // whole pages: the first of each stands where the first of all does
             int page = i / across;
             double first, fw;
             if (!where (tiles[page * across], out first, out fw)) return;
             double to = double.max (0, first - side);
+            to = double.max (to, s + w + side / 2 - a.page_size);       // (a narrow window hasn't room for a page)
             glide.go (to, at_once);
             if (twin != null) twin.glide.go (to, at_once);
             turned (page);
@@ -312,7 +351,23 @@ public class Wall : Gtk.Box {
         column.append (r);
         if (rows.length <= 4) r.want_near (r.at);
     }
-    public void add_widget (Gtk.Widget w) { column.append (w); }
+    /// Rows in one tray of glass, and what goes under them.
+    public void add_tray (Row[] these, Gtk.Widget? foot = null) {
+        var tray = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        tray.add_css_class ("tray");
+        tray.add_css_class ("pane");
+        tray.overflow = Gtk.Overflow.HIDDEN;
+        column.append (tray);
+        foreach (var r in these) {
+            r.inset = u (TRAY);
+            rows.add (r);
+            tray.append (r);
+            if (rows.length <= 4) r.want_near (r.at);
+        }
+        if (foot != null) tray.append (foot);
+    }
+    /// From the screen's edge to a tray's (.tray).
+    private const int TRAY = 56;
 
     /// Rows made as they're come to: a shelf of two thousand films needn't all be built to show the first.
     public void add_later (owned MoreRows next) {

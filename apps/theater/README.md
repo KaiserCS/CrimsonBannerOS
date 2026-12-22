@@ -23,7 +23,9 @@ television.
 
 Infrared and HDMI-CEC remotes work when the system presents them as a keyboard. The mouse works throughout.
 
-The marquee at the top names what you point at, so posters need no captions. It goes out while a film plays.
+The marquee at the top names what you point at, so posters need no captions. It goes out while a film plays. The wall
+round it takes its light from the chosen picture, and the panes over it are the desktop's glass, in the tint and
+opacity set in Settings.
 
 ## Films and shows
 
@@ -101,6 +103,7 @@ apps/theater/build/crimson-theater --sample home                # an example lib
 | Source | What it does |
 | --- | --- |
 | `src/library.vala`, `src/store.vala`, `src/remote.vala` | names, `.nfo` files, the choices kept, and buttons as actions; no GTK |
+| `src/room.vala`, `src/light.vala` | the wall lit by what's chosen, how light it may get, and what's seen through a list's glass |
 | `src/marquee.vala`, `src/wall.vala`, `src/look.vala` | the marquee, tiles and rows, and sizes in 1/1080ths of the screen's height |
 | `src/pages.vala`, `src/window.vala` | each place's page, and moving, playing and gamepads |
 | `src/couch.vala`, `data/couch.js` | the websites, and moving around inside a page |

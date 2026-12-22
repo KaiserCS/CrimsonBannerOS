@@ -33,6 +33,8 @@ public class ListSheet : Gtk.Box, Sheet {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
         this.options = options;
         add_css_class ("sheet");
+        add_css_class ("pane");
+        add_css_class ("solid");
         add_css_class ("list-sheet");
         halign = Gtk.Align.END;
         width_request = u (620);
@@ -124,6 +126,8 @@ public class KeyboardSheet : Gtk.Box, Sheet {
         this.done_word = done_word;
         this.then = (owned) then;
         add_css_class ("sheet");
+        add_css_class ("pane");
+        add_css_class ("solid");
         add_css_class ("keyboard");
         valign = Gtk.Align.END;
         var p = new Gtk.Label (prompt);

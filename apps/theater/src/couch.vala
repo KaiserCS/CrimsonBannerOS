@@ -53,6 +53,8 @@ public class Couch : Layers {
         progress.visible = false;
         add_overlay (progress);
         where.add_css_class ("couch-where");
+        where.add_css_class ("pane");
+        where.add_css_class ("solid");
         where.halign = Gtk.Align.CENTER;
         where.valign = Gtk.Align.START;
         where.can_target = false;

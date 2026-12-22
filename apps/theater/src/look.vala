@@ -27,13 +27,24 @@ public class Look : Object {
         }
         try {
             var text = (string) resources_lookup_data ("/org/redstaros/Theater/theater.css", ResourceLookupFlags.NONE).get_data ();
-            sheet.load_from_string (new Regex ("(-?\\d+(?:\\.\\d+)?)u\\b").replace_eval (text, -1, 0, 0, (m, to) => {
+            sheet.load_from_string (glass () + new Regex ("(-?\\d+(?:\\.\\d+)?)u\\b").replace_eval (text, -1, 0, 0, (m, to) => {
                 char[] b = new char[double.DTOSTR_BUF_SIZE];
                 to.append ((double.parse (m.fetch (1)) * factor).format (b, "%.2f"));
                 to.append ("px");
                 return false;
             }));
         } catch (Error e) { error ("theater: %s", e.message); }
+    }
+
+    /// The desktop's glass, in the person's tint and opacity, for the panes over the lit wall (.pane) and for those with
+    /// more words, or with a film or a page under them (.pane.solid). High contrast has none.
+    private static string glass () {
+        if (Crimson.Theme.high_contrast_from_settings ()) return "";
+        int r, g, b, opacity;
+        Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+        return Crimson.glass_css (".theater .pane", u (34))
+            + ".theater .pane { background-color: %s; }\n".printf (Crimson.glass_colour (r, g, b, opacity))
+            + ".theater .pane.solid { background-color: %s; }\n".printf (Crimson.window_glass_colour (r, g, b, opacity));
     }
 
     public static bool moves () { return Gtk.Settings.get_default ().gtk_enable_animations; }
@@ -135,14 +146,17 @@ public class Art : Object {
 /// A still from a video: Video's thumbnail of it, made now if there isn't one (crimson-video --thumbnail, a program
 /// of its own, so a file that hangs a decoder takes nothing with it), one at a time.
 public class Stills : Object {
-    private static Queue<string> waiting = new Queue<string> ();
+    private static Queue<string>? waiting;
     private static HashTable<string, GenericArray<ArtJob>>? wanted;
     private static bool busy;
 
     public static void of (string video, int width, int height, owned Drawn then) {
         var file = Utility.video_thumb_file (video);
         if (FileUtils.test (file, FileTest.EXISTS)) { Art.cover (file, width, height, (owned) then); return; }
-        if (wanted == null) wanted = new HashTable<string, GenericArray<ArtJob>> (str_hash, str_equal);
+        if (wanted == null) {       // (not where they're declared: nothing ever makes a Stills, so that wouldn't run)
+            wanted = new HashTable<string, GenericArray<ArtJob>> (str_hash, str_equal);
+            waiting = new Queue<string> ();
+        }
         var job = new ArtJob ();
         job.path = file;
         job.width = width;

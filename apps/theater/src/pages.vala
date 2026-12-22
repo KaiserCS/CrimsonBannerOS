@@ -37,6 +37,7 @@ public class Pages : Object {
             t.lettered (f.title, f.year > 0 ? f.year.to_string () : null, enamel (f.title));
             if (f.poster != null) t.picture_from (f.poster);
         }
+        t.lamp = f.still != null ? new Lamp.from_file (f.still) : f.poster != null ? new Lamp.from_file (f.poster) : new Lamp.from_video (f.path, enamel (f.title));
         double share = win.share_seen (f.path);
         if (share > 0) t.done (share);
         t.clicked.connect (() => win.play_film (f.path, f.title, facts));
@@ -59,6 +60,9 @@ public class Pages : Object {
         var t = new PictureTile (s.title, s.facts (), s.year > 0 ? s.year.to_string () : "", POSTER_W, POSTER_H, "poster");
         t.lettered (s.title, null, enamel (s.title));
         if (s.poster != null) t.picture_from (s.poster);
+        var first = s.episodes.length > 0 ? s.episodes[0] : null;
+        if (first != null) t.lamp = first.still != null ? new Lamp.from_file (first.still) : new Lamp.from_video (first.path, enamel (s.title));
+        if (s.poster != null) t.lamp = new Lamp.from_file (s.poster);
         t.clicked.connect (() => win.go (show_page (s)));
         t.has_options = true;
         t.options.connect (() => {
@@ -73,6 +77,7 @@ public class Pages : Object {
         var t = new PictureTile (e.label (), e.place (), s.title, STILL_W, STILL_H, "still");
         t.icon ("video-x-generic-symbolic");
         if (e.still != null) t.picture_from (e.still); else t.still_from (e.path);
+        t.lamp = e.still != null ? new Lamp.from_file (e.still) : new Lamp.from_video (e.path, enamel (s.title));
         double share = win.share_seen (e.path);
         if (share > 0) t.done (share);
         t.clicked.connect (() => win.play_episode (s, e));
@@ -93,6 +98,7 @@ public class Pages : Object {
     private Tile site_tile (Site s) {
         var host = site_host (s.url);
         var t = new SiteTile (s.title, host, s.title.get_char (0).totitle ().to_string (), s.colour);
+        t.lamp = Lamp.of_enamel (s.colour);
         var file = Couch.picture_file (host);
         if (!win.sample && FileUtils.test (file, FileTest.EXISTS)) t.wanted.connect (() => Art.cover (file, u (172), u (172), (p) => { if (p != null) t.paint (p); }));
         t.clicked.connect (() => win.open_site (s));
@@ -107,10 +113,13 @@ public class Pages : Object {
         return t;
     }
 
+    private static Lamp? lamp_of (Utility.Album a) { return a.cover != null ? new Lamp.from_file (a.cover) : Lamp.of_enamel (enamel (a.title)); }
+
     private Tile album_tile (Utility.Album a) {
         var t = new PictureTile (a.title, a.artist, a.year > 0 ? a.year.to_string () : album_facts (a), 250, 250, "album");
         t.lettered (a.title, a.artist, enamel (a.title));
         if (a.cover != null) t.picture_from (a.cover);
+        t.lamp = lamp_of (a);
         t.clicked.connect (() => win.go (album_page (a)));
         t.has_options = true;
         t.options.connect (() => {
@@ -152,7 +161,7 @@ public class Pages : Object {
         if (win.choices.sites.length > 0) {
             var web = new Row ("On the web", 24, "sites");
             for (int i = 0; i < int.min (win.choices.sites.length, 16); i++) web.add (site_tile (win.choices.sites[i]));
-            p.wall.add_row (web);
+            p.wall.add_tray ({ web });
         }
         // what came last, films and shows together
         var recent = new GenericArray<Object> ();
@@ -279,7 +288,13 @@ public class Pages : Object {
         sleeve.lettered (a.title, a.artist, enamel (a.title));
         if (a.cover != null) { sleeve.picture_from (a.cover); sleeve.want (); }
         side.append (sleeve);
-        side.append (p.wall);
+        // the songs on a pane of glass beside it
+        var songs = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        songs.add_css_class ("songs");
+        songs.add_css_class ("pane");
+        songs.overflow = Gtk.Overflow.HIDDEN;
+        songs.append (p.wall);
+        side.append (songs);
         p.widget = side;
         var keys = new Row (null, 20, "keys");
         var play = word_key ("Play", true, a.title, a.artist, album_facts (a));
@@ -288,6 +303,7 @@ public class Pages : Object {
         var mix = word_key ("Shuffle", false, a.title, a.artist, album_facts (a));
         mix.clicked.connect (() => win.play_album (a, -1));
         keys.add (mix);
+        play.lamp = mix.lamp = lamp_of (a);
         p.wall.add_row (keys);
         bool discs = false;
         foreach (var t in a.tracks) if (t.disc > 1) discs = true;
@@ -322,6 +338,7 @@ public class Pages : Object {
             var t = new PictureTile (d.title, how_many (d.files.length, "picture", "pictures"), "", STILL_W, STILL_H, "still");
             t.icon ("image-x-generic-symbolic");
             t.picture_from (d.files[0]);
+            t.lamp = new Lamp.from_file (d.files[0]);
             t.clicked.connect (() => win.go (folder_of_pictures (d)));
             t.has_options = true;
             t.options.connect (() => {
@@ -343,6 +360,7 @@ public class Pages : Object {
             var t = new PictureTile (Path.get_basename (d.files[i]), "%d of %d".printf (i + 1, d.files.length), "", 322, 215, "still");
             t.icon ("image-x-generic-symbolic");
             t.picture_from (d.files[i]);
+            t.lamp = new Lamp.from_file (d.files[i]);
             t.clicked.connect (() => win.open_pictures (d.files, i, false));
             return t;
         });
@@ -391,9 +409,9 @@ public class Pages : Object {
         var dots = new Dots (pages);
         upper.turned.connect ((n) => dots.turn (n));
         lower.turned.connect ((n) => dots.turn (n));
-        p.wall.add_row (upper);
-        if (lower.tiles.length > 0) p.wall.add_row (lower);
-        p.wall.add_widget (dots);
+        Row[] both = { upper };
+        if (lower.tiles.length > 0) both += lower;
+        p.wall.add_tray (both, dots);
         return p;
     }
 
@@ -435,7 +453,10 @@ public class Pages : Object {
     private Tile card (Site s, string about, string by) {
         var t = new Tile (s.title, by, about);
         t.add_css_class ("card-tile");
+        t.lamp = Lamp.of_enamel (s.colour);
         var b = new Gtk.Box (Gtk.Orientation.HORIZONTAL, u (22));
+        b.add_css_class ("card");
+        b.add_css_class ("pane");
         var key = new Gtk.Label (s.title.get_char (0).totitle ().to_string ());
         key.add_css_class ("card-key");
         key.add_css_class ("enamel-" + s.colour);
@@ -503,7 +524,10 @@ public class Pages : Object {
         }
         var sites = new Row ("On the web", 24, "sites");
         foreach (var s in win.choices.sites) if (finds (words, s.title + " " + s.url)) sites.add (site_tile (s));
-        foreach (var r in new Row[] { films, shows, episodes, albums, sites }) if (r.tiles.length > 0) { n += r.tiles.length; p.wall.add_row (r); }
+        foreach (var r in new Row[] { films, shows, episodes, albums, sites }) if (r.tiles.length > 0) {
+            n += r.tiles.length;
+            if (r == sites) p.wall.add_tray ({ r }); else p.wall.add_row (r);
+        }
         p.line = n > 0 ? how_many (n, "match", "matches") : "Nothing on this computer matches";
         var on = new Row (null, 20, "keys");
         var web = word_key ("Search the web", n == 0, words, "On " + win.couch.online.settings ().search_engine, "");

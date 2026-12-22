@@ -27,6 +27,8 @@ public class FilmScreen : Layers {
         child = picture;
         var b = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         b.add_css_class ("film-foot");
+        b.add_css_class ("pane");
+        b.add_css_class ("solid");
         title.add_css_class ("film-title");
         title.xalign = 0;
         title.ellipsize = Pango.EllipsizeMode.END;
@@ -60,6 +62,8 @@ public class FilmScreen : Layers {
         foot.transition_duration = 160;
         add_overlay (foot);
         next.add_css_class ("film-next");
+        next.add_css_class ("pane");
+        next.add_css_class ("solid");
         next.halign = Gtk.Align.END;
         next.valign = Gtk.Align.START;
         next.visible = false;
@@ -135,6 +139,8 @@ public class PictureScreen : Layers {
         picture.can_shrink = true;
         child = picture;
         words.add_css_class ("picture-words");
+        words.add_css_class ("pane");
+        words.add_css_class ("solid");
         words.halign = Gtk.Align.CENTER;
         words.valign = Gtk.Align.END;
         words.ellipsize = Pango.EllipsizeMode.MIDDLE;

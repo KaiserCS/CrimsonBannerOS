@@ -25,6 +25,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     private Gtk.Label clock = new Gtk.Label ("");
     private Gtk.Label playing_words = new Gtk.Label ("");
     private Marquee marquee = new Marquee ();
+    private Room room;                                      // the lit wall behind the front
+    private Frost? frost;                                   // what's seen through a list's or the keyboard's glass
     private Gtk.Stack walls = new Gtk.Stack ();
     private Gtk.Box legend = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.Label toast = new Gtk.Label ("");
@@ -91,7 +93,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         couch.wall_toggled.connect ((s) => choices.toggle (choices.on_wall (s.url) ?? s));
         couch.size_chosen.connect ((s) => { choices.page_size = s; choices.save (); });
 
-        build ();
+        build (accent);
         if (!sample) start_player ();
         film.pressed.connect (() => act (Action.OK));
         film.seek_to.connect ((ms) => { if (player != null) player.seek_to (ms); });
@@ -128,12 +130,13 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         if (wall != null && w is Tile) wall.pointed ((Tile) w);
     }
 
-    private void build () {
+    private void build (string accent) {
         var front = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         front.add_css_class ("front");
         var head = new Gtk.CenterBox ();
         head.add_css_class ("head");
         places.add_css_class ("places");
+        places.add_css_class ("pane");
         foreach (var n in PLACE_NAMES) {
             var k = new Gtk.Button.with_label (n);
             k.add_css_class ("place");
@@ -145,15 +148,19 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         head.start_widget = places;
         var right = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         right.add_css_class ("head-right");
+        var tools = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        tools.add_css_class ("places");
+        tools.add_css_class ("pane");
         playing_words.add_css_class ("playing-words");
         playing_words.ellipsize = Pango.EllipsizeMode.END;
         playing_words.max_width_chars = 26;
         right.append (playing_words);
-        add_icon_key (right, "system-search-symbolic", "Search", () => search ());
-        add_icon_key (right, "emblem-system-symbolic", "Settings", () => { place (Place.SETTINGS); enter_wall (); });
-        add_icon_key (right, "system-shutdown-symbolic", "Leave Theater Mode", () => leaving ());
+        add_icon_key (tools, "system-search-symbolic", "Search", () => search ());
+        add_icon_key (tools, "emblem-system-symbolic", "Settings", () => { place (Place.SETTINGS); enter_wall (); });
+        add_icon_key (tools, "system-shutdown-symbolic", "Leave Theater Mode", () => leaving ());
         clock.add_css_class ("head-clock");
-        right.append (clock);
+        tools.append (clock);
+        right.append (tools);
         head.end_widget = right;
         front.append (head);
         marquee.add_css_class ("over-door");
@@ -163,7 +170,9 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         legend.add_css_class ("legend");
         front.append (legend);
 
-        screens.add_named (front, "front");
+        room = new Room (front);
+        room.light (new Lamp.from_colour (accent));
+        screens.add_named (room, "front");
         screens.add_named (film, "film");
         screens.add_named (pictures, "pictures");
         screens.add_named (couch, "web");
@@ -173,6 +182,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         dark.opacity = 0;
         over.add_overlay (dark);
         toast.add_css_class ("toast-line");
+        toast.add_css_class ("pane");
+        toast.add_css_class ("solid");
         toast.halign = Gtk.Align.CENTER;
         toast.valign = Gtk.Align.END;
         toast.visible = false;
@@ -285,7 +296,11 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     }
 
     private void put_up (Page p) {
-        p.wall.choice.connect ((t) => { say (t.title, t.line, t.detail); lay_legend (); });
+        p.wall.choice.connect ((t) => {
+            say (t.title, t.line, t.detail);
+            if (t.lamp != null) room.light (t.lamp);
+            lay_legend ();
+        });
         var was = walls.visible_child;
         walls.add_child (p.widget);
         walls.visible_child = p.widget;
@@ -462,6 +477,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         if (sheet != null) take_down ();
         before_sheet = focus_widget;
         sheet = s;
+        frost = new Frost (screens, s);
+        over.add_overlay (frost);
         over.add_overlay (s);
         s.gone.connect (() => { if (sheet == s) take_down (); });
     }
@@ -469,6 +486,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         var s = sheet;
         sheet = null;
         over.remove_overlay (s);
+        over.remove_overlay (frost);
+        frost = null;
         couch.options_gone ();
         if (pending_enter && showing_front ()) { pending_enter = false; enter_wall (); }
         else if (before_sheet != null && before_sheet.get_root () != null) before_sheet.grab_focus ();
