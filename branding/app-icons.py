@@ -290,13 +290,19 @@ APPS = {
         path("M 70 196 A 32 32 0 0 1 82 134 A 46 46 0 0 1 168 118 A 40 40 0 0 1 196 196 Z", "url(#porcelain)", "#000000", 1.5),
         path("M 84 136 A 46 46 0 0 1 166 120 A 40 40 0 0 1 200 160 L 60 160 A 32 32 0 0 1 84 136 Z", "url(#soft-sheen)"))),
 
-    "app-models": ("three glossy layers stacked, the top one crimson: a model's layers", lift(
-        path("M 128 150 L 210 186 L 128 222 L 46 186 Z", "url(#steel)", "#000000", 1.5),
-        path("M 128 112 L 210 148 L 128 184 L 46 148 Z", "url(#porcelain)", "#000000", 1.5),
-        path("M 128 74 L 210 110 L 128 146 L 46 110 Z", "url(#red)", "#5E0614", 1.5),
-        path("M 128 80 L 196 110 L 128 104 L 60 110 Z", "#FFFFFF", extra=' fill-opacity="0.35"'),
-        path("M 128 38 L 210 74 L 128 110 L 46 74 Z", "url(#porcelain)", "#000000", 1.5),
-        path("M 128 58 L 168 74 L 128 90 L 88 74 Z", "url(#dome-red)"))),
+    "app-models": ("a processor on its pins, the core under its lid lit crimson", lift(
+        *[rect(x, y, 14, 30, 4, "url(#brass)", "#000000", 1) for x in (81, 121, 161) for y in (38, 188)],
+        *[rect(x, y, 30, 14, 4, "url(#brass)", "#000000", 1) for x in (38, 188) for y in (81, 121, 161)],
+        key(56, 56, 144, 144, 20, "url(#steel)"),
+        rect(80, 80, 96, 96, 14, "url(#glass)", "#000000", 1.5),
+        key(98, 98, 60, 60, 10, "url(#red)"))),
+
+    "app-assistant": ("a chrome microphone in a ring lit crimson, the taskbar's button while it listens", lift(
+        circle(128, 128, 88, "url(#glass)", "#000000", 2), circle(128, 128, 80, "none", "url(#red)", 12),
+        path("M 90 118 A 38 38 0 0 0 166 118", "none", "url(#silver)", 9),
+        rect(123, 156, 10, 22, 0, "url(#steel)"), rect(102, 174, 52, 11, 5.5, "url(#steel)", "#000000", 1),
+        rect(104, 66, 48, 80, 24, "url(#chrome-h)", "#000000", 1.5),
+        *[rect(110, y, 36, 4, 2, "#000000", extra=' fill-opacity="0.4"') for y in (86, 98, 110)])),
 
     "app-resources": ("boxes on walnut shelves, one crimson", lift(
         rect(36, 104, 184, 12, 3, "url(#walnut)", "#2A160A", 1.5), rect(36, 196, 184, 12, 3, "url(#walnut)", "#2A160A", 1.5),

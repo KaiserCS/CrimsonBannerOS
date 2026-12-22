@@ -14,7 +14,8 @@ licence, GPL-3.0-or-later.
 | `src/app-archive.svg` | People's Archive (`apps/archive`): an open book with a crimson ribbon |
 | `src/app-atlas.svg` | Atlas (`apps/atlas`): a folded map with a road, a river and a crimson pin |
 | `src/app-news.svg` | News (`apps/news`): two pages of a newspaper with a crimson masthead |
-| `src/app-models.svg` | Models (`apps/models`): a model's layers stacked, the top one crimson |
+| `src/app-models.svg` | Models (`apps/models`): a processor on its pins, its core lit crimson |
+| `src/app-assistant.svg` | Voice Assistant (`apps/models/assistant.png`, Models' second entry in Start): a chrome microphone in a crimson ring |
 | `src/app-resources.svg` | Resources (`apps/resources`): boxes on walnut shelves, one crimson |
 | `src/app-weather.svg` | Weather (`apps/weather`): a crimson sun behind a cloud, the icon theme's weather picture |
 | `src/avatars/*.svg` | **Account pictures** to choose from in Settings → Account: each emblem on a disc of its own colour (`assets/avatars/`, installed to `/usr/share/crimson-banner/avatars` beside the default `avatar.png`) |

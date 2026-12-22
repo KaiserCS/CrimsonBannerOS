@@ -330,6 +330,7 @@ jobs:
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/models/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='models'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-models'}], a"
           pacman -Sy --noconfirm crimson-models
           test -x /usr/bin/crimson-models && test -x /usr/bin/crimson-models-helper && test -f /usr/share/applications/crimson-models.desktop
+          test -f /usr/share/icons/hicolor/256x256/apps/crimson-models.png && test -f /usr/share/icons/hicolor/256x256/apps/crimson-assistant.png
           ! pacman -Ql crimson-models | grep -q models.py
           mkdir -p /tmp/models-home/crimson-models && printf 'GGUF\003\0\0\0' > "/tmp/models-home/crimson-models/Local - kept.gguf"
           echo '{"version":1,"id":"ci","task":"discover"}' | XDG_DATA_HOME=/tmp/models-home crimson-models-helper | python3 -c "import json,sys; e=json.loads(sys.stdin.readline()); assert e['event']=='done' and len(e['catalog'])==3, e"
