@@ -757,6 +757,7 @@ public class TileBoard : Gtk.Box {
         menu.button = Gdk.BUTTON_SECONDARY;
         menu.pressed.connect (() => { menu.set_state (Gtk.EventSequenceState.CLAIMED); tile_menu (t, app, b); });
         b.add_controller (menu);
+        on_hold (b, () => tile_menu (t, app, b));
 
         var drag = new Gtk.DragSource ();
         drag.actions = Gdk.DragAction.MOVE;

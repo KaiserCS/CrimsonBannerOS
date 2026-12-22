@@ -42,6 +42,7 @@ public class Api : Object {
     public Api (Desk desk) {
         this.desk = desk;
         shared = new Session.ShellSettings (desk.settings, desk.apps);
+        shared.tablet = desk.tablet;
         shared.find_themes ();
         string[] fonts = {};
         Pango.FontFamily[] families;
@@ -514,7 +515,8 @@ public class Api : Object {
             if (value == "true") desk.background.start_reader ();
             else desk.background.stop_reader.begin ();
         }
-        if (key == "OnScreenKeyboardAuto" && desk.background != null) desk.background.keyboard_auto (value == "true");
+        // at once, rather than when the settings watcher comes to it
+        if (key == "OnScreenKeyboardAuto" || key.has_prefix ("Tablet")) desk.tablet.evaluate ();
     }
 
     private Variant state () {
@@ -530,6 +532,9 @@ public class Api : Object {
         bool night = desk.settings.get_bool ("NightLight", false);
         b.add ("{ss}", "nightlight", night ? "true" : "false");
         b.add ("{ss}", "nightlight-status", desk.night.status (new DateTime.now_local (), desk.settings.clock_24h));
+        b.add ("{ss}", "tablet", desk.tablet.on ? "true" : "false");
+        // offered where there's something to touch (and wherever it's on, to turn it off)
+        b.add ("{ss}", "tablet-offered", desk.tablet.touchscreen || desk.tablet.reports || desk.tablet.on ? "true" : "false");
         b.add ("{ss}", "desktops", desk.comp.desktops.count.to_string ());
         b.add ("{ss}", "network-kind", kind);
         b.add ("{ss}", "network", kind == "offline" ? "Not connected" : kind == "wifi" ? "Wi-Fi" : "Wired");
@@ -555,6 +560,10 @@ public class Api : Object {
                 try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
                 desk.night.evaluate ();
                 panels_changed ("state");
+                break;
+            case "tablet":
+                if (!desk.tablet.toggle ()) break;
+                try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
                 break;
             case "task-view": desk.toggle_task_view (); break;
             case "clear-notifications":

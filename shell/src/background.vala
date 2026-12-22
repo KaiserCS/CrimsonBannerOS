@@ -14,7 +14,7 @@ public class Background : Object {
     public void start (bool session) {
         if (session) portal ();
         if (desk.settings.get_bool ("ScreenReaderOn", false)) start_reader ();
-        if (desk.settings.get_bool ("OnScreenKeyboardAuto", false)) keyboard_auto (true);
+        keyboard_follow ();
         if (session && desk.settings.get_bool ("AutoUpdateCheck", true))
             Timeout.add_seconds (180, () => { check_updates.begin (); return Source.REMOVE; });
         if (!desk.settings.get_bool ("WelcomeDone", false))
@@ -136,6 +136,18 @@ public class Background : Object {
             yield bus.call (OSK, "/sm/puri/OSK0", OSK, "SetVisible", new Variant ("(b)", !visible), null,
                             DBusCallFlags.NONE, 1000, null);
         } catch (Error e) { message ("on-screen keyboard: %s", e.message); }
+    }
+
+    private bool keyboard_comes = false;
+
+    /// Whether it comes by itself has changed (Settings → Accessibility, or tablet mode).
+    public void keyboard_follow () {
+        bool want = desk.tablet.keyboard;
+        if (want == keyboard_comes) return;
+        keyboard_comes = want;
+        // tablet mode asks for it on every computer: without Squeekboard only its key on the taskbar says so
+        if (want && !keyboard_installed () && !desk.settings.get_bool ("OnScreenKeyboardAuto", false)) return;
+        keyboard_auto (want);
     }
 
     /// Settings → Accessibility's "Show the on-screen keyboard when I choose a text box": Squeekboard reads it from

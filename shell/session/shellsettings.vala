@@ -70,6 +70,14 @@ public class ShellSettings : Object {
         { "LargeCursor", Kind.BOOL, "false", "" },
         { "ScreenReaderOn", Kind.BOOL, "false", "" },
         { "OnScreenKeyboardAuto", Kind.BOOL, "false", "" },
+        { "TabletMode", Kind.TEXT, "auto", "auto|on|off" },
+        { "TabletFill", Kind.BOOL, "true", "" },
+        { "TabletControls", Kind.BOOL, "true", "" },
+        { "TabletKeyboard", Kind.BOOL, "true", "" },
+        { "TabletEdgeLeft", Kind.TEXT, "task-view", TabletMode.EDGE_ACTIONS },
+        { "TabletEdgeRight", Kind.TEXT, "sidebar", TabletMode.EDGE_ACTIONS },
+        { "TabletEdgeTop", Kind.TEXT, "desktop", TabletMode.EDGE_ACTIONS },
+        { "TabletEdgeBottom", Kind.TEXT, "start", TabletMode.EDGE_ACTIONS },
         { "ScreenOffMinutes", Kind.INT, "10", "0|1|2|5|10|15|30|60" },
         { "SleepMinutes", Kind.INT, "0", "0|10|15|30|60|120" },
         { "LockOnScreenOff", Kind.BOOL, "true", "" },
@@ -99,6 +107,7 @@ public class ShellSettings : Object {
     public const string[] PAGES = {
         "Appearance\ttheme dark light accent colour color font",
         "Desktop & Taskbar\ttaskbar pinned labels desktop icons virtual desktops task view position top left right bottom move tint colour color opacity transparency glass title bars window chrome frame",
+        "Tablet mode\ttouch touchscreen finger swipe edge gesture fold convertible 2-in-1 detach on-screen keyboard large controls",
         "Wallpapers\tbackground picture slideshow wallpaper search download",
         "Wi-Fi & Network\twifi wi-fi internet ethernet wired airplane network vpn hidden",
         "Sound\tvolume speaker headphones microphone audio output input",
@@ -141,6 +150,8 @@ public class ShellSettings : Object {
     public bool keyboard_installed = false;
     /// Whether the screens took night light's tint: -1 not known yet (NightLight.supported).
     public int night_light_supported = -1;
+    /// Tablet mode as it is now, for its page.
+    public TabletMode? tablet = null;
     /// Whether the desktop is the session (redstaros-session sets REDSTAR_SESSION): it then starts the sign-in
     /// programs and minds the idle time, rather than a host desktop.
     public static bool is_session () { return Environment.get_variable ("REDSTAR_SESSION") == "1"; }
@@ -318,6 +329,10 @@ public class ShellSettings : Object {
         var t = new HashTable<string, string> (str_hash, str_equal);
         t.insert ("NightLightFrom", settings.get_string ("NightLightFrom", "21:00"));
         t.insert ("NightLightTo", settings.get_string ("NightLightTo", "07:00"));
+        t.insert ("TabletActive", tablet != null && tablet.on ? "true" : "false");
+        t.insert ("TabletTouchscreen", tablet != null && tablet.touchscreen ? "true" : "false");
+        t.insert ("TabletReports", tablet != null && tablet.reports ? "true" : "false");
+        t.insert ("TabletFolded", tablet != null && tablet.folded ? "true" : "false");
         t.insert ("NightLightSupported", night_light_supported != 0 ? "true" : "false");
         t.insert ("CanScheduleSunset", NightLight.can_schedule_sunset () ? "true" : "false");
         t.insert ("BrowserSearchEngines", "");

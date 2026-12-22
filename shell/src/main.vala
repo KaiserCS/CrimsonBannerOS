@@ -28,6 +28,9 @@ public class Desk : Gtk.Application {
     public Desktop? desktop;
     /// The first screen's taskbar (with the tray); the other screens' are in more_taskbars.
     public Taskbar? taskbar;
+    /// Tablet mode (session/tablet.vala), and how deep the taskbar is: deeper in it.
+    public Session.TabletMode tablet;
+    public int bar_depth { get { return tablet.on ? Taskbar.TABLET_HEIGHT : Taskbar.HEIGHT; } }
     private Taskbar[] more_taskbars = {};
     /// the other screens' desktops (the first's wallpaper, no icons)
     private Desktop[] more_desktops = {};
@@ -61,8 +64,11 @@ public class Desk : Gtk.Application {
         defaults = new Session.DefaultApps ();
         autostart = new Session.Autostart ();
         night = new Session.NightLight (settings);
+        tablet = new Session.TabletMode (settings);
         idle = new Session.IdleTimer (settings);
         notes = new Session.Notes ();
+        // the desktop has its own larger sizes for tablet mode (taskbar.vala, start.vala)
+        Crimson.Theme.own_touch_sizes = true;
         Crimson.Theme.apply ();
         use_icon_theme ();
         IconTiles.reload ();
@@ -70,6 +76,7 @@ public class Desk : Gtk.Application {
         Look.taskbar_glass (settings.get_int ("TaskbarOpacity", 60), settings.get_optional ("TaskbarTint") ?? "", settings.accent);
         shutdown.connect (() => {
             foreach (var t in taskbars ()) t.close_voice ();
+            if (screenshot == null) leave_tablet ();
         });
         hold ();
     }
@@ -87,6 +94,7 @@ public class Desk : Gtk.Application {
             send_chrome ();
             comp.key.connect (on_key);
             comp.lost.connect (() => { message ("redstar-comp went away"); quit (); });
+            comp.tablet_hardware.connect ((touch, reports, folded) => tablet.hardware (touch, reports, folded));
             comp.locked.connect ((on) => { if (on) show_lock (); else hide_lock (); });
             comp.snapped.connect (offer_snap);
             lock_watch.lock_asked.connect (lock_now);
@@ -143,9 +151,32 @@ public class Desk : Gtk.Application {
         if (inside) {
             background = new Background (this);
             background.start (Session.ShellSettings.is_session ());
+        }
+        tablet.changed.connect (apply_tablet);
+        apply_tablet ();
+        if (inside) {
             drives = new Drives (this);
             drives.start.begin ();
         }
+    }
+
+    // ── tablet mode ──
+
+    /// Tablet mode went on or off, or does something else now: redstar-comp, the programs' controls, the taskbar, the
+    /// icons beside it and the on-screen keyboard follow.
+    private void apply_tablet () {
+        comp.send (tablet.comp_line ());
+        Crimson.Theme.set_touch_sizes (tablet.large_controls);
+        if (background != null) background.keyboard_follow ();
+        foreach (var t in taskbars ()) t.settings_changed ();
+        if (desktop != null) desktop.settings_changed ();
+        if (service != null) service.panels_changed ("state");
+    }
+
+    /// The desktop ends: nothing of tablet mode stays behind for another one.
+    private void leave_tablet () {
+        Crimson.Theme.set_touch_sizes (false);
+        if (background != null && tablet.keyboard && !settings.get_bool ("OnScreenKeyboardAuto", false)) background.keyboard_auto (false);
     }
 
     /// The title bars' material to redstar-comp: glass chrome takes the taskbar's glass tint (TaskbarTint) and opacity
@@ -172,6 +203,7 @@ public class Desk : Gtk.Application {
                     send_chrome ();
                     defaults.load ();
                     if (comp.connected) night.evaluate ();
+                    tablet.evaluate ();
                     if (comp.connected) apply_look (false);
                     if (comp.connected && Session.ShellSettings.is_session ()) idle.apply ();
                     if (desktop != null) desktop.settings_changed ();
@@ -618,6 +650,14 @@ public class Desk : Gtk.Application {
             case "keyboard": if (background != null) background.toggle_keyboard.begin (); break;
             case "super-down": case "super-up": here ().super_held (name == "super-down"); break;
             default:
+                // a finger swept in from an edge of the screen: what that edge is for (Settings → Tablet mode)
+                if (name.has_prefix ("edge-")) {
+                    var act = tablet.action_for (name.substring (5));
+                    // Start fills the screen: it makes way for what's asked for next (the keyboard types into it)
+                    if (act != "start" && act != "keyboard" && act != "none") foreach (var t in taskbars ()) t.close_start ();
+                    on_key (act, "");
+                    break;
+                }
                 if (name.has_prefix ("taskbar-")) here ().press_number (int.parse (name.substring (8)));
                 break;
         }

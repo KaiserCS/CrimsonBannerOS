@@ -3,6 +3,8 @@
  *   • a program that only knows a mouse: a finger and a pen are its pointer, and the pen's button its right button;
  *   • one that knows them: each finger where it is, the pen's pressure, tilt, eraser and buttons, the tablet's buttons;
  *   • a press stays with the window it started on; title bars, a window's own title bar and drag-and-drop work;
+ *   • tablet mode: windows fill the screen and go back, a finger swept in from an edge is the shell's and one that
+ *     only taps, scrolls or rests there is the window's, and the computer's fold switch is told to the shell;
  *   • locking and unplugging end a press without a click, and nothing reaches a window behind the lock.
  * Run by run-tests.sh.
  */
@@ -166,13 +168,15 @@ static const struct wl_data_source_listener source_listener = { src_target, src_
 /* ── the window ── */
 
 static bool configured, maximized, closed;
+static int conf_w, conf_h;
 static void ping(void *d, struct xdg_wm_base *b, uint32_t serial) { (void)d; xdg_wm_base_pong(b, serial); }
 static const struct xdg_wm_base_listener wm_listener = { ping };
 static void surf_configure(void *d, struct xdg_surface *s, uint32_t serial) { (void)d; xdg_surface_ack_configure(s, serial); configured = true; }
 static const struct xdg_surface_listener surf_listener = { surf_configure };
 static void top_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h, struct wl_array *states)
 {
-	(void)d; (void)t; (void)w; (void)h;
+	(void)d; (void)t;
+	conf_w = w; conf_h = h;
 	maximized = false;
 	uint32_t *st;
 	wl_array_for_each(st, states) if (*st == XDG_TOPLEVEL_STATE_MAXIMIZED) maximized = true;
@@ -218,6 +222,8 @@ static double now_ms(void)
 	return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
 }
 
+static char hardware[64], swept[64];         /* the last tablet-hardware line, and the edge key since it was cleared */
+
 static bool wait_line(const char *want, int ms)
 {
 	double end = now_ms() + ms;
@@ -227,6 +233,8 @@ static bool wait_line(const char *want, int ms)
 		while ((nl = memchr(ipcbuf, '\n', ipclen))) {
 			*nl = 0;
 			bool hit = strstr(ipcbuf, want) != NULL;
+			if (strncmp(ipcbuf, "tablet-hardware\t", 16) == 0) snprintf(hardware, sizeof hardware, "%.60s", ipcbuf + 16);
+			if (strncmp(ipcbuf, "key\tedge-", 9) == 0) snprintf(swept, sizeof swept, "%.60s", ipcbuf + 9);
 			size_t used = (size_t)(nl - ipcbuf) + 1;
 			memmove(ipcbuf, ipcbuf + used, ipclen - used);
 			ipclen -= used;
@@ -280,6 +288,94 @@ static void drag(struct wl_data_device *device, struct wl_surface *ws, uint32_t 
 	wl_data_device_start_drag(device, src, ws, NULL, serial);
 	wl_display_roundtrip(dpy);
 	wl_display_roundtrip(dpy);
+}
+
+/* a finger from one place to another, in steps, as a hand moves it */
+static void sweep(double x0, double y0, double x1, double y1)
+{
+	swept[0] = 0;
+	finger("down", 0, x0, y0);
+	for (int i = 1; i <= 4; i++) finger("motion", 0, x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4);
+	lift(0);
+}
+
+/* sends a line the compositor doesn't answer, and waits until it has done it */
+static void tell(const char *line)
+{
+	ipc_send(line);
+	sim("touch up 9");
+}
+
+static void tablet_mode(struct wl_surface *ws)
+{
+	check(strcmp(hardware, "1\t0\t0") == 0, "the shell is told of the touchscreen, and of no fold switch yet");
+	sim("fold plug");
+	sim("fold 1");
+	check(strcmp(hardware, "1\t1\t1") == 0, "folded into a tablet: the shell is told");
+	sim("fold 0");
+	check(strcmp(hardware, "1\t1\t0") == 0, "…and unfolded");
+	sim("fold 1");
+	sim("fold unplug");
+	check(strcmp(hardware, "1\t1\t0") == 0, "a switch that goes away leaves nothing folded");
+
+	sweep(2, 300, 200, 300);
+	check(!swept[0], "a finger from the edge is nobody's sweep outside tablet mode");
+	check(!maximized, "…where windows have their own size");
+	tell("tablet\ton\t1\tltb\n");
+	check(wait_for(&maximized, true) && conf_w == SW && conf_h == SH - 48, "tablet mode: an open window fills the screen, under a taller title bar");
+
+	int downs = fing.downs;
+	sweep(2, 300, 200, 310);
+	check(strcmp(swept, "left") == 0, "a finger swept in from the left is the shell's");
+	sweep(600, 2, 600, 90);
+	check(strcmp(swept, "top") == 0 && maximized, "…and from the top, over a title bar that would have moved");
+	sweep(600, SH - 2, 610, SH - 90);
+	check(strcmp(swept, "bottom") == 0, "…and from the bottom");
+	check(fing.downs == downs, "…and no window hears of any of them");
+	sweep(SW - 2, 300, SW - 90, 300);
+	check(!swept[0], "an edge the shell didn't ask for is left alone");
+	tell("tablet\ton\t1\tlrtb\n");
+	sweep(SW - 2, 300, SW - 90, 300);
+	check(strcmp(swept, "right") == 0 && maximized, "…until it does");
+	sweep(40, 300, 200, 300);
+	check(!swept[0] && fing.downs == downs + 1 && fing.on[0] == ws, "a finger from further in is the window's");
+
+	downs = fing.downs;
+	int ups = fing.ups;
+	finger("down", 0, 3, 300);
+	check(fing.downs == downs, "a finger at the edge is held back until it's known what it is");
+	lift(0);
+	check(fing.downs == downs + 1 && fing.ups == ups + 1 && near(fing.x[0], 3), "…a tap there is a tap");
+	finger("down", 0, 3, 300);
+	finger("motion", 0, 6, 340);
+	check(fing.down[0] && near(fing.x[0], 6) && near(fing.y[0], 340 - 48), "…moving along the edge, it scrolls or drags there");
+	lift(0);
+	finger("down", 0, 3, 300);
+	usleep(400000);
+	wl_display_roundtrip(dpy);
+	check(fing.down[0] && near(fing.x[0], 3), "…resting, it's a long press");
+	lift(0);
+	downs = fing.downs;
+	finger("down", 0, 3, 300);
+	finger("down", 1, 100, 300);
+	check(fing.downs == downs + 2, "…and with a second finger, both are the window's");
+	lift(0); lift(1);
+	downs = fing.downs;
+	swept[0] = 0;
+	finger("down", 0, 3, 300);
+	ipc_send("lock\n");
+	wait_line("locked\t1", 2000);
+	finger("motion", 0, 200, 300);
+	lift(0);
+	sweep(2, 300, 200, 300);
+	check(!swept[0] && fing.downs == downs, "nothing is swept in over the lock screen");
+	ipc_send("unlock\n");
+	wait_line("locked\t0", 2000);
+
+	tell("tablet\toff\n");
+	check(wait_for(&maximized, false) && conf_w == W && conf_h == H, "tablet mode off: the window goes back to its own size");
+	sweep(2, 300, 200, 300);
+	check(!swept[0], "…and the edges are only edges");
 }
 
 int main(void)
@@ -494,6 +590,9 @@ int main(void)
 	finger("down", 0, wx0 + 60, wy0 + 60);
 	check(fing.down[0] && near(fing.x[0], 60), "…and fingers work again");
 	lift(0);
+
+	/* ── tablet mode ── */
+	tablet_mode(ws);
 
 	/* ── title bar buttons, and a cancelled press on one ── */
 	sim("pen out");

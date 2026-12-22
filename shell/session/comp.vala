@@ -24,6 +24,8 @@ public class Comp : Object {
     public signal void locked (bool on);
     /// Text was copied somewhere (while watched: clip_watch).
     public signal void copied (string text);
+    /// What the computer has for tablet mode: a touchscreen, a switch that says whether it's folded, and whether it is.
+    public signal void tablet_hardware (bool touchscreen, bool reports, bool folded);
     /// The connection ended (the compositor went away).
     public signal void lost ();
     /// One of this desktop's own windows, named by a token in its title, has this id (to activate it).
@@ -242,6 +244,9 @@ public class Comp : Object {
                 break;
             case "locked":
                 if (f.length >= 2) locked (f[1] == "1");
+                break;
+            case "tablet-hardware":
+                if (f.length >= 4) tablet_hardware (f[1] == "1", f[2] == "1", f[3] == "1");
                 break;
             case "clip":
                 // base64 in parts of 3000 characters (2250 bytes, so only the last part is padded)
