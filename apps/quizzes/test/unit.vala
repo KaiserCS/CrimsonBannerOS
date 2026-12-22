@@ -174,15 +174,15 @@ int main (string[] args) {
         var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, 10, 10);
         var context = Pango.cairo_create_context (new Cairo.Context (surface));
         var z = example ();
-        assert (new Sheet (context, z, true, false, 595, 842).pages == 1);
+        assert (Sheet.lay (context, z, true, false, 595, 842).pages == 1);
         for (int i = 0; i < 60; i++) {
             var q = new Question ();
             q.kind = Kind.SHORT; q.prompt = "Question"; q.answer = "Answer";
             z.questions.add (q);
         }
-        assert (new Sheet (context, z, false, true, 595, 842).pages > 3);
+        assert (Sheet.lay (context, z, false, true, 595, 842).pages > 3);
         z.questions[0].prompt = string.nfill (9000, 'x');              // longer than a page: still ends
-        assert (new Sheet (context, z, false, true, 595, 842).pages > 3);
+        assert (Sheet.lay (context, z, false, true, 595, 842).pages > 3);
         try {
             var path = Path.build_filename (scratch, "a.pdf");
             Sheet.write_pdf (path, example (), false, true, 595, 842);

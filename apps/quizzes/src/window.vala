@@ -876,9 +876,9 @@ public class QuizWindow : Gtk.ApplicationWindow {
         op.unit = Gtk.Unit.POINTS;
         op.use_full_page = true;            // the sheet has margins of its own
         op.job_name = title_of (quiz);
-        Sheet? sheet = null;
+        Learning.Pages? sheet = null;
         op.begin_print.connect ((c) => {
-            sheet = new Sheet (c.create_pango_context (), quiz, key, named, c.get_width (), c.get_height ());
+            sheet = Sheet.lay (c.create_pango_context (), quiz, key, named, c.get_width (), c.get_height ());
             op.n_pages = sheet.pages;
         });
         op.draw_page.connect ((c, n) => sheet.draw (c.get_cairo_context (), n));

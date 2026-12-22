@@ -9,6 +9,9 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the quiz, its file, the import, practice and the printed sheet: no GTK, so the tests run anywhere
 model = files('src/model.vala', 'src/import.vala', 'src/practice.vala', 'src/sheet.vala', 'src/example.vala')
+# the pages it prints on, shared with the suite's other apps (copied into the build: Meson's Vala won't compile a source
+# from outside the project's folder)
+model += [configure_file(input: get_option('tree') / 'apps/learning/pages.vala', output: 'pages.vala', copy: true)]
 
 unit = executable('quizzes-unit', model, 'test/unit.vala', dependencies: base, vala_args: ['--pkg=posix'])
 test('questions, the file, the import, practice and the sheet', unit)
@@ -16,8 +19,7 @@ test('questions, the file, the import, practice and the sheet', unit)
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.12')
   gnome = import('gnome')
-  # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside
-  # the project's folder)
+  # Crimson Banner's GTK theme, compiled in, copied the same way
   tree = get_option('tree')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Lessons
+GenericName=Course planner
+Comment=Lay a course out as sessions, print it, date it and pass it on
+Exec=crimson-lessons %f
+Icon=crimson-lessons
+Terminal=false
+Categories=Education;
+MimeType=application/x-crimson-course;
+Keywords=lesson;course;plan;session;syllabus;handout;teach;learn;study;
+StartupWMClass=crimson-lessons
+X-CrimsonBanner-App=true
