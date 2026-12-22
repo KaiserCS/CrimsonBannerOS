@@ -170,7 +170,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             });
             player.tags.connect (on_tags);
             player.set_volume (volume_pct, muted);
-            mpris = new Mpris (this);
+            mpris = new Mpris (this, "Music", "crimson-music");
             Timeout.add (250, () => { tick (); return GLib.Source.CONTINUE; });
             load_library.begin ();
             // feeds once a day while Music runs, as the Add a podcast window says: soon after it starts, then hourly

@@ -5,7 +5,7 @@
 # Run by ./check.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-GTK="gtk installer utilities shell council resources planner archive atlas news weather software models"
+GTK="gtk browser installer utilities shell council resources planner archive atlas news weather theater software models"
 fails=0
 
 expect() {  # expect WHAT "FILES..." "SECTIONS..."
@@ -51,6 +51,10 @@ expect "the office accessibility test, which is the utilities'" "shell/test/offi
 expect "the key presser the accessibility tests type with" "shell/test/keys.c" "shell utilities software"
 expect "the desktop, which opens Files" "utilities/src/files.vala" "utilities shell"
 expect "one app: News's feeds" "apps/news/src/feed.vala" "news"
+expect "Theater Mode's web page control" "apps/theater/data/couch.js" "theater"
+expect "Video's player, which Theater Mode plays through too" "utilities/src/videoplayer.vala" "utilities shell theater"
+expect "Crimson Online's ad blocker, which Theater Mode uses too" "browser/src/adblock.c" "browser theater"
+expect "Crimson Online's window alone" "browser/src/window.vala" "browser"
 expect "Weather's package" "apps/weather/PKGBUILD" "weather publishing"
 
 [ "$fails" = 0 ] && echo "check.sh --changed: all passed" || { echo "check.sh --changed: $fails failed"; exit 1; }

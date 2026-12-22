@@ -1,0 +1,19 @@
+{
+  "id": "theater",
+  "name": "Theater Mode",
+  "summary": "Films, shows, music, pictures and the web from the couch",
+  "description": "Theater Mode fills a television with the films, shows, music and pictures on this computer, and with the websites you choose, all worked from across the room with a remote, a keyboard's arrows or a gamepad.\n\nA lit cinema marquee names whatever you point at. Films and shows are read from their file names and from the .nfo files and posters that media centers such as Kodi keep beside them. Nothing is looked up online and nothing is written to your folders. What you stop halfway waits under Carry on, and Video remembers the same place.\n\nWebsites are keys on a wall. Each opens over the whole screen and stays open while you do something else. The arrows go from link to link, an on-screen keyboard types, and Crimson Online's ad blocker works here too. The directory suggests sites such as the Internet Archive, Means TV and PeerTube, and any address can go on the wall.\n\nTheater Mode goes online only for the sites you open and, with the ad blocker on, for its lists. Its cookies are apart from Crimson Online's and it keeps no history. Streaming services that need DRM, such as Netflix, don't play.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/theater",
+  "categories": [
+    "AudioVideo"
+  ],
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1.png",
+    "screenshot-2.png",
+    "screenshot-3.png"
+  ],
+  "package": "crimson-theater"
+}

@@ -80,6 +80,7 @@ section archive     "unit screenshot"         "People's Archive (apps/archive)" 
 section atlas       "unit screenshot"         "Atlas (apps/atlas)"                             "$GTK_SHARED|^apps/atlas/"
 section news        "unit screenshot"         "News (apps/news)"                               "$GTK_SHARED|^apps/news/"
 section weather     "unit screenshot"         "Weather (apps/weather)"                         "$GTK_SHARED|^apps/weather/"
+section theater     "unit ui screenshot"      "Theater Mode (apps/theater)"                    "$GTK_SHARED|^apps/theater/|^utilities/src/(model|videomodel|musicmodel|videoplayer|mpris)\.vala$|^browser/(vapi/|data/|src/(playback\.vala|(store|util|adblock|filters)\.[ch])$)"
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
 section checks      "unit"                    "check.sh's selection of sections"              '^(check\.sh|tools/test-check-selection\.sh)$'
@@ -426,6 +427,18 @@ sec_weather() {
   needs_pkgs libsoup-3.0 || return 0
   build_and_test "Weather" apps/weather || return 0
   with_comp screenshot "Weather drawn" && shot "the example week drawn" apps/weather/build/crimson-weather --sample place
+}
+
+sec_theater() {
+  requires "it needs Vala, GTK 4, WebKitGTK 6.0, GStreamer, json-glib, libsoup 3 and meson — Arch/CachyOS: pacman -S vala gtk4 webkitgtk-6.0 gstreamer gst-plugins-base-libs json-glib libsoup3 meson" \
+    eval 'gtk_ok && has_pkgs webkitgtk-6.0 gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0 json-glib-1.0 libsoup-3.0' || return 0
+  build_and_test "Theater Mode" apps/theater || return 0
+  if with_comp ui "Theater Mode driven"; then
+    check ui "a web page gone round with the arrows (inside redstar-comp)" crimson-gtk/test/in-compositor.sh \
+      env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 dbus-run-session -- meson test -C apps/theater/build --print-errorlogs
+    check ui "its walls gone round with the arrows (apps/theater/test/navigate.sh)" apps/theater/test/navigate.sh
+  fi
+  with_comp screenshot "Theater Mode drawn" && shot "the example library drawn" apps/theater/build/crimson-theater --sample home
 }
 
 sec_software() {

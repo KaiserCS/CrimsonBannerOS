@@ -150,7 +150,7 @@ if get_option('app')
   # Video, on GStreamer (playbin; GTK 4's own video sink when gst-plugin-gtk4 is installed, else an appsink); its
   # thumbnails made by itself (crimson-video --thumbnail), into the freedesktop.org thumbnail cache
   gst = [dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-app-1.0'), dependency('gstreamer-video-1.0')]
-  video = executable('crimson-video', common, 'src/video.vala', 'src/videothumbs.vala', link_with: shared,
+  video = executable('crimson-video', common, 'src/video.vala', 'src/videoplayer.vala', 'src/videothumbs.vala', link_with: shared,
     dependencies: base + [gtk] + pixbuf + gst, install: true)
   test('Video: a thumbnail from a real video, as the freedesktop.org specification has it', find_program('test/video-thumbnail.sh'),
     args: [video], timeout: 60)
@@ -179,7 +179,7 @@ if get_option('app')
   install_data('../assets/apps/sheets.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-sheets.png')
   # Music: albums from the Music folder, podcasts, audio CDs; GStreamer for the sound, libsoup for the feeds
-  executable('crimson-music', common, 'src/musicparts.vala', 'src/music.vala',
+  executable('crimson-music', common, 'src/musicparts.vala', 'src/mpris.vala', 'src/music.vala',
     link_with: shared, dependencies: base + [gtk, dependency('libsoup-3.0'), dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-pbutils-1.0')] + pixbuf,
     install: true)
   install_data('crimson-music.desktop', install_dir: get_option('datadir') / 'applications')

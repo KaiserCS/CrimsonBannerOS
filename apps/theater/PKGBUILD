@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Theater Mode, for Software's Crimson Banner tab (tools/publish-app.sh builds it).
+# It's built on Crimson Banner's GTK theme (crimson-gtk/), Video's player (utilities/) and Crimson Online's ad blocker
+# (browser/), so it's built from the source tree: tools/publish-app.sh sets $CRIMSON_TREE to it; by hand:
+# CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
+pkgname=crimson-theater
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Theater Mode: films, shows, music, pictures and the web from the couch (Crimson Banner OS)'
+arch=(x86_64 aarch64)
+url='https://github.com/KaiserCS/CrimsonBannerOS'
+license=(GPL-3.0-or-later OFL-1.1)   # OFL: the marquee's typeface
+depends=(gtk4 webkitgtk-6.0 json-glib glib2 libsoup3 cairo pango gdk-pixbuf2 fontconfig noto-fonts
+  gstreamer gst-plugins-base-libs gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav)
+makedepends=(vala meson ninja)
+
+prepare() {
+  : "${CRIMSON_TREE:?Theater Mode is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
+  # the parts of the tree Theater Mode is built from, laid out as in it
+  rm -rf "$srcdir/tree"
+  mkdir -p "$srcdir/tree/apps" "$srcdir/tree/utilities" "$srcdir/tree/browser"
+  cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
+  cp -a "$CRIMSON_TREE/apps/theater" "$srcdir/tree/apps/"
+  cp -a "$CRIMSON_TREE/utilities/src" "$srcdir/tree/utilities/"
+  cp -a "$CRIMSON_TREE/browser/src" "$CRIMSON_TREE/browser/data" "$CRIMSON_TREE/browser/vapi" "$srcdir/tree/browser/"
+  rm -rf "$srcdir/tree/apps/theater/build" "$srcdir/tree/apps/theater/build-model" "$srcdir/tree/crimson-gtk/build"
+}
+
+build() {
+  cd "$srcdir/tree/apps/theater"
+  meson setup build --prefix=/usr --buildtype=release
+  meson compile -C build
+}
+
+check() {
+  meson test -C "$srcdir/tree/apps/theater/build" --print-errorlogs
+}
+
+package() {
+  meson install -C "$srcdir/tree/apps/theater/build" --destdir "$pkgdir"
+}

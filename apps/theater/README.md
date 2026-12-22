@@ -1,0 +1,113 @@
+# Theater Mode
+
+Theater Mode fills a television with the films, shows, music and pictures on this computer, and with the websites you
+choose. You work it from the couch with a remote, a keyboard's arrows or a gamepad. It does the job Kodi does, and its
+wall of websites follows Jolicloud, the web desktop of the late Joli OS.
+
+It's in Software's Crimson Banner tab (`crimson-theater`) and in Start once installed. It opens over the whole screen.
+**F11** puts it in a window. **Settings → Open Theater Mode when I sign in** suits a computer that lives under a
+television.
+
+## Getting around
+
+| | Keyboard or remote | Gamepad |
+| --- | --- | --- |
+| Move | arrows | direction pad or left stick |
+| Open, play | Enter | A |
+| Back, then the places along the top | Esc, Back | B |
+| Options for what's chosen | Menu, F10 | Menu (☰) |
+| Next and previous place; a film's or song's neighbours | Page Up, Page Down, the media keys | LB, RB |
+| Pause and play | Space, Play | X |
+| Search | `/`, Search | Y, View |
+| Home | Home | Guide |
+
+Infrared and HDMI-CEC remotes work when the system presents them as a keyboard. The mouse works throughout.
+
+The marquee at the top names what you point at, so posters need no captions. It goes out while a film plays. The wall
+round it takes its light from the chosen picture, and the panes over it are the desktop's glass, in the tint and
+opacity set in Settings.
+
+## Films and shows
+
+Theater Mode reads your Videos folder and any others you add under **Settings → Folders for films and shows**. It
+understands the names media centers use:
+
+- `Metropolis (1927).mkv`, or any name in a folder called `Metropolis (1927)`
+- `Show Name/Season 1/Show Name S01E02 The Title.mkv`, or `1x02`
+
+If Kodi, Jellyfin or another program has left `.nfo` files, `poster.jpg`, `fanart.jpg` or `film name-poster.jpg` beside
+the files, Theater Mode uses them for titles, plots and pictures. A film without a poster gets a lettered card. Other
+videos, such as your own recordings, are under **Other videos**. Theater Mode writes nothing to these folders and looks
+nothing up online.
+
+A film stopped partway is under **Carry on**. [Video](../../utilities/README.md) keeps the same list, so either can
+carry on where the other stopped. The next episode follows by itself.
+
+Music comes from your Music folder, an album for each folder, and pictures from your Pictures folder.
+
+## The web
+
+**Web** holds a wall of websites, each a key. **Add a site** has a directory that says what each site is and who runs
+it, your bookmarks from Crimson Online, and a place to type any other address.
+
+A site opens over the whole screen, and the arrows go from link to link. Pressing a box to type in brings up the
+on-screen keyboard, which names the site you're typing on. The gamepad's left stick moves a pointer and its right stick
+scrolls. When a video fills the screen, left and right skip ten seconds.
+
+Going **Back** from a site's first page, or pressing **Home**, returns to the wall and leaves the site open under **Open now**. A site's
+options have its address, the size of its text and pictures (150% to begin with), and **Open in Crimson Online** for
+whatever needs a desk.
+
+Some things don't work from the couch:
+
+- Services that need DRM, such as Netflix. WebKitGTK has no Widevine, as in Crimson Online.
+- Downloads, sending files, and sites that ask for the camera, microphone, location or notifications. All are refused.
+- A part of a page that belongs to another site, such as an embedded player, can't be moved around in. Pressing it opens
+  it by itself.
+
+## What leaves the computer, and when
+
+- **The sites you open**, and nothing before you open them. A site's own picture, for its key on the wall, comes from
+  that site when you open it.
+- **The ad blocker's lists**, when you open the first site and the lists are over four days old. This follows Crimson
+  Online's setting: with its blocker off, Theater Mode doesn't block or fetch lists either.
+
+There's no telemetry, no account and no history of the pages you visit. Cookies and sign-ins are Theater Mode's own,
+apart from Crimson Online's, so signing out of one doesn't sign you out of the other. Local films, shows, music and
+pictures never cause a request.
+
+## Files
+
+| Path | Holds |
+| --- | --- |
+| `~/.config/redstaros/theater.json` | the folders you added, the wall and the page size |
+| `~/.config/redstaros/video.json` | where films were stopped, shared with Video |
+| `~/.config/redstaros/browser-data.json` | Crimson Online's bookmarks and settings, only read |
+| `~/.local/share/redstaros/theater` | the sites' cookies and storage |
+| `~/.cache/redstaros/theater` | the sites' cache and pictures, and the ad blocker's lists |
+| `~/.config/autostart/crimson-theater.desktop` | there while it opens at sign-in |
+
+## Building and testing
+
+`./build.sh` builds it into `build/`. It's compiled with parts of the tree: the theme (`crimson-gtk/`), Video's player
+and Music's media keys (`utilities/src/videoplayer.vala`, `mpris.vala`), and Crimson Online's ad blocker (`browser/src`).
+
+```sh
+meson setup apps/theater/build-model apps/theater -Dapp=false   # the model alone, without GTK
+meson test -C apps/theater/build                                # and couch.js in a real page, when there's a display
+apps/theater/test/navigate.sh                                   # the walls gone round, inside redstar-comp
+apps/theater/build/crimson-theater --sample home                # an example library; nothing is read or saved
+./check.sh --app theater                                        # all of it
+```
+
+| Source | What it does |
+| --- | --- |
+| `src/library.vala`, `src/store.vala`, `src/remote.vala` | names, `.nfo` files, the choices kept, and buttons as actions; no GTK |
+| `src/room.vala`, `src/light.vala` | the wall lit by what's chosen, how light it may get, and what's seen through a list's glass |
+| `src/marquee.vala`, `src/wall.vala`, `src/look.vala` | the marquee, tiles and rows, and sizes in 1/1080ths of the screen's height |
+| `src/pages.vala`, `src/window.vala` | each place's page, and moving, playing and gamepads |
+| `src/couch.vala`, `data/couch.js` | the websites, and moving around inside a page |
+| `data/sites.json` | the directory |
+| `data/fonts/` | the marquee's typeface, Noto Sans ExtraCondensed Bold, under the SIL Open Font License |
+
+Not yet tried: a real television, an infrared or HDMI-CEC remote, a gamepad, and Orca.

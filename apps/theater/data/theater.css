@@ -1,0 +1,207 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Theater Mode, from across the room. Every measure in "u" is a unit of a 1080-line screen; look.vala turns them into
+   pixels for the screen there is. Colours are crimson-gtk's tokens; the marquee paints itself (marquee.vala). */
+
+/* quieter words: 4.5:1 on the brightest wall there is (light.vala) */
+@define-color quiet #D2D4D8;
+
+window.theater { background-color: #000000; color: @fg; font-size: 26u; }
+.theater .dark { background-color: #000000; }
+.theater button { transition: none; -gtk-icon-size: 34u; }
+
+/* the places, as keys on a pane of the desktop's glass; the wall behind it is lit by room.vala */
+.head { padding: 22u 96u 18u; }
+.places { padding: 6u; border-radius: 999u; }
+.theater button.place { background: none; border: none; box-shadow: none; min-height: 0; min-width: 0; padding: 8u 24u; margin: 0; border-radius: 999u;
+    font-size: 28u; font-weight: 500; color: @quiet; }
+.theater button.place:hover { color: @fg; background-color: @hover; }
+.theater button.place.on { color: @fg; font-weight: 700; background-color: rgba(255, 255, 255, 0.10);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.07) 49%, rgba(255, 255, 255, 0) 50%);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.36), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2u 5u rgba(0, 0, 0, 0.35); }
+.theater button.place.round { padding: 10u; -gtk-icon-size: 32u; }
+.place-icon { -gtk-icon-size: 32u; }
+.head-clock { font-size: 30u; font-weight: 500; margin: 0 24u 0 16u; font-feature-settings: "tnum"; }
+.playing-words { color: @quiet; margin-right: 18u; }
+
+/* the one bright thing in the room, and its light on the wall round it */
+.marquee.over-door { margin: 0 96u; border-radius: 10u; background-color: #131316;
+    box-shadow: 0 0 0 1px #000000, 0 12u 90u 10u rgba(240, 240, 225, 0.13); }
+
+/* a shelf of glass under each row of pictures, from wall to wall; the pictures show in it (wall.vala) */
+.shelf > scrolledwindow { background: linear-gradient(to bottom, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.13) 2u, rgba(255, 255, 255, 0.05) 36u, rgba(255, 255, 255, 0.24) 37u, rgba(255, 255, 255, 0.10) 39u, rgba(0, 0, 0, 0.5) 40u) bottom / 100% 40u no-repeat; }
+.shelf .row-line { margin-bottom: 40u; }
+
+/* a picture is behind glass of its own */
+.glaze { border-radius: 10u; background-image: linear-gradient(118deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.05) 34%, transparent 34.4%);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.50), inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.album .glaze { border-radius: 4u; }
+
+/* the sites' tray */
+.tray { margin: 0 56u 24u; border-radius: 34u; padding: 4u 0; }
+.tray .row { margin-bottom: 0; }
+.tray .row-heading { margin-left: 40u; }
+.songs { margin: 36u 96u 10u 48u; border-radius: 30u; }
+.songs .wall { padding: 4u 0 20u; }
+.songs .row { margin-bottom: 0; }
+.songs .row-line { margin-left: 26u; margin-right: 26u; }
+
+/* walls */
+.wall { padding: 18u 0 40u; }
+.row { margin-bottom: 14u; }
+.row-heading { font-size: 28u; font-weight: 600; margin: 10u 96u 0; }
+.row-line { margin: 18u 96u 20u; }
+
+/* what's chosen: a white edge and the accent round it, so it shows on any picture and with any accent */
+.theater button.tile { background: none; border: none; box-shadow: none; padding: 0; min-width: 0; min-height: 0; color: @fg; outline: none; border-radius: 12u; }
+.tile-face { border-radius: 10u; background-color: #232328; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 3u 9u rgba(0, 0, 0, 0.5); }
+.theater button.tile:hover .tile-face { box-shadow: 0 0 0 3u alpha(@fg, 0.5); }
+.tile-face, .site-key { transition: transform 140ms ease-out; }
+.theater button.tile.here .tile-face, .theater button.site.here .site-key { transform: scale(1.04); }
+.theater button.tile.here .tile-face { box-shadow: 0 0 0 5u #FFFFFF; outline: 6u solid @accent; outline-offset: 5u; }
+.theater button.tile:active .tile-face { opacity: 0.85; }
+.tile-blank { color: #6E6E78; }
+.tile-groove { margin: 0 12u 12u; border-radius: 4u; background-color: rgba(0, 0, 0, 0.72); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.tile-lit { border-radius: 4u; background-color: #FFFFFF; }
+.album .tile-face { border-radius: 4u; }
+.sleeve { margin: 44u 0 0 96u; }
+
+/* without a picture: the name printed large on coloured card */
+.lettered { padding: 18u 18u 14u; }
+.lettered-title { font-family: "Noto Sans"; font-size: 50u; font-weight: 700; font-stretch: extra-condensed; line-height: 0.92; color: #FFFFFF; }
+.lettered-small { font-size: 23u; font-weight: 500; color: rgba(255, 255, 255, 0.85); }
+.album .lettered-title { font-size: 46u; }
+.lettered-title.smaller { font-size: 40u; }
+.lettered-title.smallest { font-size: 32u; }
+.sleeve .lettered-title { font-size: 72u; }
+.enamel-blue { background-color: shade(@tag_blue, 0.62); }
+.enamel-teal { background-color: shade(@tag_teal, 0.60); }
+.enamel-green { background-color: shade(@tag_green, 0.64); }
+.enamel-amber { background-color: shade(@tag_amber, 0.58); }
+.enamel-orange { background-color: shade(@tag_orange, 0.68); }
+.enamel-rose { background-color: shade(@tag_rose, 0.62); }
+.enamel-violet { background-color: shade(@tag_violet, 0.68); }
+.enamel-add { background-color: #2A2A2F; }
+
+/* a key is narrower than the name under it: the keys line up with the margin, not the names */
+.sites .row-line { margin: 14u 6u 8u; }
+
+/* the launcher: sites as glossy keys, the shape every program's icon has */
+.site-key { border-radius: 39u; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 4u 10u rgba(0, 0, 0, 0.5); }
+.enamel-blue.site-key, .enamel-blue.card-key { background-color: shade(@tag_blue, 0.88); }
+.enamel-teal.site-key, .enamel-teal.card-key { background-color: shade(@tag_teal, 0.80); }
+.enamel-green.site-key, .enamel-green.card-key { background-color: shade(@tag_green, 0.82); }
+.enamel-amber.site-key, .enamel-amber.card-key { background-color: shade(@tag_amber, 0.86); }
+.enamel-orange.site-key, .enamel-orange.card-key { background-color: shade(@tag_orange, 0.90); }
+.enamel-rose.site-key, .enamel-rose.card-key { background-color: shade(@tag_rose, 0.88); }
+.enamel-violet.site-key, .enamel-violet.card-key { background-color: shade(@tag_violet, 0.92); }
+.site-letter { font-size: 92u; font-weight: 700; color: #FFFFFF; }
+.site-gloss { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.05) 49%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.16));
+    box-shadow: inset 0 2u rgba(255, 255, 255, 0.35); border-radius: 39u; }
+.site-name { font-size: 25u; }
+.theater button.site:hover .site-key { box-shadow: 0 0 0 3u alpha(@fg, 0.5); }
+.theater button.site.here .site-key { box-shadow: 0 0 0 5u #FFFFFF; outline: 6u solid @accent; outline-offset: 5u; }
+.theater button.site.here .site-name { font-weight: 700; }
+/* (six keys and the room round them are as wide as the tray, so the next page's don't show) */
+.launcher .row-line { margin: 42u 54u 0; }
+.tray .launcher .row-heading { margin-left: 88u; }
+.dots { margin: 34u 0 30u; }
+.dot { min-width: 14u; min-height: 14u; border-radius: 7u; background-color: alpha(@fg, 0.28); }
+.dot.on { background-color: @fg; }
+
+/* the directory */
+.card { border-radius: 18u; padding: 22u; }
+.theater button.card-tile:hover .card { box-shadow: 0 0 0 3u alpha(@fg, 0.5); }
+.theater button.card-tile.here .card { box-shadow: 0 0 0 5u #FFFFFF; outline: 6u solid @accent; outline-offset: 5u; }
+.card-key { border-radius: 21u; font-size: 48u; font-weight: 700; color: #FFFFFF; }
+.card-name { font-size: 28u; font-weight: 600; }
+.card-about { font-size: 23u; color: @quiet; }
+.card-state { font-size: 23u; font-weight: 600; padding: 7u 18u; border-radius: 999u; background-color: @card; }
+.card-tile.on .card-state { background: none; color: @quiet; padding-right: 0; }
+
+/* lines and word keys */
+.lines { margin-bottom: 0; }
+.lines .row-line { margin-top: 5u; margin-bottom: 5u; }
+.theater button.line { padding: 15u 26u; border-radius: 14u; font-size: 28u; }
+.theater button.line:hover { background-color: @card; }
+.theater button.line.here { background-color: @card; box-shadow: 0 0 0 4u #FFFFFF; outline: 5u solid @accent; outline-offset: 4u; }
+.theater button.line.on { font-weight: 700; }
+.line-number, .line-end { color: @quiet; font-feature-settings: "tnum"; }
+.keys .row-line { margin-top: 22u; margin-bottom: 26u; }
+.theater button.word-key { padding: 14u 40u; border-radius: 999u; font-size: 28u; font-weight: 600; background-color: rgba(255, 255, 255, 0.10);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.07) 49%, rgba(255, 255, 255, 0) 50%);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.36), 0 0 0 1px rgba(0, 0, 0, 0.4), 0 3u rgba(0, 0, 0, 0.35); }
+.theater button.word-key.main { background-color: @accent; }
+.theater button.word-key.here { box-shadow: 0 0 0 5u #FFFFFF; outline: 6u solid @accent; outline-offset: 5u; }
+.begin { margin-top: 60u; }
+.begin > box { margin: 0 96u; }
+.begin-title { font-size: 40u; font-weight: 700; }
+.begin-words { color: @quiet; font-size: 28u; }
+
+/* the places' and the other bare keys' ring */
+.theater button.place.here { color: @fg; background-color: @card; box-shadow: 0 0 0 4u #FFFFFF; outline: 5u solid @accent; outline-offset: 4u; }
+
+/* what the keys do */
+.legend { padding: 14u 96u 26u; }
+.cap { font-size: 21u; font-weight: 600; padding: 3u 13u; border-radius: 9u; background-color: rgba(255, 255, 255, 0.10); color: @fg;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.06) 49%, rgba(255, 255, 255, 0) 50%);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.2), 0 2u rgba(0, 0, 0, 0.6); }
+.cap-words { font-size: 23u; color: @quiet; margin: 0 34u 0 12u; }
+
+/* over the screen: a pane with what is behind it out of focus (room.vala draws that, to these corners) */
+.sheet { border-radius: 30u; }
+.list-sheet { margin: 40u; padding: 44u 36u 36u; }
+.sheet-title { font-size: 40u; font-weight: 700; line-height: 1.1; }
+.sheet-body { font-size: 25u; color: @quiet; margin-top: 14u; line-height: 1.35; }
+.list-sheet scrolledwindow { margin-top: 30u; }
+.theater button.option { background: none; border: none; box-shadow: none; outline: none; padding: 17u 24u; margin: 9u; border-radius: 14u; font-size: 28u; font-weight: 500; color: #FFFFFF; }
+.theater button.option:hover { background-color: rgba(255, 255, 255, 0.08); }
+.theater button.option.here { background-color: rgba(255, 255, 255, 0.12); box-shadow: 0 0 0 4u #FFFFFF; outline: 5u solid @accent; outline-offset: 4u; }
+.option-note { color: @quiet; font-size: 24u; }
+.keyboard { margin: 40u; padding: 30u 0 34u; }
+.keyboard-prompt { font-size: 27u; color: @quiet; }
+.keyboard-text { font-size: 42u; font-weight: 500; margin: 14u 0 26u; padding: 14u 28u; border-radius: 16u; background-color: rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 2u 6u rgba(0, 0, 0, 0.6), 0 1px rgba(255, 255, 255, 0.12); }
+.keyboard-text.faint { color: #9A9CA2; }
+.keyboard-row { margin: 7u; }
+.theater button.letter-key { min-width: 104u; min-height: 74u; padding: 0; border: none; outline: none; border-radius: 14u; font-size: 34u; font-weight: 500; color: #FFFFFF; background-color: rgba(255, 255, 255, 0.10);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.06) 49%, rgba(255, 255, 255, 0) 50%);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.32), 0 3u rgba(0, 0, 0, 0.45); }
+.theater button.letter-key.named { font-size: 26u; padding: 0 22u; }
+.theater button.letter-key.space { min-width: 440u; }
+.theater button.letter-key.done { background-color: @accent; min-width: 150u; }
+.theater button.letter-key.on { box-shadow: inset 0 0 0 3u @accent; }
+.theater button.letter-key.here { box-shadow: 0 0 0 4u #FFFFFF; outline: 5u solid @accent; outline-offset: 4u; }
+.toast-line { font-size: 27u; margin: 0 96u 96u; padding: 18u 34u; border-radius: 999u; }
+
+/* films, pictures and pages have the whole screen */
+.film-screen { background-color: #000000; }
+.film-foot { margin: 0 96u 54u; padding: 28u 44u 24u; border-radius: 30u; }
+.film-title { font-size: 52u; font-weight: 700; }
+.film-sub { font-size: 28u; color: rgba(255, 255, 255, 0.84); }
+.film-row { margin-top: 22u; }
+.film-time { font-size: 30u; font-weight: 500; font-feature-settings: "tnum"; }
+.film-ends { font-size: 25u; color: rgba(255, 255, 255, 0.84); margin-top: 6u; }
+window.theater.deck-look .film-bar > trough { min-height: 10u; border-radius: 999u; background-color: rgba(255, 255, 255, 0.28); }
+window.theater.deck-look .film-bar > trough > highlight { background-color: #FFFFFF; }
+window.theater.deck-look .film-bar > trough > slider { min-width: 26u; min-height: 26u; margin: -8u; background-color: #FFFFFF; }
+.film-next, .picture-words, .couch-where { font-size: 27u; padding: 14u 28u; margin: 54u 96u; border-radius: 999u; }
+.couch-where { margin-top: 28u; }
+.couch { background-color: #131316; }
+progressbar.couch-progress > trough, progressbar.couch-progress > trough > progress { min-height: 7u; border: none; border-radius: 0; }
+progressbar.couch-progress > trough { background-color: rgba(0, 0, 0, 0.4); }
+progressbar.couch-progress > trough > progress { background-color: @accent; }
+
+/* high contrast: black, white edges, and #FFD700 round what's chosen */
+window.high-contrast .marquee.over-door { background: #000000; box-shadow: none; }
+.high-contrast .pane { background: #000000; border: none; box-shadow: inset 0 0 0 2u #FFFFFF; }
+.high-contrast .glaze, .high-contrast .shelf > scrolledwindow { background: none; box-shadow: none; }
+window.high-contrast.theater button.place.on { background: none; box-shadow: inset 0 -4u #FFFFFF; }
+window.high-contrast.theater button.place, .high-contrast .line-end, .high-contrast .line-number, .high-contrast .cap-words, .high-contrast .playing-words,
+.high-contrast .card-about, .high-contrast .option-note, .high-contrast .sheet-body, .high-contrast .begin-words { color: #FFFFFF; }
+.high-contrast .site-gloss { background: none; box-shadow: none; }
+.high-contrast .lettered, .high-contrast .site-key, .high-contrast .card-key { background-color: #000000; box-shadow: inset 0 0 0 2u #FFFFFF; }
+window.high-contrast.theater button.word-key, window.high-contrast.theater button.letter-key, .high-contrast .cap { background: #000000; box-shadow: 0 0 0 2u #FFFFFF; }
+window.high-contrast.theater button.place.here, window.high-contrast.theater button.line.here, window.high-contrast.theater button.option.here,
+window.high-contrast.theater button.word-key.here, window.high-contrast.theater button.letter-key.here, window.high-contrast.theater button.card-tile.here .card,
+window.high-contrast.theater button.tile.here .tile-face, window.high-contrast.theater button.site.here .site-key { box-shadow: 0 0 0 8u #FFD700; outline: none; }
+.high-contrast .keyboard-text { background: #000000; box-shadow: 0 0 0 2u #FFFFFF; }
