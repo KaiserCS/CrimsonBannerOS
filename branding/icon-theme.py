@@ -10,6 +10,8 @@ a terminal, a PDF viewer...) get a drawing for that job; where the shell has its
 Programs with a brand of their own (Firefox, Steam, LibreOffice...) aren't redrawn: they keep the mark people know
 them by.
 
+Folders, the Trash and files are glass objects without a key (branding/file_art.py), under places and mimetypes.
+
 Needs rsvg-convert (librsvg). Aliases are symbolic links, as in other icon themes.
 """
 import os
@@ -20,6 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from deck_art import RED, INK, circle, key, lamp, lift, lines, monitor, page, page_sheet, path, rect, screen  # noqa: E402
+from file_art import KIND_NAMES, KINDS, PLACE_NAMES, PLACES, stand  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = os.path.join(ROOT, "branding", "src", "apps")
@@ -426,9 +429,6 @@ NAMES = {
     "tasks": "org.gnome.Todo gnome-todo",
     "dictionary": "org.gnome.Dictionary gnome-dictionary accessories-dictionary",
     "games": "applications-games",
-    "writer": "x-office-document",
-    "sheets": "x-office-spreadsheet",
-    "slides": "x-office-presentation",
     "chess": "org.gnome.Chess gnome-chess knights org.kde.knights",
     "cards": "org.gnome.Aisleriot gnome-aisleriot sol kpat org.kde.kpat",
     "mines": "org.gnome.Mines gnome-mines kmines org.kde.kmines",
@@ -450,34 +450,61 @@ NAMES = {
 
 INDEX = """[Icon Theme]
 Name=Crimson Banner
-Comment=Crimson Banner OS's app icons: every program as an object on the deck's glossy graphite key
+Comment=Crimson Banner OS's icons: every program as an object on the deck's glossy graphite key, folders and files in glass
 Inherits=Adwaita,breeze,hicolor
 Example=org.gnome.Nautilus
 Directories={dirs}
-
-[scalable/apps]
-Size=256
-MinSize=16
-MaxSize=512
-Type=Scalable
-Context=Applications
-{fixed}"""
+"""
+CONTEXTS = {"apps": "Applications", "places": "Places", "mimetypes": "MimeTypes"}
 
 
 def render(svg_path, size, png_path):
     subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", png_path, svg_path], check=True)
 
 
+def index():
+    dirs = [f"{size}/{c}" for c in CONTEXTS for size in ["scalable"] + [f"{s}x{s}" for s in SIZES]]
+    text = INDEX.format(dirs=",".join(dirs))
+    for c, context in CONTEXTS.items():
+        text += f"\n[scalable/{c}]\nSize=256\nMinSize=16\nMaxSize=512\nType=Scalable\nContext={context}\n"
+        text += "".join(f"\n[{s}x{s}/{c}]\nSize={s}\nType=Fixed\nContext={context}\n" for s in SIZES)
+    return dirs, text
+
+
+def write(context, pictures, names, prefix="crimson-"):
+    """One file per picture (<prefix><picture>) in a context's folders, and every icon name a link to its picture."""
+    for picture, svg in pictures.items():
+        base = prefix + picture
+        svg_path = os.path.join(OUT, "scalable", context, base + ".svg")
+        with open(svg_path, "w") as f:
+            f.write(svg)
+        for s in SIZES:
+            render(svg_path, s, os.path.join(OUT, f"{s}x{s}", context, base + ".png"))
+    for n, picture in sorted(names.items()):
+        os.symlink(f"{prefix}{picture}.svg", os.path.join(OUT, "scalable", context, n + ".svg"))
+        for s in SIZES:
+            os.symlink(f"{prefix}{picture}.png", os.path.join(OUT, f"{s}x{s}", context, n + ".png"))
+
+
+def by_name(names, pictures, seen):
+    """{icon name: picture}, each name under one picture only (<seen> holds every context's)."""
+    out = {}
+    for picture, words in names.items():
+        assert picture in pictures, picture
+        for n in words.split():
+            assert n not in seen, f"{n} is under both {seen[n]} and {picture}"
+            seen[n] = out[n] = picture
+    return out
+
+
 def main():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
-    sizes = [f"{s}x{s}/apps" for s in SIZES]
-    os.makedirs(os.path.join(OUT, "scalable", "apps"))
-    for d in sizes:
+    dirs, text = index()
+    for d in dirs:
         os.makedirs(os.path.join(OUT, d))
-    fixed = "".join(f"\n[{s}x{s}/apps]\nSize={s}\nType=Fixed\nContext=Applications\n" for s in SIZES)
     with open(os.path.join(OUT, "index.theme"), "w") as f:
-        f.write(INDEX.format(dirs=",".join(["scalable/apps"] + sizes), fixed=fixed))
+        f.write(text)
 
     pictures = {}
     for name, (what, body) in DRAWN.items():
@@ -488,29 +515,16 @@ def main():
         pictures[app] = re.sub(r"branding/app-icons\.py -->", "branding/app-icons.py; in the icon theme by branding/icon-theme.py -->", src, count=1)
 
     seen = {}
-    for picture, names in NAMES.items():
-        assert picture in pictures, picture
-        for n in names.split():
-            assert n not in seen, f"{n} is under both {seen[n]} and {picture}"
-            seen[n] = picture
-
-    # one file per picture ("crimson-<picture>"), every program's name a link to it
-    for picture, svg in pictures.items():
-        base = f"crimson-{picture}"
-        svg_path = os.path.join(OUT, "scalable", "apps", base + ".svg")
-        with open(svg_path, "w") as f:
-            f.write(svg)
-        for s in SIZES:
-            render(svg_path, s, os.path.join(OUT, f"{s}x{s}", "apps", base + ".png"))
-    for n, picture in sorted(seen.items()):
-        os.symlink(f"crimson-{picture}.svg", os.path.join(OUT, "scalable", "apps", n + ".svg"))
-        for s in SIZES:
-            os.symlink(f"crimson-{picture}.png", os.path.join(OUT, f"{s}x{s}", "apps", n + ".png"))
-    with open(os.path.join(OUT, "names.txt"), "w") as f:      # for the shell: which names the theme draws
-        f.write("".join(f"{n}\n" for n in sorted(seen)))
+    apps = by_name(NAMES, pictures, seen)
+    write("apps", pictures, apps)
+    with open(os.path.join(OUT, "names.txt"), "w") as f:      # for the shell: which programs' names the theme draws
+        f.write("".join(f"{n}\n" for n in sorted(apps)))
+    for context, drawn, names in (("places", PLACES, PLACE_NAMES), ("mimetypes", KINDS, KIND_NAMES)):
+        write(context, {n: stand(body, what) for n, (what, body) in drawn.items()}, by_name(names, drawn, seen),
+              "crimson-place-" if context == "places" else "crimson-file-")
     unused = sorted(set(pictures) - set(NAMES))
-    print(f"icons/CrimsonBanner: {len(pictures)} pictures, {len(seen)} program names, {len(SIZES)} PNG sizes"
-          + (f"; not used yet: {', '.join(unused)}" if unused else ""))
+    print(f"icons/CrimsonBanner: {len(pictures)} app pictures for {len(apps)} program names, {len(PLACES)} of places, "
+          f"{len(KINDS)} of files, {len(SIZES)} PNG sizes" + (f"; not used yet: {', '.join(unused)}" if unused else ""))
 
 
 if __name__ == "__main__":

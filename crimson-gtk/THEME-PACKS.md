@@ -95,11 +95,11 @@ crimson-theme export ~/my-look "My look"   # writes ~/my-look.crimson-theme
 ## The icons in an accent
 
 `branding/icon-theme.py` draws every picture in the icon theme with crimson details. For any other accent,
-`crimson-theme icons SYSTEM DIR ACCENT` takes each SVG in `SYSTEM/scalable/apps` that contains crimson. It moves
+`crimson-theme icons SYSTEM DIR ACCENT` takes each SVG in `SYSTEM/scalable` (`apps`, `places` and `mimetypes`) that contains crimson. It moves
 every colour in crimson's family to the accent's hue (`Crimson.ThemePack.accent_shade`): crimson itself becomes
 the accent, and its darker edges and lighter highlights become matching shades of the accent. It writes the new
-SVG and PNGs at 32, 48, 64 and 128 into DIR, and links aliases as the installed theme does. All 72 pictures take
-about a second.
+SVG and PNGs at 32, 48, 64 and 128 into DIR, and links aliases as the installed theme does. All 95 pictures take
+one to two seconds.
 
 The shell runs this a few seconds after the accent changes, while Crimson Banner is the icon theme. It writes
 into the same copy as the tiles for branded programs (`shell/session/icontiles.vala`) and never overwrites a file

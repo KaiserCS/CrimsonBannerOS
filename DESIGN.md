@@ -113,14 +113,15 @@ Spacing runs on 2-point steps: 2, 4, 6, 8, 10, 12, 14, 16, 18, 24. Inside a pane
 | Window corners | 10 metal, 8 glass, square when maximised | none |
 | Pills, badges, status wells | 999 (fully round) | 14, 6 (pill), 8, 1 (badge) |
 | App icon tiles | 54 on 240 (22.5% of the side) | the picture sits in 40–216 of 256 |
-| Small selections (desktop icons, list rows) | 6 | 2–6 |
+| Desktop icons | 10 | 2–6 |
+| Small selections (list rows) | 6 | 2–6 |
 | The snap preview | 10, inset 6 from the zone | none |
 
 Depth is the same on both materials: things you can press are raised and lit from above, things that hold content are raised panels, and places to type or that hold a set of keys are sunk. A panel off the deck is still the backdrop plus 5.5% white with a 1-point white 9% edge, and a sunk area goes darker (`@field`). On glass a card is the pane plus 7% white, a key is the pane plus 10% white, and a well is 28% black. The compositor adds a soft shadow under whole windows (Settings → Desktop & Taskbar can turn it off).
 
 ## Icons
 
-There are two kinds, and no emoji anywhere in the interface.
+There are three kinds, and no emoji anywhere in the interface.
 
 **App icons** stand for an app wherever it appears: Start menu, taskbar, switcher, notifications, Settings, Software. Each is an object standing on one of the deck's raised keys (see [Deck](#deck)): the thing the app is in its restyle, made of the deck's materials.
 
@@ -132,6 +133,13 @@ There are two kinds, and no emoji anywhere in the interface.
 - An app without a picture gets its line icon, or its initial, white on the same key (`Icons.plate` in `shell/src/look.vala`).
 - **Other programs** follow the same rules through the **Crimson Banner icon theme** (`icons/CrimsonBanner`, `branding/icon-theme.py`): a program with a general job gets a drawing of it on the key; a program with a brand keeps its own mark. Never redraw another project's logo.
 - **Firefox** takes the house look through a theme of its own (`packaging/firefox`): the key's graphite and the taskbar's sheen on the tab strip when dark, soft grey and white when light. It names its accent keys as `AccentColor` and `AccentColorText`, so Firefox uses the one chosen in Settings, which reaches it through GTK.
+
+**Folders, the Trash and files** are objects rather than programs, so they stand on their own with no key under them. They're made of the same glass (`branding/file_art.py`, in the icon theme's `places` and `mimetypes`), and other programs show them too.
+
+- A folder is a graphite back with papers in it behind a pane of clear glass, its label crimson. Home and the usual folders have a mark cut into the pane.
+- The Trash is a glass bin with a chrome rim and a crimson band; paper stands in it when it's full.
+- What you read or edit is paper under a glossy cover (text, documents, sheets, slides, PDFs, web pages, fonts, archives). What you look at, hear or run is a sheet of smoked glass (pictures, sound, film, scripts, programs, anything unknown).
+- All are lit from above with a short shadow and a light rim, so they show on a dark wallpaper and on a pale one, and each has one crimson signal that follows the accent.
 
 **Line icons** label actions, menu items, settings and file kinds: the icon theme's symbolic icons, and our own drawn on the same grid where one is missing.
 
@@ -325,6 +333,7 @@ Every app is a pane of glass with its work on a sheet of deck ([an app's window]
 
 All in `shell/src/look.vala` unless named.
 
+- **Icons on the desktop** (`src/desktop.vala`, `.desktop-icon`): [folders, the Trash and files](#icons) in glass beside the apps' keys, and pictures as prints on a white mount with a sheen (`Icons.print`). The one under the pointer sits on a small pane of smoked glass, a chosen one's pane is washed in the accent, both with the hard-edged gloss and lit top edge of a raised glass key, and the box dragged round them is a thin pane of the same. In high contrast the panes are black, edged white under the pointer and #FFD700 when chosen.
 - **Taskbar**: 48 px of [glass](#glass), with a sheen along its top and one faint reflection every 220 px. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent.
 - **Start's banner**: a white star on crimson cloth with a gold stitch inside its edge. With the taskbar at the foot it rises 3 px (`Taskbar.OVERHANG`) above the bar, over the windows' edge, with no rod, and Start opens that much higher; redstar-comp makes the taskbar that much taller than the space it keeps, and the strip beside the banner takes no clicks. On the other edges it hangs from a short rod along the bar's edge.
 - **Start**: a pane of glass with its search, tabs and Recent sunk into it, the chosen row washed in the accent, its tiles glazed graphite with a name too long for one line on two, the Weather tile's sky with the same leaning reflections as Weather's window and its coming hours on the same pane of glass (`.live-hours`), fine rules and folding arrows at group headings, and a brushed graphite strip with the account, Settings and Power keys.

@@ -114,74 +114,104 @@ void render (string svg, int size, string png) throws Error {
     if (surface.write_to_png (png) != Cairo.Status.SUCCESS) throw new IOError.FAILED ("couldn't write %s", png);
 }
 
-int icons (string system, string dir, string accent) {
-    if (!Crimson.ThemePack.is_hex (accent)) { printerr ("crimson-theme: %s isn't #RRGGBB\n", accent); return 2; }
-    var src = Path.build_filename (system, "scalable", "apps");
-    if (!FileUtils.test (src, FileTest.IS_DIR)) { printerr ("crimson-theme: %s has no scalable/apps\n", system); return 2; }
-    remove_previous (dir);
-    if (accent.up () == Crimson.ThemePack.CRIMSON) return 0;   // the system's own pictures are crimson
+/// The theme's folders of pictures: programs, places (folders, the Trash) and files' kinds.
+const string[] CONTEXTS = { "apps", "places", "mimetypes" };
 
-    // which pictures have crimson in them, and the names that link to them
+/// One picture or link to draw in the copy.
+class Picture {
+    public string context;
+    public string name;
+    public string? svg;      // recoloured; null for a link
+    public string? link;     // the name it links to
+    public string svg_path () { return "scalable/" + context + "/" + name + ".svg"; }
+    public string png_path (int size) { return "%dx%d/%s/%s.png".printf (size, size, context, name); }
+}
+
+/// The pictures of one context that have crimson in them, recoloured, and the names that link to them.
+Picture[] recoloured (string system, string context, string accent) throws Error {
+    var src = Path.build_filename (system, "scalable", context);
+    // an older installed theme has programs only
+    if (!FileUtils.test (src, FileTest.IS_DIR)) return {};
     var changed = new HashTable<string, string> (str_hash, str_equal);   // name -> recoloured SVG
     var links = new HashTable<string, string> (str_hash, str_equal);     // name -> the name it links to
-    try {
-        var d = Dir.open (src);
-        string? n;
-        while ((n = d.read_name ()) != null) {
-            if (!n.has_suffix (".svg")) continue;
-            var path = Path.build_filename (src, n);
-            var name = n[0:n.length - 4];
-            if (FileUtils.test (path, FileTest.IS_SYMLINK)) {
-                var target = Path.get_basename (FileUtils.read_link (path));
-                if (target.has_suffix (".svg")) links.insert (name, target[0:target.length - 4]);
-                continue;
-            }
-            string text;
-            FileUtils.get_contents (path, out text);
-            var recoloured = Crimson.ThemePack.recolour_svg (text, accent);
-            if (recoloured != text) changed.insert (name, recoloured);
+    var d = Dir.open (src);
+    string? n;
+    while ((n = d.read_name ()) != null) {
+        if (!n.has_suffix (".svg")) continue;
+        var path = Path.build_filename (src, n);
+        var name = n[0:n.length - 4];
+        if (FileUtils.test (path, FileTest.IS_SYMLINK)) {
+            var target = Path.get_basename (FileUtils.read_link (path));
+            if (target.has_suffix (".svg")) links.insert (name, target[0:target.length - 4]);
+            continue;
         }
-    } catch (Error e) { printerr ("crimson-theme: %s\n", e.message); return 1; }
-
-    // a file already in the copy that an earlier run didn't write is someone else's (a tile, or the person's own)
-    string[] planned = {};
+        string text;
+        FileUtils.get_contents (path, out text);
+        var now = Crimson.ThemePack.recolour_svg (text, accent);
+        if (now != text) changed.insert (name, now);
+    }
     var names = new GenericArray<string> ();
     foreach (var k in changed.get_keys ()) names.add (k);
     foreach (var k in links.get_keys ()) if (changed.contains (links.lookup (k))) names.add (k);
     names.sort (strcmp);
-    string[] mine = {};
+    Picture[] r = {};
     foreach (var name in names.data) {
-        bool free = !FileUtils.test (Path.build_filename (dir, "scalable", "apps", name + ".svg"), FileTest.EXISTS);
-        foreach (var s in SIZES)
-            if (FileUtils.test (Path.build_filename (dir, "%dx%d".printf (s, s), "apps", name + ".png"), FileTest.EXISTS)) free = false;
-        if (!free) continue;
-        mine += name;
-        planned += "scalable/apps/" + name + ".svg";
-        foreach (var s in SIZES) planned += "%dx%d/apps/%s.png".printf (s, s, name);
+        var p = new Picture ();
+        p.context = context;
+        p.name = name;
+        p.link = links.lookup (name);
+        p.svg = changed.lookup (name);
+        r += p;
     }
-    // the mark first, so a run cut short is cleaned up by the next; "pending" until every file is there
+    return r;
+}
+
+int icons (string system, string dir, string accent) {
+    if (!Crimson.ThemePack.is_hex (accent)) { printerr ("crimson-theme: %s isn't #RRGGBB\n", accent); return 2; }
+    if (!FileUtils.test (Path.build_filename (system, "scalable", "apps"), FileTest.IS_DIR)) {
+        printerr ("crimson-theme: %s has no scalable/apps\n", system);
+        return 2;
+    }
+    remove_previous (dir);
+    if (accent.up () == Crimson.ThemePack.CRIMSON) return 0;   // the system's own pictures are crimson
+
+    // a file already in the copy that an earlier run didn't write is someone else's (a tile, or the person's own)
+    string[] planned = {};
+    Picture[] mine = {};
+    int drawn = 0;
     try {
-        DirUtils.create_with_parents (Path.build_filename (dir, "scalable", "apps"), 0755);
-        foreach (var s in SIZES) DirUtils.create_with_parents (Path.build_filename (dir, "%dx%d".printf (s, s), "apps"), 0755);
-        FileUtils.set_contents (Path.build_filename (dir, MARK), "pending\n" + string.joinv ("\n", planned) + "\n");
-        foreach (var name in mine) {
-            var link = links.lookup (name);
-            if (link != null) {
-                FileUtils.symlink (link + ".svg", Path.build_filename (dir, "scalable", "apps", name + ".svg"));
+        foreach (var context in CONTEXTS)
+            foreach (var p in recoloured (system, context, accent)) {
+                if (p.svg != null) drawn++;
+                bool free = !FileUtils.test (Path.build_filename (dir, p.svg_path ()), FileTest.EXISTS);
                 foreach (var s in SIZES)
-                    FileUtils.symlink (link + ".png", Path.build_filename (dir, "%dx%d".printf (s, s), "apps", name + ".png"));
+                    if (FileUtils.test (Path.build_filename (dir, p.png_path (s)), FileTest.EXISTS)) free = false;
+                if (!free) continue;
+                mine += p;
+                planned += p.svg_path ();
+                foreach (var s in SIZES) planned += p.png_path (s);
+            }
+        // the mark first, so a run cut short is cleaned up by the next; "pending" until every file is there
+        foreach (var context in CONTEXTS) {
+            DirUtils.create_with_parents (Path.build_filename (dir, "scalable", context), 0755);
+            foreach (var s in SIZES) DirUtils.create_with_parents (Path.build_filename (dir, "%dx%d".printf (s, s), context), 0755);
+        }
+        FileUtils.set_contents (Path.build_filename (dir, MARK), "pending\n" + string.joinv ("\n", planned) + "\n");
+        foreach (var p in mine) {
+            if (p.link != null) {
+                FileUtils.symlink (p.link + ".svg", Path.build_filename (dir, p.svg_path ()));
+                foreach (var s in SIZES) FileUtils.symlink (p.link + ".png", Path.build_filename (dir, p.png_path (s)));
                 continue;
             }
-            var text = changed.lookup (name);
-            FileUtils.set_contents (Path.build_filename (dir, "scalable", "apps", name + ".svg"), text);
-            foreach (var s in SIZES) render (text, s, Path.build_filename (dir, "%dx%d".printf (s, s), "apps", name + ".png"));
+            FileUtils.set_contents (Path.build_filename (dir, p.svg_path ()), p.svg);
+            foreach (var s in SIZES) render (p.svg, s, Path.build_filename (dir, p.png_path (s)));
         }
         FileUtils.set_contents (Path.build_filename (dir, MARK), "accent " + accent.up () + "\n" + string.joinv ("\n", planned) + "\n");
     } catch (Error e) {
         printerr ("crimson-theme: %s\n", e.message);
         return 1;
     }
-    print ("%u pictures in %s\n", changed.size (), accent.up ());
+    print ("%d pictures in %s\n", drawn, accent.up ());
     return 0;
 }
 

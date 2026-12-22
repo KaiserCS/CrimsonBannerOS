@@ -9,6 +9,7 @@ licence, GPL-3.0-or-later.
 | `src/mark.svg` | **The mark:** a crimson swallowtail banner on a rod, with the star. The installer's logo, the boot menu, the Start button, the app icon |
 | `src/tile.svg` | the app icon's graphite tile (the mark goes on it) |
 | `app-icons.py`, `deck_art.py` | draw the app icons below (`src/apps/*.svg`, `src/app-*.svg`) and the icon theme's pictures from the deck's materials: run `python3 branding/app-icons.py` after changing one, then `render.py` and `icon-theme.py` |
+| `file_art.py` | draws the icon theme's folders, Trash and files: run `icon-theme.py` after changing one |
 | `src/apps/*.svg` | **The shell's app icons**, one per app (`assets/apps/{id}.png`, shown wherever the app appears: Start menu, taskbar, switcher, notifications, Settings); Writer, Sheets and Slides also make Studio's three pictures |
 | `src/app-planner.svg` | Planner (`apps/planner`): a plan's columns rising to a crimson target line |
 | `src/app-archive.svg` | People's Archive (`apps/archive`): an open book with a crimson ribbon |
@@ -63,6 +64,9 @@ another, and GTK and Qt programs follow it.
   an object on the glossy key, one crimson signal. Where the shell has its own app for the job they share its
   picture (Nautilus, Dolphin and Thunar look like Files). `branding/icon-theme.py` holds the drawings and the list of
   program icon names (about 400, from GNOME, KDE, Xfce and others); each name is a link to its picture.
+- **Folders, the Trash and files** (`branding/file_art.py`, in the theme's `places` and `mimetypes`) are glass objects
+  with no key: folders behind a clear pane, paper under a glossy cover, smoked glass for pictures, sound, film and
+  programs. The general names (`text-x-generic`, `audio-x-generic`...) cover every kind of file.
 - **Programs with a brand of their own** (Firefox, Steam, LibreOffice, GIMP...) aren't redrawn: their marks are
   theirs. The shell sets each one's own icon on the same glossy key instead (`shell/src/icontiles.vala`, which
   draws the key as `Icons.key` does), into your copy of the theme in `~/.local/share/icons/CrimsonBanner`, so every
@@ -80,7 +84,7 @@ python3 branding/icon-theme.py    # needs rsvg-convert; writes icons/CrimsonBann
 tools/test-icon-theme.sh          # every listed folder, name, size and link is there (also in ./check.sh)
 ```
 
-To draw another program: add its icon name (its `.desktop` file's `Icon=`) to a picture in `NAMES`, or a new picture
+To draw another kind of file: add it to `KINDS` and `KIND_NAMES` in `branding/file_art.py`. To draw another program: add its icon name (its `.desktop` file's `Icon=`) to a picture in `NAMES`, or a new picture
 to `DRAWN`, and run the script.
 
 ## Sounds

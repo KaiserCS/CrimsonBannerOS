@@ -131,6 +131,50 @@ namespace Icons {
         return new Gdk.MemoryTexture (w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, new Bytes (buf), stride);
     }
 
+    /// A picture as a print, in a px × px square: on a white mount with a thin dark edge and a short shadow, a sheen
+    /// across its upper half. The mount is a sixteenth of the square.
+    public Gdk.Texture print (Gdk.Pixbuf picture, int px) {
+        double mount = double.max (2, Math.round (px / 16.0)), foot = double.max (1, Math.round (px / 24.0));
+        double k = double.min ((px - 2 * mount - 2) / picture.width, (px - 2 * mount - foot - 1) / picture.height);
+        double w = double.max (1, Math.round (picture.width * k)), h = double.max (1, Math.round (picture.height * k));
+        double fw = w + 2 * mount, fh = h + 2 * mount, x = Math.floor ((px - fw) / 2), y = Math.floor ((px - fh - foot) / 2);
+        var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, px, px);
+        var cr = new Cairo.Context (surface);
+        for (int i = 1; i <= (int) foot; i++) {
+            rounded (cr, x, y + i, fw, fh, 2);
+            cr.set_source_rgba (0, 0, 0, 0.45 / foot);
+            cr.fill ();
+        }
+        rounded (cr, x, y, fw, fh, 2);
+        cr.set_source_rgb (0.97, 0.97, 0.98);
+        cr.fill_preserve ();
+        cr.set_source_rgba (0, 0, 0, 0.55);
+        cr.set_line_width (1);
+        cr.stroke ();
+        cr.save ();
+        cr.rectangle (x + mount, y + mount, w, h);
+        cr.clip ();
+        cr.save ();
+        cr.translate (x + mount, y + mount);
+        cr.scale (w / picture.width, h / picture.height);
+        Gdk.cairo_set_source_pixbuf (cr, picture, 0, 0);
+        cr.paint ();
+        cr.restore ();
+        // the light from above, its foot sloping across the print
+        cr.move_to (x + mount, y + mount);
+        cr.rel_line_to (w, 0);
+        cr.rel_line_to (0, h * 0.34);
+        cr.rel_line_to (-w, h * 0.22);
+        cr.close_path ();
+        var sheen = new Cairo.Pattern.linear (0, y + mount, 0, y + mount + h * 0.56);
+        sheen.add_color_stop_rgba (0, 1, 1, 1, 0.34);
+        sheen.add_color_stop_rgba (1, 1, 1, 1, 0.08);
+        cr.set_source (sheen);
+        cr.fill ();
+        cr.restore ();
+        return texture (surface, px, px);
+    }
+
     /// The five-pointed star (24 × 24 units), as the banner and the Start tab draw it.
     public void star (Cairo.Context cr, double x, double y, double size) {
         const double[] P = { 12, 2.2, 14.6, 9.3, 22.2, 9.5, 16.2, 14.1, 18.3, 21.4, 12, 17.1, 5.7, 21.4, 7.8, 14.1, 1.8, 9.5, 9.4, 9.3 };
@@ -169,14 +213,29 @@ namespace Look {
         css.load_from_string ("""
             window.crimson-desktop, .crimson-desktop { background-color: #1B0A0D; }
             .crimson-desktop.plain, window.crimson-desktop.plain { background-image: radial-gradient(ellipse at 30% 20%, #6E0F1E, #2A0B11 60%, #120709); }
-            .desktop-icon { border-radius: 6px; padding: 6px 2px 2px 2px; border: 1px solid transparent; color: #FFFFFF; }
-            .desktop-icon label { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); font-size: 12.5px; }
+            /* an icon under the pointer lifts on a small pane of clear glass; a chosen one's pane is washed in the
+               accent, lit from above, its words over a dark shadow on any wallpaper */
+            .desktop-icon { border-radius: 10px; padding: 6px 2px 2px 2px; border: 1px solid transparent; color: #FFFFFF; }
+            .desktop-icon label { text-shadow: 0 1px 1px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.95), 0 1px 5px rgba(0, 0, 0, 0.70); font-size: 12.5px; }
             .desktop-icon.small label { font-size: 11.5px; }
-            .desktop-icon:hover { background-color: rgba(255, 255, 255, 0.15); }
-            .desktop-icon:focus-within, .desktop-icon:focus, .desktop-icon.selected { background-color: alpha(@accent, 0.33); border-color: alpha(@accent, 0.69); }
+            .desktop-icon:hover, .desktop-icon.selected, .desktop-icon.drop-target {
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0.0) 46%, rgba(255, 255, 255, 0.06));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 2px 5px rgba(0, 0, 0, 0.35); }
+            .desktop-icon:hover { background-color: rgba(16, 16, 20, 0.40); border-color: rgba(0, 0, 0, 0.45); }
+            .desktop-icon.selected { background-color: alpha(shade(@accent, 0.80), 0.62); border-color: shade(@accent, 0.45);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.50), inset 0 0 0 1px alpha(mix(@accent, #FFFFFF, 0.35), 0.75), 0 2px 6px rgba(0, 0, 0, 0.40); }
+            .desktop-icon.selected:hover { background-color: alpha(shade(@accent, 0.90), 0.72); }
+            .desktop-icon:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.80); outline-offset: -4px; }
             .desktop-icon entry.desktop-rename { min-height: 0; padding: 1px 3px; font-size: 12px; }
-            .desktop-icon.drop-target { background-color: alpha(@accent, 0.45); border-color: #FFFFFF; }
-            .desktop-band { background-color: alpha(@accent, 0.22); border: 1px solid alpha(@accent, 0.85); border-radius: 2px; }
+            .desktop-icon.drop-target { background-color: alpha(@accent, 0.72); border-color: #FFFFFF; }
+            .desktop-band { border-radius: 6px; background-color: alpha(@accent, 0.15); border: 1px solid shade(@accent, 0.45);
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 60%);
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.45), inset 0 0 0 1px alpha(mix(@accent, #FFFFFF, 0.35), 0.80); }
+            .high-contrast .desktop-icon:hover, .high-contrast .desktop-icon.selected, .high-contrast .desktop-icon.drop-target {
+                background-image: none; background-color: #000000; box-shadow: none; border-color: #FFFFFF; }
+            .high-contrast .desktop-icon.selected, .high-contrast .desktop-icon.drop-target { border-color: #FFD700; box-shadow: inset 0 0 0 1px #FFD700; }
+            .high-contrast .desktop-icon:focus-visible { outline-color: #FFD700; }
+            .high-contrast .desktop-band { background-image: none; background-color: transparent; border: 2px solid #FFD700; box-shadow: none; }
 
             window.crimson-taskbar { background-color: transparent; background-image: none; }
             .taskbar { background-color: rgba(22, 22, 26, 0.92); border-top: 1px solid rgba(255, 255, 255, 0.18); padding: 0 8px; color: #FFFFFF; }

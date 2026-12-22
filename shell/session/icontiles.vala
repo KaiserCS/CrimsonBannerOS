@@ -108,6 +108,22 @@ namespace Session.IconTiles {
         return kept;
     }
 
+    /// Brings the shell's own copy up to the installed theme's index.theme after an update, before GTK reads either:
+    /// GTK takes the copy's index for the whole theme, so an older one would hide folders the update added until
+    /// prepare runs. A copy that isn't the shell's is left alone. Whether it changed anything.
+    public bool refresh_index (string dir, string system_theme_dir) {
+        if (read_stamp (dir) == null) return false;
+        var mine = Path.build_filename (dir, "index.theme");
+        string now, was = "";
+        try {
+            FileUtils.get_contents (Path.build_filename (system_theme_dir, "index.theme"), out now);
+            if (FileUtils.test (mine, FileTest.EXISTS)) FileUtils.get_contents (mine, out was);
+            if (now == was) return false;
+            FileUtils.set_contents (mine, now);
+        } catch (FileError e) { return false; }
+        return true;
+    }
+
     /// A tile's file at one size.
     public string tile_path (string dir, string name, int size) {
         return Path.build_filename (dir, "%dx%d".printf (size, size), "apps", name + ".png");
