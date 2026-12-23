@@ -37,7 +37,8 @@ apps/planner/
 - `id`: lower case letters, digits and `-`; it names the app's files on the release page.
 - The app's `.desktop` file is named after its package, `crimson-NAME.desktop` (or carries `X-CrimsonBanner-App=true`):
   the Start menu then lists it with the shell's own apps, in the category its `Categories` suggest, rather than under
-  Linux Apps.
+  Linux Apps. `Economy` or `Finance` puts it in Economics; `Maps` in Online; `Education`, `Science` or
+  `Literature` in Education. These come before `Office`, so `Office;Economy;` is listed under Economics.
 - A change to an app's files needs a new `pkgver`, or installed systems
   won't get it.
 - `license`: an SPDX licence; it must be free software, or Software won't show the app.
