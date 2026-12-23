@@ -3,7 +3,7 @@
 # GTK theme (crimson-gtk/), playing through the same GStreamer player as Video (utilities/) and showing pages with
 # WebKitGTK and Crimson Online's ad blocker (browser/).
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 webkitgtk-6.0 json-glib libsoup3 gstreamer gst-plugins-base-libs cairo pango meson ninja
-project('crimson-theater', ['vala', 'c'], version: '0.1.1', license: 'GPL-3.0-or-later',
+project('crimson-theater', ['vala', 'c'], version: '0.2.0', license: 'GPL-3.0-or-later',
   default_options: ['c_std=gnu11', 'warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')
@@ -13,7 +13,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 # (copied into the build: Meson's Vala won't compile a source from outside the project's folder)
 tree = get_option('tree')
 shared = []
-foreach f : ['model', 'videomodel', 'musicmodel']
+foreach f : ['model', 'videomodel', 'musicmodel', 'dvd']
   shared += configure_file(input: tree / 'utilities/src' / f + '.vala', output: 'utilities-' + f + '.vala', copy: true)
 endforeach
 
@@ -33,7 +33,7 @@ if get_option('app')
   resources = gnome.compile_resources('theater-resources', 'data/theater.gresource.xml', source_dir: 'data', c_name: 'theater')
   # Video's player and Music's place on the session bus
   playing = []
-  foreach f : ['videoplayer', 'mpris']
+  foreach f : ['videoplayer', 'dvdplayer', 'mpris']
     playing += configure_file(input: tree / 'utilities/src' / f + '.vala', output: 'utilities-' + f + '.vala', copy: true)
   endforeach
   # Crimson Online's ad blocker, bookmarks and address rules, and what it does about pages that crash

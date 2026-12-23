@@ -70,6 +70,10 @@ void library () {
     put ("A Trip to the Moon (1902).mp4");
     put ("garden.mp4");
     put ("notes.txt");
+    put ("Harvest (1931)/VIDEO_TS/VIDEO_TS.IFO");
+    put ("Harvest (1931)/VIDEO_TS/VTS_01_1.VOB");
+    put ("Harvest (1931)/poster.jpg");
+    put ("Backup of my files (2020).iso");
     put (".hidden (1950).mkv");
     put ("Decoy/Season 1/Decoy S01E10.mkv");
     put ("Decoy/Season 1/Decoy S01E02 Stranglehold.mkv");
@@ -83,11 +87,12 @@ void library () {
     var l = Library.read ({ dir, dir });
     var titles = "";
     foreach (var f in l.films) titles += "%s (%d);".printf (f.title, f.year);
-    eq (titles, "The General (1926);Metropolis (1927);A Trip to the Moon (1902);", "films, in order without their articles");
-    var m = l.films[1];
+    eq (titles, "The General (1926);Harvest (1931);Metropolis (1927);A Trip to the Moon (1902);", "films, in order without their articles");
+    yes (l.films[1].path.has_suffix ("Harvest (1931)") && l.films[1].poster.has_suffix ("poster.jpg"), "a DVD copied as a folder is one film");
+    var m = l.films[2];
     yes (m.poster.has_suffix ("Poster.JPG") && m.still.has_suffix ("fanart.jpg") && m.minutes == 153, "Metropolis's pictures and length");
     eq (m.facts (), "1927, 2 h 33 min, directed by Fritz Lang", "a film's facts");
-    yes (l.films[0].poster.has_suffix ("-poster.png") && l.films[2].poster == null, "a poster is its own film's");
+    yes (l.films[0].poster.has_suffix ("-poster.png") && l.films[3].poster == null, "a poster is its own film's");
     yes (l.others.length == 1 && l.others[0].title == "garden", "a home video isn't a film");
     yes (l.shows.length == 2, "two shows");
     var s = l.shows[0];

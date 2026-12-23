@@ -46,6 +46,22 @@ public class Pages : Object {
         return t;
     }
 
+    /// A DVD in a drive. No still: its first picture is its menu, or a warning.
+    private Tile disc_tile (Utility.DvdDisc d) {
+        var t = new PictureTile (d.title, "DVD", "", STILL_W, STILL_H, "still");
+        t.lettered (d.title, "DVD", enamel (d.title));
+        t.lamp = new Lamp.from_colour (enamel (d.title));
+        t.clicked.connect (() => win.play_film (d.device, d.title, "DVD"));
+        t.has_options = true;
+        t.options.connect (() => {
+            var list = new GenericArray<Option> ();
+            list.add (new Option ("Play", () => win.play_film (d.device, d.title, "DVD")));
+            list.add (new Option ("Take the disc out", () => win.eject.begin (d.device)));
+            win.ask_list (d.title, null, list);
+        });
+        return t;
+    }
+
     private void film_options (Film f) {
         var list = new GenericArray<Option> ();
         list.add (new Option (win.left_at (f.path) != null ? "Carry on" : "Play", () => win.play_film (f.path, f.title, f.facts ())));
@@ -150,6 +166,11 @@ public class Pages : Object {
 
     public Page home () {
         var p = new Page ("home", "Theater Mode");
+        if (win.drives.discs.length > 0) {
+            var drive = new Row ("In the drive");
+            foreach (var d in win.drives.discs) drive.add (disc_tile (d));
+            p.wall.add_row (drive);
+        }
         var carry = new Row ("Carry on");
         foreach (var r in win.begun (12)) {
             Show? s;

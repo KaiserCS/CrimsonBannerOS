@@ -16,7 +16,7 @@ television.
 | Open, play | Enter | A |
 | Back, then the places along the top | Esc, Back | B |
 | Options for what's chosen | Menu, F10 | Menu (☰) |
-| Next and previous place; a film's or song's neighbours | Page Up, Page Down, the media keys | LB, RB |
+| Next and previous place; a film's or song's neighbours; a DVD's chapters | Page Up, Page Down, the media keys | LB, RB |
 | Pause and play | Space, Play | X |
 | Search | `/`, Search | Y, View |
 | Home | Home | Guide |
@@ -40,8 +40,18 @@ the files, Theater Mode uses them for titles, plots and pictures. A film without
 videos, such as your own recordings, are under **Other videos**. Theater Mode writes nothing to these folders and looks
 nothing up online.
 
-A film stopped partway is under **Carry on**. [Video](../../utilities/README.md) keeps the same list, so either can
+A film stopped partway is under **Carry on**. Video keeps the same list, so either can
 carry on where the other stopped. The next episode follows by itself.
+
+### DVDs
+
+A DVD put in the drive is at the top of **Home**, under **In the drive**. It opens on its own menu, which the arrows and
+Enter work. During the film, Page Up and Page Down go between chapters, and Menu has **Disc menu**, the languages and
+subtitles, and **Take the disc out**. DVDs kept in your films' folders, as `.iso` images or as folders with `VIDEO_TS` in
+them, are among your films. Theater Mode doesn't keep your place in a DVD. Finding the one in the drive takes `udisks2`.
+
+Most DVDs sold in shops are copy-protected, and play only with `libdvdcss` installed. It's in Software. It isn't
+installed for you, because the law on it differs between countries.
 
 Music comes from your Music folder, an album for each folder, and pictures from your Pictures folder.
 
@@ -54,8 +64,8 @@ A key carries the site's own picture. Until that comes, or when a site has none,
 
 A site opens over the whole screen with a cursor, which the arrows move: a tap is a small step, and holding one crosses
 the screen in about a second. What Enter would press has a ring round it, and past the top or the foot the page scrolls.
-**Settings → Arrows on web pages**, or a page's options, has the arrows go from link to link instead. Pressing a box to type in brings up the
-on-screen keyboard, which names the site you're typing on. The gamepad's left stick moves the cursor too, and its right
+**Settings → Arrows on web pages**, or a page's options, has the arrows go from link to link instead. Pressing a box to
+type in brings up the on-screen keyboard, which names the site you're typing on. The gamepad's left stick moves the cursor too, and its right
 stick scrolls. When a video fills the screen, left and right skip ten seconds.
 
 Going **Back** from a site's first page, or pressing **Home**, returns to the wall and leaves the site open under **Open now**. A site's
@@ -96,7 +106,7 @@ pictures never cause a request.
 ## Building and testing
 
 `./build.sh` builds it into `build/`. It's compiled with parts of the tree: the theme (`crimson-gtk/`), Video's player
-and Music's media keys (`utilities/src/videoplayer.vala`, `mpris.vala`), and Crimson Online's ad blocker (`browser/src`).
+and Music's media keys (`utilities/src/videoplayer.vala`, `dvdplayer.vala`, `dvd.vala`, `mpris.vala`), and Crimson Online's ad blocker (`browser/src`).
 
 ```sh
 meson setup apps/theater/build-model apps/theater -Dapp=false   # the model alone, without GTK
@@ -117,4 +127,4 @@ apps/theater/build/crimson-theater --sample home                # an example lib
 | `data/sites.json` | the directory |
 | `data/fonts/` | the marquee's typeface, Noto Sans ExtraCondensed Bold, under the SIL Open Font License |
 
-Not yet tried: a real television, an infrared or HDMI-CEC remote, a gamepad, and Orca.
+Not yet tried: a real television, an infrared or HDMI-CEC remote, a gamepad, a real DVD drive, and Orca.

@@ -4,7 +4,8 @@
 // language, the playlist and full screen). The playlist opens beside the picture; with nothing open, a place to drop
 // videos and "Carry on watching", where each was left. Both show each video's thumbnail (videothumbs.vala). In full
 // screen the controls fade away during playback when the pointer rests. The picture comes through GTK 4's own video
-// sink when it's installed (gst-plugin-gtk4), else as frames copied from an appsink.
+// sink when it's installed (gst-plugin-gtk4), else as frames copied from an appsink. A DVD, in the drive, as an image
+// or as a folder, plays from its menu (dvdplayer.vala).
 //   crimson-video [FILE…] [--sample [playing|playlist|empty|fullscreen]] [--screenshot FILE]
 //   crimson-video --thumbnail VIDEO      its thumbnail made, for the window (videothumbs.vala)
 using Utility;
@@ -36,6 +37,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private VideoList list = new VideoList ();
     private VideoMemory memory = new VideoMemory (VideoMemory.default_file ());
     private VideoThumbs thumbs = new VideoThumbs ();
+    private DiscWatch drives = new DiscWatch ();
+    private uint notice_off;
     private string? subtitle_file_for;          // the video the loaded subtitle file goes with
     private string? subtitle_path;
 
@@ -62,6 +65,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private Gtk.Label time_now = new Gtk.Label ("0:00");
     private Gtk.Label time_all = new Gtk.Label ("0:00");
     private Gtk.Scale seek = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 1000, 1);
+    private Gtk.Label lcd_label;
     private Gtk.Label lcd_track = new Gtk.Label ("--/--");
     private Gtk.Label lcd_time = new Gtk.Label ("0:00");
     private Gtk.Label flag_play = new Gtk.Label ("PLAY");
@@ -85,6 +89,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private Gtk.MenuButton subs_pill_fs = new Gtk.MenuButton ();
     private Gtk.MenuButton audio_pill = new Gtk.MenuButton ();
     private Gtk.Button list_pill;
+    private Gtk.Button disc_pill;               // play the DVD in the drive; its menu, once it's playing
+    private Gtk.Button disc_open;
     private Gtk.Button full_pill;
     private GLib.Menu speed_menu = new GLib.Menu ();
     private GLib.Menu subs_menu = new GLib.Menu ();
@@ -142,9 +148,12 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             if (player.paintable != null) picture.paintable = player.paintable;
             player.frame.connect ((t) => picture.paintable = t);
             player.ended.connect (on_ended);
-            player.failed.connect ((why) => notice_say ("This video can't be played: %s. If it says a plugin or decoder is missing, install gst-libav and gst-plugins-good from Software.".printf (why)));
+            player.failed.connect ((why) => notice_say (player.dvd != null ? "This DVD can't be played: " + why : "This video can't be played: %s. If it says a plugin or decoder is missing, install gst-libav and gst-plugins-good from Software.".printf (why)));
             player.changed.connect (refresh);
-            player.tracks.connect (fill_track_menus);
+            player.tracks.connect (() => { fill_track_menus (); refresh_disc (); });
+            player.lacking.connect ((what) => { notice_say (what); notice_off = Timeout.add_seconds (12, () => { notice_off = 0; notice.visible = false; return Source.REMOVE; }); });
+            drives.changed.connect (discs_changed);
+            drives.start.begin ();
             player.set_volume (memory.volume, memory.muted);
             player.rate = memory.speed;
             tick = Timeout.add (250, () => { update_time (); return GLib.Source.CONTINUE; });
@@ -152,13 +161,19 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
 
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect (on_key);
-        ((Gtk.Widget) root).add_controller (keys);
+        // (the window's: the button that opened a video goes away with the focus, and the keys should still be heard)
+        ((Gtk.Widget) this).add_controller (keys);
+        // a DVD's menu has the arrows and Enter before whichever button has the focus, unless one of ours is open
+        var disc_keys = new Gtk.EventControllerKey ();
+        disc_keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        disc_keys.key_pressed.connect ((k, code, mods) => in_disc_menu () && (get_focus () == null || get_focus ().get_ancestor (typeof (Gtk.Popover)) == null) && disc_key (k));
+        ((Gtk.Widget) this).add_controller (disc_keys);
         // Observe input before the sliders, buttons and menus handle it, without claiming it.
         var activity = new Gtk.EventControllerLegacy ();
         activity.propagation_phase = Gtk.PropagationPhase.CAPTURE;
         activity.event.connect (on_activity);
         ((Gtk.Widget) root).add_controller (activity);
-        close_request.connect (() => { remember_place (); memory.save (); if (player != null) player.stop (); if (tick > 0) Source.remove (tick); return false; });
+        close_request.connect (() => { drives.stop (); remember_place (); memory.save (); if (player != null) player.stop (); if (tick > 0) Source.remove (tick); return false; });
 
         refresh_settings ();
         list_reveal.reveal_child = memory.show_list;
@@ -297,7 +312,12 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         var folder = Crimson.pill ("Open a folder…");
         folder.clicked.connect (() => open_folder.begin ());
         row.append (folder);
+        disc_open = Crimson.pill ("Play the DVD");
+        disc_open.visible = false;
+        disc_open.halign = Gtk.Align.CENTER;
+        disc_open.clicked.connect (play_disc);
         drop.append (row);
+        drop.append (disc_open);
         empty_view.append (drop);
         recent_box.add_css_class ("video-recent");
         recent_box.width_request = 360;
@@ -370,7 +390,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
                 var p = f.get_path ();
                 if (p == null) continue;
                 if (subtitle_file (p) && list.current != null) { use_subtitles (p); continue; }
-                if (FileUtils.test (p, FileTest.IS_DIR)) { foreach (var x2 in videos_in (p)) videos += x2; }
+                if (dvd_at (p)) videos += p;
+                else if (FileUtils.test (p, FileTest.IS_DIR)) { foreach (var x2 in videos_in (p)) videos += x2; }
                 else if (video_file (p)) videos += p;
             }
             if (videos.length > 0) add_and_play (videos);
@@ -382,16 +403,24 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         clicks.pressed.connect ((n, x, y) => {
             var b = clicks.get_current_button ();
             if (b == Gdk.BUTTON_SECONDARY && list.current != null) { stage_menu (x, y); return; }
+            if (b == Gdk.BUTTON_PRIMARY && in_disc_menu ()) { player.dvd.point_on (picture, x, y, true); return; }
             if (b == Gdk.BUTTON_PRIMARY && n == 2 && list.current != null) set_full (!full);
         });
         stage.add_controller (clicks);
+        var over = new Gtk.EventControllerMotion ();
+        over.motion.connect ((x, y) => { if (in_disc_menu ()) player.dvd.point_on (picture, x, y, false); });
+        stage.add_controller (over);
     }
 
     private void stage_menu (double x, double y) {
         var m = new GLib.Menu ();
-        m.append ("Open with another program…", "win.external");
-        m.append ("Show in Files", "win.reveal");
-        m.append ("Load a subtitle file…", "win.load-subtitles");
+        bool drive = list.current.has_prefix ("/dev/");
+        if (!drive) {
+            m.append ("Open with another program…", "win.external");
+            m.append ("Show in Files", "win.reveal");
+        }
+        if (playing_dvd ()) m.append ("The disc's menu", "win.disc-menu"); else m.append ("Load a subtitle file…", "win.load-subtitles");
+        if (drive) m.append ("Take the disc out", "win.eject");
         var pop = new Gtk.PopoverMenu.from_model (m);
         pop.set_parent (stage);
         pop.pointing_to = { (int) x, (int) y, 1, 1 };
@@ -439,7 +468,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         lcd.add_css_class ("lcd-glass");
         lcd.add_css_class ("video-lcd");
         lcd.valign = Gtk.Align.CENTER;
-        lcd.append (lcd_column ("Track", lcd_track));
+        var track = lcd_column ("Track", lcd_track);
+        lcd_label = (Gtk.Label) track.get_first_child ();
+        lcd.append (track);
         var flags = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         flags.valign = Gtk.Align.END;
         flags.margin_bottom = 4;
@@ -472,7 +503,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         back_key.visible = false;
         transport.append (back_key);
         prev_key = key ("media-skip-backward-symbolic", "Previous (Page Up)");
-        prev_key.clicked.connect (() => play_index (list.previous (memory.repeat)));
+        prev_key.clicked.connect (() => step (-1));
         transport.append (prev_key);
         play_key.add_css_class ("deck-key");
         play_key.add_css_class ("main");
@@ -481,7 +512,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         play_key.clicked.connect (play_pause);
         transport.append (play_key);
         next_key = key ("media-skip-forward-symbolic", "Next (Page Down)");
-        next_key.clicked.connect (() => play_index (list.next (memory.repeat)));
+        next_key.clicked.connect (() => step (1));
         transport.append (next_key);
         ahead_key = new Gtk.Button.with_label ("+10");
         ahead_key.add_css_class ("deck-key"); ahead_key.add_css_class ("small");
@@ -529,6 +560,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         audio_pill.menu_model = audio_menu;
         audio_pill.tooltip_text = "The sound's language";
         pills.append (audio_pill);
+        disc_pill = Crimson.pill ("Play the DVD");
+        disc_pill.clicked.connect (() => { if (playing_dvd ()) player.dvd.menu (); else play_disc (); });
+        pills.append (disc_pill);
         list_pill = Crimson.pill ("Playlist");
         list_pill.tooltip_text = "Show or hide the playlist (L)";
         list_pill.clicked.connect (toggle_list);
@@ -618,6 +652,12 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         var reveal = new SimpleAction ("reveal", null);
         reveal.activate.connect (() => { if (list.current != null && !sample) show_folder (this, Path.get_dirname (list.current)); });
         add_action (reveal);
+        var disc_menu = new SimpleAction ("disc-menu", null);
+        disc_menu.activate.connect (() => { if (playing_dvd ()) player.dvd.menu (); });
+        add_action (disc_menu);
+        var eject = new SimpleAction ("eject", null);
+        eject.activate.connect (() => take_out.begin ());
+        add_action (eject);
         fill_track_menus ();
     }
 
@@ -626,7 +666,8 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     public void open_paths (string[] paths) {
         string[] videos = {};
         foreach (var p in paths) {
-            if (FileUtils.test (p, FileTest.IS_DIR)) { foreach (var v in videos_in (p)) videos += v; }
+            if (dvd_at (p)) videos += p;
+            else if (FileUtils.test (p, FileTest.IS_DIR)) { foreach (var v in videos_in (p)) videos += v; }
             else if (subtitle_file (p) && list.current != null) use_subtitles (p);
             else videos += p;
         }
@@ -643,6 +684,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         f.name = "Videos";
         foreach (var e in VIDEO_EXTENSIONS) f.add_suffix (e.substring (1));
         f.add_mime_type ("video/*");
+        f.add_suffix ("iso");                   // a DVD's image
         return f;
     }
 
@@ -673,6 +715,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         try {
             var f = yield d.select_folder (this, null);
             if (f == null || f.get_path () == null) return;
+            if (dvd_folder (f.get_path ()) != null) { add_and_play ({ f.get_path () }); return; }
             var videos = videos_in (f.get_path ());
             if (videos.length == 0) { notice_say ("There are no videos in %s.".printf (f.get_basename ())); return; }
             add_and_play (videos);
@@ -696,8 +739,85 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         } catch (Error e) { }
     }
 
+    // ── DVDs ──
+
+    private bool playing_dvd () { return player != null && player.dvd != null && list.current != null; }
+    private bool in_disc_menu () { return playing_dvd () && player.dvd.in_menu; }
+
+    /// What to call a video, or a DVD.
+    private string called (string path) {
+        foreach (var d in drives.discs) if (d.device == path) return d.title;
+        if (path.has_prefix ("/dev/")) return "DVD";
+        if (!video_file (path) && dvd_at (path)) return dvd_name (path);
+        return Path.get_basename (path);
+    }
+    private string titled (string path) { return video_file (path) ? video_title (path) : called (path); }
+
+    private void play_disc () { if (drives.discs.length > 0) add_and_play ({ drives.discs[0].device }); }
+
+    /// One's been put in or taken out: a disc that's gone isn't left in the playlist.
+    private void discs_changed () {
+        for (int i = list.count - 1; i >= 0; i--) {
+            if (!list.paths[i].has_prefix ("/dev/")) continue;
+            bool there = false;
+            foreach (var d in drives.discs) if (d.device == list.paths[i]) there = true;
+            if (there) continue;
+            if (i == list.index) { player.stop (); notice.visible = false; list.remove_at (i); list.index = -1; } else list.remove_at (i);
+        }
+        refresh ();
+    }
+
+    private async void take_out () {
+        var device = list.current;
+        if (device == null || !device.has_prefix ("/dev/")) return;
+        player.stop ();
+        try { yield drives.eject (device); } catch (Error e) { notice_say ("The disc couldn't be taken out: %s".printf (e.message)); }
+    }
+
+    /// Previous and next: a DVD's chapters, else the playlist's videos.
+    private void step (int by) {
+        if (playing_dvd ()) { if (!player.dvd.in_menu) player.dvd.step_chapter (by); wake (); }
+        else play_index (by > 0 ? list.next (memory.repeat) : list.previous (memory.repeat));
+    }
+
+    /// What a DVD changes on the deck.
+    private void refresh_disc () {
+        bool dvd = playing_dvd (), menu = in_disc_menu ();
+        bool ready = drives.discs.length > 0 && (list.current == null || list.current != drives.discs[0].device);
+        disc_open.visible = drives.discs.length > 0;
+        disc_pill.visible = dvd || ready;
+        disc_pill.label = dvd ? "Disc menu" : "Play the DVD";
+        disc_pill.tooltip_text = dvd ? "The DVD's own menu (D)" : "Play the DVD in the drive (D)";
+        if (ready) disc_open.label = drives.discs[0].title == "DVD" ? "Play the DVD" : "Play the DVD: " + drives.discs[0].title;
+        speed_pill.sensitive = speed_pill_fs.sensitive = !dvd;
+        speed_pill.label = speed_pill_fs.label = "Speed " + video_speed_text (dvd ? 1.0 : memory.speed);
+        seek.sensitive = list.current != null && !menu;
+        prev_key.sensitive = next_key.sensitive = dvd ? !menu && player.dvd.chapters > 1 : list.current != null && list.count > 1;
+        prev_key.tooltip_text = dvd ? "Previous chapter (Page Up)" : "Previous (Page Up)";
+        next_key.tooltip_text = dvd ? "Next chapter (Page Down)" : "Next (Page Down)";
+        lcd_label.label = dvd ? "CHAPTER" : "TRACK";
+        if (!dvd) lcd_track.label = list.track_text ();
+        else if (menu || player.dvd.chapters == 0) { lcd_track.label = "--/--"; fs_sub.label = menu ? "The disc's menu" : ""; }
+        else {
+            lcd_track.label = "%02d/%02d".printf (player.dvd.chapter, player.dvd.chapters);
+            fs_sub.label = "Chapter %d of %d".printf (player.dvd.chapter, player.dvd.chapters);
+        }
+    }
+
+    /// The disc has the arrows and Enter while its menu's up.
+    private bool disc_key (uint k) {
+        switch (k) {
+        case Gdk.Key.Up: case Gdk.Key.KP_Up: player.dvd.press (Gst.Video.NavigationCommand.UP); return true;
+        case Gdk.Key.Down: case Gdk.Key.KP_Down: player.dvd.press (Gst.Video.NavigationCommand.DOWN); return true;
+        case Gdk.Key.Left: case Gdk.Key.KP_Left: player.dvd.press (Gst.Video.NavigationCommand.LEFT); return true;
+        case Gdk.Key.Right: case Gdk.Key.KP_Right: player.dvd.press (Gst.Video.NavigationCommand.RIGHT); return true;
+        case Gdk.Key.Return: case Gdk.Key.KP_Enter: player.dvd.press (Gst.Video.NavigationCommand.ACTIVATE); return true;
+        default: return false;
+        }
+    }
+
     private void use_subtitles (string path) {
-        if (list.current == null || player == null) return;
+        if (list.current == null || player == null || player.dvd != null) return;
         subtitle_file_for = list.current;
         subtitle_path = path;
         memory.subtitles = true;
@@ -715,8 +835,9 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         if (sample) { refresh (); return; }
         if (player == null || player.bin == null) { refresh (); return; }
         picture.paintable = player.paintable;
+        player.rate = memory.speed;             // (a DVD played at 1×)
         player.open (path, memory.start_at (path), subtitle_file_for == path ? subtitle_path : null);
-        player.subtitles_on = memory.subtitles;
+        if (player.dvd == null) player.subtitles_on = memory.subtitles;      // (a DVD starts as it says itself)
         refresh ();
     }
 
@@ -729,7 +850,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     }
 
     private void remember_place () {
-        if (sample || player == null || list.current == null) return;
+        if (sample || player == null || list.current == null || player.dvd != null) return;
         memory.remember (list.current, player.position_ms (), player.length_ms, new DateTime.now_utc ().to_unix ());
         memory.save ();
     }
@@ -763,7 +884,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
 
     private void choose_subtitle (int i) {
         if (i == -2) { load_subtitles.begin (); return; }
-        memory.subtitles = i >= 0;
+        if (player == null || player.dvd == null) memory.subtitles = i >= 0;
         if (player != null) {
             player.subtitles_on = i >= 0;
             if (i >= 0) player.choose ("text", i);
@@ -868,11 +989,11 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         bool shift = (mods & Gdk.ModifierType.SHIFT_MASK) != 0;
         bool ctrl = (mods & Gdk.ModifierType.CONTROL_MASK) != 0;
         if (ctrl) return false;
-        int64 step = shift ? 30000 : (full ? 10000 : 5000);
+        int64 jump = shift ? 30000 : (full ? 10000 : 5000);
         switch (k) {
         case Gdk.Key.space: case Gdk.Key.k: play_pause (); return true;
-        case Gdk.Key.Left: skip (-step); return true;
-        case Gdk.Key.Right: skip (step); return true;
+        case Gdk.Key.Left: skip (-jump); return true;
+        case Gdk.Key.Right: skip (jump); return true;
         case Gdk.Key.Up: volume.set_value (clamp_int (memory.volume + 5, 0, 100)); return true;
         case Gdk.Key.Down: volume.set_value (clamp_int (memory.volume - 5, 0, 100)); return true;
         case Gdk.Key.m: memory.muted = !memory.muted; apply_volume (); return true;
@@ -880,11 +1001,12 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         case Gdk.Key.Escape: if (full) { set_full (false); return true; } return false;
         case Gdk.Key.comma: set_speed (video_step_speed (memory.speed, -1)); return true;
         case Gdk.Key.period: set_speed (video_step_speed (memory.speed, 1)); return true;
-        case Gdk.Key.Page_Up: play_index (list.previous (memory.repeat)); return true;
-        case Gdk.Key.Page_Down: play_index (list.next (memory.repeat)); return true;
+        case Gdk.Key.Page_Up: step (-1); return true;
+        case Gdk.Key.Page_Down: step (1); return true;
+        case Gdk.Key.d: if (playing_dvd ()) player.dvd.menu (); else play_disc (); return true;
         case Gdk.Key.o: open_files.begin (); return true;
         case Gdk.Key.s: load_subtitles.begin (); return true;
-        case Gdk.Key.v: choose_subtitle (memory.subtitles ? -1 : (player != null ? int.max (0, player.current ("text")) : 0)); return true;
+        case Gdk.Key.v: choose_subtitle ((playing_dvd () ? player.subtitles_on : memory.subtitles) ? -1 : (player != null ? int.max (0, player.current ("text")) : 0)); return true;
         case Gdk.Key.l: toggle_list (); return true;
         case Gdk.Key.r: memory.repeat = video_next_repeat (memory.repeat); refresh_settings (); return true;
         case Gdk.Key.Delete: if (list_box.has_focus || list_box.get_focus_child () != null) { remove_selected (); return true; } return false;
@@ -900,6 +1022,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     // ── showing it ──
 
     private void notice_say (string text) {
+        if (notice_off != 0) { Source.remove (notice_off); notice_off = 0; }
         notice.label = text;
         notice.visible = true;
     }
@@ -907,12 +1030,14 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private void update_time () {
         if (player == null || list.current == null) return;
         fade_if_idle ();
+        if (player.dvd != null) player.dvd.look ();
         int64 pos = player.position_ms (), len = player.length_ms;
-        if (len > 0 && list.lengths.lookup (list.current) == null) { list.lengths.insert (list.current, len); fill_list (); }
+        if (in_disc_menu ()) pos = len = 0;     // a menu goes round and round
+        if (len > 0 && player.dvd == null && list.lengths.lookup (list.current) == null) { list.lengths.insert (list.current, len); fill_list (); }
         time_now.label = video_time_text (pos);
         time_all.label = video_time_text (len);
         lcd_time.label = video_time_text (pos);
-        if (len > 0 && !dragging) seek.set_value (pos * 1000.0 / len);
+        if (!dragging) seek.set_value (len > 0 ? pos * 1000.0 / len : 0);
         // where it is, now and then, so a crash or a closed laptop loses little
         int64 now = new DateTime.now_utc ().to_unix ();
         if (now - last_saved > 15 && player.playing) { last_saved = now; remember_place (); }
@@ -923,7 +1048,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         bool playing = sample ? open : (player != null && player.playing);
         if (playing != was_playing) { was_playing = playing; wake (); }
         empty_view.visible = !open;
-        if (!open) fill_recent ();
+        if (!open) { picture.paintable = null; fill_recent (); }
         sample_caption.visible = sample && open && sample_caption.label != "";
         lcd_track.label = list.track_text ();
         flag_play.remove_css_class ("on"); flag_pause.remove_css_class ("on");
@@ -931,21 +1056,17 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         play_key.child = glyph (playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic");
         play_key.tooltip_text = playing ? "Pause (Space)" : "Play (Space)";
         if (!open) { time_now.label = "0:00"; time_all.label = "0:00"; lcd_time.label = "0:00"; seek.set_value (0); }
-        title = open ? "Video — " + Path.get_basename (list.current) : "Video";
-        fs_title.label = open ? video_title (list.current) : "";
+        title = open ? "Video — " + called (list.current) : "Video";
+        fs_title.label = open ? titled (list.current) : "";
         var next = list.next ("off");
         fs_sub.label = open ? "%d of %d in the playlist%s".printf (list.index + 1, list.count,
-            next != list.index && next >= 0 ? " · next: " + video_title (list.paths[next]) : "") : "";
-        seek.sensitive = open;
-        prev_key.sensitive = open && list.count > 1;
-        next_key.sensitive = open && list.count > 1;
+            next != list.index && next >= 0 ? " · next: " + titled (list.paths[next]) : "") : "";
         fill_track_menus ();
         fill_list ();
         refresh_settings ();
     }
 
     private void refresh_settings () {
-        speed_pill.label = "Speed " + video_speed_text (memory.speed); speed_pill_fs.label = "Speed " + video_speed_text (memory.speed);
         var speed = lookup_action ("speed") as SimpleAction;
         for (int i = 0; i < VIDEO_SPEEDS.length; i++) if (Math.fabs (VIDEO_SPEEDS[i] - memory.speed) < 0.001 && speed != null) speed.set_state (new Variant.int32 (i));
         repeat_pill.label = "Repeat: " + (memory.repeat == "one" ? "this one" : memory.repeat);
@@ -958,6 +1079,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         volume_pct.label = memory.muted ? "Muted" : "%d%%".printf (memory.volume);
         mute_key.child = glyph (memory.muted || memory.volume == 0 ? "audio-volume-muted-symbolic" : memory.volume < 50 ? "audio-volume-low-symbolic" : "audio-volume-high-symbolic");
         mute_key.tooltip_text = memory.muted ? "Unmute (M)" : "Mute (M)";
+        refresh_disc ();
         if (!sample) memory.save ();
     }
 
@@ -970,7 +1092,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         int n_audio = !open ? 0 : player != null ? player.count ("audio") : (sample ? 2 : 0);
         int cur_text = player != null ? player.current ("text") : 0;
         int cur_audio = player != null ? player.current ("audio") : 0;
-        bool on = memory.subtitles && n_text > 0;
+        bool on = (playing_dvd () ? player.subtitles_on : memory.subtitles) && n_text > 0;
         var tracks = new GLib.Menu ();
         tracks.append (on ? "Off" : "✓ Off", "win.subtitle(-1)");
         string chosen = "off";
@@ -982,7 +1104,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         }
         subs_menu.append_section (null, tracks);
         var more = new GLib.Menu ();
-        more.append ("Load a subtitle file…", "win.subtitle(-2)");
+        if (!playing_dvd ()) more.append ("Load a subtitle file…", "win.subtitle(-2)");
         subs_menu.append_section (null, more);
         subs_pill.label = "Subtitles: " + chosen; subs_pill_fs.label = "Subtitles: " + chosen;
         if (on) { subs_pill.add_css_class ("on"); subs_pill_fs.add_css_class ("on"); }
@@ -1007,7 +1129,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             h.append (new VideoThumb (thumbs, p, 64, 36));
             var v = new Gtk.Box (Gtk.Orientation.VERTICAL, 1);
             v.hexpand = true;
-            var name = new Gtk.Label (Path.get_basename (p));
+            var name = new Gtk.Label (called (p));
             name.xalign = 0;
             name.ellipsize = Pango.EllipsizeMode.END;
             if (i == list.index) name.add_css_class ("heading");
@@ -1029,7 +1151,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         // the one playing is the one marked: no other row selected
         var now_row = list.index >= 0 ? list_box.get_row_at_index (list.index) : null;
         if (now_row != null) list_box.select_row (now_row); else list_box.unselect_all ();
-        list_summary.label = list.summary () + (list.count > 1 && list.next ("off") != list.index ? " · next: " + video_title (list.paths[list.next ("off")]) : "");
+        list_summary.label = list.summary () + (list.count > 1 && list.next ("off") != list.index ? " · next: " + titled (list.paths[list.next ("off")]) : "");
     }
 
     private void fill_recent () {

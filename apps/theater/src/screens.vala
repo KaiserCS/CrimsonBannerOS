@@ -5,7 +5,10 @@ namespace Theater {
 /// A film on the screen. The window plays it (window.vala); this shows it.
 public class FilmScreen : Layers {
     public Gtk.Picture picture = new Gtk.Picture ();
-    public signal void pressed ();
+    public signal void pressed (double x, double y);
+    public signal void pointed (double x, double y);
+    /// A DVD's menu is up: the picture is what's worked, so the controls keep off it.
+    public bool menu;
     public signal void seek_to (int64 ms);
     private Gtk.Revealer foot = new Gtk.Revealer ();
     private Gtk.Label title = new Gtk.Label ("");
@@ -69,11 +72,11 @@ public class FilmScreen : Layers {
         next.visible = false;
         add_overlay (next);
         var click = new Gtk.GestureClick ();
-        click.released.connect (() => pressed ());
+        click.released.connect ((n, x, y) => pressed (x, y));
         picture.add_controller (click);
         var pointer = new Utility.VideoPointer ();
         var motion = new Gtk.EventControllerMotion ();
-        motion.motion.connect ((x, y) => { if (pointer.moved (x, y)) show_foot (); });
+        motion.motion.connect ((x, y) => { if (!pointer.moved (x, y)) return; if (menu) { set_cursor (null); pointed (x, y); } else show_foot (); });
         add_controller (motion);
     }
 
@@ -82,6 +85,7 @@ public class FilmScreen : Layers {
         this.sub.label = sub;
         this.sub.visible = sub != "";
         next.visible = false;
+        menu = false;
         progress (0, 0, true);
         show_foot ();
     }
@@ -95,7 +99,7 @@ public class FilmScreen : Layers {
         setting = true;
         bar.set_value (length > 0 ? at * 1000.0 / length : 0);
         setting = false;
-        if (!playing) { foot.reveal_child = true; stop_hiding (); }
+        if (!playing && !menu) { foot.reveal_child = true; stop_hiding (); }
         else if (foot.reveal_child && hiding == 0) show_foot ();
     }
 
@@ -103,6 +107,7 @@ public class FilmScreen : Layers {
 
     /// The controls, for as long as they're wanted.
     public void show_foot () {
+        if (menu) { hide_foot (); return; }
         foot.reveal_child = true;
         set_cursor (null);
         stop_hiding ();
