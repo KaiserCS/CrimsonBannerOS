@@ -41,6 +41,9 @@ namespace Online {
 		public GLib.GenericArray<unowned Link> bookmarks ();
 		public bool is_bookmarked (string url);
 		public bool toggle_bookmark (string url, string? title);
+		public GLib.GenericArray<unowned Link> pins ();
+		public bool is_pinned (string url);
+		public bool toggle_pin (string url, string? title);
 		public GLib.GenericArray<unowned Link> history (uint max);
 		public void record_visit (string url, string? title, bool any_scheme);
 		public void update_title (string? url, string title);

@@ -5,6 +5,8 @@
     <file>reader.js</file>
     <file>home.css</file>
     <file>home.js</file>
+    <file>shop.js</file>
+    <file>catalogue.json</file>
     <file>ext-shim.js</file>
     <file>passkeys.js</file>
     <file>passkeys-door.js</file>

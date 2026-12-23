@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The parts of extensions that need no browser: manifests, which sites a pattern reaches, what the person chose, their
-// data on disk and blocking rules (src/ext-model.vala). Argument: the folder of test extensions.
+// data on disk, blocking rules (src/ext-model.vala) and the store's list. Arguments: the folder of test extensions, and the list.
 using Online.Ext;
 
 int failed = 0;
@@ -36,6 +36,28 @@ void patterns () {
     check (joined (any.for_webkit ("a.net")) == "http://a.net/* https://a.net/*", "for WebKit, every site narrowed to the one allowed");
     check (p.for_webkit ("other.net").length == 0 && joined (p.for_webkit ("news.example.org")) == "https://news.example.org/news/*", "never past what the pattern reaches");
     check (joined (p.for_webkit (null)) == "https://*.example.org/news/*", "or as it stands when it's on everywhere");
+}
+
+/// The store's list, as it ships.
+void catalogue (string file) throws Error {
+    string text;
+    FileUtils.get_contents (file, out text);
+    var c = new Catalogue (text);
+    bool whole = true, once = true;
+    int free = 0;
+    for (int i = 0; i < c.all.length; i++) {
+        var x = c.all[i];
+        if (x.name == "" || x.by == "" || x.kind == "" || x.about == "" || x.version == "" || x.size <= 0 || !Regex.match_simple ("^[0-9a-f]{64}$", x.sha256)
+            || !x.file.has_prefix ("https://addons.mozilla.org/firefox/downloads/file/") || !x.file.has_suffix (x.version + ".xpi")) { whole = false; print ("  not right: %s\n", x.id); }
+        if (c.find (x.id) != x) once = false;
+        if (x.free) free++;
+    }
+    check (c.all.length > 0 && whole, "each in the store's list says what it is, where its file is and what it has to be");
+    check (once && free > 0 && c.find ("no-such") == null, "once each, and it's known which are free software");
+    var l = new Listing ();
+    l.size = 3;
+    l.sha256 = Checksum.compute_for_string (ChecksumType.SHA256, "abc");
+    check (l.is_this ({ 'a', 'b', 'c' }) && !l.is_this ({ 'a', 'b', 'd' }) && !l.is_this ({ 'a', 'b' }), "a file with one byte changed isn't it");
 }
 
 void manifests (string tests) throws Error {
@@ -241,6 +263,7 @@ int main (string[] args) {
         dir = DirUtils.make_tmp ("online-ext-XXXXXX");
         patterns ();
         manifests (args[1]);
+        catalogue (args[2]);
         older ();
         packages ();
         files ();

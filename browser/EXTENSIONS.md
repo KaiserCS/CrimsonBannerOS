@@ -4,20 +4,21 @@ Crimson Online runs extensions written in the standard WebExtensions format that
 WebKitGTK can read that format but offers browsers no way to run it yet, so the runner is our own. It keeps to the
 standard's names and behaviour, so that WebKit's can replace it later without changes to the extensions.
 
-None ships with the system yet. What may be listed, and who reviews it, is for the committee head to decide. Anyone may
-run their own in developer mode, and ones made for Firefox and Chrome with them.
+The [store](#the-store) offers ones made for Firefox that were tried here and ran without faults. None ships with the
+system yet, and nobody has reviewed the code of those listed: who does is for the committee head to decide. Anyone may
+run their own in developer mode, and any made for Firefox and Chrome with them.
 
 ## Where they are
 
 Each extension is a folder in `/usr/share/crimson-online/extensions/`, named in small letters, digits and hyphens. They
-arrive with system updates. The browser never downloads one. A person turns one on in the menu, under **Extensions…**,
+arrive with system updates. The browser downloads one only when a person asks for it in the store. A person turns one on in the menu, under **Extensions…**,
 and then allows sites one at a time or all at once. Their own can be in any folder (see [developer mode](#developer-mode)).
 
 | Kept in | What |
 |---|---|
 | `~/.config/redstaros/online-extensions.json` | which are on, the sites allowed, what was agreed to, and developer mode with its folders |
 | `~/.local/share/redstaros/online-extensions/` | what each one stores. Removing it deletes this |
-| `~/.local/share/redstaros/online-extensions/packages/` | the ones opened from a file. Removing one deletes it |
+| `~/.local/share/redstaros/online-extensions/packages/` | the ones from the store or opened from a file. Removing one deletes it |
 
 If a new version asks for more than was agreed to, it stays off until the person agrees again.
 
@@ -74,7 +75,43 @@ They don't make a dishonest extension safe on a site it was given, so review com
 | `src/ext-ports.vala`, `src/ext-cookies.vala` | lines held open between scripts, and cookies |
 | `src/ext-requests.vala`, `src/request-watch.c` | requests: the browser's side, and the side in the page's process |
 | `src/extension-pages.vala` | its windows |
+| `src/ext-catalogue.vala`, `data/catalogue.json` | the store's list, without GTK |
+| `src/ext-shop.vala` | fetching one from the store, and adding it |
+| `src/pages.vala`, `data/shop.js` | the store's page |
 | `data/ext-shim.js` | the API as scripts see it |
+
+## The store
+
+A page of the browser's own, `redstar:extensions`, linked from the home page and the menu. Its list is part of the
+browser, so looking through it asks nobody anything and works offline.
+
+- **Add** fetches the extension from `addons.mozilla.org`, without cookies. Mozilla sees the computer's address and which
+  file was asked for. We pass no copies on.
+- The list names one version, its size and its SHA-256. A file that differs in any way isn't used.
+- It then asks for the same consent as any other, and where the extension may work. Developer mode isn't needed.
+- Nothing updates by itself. When a new version of the browser lists a newer one, the store offers **Update**. Until then a
+  fault fixed upstream stays, so look at the list before each release.
+- Free software comes first and can be shown alone. The licence is the one its maker states at Mozilla. Nobody has checked it.
+
+Only the browser's own pages can use its keys (`redstar:get?…`, `redstar:pin?…`), and only when pressed. A web page that opens
+such an address gets nothing.
+
+### What may be listed
+
+On 23 December 2026 the owner asked for the ones that ran without faults. Of the 119 tried that day, 81 did. The list has 43.
+Left out are:
+
+- ones tried only as made for Chrome, whose store keeps no fixed address for one version;
+- ones whose main work needs what isn't here: a program on the computer, saving files, a proxy, a search engine or theme of
+  their own, or a panel in the developer tools;
+- AdBlocker Ultimate, DuckDuckGo and Ghostery, which started without faults but weren't seen to block anything on the test page.
+
+Running without faults means that it loaded, its popup and settings opened, a page opened with it on, and it logged no errors
+of its own. It doesn't mean that every part works or that it's safe.
+
+To add one or take a newer version, try it first in developer mode as above. Then put it in `data/catalogue.json` with your own
+words for what it does, saying so if it needs an account or sends away what the person does. `tools/catalogue.py ID` fills in the
+newest version, size and checksum, and without an ID says which are behind.
 
 ## Developer mode
 
@@ -89,7 +126,7 @@ and Chrome (`.crx`, `.zip`) use.
 - The extension runs inside the same walls and asks for the same consent. The window marks it as not reviewed.
 - **Reload** reads the folder again after a change. If it now asks for more, it waits until that's agreed to.
 - **Inspect Background** opens the developer tools on its background page.
-- Turning developer mode off stops all of them. Turning it on again brings them back as they were.
+- Turning developer mode off stops all of them, but not those from the store. Turning it on again brings them back as they were.
 - **Remove** deletes what the extension stored. The folder is left alone.
 
 An extension in a folder can be changed by anything that can write there. Keep the folder somewhere private.

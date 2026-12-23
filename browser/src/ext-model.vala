@@ -520,6 +520,8 @@ public class Choice : Object {
     public bool in_private;
     /// The person's own extension: the folder they chose. Null for one that came with the system.
     public string? folder;
+    /// Its name in the store's list, when it came from there: tried by us, so it needs no developer mode.
+    public string? listing;
     /// What was agreed to when it was added. A version that asks for more waits until that's agreed to as well.
     public string[] agreed = {};
     /// Given since, when it asked for more of what its manifest lists as optional.
@@ -584,7 +586,10 @@ public class Choices : Object {
                 c.in_private = e.get_boolean_member_with_default ("Private", false);
                 c.agreed = Manifest.texts (e, "Agreed");
                 c.granted = Manifest.texts (e, "Granted");
-                if (is_own (id)) c.folder = Manifest.member_text (e, "Folder");
+                if (is_own (id)) {
+                    c.folder = Manifest.member_text (e, "Folder");
+                    c.listing = Manifest.member_text (e, "Listing");
+                }
                 foreach (var s in Manifest.texts (e, "Sites")) if (Pattern.is_host (s)) c.sites.add (s);
                 all[id] = c;
             }
@@ -622,6 +627,7 @@ public class Choices : Object {
             var c = all[id];
             b.set_member_name (id).begin_object ();
             if (c.folder != null) b.set_member_name ("Folder").add_string_value (c.folder);
+            if (c.listing != null) b.set_member_name ("Listing").add_string_value (c.listing);
             b.set_member_name ("On").add_boolean_value (c.on);
             b.set_member_name ("Everywhere").add_boolean_value (c.everywhere);
             b.set_member_name ("Private").add_boolean_value (c.in_private);

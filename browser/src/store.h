@@ -44,6 +44,11 @@ gboolean online_store_is_bookmarked(OnlineStore *s, const char *url);
 /* Adds the bookmark, or removes it when it's there; returns TRUE when it is bookmarked now. */
 gboolean online_store_toggle_bookmark(OnlineStore *s, const char *url, const char *title);
 
+/* The sites pinned to the home page, in the order they were pinned; the same three as for bookmarks. */
+GPtrArray *online_store_pins(OnlineStore *s);
+gboolean online_store_is_pinned(OnlineStore *s, const char *url);
+gboolean online_store_toggle_pin(OnlineStore *s, const char *url, const char *title);
+
 /* History, newest first: GPtrArray of OnlineLink*, at most max entries. */
 GPtrArray *online_store_history(OnlineStore *s, guint max);
 /* A visit (http and https only, as the shell keeps; with any_scheme for tests). Written within a few seconds. */

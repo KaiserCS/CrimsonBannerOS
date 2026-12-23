@@ -9,6 +9,10 @@
 namespace Online {
 
 public const string START_URL = "redstar:start";
+public const string STORE_URL = "redstar:extensions";
+
+/// A page the browser writes itself: home and the store.
+public bool own_page (string url) { return url == START_URL || url.split ("#")[0] == STORE_URL; }
 
 public class App : Gtk.Application {
     public Store store;
@@ -17,6 +21,7 @@ public class App : Gtk.Application {
     public Downloads downloads;
     public Filters filters;
     public Ext.Runner extensions;
+    public Ext.Shop shop;
     /// Security keys, for sites (passkeys.vala).
     public Keys.Desk keys;
     public bool self_test;
@@ -88,12 +93,14 @@ public class App : Gtk.Application {
         WebKit.WebContext.get_default ().register_uri_scheme ("redstar", (req) => {
             var from = req.get_web_view ().get_root () as BrowserWindow;
             // one not in a window yet can't be told apart: nothing visited is shown to it
-            var html = Pages.start (store, from == null || from.private_window);
+            var html = req.get_path () == "extensions" ? Pages.shop (shop.catalogue, shop.states ())
+                : Pages.start (store, from == null || from.private_window, shop.catalogue.all.length);
             req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
         });
 
         filters = new Filters (cache);
         extensions = new Ext.Runner (this, cache);
+        shop = new Ext.Shop (this);
         keys = new Keys.Desk (this);
         if (!plain ("extensions")) extensions.start ();
         add_action_entries (ACTIONS, this);
@@ -175,7 +182,7 @@ public class App : Gtk.Application {
             { "win.find", "<Control>f" }, { "win.find-next", "<Control>g" }, { "win.find-prev", "<Control><Shift>g" },
             { "win.zoom-in", "<Control>plus <Control>equal <Control>KP_Add" }, { "win.zoom-out", "<Control>minus <Control>KP_Subtract" },
             { "win.zoom-reset", "<Control>0 <Control>KP_0" }, { "win.print", "<Control>p" }, { "win.reader", "F9 <Control><Alt>r" },
-            { "win.save-pdf", "<Control>s" }, { "win.inspector", "F12 <Control><Shift>i" }, { "win.bookmark", "<Control>d" },
+            { "win.save-pdf", "<Control>s" }, { "win.inspector", "F12 <Control><Shift>i" }, { "win.bookmark", "<Control>d" }, { "win.pin", "<Control><Shift>d" },
             { "win.next-tab", "<Control>Tab <Control>Page_Down" }, { "win.prev-tab", "<Control><Shift>Tab <Control>Page_Up" },
             { "win.move-tab-back", "<Control><Shift>Page_Up" }, { "win.move-tab-on", "<Control><Shift>Page_Down" },
             { "win.fold-tabs", "F4" }, { "win.fullscreen", "F11" }, { "win.downloads", "<Control>j" }, { "app.new-window", "<Control>n" },
@@ -280,6 +287,60 @@ public class App : Gtk.Application {
     public void bookmarks_changed () {
         foreach (var w in browsers) w.rebuild_bookmarks ();
         rebuild_menus ();
+    }
+
+    public void pins_changed () {
+        tell_own_pages (START_URL, "pins(" + in_script (Pages.pins (store)) + ")");
+        foreach (var w in browsers) w.update ();
+    }
+
+    /// Text as a script has it.
+    private static string in_script (string s) {
+        var n = new Json.Node (Json.NodeType.VALUE);
+        n.set_string (s);
+        return Json.to_string (n, false);
+    }
+
+    /// Runs `script` in the tabs that show this page of the browser's own.
+    public void tell_own_pages (string page, string script) {
+        foreach (var w in browsers) for (int i = 0; i < w.tabs.get_n_pages (); i++) {
+            var t = (Tab) w.tabs.get_nth_page (i);
+            if (own_page (t.shown_uri) && t.shown_uri.has_prefix (page)) t.view.evaluate_javascript.begin (script, -1, null, null);
+        }
+    }
+
+    /// What a key on one of the browser's own pages asks for. Only those pages are listened to (tab.vala).
+    public void own_page_asks (BrowserWindow w, string what) {
+        int at = what.index_of_char ('?');
+        var with = at < 0 ? null : Uri.unescape_string (what.substring (at + 1));
+        if (with == null) return;
+        switch (what.substring (0, at)) {
+        case "redstar:pin":
+            string? title = null;
+            foreach (unowned Link l in store.bookmarks ()) if (l.url == with) title = l.title;
+            if (title == null) foreach (unowned Link l in store.history (50)) if (l.url == with) { title = l.title; break; }
+            store.toggle_pin (with, title);
+            pins_changed ();
+            break;
+        case "redstar:get":
+            var l = shop.catalogue.find (with);
+            if (l != null) shop.bring.begin (w, l);
+            break;
+        case "redstar:manage":
+            show_extensions (w);
+            break;
+        }
+    }
+
+    /// Where the person is, or in a tab that shows it already.
+    public void open_store () {
+        var w = ordinary_window ();
+        for (int i = 0; i < w.tabs.get_n_pages (); i++) {
+            var t = (Tab) w.tabs.get_nth_page (i);
+            if (t.shown_uri.has_prefix (STORE_URL)) { w.bring (t); w.present (); return; }
+        }
+        w.add_tab (STORE_URL, true);
+        w.present ();
     }
 
     /// Fresh menus, when nothing is using the old ones: after the click that asked for it, and later where one is open.

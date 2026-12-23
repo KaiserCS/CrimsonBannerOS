@@ -190,6 +190,7 @@ private class SelfTest : Object {
         w.activate_action ("back", null);
         yield arrived ();
         check (yield titled (w, "Page A"), "and Back returns to the page");
+        yield own_pages (w);
         w.activate_action ("close-tab", null);
         w.tabs.set_current_page (1);
 
@@ -246,9 +247,53 @@ private class SelfTest : Object {
         check (head.length > 100 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F', "Save as PDF writes a PDF");
     }
 
+    /// Pins on the home page, and the store: their keys are heard there and nowhere else.
+    private async void own_pages (BrowserWindow w) {
+        w.activate_action ("pin", null);
+        check (app.store.is_pinned (w.current.address ()) && saved ().contains ("\"Pinned\"") && w.lookup_action ("pin").state.get_boolean (), "Ctrl+Shift+D pins the page");
+        expect ("loaded");
+        yield ask (w.current, "location.href = 'redstar:pin?' + encodeURIComponent(location.href)");
+        yield pause (300);
+        check (app.store.is_pinned (w.current.address ()), "a page can't press the browser's own keys");
+        w.activate_action ("home", null);
+        yield arrived ();
+        yield titled (w, "Home");
+        check ((yield ask (w.current, "document.querySelectorAll('.pins li').length+'|'+document.querySelector('.pins .cover').title")) == "1|Page A", "it's in the home page's pane");
+        yield ask (w.current, "document.querySelector('.pins .off').click()");
+        yield pause (300);
+        check (app.store.pins ().length == 0 && (yield ask (w.current, "document.querySelectorAll('.pins li').length+document.querySelector('.now .pin').textContent")) == "0Pin", "and its cross takes it out, in the page as well");
+        yield ask (w.current, "document.querySelector('.now .pin').click()");
+        yield pause (300);
+        check (app.store.pins ().length == 1 && (yield ask (w.current, "document.querySelectorAll('.pins li').length+document.querySelector('.now .pin').textContent")) == "1Unpin", "the key under the covers pins the one in front");
+
+        expect ("loaded");
+        yield ask (w.current, "document.querySelector('.store').click()");
+        yield arrived ();
+        check ((yield titled (w, "Extension Store")) && w.address.text == "" && !w.lookup_action ("pin").enabled, "beside it is the way to the store");
+        check ((yield ask (w.current, FIND)) == "true|true|true|true|true", "the store flips like home, says what the one in front is, and finds by name, kind and licence");
+        expect ("loaded");
+        w.activate_action ("back", null);
+        yield arrived ();
+        yield titled (w, "Home");
+        expect ("loaded");
+        w.activate_action ("back", null);
+        yield arrived ();
+        yield titled (w, "Page A");
+    }
+
+    private const string FIND = """(() => {
+        const all = [...document.querySelectorAll('.flow li')], left = () => all.filter(i => !i.hidden), q = s => document.querySelector(s), out = [];
+        const set = (e, v) => { if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('input')); };
+        dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+        out.push(all.length > 30 && all[0].className === 'front' && q('.about .key').textContent === 'Add' && q('.about dl').textContent.includes('free software'));
+        set(q('.find input'), 'ublock'); out.push(left().length === 1 && q('.now a').textContent === 'uBlock Origin' && q('.about .main').href === 'redstar:get?ublock-origin');
+        set(q('.find input'), 'zzz'); out.push(left().length === 0 && q('.now a').textContent.startsWith('Nothing'));
+        set(q('.find input'), ''); set(q('.find select'), 'Passwords'); const n = left().length; set(q('.find input[type=checkbox]'), true); out.push(n > left().length && left().length > 0);
+        states({ 'ublock-origin': 'added' }); set(q('.find select'), 'Blocking'); set(q('.find input'), 'ublock'); out.push(q('.about .main').textContent === 'Added'); return out.join('|'); })()""";
+
     /// The home page's covers, worked as a person would.
     private const string FLIP = """(() => {
-        const c = [...document.querySelectorAll('.cover')], at = () => c.findIndex(x => x.parentNode.className === 'front'), out = [c.length > 1];
+        const c = [...document.querySelectorAll('.flow .cover')], at = () => c.findIndex(x => x.parentNode.className === 'front'), out = [c.length > 1];
         const key = k => dispatchEvent(new KeyboardEvent('keydown', { key: k })), dial = document.querySelector('.dial input');
         key('End'); out.push(at() === c.length - 1);
         key('ArrowLeft'); out.push(at() === c.length - 2 && document.querySelector('.now a').href === c[at()].href);
@@ -274,10 +319,11 @@ private class SelfTest : Object {
             else if (path == "/visit") body = VISIT_PAGE;
             else if (path == "/headers") { type = "text/plain"; body = msg.get_request_headers ().get_one ("X-Visitor") ?? "none"; }
             else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
-            else if (path.has_suffix (".png")) {
-                uint8[] png = {};
-                try { FileUtils.get_data (Path.build_filename (dir, "ok.png"), out png); } catch (Error e) { }
-                msg.set_response ("image/png", Soup.MemoryUse.COPY, png);
+            else if (path.has_suffix (".png") || path.has_suffix (".xpi")) {
+                bool png = path.has_suffix (".png");
+                uint8[] file = {};
+                try { FileUtils.get_data (Path.build_filename (dir, png ? "ok.png" : Path.get_basename (path)), out file); } catch (Error e) { }
+                msg.set_response (png ? "image/png" : "application/x-xpinstall", Soup.MemoryUse.COPY, file);
                 return;
             } else h.append ("Set-Cookie", "login=person; Path=/");
             asked_for += path + "\n";
@@ -418,6 +464,7 @@ private class SelfTest : Object {
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
         yield visitor (w, runner, here, there);
         yield packed (w, runner, here);
+        yield from_the_store (w, runner, here);
         yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));
     }
@@ -519,6 +566,38 @@ private class SelfTest : Object {
         runner.remove (x);
         check (!FileUtils.test (x.root, FileTest.EXISTS) && runner.find (x.id) == null, "removed, its files go too");
         runner.set_developer (false);
+    }
+
+    /// The same two files from a store, with developer mode off.
+    private async void from_the_store (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var one = Base64.decode (PACKED_ONE), two = Base64.decode (PACKED_TWO);
+        FileUtils.set_data (Path.build_filename (dir, "one.xpi"), one);
+        FileUtils.set_data (Path.build_filename (dir, "two.xpi"), two);
+        var row = "{\"from\":\"" + here + "/\",\"page\":\"\",\"extensions\":[{\"id\":\"packed\",\"name\":\"Packed\",\"by\":\"\",\"kind\":\"\",\"about\":\"\",\"licence\":\"\",\"version\":\"%s\",\"size\":%d,\"sha256\":\"%s\",\"file\":\"%s\"}]}";
+        var whole = app.shop.catalogue;
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
+        var l = app.shop.catalogue.all[0];
+        var file = yield app.shop.fetch (l);
+        Ext.Extension? older;
+        var x = runner.open_package (file, out older, l.id);
+        runner.add (x);
+        check (x.running && x.listed && !runner.choices.developer && app.shop.states () == "{\"packed\":\"added\"}", "one from the store is added without developer mode");
+        runner.set_developer (true);
+        runner.set_developer (false);
+        check (runner.find (x.id) == x && x.running && saved_choices ().contains ("\"Listing\""), "turning that off leaves it on");
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("2", two.length, Checksum.compute_for_data (ChecksumType.SHA256, two), "two.xpi"));
+        l = app.shop.catalogue.all[0];
+        check (app.shop.state_of (l) == "update", "a newer one in the list is offered");
+        yield app.shop.bring (w, l);
+        check (app.shop.state_of (l) == "added" && x.manifest.version == "2", "and takes its place");
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("1", two.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "two.xpi"));
+        string? no = null;
+        try { yield app.shop.fetch (app.shop.catalogue.all[0]); } catch (Error e) { no = e.message; }
+        check (no != null && no.contains ("isn't the one"), "a file that isn't the one tried isn't used");
+        FileUtils.unlink (file);
+        runner.remove (x);
+        check (app.shop.states () == "{}" && !FileUtils.test (x.root, FileTest.EXISTS), "removed, it's gone");
+        app.shop.catalogue = whole;
     }
 
     /// What a page's promise comes to.

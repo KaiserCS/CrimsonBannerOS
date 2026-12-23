@@ -64,6 +64,8 @@ public class Extension : Object {
 
     /// The person's own, from a folder they chose: nobody has reviewed it.
     public bool own { get { return Choices.is_own (id); } }
+    /// From the store: tried in this browser, though nobody has read its code.
+    public bool listed { get { return choice.listing != null; } }
 
     public void read_again () {
         manifest = null;
@@ -295,13 +297,14 @@ public class Runner : Object {
             if (x.problem != null) printerr ("online: extension %s: %s\n", x.id, x.problem);
             all.add (x);
         }
-        if (choices.developer) list_own ();
+        list_own ();
         for (int i = 0; i < all.length; i++) if (all[i].running) wake (all[i], "startup");
     }
 
+    /// Those from the store, and in developer mode the rest.
     private void list_own () {
         var ids = choices.own ();
-        for (int i = 0; i < ids.length; i++) if (find (ids[i]) == null) all.add (new Extension (ids[i], choices.of (ids[i]).folder, choices.of (ids[i])));
+        for (int i = 0; i < ids.length; i++) if ((choices.developer || choices.of (ids[i]).listing != null) && find (ids[i]) == null) all.add (new Extension (ids[i], choices.of (ids[i]).folder, choices.of (ids[i])));
     }
 
     // ── developer mode: the person's own extensions ──
@@ -314,14 +317,14 @@ public class Runner : Object {
         try { choices.save (); } catch (Error e) { choices.developer = !on; throw e; }
         if (on) {
             list_own ();
-            for (int i = 0; i < all.length; i++) if (all[i].own && all[i].running) wake (all[i], "startup");
-        } else for (int i = all.length - 1; i >= 0; i--) if (all[i].own) { stop (all[i]); all.remove_index (i); }
+            for (int i = 0; i < all.length; i++) if (all[i].own && !all[i].listed && all[i].running) wake (all[i], "startup");
+        } else for (int i = all.length - 1; i >= 0; i--) if (all[i].own && !all[i].listed) { stop (all[i]); all.remove_index (i); }
         settle_all ();
     }
 
-    /// Reads the extension in `folder`. It's in no list and does nothing until `add`.
-    public Extension open_own (string folder) throws Error {
-        if (!choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+    /// Reads the extension in `folder`. It's in no list and does nothing until `add`. `listing` is its name in the store.
+    public Extension open_own (string folder, string? listing = null) throws Error {
+        if (!choices.developer && listing == null) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var real = Posix.realpath (folder);
         if (real == null) throw new IOError.NOT_FOUND ("That folder can't be opened");
         var id = Choices.own_id (real);
@@ -329,6 +332,7 @@ public class Runner : Object {
         if (!FileUtils.test (Path.build_filename (real, "manifest.json"), FileTest.EXISTS)) throw new IOError.NOT_FOUND ("There's no manifest.json in that folder");
         var choice = new Choice ();
         choice.folder = real;
+        choice.listing = listing;
         var x = new Extension (id, real, choice);
         if (x.problem != null) throw new IOError.FAILED ("%s", x.problem);
         return x;
@@ -344,9 +348,10 @@ public class Runner : Object {
 
     /// Reads another browser's extension (.xpi, .crx or .zip) and puts it in a folder here. `older` is the one it takes the
     /// place of, if it's a new version of one that's here: then it's done, and the new one waits if it asks for more.
-    public Extension open_package (string file, out Extension? older) throws Error {
+    /// `listing` is its name in the store, for a file that's the very one in the store's list (ext-shop.vala checks).
+    public Extension open_package (string file, out Extension? older, string? listing = null) throws Error {
         older = null;
-        if (!choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+        if (!choices.developer && listing == null) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var from = new Package (file);
         var folder = Path.build_filename (packages (), from.key ()), fresh = folder + ".new", old = folder + ".old";
         delete_folder (fresh);
@@ -361,8 +366,14 @@ public class Runner : Object {
                 throw new FileError.FAILED ("its folder can't be made: %s", strerror (errno));
             }
             delete_folder (old);
-            if (here != null) { reload (here); older = here; return here; }
-            return open_own (folder);
+            if (here != null) {
+                here.choice.listing = listing;
+                choices.save ();
+                reload (here);
+                older = here;
+                return here;
+            }
+            return open_own (folder, listing);
         } catch (Error e) { delete_folder (fresh); throw e; }
     }
 
@@ -386,6 +397,12 @@ public class Runner : Object {
         return s != "" && s.length <= 64;
     }
 
+    /// The one that came from the store under this name.
+    public Extension? from_store (string listing) {
+        for (int i = 0; i < all.length; i++) if (all[i].choice.listing == listing) return all[i];
+        return null;
+    }
+
     public Extension? find (string id) {
         for (int i = 0; i < all.length; i++) if (all[i].id == id) return all[i];
         return null;
@@ -399,7 +416,7 @@ public class Runner : Object {
     /// Adds it, agreeing to all it asks for now. It sees no site until one is allowed.
     public void add (Extension x) throws Error {
         bool update = x.waiting, fresh = find (x.id) == null;
-        if (x.own && !choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+        if (x.own && !x.listed && !choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var before = x.choice.agreed;
         x.choice.on = true;
         x.choice.agreed = x.manifest.asks ();

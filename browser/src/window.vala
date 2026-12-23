@@ -43,7 +43,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
@@ -258,6 +258,9 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         // not from a private window: the choice is saved with the site's name
         site.set_enabled (name != "" && !private_window && app.store.settings ().block_trackers);
         site.set_state (name == "" || app.store.site_blocking (name));
+        var pin = (SimpleAction) lookup_action ("pin");
+        pin.set_enabled (current != null && current.address () != "");
+        pin.set_state (current != null && app.store.is_pinned (current.address ()));
         lay_out ();
     }
 
@@ -450,6 +453,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         m.append_section (null, places);
 
         var page = new Menu ();
+        page.append ("Pin to Home", "win.pin");
         page.append ("Find in Page…", "win.find");
         var zoom = new Menu ();
         zoom.append ("Zoom In", "win.zoom-in");
@@ -481,6 +485,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         m.append_section (null, choices);
 
         var tools = new Menu ();
+        tools.append ("Extension Store", "win.store");
         tools.append ("Extensions…", "win.extensions");
         tools.append ("Developer Tools", "win.inspector");
         m.append_section (null, tools);
@@ -582,6 +587,12 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         app.store.toggle_bookmark (current.address (), current.view.title);
         app.bookmarks_changed ();
     }
+    private void act_pin (SimpleAction a, Variant? on) {
+        if (current == null || current.address () == "") return;
+        app.store.toggle_pin (current.address (), current.view.title);
+        app.pins_changed ();
+    }
+    private void act_store () { if (current != null) current.load (STORE_URL); else add_tab (STORE_URL, true); }
     private void turn (int by) {
         int n = tabs.get_n_pages ();
         if (n > 1) tabs.set_current_page ((tabs.get_current_page () + n + by) % n);
