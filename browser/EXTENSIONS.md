@@ -4,8 +4,9 @@ Crimson Online runs extensions written in the standard WebExtensions format that
 WebKitGTK can read that format but offers browsers no way to run it yet, so the runner is our own. It keeps to the
 standard's names and behaviour, so that WebKit's can replace it later without changes to the extensions.
 
-The [store](#the-store) offers ones made for Firefox that were tried here and ran without faults. None ships with the
-system yet, and nobody has reviewed the code of those listed: who does is for the committee head to decide. Anyone may
+The [store](#the-store) offers ones made for Firefox that were tried here and ran without faults. One ships with the
+system: [Cordon](blocker/README.md), a blocker made from uBlock Origin, off until a person adds it. Nobody has reviewed the
+code of those listed or of uBlock Origin: who does is for the committee head to decide. Anyone may
 run their own in developer mode, and any made for Firefox and Chrome with them.
 
 ## Where they are
@@ -46,7 +47,10 @@ and the calls are there but fail, saying so. One that can't do its job without t
 
 Not available: programs on the computer, downloads, bookmarks, history, keyboard shortcuts, a panel at the side, sign-in windows,
 messages between extensions, `getBackgroundPage`, and code from the internet. Messages to a tab reach the page, not its frames.
-`webRequest` doesn't see WebSockets.
+Styles (`tabs.insertCSS`, `scripting.insertCSS`) can go over a frame, named by the `frameId` its own message came with. Two frames at
+the same address count as one. `webRequest` doesn't see WebSockets. On sites without a secure connection it guesses what a request
+is for from its address and what it accepts, as WebKit doesn't say. `filterResponseData` isn't there at all, so those that can do
+without it know.
 
 ## How they are kept apart
 
@@ -75,10 +79,12 @@ They don't make a dishonest extension safe on a site it was given, so review com
 | `src/ext-ports.vala`, `src/ext-cookies.vala` | lines held open between scripts, and cookies |
 | `src/ext-requests.vala`, `src/request-watch.c` | requests: the browser's side, and the side in the page's process |
 | `src/extension-pages.vala` | its windows |
+| `src/cordon-panel.vala` | Cordon's panel |
 | `src/ext-catalogue.vala`, `data/catalogue.json` | the store's list, without GTK |
 | `src/ext-shop.vala` | fetching one from the store, and adding it |
 | `src/pages.vala`, `data/shop.js`, `data/icons/` | the store's page |
 | `data/ext-shim.js` | the API as scripts see it |
+| `blocker/` | [Cordon](blocker/README.md): how it's made from uBlock Origin |
 
 ## The store
 
@@ -88,7 +94,7 @@ browser, so looking through it asks nobody anything and works offline.
 - **Add** fetches the extension from `addons.mozilla.org`, without cookies. Mozilla sees the computer's address and which
   file was asked for. We pass no copies on.
 - The list names one version, its size and its SHA-256. A file that differs in any way isn't used.
-- It then asks for the same consent as any other, and where the extension may work. Only the experimental ones need
+- It then asks for the same consent as any other, and where the extension may work, as adding Cordon does. Only the experimental ones need
   developer mode.
 - Nothing updates by itself. When a new version of the browser lists a newer one, the store offers **Update**. Until then a
   fault fixed upstream stays, so look at the list before each release.
@@ -174,6 +180,7 @@ From a build that isn't installed, set `REDSTAR_ONLINE_MODULES` to its build fol
 The second way shows the extensions in that folder instead of the system's, and prints what their own pages log. Quit a running
 browser first. Developer Tools work in the popup and settings through their context menu.
 
-`test/extensions/` holds three for the tests. `notes` uses the common parts of the API. `visitor` is written the older way and uses
+`test/extensions/` holds four for the tests. `blocker` stands in for Cordon, whose id it has: it checks styles in frames and that the
+built-in blocker makes way. `notes` uses the common parts of the API. `visitor` is written the older way and uses
 ports, frames, cookies and requests. `climber` tries to get past each wall, and the
 self-test fails if any attempt succeeds. Add an attempt there with every new part of the API.

@@ -71,3 +71,10 @@ window.online-window.high-contrast notebook > header > tabs > tab:checked { bord
 
 /* the Extensions button's list (extension-pages.vala) */
 popover.extension-tray .extension-row { padding: 6px 4px; }
+
+/* Cordon's panel (cordon-panel.vala) */
+popover.extension-tray .cordon { padding: 10px 10px 4px; }
+popover.extension-tray .cordon .cordon-site { font-weight: 600; font-size: 15px; }
+popover.extension-tray .cordon .lcd { padding: 10px 14px; }
+popover.extension-tray .cordon .lcd-digits { font-size: 22px; }
+popover.extension-tray .cordon button.cordon-tool { padding: 9px 4px 7px; border-radius: 10px; font-size: smaller; font-weight: normal; }

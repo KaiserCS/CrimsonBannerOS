@@ -233,9 +233,10 @@
     if (has('scripting')) {
       const inject = (o, css, off) => {
         const t = o.target || {};
-        if (t.frameIds && !t.frameIds.includes(0)) throw new Error('Only the page itself, not its frames');
+        const frame = t.frameIds && !t.frameIds.includes(0) ? t.frameIds[0] : 0;
+        if (frame && !css) throw new Error('Only the page itself, not its frames');
         const f = o.func || o.function, text = css ? o.css : f ? '(' + f + ')' : undefined;
-        return ask(css ? 'scripting.css' : 'scripting.run', t.tabId, text === undefined ? null : text, files(o.files) || [], css ? !!off : JSON.stringify(o.args || []), !css && o.world === 'MAIN', false);
+        return ask(css ? 'scripting.css' : 'scripting.run', t.tabId, text === undefined ? null : text, files(o.files) || [], css ? !!off : JSON.stringify(o.args || []), css ? frame : o.world === 'MAIN', css && o.origin === 'USER');
       };
       const kept = by_id('scripts', tidy);
       if (!info.two || (info.manifest.permissions || []).includes('scripting')) api.scripting = {
@@ -245,7 +246,7 @@
       if (info.two) {
         const put = (css, off) => both(async (...a) => {
           const o = a.pop() || {}, id = typeof a[0] === 'number' ? a[0] : -1;
-          const got = await ask(css ? 'scripting.css' : 'scripting.run', id, o.code === undefined ? null : o.code, o.file ? [new URL(o.file, location.href).pathname.slice(1)] : [], css ? !!off : '[]', false, true);
+          const got = await ask(css ? 'scripting.css' : 'scripting.run', id, o.code === undefined ? null : o.code, o.file ? [new URL(o.file, location.href).pathname.slice(1)] : [], css ? !!off : '[]', css ? o.frameId || 0 : false, css ? o.cssOrigin === 'user' : true);
           return css ? undefined : (got || []).map(r => r.result);
         });
         Object.assign(api.tabs, { executeScript: put(false), insertCSS: put(true), removeCSS: put(true, true) });
@@ -423,7 +424,7 @@
   // ── requests: the browser puts each to the background, and waits for what it says ──
   function watch_requests(api) {
     const heard = {}, w = api.webRequest = { MAX_HANDLER_BEHAVIOR_CHANGED_CALLS_PER_10_MINUTES: 20, handlerBehaviorChanged: nothing(), getSecurityInfo: refuses('webRequest.getSecurityInfo'),
-      filterResponseData: () => { lacking('webRequest.filterResponseData'); throw new Error('Crimson Online doesn\'t offer webRequest.filterResponseData'); },
+      // (no filterResponseData: those that can do without it look whether it's there)
       ResourceType: Object.fromEntries(['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'csp_report', 'media', 'other'].map(k => [k.toUpperCase(), k])) };
     const pattern = p => {
       if (p === '<all_urls>') return /^https?:/;

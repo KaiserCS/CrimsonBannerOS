@@ -51,6 +51,18 @@ void online_filters_follow(OnlineFilters *f, WebKitUserContentManager *ucm)
 	for (guint i = 0; i < f->filters->len; i++) webkit_user_content_manager_add_filter(ucm, f->filters->pdata[i]);
 }
 
+static gboolean is_aside(WebKitUserContentManager *ucm) { return g_object_get_data(G_OBJECT(ucm), "online-aside") != NULL; }
+
+void online_filters_set_aside(OnlineFilters *f, WebKitUserContentManager *ucm, gboolean aside)
+{
+	if (is_aside(ucm) == !!aside) return;
+	g_object_set_data(G_OBJECT(ucm), "online-aside", GINT_TO_POINTER(!!aside));
+	for (guint i = 0; i < f->filters->len; i++) {
+		if (aside) webkit_user_content_manager_remove_filter(ucm, f->filters->pdata[i]);
+		else webkit_user_content_manager_add_filter(ucm, f->filters->pdata[i]);
+	}
+}
+
 OnlineFilters *online_filters_new(const char *cache_dir)
 {
 	OnlineFilters *f = g_new0(OnlineFilters, 1);
@@ -107,7 +119,7 @@ static void job_done(Job *j, WebKitUserContentFilter *filter)
 	if (j->generation == f->generation) {
 		if (filter) {
 			g_ptr_array_add(f->filters, webkit_user_content_filter_ref(filter));
-			for (guint i = 0; i < f->ucms->len; i++) webkit_user_content_manager_add_filter(f->ucms->pdata[i], filter);
+			for (guint i = 0; i < f->ucms->len; i++) if (!is_aside(f->ucms->pdata[i])) webkit_user_content_manager_add_filter(f->ucms->pdata[i], filter);
 			f->installed++;
 			f->rules += j->rules;
 		}

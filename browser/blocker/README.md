@@ -1,0 +1,94 @@
+# Cordon
+
+The blocker that comes with Crimson Online, and the first extension that comes with the system. It's
+[uBlock Origin](https://github.com/gorhill/uBlock) with our name, icon and a small part that fits it to this browser. Its
+engine and its filter lists are theirs, unchanged, so what they fix reaches us with each new version we take.
+
+On 23 December 2026 the owner chose this over a deeper fork. The name and icon are ours because theirs stand for what they
+make and support. Cordon does nothing until a person adds it, under **Extensions…** in the browser's menu, which then asks where it may work.
+
+| File | What |
+|---|---|
+| `build.sh` | builds the extension's folder: `browser/blocker/build.sh OUT` |
+| `make.py` | our changes. It stops if uBlock Origin has something else where a change goes |
+| `layer.js` | what this browser can't do and Firefox can, added to uBlock Origin's own file for Firefox |
+| `../src/cordon-panel.vala` | its panel in the browser, in place of uBlock Origin's popup |
+| `about.html`, `support.html`, `icon.svg` | our pages and icon |
+| `../../packaging/arch/PKGBUILD` | the files it's made from, at fixed versions with their SHA-256. `build.sh` reads them from there |
+
+The package `crimson-online` puts it in `/usr/share/crimson-online/extensions/blocker`. The folder's name is its id for good:
+what people set in it is kept under that name.
+
+## What differs from uBlock Origin
+
+- The name in its pages and messages. Its wiki, its lists and its own messages about them keep theirs.
+- About says who made it and what was changed. Support sends people to us. Its button for reporting a page is gone: that goes to
+  uBlock Origin's makers, who don't support this version.
+- Settings that can't work here are hidden or greyed out: pre-fetching, hyperlink auditing and uncloaking names.
+- No keyboard shortcuts and no side panel, which Crimson Online doesn't offer to extensions.
+
+## Its panel
+
+The Extensions button opens a panel of the browser's own for Cordon: what it did on the page, its switch for the site, the two ways to
+hide something, and five things it may do there. If Cordon is the only extension that's on and may work everywhere, the button opens
+the panel at once. What's switched there is kept for that site.
+
+The panel asks Cordon what uBlock Origin's popup asks, in the same way, so the engine doesn't know the difference. `make.py` checks
+that all it asks for is still there. That popup has one thing the panel hasn't, rules for each site a page reaches. People who turn on
+"I am an advanced user" in the settings get a button for it.
+
+## What works
+
+Tried on 23 December 2026 in the real browser, on a test page with one rule of each kind, over plain HTTP:
+
+| Kind of rule | Works |
+|---|---|
+| Blocking requests, and sending them to a harmless stand-in | yes |
+| Hiding parts of a page, by its own rules, general ones and `:has-text` | yes, in frames too |
+| Scriptlets, and taking tracking words out of addresses (`removeparam`) | yes |
+| The panel, the element picker, the settings | yes |
+| Changing a page's HTML before it's read (`##^`, `replace=`) | no |
+| Adding a content security policy (`csp=`, `permissions=`) | no |
+
+WebKitGTK doesn't let a browser change what a site sends back, so the last two wait for it. The engine is told that it can't
+filter HTML, and its lists have other rules for such browsers. `webRequest` doesn't see WebSockets either.
+
+WebKit doesn't say what a request is for on sites without a secure connection. There Crimson Online guesses from the request
+(`guess_type` in `src/ext-model.vala`), so a script with an address that doesn't end in `.js` can get past a rule for scripts.
+
+Not tried yet: YouTube and other big sites, long use, and slow computers. In the test, 300 small requests took 0.7 to 0.8 seconds
+with it on.
+
+## With the built-in blocker
+
+Two blockers at once get in each other's way: one stops a request that the other would have answered with a stand-in. So where
+Cordon may work on every site, the built-in one makes way for it, with EasyList, EasyPrivacy and Peter Lowe's list in both. It
+stays on in private windows unless Cordon is allowed there, and when Cordon is allowed on single sites only. The browser's own
+list of sites where blocking is off doesn't count for Cordon, which has its own: the switch at the top of its panel.
+
+## What it fetches
+
+Nothing until it's added. After that it fetches its lists when it starts for the first time and then every few days, as uBlock
+Origin does, from `ublockorigin.github.io`, `cdn.jsdelivr.net`, `pgl.yoyo.org`, `publicsuffix.org`, `raw.githubusercontent.com`,
+`malware-filter.gitlab.io` and their mirrors. They see the computer's address and which list was asked for, and get nothing about
+the pages a person opens. Without a network it uses the lists in the package, which is all but Peter Lowe's. **Auto-update filter lists**, under Filter lists in
+its settings, turns this off.
+
+## Taking a new version
+
+1. In `packaging/arch/PKGBUILD` set `_ublock` to the commit of the new release's tag, and `_lists` and `_listsmain` to the newest
+   commits of `gh-pages` and `master` in [uAssets](https://github.com/uBlockOrigin/uAssets). Put in the new SHA-256 of each file.
+   Correct the version and date in the comment above them.
+2. Read what changed upstream since the last one, above all in `platform/` and in what it asks for in its manifest.
+3. Run `browser/blocker/build.sh /tmp/cordon/blocker`. If `make.py` stops, look at what it names and correct the change.
+4. Try it: `REDSTAR_ONLINE_EXTENSIONS=/tmp/cordon redstar-online`. Look at the panel, the picker, every page of its settings, and a
+   few sites.
+
+Do this before each release, and at once for a security fix. If uBlock Origin ever stops, this is a complete copy to go on from.
+
+## Licence
+
+GPL-3.0-or-later, as uBlock Origin is, copyright Raymond Hill and contributors. Of the lists in the package, uAssets' own are GPL-3.0,
+EasyList and EasyPrivacy GPL-3.0-or-later or CC BY-SA 3.0-or-later, URLhaus's filter CC0 and MIT, and Mozilla's Public Suffix List
+MPL-2.0. Peter Lowe's list isn't in the package: his site's licence doesn't let anyone pass his work on for money, so Cordon
+fetches it from him, as the built-in blocker does.

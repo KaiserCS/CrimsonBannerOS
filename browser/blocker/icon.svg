@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Cordon's icon: a barrier across the road. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <path d="M22 16h14v100H22zM92 16h14v100H92z" fill="#a8adb3"/>
+  <rect x="4" y="28" width="120" height="48" rx="10" fill="#c4152f"/>
+  <path d="M30 28h22L32 76H10zM74 28h22L76 76H54zM118 28L98 76h16a10 10 0 0 0 10-10V38a10 10 0 0 0-6-10z" fill="#ffffff"/>
+</svg>

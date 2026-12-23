@@ -163,6 +163,11 @@ jobs:
           (cd compositor && meson setup build && meson compile -C build)
           (cd browser && meson setup build && meson compile -C build)
 
+      - name: Cordon builds from uBlock Origin
+        run: |
+          pacman -S --noconfirm --needed python librsvg curl
+          browser/blocker/build.sh /tmp/cordon/blocker
+
       - name: Unit tests (filters, address bar, bookmarks and history file)
         run: meson test -C browser/build --print-errorlogs
 

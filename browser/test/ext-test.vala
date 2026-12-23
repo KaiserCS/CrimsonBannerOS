@@ -268,6 +268,14 @@ void rules () throws Error {
     check (rule ("modifyHeaders", "{\"urlFilter\":\"a\"}", out left) == "" && left == 1, "so is anything but blocking");
 }
 
+void kinds () {
+    string[,] cases = { { "http://a.org/x", "text/html,*/*;q=0.8", "sub_frame" }, { "http://a.org/lib.JS?v=1.css", "*/*", "script" }, { "http://a.org/a", "text/css,*/*;q=0.1", "stylesheet" },
+        { "http://a.org/pixel", "image/webp,*/*;q=0.8", "image" }, { "http://a.org/f.woff2#x", "*/*", "font" }, { "http://a.org/v/clip.mp4", "*/*", "media" },
+        { "http://a.org/api.json", "*/*", "xmlhttprequest" }, { "http://a.org/v1.2/collect", "*/*", "other" }, { "http://a.js", "*/*", "other" } };
+    for (int i = 0; i < cases.length[0]; i++) check (guess_type (cases[i, 0], cases[i, 1], false) == cases[i, 2], "what a request is for: " + cases[i, 0]);
+    check (guess_type ("http://a.org/", "text/html", true) == "main_frame", "the page itself");
+}
+
 int main (string[] args) {
     try {
         dir = DirUtils.make_tmp ("online-ext-XXXXXX");
@@ -280,6 +288,7 @@ int main (string[] args) {
         chosen ();
         data ();
         rules ();
+        kinds ();
     } catch (Error e) { check (false, e.message); }
     try { Process.spawn_sync (null, { "rm", "-rf", dir }, null, SpawnFlags.SEARCH_PATH, null); } catch (Error e) { }
     print ("%d failed\n", failed);

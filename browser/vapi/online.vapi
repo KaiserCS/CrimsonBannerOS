@@ -69,6 +69,7 @@ namespace Online {
 		public Filters (string cache_dir);
 		public void follow (WebKit.UserContentManager ucm);
 		public void use_only (string filters);
+		public void set_aside (WebKit.UserContentManager ucm, bool aside);
 		public void apply (bool enabled, [CCode (array_length = false, array_null_terminated = true)] string[]? allow_sites, FiltersReady? ready);
 		public void update (bool force);
 	}

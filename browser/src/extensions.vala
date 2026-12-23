@@ -16,6 +16,8 @@ namespace Online.Ext {
 
 public const string SCHEME = "crimson-extension";
 private const string EXTENSIONS_DIR = "/usr/share/crimson-online/extensions";
+/// Cordon, the blocker that comes with the system (blocker/). An own one's id can't be this.
+internal const string BLOCKER = "blocker";
 private const string BACKGROUND = "_crimson_background.html";
 private const string FRAME_DOOR = "_crimson_door";
 
@@ -226,6 +228,14 @@ private class Door : Object {
     }
 }
 
+/// One sheet of an extension's over a page, stronger than the page's own.
+internal class Coat : Object {
+    public Extension ext;
+    public string text;
+    public string on;
+    public WebKit.UserStyleSheet sheet;
+}
+
 /// A tab's place for extensions: its own scripts, doors and rules.
 public class Seat : Object {
     public WebKit.UserContentManager ucm = new WebKit.UserContentManager ();
@@ -241,8 +251,34 @@ public class Seat : Object {
     internal HashTable<string, string> frame_keys = new HashTable<string, string> (str_hash, str_equal);
     internal GenericArray<Door> doors = new GenericArray<Door> ();
     internal GenericArray<WebKit.UserContentFilter> filters = new GenericArray<WebKit.UserContentFilter> ();
+    /// Rules of style extensions put over the page that's open and its frames, gone with it.
+    internal GenericArray<Coat> coats = new GenericArray<Coat> ();
+    /// Something was changed in Cordon's panel that the page only follows once it's loaded again.
+    internal bool stale;
+    /// Numbers for the frames in the page, by address: WebKit doesn't tell them apart, so two at one address are one.
+    private HashTable<string, int> frames = new HashTable<string, int> (str_hash, str_equal);
     private static int last = 0;
     public Seat () { number = ++last; }
+
+    internal int frame_number (string url) {
+        var at = url.split ("#")[0];
+        if (!frames.contains (at)) frames[at] = (int) frames.length + 1;
+        return frames[at];
+    }
+
+    internal string? frame_address (int number) {
+        foreach (unowned string at in frames.get_keys ()) if (frames[at] == number) return at;
+        return null;
+    }
+
+    /// Another page is there now.
+    internal void clear_page () {
+        for (int i = 0; i < coats.length; i++) ucm.remove_style_sheet (coats[i].sheet);
+        coats.length = 0;
+        frames.remove_all ();
+        stale = false;
+        frame_keys.remove_all ();
+    }
 }
 
 public class Runner : Object {
@@ -513,6 +549,9 @@ public class Runner : Object {
         ucm.remove_all_scripts ();
         for (int i = 0; i < seat.scripts.length; i++) ucm.add_script (seat.scripts[i]);
         ucm.remove_all_style_sheets ();
+        // two blockers at once get in each other's way, and Cordon has the same lists
+        var cordon = find (BLOCKER);
+        app.filters.set_aside (ucm, cordon != null && cordon.choice.everywhere && shown_in (cordon, private_window));
         // one that stays keeps its door: a page that's open has scripts holding on to it
         for (int i = seat.doors.length - 1; i >= 0; i--) {
             var d = seat.doors[i];
@@ -529,6 +568,7 @@ public class Runner : Object {
             for (int k = 0; k < seat.doors.length; k++) if (seat.doors[k].ext == x) there = true;
             if (!there) seat.doors.add (new Door (this, x, ucm, seat.tab, null));
             inject (x, ucm);
+            for (int k = 0; k < seat.coats.length; k++) if (seat.coats[k].ext == x) ucm.add_style_sheet (seat.coats[k].sheet);
             for (int k = 0; k < x.filters.length; k++) { ucm.add_filter (x.filters[k]); seat.filters.add (x.filters[k]); }
         }
     }
@@ -617,7 +657,7 @@ public class Runner : Object {
     /// The tab went to a page: what was lent for the last one is over, and it won't answer what it was asked.
     public void went (Tab t) {
         forget (t.view);
-        t.seat.frame_keys.remove_all ();
+        t.seat.clear_page ();
         requests.tell (t);                  // it may be in another process now
         var site = Choice.site_of (t.shown_uri);
         t.seat.lent.foreach_remove ((id, lent) => lent != site);
@@ -1346,11 +1386,11 @@ public class Runner : Object {
             o.set_object_member ("tab", tab_info (door.ext, door.tab));
             o.set_string_member ("url", door.ext.base_uri);
             o.set_string_member ("origin", door.ext.base_uri.substring (0, door.ext.base_uri.length - 1));
-            o.set_int_member ("frameId", 1);
+            o.set_int_member ("frameId", door.tab.seat.frame_number (door.ext.base_uri));
         } else if (door.tab != null) {
             o.set_object_member ("tab", tab_info (door.ext, door.tab));
             var frame = Manifest.member_text (told, "frame");
-            o.set_int_member ("frameId", frame != null ? 1 : 0);
+            o.set_int_member ("frameId", frame != null ? door.tab.seat.frame_number (frame) : 0);
             var at = frame ?? door.tab.shown_uri;
             if (frame != null ? door.ext.choice.may_see (door.ext.manifest, frame) : may_see (door.ext, door.tab)) {
                 o.set_string_member ("url", at);
@@ -1366,13 +1406,20 @@ public class Runner : Object {
     private async string? script (Extension x, bool css, Args a) throws Error {
         if (!x.manifest.has ("scripting")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for scripting");
         var t = tab_of (x, a.number (0));
-        if (!may_see (x, t)) throw new IOError.PERMISSION_DENIED ("It isn't allowed on this site");
+        int frame = css && a.number (4) > 0 ? a.number (4) : 0;
+        var at = frame > 0 ? t.seat.frame_address (frame) : t.shown_uri;
+        if (at == null) throw new IOError.NOT_FOUND ("No frame with id %d", frame);
+        if (frame > 0 ? !x.choice.may_see (x.manifest, at) : !may_see (x, t)) throw new IOError.PERMISSION_DENIED ("It isn't allowed on this site");
         string[] parts = {};
         if (a.text (1) != null) parts += a.text (1);
         else foreach (var f in a.texts (2) ?? new string[0]) {
             var text = x.read (f);
             if (text == null) throw new IOError.NOT_FOUND ("Can't read %s", f);
             parts += text;
+        }
+        if (css && (frame > 0 || a.yes (5))) {
+            foreach (var part in parts) coat (x, t.seat, homed (x, part), at, frame == 0, a.yes (3));
+            return null;
         }
         var view = t.view;
         string? world = a.yes (4) ? null : x.world;             // among the page's own scripts, or in its own world
@@ -1400,6 +1447,32 @@ public class Runner : Object {
             }
         }
         return css ? null : "[{\"frameId\":0,\"result\":" + result + "}]";
+    }
+
+    /// Puts `text` over what's at `on` in the tab, or takes it off. As the person's own style it reaches into every part of
+    /// the page, and the page can't undo it.
+    private static void coat (Extension x, Seat seat, string text, string on, bool top, bool off) {
+        string where;
+        try {
+            // (its patterns have no ports)
+            var u = Uri.parse (on, UriFlags.ENCODED);
+            var host = u.get_host () ?? "";
+            where = u.get_scheme () + "://" + (":" in host ? "[" + host + "]" : host) + (u.get_path () == "" ? "/" : u.get_path ()) + "*";
+        } catch (Error e) { return; }
+        for (int i = 0; i < seat.coats.length; i++) {
+            var c = seat.coats[i];
+            if (c.ext != x || c.text != text || c.on != where) continue;
+            if (off) { seat.ucm.remove_style_sheet (c.sheet); seat.coats.remove_index (i); }
+            return;
+        }
+        if (off) return;
+        var fresh = new Coat ();
+        fresh.ext = x;
+        fresh.text = text;
+        fresh.on = where;
+        fresh.sheet = new WebKit.UserStyleSheet (text, top ? WebKit.UserContentInjectedFrames.TOP_FRAME : WebKit.UserContentInjectedFrames.ALL_FRAMES, WebKit.UserStyleLevel.USER, { where }, null);
+        seat.coats.add (fresh);
+        seat.ucm.add_style_sheet (fresh.sheet);
     }
 
     // ── asking and answering ──

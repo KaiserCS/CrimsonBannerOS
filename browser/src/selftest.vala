@@ -509,6 +509,7 @@ private class SelfTest : Object {
         yield pause (300);
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
         yield visitor (w, runner, here, there);
+        yield blocker (w, runner, here);
         yield packed (w, runner, here);
         yield covers (w, here);
         yield from_the_store (w, runner, here);
@@ -574,6 +575,48 @@ private class SelfTest : Object {
         runner.remove (x);
         yield go (w.current, here + "/visit");
         check ((yield asks (w.current, "tries()")).has_prefix ("/stopped"), "taken off, requests are left alone");
+    }
+
+    /// Cordon's place, taken by a small one with its id.
+    private async void blocker (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var x = runner.find ("blocker");
+        check (x != null && x.problem == null, "the stand-in for Cordon is found");
+        if (x == null) return;
+        const string ADVERT = "(() => { document.body.insertAdjacentHTML('beforeend', '<div class=ad-box>advert</div>'); return getComputedStyle(document.querySelector('.ad-box')).display; })()";
+        runner.add (x);
+        runner.allow_site (x, "127.0.0.1", true);
+        yield go (w.current, here + "/visit");
+        check ((yield left_on (w.current, "framed")) == "true|rgb(7, 8, 9)|false", "an extension's style goes over the frame that asked, stronger than the page's own, and over nothing else");
+        check ((yield ask (w.current, ADVERT)) == "none", "allowed on some sites, it leaves the built-in blocker on");
+        runner.allow_everywhere (x, true);
+        yield go (w.current, here + "/visit");
+        check ((yield ask (w.current, ADVERT)) == "block", "allowed everywhere, the built-in blocker makes way for it");
+
+        expect ("cordon");
+        w.extensions.button.popup ();           // nothing else is on, so there's no list first
+        yield arrived ();
+        var panel = w.extensions.shown_cordon;
+        check (panel != null && w.extensions.shown_page == null && panel.in_words () == "127.0.0.1|on|Blocking on this site|3|75%|1/2|yes|no|no|no|no|", "the Extensions button opens a panel of the browser's own for it, with what it did here");
+        if (panel != null) {
+            panel.switch_at (4).active = true;
+            yield pause (400);
+            check (panel.in_words ().has_suffix ("|yes|no|no|no|yes|reload"), "a switch in it reaches Cordon, and it says that the page needs loading again");
+            panel.switch_at (-1).active = false;
+            yield pause (400);
+            check (panel.in_words ().has_prefix ("127.0.0.1|off|Off on this site"), "so does turning it off for the site");
+        }
+        panel = null;
+        w.extensions.button.popdown ();
+        var p = app.open_window (true);
+        p.present ();
+        p.add_tab (here + "/visit", true);
+        for (int i = 0; i < 50 && p.current.view.title != "Visit"; i++) yield pause (100);
+        check ((yield ask (p.current, ADVERT)) == "none", "but not in a private window, where it isn't");
+        p.close ();
+        p = null;
+        runner.remove (x);
+        yield go (w.current, here + "/visit");
+        check ((yield ask (w.current, ADVERT)) == "none", "taken off, the built-in blocker is back");
     }
 
     /// Two versions of one small extension, as Firefox's files.
