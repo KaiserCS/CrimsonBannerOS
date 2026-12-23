@@ -354,6 +354,7 @@ files are others' conversions. Review the model cards and licence before redistr
 | Qwen3.5 4B, Q4_K_M | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF) |
 | Gemma 4 E2B, Q4_0 | [google](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-GGUF) |
 | Gemma 4 E4B, Q4_0 | [google](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-GGUF) |
+| Gemma 4 26B, Q4_0 | [google](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-26B-A4B-it-qat-q4_0-unquantized-abliterated-GGUF) |
 
 An abliterated model is one changed after training so that it seldom refuses.
 huihui-ai made these, not Qwen or Google. They're in a section of their own with a warning,
@@ -372,10 +373,21 @@ requests offline inference, opens no TCP listener and saves no chat history.
 With [bubblewrap](https://github.com/containers/bubblewrap) installed (a
 dependency of the package), llama-server runs in a sandbox: no network, not even
 loopback; no environment; and of your files only the one model, read-only, and
-a private folder for its socket. The system's programs and libraries are visible
+a private folder for its socket. With a graphics card it also has the card's own
+device files. The system's programs and libraries are visible
 read-only. Without bubblewrap, or where it can't make a sandbox, llama-server runs
 with your user privileges, and the helper says so. Use a trusted runtime and
 model. Check generated text against original sources.
+
+## Graphics card
+
+With `ggml-vulkan` and the card's Vulkan driver installed (`vulkan-radeon`,
+`vulkan-intel`, or for NVIDIA the free `vulkan-nouveau` or NVIDIA's own `nvidia-utils`), llama-server puts as much of the model on the card as
+fits, leaves 1 GB of the card's memory free and keeps the rest in the computer's memory. This is
+how Gemma 4 26B, a 14.4 GB file, is meant to run on 16 GB of memory and an 8 GB
+card. If the card's driver fails or it has no room, the processor answers instead.
+`llama-server --list-devices` shows what llama.cpp can use, and
+`CRIMSON_MODELS_GRAPHICS=off` keeps Models to the processor.
 
 ## The helper
 

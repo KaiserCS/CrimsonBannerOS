@@ -123,10 +123,61 @@ class Models(unittest.TestCase):
         self.assertEqual(args[args.index(str(self.target.absolute())) + 1], engine.SANDBOX_MODEL)
         self.assertNotIn(str(Path.home()), [a for a in args if a != str(self.target.absolute())])
 
-    def local_request(self, isolation):
+    def test_graphics_card(self):
+        # with a card llama-server decides what goes on it; without one, nothing does
+        for found, args in ((False, self.local_request("bubblewrap")), (True, self.local_request("bubblewrap", True))):
+            self.assertEqual("-ngl" in args, not found)
+            self.assertEqual("/dev/dri/renderD128" in args, found)
+
+    def test_large_model_is_kept_once(self):
+        for total, kept_once in ((len(DATA) * 2, False), (len(DATA) * 2 - 1, True)):
+            with patch("engine.memory", return_value=total):
+                self.assertEqual("--no-repack" in self.local_request("bubblewrap"), kept_once)
+
+    def test_killed_while_loading(self):
+        # out of memory: the connection is reset, and then the program is gone
+        self.target.write_bytes(DATA)
+        with patch("engine.shutil.which", return_value="/usr/bin/llama-server"), \
+                patch("engine.isolation", return_value="none"), patch("engine.has_graphics", return_value=False), \
+                patch("engine.subprocess.Popen") as launch, patch("engine.LocalConnection") as conn:
+            launch.return_value.__enter__.return_value.poll.side_effect = [None, -9, -9]
+            conn.return_value.getresponse.side_effect = ConnectionResetError
+            with self.assertRaisesRegex(engine.LoadFailed, "Check memory"):
+                engine.answer(self.target, "hello", self.stop, print, print)
+
+    def test_graphics_failure_falls_back(self):
+        self.target.write_bytes(DATA)
+        tried = []
+
+        def once(*args):
+            tried.append(args[-1])
+            if args[-1]:
+                raise engine.LoadFailed("no room")
+            return False
+        with patch("engine.shutil.which", return_value="/usr/bin/llama-server"), \
+                patch("engine.has_graphics", return_value=True), patch("engine._answer", side_effect=once):
+            engine.answer(self.target, "hello", self.stop, print, print)
+        self.assertEqual(tried, [True, False])
+
+    def test_finding_a_graphics_card(self):
+        listed = b"Available devices:\n  Vulkan0: AMD Radeon RX 7600 (RADV NAVI33) (8192 MiB, 7900 MiB free)\n"
+        with patch("engine.graphics_nodes", return_value=["/dev/null"]), patch("engine.isolation", return_value="none"), \
+                patch("engine.subprocess.run") as run, patch.dict("os.environ"):
+            for code, out, found in ((0, listed, True), (0, b"Available devices:\n  (none)\n", False), (1, listed, False)):
+                run.return_value.returncode, run.return_value.stdout = code, out
+                self.assertEqual(engine.has_graphics("/usr/bin/llama-server", {}), found)
+            run.return_value.returncode, run.return_value.stdout = 0, listed
+            engine.os.environ["CRIMSON_MODELS_GRAPHICS"] = "off"
+            self.assertFalse(engine.has_graphics("/usr/bin/llama-server", {}))
+        with patch("engine.graphics_nodes", return_value=[]):
+            self.assertFalse(engine.has_graphics("/usr/bin/llama-server", {}))
+
+    def local_request(self, isolation, graphics=False):
         self.target.write_bytes(DATA)
         with patch("engine.shutil.which", return_value="/usr/bin/llama-server"), \
                 patch("engine.isolation", return_value=isolation), \
+                patch("engine.has_graphics", return_value=graphics), \
+                patch("engine._graphics_binds", return_value=["--dev-bind-try", *["/dev/dri/renderD128"] * 2]), \
                 patch("engine.subprocess.Popen") as launch, patch("engine.LocalConnection") as conn:
             process = launch.return_value.__enter__.return_value
             process.poll.return_value = None

@@ -262,17 +262,6 @@ def catalogue(root):
     return listed
 
 
-def memory():
-    try:
-        with open("/proc/meminfo") as stream:
-            for line in stream:
-                if line.startswith("MemTotal:"):
-                    return int(line.split()[1]) * 1024
-    except (OSError, ValueError, IndexError):
-        pass
-    return 0
-
-
 class Progress:
     """progress events, at most four a second (and always the last), with the rate a download is coming at."""
 
@@ -459,7 +448,7 @@ def run(request, out, stop):
         models = [describe(p, index) for p in sorted(installed(root), key=engine.abliterated)] if root.is_dir() else []
         free = shutil.disk_usage(root if root.is_dir() else root.parent if root.parent.is_dir() else Path.home()).free
         out.send("done", protocol=PROTOCOL, tasks=list(TASKS), runtime=bool(shutil.which("llama-server")),
-                 isolation=engine.isolation(), models=models, catalog=catalogue(root), free=free, memory=memory(),
+                 isolation=engine.isolation(), models=models, catalog=catalogue(root), free=free, memory=engine.memory(),
                  cores=os.cpu_count() or 1)
         return
     if task in ("download", "import", "remove", "check"):

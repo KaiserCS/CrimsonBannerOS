@@ -247,7 +247,14 @@ Each client needs a separate data review and explicit user action. Treat documen
 text as untrusted content. Generated text must never invoke tools, execute commands
 or authorise operations. Defer desktop-wide search, background agents and automatic
 document access. Voice Assistant was adopted on its own and is outside this table.
-Consider Vulkan only after CPU measurements identify a need.
+On 22 Dec 2026 the owner asked for a more powerful model for 16 GB of memory and a
+graphics card with 8 GB, so llama-server may use a card through Vulkan
+([how](apps/models/README.md#graphics-card)). The sandbox then also holds the card's device
+files, which puts its driver within a compromised runtime's reach; without
+`ggml-vulkan` or a card, nothing changes. Gemma 4 26B was chosen for it. On the
+processor alone, in 16 GB with nothing else running, it corrected all eight mistakes of the second
+sample below in 92 s, most of it loading. The graphics path was run in the sandbox
+with a software Vulkan device, not yet with a real card.
 
 #### Writer
 
@@ -308,7 +315,9 @@ thinking budget to zero; 14 revisions in a row then started at once.
 
 - [ ] Try both on the [reference desktop and an older laptop](HARDWARE.md),
   with longer texts. Record time to first token and memory.
-- [ ] Run the abliterated Qwen3.5 models, which were not run for this change.
+- [ ] Run Gemma 4 26B on 16 GB of memory and a real 8 GB card, AMD and NVIDIA. Record
+  time, memory and what the sandbox shows of the card.
+- [ ] Run the abliterated Qwen3.5 models and Gemma 4 26B, which were not run for this change.
 - [ ] Check Orca, and small windows.
 - [ ] Ask volunteers where a revision or summary helped, and where it misled
   them. Collect no automatic usage data.

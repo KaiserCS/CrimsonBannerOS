@@ -57,6 +57,18 @@
     "url": "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf"
   },
   {
+    "name": "gemma-4-26B_q4_0-it.gguf",
+    "title": "Gemma 4 26B",
+    "quant": "Q4_0",
+    "licence": "Apache-2.0",
+    "maker": "Google",
+    "publisher": "google",
+    "about": "The most capable here: 26 billion parameters, 4 billion at work at a time, Q4_0. For a computer with 16 GB of memory and a graphics card with 8 GB.",
+    "size": 14439363584,
+    "sha256": "3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d",
+    "url": "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf/resolve/d1c082be9cf3c8a514acf63b8761f4b41935842e/gemma-4-26B_q4_0-it.gguf"
+  },
+  {
     "name": "Huihui-Qwen3.5-0.8B-abliterated.Q8_0.gguf",
     "title": "Qwen3.5 0.8B abliterated",
     "quant": "Q8_0",
@@ -117,6 +129,19 @@
     "size": 5302272352,
     "sha256": "64434f2da081f912729e5c4732def7303eb5244d3fee493b9675bc4e9af52d4c",
     "url": "https://huggingface.co/huihui-ai/Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-GGUF/resolve/bc37dec4db35ea0fcad97be7a8c6b3f6a499616b/Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf"
+  },
+  {
+    "name": "Huihui-gemma-4-26B-A4B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf",
+    "title": "Gemma 4 26B abliterated",
+    "quant": "Q4_K",
+    "licence": "Apache-2.0",
+    "maker": "Google",
+    "publisher": "huihui-ai",
+    "abliterated_by": "huihui-ai",
+    "about": "The most capable of these, Q4_K. For a computer with 16 GB of memory and a graphics card with 8 GB, with little room to spare.",
+    "size": 16796015648,
+    "sha256": "4b4f9d4b448fca16230f08d50c18a95c81ecfaefede95d3bdfcf1880b4b620f5",
+    "url": "https://huggingface.co/huihui-ai/Huihui-gemma-4-26B-A4B-it-qat-q4_0-unquantized-abliterated-GGUF/resolve/6cd6fd4d423acb18e05f1f808958d14db5226ac1/Huihui-gemma-4-26B-A4B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf"
   },
   {
     "name": "Qwen3-0.6B-Q8_0.gguf",

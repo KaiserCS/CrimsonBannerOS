@@ -12,6 +12,7 @@ license=(GPL-3.0-or-later)
 depends=(gtk4 json-glib glib2 python ca-certificates bubblewrap)
 makedepends=(vala meson ninja)
 optdepends=('llama-cpp: asking a model, with a llama-server that serves a Unix socket'
+            'ggml-vulkan: answer on a graphics card, which the largest models need'
             'ffmpeg: record a question for Assistant'
             'whisper-cpp: recognise English speech with whisper-cli and your local speech model'
             'libpulse: control volume with pactl and play optional Kokoro voices with paplay'

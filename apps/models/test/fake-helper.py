@@ -27,6 +27,9 @@ CATALOG = [
     dict(id="gemma-4-E2B_q4_0-it", name="Gemma 4 E2B", quant="Q4_0", licence="Apache-2.0", size=3349516256, maker="Google",
          publisher="google", about="About as good as Qwen3.5 4B at correcting text, and quicker. "
                                    "Q4_0. Used about 5 GB of memory in our test."),
+    dict(id="gemma-4-26B_q4_0-it", name="Gemma 4 26B", quant="Q4_0", licence="Apache-2.0", size=14439363584, maker="Google",
+         publisher="google", about="The most capable here: 26 billion parameters, 4 billion at work at a time, Q4_0. For a "
+                                   "computer with 16 GB of memory and a graphics card with 8 GB."),
     dict(id="Huihui-Qwen3.5-0.8B-abliterated.Q8_0", name="Qwen3.5 0.8B abliterated", quant="Q8_0", licence="Apache-2.0",
          size=811844064, publisher="mradermacher", abliterated_by="huihui-ai", about="0.8 billion parameters, Q8_0."),
     dict(id="Huihui-Qwen3.5-4B-abliterated.Q4_K_M", name="Qwen3.5 4B abliterated", quant="Q4_K_M", licence="Apache-2.0",

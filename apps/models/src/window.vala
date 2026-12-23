@@ -453,6 +453,8 @@ public class ModelsWindow : Gtk.ApplicationWindow {
               "Only downloads you request contact their hosts. Hugging Face sees your IP address and the requested model. Downloads continue after you close Models. Pause or resume them in Library." },
             { "Which files can I trust?",
               "Models checks catalogue downloads against the SHA-256 their publisher gives. Imported files have no publisher check. Only import files you trust. Even verified models can give wrong answers." },
+            { "Can a model use the graphics card?",
+              "Yes, when ggml-vulkan and the card's Vulkan driver are installed. As much of the model as fits goes on the card, and the rest stays in memory. The processor answers when the card can't." },
             { "Where are the models stored?",
               "Each model is a GGUF file. You can copy it to another computer and add it there. Removing Models leaves this folder in place." }
         };
