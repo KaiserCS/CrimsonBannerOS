@@ -19,6 +19,7 @@ namespace Online {
 		public bool save_history;
 		public bool cover_pictures;
 		public bool keep_bookmarks;
+		public bool save_passwords;
 		public bool fold_tabs;
 		public bool tabs_on_top;
 		public unowned string? blocked_sites;
@@ -58,6 +59,8 @@ namespace Online {
 		public void set_zoom (string host, double zoom);
 		public int permission (string host, string permission);
 		public void set_permission (string host, string permission, bool allow);
+		[CCode (array_length = false, array_null_terminated = true)]
+		public string[] refused (string permission);
 	}
 
 	[CCode (cname = "OnlineFiltersReady", cheader_filename = "filters.h")]

@@ -312,9 +312,12 @@ sec_compositor() {
 }
 
 sec_browser() {
-  requires "it needs Vala, WebKitGTK 6.0, GTK 4, json-glib, libsoup 3, libfido2 and meson — Arch/CachyOS: pacman -S vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 meson" \
-    eval 'has_pkgs webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0 libfido2 && has valac meson' || return 0
+  requires "it needs Vala, WebKitGTK 6.0, GTK 4, json-glib, libsoup 3, libfido2, libsecret and meson — Arch/CachyOS: pacman -S vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libsecret meson" \
+    eval 'has_pkgs webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0 libfido2 libsecret-1 && has valac meson' || return 0
   build_and_test "Crimson Online" browser || return 0
+  if has gnome-keyring-daemon dbus-run-session; then
+    check build "saved passwords in a real keyring (browser/test/keyring.sh)" browser/test/keyring.sh
+  else skip "saved passwords in a real keyring" "it needs gnome-keyring and dbus — Arch/CachyOS: pacman -S gnome-keyring dbus"; fi
   with_comp desktop "the browser's self-test" && check desktop "the browser's self-test (browser/test/run-selftest.sh)" browser/test/run-selftest.sh
   if has xvfb-run xdotool dbus-run-session && python3 -c 'import gi; gi.require_version("Atspi", "2.0")' 2>/dev/null; then
     check desktop "the browser with a screen reader (browser/test/screen-reader.sh)" browser/test/screen-reader.sh

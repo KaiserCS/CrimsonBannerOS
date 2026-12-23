@@ -60,6 +60,10 @@ sudo crimson-greeter-setup enable    # use it from the next start
 sudo crimson-greeter-setup disable   # back to the previous login screen
 ```
 
+The login screen also opens the desktop's keyring, where Crimson Online keeps
+[saved passwords](browser/PASSWORDS.md#opening-the-keyring). If it was switched on before
+that was added, run `sudo crimson-greeter-setup enable` once more.
+
 After two consecutive graphical greeter failures, greetd can offer a text login
 until the next restart. Check `/var/cache/crimson-greeter/greeter.log` for the reason.
 See [keyboard and screen reader controls](ACCESSIBILITY.md).

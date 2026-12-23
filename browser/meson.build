@@ -1,6 +1,6 @@
 # Crimson Online: GTK 4 + WebKitGTK web browser (GPL-3.0-or-later). The window is Vala on Crimson Banner's GTK theme
 # (crimson-gtk/); the blocker, the bookmarks and history file and the address bar's rules are C.
-# Arch / CachyOS: sudo pacman -S --needed vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 meson ninja
+# Arch / CachyOS: sudo pacman -S --needed vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libsecret meson ninja
 # For sound and video in pages (WebKit plays media through GStreamer): gst-plugins-good gst-plugins-bad gst-libav
 project('redstar-online', ['vala', 'c'], version: files('../VERSION'), license: 'GPL-3.0-or-later',
   default_options: ['c_std=gnu11', 'warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
@@ -17,6 +17,7 @@ gtk = dependency('gtk4', version: '>= 4.14')
 webkit = dependency('webkitgtk-6.0', version: '>= 2.42')
 json = dependency('json-glib-1.0', version: '>= 1.6')
 soup = dependency('libsoup-3.0')
+secret = dependency('libsecret-1', version: '>= 0.20')     # saved passwords, in the desktop's keyring
 fido = dependency('libfido2', version: '>= 1.12')     # security keys on USB
 gst = dependency('gstreamer-1.0')     # only to check that WebKit's media plugins are there
 
@@ -37,10 +38,10 @@ theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crims
   source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
 
 vala = meson.get_compiler('vala')
-needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, meson.get_compiler('c').find_library('m', required: false)]
+needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, secret, meson.get_compiler('c').find_library('m', required: false)]
 browser = static_library('online-browser',
   'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/finds.vala', 'src/permissions.vala', 'src/download-model.vala', 'src/resume.vala', 'src/downloads.vala',
-  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkeys.vala', theme, theme_resources, resources, version_h,
+  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/passwords.vala', theme, theme_resources, resources, version_h,
   dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
     vala.find_library('webkit-more', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src', 'test'))
@@ -65,6 +66,8 @@ passkey_test = executable('online-passkey-test', 'test/passkey-test.vala', 'src/
   include_directories: include_directories('src'))
 library_test = executable('online-library-test', 'test/library-test.vala', 'src/library-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
 download_test = executable('online-download-test', 'test/download-test.vala', 'src/download-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
+password_test = executable('online-password-test', 'test/password-test.vala', 'src/password-model.vala', dependencies: [glib, gio, secret])
+test('saved passwords: what to offer, and keeping them', password_test)     # (and test/keyring.sh, with a real keyring)
 test('downloads: going on from where they stopped', download_test)
 test('the Library: keeping, finding and removing pages', library_test)
 test('security keys: registering, signing in, PINs', key_test)

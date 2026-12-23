@@ -73,8 +73,9 @@ bluez-utils
 cups
 
 # the desktop's optional programs (crimson-banner's optdepends): video and music, screenshots and recording,
-# drives and users, power modes, the screen reader, Flatpaks
+# drives and users, saved passwords, power modes, the screen reader, Flatpaks
 accountsservice
+gnome-keyring
 power-profiles-daemon
 vlc
 gst-plugins-good

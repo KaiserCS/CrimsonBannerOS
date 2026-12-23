@@ -44,7 +44,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "passwords", act_passwords }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
@@ -375,6 +375,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         t.gone = true;
         app.extensions.forget (t.view);
         app.keys.left (t);
+        t.passwords.shut ();
         app.extensions.tab_event (t, "removed");
         rack.follow (tabs);
         if (!private_window && t.address () != "") closed.add (t.to_reopen ());
@@ -393,6 +394,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             t.gone = true;
             app.extensions.forget (t.view);
             app.keys.left (t);
+            t.passwords.shut ();
         }
         return false;
     }
@@ -474,6 +476,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             places.append_submenu ("History", visits);
         }
         places.append ("Library", "win.library");
+        places.append ("Passwords", "win.passwords");
         m.append_section (null, places);
 
         var page = new Menu ();
@@ -503,6 +506,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         var prefs = new Menu ();
         prefs.append ("Pictures on Covers", "app.cover-pictures");
         prefs.append ("Keep Bookmarked Pages", "app.keep-bookmarks");
+        prefs.append ("Offer to Save Passwords", "app.save-passwords");
         prefs.append ("Fold the Tabs", "app.fold-tabs");
         prefs.append ("Tabs Across the Top", "app.tabs-on-top");
         prefs.append ("Show Bookmarks", "app.show-bookmarks-bar");
@@ -632,6 +636,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void act_store () { if (current != null) current.load (STORE_URL); else add_tab (STORE_URL, true); }
     private void act_keep () { if (current != null) app.library.keep.begin (current, true); }
     private void act_library () { if (current != null) current.load (LIBRARY_URL); else add_tab (LIBRARY_URL, true); }
+    private void act_passwords () { app.passwords.show_all (this); }
     private void turn (int by) {
         int n = tabs.get_n_pages ();
         if (n > 1) tabs.set_current_page ((tabs.get_current_page () + n + by) % n);

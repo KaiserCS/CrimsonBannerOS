@@ -179,6 +179,23 @@ static void test_pins(void)
 	teardown();
 }
 
+static void test_refused(void)
+{
+	setup();
+	OnlineStore *s = online_store_new(path);
+	online_store_set_permission(s, "b.test", "passwords", FALSE);
+	online_store_set_permission(s, "a.test", "passwords", FALSE);
+	online_store_set_permission(s, "c.test", "passwords", TRUE);
+	online_store_set_permission(s, "d.test", "camera", FALSE);
+	char **sites = online_store_refused(s, "passwords");
+	gchar *all = g_strjoinv(" ", sites);
+	g_assert_cmpstr(all, ==, "a.test b.test");
+	g_free(all);
+	g_strfreev(sites);
+	online_store_free(s);
+	teardown();
+}
+
 static void test_missing_or_broken_file(void)
 {
 	setup();
@@ -201,6 +218,7 @@ int main(int argc, char **argv)
 	g_test_add_func("/store/changes-keep-everything-else", test_changes_keep_everything_else);
 	g_test_add_func("/store/history", test_history);
 	g_test_add_func("/store/pins", test_pins);
+	g_test_add_func("/store/refused", test_refused);
 	g_test_add_func("/store/missing-or-broken-file", test_missing_or_broken_file);
 	return g_test_run();
 }

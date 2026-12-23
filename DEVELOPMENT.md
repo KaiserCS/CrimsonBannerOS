@@ -11,7 +11,7 @@ Additional components and integration checks need further tools. The
 
 ```bash
 sudo pacman -S --needed base-devel meson ninja vala wlroots0.20 xorg-xwayland xcb-util-wm \
-                        webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 vte4 libarchive libxml2 libspelling nettle grim \
+                        webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libsecret vte4 libarchive libxml2 libspelling nettle grim \
                         git python gnupg rsync gstreamer gst-plugins-base-libs gst-plugins-base polkit wayland-protocols
 ./check.sh                         # run checks supported by installed dependencies
 ./check.sh --packages              # also build the Arch packages
@@ -77,7 +77,7 @@ and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux reci
 | `shell/` | the desktop: crimson-shell and its services, with their tests |
 | `utilities/` | the apps (Settings, Files, Terminal, Writer…) with their tests |
 | `greeter/`, `crimson-gtk/` | the login screen, and the GTK theme everything shares |
-| `compositor/`, `browser/` | redstar-comp in C, and Crimson Online (its window in Vala, its blocker and data file in C, its [extensions](browser/EXTENSIONS.md), its [Library](browser/LIBRARY.md), its [downloads](browser/DOWNLOADS.md), its [blocker](browser/blocker/README.md) and [security keys](browser/SECURITY-KEYS.md)), each with its tests |
+| `compositor/`, `browser/` | redstar-comp in C, and Crimson Online (its window in Vala, its blocker and data file in C, its [extensions](browser/EXTENSIONS.md), its [Library](browser/LIBRARY.md), its [downloads](browser/DOWNLOADS.md), its [blocker](browser/blocker/README.md) [security keys](browser/SECURITY-KEYS.md) and [saved passwords](browser/PASSWORDS.md)), each with its tests |
 | `assets/` | the wallpapers, sounds, app pictures and the login screen's background |
 | `packaging/` | the Arch packages (`arch/PKGBUILD`), sessions, login screen, PAM, the Firefox theme (`firefox/`) |
 | `installer/` | the installer: crimson-installer (GTK 4) and crimson-install-system, the part that runs as root, with their tests |

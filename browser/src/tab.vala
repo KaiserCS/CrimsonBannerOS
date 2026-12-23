@@ -21,6 +21,8 @@ public class Tab : Gtk.Box {
     public bool gone = false;
     /// What extensions have in this tab (extensions.vala).
     public Ext.Seat seat = new Ext.Seat ();
+    /// Saved passwords here (passwords.vala).
+    public Passwords.PasswordSeat passwords { get; private set; }
     /// The address of the page that's really there. The view's own is already the next one's while that's on its way.
     public string shown_uri { get; private set; default = ""; }
     public bool in_private { get { return win.private_window; } }
@@ -75,6 +77,7 @@ public class Tab : Gtk.Box {
         seat.tab = this;
         app.filters.follow (seat.ucm);
         app.keys.follow (this);
+        passwords = app.passwords.follow (this);
         app.extensions.settle (seat, win.private_window);
         // (one a page opened would share the other tab's, and its extensions' messages would seem to come from there)
         if (related != null)
@@ -107,6 +110,7 @@ public class Tab : Gtk.Box {
         notice.append (notice_key);
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         page.append (notice);
+        page.append (passwords.bar);
         page.append (over);
         sheet = Crimson.deck_sheet (page, "under-bar");
         append (sheet);
@@ -147,6 +151,10 @@ public class Tab : Gtk.Box {
         var focus = new Gtk.EventControllerFocus ();
         focus.enter.connect (() => { Idle.add (() => { show_to_reader (); return Source.REMOVE; }); });
         view.add_controller (focus);
+        var pressed = new Gtk.EventControllerKey ();
+        pressed.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        pressed.key_pressed.connect ((k, c, m) => passwords.key (k));
+        view.add_controller (pressed);
         view.load_failed.connect (load_failed);
         view.load_failed_with_tls_errors.connect ((failing, cert, flags) => {
             trouble = failing;
@@ -311,6 +319,7 @@ public class Tab : Gtk.Box {
             show_notice ();
             app.extensions.went (this);
             app.keys.left (this);
+            passwords.went ();
             key_refusals = 0;
             if (entering_reader) entering_reader = false; else reader = false;
             var site = host (view.uri);

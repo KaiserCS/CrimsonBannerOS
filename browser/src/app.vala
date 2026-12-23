@@ -27,6 +27,7 @@ public class App : Gtk.Application {
     public Library library;
     /// Security keys, for sites (passkeys.vala).
     public Keys.Desk keys;
+    public Passwords.PasswordDesk passwords;
     public bool self_test;
     public bool dark;
     public int exit_status = 0;
@@ -47,7 +48,7 @@ public class App : Gtk.Application {
         { "new-window", act_new_window }, { "new-private-window", act_new_private },
         { "clear-history", act_clear_history }, { "quit", act_quit },
         { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
-        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
+        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "save-passwords", null, null, "true", act_save_passwords }, { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
         { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
         { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
     };
@@ -111,6 +112,7 @@ public class App : Gtk.Application {
         extensions = new Ext.Runner (this, cache);
         shop = new Ext.Shop (this);
         keys = new Keys.Desk (this);
+        passwords = new Passwords.PasswordDesk (this);
         if (!plain ("extensions")) extensions.start ();
         add_action_entries (ACTIONS, this);
         set_keys ();
@@ -499,6 +501,7 @@ public class App : Gtk.Application {
         set_state ("show-bookmarks-bar", s.show_bookmarks_bar);
         set_state ("cover-pictures", s.cover_pictures);
         set_state ("keep-bookmarks", s.keep_bookmarks);
+        set_state ("save-passwords", s.save_passwords);
         set_state ("fold-tabs", s.fold_tabs);
         set_state ("tabs-on-top", s.tabs_on_top);
         set_state ("save-history", s.save_history);
@@ -524,6 +527,7 @@ public class App : Gtk.Application {
         }
     }
     private void act_keep_bookmarks (SimpleAction a, Variant? on) { turn (a, "KeepBookmarks", on); }
+    private void act_save_passwords (SimpleAction a, Variant? on) { turn (a, "SavePasswords", on); }
     private void act_fold (SimpleAction a, Variant? on) { turn (a, "FoldTabs", on); foreach (var w in browsers) w.update (); }
     private void act_on_top (SimpleAction a, Variant? on) { turn (a, "TabsOnTop", on); foreach (var w in browsers) w.update (); }
     private void act_save_history (SimpleAction a, Variant? on) { turn (a, "SaveHistory", on); }

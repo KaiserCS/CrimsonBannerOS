@@ -12,7 +12,9 @@ eq() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2', ex
 
 # ── crimson-greeter-setup ──
 ROOT="$T/root"
-mkdir -p "$ROOT/etc/greetd" "$ROOT/etc/systemd/system" "$T/bin"
+mkdir -p "$ROOT/etc/greetd" "$ROOT/etc/systemd/system" "$ROOT/etc/pam.d" "$T/bin"
+printf '#%%PAM-1.0\nauth required pam_securetty.so\nauth include system-local-login\nsession include system-local-login\n' > "$ROOT/etc/pam.d/greetd"
+chmod 640 "$ROOT/etc/pam.d/greetd"; cp -p "$ROOT/etc/pam.d/greetd" "$T/pam.before"
 printf '[terminal]\nvt = 1\n[default_session]\ncommand = "agreety --cmd /bin/sh"\nuser = "greeter"\n' > "$ROOT/etc/greetd/config.toml"
 ln -s /usr/lib/systemd/system/sddm.service "$ROOT/etc/systemd/system/display-manager.service"
 # systemctl's part in this: enable makes the display-manager alias, disable removes it
@@ -36,11 +38,19 @@ eq "status after" "$(setup status)" "Crimson Banner OS's login screen (greetd)"
 eq "the config starts crimson-greeter" "$(grep -c '/usr/bin/crimson-greeter' "$ROOT/etc/greetd/config.toml")" "1"
 eq "the old config is kept" "$(grep -c 'agreety' "$ROOT/etc/greetd/config.toml.crimson-banner.bak")" "1"
 eq "the old login screen is remembered" "$(cat "$ROOT/etc/greetd/crimson-banner.previous-dm")" "sddm.service"
+eq "signing in opens the keyring" "$(grep -c '^-\(auth\|session\)  *optional  *pam_gnome_keyring.so' "$ROOT/etc/pam.d/greetd")" "2"
+eq "after every rule that was there" "$(head -n 4 "$ROOT/etc/pam.d/greetd")" "$(cat "$T/pam.before")"
+eq "the rules' permissions are kept" "$(stat -c %a "$ROOT/etc/pam.d/greetd")" "640"
 setup enable >/dev/null
+eq "enabling twice adds the keyring once" "$(grep -c pam_gnome_keyring "$ROOT/etc/pam.d/greetd")" "2"
 eq "enabling twice keeps the first backup" "$(grep -c 'agreety' "$ROOT/etc/greetd/config.toml.crimson-banner.bak")" "1"
 setup disable >/dev/null
 eq "back to SDDM" "$(basename "$(readlink "$ROOT/etc/systemd/system/display-manager.service")")" "sddm.service"
 eq "greetd's own config is back" "$(grep -c 'agreety' "$ROOT/etc/greetd/config.toml")" "1"
+eq "greetd's own sign-in rules are back" "$(cat "$ROOT/etc/pam.d/greetd"; stat -c %a "$ROOT/etc/pam.d/greetd")" "$(cat "$T/pam.before"; echo 640)"
+printf -- '-auth optional pam_gnome_keyring.so\n' >> "$ROOT/etc/pam.d/greetd"; cp "$ROOT/etc/pam.d/greetd" "$T/pam.before"
+setup enable >/dev/null; setup disable >/dev/null
+eq "somebody's own keyring rules are left alone" "$(cat "$ROOT/etc/pam.d/greetd")" "$(cat "$T/pam.before")"
 eq "nothing left behind" "$(ls "$ROOT/etc/greetd")" "config.toml"
 # a computer with no login screen at all
 rm "$ROOT/etc/systemd/system/display-manager.service" "$ROOT/etc/greetd/config.toml"

@@ -45,6 +45,8 @@ checks completed so far.
 
 Orca reads pages and the browser's own controls. **Tab** goes through a page and out to the toolbar. Typing in the address says how many
 kept pages, bookmarks and visited pages were found, and **Down** chooses one. Keeping, bookmarking and finished downloads are spoken.
+On a sign-in page it says how many passwords are saved, and **Down** goes to them. An offer to save one is spoken too. Its
+buttons are above the page.
 
 WebKitGTK 2.52 has a fault that ends a page's process when a screen reader reads some text, such as a label with a password box in it. The
 browser works round it ([screen-reader.c](browser/src/screen-reader.c)). Until WebKitGTK is fixed, text with a character outside

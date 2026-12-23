@@ -39,7 +39,7 @@ private class DownloadRow : Gtk.Box {
         drop.clicked.connect (() => { stop (); unwanted (); });
         top.append (file_name);
         foreach (var b in new Gtk.Button[] { open, hold, go, drop }) {
-            b.add_css_class ("download-key");
+            b.add_css_class ("small-key");
             b.valign = Gtk.Align.CENTER;
             top.append (b);
         }

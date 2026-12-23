@@ -14,6 +14,7 @@ TEMPLATE="${CRIMSON_GREETER_TEMPLATE:-/usr/share/crimson-banner/greetd-config.to
 CONF="$ROOT/etc/greetd/config.toml"
 BACKUP="$CONF.crimson-banner.bak"
 PREVIOUS="$ROOT/etc/greetd/crimson-banner.previous-dm"
+PAM="$ROOT/etc/pam.d/greetd"
 ALIAS="$ROOT/etc/systemd/system/display-manager.service"
 
 current() {
@@ -21,6 +22,24 @@ current() {
 }
 ours() { [ -f "$CONF" ] && grep -q 'crimson-greeter' "$CONF"; }
 need_root() { [ -n "$ROOT" ] || [ "$(id -u)" = 0 ] || { echo "Run it with sudo." >&2; exit 1; }; }
+
+# The desktop's keyring (saved passwords) opens with the password someone signs in with. Both lines are optional and
+# start with "-", so signing in works the same without gnome-keyring, or when it fails.
+KEYRING_FROM="# crimson-banner: the keyring opens at sign-in"
+KEYRING_TO="# crimson-banner: end"
+keyring_on() {
+  if [ ! -f "$PAM" ] || grep -q pam_gnome_keyring "$PAM"; then return 0; fi
+  cp -p "$PAM" "$PAM.crimson-banner.new"
+  printf '\n%s\n-auth     optional  pam_gnome_keyring.so\n-session  optional  pam_gnome_keyring.so auto_start\n%s\n' \
+    "$KEYRING_FROM" "$KEYRING_TO" >> "$PAM.crimson-banner.new"
+  mv -f "$PAM.crimson-banner.new" "$PAM"
+}
+keyring_off() {
+  if [ ! -f "$PAM" ] || ! grep -qxF "$KEYRING_FROM" "$PAM" || ! grep -qxF "$KEYRING_TO" "$PAM"; then return 0; fi
+  cp -p "$PAM" "$PAM.crimson-banner.new"
+  sed "/^$KEYRING_FROM\$/,/^$KEYRING_TO\$/d" "$PAM" | sed '${/^$/d}' > "$PAM.crimson-banner.new"
+  mv -f "$PAM.crimson-banner.new" "$PAM"
+}
 
 case "${1:-status}" in
   enable)
@@ -31,6 +50,7 @@ case "${1:-status}" in
       [ -f "$CONF" ] && [ ! -f "$BACKUP" ] && cp -p "$CONF" "$BACKUP"
       cp "$TEMPLATE" "$CONF"
     fi
+    keyring_on
     dm="$(current)"
     if [ -n "$dm" ] && [ "$dm" != greetd.service ]; then
       echo "$dm" > "$PREVIOUS"
@@ -43,6 +63,7 @@ case "${1:-status}" in
     ;;
   disable)
     need_root
+    keyring_off
     if [ -f "$BACKUP" ]; then mv -f "$BACKUP" "$CONF"; elif ours; then rm -f "$CONF"; fi
     if [ "$(current)" = greetd.service ]; then "$SYSTEMCTL" disable greetd.service; fi
     if [ -f "$PREVIOUS" ]; then
