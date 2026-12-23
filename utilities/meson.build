@@ -20,7 +20,7 @@ model = files('src/model.vala', 'src/calcmodel.vala', 'src/media.vala', 'src/hol
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
               'src/messengermodel.vala', 'src/videomodel.vala', 'src/dvd.vala',
               'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala',
-              'src/panelsmodel.vala')
+              'src/panelsmodel.vala', 'src/vpnmodel.vala')
 # compiled once, and linked into every program and test below (each used to compile all of it again)
 model_lib = static_library('utilities-model', model, dependencies: base)
 
@@ -63,6 +63,9 @@ test('Minefield rules', mine_unit)
 
 displays_unit = executable('displays-unit', 'src/displayarrange.vala', 'test/displays-unit.vala', dependencies: base)
 test('Displays keep their places', displays_unit)
+
+vpn_unit = executable('vpn-unit', 'test/vpn-unit.vala', link_with: model_lib, dependencies: base)
+test('VPNs: WireGuard settings, files, what NetworkManager keeps and says', vpn_unit)
 
 if get_option('app')
   install_data('crimson-install-cursor', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
@@ -114,7 +117,7 @@ if get_option('app')
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala', blocks_music] + game, 'blocks'],
                ['crimson-chess', [chess_model, 'src/chess.vala', chess_art] + game, 'chess'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala', 'src/specificationspage.vala', 'src/gauge.vala', computer_parts], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-rows.vala', 'src/settings-pictures.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/displayarrange.vala', 'src/settings-tablet.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],
+               ['crimson-task-manager', ['src/taskmanager.vala', 'src/specificationspage.vala', 'src/gauge.vala', computer_parts], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-rows.vala', 'src/settings-pictures.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-vpn.vala', 'src/vpnservice.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/displayarrange.vala', 'src/settings-tablet.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],
                ['crimson-unpack', [unpack_model, 'src/unpack.vala', 'src/zipper.vala'], 'unpack'],
                ['crimson-backup', [backup_model, 'src/backuprestorewindow.vala', 'src/backup.vala', 'src/gauge.vala'], 'backup']]
     executable(p[0], common, p[1], link_with: shared, dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)

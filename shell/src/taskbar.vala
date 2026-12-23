@@ -51,6 +51,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     private Gtk.Popover start_popover = new Gtk.Popover ();
     private Gtk.Button status = new Gtk.Button ();
     private Gtk.Image net_icon = new Gtk.Image ();
+    private Gtk.Image vpn_icon = new Gtk.Image.from_icon_name ("network-vpn-symbolic");
     private Gtk.Image volume_icon = new Gtk.Image ();
     private Gtk.Image battery_icon = new Gtk.Image ();
     private Gtk.Label battery_text = new Gtk.Label ("");
@@ -164,6 +165,8 @@ public class Taskbar : Gtk.ApplicationWindow {
         var glyphs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         glyphs.halign = Gtk.Align.CENTER;
         glyphs.append (net_icon);
+        vpn_icon.visible = false;
+        glyphs.append (vpn_icon);
         glyphs.append (volume_icon);
         row.append (glyphs);
         bat.visible = false;
@@ -1240,6 +1243,8 @@ public class Taskbar : Gtk.ApplicationWindow {
             battery_text.label = "%d%%".printf (battery);
         }
         string[] parts = { kind == "offline" ? "Not connected" : kind == "wifi" ? "Wi-Fi" : "Wired" };
+        vpn_icon.visible = desk.vpns.names.length > 0;
+        if (vpn_icon.visible) parts += "VPN: " + string.joinv (", ", desk.vpns.names);
         if (battery >= 0) parts += "Battery: %d%%%s".printf (battery, charging ? " (charging)" : "");
         read_volume.begin ((o, r) => {
             int vol; bool muted;

@@ -67,6 +67,7 @@ wireplumber
 libpulse
 alsa-utils
 networkmanager
+networkmanager-openvpn
 bluez
 bluez-utils
 cups

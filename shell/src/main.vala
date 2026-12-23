@@ -20,6 +20,7 @@ public class Desk : Gtk.Application {
     public Session.DefaultApps defaults { get; private set; }
     public Session.Autostart autostart { get; private set; }
     public Session.NightLight night { get; private set; }
+    public Session.Vpns vpns { get; private set; default = new Session.Vpns (); }
     public Session.IdleTimer idle { get; private set; }
     public Session.Notes notes { get; private set; }
     public Session.ClipHistory clips { get; private set; default = new Session.ClipHistory (); }
@@ -149,6 +150,11 @@ public class Desk : Gtk.Application {
             service.panels_changed ("notifications");
             foreach (var t in taskbars ()) t.refresh_status ();
         });
+        vpns.changed.connect (() => {
+            service.panels_changed ("state");
+            foreach (var t in taskbars ()) t.refresh_status ();
+        });
+        if (inside) vpns.watch.begin ();
         watch_settings ();
         wake.start ();
         files.warm ();

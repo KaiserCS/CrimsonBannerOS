@@ -577,6 +577,7 @@ public class Api : Object {
         b.add ("{ss}", "desktops", desk.comp.desktops.count.to_string ());
         b.add ("{ss}", "network-kind", kind);
         b.add ("{ss}", "network", kind == "offline" ? "Not connected" : kind == "wifi" ? "Wi-Fi" : "Wired");
+        b.add ("{ss}", "vpn", string.joinv (", ", desk.vpns.names));
         b.add ("{ss}", "battery", battery >= 0 ? battery.to_string () : "");
         b.add ("{ss}", "charging", charging ? "true" : "false");
         b.add ("{ss}", "session", "true");

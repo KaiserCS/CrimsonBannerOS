@@ -555,7 +555,7 @@ void shell_settings_tests () {
     yes ("Startpage" in view.lookup ("BrowserSearchEngines").split ("\n"), "the browser's search engines");
     yes (view.lookup ("AvatarChoices") == Session.Paths.avatars_dir () && view.contains ("AvatarPath"),
          "SettingsOverview: the folder of account pictures to choose from");
-    yes (Crimson.SettingsIndex.PAGES.length == 25 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
+    yes (Crimson.SettingsIndex.PAGES.length == 26 && Session.ShellSettings.ACCENTS.length == 7, "every page, every accent");
     yes (shared.get ("MouseSpeed") == "100" && shared.get ("NaturalScrolling") == "false"
          && shared.check ("MouseSpeed", "125") == null && shared.check ("MouseSpeed", "0") != null,
          "mouse defaults and speed choices");
@@ -1222,9 +1222,21 @@ void settings_methods_tests () {
         DirUtils.create (Path.build_filename (net, "wlan0", "wireless"), 0755);
         FileUtils.set_contents (Path.build_filename (net, "wlan0", "operstate"), "down\n");
         FileUtils.set_contents (Path.build_filename (net, "tun0", "type"), "65534\n");
+        FileUtils.set_contents (Path.build_filename (net, "tun0", "operstate"), "unknown\n");
+        FileUtils.set_contents (Path.build_filename (net, "tun0", "flags"), "0x1091\n");
         var ifs = Session.Net.interfaces (net);
         yes (ifs.length == 3 && ifs[0].name == "eth0" && ifs[0].kind == "Ethernet" && ifs[0].up && ifs[0].mac == "52:54:00:12:34:56"
-             && ifs[1].kind == "Tunnel" && ifs[2].kind == "Wi-Fi" && !ifs[2].up, "network interfaces, without loopback");
+             && ifs[1].kind == "Tunnel" && ifs[1].up && ifs[2].kind == "Wi-Fi" && !ifs[2].up, "network interfaces, without loopback");
+        FileUtils.set_contents (Path.build_filename (net, "tun0", "flags"), "0x1090\n");
+        yes (!Session.Net.interfaces (net)[1].up, "a tunnel that's down");
+        // which of NetworkManager's connections are a VPN that's up
+        var vpn = new VariantType ("a{sv}");
+        yes (Session.Vpns.counts (Variant.parse (vpn, "{'Vpn': <true>, 'Type': <'vpn'>, 'State': <uint32 2>}"))
+             && Session.Vpns.counts (Variant.parse (vpn, "{'Vpn': <false>, 'Type': <'wireguard'>, 'State': <uint32 2>}"))
+             && !Session.Vpns.counts (Variant.parse (vpn, "{'Vpn': <true>, 'Type': <'vpn'>, 'State': <uint32 1>}"))
+             && !Session.Vpns.counts (Variant.parse (vpn, "{'Vpn': <false>, 'Type': <'tun'>, 'State': <uint32 2>}"))
+             && !Session.Vpns.counts (Variant.parse (vpn, "{'Vpn': <false>, 'Type': <'802-11-wireless'>, 'State': <uint32 2>}")),
+             "a VPN that's connected, and not another tunnel");
     } catch (Error e) { yes (false, "settings methods: " + e.message); }
 }
 

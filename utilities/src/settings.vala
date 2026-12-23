@@ -8,8 +8,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
     private Gtk.Label page_blurb = Crimson.muted ("");
     private const string[] NATIVE_PAGES = {"Appearance", "Taskbar", "Windows & desktops", "Notifications", "Tablet mode", "Sound", "Accessibility",
                                             "Power & battery", "Date & time", "Games", "Diagnostics",
-                                            "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "Bluetooth", "Mouse", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
-    private const string[] LOCAL_PAGES = {"Sound", "Date & time", "Games", "Diagnostics", "About"};
+                                            "Default apps", "Startup apps", "Region & keyboard", "Wi-Fi & Network", "VPN", "Bluetooth", "Mouse", "Displays", "Printers", "Users", "Crimson Online", "Account", "Software Updates", "About"};
+    private const string[] LOCAL_PAGES = {"VPN", "Sound", "Date & time", "Games", "Diagnostics", "About"};
     private string selected = "Appearance";
     private string[] accent_entries = {};
     private string[] look_options = {};
@@ -292,6 +292,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Tablet mode": return "Larger controls, windows that fill the screen and swipes, for using this computer by touch.";
         case "Accessibility": return "Larger text, high contrast, less motion, the screen reader and the on-screen keyboard.";
         case "Wi-Fi & Network": return "Wireless networks nearby, airplane mode and this computer's connections.";
+        case "VPN": return "Reach a workplace's or an organisation's network from elsewhere, or send your traffic through a server you trust.";
         case "Bluetooth": return "Turn Bluetooth on and see the devices around you.";
         case "Mouse": return "Choose how the pointer looks and how the mouse moves and scrolls.";
         case "Displays": return "Screens, and night light's warmer colours in the evening.";
@@ -332,6 +333,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Startup apps": startup_page (); break;
         case "Region & keyboard": region_page (); break;
         case "Wi-Fi & Network": network_page (); break;
+        case "VPN": vpn_page (); break;
         case "Bluetooth": bluetooth_page (); break;
         case "Mouse":
             section ("Movement");
@@ -1386,7 +1388,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         switch (page) {
         case "Appearance": case "Wallpapers": case "Taskbar": case "Windows & desktops": case "Notifications": case "Tablet mode": case "Accessibility":
             return "Personalization";
-        case "Wi-Fi & Network": case "Sound": case "Bluetooth": case "Mouse": case "Displays": case "Printers":
+        case "Wi-Fi & Network": case "VPN": case "Sound": case "Bluetooth": case "Mouse": case "Displays": case "Printers":
             return "Devices";
         case "Games": case "Default apps": case "Startup apps": case "Crimson Online":
             return "Applications";
@@ -1434,6 +1436,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Tablet mode": return "tablet-symbolic";
         case "Wallpapers": return "image-x-generic-symbolic";
         case "Wi-Fi & Network": return "network-wireless-symbolic";
+        case "VPN": return "network-vpn-symbolic";
         case "Sound": return "audio-volume-high-symbolic";
         case "Bluetooth": return "bluetooth-active-symbolic";
         case "Mouse": return "input-mouse-symbolic";

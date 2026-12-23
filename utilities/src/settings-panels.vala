@@ -24,7 +24,13 @@ internal partial class SettingsWindow {
 
     private void network_page () {
         panel ("Wi-Fi").append (new NetworkControls (bus, sample));
-        panel ("Saved connections and VPN").append (new SavedConnections (sample));
+        panel ("Saved connections").append (new SavedConnections (sample));
+    }
+
+    private void vpn_page () {
+        var vpns = new VpnControls (sample);
+        panel ("Your VPNs").append (vpns);
+        panel ("Add a VPN").append (new VpnAdding (vpns, sample));
     }
 
     private void bluetooth_page () {
