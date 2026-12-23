@@ -17,9 +17,38 @@ makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-lib
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
              webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libxml2 gnupg gstreamer glib2
              polkit python librsvg)
-source=("$pkgbase-$pkgver.tar.gz")
+# Cordon, the blocker that comes with Crimson Online, is made from these (browser/blocker/README.md says how to take newer
+# ones): uBlock Origin 1.78.2, and its filter lists as they were on 23 December 2026
+_ublock=6e0acf8de00de87d8982f14ae58a4fdcab258b19
+_uassets=https://raw.githubusercontent.com/uBlockOrigin/uAssets
+_lists=2501762b41d6d5231e582aebbb801ad1a1535b18
+_listsmain=be6a9c4c302fc78e1d47617a9b5539beb5fbda84
+source=("$pkgbase-$pkgver.tar.gz"
+        "blocker-ublock.tar.gz::https://github.com/gorhill/uBlock/archive/$_ublock.tar.gz"
+        "blocker-suffixes.dat::$_uassets/$_listsmain/thirdparties/publicsuffix.org/list/effective_tld_names.dat"
+        "blocker-urlhaus.txt::$_uassets/$_listsmain/thirdparties/urlhaus-filter/urlhaus-filter-online.txt"
+        "blocker-easylist.txt::$_uassets/$_lists/thirdparties/easylist.txt"
+        "blocker-easyprivacy.txt::$_uassets/$_lists/thirdparties/easyprivacy.txt"
+        "blocker-badlists.txt::$_uassets/$_lists/filters/badlists.txt"
+        "blocker-badware.min.txt::$_uassets/$_lists/filters/badware.min.txt"
+        "blocker-filters.min.txt::$_uassets/$_lists/filters/filters.min.txt"
+        "blocker-privacy.min.txt::$_uassets/$_lists/filters/privacy.min.txt"
+        "blocker-quick-fixes.min.txt::$_uassets/$_lists/filters/quick-fixes.min.txt"
+        "blocker-unbreak.min.txt::$_uassets/$_lists/filters/unbreak.min.txt")
+noextract=(blocker-ublock.tar.gz)
 # tools/repo.sh makes the tarball from this tree, so there is no upstream checksum to pin
-sha256sums=(SKIP)
+sha256sums=(SKIP
+            7eafa6dfcc74b92b7e4fc498f9cd999f85190eae19d1c54c25f7587f72920dbe
+            28563cda495a97ae4e28d4717765c15c02103d304209b66661f861025b8f5a08
+            44b8609706a6b0492278eac5894d005efb974bf7b7e71ec29030f8fe7fb94429
+            750f875db3573d45dbb13ad94e560a374559b956288d3c2e99d5e8467abbc37a
+            2c626512a989d0566429926436a6b8482da08daaf9584635d856b74f3a75d4d5
+            8cfbf74055627aa34dda41640d5ada1b9d5fc841a13e580633245c5fee0c6add
+            985cbcf38437ebf3843dfa94036bfebf334eeb856f8fe008f7884959159e0c5b
+            a7881e6ecfcb5c7fd47079aafd9b34ab6a6254b86c0f39205c6768ec89ecbd68
+            765568d9f8ba163455079661ce4d51a165f841419f07c49a64d97ff7f53bf204
+            1768f3f1225d76b90221e19187302426e198c99e14dbf584ff749476b53c4ad3
+            ad48a6b92b0d29c7261b3c10ba81d44d74bd0c26c30688078f1f797ca6fbdb8d)
 # the Firefox theme's add-on file, named by the theme's version (packaging/firefox/theme/manifest.json): Firefox
 # installs it again when the name in its policy changes
 _fxtheme=crimson-banner-theme-1.1.xpi
@@ -30,6 +59,8 @@ build() {
   meson compile -C "$srcdir/comp"
   arch-meson browser "$srcdir/online"
   meson compile -C "$srcdir/online" redstar-online crimson-online-requests
+  rm -rf "$srcdir/blocker"
+  browser/blocker/build.sh "$srcdir/blocker" "$srcdir"
   # Crimson Banner's GTK theme: crimson-gtk-theme, and the theme other programs use (crimson-gtk/)
   arch-meson crimson-gtk "$srcdir/gtk"
   meson compile -C "$srcdir/gtk"
@@ -212,5 +243,8 @@ package_crimson-online() {
               'gst-libav: sound and video in pages')
   cd "$pkgbase-$pkgver"
   meson install -C "$srcdir/online" --destdir "$pkgdir" --no-rebuild
+  # Cordon, which does nothing until somebody adds it
+  install -d "$pkgdir/usr/share/crimson-online/extensions"
+  cp -R "$srcdir/blocker" "$pkgdir/usr/share/crimson-online/extensions/blocker"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
