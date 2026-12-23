@@ -17,7 +17,7 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
   background: linear-gradient(color-mix(in srgb, var(--floor) 72%, transparent), var(--floor) 88%); }
 .flow.dragging li { transition: none; }
 .flow li[hidden] { display: none; }
-.flow li.far { opacity: 0; pointer-events: none; }
+.flow li.far { opacity: 0; visibility: hidden; pointer-events: none; }
 .cover { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 4px; background: var(--paper); color: var(--ink);
   box-shadow: 0 0 0 1px #0005, 0 14px 30px #0006; -webkit-user-drag: none; }
 .cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, #fff3, #fff0 34%, #0000 70%, #0003); }
@@ -37,9 +37,20 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 .s4 .art { background: linear-gradient(var(--shape), var(--shape)) 78% 0 / 11% 66% no-repeat, linear-gradient(var(--shape), var(--shape)) 58% 0 / 11% 46% no-repeat,
   linear-gradient(var(--shape), var(--shape)) 98% 0 / 11% 54% no-repeat; }
 .s5 .art { background: repeating-radial-gradient(circle at 100% 0, var(--shape) 0 7%, #0000 7% 14%); clip-path: circle(66% at 100% 0); }
+/* made of what the page or the extension says of itself: its colours, its icon, its picture */
+.picture { position: absolute; inset: 0 0 auto; width: 100%; height: 66%; object-fit: cover; background: #fff; }
+.pictured .print { top: 66%; bottom: 0; align-items: center; }
+.cover .icon { position: absolute; left: 50%; top: 9%; width: 46%; height: 46%; margin-left: -23%; object-fit: contain; }
+.cover .icon.plate { box-sizing: border-box; left: 8%; top: 8%; width: 34%; height: 34%; margin: 0; padding: 5%; border-radius: 22%; background: #fff; box-shadow: 0 2px 8px #0006; }
+.cover .icon.plate.light { background: #1c1c1f; }
+.pictured .icon.plate { width: 19%; height: 19%; top: 73.5%; left: 7%; padding: 2.5%; }
+.pictured.iconed .print { left: 31%; }
+.shop .art { opacity: .3; }
+.print small { display: block; font-size: .84em; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.print strong { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .letter { position: absolute; left: 7%; top: 1%; font-size: calc(var(--size) * .46); line-height: 1.1; font-weight: 800; }
 .print { position: absolute; left: 8%; right: 8%; bottom: 7%; display: flex; gap: 8px; align-items: flex-end; font-size: max(12px, calc(var(--size) * .058)); line-height: 1.25; }
-.print span { flex: 1; font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.print > span { flex: 1; min-width: 0; }
 .print b { flex: none; min-width: 1.7em; box-sizing: border-box; padding: .1em .35em; border-radius: 99px; text-align: center; background: var(--ink); color: var(--paper); }
 
 /* the one in front, and the dial that finds the rest */
@@ -76,7 +87,9 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 .pins .cover, .fan .cover { box-shadow: 0 0 0 1px #0008, 0 3px 6px #0006; }
 .pins .letter { font-size: 32px; }
 .pins .print { left: 6px; right: 6px; bottom: 5px; font-size: 11px; }
-.pins .print span { -webkit-line-clamp: 1; }
+.pins .print strong { -webkit-line-clamp: 1; }
+.pins .icon.plate { left: 8px; top: 8px; width: 40px; height: 40px; padding: 5px; border-radius: 9px; }
+.now .muted { display: block; max-width: 640px; margin: 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pins li:hover .cover { box-shadow: 0 0 0 2px var(--accent), 0 3px 6px #0006; }
 .off { position: absolute; right: -7px; top: -7px; width: 24px; height: 24px; border-radius: 99px; text-align: center; font: 16px/23px system-ui, sans-serif; color: #fff;
   background: #1c1c1f; box-shadow: 0 0 0 1px #fff6; opacity: 0; }
@@ -124,7 +137,10 @@ body.shop { --size: clamp(120px, min(40vw, 30vh), 280px); }
 /* high contrast: words on black, and the one in front has the thick edge */
 .contrast li { -webkit-box-reflect: unset; }
 .contrast .cover { background: #000; color: #fff; border: 2px solid #fff; box-sizing: border-box; box-shadow: none; --ink: #fff; --paper: #000; }
-.contrast .flow::after, .contrast .cover::after, .contrast .art { display: none; }
+.contrast .flow::after, .contrast .cover::after, .contrast .art, .contrast .picture { display: none; }
+.contrast .cover { --ink: #fff !important; --paper: #000 !important; }
+.contrast .pictured .icon.plate { left: 8%; top: 8%; width: 34%; height: 34%; padding: 5%; }
+.contrast .pictured.iconed .print { left: 8%; }
 .contrast li.front .cover { border: 6px solid #ffd700; }
 .contrast .dial input { background: #000; border: 1px solid #fff; box-shadow: none; }
 .contrast .dial input::-webkit-slider-thumb { background: linear-gradient(#ffd700, #ffd700) 50% 50% / 5px 30px no-repeat; }

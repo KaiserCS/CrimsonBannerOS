@@ -151,6 +151,7 @@ public class Tab : Gtk.Box {
         return self.win.add_tab (null, true, view).view;
     }
 
+    public bool for_private { get { return win.private_window; } }
     public void shut () { win.close_tab (this); }
     public void come_forward () { win.bring (this); }
     /// `other` moves to where this one is. False when it's another window's.
@@ -215,6 +216,7 @@ public class Tab : Gtk.Box {
                 app.store.record_visit (view.uri, view.title, app.self_test);
                 recorded = true;
             }
+            app.covers.look.begin (this);
             app.happened ("loaded");
         }
         if (ev == WebKit.LoadEvent.COMMITTED || ev == WebKit.LoadEvent.FINISHED) app.extensions.tab_event (this, "updated");

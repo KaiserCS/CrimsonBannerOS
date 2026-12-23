@@ -286,6 +286,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   *23 Dec 2026: a [store](browser/EXTENSIONS.md#the-store) inside the browser lists 43 that ran without faults, at the owner's
   request, and the home page has a pane of pinned sites beside the way to it. The store's extensions run without developer
   mode, so the review of the runner, and rules for who reviews what's listed, matter more now.*
+  *23 Dec 2026: covers are made of what a page says of itself: its picture, icon, colour and description (the owner's
+  request, `browser/src/covers.vala`). A picture is fetched only for a bookmarked or pinned page, without cookies, and
+  drawn again in a process apart. **Pictures on Covers** in the menu's settings turns it off and deletes them.*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). It needs trying
   with real ones, and an independent security review. Passkeys kept on the computer come after.*

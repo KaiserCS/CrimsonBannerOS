@@ -16,6 +16,11 @@ public class Listing : Object {
     public string sha256;
     public string file;             // where it's fetched from
     public string page;             // its page there
+    public double rating;           // of 5, by the people there, and how many use it: as of the last tools/catalogue.py
+    public int64 users;
+    public string paper;            // two colours of its icon
+    public string shape;
+    public string icon;             // the icon's file in data/icons, "" when it isn't free to pass on
 
     public bool free { get { return licence != ""; } }
 
@@ -24,6 +29,8 @@ public class Listing : Object {
 }
 
 public class Catalogue : Object {
+    /// The day the ratings and the numbers of users were asked for.
+    public string figures;
     public GenericArray<Listing> all = new GenericArray<Listing> ();
 
     public Catalogue (string json) throws Error {
@@ -31,6 +38,7 @@ public class Catalogue : Object {
         p.load_from_data (json);
         var o = p.get_root ().get_object ();
         string from = o.get_string_member ("from"), page = o.get_string_member ("page");
+        figures = o.get_string_member_with_default ("figures", "");
         foreach (var n in o.get_array_member ("extensions").get_elements ()) {
             var e = n.get_object ();
             var x = new Listing ();
@@ -45,6 +53,11 @@ public class Catalogue : Object {
             x.sha256 = e.get_string_member ("sha256");
             x.file = from + e.get_string_member ("file");
             x.page = page + x.id + "/";
+            x.rating = e.get_double_member ("rating");
+            x.users = e.get_int_member ("users");
+            x.paper = e.get_array_member ("colours").get_string_element (0);
+            x.shape = e.get_array_member ("colours").get_string_element (1);
+            x.icon = e.get_string_member ("icon");
             all.add (x);
         }
     }

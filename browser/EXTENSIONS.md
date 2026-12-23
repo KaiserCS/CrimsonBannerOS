@@ -77,7 +77,7 @@ They don't make a dishonest extension safe on a site it was given, so review com
 | `src/extension-pages.vala` | its windows |
 | `src/ext-catalogue.vala`, `data/catalogue.json` | the store's list, without GTK |
 | `src/ext-shop.vala` | fetching one from the store, and adding it |
-| `src/pages.vala`, `data/shop.js` | the store's page |
+| `src/pages.vala`, `data/shop.js`, `data/icons/` | the store's page |
 | `data/ext-shim.js` | the API as scripts see it |
 
 ## The store
@@ -111,7 +111,14 @@ of its own. It doesn't mean that every part works or that it's safe.
 
 To add one or take a newer version, try it first in developer mode as above. Then put it in `data/catalogue.json` with your own
 words for what it does, saying so if it needs an account or sends away what the person does. `tools/catalogue.py ID` fills in the
-newest version, size and checksum, and without an ID says which are behind.
+newest version, size, checksum and icon, and without an ID says which are behind.
+
+### Its covers
+
+Each cover has the extension's icon, two of its colours, its kind, and its rating and number of users at Mozilla on the day the
+list was last brought up to date. All of it is part of the browser. The icons in `data/icons/` come from the packages of the
+free ones, under each one's own licence as the list gives it, and stay their makers' marks. We may not pass on the icons of
+the rest, so those have a letter in the icon's colours until the extension is added and brings its own.
 
 ## Developer mode
 

@@ -22,6 +22,7 @@ public class App : Gtk.Application {
     public Filters filters;
     public Ext.Runner extensions;
     public Ext.Shop shop;
+    public Covers covers;
     /// Security keys, for sites (passkeys.vala).
     public Keys.Desk keys;
     public bool self_test;
@@ -44,7 +45,7 @@ public class App : Gtk.Application {
         { "new-window", act_new_window }, { "new-private-window", act_new_private },
         { "clear-history", act_clear_history }, { "quit", act_quit },
         { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
-        { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
+        { "cover-pictures", null, null, "true", act_covers }, { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
         { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
         { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
     };
@@ -93,12 +94,13 @@ public class App : Gtk.Application {
         WebKit.WebContext.get_default ().register_uri_scheme ("redstar", (req) => {
             var from = req.get_web_view ().get_root () as BrowserWindow;
             // one not in a window yet can't be told apart: nothing visited is shown to it
-            var html = req.get_path () == "extensions" ? Pages.shop (shop.catalogue, shop.states ())
-                : Pages.start (store, from == null || from.private_window, shop.catalogue.all.length);
+            var html = req.get_path () == "extensions" ? Pages.shop (shop, extensions)
+                : Pages.start (store, covers, from == null || from.private_window, shop.catalogue.all.length);
             req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
         });
 
         filters = new Filters (cache);
+        covers = new Covers (this, cache);
         extensions = new Ext.Runner (this, cache);
         shop = new Ext.Shop (this);
         keys = new Keys.Desk (this);
@@ -290,7 +292,7 @@ public class App : Gtk.Application {
     }
 
     public void pins_changed () {
-        tell_own_pages (START_URL, "pins(" + in_script (Pages.pins (store)) + ")");
+        tell_own_pages (START_URL, "pins(" + in_script (Pages.pins (store, covers)) + ")");
         foreach (var w in browsers) w.update ();
     }
 
@@ -446,13 +448,14 @@ public class App : Gtk.Application {
 
     private void act_new_window () { var w = open_window (false); w.add_tab (START_URL, true); w.present (); }
     private void act_new_private () { var w = open_window (true); w.add_tab (START_URL, true); w.present (); }
-    private void act_clear_history () { store.clear_history (); rebuild_menus (); }
+    private void act_clear_history () { store.clear_history (); covers.tidy (); rebuild_menus (); }
     public void act_quit () { foreach (var w in browsers.copy ()) w.close (); }
 
     private void sync_actions () {
         unowned var s = store.settings ();
         set_state ("block-ads", s.block_trackers);
         set_state ("show-bookmarks-bar", s.show_bookmarks_bar);
+        set_state ("cover-pictures", s.cover_pictures);
         set_state ("fold-tabs", s.fold_tabs);
         set_state ("tabs-on-top", s.tabs_on_top);
         set_state ("save-history", s.save_history);
@@ -469,6 +472,14 @@ public class App : Gtk.Application {
         foreach (var w in browsers) w.update ();
     }
     private void act_show_bar (SimpleAction a, Variant? on) { turn (a, "ShowBookmarksBar", on); foreach (var w in browsers) w.rebuild_bookmarks (); }
+    private void act_covers (SimpleAction a, Variant? on) {
+        turn (a, "CoverPictures", on);
+        covers.tidy ();
+        foreach (var w in browsers) for (int i = 0; i < w.tabs.get_n_pages (); i++) {
+            var t = (Tab) w.tabs.get_nth_page (i);
+            if (t.shown_uri == START_URL) t.view.reload ();
+        }
+    }
     private void act_fold (SimpleAction a, Variant? on) { turn (a, "FoldTabs", on); foreach (var w in browsers) w.update (); }
     private void act_on_top (SimpleAction a, Variant? on) { turn (a, "TabsOnTop", on); foreach (var w in browsers) w.update (); }
     private void act_save_history (SimpleAction a, Variant? on) { turn (a, "SaveHistory", on); }

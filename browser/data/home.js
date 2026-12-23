@@ -16,10 +16,26 @@
     key.setAttribute('aria-label', key.textContent + ' ' + front.title);
     key.href = 'redstar:pin?' + encodeURIComponent(to);
   };
-  window.pins = html => { pane.innerHTML = html; show(); };
+  window.pins = html => { pane.innerHTML = html; plates(); show(); };
   if (!flow) return;
-  document.querySelector('.now').append(document.createElement('br'), key);
+  document.querySelector('.now').append(key);
   flow.addEventListener('front', e => { front = e.detail; show(); });
+})();
+// A site's icon that's nearly white is put on a dark plate, not a white one.
+(function () {
+  'use strict';
+  const look = i => {
+    const c = document.createElement('canvas'), pen = c.getContext('2d', { willReadFrequently: true });
+    c.width = c.height = 16;
+    pen.drawImage(i, 0, 0, 16, 16);
+    const p = pen.getImageData(0, 0, 16, 16).data;
+    let light = 0, all = 0;
+    for (let k = 0; k < p.length; k += 4) if (p[k + 3] > 60) { all++; if (Math.min(p[k], p[k + 1], p[k + 2]) > 215) light++; }
+    // (a white square with a sign on it is all there, and shows its sign on white as well)
+    if (light > all * .8) i.classList.add('light');
+  };
+  window.plates = () => { for (const i of document.querySelectorAll('.icon.plate')) if (i.complete) look(i); else i.addEventListener('load', () => look(i)); };
+  plates();
 })();
 // Flipping through the home page's covers (pages.vala): arrow keys, the wheel, a drag, the dial, or a click on one. They
 // are ordinary links in a list, so Tab and a screen reader go through them too, and the one with the focus comes forward.

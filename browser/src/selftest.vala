@@ -315,6 +315,12 @@ private class SelfTest : Object {
             if (path == "/cookie") {
                 type = "text/plain";
                 body = "cookie:" + (msg.get_request_headers ().get_list ("Cookie") ?? "none");
+            } else if (path == "/cover") {
+                body = COVER_PAGE;
+            } else if (path == "/picture.svg" || path == "/touch.svg") {
+                type = "image/svg+xml";
+                body = "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400'><rect width='600' height='400' fill='#0a0'/></svg>";
+                picture_cookies += msg.get_request_headers ().get_list ("Cookie") ?? "";
             } else if (path == "/keys") body = KEYS_PAGE;
             else if (path == "/visit") body = VISIT_PAGE;
             else if (path == "/headers") { type = "text/plain"; body = msg.get_request_headers ().get_one ("X-Visitor") ?? "none"; }
@@ -333,6 +339,46 @@ private class SelfTest : Object {
         return server.get_uris ().data.get_port ();
     }
     private string asked_for = "";
+    private string picture_cookies = "";
+
+    private const string COVER_PAGE = "<!doctype html><title>Cover page</title><meta name=theme-color content='rgb(250, 240, 0)'><meta property=og:site_name content='The \"Site\" <b>'>"
+        + "<meta name=description content='A line about it'><meta property=og:image content=/picture.svg><link rel=apple-touch-icon href=/touch.svg>";
+
+    private async bool drawn (string url) {
+        for (int i = 0; i < 80; i++) {
+            var l = app.covers.of (url);
+            if (l != null && l.picture != null) return true;
+            yield pause (100);
+        }
+        return false;
+    }
+
+    /// Covers made of what a page says of itself.
+    private async void covers (BrowserWindow w, string here) throws Error {
+        var url = here + "/cover";
+        yield go (w.current, url);
+        yield pause (500);
+        var l = app.covers.of (url);
+        check (l != null && l.paper == "#faf000" && l.over == "The \"Site\" <b>" && l.about == "A line about it", "a page's colour, site and description are kept for its cover");
+        check (l != null && l.picture == null && !asked_for.contains ("/picture.svg"), "its picture isn't fetched for only having been there");
+        w.activate_action ("bookmark", null);
+        check (yield drawn (url), "bookmarked, its picture is fetched and drawn again");
+        l = app.covers.of (url);
+        check (l.picture.has_prefix ("data:image/jpeg;") && l.icon.has_prefix ("data:image/png;") && picture_cookies == "", "as a picture of our own, and without the site's cookies");
+        yield go (w.current, START_URL);
+        var seen = yield ask (w.current, "(c => c.querySelector('.picture').naturalWidth + '|' + c.querySelector('small').textContent + '|' + getComputedStyle(c).color)([...document.querySelectorAll('.flow .cover')].find(c => c.title === 'Cover page'))");
+        check (seen == "600|The \"Site\" <b>|rgb(255, 255, 255)", "the home page's cover is made of them, with white words that can be read");
+        app.activate_action ("cover-pictures", null);
+        check (app.covers.of (url) == null && !FileUtils.test (Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "online", "covers", Checksum.compute_for_string (ChecksumType.SHA256, url) + ".json"), FileTest.EXISTS), "turned off, they're deleted");
+        app.activate_action ("cover-pictures", null);
+        var p = app.open_window (true);
+        p.add_tab (url, true);
+        p.present ();
+        yield pause (1500);
+        check (app.covers.of (url) == null, "and a private window leaves none");
+        p.close ();
+        app.store.toggle_bookmark (url, null);
+    }
 
     /// Waits for a page's own script to have left something, for up to five seconds.
     private async string left_on (Tab t, string name) {
@@ -464,6 +510,7 @@ private class SelfTest : Object {
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
         yield visitor (w, runner, here, there);
         yield packed (w, runner, here);
+        yield covers (w, here);
         yield from_the_store (w, runner, here);
         yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));
@@ -573,7 +620,7 @@ private class SelfTest : Object {
         var one = Base64.decode (PACKED_ONE), two = Base64.decode (PACKED_TWO);
         FileUtils.set_data (Path.build_filename (dir, "one.xpi"), one);
         FileUtils.set_data (Path.build_filename (dir, "two.xpi"), two);
-        var row = "{\"from\":\"" + here + "/\",\"page\":\"\",\"extensions\":[{\"id\":\"packed\",\"name\":\"Packed\",\"by\":\"\",\"kind\":\"\",\"about\":\"\",\"licence\":\"\",\"version\":\"%s\",\"size\":%d,\"sha256\":\"%s\",\"file\":\"%s\"}]}";
+        var row = "{\"from\":\"" + here + "/\",\"page\":\"\",\"extensions\":[{\"id\":\"packed\",\"name\":\"Packed\",\"by\":\"\",\"kind\":\"\",\"about\":\"\",\"licence\":\"\",\"version\":\"%s\",\"size\":%d,\"sha256\":\"%s\",\"file\":\"%s\",\"rating\":4.5,\"users\":10,\"colours\":[\"#101010\",\"#202020\"],\"icon\":\"\"}]}";
         var whole = app.shop.catalogue;
         app.shop.catalogue = new Ext.Catalogue (row.printf ("1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
         var l = app.shop.catalogue.all[0];

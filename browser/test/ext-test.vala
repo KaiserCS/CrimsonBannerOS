@@ -49,6 +49,8 @@ void catalogue (string file) throws Error {
         var x = c.all[i];
         if (x.name == "" || x.by == "" || x.kind == "" || x.about == "" || x.version == "" || x.size <= 0 || !Regex.match_simple ("^[0-9a-f]{64}$", x.sha256)
             || !x.file.has_prefix ("https://addons.mozilla.org/firefox/downloads/file/") || !x.file.has_suffix (x.version + ".xpi")) { whole = false; print ("  not right: %s\n", x.id); }
+        if (x.rating < 1 || x.rating > 5 || x.users <= 0 || !Regex.match_simple ("^#[0-9a-f]{6}$", x.paper) || !Regex.match_simple ("^#[0-9a-f]{6}$", x.shape)
+            || (x.icon != "") != x.free || x.icon != "" && !FileUtils.test (Path.build_filename (Path.get_dirname (file), "icons", x.icon), FileTest.EXISTS)) { whole = false; print ("  no cover for: %s\n", x.id); }
         if (c.find (x.id) != x) once = false;
         if (x.free) free++;
     }

@@ -476,6 +476,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         }
         choices.append_submenu ("Search Engine", engines);
         var prefs = new Menu ();
+        prefs.append ("Pictures on Covers", "app.cover-pictures");
         prefs.append ("Fold the Tabs", "app.fold-tabs");
         prefs.append ("Tabs Across the Top", "app.tabs-on-top");
         prefs.append ("Show Bookmarks", "app.show-bookmarks-bar");
@@ -584,12 +585,13 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     }
     private void act_bookmark () {
         if (current == null || current.address () == "") return;
-        app.store.toggle_bookmark (current.address (), current.view.title);
+        if (app.store.toggle_bookmark (current.address (), current.view.title)) app.covers.look.begin (current);
         app.bookmarks_changed ();
     }
     private void act_pin (SimpleAction a, Variant? on) {
         if (current == null || current.address () == "") return;
-        app.store.toggle_pin (current.address (), current.view.title);
+        if (app.store.toggle_pin (current.address (), current.view.title)) app.covers.look.begin (current);
+        app.covers.tidy (current.address ());
         app.pins_changed ();
     }
     private void act_store () { if (current != null) current.load (STORE_URL); else add_tab (STORE_URL, true); }
