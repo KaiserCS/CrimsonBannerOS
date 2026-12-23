@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What Task Manager reads from the kernel (/proc): the running programs with their processor time and memory, the
-// processor's time as a whole, the memory and how long the computer has been on, and how they're written.
+// processor's time as a whole, the memory, the graphics card's memory (/sys) and how long the computer has been on, and how they're written.
 namespace Utility {
 
 /// One running program as /proc shows it.
@@ -9,6 +9,7 @@ public class Proc : Object {
     public string name = "";
     public uint64 ticks;          // processor time so far (user + system), in clock ticks
     public int64 bytes;           // memory in use (resident)
+    public int64 vram;            // graphics memory in use
     public double cpu;            // share of the whole processor since the last look, 0–100
 }
 
@@ -59,6 +60,76 @@ public bool parse_meminfo (string text, out int64 used_kb, out int64 total_kb) {
 /// "3.1 / 15.5 GB".
 public string memory_text (int64 used_kb, int64 total_kb) {
     return "%s / %s GB".printf (one_place (used_kb / 1048576.0), one_place (total_kb / 1048576.0));
+}
+
+/// The graphics card's own memory in use and in all, in kilobytes: of several cards, the one with the most, so a
+/// processor's built-in graphics never stand in for a card. False where no driver says (only amdgpu gives both).
+public bool read_vram (out int64 used_kb, out int64 total_kb, string drm_dir = "/sys/class/drm") {
+    used_kb = 0;
+    total_kb = 0;
+    try {
+        var dir = Dir.open (drm_dir);
+        string? name;
+        while ((name = dir.read_name ()) != null) {
+            if (!name.has_prefix ("card") || name.contains ("-")) continue;         // card1-DP-1 is a screen
+            string used, total;
+            try {
+                FileUtils.get_contents (Path.build_filename (drm_dir, name, "device", "mem_info_vram_total"), out total);
+                FileUtils.get_contents (Path.build_filename (drm_dir, name, "device", "mem_info_vram_used"), out used);
+            } catch (Error e) { continue; }
+            int64 kb = int64.parse (total.strip ()) >> 10;
+            if (kb <= total_kb) continue;
+            total_kb = kb;
+            used_kb = int64.parse (used.strip ()) >> 10;
+        }
+    } catch (Error e) { }
+    return total_kb > 0;
+}
+
+/// The graphics memory in one /proc/PID/fdinfo text, in bytes, and the client it belongs to: a program that opened
+/// the card once and passed it round has the same client under several numbers. The kernel's drm-usage-stats names
+/// these lines; drm-memory-vram is the older name.
+public int64 parse_fdinfo (string text, out string client) {
+    client = "";
+    int64 resident = -1, memory = -1;
+    foreach (var line in text.split ("\n")) {
+        int colon = line.index_of (":");
+        if (colon < 0) continue;
+        var key = line.substring (0, colon);
+        var value = line.substring (colon + 1).strip ();
+        if (key == "drm-client-id" || key == "drm-pdev") { client += key + value + " "; continue; }
+        bool newer = key.has_prefix ("drm-resident-vram");
+        if (!newer && !key.has_prefix ("drm-memory-vram")) continue;
+        int64 bytes = int64.parse (value);
+        if (value.has_suffix ("KiB")) bytes <<= 10;
+        else if (value.has_suffix ("MiB")) bytes <<= 20;
+        if (newer) resident = int64.max (resident, 0) + bytes;
+        else memory = int64.max (memory, 0) + bytes;
+    }
+    return resident >= 0 ? resident : int64.max (memory, 0);
+}
+
+/// The graphics memory a program holds, in bytes. 0 for another user's programs, which the kernel doesn't show.
+public int64 process_vram (int pid, string proc_dir = "/proc") {
+    var root = Path.build_filename (proc_dir, pid.to_string ());
+    int64 sum = 0;
+    string[] seen = {};
+    try {
+        var dir = Dir.open (Path.build_filename (root, "fd"));
+        string? fd;
+        while ((fd = dir.read_name ()) != null) {
+            try {
+                if (!FileUtils.read_link (Path.build_filename (root, "fd", fd)).has_prefix ("/dev/dri/")) continue;
+                string text, client;
+                FileUtils.get_contents (Path.build_filename (root, "fdinfo", fd), out text);
+                int64 bytes = parse_fdinfo (text, out client);
+                if (client in seen) continue;
+                seen += client;
+                sum += bytes;
+            } catch (Error e) { }          // closed meanwhile
+        }
+    } catch (Error e) { }
+    return sum;
 }
 
 /// "2d 4h", or "3h 12m" under a day.

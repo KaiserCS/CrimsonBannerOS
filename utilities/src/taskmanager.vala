@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Task Manager: the running programs with their processor and memory use, refreshed every two seconds; the
-// processor, the memory and how long the computer has been on; and ending a program (asked first; the desktop's own
+// Task Manager: the running programs with their processor, memory and graphics memory use, refreshed every two
+// seconds; the processor, the memory, the graphics card's memory where its driver tells it, and how long the computer has been on; and ending a program (asked first; the desktop's own
 // programs can't be ended here).
 using Utility;
 
@@ -12,10 +12,13 @@ class TaskWindow : Gtk.ApplicationWindow {
     private Gtk.Label cpu_label = new Gtk.Label ("--");
     private Gtk.Label mem_label = new Gtk.Label ("--");
     private Gtk.Label up_label = new Gtk.Label ("--");
-    // an instrument panel (DESIGN.md, "Deck keys"): dials for the processor and the memory, each with its figure
+    private Gtk.Label vram_label = new Gtk.Label ("--");
+    // an instrument panel (DESIGN.md, "Deck keys"): dials for the processor and both kinds of memory, each with its figure
     // under glass, and how long the computer has been on as a readout
     private Gauge cpu_gauge = new Gauge ("CPU");
     private Gauge mem_gauge = new Gauge ("MEMORY");
+    private Gauge vram_gauge = new Gauge ("VRAM");
+    private bool has_vram;
     private Gtk.SearchEntry filter = new Gtk.SearchEntry ();
     private Gtk.DropDown sort = choice ({ "Memory", "CPU", "Name" }, 130);
     private Gtk.ListBox list = new Gtk.ListBox ();
@@ -34,6 +37,13 @@ class TaskWindow : Gtk.ApplicationWindow {
         Object (application: app, title: "Task Manager");
         set_default_size (680, 660);
         this.sample = sample;
+        int64 used, whole;
+        has_vram = sample || read_vram (out used, out whole);
+        // a fourth dial, a fourth column and one more way to sort, only with a card that says what it holds
+        if (has_vram) {
+            set_default_size (900, 660);
+            ((Gtk.StringList) sort.model).append ("VRAM");
+        }
         var b = body ();
         Gtk.Box actions;
         b.append (header ("taskmgr", "Task Manager", out actions));
@@ -42,6 +52,7 @@ class TaskWindow : Gtk.ApplicationWindow {
         cards.homogeneous = true;
         cards.append (card ("Processor", cpu_label, cpu_gauge));
         cards.append (card ("Memory", mem_label, mem_gauge));
+        if (has_vram) cards.append (card ("Graphics memory", vram_label, vram_gauge));
         cards.append (card ("On for", up_label, null));
         b.append (cards);
 
@@ -75,7 +86,7 @@ class TaskWindow : Gtk.ApplicationWindow {
         panel.vexpand = true;
         panel.margin_top = 4;
         // the columns' names, lined up with the rows below (a row's own padding on either side)
-        var heads = row_widget ("Name", "PID", "CPU", "Memory", true);
+        var heads = row_widget ("Name", "PID", "CPU", "Memory", "VRAM", true);
         heads.margin_start = 14; heads.margin_end = 15;
         panel.append (heads);
         panel.append (scroll);
@@ -99,7 +110,7 @@ class TaskWindow : Gtk.ApplicationWindow {
         lcd.add_css_class ("instrument-lcd");
         value.add_css_class ("lcd-digits");
         value.xalign = 1;
-        value.ellipsize = Pango.EllipsizeMode.START;
+        value.ellipsize = Pango.EllipsizeMode.END;         // in a narrow window what is used stays
         lcd.append (value);
         if (gauge != null) {
             c.append (gauge);
@@ -115,16 +126,16 @@ class TaskWindow : Gtk.ApplicationWindow {
         return c;
     }
 
-    private Gtk.Box row_widget (string name, string pid, string cpu, string mem, bool heading = false) {
+    private Gtk.Box row_widget (string name, string pid, string cpu, string mem, string vram, bool heading = false) {
         var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         var n = new Gtk.Label (name);
         n.xalign = 0;
         n.hexpand = true;
         n.ellipsize = Pango.EllipsizeMode.END;
         r.append (n);
-        string[] texts = { pid, cpu, mem };
-        int[] widths = { 70, 76, 100 };
-        for (int i = 0; i < 3; i++) {
+        string[] texts = { pid, cpu, mem, vram };
+        int[] widths = { 70, 76, 100, 100 };
+        for (int i = 0; i < (has_vram ? 4 : 3); i++) {
             var l = new Gtk.Label (texts[i]);
             l.xalign = 1;
             l.width_request = widths[i];
@@ -165,6 +176,7 @@ class TaskWindow : Gtk.ApplicationWindow {
                 if (p.ticks >= old) p.cpu = 100.0 * (p.ticks - old) / d_total;
             }
             seen.insert (p.pid, p.ticks);
+            if (has_vram) p.vram = process_vram (p.pid);
         }
         before = seen;
         cpu_busy = busy;
@@ -177,6 +189,10 @@ class TaskWindow : Gtk.ApplicationWindow {
                 mem_label.label = memory_text (used, whole);
                 mem_gauge.fraction = whole > 0 ? (double) used / whole : 0;
             }
+            if (has_vram && read_vram (out used, out whole)) {
+                vram_label.label = memory_text (used, whole);
+                vram_gauge.fraction = (double) used / whole;
+            }
             FileUtils.get_contents ("/proc/uptime", out up);
             up_label.label = uptime_text (double.parse (up.split (" ")[0]));
         } catch (Error e) { }
@@ -188,14 +204,17 @@ class TaskWindow : Gtk.ApplicationWindow {
         cpu_gauge.fraction = 0.12;
         mem_label.label = "5.8 / 15.5 GB";
         mem_gauge.fraction = 5.8 / 15.5;
+        vram_label.label = "6.7 / 8 GB";
+        vram_gauge.fraction = 6.7 / 8.0;
         up_label.label = "3h 41m";
         all = new GenericArray<Proc> ();
         string[] names = { "crimson-online", "crimson-shell", "redstar-comp", "crimson-atlas", "Xwayland", "pipewire", "crimson-notes", "wireplumber", "systemd", "dbus-broker" };
         int64[] mb = { 812, 640, 188, 156, 92, 31, 48, 22, 18, 6 };
         double[] cpu = { 6.4, 2.1, 1.8, 0.9, 0.4, 0.3, 0.1, 0.1, 0, 0 };
+        int64[] vram = { 214, 96, 310, 41, 12, 0, 0, 0, 0, 0 };
         for (int i = 0; i < names.length; i++) {
             var p = new Proc ();
-            p.pid = 1000 + i * 137; p.name = names[i]; p.bytes = mb[i] << 20; p.cpu = cpu[i];
+            p.pid = 1000 + i * 137; p.name = names[i]; p.bytes = mb[i] << 20; p.vram = vram[i] << 20; p.cpu = cpu[i];
             all.add (p);
         }
         fill ();
@@ -207,6 +226,7 @@ class TaskWindow : Gtk.ApplicationWindow {
         foreach (var p in all) if (q.length == 0 || p.name.casefold ().contains (q)) shown.add (p);
         switch (sort.selected) {
         case 1: shown.sort ((a, b) => a.cpu < b.cpu ? 1 : a.cpu > b.cpu ? -1 : a.pid - b.pid); break;
+        case 3: shown.sort ((a, b) => a.vram < b.vram ? 1 : a.vram > b.vram ? -1 : a.pid - b.pid); break;
         case 2: shown.sort ((a, b) => { int c = a.name.casefold ().collate (b.name.casefold ()); return c != 0 ? c : a.pid - b.pid; }); break;
         default: shown.sort ((a, b) => a.bytes < b.bytes ? 1 : a.bytes > b.bytes ? -1 : a.pid - b.pid); break;
         }
@@ -218,7 +238,7 @@ class TaskWindow : Gtk.ApplicationWindow {
         Gtk.ListBoxRow? chosen = null;
         for (int i = 0; i < shown.length; i++) {
             var p = shown[i];
-            list.append (row_widget (p.name, p.pid.to_string (), percent (p.cpu), process_memory (p.bytes)));
+            list.append (row_widget (p.name, p.pid.to_string (), percent (p.cpu), process_memory (p.bytes), process_memory (p.vram)));
             if (p.pid == keep) chosen = list.get_row_at_index (i);
         }
         if (chosen != null) list.select_row (chosen);

@@ -723,6 +723,38 @@ int main (string[] args) {
         int self = (int) Posix.getpid ();
         foreach (var p in mine) if (p.pid == self) { found = true; yes (p.bytes > 0 && p.name.length > 0, "its memory and name"); }
         yes (found, "this test among the running programs");
+        // graphics memory: a card, the processor's own graphics, a screen, and a card whose driver doesn't say
+        try {
+            var dir = DirUtils.make_tmp ("drm-XXXXXX");
+            string[] cards = { "card0", "536870912", "104857600", "card1", "8573157376", "7194070220", "card1-DP-1", "99999999999", "1" };
+            for (int i = 0; i < cards.length; i += 3) {
+                var at = Path.build_filename (dir, cards[i], "device");
+                DirUtils.create_with_parents (at, 0755);
+                FileUtils.set_contents (Path.build_filename (at, "mem_info_vram_total"), cards[i + 1] + "\n");
+                FileUtils.set_contents (Path.build_filename (at, "mem_info_vram_used"), cards[i + 2] + "\n");
+            }
+            DirUtils.create_with_parents (Path.build_filename (dir, "card2", "device"), 0755);
+            yes (read_vram (out used, out whole, dir), "a card that says");
+            eq (memory_text (used, whole), "6.7 / 8 GB", "the largest card's");
+            yes (!read_vram (out used, out whole, Path.build_filename (dir, "card2")), "none says");
+            yes (!read_vram (out used, out whole, Path.build_filename (dir, "nowhere")), "no graphics at all");
+            string client;
+            yes (parse_fdinfo ("pos:\t0\ndrm-client-id:\t7\ndrm-memory-vram:\t2048 KiB\ndrm-resident-vram:\t3 MiB\ndrm-memory-gtt:\t9 KiB\n", out client) == 3 << 20, "the newer name is used, once");
+            yes (parse_fdinfo ("drm-client-id:\t7\ndrm-memory-vram:\t2048 KiB\n", out client) == 2 << 20, "the older name");
+            yes (parse_fdinfo ("pos:\t0\n", out client) == 0 && client == "", "not a card's");
+            // one program: the card open twice under one client, once more under another, and an ordinary file
+            var root = Path.build_filename (dir, "42");
+            DirUtils.create_with_parents (Path.build_filename (root, "fd"), 0755);
+            DirUtils.create_with_parents (Path.build_filename (root, "fdinfo"), 0755);
+            string[] fds = { "3", "/dev/dri/renderD128", "1", "4", "/dev/dri/renderD128", "1", "5", "/dev/dri/renderD128", "2", "6", "/tmp/x", "3" };
+            for (int i = 0; i < fds.length; i += 3) {
+                FileUtils.symlink (fds[i + 1], Path.build_filename (root, "fd", fds[i]));
+                FileUtils.set_contents (Path.build_filename (root, "fdinfo", fds[i]), "drm-client-id:\t%s\ndrm-memory-vram:\t1024 KiB\n".printf (fds[i + 2]));
+            }
+            yes (process_vram (42, dir) == 2 << 20, "each client once");
+            yes (process_vram (43, dir) == 0, "a program that has ended");
+            new Subprocess.newv ({ "rm", "-rf", dir }, SubprocessFlags.NONE).wait ();
+        } catch (Error e) { error (e.message); }
     });
 
     Test.add_func ("/terminal", () => {
