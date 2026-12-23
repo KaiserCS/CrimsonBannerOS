@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Task Manager: the running programs with their processor, memory and graphics memory use, refreshed every two
-// seconds; the processor, the memory, the graphics card's memory where its driver tells it, and how long the computer has been on; and ending a program (asked first; the desktop's own
-// programs can't be ended here).
+// seconds; the processor, the memory, the graphics card's memory where its driver tells it, and how long the computer
+// has been on; ending a program (asked first; the desktop's own programs can't be ended here); and, on a page of its
+// own, what the computer is made of (specificationspage.vala).
 using Utility;
 
 int main (string[] args) {
     return Utility.run ("org.redstaros.TaskManager", args, (app, sample) => new TaskWindow (app, sample));
 }
 
-class TaskWindow : Gtk.ApplicationWindow {
+class TaskWindow : Gtk.ApplicationWindow, LocationOpener {
+    private Gtk.Stack stack = new Gtk.Stack ();
     private Gtk.Label cpu_label = new Gtk.Label ("--");
     private Gtk.Label mem_label = new Gtk.Label ("--");
     private Gtk.Label up_label = new Gtk.Label ("--");
@@ -35,18 +37,43 @@ class TaskWindow : Gtk.ApplicationWindow {
 
     public TaskWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Task Manager");
-        set_default_size (680, 660);
+        set_default_size (680, 720);
         this.sample = sample;
         int64 used, whole;
         has_vram = sample || read_vram (out used, out whole);
         // a fourth dial, a fourth column and one more way to sort, only with a card that says what it holds
         if (has_vram) {
-            set_default_size (900, 660);
+            set_default_size (900, 720);
             ((Gtk.StringList) sort.model).append ("VRAM");
         }
         var b = body ();
         Gtk.Box actions;
         b.append (header ("taskmgr", "Task Manager", out actions));
+        var switcher = new Gtk.StackSwitcher ();
+        switcher.stack = stack;
+        switcher.halign = Gtk.Align.CENTER;
+        switcher.add_css_class ("deck-tabs");
+        switcher.margin_bottom = 14;
+        b.append (switcher);
+        stack.vexpand = true;
+        stack.add_titled (programs_page (), "programs", "Programs");
+        stack.add_titled (new SpecificationsPage (sample), "specifications", "Specifications");
+        b.append (stack);
+        child = glass_page (this, b);
+        focus_widget = filter;                             // type to find a program, as it opens
+
+        refresh ();
+        timer = Timeout.add_seconds (2, () => { refresh (); return GLib.Source.CONTINUE; });
+        close_request.connect (() => { if (timer != 0) { GLib.Source.remove (timer); timer = 0; } return false; });
+    }
+
+    /// "crimson-task-manager:specifications" opens at that page.
+    public void open_location (File location) {
+        if (location.get_uri ().down ().has_suffix (":specifications")) stack.visible_child_name = "specifications";
+    }
+
+    private Gtk.Box programs_page () {
+        var b = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
 
         var cards = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         cards.homogeneous = true;
@@ -93,11 +120,7 @@ class TaskWindow : Gtk.ApplicationWindow {
         b.append (panel);
         status.margin_top = 8;
         b.append (status);
-        child = glass_page (this, b);
-
-        refresh ();
-        timer = Timeout.add_seconds (2, () => { refresh (); return GLib.Source.CONTINUE; });
-        close_request.connect (() => { if (timer != 0) { GLib.Source.remove (timer); timer = 0; } return false; });
+        return b;
     }
 
     private Gtk.Box card (string title, Gtk.Label value, Gauge? gauge) {

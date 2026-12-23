@@ -16,7 +16,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         # libxml2: Music's podcast feeds and lists (OPML), Writer's documents; libarchive: Unpack and Writer's .odt and .docx (zips)
         dependency('libxml-2.0'), dependency('libarchive')]
 add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
-model = files('src/model.vala', 'src/calcmodel.vala', 'src/media.vala', 'src/holidays.vala', 'src/games.vala', 'src/system.vala', 'src/disks.vala', 'src/terminalmodel.vala',
+model = files('src/model.vala', 'src/calcmodel.vala', 'src/media.vala', 'src/holidays.vala', 'src/games.vala', 'src/system.vala', 'src/specifications.vala', 'src/disks.vala', 'src/terminalmodel.vala',
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
               'src/messengermodel.vala', 'src/videomodel.vala',
               'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala',
@@ -113,7 +113,7 @@ if get_option('app')
                ['crimson-pong', ['src/pong.vala', game_pictures] + game, 'pong'], ['crimson-blocks', ['src/blocks.vala', blocks_music] + game, 'blocks'],
                ['crimson-chess', [chess_model, 'src/chess.vala', chess_art] + game, 'chess'],
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg'], ['crimson-gems', ['src/gems.vala'] + game, 'gems'],
-               ['crimson-task-manager', ['src/taskmanager.vala', 'src/gauge.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-rows.vala', 'src/settings-pictures.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/displayarrange.vala', 'src/settings-tablet.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],
+               ['crimson-task-manager', ['src/taskmanager.vala', 'src/specificationspage.vala', 'src/gauge.vala'], 'taskmgr'], ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-rows.vala', 'src/settings-pictures.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/displayarrange.vala', 'src/settings-tablet.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings'], ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks'],
                ['crimson-unpack', [unpack_model, 'src/unpack.vala', 'src/zipper.vala'], 'unpack'],
                ['crimson-backup', [backup_model, 'src/backuprestorewindow.vala', 'src/backup.vala', 'src/gauge.vala'], 'backup']]
     executable(p[0], common, p[1], link_with: shared, dependencies: base + [gtk, posix, crypt] + pixbuf, install: true)

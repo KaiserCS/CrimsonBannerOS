@@ -99,6 +99,7 @@ utilities)
     draw util-$p-light $U/crimson-$p --sample --light
   done
   draw util-unpack-empty $U/crimson-unpack
+  draw util-specifications $U/crimson-task-manager --sample crimson-task-manager:specifications
   # Settings' routes take encoded page names, including on a fresh start
   for p in 'Wi-Fi%20%26%20Network' 'Software%20Updates' About Taskbar 'Windows%20%26%20desktops' Notifications Tablet%20mode Displays Sound Mouse 'Power%20%26%20battery' Users Account Printers Bluetooth 'Crimson%20Online'; do
     draw "settings-${p//%20/-}" $U/crimson-settings --sample "crimson-settings:$p"

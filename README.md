@@ -77,7 +77,8 @@ applications. The graphical login screen uses greetd.
   Open a compressed file in **Unpack** to search its contents and extract selected
   items or the whole archive into a new folder. The original stays untouched.
 - **System** — Manage accounts, devices, accessibility and updates in Settings.
-  Install programs with Software and inspect running programs in Task Manager.
+  Install programs with Software and inspect running programs in Task Manager,
+  which also lists the computer's specifications.
 - **Games** — [Chess](utilities/data/chess/README.md), Blocks, Brick Breaker, Gems, Mahjongg, Minefield and Ping Pong.
   In Blocks, press **M** to toggle the bundled 8-bit recording of Smuglyanka. It loops offline during play and pauses with the game.
   In Brick Breaker, move with the mouse or arrow keys, serve with Space, pause with P and restart with F1.
