@@ -628,6 +628,10 @@ int main (string[] args) {
         var answer = c.render ("{P1} has {P1.stock} left.", true);
         assert (answer.ok && answer.text == "%s has %s left.".printf (c.shown ("P1"), c.shown ("P1.stock")));
         assert (!c.render ("{P1} has 40 left.", true).ok);
+        // a product's reference without its braces is read as one; an unknown one, or any other number, isn't
+        answer = c.render ("P1's stock is {P1.stock}.", true);
+        assert (answer.ok && answer.text == "%s's stock is %s.".printf (c.shown ("P1"), c.shown ("P1.stock")));
+        assert (!c.render ("P99 is short.", true).ok && !c.render ("{P1} needs P1.5 more.", true).ok);
 
         // a draft that checks out is previewed on a copy, and the plan is untouched until it's applied
         string before = plan.to_json ();

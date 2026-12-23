@@ -13,6 +13,8 @@ namespace Local {
     public const int MAX_AMENDMENTS = 10;
     public const int MAX_MOTIONS = 8;
     public const int MAX_TITLE = 90;
+    /// Bytes. Qwen3.5 0.8B (0.8 GB) made up part of a motion when it was tried; Gemma 4 E2B (3.3 GB) didn't.
+    public const int64 SMALL_MODEL = 2500000000;
 
     /// The text with every registered member's full name taken out. A first name alone, a nickname or someone who
     /// isn't in the register can't be recognised, so the person sees the text before it's given.

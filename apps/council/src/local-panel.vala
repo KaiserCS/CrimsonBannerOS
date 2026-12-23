@@ -15,6 +15,7 @@ public abstract class LocalPanel : Gtk.Box {
     protected StringBuilder raw = new StringBuilder ();
     protected string writer = "";
     protected Gtk.Label given = new Gtk.Label ("");
+    private Gtk.Label small = Crimson.muted ("This is a small model. Small models can make up what a motion says, so choose a larger one if you have it.");
     private string verb;
     /// Ask as soon as a model is found (main.vala's --local, for the pictures).
     public static bool ask_at_once = false;
@@ -30,6 +31,7 @@ public abstract class LocalPanel : Gtk.Box {
         go.halign = Gtk.Align.START;
         go.clicked.connect (() => { if (asking != null) asking.cancel (); else ask (); });
         picker = new Models.ModelPicker (task);
+        picker.switched.connect (() => update ());
         picker.looked.connect (() => {
             update ();
             if (ask_at_once && go.visible && go.sensitive) ask ();
@@ -39,6 +41,8 @@ public abstract class LocalPanel : Gtk.Box {
     /// The model, the button and what's given, in that order.
     protected void append_controls () {
         append (picker);
+        small.visible = false;
+        append (small);
         given.xalign = 0;
         given.wrap = true;
         given.selectable = true;
@@ -59,6 +63,8 @@ public abstract class LocalPanel : Gtk.Box {
         go.sensitive = asking != null || (picker.ready && problem () == "");
         go.label = (asking != null ? "Stop" : verb).up ();
         picker.sensitive = asking == null;
+        var m = picker.chosen ();
+        small.visible = m != null && m.size < Local.SMALL_MODEL;
     }
 
     protected Models.Request? start (string task) {

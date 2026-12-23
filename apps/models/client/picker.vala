@@ -7,6 +7,8 @@ namespace Models {
 public class ModelPicker : Gtk.Box {
     /// The models are known, or what's missing is.
     public signal void looked ();
+    /// Another model was chosen.
+    public signal void switched ();
 
     public string? program { get; private set; }
     /// There's a model to ask, and it can be asked.
@@ -72,6 +74,7 @@ public class ModelPicker : Gtk.Box {
         for (int i = 0; i < found.models.length; i++) if (found.models[i].id == last) drop.selected = i;
         drop.tooltip_text = "The model that writes it, on this computer";
         drop.update_property (Gtk.AccessibleProperty.LABEL, "Model", -1);
+        drop.notify["selected"].connect (() => switched ());
         append (drop);
         ready = true;
     }

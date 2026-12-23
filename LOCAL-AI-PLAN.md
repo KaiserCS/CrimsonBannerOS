@@ -345,7 +345,26 @@ left out a sentence, which the marked changes show. Some revisions waited
 a minute or more while the model thought out of sight, so the helper now sets the
 thinking budget to zero; 14 revisions in a row then started at once.
 
-- [ ] Try both on the [reference desktop and an older laptop](HARDWARE.md),
+*23 Dec 2026, Council and Planner.* The helper's validation, prompts and schemas
+([test_helper.py](apps/models/test_helper.py)); what Council gives, its references, figures and refusals
+(`/local-given`, `/local-explained`, `/local-agenda`); and Planner's conversation and note (`/copilot`). With
+llama.cpp in the sandbox on a 4-core cloud machine without a graphics card, on one short sample of
+motions and the example economy:
+
+- Gemma 4 E2B explained a motion in 16 to 26 s and drafted three agenda items in 54 s, with undecided
+  amendments kept apart. It lost a condition once ("every flat" for "every flat that will").
+- Qwen3.5 4B was accurate on the same motions but slow, at 108 s and 236 s, while other checks also ran.
+- Qwen3.5 0.8B made up part of a motion, and gave one motion an amendment it didn't have. Council therefore
+  says so beside any model under 2.5 GB.
+- An instruction planted in a motion was not obeyed, but every model repeated it in its draft, and 0.8B as
+  if it were its own sentence. This is why a person reads each draft first.
+- Planner's note took E2B 44 s and 4B 212 s. Early drafts said known figures were missing, so the helper now
+  works out what is unknown itself. 4B's last draft passed the check on figures and still claimed things the
+  figures don't show, such as "delayed delivery". The check covers figures, not the sentences around them.
+
+- [ ] Try Council's and Planner's new tasks on the [reference desktop and an older laptop](HARDWARE.md), with Orca
+  and in small windows.
+- [ ] Try Writer's and People's Archive's on the [reference desktop and an older laptop](HARDWARE.md),
   with longer texts. Record time to first token and memory.
 - [ ] Run Gemma 4 26B on 16 GB of memory and a real 8 GB card, AMD and NVIDIA. Record
   time, memory and what the sandbox shows of the card.

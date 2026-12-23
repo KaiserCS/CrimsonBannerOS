@@ -180,9 +180,22 @@ namespace Copilot {
             return g.to_data (null);
         }
 
+        /// A product's reference written without its braces ("P4 is piling up") is still a reference, not a number.
+        private string braced (string raw) {
+            try {
+                return new Regex ("\\{[^{}]*\\}?|\\bP[0-9]+\\b").replace_eval (raw, -1, 0, 0, (m, b) => {
+                    var found = m.fetch (0);
+                    b.append (product (found) != null ? "{" + found + "}" : found);
+                    return false;
+                });
+            } catch (RegexError e) {
+                return raw;
+            }
+        }
+
         /// The model's answer to a question, checked as Explain locally's is.
         public Local.Rendered render (string raw, bool finished) {
-            return Local.render_with (raw, (id) => shown (id), finished);
+            return Local.render_with (braced (raw), (id) => shown (id), finished);
         }
     }
 

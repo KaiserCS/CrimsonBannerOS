@@ -536,7 +536,15 @@ class Helper(unittest.TestCase):
         body, _ = self.sent()
         self.assertNotIn("response_format", body)
         self.assertIn("The councils decide", body["messages"][0]["content"])
-        self.assertIn('P1 "Grain"', body["messages"][1]["content"])
+        text = body["messages"][1]["content"]
+        self.assertIn('P1 "Grain"', text)
+        self.assertIn("Unknown: {plan.labour_available}", text)
+        self.assertIn("{plan.councils_missing} councils have not sent", text)
+        known = dict(PLAN, settings={"smoothing": 0.5}, councils_missing=0, limits=[],
+                     products=[dict(ref="P1", name="Grain", unit="t", signal="normal", stock=4)])
+        self.run_one(self.plan_task("draft_briefing", facts=known))
+        self.assertIn("No figure is unknown, so don't say that any is. Every council has reported.",
+                      self.sent()[0]["messages"][1]["content"])
 
     def test_explain_motion(self):
         found, stderr = self.run_one(dict(id="m", version=1, task="explain_motion", model="Local - test", motion=MOTION))
