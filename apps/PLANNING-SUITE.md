@@ -34,7 +34,8 @@ requests were built on 16 and 17 Dec 2026. What remains, in order:
    including cancellation, repeated imports, a correction and reopening saved files.
 2. Record reasons for variances and compare forecasts with actual requirements.
 3. Preview imports, and identify obsolete or duplicate records before they are committed.
-4. Pilot with volunteers before optimising production or extending [optional AI](../LOCAL-AI-PLAN.md).
+4. Pilot with volunteers before optimising production or extending [optional AI](../LOCAL-AI-PLAN.md)
+   beyond what the owner has asked for there.
 
 For each handoff, agree the smallest example and rejection cases first. Change
 the reader and its tests before enabling the writer. Document version, units,

@@ -12,7 +12,7 @@
 //                                        window is drawn
 //   crimson-planner --explain-locally    with --explain, ask the first local model at once and scroll to its answer
 //                                        (for the pictures; CRIMSON_MODELS_HELPER names a stand-in helper)
-//   crimson-planner --copilot            on the Copilot page, ask the first local model, then have it draft changes
+//   crimson-planner --copilot            on the Copilot page, ask the first local model, then have it draft the note and changes
 //                                        (for the pictures, with a stand-in helper as above)
 //   crimson-planner --scroll SHARE       scrolled down that share of the page, 0 to 1 (with --screenshot)
 //   crimson-planner --screenshot FILE    draw the window to FILE (PNG) once it's on screen, then close (CI's check)

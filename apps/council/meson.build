@@ -11,7 +11,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the records, the rules and the minutes: no GTK, so the tests run anywhere
 model = files('src/model.vala', 'src/rules.vala', 'src/organization.vala', 'src/minutes.vala',
-                'src/example.vala')
+                'src/example.vala', 'src/local.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # signed requests from Resources and decisions sent back (records.vala), and the detached signing they use
@@ -30,7 +30,13 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-council', model, theme, theme_resources, 'src/window.vala', 'src/main.vala',
+  # Models' helper client (LOCAL-AI-PLAN.md, "Council"), copied as the theme is; Models itself is only needed at run time
+  models_client = []
+  foreach f : ['helper', 'answer', 'picker']
+    models_client += configure_file(input: tree / 'apps/models/client' / f + '.vala', output: 'models-' + f + '.vala', copy: true)
+  endforeach
+  executable('crimson-council', model, theme, theme_resources, models_client, 'src/window.vala', 'src/local-panel.vala',
+    'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-council.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-council.png')

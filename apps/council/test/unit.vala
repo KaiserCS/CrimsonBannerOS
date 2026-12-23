@@ -347,5 +347,105 @@ int main (string[] args) {
         } catch (Error e) { error ("%s", e.message); }
     });
 
+    Test.add_func ("/local-given", () => {
+        // what a model is given of a motion: its text, and no one's name
+        try {
+            Meeting m;
+            var org = committee (out m);
+            org.add_member ("Ana Ruiz", "active", true);
+            org.add_member ("Ana Ruiz Vega", "former", false);
+            org.add_member ("J. (Jo) Å", "active", true);
+            assert (Local.without_names (org, "Ask ana ruiz vega, Ana Ruiz's sister, J. (Jo) Å and Anabel.") ==
+                    "Ask a member, a member's sister, a member and Anabel.");
+            assert (Local.without_names (new Organization ("Empty"), "Ask Ana.") == "Ask Ana.");
+
+            var p = org.propose ("Heating", "Dee", "Write to the landlord by 2026-12-01. Ben sends it.", "Eleven flats are cold.");
+            org.amend (p, "Cai", "Write to the landlord and the city by 2026-12-01. Ben sends it.", "Eli says letters are ignored");
+            var withdrawn = org.amend (p, "Eli", "Write nothing.", "");
+            withdrawn.status = "withdrawn";
+            m.present.add ("x");
+            var given = new Local.Motion (org, p);
+            assert (given.problem () == "" && given.wordings.length == 1);
+            var g = new Json.Generator ();
+            var node = new Json.Node (Json.NodeType.OBJECT);
+            node.set_object (given.facts ());
+            g.set_root (node);
+            var sent = g.to_data (null);
+            foreach (var name in new string[] { "Ana", "Ben", "Cai", "Dee", "Eli", "Write nothing" }) assert (!sent.contains (name) && !given.text ().contains (name));
+            assert (sent.contains ("a member sends it") && given.text ().contains ("a member says letters"));
+            var facts = given.facts ();      // held: its members' names are its own
+            foreach (var key in facts.get_members ()) assert (key == "title" || key == "resolution" || key == "explanation" || key == "amendments");
+
+            p.resolution = string.nfill (Local.MAX_CHARS + 1, 'x');
+            assert (new Local.Motion (org, p).problem () != "");
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/local-explained", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            var p = org.propose ("Fund", "Dee", "Keep a fund of 300 a month.", "Three repairs waited.");
+            org.amend (p, "Cai", "Keep a fund of 250 a month.", "");
+            var given = new Local.Motion (org, p);
+            var e = Local.explained (given, "It keeps <300> a month {R}. The change makes it 250 {A1, R}. Why {E}?");
+            assert (e.known == 4 && e.unknown == 0 && e.figures == "");
+            assert (e.markup.contains ("&lt;300&gt;") && e.markup.contains ("[resolution]") && e.markup.contains ("[explanation]"));
+            assert (e.markup.contains ("[amendment A1]") && !e.markup.contains ("{"));
+            // parts it doesn't have are taken out and counted; figures it doesn't have are named
+            e = Local.explained (given, "It costs 3,600 a year {A2}{A01}{B}, or 300 {R}.");
+            assert (e.known == 1 && e.unknown == 3 && e.figures.contains ("3,600") && !e.figures.contains ("300 "));
+            e = Local.explained (given, "Costs rose {A1's reason}.");
+            assert (e.known == 1 && e.unknown == 0 && e.markup.contains ("[amendment A1]"));
+            // while it's being written, half a reference isn't shown
+            assert (Local.explained (given, "It keeps a fund {R").markup == "It keeps a fund");
+            assert (Local.explained (given, "").known == 0);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/local-agenda", () => {
+        try {
+            Meeting m;
+            var org = committee (out m);
+            var p = org.propose ("Fund", "Dee", "Keep a fund of 300 a month.", "");
+            var q = org.propose ("Garden", "Eli", "Plant the garden in April.", "");
+            assert (Local.choices (org, m).length == 2);
+            var motions = new GenericArray<Local.Motion> ();
+            assert (Local.agenda_problem (motions) != "");
+            motions.add (new Local.Motion (org, p));
+            motions.add (new Local.Motion (org, q));
+            assert (Local.agenda_problem (motions) == "");
+            var d = Local.agenda_parse ("""{"items": [{"title": " The fund ", "background": "Whether to keep 400 a month."},
+                                                     {"title": "The garden", "background": "Whether to plant it."}]}""", motions);
+            assert (d != null && d.length == 2 && d[0].proposal_id == p.id && d[0].title == "The fund");
+            assert (d[0].figures.contains ("400") && d[1].figures == "");
+            // a draft that isn't one item a motion is never offered
+            foreach (var bad in new string[] { "", "not json", "[]", "{}", "{\"items\": []}", "{\"items\": [{\"title\": \"One\", \"background\": \"x\"}]}",
+                                               "{\"items\": [5, 6]}", "{\"items\": [{\"title\": \"\", \"background\": \"x\"}, {\"title\": \"b\", \"background\": \"y\"}]}" })
+                assert (Local.agenda_parse (bad, motions) == null);
+
+            // drafting alone changed nothing; adding one does, as the person edited it, and the history says how
+            assert (m.agenda.length == 0);
+            var it = Local.add_to_agenda (org, m, motions[0], " The repair fund ", d[0].background.replace ("400", "300"));
+            assert (m.agenda.length == 1 && it.title == "The repair fund" && it.background.contains ("300") && it.proposal_id == p.id);
+            assert (it.decision == "" && it.discussion == "" && p.status == "submitted");
+            assert (org.audit[org.audit.length - 1].details.contains ("local model") && org.broken_at () == 0);
+            assert (Local.choices (org, m).length == 1);
+
+            // refused: on the agenda already, changed since, decided since, no title, or the meeting is over
+            int refused = 0;
+            try { Local.add_to_agenda (org, m, motions[0], "Again", ""); } catch (CouncilError e) { refused++; }
+            try { Local.add_to_agenda (org, m, motions[1], " ", ""); } catch (CouncilError e) { refused++; }
+            org.amend (q, "Ana", "Plant the garden in May.", "");
+            try { Local.add_to_agenda (org, m, motions[1], "Garden", ""); } catch (CouncilError e) { refused++; }
+            motions[1] = new Local.Motion (org, q);
+            org.set_proposal_status (q, "withdrawn");
+            try { Local.add_to_agenda (org, m, motions[1], "Garden", ""); } catch (CouncilError e) { refused++; }
+            m.state = "closed";
+            try { Local.add_to_agenda (org, m, motions[1], "Garden", ""); } catch (CouncilError e) { refused++; }
+            assert (refused == 5 && m.agenda.length == 1);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
     return Test.run ();
 }

@@ -31,7 +31,7 @@ if request["task"] == "discover":
         dict(id="Qwen3-0.6B-Q8_0", name="Qwen3 0.6B Q8_0", size=639446688, source="qwen", verified=True)]
     tasks = ["discover", "explain_proposal", "ask"]
     if mode != "pilot-only":
-        tasks[2:2] = ["advise_plan", "suggest_changes"]
+        tasks[2:2] = ["advise_plan", "suggest_changes", "draft_briefing"]
     send("done", protocol=2 if mode == "new-protocol" else 1, tasks=tasks,
          runtime=mode != "no-runtime", isolation="bubblewrap" if mode == "isolated" else "none", models=models)
     sys.exit(0)
@@ -41,6 +41,11 @@ if request["task"] == "advise_plan":
     words = ["{P5} is the one to watch: its proposal is held at {P5.capacity}, ",
              "below the need of {P5.gross_output}. ",
              "{P3} sells out quickly (turnover {P3.turnover} against {P3.target_turnover}), so check its stock cover."]
+elif request["task"] == "draft_briefing":
+    words = ["Most quotas stay close to the last ones. {P3} changes most, by {P3.change}, to {P3.proposed}.\n\n",
+             "{P5} is held at what the councils can make, {P5.capacity}, below the need of {P5.gross_output}. ",
+             "The figures don't show why the need is that high.\n\n",
+             "Councils that haven't reported: {plan.councils_missing}. Please check the capacity you stated for {P5}."]
 elif request["task"] == "suggest_changes":
     words = [json.dumps({"suggestions": [
         {"product": "P3", "setting": "stock_cover", "to": 0.8,

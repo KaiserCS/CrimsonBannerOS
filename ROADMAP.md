@@ -213,6 +213,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   22 Dec 2026: the owner asked to continue into everyday apps, so Writer drafts revisions
   of selected text and People's Archive summarises a selected passage
   ([what each is given](LOCAL-AI-PLAN.md#4-expand-to-everyday-apps)).
+  23 Dec 2026: the owner asked for more in Planner and Council, so the copilot takes follow-up
+  questions and drafts a note to the councils, and Council explains a motion and drafts
+  agenda items ([what Council gives a model](LOCAL-AI-PLAN.md#council)).
   Still open: qualifying the Models package, hardware and accessibility checks, the
   remaining Planner cases, the before-and-after comparison and the volunteer review.*
 

@@ -184,6 +184,8 @@ council)
   draw council-agenda $C --example --page meeting --scroll 0.5
   draw council-agenda-end $C --example --page meeting --scroll 1
   draw council-minutes $C --example --page minutes --scroll 0.6
+  CRIMSON_MODELS_HELPER=$PWD/apps/models/test/fake-helper.py draw council-explain-motion $C --example --page proposal --local --scroll 0.4
+  CRIMSON_MODELS_HELPER=$PWD/apps/models/test/fake-helper.py draw council-draft-agenda $C --example --page meeting --local --scroll 0.8
   ;;
 
 resources)
@@ -208,6 +210,7 @@ planner)
   CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-explain-locally $P --example --page plan --period 4 \
     --explain clothing --explain-locally
   CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-copilot $P --example --page copilot --copilot
+  CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-copilot-note $P --example --page copilot --copilot --scroll 0.5
   CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-copilot-drafts $P --example --page copilot \
     --copilot --scroll 1
   ;;

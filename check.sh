@@ -72,7 +72,7 @@ section installer   "unit ui screenshot"      "Installer (installer/)"          
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
 section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|keys\.c)$"
 section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|^(shell/|utilities/|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
-section council     "unit screenshot"         "Council (apps/council)"                         "$GTK_SHARED|^apps/(council|exchange)/"
+section council     "unit screenshot"         "Council (apps/council)"                         "$GTK_SHARED|^apps/(council|exchange|models/client)/"
 section resources   "unit screenshot"         "Resources (apps/resources)"                     "$GTK_SHARED|^apps/(resources|exchange)/"
 section planner     "unit screenshot"         "Planner (apps/planner)"                         "$GTK_SHARED|^apps/(planner|exchange|resources|models/client)/"
 section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/'
@@ -380,7 +380,11 @@ sec_shell() {
 sec_council() {
   requires "$GTK_NEEDS" gtk_ok || return 0
   build_and_test "Council" apps/council || return 0
-  with_comp screenshot "Council drawn" && shot "the meeting page drawn" apps/council/build/crimson-council --example --page meeting
+  with_comp screenshot "Council drawn" && {
+    shot "the meeting page drawn" apps/council/build/crimson-council --example --page meeting
+    CRIMSON_MODELS_HELPER="$PWD/apps/models/test/fake-helper.py" shot "a motion explained, with a stand-in helper" \
+      apps/council/build/crimson-council --example --page proposal --local --scroll 0.4
+  }
 }
 
 sec_resources() {

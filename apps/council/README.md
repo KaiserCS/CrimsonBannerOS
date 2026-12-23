@@ -50,6 +50,13 @@ GPL-3.0-or-later. It works offline, and nothing goes over the network.
   - the tasks, with who is responsible and the deadline.
 
   The minutes are approved at the next meeting. A correction makes a new revision and keeps the old one.
+- **Help from a local model, if you want it.** With [Models](../models/README.md), llama.cpp and a model installed, a
+  model on this computer can **Explain this motion** on a proposal's page: what it would do, what each amendment would change
+  and what the text leaves open. In an open meeting it can **Draft items** for the agenda from proposals you choose, for you
+  to edit and add. It's given the motion's text alone, with registered members' full names taken out, and never who moved it, a
+  vote or the discussion; **What the model is given** shows it all. It has no part in a decision, doesn't say how to vote, and
+  changes nothing until you add an item. It needs the sandbox Models makes with bubblewrap. Without any of these, Council says
+  what's missing and works as before ([Local AI plan](../../LOCAL-AI-PLAN.md#council); `src/local.vala`, `src/local-panel.vala`).
 - **History.** Every action is recorded, and each entry is sealed to the one before it with SHA-256. An entry changed or removed later
   breaks the chain, and Council shows where.
 

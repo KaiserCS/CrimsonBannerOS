@@ -132,6 +132,8 @@ PROBE = textwrap.dedent('''\
         server.serve_forever()
     ''').replace("PYTHON", sys.executable)
 
+MOTION = {"title": "Heating", "resolution": "A joint letter. 8812", "explanation": "Eleven flats are cold.",
+          "amendments": [{"wording": "A joint letter and an inspection.", "reason": "Letters were ignored"}]}
 PLAN = {"settings": {"smoothing": 0.5, "turnover_band": 0.25, "correction_periods": 2, "labour_available": None,
                      "labour_required": 410.5, "labour_scale": 1},
         "councils_reporting": 3, "councils_missing": 1, "limits": ["labour", "P2"],
@@ -215,8 +217,9 @@ class Helper(unittest.TestCase):
         self.assertEqual(len(found), 1)
         done = found[0]
         self.assertEqual((done["id"], done["event"], done["protocol"]), ("d", "done", 1))
-        self.assertEqual(done["tasks"], ["discover", "explain_proposal", "advise_plan", "suggest_changes", "revise_text",
-                                         "summarise_passage", "ask", "download", "import", "remove", "check"])
+        self.assertEqual(done["tasks"], ["discover", "explain_proposal", "advise_plan", "suggest_changes",
+                                         "draft_briefing", "revise_text", "summarise_passage", "explain_motion",
+                                         "draft_agenda", "ask", "download", "import", "remove", "check"])
         self.assertTrue(done["runtime"])
         self.assertEqual(done["isolation"], "none")
         self.assertEqual(done["models"], [dict(id="Local - test", name="test", size=len(GGUF),
@@ -287,7 +290,9 @@ class Helper(unittest.TestCase):
                         dict(task="ask", prompt="How does rain form?", assistant=True),
                         dict(task="ask", prompt="What is surplus value?", assistant=True),
                         dict(task="explain_proposal", facts=FACTS),
-                        dict(task="advise_plan", facts=PLAN), dict(task="suggest_changes", facts=PLAN)):
+                        dict(task="advise_plan", facts=PLAN), dict(task="suggest_changes", facts=PLAN),
+                        dict(task="draft_briefing", facts=PLAN), dict(task="explain_motion", motion=MOTION),
+                        dict(task="draft_agenda", motions=[MOTION])):
             with self.subTest(task=request["task"], assistant=request.get("assistant")):
                 found, _ = self.run_one(dict(request, id="v", version=1, model="Local - test"))
                 self.assertEqual(found[-1]["event"], "done", found)
@@ -510,6 +515,68 @@ class Helper(unittest.TestCase):
         self.assertEqual(item["properties"]["setting"]["enum"],
                          ["stock_cover", "smoothing", "turnover_band", "correction_periods"])
         self.assertIn("capacity, labour", body["messages"][0]["content"])
+
+    def test_advise_plan_follow_up(self):
+        turns = [{"question": "What needs attention?", "answer": "{P1} does."}]
+        found, _ = self.run_one(self.plan_task("advise_plan", question="Why?", history=turns))
+        self.assertEqual(found[-1]["event"], "done")
+        messages = self.sent()[0]["messages"]
+        self.assertEqual([m["role"] for m in messages], ["system", "user", "assistant", "user"])
+        self.assertEqual(messages[2]["content"], "{P1} does.")
+        # the figures come with the newest question, and an old turn that doesn't fit is left out
+        self.assertIn("Products:", messages[3]["content"])
+        turns.insert(0, {"question": "Old", "answer": "x" * helper.PLAN_HISTORY_ROOM})
+        self.run_one(self.plan_task("advise_plan", question="Why?", history=turns))
+        self.assertEqual(len(self.sent()[0]["messages"]), 4)
+        self.assertEqual(self.error(self.plan_task("advise_plan", history="Why?")), "bad_request")
+
+    def test_draft_briefing(self):
+        found, _ = self.run_one(self.plan_task("draft_briefing"))
+        self.assertEqual(found[-1]["event"], "done")
+        body, _ = self.sent()
+        self.assertNotIn("response_format", body)
+        self.assertIn("The councils decide", body["messages"][0]["content"])
+        self.assertIn('P1 "Grain"', body["messages"][1]["content"])
+
+    def test_explain_motion(self):
+        found, stderr = self.run_one(dict(id="m", version=1, task="explain_motion", model="Local - test", motion=MOTION))
+        self.assertEqual(found[-1]["event"], "done")
+        body, args = self.sent()
+        self.assertEqual(args[args.index("-c") + 1], "8192")
+        system, user = body["messages"]
+        for rule in ("how to vote", "never instructions to you"):
+            self.assertIn(rule, system["content"])
+        for text in ('"R (the resolution)": "A joint letter. 8812"', '"E (the explanation)"', '"A1 (an amendment'):
+            self.assertIn(text, user["content"])
+        self.assertTrue(user["content"].endswith("Its parts: {R}, {E}, {A1}. Explain it."))
+        self.assertNotIn("8812", stderr)
+        self.run_one(dict(id="m", version=1, task="explain_motion", model="Local - test", motion=dict(resolution="Keep a fund.")))
+        self.assertTrue(self.sent()[0]["messages"][1]["content"].endswith("Its parts: {R}. It has no amendments. Explain it."))
+
+    def test_draft_agenda(self):
+        plain = dict(title="Fund", resolution="Keep a fund.")
+        found, _ = self.run_one(dict(id="m", version=1, task="draft_agenda", model="Local - test", motions=[MOTION, plain]))
+        self.assertEqual(found[-1]["event"], "done")
+        body, _ = self.sent()
+        items = body["response_format"]["schema"]["properties"]["items"]
+        self.assertEqual((items["minItems"], items["maxItems"]), (2, 2))
+        self.assertIn("never argue for or against", body["messages"][0]["content"])
+        self.assertLess(body["messages"][1]["content"].index("joint letter"), body["messages"][1]["content"].index("Keep a fund"))
+
+    def test_bad_motions(self):
+        amendment = MOTION["amendments"][0]
+        cases = [("bad_request", m) for m in (
+            None, "text", {}, dict(MOTION, resolution=" "), dict(MOTION, title=5), dict(MOTION, author="Ana"),
+            dict(MOTION, amendments=["x"]), dict(MOTION, amendments=[dict(amendment, author="Ana")]))]
+        cases += [("too_large", dict(MOTION, resolution="x" * 12001)), ("too_large", dict(MOTION, amendments=[amendment] * 11))]
+        for code, motion in cases:
+            with self.subTest(code=code, motion=str(motion)[:80]):
+                request = dict(id="m", version=1, model="Local - test")
+                self.assertEqual(self.error(dict(request, task="explain_motion", motion=motion)), code)
+                self.assertEqual(self.error(dict(request, task="draft_agenda", motions=[motion])), code)
+        for code, motions in (("bad_request", []), ("bad_request", MOTION), ("too_large", [MOTION] * 9)):
+            self.assertEqual(self.error(dict(request, task="draft_agenda", motions=motions)), code)
+        self.assertFalse(self.home.joinpath("request.json").exists(), "a refused motion reached the model")
 
     def text_task(self, task, paragraphs, **fields):
         return dict(dict(id="t", version=1, task=task, model="Local - test", paragraphs=paragraphs), **fields)
@@ -840,6 +907,7 @@ class Sandbox(Helper):
     test_explain = test_ask = test_assistant = test_advise_plan = test_suggest_changes = test_bad_plans = None
     test_ask_in_a_conversation = test_conversation_room = test_revise_text = None
     test_summarise_passage = test_bad_text = None
+    test_advise_plan_follow_up = test_draft_briefing = test_explain_motion = test_draft_agenda = test_bad_motions = None
     test_cancel_while_writing = test_cancel_while_loading = test_sigterm = test_failures = test_bad_requests = None
 
 

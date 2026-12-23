@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // An example organisation to try Council with: a tenants' association (made up) with voting rules it adopted, one
-// meeting held and minuted, and a second under way with an amendment waiting. Every step goes through the same
+// meeting held and minuted, and a second under way with an amendment waiting and a proposal not yet on its agenda. Every step goes through the same
 // actions as the window, so its audit history holds.
 namespace Council {
 
@@ -64,6 +64,10 @@ public Organization example () {
         it3.title = "The garden";
         it3.discussion = "Volunteers for the spring planting: to be asked at the door.";
         m2.agenda.add (it3);
+        // submitted for a later item: nothing on the agenda takes it up yet
+        org.propose ("A shared tool store", "Dolores Ruiz",
+            "The association keeps a store of shared tools in the ground-floor room, open on Saturdays from 10:00 to 12:00, with a book for what's borrowed.",
+            "Most flats own the same few tools and use them twice a year. The room has stood empty since March.");
         org.assign (m2, "Ask for volunteers for the garden", "Gus Novak", "2026-12-10");
     } catch (Error e) {
         critical ("council: the example: %s", e.message);

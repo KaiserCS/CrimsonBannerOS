@@ -676,6 +676,24 @@ int main (string[] args) {
         }
         assert (Copilot.parse ("{\"suggestions\": []}", c).set_aside.length == 0);
 
+        // a conversation carries the model's own words, references unread, and only so many turns
+        var talk = new Copilot.Conversation ();
+        talk.add ("What needs attention?", "{P1} does.");
+        talk.add ("And then?", " ");
+        assert (talk.length == 1);
+        var turn = talk.to_array ().get_object_element (0);
+        assert (turn.get_string_member ("question") == "What needs attention?" && turn.get_string_member ("answer") == "{P1} does.");
+        for (int i = 0; i < 30; i++) talk.add ("Question %d".printf (i), "x");
+        assert (talk.length == Copilot.Conversation.MAX_TURNS);
+        var kept = talk.to_array ();
+        assert (kept.get_object_element (kept.get_length () - 1).get_string_member ("question") == "Question 29");
+
+        // the note to the councils: Planner's figures in it, what it's about and who drafted it around it
+        var note = Copilot.briefing (c.render ("{P1} is proposed at {P1.proposed}.\n\nWhy isn't shown.", true).text, plan, r.period, "Test 1B");
+        assert (note.has_prefix ("%s, period %d: a note".printf (plan.name, r.period)) && note.contains (c.shown ("P1.proposed")));
+        assert (note.contains ("Drafted with Test 1B") && note.contains ("The councils decide") && !note.contains ("{"));
+        assert (plan.to_json () == before);
+
         // a plan too big for the copilot says so
         var big = new Plan ();
         for (int i = 0; i < Copilot.MAX_PRODUCTS + 1; i++) big.add_product ("P%d".printf (i), "t", 1);
