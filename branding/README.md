@@ -2,7 +2,7 @@
 
 Crimson Banner OS's mark, icon, wallpapers and boot pictures. Every picture is drawn from the sources in `src/`, so
 they can be changed and made again. They're under the project's licence, GPL-3.0-or-later. Nothing is a photograph or
-someone else's artwork, except the engraving in News's masthead, which is in the public domain in the United States.
+someone else's artwork, except the woodcut in News's masthead, which its maker gave under CC0 1.0.
 
 | Source | What it makes |
 |---|---|
@@ -16,7 +16,7 @@ someone else's artwork, except the engraving in News's masthead, which is in the
 | `src/app-archive.svg` | People's Archive (`apps/archive`): an open book with a crimson ribbon |
 | `src/app-atlas.svg` | Atlas (`apps/atlas`): a folded map with a road, a river and a crimson pin |
 | `src/app-news.svg` | News (`apps/news`): two pages of a newspaper with a crimson masthead |
-| `src/news-press.jpg`, `news-press.py` | News's masthead (`apps/news/data/press-*.png`): an engraving of Bullock's 1865 web press from Robert Hoe's *A Short History of the Printing Press* (1902), via [Project Gutenberg](https://www.gutenberg.org/ebooks/63545), its paper made crimson. Run `python3 branding/news-press.py` after a change |
+| `src/news-press.svg`, `news-press.py` | News's masthead (`apps/news/data/press-*.png`): printers at a hand press, adapted from [Early printing press](https://openclipart.org/detail/272404) by Firkin on Openclipart (CC0 1.0), with a crimson sheet on the press. Run `python3 branding/news-press.py` after a change |
 | `src/app-models.svg` | Models (`apps/models`): a processor on its pins, its core lit crimson |
 | `src/app-assistant.svg` | Voice Assistant (`apps/models/assistant.png`, Models' second entry in Start): a chrome microphone in a crimson ring |
 | `src/app-resources.svg` | Resources (`apps/resources`): boxes on walnut shelves, one crimson |

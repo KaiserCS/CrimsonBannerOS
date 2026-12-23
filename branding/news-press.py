@@ -1,82 +1,71 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""News's masthead picture: William Bullock's web press of 1865, from an old engraving, its paper crimson.
+"""News's masthead picture: printers at a hand press, from an old woodcut, the sheet on the press crimson.
 
     python3 branding/news-press.py      writes apps/news/data/press-dark.png and press-light.png
 
-The engraving (src/news-press.jpg) is from Robert Hoe, "A Short History of the Printing Press" (New York, 1902), as
-Project Gutenberg scanned it (ebook 63545). It's in the public domain in the United States.
+The woodcut (src/news-press.svg) is "Early printing press", drawn as a vector by Firkin for Openclipart from a picture
+in Henry Dulcken's "The Illustrated History of England" (1888): https://openclipart.org/detail/272404, CC0 1.0.
 
-Both pictures keep the press as it was printed, white where it's lit. The paper round it and in its openings is
-taken away: for the light theme only ink is drawn, for the dark one only what the ink left white.
-Needs Pillow and NumPy. The results are committed: run it again only after a change here.
+It's a tall picture and the masthead is a low one, so only the press's working part is kept, from its head beam to the
+sheet, and the room behind the printers is cut away. Both pictures keep the light as it was cut: for the light theme
+the figures are white with black lines, and for the dark one the lines are left clear, so the page shows through them.
+Needs rsvg-convert (librsvg), Pillow and NumPy. The results are committed: run it again only after a change here.
 """
+import io
 import os
+import subprocess
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CRIMSON = np.array([206, 24, 52.0])
-LIT, INK = np.array([244, 243, 240.0]), np.array([24, 24, 24.0])
-HEIGHT = 248            # twice the height it's drawn at, for screens at 200%
+CRIMSON, PALE = (206, 24, 52), (244, 243, 240)
+LIT, WHITE, INK = (244, 243, 240), (255, 255, 255), (24, 24, 26)
+HEIGHT = 420            # three times the height it's drawn at, for screens at up to 300%
 
-# Everything below is in pixels of the engraving at three times its size, cut off at the foot of the press.
-SIZE = (1500, 579)
-SIDES = (72, 1466)      # what's kept: the press's own width, so it ends where the masthead's rule does
-# a point in the paper round the press, and in each opening that shows the paper behind it
-OPENINGS = [(250, 0), (647, 184), (520, 213), (451, 259), (385, 461), (554, 453), (683, 439), (206, 521), (207, 553),
-            (1360, 445), (1258, 442)]
-# the floor, which the masthead's rule stands in for
-FLOOR = [
-    [(330, 505), (468, 505), (468, 579), (330, 579)],
-    [(0, 480), (72, 480), (72, 579), (0, 579)],
-    [(72, 480), (128, 480), (128, 545), (72, 545)],
-    [(165, 566), (270, 543), (330, 538), (330, 579), (165, 579)],
-    [(1432, 440), (1500, 440), (1500, 579), (1350, 579), (1350, 548), (1432, 548)],
+# Everything below is in units of the woodcut drawn 1410 wide.
+WIDTH = 1410
+SCALE = 2               # it's worked on at twice that
+BOX = (26, 336, 1378, 1242)
+# what's kept: the pressman, the inker, the press, the copy on its stand and the compositor at the case
+OUTLINE = [
+    (22, 1242), (22, 545), (62, 522), (122, 532), (132, 572), (150, 592), (166, 545), (182, 470), (208, 428), (262, 418),
+    (318, 432), (342, 480), (340, 545), (330, 562), (372, 570), (412, 592), (438, 650), (442, 440), (450, 356), (482, 349),
+    (720, 345), (944, 337), (962, 350), (962, 432), (984, 436), (984, 600), (1016, 604),
+    (1016, 424), (1080, 430), (1084, 390), (1100, 390), (1106, 432), (1164, 450), (1164, 612), (1240, 618), (1262, 680),
+    (1290, 672), (1264, 612), (1266, 530), (1300, 500), (1340, 468), (1388, 450), (1388, 1242)]
+# the wall seen through the press, left and right of the screw, and between the bar and the screw
+OPENINGS = [
+    [(483, 734), (485, 520), (506, 484), (548, 450), (700, 450), (708, 520), (722, 534), (558, 734)],
+    [(766, 452), (850, 452), (886, 490), (895, 560), (895, 734), (790, 734), (792, 640), (762, 612), (752, 540)],
+    [(704, 600), (690, 640), (654, 668), (652, 728), (622, 728)],
 ]
-# the paper: from the roll up to the bar, on to the top cylinder, and the roll itself
-WEB = [
-    [(163, 402), (415, 190), (520, 196), (428, 282), (290, 390)],
-    [(440, 184), (800, 48), (826, 43), (782, 88), (548, 177)],
-    [(187, 398), (295, 388), (326, 410), (328, 470), (318, 492), (195, 510)],
-]
-ROLL_END = (133, 398, 240, 510)
+# the sheet on the press, its corners from the top left round
+SHEET = [(556, 1072), (956, 1068), (1022, 1160), (606, 1164)]
+# the page printed on it, across and down the sheet from 0 to 1: a headline over two columns
+PRINT = [(0.1, 0.16, 0.9, 0.32)] + [(x, y, x + 0.37, y + 0.07) for x in (0.1, 0.53) for y in (0.46, 0.62, 0.78)]
 
 
-def soft(mask):
-    return np.asarray(mask.filter(ImageFilter.GaussianBlur(1)), dtype=float) / 255
+def on_sheet(u, v):
+    a, b, c, d = (np.array(p, dtype=float) for p in SHEET)
+    return tuple((1 - v) * ((1 - u) * a + u * b) + v * ((1 - u) * d + u * c))
 
 
-def polygons(shapes, ellipse=None):
-    mask = Image.new("L", SIZE, 0)
-    draw = ImageDraw.Draw(mask)
-    for shape in shapes:
-        draw.polygon(shape, fill=255)
-    if ellipse:
-        draw.ellipse(ellipse, fill=255)
-    return mask
-
-
-def openings(light):
-    """The unprinted paper reached from each point of OPENINGS."""
-    # thinned first, so it can't leak through a hairline gap in the drawing
-    white = Image.fromarray(((light > 0.93) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(5))
-    for x, y in OPENINGS:
-        if white.getpixel((x, y)) == 0:
-            raise SystemExit(f"no paper at {x},{y}")
-        if white.getpixel((x, y)) == 255:
-            ImageDraw.floodfill(white, (x, y), 128)
-    found = Image.fromarray(((np.asarray(white) == 128) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(13))
-    return Image.fromarray(np.where(light > 0.55, np.asarray(found), 0).astype(np.uint8))
+def mask(shapes, size, holes=()):
+    m = Image.new("L", size, 0)
+    draw = ImageDraw.Draw(m)
+    for fill, group in ((255, shapes), (0, holes)):
+        for shape in group:
+            draw.polygon([(x * SCALE, y * SCALE) for x, y in shape], fill=fill)
+    return np.asarray(m, dtype=float) / 255
 
 
 def save(colour, alpha, name):
     """Scaled with the colour weighted by its alpha, so the edges keep their colour."""
-    alpha = np.clip(alpha, 0, 1)[..., None]
-    left, right = SIDES
-    size = (round((right - left) * HEIGHT / SIZE[1]), HEIGHT)
-    layers = np.concatenate([colour * alpha, alpha * 255], 2).astype(np.float32)[:, left:right]
+    left, top, right, bottom = (v * SCALE for v in BOX)
+    layers = np.concatenate([colour * alpha[..., None], alpha[..., None] * 255], 2).astype(np.float32)[top:bottom, left:right]
+    size = (round((right - left) * HEIGHT / (bottom - top)), HEIGHT)
     layers = [np.asarray(Image.fromarray(layers[..., i]).resize(size, Image.LANCZOS)) for i in range(4)]
     a = np.clip(layers[3], 0, 255)
     rgb = [np.clip(layer * 255 / np.maximum(a, 1), 0, 255) for layer in layers[:3]]
@@ -85,16 +74,17 @@ def save(colour, alpha, name):
 
 
 def main():
-    page = Image.open(os.path.join(ROOT, "branding", "src", "news-press.jpg")).convert("L")
-    page = page.crop((0, 0, SIZE[0] // 3, SIZE[1] // 3)).resize(SIZE, Image.LANCZOS)
-    light = np.clip((np.asarray(page, dtype=float) - 22) / 214, 0, 1)
-    ink = 1 - light
-    press = (1 - soft(openings(light))) * (1 - soft(polygons(FLOOR)))
-    web = soft(polygons(WEB, ROLL_END)) * press
-    w = web[..., None]
-    save(LIT * (1 - w) + CRIMSON * w, light * press * (1 - web) + web * (0.45 + 0.55 * light), "press-dark.png")
-    save(INK * (1 - w) + CRIMSON * (1 - 0.62 * ink[..., None]) * w,
-         np.maximum(ink * (1 - soft(polygons(FLOOR))), web), "press-light.png")
+    drawn = subprocess.run(["rsvg-convert", "-w", str(WIDTH * SCALE), "-b", "white",
+                            os.path.join(ROOT, "branding", "src", "news-press.svg")], check=True, capture_output=True)
+    page = Image.open(io.BytesIO(drawn.stdout)).convert("L")
+    light = np.asarray(page, dtype=float) / 255
+    kept = mask([OUTLINE], page.size, OPENINGS)
+    sheet = mask([SHEET], page.size)[..., None]
+    lines = mask([[on_sheet(x, y), on_sheet(r, y), on_sheet(r, b), on_sheet(x, b)] for x, y, r, b in PRINT], page.size)[..., None]
+    printed = np.array(CRIMSON) * (1 - lines) + np.array(PALE) * lines
+    save(np.array(LIT) * (1 - sheet) + printed * sheet, light * kept, "press-dark.png")
+    paper = np.array(WHITE) * (1 - sheet) + printed * sheet
+    save(np.array(INK) * (1 - light[..., None]) + paper * light[..., None], kept, "press-light.png")
 
 
 main()

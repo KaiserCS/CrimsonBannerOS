@@ -101,20 +101,20 @@ internal class Edition : Gtk.Box {
         return dot;
     }
 
-    // An engraving of a web press, scaled down to fit a narrow window. It's only decoration, so it says nothing to a
+    // A woodcut of printers at a hand press, scaled down to fit a narrow window. It's only decoration, so it says nothing to a
     // screen reader.
     public static Gtk.Widget vignette (bool small = false) {
         var press = (Gtk.DrawingArea) Object.new (typeof (Gtk.DrawingArea),
                                                   "accessible-role", Gtk.AccessibleRole.PRESENTATION);
-        press.content_height = small ? 90 : 124;
+        press.content_height = small ? 100 : 140;
         press.hexpand = true;
         if (small) {
-            press.content_width = 217;
+            press.content_width = 149;
             press.halign = Gtk.Align.CENTER;
         }
         press.set_draw_func ((area, cr, w, h) => {
             var ink = area.get_color ();
-            var picture = engraving (ink.red + ink.green + ink.blue > 1.5);
+            var picture = woodcut (ink.red + ink.green + ink.blue > 1.5);
             if (picture == null || w < 120) return;
             double scale = double.min ((double) w / picture.get_width (), (double) h / picture.get_height ());
             cr.translate (w - picture.get_width () * scale, h - picture.get_height () * scale);
@@ -129,7 +129,7 @@ internal class Edition : Gtk.Box {
     private static Cairo.ImageSurface? on_dark;
     private static Cairo.ImageSurface? on_light;
 
-    private static Cairo.ImageSurface? engraving (bool dark) {
+    private static Cairo.ImageSurface? woodcut (bool dark) {
         if (dark) return on_dark ?? (on_dark = load ("press-dark.png"));
         return on_light ?? (on_light = load ("press-light.png"));
     }

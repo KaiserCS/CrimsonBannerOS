@@ -7,7 +7,7 @@ publish for reading apps (RSS and Atom), keeps their articles on your computer a
 
 Once you follow a feed, News opens on Front Page. The newest unread article leads, or the newest article if
 you have read them all. The next two spaces go to other feeds when possible. The remaining headlines run newest
-first, up to ten stories in total. Choose any story to open it in All articles. The printing press in the
+first, up to ten stories in total. Choose any story to open it in All articles. The woodcut in the
 masthead comes with News. No pictures are fetched.
 
 At narrower widths, use the menu to reach your feeds. In a single pane, **Articles** takes you back to the list.
@@ -74,10 +74,11 @@ and `read` and `saved` when they're true. The top level's `checked` is the last 
 
 ## The masthead's picture
 
-The press is William Bullock's of 1865, the first to print from a continuous roll of paper. The engraving is from
-Robert Hoe's *A Short History of the Printing Press* (New York, 1902), as scanned by
-[Project Gutenberg](https://www.gutenberg.org/ebooks/63545). It's in the public domain in the United States. News
-colours its paper crimson.
+Printers at a hand press: one pulls the bar, one holds the ink balls and one sets type. It's adapted from
+[Early printing press](https://openclipart.org/detail/272404), drawn by Firkin for Openclipart from a picture in Henry
+Dulcken's *The Illustrated History of England* (1888) and given under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). News crops it, cuts away the room and prints a crimson
+sheet on the press.
 
 ## Building
 
