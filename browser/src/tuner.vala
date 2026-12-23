@@ -65,6 +65,7 @@ public class Tuner : Gtk.Box {
     private TunerFace face = new TunerFace ();
     private Gtk.Image security = new Gtk.Image ();
     private Gtk.Label percent = new Gtk.Label (null);
+    private Gtk.Button keep = new Gtk.Button ();
     private Gtk.Button star = new Gtk.Button ();
 
     public Tuner () {
@@ -83,12 +84,17 @@ public class Tuner : Gtk.Box {
         star.add_css_class ("flat");
         star.add_css_class ("tuner-star");
         star.action_name = "win.bookmark";
+        keep.icon_name = "folder-documents-symbolic";
+        keep.add_css_class ("flat");
+        keep.add_css_class ("tuner-star");
+        keep.action_name = "win.keep";
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         row.add_css_class ("tuner-row");
         row.valign = Gtk.Align.START;
         row.append (security);
         row.append (address);
         row.append (percent);
+        row.append (keep);
         row.append (star);
         var over = new Gtk.Overlay ();
         over.hexpand = true;
@@ -108,6 +114,19 @@ public class Tuner : Gtk.Box {
         star.icon_name = on ? "starred-symbolic" : "non-starred-symbolic";
         star.tooltip_text = on ? "Remove bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
         star.update_property (Gtk.AccessibleProperty.LABEL, on ? "Remove bookmark" : "Bookmark this page", -1);
+    }
+
+    /// The key that keeps the page: lit when there's a copy, from `day`.
+    public void show_kept (string? day, bool can, bool busy) {
+        keep.visible = can || busy || day != null;
+        if (day != null && !busy) keep.add_css_class ("lit"); else keep.remove_css_class ("lit");
+        string say = "Keep in the Library";
+        if (busy) say = "Keeping this page…";
+        else if (day != null) say = @"Kept on $day" + (can ? ". Keep it again" : "");
+        string tip = say;
+        if (can && !busy) tip += " (Ctrl+Shift+S)";
+        keep.tooltip_text = tip;
+        keep.update_property (Gtk.AccessibleProperty.LABEL, say, -1);
     }
 
     /// An icon and what it means, which screen readers hear with the address.

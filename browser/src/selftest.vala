@@ -267,7 +267,7 @@ private class SelfTest : Object {
         check (app.store.pins ().length == 1 && (yield ask (w.current, "document.querySelectorAll('.pins li').length+document.querySelector('.now .pin').textContent")) == "1Unpin", "the key under the covers pins the one in front");
 
         expect ("loaded");
-        yield ask (w.current, "document.querySelector('.store').click()");
+        yield ask (w.current, "document.querySelector('.store[href$=extensions]').click()");
         yield arrived ();
         check ((yield titled (w, "Extension Store")) && w.address.text == "" && !w.lookup_action ("pin").enabled, "beside it is the way to the store");
         check ((yield ask (w.current, FIND)) == "true|true|true|true|true", "the store flips like home, says what the one in front is, and finds by name, kind and licence");
@@ -321,6 +321,12 @@ private class SelfTest : Object {
                 type = "image/svg+xml";
                 body = "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400'><rect width='600' height='400' fill='#0a0'/></svg>";
                 picture_cookies += msg.get_request_headers ().get_list ("Cookie") ?? "";
+            } else if (path == "/kept") {
+                if (site_gone) msg.set_status (404, null);
+                body = site_gone ? "<title>Not found</title>gone" : KEPT_PAGE;
+            } else if (path == "/kept.css" || path == "/more.css") {
+                type = "text/css";
+                body = path == "/kept.css" ? "@import 'more.css' screen; .far { width: 10px; background: url(ok.png?ground) }" : ".far { height: 77px } p:not(:defined) { color: red }";
             } else if (path == "/keys") body = KEYS_PAGE;
             else if (path == "/visit") body = VISIT_PAGE;
             else if (path == "/headers") { type = "text/plain"; body = msg.get_request_headers ().get_one ("X-Visitor") ?? "none"; }
@@ -338,6 +344,7 @@ private class SelfTest : Object {
         server.listen_local (0, Soup.ServerListenOptions.IPV4_ONLY);
         return server.get_uris ().data.get_port ();
     }
+    private bool site_gone;
     private string asked_for = "";
     private string picture_cookies = "";
 
@@ -379,6 +386,93 @@ private class SelfTest : Object {
         p.close ();
         app.store.toggle_bookmark (url, null);
     }
+
+    private const string KEPT_PAGE = "<!doctype html><meta charset=utf-8><title>Kept page</title><meta http-equiv=refresh content='600;url=/elsewhere'><link rel=stylesheet href=kept.css><p id=words>static</p>"
+        + "<div class=far onclick=\"document.title='ran'\"></div><img id=set srcset='ok.png?large 2x, ok.png?small 1x' src=ok.png?plain><img id=late loading=lazy src=ok.png?late style='margin-top:6000px'>"
+        + "<div id=shade></div><iframe srcdoc='<b>framed</b>'></iframe><iframe src='http://localhost:1/other' width=300 height=200></iframe><input type=password value=secret><a href='#words'>up</a><a id=on href=/page>on</a>"
+        + "<script>words.textContent='Made by a script: Überraschung'; shade.attachShadow({mode:'open'}).innerHTML='<style>i{color:rgb(1,2,3)}</style><i>in the shade</i><img src=ok.png?shade>'</script>";
+
+    /// Keeping a page, finding it by its words, and opening the copy when the site has let it go.
+    private async void library (BrowserWindow w, string here) throws Error {
+        var url = here + "/kept";
+        yield go (w.current, url);
+        expect ("kept");
+        w.activate_action ("keep", null);
+        yield arrived ();
+        var k = app.library.shelf.of (url);
+        check (k != null && k.title == "Kept page" && w.current.view.title == "Kept page", "Ctrl+Shift+S keeps the page, and leaves it as it was");
+        if (k == null) return;
+        string file;
+        FileUtils.get_contents (k.path, out file);
+        check (!file.contains ("<script") && !file.contains ("onclick") && !file.contains ("secret") && !file.contains ("refresh") && !file.contains ("crimson-copy:"), "without its scripts, or what's in a password's field");
+        app.store.flush ();
+        site_gone = true;
+        asked_for = "";
+        expect ("loaded");
+        w.current.load (url);
+        yield arrived ();
+        check (w.current.noticed.contains ("You kept a copy"), "when the site says the page is gone, the copy is offered");
+        expect ("loaded");
+        w.current.press_notice ();
+        yield arrived ();
+        check (w.current.copy != null && w.current.noticed.contains ("Your copy") && w.address.text == url, "it opens under the page's own address, and says it's a copy");
+        asked_for = "";
+        var seen = yield ask (w.current, KEPT);
+        check (seen == "CSS1Compat|Made by a script: Überraschung|10px 77px|true|1,1,1|rgb(1, 2, 3)|framed|not kept|#words|", "with its text, styles, pictures, frames and shadow trees (" + seen + ")");
+        yield ask (w.current, "document.querySelector('.far').click(); document.body.insertAdjacentHTML('beforeend', '<img src=" + here + "/ok.png?leak><img src=x onerror=\"document.title=1\">')");
+        yield pause (400);
+        check (w.current.view.title == "Kept page" && asked_for == "", "nothing in it runs or asks the network for anything");
+        check (!w.lookup_action ("keep").enabled && !(app.store.history (5)[0].url.has_prefix ("file:")), "a copy can't be kept again, and isn't in the history");
+        w.finds.look ("uberrasch script");
+        check (w.finds.rows ().contains ("Kept page, Kept ") && w.finds.rows ().contains ("Made by a script"), "typing words from it in the address finds it, with the line they're in");
+        w.finds.look ("site page");
+        check (w.finds.rows ().contains (here + "/page"), "and pages visited, by their names");
+        w.finds.popdown ();
+
+        expect ("loaded");
+        w.activate_action ("library", null);
+        yield arrived ();
+        yield titled (w, "Library");
+        var facts = yield ask (w.current, "document.querySelectorAll('.flow .cover').length + '|' + document.querySelector('.now a').textContent + '|' + document.querySelector('.about dl').textContent.includes('127.0.0.1') + '|' + (document.querySelector('.picture')?.naturalWidth)");
+        check (facts == "%d|Kept page|true|600".printf (app.library.shelf.pages ().length), "the Library has it as a cover, made of how it looked (" + facts + ")");
+        yield ask (w.current, "(i => { i.value = 'nowhere'; i.dispatchEvent(new Event('input')); })(document.querySelector('.find input'))");
+        yield pause (300);
+        var none = yield ask (w.current, "document.querySelector('.count').textContent");
+        yield ask (w.current, "(i => { i.value = 'shade'; i.dispatchEvent(new Event('input')); })(document.querySelector('.find input'))");
+        yield pause (300);
+        check (none == "0 pages" && (yield ask (w.current, "document.querySelector('.count').textContent")) == "1 page", "finding there looks inside the pages too");
+        expect ("loaded");
+        yield ask (w.current, "document.querySelector('.about .main').click()");
+        yield arrived ();
+        check (w.current.copy != null, "Open opens it");
+        expect ("loaded");
+        w.activate_action ("back", null);
+        yield arrived ();
+        yield titled (w, "Library");
+        expect ("loaded");
+        yield ask (w.current, "document.querySelectorAll('.about .key')[2].click()");
+        yield arrived ();
+        check (app.library.shelf.of (url) == null && !FileUtils.test (k.path, FileTest.EXISTS), "and Remove deletes it");
+        site_gone = false;
+
+        yield go (w.current, url);
+        expect ("kept");
+        w.activate_action ("bookmark", null);
+        yield arrived ();
+        check (app.library.shelf.of (url) != null, "a page that's bookmarked is kept as well");
+        app.store.toggle_bookmark (url, null);
+        app.library.shelf.remove (app.library.shelf.of (url));
+        var p = app.open_window (true);
+        p.add_tab (url, true);
+        p.present ();
+        yield pause (800);
+        check (!p.lookup_action ("keep").enabled, "and nothing from a private window");
+        p.close ();
+    }
+
+    private const string KEPT = """(() => { const q = s => document.querySelector(s), far = getComputedStyle(q('.far')), shade = q('#shade').shadowRoot;
+        return [document.compatMode, q('#words').textContent, far.width + ' ' + far.height, far.backgroundImage.startsWith('url("data:image/png'), [q('#set'), q('#late'), shade.querySelector('img')].map(i => i.naturalWidth).join(),
+        getComputedStyle(shade.querySelector('i')).color, q('iframe').contentDocument ? q('iframe').contentDocument.body.textContent : 'framed', [...document.querySelectorAll('div')].some(d => d.textContent.includes('not kept')) ? 'not kept' : '', q('a').getAttribute('href'), q('[type=password]').value].join('|'); })()""";
 
     /// Waits for a page's own script to have left something, for up to five seconds.
     private async string left_on (Tab t, string name) {
@@ -512,6 +606,7 @@ private class SelfTest : Object {
         yield blocker (w, runner, here);
         yield packed (w, runner, here);
         yield covers (w, here);
+        yield library (w, here);
         yield from_the_store (w, runner, here);
         yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));

@@ -103,7 +103,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
     /// The home page, which a new tab opens with: the bookmarks as covers to flip through, the first nine with a number
     /// (Alt and the number opens one from anywhere, the number alone from here), then, outside private windows, the pages
     /// visited last. The address bar is the search.
-    public string start (Store store, Covers covers, bool private_window, int in_store) {
+    public string start (Store store, Covers covers, bool private_window, int in_store, int in_library) {
         var h = head ("Home");
         var marks = store.bookmarks ();
         int shown = int.min (marks.length, COVERS), count = shown;
@@ -121,10 +121,13 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
             h.append (list.str);
             h.append_printf (DIAL, count - 1);
         }
+        string held = "Pages you keep go here";
+        if (in_library > 0) held = in_library == 1 ? "1 page kept" : @"$in_library pages kept";
         h.append ("<div class=shelf><section class='pane pins' aria-label=Pinned>");
         h.append (pins (store, covers));
-        h.append_printf ("</section><a class='pane store' href='%s'><span class=fan aria-hidden=true><i class='cover i2 s0'><b class=art></b></i><i class='cover i1 s3'><b class=art></b></i><i class='cover i0 s2'><b class=art></b></i></span>"
-            + "<span><strong>Extension Store</strong><small>%d that work here</small></span></a></div>", STORE_URL, in_store);
+        h.append_printf ("</section><div class=ways><a class='pane store' href='%s'><span class='fan books' aria-hidden=true><i class='cover i3 s0'></i><i class='cover i0 s0'></i><i class='cover i1 s0'></i><i class='cover i2 s0'></i></span>"
+            + "<span><strong>Library</strong><small>%s</small></span></a><a class='pane store' href='%s'><span class=fan aria-hidden=true><i class='cover i2 s0'><b class=art></b></i><i class='cover i1 s3'><b class=art></b></i><i class='cover i0 s2'><b class=art></b></i></span>"
+            + "<span><strong>Extension Store</strong><small>%d that work here</small></span></a></div></div>", LIBRARY_URL, held, STORE_URL, in_store);
         if (marks.length == 0) h.append ("<p class='note muted'>Your bookmarks go here. Press Ctrl+D on a page to add it.</p>");
         if (private_window) h.append ("<p class='note muted'>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark or pin are kept.</p>");
         if (marks.length > shown) {
@@ -218,6 +221,49 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         h.append (part ("home.js"));
         h.append (part ("shop.js"));
         h.append ("states(" + shop.states () + ");</script></body></html>");
+        return h.str;
+    }
+
+    /// The Library: the pages kept last as covers, made of how each looked, the rest as a list, and finding any by a word in it (library.js).
+    public string library (LibraryShelf shelf) {
+        const int FRONT = 60;
+        var h = head ("Library");
+        var all = shelf.pages ();
+        if (all.length == 0) {
+            h.append ("<p class='note muted'>Nothing kept yet. Press Ctrl+Shift+S on a page, or the folder beside the star, and it stays here with its pictures, even after the site has gone.</p></body></html>");
+            return h.str;
+        }
+        h.append ("<nav aria-label='Kept pages'><ol class=flow>");
+        uint ink = 9;
+        int shown = int.min (all.length, FRONT);
+        for (int i = 0; i < shown; i++) {
+            var k = all[i];
+            var look = new Look ();
+            string picture, icon;
+            shelf.pictures (k, out picture, out icon);
+            if (Look.is_picture (picture)) look.picture = picture;
+            if (Look.is_picture (icon)) look.icon = icon;
+            look.plate = true;
+            look.over = host (k.url);
+            look.under = k.day;
+            var more = new StringBuilder ();
+            string[,] facts = { { "id", k.id }, { "site", k.about != "" ? k.about : k.url }, { "from", host (k.url) }, { "kept", k.day }, { "size", format_size (k.size) }, { "url", k.url } };
+            for (int n = 0; n < facts.length[0]; n++) more.append_printf (" data-%s=\"%s\"", facts[n, 0], html_escape (facts[n, 1]));
+            ink = sleeve (h, "li", k.title, "redstar:open?" + k.id, host (k.url), more.str, 0, ink, look);
+        }
+        h.append_printf (DIAL, shown - 1);
+        h.append ("<div class=shelf><section class='pane about' aria-label='The one in front' aria-live=polite><dl></dl><p class=keys><a class='key main'>Open</a><a class=key>Live Page</a><a class=key role=button>Remove…</a></p></section>"
+            + "<section class='pane find' aria-label=Find><h2>Find</h2><input type=search placeholder='Any word in a page' aria-label='Any word in a page'><p class=count role=status></p></section></div>");
+        if (all.length > shown) {
+            h.append ("<div class=more><h2>Kept before</h2>");
+            for (int i = shown; i < all.length; i++)
+                h.append_printf ("<a class=row href=\"redstar:open?%s\" data-id=%s title=\"%s\"><span>%s</span><span class=muted>%s · %s</span></a>", all[i].id, all[i].id, html_escape (all[i].url), html_escape (all[i].title), html_escape (host (all[i].url)), all[i].day);
+            h.append ("</div>");
+        }
+        h.append ("<script>");
+        h.append (part ("home.js"));
+        h.append (part ("library.js"));
+        h.append ("</script></body></html>");
         return h.str;
     }
 

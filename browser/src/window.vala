@@ -19,6 +19,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private const int NARROW = 640;
     private bool narrow;
     private Tuner tuner = new Tuner ();
+    public Finds finds;
     private Gtk.Button new_tab;
     private Gtk.Box toolbar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.Button back;
@@ -43,7 +44,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
@@ -146,6 +147,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
         address.placeholder_text = private_window ? "Search privately or type an address" : "Search the web or type an address";
         address.activate.connect (() => {
+            finds.popdown ();
             var to = url_from_input (address.text, app.store.search_template ());
             if (to == null) return;
             editing = false;
@@ -158,18 +160,31 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             editing = true;
             Idle.add (() => { if (editing) address.select_region (0, -1); return Source.REMOVE; });
         });
-        focus.leave.connect (() => { editing = false; if (!closing) show_address (); });
+        focus.leave.connect (() => { editing = false; finds.popdown (); if (!closing) show_address (); });
         address.add_controller (focus);
         var keys = new Gtk.EventControllerKey ();
         keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
         keys.key_pressed.connect ((key, code, mods) => {
+            if (finds.key (key)) {
+                address.update_property (Gtk.AccessibleProperty.DESCRIPTION, finds.said, -1);
+                return true;
+            }
             if (key != Gdk.Key.Escape) return false;
+            finds.popdown ();
             editing = false;
             show_address ();
             if (current != null) current.view.grab_focus ();
             return true;
         });
         address.add_controller (keys);
+        finds = new Finds (app, private_window, tuner);
+        address.changed.connect (() => { if (editing) finds.look (address.text); });
+        finds.chosen.connect ((to) => {
+            editing = false;
+            var t = current ?? add_tab (null, true);
+            t.load (to);
+            t.view.grab_focus ();
+        });
         toolbar.append (tuner);
 
         new_tab = tool ("tab-new-symbolic", "New tab", "Ctrl+T", "win.new-tab");
@@ -267,8 +282,12 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void show_address () { if (!editing) address.text = current != null ? current.address () : ""; }
 
     private void show_star () {
-        bool on = current != null && current.view.uri != null && app.store.is_bookmarked (current.view.uri);
+        bool on = current != null && app.store.is_bookmarked (current.address ());
         tuner.show_star (on);
+        var kept = current != null && current.address () != "" ? app.library.shelf.of (current.address ()) : null;
+        bool can = current != null && current.can_keep;
+        tuner.show_kept (kept != null ? kept.day : null, can, current != null && current.keeping);
+        ((SimpleAction) lookup_action ("keep")).set_enabled (can && !current.keeping);
         ((SimpleAction) lookup_action ("bookmark")).set_enabled (current != null && current.address () != "");
     }
 
@@ -277,7 +296,10 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         string? tip = null;
         // nothing is known about a connection until the page starts to arrive
         var at = current != null && current.arrived ? current.view.uri ?? "" : "";
-        if (at.has_prefix ("https://")) {
+        if (current != null && current.copy != null) {
+            icon = "folder-documents-symbolic";
+            tip = "Your copy, from the Library";
+        } else if (at.has_prefix ("https://")) {
             bool good = current.encrypted;
             icon = good ? "channel-secure-symbolic" : "channel-insecure-symbolic";
             tip = good ? "Secure connection" : "This site's certificate has a problem";
@@ -355,7 +377,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         app.keys.left (t);
         app.extensions.tab_event (t, "removed");
         rack.follow (tabs);
-        if (!private_window && t.address () != "") closed.add (t.address ());
+        if (!private_window && t.address () != "") closed.add (t.to_reopen ());
         if (tabs.get_n_pages () == 0) { close (); return; }
         update ();
         if (!private_window) app.session_changed ();
@@ -365,6 +387,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         app.window_closing (this);
         closing = true;
         extensions.shut ();
+        finds.unparent ();
         for (int i = 0; i < tabs.get_n_pages (); i++) {
             var t = (Tab) tabs.get_nth_page (i);
             t.gone = true;
@@ -450,9 +473,11 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             visits.append_section (null, clear);
             places.append_submenu ("History", visits);
         }
+        places.append ("Library", "win.library");
         m.append_section (null, places);
 
         var page = new Menu ();
+        page.append ("Keep in the Library", "win.keep");
         page.append ("Pin to Home", "win.pin");
         page.append ("Find in Page…", "win.find");
         var zoom = new Menu ();
@@ -477,6 +502,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         choices.append_submenu ("Search Engine", engines);
         var prefs = new Menu ();
         prefs.append ("Pictures on Covers", "app.cover-pictures");
+        prefs.append ("Keep Bookmarked Pages", "app.keep-bookmarks");
         prefs.append ("Fold the Tabs", "app.fold-tabs");
         prefs.append ("Tabs Across the Top", "app.tabs-on-top");
         prefs.append ("Show Bookmarks", "app.show-bookmarks-bar");
@@ -585,7 +611,10 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     }
     private void act_bookmark () {
         if (current == null || current.address () == "") return;
-        if (app.store.toggle_bookmark (current.address (), current.view.title)) app.covers.look.begin (current);
+        if (app.store.toggle_bookmark (current.address (), current.view.title)) {
+            app.covers.look.begin (current);
+            if (app.store.settings ().keep_bookmarks) app.library.keep.begin (current, false);
+        }
         app.bookmarks_changed ();
     }
     private void act_pin (SimpleAction a, Variant? on) {
@@ -595,6 +624,8 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         app.pins_changed ();
     }
     private void act_store () { if (current != null) current.load (STORE_URL); else add_tab (STORE_URL, true); }
+    private void act_keep () { if (current != null) app.library.keep.begin (current, true); }
+    private void act_library () { if (current != null) current.load (LIBRARY_URL); else add_tab (LIBRARY_URL, true); }
     private void turn (int by) {
         int n = tabs.get_n_pages ();
         if (n > 1) tabs.set_current_page ((tabs.get_current_page () + n + by) % n);

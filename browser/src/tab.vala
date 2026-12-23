@@ -27,6 +27,18 @@ public class Tab : Gtk.Box {
     public bool in_front { get { return win.current == this; } }
     public int place { get { return win.tabs.page_num (this); } }
     public Gtk.Window window { get { return win; } }
+    /// The page kept in the Library that's shown here, when it is one.
+    public Kept? copy { get; private set; }
+    /// A copy is being made of the page.
+    public bool keeping;
+    public bool can_keep {
+        get {
+            if (gone || in_private || copy != null || trouble == view.uri || !arrived || !shown_uri.has_prefix ("http")) return false;
+            var main = view.get_main_resource ();
+            var kind = main != null && main.response != null ? main.response.mime_type ?? "" : "";
+            return kind == "" || kind.has_prefix ("text/") || kind.contains ("html") || kind.contains ("xml");
+        }
+    }
     /// Times in a row this page asked for a security key and was turned down: it isn't let go on for ever.
     public int key_refusals = 0;
     /// The page came over a connection whose certificate is good.
@@ -46,6 +58,13 @@ public class Tab : Gtk.Box {
     private Gtk.Label link = new Gtk.Label (null);
     private bool recorded;              // this load's visit is in the history
     private bool entering_reader;
+    private string? trouble;            // the address that couldn't be opened, or that the site says is gone
+    private string? asked;              // the address this load began with
+    private HashTable<string, WebKit.WebResource> parts = new HashTable<string, WebKit.WebResource> (str_hash, str_equal);
+    private Gtk.Box notice = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+    private Gtk.Label notice_words = new Gtk.Label (null);
+    private Gtk.Button notice_key = Crimson.pill ("");
+    private string notice_to = "";
     private string? reader_of;
 
     // (the window isn't called "win" here: a signal handler that uses a parameter keeps the whole tab alive for good)
@@ -76,7 +95,20 @@ public class Tab : Gtk.Box {
         link.can_target = false;
         link.visible = false;
         over.add_overlay (link);
-        sheet = Crimson.deck_sheet (over, "under-bar");
+        notice.add_css_class ("copy-notice");
+        notice.visible = false;
+        notice_words.xalign = 0;
+        notice_words.hexpand = true;
+        notice_words.wrap = true;
+        notice_key.valign = Gtk.Align.CENTER;
+        notice_key.clicked.connect (() => { load (notice_to); view.grab_focus (); });
+        notice.append (new Gtk.Image.from_icon_name ("folder-documents-symbolic"));
+        notice.append (notice_words);
+        notice.append (notice_key);
+        var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        page.append (notice);
+        page.append (over);
+        sheet = Crimson.deck_sheet (page, "under-bar");
         append (sheet);
 
         head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
@@ -113,6 +145,7 @@ public class Tab : Gtk.Box {
         view.load_changed.connect (load_changed);
         view.load_failed.connect (load_failed);
         view.load_failed_with_tls_errors.connect ((failing, cert, flags) => {
+            trouble = failing;
             show_error (failing, "This connection isn't private",
                 "The site's certificate couldn't be verified, so someone could be reading or changing what you send and receive. "
                 + "Crimson Online didn't open it.");
@@ -133,7 +166,10 @@ public class Tab : Gtk.Box {
             link.visible = on;
         });
         view.context_menu.connect ((menu, hit) => { app.extensions.add_menu (this, menu, hit); return false; });
-        view.resource_load_started.connect ((resource, request) => app.extensions.follow (this, resource, request));
+        view.resource_load_started.connect ((resource, request) => {
+            app.extensions.follow (this, resource, request);
+            if (!win.private_window && parts.size () < 4000 && resource.uri.has_prefix ("http")) parts[resource.uri.split ("#")[0]] = resource;
+        });
         // (not connect (): Vala would hand WebKit a reference of its own to the new view, which nobody gives back)
         Signal.connect (view, "create", (Callback) open_popup, this);
         view.close.connect (shut);
@@ -164,9 +200,48 @@ public class Tab : Gtk.Box {
 
     /// The page's address, "" for a new tab.
     public string address () {
+        if (copy != null) return copy.url;
         var u = view.uri ?? uri ?? "";
         return own_page (u) || u == "about:blank" ? "" : u;
     }
+
+    /// What opens this again as it is: the copy, when it's one from the Library.
+    public string to_reopen () {
+        if (copy != null) return copy.file_uri;
+        return address ();
+    }
+
+    /// A picture, style sheet or font of this page's as it arrived, with a 0 after it; null for what isn't here.
+    public async uint8[]? loaded (string address) {
+        var r = parts[address];
+        if (r == null) return null;
+        try {
+            var got = yield r.get_data (null);
+            if (got.length == 0) return null;
+            var all = new uint8[got.length + 1];
+            Memory.copy (all, got, got.length);
+            return all;
+        } catch (Error e) { return null; }
+    }
+
+    /// A line over the page: that it's a copy, or that there is one of a page that's gone.
+    private void show_notice () {
+        copy = app.library.shelf.opened (view.uri);
+        var kept = copy == null && trouble != null && trouble == view.uri ? app.library.shelf.of (trouble) ?? app.library.shelf.of (asked) : null;
+        notice.visible = copy != null || kept != null;
+        if (copy != null) {
+            notice_words.label = "Your copy, kept on %s. Its scripts are off.".printf (copy.day);
+            notice_key.label = "Open the Live Page";
+            notice_to = copy.url;
+        } else if (kept != null) {
+            notice_words.label = "You kept a copy of this page on %s.".printf (kept.day);
+            notice_key.label = "Open Your Copy";
+            notice_to = kept.file_uri;
+        }
+    }
+    /// For the self-test.
+    public string noticed { get { return notice.visible ? notice_words.label : ""; } }
+    public void press_notice () { notice_key.clicked (); }
 
     public void show_error (string? at, string heading, string detail) {
         view.load_alternate_html (Pages.error (at, heading, detail), at ?? "about:blank", null);
@@ -199,10 +274,15 @@ public class Tab : Gtk.Box {
     }
 
     private void load_changed (WebKit.LoadEvent ev) {
-        if (ev == WebKit.LoadEvent.STARTED) recorded = arrived = false;
+        if (ev == WebKit.LoadEvent.STARTED) {
+            recorded = arrived = false;
+            asked = view.uri;
+            parts.remove_all ();
+        }
         if (ev == WebKit.LoadEvent.COMMITTED) {
             arrived = true;
             shown_uri = view.uri ?? "";
+            show_notice ();
             app.extensions.went (this);
             app.keys.left (this);
             key_refusals = 0;
@@ -212,7 +292,7 @@ public class Tab : Gtk.Box {
         }
         if (ev == WebKit.LoadEvent.FINISHED) {
             arrived = true;             // (one that became a download leaves the page before it)
-            if (!win.private_window && !recorded && address () != "") {
+            if (!win.private_window && !recorded && copy == null && address () != "") {
                 app.store.record_visit (view.uri, view.title, app.self_test);
                 recorded = true;
             }
@@ -227,6 +307,7 @@ public class Tab : Gtk.Box {
         if (err.matches (WebKit.NetworkError.quark (), WebKit.NetworkError.CANCELLED)
             || err.matches (WebKit.PolicyError.quark (), WebKit.PolicyError.FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE)
             || err.matches (WebKit.MediaError.quark (), MEDIA_ERROR_WILL_HANDLE_LOAD)) return false;     // stopped, or a download now
+        trouble = failing;
         show_error (failing, "This page didn't load", err.message);
         return true;
     }
@@ -238,7 +319,8 @@ public class Tab : Gtk.Box {
             // a key on one of the browser's own pages. Nobody else's page is heard, and none of ours is without a press
             if (to.has_prefix ("redstar:") && !own_page (to)) {
                 d.ignore ();
-                if (own_page (shown_uri) && (a.is_user_gesture () || app.self_test)) app.own_page_asks (win, to);
+                // (looking for words in the Library changes nothing)
+                if (own_page (shown_uri) && (a.is_user_gesture () || app.self_test || to.has_prefix ("redstar:find?"))) app.own_page_asks (win, to);
                 return true;
             }
             if (site_blocked (app.store.settings ().blocked_sites, to)) {
@@ -255,6 +337,11 @@ public class Tab : Gtk.Box {
             }
         } else if (type == WebKit.PolicyDecisionType.RESPONSE) {
             var r = (WebKit.ResponsePolicyDecision) d;
+            if (r.is_main_frame_main_resource ()) {
+                var code = r.response.status_code;
+                // (0: the browser's own words in place of the page)
+                if (code == 404 || code == 410 || code == 451 || code >= 500) trouble = r.response.uri; else if (code != 0) trouble = null;
+            }
             if (r.is_main_frame_main_resource () && !r.is_mime_type_supported ()) { d.download (); return true; }
         }
         return false;

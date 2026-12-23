@@ -291,6 +291,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   *23 Dec 2026: covers are made of what a page says of itself: its picture, icon, colour and description (the owner's
   request, `browser/src/covers.vala`). A picture is fetched only for a bookmarked or pinned page, without cookies, and
   drawn again in a process apart. **Pictures on Covers** in the menu's settings turns it off and deletes them.*
+  *23 Dec 2026: a [Library](browser/LIBRARY.md) keeps pages whole on the computer, finds them by any word from the address, and offers
+  the copy when a site is gone (the owner's decision, first of the plan for what sets the browser apart). Bookmarked pages are kept too, which can be turned off.*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). It needs trying
   with real ones, and an independent security review. Passkeys kept on the computer come after.*

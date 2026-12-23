@@ -10,9 +10,10 @@ namespace Online {
 
 public const string START_URL = "redstar:start";
 public const string STORE_URL = "redstar:extensions";
+public const string LIBRARY_URL = "redstar:library";
 
-/// A page the browser writes itself: home and the store.
-public bool own_page (string url) { return url == START_URL || url.split ("#")[0] == STORE_URL; }
+/// A page the browser writes itself: home, the store and the Library.
+public bool own_page (string url) { return url == START_URL || url.split ("#")[0] in new string[] { STORE_URL, LIBRARY_URL }; }
 
 public class App : Gtk.Application {
     public Store store;
@@ -23,6 +24,7 @@ public class App : Gtk.Application {
     public Ext.Runner extensions;
     public Ext.Shop shop;
     public Covers covers;
+    public Library library;
     /// Security keys, for sites (passkeys.vala).
     public Keys.Desk keys;
     public bool self_test;
@@ -45,7 +47,7 @@ public class App : Gtk.Application {
         { "new-window", act_new_window }, { "new-private-window", act_new_private },
         { "clear-history", act_clear_history }, { "quit", act_quit },
         { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
-        { "cover-pictures", null, null, "true", act_covers }, { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
+        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
         { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
         { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
     };
@@ -95,12 +97,14 @@ public class App : Gtk.Application {
             var from = req.get_web_view ().get_root () as BrowserWindow;
             // one not in a window yet can't be told apart: nothing visited is shown to it
             var html = req.get_path () == "extensions" ? Pages.shop (shop, extensions)
-                : Pages.start (store, covers, from == null || from.private_window, shop.shown.length);
+                : req.get_path () == "library" ? Pages.library (library.shelf)
+                : Pages.start (store, covers, from == null || from.private_window, shop.shown.length, library.shelf.pages ().length);
             req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
         });
 
         filters = new Filters (cache);
         covers = new Covers (this, cache);
+        library = new Library (this, Environment.get_user_data_dir ());
         extensions = new Ext.Runner (this, cache);
         shop = new Ext.Shop (this);
         keys = new Keys.Desk (this);
@@ -185,6 +189,7 @@ public class App : Gtk.Application {
             { "win.zoom-in", "<Control>plus <Control>equal <Control>KP_Add" }, { "win.zoom-out", "<Control>minus <Control>KP_Subtract" },
             { "win.zoom-reset", "<Control>0 <Control>KP_0" }, { "win.print", "<Control>p" }, { "win.reader", "F9 <Control><Alt>r" },
             { "win.save-pdf", "<Control>s" }, { "win.inspector", "F12 <Control><Shift>i" }, { "win.bookmark", "<Control>d" }, { "win.pin", "<Control><Shift>d" },
+            { "win.keep", "<Control><Shift>s" }, { "win.library", "<Control><Shift>l" },
             { "win.next-tab", "<Control>Tab <Control>Page_Down" }, { "win.prev-tab", "<Control><Shift>Tab <Control>Page_Up" },
             { "win.move-tab-back", "<Control><Shift>Page_Up" }, { "win.move-tab-on", "<Control><Shift>Page_Down" },
             { "win.fold-tabs", "F4" }, { "win.fullscreen", "F11" }, { "win.downloads", "<Control>j" }, { "app.new-window", "<Control>n" },
@@ -296,6 +301,9 @@ public class App : Gtk.Application {
         foreach (var w in browsers) w.update ();
     }
 
+    /// A page went into the Library, or out of it, or is on its way.
+    public void kept_changed () { foreach (var w in browsers) w.update (); }
+
     /// Text as a script has it.
     private static string in_script (string s) {
         var n = new Json.Node (Json.NodeType.VALUE);
@@ -333,10 +341,31 @@ public class App : Gtk.Application {
             var l = shop.catalogue.find (with);
             if (l != null) shop.bring.begin (w, l);
             break;
+        case "redstar:open":
+            var k = library.shelf.find (with);
+            if (k != null && w.current != null) { w.current.load (k.file_uri); w.current.view.grab_focus (); }
+            break;
+        case "redstar:drop":
+            drop.begin (w, with);
+            break;
+        case "redstar:find":
+            var ids = new StringBuilder ();
+            foreach (var f in library.shelf.search (with, int.MAX, false)) ids.append ((ids.len > 0 ? "," : "") + in_script (f.kept.id));
+            tell_own_pages (LIBRARY_URL, "found(" + in_script (with.strip ()) + ",[" + ids.str + "])");
+            break;
         case "redstar:manage":
             show_extensions (w);
             break;
         }
+    }
+
+    private async void drop (BrowserWindow w, string id) {
+        var k = library.shelf.find (id);
+        if (k == null) return;
+        if (!self_test && (yield Crimson.ask (w, "Remove “%s” from the Library?".printf (k.title), "The copy kept on %s is deleted for good.".printf (k.day), { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
+        library.shelf.remove (k);
+        tell_own_pages (LIBRARY_URL, "location.reload()");
+        kept_changed ();
     }
 
     /// Where the person is, or in a tab that shows it already.
@@ -381,7 +410,7 @@ public class App : Gtk.Application {
             for (unowned var l = browsers.last (); l != null; l = l.prev) {
                 if (l.data.private_window) continue;
                 for (int i = 0; i < l.data.tabs.get_n_pages (); i++) {
-                    var at = ((Tab) l.data.tabs.get_nth_page (i)).address ();
+                    var at = ((Tab) l.data.tabs.get_nth_page (i)).to_reopen ();
                     if (at != "") urls += at;
                 }
             }
@@ -461,6 +490,7 @@ public class App : Gtk.Application {
         set_state ("block-ads", s.block_trackers);
         set_state ("show-bookmarks-bar", s.show_bookmarks_bar);
         set_state ("cover-pictures", s.cover_pictures);
+        set_state ("keep-bookmarks", s.keep_bookmarks);
         set_state ("fold-tabs", s.fold_tabs);
         set_state ("tabs-on-top", s.tabs_on_top);
         set_state ("save-history", s.save_history);
@@ -485,6 +515,7 @@ public class App : Gtk.Application {
             if (t.shown_uri == START_URL) t.view.reload ();
         }
     }
+    private void act_keep_bookmarks (SimpleAction a, Variant? on) { turn (a, "KeepBookmarks", on); }
     private void act_fold (SimpleAction a, Variant? on) { turn (a, "FoldTabs", on); foreach (var w in browsers) w.update (); }
     private void act_on_top (SimpleAction a, Variant? on) { turn (a, "TabsOnTop", on); foreach (var w in browsers) w.update (); }
     private void act_save_history (SimpleAction a, Variant? on) { turn (a, "SaveHistory", on); }
