@@ -12,6 +12,7 @@ version_h = vcs_tag(input: 'version.h.in', output: 'version.h',
 
 glib = dependency('glib-2.0', version: '>= 2.74')
 gio = dependency('gio-2.0')
+gio_unix = dependency('gio-unix-2.0')
 gtk = dependency('gtk4', version: '>= 4.12')
 webkit = dependency('webkitgtk-6.0', version: '>= 2.42')
 json = dependency('json-glib-1.0', version: '>= 1.6')
@@ -36,13 +37,18 @@ theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crims
   source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
 
 vala = meson.get_compiler('vala')
-needs = [glib, gio, gtk, webkit, json, soup, gst, meson.get_compiler('c').find_library('m', required: false)]
+needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, meson.get_compiler('c').find_library('m', required: false)]
 browser = static_library('online-browser',
   'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/permissions.vala', 'src/downloads.vala',
-  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/passkey-model.vala', 'src/passkeys.vala', theme, theme_resources, resources, version_h,
-  dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
+  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/passkey-model.vala', 'src/passkeys.vala', theme, theme_resources, resources, version_h,
+  dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
+    vala.find_library('webkit-more', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src', 'test'))
 executable('redstar-online', link_whole: browser, link_with: engine, dependencies: needs + [fido], install: true)
+
+# what runs beside each page, in WebKit's own process, to ask about its requests for extensions (request-watch.c)
+shared_module('crimson-online-requests', 'src/request-watch.c', install: true, install_dir: get_option('prefix') / 'lib/crimson-online',
+  dependencies: [dependency('webkitgtk-web-process-extension-6.0', version: '>= 2.42'), gio, gio_unix], override_options: ['warning_level=2'])
 
 # the same browser with a pretend security key in it, for the self-test: never installed
 cbor = dependency('libcbor')
@@ -51,7 +57,7 @@ executable('redstar-online-fake-key', 'test/fake-key.c', link_whole: browser, li
 
 unit = executable('online-unit', 'test/unit.c', 'src/adblock.c', 'src/util.c', dependencies: [glib])
 store_test = executable('online-store-test', 'test/store-test.c', 'src/store.c', dependencies: [glib, gio, json])
-ext_test = executable('online-ext-test', 'test/ext-test.vala', 'src/ext-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
+ext_test = executable('online-ext-test', 'test/ext-test.vala', 'src/ext-model.vala', 'src/ext-package.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
 test('extensions: manifests, sites, choices and rules', ext_test, args: [meson.current_source_dir() / 'test/extensions'])
 key_test = executable('online-key-test', 'test/seckey-test.c', 'test/fake-key.c', 'src/seckey.c', dependencies: [glib, fido, cbor, crypto])
 passkey_test = executable('online-passkey-test', 'test/passkey-test.vala', 'src/passkey-model.vala',

@@ -132,6 +132,8 @@ public class Tab : Gtk.Box {
             if (on) link.label = hit.get_link_uri ();
             link.visible = on;
         });
+        view.context_menu.connect ((menu, hit) => { app.extensions.add_menu (this, menu, hit); return false; });
+        view.resource_load_started.connect ((resource, request) => app.extensions.follow (this, resource, request));
         // (not connect (): Vala would hand WebKit a reference of its own to the new view, which nobody gives back)
         Signal.connect (view, "create", (Callback) open_popup, this);
         view.close.connect (shut);
@@ -172,7 +174,10 @@ public class Tab : Gtk.Box {
     private void named () {
         var u = view.uri;
         // a page can change its own address without a load, on its own site only
-        if (u != null && !view.is_loading && Ext.Choice.site_of (u) == Ext.Choice.site_of (shown_uri)) shown_uri = u;
+        if (u != null && !view.is_loading && Ext.Choice.site_of (u) == Ext.Choice.site_of (shown_uri) && u != shown_uri) {
+            shown_uri = u;
+            app.extensions.tab_event (this, "moved");
+        }
         if (u != null && u != uri) {
             uri = u;
             if (!win.private_window) app.session_changed ();

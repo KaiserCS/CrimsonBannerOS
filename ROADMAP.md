@@ -281,6 +281,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   *22 Dec 2026: it has a runner of its own for [extensions](browser/EXTENSIONS.md), at the owner's decision, until
   WebKitGTK offers one. None ships yet: rules for what's listed and who reviews it are still to be adopted, and the
   runner needs an independent security review first. Developer mode lets anyone load their own (the owner's decision).*
+  *23 Dec 2026: in developer mode it also runs extensions made for Firefox and Chrome, from a file, with cookies and
+  requests among what they may use once the person agrees (the owner's decision). The review has these to cover too.*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). It needs trying
   with real ones, and an independent security review. Passkeys kept on the computer come after.*

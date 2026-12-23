@@ -319,6 +319,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         var t = new Tab (this, from);
         int at = tabs.insert_page (t, t.head, from != null || !front ? tabs.get_current_page () + 1 : -1);
         tabs.set_tab_reorderable (t, true);
+        app.extensions.tab_event (t, "created");
         if (front) tabs.set_current_page (at);
         if (to != null) t.load (to);
         if (front) { if (to == null || to == START_URL) address.grab_focus (); else t.view.grab_focus (); }

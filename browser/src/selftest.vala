@@ -271,6 +271,8 @@ private class SelfTest : Object {
                 type = "text/plain";
                 body = "cookie:" + (msg.get_request_headers ().get_list ("Cookie") ?? "none");
             } else if (path == "/keys") body = KEYS_PAGE;
+            else if (path == "/visit") body = VISIT_PAGE;
+            else if (path == "/headers") { type = "text/plain"; body = msg.get_request_headers ().get_one ("X-Visitor") ?? "none"; }
             else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
             else if (path.has_suffix (".png")) {
                 uint8[] png = {};
@@ -329,6 +331,9 @@ private class SelfTest : Object {
         check ((yield left_on (w.current, "failed")) == "undefined:on purpose", "what goes wrong comes back, to a callback too");
         check ((yield ask (w.current, "getComputedStyle(document.body).backgroundColor")) == "rgb(1, 2, 3)", "its style is on the page");
         check (notes.badge == "1", "its button has a badge");
+        runner.allow_site (notes, "example.org", true);
+        yield ask (w.current, "dispatchEvent(new Event('again'))");
+        check ((yield left_on (w.current, "again")) == "2", "and its script in an open page is still heard when something about it changes");
         check ((yield ask (w.current, "[typeof browser, typeof chrome, typeof __crimson, typeof secret, typeof shared, typeof webkit === 'undefined' || !webkit.messageHandlers || !webkit.messageHandlers.crimson_notes].join()"))
             == "undefined,undefined,undefined,undefined,undefined,true", "the page can't see it, its variables or its door");
         var probe = "new Promise(d=>{const u=document.documentElement.dataset.house,o=[];let n=3;const t=(k,g)=>{if(g)o.push(k);if(!--n)d(o.join()||'held')};"
@@ -411,8 +416,114 @@ private class SelfTest : Object {
         yield go (w.current, here + "/page");
         yield pause (300);
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
+        yield visitor (w, runner, here, there);
+        yield packed (w, runner, here);
         yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));
+    }
+
+    private const string VISIT_PAGE = """<!doctype html><title>Visit</title><script>window.fromPage = 'page ';</script><p>words</p><script>
+        const get = u => fetch(u).then(r => r.text().then(t => r.url.slice(r.url.indexOf('/', 8)) + ' ' + t.slice(0, 9)), () => 'stopped');
+        async function tries() { return [await get('/stopped'), (await get('/turned')).split(' ')[0], await get('/headers')].join('|'); }
+        async function reaches() {
+          const home = document.documentElement.dataset.home, got = [], held = f => f().then(r => { if (r) got.push(r); }, () => {});
+          const text = u => fetch(home + u).then(r => r.text());
+          await held(() => text('panel.html'));
+          await held(() => text('inner.html'));
+          await held(() => text('_crimson_background.html'));
+          await held(() => fetch(home + '_crimson_door', { method: 'POST', body: '{"key":"guess","api":"storage.get","args":["local",null]}' }).then(r => r.text()));
+          await held(async () => { const f = document.querySelector('iframe'); return f.contentDocument && f.contentDocument.documentElement.innerHTML; });
+          const opened = document.createElement('iframe');
+          opened.src = home + 'inner.html';
+          document.body.append(opened);
+          await new Promise(d => setTimeout(d, 400));
+          await held(async () => opened.contentDocument && opened.contentDocument.title);
+          return (await text('seen.js').catch(e => 'no ')).slice(0, 11) + '|' + (got.join() || 'held');
+        }
+        </script>""";
+
+    /// One written the older way, with cookies, requests and a frame.
+    private async void visitor (BrowserWindow w, Ext.Runner runner, string here, string there) throws Error {
+        var x = runner.find ("visitor");
+        check (x != null && x.problem == null && x.manifest.for_firefox, "an extension in Firefox's older form is found");
+        if (x == null) return;
+        runner.add (x);
+        yield go (w.current, here + "/visit");
+        yield pause (300);
+        check ((yield asks (w.current, "tries()")).has_prefix ("/stopped"), "until it's allowed on a site, it doesn't touch what pages there load");
+        runner.allow_site (x, "127.0.0.1", true);
+        yield go (w.current, here + "/visit");
+        check ((yield left_on (w.current, "port")) == "hello|page,http:", "a page's script and its background hold a line open");
+        check ((yield left_on (w.current, "among")) == "page undefined", "a script of its may be among the page's own, with no way to the browser");
+        check ((yield left_on (w.current, "panel")) == "from the frame|frame,crimson-extension:|1|undefined|undefined|-", "its page in a frame works, and can do no more than its script in the page");
+        check ((yield asks (w.current, "reaches()")) == "window.told|held", "the page gets the file it opens to pages, and can't read its frame, its other pages or use the frame's door");
+        check ((yield asks (w.current, "tries()")) == "stopped|/elsewhere?xmlhttprequest|/headers was here", "it stops a request, sends another elsewhere, and changes what's sent");
+        yield pause (300);          // so that it hears how those ended before they're left
+        yield go (w.current, here + "/visit");
+        var o = Json.from_string ((yield left_on (w.current, "cookies")) + " ").get_object ();
+        check (o.get_string_member ("login") == "person" && o.get_int_member ("set") == 2 && o.get_null_member ("removed"), "it reads, sets and removes a cookie of the site it's allowed on");
+        check (o.get_int_member ("elsewhere") == 0 && o.get_string_member ("set elsewhere") == "refused" && o.get_string_member ("set for another") == "refused", "and has none of any other site's");
+        check (o.get_string_member ("style") == "rgb(4, 5, 6) true", "it puts a style on the page the older way, and takes it off");
+        check (o.get_boolean_member ("moved") && o.get_string_member ("ended") == "200,GET", "it hears of pages opened, and how a request ended");
+        check ((yield left_on (w.current, "closed")) == "yes", "a line closed at one end is closed at the other");
+        yield go (w.current, there + "/visit");
+        yield pause (300);
+        check ((yield asks (w.current, "tries()")).has_prefix ("/stopped") && (yield ask (w.current, "'' + document.documentElement.dataset.home")) == "undefined", "on a site that wasn't allowed it does none of that");
+
+        var p = app.open_window (true);
+        p.present ();
+        p.add_tab (here + "/visit", true);
+        for (int i = 0; i < 50 && p.current.view.title != "Visit"; i++) yield pause (100);
+        check ((yield asks (p.current, "tries()")).has_prefix ("/stopped"), "nor in a private window");
+        p.close ();
+        p = null;
+        runner.remove (x);
+        yield go (w.current, here + "/visit");
+        check ((yield asks (w.current, "tries()")).has_prefix ("/stopped"), "taken off, requests are left alone");
+    }
+
+    /// Two versions of one small extension, as Firefox's files.
+    private const string PACKED_ONE = "UEsDBBQAAAAIAAAAl11rR/UMmAAAAMoAAAANAAAAbWFuaWZlc3QuanNvbj2OywrCMBBF/2WWElrbjZCVn+BeShmSsY1tHmQGFUr+3bSCzGIe5x6YDTwG9yCW8UWZXQygewUBPYGGG5qFLCj4M+jqhi"
+            + "mtzqDUC4PeYCKzxH1wtibSIV3pgz6t1MQ8QSkKEmXvmH/OHWx8hzWiZRgUmBiEgoxsskuy863+JWamIzuLJN22XX9pzrW69rRLz4NhU/tQhvIFUEsDBBQAAAAIAAAAl10GA6gGSAAAAFAAAAAEAAAA"
+            + "YS5qc0vJTy7NTc0r0UuBMlxzUiH8xJLE4tQSvYLE5OzUFAVbhaSi/PLi1CK9otK8kszcVL301BLfxLzMtNTiEg1NvbLUouLM/DxrAFBLAQIUAxQAAAAIAAAAl11rR/UMmAAAAMoAAAANAAAAAAAAAA"
+            + "AAAACAAQAAAABtYW5pZmVzdC5qc29uUEsBAhQDFAAAAAgAAACXXQYDqAZIAAAAUAAAAAQAAAAAAAAAAAAAAIABwwAAAGEuanNQSwUGAAAAAAIAAgBtAAAALQEAAAAA";
+    private const string PACKED_TWO = "UEsDBBQAAAAIAAAAl117r58SmAAAAMoAAAANAAAAbWFuaWZlc3QuanNvbj2OywrCMBBF/2WWElrbjZCVn+BeShmSsY1tHmQGFUr+3bSCzGIe5x6YDTwG9yCW8UWZXQygewUBPYGGG5qFLCj4M+jrhi"
+            + "mtzqDUC4PeYCKzxH1wtibSIV3pgz6t1MQ8QSkKEmXvmH/OHWx8hzWiZRgUmBiEgoxsskuy863+JWamIzuLJN22XX9pzrW69rRLz4NhU/tQhvIFUEsDBBQAAAAIAAAAl10GA6gGSAAAAFAAAAAEAAAA"
+            + "YS5qc0vJTy7NTc0r0UuBMlxzUiH8xJLE4tQSvYLE5OzUFAVbhaSi/PLi1CK9otK8kszcVL301BLfxLzMtNTiEg1NvbLUouLM/DxrAFBLAQIUAxQAAAAIAAAAl117r58SmAAAAMoAAAANAAAAAAAAAA"
+            + "AAAACAAQAAAABtYW5pZmVzdC5qc29uUEsBAhQDFAAAAAgAAACXXQYDqAZIAAAAUAAAAAQAAAAAAAAAAAAAAIABwwAAAGEuanNQSwUGAAAAAAIAAgBtAAAALQEAAAAA";
+
+    private async void packed (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var one = Path.build_filename (dir, "one.xpi"), two = Path.build_filename (dir, "two.xpi");
+        FileUtils.set_data (one, Base64.decode (PACKED_ONE));
+        FileUtils.set_data (two, Base64.decode (PACKED_TWO));
+        Ext.Extension? older;
+        string? no = null;
+        try { runner.open_package (one, out older); } catch (Error e) { no = e.message; }
+        check (no == "Developer mode is off", "with developer mode off, a file isn't opened either");
+        runner.set_developer (true);
+        check (runner.already (one) == null, "it isn't here yet");
+        var x = runner.open_package (one, out older);
+        check (older == null && runner.find (x.id) == null && x.manifest.wont_work ().length == 1 && x.manifest.wont_work ()[0] == "Saving files by itself", "opened, it says what won't work, and isn't added");
+        runner.leave_package (x);
+        check (!FileUtils.test (x.root, FileTest.EXISTS), "thought better of, it's gone");
+        x = runner.open_package (one, out older);
+        runner.add (x);
+        runner.allow_site (x, "127.0.0.1", true);
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "packed")) == "1", "added, it runs");
+        check (runner.already (two) == x, "a newer file is known for the same one");
+        runner.open_package (two, out older);
+        check (older == x && x.running && x.choice.has_site ("127.0.0.1"), "and takes its place, with the sites it had");
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "packed")) == "2", "the newer one runs");
+        runner.remove (x);
+        check (!FileUtils.test (x.root, FileTest.EXISTS) && runner.find (x.id) == null, "removed, its files go too");
+        runner.set_developer (false);
+    }
+
+    /// What a page's promise comes to.
+    private async string asks (Tab t, string code) {
+        try { return (yield t.view.call_async_javascript_function ("return String(await " + code + ")", -1, null, null, null)).to_string (); } catch (Error e) { return e.message; }
     }
 
     private static string refused (Ext.Runner r, string folder) { try { r.open_own (folder); return ""; } catch (Error e) { return e.message; } }

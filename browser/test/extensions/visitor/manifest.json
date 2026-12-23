@@ -1,0 +1,16 @@
+{
+  "manifest_version": 2,
+  "name": "Visitor",
+  "version": "1.0",
+  "description": "Written the older way, as for Firefox. For testing the parts that let other browsers' extensions run.",
+  "applications": { "gecko": { "id": "visitor@example.org" } },
+  "permissions": ["cookies", "storage", "contextMenus", "webNavigation", "webRequest", "webRequestBlocking", "http://127.0.0.1/*", "http://localhost/*"],
+  "optional_permissions": ["tabs"],
+  "background": { "scripts": ["/background.js"] },
+  "content_scripts": [
+    { "matches": ["http://127.0.0.1/*", "http://localhost/*"], "js": ["content.js"] },
+    { "matches": ["http://127.0.0.1/*"], "js": ["among.js"], "world": "MAIN" }
+  ],
+  "browser_action": {},
+  "web_accessible_resources": ["panel.html", "seen.js"]
+}
