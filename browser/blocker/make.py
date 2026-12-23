@@ -101,6 +101,22 @@ def layer(out):
         f.write((HERE / 'layer.js').read_text(encoding='utf-8'))
 
 
+def panel(out):
+    """What the browser's own panel for it (src/cordon-panel.vala) asks for, by name."""
+    asked = {
+        'js/vapi-background.js': ['async onDispatch(request, sender)', 'isPrivilegedContext(sender)'],
+        'js/messaging.js': ["name: 'popupPanel'", *(f"case '{w}'" for w in ('getPopupData', 'toggleTrustedStatus', 'toggleHostnameSwitch', 'dismissUnprocessedRequest', 'launchElementPicker')),
+                            'hostnameDict', 'r.pageCounts', 'isTrustedSite', 'globalBlockedRequestCount', 'r.hasUnprocessedRequest', 'userFiltersAreEnabled',
+                            'r.noCosmeticFiltering', 'r.noPopups', 'r.noLargeMedia', 'r.noRemoteFonts', 'r.noScripting'],
+        'js/ublock.js': ['details.persist'],
+    }
+    for name, parts in asked.items():
+        text = (out / name).read_text(encoding='utf-8')
+        for part in parts:
+            if part not in text:
+                sys.exit(f'{name}: no longer has {part!r}, which src/cordon-panel.vala needs')
+
+
 def icons(out):
     sign = (HERE / 'icon.svg').read_text(encoding='utf-8')
     (out / 'img/ublock.svg').write_text(sign, encoding='utf-8')
@@ -127,6 +143,7 @@ def main():
     words(out)
     pages(out, version)
     layer(out)
+    panel(out)
     icons(out)
 
 

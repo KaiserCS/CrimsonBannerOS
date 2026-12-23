@@ -12,6 +12,7 @@ make and support. Cordon does nothing until a person adds it, under **Extensions
 | `build.sh` | builds the extension's folder: `browser/blocker/build.sh OUT` |
 | `make.py` | our changes. It stops if uBlock Origin has something else where a change goes |
 | `layer.js` | what this browser can't do and Firefox can, added to uBlock Origin's own file for Firefox |
+| `../src/cordon-panel.vala` | its panel in the browser, in place of uBlock Origin's popup |
 | `about.html`, `support.html`, `icon.svg` | our pages and icon |
 | `../../packaging/arch/PKGBUILD` | the files it's made from, at fixed versions with their SHA-256. `build.sh` reads them from there |
 
@@ -26,6 +27,16 @@ what people set in it is kept under that name.
 - Settings that can't work here are hidden or greyed out: pre-fetching, hyperlink auditing and uncloaking names.
 - No keyboard shortcuts and no side panel, which Crimson Online doesn't offer to extensions.
 
+## Its panel
+
+The Extensions button opens a panel of the browser's own for Cordon: what it did on the page, its switch for the site, the two ways to
+hide something, and five things it may do there. If Cordon is the only extension that's on and may work everywhere, the button opens
+the panel at once. What's switched there is kept for that site.
+
+The panel asks Cordon what uBlock Origin's popup asks, in the same way, so the engine doesn't know the difference. `make.py` checks
+that all it asks for is still there. That popup has one thing the panel hasn't, rules for each site a page reaches. People who turn on
+"I am an advanced user" in the settings get a button for it.
+
 ## What works
 
 Tried on 23 December 2026 in the real browser, on a test page with one rule of each kind, over plain HTTP:
@@ -35,7 +46,7 @@ Tried on 23 December 2026 in the real browser, on a test page with one rule of e
 | Blocking requests, and sending them to a harmless stand-in | yes |
 | Hiding parts of a page, by its own rules, general ones and `:has-text` | yes, in frames too |
 | Scriptlets, and taking tracking words out of addresses (`removeparam`) | yes |
-| The popup, the element picker, the settings | yes |
+| The panel, the element picker, the settings | yes |
 | Changing a page's HTML before it's read (`##^`, `replace=`) | no |
 | Adding a content security policy (`csp=`, `permissions=`) | no |
 
@@ -53,7 +64,7 @@ with it on.
 Two blockers at once get in each other's way: one stops a request that the other would have answered with a stand-in. So where
 Cordon may work on every site, the built-in one makes way for it, with EasyList, EasyPrivacy and Peter Lowe's list in both. It
 stays on in private windows unless Cordon is allowed there, and when Cordon is allowed on single sites only. The browser's own
-list of sites where blocking is off doesn't count for Cordon, which has its own: the big button in its popup.
+list of sites where blocking is off doesn't count for Cordon, which has its own: the switch at the top of its panel.
 
 ## What it fetches
 
@@ -70,7 +81,7 @@ its settings, turns this off.
    Correct the version and date in the comment above them.
 2. Read what changed upstream since the last one, above all in `platform/` and in what it asks for in its manifest.
 3. Run `browser/blocker/build.sh /tmp/cordon/blocker`. If `make.py` stops, look at what it names and correct the change.
-4. Try it: `REDSTAR_ONLINE_EXTENSIONS=/tmp/cordon redstar-online`. Look at the popup, the picker, every page of its settings, and a
+4. Try it: `REDSTAR_ONLINE_EXTENSIONS=/tmp/cordon redstar-online`. Look at the panel, the picker, every page of its settings, and a
    few sites.
 
 Do this before each release, and at once for a security fix. If uBlock Origin ever stops, this is a complete copy to go on from.

@@ -4,7 +4,7 @@
 namespace Online.Ext {
 
 /// Its picture, or the ordinary one.
-private Gtk.Image picture (Extension x, int size) {
+internal Gtk.Image picture (Extension x, int size) {
     var i = new Gtk.Image.from_icon_name ("application-x-addon-symbolic");
     var file = x.icon_file ();
     if (file != null) try { i.set_from_paintable (Gdk.Texture.from_filename (file)); } catch (Error e) { }
@@ -81,9 +81,14 @@ public class Tray : Gtk.Box {
     }
 
     private void list () {
+        // Cordon alone needs no list
+        var r = win.app.extensions;
+        Extension? only = null;
+        int n = 0;
+        for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window)) { only = r.all[i]; n++; }
+        if (n == 1 && only.id == BLOCKER && only.choice.everywhere && win.current != null) { show_popup (only); return; }
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         box.width_request = 300;
-        var r = win.app.extensions;
         for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window)) box.append (row (r.all[i]));
         var all = new Gtk.Button.with_label ("Extensions…");
         all.add_css_class ("flat");
@@ -139,6 +144,25 @@ public class Tray : Gtk.Box {
     public void show_popup (Extension x) {
         var t = win.current;
         if (t != null) win.app.extensions.opened_on (x, t);
+        if (t != null && x.id == BLOCKER) { show_cordon (x, t); return; }
+        show_page (x);
+    }
+
+    private void show_cordon (Extension x, Tab t) {
+        drop ();
+        var p = new CordonPanel (win.app, x, t);
+        p.done.connect (() => pop.popdown ());
+        p.rules.connect (() => show_page (x));
+        var all = new Gtk.Button.with_label ("Extensions…");
+        all.add_css_class ("flat");
+        all.clicked.connect (() => { pop.popdown (); win.app.show_extensions (win); });
+        p.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        p.append (all);
+        pop.child = p;
+        Idle.add (() => { if (pop.child == p) p.start (); return Source.REMOVE; });         // (once it's up: a popover picks a place of its own as it opens)
+    }
+
+    private void show_page (Extension x) {
         if (x.popup == null) { pop.popdown (); return; }
         drop ();
         open = x;
@@ -164,6 +188,7 @@ public class Tray : Gtk.Box {
 
     /// For the self-test.
     public WebKit.WebView? shown_page { get { return page; } }
+    public CordonPanel? shown_cordon { get { return pop.child as CordonPanel; } }
 
     private void drop () {
         if (page == null) return;

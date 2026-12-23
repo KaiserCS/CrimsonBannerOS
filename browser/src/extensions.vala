@@ -17,7 +17,7 @@ namespace Online.Ext {
 public const string SCHEME = "crimson-extension";
 private const string EXTENSIONS_DIR = "/usr/share/crimson-online/extensions";
 /// Cordon, the blocker that comes with the system (blocker/). An own one's id can't be this.
-private const string BLOCKER = "blocker";
+internal const string BLOCKER = "blocker";
 private const string BACKGROUND = "_crimson_background.html";
 private const string FRAME_DOOR = "_crimson_door";
 
@@ -253,6 +253,8 @@ public class Seat : Object {
     internal GenericArray<WebKit.UserContentFilter> filters = new GenericArray<WebKit.UserContentFilter> ();
     /// Rules of style extensions put over the page that's open and its frames, gone with it.
     internal GenericArray<Coat> coats = new GenericArray<Coat> ();
+    /// Something was changed in Cordon's panel that the page only follows once it's loaded again.
+    internal bool stale;
     /// Numbers for the frames in the page, by address: WebKit doesn't tell them apart, so two at one address are one.
     private HashTable<string, int> frames = new HashTable<string, int> (str_hash, str_equal);
     private static int last = 0;
@@ -274,6 +276,7 @@ public class Seat : Object {
         for (int i = 0; i < coats.length; i++) ucm.remove_style_sheet (coats[i].sheet);
         coats.length = 0;
         frames.remove_all ();
+        stale = false;
         frame_keys.remove_all ();
     }
 }

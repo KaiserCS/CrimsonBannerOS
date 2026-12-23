@@ -591,6 +591,22 @@ private class SelfTest : Object {
         runner.allow_everywhere (x, true);
         yield go (w.current, here + "/visit");
         check ((yield ask (w.current, ADVERT)) == "block", "allowed everywhere, the built-in blocker makes way for it");
+
+        expect ("cordon");
+        w.extensions.button.popup ();           // nothing else is on, so there's no list first
+        yield arrived ();
+        var panel = w.extensions.shown_cordon;
+        check (panel != null && w.extensions.shown_page == null && panel.in_words () == "127.0.0.1|on|Blocking on this site|3|75%|1/2|yes|no|no|no|no|", "the Extensions button opens a panel of the browser's own for it, with what it did here");
+        if (panel != null) {
+            panel.switch_at (4).active = true;
+            yield pause (400);
+            check (panel.in_words ().has_suffix ("|yes|no|no|no|yes|reload"), "a switch in it reaches Cordon, and it says that the page needs loading again");
+            panel.switch_at (-1).active = false;
+            yield pause (400);
+            check (panel.in_words ().has_prefix ("127.0.0.1|off|Off on this site"), "so does turning it off for the site");
+        }
+        panel = null;
+        w.extensions.button.popdown ();
         var p = app.open_window (true);
         p.present ();
         p.add_tab (here + "/visit", true);

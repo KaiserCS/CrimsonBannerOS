@@ -79,6 +79,7 @@ They don't make a dishonest extension safe on a site it was given, so review com
 | `src/ext-ports.vala`, `src/ext-cookies.vala` | lines held open between scripts, and cookies |
 | `src/ext-requests.vala`, `src/request-watch.c` | requests: the browser's side, and the side in the page's process |
 | `src/extension-pages.vala` | its windows |
+| `src/cordon-panel.vala` | Cordon's panel |
 | `src/ext-catalogue.vala`, `data/catalogue.json` | the store's list, without GTK |
 | `src/ext-shop.vala` | fetching one from the store, and adding it |
 | `src/pages.vala`, `data/shop.js`, `data/icons/` | the store's page |
