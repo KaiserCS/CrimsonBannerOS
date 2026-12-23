@@ -147,7 +147,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container:
+      image: archlinux:latest
+      # the keyring keeps passwords out of swap, and as root it won't start where that isn't allowed
+      options: --cap-add=IPC_LOCK
     timeout-minutes: 30
     steps:
       - name: WebKitGTK, GTK 4 and build tools (and wlroots for the compositor it runs in)
