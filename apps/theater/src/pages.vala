@@ -97,10 +97,12 @@ public class Pages : Object {
 
     private Tile site_tile (Site s) {
         var host = site_host (s.url);
-        var t = new SiteTile (s.title, host, s.title.get_char (0).totitle ().to_string (), s.colour);
+        var t = new SiteTile (s.title, host, host, s.title.get_char (0).totitle ().to_string (), s.colour);
         t.lamp = Lamp.of_enamel (s.colour);
-        var file = Couch.picture_file (host);
-        if (!win.sample && FileUtils.test (file, FileTest.EXISTS)) t.wanted.connect (() => Art.cover (file, u (172), u (172), (p) => { if (p != null) t.paint (p); }));
+        if (!win.sample) {
+            t.wanted.connect (() => t.picture_came (host));
+            win.site_pictures.came.connect (t.picture_came);
+        }
         t.clicked.connect (() => win.open_site (s));
         t.has_options = true;
         t.options.connect (() => {
@@ -374,6 +376,7 @@ public class Pages : Object {
     public Page web () {
         var p = new Page ("web", "Web");
         p.line = "Your sites, on one wall";
+        win.ask_for_pictures ();
         if (win.couch.open_sites.length > 0) {
             var now = new Row ("Open now", 28, "open-now");
             foreach (var o in win.couch.open_sites) {
@@ -396,7 +399,7 @@ public class Pages : Object {
         // the wall: pages of two rows, turned sideways, as many as there are sites for; the key that adds one is last
         var tiles = new GenericArray<Tile> ();
         foreach (var s in win.choices.sites) tiles.add (site_tile (s));
-        var add = new SiteTile ("Add a site", "Choose from the directory, or type an address", "+", "add");
+        var add = new SiteTile ("Add a site", "", "Choose from the directory, or type an address", "+", "add");
         add.clicked.connect (() => win.go (directory ()));
         tiles.add (add);
         int per = 2 * ACROSS, pages = (tiles.length + per - 1) / per;
@@ -561,6 +564,8 @@ public class Pages : Object {
             }
             win.ask_list ("Text and picture size on web pages", null, list, at);
         });
+        line_row (p, "Arrows on web pages", c.cursor ? "Move a cursor" : "Go from link to link", () => { win.steer_with (!c.cursor); win.refresh (); });
+        line_row (p, "Ask sites for their pictures", c.site_pictures ? "On" : "Off", () => { c.site_pictures = !c.site_pictures; c.save (); win.refresh (); });
         line_row (p, "Open Theater Mode when I sign in", !win.sample && opens_at_sign_in () ? "On" : "Off", () => {
             try { open_at_sign_in (!opens_at_sign_in ()); } catch (Error e) { win.notice ("That couldn't be saved: %s".printf (e.message)); }
             win.refresh ();

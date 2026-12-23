@@ -3,7 +3,7 @@
 # GTK theme (crimson-gtk/), playing through the same GStreamer player as Video (utilities/) and showing pages with
 # WebKitGTK and Crimson Online's ad blocker (browser/).
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 webkitgtk-6.0 json-glib libsoup3 gstreamer gst-plugins-base-libs cairo pango meson ninja
-project('crimson-theater', ['vala', 'c'], version: '0.1.0', license: 'GPL-3.0-or-later',
+project('crimson-theater', ['vala', 'c'], version: '0.1.1', license: 'GPL-3.0-or-later',
   default_options: ['c_std=gnu11', 'warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')
@@ -18,7 +18,7 @@ foreach f : ['model', 'videomodel', 'musicmodel']
 endforeach
 
 # the library, the choices, the remote and the keyboard: no GTK, so the tests run anywhere
-model = [shared, files('src/library.vala', 'src/store.vala', 'src/remote.vala', 'src/light.vala')]
+model = [shared, files('src/library.vala', 'src/store.vala', 'src/remote.vala', 'src/light.vala', 'src/icons.vala')]
 unit = executable('theater-unit', model, 'test/unit.vala', dependencies: base)
 test('films, shows, .nfo files, sites, choices, the remote and the keyboard', unit, args: files('data/sites.json'), timeout: 60)
 
@@ -49,7 +49,7 @@ if get_option('app')
   face_part = static_library('face', 'src/face.c', c_args: face_args, dependencies: [base[0], dependency('fontconfig')])
   executable('crimson-theater', model, theme, theme_resources, resources, playing, playback, online, online_resources, 'src/pad.c',
     'vapi/pad.vapi', files(tree / 'browser/vapi/online.vapi'),
-    'src/look.vala', 'src/room.vala', 'src/marquee.vala', 'src/wall.vala', 'src/sheets.vala', 'src/screens.vala', 'src/couch.vala', 'src/pages.vala',
+    'src/look.vala', 'src/room.vala', 'src/marquee.vala', 'src/wall.vala', 'src/sheets.vala', 'src/screens.vala', 'src/pictures.vala', 'src/couch.vala', 'src/pages.vala',
     'src/window.vala', 'src/sample.vala', 'src/main.vala',
     include_directories: include_directories('src', tree / 'browser/src'),
     dependencies: base + [gtk, webkit, dependency('libsoup-3.0'), dependency('cairo'), dependency('pangocairo'), dependency('gdk-pixbuf-2.0'),

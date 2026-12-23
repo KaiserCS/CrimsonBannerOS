@@ -13,6 +13,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     public GenericArray<SiteGroup> directory = new GenericArray<SiteGroup> ();
     public Choices choices;
     public Couch couch;
+    public SitePictures site_pictures = new SitePictures ();
     public bool sample;
     /// The folders are being read.
     public bool looking;
@@ -84,7 +85,10 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         couch.accent = accent;
         couch.left.connect (() => { show_front (); refresh (); });
         couch.sites_changed.connect (() => { if (showing_front ()) refresh (); });
-        couch.pictured.connect (() => { if (showing_front ()) refresh (); });
+        couch.cursor = choices.cursor;
+        couch.steer_chosen.connect (steer_with);
+        couch.pictured.connect ((host, urls) => { if (choices.site_pictures) site_pictures.from_page.begin (host, urls); });
+        choices.added.connect (ask_for_pictures);
         couch.notice.connect ((w) => notice (w));
         couch.ask_options.connect ((t, b, o, at) => ask_list (t, b, o, at));
         couch.ask_text.connect ((p, s, secret, address, word, box) => ask_text (p, s, secret, address, word, (t) => box.call (t)));
@@ -102,7 +106,9 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         var keys = new Gtk.EventControllerKey ();
         keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
         keys.key_pressed.connect (key);
+        keys.key_released.connect ((value) => couch.hold (arrow_of (value), false));
         ((Gtk.Widget) this).add_controller (keys);
+        notify["is-active"].connect (() => { if (!is_active) couch.let_go (); });
         pads = new Gamepads ((a) => { if (is_active) { saw_pad (true); act (a); } }, stick);
         pads.stick_points_now.connect (() => pointing);
         if (!sample) pads.start ();
@@ -291,8 +297,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
 
     private void show_page (Page p) {
         trail.add (p);
+        say (p.title, p.line, "");      // (first: the ring may already be on one of its tiles once it's up)
         put_up (p);
-        say (p.title, p.line, "");
     }
 
     private void put_up (Page p) {
@@ -389,12 +395,9 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         // someone typing into a page on a real keyboard has all of it but the way out
         if (page && couch.has_keys && value != Gdk.Key.Escape && value != Gdk.Key.Menu && value != Gdk.Key.F10) return false;
         if (page && (control || (state & Gdk.ModifierType.ALT_MASK) != 0)) return false;
-        var a = Action.NONE;
+        var a = arrow_of (value);
+        if (page && a != Action.NONE && couch.cursor) { couch.hold (a, true); return true; }
         switch (value) {
-        case Gdk.Key.Up: case Gdk.Key.KP_Up: a = Action.UP; break;
-        case Gdk.Key.Down: case Gdk.Key.KP_Down: a = Action.DOWN; break;
-        case Gdk.Key.Left: case Gdk.Key.KP_Left: a = Action.LEFT; break;
-        case Gdk.Key.Right: case Gdk.Key.KP_Right: a = Action.RIGHT; break;
         case Gdk.Key.Return: case Gdk.Key.KP_Enter: case Gdk.Key.Select: a = Action.OK; break;
         case Gdk.Key.Escape: case Gdk.Key.Back: case Gdk.Key.Cancel: a = Action.BACK; break;
         case Gdk.Key.BackSpace: if (!page) a = Action.BACK; break;
@@ -410,6 +413,16 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         if (a == Action.NONE) return false;
         act (a);
         return true;
+    }
+
+    private static Action arrow_of (uint value) {
+        switch (value) {
+        case Gdk.Key.Up: case Gdk.Key.KP_Up: return Action.UP;
+        case Gdk.Key.Down: case Gdk.Key.KP_Down: return Action.DOWN;
+        case Gdk.Key.Left: case Gdk.Key.KP_Left: return Action.LEFT;
+        case Gdk.Key.Right: case Gdk.Key.KP_Right: return Action.RIGHT;
+        default: return Action.NONE;
+        }
     }
 
     /// The sticks, thirty times a second while they're pushed.
@@ -475,6 +488,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
 
     private void put_over (Sheet s) {
         if (sheet != null) take_down ();
+        couch.let_go ();
         before_sheet = focus_widget;
         sheet = s;
         frost = new Frost (screens, s);
@@ -595,7 +609,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         });
         player.changed.connect (() => { tick (); if (player.playing) queue.played (); });
         player.tracks.connect (() => { player.subtitles_on = memory.subtitles; });
-        player.set_volume (memory.volume, memory.muted);
+        player.set_volume (volume, false);
         mpris = new Mpris (this, "Theater Mode", "crimson-theater");
     }
 
@@ -619,6 +633,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         film.begin (title, sub);
         if (player.paintable == null) film.picture.paintable = null;
         player.rate = 1.0;
+        player.pictures = true;
         player.open (path, from_start ? 0 : memory.start_at (path));
         keep_awake (true);
         lights_down ();
@@ -755,6 +770,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     }
     private void play_song (Utility.Track t) {
         player.rate = 1.0;
+        player.pictures = false;
         player.open (t.path, 0);
         song_words ();
     }
@@ -773,9 +789,22 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         if (song != null && player.playing) player.play_pause ();
         screens.visible_child_name = "web";
         couch.open (s);
-        if (!told) { told = true; notice (pad_used ? "The arrows go from link to link, the stick is a pointer, and ☰ has the rest." : "The arrows go from link to link, Enter opens, and Menu or F10 has the rest."); }
+        if (!told) {
+            told = true;
+            var arrows = couch.cursor ? "The arrows move the cursor" : "The arrows go from link to link";
+            notice (pad_used ? arrows + ", A presses, and ☰ has the rest." : arrows + ", Enter presses, and Menu or F10 has the rest.");
+        }
     }
     private bool told;
+
+    /// Sites on the wall without a picture are asked for theirs: as the Web page is opened, and as one is added.
+    public void ask_for_pictures () { if (!sample && choices.site_pictures) site_pictures.look (choices.sites); }
+
+    public void steer_with (bool cursor) {
+        choices.cursor = couch.cursor = cursor;
+        choices.save ();
+        couch.show_cursor ();
+    }
     public void bring_site (OpenSite o) { keep_place (); screens.visible_child_name = "web"; couch.bring (o); }
 
     public void open_pictures (string[] files, int at, bool slideshow) {
@@ -828,8 +857,11 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     }
     public int64 deck_position () { return player != null ? player.position_ms () : 0; }
     public int64 deck_length () { return player != null ? player.length_ms : 0; }
-    public int deck_volume () { return memory.volume; }
-    public void deck_set_volume (int pct) { change_memory (() => { memory.volume = pct.clamp (0, 100); }); player.set_volume (memory.volume, memory.muted); }
+    /// Full each time it opens, for the desktop's player to turn down: nothing here shows it, so being left at what
+    /// Video was, or muted as Video was, would be silence that can't be explained.
+    private int volume = 100;
+    public int deck_volume () { return volume; }
+    public void deck_set_volume (int pct) { volume = pct.clamp (0, 100); player.set_volume (volume, false); }
     public void deck_play_pause () { if (deck_loaded ()) player.play_pause (); else if (screens.visible_child_name == "web") couch.act (Action.PLAY); }
     public void deck_play () { if (deck_loaded () && !player.playing) player.play_pause (); }
     public void deck_pause () { if (deck_loaded () && player.playing) player.play_pause (); }

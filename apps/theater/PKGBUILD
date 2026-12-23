@@ -4,7 +4,7 @@
 # (browser/), so it's built from the source tree: tools/publish-app.sh sets $CRIMSON_TREE to it; by hand:
 # CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
 pkgname=crimson-theater
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='Theater Mode: films, shows, music, pictures and the web from the couch (Crimson Banner OS)'
 arch=(x86_64 aarch64)

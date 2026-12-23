@@ -160,6 +160,11 @@ class Player : Object {
         bin.set ("mute", muted);
     }
 
+    /// Off for a song, whose cover would be shown as a film of one picture. Set before it's opened.
+    public bool pictures {
+        set { if (bin == null) return; uint f = 0; bin.get ("flags", out f); bin.set ("flags", value ? f | 1 : f & ~1); }
+    }
+
     public int count (string what) { int n = 0; if (bin != null) bin.get ("n-" + what, out n); return n; }
     public int current (string what) { int n = -1; if (bin != null) bin.get ("current-" + what, out n); return n; }
     public void choose (string what, int i) { if (bin != null) bin.set ("current-" + what, i); }

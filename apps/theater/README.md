@@ -50,9 +50,13 @@ Music comes from your Music folder, an album for each folder, and pictures from 
 **Web** holds a wall of websites, each a key. **Add a site** has a directory that says what each site is and who runs
 it, your bookmarks from Crimson Online, and a place to type any other address.
 
-A site opens over the whole screen, and the arrows go from link to link. Pressing a box to type in brings up the
-on-screen keyboard, which names the site you're typing on. The gamepad's left stick moves a pointer and its right stick
-scrolls. When a video fills the screen, left and right skip ten seconds.
+A key carries the site's own picture. Until that comes, or when a site has none, it has a letter.
+
+A site opens over the whole screen with a cursor, which the arrows move: a tap is a small step, and holding one crosses
+the screen in about a second. What Enter would press has a ring round it, and past the top or the foot the page scrolls.
+**Settings → Arrows on web pages**, or a page's options, has the arrows go from link to link instead. Pressing a box to type in brings up the
+on-screen keyboard, which names the site you're typing on. The gamepad's left stick moves the cursor too, and its right
+stick scrolls. When a video fills the screen, left and right skip ten seconds.
 
 Going **Back** from a site's first page, or pressing **Home**, returns to the wall and leaves the site open under **Open now**. A site's
 options have its address, the size of its text and pictures (150% to begin with), and **Open in Crimson Online** for
@@ -67,8 +71,10 @@ Some things don't work from the couch:
 
 ## What leaves the computer, and when
 
-- **The sites you open**, and nothing before you open them. A site's own picture, for its key on the wall, comes from
-  that site when you open it.
+- **The sites you open.**
+- **The sites on your wall, for their pictures**, when you open **Web** or add one. Each is asked once for its first page
+  and the picture that page names, without cookies, and again after three days if it had none. **Settings → Ask sites
+  for their pictures** turns this off.
 - **The ad blocker's lists**, when you open the first site and the lists are over four days old. This follows Crimson
   Online's setting: with its blocker off, Theater Mode doesn't block or fetch lists either.
 
@@ -80,7 +86,7 @@ pictures never cause a request.
 
 | Path | Holds |
 | --- | --- |
-| `~/.config/redstaros/theater.json` | the folders you added, the wall and the page size |
+| `~/.config/redstaros/theater.json` | the folders you added, the wall, the page size and how the arrows work on pages |
 | `~/.config/redstaros/video.json` | where films were stopped, shared with Video |
 | `~/.config/redstaros/browser-data.json` | Crimson Online's bookmarks and settings, only read |
 | `~/.local/share/redstaros/theater` | the sites' cookies and storage |
@@ -106,6 +112,7 @@ apps/theater/build/crimson-theater --sample home                # an example lib
 | `src/room.vala`, `src/light.vala` | the wall lit by what's chosen, how light it may get, and what's seen through a list's glass |
 | `src/marquee.vala`, `src/wall.vala`, `src/look.vala` | the marquee, tiles and rows, and sizes in 1/1080ths of the screen's height |
 | `src/pages.vala`, `src/window.vala` | each place's page, and moving, playing and gamepads |
+| `src/pictures.vala`, `src/icons.vala` | the pictures on the sites' keys: which a page names, asking for them, and drawing the key |
 | `src/couch.vala`, `data/couch.js` | the websites, and moving around inside a page |
 | `data/sites.json` | the directory |
 | `data/fonts/` | the marquee's typeface, Noto Sans ExtraCondensed Bold, under the SIL Open Font License |

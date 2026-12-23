@@ -134,10 +134,12 @@ void sites (string file) {
     c.move_first (c.on_wall ("https://example.org/"));
     c.video_folders = { "/films" };
     c.page_size = 1.75;
+    yes (c.cursor && c.site_pictures, "a cursor and pictures to begin with");
+    c.cursor = c.site_pictures = false;
     yes (c.save (), "saved");
     var k = new Choices (c.file);
     yes (k.load () && k.sites.length == c.sites.length && k.sites[0].title == "Example" && k.sites[0].colour == "rose", "the wall kept");
-    yes (k.page_size == 1.75 && "/films" in k.folders (), "the rest kept");
+    yes (k.page_size == 1.75 && !k.cursor && !k.site_pictures && "/films" in k.folders (), "the rest kept");
     // a file someone else wrote to
     put ("bad.json", """{"folders": [1, "/a"], "sites": [3, {"url": "javascript:alert(1)"}, {"url": "https://a.org/", "colour": "red; }"}], "page_size": 40}""");
     var b = new Choices (Path.build_filename (dir, "bad.json"));
@@ -207,6 +209,27 @@ void lit_wall () {
     }
 }
 
+string listed (GenericArray<IconLink> icons) {
+    var s = new StringBuilder ();
+    foreach (var i in icons) s.append ("%s %d;".printf (i.url, i.size));
+    return s.str;
+}
+
+void icons () {
+    string manifest;
+    eq (listed (icons_in_page ("""<!doctype html><LINK REL="shortcut icon" href=/favicon.ico><link rel='apple-touch-icon' href='touch.png?a=1&amp;b=2'>
+        <link rel="icon" sizes="16x16 512x512" href="//cdn.example.org/big.png"><link rel="icon" sizes="192x192" href="https://example.org/m.png">
+        <link rel="stylesheet" href="a.css"><link rel="manifest" href="/app/site.webmanifest"><link rel="icon" href="http://example.org/plain.png">""",
+        "https://example.org/films/", out manifest)),
+        "https://example.org/films/touch.png?a=1&b=2 180;https://example.org/m.png 192;https://cdn.example.org/big.png 512;https://example.org/favicon.ico 32;", "a page's pictures");
+    eq (manifest, "https://example.org/app/site.webmanifest", "a page's manifest");
+    eq (listed (icons_in_page ("<p>nothing <link", "https://example.org/", out manifest)), "", "a page with none");
+    eq (manifest, null, "no manifest");
+    eq (listed (icons_in_manifest ("""{"icons":[{"src":"a.png","sizes":"48x48"},{"src":"mono.png","sizes":"512x512","purpose":"monochrome"},{"src":"b.svg","sizes":"any"},7]}""",
+        "https://example.org/app/m.json")), "https://example.org/app/b.svg 512;https://example.org/app/a.png 48;", "a manifest's pictures");
+    eq (listed (icons_in_manifest ("[1]", "https://example.org/")), "", "a manifest that isn't one");
+}
+
 int main (string[] args) {
     Intl.setlocale (LocaleCategory.ALL, "C.UTF-8");
     try { dir = DirUtils.make_tmp ("theater-test-XXXXXX"); } catch (Error e) { error ("%s", e.message); }
@@ -216,6 +239,7 @@ int main (string[] args) {
     sites (args[1]);
     remote ();
     lit_wall ();
+    icons ();
     clear (dir);
     print ("theater: ok\n");
     return 0;

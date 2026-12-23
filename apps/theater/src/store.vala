@@ -74,6 +74,11 @@ public class Choices : Object {
     public string[] video_folders = {};         // besides the person's Videos folder
     public GenericArray<Site> sites = new GenericArray<Site> ();
     public double page_size = 1.5;
+    /// On web pages the arrows move a cursor; else they go from link to link.
+    public bool cursor = true;
+    /// Sites on the wall are asked for their pictures.
+    public bool site_pictures = true;
+    public signal void added ();
 
     public Choices (string? file = null) {
         this.file = file ?? Path.build_filename (Utility.config_dir (), "theater.json");
@@ -105,6 +110,8 @@ public class Choices : Object {
                 sites.add (new Site (so.get_string_member_with_default ("title", site_host (url)), url, colour in ENAMELS ? colour : ""));
             }
             page_size = o.get_double_member_with_default ("page_size", 1.5).clamp (PAGE_SIZES[0], PAGE_SIZES[PAGE_SIZES.length - 1]);
+            cursor = o.get_boolean_member_with_default ("cursor", true);
+            site_pictures = o.get_boolean_member_with_default ("site_pictures", true);
             return true;
         } catch (Error e) { return false; }
     }
@@ -134,6 +141,8 @@ public class Choices : Object {
         }
         b.end_array ();
         b.set_member_name ("page_size"); b.add_double_value (page_size);
+        b.set_member_name ("cursor"); b.add_boolean_value (cursor);
+        b.set_member_name ("site_pictures"); b.add_boolean_value (site_pictures);
         b.end_object ();
         var g = new Json.Generator ();
         g.root = b.get_root ();
@@ -152,6 +161,7 @@ public class Choices : Object {
         var had = on_wall (site.url);
         if (had != null) sites.remove (had); else sites.add (site);
         save ();
+        if (had == null) added ();
         return had == null;
     }
 
