@@ -124,7 +124,8 @@ logging in, as the rest needs an account.
 - Tried and left out, as their main job wasn't seen to work: AdGuard, AdBlocker Ultimate, DuckDuckGo, Ghostery, CanvasBlocker, ColorZilla,
   DeepL, JSONView, LeechBlock, Read Aloud, Redirector, RSSPreview, Skip Redirect, User-Agent Switcher, Vimium, Web Archives and
   screenshot tools (`tabs.captureVisibleTab` isn't here).
-- Return YouTube Dislike and Unhook couldn't be judged: YouTube turned the test computer away.
+- Return YouTube Dislike and Unhook are listed too, at the owner's request. They load and their settings open, but nobody has seen
+  them work on YouTube, which turned the test computer away. Their faults say so.
 
 One moves to the list for everyone when its `fault` is taken out, once it runs without any.
 
