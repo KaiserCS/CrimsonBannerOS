@@ -64,6 +64,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     /// Tablet mode's: the on-screen keyboard, shown or hidden.
     private Gtk.Button keyboard_button = new Gtk.Button ();
     private Gtk.Popover? voice_popup;
+    private VoicePanel? voice_panel;
     private uint peek_later = 0;
     // taskbar previews (the C# shell's TaskPreview): the popover, the button it's for, its timers
     private Gtk.Popover? preview = null;
@@ -126,8 +127,8 @@ public class Taskbar : Gtk.ApplicationWindow {
         bar.append (view);
 
         style_tool (voice_button, "Voice Assistant", "Voice Assistant · Click to start listening", "microphone");
-        voice_button.visible = desk.settings.get_bool ("VoiceAssistantButton", true);
-        voice_button.clicked.connect (open_voice);
+        show_wake ();
+        voice_button.clicked.connect (() => open_voice ());
         var voice_keys = new Gtk.EventControllerKey ();
         voice_keys.key_pressed.connect ((key, code, mods) => {
             if (menu_up != null || !StartMenu.menu_key (key, mods)) return false;
@@ -385,7 +386,24 @@ public class Taskbar : Gtk.ApplicationWindow {
         if (voice_popup != null) voice_popup.popdown ();
     }
 
-    private void open_voice () {
+    /// The button is lit for as long as the microphone listens for the wake word, and then it can't be hidden.
+    public void show_wake () {
+        bool on = !sample && desk.wake.listening;
+        voice_button.visible = on || desk.settings.get_bool ("VoiceAssistantButton", true);
+        if (on) voice_button.add_css_class ("listening"); else voice_button.remove_css_class ("listening");
+        set_tip (voice_button, on ? "Voice Assistant · Microphone on, listening for “%s”".printf (Models.Speech.wake_word ())
+                                  : "Voice Assistant · Click to start listening");
+    }
+
+    /// The wake word was heard: the panel answers, in the pop-up already open or in a new one.
+    public void answer_wake (Models.Speech session, string command) {
+        if (voice_popup == null) open_voice (false);
+        if (voice_panel != null && voice_popup.get_mapped ()) { voice_panel.hear.begin (session, command); return; }
+        session.cancel ();
+        desk.wake.in_turn (false);
+    }
+
+    private void open_voice (bool listen = true) {
         if (desk.screen_locked || sample) return;
         if (voice_popup != null) { close_voice (); return; }
         foreach (var taskbar in desk.taskbars ()) taskbar.close_voice ();
@@ -397,16 +415,21 @@ public class Taskbar : Gtk.ApplicationWindow {
         else pop.halign = Gtk.Align.START;
         clear_of_bar (pop, voice_button);
         var panel = new VoicePanel ();
+        voice_panel = panel;
+        panel.in_turn.connect ((on) => desk.wake.in_turn (on));
+        if (desk.settings.get_bool ("VoiceWakeWord", false) && WakeWord.can_listen ())
+            panel.again = "Say “%s” or press Talk to ask another question.".printf (Models.Speech.wake_word ());
         pop.child = panel;
         panel.dismiss.connect (pop.popdown);
         pop.closed.connect (() => {
             panel.cancel ();
             voice_button.remove_css_class ("active");
             voice_popup = null;
+            voice_panel = null;
         });
         voice_button.add_css_class ("active");
         pop.popup ();
-        if (pop.get_mapped ()) panel.listen ();
+        if (listen && pop.get_mapped ()) panel.listen ();
     }
 
     /// Placed by redstar-comp (the role), then shown. Its title names it to redstar-comp first (a token), so the
@@ -558,7 +581,7 @@ public class Taskbar : Gtk.ApplicationWindow {
             if (desk.comp.connected) send_role ();
         }
         view_button.visible = desk.settings.get_bool ("TaskViewButton", true);
-        voice_button.visible = desk.settings.get_bool ("VoiceAssistantButton", true);
+        show_wake ();
         if (!voice_button.visible) close_voice ();
         rebuild ();
         set_tip (start_button, "Start");
@@ -1091,6 +1114,10 @@ public class Taskbar : Gtk.ApplicationWindow {
         bool voice = desk.settings.get_bool ("VoiceAssistantButton", true);
         menu_item (box, pop, voice ? "Hide the Voice Assistant button" : "Show the Voice Assistant button",
                    "audio-input-microphone-symbolic", () => desk.set_shell_setting ("VoiceAssistantButton", voice ? "false" : "true"));
+        bool waking = desk.settings.get_bool ("VoiceWakeWord", false);
+        if (waking || WakeWord.can_listen ())
+            menu_item (box, pop, waking ? "Stop listening for the wake word" : "Listen for “%s”".printf (Models.Speech.wake_word ()),
+                       "audio-input-microphone-symbolic", () => desk.set_shell_setting ("VoiceWakeWord", waking ? "false" : "true"));
         rule (box);
         menu_item (box, pop, "Taskbar settings", "emblem-system-symbolic", () => desk.open_settings ("Taskbar"));
         pop.child = box;

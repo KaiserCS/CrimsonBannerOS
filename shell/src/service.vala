@@ -527,6 +527,7 @@ public class Api : Object {
         }
         // at once, rather than when the settings watcher comes to it
         if (key == "OnScreenKeyboardAuto" || key.has_prefix ("Tablet")) desk.tablet.evaluate ();
+        if (key == "VoiceWakeWord") desk.wake.refresh ();
     }
 
     /// Settings → Account: an administrator's account or a child's. A child's account goes back only with an

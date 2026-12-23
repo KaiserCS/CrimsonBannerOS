@@ -65,7 +65,7 @@ if get_option('app')
   foreach part : ['client/helper', 'src/assistant', 'src/desktop', 'src/system', 'src/speech', 'src/microphone']
     voice += configure_file(input: '../apps/models/' + part + '.vala', output: 'models-' + part.split('/')[1] + '.vala', copy: true)
   endforeach
-  executable('crimson-shell', session, voice, 'src/voice.vala', gauge, skyart, theme, theme_resources, pictures, built,
+  executable('crimson-shell', session, voice, 'src/voice.vala', 'src/wake.vala', gauge, skyart, theme, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
     'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/touch.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)

@@ -56,10 +56,13 @@ at the end of each period.
 
 In [Models](apps/models/README.md), download a verified Qwen or Gemma model, or import a
 trusted local file. Writer can use it to draft a revision of selected text, and
-People's Archive to summarise a passage. **Ask model** uses llama.cpp on the CPU without a cloud account. [Voice Assistant](apps/models/README.md#voice-assistant)
+People's Archive to summarise a passage. **Ask model** uses llama.cpp on the CPU without a cloud account, and keeps
+conversations in tabs. [Voice Assistant](apps/models/README.md#voice-assistant)
 accepts spoken or typed questions, reads answers aloud and opens desktop apps
 by name. Select the microphone beside Task View to start listening
-in a taskbar popup. Right-click the taskbar to hide or restore the button.
+in a taskbar popup, or have the desktop
+[listen for a wake word](apps/models/README.md#wake-word) with Models closed (off until you turn it on).
+Right-click the taskbar to hide or restore the button.
 
 ### Desktop and everyday work
 

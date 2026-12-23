@@ -176,6 +176,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                                                        "RunAutostart", "BrowserShowBookmarksBar", "BrowserRestoreSession",
                                                        "BrowserSaveHistory", "BrowserBlockTrackers", "LockOnScreenOff"})
                     values.insert (key, "true");
+                values.insert ("VoiceWakeWord", "false");
                 values.insert ("TaskbarPosition", "bottom");
                 values.insert ("TaskbarOpacity", "60");
                 values.insert ("TaskbarTint", "");
@@ -516,6 +517,8 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             add_toggle ("TaskbarPreviews", "Show window previews when I point at a taskbar button");
             add_toggle ("TaskViewButton", "Show Task View next to Start", "Super+Tab opens it either way.");
             if (values.contains ("VoiceAssistantButton")) add_toggle ("VoiceAssistantButton", "Show Voice Assistant on the taskbar");
+            if (values.contains ("VoiceWakeWord"))
+                add_toggle ("VoiceWakeWord", "Listen for Voice Assistant’s wake word", "Keeps the microphone on while you’re signed in, and the taskbar’s microphone lit. Choose the word in Models, under Voice setup.");
             if (values.contains ("StartBanner")) {
                 add_toggle ("StartBanner", "Show the banner on the Start button");
                 add_toggle ("PeekDesktop", "Peek at the desktop when I point at Show desktop", "Windows turn clear until the pointer moves away.");

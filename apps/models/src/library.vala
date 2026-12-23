@@ -249,6 +249,8 @@ public class Answer : Object {
     public int64 ended_at;
     public int tokens;
     public string failure = "";
+    /// The desktop's own reply, not a model's: shown like the others, and never given to a model.
+    public bool desktop;
 
     public Answer (string model_id, string model_name, string question) {
         this.model_id = model_id;
@@ -326,9 +328,12 @@ public class Answer : Object {
     }
 }
 
-/// The answers kept until the window closes: never written anywhere. At most LIMIT; the oldest go first.
+/// One conversation's answers, kept until its tab or the window closes: never written anywhere. At most LIMIT; the
+/// oldest go first.
 public class Answers : Object {
     public const int LIMIT = 50;
+    /// Bytes of earlier questions and answers sent with the next one (../helper.py, HISTORY_ROOM).
+    public const int ROOM = 12000;
     public GenericArray<Answer> list = new GenericArray<Answer> ();
     /// How many have dropped off the top since the last Forget.
     public int dropped;
@@ -344,6 +349,31 @@ public class Answers : Object {
             removed (old);
         }
         return a;
+    }
+
+    /// The conversation so far, for the next question: the model's finished answers with their questions, oldest
+    /// first, and only the newest that fit.
+    public Json.Array history () {
+        int room = ROOM, first = list.length;
+        while (first > 0) {
+            var a = list[first - 1];
+            if (counts (a)) room -= a.question.length + a.text.length;
+            if (room < 0) break;
+            first--;
+        }
+        var turns = new Json.Array ();
+        for (int i = first; i < list.length; i++) {
+            if (!counts (list[i])) continue;
+            var turn = new Json.Object ();
+            turn.set_string_member ("question", list[i].question);
+            turn.set_string_member ("answer", list[i].text);
+            turns.add_object_element (turn);
+        }
+        return turns;
+    }
+
+    private static bool counts (Answer a) {
+        return !a.desktop && a.state == AnswerState.DONE && a.text.strip () != "";
     }
 
     public void forget () {

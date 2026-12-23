@@ -166,18 +166,22 @@ The same page in light, and with no models yet:
   rely on it." Then the question that produced it, in the sans, then the answer in
   the serif. Below, in a caption: "64 words in 14 seconds · 6.1 tokens a second",
   and **Copy**. The figures are shown, never recorded.
-- **Answers are kept until the window closes,** each on its own sheet, oldest at
+- **Conversations are in tabs** (asked for by the owner on 23 Dec 2026, on Assistant
+  too): a row under the title, each tab named after its first question, with its own
+  answers, half-typed question and model. `src/conversations.vala`.
+- **Answers are kept until their tab or the window closes,** each on its own sheet, oldest at
   the top and the newest beside the question field. Ask the same question of two
   models and their sheets sit one above the other to compare, each naming its
   model. They're held in memory only: never written to disk, a cache or the
-  clipboard unless **Copy** is pressed. The window keeps the last 50; when one
-  drops off the top, a caption says so. **Forget answers** clears them at once.
-- **Each question is asked on its own.** Earlier answers aren't sent to the
-  model with the next question, so a sheet never depends on one above it; the
-  caption says so: "Ctrl+Enter asks. Each question is asked on its own. Answers
-  are kept until you close this window, never saved."
-- **Your question** sits at the bottom, as in a conversation, and stays in the
-  field after asking so it can be changed, or sent to another model.
+  clipboard unless **Copy** is pressed. A tab keeps the last 50; when one
+  drops off the top, a caption says so. **Clear conversation** clears them at once.
+- **A question goes with what was said before it in its tab** (since 23 Dec 2026;
+  until then each was asked on its own): the finished answers and their questions,
+  the newest 12,000 bytes, never the desktop's replies or another tab. The caption
+  says so. To ask two models the same thing without one reading the other's
+  answer, ask in two tabs.
+- **Your question** sits at the bottom, as in a conversation. The field empties when
+  it's sent, and gets the question back if nothing came of it.
 - **Asking turns Ask into Stop** in the same place, the one filled accent.
   **Escape** stops too. While it writes, the sheet says "Qwen3 0.6B is writing on
   this computer…" and counts words; loading first says "Loading Qwen3 0.6B… The
@@ -200,7 +204,7 @@ The same page in light, and with no models yet:
 One panel of five short paragraphs: everything runs on this computer; downloads
 happen only when chosen, and what Hugging Face sees; a download carries on after
 the window closes, with a notification, until it finishes or is paused;
-answers stay only until the window closes; your own files are copied,
+answers stay only until their tab or the window closes; your own files are copied,
 not checked; answers can be wrong, and why they're set in a different typeface.
 Then where the library is kept, and that a file can be copied to another
 computer. The sidebar's foot keeps one line: "Runs on this computer. Nothing
@@ -271,7 +275,8 @@ Python window opens with the right provenance.
 - [x] Stop in place, Escape, Ctrl+Enter, incomplete and failure states, the
   no-runtime and no-model states, Copy.
 - [x] Answers kept in memory until the window closes, at most 50, with Forget
-  answers; each question sent on its own.
+  answers; each question sent on its own. *Since 23 Dec 2026 a tab keeps its own
+  answers, and they're sent with the next question.*
 - [ ] Pictures of an answer, a stopped answer and a missing runtime; Orca hears
   the model's name before its answer. *The pictures are drawn (`models-ask`,
   `models-ask-stopped`, `models-ask-missing`, and `models-asking` through the real

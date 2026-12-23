@@ -24,6 +24,8 @@ public class Desk : Gtk.Application {
     public Session.Notes notes { get; private set; }
     public Session.ClipHistory clips { get; private set; default = new Session.ClipHistory (); }
     public NotifyServer? notifier;
+    /// The assistant's wake word, heard from the desktop (wake.vala).
+    public WakeWord wake { get; private set; }
     private Toast? toast_window;
     public Desktop? desktop;
     /// The first screen's taskbar (with the tray); the other screens' are in more_taskbars.
@@ -67,6 +69,12 @@ public class Desk : Gtk.Application {
         tablet = new Session.TabletMode (settings);
         idle = new Session.IdleTimer (settings);
         notes = new Session.Notes ();
+        wake = new WakeWord (this);
+        wake.changed.connect (() => { foreach (var t in taskbars ()) t.show_wake (); });
+        wake.heard.connect ((session, command) => {
+            if (taskbar != null) taskbar.answer_wake (session, command);
+            else { session.cancel (); wake.in_turn (false); }
+        });
         // the desktop has its own larger sizes for tablet mode (taskbar.vala, start.vala)
         Crimson.Theme.own_touch_sizes = true;
         Crimson.Theme.apply ();
@@ -75,6 +83,7 @@ public class Desk : Gtk.Application {
         Look.add ();
         Look.taskbar_glass (settings.get_int ("TaskbarOpacity", 60), settings.get_optional ("TaskbarTint") ?? "", settings.accent);
         shutdown.connect (() => {
+            wake.stop ();
             foreach (var t in taskbars ()) t.close_voice ();
             if (screenshot == null) leave_tablet ();
         });
@@ -141,6 +150,7 @@ public class Desk : Gtk.Application {
             foreach (var t in taskbars ()) t.refresh_status ();
         });
         watch_settings ();
+        wake.start ();
         files.warm ();
         start_helpers ();
         // branded programs' icons on the icon theme's key, once the desktop has settled (src/icontiles.vala)
@@ -209,6 +219,7 @@ public class Desk : Gtk.Application {
                     if (desktop != null) desktop.settings_changed ();
                     Look.taskbar_glass (settings.get_int ("TaskbarOpacity", 60), settings.get_optional ("TaskbarTint") ?? "", settings.accent);
                     foreach (var t in taskbars ()) t.settings_changed ();
+                    wake.refresh ();
                     return Source.REMOVE;
                 });
             });
@@ -445,6 +456,7 @@ public class Desk : Gtk.Application {
         end_switcher (false);
         if (toast_window != null) toast_window.hide_toast ();
         lock_screen = new LockScreen (this);
+        wake.refresh ();
         lock_screen.unlocked.connect (() => comp.unlock ());
         lock_screen.present ();
         lock_watch.hint (true);
@@ -454,6 +466,7 @@ public class Desk : Gtk.Application {
         if (lock_screen == null) return;
         lock_screen.finish ();
         lock_screen = null;
+        wake.refresh ();
         lock_watch.hint (false);
     }
 
@@ -572,6 +585,7 @@ public class Desk : Gtk.Application {
         else settings.set_string (key, value);
         try { settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
         foreach (var t in taskbars ()) t.settings_changed ();
+        wake.refresh ();
     }
     public void show_desktop_toggle () {
         if (hidden_by_show_desktop.length > 0) {

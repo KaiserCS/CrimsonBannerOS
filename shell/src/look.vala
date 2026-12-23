@@ -762,6 +762,8 @@ namespace Look {
             .high-contrast .start-tabs, .high-contrast .keycap, .high-contrast button.tile, .high-contrast .lock-entry,
             .high-contrast button.lock-go, .high-contrast button.lock-power, .high-contrast .switch-frame, window.high-contrast.crimson-toast .toast {
                 background-image: none; box-shadow: none; }
+            .taskbar button.listening .tv-plate { background-color: @accent; box-shadow: 0 0 8px alpha(@accent, 0.75); }
+            .high-contrast .taskbar button.listening .tv-plate { background-color: #FFD700; color: #000000; }
             .high-contrast .taskbar .runbar, .high-contrast .taskbar .tv-plate, .high-contrast .avatar-gloss, .high-contrast .recent-well,
             .high-contrast .start-foot button.footer, .high-contrast .start-foot menubutton.footer > button { background-image: none; box-shadow: none; }
             .high-contrast .taskbar .tv-plate { background-color: #000000; border: 1px solid #FFFFFF; }

@@ -124,6 +124,25 @@ void test_answers_kept () {
     assert (kept.list[0].question == "question 3");
     kept.forget ();
     assert (kept.list.length == 0 && kept.dropped == 0 && gone == Answers.LIMIT + 3);
+
+    // what goes with the next question: a model's finished answers, never the desktop's replies, newest first to fit
+    var talk = new Answers ();
+    foreach (string said in new string[] { "first", "battery", "stopped", "blank", "last" }) {
+        var a = talk.add (new Answer ("q", "Q", said));
+        if (said != "blank") a.add (said + " answer");
+        a.desktop = said == "battery";
+        a.finish (said == "stopped" ? AnswerState.STOPPED : AnswerState.DONE);
+    }
+    var history = talk.history ();
+    assert (history.get_length () == 2);
+    assert (history.get_object_element (0).get_string_member ("question") == "first");
+    assert (history.get_object_element (1).get_string_member ("answer") == "last answer");
+    var long = talk.add (new Answer ("q", "Q", "long"));
+    long.add (string.nfill (Answers.ROOM - 10, 'x'));
+    long.finish (AnswerState.DONE);
+    assert (talk.history ().get_length () == 1);
+    long.add (string.nfill (30, 'x'));
+    assert (talk.history ().get_length () == 0);
 }
 
 void test_commands () {

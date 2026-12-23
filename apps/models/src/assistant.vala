@@ -42,11 +42,12 @@ namespace Models.Assistant {
         }
     }
 
-    public Json.Object question (string id, string text) {
+    public Json.Object question (string id, string text, Json.Array? history = null) {
         var req = Helper.request ("ask");
         req.set_string_member ("model", id);
         req.set_boolean_member ("assistant", true);
         req.set_string_member ("prompt", text);
+        if (history != null) req.set_array_member ("history", history);
         req.set_int_member ("max_tokens", 256);
         req.set_int_member ("threads", int.min (2, (int) get_num_processors ()));
         return req;
