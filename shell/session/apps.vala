@@ -242,6 +242,7 @@ public class Apps : Object {
         if (c.contains ("game")) return "Games";
         foreach (var x in new string[] { "economy", "finance" })
             if (c.contains (x)) return "Economics";
+        if (c.contains ("maps")) return "Online";          // Atlas, though maps are Education by the menu spec
         foreach (var x in new string[] { "education", "science", "literature" })
             if (c.contains (x)) return "Education";
         if (c.contains ("office")) return "Office";

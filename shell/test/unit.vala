@@ -98,9 +98,9 @@ void apps_tests () {
          && Session.Apps.group_of ("System;FileTools;") == "System" && Session.Apps.group_of ("") == "Utilities", "Start's groups");
     yes (Session.Apps.group_of ("Network;WebBrowser;") == "Online", "the browser is Online");
     yes (Session.Apps.group_of ("Office;Science;Economy;") == "Economics" && Session.Apps.group_of ("Office;Economy;") == "Economics"
-         && Session.Apps.group_of ("Office;Finance;") == "Economics", "Planner and Resources are Economics, though Office too");
-    yes (Session.Apps.group_of ("Education;") == "Education" && Session.Apps.group_of ("Education;Geography;Maps;") == "Education"
-         && Session.Apps.group_of ("Office;Viewer;Education;Literature;") == "Education", "Lessons, Atlas and the Archive are Education");
+         && Session.Apps.group_of ("Office;Finance;") == "Economics", "Planner, Resources and Council are Economics, though Office too");
+    yes (Session.Apps.group_of ("Education;") == "Education" && Session.Apps.group_of ("Education;Geography;Maps;") == "Online"
+         && Session.Apps.group_of ("Office;Viewer;Education;Literature;") == "Education", "Lessons and the Archive are Education; Atlas is Online");
     yes (Session.Apps.group_of ("Office;WordProcessor;") == "Office" && Session.Apps.group_of ("Graphics;Viewer;") == "Media",
          "Writer stays in Office; Image Viewer is Media");
     yes (Session.Apps.linux_group ("Office;Finance;") == "Economics" && Session.Apps.linux_group ("Education;Economy;") == "Economics"
