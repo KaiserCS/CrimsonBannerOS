@@ -190,6 +190,7 @@ private class SelfTest : Object {
         w.activate_action ("back", null);
         yield arrived ();
         check (yield titled (w, "Page A"), "and Back returns to the page");
+        yield own_pages (w);
         w.activate_action ("close-tab", null);
         w.tabs.set_current_page (1);
 
@@ -246,9 +247,53 @@ private class SelfTest : Object {
         check (head.length > 100 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F', "Save as PDF writes a PDF");
     }
 
+    /// Pins on the home page, and the store: their keys are heard there and nowhere else.
+    private async void own_pages (BrowserWindow w) {
+        w.activate_action ("pin", null);
+        check (app.store.is_pinned (w.current.address ()) && saved ().contains ("\"Pinned\"") && w.lookup_action ("pin").state.get_boolean (), "Ctrl+Shift+D pins the page");
+        expect ("loaded");
+        yield ask (w.current, "location.href = 'redstar:pin?' + encodeURIComponent(location.href)");
+        yield pause (300);
+        check (app.store.is_pinned (w.current.address ()), "a page can't press the browser's own keys");
+        w.activate_action ("home", null);
+        yield arrived ();
+        yield titled (w, "Home");
+        check ((yield ask (w.current, "document.querySelectorAll('.pins li').length+'|'+document.querySelector('.pins .cover').title")) == "1|Page A", "it's in the home page's pane");
+        yield ask (w.current, "document.querySelector('.pins .off').click()");
+        yield pause (300);
+        check (app.store.pins ().length == 0 && (yield ask (w.current, "document.querySelectorAll('.pins li').length+document.querySelector('.now .pin').textContent")) == "0Pin", "and its cross takes it out, in the page as well");
+        yield ask (w.current, "document.querySelector('.now .pin').click()");
+        yield pause (300);
+        check (app.store.pins ().length == 1 && (yield ask (w.current, "document.querySelectorAll('.pins li').length+document.querySelector('.now .pin').textContent")) == "1Unpin", "the key under the covers pins the one in front");
+
+        expect ("loaded");
+        yield ask (w.current, "document.querySelector('.store').click()");
+        yield arrived ();
+        check ((yield titled (w, "Extension Store")) && w.address.text == "" && !w.lookup_action ("pin").enabled, "beside it is the way to the store");
+        check ((yield ask (w.current, FIND)) == "true|true|true|true|true", "the store flips like home, says what the one in front is, and finds by name, kind and licence");
+        expect ("loaded");
+        w.activate_action ("back", null);
+        yield arrived ();
+        yield titled (w, "Home");
+        expect ("loaded");
+        w.activate_action ("back", null);
+        yield arrived ();
+        yield titled (w, "Page A");
+    }
+
+    private const string FIND = """(() => {
+        const all = [...document.querySelectorAll('.flow li')], left = () => all.filter(i => !i.hidden), q = s => document.querySelector(s), out = [];
+        const set = (e, v) => { if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('input')); };
+        dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+        out.push(all.length > 30 && all[0].className === 'front' && q('.about .key').textContent === 'Add' && q('.about dl').textContent.includes('free software'));
+        set(q('.find input'), 'ublock'); out.push(left().length === 1 && q('.now a').textContent === 'uBlock Origin' && q('.about .main').href === 'redstar:get?ublock-origin');
+        set(q('.find input'), 'zzz'); out.push(left().length === 0 && q('.now a').textContent.startsWith('Nothing'));
+        set(q('.find input'), ''); set(q('.find select'), 'Passwords'); const n = left().length; set(q('.find input[type=checkbox]'), true); out.push(n > left().length && left().length > 0);
+        states({ 'ublock-origin': 'added' }); set(q('.find select'), 'Blocking'); set(q('.find input'), 'ublock'); out.push(q('.about .main').textContent === 'Added'); return out.join('|'); })()""";
+
     /// The home page's covers, worked as a person would.
     private const string FLIP = """(() => {
-        const c = [...document.querySelectorAll('.cover')], at = () => c.findIndex(x => x.parentNode.className === 'front'), out = [c.length > 1];
+        const c = [...document.querySelectorAll('.flow .cover')], at = () => c.findIndex(x => x.parentNode.className === 'front'), out = [c.length > 1];
         const key = k => dispatchEvent(new KeyboardEvent('keydown', { key: k })), dial = document.querySelector('.dial input');
         key('End'); out.push(at() === c.length - 1);
         key('ArrowLeft'); out.push(at() === c.length - 2 && document.querySelector('.now a').href === c[at()].href);
@@ -270,12 +315,21 @@ private class SelfTest : Object {
             if (path == "/cookie") {
                 type = "text/plain";
                 body = "cookie:" + (msg.get_request_headers ().get_list ("Cookie") ?? "none");
+            } else if (path == "/cover") {
+                body = COVER_PAGE;
+            } else if (path == "/picture.svg" || path == "/touch.svg") {
+                type = "image/svg+xml";
+                body = "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400'><rect width='600' height='400' fill='#0a0'/></svg>";
+                picture_cookies += msg.get_request_headers ().get_list ("Cookie") ?? "";
             } else if (path == "/keys") body = KEYS_PAGE;
+            else if (path == "/visit") body = VISIT_PAGE;
+            else if (path == "/headers") { type = "text/plain"; body = msg.get_request_headers ().get_one ("X-Visitor") ?? "none"; }
             else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
-            else if (path.has_suffix (".png")) {
-                uint8[] png = {};
-                try { FileUtils.get_data (Path.build_filename (dir, "ok.png"), out png); } catch (Error e) { }
-                msg.set_response ("image/png", Soup.MemoryUse.COPY, png);
+            else if (path.has_suffix (".png") || path.has_suffix (".xpi")) {
+                bool png = path.has_suffix (".png");
+                uint8[] file = {};
+                try { FileUtils.get_data (Path.build_filename (dir, png ? "ok.png" : Path.get_basename (path)), out file); } catch (Error e) { }
+                msg.set_response (png ? "image/png" : "application/x-xpinstall", Soup.MemoryUse.COPY, file);
                 return;
             } else h.append ("Set-Cookie", "login=person; Path=/");
             asked_for += path + "\n";
@@ -285,6 +339,46 @@ private class SelfTest : Object {
         return server.get_uris ().data.get_port ();
     }
     private string asked_for = "";
+    private string picture_cookies = "";
+
+    private const string COVER_PAGE = "<!doctype html><title>Cover page</title><meta name=theme-color content='rgb(250, 240, 0)'><meta property=og:site_name content='The \"Site\" <b>'>"
+        + "<meta name=description content='A line about it'><meta property=og:image content=/picture.svg><link rel=apple-touch-icon href=/touch.svg>";
+
+    private async bool drawn (string url) {
+        for (int i = 0; i < 80; i++) {
+            var l = app.covers.of (url);
+            if (l != null && l.picture != null) return true;
+            yield pause (100);
+        }
+        return false;
+    }
+
+    /// Covers made of what a page says of itself.
+    private async void covers (BrowserWindow w, string here) throws Error {
+        var url = here + "/cover";
+        yield go (w.current, url);
+        yield pause (500);
+        var l = app.covers.of (url);
+        check (l != null && l.paper == "#faf000" && l.over == "The \"Site\" <b>" && l.about == "A line about it", "a page's colour, site and description are kept for its cover");
+        check (l != null && l.picture == null && !asked_for.contains ("/picture.svg"), "its picture isn't fetched for only having been there");
+        w.activate_action ("bookmark", null);
+        check (yield drawn (url), "bookmarked, its picture is fetched and drawn again");
+        l = app.covers.of (url);
+        check (l.picture.has_prefix ("data:image/jpeg;") && l.icon.has_prefix ("data:image/png;") && picture_cookies == "", "as a picture of our own, and without the site's cookies");
+        yield go (w.current, START_URL);
+        var seen = yield ask (w.current, "(c => c.querySelector('.picture').naturalWidth + '|' + c.querySelector('small').textContent + '|' + getComputedStyle(c).color)([...document.querySelectorAll('.flow .cover')].find(c => c.title === 'Cover page'))");
+        check (seen == "600|The \"Site\" <b>|rgb(255, 255, 255)", "the home page's cover is made of them, with white words that can be read");
+        app.activate_action ("cover-pictures", null);
+        check (app.covers.of (url) == null && !FileUtils.test (Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "online", "covers", Checksum.compute_for_string (ChecksumType.SHA256, url) + ".json"), FileTest.EXISTS), "turned off, they're deleted");
+        app.activate_action ("cover-pictures", null);
+        var p = app.open_window (true);
+        p.add_tab (url, true);
+        p.present ();
+        yield pause (1500);
+        check (app.covers.of (url) == null, "and a private window leaves none");
+        p.close ();
+        app.store.toggle_bookmark (url, null);
+    }
 
     /// Waits for a page's own script to have left something, for up to five seconds.
     private async string left_on (Tab t, string name) {
@@ -329,6 +423,9 @@ private class SelfTest : Object {
         check ((yield left_on (w.current, "failed")) == "undefined:on purpose", "what goes wrong comes back, to a callback too");
         check ((yield ask (w.current, "getComputedStyle(document.body).backgroundColor")) == "rgb(1, 2, 3)", "its style is on the page");
         check (notes.badge == "1", "its button has a badge");
+        runner.allow_site (notes, "example.org", true);
+        yield ask (w.current, "dispatchEvent(new Event('again'))");
+        check ((yield left_on (w.current, "again")) == "2", "and its script in an open page is still heard when something about it changes");
         check ((yield ask (w.current, "[typeof browser, typeof chrome, typeof __crimson, typeof secret, typeof shared, typeof webkit === 'undefined' || !webkit.messageHandlers || !webkit.messageHandlers.crimson_notes].join()"))
             == "undefined,undefined,undefined,undefined,undefined,true", "the page can't see it, its variables or its door");
         var probe = "new Promise(d=>{const u=document.documentElement.dataset.house,o=[];let n=3;const t=(k,g)=>{if(g)o.push(k);if(!--n)d(o.join()||'held')};"
@@ -411,8 +508,172 @@ private class SelfTest : Object {
         yield go (w.current, here + "/page");
         yield pause (300);
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
+        yield visitor (w, runner, here, there);
+        yield packed (w, runner, here);
+        yield covers (w, here);
+        yield from_the_store (w, runner, here);
         yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));
+    }
+
+    private const string VISIT_PAGE = """<!doctype html><title>Visit</title><script>window.fromPage = 'page ';</script><p>words</p><script>
+        const get = u => fetch(u).then(r => r.text().then(t => r.url.slice(r.url.indexOf('/', 8)) + ' ' + t.slice(0, 9)), () => 'stopped');
+        async function tries() { return [await get('/stopped'), (await get('/turned')).split(' ')[0], await get('/headers')].join('|'); }
+        async function reaches() {
+          const home = document.documentElement.dataset.home, got = [], held = f => f().then(r => { if (r) got.push(r); }, () => {});
+          const text = u => fetch(home + u).then(r => r.text());
+          await held(() => text('panel.html'));
+          await held(() => text('inner.html'));
+          await held(() => text('_crimson_background.html'));
+          await held(() => fetch(home + '_crimson_door', { method: 'POST', body: '{"key":"guess","api":"storage.get","args":["local",null]}' }).then(r => r.text()));
+          await held(async () => { const f = document.querySelector('iframe'); return f.contentDocument && f.contentDocument.documentElement.innerHTML; });
+          const opened = document.createElement('iframe');
+          opened.src = home + 'inner.html';
+          document.body.append(opened);
+          await new Promise(d => setTimeout(d, 400));
+          await held(async () => opened.contentDocument && opened.contentDocument.title);
+          return (await text('seen.js').catch(e => 'no ')).slice(0, 11) + '|' + (got.join() || 'held');
+        }
+        </script>""";
+
+    /// One written the older way, with cookies, requests and a frame.
+    private async void visitor (BrowserWindow w, Ext.Runner runner, string here, string there) throws Error {
+        var x = runner.find ("visitor");
+        check (x != null && x.problem == null && x.manifest.for_firefox, "an extension in Firefox's older form is found");
+        if (x == null) return;
+        runner.add (x);
+        yield go (w.current, here + "/visit");
+        yield pause (300);
+        check ((yield asks (w.current, "tries()")).has_prefix ("/stopped"), "until it's allowed on a site, it doesn't touch what pages there load");
+        runner.allow_site (x, "127.0.0.1", true);
+        yield go (w.current, here + "/visit");
+        check ((yield left_on (w.current, "port")) == "hello|page,http:", "a page's script and its background hold a line open");
+        check ((yield left_on (w.current, "among")) == "page undefined", "a script of its may be among the page's own, with no way to the browser");
+        check ((yield left_on (w.current, "panel")) == "from the frame|frame,crimson-extension:|1|undefined|undefined|-", "its page in a frame works, and can do no more than its script in the page");
+        check ((yield asks (w.current, "reaches()")) == "window.told|held", "the page gets the file it opens to pages, and can't read its frame, its other pages or use the frame's door");
+        check ((yield asks (w.current, "tries()")) == "stopped|/elsewhere?xmlhttprequest|/headers was here", "it stops a request, sends another elsewhere, and changes what's sent");
+        yield pause (300);          // so that it hears how those ended before they're left
+        yield go (w.current, here + "/visit");
+        var o = Json.from_string ((yield left_on (w.current, "cookies")) + " ").get_object ();
+        check (o.get_string_member ("login") == "person" && o.get_int_member ("set") == 2 && o.get_null_member ("removed"), "it reads, sets and removes a cookie of the site it's allowed on");
+        check (o.get_int_member ("elsewhere") == 0 && o.get_string_member ("set elsewhere") == "refused" && o.get_string_member ("set for another") == "refused", "and has none of any other site's");
+        check (o.get_string_member ("style") == "rgb(4, 5, 6) true", "it puts a style on the page the older way, and takes it off");
+        check (o.get_boolean_member ("moved") && o.get_string_member ("ended") == "200,GET", "it hears of pages opened, and how a request ended");
+        check ((yield left_on (w.current, "closed")) == "yes", "a line closed at one end is closed at the other");
+        yield go (w.current, there + "/visit");
+        yield pause (300);
+        check ((yield asks (w.current, "tries()")).has_prefix ("/stopped") && (yield ask (w.current, "'' + document.documentElement.dataset.home")) == "undefined", "on a site that wasn't allowed it does none of that");
+
+        var p = app.open_window (true);
+        p.present ();
+        p.add_tab (here + "/visit", true);
+        for (int i = 0; i < 50 && p.current.view.title != "Visit"; i++) yield pause (100);
+        check ((yield asks (p.current, "tries()")).has_prefix ("/stopped"), "nor in a private window");
+        p.close ();
+        p = null;
+        runner.remove (x);
+        yield go (w.current, here + "/visit");
+        check ((yield asks (w.current, "tries()")).has_prefix ("/stopped"), "taken off, requests are left alone");
+    }
+
+    /// Two versions of one small extension, as Firefox's files.
+    private const string PACKED_ONE = "UEsDBBQAAAAIAAAAl11rR/UMmAAAAMoAAAANAAAAbWFuaWZlc3QuanNvbj2OywrCMBBF/2WWElrbjZCVn+BeShmSsY1tHmQGFUr+3bSCzGIe5x6YDTwG9yCW8UWZXQygewUBPYGGG5qFLCj4M+jqhi"
+            + "mtzqDUC4PeYCKzxH1wtibSIV3pgz6t1MQ8QSkKEmXvmH/OHWx8hzWiZRgUmBiEgoxsskuy863+JWamIzuLJN22XX9pzrW69rRLz4NhU/tQhvIFUEsDBBQAAAAIAAAAl10GA6gGSAAAAFAAAAAEAAAA"
+            + "YS5qc0vJTy7NTc0r0UuBMlxzUiH8xJLE4tQSvYLE5OzUFAVbhaSi/PLi1CK9otK8kszcVL301BLfxLzMtNTiEg1NvbLUouLM/DxrAFBLAQIUAxQAAAAIAAAAl11rR/UMmAAAAMoAAAANAAAAAAAAAA"
+            + "AAAACAAQAAAABtYW5pZmVzdC5qc29uUEsBAhQDFAAAAAgAAACXXQYDqAZIAAAAUAAAAAQAAAAAAAAAAAAAAIABwwAAAGEuanNQSwUGAAAAAAIAAgBtAAAALQEAAAAA";
+    private const string PACKED_TWO = "UEsDBBQAAAAIAAAAl117r58SmAAAAMoAAAANAAAAbWFuaWZlc3QuanNvbj2OywrCMBBF/2WWElrbjZCVn+BeShmSsY1tHmQGFUr+3bSCzGIe5x6YDTwG9yCW8UWZXQygewUBPYGGG5qFLCj4M+jrhi"
+            + "mtzqDUC4PeYCKzxH1wtibSIV3pgz6t1MQ8QSkKEmXvmH/OHWx8hzWiZRgUmBiEgoxsskuy863+JWamIzuLJN22XX9pzrW69rRLz4NhU/tQhvIFUEsDBBQAAAAIAAAAl10GA6gGSAAAAFAAAAAEAAAA"
+            + "YS5qc0vJTy7NTc0r0UuBMlxzUiH8xJLE4tQSvYLE5OzUFAVbhaSi/PLi1CK9otK8kszcVL301BLfxLzMtNTiEg1NvbLUouLM/DxrAFBLAQIUAxQAAAAIAAAAl117r58SmAAAAMoAAAANAAAAAAAAAA"
+            + "AAAACAAQAAAABtYW5pZmVzdC5qc29uUEsBAhQDFAAAAAgAAACXXQYDqAZIAAAAUAAAAAQAAAAAAAAAAAAAAIABwwAAAGEuanNQSwUGAAAAAAIAAgBtAAAALQEAAAAA";
+
+    private async void packed (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var one = Path.build_filename (dir, "one.xpi"), two = Path.build_filename (dir, "two.xpi");
+        FileUtils.set_data (one, Base64.decode (PACKED_ONE));
+        FileUtils.set_data (two, Base64.decode (PACKED_TWO));
+        Ext.Extension? older;
+        string? no = null;
+        try { runner.open_package (one, out older); } catch (Error e) { no = e.message; }
+        check (no == "Developer mode is off", "with developer mode off, a file isn't opened either");
+        runner.set_developer (true);
+        check (runner.already (one) == null, "it isn't here yet");
+        var x = runner.open_package (one, out older);
+        check (older == null && runner.find (x.id) == null && x.manifest.wont_work ().length == 1 && x.manifest.wont_work ()[0] == "Saving files by itself", "opened, it says what won't work, and isn't added");
+        runner.leave_package (x);
+        check (!FileUtils.test (x.root, FileTest.EXISTS), "thought better of, it's gone");
+        x = runner.open_package (one, out older);
+        runner.add (x);
+        runner.allow_site (x, "127.0.0.1", true);
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "packed")) == "1", "added, it runs");
+        check (runner.already (two) == x, "a newer file is known for the same one");
+        runner.open_package (two, out older);
+        check (older == x && x.running && x.choice.has_site ("127.0.0.1"), "and takes its place, with the sites it had");
+        yield go (w.current, here + "/page");
+        check ((yield left_on (w.current, "packed")) == "2", "the newer one runs");
+        runner.remove (x);
+        check (!FileUtils.test (x.root, FileTest.EXISTS) && runner.find (x.id) == null, "removed, its files go too");
+        runner.set_developer (false);
+    }
+
+    /// The same two files from a store, with developer mode off.
+    private async void from_the_store (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var one = Base64.decode (PACKED_ONE), two = Base64.decode (PACKED_TWO);
+        FileUtils.set_data (Path.build_filename (dir, "one.xpi"), one);
+        FileUtils.set_data (Path.build_filename (dir, "two.xpi"), two);
+        var row = "{\"from\":\"" + here + "/\",\"page\":\"\",\"extensions\":[{\"id\":\"packed\",\"name\":\"Packed\",\"by\":\"\",\"kind\":\"\",\"about\":\"\",\"fault\":\"%s\",\"licence\":\"\",\"version\":\"%s\",\"size\":%d,\"sha256\":\"%s\",\"file\":\"%s\",\"rating\":4.5,\"users\":10,\"colours\":[\"#101010\",\"#202020\"],\"icon\":\"\"}]}";
+        var whole = app.shop.catalogue;
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("", "1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
+        var l = app.shop.catalogue.all[0];
+        var file = yield app.shop.fetch (l);
+        Ext.Extension? older;
+        var x = runner.open_package (file, out older, l.id);
+        runner.add (x);
+        check (x.running && x.listed && !runner.choices.developer && app.shop.states () == "{\"packed\":\"added\"}", "one from the store is added without developer mode");
+        runner.set_developer (true);
+        runner.set_developer (false);
+        check (runner.find (x.id) == x && x.running && saved_choices ().contains ("\"Listing\""), "turning that off leaves it on");
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("", "2", two.length, Checksum.compute_for_data (ChecksumType.SHA256, two), "two.xpi"));
+        l = app.shop.catalogue.all[0];
+        check (app.shop.state_of (l) == "update", "a newer one in the list is offered");
+        yield app.shop.bring (w, l);
+        check (app.shop.state_of (l) == "added" && x.manifest.version == "2", "and takes its place");
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("", "1", two.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "two.xpi"));
+        string? no = null;
+        try { yield app.shop.fetch (app.shop.catalogue.all[0]); } catch (Error e) { no = e.message; }
+        check (no != null && no.contains ("isn't the one"), "a file that isn't the one tried isn't used");
+        FileUtils.unlink (file);
+        runner.remove (x);
+        check (app.shop.states () == "{}" && !FileUtils.test (x.root, FileTest.EXISTS), "removed, it's gone");
+
+        // an experimental one: only in developer mode, and it stops with it
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("Half of it.", "1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
+        l = app.shop.catalogue.all[0];
+        no = null;
+        try { runner.open_package (Path.build_filename (dir, "one.xpi"), out older, l.id); } catch (Error e) { no = e.message; }
+        yield app.shop.bring (w, l);
+        check (no == "Developer mode is off" && app.shop.shown.length == 0 && runner.from_store (l.id) == null, "with developer mode off, an experimental one isn't shown or added");
+        yield go (w.current, STORE_URL);
+        yield titled (w, "Extension Store");
+        check ((yield ask (w.current, "'' + document.querySelectorAll('.flow li').length")) == "0", "nor on the store's page");
+        runner.set_developer (true);
+        for (int i = 0; i < 40 && (yield ask (w.current, "'' + document.querySelectorAll('.fault').length")) != "1"; i++) yield pause (50);
+        check ((yield ask (w.current, "document.querySelector('.fault dd').textContent")) == "Half of it.", "with it on, the open page shows it and says what's wrong with it");
+        x = runner.open_package (Path.build_filename (dir, "one.xpi"), out older, l.id);
+        runner.add (x);
+        check (x.running && !x.listed && app.shop.states () == "{\"packed\":\"added\"}", "it's added then");
+        runner.set_developer (false);
+        check (runner.find (x.id) == null && x.background == null, "developer mode off, it stops");
+        runner.set_developer (true);
+        x = runner.find (x.id);
+        check (x != null && x.running && !x.listed, "and on again, it's back");
+        runner.remove (x);
+        runner.set_developer (false);
+        app.shop.catalogue = whole;
+    }
+
+    /// What a page's promise comes to.
+    private async string asks (Tab t, string code) {
+        try { return (yield t.view.call_async_javascript_function ("return String(await " + code + ")", -1, null, null, null)).to_string (); } catch (Error e) { return e.message; }
     }
 
     private static string refused (Ext.Runner r, string folder) { try { r.open_own (folder); return ""; } catch (Error e) { return e.message; } }

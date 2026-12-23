@@ -123,6 +123,7 @@ static void read_settings(OnlineStore *s)
 	s->settings.block_trackers = boolean(set, "BlockTrackers", TRUE);
 	s->settings.restore_session = boolean(set, "RestoreSession", TRUE);
 	s->settings.save_history = boolean(set, "SaveHistory", TRUE);
+	s->settings.cover_pictures = boolean(set, "CoverPictures", TRUE);
 	s->settings.fold_tabs = boolean(set, "FoldTabs", FALSE);
 	s->settings.tabs_on_top = boolean(set, "TabsOnTop", FALSE);
 	s->settings.blocked_sites = g_strdup(str(set, "BlockedSites"));
@@ -259,13 +260,13 @@ void online_store_set_site_blocking(OnlineStore *s, const char *host, gboolean b
 	save(s);
 }
 
-// ── bookmarks ──
+// ── bookmarks, and the sites pinned to the home page: two lists kept the same way ──
 
-GPtrArray *online_store_bookmarks(OnlineStore *s)
+static GPtrArray *links(OnlineStore *s, const char *list)
 {
 	GPtrArray *out = g_ptr_array_new_with_free_func((GDestroyNotify)online_link_free);
-	if (!holds(root_obj(s), "Bookmarks", JSON_NODE_ARRAY)) return out;
-	JsonArray *a = json_object_get_array_member(root_obj(s), "Bookmarks");
+	if (!holds(root_obj(s), list, JSON_NODE_ARRAY)) return out;
+	JsonArray *a = json_object_get_array_member(root_obj(s), list);
 	for (guint i = 0; i < json_array_get_length(a); i++) {
 		JsonNode *n = json_array_get_element(a, i);
 		if (!JSON_NODE_HOLDS_OBJECT(n)) continue;
@@ -288,17 +289,17 @@ static int find_url(JsonArray *a, const char *url)
 	return -1;
 }
 
-gboolean online_store_is_bookmarked(OnlineStore *s, const char *url)
+static gboolean is_in(OnlineStore *s, const char *list, const char *url)
 {
-	return url && holds(root_obj(s), "Bookmarks", JSON_NODE_ARRAY)
-		&& find_url(json_object_get_array_member(root_obj(s), "Bookmarks"), url) >= 0;
+	return url && holds(root_obj(s), list, JSON_NODE_ARRAY)
+		&& find_url(json_object_get_array_member(root_obj(s), list), url) >= 0;
 }
 
-gboolean online_store_toggle_bookmark(OnlineStore *s, const char *url, const char *title)
+static gboolean toggle(OnlineStore *s, const char *list, const char *url, const char *title)
 {
 	if (!url || !*url) return FALSE;
 	online_store_refresh(s);
-	JsonArray *a = array_member(root_obj(s), "Bookmarks");
+	JsonArray *a = array_member(root_obj(s), list);
 	int at = find_url(a, url);
 	if (at >= 0) json_array_remove_element(a, (guint)at);
 	else {
@@ -311,6 +312,13 @@ gboolean online_store_toggle_bookmark(OnlineStore *s, const char *url, const cha
 	save(s);
 	return at < 0;
 }
+
+GPtrArray *online_store_bookmarks(OnlineStore *s) { return links(s, "Bookmarks"); }
+gboolean online_store_is_bookmarked(OnlineStore *s, const char *url) { return is_in(s, "Bookmarks", url); }
+gboolean online_store_toggle_bookmark(OnlineStore *s, const char *url, const char *title) { return toggle(s, "Bookmarks", url, title); }
+GPtrArray *online_store_pins(OnlineStore *s) { return links(s, "Pinned"); }
+gboolean online_store_is_pinned(OnlineStore *s, const char *url) { return is_in(s, "Pinned", url); }
+gboolean online_store_toggle_pin(OnlineStore *s, const char *url, const char *title) { return toggle(s, "Pinned", url, title); }
 
 // ── history ──
 

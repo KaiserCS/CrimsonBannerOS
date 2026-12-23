@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Lines held open between an extension's scripts (runtime.connect and tabs.connect). Each end keeps asking for what's next,
+// and is answered when there's something: that way it reaches frames in a page, which the browser can't call into.
+namespace Online.Ext {
+
+private class End : Object {
+    public string id = Uuid.string_random ();       // known to this end only: nobody else can speak or listen as it
+    public unowned WebKit.WebView view;
+    public bool first;                              // the one that opened it
+    public bool shut;
+    public Queue<string> waiting = new Queue<string> ();
+    public SourceFunc? resume;
+    public End (WebKit.WebView view, bool first) { this.view = view; this.first = first; }
+    public void wake () { if (resume != null) Idle.add ((owned) resume); }
+    public void close () { shut = true; wake (); }
+}
+
+private class Line : Object {
+    public Extension ext;
+    public string id = Uuid.string_random ();
+    public GenericArray<End> ends = new GenericArray<End> ();
+    /// What was said before anyone was found to hear it.
+    public GenericArray<string> early = new GenericArray<string> ();
+    public bool answered;
+    public End? find (string? id) {
+        for (int i = 0; i < ends.length; i++) if (ends[i].id == id) return ends[i];
+        return null;
+    }
+}
+
+private class Ports : Object {
+    private const int MOST_WAITING = 10000;
+    private HashTable<string, Line> lines = new HashTable<string, Line> (str_hash, str_equal);
+
+    /// A line from `here` to whoever in `to` listens. Gives [line, end] for the one who opened it.
+    public string open (Extension x, WebKit.WebView here, GenericArray<WebKit.WebView> to, string? world, string name, string from) {
+        var line = new Line ();
+        line.ext = x;
+        var mine = new End (here, true);
+        line.ends.add (mine);
+        lines[line.id] = line;
+        offer.begin (line, to, world, name, from);
+        return "[\"%s\",\"%s\"]".printf (line.id, mine.id);
+    }
+
+    private async void offer (Line line, GenericArray<WebKit.WebView> to, string? world, string name, string from) {
+        for (int i = 0; i < to.length; i++) {
+            var view = to[i];
+            if (world == null && view.is_loading) yield loaded (view);
+            var end = new End (view, false);
+            for (int k = 0; k < line.early.length; k++) end.waiting.push_tail (line.early[k]);
+            line.ends.add (end);
+            var v = new VariantDict ();
+            v.insert ("line", "s", line.id);
+            v.insert ("end", "s", end.id);
+            v.insert ("name", "s", name);
+            v.insert ("from", "s", from);
+            int heard = 0;
+            try {
+                heard = (yield view.call_async_javascript_function ("return typeof __crimson === 'object' ? __crimson.knock(line, end, name, from) : 0", -1, v.end (), world, null)).to_int32 ();
+            } catch (Error e) { }
+            if (heard > 0) line.answered = true; else line.ends.remove (end);
+        }
+        line.early.length = 0;
+        if (!line.answered) drop (line);
+    }
+
+    /// Once `view` has its page, or after a while in any case.
+    private static async void loaded (WebKit.WebView view) {
+        ulong h = 0;
+        uint late = 0;
+        SourceFunc go = loaded.callback;
+        h = view.notify["is-loading"].connect (() => { if (go != null) Idle.add ((owned) go); });
+        late = Timeout.add_seconds (10, () => { late = 0; if (go != null) Idle.add ((owned) go); return Source.REMOVE; });
+        yield;
+        view.disconnect (h);
+        if (late != 0) Source.remove (late);
+    }
+
+    /// port.post, port.next and port.close, from an extension's end in `here`.
+    public async string? act (Extension x, WebKit.WebView here, string name, string? id, string? end, string message) throws Error {
+        var line = lines[id ?? ""];
+        var me = line != null && line.ext == x ? line.find (end) : null;
+        if (me == null || me.view != here) return "null";
+        if (name == "port.close") { shut (line, me); return null; }
+        if (name == "port.post") {
+            if (me.shut) return null;
+            if (me.first && !line.answered && line.early.length < MOST_WAITING) line.early.add (message);
+            for (int i = 0; i < line.ends.length; i++) {
+                var to = line.ends[i];
+                if (to.first == me.first || to.shut) continue;
+                if (to.waiting.length >= MOST_WAITING) { shut (line, to); return null; }        // nobody's taking them
+                to.waiting.push_tail (message);
+                to.wake ();
+            }
+            return null;
+        }
+        if (me.resume != null) throw new IOError.BUSY ("Already waiting");
+        if (me.waiting.length == 0 && !me.shut) {
+            me.resume = act.callback;
+            yield;
+        }
+        if (me.waiting.length == 0) return "null";
+        var list = new StringBuilder ("[");
+        while (me.waiting.length > 0) list.append (list.len > 1 ? "," : "").append (me.waiting.pop_head ());
+        return list.append ("]").str;
+    }
+
+    /// The first end's going closes it for all; another's only when it was the last.
+    private void shut (Line line, End me) {
+        me.close ();
+        line.ends.remove (me);
+        bool others = false;
+        for (int i = 0; i < line.ends.length; i++) if (!line.ends[i].first) others = true;
+        if (me.first || !others) drop (line);
+    }
+
+    private void drop (Line line) {
+        lines.remove (line.id);
+        for (int i = 0; i < line.ends.length; i++) line.ends[i].close ();
+        line.ends.length = 0;
+    }
+
+    /// `view` is closed, or at another page.
+    public void forget (WebKit.WebView view) {
+        foreach (var line in lines.get_values ())
+            for (int i = line.ends.length - 1; i >= 0; i--) if (i < line.ends.length && line.ends[i].view == view) shut (line, line.ends[i]);
+    }
+}
+
+}

@@ -29,7 +29,7 @@ build() {
   arch-meson compositor "$srcdir/comp"
   meson compile -C "$srcdir/comp"
   arch-meson browser "$srcdir/online"
-  meson compile -C "$srcdir/online" redstar-online
+  meson compile -C "$srcdir/online" redstar-online crimson-online-requests
   # Crimson Banner's GTK theme: crimson-gtk-theme, and the theme other programs use (crimson-gtk/)
   arch-meson crimson-gtk "$srcdir/gtk"
   meson compile -C "$srcdir/gtk"

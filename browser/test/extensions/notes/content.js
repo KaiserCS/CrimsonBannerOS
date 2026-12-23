@@ -13,3 +13,4 @@ browser.runtime.sendMessage({ visit: location.pathname }).then(r => {
   root.dataset.words = browser.i18n.getMessage('count', [location.pathname, String(r.count)]);
 });
 chrome.runtime.sendMessage({ fail: true }, r => { root.dataset.failed = String(r) + ':' + chrome.runtime.lastError.message; });
+addEventListener('again', () => browser.runtime.sendMessage({ visit: '/again' }).then(r => { root.dataset.again = r.count; }, e => { root.dataset.again = e.message; }));

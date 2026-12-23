@@ -132,6 +132,8 @@ public class Tab : Gtk.Box {
             if (on) link.label = hit.get_link_uri ();
             link.visible = on;
         });
+        view.context_menu.connect ((menu, hit) => { app.extensions.add_menu (this, menu, hit); return false; });
+        view.resource_load_started.connect ((resource, request) => app.extensions.follow (this, resource, request));
         // (not connect (): Vala would hand WebKit a reference of its own to the new view, which nobody gives back)
         Signal.connect (view, "create", (Callback) open_popup, this);
         view.close.connect (shut);
@@ -149,6 +151,7 @@ public class Tab : Gtk.Box {
         return self.win.add_tab (null, true, view).view;
     }
 
+    public bool for_private { get { return win.private_window; } }
     public void shut () { win.close_tab (this); }
     public void come_forward () { win.bring (this); }
     /// `other` moves to where this one is. False when it's another window's.
@@ -162,7 +165,7 @@ public class Tab : Gtk.Box {
     /// The page's address, "" for a new tab.
     public string address () {
         var u = view.uri ?? uri ?? "";
-        return u == START_URL || u == "about:blank" ? "" : u;
+        return own_page (u) || u == "about:blank" ? "" : u;
     }
 
     public void show_error (string? at, string heading, string detail) {
@@ -172,7 +175,10 @@ public class Tab : Gtk.Box {
     private void named () {
         var u = view.uri;
         // a page can change its own address without a load, on its own site only
-        if (u != null && !view.is_loading && Ext.Choice.site_of (u) == Ext.Choice.site_of (shown_uri)) shown_uri = u;
+        if (u != null && !view.is_loading && Ext.Choice.site_of (u) == Ext.Choice.site_of (shown_uri) && u != shown_uri) {
+            shown_uri = u;
+            app.extensions.tab_event (this, "moved");
+        }
         if (u != null && u != uri) {
             uri = u;
             if (!win.private_window) app.session_changed ();
@@ -210,6 +216,7 @@ public class Tab : Gtk.Box {
                 app.store.record_visit (view.uri, view.title, app.self_test);
                 recorded = true;
             }
+            app.covers.look.begin (this);
             app.happened ("loaded");
         }
         if (ev == WebKit.LoadEvent.COMMITTED || ev == WebKit.LoadEvent.FINISHED) app.extensions.tab_event (this, "updated");
@@ -228,6 +235,12 @@ public class Tab : Gtk.Box {
         if (type == WebKit.PolicyDecisionType.NAVIGATION_ACTION) {
             var a = ((WebKit.NavigationPolicyDecision) d).get_navigation_action ();
             var to = a.get_request ().uri;
+            // a key on one of the browser's own pages. Nobody else's page is heard, and none of ours is without a press
+            if (to.has_prefix ("redstar:") && !own_page (to)) {
+                d.ignore ();
+                if (own_page (shown_uri) && (a.is_user_gesture () || app.self_test)) app.own_page_asks (win, to);
+                return true;
+            }
             if (site_blocked (app.store.settings ().blocked_sites, to)) {
                 d.ignore ();
                 show_error (to, "This site is blocked", "It's on the list of blocked sites in Crimson Online's settings.");

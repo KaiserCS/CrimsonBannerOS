@@ -281,6 +281,16 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   *22 Dec 2026: it has a runner of its own for [extensions](browser/EXTENSIONS.md), at the owner's decision, until
   WebKitGTK offers one. None ships yet: rules for what's listed and who reviews it are still to be adopted, and the
   runner needs an independent security review first. Developer mode lets anyone load their own (the owner's decision).*
+  *23 Dec 2026: in developer mode it also runs extensions made for Firefox and Chrome, from a file, with cookies and
+  requests among what they may use once the person agrees (the owner's decision). The review has these to cover too.*
+  *23 Dec 2026: a [store](browser/EXTENSIONS.md#the-store) inside the browser lists 43 that ran without faults, at the owner's
+  request, and the home page has a pane of pinned sites beside the way to it. The store's extensions run without developer
+  mode, so the review of the runner, and rules for who reviews what's listed, matter more now.*
+  *23 Dec 2026: in developer mode the store lists 12 more, [experimental](browser/EXTENSIONS.md#experimental-ones), each with
+  its known faults (the owner's request). They stop when developer mode is turned off.*
+  *23 Dec 2026: covers are made of what a page says of itself: its picture, icon, colour and description (the owner's
+  request, `browser/src/covers.vala`). A picture is fetched only for a bookmarked or pinned page, without cookies, and
+  drawn again in a process apart. **Pictures on Covers** in the menu's settings turns it off and deletes them.*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). It needs trying
   with real ones, and an independent security review. Passkeys kept on the computer come after.*

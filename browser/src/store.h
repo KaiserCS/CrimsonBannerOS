@@ -14,6 +14,7 @@ typedef struct {
 typedef struct {
 	char *search_engine;       /* "DuckDuckGo", "Google"… */
 	gboolean show_bookmarks_bar, block_trackers, restore_session, save_history;
+	gboolean cover_pictures;   /* the home page's covers made of what the pages say of themselves */
 	gboolean fold_tabs, tabs_on_top;   /* the rack folded to the sites' pictures; the tabs in a row instead of the rack */
 	char *blocked_sites;       /* one host per line */
 	char **allow_sites;        /* where the blocker is off */
@@ -43,6 +44,11 @@ GPtrArray *online_store_bookmarks(OnlineStore *s);
 gboolean online_store_is_bookmarked(OnlineStore *s, const char *url);
 /* Adds the bookmark, or removes it when it's there; returns TRUE when it is bookmarked now. */
 gboolean online_store_toggle_bookmark(OnlineStore *s, const char *url, const char *title);
+
+/* The sites pinned to the home page, in the order they were pinned; the same three as for bookmarks. */
+GPtrArray *online_store_pins(OnlineStore *s);
+gboolean online_store_is_pinned(OnlineStore *s, const char *url);
+gboolean online_store_toggle_pin(OnlineStore *s, const char *url, const char *title);
 
 /* History, newest first: GPtrArray of OnlineLink*, at most max entries. */
 GPtrArray *online_store_history(OnlineStore *s, guint max);

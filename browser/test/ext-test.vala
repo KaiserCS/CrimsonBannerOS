@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The parts of extensions that need no browser: manifests, which sites a pattern reaches, what the person chose, their
-// data on disk and blocking rules (src/ext-model.vala). Argument: the folder of test extensions.
+// data on disk, blocking rules (src/ext-model.vala) and the store's list. Arguments: the folder of test extensions, and the list.
 using Online.Ext;
 
 int failed = 0;
@@ -38,6 +38,38 @@ void patterns () {
     check (joined (p.for_webkit (null)) == "https://*.example.org/news/*", "or as it stands when it's on everywhere");
 }
 
+/// The store's list, as it ships.
+void catalogue (string file) throws Error {
+    string text;
+    FileUtils.get_contents (file, out text);
+    var c = new Catalogue (text);
+    bool whole = true, once = true;
+    int free = 0, trials = 0;
+    for (int i = 0; i < c.all.length; i++) {
+        var x = c.all[i];
+        if (x.name == "" || x.by == "" || x.kind == "" || x.about == "" || x.version == "" || x.size <= 0 || !Regex.match_simple ("^[0-9a-f]{64}$", x.sha256)
+            || !x.file.has_prefix ("https://addons.mozilla.org/firefox/downloads/file/") || !x.file.has_suffix (x.version + ".xpi")) { whole = false; print ("  not right: %s\n", x.id); }
+        if (x.rating < 1 || x.rating > 5 || x.users <= 0 || !Regex.match_simple ("^#[0-9a-f]{6}$", x.paper) || !Regex.match_simple ("^#[0-9a-f]{6}$", x.shape)
+            || (x.icon != "") != x.free || x.icon != "" && !FileUtils.test (Path.build_filename (Path.get_dirname (file), "icons", x.icon), FileTest.EXISTS)) { whole = false; print ("  no cover for: %s\n", x.id); }
+        if (c.find (x.id) != x) once = false;
+        if (x.free) free++;
+        if (x.experimental) trials++;
+    }
+    check (c.all.length > 0 && whole, "each in the store's list says what it is, where its file is and what it has to be");
+    check (once && free > 0 && c.find ("no-such") == null, "once each, and it's known which are free software");
+    var most = c.shown (false);
+    var every = c.shown (true);
+    bool hidden = true, last = true;
+    for (int i = 0; i < most.length; i++) if (most[i].experimental || most[i] != every[i]) hidden = false;
+    for (int i = most.length; i < every.length; i++) if (!every[i].experimental || c.vouched (every[i].id)) last = false;
+    check (trials > 0 && hidden && most.length == c.all.length - trials, "without developer mode the experimental ones aren't shown");
+    check (last && every.length == c.all.length && c.vouched (most[0].id) && c.vouched ("no-such") && !c.vouched (null), "with it they come last, and need it");
+    var l = new Listing ();
+    l.size = 3;
+    l.sha256 = Checksum.compute_for_string (ChecksumType.SHA256, "abc");
+    check (l.is_this ({ 'a', 'b', 'c' }) && !l.is_this ({ 'a', 'b', 'd' }) && !l.is_this ({ 'a', 'b' }), "a file with one byte changed isn't it");
+}
+
 void manifests (string tests) throws Error {
     var m = new Manifest (Path.build_filename (tests, "notes"));
     check (m.name == "Page notes" && m.description.has_prefix ("Counts"), "the name comes from its messages");
@@ -46,11 +78,93 @@ void manifests (string tests) throws Error {
     check (joined (m.asks ()) == "*://*/* activeTab declarativeNetRequest scripting storage", "all it asks for is listed once");
     check (m.in_words ()[0] == "Read and change pages on any site you allow", "in plain words, pages first");
 
-    check ("version 2" in refusal ("{\"manifest_version\":2,\"name\":\"a\",\"version\":\"1\"}"), "the older format is refused, saying so");
-    check ("nativeMessaging" in refusal ("{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"nativeMessaging\"]}"), "so is asking for what isn't offered");
+    check ("vpn" in refusal ("{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"proxy\"]}").down (), "one that can't do its job without what isn't offered is refused, saying so");
+    var some = new Manifest (made ("some", "{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"nativeMessaging\",\"storage\",\"madeUp\"]}"));
+    check (!some.has ("nativeMessaging") && some.has ("storage") && some.wont_work ().length == 2 && some.wont_work ()[0].has_prefix ("Working with another program"), "one that may do without is told of first");
     check (refusal ("{\"manifest_version\":3,\"version\":\"1\"}") != "" && refusal ("[]") != "" && refusal ("{") != "", "and one that's broken");
-    check (refusal ("{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"content_scripts\":[{\"matches\":[\"https://*/*\"],\"js\":[\"a.js\"],\"world\":\"MAIN\"}]}") != "", "and one that wants to be among the page's own scripts");
     check (refusal ("{\"manifest_version\":3,\"name\":5,\"version\":{},\"permissions\":\"x\",\"background\":[],\"action\":7}") != "", "wrong types don't crash it");
+}
+
+/// Version 2, as Firefox still takes it.
+void older () throws Error {
+    var m = new Manifest (made ("two", """{"manifest_version":2,"name":"Two","version":"1","applications":{"gecko":{"id":"two@example.org"}},
+        "permissions":["storage","cookies","webRequest","webRequestBlocking","https://*.example.org/*","<nonsense>"],"optional_permissions":["tabs","https://other.net/*"],
+        "background":{"scripts":["/js/b.js"]},"browser_action":{"default_popup":"p.html"},"web_accessible_resources":["seen/*.png"],
+        "content_scripts":[{"matches":["https://example.org/*"],"js":["a.js"],"world":"MAIN","run_at":"document_start"}]}"""));
+    check (m.version_two && m.for_firefox && !m.for_chrome && m.has_action && m.popup == "p.html" && m.background[0] == "js/b.js", "an older extension is read as a newer one");
+    check (m.hosts.length == 1 && m.hosts[0].matches ("https://a.example.org/x") && !m.has ("https://*.example.org/*"), "its sites are told from its permissions");
+    check (m.scripts[0].main_world && m.scripts[0].at_start, "a script may be among the page's own");
+    check (m.open_files.length == 1 && m.open_files[0].gives ("/seen/a.png", "https://any.net/") && !m.open_files[0].gives ("/seen/a.js", "https://any.net/") && !m.open_files[0].gives ("/p.html", "https://any.net/"), "pages may have the files it opens to them, and no others");
+    var words = string.joinv ("\n", m.in_words ());
+    check ("act as you" in words && "stop or change" in words, "cookies and requests are named for what they are");
+    check (m.may_ask ("tabs") && !m.may_ask ("history") && !m.has ("tabs"), "it may ask for more later, of what it listed");
+    m.also ({ "tabs", "https://other.net/*" });
+    bool there = false;
+    for (int i = 0; i < m.hosts.length; i++) if (m.hosts[i].matches ("https://other.net/")) there = true;
+    check (m.has ("tabs") && there, "and has it once the person agrees");
+    var three = new Manifest (made ("three", """{"manifest_version":3,"name":"Three","version":"1","web_accessible_resources":[{"resources":["a.js"],"matches":["https://a.net/*"]}]}"""));
+    check (three.open_files[0].gives ("/a.js", "https://a.net/x") && !three.open_files[0].gives ("/a.js", "https://b.net/x"), "in a newer one, only on the sites it names");
+}
+
+class Zip {
+    private ByteArray all = new ByteArray ();
+    private ByteArray list = new ByteArray ();
+    private int count = 0;
+    private static void put (ByteArray to, uint32 n, int size) { for (int i = 0; i < size; i++) to.append ({ (uint8) (n >> 8 * i) }); }
+    /// `said`: the size it claims, if not the real one. `sum`: added to its checksum.
+    public Zip add (string name, string text, uint32 said = 0, uint32 sum = 0) {
+        uint32 crc = 0xffffffffu;
+        foreach (uint8 b in text.data) { crc ^= b; for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? crc >> 1 ^ 0xedb88320u : crc >> 1; }
+        crc = ~crc + sum;
+        uint32 at = all.len, size = said != 0 ? said : text.length;
+        put (all, 0x04034b50, 4); put (all, 20, 2); put (all, 0, 8); put (all, crc, 4); put (all, text.length, 4); put (all, size, 4); put (all, name.length, 2); put (all, 0, 2);
+        all.append (name.data);
+        all.append (text.data);
+        put (list, 0x02014b50, 4); put (list, 20, 2); put (list, 20, 2); put (list, 0, 8); put (list, crc, 4); put (list, text.length, 4); put (list, size, 4); put (list, name.length, 2); put (list, 0, 12); put (list, at, 4);
+        list.append (name.data);
+        count++;
+        return this;
+    }
+    public string save (string name, string before = "") throws Error {
+        uint32 at = all.len;
+        all.append (list.data);
+        put (all, 0x06054b50, 4); put (all, 0, 4); put (all, count, 2); put (all, count, 2); put (all, list.len, 4); put (all, at, 4); put (all, 0, 2);
+        var path = Path.build_filename (dir, name);
+        var whole = new ByteArray ();
+        if (before != "") { whole.append ("Cr24".data); put (whole, 3, 4); put (whole, before.length, 4); whole.append (before.data); }
+        whole.append (all.data);
+        FileUtils.set_data (path, whole.data);
+        return path;
+    }
+}
+
+string unpacked (string file) { try { var p = new Package (file); p.unpack (Path.build_filename (dir, "out")); return ""; } catch (Error e) { return e.message; } }
+
+void packages () throws Error {
+    var plain = """{"manifest_version":3,"name":"Packed","version":"%s"}""";
+    var one = new Zip ().add ("manifest.json", plain.printf ("1")).add ("js/a.js", "words").save ("one.xpi");
+    var out_dir = Path.build_filename (dir, "out");
+    check (unpacked (one) == "" && new Manifest (out_dir).name == "Packed", "a file from Firefox is unpacked");
+    string text;
+    FileUtils.get_contents (out_dir + "/js/a.js", out text);
+    check (text == "words", "with what's in its folders");
+    delete_folder (out_dir);
+    check (!FileUtils.test (out_dir, FileTest.EXISTS), "and deleted whole");
+    var two = new Zip ().add ("manifest.json", plain.printf ("2")).save ("two.crx", "signature");
+    check (unpacked (two) == "", "so is one from Chrome, past its signature");
+    check (new Package (one).key () == new Package (two).key () && new Package (one).key ().length == 24, "two versions are known to be one extension");
+    delete_folder (out_dir);
+    foreach (var bad in new string[] { "../out-of-it", "/tmp/out-of-it", "a/../../out-of-it", "a\\..\\b" })
+        check (unpacked (new Zip ().add ("manifest.json", plain.printf ("1")).add (bad, "x").save ("bad.zip")) != "" && !FileUtils.test (Path.build_filename (dir, "out-of-it"), FileTest.EXISTS), "a file named \"%s\" isn't written".printf (bad));
+    check (unpacked (new Zip ().add ("manifest.json", plain.printf ("1")).add ("big", "x", 0x7fffffff).save ("big.zip")) != "", "nor one that says it's enormous");
+    check (unpacked (new Zip ().add ("manifest.json", plain.printf ("1")).add ("a", "x", 0, 1).save ("hurt.zip")) != "", "nor a damaged one");
+    uint8[] bytes;
+    FileUtils.get_data (one, out bytes);
+    for (int cut = 0; cut < bytes.length; cut += 7) {
+        FileUtils.set_data (Path.build_filename (dir, "cut.zip"), bytes[0:cut]);
+        if (unpacked (Path.build_filename (dir, "cut.zip")) == "") { check (false, "cut short at %d".printf (cut)); break; }
+    }
+    check (true, "one cut short anywhere is refused");
 }
 
 void files () throws Error {
@@ -159,6 +273,9 @@ int main (string[] args) {
         dir = DirUtils.make_tmp ("online-ext-XXXXXX");
         patterns ();
         manifests (args[1]);
+        catalogue (args[2]);
+        older ();
+        packages ();
         files ();
         chosen ();
         data ();

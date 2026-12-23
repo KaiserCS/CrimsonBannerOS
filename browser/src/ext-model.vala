@@ -41,6 +41,11 @@ public class Pattern : Object {
 
     public bool covers_site (string at) { return site == "" || at == site || subdomains && at.has_suffix ("." + site); }
 
+    /// Everything `p` is for is in this too.
+    public bool covers (Pattern p) {
+        return (scheme == "*" || scheme == p.scheme) && (site == "" || p.site != "" && covers_site (p.site) && (subdomains || !p.subdomains)) && (path == "/*" || path == p.path);
+    }
+
     public bool matches (string url) {
         try {
             var u = Uri.parse (url, UriFlags.ENCODED);
@@ -106,6 +111,24 @@ public class Pattern : Object {
     public string to_text () { return scheme + "://" + place () + path; }
 }
 
+/// Files of its own that an extension lets web pages use.
+public class OpenFiles : Object {
+    public string[] files = {};
+    public GenericArray<Pattern> on = new GenericArray<Pattern> ();
+    public bool gives (string path, string page) {
+        bool here = false;
+        for (int i = 0; i < on.length; i++) if (on[i].matches (page)) here = true;
+        if (here) foreach (unowned string f in files) if (Pattern.glob (f, path)) return true;
+        return false;
+    }
+}
+
+public class RuleSet : Object {
+    public string id;
+    public string path;
+    public bool on;
+}
+
 /// Scripts and styles that go into pages.
 public class Injection : Object {
     public GenericArray<Pattern> matches = new GenericArray<Pattern> ();
@@ -114,6 +137,27 @@ public class Injection : Object {
     public GenericArray<string> css = new GenericArray<string> ();
     public bool all_frames;
     public bool at_start;
+    /// Among the page's own scripts, where the page can see and change it.
+    public bool main_world;
+    /// Text the extension made, not a file: a person's user scripts.
+    public GenericArray<string> code = new GenericArray<string> ();
+
+    /// From a manifest, or as the scripting, contentScripts and userScripts calls give it.
+    public static Injection read (Json.Object c) throws ManifestError {
+        var one = new Injection ();
+        Manifest.read_patterns (c, "matches", one.matches);
+        foreach (unowned string name in new string[] { "exclude_matches", "excludeMatches" }) Manifest.read_patterns (c, name, one.excludes, true);
+        foreach (var s in Manifest.texts (c, "js")) one.js.add (s);
+        foreach (var s in Manifest.texts (c, "css")) one.css.add (s);
+        foreach (var part in Manifest.objects (c, "js")) {
+            var file = Manifest.member_text (part, "file"), text = Manifest.member_text (part, "code");
+            if (file != null) one.js.add (file); else if (text != null) one.code.add (text);
+        }
+        one.all_frames = Manifest.flag (c, "all_frames") || Manifest.flag (c, "allFrames");
+        one.at_start = (Manifest.member_text (c, "run_at") ?? Manifest.member_text (c, "runAt")) == "document_start";
+        one.main_world = Manifest.member_text (c, "world") == "MAIN";
+        return one;
+    }
 }
 
 public class Manifest : Object {
@@ -127,16 +171,55 @@ public class Manifest : Object {
     public string? options { get; private set; }
     public string? background_page { get; private set; }
     public bool background_module { get; private set; }
+    /// Its background was written as a service worker.
+    public bool worker { get; private set; }
     public GenericArray<string> background = new GenericArray<string> ();
     public GenericArray<string> permissions = new GenericArray<string> ();
     public GenericArray<Pattern> hosts = new GenericArray<Pattern> ();
     public GenericArray<Injection> scripts = new GenericArray<Injection> ();
-    public GenericArray<string> rules = new GenericArray<string> ();
+    /// Written in version 2 of the format, which Firefox still takes.
+    public bool version_two { get; private set; }
+    /// Made for Firefox, which gives promises under `browser`. Others look for `chrome` and which of the two is there.
+    public bool for_firefox { get; private set; }
+    /// Made for Chrome: its store adds where it updates from. Such a one takes a `browser` for Firefox.
+    public bool for_chrome { get; private set; }
+    /// It asks to run WebAssembly from its package.
+    public bool wasm { get; private set; }
+    /// Permissions it asks for that the runner hasn't got. It's told so where it uses them, and so is the person first.
+    public GenericArray<string> lacks = new GenericArray<string> ();
+    /// What it may ask for later: names, and sites.
+    public string[] optional { get; private set; }
+    /// Its files that web pages may use.
+    public GenericArray<OpenFiles> open_files = new GenericArray<OpenFiles> ();
+    /// Every set of rules in the package, by the name it gives them, on or off to begin with.
+    public GenericArray<RuleSet> rule_sets = new GenericArray<RuleSet> ();
+
     /// _locales' messages, by name in lower case, as {"message", "placeholders"}; null when there are none.
     public Json.Object? messages { get; private set; }
 
-    /// What the runner gives an extension. One that asks for anything else isn't run: half-working would look like a fault.
-    private const string[] KNOWN = { "storage", "unlimitedStorage", "tabs", "activeTab", "scripting", "alarms", "declarativeNetRequest" };
+    /// What the runner gives an extension.
+    public const string[] KNOWN = { "storage", "unlimitedStorage", "tabs", "activeTab", "scripting", "alarms", "declarativeNetRequest",
+        "declarativeNetRequestWithHostAccess", "contextMenus", "menus", "webNavigation", "notifications", "offscreen", "clipboardWrite",
+        "cookies", "webRequest", "webRequestBlocking", "userScripts" };
+
+    /// What an extension is for when it asks for these, so without them there's no use in it.
+    private const string[,] NEEDED = {
+        { "proxy", "it changes where the browser connects through, as VPNs do. The system's network settings do that here" },
+        { "vpnProvider", "it runs a VPN. The system's network settings do that here" },
+        { "debugger", "it takes over the developer tools, which Crimson Online doesn't allow" },
+    };
+
+    /// What won't work, in plain words, for the commonest. The rest are named as they are.
+    private const string[,] MISSING = {
+        { "nativeMessaging", "Working with another program on this computer" }, { "downloads", "Saving files by itself" },
+        { "identity", "Signing in through a window of the browser" }, { "bookmarks", "Using your bookmarks" }, { "history", "Using your history" },
+        { "topSites", "Using your history" }, { "sessions", "Bringing back closed tabs" }, { "browsingData", "Clearing your browsing data" },
+        { "privacy", "Changing the browser's privacy settings" }, { "browserSettings", "Changing the browser's settings" }, { "theme", "Changing how the browser looks" },
+        { "sidePanel", "A panel at the side" }, { "tabGroups", "Groups of tabs" }, { "management", "Seeing your other extensions" }, { "search", "Searching for you" },
+        { "clipboardRead", "Reading what you copied" }, { "webRequestFilterResponse", "Changing pages as they arrive" }, { "tabCapture", "Recording a tab" },
+        { "contextualIdentities", "Keeping sites apart in containers" },
+        { "tts", "Reading aloud with the browser's voice" }, { "idle", "Knowing when you're away" }, { "fontSettings", "Changing fonts" },
+    };
 
     /// The manifest of the extension in `root`.
     public Manifest (string root) throws Error {
@@ -146,7 +229,14 @@ public class Manifest : Object {
         var o = as_object (parser.get_root ());
         if (o == null) throw new ManifestError.UNREADABLE ("its manifest isn't an object");
         int64 format = o.get_int_member_with_default ("manifest_version", 0);
-        if (format != 3) throw new ManifestError.NOT_SUPPORTED ("it's written for version %s of the format, not 3", format.to_string ());
+        if (format != 3 && format != 2) throw new ManifestError.NOT_SUPPORTED ("it's written for version %s of the format, not 2 or 3", format.to_string ());
+        version_two = format == 2;
+        if (version_two) modernise (o);
+        var other = member_object (o, "browser_specific_settings") ?? member_object (o, "applications");
+        // what Mozilla signed was handed out for Firefox, whatever else it was written for
+        bool signed = FileUtils.test (Path.build_filename (root, "META-INF", "mozilla.rsa"), FileTest.EXISTS);
+        for_chrome = !signed && ("google.com/service/update2" in (member_text (o, "update_url") ?? "") || o.has_member ("minimum_chrome_version"));
+        for_firefox = !for_chrome && (signed || version_two || other != null && other.has_member ("gecko"));
         read_messages (root, member_text (o, "default_locale"));
         name = local (member_text (o, "name") ?? "");
         version = member_text (o, "version") ?? "";
@@ -154,8 +244,8 @@ public class Manifest : Object {
         if (name == "" || version == "") throw new ManifestError.UNREADABLE ("its manifest has no name or version");
 
         foreach (var p in texts (o, "permissions")) {
-            if (!(p in KNOWN)) throw new ManifestError.NOT_SUPPORTED ("it needs \"%s\", which Crimson Online doesn't offer", p);
-            permissions.add (p);
+            for (int i = 0; i < NEEDED.length[0]; i++) if (p == NEEDED[i, 0]) throw new ManifestError.NOT_SUPPORTED ("%s", NEEDED[i, 1]);
+            if (p in KNOWN) permissions.add (p); else lacks.add (p);
         }
         read_patterns (o, "host_permissions", hosts);
         read_background (o);
@@ -173,11 +263,89 @@ public class Manifest : Object {
                 int n = int.parse (size);
                 if (n > best && n <= 128) { best = n; icon = member_path (icons, size); }
             }
+        read_rules (o);
+        read_open_files (o);
+        // (version 3 keeps this in an object, by the kind of page)
+        wasm = o.has_member ("content_security_policy") && "wasm-unsafe-eval" in Json.to_string (o.get_member ("content_security_policy"), false)
+            || version_two && o.has_member ("content_security_policy") && "unsafe-eval" in (member_text (o, "content_security_policy") ?? "");
+        string[] later = {};
+        foreach (unowned string name in new string[] { "optional_permissions", "optional_host_permissions" })
+            foreach (var p in texts (o, name)) if (p in KNOWN || Pattern.read (p) != null) later += p;
+        optional = later;
+    }
+
+    /// May it ask for this later? A site can be one of those its manifest lists.
+    public bool may_ask (string what) {
+        if (what in optional) return true;
+        var p = Pattern.read (what);
+        if (p == null) return false;
+        foreach (var o in optional) {
+            var wide = Pattern.read (o);
+            if (wide != null && wide.covers (p)) return true;
+        }
+        return false;
+    }
+
+    /// What it was given after it was added, out of what it may ask for.
+    public void also (string[] given) {
+        foreach (var g in given) {
+            if (!may_ask (g)) continue;
+            var p = Pattern.read (g);
+            if (p != null) hosts.add (p); else if (!has (g)) permissions.add (g);
+        }
+    }
+
+    public bool blocks { get { return has ("declarativeNetRequest") || has ("declarativeNetRequestWithHostAccess"); } }
+
+    private void read_rules (Json.Object o) {
         var dnr = member_object (o, "declarative_net_request");
-        if (dnr != null)
-            foreach (var r in objects (dnr, "rule_resources"))
-                if (r.get_boolean_member_with_default ("enabled", true)) rules.add (member_path (r, "path") ?? "");
-        if (rules.length > 0 && !has ("declarativeNetRequest")) rules.length = 0;
+        if (dnr == null || !blocks) return;
+        foreach (var r in objects (dnr, "rule_resources")) {
+            var set = new RuleSet ();
+            set.id = member_text (r, "id") ?? "";
+            set.path = member_path (r, "path") ?? "";
+            set.on = r.get_boolean_member_with_default ("enabled", true);
+            rule_sets.add (set);
+        }
+    }
+
+    private void read_open_files (Json.Object o) throws ManifestError {
+        foreach (var w in objects (o, "web_accessible_resources")) {
+            var open = new OpenFiles ();
+            string[] files = {};
+            foreach (var f in texts (w, "resources")) files += f.has_prefix ("/") ? f : "/" + f;
+            open.files = files;
+            read_patterns (w, "matches", open.on);
+            open_files.add (open);
+        }
+    }
+
+    /// Version 2 of the format, said as version 3 says it.
+    private static void modernise (Json.Object o) {
+        // sites were listed among the permissions, and running scripts in them needed no permission of its own
+        split_sites (o, "permissions", "host_permissions", "scripting");
+        split_sites (o, "optional_permissions", "optional_host_permissions", null);
+        foreach (unowned string old in new string[] { "browser_action", "page_action" })
+            if (!o.has_member ("action") && member_object (o, old) != null) o.set_member ("action", o.dup_member (old));
+        if (o.has_member ("web_accessible_resources")) {
+            var everywhere = new Json.Array ();
+            everywhere.add_string_element ("<all_urls>");
+            var one = new Json.Object ();
+            one.set_member ("resources", o.dup_member ("web_accessible_resources"));
+            one.set_array_member ("matches", everywhere);
+            var list = new Json.Array ();
+            list.add_object_element (one);
+            o.set_array_member ("web_accessible_resources", list);
+        }
+    }
+
+    private static void split_sites (Json.Object o, string from, string to, string? more) {
+        var names = new Json.Array ();
+        var places = new Json.Array ();
+        foreach (var p in texts (o, from)) if (p == "<all_urls>" || "://" in p) places.add_string_element (p); else names.add_string_element (p);
+        if (more != null && !(more in texts (o, from))) names.add_string_element (more);
+        o.set_array_member (from, names);
+        o.set_array_member (to, places);
     }
 
     public bool has (string permission) {
@@ -225,9 +393,25 @@ public class Manifest : Object {
         }
         if (has ("tabs")) list += "See the addresses and titles of your open tabs";
         if (has ("activeTab")) list += "Read and change the page in front when you open it";
-        if (rules.length > 0) list += "Stop pages on any site from loading some things";
+        if (has ("cookies")) list += "Read and change cookies on those sites. Cookies keep you signed in, so with them it could act as you";
+        if (has ("webRequest")) list += has ("webRequestBlocking") ? "See everything pages on those sites load, and stop or change it" : "See everything pages on those sites load";
+        if (blocks) list += "Stop pages on any site from loading some things";
+        if (has ("userScripts")) list += "Run scripts that you add to it, in pages on those sites";
+        if (has ("webNavigation") && !has ("tabs")) list += "See when tabs on those sites go to another page";
+        if (has ("notifications")) list += "Show notifications";
         if (has ("storage") || has ("unlimitedStorage")) list += "Keep its own settings and data on this computer";
         if (list.length == 0) list += "Nothing on your pages";
+        return list;
+    }
+
+    /// What it asks for that isn't here, in plain words.
+    public string[] wont_work () {
+        string[] list = {};
+        for (int i = 0; i < lacks.length; i++) {
+            var words = "“%s”".printf (lacks[i]);
+            for (int k = 0; k < MISSING.length[0]; k++) if (MISSING[k, 0] == lacks[i]) words = MISSING[k, 1];
+            if (!(words in list)) list += words;
+        }
         return list;
     }
 
@@ -261,7 +445,7 @@ public class Manifest : Object {
         return list;
     }
 
-    private static GenericArray<Json.Object> objects (Json.Object o, string name) {
+    public static GenericArray<Json.Object> objects (Json.Object o, string name) {
         var list = new GenericArray<Json.Object> ();
         var n = o.has_member (name) ? o.get_member (name) : null;
         if (n == null || n.get_node_type () != Json.NodeType.ARRAY) return list;
@@ -272,12 +456,19 @@ public class Manifest : Object {
         return list;
     }
 
-    private static void read_patterns (Json.Object o, string name, GenericArray<Pattern> into) throws ManifestError {
+    /// What isn't a web page (files, browsers' own pages) can't be asked for, and is passed over. An exception that can't
+    /// be read isn't: without it the scripts would run where they were told not to.
+    public static void read_patterns (Json.Object o, string name, GenericArray<Pattern> into, bool exceptions = false) throws ManifestError {
         foreach (var t in texts (o, name)) {
             var p = Pattern.read (t);
             if (p != null) into.add (p);
-            else if (!t.has_prefix ("file:") && !t.has_prefix ("ftp:")) throw new ManifestError.NOT_SUPPORTED ("\"%s\" isn't a site it can ask for", t);
+            else if (exceptions && (t.has_prefix ("http") || t.has_prefix ("*"))) throw new ManifestError.NOT_SUPPORTED ("\"%s\" isn't an exception it can make", t);
         }
+    }
+
+    public static bool flag (Json.Object o, string name) {
+        var n = o.has_member (name) ? o.get_member (name) : null;
+        return n != null && n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () == typeof (bool) && n.get_boolean ();
     }
 
     private void read_background (Json.Object o) {
@@ -285,24 +476,14 @@ public class Manifest : Object {
         if (b == null) return;
         background_page = member_path (b, "page");
         background_module = member_text (b, "type") == "module";
-        foreach (var s in texts (b, "scripts")) background.add (s);
+        foreach (var s in texts (b, "scripts")) background.add (s.has_prefix ("/") ? s.substring (1) : s);
         // a service worker runs as an ordinary background script here
         var worker = member_path (b, "service_worker");
-        if (background.length == 0 && worker != null) background.add (worker);
+        if (background.length == 0 && background_page == null && worker != null) { background.add (worker); this.worker = true; }
     }
 
     private void read_scripts (Json.Object o) throws ManifestError {
-        foreach (var c in objects (o, "content_scripts")) {
-            if (member_text (c, "world") == "MAIN") throw new ManifestError.NOT_SUPPORTED ("it puts scripts among the page's own");
-            var one = new Injection ();
-            read_patterns (c, "matches", one.matches);
-            read_patterns (c, "exclude_matches", one.excludes);
-            foreach (var s in texts (c, "js")) one.js.add (s);
-            foreach (var s in texts (c, "css")) one.css.add (s);
-            one.all_frames = c.get_boolean_member_with_default ("all_frames", false);
-            one.at_start = member_text (c, "run_at") == "document_start";
-            scripts.add (one);
-        }
+        foreach (var c in objects (o, "content_scripts")) scripts.add (Injection.read (c));
     }
 
     private void read_messages (string root, string? fallback) {
@@ -339,8 +520,12 @@ public class Choice : Object {
     public bool in_private;
     /// The person's own extension: the folder they chose. Null for one that came with the system.
     public string? folder;
+    /// Its name in the store's list, when it came from there: tried by us, so it needs no developer mode.
+    public string? listing;
     /// What was agreed to when it was added. A version that asks for more waits until that's agreed to as well.
     public string[] agreed = {};
+    /// Given since, when it asked for more of what its manifest lists as optional.
+    public string[] granted = {};
     public GenericArray<string> sites = new GenericArray<string> ();
 
     public bool has_site (string site) { return sites.find_with_equal_func (site, str_equal); }
@@ -400,7 +585,11 @@ public class Choices : Object {
                 c.everywhere = e.get_boolean_member_with_default ("Everywhere", false);
                 c.in_private = e.get_boolean_member_with_default ("Private", false);
                 c.agreed = Manifest.texts (e, "Agreed");
-                if (is_own (id)) c.folder = Manifest.member_text (e, "Folder");
+                c.granted = Manifest.texts (e, "Granted");
+                if (is_own (id)) {
+                    c.folder = Manifest.member_text (e, "Folder");
+                    c.listing = Manifest.member_text (e, "Listing");
+                }
                 foreach (var s in Manifest.texts (e, "Sites")) if (Pattern.is_host (s)) c.sites.add (s);
                 all[id] = c;
             }
@@ -438,6 +627,7 @@ public class Choices : Object {
             var c = all[id];
             b.set_member_name (id).begin_object ();
             if (c.folder != null) b.set_member_name ("Folder").add_string_value (c.folder);
+            if (c.listing != null) b.set_member_name ("Listing").add_string_value (c.listing);
             b.set_member_name ("On").add_boolean_value (c.on);
             b.set_member_name ("Everywhere").add_boolean_value (c.everywhere);
             b.set_member_name ("Private").add_boolean_value (c.in_private);
@@ -445,6 +635,8 @@ public class Choices : Object {
             for (int i = 0; i < c.sites.length; i++) b.add_string_value (c.sites[i]);
             b.end_array ().set_member_name ("Agreed").begin_array ();
             foreach (var a in c.agreed) b.add_string_value (a);
+            b.end_array ().set_member_name ("Granted").begin_array ();
+            foreach (var g in c.granted) b.add_string_value (g);
             b.end_array ().end_object ();
         }
         b.end_object ().end_object ();
@@ -519,6 +711,12 @@ public class Shelf : Object {
     private void usable () throws Error {
         if (damaged) throw new FileError.INVAL ("This extension's saved data can't be read, so it was left as it is");
     }
+}
+
+public string quoted (string s) {
+    var n = new Json.Node (Json.NodeType.VALUE);
+    n.set_string (s);
+    return Json.to_string (n, false);
 }
 
 public string object_text (Json.Object o) {

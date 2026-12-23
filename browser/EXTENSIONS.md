@@ -4,46 +4,62 @@ Crimson Online runs extensions written in the standard WebExtensions format that
 WebKitGTK can read that format but offers browsers no way to run it yet, so the runner is our own. It keeps to the
 standard's names and behaviour, so that WebKit's can replace it later without changes to the extensions.
 
-None ships with the system yet. What may be listed, and who reviews it, is for the committee head to decide. Anyone may
-run their own in developer mode.
+The [store](#the-store) offers ones made for Firefox that were tried here and ran without faults. None ships with the
+system yet, and nobody has reviewed the code of those listed: who does is for the committee head to decide. Anyone may
+run their own in developer mode, and any made for Firefox and Chrome with them.
 
 ## Where they are
 
 Each extension is a folder in `/usr/share/crimson-online/extensions/`, named in small letters, digits and hyphens. They
-arrive with system updates. The browser never downloads one. A person turns one on in the menu, under **Extensions…**,
+arrive with system updates. The browser downloads one only when a person asks for it in the store. A person turns one on in the menu, under **Extensions…**,
 and then allows sites one at a time or all at once. Their own can be in any folder (see [developer mode](#developer-mode)).
 
 | Kept in | What |
 |---|---|
 | `~/.config/redstaros/online-extensions.json` | which are on, the sites allowed, what was agreed to, and developer mode with its folders |
 | `~/.local/share/redstaros/online-extensions/` | what each one stores. Removing it deletes this |
+| `~/.local/share/redstaros/online-extensions/packages/` | the ones from the store or opened from a file. Removing one deletes it |
 
 If a new version asks for more than was agreed to, it stays off until the person agrees again.
 
 ## What an extension can use
 
-Manifest version 3 only. One that asks for a permission not listed here is refused, with the reason shown.
+Manifest version 3, and version 2 as Firefox still takes it. What it asks for that isn't here is listed before it's added,
+and the calls are there but fail, saying so. One that can't do its job without the missing part (a proxy, a debugger) is refused.
 
 | Part | Available |
 |---|---|
-| Page scripts and styles | `content_scripts` with `matches`, `exclude_matches`, `all_frames` and `run_at` |
-| Background | `service_worker`, `scripts` or `page`. It runs as an ordinary page that stays open, so `importScripts` isn't there |
-| `runtime` | messages, `getURL`, `getManifest`, `openOptionsPage`, `onInstalled`, `onStartup`, `lastError` |
-| `storage` | `local` and `session`. `sync` works but stays on the computer |
-| `tabs` | `query`, `get`, `create`, `update`, `reload`, `remove`, `sendMessage` and three events |
-| `scripting` | `executeScript` and `insertCSS`, in the page itself and the extension's own world |
-| `action` | a popup, a badge, a title and `onClicked` |
-| `alarms`, `i18n`, `permissions` | the usual calls. `permissions` can look but not ask |
-| `declarativeNetRequest` | rules in the package that block or allow. Others are left out, and counted in the log |
+| Page scripts and styles | `content_scripts` with `matches`, `exclude_matches`, `all_frames`, `run_at` and `world` |
+| Background | `service_worker` (with `importScripts`), `scripts` or `page`. It runs as an ordinary page that stays open |
+| `runtime` | messages, ports (`connect`), `getURL`, `getManifest`, `openOptionsPage`, `onInstalled`, `onStartup`, `lastError` |
+| `storage` | `local` and `session`. `sync` works but stays on the computer. `managed` is empty |
+| `tabs`, `windows` | `query`, `get`, `create`, `update`, `reload`, `remove`, `sendMessage`, `connect` and four events. `windows` can look |
+| `scripting`, `userScripts` | run scripts and styles in the page itself, in either world, and keep a list of them. Version 2's `tabs.executeScript` and `contentScripts` too |
+| `action` | a popup, a badge, a title and `onClicked`. Version 2's `browserAction` and `pageAction` are the same button |
+| `contextMenus`, `menus` | entries in the menu over a page |
+| `webNavigation`, `notifications`, `offscreen` | the page itself, not its frames. Notifications can't be clicked |
+| `alarms`, `i18n`, `permissions` | the usual calls. `permissions.request` asks the person, once |
+| `declarativeNetRequest` | rules that block or allow, from the package or added later. Others are left out, and counted in the log |
+| `cookies` | those of the sites it's allowed on, and never a private window's. No `onChanged` |
+| `webRequest` | stop a request, send it elsewhere or change the headers sent. What comes back can be looked at, not changed |
+| `web_accessible_resources` | files for pages, and the extension's own pages in frames |
 
-Not available: ports (`runtime.connect`), `web_accessible_resources`, scripts in the page's own world, menus, cookies,
-`webRequest`, native programs and code from the internet. Messages to a tab reach the page, not its frames.
+Not available: programs on the computer, downloads, bookmarks, history, keyboard shortcuts, a panel at the side, sign-in windows,
+messages between extensions, `getBackgroundPage`, and code from the internet. Messages to a tab reach the page, not its frames.
+`webRequest` doesn't see WebSockets.
 
 ## How they are kept apart
 
 - Page scripts run in a WebKit script world of their own. The page and other extensions can't see them.
 - An extension's own pages open only for that extension, at an address that changes every time the browser starts. They
   don't share the person's cookies, run code only from the package, and fetch only from allowed sites.
+- An extension's page in a frame of somebody's page shares that page's process, so it can do only what the extension's
+  script there can. It asks with a key made for that one document, which the page around it can't read.
+- Cookies and requests are each asked about alone before an extension is added. Both follow the sites it's allowed on: a
+  request is shown to it only if the person let it on the page and its manifest names where the request goes.
+- `webRequest` works through a small part of the browser that WebKit runs beside each page (`src/request-watch.c`). It
+  holds a request while the browser asks the extension. If no answer comes in four seconds, the request goes ahead: a
+  blocker that hangs blocks nothing. While no extension watches requests, it asks nothing.
 - Every request goes through the browser, which knows which extension and tab it came from without being told, and
   checks it against the manifest and the person's choices.
 - Private windows have no extensions unless one is allowed there.
@@ -51,18 +67,96 @@ Not available: ports (`runtime.connect`), `web_accessible_resources`, scripts in
 An allowed site is one the extension can fully read and change, passwords included. The walls limit where it can go.
 They don't make a dishonest extension safe on a site it was given, so review comes first.
 
-The code is in `src/ext-model.vala` (manifests, sites, choices and rules, without GTK), `src/extensions.vala` (the
-runner), `src/extension-pages.vala` (its windows) and `data/ext-shim.js` (the API as scripts see it).
+| Code | What it does |
+|---|---|
+| `src/ext-model.vala` | manifests, sites, choices and rules, without GTK |
+| `src/ext-package.vala` | reading `.xpi`, `.crx` and `.zip` files, without GTK |
+| `src/extensions.vala` | the runner |
+| `src/ext-ports.vala`, `src/ext-cookies.vala` | lines held open between scripts, and cookies |
+| `src/ext-requests.vala`, `src/request-watch.c` | requests: the browser's side, and the side in the page's process |
+| `src/extension-pages.vala` | its windows |
+| `src/ext-catalogue.vala`, `data/catalogue.json` | the store's list, without GTK |
+| `src/ext-shop.vala` | fetching one from the store, and adding it |
+| `src/pages.vala`, `data/shop.js`, `data/icons/` | the store's page |
+| `data/ext-shim.js` | the API as scripts see it |
+
+## The store
+
+A page of the browser's own, `redstar:extensions`, linked from the home page and the menu. Its list is part of the
+browser, so looking through it asks nobody anything and works offline.
+
+- **Add** fetches the extension from `addons.mozilla.org`, without cookies. Mozilla sees the computer's address and which
+  file was asked for. We pass no copies on.
+- The list names one version, its size and its SHA-256. A file that differs in any way isn't used.
+- It then asks for the same consent as any other, and where the extension may work. Only the experimental ones need
+  developer mode.
+- Nothing updates by itself. When a new version of the browser lists a newer one, the store offers **Update**. Until then a
+  fault fixed upstream stays, so look at the list before each release.
+- Free software comes first and can be shown alone. The licence is the one its maker states at Mozilla. Nobody has checked it.
+
+Only the browser's own pages can use its keys (`redstar:get?…`, `redstar:pin?…`), and only when pressed. A web page that opens
+such an address gets nothing.
+
+### What may be listed
+
+On 23 December 2026 the owner asked for the ones that ran without faults. Of the 119 tried that day, 81 did. 43 of them
+are listed for everyone. Left out are:
+
+- ones tried only as made for Chrome, whose store keeps no fixed address for one version;
+- ones whose main work needs what isn't here: a program on the computer, saving files, a proxy, a search engine or theme of
+  their own, or a panel in the developer tools;
+- AdBlocker Ultimate, DuckDuckGo and Ghostery, which started without faults but weren't seen to block anything on the test page.
+
+Running without faults means that it loaded, its popup and settings opened, a page opened with it on, and it logged no errors
+of its own. It doesn't mean that every part works or that it's safe.
+
+### Experimental ones
+
+The same day the owner asked for more in developer mode. While that's on, the store also lists 10 that have known faults or limits
+but were seen at their main job: Absolute Enable Right Click & Copy, Adblock Plus, Bitwarden, Dark Background and Light Text,
+Dark Reader, JSON Lite, Link Gopher, Stylebot, Stylus and Web Developer. Bitwarden is the exception: it was only seen as far as
+logging in, as the rest needs an account.
+
+- In `data/catalogue.json` an entry with a `fault` is experimental. The fault is said in the store, before it's added and in the
+  Extensions window.
+- They need developer mode and stop when it's turned off, like the person's own.
+- They come last, are marked on their covers, and can be shown alone.
+- Tried and left out, as their main job wasn't seen to work: AdGuard, AdBlocker Ultimate, DuckDuckGo, Ghostery, CanvasBlocker, ColorZilla,
+  DeepL, JSONView, LeechBlock, Read Aloud, Redirector, RSSPreview, Skip Redirect, User-Agent Switcher, Vimium, Web Archives and
+  screenshot tools (`tabs.captureVisibleTab` isn't here).
+- Return YouTube Dislike and Unhook are listed too, at the owner's request. They load and their settings open, but nobody has seen
+  them work on YouTube, which turned the test computer away. Their faults say so.
+
+One moves to the list for everyone when its `fault` is taken out, once it runs without any.
+
+### Adding to the list
+
+To add one or take a newer version, try it first in developer mode as above. Then put it in `data/catalogue.json` with your own
+words for what it does, saying so if it needs an account or sends away what the person does. `tools/catalogue.py ID` fills in the
+newest version, size, checksum and icon, and without an ID says which are behind.
+
+### Its covers
+
+Each cover has the extension's icon, two of its colours, its kind, and its rating and number of users at Mozilla on the day the
+list was last brought up to date. All of it is part of the browser. The icons in `data/icons/` come from the packages of the
+free ones, under each one's own licence as the list gives it, and stay their makers' marks. We may not pass on the icons of
+the rest, so those have a letter in the icon's colours until the extension is added and brings its own.
 
 ## Developer mode
 
 At the end of the Extensions window, off by default. It needs no administrator and covers only that person's account.
-Once it's on, **Load a folder…** takes any folder with a `manifest.json`.
+Once it's on, **Load a folder…** takes any folder with a `manifest.json`, and **Open a file…** takes what Firefox (`.xpi`)
+and Chrome (`.crx`, `.zip`) use.
+
+- A file is unpacked into the browser's own folder. Nothing checks who made it: the signature Firefox or Chrome would look at
+  isn't checked. It isn't kept up to date either. Open a newer file to replace it, which asks first.
+- An extension is told it's in the browser it was made for, in its own pages only. Many look, to choose how they work.
 
 - The extension runs inside the same walls and asks for the same consent. The window marks it as not reviewed.
 - **Reload** reads the folder again after a change. If it now asks for more, it waits until that's agreed to.
 - **Inspect Background** opens the developer tools on its background page.
-- Turning developer mode off stops all of them. Turning it on again brings them back as they were.
+- The store lists [experimental ones](#experimental-ones) too.
+- Turning developer mode off stops all of these, but not the rest from the store. Turning it on again brings them back as they were.
 - **Remove** deletes what the extension stored. The folder is left alone.
 
 An extension in a folder can be changed by anything that can write there. Keep the folder somewhere private.
@@ -75,8 +169,11 @@ Use developer mode, or start the browser on a whole folder of extensions:
 REDSTAR_ONLINE_EXTENSIONS=/path/to/a/folder/of/extensions redstar-online
 ```
 
+From a build that isn't installed, set `REDSTAR_ONLINE_MODULES` to its build folder as well, or extensions can't watch requests.
+
 The second way shows the extensions in that folder instead of the system's, and prints what their own pages log. Quit a running
 browser first. Developer Tools work in the popup and settings through their context menu.
 
-`test/extensions/` holds two for the tests. `notes` uses most of the API. `climber` tries to get past each wall, and the
+`test/extensions/` holds three for the tests. `notes` uses the common parts of the API. `visitor` is written the older way and uses
+ports, frames, cookies and requests. `climber` tries to get past each wall, and the
 self-test fails if any attempt succeeds. Add an attempt there with every new part of the API.

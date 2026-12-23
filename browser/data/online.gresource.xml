@@ -5,6 +5,49 @@
     <file>reader.js</file>
     <file>home.css</file>
     <file>home.js</file>
+    <file>shop.js</file>
+    <file>cover.js</file>
+    <file>catalogue.json</file>
+    <file>icons/absolute-enable-right-click.png</file>
+    <file>icons/adblock-for-firefox.png</file>
+    <file>icons/adblock-for-youtube.png</file>
+    <file>icons/adblock-plus.png</file>
+    <file>icons/auth-helper.png</file>
+    <file>icons/clearurls.png</file>
+    <file>icons/consent-o-matic.png</file>
+    <file>icons/cookie-autodelete.png</file>
+    <file>icons/cookie-editor.svg</file>
+    <file>icons/coupert.png</file>
+    <file>icons/dark-background-light-text.png</file>
+    <file>icons/darkreader.png</file>
+    <file>icons/decentraleyes.png</file>
+    <file>icons/ebates.png</file>
+    <file>icons/greasemonkey.svg</file>
+    <file>icons/i-dont-care-about-cookies.png</file>
+    <file>icons/istilldontcareaboutcookies.png</file>
+    <file>icons/json-lite.png</file>
+    <file>icons/link-gopher.png</file>
+    <file>icons/privacy-badger17.png</file>
+    <file>icons/private-relay.png</file>
+    <file>icons/proton-pass.png</file>
+    <file>icons/reddit-enhancement-suite.png</file>
+    <file>icons/return-youtube-dislikes.png</file>
+    <file>icons/search_by_image.png</file>
+    <file>icons/simple-translate.png</file>
+    <file>icons/sponsorblock.png</file>
+    <file>icons/steam-database.png</file>
+    <file>icons/styl-us.png</file>
+    <file>icons/stylebot-web.png</file>
+    <file>icons/tab-session-manager.svg</file>
+    <file>icons/to-google-translate.png</file>
+    <file>icons/traduzir-paginas-web.png</file>
+    <file>icons/ublock-origin.svg</file>
+    <file>icons/video-background-play-fix.svg</file>
+    <file>icons/violentmonkey.png</file>
+    <file>icons/web-developer.png</file>
+    <file>icons/youtube-high-definition.png</file>
+    <file>icons/youtube-nonstop.png</file>
+    <file>icons/zoom-new-scheduler.png</file>
     <file>ext-shim.js</file>
     <file>passkeys.js</file>
     <file>passkeys-door.js</file>

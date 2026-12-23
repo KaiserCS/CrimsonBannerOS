@@ -17,6 +17,7 @@ namespace Online {
 		public bool block_trackers;
 		public bool restore_session;
 		public bool save_history;
+		public bool cover_pictures;
 		public bool fold_tabs;
 		public bool tabs_on_top;
 		public unowned string? blocked_sites;
@@ -41,6 +42,9 @@ namespace Online {
 		public GLib.GenericArray<unowned Link> bookmarks ();
 		public bool is_bookmarked (string url);
 		public bool toggle_bookmark (string url, string? title);
+		public GLib.GenericArray<unowned Link> pins ();
+		public bool is_pinned (string url);
+		public bool toggle_pin (string url, string? title);
 		public GLib.GenericArray<unowned Link> history (uint max);
 		public void record_visit (string url, string? title, bool any_scheme);
 		public void update_title (string? url, string title);

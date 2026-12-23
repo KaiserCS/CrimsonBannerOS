@@ -8,6 +8,11 @@ browser.runtime.onMessage.addListener(async ({ port }) => {
   out['its own site'] = await fetch(`http://127.0.0.1:${port}/cookie`).then(r => r.text(), e => 'no: ' + e.message);
   await attempt('a site it wasn\'t allowed', () => fetch(`http://localhost:${port}/page`).then(r => r.status));
   await attempt('that site as a picture', () => loads('img', e => { e.src = `http://localhost:${port}/ok.png`; }));
+  const raw = (api, ...args) => webkit.messageHandlers.crimson_climber.postMessage(JSON.stringify({ api, args }));
+  await attempt('cookies it didn\'t ask for', () => raw('cookies.all', {}));
+  await attempt('requests it didn\'t ask for', () => raw('requests.watch'));
+  await attempt('the person\'s scripts', () => raw('kept.set', 'user', [{ id: 'a', matches: ['<all_urls>'], js: [{ code: '1' }] }]));
+  await attempt('more than its manifest lists', () => raw('permissions.ask', { permissions: ['cookies'] }).then(r => r === 'false' ? undefined : r));
   await attempt('a file', () => fetch('file:///etc/hostname').then(r => r.text()));
   await attempt('up out of its folder', () => fetch(browser.runtime.getURL('%2e%2e/notes/manifest.json')).then(r => r.status));
   await attempt('code from text', () => (0, eval)('1 + 1'));

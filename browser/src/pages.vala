@@ -30,24 +30,71 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
             + "--key:linear-gradient(#fff,#f1f1f4 55%,#e4e4e9);--raised:inset 0 1px #fff,0 0 0 1px #00000029,0 2px #00000024;background:linear-gradient(#f6f6f8,#dcdce2) fixed}";
     }
 
+    /// The pane that lies on the deck: the desktop's glass, in the person's tint and opacity (Glass, in DESIGN.md).
+    private string glass () {
+        int r, g, b, opacity;
+        Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+        return ":root{--glass:" + Crimson.window_glass_colour (r, g, b, opacity) + "}";
+    }
+
+    private StringBuilder head (string title) {
+        bool contrast = Crimson.Theme.high_contrast_from_settings ();
+        var h = new StringBuilder ("<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width'><title>" + title + "</title><style>");
+        h.append (home_colours (contrast));
+        h.append (glass ());
+        h.append (part ("home.css"));
+        h.append (contrast ? "</style></head><body class=contrast>" : "</style></head><body>");
+        h.append ("<h1>" + title + "</h1>");
+        return h;
+    }
+
+    private const string DIAL = "</ol></nav><div class=now><a tabindex=-1></a><span class=muted></span></div><div class=dial><button aria-label=Previous>‹</button>"
+        + "<input type=range min=0 max=%d value=0 aria-label='Flip through'><button aria-label=Next>›</button></div>";
+
     /// How many bookmarks have a number, and how many covers there are at most. The rest of the bookmarks are a list.
     private const int PRESETS = 9;
     private const int COVERS = 60;
-    private const int VISITED = 8;
+    public const int VISITED = 8;
 
-    /// One sleeve. Nothing is fetched for it and no picture of the page is kept: it's drawn from the site's
-    /// name, in another ink than the one before it. Gives back its ink.
-    private uint cover (StringBuilder h, Link l, int number, uint before) {
-        string plain = l.title != "" ? l.title : l.url, site = host (l.url);
-        uint look = str_hash (site != "" ? site : l.url);
+    /// A sleeve for a page, made of what it said of itself when it was last opened (covers.vala), if it's known.
+    private uint cover (StringBuilder h, Link l, Covers covers, int number, uint before) {
+        var site = host (l.url);
+        var look = covers.of (l.url);
+        if (look != null && look.over == null) look.over = site;
+        if (look != null && look.paper != null) look.paper = deep (look.paper, 0.17);
+        var line = look != null && look.about != "" ? (site != "" ? site + " · " : "") + look.about : site;
+        return sleeve (h, "li", l.title != "" ? l.title : l.url, l.url, site != "" ? site : l.url, " data-site=\"%s\"".printf (html_escape (line)), number, before, look);
+    }
+
+    /// `colour`, dark enough for white words (4.5:1).
+    private string deep (string colour, double most) {
+        var c = Gdk.RGBA ();
+        c.parse (colour);
+        double r = c.red, g = c.green, b = c.blue;
+        while (Crimson.Theme.luminance (r, g, b) > most) { r *= 0.95; g *= 0.95; b *= 0.95; }
+        return "#%02x%02x%02x".printf ((int) (r * 255 + 0.5), (int) (g * 255 + 0.5), (int) (b * 255 + 0.5));
+    }
+
+    /// One sleeve, drawn from `seed` (the site's name), in another ink than the one before it. Gives back its ink.
+    private uint sleeve (StringBuilder h, string item, string plain, string to, string seed, string more, int number, uint before, Look? l = null) {
+        uint look = str_hash (seed);
         uint ink = look % 5 != before ? look % 5 : (look + 1) % 5;
         unichar first = 0x2022;
         for (int i = 0; plain.get_next_char (ref i, out first);) if (first.isalnum ()) break;
         if (!first.isalnum ()) first = 0x2022;
-        string url = html_escape (l.url), title = html_escape (plain), at = html_escape (site), letter = first.toupper ().to_string ();
-        h.append_printf ("<li><a class='cover i%u s%u' href=\"%s\" title=\"%s\" data-site=\"%s\"", ink, look / 5 % 6, url, title, at);
+        string url = html_escape (to), title = html_escape (plain), letter = first.toupper ().to_string ();
+        h.append_printf ("<%s><a class='cover i%u s%u%s%s' href=\"%s\" title=\"%s\"%s", item, ink, look / 5 % 6, l != null && l.picture != null ? " pictured" : "", l != null && l.icon != null ? " iconed" : "", url, title, more);
         if (number > 0) h.append_printf (" data-key=%d aria-keyshortcuts=\"Alt+%d\"", number, number);
-        h.append_printf (" draggable=false><span class=art></span><span class=letter aria-hidden=true>%s</span><span class=print><span>%s</span>", letter, title);
+        if (l != null && l.paper != null) h.append_printf (" style='--paper:%s;--ink:#fff;--shape:%s'", l.paper, l.shape ?? "#ffffff40");
+        h.append (" draggable=false>");
+        if (l != null && l.picture != null) h.append_printf ("<img class=picture alt='' src='%s'>", l.picture); else h.append ("<span class=art></span>");
+        if (l != null && l.icon != null) h.append_printf ("<img class='icon%s' alt='' src='%s'>", l.plate ? " plate" : "", l.icon);
+        else if (l == null || l.picture == null) h.append_printf ("<span class=letter aria-hidden=true>%s</span>", letter);
+        h.append ("<span class=print><span>");
+        if (l != null && l.over != null) h.append_printf ("<small>%s</small>", html_escape (l.over));
+        h.append_printf ("<strong>%s</strong>", title);
+        if (l != null && l.under != null) h.append_printf ("<small>%s</small>", html_escape (l.under));
+        h.append ("</span>");
         if (number > 0) h.append_printf ("<b aria-hidden=true>%d</b>", number);
         h.append ("</span></a></li>");
         return ink;
@@ -56,31 +103,30 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
     /// The home page, which a new tab opens with: the bookmarks as covers to flip through, the first nine with a number
     /// (Alt and the number opens one from anywhere, the number alone from here), then, outside private windows, the pages
     /// visited last. The address bar is the search.
-    public string start (Store store, bool private_window) {
-        bool contrast = Crimson.Theme.high_contrast_from_settings ();
-        var h = new StringBuilder ("<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Home</title><style>");
-        h.append (home_colours (contrast));
-        h.append (part ("home.css"));
-        h.append (contrast ? "</style></head><body class=contrast><h1>Home</h1>" : "</style></head><body><h1>Home</h1>");
+    public string start (Store store, Covers covers, bool private_window, int in_store) {
+        var h = head ("Home");
         var marks = store.bookmarks ();
-        int shown = int.min (marks.length, COVERS), covers = shown;
+        int shown = int.min (marks.length, COVERS), count = shown;
         var known = new GenericSet<string> (str_hash, str_equal);
         for (int i = 0; i < marks.length; i++) known.add (marks[i].url);
         var list = new StringBuilder ();
         uint ink = 9;
-        for (int i = 0; i < shown; i++) ink = cover (list, marks[i], i < PRESETS ? i + 1 : 0, ink);
+        for (int i = 0; i < shown; i++) ink = cover (list, marks[i], covers, i < PRESETS ? i + 1 : 0, ink);
         if (!private_window) {
             var seen = store.history (VISITED);
-            for (int i = 0; i < seen.length; i++) if (!known.contains (seen[i].url)) { ink = cover (list, seen[i], 0, ink); covers++; }
+            for (int i = 0; i < seen.length; i++) if (!known.contains (seen[i].url)) { ink = cover (list, seen[i], covers, 0, ink); count++; }
         }
-        if (covers > 0) {
+        if (count > 0) {
             h.append ("<nav aria-label='Bookmarks and pages visited lately'><ol class=flow>");
             h.append (list.str);
-            h.append_printf ("</ol></nav><div class=now><a tabindex=-1></a><span class=muted></span></div><div class=dial><button aria-label=Previous>‹</button>"
-                + "<input type=range min=0 max=%d value=0 aria-label='Flip through'><button aria-label=Next>›</button></div>", covers - 1);
+            h.append_printf (DIAL, count - 1);
         }
+        h.append ("<div class=shelf><section class='pane pins' aria-label=Pinned>");
+        h.append (pins (store, covers));
+        h.append_printf ("</section><a class='pane store' href='%s'><span class=fan aria-hidden=true><i class='cover i2 s0'><b class=art></b></i><i class='cover i1 s3'><b class=art></b></i><i class='cover i0 s2'><b class=art></b></i></span>"
+            + "<span><strong>Extension Store</strong><small>%d that work here</small></span></a></div>", STORE_URL, in_store);
         if (marks.length == 0) h.append ("<p class='note muted'>Your bookmarks go here. Press Ctrl+D on a page to add it.</p>");
-        if (private_window) h.append ("<p class='note muted'>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark are kept.</p>");
+        if (private_window) h.append ("<p class='note muted'>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark or pin are kept.</p>");
         if (marks.length > shown) {
             h.append ("<div class=more><h2>More bookmarks</h2>");
             for (int i = shown; i < marks.length; i++) {
@@ -92,6 +138,86 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         h.append ("<script>");
         h.append (part ("home.js"));
         h.append ("</script></body></html>");
+        return h.str;
+    }
+
+    /// The inside of the home page's pane of pinned sites. home.js puts a new one there when they change.
+    public string pins (Store store, Covers covers) {
+        var h = new StringBuilder ("<h2>Pinned</h2>");
+        var list = store.pins ();
+        if (list.length == 0) {
+            h.append ("<p>Pin the sites you use most. Press Pin under a cover, or Ctrl+Shift+D on any page.</p>");
+            return h.str;
+        }
+        h.append ("<ul>");
+        uint ink = 9;
+        for (int i = 0; i < list.length; i++) {
+            var name = list[i].title != "" ? list[i].title : list[i].url;
+            // a small one: the icon and the name
+            var look = covers.of (list[i].url);
+            if (look != null) { if (look.paper != null) look.paper = deep (look.paper, 0.17); look.over = null; if (look.icon != null) look.picture = null; }
+            ink = sleeve (h, "li", name, list[i].url, host (list[i].url) != "" ? host (list[i].url) : list[i].url, "", 0, ink, look);
+            // (inside the item the sleeve opened)
+            h.truncate (h.len - "</li>".length);
+            h.append_printf ("<a class=off href=\"redstar:pin?%s\" title=Unpin aria-label=\"Unpin %s\">×</a></li>", Uri.escape_string (list[i].url, "", false), html_escape (name));
+        }
+        h.append ("</ul>");
+        return h.str;
+    }
+
+    /// Its picture as the browser has it, or as the extension brought it once it's here.
+    private string? extension_icon (Ext.Listing l, Ext.Extension? here) {
+        uint8[] bytes;
+        string name = l.icon;
+        try {
+            if (name != "") bytes = resources_lookup_data ("/org/redstaros/Online/icons/" + name, ResourceLookupFlags.NONE).get_data ();
+            else {
+                name = here != null ? here.icon_file () : null;
+                if (name == null) return null;
+                FileUtils.get_data (name, out bytes);
+            }
+        } catch (Error e) { return null; }
+        return "data:image/" + (name.down ().has_suffix (".svg") ? "svg+xml" : "png") + ";base64," + Base64.encode (bytes);
+    }
+
+    /// 11670957 as "11.7M users".
+    private string many (int64 n) {
+        if (n >= 1000000) return "%.1fM users".printf (n / 1e6);
+        return n >= 1000 ? "%dK users".printf ((int) (n / 1000)) : "%d users".printf ((int) n);
+    }
+
+    /// The store: every extension on the list as a cover, free software first, and what the one in front is (shop.js).
+    public string shop (Ext.Shop shop, Ext.Runner runner) {
+        var c = shop.catalogue;
+        var h = head ("Extension Store");
+        h.append ("<nav aria-label=Extensions><ol class=flow>");
+        uint ink = 9;
+        var list = shop.shown;
+        bool developer = runner.choices.developer;
+        string[] kinds = {};
+        for (int i = 0; i < list.length; i++) {
+            var x = list[i];
+            if (!(x.kind in kinds)) kinds += x.kind;
+            var more = new StringBuilder ();
+            string[,] facts = { { "id", x.id }, { "site", x.about }, { "by", x.by }, { "kind", x.kind }, { "fault", x.fault }, { "licence", x.licence }, { "version", x.version }, { "size", format_size (x.size) }, { "page", x.page } };
+            for (int k = 0; k < facts.length[0]; k++) more.append_printf (" data-%s=\"%s\"", facts[k, 0], html_escape (facts[k, 1]));
+            var look = new Look ();
+            look.paper = deep (x.paper, 0.06);
+            look.shape = x.shape;
+            look.icon = extension_icon (x, runner.from_store (x.id));
+            look.over = x.experimental ? "Experimental" : x.kind;
+            look.under = "★ %.1f · %s".printf (x.rating, many (x.users));
+            ink = sleeve (h, "li", x.name, "#about", x.id, more.str, 0, ink, look);
+        }
+        h.append_printf (DIAL, list.length - 1);
+        h.append ("<div class=shelf><section class='pane about' aria-label='The one in front' aria-live=polite><dl></dl><p class=keys><a class='key main' role=button></a><a class=key target=_blank>About it at Mozilla</a></p>"
+            + "<p>" + (developer ? "Those marked experimental have known faults. The others" : "Each") + " ran here without faults. Nobody has reviewed their code. Ratings and users: Mozilla, " + html_escape (c.figures) + ".</p></section><section class='pane find' aria-label=Find><h2>Find</h2><input type=search placeholder='Name or use' aria-label='Name or use'>"
+            + "<select aria-label=Kind><option value=''>Every kind</option>");
+        foreach (var k in kinds) h.append (@"<option>$k</option>");
+        h.append ("</select><label><input type=checkbox> Free software only</label>" + (developer ? "<label><input type=checkbox class=trial> Experimental only</label>" : "") + "<p class=count role=status></p><a class=key href='redstar:manage?all'>Your Extensions…</a></section></div><script>");
+        h.append (part ("home.js"));
+        h.append (part ("shop.js"));
+        h.append ("states(" + shop.states () + ");</script></body></html>");
         return h.str;
     }
 

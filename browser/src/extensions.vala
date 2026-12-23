@@ -17,6 +17,7 @@ namespace Online.Ext {
 public const string SCHEME = "crimson-extension";
 private const string EXTENSIONS_DIR = "/usr/share/crimson-online/extensions";
 private const string BACKGROUND = "_crimson_background.html";
+private const string FRAME_DOOR = "_crimson_door";
 
 public class Extension : Object {
     /// Its folder's name, which is its name for good.
@@ -37,7 +38,22 @@ public class Extension : Object {
     /// All its own pages that are open, the background too.
     public GenericArray<WebKit.WebView> pages = new GenericArray<WebKit.WebView> ();
     public GenericArray<WebKit.UserContentFilter> filters = new GenericArray<WebKit.UserContentFilter> ();
-    public bool filters_made;
+    /// Counts each time its rules are to be made again, so that only the last making is used.
+    public int filters_made;
+    /// Scripts it added while running, for pages and from the person (scripting, userScripts).
+    public GenericArray<Injection> added = new GenericArray<Injection> ();
+    public GenericArray<Json.Object> menu = new GenericArray<Json.Object> ();
+    /// Its one hidden page besides the background (offscreen).
+    public WebKit.WebView? hidden;
+    /// It changed what its button opens: "" for nothing.
+    public string? popup_now;
+    public string? popup { owned get { var p = popup_now ?? manifest.popup; return p == "" ? null : p; } }
+    /// Its scripts in pages may use the session's storage too.
+    public bool session_open;
+    /// It's listening for requests.
+    public bool watches;
+    /// The person said no to more, so it doesn't ask again until the browser starts afresh.
+    public bool told_no;
     private HashTable<string, Shelf> shelves = new HashTable<string, Shelf> (str_hash, str_equal);
 
     public Extension (string id, string root, Choice choice) {
@@ -48,16 +64,52 @@ public class Extension : Object {
 
     /// The person's own, from a folder they chose: nobody has reviewed it.
     public bool own { get { return Choices.is_own (id); } }
+    /// From the store and tried without faults, though nobody has read its code: it needs no developer mode. An experimental
+    /// one does, like the person's own.
+    public bool listed;
 
     public void read_again () {
         manifest = null;
         problem = null;
         filters.length = 0;
-        filters_made = false;
+        filters_made++;
         crashes = 0;
-        badge = "";
-        try { manifest = new Manifest (root); title = manifest.name; }
+        rest ();
+        try { manifest = new Manifest (root); manifest.also (choice.granted); title = manifest.name; read_added (); }
         catch (Error e) { problem = e.message; }
+    }
+
+    /// What only lasts while it runs.
+    public void rest () {
+        badge = "";
+        menu.length = 0;
+        hidden = null;
+        popup_now = null;
+        session_open = watches = false;
+    }
+
+    /// The scripts it added, kept from one run to the next. The kinds of list `kept` holds: see Runner.KEPT.
+    public void read_added () {
+        added.length = 0;
+        foreach (unowned string kind in new string[] { "scripts", "user" }) {
+            if (!manifest.has (kind == "user" ? "userScripts" : "scripting")) continue;
+            foreach (var c in kept (kind)) try { added.add (Injection.read (c)); } catch (Error e) { printerr ("online: extension %s: a script it added: %s\n", id, e.message); }
+        }
+    }
+
+    public GenericArray<Json.Object> kept (string kind) {
+        try { return Manifest.objects (shelf ("kept").read ({ kind }), kind); } catch (Error e) { return new GenericArray<Json.Object> (); }
+    }
+
+    /// Which of the package's sets of rules are on.
+    public string[] sets_on () {
+        try {
+            var o = shelf ("kept").read ({ "sets" });
+            if (o.has_member ("sets")) return Manifest.texts (o, "sets");
+        } catch (Error e) { }
+        string[] list = {};
+        for (int i = 0; i < manifest.rule_sets.length; i++) if (manifest.rule_sets[i].on) list += manifest.rule_sets[i].id;
+        return list;
     }
 
     /// Added, usable, and what it asks for is what the person agreed to.
@@ -70,13 +122,13 @@ public class Extension : Object {
 
     public Shelf shelf (string area) {
         if (!shelves.contains (area))
-            shelves[area] = new Shelf (area == "session" ? null : Path.build_filename (data_dir (id), area + ".json"), !manifest.has ("unlimitedStorage") || area == "session");
+            shelves[area] = new Shelf (area.has_prefix ("session") ? null : Path.build_filename (data_dir (id), area + ".json"), !manifest.has ("unlimitedStorage") && !area.has_suffix ("kept") || area == "session");
         return shelves[area];
     }
 
     public void forget_data () {
         shelves.remove_all ();
-        foreach (unowned string area in new string[] { "local", "sync" }) FileUtils.unlink (Path.build_filename (data_dir (id), area + ".json"));
+        foreach (unowned string area in new string[] { "local", "sync", "kept" }) FileUtils.unlink (Path.build_filename (data_dir (id), area + ".json"));
         DirUtils.remove (data_dir (id));
     }
 
@@ -87,6 +139,25 @@ public class Extension : Object {
         catch (Error e) { return null; }
         return text;
     }
+}
+
+/// What a request came with.
+private class Args : Object {
+    private Json.Array a;
+    public Args (Json.Array a) { this.a = a; }
+    public Json.Node? node (uint i) { return i < a.get_length () && !a.get_element (i).is_null () ? a.get_element (i) : null; }
+    public string? text (uint i) { var n = node (i); return n != null && n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () == typeof (string) ? n.get_string () : null; }
+    public int number (uint i) { var n = node (i); return n != null && n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () != typeof (string) ? (int) n.get_int () : -1; }
+    public bool yes (uint i) { var n = node (i); return n != null && n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () == typeof (bool) && n.get_boolean (); }
+    public Json.Object object (uint i) { return Manifest.as_object (node (i)) ?? new Json.Object (); }
+    public string[]? texts (uint i) {
+        var n = node (i);
+        if (n == null || n.get_node_type () != Json.NodeType.ARRAY) return null;
+        var o = new Json.Object ();
+        o.set_member ("it", n.copy ());
+        return Manifest.texts (o, "it");
+    }
+    public string json (uint i) { var n = node (i); return n != null ? Json.to_string (n, false) : "null"; }
 }
 
 /// What a message is answered with, once.
@@ -124,6 +195,11 @@ private class Door : Object {
     public Extension ext;
     public weak Tab? tab;                   // null: one of its own pages
     public unowned WebKit.WebView? view;    // that page
+    /// One of its pages in a frame of the page in `tab`. It shares that page's process, so it's trusted no further than a
+    /// script in the page.
+    public bool framed;
+    /// That page has a window to itself, as it would have a tab in other browsers.
+    public bool in_window;
     private WebKit.UserContentManager ucm;
     public string name { owned get { return "crimson_" + ext.id; } }
     public string? world { owned get { return tab != null ? ext.world : null; } }
@@ -133,6 +209,11 @@ private class Door : Object {
         Signal.connect_object (ucm, "script-message-with-reply-received::" + name, (Callback) got, this, 0);
         ucm.register_script_message_handler_with_reply (name, world);
     }
+
+    /// Nothing listens for this one: a frame asks through `serve`.
+    public Door.of_frame (Runner runner, Extension ext, Tab tab) { this.runner = runner; this.ext = ext; this.tab = tab; framed = true; }
+
+    public WebKit.WebView where { get { return tab != null ? tab.view : view; } }
 
     public void shut () {
         ucm.unregister_script_message_handler (name, world);
@@ -154,6 +235,10 @@ public class Seat : Object {
     public HashTable<string, string> lent = new HashTable<string, string> (str_hash, str_equal);
     /// The browser's own scripts for pages (security keys): no extension's, and always there.
     public GenericArray<WebKit.UserScript> scripts = new GenericArray<WebKit.UserScript> ();
+    /// Requests that haven't ended, by address: "id type method" (ext-requests.vala).
+    internal HashTable<string, string> requests = new HashTable<string, string> (str_hash, str_equal);
+    /// Keys given to extensions' own pages in frames of this page, each for one extension.
+    internal HashTable<string, string> frame_keys = new HashTable<string, string> (str_hash, str_equal);
     internal GenericArray<Door> doors = new GenericArray<Door> ();
     internal GenericArray<WebKit.UserContentFilter> filters = new GenericArray<WebKit.UserContentFilter> ();
     private static int last = 0;
@@ -163,6 +248,8 @@ public class Seat : Object {
 public class Runner : Object {
     public GenericArray<Extension> all = new GenericArray<Extension> ();
     public Choices choices;
+    /// The store's list.
+    public Catalogue catalogue;
     /// Something to show has changed: which are on, a badge, a site.
     public signal void changed ();
 
@@ -171,11 +258,15 @@ public class Runner : Object {
     private WebKit.NetworkSession? session;         // their own pages': kept in memory, and none of the person's
     private WebKit.Settings settings = new WebKit.Settings ();
     private WebKit.UserContentFilterStore rule_store;
+    private Ports ports = new Ports ();
+    private Requests requests;
     private HashTable<string, Question> questions = new HashTable<string, Question> (str_hash, str_equal);
 
     public Runner (App app, string cache) {
         this.app = app;
         shim = (string) resources_lookup_data_or_die ("/org/redstaros/Online/ext-shim.js").get_data ();
+        try { catalogue = new Catalogue ((string) resources_lookup_data_or_die ("/org/redstaros/Online/catalogue.json").get_data ()); }
+        catch (Error e) { error ("the store's list: %s", e.message); }
         choices = new Choices (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "online-extensions.json"));
         settings.enable_developer_extras = true;
         // someone is writing one: what it says and what goes wrong in it, where they'll see it
@@ -185,9 +276,9 @@ public class Runner : Object {
         rule_store = new WebKit.UserContentFilterStore (rules);
         unowned var context = WebKit.WebContext.get_default ();
         context.get_security_manager ().register_uri_scheme_as_secure (SCHEME);
-        context.get_security_manager ().register_uri_scheme_as_display_isolated (SCHEME);
-        context.get_security_manager ().register_uri_scheme_as_cors_enabled (SCHEME);       // its own modules; `serve` turns others away
+        context.get_security_manager ().register_uri_scheme_as_cors_enabled (SCHEME);       // its own modules, and what it opens to pages; `serve` turns others away
         context.register_uri_scheme (SCHEME, serve);
+        requests = new Requests (app, this);
     }
 
     private static Bytes resources_lookup_data_or_die (string path) {
@@ -211,13 +302,21 @@ public class Runner : Object {
             if (x.problem != null) printerr ("online: extension %s: %s\n", x.id, x.problem);
             all.add (x);
         }
-        if (choices.developer) list_own ();
+        list_own ();
         for (int i = 0; i < all.length; i++) if (all[i].running) wake (all[i], "startup");
     }
 
+    /// Those from the store, and in developer mode the experimental ones and the rest.
     private void list_own () {
         var ids = choices.own ();
-        for (int i = 0; i < ids.length; i++) if (find (ids[i]) == null) all.add (new Extension (ids[i], choices.of (ids[i]).folder, choices.of (ids[i])));
+        for (int i = 0; i < ids.length; i++) {
+            var c = choices.of (ids[i]);
+            bool listed = catalogue.vouched (c.listing);
+            if (!choices.developer && !listed || find (ids[i]) != null) continue;
+            var x = new Extension (ids[i], c.folder, c);
+            x.listed = listed;
+            all.add (x);
+        }
     }
 
     // ── developer mode: the person's own extensions ──
@@ -230,14 +329,15 @@ public class Runner : Object {
         try { choices.save (); } catch (Error e) { choices.developer = !on; throw e; }
         if (on) {
             list_own ();
-            for (int i = 0; i < all.length; i++) if (all[i].own && all[i].running) wake (all[i], "startup");
-        } else for (int i = all.length - 1; i >= 0; i--) if (all[i].own) { stop (all[i]); all.remove_index (i); }
+            for (int i = 0; i < all.length; i++) if (all[i].own && !all[i].listed && all[i].running) wake (all[i], "startup");
+        } else for (int i = all.length - 1; i >= 0; i--) if (all[i].own && !all[i].listed) { stop (all[i]); all.remove_index (i); }
         settle_all ();
+        app.store_changed ();
     }
 
-    /// Reads the extension in `folder`. It's in no list and does nothing until `add`.
-    public Extension open_own (string folder) throws Error {
-        if (!choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+    /// Reads the extension in `folder`. It's in no list and does nothing until `add`. `listing` is its name in the store.
+    public Extension open_own (string folder, string? listing = null) throws Error {
+        if (!choices.developer && !catalogue.vouched (listing)) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var real = Posix.realpath (folder);
         if (real == null) throw new IOError.NOT_FOUND ("That folder can't be opened");
         var id = Choices.own_id (real);
@@ -245,16 +345,63 @@ public class Runner : Object {
         if (!FileUtils.test (Path.build_filename (real, "manifest.json"), FileTest.EXISTS)) throw new IOError.NOT_FOUND ("There's no manifest.json in that folder");
         var choice = new Choice ();
         choice.folder = real;
+        choice.listing = listing;
         var x = new Extension (id, real, choice);
+        x.listed = catalogue.vouched (listing);
         if (x.problem != null) throw new IOError.FAILED ("%s", x.problem);
         return x;
     }
+
+    private static string packages () { return Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-extensions", "packages"); }
+
+    /// It came as a file, and its folder is the browser's own.
+    public bool from_file (Extension x) { return Path.get_dirname (x.root) == packages (); }
+
+    /// The one that's here already which this file is another version of, or says it is: nobody checks who made it.
+    public Extension? already (string file) throws Error { return find (Choices.own_id (Path.build_filename (packages (), new Package (file).key ()))); }
+
+    /// Reads another browser's extension (.xpi, .crx or .zip) and puts it in a folder here. `older` is the one it takes the
+    /// place of, if it's a new version of one that's here: then it's done, and the new one waits if it asks for more.
+    /// `listing` is its name in the store, for a file that's the very one in the store's list (ext-shop.vala checks).
+    public Extension open_package (string file, out Extension? older, string? listing = null) throws Error {
+        older = null;
+        if (!choices.developer && !catalogue.vouched (listing)) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+        var from = new Package (file);
+        var folder = Path.build_filename (packages (), from.key ()), fresh = folder + ".new", old = folder + ".old";
+        delete_folder (fresh);
+        delete_folder (old);
+        try {
+            from.unpack (fresh);
+            new Manifest (fresh);           // one that can't be used doesn't take the place of one that can
+            var here = find (Choices.own_id (folder));
+            if (here != null) stop (here);
+            if (FileUtils.test (folder, FileTest.EXISTS) && FileUtils.rename (folder, old) != 0 || FileUtils.rename (fresh, folder) != 0) {
+                FileUtils.rename (old, folder);
+                throw new FileError.FAILED ("its folder can't be made: %s", strerror (errno));
+            }
+            delete_folder (old);
+            if (here != null) {
+                here.choice.listing = listing;
+                here.listed = catalogue.vouched (listing);
+                choices.save ();
+                reload (here);
+                older = here;
+                return here;
+            }
+            return open_own (folder, listing);
+        } catch (Error e) { delete_folder (fresh); throw e; }
+    }
+
+    /// The person thought better of it.
+    public void leave_package (Extension x) { if (!all.find (x) && from_file (x)) delete_folder (x.root); }
 
     /// Reads one of the person's own again, after they've changed it. It starts afresh, and keeps its data. If it asks
     /// for more now, it waits.
     public void reload (Extension x) {
         if (!x.own || !all.find (x)) return;
         stop (x);
+        // as in other browsers, a new version adds its scripts again
+        try { x.shelf ("kept").change (null, { "scripts", "user" }, false); } catch (Error e) { }
         x.read_again ();
         if (x.running) wake (x, "installed", "{\"reason\":\"update\"}");
         settle_all ();
@@ -263,6 +410,12 @@ public class Runner : Object {
     private static bool good_id (string s) {
         for (int i = 0; i < s.length; i++) if (!s[i].islower () && !s[i].isdigit () && s[i] != '-') return false;
         return s != "" && s.length <= 64;
+    }
+
+    /// The one that came from the store under this name.
+    public Extension? from_store (string listing) {
+        for (int i = 0; i < all.length; i++) if (all[i].choice.listing == listing) return all[i];
+        return null;
     }
 
     public Extension? find (string id) {
@@ -278,7 +431,7 @@ public class Runner : Object {
     /// Adds it, agreeing to all it asks for now. It sees no site until one is allowed.
     public void add (Extension x) throws Error {
         bool update = x.waiting, fresh = find (x.id) == null;
-        if (x.own && !choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+        if (x.own && !x.listed && !choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var before = x.choice.agreed;
         x.choice.on = true;
         x.choice.agreed = x.manifest.asks ();
@@ -290,6 +443,7 @@ public class Runner : Object {
             throw e;
         }
         if (fresh) all.add (x);
+        if (!update) x.told_no = false;
         wake (x, "installed", update ? "{\"reason\":\"update\"}" : "{\"reason\":\"install\"}");
         settle_all ();
     }
@@ -301,9 +455,12 @@ public class Runner : Object {
         stop (x);
         x.choice.everywhere = x.choice.in_private = false;
         x.choice.agreed = {};
+        x.choice.granted = {};
         x.choice.sites.length = 0;
         x.forget_data ();
         if (x.own) { all.remove (x); choices.forget (x.id); }
+        else x.read_again ();
+        if (x.own && from_file (x)) delete_folder (x.root);
         choices.save ();
         settle_all ();
     }
@@ -332,16 +489,19 @@ public class Runner : Object {
     }
 
     /// May `x` see the page in `t` now?
-    private bool may_see (Extension x, Tab t) {
-        var at = t.shown_uri;
+    private bool may_see (Extension x, Tab t) { return may_see_at (x, t, t.shown_uri); }
+    internal bool may_see_at (Extension x, Tab t, string at) {
         return x.choice.may_see (x.manifest, at) || t.seat.lent[x.id] != null && t.seat.lent[x.id] == Choice.site_of (at) && at.has_prefix ("http");
     }
 
     /// The person opened it from the toolbar over `t`.
     public void opened_on (Extension x, Tab t) {
-        var at = t.shown_uri;
-        if (x.manifest.has ("activeTab") && at.has_prefix ("http")) t.seat.lent[x.id] = Choice.site_of (at);
-        if (x.manifest.popup == null) tell (x, "clicked", "[" + object_text (tab_info (x, t)) + "]");
+        lend (x, t);
+        if (x.popup == null) tell (x, "clicked", "[" + object_text (tab_info (x, t)) + "]");
+    }
+
+    private static void lend (Extension x, Tab t) {
+        if (x.manifest.has ("activeTab") && t.shown_uri.has_prefix ("http")) t.seat.lent[x.id] = Choice.site_of (t.shown_uri);
     }
 
     // ── tabs ──
@@ -353,14 +513,21 @@ public class Runner : Object {
         ucm.remove_all_scripts ();
         for (int i = 0; i < seat.scripts.length; i++) ucm.add_script (seat.scripts[i]);
         ucm.remove_all_style_sheets ();
-        for (int i = 0; i < seat.doors.length; i++) seat.doors[i].shut ();
-        seat.doors.length = 0;
+        // one that stays keeps its door: a page that's open has scripts holding on to it
+        for (int i = seat.doors.length - 1; i >= 0; i--) {
+            var d = seat.doors[i];
+            if (all.find (d.ext) && shown_in (d.ext, private_window)) continue;
+            d.shut ();
+            seat.doors.remove_index (i);
+        }
         for (int i = 0; i < seat.filters.length; i++) ucm.remove_filter (seat.filters[i]);
         seat.filters.length = 0;
         for (int i = 0; i < all.length; i++) {
             var x = all[i];
             if (!shown_in (x, private_window)) { seat.lent.remove (x.id); continue; }
-            seat.doors.add (new Door (this, x, ucm, seat.tab, null));
+            bool there = false;
+            for (int k = 0; k < seat.doors.length; k++) if (seat.doors[k].ext == x) there = true;
+            if (!there) seat.doors.add (new Door (this, x, ucm, seat.tab, null));
             inject (x, ucm);
             for (int k = 0; k < x.filters.length; k++) { ucm.add_filter (x.filters[k]); seat.filters.add (x.filters[k]); }
         }
@@ -368,46 +535,71 @@ public class Runner : Object {
 
     private void settle_all () {
         app.each_tab ((t) => settle (t.seat, t.in_private));
+        requests.look ();
         changed ();
     }
 
     private void inject (Extension x, WebKit.UserContentManager ucm) {
-        var m = x.manifest;
+        var scripts = new GenericArray<Injection> ();
+        for (int i = 0; i < x.manifest.scripts.length; i++) scripts.add (x.manifest.scripts[i]);
+        for (int i = 0; i < x.added.length; i++) scripts.add (x.added[i]);
         string[] reach = {};
-        for (int i = 0; i < m.scripts.length; i++) foreach (var s in x.choice.narrowed (m.scripts[i].matches)) reach += s;
+        for (int i = 0; i < scripts.length; i++) foreach (var s in x.choice.narrowed (scripts[i].matches)) if (!(s in reach)) reach += s;
         if (reach.length == 0) return;          // (an empty list would mean every page to WebKit)
         ucm.add_script (new WebKit.UserScript.for_world (shim_for (x, "content"), WebKit.UserContentInjectedFrames.ALL_FRAMES,
             WebKit.UserScriptInjectionTime.START, x.world, reach, null));
-        for (int i = 0; i < m.scripts.length; i++) {
-            var one = m.scripts[i];
+        for (int i = 0; i < scripts.length; i++) {
+            var one = scripts[i];
             var on = x.choice.narrowed (one.matches);
             if (on.length == 0) continue;
-            string[] not = {};
-            for (int k = 0; k < one.excludes.length; k++) foreach (var s in one.excludes[k].for_webkit (null)) not += s;
+            string[]? not = null;
+            string[] list = {};
+            for (int k = 0; k < one.excludes.length; k++) foreach (var s in one.excludes[k].for_webkit (null)) list += s;
+            if (list.length > 0) not = list;
             var frames = one.all_frames ? WebKit.UserContentInjectedFrames.ALL_FRAMES : WebKit.UserContentInjectedFrames.TOP_FRAME;
+            var when = one.at_start ? WebKit.UserScriptInjectionTime.START : WebKit.UserScriptInjectionTime.END;
             for (int k = 0; k < one.css.length; k++) {
-                var text = x.read (one.css[k]);
-                if (text != null) ucm.add_style_sheet (new WebKit.UserStyleSheet.for_world (text, frames, WebKit.UserStyleLevel.AUTHOR, x.world, on, not.length > 0 ? not : null));
+                var text = homed (x, x.read (one.css[k]));
+                if (text != null) ucm.add_style_sheet (new WebKit.UserStyleSheet.for_world (text, frames, WebKit.UserStyleLevel.AUTHOR, x.world, on, not));
                 else missing (x, one.css[k]);
             }
+            // a person's own scripts run in a world apart from the extension's, with no door to the browser
+            for (int k = 0; k < one.code.length; k++)
+                ucm.add_script (one.main_world ? new WebKit.UserScript (one.code[k], frames, when, on, not)
+                    : new WebKit.UserScript.for_world (one.code[k], frames, when, x.world + "-user", on, not));
             for (int k = 0; k < one.js.length; k++) {
                 var text = x.read (one.js[k]);
-                if (text != null) ucm.add_script (new WebKit.UserScript.for_world (text, frames,
-                    one.at_start ? WebKit.UserScriptInjectionTime.START : WebKit.UserScriptInjectionTime.END, x.world, on, not.length > 0 ? not : null));
-                else missing (x, one.js[k]);
+                if (text == null) missing (x, one.js[k]);
+                else ucm.add_script (one.main_world ? new WebKit.UserScript (text, frames, when, on, not) : new WebKit.UserScript.for_world (text, frames, when, x.world, on, not));
             }
         }
+    }
+
+    /// A style sheet that names the extension's own files, as Chrome and Firefox have it, with where they are here.
+    private static string? homed (Extension x, string? css) {
+        return css == null ? null : css.replace ("chrome-extension://__MSG_@@extension_id__/", x.base_uri).replace ("moz-extension://__MSG_@@extension_id__/", x.base_uri);
     }
 
     private static void missing (Extension x, string file) { printerr ("online: extension %s: can't read %s\n", x.id, file); }
 
     /// The API with what this extension is told about itself.
-    private string shim_for (Extension x, string kind) {
+    private string shim_for (Extension x, string kind, string? key = null) {
         var info = new Json.Object ();
         info.set_string_member ("id", x.id);
         info.set_string_member ("base", x.base_uri);
         info.set_string_member ("kind", kind);
         info.set_string_member ("language", language ());
+        if (key != null) info.set_string_member ("key", key);
+        info.set_boolean_member ("two", x.manifest.version_two);
+        info.set_boolean_member ("chrome", x.manifest.for_chrome);
+        info.set_boolean_member ("firefox", x.manifest.for_firefox);
+        info.set_boolean_member ("requests", requests.possible);
+        var may = new Json.Array ();
+        for (int i = 0; i < x.manifest.permissions.length; i++) may.add_string_element (x.manifest.permissions[i]);
+        info.set_array_member ("may", may);
+        var lacks = new Json.Array ();
+        for (int i = 0; i < x.manifest.lacks.length; i++) lacks.add_string_element (x.manifest.lacks[i]);
+        info.set_array_member ("lacks", lacks);
         try {
             var p = new Json.Parser ();
             p.load_from_data (x.manifest.text);
@@ -425,6 +617,8 @@ public class Runner : Object {
     /// The tab went to a page: what was lent for the last one is over, and it won't answer what it was asked.
     public void went (Tab t) {
         forget (t.view);
+        t.seat.frame_keys.remove_all ();
+        requests.tell (t);                  // it may be in another process now
         var site = Choice.site_of (t.shown_uri);
         t.seat.lent.foreach_remove ((id, lent) => lent != site);
     }
@@ -437,20 +631,103 @@ public class Runner : Object {
             if (name == "updated")
                 tell (x, "tabs.updated", "[%s,{\"status\":\"%s\"},%s]".printf (id, t.view.is_loading ? "loading" : "complete", object_text (tab_info (x, t))));
             else if (name == "activated") tell (x, "tabs.activated", "[{\"tabId\":%s,\"windowId\":%u}]".printf (id, t.window_id));
+            else if (name == "created") tell (x, "tabs.created", "[" + object_text (tab_info (x, t)) + "]");
+            else if (name == "moved") { if (x.manifest.has ("webNavigation") && may_see (x, t)) tell (x, "nav.moved", "[" + object_text (tab_info (x, t)) + "]"); }
             else tell (x, "tabs.removed", "[%s,{\"windowId\":%u,\"isWindowClosing\":false}]".printf (id, t.window_id));
         }
+    }
+
+    public void follow (Tab t, WebKit.WebResource resource, WebKit.URIRequest request) { requests.follow (t, resource, request); }
+
+    // ── menus ──
+
+    /// What extensions put in the menu over a page: one entry each, or a list under the extension's name.
+    public void add_menu (Tab t, WebKit.ContextMenu menu, WebKit.HitTestResult hit) {
+        bool first = true;
+        for (int i = 0; i < all.length; i++) {
+            var x = all[i];
+            if (!shown_in (x, t.in_private) || x.menu.length == 0) continue;
+            var items = entries (x, t, hit, null);
+            if (items.length () == 0) continue;
+            if (first) menu.append (new WebKit.ContextMenuItem.separator ());
+            first = false;
+            if (items.length () == 1) menu.append (items.data);
+            else menu.append (new WebKit.ContextMenuItem.with_submenu (x.name, new WebKit.ContextMenu.with_items (items)));
+        }
+    }
+
+    private List<WebKit.ContextMenuItem> entries (Extension x, Tab t, WebKit.HitTestResult hit, string? under) {
+        var list = new List<WebKit.ContextMenuItem> ();
+        for (int i = 0; i < x.menu.length && list.length () < 60; i++) {
+            var o = x.menu[i];
+            if (menu_id (o, "parentId") != under || !fits (o, t, hit) || o.has_member ("visible") && !Manifest.flag (o, "visible")) continue;
+            var kind = Manifest.member_text (o, "type") ?? "normal";
+            if (kind == "separator") { list.append (new WebKit.ContextMenuItem.separator ()); continue; }
+            var title = shorten ((Manifest.member_text (o, "title") ?? x.name).replace ("%s", "the selection").replace ("&", ""), 80);
+            var id = menu_id (o, "id");
+            var inside = entries (x, t, hit, id);
+            if (inside.length () > 0) { list.append (new WebKit.ContextMenuItem.with_submenu (title, new WebKit.ContextMenu.with_items (inside))); continue; }
+            var name = "extension-" + x.id + "-" + i.to_string ();
+            bool ticks = kind == "checkbox" || kind == "radio", on = Manifest.flag (o, "checked");
+            var act = ticks ? new SimpleAction.stateful (name, null, new Variant.boolean (on)) : new SimpleAction (name, null);
+            act.set_enabled (!o.has_member ("enabled") || Manifest.flag (o, "enabled"));
+            var info = new Json.Object ();
+            info.set_member ("menuItemId", o.dup_member ("id"));
+            if (o.has_member ("parentId")) info.set_member ("parentMenuItemId", o.dup_member ("parentId"));
+            if (hit.context_is_link ()) info.set_string_member ("linkUrl", hit.link_uri);
+            if (hit.context_is_image ()) { info.set_string_member ("srcUrl", hit.image_uri); info.set_string_member ("mediaType", "image"); }
+            if (hit.context_is_media ()) { info.set_string_member ("srcUrl", hit.media_uri); info.set_string_member ("mediaType", "video"); }
+            info.set_boolean_member ("editable", hit.context_is_editable ());
+            info.set_int_member ("frameId", 0);
+            if (ticks) { info.set_boolean_member ("wasChecked", on); info.set_boolean_member ("checked", kind == "radio" || !on); }
+            bool selected = hit.context_is_selection ();
+            act.activate.connect (() => chosen.begin (x, t, info, selected));
+            list.append (new WebKit.ContextMenuItem.from_gaction (act, title, null));
+        }
+        return list;
+    }
+
+    /// Text or a number, as the extension has it.
+    private static string? menu_id (Json.Object o, string name) { return o.has_member (name) && !o.get_null_member (name) ? Json.to_string (o.get_member (name), false) : null; }
+
+    private static bool fits (Json.Object o, Tab t, WebKit.HitTestResult hit) {
+        var wanted = Manifest.texts (o, "contexts");
+        if (wanted.length == 0) wanted = { "page" };
+        bool plain = !hit.context_is_link () && !hit.context_is_image () && !hit.context_is_media () && !hit.context_is_editable () && !hit.context_is_selection ();
+        if (!("all" in wanted || "page" in wanted && plain || "link" in wanted && hit.context_is_link () || "image" in wanted && hit.context_is_image ()
+            || ("video" in wanted || "audio" in wanted) && hit.context_is_media () || "editable" in wanted && hit.context_is_editable () || "selection" in wanted && hit.context_is_selection ())) return false;
+        return listed (o, "documentUrlPatterns", t.shown_uri) && listed (o, "targetUrlPatterns", hit.link_uri ?? hit.image_uri ?? hit.media_uri ?? "");
+    }
+
+    private static bool listed (Json.Object o, string name, string url) {
+        var patterns = Manifest.texts (o, name);
+        foreach (var s in patterns) { var p = Pattern.read (s); if (p != null && p.matches (url)) return true; }
+        return patterns.length == 0;
+    }
+
+    private async void chosen (Extension x, Tab t, Json.Object info, bool selected) {
+        if (t.gone || !shown_in (x, t.in_private)) return;
+        // choosing it is as good as opening it from the toolbar
+        lend (x, t);
+        if (may_see (x, t)) {
+            info.set_string_member ("pageUrl", t.shown_uri);
+            if (selected) try { info.set_string_member ("selectionText", (yield t.view.evaluate_javascript ("String(getSelection())", -1, x.world, null)).to_string ()); } catch (Error e) { }
+        } else foreach (unowned string name in new string[] { "linkUrl", "srcUrl" }) if (info.has_member (name) && !x.manifest.has ("activeTab")) info.remove_member (name);
+        tell (x, "menus.clicked", "[" + object_text (info) + "," + object_text (tab_info (x, t)) + "]");
     }
 
     // ── its own pages ──
 
     /// A page of its own for the popup and the settings window. close_page () when it's done with.
-    public WebKit.WebView open_page (Extension x, string path, string kind = "page") {
+    public WebKit.WebView open_page (Extension x, string path, string kind = "page", bool in_window = false) {
         if (session == null) { session = new WebKit.NetworkSession.ephemeral (); session.set_itp_enabled (true); }
         var ucm = new WebKit.UserContentManager ();
         ucm.add_script (new WebKit.UserScript (shim_for (x, kind), WebKit.UserContentInjectedFrames.ALL_FRAMES, WebKit.UserScriptInjectionTime.START, null, null));
-        var view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", session, "user-content-manager", ucm, "settings", settings);
+        var view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", session, "user-content-manager", ucm, "settings", settings_for (x));
         view.set_cors_allowlist (x.choice.narrowed (x.manifest.hosts));
-        view.set_data<Door> ("door", new Door (this, x, ucm, null, view));
+        var door = new Door (this, x, ucm, null, view);
+        door.in_window = in_window;
+        view.set_data<Door> ("door", door);
         view.decide_policy.connect (keep_home);
         x.pages.add (view);
         view.load_uri (x.base_uri + path);
@@ -458,10 +735,11 @@ public class Runner : Object {
     }
 
     public void close_page (Extension x, WebKit.WebView view) {
+        WebKit.WebView last = view;            // the list may hold the only other hold on it
         if (!x.pages.remove (view)) return;
-        view.get_data<Door> ("door").shut ();
-        forget (view);
-        view.terminate_web_process ();
+        last.get_data<Door> ("door").shut ();
+        forget (last);
+        last.terminate_web_process ();
     }
 
     /// Its pages stay its own: they go nowhere else, in a frame either. A link opens in a tab.
@@ -476,44 +754,143 @@ public class Runner : Object {
         return true;
     }
 
+    /// Many look which browser they're in, to choose how they work. One made for another is told it's in that one, in its own
+    /// pages only: told of Safari, some wait for an Apple program.
+    private WebKit.Settings settings_for (Extension x) {
+        if (!x.manifest.for_chrome && !x.manifest.for_firefox) return settings;
+        var s = new WebKit.Settings ();
+        s.enable_developer_extras = true;
+        s.enable_write_console_messages_to_stdout = settings.enable_write_console_messages_to_stdout;
+        s.user_agent = x.manifest.for_firefox ? "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+            : "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+        return s;
+    }
+
     private Extension? owner (WebKit.WebView? view) {
         for (int i = 0; i < all.length; i++) if (view != null && all[i].pages.find (view)) return all[i];
         return null;
     }
 
-    /// crimson-extension://: a file of the extension's own folder, to its own pages and nobody else.
+    /// crimson-extension://: a file of the extension's own folder, to its own pages, and to web pages what it opened to them.
     private void serve (WebKit.URISchemeRequest req) {
-        var x = owner (req.get_web_view ());
+        var view = req.get_web_view ();
+        var x = owner (view);
         string? house = null, path = null;
         try { var u = Uri.parse (req.get_uri (), UriFlags.ENCODED); house = u.get_host (); path = u.get_path (); } catch (Error e) { }
+        Tab? t = null;
+        bool open = false;
+        if (x == null) {
+            app.each_tab ((one) => { if (one.view == view) t = one; });
+            for (int i = 0; i < all.length; i++) if (all[i].house == house) x = all[i];
+            if (t == null || x == null || path == null || !shown_in (x, t.in_private)) { req.finish_error (new FileError.NOENT ("Not found")); return; }
+            if (path == "/" + FRAME_DOOR) { frame_asks.begin (x, t, req); return; }
+            var name = Uri.unescape_string (path) ?? "";
+            for (int i = 0; i < x.manifest.open_files.length; i++) if (x.manifest.open_files[i].gives (name, t.shown_uri)) open = true;
+        }
         uint8[]? data = null;
         string type = "text/html";
         if (x != null && house == x.house && path != null) {
-            if (path == "/" + BACKGROUND) data = background_page (x).data;
+            if (path == "/" + BACKGROUND) { if (t == null) data = background_page (x).data; }
             else {
                 var file = file_in (x.root, path);
                 try { if (file != null) FileUtils.get_data (file, out data); } catch (Error e) { data = null; }
                 if (file != null) type = type_of (file);
+                if (type == "text/css" && data != null) { data += 0; var css = homed (x, ((string) data).make_valid ()); data = css.data; }
             }
         }
+        // a page in a frame needs opening to. The pictures and scripts it's made of come the same way with nothing to tell
+        // them by, so while there's such a frame, the page round it could show them too. There are no secrets in a package
+        if (t != null && !open && (type == "text/html" || !framed_in (x, t))) data = null;
         if (data == null) { req.finish_error (new FileError.NOENT ("Not found")); return; }
+        var once = "";
+        if (t != null && type == "text/html") {
+            var key = Uuid.string_random ();
+            once = Uuid.string_random ();
+            if (t.seat.frame_keys.length > 500) t.seat.frame_keys.remove_all ();        // a page that keeps asking
+            t.seat.frame_keys[key] = x.id;
+            data += 0;
+            var page = "<!doctype html><script nonce=\"" + once + "\">" + shim_for (x, "frame", key).replace ("</", "<\\/") + "document.currentScript.remove()</script>" + ((string) data).make_valid ();
+            data = page.data;
+        }
         var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_data (data), data.length);
         reply.set_content_type (type);
         reply.set_status (200, null);
         var h = new Soup.MessageHeaders (Soup.MessageHeadersType.RESPONSE);
         var from = string.joinv (" ", x.choice.narrowed (x.manifest.hosts, true));
-        h.append ("Content-Security-Policy", "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self'; "
-            + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: %s; media-src 'self' blob: %s; connect-src 'self' %s".printf (from, from, from));
+        var code = "'self'" + (once != "" ? " 'nonce-" + once + "'" : "") + (x.manifest.wasm ? " 'wasm-unsafe-eval'" : "") + (path == "/" + BACKGROUND ? worker_files (x) : "");
+        h.append ("Content-Security-Policy", "default-src 'self'; script-src %s; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self'; worker-src 'self' blob:; ".printf (code)
+            + "style-src 'self' 'unsafe-inline' %s; font-src 'self' data: %s; img-src 'self' data: blob: %s; media-src 'self' data: blob: %s; connect-src 'self' data: blob: %s".printf (from, from, from, from, from));
         h.append ("Content-Type", type);            // these headers replace the type set above
         h.append ("X-Content-Type-Options", "nosniff");
+        if (open && type != "text/html") h.append ("Access-Control-Allow-Origin", "*");
         reply.set_http_headers ((owned) h);
         req.finish_with_response (reply);
+    }
+
+    private static bool framed_in (Extension x, Tab t) {
+        foreach (unowned string id in t.seat.frame_keys.get_values ()) if (id == x.id) return true;
+        return false;
+    }
+
+    /// A frame has no door of its own: one would be the page's as well. It asks at an address, with the key it was served with,
+    /// which the page around it can't read. The answer's first letter says whether it went well.
+    private async void frame_asks (Extension x, Tab t, WebKit.URISchemeRequest req) {
+        string said;
+        try {
+            var body = req.get_http_body ();
+            var all = new MemoryOutputStream.resizable ();
+            if (body != null) yield all.splice_async (body, OutputStreamSpliceFlags.CLOSE_TARGET);
+            all.close ();
+            var bytes = all.steal_as_bytes ().get_data ();
+            uint8[] text = bytes;
+            text += 0;
+            var p = new Json.Parser ();
+            p.load_from_data (((string) text).make_valid ());
+            var o = Manifest.as_object (p.get_root ());
+            var key = o != null ? Manifest.member_text (o, "key") : null;
+            if (key == null || t.seat.frame_keys[key] != x.id || !o.has_member ("args") || o.get_member ("args").get_node_type () != Json.NodeType.ARRAY) throw new IOError.PERMISSION_DENIED ("Not a request");
+            var got = yield perform (new Door.of_frame (this, x, t), Manifest.member_text (o, "api") ?? "", new Args (o.get_array_member ("args")));
+            said = "+" + (got ?? "");
+        } catch (Error e) { said = "-" + e.message; }
+        var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_data (said.data), said.length);
+        reply.set_content_type ("text/plain");
+        reply.set_status (200, null);
+        req.finish_with_response (reply);
+    }
+
+    /// A service worker takes in other files as it runs (importScripts), and here that means running their text. So that no
+    /// other text runs that way, the page's rules name each file it could be by its checksum.
+    private static string worker_files (Extension x) {
+        if (!x.manifest.worker || x.manifest.background_module || !("importScripts" in (x.read (x.manifest.background[0]) ?? ""))) return "";
+        var list = new StringBuilder ();
+        sum_files (x, x.root, "", list);
+        return list.str;
+    }
+
+    private static void sum_files (Extension x, string folder, string at, StringBuilder list) {
+        try {
+            var d = Dir.open (folder);
+            unowned string? n;
+            while ((n = d.read_name ()) != null && list.len < 100000) {
+                var path = Path.build_filename (folder, n);
+                if (FileUtils.test (path, FileTest.IS_SYMLINK)) continue;
+                if (FileUtils.test (path, FileTest.IS_DIR)) { sum_files (x, path, at + n + "/", list); continue; }
+                var text = n.has_suffix (".js") ? x.read (at + n) : null;
+                if (text == null) continue;
+                var sum = new Checksum (ChecksumType.SHA256);
+                sum.update (text.data, text.length);
+                var bytes = new uint8[32];
+                size_t size = 32;
+                sum.get_digest (bytes, ref size);
+                list.append (" 'sha256-").append (Base64.encode (bytes)).append ("'");
+            }
+        } catch (Error e) { }
     }
 
     private static string type_of (string file) {
         string[,] types = { { ".html", "text/html" }, { ".htm", "text/html" }, { ".js", "text/javascript" }, { ".mjs", "text/javascript" }, { ".css", "text/css" },
             { ".json", "application/json" }, { ".svg", "image/svg+xml" }, { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".gif", "image/gif" },
-            { ".webp", "image/webp" }, { ".woff2", "font/woff2" }, { ".woff", "font/woff" }, { ".ttf", "font/ttf" } };
+            { ".webp", "image/webp" }, { ".woff2", "font/woff2" }, { ".woff", "font/woff" }, { ".ttf", "font/ttf" }, { ".wasm", "application/wasm" }, { ".mp4", "video/mp4" }, { ".webm", "video/webm" }, { ".mp3", "audio/mpeg" }, { ".ogg", "audio/ogg" } };
         for (int i = 0; i < types.length[0]; i++) if (file.down ().has_suffix (types[i, 0])) return types[i, 1];
         return "application/octet-stream";
     }
@@ -528,6 +905,8 @@ public class Runner : Object {
     /// Starts its background afresh, and tells it `first` once it's listening.
     private void wake (Extension x, string? first, string arg = "") {
         make_rules.begin (x);
+        x.watches = false;
+        if (x.hidden != null) { var old = x.hidden; x.hidden = null; close_page (x, old); }
         if (x.background != null) { var old = x.background; x.background = null; close_page (x, old); }
         if (x.manifest.background.length == 0 && x.manifest.background_page == null) return;
         var view = open_page (x, x.manifest.background_page ?? BACKGROUND, "background");
@@ -550,37 +929,70 @@ public class Runner : Object {
     }
 
     private void stop (Extension x) {
+        // scripts it left in pages are cut off, even if it starts again
+        app.each_tab ((t) => { for (int i = t.seat.doors.length - 1; i >= 0; i--) if (t.seat.doors[i].ext == x) { t.seat.doors[i].shut (); t.seat.doors.remove_index (i); } });
         x.background = null;
         while (x.pages.length > 0) close_page (x, x.pages[0]);
-        x.badge = "";
+        x.rest ();
         x.title = x.name;
     }
 
+    /// Its rules, from the package and those it added, made into what WebKit takes.
     private async void make_rules (Extension x) {
-        if (x.filters_made || x.manifest.rules.length == 0) return;
-        x.filters_made = true;
-        for (int i = 0; i < x.manifest.rules.length; i++) {
+        int mine = ++x.filters_made;
+        if (!x.manifest.blocks) return;
+        string[] names = {}, texts = {};
+        var on = x.sets_on ();
+        for (int i = 0; i < x.manifest.rule_sets.length; i++) {
+            var set = x.manifest.rule_sets[i];
+            if (!(set.id in on)) continue;
+            var json = x.read (set.path);
+            if (json == null) { missing (x, set.path); continue; }
+            names += "%d".printf (i);
+            texts += json;
+        }
+        foreach (unowned string kind in new string[] { "dynamic", "session" }) {
+            var list = new Json.Array ();
+            var rules = kind == "session" ? session_rules (x) : x.kept (kind);
+            for (int i = 0; i < rules.length; i++) list.add_object_element (rules[i]);
+            if (list.get_length () == 0) continue;
+            var n = new Json.Node (Json.NodeType.ARRAY);
+            n.set_array (list);
+            names += kind;
+            texts += Json.to_string (n, false);
+        }
+        var made = new GenericArray<WebKit.UserContentFilter> ();
+        string[] used = {};
+        for (int i = 0; i < names.length; i++) {
             try {
-                var json = x.read (x.manifest.rules[i]);
-                if (json == null) { missing (x, x.manifest.rules[i]); continue; }
                 int left_out;
-                var made = filters_to_webkit (rules_as_filters (json, out left_out), null, false, null);
+                var rules = filters_to_webkit (rules_as_filters (texts[i], out left_out), null, false, null);
                 if (left_out > 0) printerr ("online: extension %s: %d of its blocking rules can't be used here\n", x.id, left_out);
-                var name = "%s-%d-%s".printf (x.id, i, Checksum.compute_for_string (ChecksumType.SHA256, made).substring (0, 16));
+                var name = "%s-%s-%s".printf (x.id, names[i], Checksum.compute_for_string (ChecksumType.SHA256, rules).substring (0, 16));
                 WebKit.UserContentFilter? f = null;
                 try { f = yield rule_store.load (name); } catch (Error e) { }       // compiled before
-                if (f == null) f = yield rule_store.save (name, new Bytes (made.data));
-                x.filters.add (f);
+                if (f == null) f = yield rule_store.save (name, new Bytes (rules.data));
+                made.add (f);
+                used += name;
             } catch (Error e) { printerr ("online: extension %s: %s\n", x.id, e.message); }
+            if (x.filters_made != mine) return;         // changed again meanwhile
         }
+        x.filters = made;
         settle_all ();
         app.happened ("extension-rules");
+        // what it changes as it runs would pile up
+        foreach (var old in yield rule_store.fetch_identifiers (null))
+            if ((old.has_prefix (x.id + "-dynamic-") || old.has_prefix (x.id + "-session-")) && !(old in used)) try { yield rule_store.remove (old, null); } catch (Error e) { }
+    }
+
+    private static GenericArray<Json.Object> session_rules (Extension x) {
+        try { return Manifest.objects (x.shelf ("session-kept").read ({ "session" }), "session"); } catch (Error e) { return new GenericArray<Json.Object> (); }
     }
 
     // ── messages ──
 
     /// An event, to its background and its open pages.
-    private void tell (Extension x, string name, string args) {
+    internal void tell (Extension x, string name, string args) {
         for (int i = 0; i < x.pages.length; i++) say.begin (x.pages[i], null, name, args);
     }
 
@@ -606,31 +1018,24 @@ public class Runner : Object {
         } catch (Error e) { answer.refuse (e.message); }
     }
 
-    private class Args : Object {
-        private Json.Array a;
-        public Args (Json.Array a) { this.a = a; }
-        public Json.Node? node (uint i) { return i < a.get_length () && !a.get_element (i).is_null () ? a.get_element (i) : null; }
-        public string? text (uint i) { var n = node (i); return n != null && n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () == typeof (string) ? n.get_string () : null; }
-        public int number (uint i) { var n = node (i); return n != null && n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () != typeof (string) ? (int) n.get_int () : -1; }
-        public bool yes (uint i) { var n = node (i); return n != null && n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () == typeof (bool) && n.get_boolean (); }
-        public Json.Object object (uint i) { return Manifest.as_object (node (i)) ?? new Json.Object (); }
-        public string[]? texts (uint i) {
-            var n = node (i);
-            if (n == null || n.get_node_type () != Json.NodeType.ARRAY) return null;
-            var o = new Json.Object ();
-            o.set_member ("it", n.copy ());
-            return Manifest.texts (o, "it");
-        }
-        public string json (uint i) { var n = node (i); return n != null ? Json.to_string (n, false) : "null"; }
-    }
-
     /// What scripts in pages may ask for. The rest is for the extension's own pages.
-    private const string[] FROM_PAGES = { "answer", "runtime.send", "runtime.options", "storage.get", "storage.set", "storage.remove", "storage.clear" };
+    private const string[] FROM_PAGES = { "answer", "runtime.send", "runtime.options", "port.open", "port.post", "port.next", "port.close",
+        "storage.get", "storage.set", "storage.remove", "storage.clear" };
 
     private async string? perform (Door door, string name, Args a) throws Error {
         var x = door.ext;
         if (door.tab != null && !(name in FROM_PAGES)) throw new IOError.PERMISSION_DENIED ("Scripts in pages can't use %s", name);
         if (name.has_prefix ("storage.")) return storage (door, name, a);
+        if (name.has_prefix ("cookies.")) return yield Cookies.act (x, app.session.get_cookie_manager (), name, a.object (0));
+        if (name.has_prefix ("kept.")) return kept (x, name, a);
+        if (name == "port.open") {
+            var to = new GenericArray<WebKit.WebView> ();
+            bool into = door.tab == null && a.node (1) != null;
+            if (into) to.add (tab_of (x, a.number (1)).view);
+            else for (int i = 0; i < x.pages.length; i++) if (x.pages[i] != door.view) to.add (x.pages[i]);
+            return ports.open (x, door.where, to, into ? x.world : null, a.text (0) ?? "", object_text (sender (door, a.object (2))));
+        }
+        if (name.has_prefix ("port.")) return yield ports.act (x, door.where, name, a.text (0), a.text (1), a.json (2));
         switch (name) {
         case "answer":
             answered (door, a);
@@ -638,7 +1043,7 @@ public class Runner : Object {
         case "runtime.send": {
             var to = new GenericArray<WebKit.WebView> ();
             for (int i = 0; i < x.pages.length; i++) if (x.pages[i] != door.view) to.add (x.pages[i]);
-            return yield ask (x, to, null, a.json (0), sender (door));
+            return yield ask (x, to, null, a.json (0), sender (door, a.object (1)));
         }
         case "runtime.options":
             if (x.manifest.options == null) throw new IOError.NOT_FOUND ("It has no settings page");
@@ -678,11 +1083,52 @@ public class Runner : Object {
             var t = tab_of (x, a.number (0));
             var to = new GenericArray<WebKit.WebView> ();
             to.add (t.view);
-            return yield ask (x, to, x.world, a.json (1), sender (door));
+            return yield ask (x, to, x.world, a.json (1), sender (door, a.object (2)));
         }
         case "scripting.run":
         case "scripting.css":
             return yield script (x, name == "scripting.css", a);
+        case "requests.watch":
+            if (door.view != x.background || !x.manifest.has ("webRequest")) throw new IOError.PERMISSION_DENIED ("Only its background can watch requests");
+            x.watches = true;
+            requests.look ();
+            return null;
+        case "tabs.current":
+            return door.in_window ? object_text (window_info (door)) : null;
+        case "menus.set":
+            if (!x.manifest.has ("contextMenus") && !x.manifest.has ("menus")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for menus");
+            x.menu = Manifest.objects (a.object (0), "all");
+            return null;
+        case "notify": {
+            if (!x.manifest.has ("notifications")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for notifications");
+            var n = new Notification (shorten (Manifest.member_text (a.object (0), "title") ?? x.name, 100));
+            // whose it is, whatever it says
+            n.set_body (shorten (Manifest.member_text (a.object (0), "message") ?? "", 400) + "\n" + x.name);
+            app.send_notification ("extension-" + x.id + "-" + (a.text (1) ?? ""), n);
+            return null;
+        }
+        case "notify.clear":
+            app.withdraw_notification ("extension-" + x.id + "-" + (a.text (0) ?? ""));
+            return null;
+        case "hidden.open":
+            if (!x.manifest.has ("offscreen")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for offscreen");
+            if (x.hidden != null) throw new IOError.EXISTS ("Only a single offscreen document may be created.");
+            x.hidden = open_page (x, a.text (0) ?? "");
+            return null;
+        case "hidden.close":
+            if (x.hidden == null) throw new IOError.NOT_FOUND ("No current offscreen document.");
+            var old = x.hidden;
+            x.hidden = null;
+            close_page (x, old);
+            return null;
+        case "hidden.is":
+            return x.hidden != null ? "true" : "false";
+        case "action.popup":
+            x.popup_now = a.text (0) ?? "";
+            changed ();
+            return null;
+        case "permissions.ask":
+            return (yield give_more (x, a.object (0))) ? "true" : "false";
         case "permissions.contains": {
             var o = a.object (0);
             foreach (var p in Manifest.texts (o, "permissions")) if (!x.manifest.has (p)) return "false";
@@ -715,6 +1161,84 @@ public class Runner : Object {
         throw new IOError.NOT_SUPPORTED ("Crimson Online doesn't offer %s", name);
     }
 
+    /// Lists the browser keeps for an extension and acts on: scripts it added, the person's scripts, its blocking rules.
+    private const string[,] KEPT = { { "scripts", "scripting" }, { "user", "userScripts" }, { "dynamic", "" }, { "session", "" }, { "sets", "" } };
+    private const int MOST_RULES = 30000;
+
+    private string? kept (Extension x, string name, Args a) throws Error {
+        var kind = a.text (0) ?? "";
+        bool may = false;
+        for (int i = 0; i < KEPT.length[0]; i++) if (KEPT[i, 0] == kind) may = KEPT[i, 1] != "" ? x.manifest.has (KEPT[i, 1]) : x.manifest.blocks;
+        if (!may) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for that");
+        var shelf = x.shelf (kind == "session" ? "session-kept" : "kept");
+        if (name == "kept.get") {
+            if (kind == "sets") {
+                var on = new Json.Array ();
+                foreach (var id in x.sets_on ()) on.add_string_element (id);
+                var n = new Json.Node (Json.NodeType.ARRAY);
+                n.set_array (on);
+                return Json.to_string (n, false);
+            }
+            var o = shelf.read ({ kind });
+            return o.has_member (kind) ? Json.to_string (o.get_member (kind), false) : "[]";
+        }
+        var list = a.node (1);
+        if (name != "kept.set" || list == null || list.get_node_type () != Json.NodeType.ARRAY) throw new IOError.INVALID_ARGUMENT ("Not a list");
+        if (list.get_array ().get_length () > MOST_RULES) throw new IOError.NO_SPACE ("Too many");
+        var set = new Json.Object ();
+        set.set_member (kind, list.copy ());
+        if (kind == "scripts" || kind == "user") foreach (var c in Manifest.objects (set, kind)) Injection.read (c);       // refuses what can't be read
+        if (shelf.change (set, {}, false).get_size () == 0) return null;
+        if (kind == "scripts" || kind == "user") { x.read_added (); settle_all (); } else make_rules.begin (x);
+        return null;
+    }
+
+    /// The extension asks for more of what its manifest lists as optional. The person decides.
+    private async bool give_more (Extension x, Json.Object o) throws Error {
+        string[] more = {}, names = {}, places = {};
+        foreach (unowned string kind in new string[] { "permissions", "origins" })
+            foreach (var p in Manifest.texts (o, kind)) {
+                var place = Pattern.read (p);
+                if (place != null ? holds (x, place) : x.manifest.has (p)) continue;
+                if (place != null) {
+                    bool asked = false;
+                    for (int i = 0; i < x.manifest.hosts.length; i++) if (x.manifest.hosts[i].covers (place)) asked = true;
+                    if (!asked && !x.manifest.may_ask (p)) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't list %s", p);
+                    places += p;
+                } else if (!x.manifest.may_ask (p)) { if (p in Manifest.KNOWN) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't list %s", p); return false; }
+                else names += p;
+                more += p;
+            }
+        if (more.length == 0) return true;
+        if (x.told_no) return false;
+        x.told_no = true;                       // one question at a time
+        var words = new Manifest (x.root);
+        string[] before = x.manifest.in_words (), can = {};
+        string[] given = x.choice.granted;
+        foreach (var m in more) given += m;
+        words.also (given);
+        foreach (var w in words.in_words ()) if (!(w in before)) can += w;
+        foreach (var p in places) {
+            var at = Pattern.read (p);
+            can += at.site == "" ? "Do so on every site" : "Do so on " + at.site;
+        }
+        if (can.length == 0) can += string.joinv (", ", names);
+        if ((yield Crimson.ask (app.active_window, "Let %s do more?".printf (x.name), "It asks to:\n• " + string.joinv ("\n• ", can), { "Don't Allow", "Allow" }, 0, 1)) != 1) return false;
+        x.told_no = false;
+        if (!x.running) return false;
+        x.choice.granted = given;
+        x.manifest.also (given);
+        foreach (var p in places) {
+            var at = Pattern.read (p);
+            if (at.site == "") x.choice.everywhere = true; else if (!x.choice.has_site (at.site)) x.choice.sites.add (at.site);
+        }
+        choices.save ();
+        for (int i = 0; i < x.pages.length; i++) x.pages[i].set_cors_allowlist (x.choice.narrowed (x.manifest.hosts));
+        settle_all ();
+        tell (x, "permissions.added", "[" + object_text (o) + "]");
+        return true;
+    }
+
     private static string shorten (string s, int max) { return s.char_count () > max ? s.substring (0, s.index_of_nth_char (max)) : s; }
     private static bool web (string url) { return url.has_prefix ("https://") || url.has_prefix ("http://"); }
 
@@ -731,7 +1255,8 @@ public class Runner : Object {
         var x = door.ext;
         var area = a.text (0) ?? "";
         if (!x.manifest.has ("storage")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for storage");
-        if (area != "local" && area != "sync" && (area != "session" || door.tab != null)) throw new IOError.PERMISSION_DENIED ("No such storage here");
+        if (area != "local" && area != "sync" && (area != "session" || door.tab != null && !x.session_open)) throw new IOError.PERMISSION_DENIED ("No such storage here");
+        if (name == "storage.open") { if (door.tab == null && area == "session") x.session_open = a.yes (1); return null; }
         var shelf = x.shelf (area);
         if (name == "storage.get") return object_text (shelf.read (a.texts (1)));
         Json.Object changes;
@@ -743,7 +1268,7 @@ public class Runner : Object {
         var text = object_text (changes);
         tell (x, "storage", "[" + text + ",\"" + area + "\"]");
         tell (x, "storage." + area, "[" + text + "]");
-        if (area != "session")
+        if (area != "session" || x.session_open)
             app.each_tab ((t) => {
                 if (!shown_in (x, t.in_private)) return;
                 say.begin (t.view, x.world, "storage", "[" + text + ",\"" + area + "\"]");
@@ -801,13 +1326,40 @@ public class Runner : Object {
         return Json.to_string (n, false);
     }
 
-    private Json.Object sender (Door door) {
+    /// A page of its own in a window, told as a tab: many go by which one they're in. -1 is how the others say "no real tab".
+    private static Json.Object window_info (Door door) {
+        var o = new Json.Object ();
+        foreach (unowned string name in new string[] { "id", "windowId", "index" }) o.set_int_member (name, -1);
+        o.set_boolean_member ("active", true);
+        o.set_boolean_member ("incognito", false);
+        o.set_string_member ("status", "complete");
+        o.set_string_member ("url", door.view.uri ?? "");
+        o.set_string_member ("title", door.view.title ?? "");
+        return o;
+    }
+
+    /// Who's asking. `told` is what a script in a frame says of itself: which frame it's in can't be known here.
+    private Json.Object sender (Door door, Json.Object told) {
         var o = new Json.Object ();
         o.set_string_member ("id", door.ext.id);
-        if (door.tab != null) {
+        if (door.framed) {
             o.set_object_member ("tab", tab_info (door.ext, door.tab));
-            if (may_see (door.ext, door.tab)) o.set_string_member ("url", door.tab.shown_uri);
+            o.set_string_member ("url", door.ext.base_uri);
+            o.set_string_member ("origin", door.ext.base_uri.substring (0, door.ext.base_uri.length - 1));
+            o.set_int_member ("frameId", 1);
+        } else if (door.tab != null) {
+            o.set_object_member ("tab", tab_info (door.ext, door.tab));
+            var frame = Manifest.member_text (told, "frame");
+            o.set_int_member ("frameId", frame != null ? 1 : 0);
+            var at = frame ?? door.tab.shown_uri;
+            if (frame != null ? door.ext.choice.may_see (door.ext.manifest, frame) : may_see (door.ext, door.tab)) {
+                o.set_string_member ("url", at);
+                int cut = at.index_of_char ('/', at.index_of ("://") + 3);
+                o.set_string_member ("origin", cut > 0 ? at.substring (0, cut) : at);
+            }
         } else if (door.view != null && door.view.uri != null) o.set_string_member ("url", door.view.uri);
+        if (door.in_window) o.set_object_member ("tab", window_info (door));
+        if (door.tab == null) o.set_string_member ("origin", door.ext.base_uri.substring (0, door.ext.base_uri.length - 1));
         return o;
     }
 
@@ -823,6 +1375,7 @@ public class Runner : Object {
             parts += text;
         }
         var view = t.view;
+        string? world = a.yes (4) ? null : x.world;             // among the page's own scripts, or in its own world
         var known = yield view.evaluate_javascript ("typeof __crimson", -1, x.world, null);
         if (known.to_string () != "object") yield view.evaluate_javascript (shim_for (x, "content"), -1, x.world, null);
         string result = "null";
@@ -833,14 +1386,16 @@ public class Runner : Object {
             var v = new VariantDict ();
             JSC.Value got;
             if (css) {
-                v.insert ("text", "s", part);
-                got = yield view.call_async_javascript_function (guard + "const s = new CSSStyleSheet(); s.replaceSync(text); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];", -1, v.end (), x.world, null);
-            } else if (a.text (1) != null) {
+                v.insert ("text", "s", homed (x, part));
+                v.insert ("off", "s", a.yes (3) ? "yes" : "");         // (it takes no booleans)
+                got = yield view.call_async_javascript_function (guard + "const put = globalThis.__crimsonSheets ||= new Map(), had = put.get(text); if (off || had) { if (off && had) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== had); put.delete(text); } return; } const s = new CSSStyleSheet(); s.replaceSync(text); put.set(text, s); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];", -1, v.end (), x.world, null);
+            } else if (a.text (1) != null && !a.yes (5)) {
                 v.insert ("args", "s", a.text (3) ?? "[]");
-                got = yield view.call_async_javascript_function (guard + "return JSON.stringify(await (" + part + ")(...JSON.parse(args)))", -1, v.end (), x.world, null);
+                got = yield view.call_async_javascript_function (guard + "return JSON.stringify(await (" + part + ")(...JSON.parse(args)))", -1, v.end (), world, null);
                 result = got.is_string () ? got.to_string () : "null";
             } else {
-                got = yield view.evaluate_javascript (guard + part, -1, x.world, null);
+                try { got = yield view.evaluate_javascript (guard + part, -1, world, null); }
+                catch (WebKit.JavascriptError.INVALID_RESULT e) { result = "null"; continue; }          // it ran, and came to something that can't be sent
                 result = got.is_undefined () ? "null" : got.to_json (0) ?? "null";
             }
         }
@@ -900,6 +1455,7 @@ public class Runner : Object {
     /// `view` won't answer any more: it's closed, or at another page.
     public void forget (WebKit.WebView view) {
         foreach (var q in questions.get_values ()) q.without (view);
+        ports.forget (view);
     }
 }
 

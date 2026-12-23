@@ -155,6 +155,30 @@ static void test_history(void)
 	teardown();
 }
 
+static void test_pins(void)
+{
+	setup();
+	g_file_set_contents(path, "{\"Bookmarks\":[{\"Url\":\"https://a.test/\"}],\"FromShell\":1}", -1, NULL);
+	OnlineStore *s = online_store_new(path);
+	g_assert_cmpuint(online_store_pins(s)->len, ==, 0);                     /* a file from before there were any */
+	g_assert_true(online_store_toggle_pin(s, "https://b.test/", "B"));
+	g_assert_true(online_store_toggle_pin(s, "https://a.test/", NULL));
+	online_store_free(s);
+	s = online_store_new(path);
+	GPtrArray *p = online_store_pins(s);
+	g_assert_cmpuint(p->len, ==, 2);
+	g_assert_cmpstr(((OnlineLink *)p->pdata[0])->title, ==, "B");           /* in the order they were pinned */
+	g_ptr_array_unref(p);
+	g_assert_true(online_store_is_pinned(s, "https://b.test/") && !online_store_is_bookmarked(s, "https://b.test/"));
+	g_assert_false(online_store_toggle_pin(s, "https://a.test/", NULL));
+	g_assert_true(!online_store_is_pinned(s, "https://a.test/") && online_store_is_bookmarked(s, "https://a.test/"));
+	gchar *t = contents();
+	g_assert_nonnull(strstr(t, "\"FromShell\":1"));
+	g_free(t);
+	online_store_free(s);
+	teardown();
+}
+
 static void test_missing_or_broken_file(void)
 {
 	setup();
@@ -176,6 +200,7 @@ int main(int argc, char **argv)
 	g_test_add_func("/store/reads-the-shells-file", test_reads_the_shells_file);
 	g_test_add_func("/store/changes-keep-everything-else", test_changes_keep_everything_else);
 	g_test_add_func("/store/history", test_history);
+	g_test_add_func("/store/pins", test_pins);
 	g_test_add_func("/store/missing-or-broken-file", test_missing_or_broken_file);
 	return g_test_run();
 }
