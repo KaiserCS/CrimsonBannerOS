@@ -50,8 +50,8 @@ Enter work. During the film, Page Up and Page Down go between chapters, and Menu
 subtitles, and **Take the disc out**. DVDs kept in your films' folders, as `.iso` images or as folders with `VIDEO_TS` in
 them, are among your films. Theater Mode doesn't keep your place in a DVD. Finding the one in the drive takes `udisks2`.
 
-Most DVDs sold in shops are copy-protected, and play only with `libdvdcss` installed. It's in Software. It isn't
-installed for you, because the law on it differs between countries.
+Most DVDs sold in shops are copy-protected. `libdvdcss`, which is installed with Theater Mode, reads them. Some countries
+restrict such software, the United States among them.
 
 Music comes from your Music folder, an album for each folder, and pictures from your Pictures folder.
 
