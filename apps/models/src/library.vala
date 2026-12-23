@@ -18,8 +18,6 @@ public class CatalogEntry : Object {
     public string publisher = "Qwen";
     /// Who changed the model so that it seldom refuses; "" when nobody did.
     public string abliterated_by = "";
-    /// A model in several files: each one's name and published SHA-256, "name: digest".
-    public string[] files = {};
     /// Bytes of a paused or running download already on this computer.
     public int64 partial;
     public bool installed;
@@ -66,15 +64,6 @@ public class Library : Object {
                 var publisher = Discovery.text_of (o, "publisher");
                 if (publisher != "") e.publisher = publisher;
                 e.abliterated_by = Discovery.text_of (o, "abliterated_by");
-                if (o.has_member ("files") && o.get_member ("files").get_node_type () == Json.NodeType.ARRAY) {
-                    string[] files = {};
-                    o.get_array_member ("files").foreach_element ((fa, fi, fn) => {
-                        if (fn.get_node_type () != Json.NodeType.OBJECT) return;
-                        var f = fn.get_object ();
-                        files += "%s: %s".printf (Discovery.text_of (f, "name"), Discovery.text_of (f, "sha256"));
-                    });
-                    e.files = files;
-                }
                 e.size = number (o, "size");
                 e.partial = number (o, "partial");
                 e.installed = o.has_member ("installed") && o.get_member ("installed").get_value_type () == typeof (bool)

@@ -20,7 +20,7 @@ same plan, calculations, votes, exports and recovery options available.
 
 | Available in the source tree | Still to establish |
 | --- | --- |
-| GTK 4 library, [pinned downloads](apps/models/README.md#provenance-and-privacy) (Qwen3.5, Qwen4 and abliterated versions), resume and SHA-256 checks | Arch installation, upgrade and removal on a clean machine |
+| GTK 4 library, [pinned downloads](apps/models/README.md#provenance-and-privacy) (Qwen3.5 and abliterated versions), resume and SHA-256 checks | Arch installation, upgrade and removal on a clean machine |
 | Local GGUF import with a header check and a provenance record | Practical memory limits |
 | CPU inference through llama.cpp, streaming, cancellation and a temporary Unix socket, behind a [versioned helper](apps/models/helper.py) that Planner uses from Vala | Peak memory and time to first token on the reference desktop and an older laptop |
 | Offline fixtures, and smoke tests with Qwen3 0.6B and Qwen3.5 0.8B and 4B | Accuracy on real planning questions, and accessibility |
@@ -301,7 +301,7 @@ put its references together after one sentence and left the rest without any.
 
 - [ ] Try both on the [reference desktop and an older laptop](HARDWARE.md),
   with longer texts. Record time to first token and memory.
-- [ ] Run Qwen4 35B and the abliterated models, which were not run for this change.
+- [ ] Run the abliterated models, which were not run for this change.
 - [ ] Check Orca, and small windows.
 - [ ] Ask volunteers where a revision or summary helped, and where it misled
   them. Collect no automatic usage data.

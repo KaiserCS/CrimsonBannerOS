@@ -494,6 +494,7 @@ class Helper(unittest.TestCase):
         self.assertNotIn("cut", found[-1])
         body, args = self.sent()
         self.assertEqual(args[args.index("-c") + 1], "8192")
+        self.assertEqual(body["thinking_budget_tokens"], 0)
         # as many paragraphs back as were given
         given = body["response_format"]["schema"]["properties"]["paragraphs"]
         self.assertEqual((given["minItems"], given["maxItems"]), (2, 2))

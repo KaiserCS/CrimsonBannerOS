@@ -33,37 +33,6 @@
     "url": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
   },
   {
-    "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
-    "title": "Qwen4 35B",
-    "quant": "Q4_K_M",
-    "licence": "Apache-2.0",
-    "publisher": "ggml-org",
-    "about": "The newest, and by far the largest: 35 billion parameters, 3 billion at work at a time, Q4_K_M. Expected to keep about 21 GB in memory (not measured yet), so only for a computer with 32 GB or more, and needs llama.cpp 1.1.1 or newer.",
-    "size": 32897838496,
-    "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/3491e7cd686ae33d406931faf76db98fc6cb9c06",
-    "revision": "3491e7cd686ae33d406931faf76db98fc6cb9c06",
-    "parts": [
-      {
-        "name": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
-        "size": 10948032,
-        "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c",
-        "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
-      },
-      {
-        "name": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
-        "size": 27989660224,
-        "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634",
-        "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf"
-      },
-      {
-        "name": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
-        "size": 4897230240,
-        "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7",
-        "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"
-      }
-    ]
-  },
-  {
     "name": "Huihui-Qwen3.5-0.8B-abliterated.Q8_0.gguf",
     "title": "Qwen3.5 0.8B abliterated",
     "quant": "Q8_0",
@@ -98,32 +67,6 @@
     "size": 2707514688,
     "sha256": "423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c",
     "url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF/resolve/9d3aebb998fcf084086a3d1c60c31035fcfbf8e1/Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf"
-  },
-  {
-    "name": "Huihui-Qwen4-35B-A3B-abliterated-UD-Q4_K_M.gguf",
-    "title": "Qwen4 35B abliterated",
-    "quant": "UD-Q4_K_M",
-    "licence": "Apache-2.0",
-    "publisher": "huihui-ai",
-    "abliterated_by": "huihui-ai",
-    "about": "35 billion parameters, 3 billion at work at a time, UD-Q4_K_M. Expected to keep about 24 GB in memory (not measured yet), so only for a computer with 32 GB or more, and needs llama.cpp 1.1.1 or newer.",
-    "size": 35184587040,
-    "url": "https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF/tree/cd4a6a66a2fa23be677e1fca1a415361aa894ecb/unsloth/UD-Q4_K_M",
-    "revision": "cd4a6a66a2fa23be677e1fca1a415361aa894ecb",
-    "parts": [
-      {
-        "name": "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
-        "size": 23664328800,
-        "sha256": "b565fa2e0fab71d01e987948ac17048089072b2dbbf97dfa4d137088141997e0",
-        "url": "https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF/resolve/cd4a6a66a2fa23be677e1fca1a415361aa894ecb/unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"
-      },
-      {
-        "name": "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
-        "size": 11520258240,
-        "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
-        "url": "https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF/resolve/cd4a6a66a2fa23be677e1fca1a415361aa894ecb/unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
-      }
-    ]
   },
   {
     "name": "Qwen3-0.6B-Q8_0.gguf",

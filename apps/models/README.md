@@ -352,12 +352,6 @@ model cards and licence before redistribution.
 | Qwen3.5 0.8B, Q8_0 | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF) |
 | Qwen3.5 2B, Q8_0 | [unsloth](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF) |
 | Qwen3.5 4B, Q4_K_M | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF) |
-| Qwen4 35B, Q4_K_M | [ggml-org](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF) |
-
-Qwen4 35B is the only Qwen 4 with open weights (22 Dec 2026). It's a 33 GB download
-(35 GB abliterated), in several files that Models checks one by one and keeps
-together in a folder named like the model. It needs llama.cpp 1.1.1 or newer and, by
-its file size, about 21 GB of memory (24 GB abliterated); neither has been measured.
 
 An abliterated model is one changed after training so that it seldom refuses.
 huihui-ai made these, not Qwen. They're in a section of their own with a warning,

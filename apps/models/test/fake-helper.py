@@ -24,15 +24,10 @@ CATALOG = [
          about="2 billion parameters, Q8_0. Steadier answers, a little slower."),
     dict(id="Qwen3.5-4B-Q4_K_M", name="Qwen3.5 4B", quant="Q4_K_M", licence="Apache-2.0", size=3032091584, publisher="ggml-org",
          about="4 billion parameters, Q4_K_M. The best answers of the small ones, and needs more memory."),
-    dict(id="Qwen4-35B-A3B-Q4_K_M", name="Qwen4 35B", quant="Q4_K_M", licence="Apache-2.0", size=32897838496, publisher="ggml-org",
-         about="The newest, and by far the largest: 35 billion parameters, 3 billion at work at a time, Q4_K_M. Expected to keep about "
-               "21 GB in memory, so only for a computer with 32 GB or more, and needs llama.cpp 1.1.1 or newer."),
     dict(id="Huihui-Qwen3.5-0.8B-abliterated.Q8_0", name="Qwen3.5 0.8B abliterated", quant="Q8_0", licence="Apache-2.0",
          size=811844064, publisher="mradermacher", abliterated_by="huihui-ai", about="0.8 billion parameters, Q8_0."),
-    dict(id="Huihui-Qwen4-35B-A3B-abliterated-UD-Q4_K_M", name="Qwen4 35B abliterated", quant="UD-Q4_K_M",
-         licence="Apache-2.0", size=35184587040, publisher="huihui-ai", abliterated_by="huihui-ai",
-         about="35 billion parameters, 3 billion at work at a time, UD-Q4_K_M. Expected to keep about 24 GB in memory, so only for a "
-               "computer with 32 GB or more, and needs llama.cpp 1.1.1 or newer."),
+    dict(id="Huihui-Qwen3.5-4B-abliterated.Q4_K_M", name="Qwen3.5 4B abliterated", quant="Q4_K_M", licence="Apache-2.0",
+         size=2707514688, publisher="mradermacher", abliterated_by="huihui-ai", about="4 billion parameters, Q4_K_M."),
 ]
 for entry in CATALOG:
     entry.update(sha256="0" * 64, url="https://huggingface.co/Qwen/example/resolve/" + "a" * 40 + "/" + entry["id"] + ".gguf",

@@ -323,9 +323,8 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             lines.add ("Revision: " + e.revision);
             lines.add ("Published by: " + e.publisher);
             if (e.abliterated_by != "") lines.add ("Abliterated by: " + e.abliterated_by);
-            if (e.files.length > 0) lines.add ("Published SHA-256 of each file:\n" + string.joinv ("\n", e.files));
-            else lines.add ("Published SHA-256: " + e.sha256);
-            if (e.files.length == 0 && m.sha256 != "" && m.sha256 != e.sha256) lines.add ("This file's SHA-256: " + m.sha256);
+            lines.add ("Published SHA-256: " + e.sha256);
+            if (m.sha256 != "" && m.sha256 != e.sha256) lines.add ("This file's SHA-256: " + m.sha256);
             lines.add ("Licence: " + e.licence);
         } else {
             if (m.original != "") lines.add ("Original file: " + m.original);
@@ -334,7 +333,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             lines.add ("Licence: not known. A model file doesn't say; ask whoever gave it to you.");
         }
         lines.add ("Size: " + Words.size (m.size));
-        lines.add ((e != null && e.files.length > 0 ? "Folder: " : "File: ") + m.id + ".gguf, in " + library_folder ());
+        lines.add ("File: " + m.id + ".gguf, in " + library_folder ());
         yield Crimson.tell (this, m.name, string.joinv ("\n", lines.data));
     }
 

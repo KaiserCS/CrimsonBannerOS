@@ -217,6 +217,15 @@ class Output:
                 pass
 
 
+def installed(root):
+    """Installed models: regular .gguf files in the library, never links."""
+    found = []
+    for path in sorted(root.glob("*.gguf")):
+        if path.is_file() and not path.is_symlink():
+            found.append(path)
+    return found
+
+
 def describe(path, index=None):
     """A model as discover lists it: its name, where it came from, and whether a publisher's digest matched."""
     root = path.parent
@@ -226,7 +235,7 @@ def describe(path, index=None):
         name = entry.get("title") or path.stem
     else:
         name = path.stem[len("Local - "):] if path.stem.startswith("Local - ") else path.stem
-    model = dict(id=path.stem, name=name, size=engine.size_of(path), source=known["source"], verified=known["matched"])
+    model = dict(id=path.stem, name=name, size=path.stat().st_size, source=known["source"], verified=known["matched"])
     for key in ("sha256", "added", "original"):
         if known[key]:
             model[key] = known[key]
@@ -237,21 +246,19 @@ def catalogue(root):
     """The catalogue's models, each with what's already here of it. A retired one is no longer offered, but a copy
     already here keeps its name and its published SHA-256, and a paused download can still be finished."""
     listed = []
-    here = engine.installed(root)
     for entry in engine.CATALOG:
         stem = entry["name"][:-len(".gguf")]
         part = root / (stem + ".part")
         target = root / entry["name"]
-        url = entry["url"]      # of a model in several files, the page they're on
-        revision = url.split("/resolve/", 1)[1].split("/", 1)[0] if "/resolve/" in url else entry.get("revision", "")
+        url = entry["url"]
+        revision = url.split("/resolve/", 1)[1].split("/", 1)[0] if "/resolve/" in url else ""
         listed.append(dict(id=stem, name=entry.get("title") or stem, quant=entry.get("quant", ""),
                            about=entry.get("about", ""), licence=entry.get("licence", ""), size=entry["size"],
-                           sha256=entry.get("sha256", ""), url=url, revision=revision,
+                           sha256=entry["sha256"], url=url, revision=revision,
                            publisher=entry.get("publisher", "Qwen"),
                            abliterated_by=entry.get("abliterated_by", ""), retired=entry.get("retired", False),
-                           files=[dict(name=p["name"], sha256=p["sha256"]) for p in entry.get("parts", ())],
-                           partial=engine.size_of(part) if part.exists() and not part.is_symlink() else 0,
-                           installed=target in here))
+                           partial=part.stat().st_size if part.is_file() and not part.is_symlink() else 0,
+                           installed=target.is_file() and not target.is_symlink()))
     return listed
 
 
@@ -290,7 +297,7 @@ class Progress:
 def model_path(root, model_id):
     if not isinstance(model_id, str) or not model_id:
         raise RequestError("bad_request", "Say which model to use.")
-    for path in engine.installed(root):
+    for path in installed(root):
         if path.stem == model_id:
             return path
     raise RequestError("unknown_model", "That model isn't in the library. Choose an installed one.")
@@ -449,7 +456,7 @@ def run(request, out, stop):
     if task == "discover":
         index = engine.load_index(root) if root.is_dir() else {}
         # an app with no model chosen takes the first: never an abliterated one while there's another
-        models = [describe(p, index) for p in sorted(engine.installed(root), key=engine.abliterated)] if root.is_dir() else []
+        models = [describe(p, index) for p in sorted(installed(root), key=engine.abliterated)] if root.is_dir() else []
         free = shutil.disk_usage(root if root.is_dir() else root.parent if root.parent.is_dir() else Path.home()).free
         out.send("done", protocol=PROTOCOL, tasks=list(TASKS), runtime=bool(shutil.which("llama-server")),
                  isolation=engine.isolation(), models=models, catalog=catalogue(root), free=free, memory=memory(),
@@ -579,7 +586,7 @@ def library(task, request, root, out, stop):
             if request.get("partial") is True:
                 entry = engine.catalogue_entry(model_id) if isinstance(model_id, str) and "/" not in model_id else None
                 part = root / (model_id + ".part") if entry else None
-                if part is None or not part.exists() or part.is_symlink():
+                if part is None or not part.is_file() or part.is_symlink():
                     raise RequestError("unknown_model", "There's no paused download of that model.")
                 engine.remove(root, part)
             else:
@@ -588,7 +595,7 @@ def library(task, request, root, out, stop):
         else:
             path = model_path(root, request.get("model"))
             try:
-                matched = engine.check_again(root, path, stop, Progress(out, engine.size_of(path)))
+                matched = engine.check_again(root, path, stop, Progress(out, path.stat().st_size))
             except engine.Cancelled:
                 raise RequestError("cancelled", "Stopped.") from None
             except ValueError as error:
