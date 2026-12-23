@@ -18,12 +18,22 @@ def send(event, **fields):
 
 
 CATALOG = [
-    dict(id="Qwen3-0.6B-Q8_0", name="Qwen3 0.6B", quant="Q8_0", licence="Apache-2.0", size=639446688,
-         about="The smallest: 0.6 billion parameters, Q8_0. Quick on most computers, and the best one to try first."),
-    dict(id="Qwen3-1.7B-Q8_0", name="Qwen3 1.7B", quant="Q8_0", licence="Apache-2.0", size=1834426016,
-         about="1.7 billion parameters, Q8_0. Steadier answers, a little slower."),
-    dict(id="Qwen3-4B-Q4_K_M", name="Qwen3 4B", quant="Q4_K_M", licence="Apache-2.0", size=2497280256,
-         about="The largest: 4 billion parameters, Q4_K_M. The best answers here, and needs the most memory."),
+    dict(id="Qwen3.5-0.8B-Q8_0", name="Qwen3.5 0.8B", quant="Q8_0", licence="Apache-2.0", size=833590240, publisher="ggml-org",
+         about="The smallest: 0.8 billion parameters, Q8_0. Quick on most computers, and the best one to try first."),
+    dict(id="Qwen3.5-2B-Q8_0", name="Qwen3.5 2B", quant="Q8_0", licence="Apache-2.0", size=2012012800, publisher="unsloth",
+         about="2 billion parameters, Q8_0. Steadier answers, a little slower."),
+    dict(id="Qwen3.5-4B-Q4_K_M", name="Qwen3.5 4B", quant="Q4_K_M", licence="Apache-2.0", size=3032091584, publisher="ggml-org",
+         about="4 billion parameters, Q4_K_M. The best answers of the small ones, and needs more memory."),
+    dict(id="gemma-4-E2B_q4_0-it", name="Gemma 4 E2B", quant="Q4_0", licence="Apache-2.0", size=3349516256, maker="Google",
+         publisher="google", about="About as good as Qwen3.5 4B at correcting text, and quicker. "
+                                   "Q4_0. Used about 5 GB of memory in our test."),
+    dict(id="gemma-4-26B_q4_0-it", name="Gemma 4 26B", quant="Q4_0", licence="Apache-2.0", size=14439363584, maker="Google",
+         publisher="google", about="The most capable here: 26 billion parameters, 4 billion at work at a time, Q4_0. For a "
+                                   "computer with 16 GB of memory and a graphics card with 8 GB."),
+    dict(id="Huihui-Qwen3.5-0.8B-abliterated.Q8_0", name="Qwen3.5 0.8B abliterated", quant="Q8_0", licence="Apache-2.0",
+         size=811844064, publisher="mradermacher", abliterated_by="huihui-ai", about="0.8 billion parameters, Q8_0."),
+    dict(id="Huihui-Qwen3.5-4B-abliterated.Q4_K_M", name="Qwen3.5 4B abliterated", quant="Q4_K_M", licence="Apache-2.0",
+         size=2707514688, publisher="mradermacher", abliterated_by="huihui-ai", about="4 billion parameters, Q4_K_M."),
 ]
 for entry in CATALOG:
     entry.update(sha256="0" * 64, url="https://huggingface.co/Qwen/example/resolve/" + "a" * 40 + "/" + entry["id"] + ".gguf",
@@ -32,17 +42,17 @@ for entry in CATALOG:
 if request["task"] == "discover":
     models = []
     if mode != "empty":
-        models = [dict(id="Qwen3-0.6B-Q8_0", name="Qwen3 0.6B", size=639446688, source="qwen", verified=True,
+        models = [dict(id="Qwen3.5-0.8B-Q8_0", name="Qwen3.5 0.8B", size=833590240, source="qwen", verified=True,
                        sha256="0" * 64, added="2026-12-16"),
                   dict(id="Local - mistral-7b-instruct Q4_K_M", name="mistral-7b-instruct Q4_K_M", size=4108916384,
                        source="your-file", verified=False, added="2026-12-16", original="mistral-7b-instruct Q4_K_M.gguf")]
         CATALOG[0]["installed"] = True
         CATALOG[1]["partial"] = 700000000
-    send("done", protocol=1, tasks=["discover", "ask", "download", "import", "remove", "check"],
+    send("done", protocol=1, tasks=["discover", "revise_text", "summarise_passage", "ask", "download", "import", "remove", "check"],
          runtime=mode != "no-runtime", isolation="bubblewrap", models=models, catalog=CATALOG,
          free=62700000000, memory=15600000000, cores=8)
 elif request["task"] == "download":
-    total = next((e["size"] for e in CATALOG if e["id"] == request.get("model")), 2497280256)
+    total = next((e["size"] for e in CATALOG if e["id"] == request.get("model")), 3032091584)
     send("status", text="Downloading…")
     send("progress", stage="downloading", done=int(total * 0.44), total=total, rate=4200000)
     sys.stdin.read()          # until it's paused
@@ -53,5 +63,21 @@ elif request["task"] == "ask":
         time.sleep(0.05)
         send("delta", text=word)
     send("done", words=13)
+elif request["task"] in ("revise_text", "summarise_passage"):
+    # Writer's and People's Archive's, whose tests and pictures use this stand-in too. FAKE_HELPER_ANSWER: a file with
+    # the answer to give; without one, a revision that changes nothing or a summary that cites the first paragraph.
+    given = request["paragraphs"]
+    if os.environ.get("FAKE_HELPER_ANSWER"):
+        with open(os.environ["FAKE_HELPER_ANSWER"], encoding="utf-8") as f:
+            answer = f.read()
+    elif request["task"] == "revise_text":
+        answer = json.dumps(dict(paragraphs=given), ensure_ascii=False)
+    else:
+        answer = "The passage opens with its main claim {S1}. It then gives its reasons {S%d}." % len(given)
+    send("status", text="Loading the model…")
+    send("status", text="Generating locally…")
+    for i in range(0, len(answer), 20):
+        send("delta", text=answer[i:i + 20])
+    send("done", words=len(answer.split()))
 else:
     send("done")

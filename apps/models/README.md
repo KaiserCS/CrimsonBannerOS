@@ -291,8 +291,9 @@ both synthesis and playback.
 ## Use a model
 
 1. **Library** lists each model once: under *Installed* when it's ready,
-   under *Available from Qwen* until then. A row says where the model came from,
-   with a badge: VERIFIED (matches the SHA-256 Qwen published), YOUR FILE, or
+   under *Available to download* or *Abliterated versions* until then. A row says
+   who published the model, with a badge: VERIFIED (matches the SHA-256 they
+   published), YOUR FILE, or
    DOESN'T MATCH (a download that has changed since; remove it and download it again).
 2. **Download** contacts Hugging Face and its delivery hosts, only when you
    choose it. They see your IP address and the file. Progress is on the row,
@@ -341,13 +342,27 @@ and restores it on startup. The optional speech model path is stored separately.
 
 ## Provenance and privacy
 
-[The bundled catalogue](catalog.json) pins the official Qwen3 GGUF repositories
-by revision, filename, byte count and SHA-256. The selected weights are labelled
-Apache-2.0 by Qwen. Review the model cards and licence before redistribution.
+[The bundled catalogue](catalog.json) pins each download by revision, filename,
+byte count and SHA-256. The weights are Qwen's and Google's, labelled Apache-2.0.
+Google publishes its own GGUF files. Qwen publishes none of these models, so those
+files are others' conversions. Review the model cards and licence before redistribution.
 
-- [0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
-- [1.7B Q8_0](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF)
-- [4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF)
+| Model | File from | Abliterated version |
+| --- | --- | --- |
+| Qwen3.5 0.8B, Q8_0 | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF) |
+| Qwen3.5 2B, Q8_0 | [unsloth](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF) |
+| Qwen3.5 4B, Q4_K_M | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF) |
+| Gemma 4 E2B, Q4_0 | [google](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-GGUF) |
+| Gemma 4 E4B, Q4_0 | [google](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-GGUF) |
+| Gemma 4 26B, Q4_0 | [google](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-26B-A4B-it-qat-q4_0-unquantized-abliterated-GGUF) |
+
+An abliterated model is one changed after training so that it seldom refuses.
+huihui-ai made these, not Qwen or Google. They're in a section of their own with a warning,
+and an app never starts with one while another model is installed. The sandbox and
+the checks on what a model writes are the same for them.
+
+The Qwen3 models offered before (0.6B, 1.7B and 4B) are no longer listed. Copies
+already here stay, still verified, and a paused download of one can be finished.
 
 The app verifies downloads against the installed catalogue before renaming a
 partial file. Trust depends on the source of the app and catalogue. Weights
@@ -358,19 +373,31 @@ requests offline inference, opens no TCP listener and saves no chat history.
 With [bubblewrap](https://github.com/containers/bubblewrap) installed (a
 dependency of the package), llama-server runs in a sandbox: no network, not even
 loopback; no environment; and of your files only the one model, read-only, and
-a private folder for its socket. The system's programs and libraries are visible
+a private folder for its socket. With a graphics card it also has the card's own
+device files. The system's programs and libraries are visible
 read-only. Without bubblewrap, or where it can't make a sandbox, llama-server runs
 with your user privileges, and the helper says so. Use a trusted runtime and
 model. Check generated text against original sources.
 
+## Graphics card
+
+With `ggml-vulkan` and the card's Vulkan driver installed (`vulkan-radeon`,
+`vulkan-intel`, or for NVIDIA the free `vulkan-nouveau` or NVIDIA's own `nvidia-utils`), llama-server puts as much of the model on the card as
+fits, leaves 1 GB of the card's memory free and keeps the rest in the computer's memory. This is
+how Gemma 4 26B, a 14.4 GB file, is meant to run on 16 GB of memory and an 8 GB
+card. If the card's driver fails or it has no room, the processor answers instead.
+`llama-server --list-devices` shows what llama.cpp can use, and
+`CRIMSON_MODELS_GRAPHICS=off` keeps Models to the processor.
+
 ## The helper
 
 `crimson-models-helper` is how other apps use a model: Planner's **Explain
-locally** and its **Copilot** are its clients. It reads one JSON request on standard input
+locally** and its **Copilot**, Writer's **Revise with a local model…** and People's
+Archive's **Summarise** are its clients. It reads one JSON request on standard input
 and writes events as JSON lines on standard output, as the [Local AI plan's
 interface](../../LOCAL-AI-PLAN.md#proposed-application-interface) describes;
-[helper.py](helper.py) lists its tasks and error codes: `discover`, `ask` and
-Planner's tasks, and the library's own, `download`, `import`, `remove` and
+[helper.py](helper.py) lists its tasks and error codes: `discover`, `ask`,
+Planner's tasks, `revise_text`, `summarise_passage`, and the library's own, `download`, `import`, `remove` and
 `check`, which report `progress` events. Models' window is a client like
 Planner, and only one answer is written at a time between them: a second request
 gets `busy` rather than waiting. Writing a library file takes that file's lock,
@@ -379,7 +406,7 @@ open while it waits; closing it stops the answer. The helper contacts no host an
 writes nothing of a request to standard error. `discover` reports
 `"isolation": "bubblewrap"` when llama-server will run in the sandbox above (it
 tries the sandbox once with `true`, never a model), and `"none"` otherwise;
-clients give a model a real plan's figures only in the sandbox.
+clients give a model a real plan's figures, or a document's text, only in the sandbox.
 `CRIMSON_MODELS_SANDBOX=off` turns the sandbox off, for diagnosis, and
 `discover` then says `"none"`.
 

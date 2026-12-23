@@ -14,9 +14,17 @@ public class CatalogEntry : Object {
     public string sha256 = "";
     public string url = "";
     public string revision = "";
+    /// Who trained the model: Qwen or Google.
+    public string maker = "Qwen";
+    /// Who published the file: its maker, or whoever converted the model.
+    public string publisher = "Qwen";
+    /// Who changed the model so that it seldom refuses; "" when nobody did.
+    public string abliterated_by = "";
     /// Bytes of a paused or running download already on this computer.
     public int64 partial;
     public bool installed;
+    /// No longer offered, but still known for the copies people have.
+    public bool retired;
 }
 
 /// Everything discover says, for the window.
@@ -55,10 +63,17 @@ public class Library : Object {
                 e.sha256 = Discovery.text_of (o, "sha256");
                 e.url = Discovery.text_of (o, "url");
                 e.revision = Discovery.text_of (o, "revision");
+                var maker = Discovery.text_of (o, "maker");
+                if (maker != "") e.maker = maker;
+                var publisher = Discovery.text_of (o, "publisher");
+                if (publisher != "") e.publisher = publisher;
+                e.abliterated_by = Discovery.text_of (o, "abliterated_by");
                 e.size = number (o, "size");
                 e.partial = number (o, "partial");
                 e.installed = o.has_member ("installed") && o.get_member ("installed").get_value_type () == typeof (bool)
                               && o.get_boolean_member ("installed");
+                e.retired = o.has_member ("retired") && o.get_member ("retired").get_value_type () == typeof (bool)
+                            && o.get_boolean_member ("retired");
                 if (e.id != "") lib.catalog.add (e);
             });
         }
@@ -80,10 +95,11 @@ public class Library : Object {
         return null;
     }
 
-    /// The catalogue's models that aren't on this computer yet: each model is listed once, here or with the models.
+    /// The catalogue's models that aren't on this computer yet, without the retired ones unless a download of one is
+    /// waiting to be finished: each model is listed once, here or with the models.
     public GenericArray<CatalogEntry> to_download () {
         var list = new GenericArray<CatalogEntry> ();
-        foreach (var e in catalog) if (!e.installed && model (e.id) == null) list.add (e);
+        foreach (var e in catalog) if (!e.installed && model (e.id) == null && (!e.retired || e.partial > 0)) list.add (e);
         return list;
     }
 }
@@ -133,8 +149,15 @@ namespace Words {
                 if (e.quant != "") parts.add (e.quant);
                 if (parts.length > 0) tail = " " + string.joinv (", ", parts.data) + ".";
             }
-            if (m.verified) return "From Qwen, and matches the SHA-256 they published." + tail;
-            return "From Qwen, but it no longer matches the SHA-256 they published. Remove it and download it again.";
+            // the file can be someone else's conversion of its maker's model
+            string maker = e != null ? e.maker : "Qwen";
+            string from = "From " + maker;
+            if (e != null && e.abliterated_by != "")
+                from = "%s's model, changed by %s to seldom refuse%s".printf (maker, e.abliterated_by,
+                    e.publisher != e.abliterated_by ? " and converted by " + e.publisher : "");
+            else if (e != null && e.publisher.down () != maker.down ()) from = "%s's model, converted by %s".printf (maker, e.publisher);
+            if (m.verified) return from + ", and matches the SHA-256 they published." + tail;
+            return from + ", but it no longer matches the SHA-256 they published. Remove it and download it again.";
         }
         string when = date (m.added);
         string from = m.original != "" ? "Added from your own file, %s,".printf (m.original) : "Added from your own file";

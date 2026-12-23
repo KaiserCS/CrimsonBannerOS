@@ -54,8 +54,9 @@ at the end of each period.
 
 ### Local AI models
 
-In [Models](apps/models/README.md), download a verified Qwen GGUF or import a
-trusted local file. **Ask model** uses llama.cpp on the CPU without a cloud account. [Voice Assistant](apps/models/README.md#voice-assistant)
+In [Models](apps/models/README.md), download a verified Qwen or Gemma model, or import a
+trusted local file. Writer can use it to draft a revision of selected text, and
+People's Archive to summarise a passage. **Ask model** uses llama.cpp on the CPU without a cloud account. [Voice Assistant](apps/models/README.md#voice-assistant)
 accepts spoken or typed questions, reads answers aloud and opens desktop apps
 by name. Select the microphone beside Task View to start listening
 in a taskbar popup. Right-click the taskbar to hide or restore the button.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // crimson-archive: People's Archive. It goes online only when a person searches or downloads; no telemetry.
 //   crimson-archive [FILE]              open the shelf, and a book given (an EPUB or text file) on it
-//   crimson-archive --sample PAGE       a sample shelf (shelf, find, sources, reader); nothing fetched or saved
+//   crimson-archive --sample PAGE       a sample shelf (shelf, find, sources, reader, summary); nothing fetched or saved
 //   crimson-archive --screenshot FILE   draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-archive --light             light, whatever the desktop says (with --screenshot)
 using PeoplesArchive;
@@ -14,7 +14,7 @@ int main (string[] args) {
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--sample" && i + 1 < args.length) sample = args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-archive [FILE] [--sample shelf|find|sources|reader] [--screenshot FILE] [--light]\n");
+            print ("crimson-archive [FILE] [--sample shelf|find|sources|reader|summary] [--screenshot FILE] [--light]\n");
             return 0;
         }
         else if (!args[i].has_prefix ("-")) file = args[i];
@@ -33,10 +33,14 @@ int main (string[] args) {
             } catch (Error e) { printerr ("The sample shelf couldn't be made: %s\n", e.message); app.quit (); return; }
             var win = new ArchiveWindow (app, lib, true);
             shown = win;
-            if (sample == "reader") {
+            if (sample == "reader" || sample == "summary") {
                 ShelfBook? m = null;
                 for (int i = 0; i < lib.books.length; i++) if (lib.books[i].title.has_prefix ("Manifesto")) m = lib.books[i];
-                try { shown = new ReaderWindow (app, lib, m, win.settings); }
+                try {
+                    var reader = new ReaderWindow (app, lib, m, win.settings);
+                    shown = reader;
+                    if (sample == "summary") Idle.add (() => { reader.sample_summary (); return GLib.Source.REMOVE; });
+                }
                 catch (Error e) { printerr ("%s\n", e.message); app.quit (); return; }
             } else win.sample (sample);
         } else {

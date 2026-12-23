@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """User-owned GGUF storage and a single, offline llama.cpp request."""
 import fcntl
+import glob
 import hashlib
 import http.client
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import struct
@@ -193,6 +195,11 @@ def catalogue_entry(model_id):
     return None
 
 
+def abliterated(path):
+    """Whether an installed model is one the catalogue lists as changed so that it seldom refuses."""
+    return "abliterated_by" in (catalogue_entry(path.stem) or {})
+
+
 def load_index(root):
     try:
         data = json.loads((Path(root) / INDEX).read_text())
@@ -303,14 +310,50 @@ def _system_binds():
     return args
 
 
-def sandbox(binary, folder, model=None):
+def memory():
+    """The computer's memory in bytes, 0 when the kernel doesn't say."""
+    try:
+        with open("/proc/meminfo") as stream:
+            for line in stream:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
+def graphics_nodes():
+    """The device files a graphics driver needs: the render nodes (never a screen's own), and NVIDIA's."""
+    return sorted(glob.glob("/dev/dri/renderD*")) + sorted(p for p in glob.glob("/dev/nvidia*") if not os.path.isdir(p))
+
+
+def _graphics_binds():
+    """The graphics cards, for the sandbox: their device files and what the kernel says of each card, and nothing else
+    of /sys, which also names the network cards and drives."""
+    args = []
+    for node in graphics_nodes():
+        args += ["--dev-bind-try", node, node]
+        if "/renderD" not in node:
+            continue
+        number = os.stat(node).st_rdev
+        link = f"/sys/dev/char/{os.major(number)}:{os.minor(number)}"
+        card = os.path.realpath(link + "/device")
+        if card.startswith("/sys/devices/"):
+            args += ["--ro-bind-try", card, card, "--symlink", os.path.realpath(link), link]
+    return args + ["--ro-bind-try", "/etc/vulkan", "/etc/vulkan"]
+
+
+def sandbox(binary, folder, model=None, graphics=False):
     """The command that runs binary in the sandbox, with folder as its working folder at SANDBOX_FOLDER and model,
-    if given, at SANDBOX_MODEL. A program outside /usr has its own folder too, read-only."""
+    if given, at SANDBOX_MODEL. A program outside /usr has its own folder too, read-only. graphics: with the graphics
+    cards too."""
     args = [shutil.which("bwrap"), "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
             "--setenv", "PATH", "/usr/bin", *_system_binds(), "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
             "--bind", str(folder), SANDBOX_FOLDER, "--chdir", SANDBOX_FOLDER]
     if model is not None:
         args += ["--ro-bind", str(Path(model).absolute()), SANDBOX_MODEL]
+    if graphics:
+        args += _graphics_binds()
     real = os.path.realpath(binary)
     if not real.startswith("/usr/"):
         args += ["--ro-bind", os.path.dirname(real), os.path.dirname(real)]
@@ -338,6 +381,26 @@ def isolation():
     return _isolation
 
 
+def has_graphics(binary, env):
+    """Whether llama-server finds a graphics card it can use, run as it will be for an answer. It needs a backend for
+    one (Arch's ggml-vulkan) and the card's driver. CRIMSON_MODELS_GRAPHICS=off keeps to the processor."""
+    if os.environ.get("CRIMSON_MODELS_GRAPHICS") == "off" or not graphics_nodes():
+        return False
+    with tempfile.TemporaryDirectory(prefix="models-", dir="/tmp") as folder:
+        cmd = sandbox(binary, folder, graphics=True) if isolation() == "bubblewrap" else [binary]
+        try:
+            found = subprocess.run(cmd + ["--list-devices"], env=env, cwd=folder, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    # "  Vulkan0: Radeon RX 7600 (8192 MiB, 7900 MiB free)"
+    return found.returncode == 0 and re.search(rb"^\s+\w+\d+: .+\(\d+ MiB", found.stdout, re.M) is not None
+
+
+class LoadFailed(ValueError):
+    pass
+
+
 class LocalConnection(http.client.HTTPConnection):
     def __init__(self, path):
         super().__init__("localhost", timeout=300)
@@ -363,26 +426,42 @@ def generation_lock(root=None):
 
 
 def answer(model, prompt, stop, emit, status, threads=2, tokens=512, system=None, schema=None, context=4096):
-    """Stream one answer. schema: a JSON schema the answer must follow (llama.cpp's grammar keeps it to it)."""
+    """Stream one answer. schema: a JSON schema the answer must follow (llama.cpp's grammar keeps it to it).
+    True when the answer reached tokens and was cut off there."""
     binary = shutil.which("llama-server")
     if not binary:
         raise ValueError("Install llama.cpp with llama-server to run a model.")
     with model.open("rb") as stream:
         header(stream)
-    with generation_lock():
-        _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, schema, context)
-
-
-def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, schema, context):
-    # A private socket, never an open TCP port. Ignore inherited server options.
+    # Ignore inherited server options.
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LLAMA_", "HF_"))}
+    with generation_lock():
+        for graphics in ((True, False) if has_graphics(binary, env) else (False,)):
+            check(stop)
+            try:
+                return _answer(binary, env, model, prompt, stop, emit, status, threads, tokens, system, schema, context,
+                               graphics)
+            except LoadFailed:
+                # a driver that fails, or a card with no room left: the processor can still answer
+                if not graphics:
+                    raise
+
+
+def _answer(binary, env, model, prompt, stop, emit, status, threads, tokens, system, schema, context, graphics):
+    # A private socket, never an open TCP port.
     with tempfile.TemporaryDirectory(prefix="models-", dir="/tmp") as folder:
         path = folder + "/local.sock"
         if isolation() == "bubblewrap":
-            cmd = sandbox(binary, folder, model) + ["-m", SANDBOX_MODEL, "--host", SANDBOX_FOLDER + "/local.sock"]
+            cmd = sandbox(binary, folder, model, graphics) + ["-m", SANDBOX_MODEL, "--host", SANDBOX_FOLDER + "/local.sock"]
         else:
             cmd = [binary, "-m", str(model.absolute()), "--host", path]
-        cmd += ["--offline", "-t", str(threads), "-c", str(context), "-np", "1", "-ngl", "0"]
+        cmd += ["--offline", "-t", str(threads), "-c", str(context), "-np", "1"]
+        # with a graphics card, llama-server puts there what fits, leaving 1 GB free, and keeps the rest in memory
+        if not graphics:
+            cmd += ["-ngl", "0"]
+        # llama.cpp keeps a second copy of a model's weights, arranged to be quicker; a large one has no room for it
+        if model.stat().st_size * 2 > memory():
+            cmd += ["--no-repack"]
         with subprocess.Popen(cmd, env=env, cwd=folder, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
             # Stop even when blocked waiting for the first token.
@@ -397,20 +476,21 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, 
             threading.Thread(target=watch, daemon=True).start()
             client = LocalConnection(path)
             try:
-                deadline = time.monotonic() + 180
+                # a large model has to be read from the drive first: 180 seconds, or longer at 50 MB a second
+                deadline = time.monotonic() + max(180, model.stat().st_size / 50e6)
                 while True:
                     check(stop)
                     if proc.poll() is not None:
-                        raise ValueError("Model failed to load. Check memory, GGUF compatibility and llama.cpp version.")
+                        raise LoadFailed("Model failed to load. Check memory, GGUF compatibility and llama.cpp version.")
                     if time.monotonic() > deadline:
-                        raise ValueError("Model loading timed out.")
+                        raise LoadFailed("Model loading timed out.")
                     try:
                         client.request("GET", "/health")
                         response = client.getresponse()
                         response.read()
                         if response.status == 200:
                             break
-                    except (FileNotFoundError, ConnectionRefusedError, http.client.RemoteDisconnected):
+                    except (FileNotFoundError, ConnectionError):
                         pass
                     finally:
                         client.close()
@@ -420,7 +500,9 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, 
                 messages.append({"role": "user", "content": prompt})
                 body = {"messages": messages,
                         "max_tokens": tokens, "stream": True,
-                        "chat_template_kwargs": {"enable_thinking": False}}
+                        "chat_template_kwargs": {"enable_thinking": False},
+                        # held to a schema, some models think out of sight all the same, for a minute or more
+                        "thinking_budget_tokens": 0}
                 if schema is not None:
                     body["response_format"] = {"type": "json_object", "schema": schema}
                 client.request("POST", "/v1/chat/completions", json.dumps(body),
@@ -428,7 +510,7 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, 
                 with client.getresponse() as response:
                     if response.status != 200:
                         raise ValueError("Request failed. Try a shorter prompt or a compatible chat model.")
-                    received = False
+                    received = cut = False
                     for line in response:
                         check(stop)
                         if not line.startswith(b"data:"):
@@ -437,8 +519,10 @@ def _answer(binary, model, prompt, stop, emit, status, threads, tokens, system, 
                         if data == b"[DONE]":
                             if not received:
                                 raise ValueError("No answer returned. Try another model or a longer output limit.")
-                            return
-                        token = json.loads(data)["choices"][0]["delta"].get("content")
+                            return cut
+                        choice = json.loads(data)["choices"][0]
+                        cut = cut or choice.get("finish_reason") == "length"
+                        token = choice["delta"].get("content")
                         if token:
                             emit(token)
                             received = True

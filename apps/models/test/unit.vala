@@ -21,6 +21,8 @@ const string DISCOVER = """{"id":"d","event":"done","protocol":1,"tasks":["disco
             {"id":"Qwen3-1.7B-Q8_0","name":"Qwen3 1.7B","quant":"Q8_0","licence":"Apache-2.0","about":"Steadier.",
              "size":1834426016,"sha256":"061b","url":"u","revision":"r","partial":700000000,"installed":false},
             {"id":"Qwen3-4B-Q4_K_M","name":"Qwen3 4B","size":"not a number","partial":0},
+            {"id":"Converted","name":"Converted","publisher":"ggml-org","retired":false},
+            {"id":"Old","name":"Old","retired":true,"partial":0}, {"id":"Older","name":"Older","retired":true,"partial":5},
             {"name":"no id"}, 5]}""";
 
 void test_discover () {
@@ -29,13 +31,17 @@ void test_discover () {
     assert (lib.runtime);
     assert (lib.free == 62700000000 && lib.memory == 15600000000 && lib.cores == 8);
     assert (lib.models.length == 2);
-    assert (lib.catalog.length == 3);
+    assert (lib.catalog.length == 6);
+    assert (lib.entry ("Qwen3-0.6B-Q8_0").publisher == "Qwen");
+    assert (lib.entry ("Converted").publisher == "ggml-org");
     assert (lib.entry ("Qwen3-4B-Q4_K_M").size == 0);
     var m = lib.model ("Local - mistral");
     assert (m.original == "mistral.gguf" && m.added == "2026-12-16");
     // each model once: the installed one isn't offered again
     var offered = lib.to_download ();
-    assert (offered.length == 2);
+    assert (offered.length == 4);
+    // a retired model only while its download is waiting to be finished
+    assert (offered[3].id == "Older");
     assert (offered[0].id == "Qwen3-1.7B-Q8_0");
     assert (Library.from_event (parse ("""{"event":"done","protocol":2}""")) == null);
     // a helper from before the catalogue still gives a library
@@ -53,6 +59,14 @@ void test_words () {
     var lib = Library.from_event (parse (DISCOVER));
     var q = lib.model ("Qwen3-0.6B-Q8_0");
     assert (Words.provenance (q, lib.entry (q.id)) == "From Qwen, and matches the SHA-256 they published. Apache 2.0 licence, Q8_0.");
+    assert (Words.provenance (q, lib.entry ("Converted")) == "Qwen's model, converted by ggml-org, and matches the SHA-256 they published.");
+    lib.entry ("Converted").abliterated_by = "huihui-ai";
+    assert (Words.provenance (q, lib.entry ("Converted")).has_prefix ("Qwen's model, changed by huihui-ai to seldom refuse and converted by ggml-org, and matches"));
+    lib.entry ("Converted").maker = "Google";
+    assert (Words.provenance (q, lib.entry ("Converted")).has_prefix ("Google's model, changed by huihui-ai"));
+    lib.entry ("Converted").abliterated_by = "";
+    lib.entry ("Converted").publisher = "google";
+    assert (Words.provenance (q, lib.entry ("Converted")) == "From Google, and matches the SHA-256 they published.");
     assert (Words.badge (q) == "Verified");
     q.verified = false;
     assert (Words.badge (q) == "Doesn't match");

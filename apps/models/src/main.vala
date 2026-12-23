@@ -75,7 +75,7 @@ public class ModelsApp : Gtk.Application {
         downloads = new Downloads (this, Helper.find ());
         downloads.ended.connect ((id, name, code, msg) => {
             if (window != null) return;      // the window says so itself
-            if (code == null) tell ("%s is ready to ask.".printf (name), "It's in your library, checked against the SHA-256 Qwen published.",
+            if (code == null) tell ("%s is ready to ask.".printf (name), "It's in your library, checked against its published SHA-256.",
                                     "Ask", "app.ask", new Variant.string (id));
             else if (code == "cancelled") withdraw_notification ("downloads");
             else tell ("%s didn't finish downloading".printf (name), msg, "Try again", "app.resume", new Variant.string (id));

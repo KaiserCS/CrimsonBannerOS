@@ -26,6 +26,8 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | F6 in Software | Move between the sidebar and page. In a build review, focus Cancel |
 | Escape in Software | Close a review or return from details to the result |
 | Ctrl+N in Writer | Start a blank document. Press F6 to focus the document |
+| Ctrl+Shift+R in Writer | Revise the selected text with a local model. Escape stops it, then closes the window |
+| Ctrl+Shift+S in People's Archive | Summarise the selected passage beside the page. Escape closes the summary |
 | F6 in Sheets | Move between the current cell and the formula bar. Press F2 in the grid to edit a cell |
 | F6 in Slides | Focus the slide. Use Left and Right to select an object, Enter to edit text and Escape to finish |
 | Tab or Shift+Tab | Move forward or back through controls |

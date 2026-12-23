@@ -67,6 +67,13 @@ class Snap {
     public int anchor_off;
 }
 
+/// Selected words in one paragraph (byte offsets, as in the model).
+public class WPiece : Object {
+    public WPara para;
+    public int start;
+    public string text;
+}
+
 public class WriterView : Gtk.Widget {
     public WDoc doc { get; private set; default = WDoc.empty (); }
     public signal void changed ();
@@ -896,6 +903,15 @@ public class WriterView : Gtk.Widget {
         selection_changed ();
     }
 
+    /// All of the paragraphs from one to another.
+    public void select_between (WPara from, WPara to) {
+        anchor = wpos (from, 0);
+        caret = wpos (to, to.length ());
+        picked = null;
+        queue_draw ();
+        selection_changed ();
+    }
+
     // ── keys ──
 
     private bool on_key (uint key, uint code, Gdk.ModifierType mods) {
@@ -1323,6 +1339,53 @@ public class WriterView : Gtk.Widget {
         int ia = flat_index.lookup (a.p), ib = flat_index.lookup (b.p);
         for (int i = ia; i <= ib; i++) list.add (flat[i]);
         return list;
+    }
+
+    /// The selected words, a piece for each paragraph that has any, without the spaces around them.
+    public GenericArray<WPiece> selected_pieces () {
+        var list = new GenericArray<WPiece> ();
+        if (!has_selection) return list;
+        WPos a, b;
+        ordered (out a, out b);
+        int ia = flat_index.lookup (a.p), ib = flat_index.lookup (b.p);
+        for (int i = ia; i <= ib; i++) {
+            var t = flat[i].text ();
+            int s = i == ia ? a.off : 0, e = i == ib ? b.off : t.length;
+            var part = t.substring (s, e - s);
+            var words = part.strip ();
+            if (words == "") continue;
+            var piece = new WPiece ();
+            piece.para = flat[i];
+            piece.start = s + part.index_of (words);
+            piece.text = words;
+            list.add (piece);
+        }
+        return list;
+    }
+
+    /// Whether the pieces are still in the document as they were taken.
+    public bool pieces_current (GenericArray<WPiece> pieces) {
+        foreach (var p in pieces) {
+            if (!flat_index.contains (p.para)) return false;
+            var t = p.para.text ();
+            if (p.start + p.text.length > t.length || t.substring (p.start, p.text.length) != p.text) return false;
+        }
+        return true;
+    }
+
+    /// Puts texts in the pieces' places, one for one, changing only the words that differ; one step to undo. The new
+    /// text is left selected. False, and nothing changed, when the document has moved on.
+    public bool revise_pieces (GenericArray<WPiece> pieces, string[] texts) {
+        if (pieces.length == 0 || texts.length != pieces.length || !pieces_current (pieces)) return false;
+        push ("revise");
+        picked = null;
+        for (int i = 0; i < texts.length; i++)
+            revision_apply (pieces[i].para, pieces[i].start, revision_edits (pieces[i].text, texts[i]));
+        int last = texts.length - 1;
+        anchor = wpos (pieces[0].para, pieces[0].start);
+        caret = wpos (pieces[last].para, pieces[last].start + texts[last].length);
+        after_change ();
+        return true;
     }
 
     /// Applies f to each run in the selection; with nothing selected, to what typing will be.

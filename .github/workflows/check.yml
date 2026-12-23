@@ -357,7 +357,7 @@ jobs:
           test -f /usr/share/icons/hicolor/256x256/apps/crimson-models.png && test -f /usr/share/icons/hicolor/256x256/apps/crimson-assistant.png
           ! pacman -Ql crimson-models | grep -q models.py
           mkdir -p /tmp/models-home/crimson-models && printf 'GGUF\003\0\0\0' > "/tmp/models-home/crimson-models/Local - kept.gguf"
-          echo '{"version":1,"id":"ci","task":"discover"}' | XDG_DATA_HOME=/tmp/models-home crimson-models-helper | python3 -c "import json,sys; e=json.loads(sys.stdin.readline()); assert e['event']=='done' and len(e['catalog'])==3, e"
+          echo '{"version":1,"id":"ci","task":"discover"}' | XDG_DATA_HOME=/tmp/models-home crimson-models-helper | python3 -c "import json,sys; e=json.loads(sys.stdin.readline()); assert e['event']=='done' and len(e['catalog'])==len(json.load(open('apps/models/catalog.json'))), e"
           pacman -Rns --noconfirm crimson-models
           test -f "/tmp/models-home/crimson-models/Local - kept.gguf"
           crimson-apps-repo disable

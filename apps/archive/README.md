@@ -30,6 +30,10 @@ error.
   Serif); the book's own styles are left out.
 - Paper, sepia or night, type from 12 to 34 points (A− A+, or Ctrl and + −), ← and → between chapters, and a bookmark.
   The place reached is remembered.
+- **Summarise** (Ctrl+Shift+S) has a model on this computer summarise the passage selected, beside the page, with links
+  to the paragraphs it refers to. It needs [Models](../models/README.md) with a model in it, llama.cpp and bubblewrap.
+  The model is given the passage and nothing else, and the summary isn't saved
+  ([Local AI plan](../../LOCAL-AI-PLAN.md#peoples-archive)).
 - Its settings are in `~/.config/peoples-archive/`; the index it keeps is in `~/.cache/peoples-archive/`.
 
 ## Building
@@ -45,6 +49,7 @@ settings are the same as 1.x's, so a shelf carries over.
 | `src/sources.vala` | Project Gutenberg, Wikisource, the Marxists Internet Archive, OPDS catalogues, and the network |
 | `src/samples.vala` | the sample books the tests and screenshots use (the openings of three public-domain books) |
 | `src/window.vala`, `src/reader.vala`, `src/main.vala` | the window (shelf, find, sources) and the reading room |
+| `src/passage.vala`, `src/summarypanel.vala` | the passage a model is given and the references in its summary; the panel beside the page |
 | `test/unit.vala` | the model's tests: books, the shelf, the sources' feeds, and the network through a stand-in server on this computer, so no test goes online |
 
 ```bash

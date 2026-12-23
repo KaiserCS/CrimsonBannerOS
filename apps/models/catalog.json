@@ -1,5 +1,149 @@
 [
   {
+    "name": "Qwen3.5-0.8B-Q8_0.gguf",
+    "title": "Qwen3.5 0.8B",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "publisher": "ggml-org",
+    "about": "The smallest: 0.8 billion parameters, Q8_0. Quick on most computers, and the best one to try first.",
+    "size": 833590240,
+    "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+    "url": "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q8_0.gguf"
+  },
+  {
+    "name": "Qwen3.5-2B-Q8_0.gguf",
+    "title": "Qwen3.5 2B",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "publisher": "unsloth",
+    "about": "2 billion parameters, Q8_0. Steadier answers, a little slower.",
+    "size": 2012012800,
+    "sha256": "1b04acba824817554f4ce23639bc8495ff70453b8fcb047900c731521021f2c1",
+    "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q8_0.gguf"
+  },
+  {
+    "name": "Qwen3.5-4B-Q4_K_M.gguf",
+    "title": "Qwen3.5 4B",
+    "quant": "Q4_K_M",
+    "licence": "Apache-2.0",
+    "publisher": "ggml-org",
+    "about": "4 billion parameters, Q4_K_M. The best answers of the small ones, and needs more memory.",
+    "size": 3032091584,
+    "sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+    "url": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
+  },
+  {
+    "name": "gemma-4-E2B_q4_0-it.gguf",
+    "title": "Gemma 4 E2B",
+    "quant": "Q4_0",
+    "licence": "Apache-2.0",
+    "maker": "Google",
+    "publisher": "google",
+    "about": "About as good as Qwen3.5 4B at correcting text, and quicker. Q4_0. Used about 5 GB of memory in our test.",
+    "size": 3349516256,
+    "sha256": "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634",
+    "url": "https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf"
+  },
+  {
+    "name": "gemma-4-E4B_q4_0-it.gguf",
+    "title": "Gemma 4 E4B",
+    "quant": "Q4_0",
+    "licence": "Apache-2.0",
+    "maker": "Google",
+    "publisher": "google",
+    "about": "Larger than E2B and slower, Q4_0. Used about 8 GB of memory in our test, so best on a computer with 16 GB.",
+    "size": 5154941280,
+    "sha256": "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee",
+    "url": "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf"
+  },
+  {
+    "name": "gemma-4-26B_q4_0-it.gguf",
+    "title": "Gemma 4 26B",
+    "quant": "Q4_0",
+    "licence": "Apache-2.0",
+    "maker": "Google",
+    "publisher": "google",
+    "about": "The most capable here: 26 billion parameters, 4 billion at work at a time, Q4_0. For a computer with 16 GB of memory and a graphics card with 8 GB.",
+    "size": 14439363584,
+    "sha256": "3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d",
+    "url": "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf/resolve/d1c082be9cf3c8a514acf63b8761f4b41935842e/gemma-4-26B_q4_0-it.gguf"
+  },
+  {
+    "name": "Huihui-Qwen3.5-0.8B-abliterated.Q8_0.gguf",
+    "title": "Qwen3.5 0.8B abliterated",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "publisher": "mradermacher",
+    "abliterated_by": "huihui-ai",
+    "about": "0.8 billion parameters, Q8_0.",
+    "size": 811844064,
+    "sha256": "54e2a3903cbd0ff264b770f29ac59c1fc547d2865db2b42e4e3ef36700767946",
+    "url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q8_0.gguf"
+  },
+  {
+    "name": "Huihui-Qwen3.5-2B-abliterated.Q8_0.gguf",
+    "title": "Qwen3.5 2B abliterated",
+    "quant": "Q8_0",
+    "licence": "Apache-2.0",
+    "publisher": "mradermacher",
+    "abliterated_by": "huihui-ai",
+    "about": "2 billion parameters, Q8_0.",
+    "size": 2012012992,
+    "sha256": "fb724dfeb9c268e4752b944d35213e959b525cab39db021cc2bdf439901d4deb",
+    "url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF/resolve/7f5aee7d2dc4df18bd67eab85ea81e0bc2e98a2c/Huihui-Qwen3.5-2B-abliterated.Q8_0.gguf"
+  },
+  {
+    "name": "Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
+    "title": "Qwen3.5 4B abliterated",
+    "quant": "Q4_K_M",
+    "licence": "Apache-2.0",
+    "publisher": "mradermacher",
+    "abliterated_by": "huihui-ai",
+    "about": "4 billion parameters, Q4_K_M.",
+    "size": 2707514688,
+    "sha256": "423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c",
+    "url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF/resolve/9d3aebb998fcf084086a3d1c60c31035fcfbf8e1/Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf"
+  },
+  {
+    "name": "Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf",
+    "title": "Gemma 4 E2B abliterated",
+    "quant": "Q4_K",
+    "licence": "Apache-2.0",
+    "maker": "Google",
+    "publisher": "huihui-ai",
+    "abliterated_by": "huihui-ai",
+    "about": "Q4_K.",
+    "size": 3416118240,
+    "sha256": "6bc1f421ba870b01a2efbb6904a28bda0ae3ccde57b18eb5e9203c3db05effe9",
+    "url": "https://huggingface.co/huihui-ai/Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-GGUF/resolve/e38a3cdcf55879424c971d0961ea70b82870b989/Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf"
+  },
+  {
+    "name": "Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf",
+    "title": "Gemma 4 E4B abliterated",
+    "quant": "Q4_K",
+    "licence": "Apache-2.0",
+    "maker": "Google",
+    "publisher": "huihui-ai",
+    "abliterated_by": "huihui-ai",
+    "about": "Larger and slower, Q4_K. Best on a computer with 16 GB of memory.",
+    "size": 5302272352,
+    "sha256": "64434f2da081f912729e5c4732def7303eb5244d3fee493b9675bc4e9af52d4c",
+    "url": "https://huggingface.co/huihui-ai/Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-GGUF/resolve/bc37dec4db35ea0fcad97be7a8c6b3f6a499616b/Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf"
+  },
+  {
+    "name": "Huihui-gemma-4-26B-A4B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf",
+    "title": "Gemma 4 26B abliterated",
+    "quant": "Q4_K",
+    "licence": "Apache-2.0",
+    "maker": "Google",
+    "publisher": "huihui-ai",
+    "abliterated_by": "huihui-ai",
+    "about": "The most capable of these, Q4_K. For a computer with 16 GB of memory and a graphics card with 8 GB, with little room to spare.",
+    "size": 16796015648,
+    "sha256": "4b4f9d4b448fca16230f08d50c18a95c81ecfaefede95d3bdfcf1880b4b620f5",
+    "url": "https://huggingface.co/huihui-ai/Huihui-gemma-4-26B-A4B-it-qat-q4_0-unquantized-abliterated-GGUF/resolve/6cd6fd4d423acb18e05f1f808958d14db5226ac1/Huihui-gemma-4-26B-A4B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf"
+  },
+  {
     "name": "Qwen3-0.6B-Q8_0.gguf",
     "title": "Qwen3 0.6B",
     "quant": "Q8_0",
@@ -7,7 +151,8 @@
     "about": "The smallest: 0.6 billion parameters, Q8_0. Quick on most computers, and the best one to try first.",
     "size": 639446688,
     "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
-    "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf"
+    "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf",
+    "retired": true
   },
   {
     "name": "Qwen3-1.7B-Q8_0.gguf",
@@ -17,16 +162,18 @@
     "about": "1.7 billion parameters, Q8_0. Steadier answers, a little slower.",
     "size": 1834426016,
     "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
-    "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf"
+    "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf",
+    "retired": true
   },
   {
     "name": "Qwen3-4B-Q4_K_M.gguf",
     "title": "Qwen3 4B",
     "quant": "Q4_K_M",
     "licence": "Apache-2.0",
-    "about": "The largest: 4 billion parameters, Q4_K_M. The best answers here, and needs the most memory.",
+    "about": "4 billion parameters, Q4_K_M. The best answers of the small ones, and needs more memory.",
     "size": 2497280256,
     "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
-    "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf"
+    "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf",
+    "retired": true
   }
 ]

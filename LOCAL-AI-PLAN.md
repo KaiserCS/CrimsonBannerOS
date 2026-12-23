@@ -1,13 +1,15 @@
 # Local AI integration plan
 
-**Status — the helper, Planner's explanation and [Planner's copilot](#planners-copilot)
+**Status — the helper, Planner's explanation, [Planner's copilot](#planners-copilot),
+[Writer's revisions and People's Archive's summaries](#4-expand-to-everyday-apps)
 are built. Qualifying them on real hardware and evaluating them with volunteers are still
 open.** The owner adopted the copilot on 16 Dec 2026, and adopted
 [Voice Assistant](apps/models/README.md#voice-assistant) as a separate feature of Models.
 Neither depends on the outcome of the pilot. [Models](apps/models/README.md) also runs
 on its own. The first integration helps someone understand one product in
 [Planner](apps/planner/README.md); the copilot reads the whole plan and drafts
-changes to its settings. No other application needs to adopt AI for this work
+changes to its settings. On 22 Dec 2026 the owner asked to carry on into everyday
+apps, ahead of the pilot's review: Writer and People's Archive. No other application needs to adopt AI for this work
 to succeed.
 
 **Success means** a council member can check an explanation against the original
@@ -18,10 +20,10 @@ same plan, calculations, votes, exports and recovery options available.
 
 | Available in the source tree | Still to establish |
 | --- | --- |
-| GTK 4 library, three pinned Qwen3 downloads, resume and SHA-256 checks | Arch installation, upgrade and removal on a clean machine |
+| GTK 4 library, [pinned downloads](apps/models/README.md#provenance-and-privacy) (Qwen3.5, Gemma 4 and abliterated versions), resume and SHA-256 checks | Arch installation, upgrade and removal on a clean machine |
 | Local GGUF import with a header check and a provenance record | Practical memory limits |
 | CPU inference through llama.cpp, streaming, cancellation and a temporary Unix socket, behind a [versioned helper](apps/models/helper.py) that Planner uses from Vala | Peak memory and time to first token on the reference desktop and an older laptop |
-| Offline fixtures and a successful local Qwen3 0.6B smoke test | Accuracy on real planning questions, and accessibility |
+| Offline fixtures, and smoke tests with Qwen3 0.6B and Qwen3.5 0.8B and 4B | Accuracy on real planning questions, and accessibility |
 | Runtime isolation with bubblewrap (16 Dec 2026) | Isolation tested on the reference desktop and an older laptop |
 
 The [engine](apps/models/engine.py) starts a fresh process for each prompt, on a
@@ -222,26 +224,103 @@ model's context.
 draft checks, previews, apply and undo (the `/copilot` test); and the page,
 drawn with a stand-in helper (`planner-copilot.png`, `planner-copilot-drafts.png`).
 
-- [ ] Try it with Qwen3 models on the [reference desktop and an older laptop](HARDWARE.md).
+- [ ] Try it with Qwen3.5 models on the [reference desktop and an older laptop](HARDWARE.md).
   Record how often drafts are set aside, time to first token and memory.
 - [ ] Check keyboard use, Orca, light and dark appearance and small windows.
 - [ ] Ask volunteers whether the answers and drafts helped them check the plan,
   and where they misled them. Collect no automatic usage data.
 
-### 4. Expand only after the pilot
+### 4. Expand to everyday apps
 
-| Candidate | First bounded task | Excluded information or action |
-| --- | --- | --- |
-| Writer | Draft a revision of selected text with a preview | Unselected text and automatic replacement |
-| People's Archive | Summarise a selected passage with page references | Shelf-wide indexing or hidden retrieval |
-| Resources | Explain aggregate stock changes | Handler names, notes, small identifiable groups and ledger writes |
-| Council | Draft an agenda from selected public proposals | Private votes, member profiles and official minutes without review |
+This was to wait for the pilot's review. On 22 Dec 2026 the owner asked to
+continue into day-to-day applications, so the first two are built. The pilot's
+open items above stay open, and Resources and Council still wait for its review.
+
+| Candidate | First bounded task | Excluded information or action | State |
+| --- | --- | --- | --- |
+| Writer | Draft a revision of selected text with a preview | Unselected text and automatic replacement | Built, 22 Dec 2026 |
+| People's Archive | Summarise a selected passage with paragraph references | Shelf-wide indexing or hidden retrieval | Built, 22 Dec 2026 |
+| Resources | Explain aggregate stock changes | Handler names, notes, small identifiable groups and ledger writes | After the pilot |
+| Council | Draft an agenda from selected public proposals | Private votes, member profiles and official minutes without review | After the pilot |
 
 Each client needs a separate data review and explicit user action. Treat document
 text as untrusted content. Generated text must never invoke tools, execute commands
 or authorise operations. Defer desktop-wide search, background agents and automatic
 document access. Voice Assistant was adopted on its own and is outside this table.
-Consider Vulkan only after CPU measurements identify a need.
+On 22 Dec 2026 the owner asked for a more powerful model for 16 GB of memory and a
+graphics card with 8 GB, so llama-server may use a card through Vulkan
+([how](apps/models/README.md#graphics-card)). The sandbox then also holds the card's device
+files, which puts its driver within a compromised runtime's reach; without
+`ggml-vulkan` or a card, nothing changes. Gemma 4 26B was chosen for it. On the
+processor alone, in 16 GB with nothing else running, it corrected all eight mistakes of the second
+sample below in 92 s, most of it loading. The graphics path was run in the sandbox
+with a software Vulkan device, not yet with a real card.
+
+#### Writer
+
+**What it does.** Select text and choose **Revise with a local model…** (the ⋯
+menu, the text's own menu or Ctrl+Shift+R). It corrects mistakes, uses plainer words,
+shortens, or follows a request the writer types. The draft is shown with each
+change marked. **Replace the selection** changes only the words that differ,
+so the rest keeps its formatting, and one undo puts it back.
+
+**Data review.** The model is given the words selected, and the request; never
+the rest of the document, its name or its author. Selected text can hold anything,
+people's names included, so it goes to a model only inside the sandbox; without
+one the window says so and doesn't ask. It is treated as untrusted text, and
+the model is told so. Nothing is saved or logged, and the draft goes when the
+window closes. The selection is limited to 6,000 characters and 60 paragraphs.
+
+**Checks on a draft.** A JSON schema holds the answer to one paragraph for each
+given, and a draft that was cut off or has another number of paragraphs is refused.
+Figures in the draft that the text didn't have, or missing from it, are named. If
+the selected words change meanwhile, the draft can be copied but no longer put in.
+
+#### People's Archive
+
+**What it does.** Select a passage in the reading room and choose **Summarise**
+(or Ctrl+Shift+S). A panel beside the page shows up to five sentences, each
+linked to the paragraph it refers to. Books here have no fixed pages, so the
+references are to the chapter's paragraphs, not page numbers.
+
+**Data review.** The model is given the selected passage alone: not the book's
+title, the rest of the chapter, the shelf, bookmarks or what else was read. It
+runs only inside the sandbox. The summary isn't saved or added to the book. A
+passage is limited to 12,000 characters and 60 paragraphs.
+
+**Checks on a summary.** A reference to a paragraph that wasn't given is taken
+out, and the panel says when a summary has no reference that can be followed. A
+reference that exists doesn't prove the sentence is right, and the panel says
+to check it against the book.
+
+#### Checked so far
+
+*22 Dec 2026.* The helper's validation, prompts and schema
+([test_helper.py](apps/models/test_helper.py)); reading a draft, marking and applying
+its changes (`revise-unit`); references and limits (`/passage`); and, by mouse and
+keyboard with a stand-in helper, replacing, undoing, a selection that changed
+and following a reference. With llama.cpp 1.2.0 in the sandbox on a 4-core
+cloud machine, on one short sample: Qwen3.5 4B corrected all four mistakes in
+24 s; Qwen3.5 0.8B took 8 s and corrected none, so Writer says that small models miss
+mistakes. Neither followed an instruction planted in the text.
+Its summary of three paragraphs referred to the right ones with 4B, while 0.8B
+put its references together after one sentence and left the rest without any.
+
+On a second short sample, with eight mistakes, Gemma 4 E2B, Gemma 4 E4B, their
+abliterated versions and Qwen3.5 4B corrected all eight, and Qwen3.5 2B five. Gemma
+4 E2B took 16 s and up to 4.8 GB of memory, E4B 30 s and 8 GB. In an earlier run E4B
+left out a sentence, which the marked changes show. Some revisions waited
+a minute or more while the model thought out of sight, so the helper now sets the
+thinking budget to zero; 14 revisions in a row then started at once.
+
+- [ ] Try both on the [reference desktop and an older laptop](HARDWARE.md),
+  with longer texts. Record time to first token and memory.
+- [ ] Run Gemma 4 26B on 16 GB of memory and a real 8 GB card, AMD and NVIDIA. Record
+  time, memory and what the sandbox shows of the card.
+- [ ] Run the abliterated Qwen3.5 models and Gemma 4 26B, which were not run for this change.
+- [ ] Check Orca, and small windows.
+- [ ] Ask volunteers where a revision or summary helped, and where it misled
+  them. Collect no automatic usage data.
 
 ## Verification and maintenance
 

@@ -210,6 +210,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   on a **Copilot** page the model answers questions about the whole plan and drafts
   changes to its own settings, each checked, previewed and applied or dismissed by the
   planner. llama-server now runs in a bubblewrap sandbox, so real plans can be read.
+  22 Dec 2026: the owner asked to continue into everyday apps, so Writer drafts revisions
+  of selected text and People's Archive summarises a selected passage
+  ([what each is given](LOCAL-AI-PLAN.md#4-expand-to-everyday-apps)).
   Still open: qualifying the Models package, hardware and accessibility checks, the
   remaining Planner cases, the before-and-after comparison and the volunteer review.*
 

@@ -28,7 +28,7 @@ expect "one app: Planner, whose tests take in Resources' files" "apps/planner/sr
 expect "Resources, read by Planner's tests" "apps/resources/src/store.vala" "resources planner exchange"
 expect "the shared theme" "crimson-gtk/theme.vala" "$GTK"
 expect "the signed exchange" "apps/exchange/signed.vala" "council resources planner exchange"
-expect "Models' client, compiled into Shell and Planner" "apps/models/client/helper.vala" "models shell planner"
+expect "Models' client, compiled into the apps that ask a model" "apps/models/client/helper.vala" "models shell planner utilities archive"
 expect "Assistant system commands" "apps/models/src/system.vala" "models shell"
 expect "Local app commands" "apps/models/src/desktop.vala" "models shell"
 expect "Weather answers and live tiles" "apps/weather/src/forecast.vala" "weather models shell"

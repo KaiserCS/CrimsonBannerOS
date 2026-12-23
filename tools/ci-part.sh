@@ -119,6 +119,9 @@ utilities)
   # Writer: the minutes on real pages (a word spelt wrong), the start page, find in a table, Save as; and light
   for s in doc start find save; do draw writer-$s $U/crimson-writer --sample $s; done
   draw writer-light $U/crimson-writer --sample doc --light
+  # Writer: a local model's revision to look over (Models' stand-in helper)
+  CRIMSON_MODELS_HELPER=$PWD/apps/models/test/fake-helper.py FAKE_HELPER_ANSWER=$PWD/utilities/test/revision-answer.json \
+    draw writer-revise $U/crimson-writer --sample revise
   # Wallpapers: found online (sample results, no network) and my own
   for s in online local; do draw wall-$s $U/crimson-wallpaper --sample $s; done
   draw wall-light $U/crimson-wallpaper --sample online --light
@@ -215,6 +218,7 @@ archive)
   model apps/archive
   apps/archive/build.sh
   for page in shelf find sources reader; do draw archive-$page apps/archive/build/crimson-archive --sample $page; done
+  CRIMSON_MODELS_HELPER=$PWD/apps/models/test/fake-helper.py draw archive-summary apps/archive/build/crimson-archive --sample summary
   draw archive-shelf-light apps/archive/build/crimson-archive --sample shelf --light
   ;;
 
@@ -296,7 +300,7 @@ models)
   # a stand-in helper describes a library and writes the answers: no model, no network
   CRIMSON_MODELS_HELPER=$F draw models-library $M --page library
   CRIMSON_MODELS_HELPER=$F draw models-library-light $M --page library --light
-  CRIMSON_MODELS_HELPER=$F draw models-downloading $M --page library --download Qwen3-4B-Q4_K_M
+  CRIMSON_MODELS_HELPER=$F draw models-downloading $M --page library --download Qwen3.5-4B-Q4_K_M
   CRIMSON_MODELS_HELPER=$F FAKE_HELPER=empty draw models-empty $M --page library
   CRIMSON_MODELS_HELPER=$F draw models-ask $M --page ask --sample answers
   CRIMSON_MODELS_HELPER=$F draw models-ask-stopped $M --page ask --sample stopped

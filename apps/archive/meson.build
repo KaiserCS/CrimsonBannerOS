@@ -11,7 +11,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         dependency('libarchive'), meson.get_compiler('vala').find_library('posix'), cc.find_library('m', required: false)]
 
 # books, the shelf and the sources: no GTK, so the tests run anywhere
-model = files('src/book.vala', 'src/xhtml.vala', 'src/library.vala', 'src/samples.vala', 'src/sources.vala')
+model = files('src/book.vala', 'src/xhtml.vala', 'src/library.vala', 'src/samples.vala', 'src/sources.vala', 'src/passage.vala')
 
 unit = executable('archive-unit', model, 'test/unit.vala', dependencies: base)
 test('books, the shelf and the sources (through a stand-in server)', unit, timeout: 120)
@@ -25,7 +25,13 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-archive', model, theme, theme_resources, 'src/window.vala', 'src/reader.vala', 'src/main.vala',
+  # Models' helper client (Summarise: LOCAL-AI-PLAN.md), copied as the theme is; Models itself is only needed at run time
+  models_client = []
+  foreach f : ['helper', 'answer', 'picker']
+    models_client += configure_file(input: tree / 'apps/models/client' / f + '.vala', output: 'models-' + f + '.vala', copy: true)
+  endforeach
+  executable('crimson-archive', model, theme, theme_resources, models_client, 'src/window.vala', 'src/reader.vala',
+    'src/summarypanel.vala', 'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-archive.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-archive.png')
