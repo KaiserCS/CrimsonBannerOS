@@ -24,8 +24,9 @@ Tasks (version 1):
                     were given, in order; the client shows what would change, and a person replaces the text or not.
   summarise_passage People's Archive: summarise the passage a reader selected, from its numbered paragraphs, referring
                     to them as {S1}; the client checks those references and links them to the page.
-  ask               a person's own question. Only Voice Assistant sets assistant to true, for spoken answers with
-                    sources. Its done may carry source_note (the references given to the model) and notice (what the
+  ask               a person's own question. history: the conversation so far, oldest first, as {question, answer};
+                    the newest that fit in HISTORY_ROOM are given to the model, and the rest left out. Only Voice
+                    Assistant sets assistant to true, for spoken answers with sources. Its done may carry source_note (the references given to the model) and notice (what the
                     references don't cover).
   download          a model from the catalogue, by its ID: progress events while it comes, then its SHA-256 is
                     checked against the publisher's before it joins the library. Cancelling pauses it: the partial
@@ -62,6 +63,9 @@ TASKS = ("discover", "explain_proposal", "advise_plan", "suggest_changes", "revi
          "ask", "download", "import", "remove", "check")
 MAX_REQUEST = 64 * 1024
 MAX_PROMPT = 8000
+MAX_HISTORY = 100
+HISTORY_ROOM = 12000        # bytes of earlier questions and answers: with the question and its answer they fit CHAT_CONTEXT
+CHAT_CONTEXT = 8192
 
 # Every model run starts from these values, whichever model, app or task asks: run() puts them first, in one place.
 VALUES = (
@@ -414,6 +418,24 @@ def text_given(request, longest):
     return paragraphs
 
 
+def conversation(request):
+    """The conversation so far as the model reads it: whole turns only, the newest ones that fit."""
+    history = request.get("history", [])
+    if not isinstance(history, list) or not all(
+            isinstance(turn, dict) and set(turn) == {"question", "answer"}
+            and all(isinstance(text, str) and text.strip() for text in turn.values()) for turn in history):
+        raise RequestError("bad_request", "Give the conversation as questions with their answers.")
+    if len(history) > MAX_HISTORY:
+        raise RequestError("too_large", f"A conversation can carry up to {MAX_HISTORY} questions.")
+    kept, room = [], HISTORY_ROOM
+    for turn in reversed(history):
+        room -= sum(len(text.encode()) for text in turn.values())
+        if room < 0:
+            break
+        kept[:0] = [{"role": "user", "content": turn["question"]}, {"role": "assistant", "content": turn["answer"]}]
+    return kept
+
+
 def revision_request(request):
     how, instruction = request.get("how"), request.get("instruction", "")
     if how in REVISIONS:
@@ -457,7 +479,7 @@ def run(request, out, stop):
     extra = {}
     path = model_path(root, request.get("model"))
     threads = number_in(request, "threads", 1, max(1, os.cpu_count() or 1), min(2, os.cpu_count() or 1))
-    schema, context = None, 4096
+    schema, context, history = None, 4096, []
     if task == "explain_proposal":
         system, prompt = EXPLAIN_SYSTEM, explain_prompt(request.get("facts"))
         tokens = number_in(request, "max_tokens", 16, 1024, 256)
@@ -494,6 +516,9 @@ def run(request, out, stop):
             raise RequestError("bad_request", "Write a question first.")
         if len(prompt) > MAX_PROMPT:
             raise RequestError("too_large", f"Questions can be up to {MAX_PROMPT} characters.")
+        history = conversation(request)
+        if history:
+            context = CHAT_CONTEXT
         system = None
         if request.get("assistant") is True:
             system = ASSISTANT_SYSTEM
@@ -518,7 +543,7 @@ def run(request, out, stop):
     out.send("status", text="Loading the model…")
     try:
         cut = engine.answer(path, prompt, stop, emit, lambda text: out.send("status", text=text), threads, tokens, system,
-                            schema, context)
+                            schema, context, history)
     except engine.Busy as error:
         raise RequestError("busy", str(error)) from None
     except engine.Cancelled:

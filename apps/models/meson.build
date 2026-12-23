@@ -45,7 +45,7 @@ if get_option('app')
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
   executable('crimson-models', model, theme, theme_resources, 'client/answer.vala', 'src/downloads.vala',
-    'src/library-page.vala', 'src/ask-page.vala', 'src/assistant-page.vala', 'src/microphone.vala', 'src/window.vala', 'src/main.vala',
+    'src/library-page.vala', 'src/conversations.vala', 'src/ask-page.vala', 'src/assistant-page.vala', 'src/microphone.vala', 'src/window.vala', 'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-models.desktop', 'crimson-assistant.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-models.png')

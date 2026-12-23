@@ -2,6 +2,53 @@
 // The assistant shares the library and the same one-at-a-time helper as Ask.
 namespace Models {
 
+/// One request in a conversation: the answer, its sources, and what can be done with it.
+private class AssistantTurn : Gtk.Box {
+    public AnswerSheet sheet = new AnswerSheet ();
+    private Gtk.Expander sources = new Gtk.Expander ("Sources");
+    private Gtk.Label citations = Crimson.muted ("");
+    private Gtk.Button copy = new Gtk.Button.with_label ("Copy");
+    public Gtk.Button read = new Gtk.Button.with_label ("Read aloud");
+
+    public AssistantTurn (string question) {
+        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
+        sheet.question = question;
+        sheet.who_line = "Desktop";
+        sheet.text = sheet.note = "";
+        append (sheet);
+        citations.wrap_mode = Pango.WrapMode.WORD_CHAR;
+        citations.selectable = true;
+        citations.margin_top = 8;
+        citations.margin_start = 18;
+        sources.child = citations;
+        sources.margin_top = 12;
+        sources.visible = false;
+        append (sources);
+        copy.clicked.connect (() => {
+            get_clipboard ().set_text (sheet.text);
+            copy.label = "Copied";
+        });
+        var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        copy.add_css_class ("flat");
+        read.add_css_class ("flat");
+        copy.visible = read.visible = false;
+        actions.append (copy);
+        actions.append (read);
+        sheet.add_action (actions);
+    }
+
+    public void cite (string text) {
+        citations.label = text;
+        sources.visible = true;
+    }
+
+    /// There's a whole answer to copy or hear.
+    public void ready () {
+        copy.visible = true;
+        read.visible = Speech.can_speak ();
+    }
+}
+
 public class AssistantPage : Gtk.Box {
     private weak ModelsWindow win;
     private enum State { IDLE, WAITING, RECORDING, TRANSCRIBING, DESKTOP, ASKING, SPEAKING }
@@ -10,22 +57,19 @@ public class AssistantPage : Gtk.Box {
     private string[] ids = {};
     private Gtk.Label availability = Crimson.muted ("");
     private Gtk.Label heading = new Gtk.Label ("How can I help?");
-    private Gtk.Expander sources = new Gtk.Expander ("Sources");
-    private Gtk.Label citations = Crimson.muted ("");
     private Gtk.Label status = new Gtk.Label ("");
     private Gtk.Label hint = Crimson.muted ("");
     private Gtk.Label setup_info = Crimson.muted ("");
     private Gtk.Button talk = Crimson.pill ("Talk", true);
     private Gtk.Button setup_input = Crimson.pill ("Set up input");
     private Gtk.Button library_key = Crimson.pill ("Open library");
-    private Gtk.Button copy = new Gtk.Button.with_label ("Copy");
-    private Gtk.ScrolledWindow content = new Gtk.ScrolledWindow ();
+    private ConversationTabs tabs = new ConversationTabs ();
+    private Gtk.Stack content = new Gtk.Stack ();
     private Gtk.Box welcome = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
     private Gtk.Stack setup_pages = new Gtk.Stack ();
     private Gtk.Button wait_key = Crimson.pill ("Listen for wake word");
     private Gtk.Button send = Crimson.pill ("Ask", true);
     private Gtk.Button stop_key = Crimson.pill ("Stop");
-    private Gtk.Button read = new Gtk.Button.with_label ("Read aloud");
     private Gtk.Button clear = new Gtk.Button.with_label ("Clear");
     private Gtk.CheckButton aloud = new Gtk.CheckButton.with_label ("Speak voice replies");
     private Gtk.Entry entry = new Gtk.Entry ();
@@ -33,13 +77,20 @@ public class AssistantPage : Gtk.Box {
     private Gtk.MenuButton setup = new Gtk.MenuButton ();
     private Gtk.Grid examples = new Gtk.Grid ();
     private Gtk.DrawingArea mic = new Gtk.DrawingArea ();
-    private AnswerSheet sheet = new AnswerSheet ();
+    private Gtk.CheckButton from_desktop = new Gtk.CheckButton.with_label ("Listen from the desktop, even with Models closed");
+    /// What's being answered, and the tab it's in.
+    private Answer? answering;
+    private Conversation? answering_in;
     private Request? request;
     private Cancellable? command;
     private Speech? audio;
     private uint tick;
     private int elapsed;
-    private bool readable;
+    /// The desktop listens for the wake word itself (../../../shell/src/wake.vala), so this page needn't.
+    private bool desktop_on;
+    /// Held while this page uses the microphone or speaks, so the desktop's listening makes way.
+    private uint voice_name_id;
+    public bool idle { get; private set; default = true; }
 
     public AssistantPage (ModelsWindow window) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 14);
@@ -63,21 +114,21 @@ public class AssistantPage : Gtk.Box {
         header.append (setup);
         append (header);
 
+        clear.add_css_class ("flat");
+        clear.hexpand = true;
+        clear.halign = Gtk.Align.END;
+        clear.valign = Gtk.Align.CENTER;
+        clear.tooltip_text = "Clear this conversation";
+        tabs.append (clear);
+        append (tabs);
+
         // Keep the question and Stop controls in reach even with a long answer.
-        var reading = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        reading.append (welcome);
-        reading.append (sheet);
-        citations.wrap_mode = Pango.WrapMode.WORD_CHAR;
-        citations.selectable = true;
-        citations.margin_top = 8;
-        citations.margin_start = 18;
-        sources.child = citations;
-        sources.margin_top = 12;
-        sources.visible = false;
-        reading.append (sources);
-        content.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        var opening = new Gtk.ScrolledWindow ();
+        opening.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        opening.child = welcome;
         content.vexpand = true;
-        content.child = reading;
+        content.add_named (opening, "welcome");
+        content.add_named (tabs.pages, "conversation");
         append (content);
 
         welcome.vexpand = true;
@@ -99,11 +150,6 @@ public class AssistantPage : Gtk.Box {
         example ("Read the headlines", "x-office-document-symbolic", 0, 2);
         example ("Any weather alerts?", "dialog-warning-symbolic", 1, 2);
         welcome.append (examples);
-        sheet.notify["visible"].connect (() => {
-            welcome.visible = !sheet.visible;
-            if (!sheet.visible) sources.visible = false;
-            content.vadjustment.value = 0;
-        });
 
         var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 14);
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
@@ -156,29 +202,22 @@ public class AssistantPage : Gtk.Box {
         local.append (library_key);
         append (local);
 
-        copy.clicked.connect (() => {
-            get_clipboard ().set_text (sheet.text);
-            copy.label = "Copied";
-        });
-        read.clicked.connect (() => speak.begin ());
         clear.clicked.connect (() => {
-            stop ();
-            sheet.question = sheet.text = sheet.note = "";
-            sheet.visible = false;
+            if (answering == null || answering_in == tabs.current) stop ();
+            tabs.current.forget ();
             entry.text = "";
-            set_state (State.IDLE);
+            show_talk ();
             entry.grab_focus ();
         });
-        var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        copy.add_css_class ("flat");
-        read.add_css_class ("flat");
-        clear.add_css_class ("flat");
-        actions.append (copy);
-        actions.append (read);
-        actions.append (clear);
-        sheet.add_action (actions);
-        sheet.visible = false;
+        tabs.leaving.connect ((old) => { old.draft = entry.text; old.model = selected_model; });
+        tabs.switched.connect (() => {
+            entry.text = tabs.current.draft;
+            choose (tabs.current.model);
+            show_talk ();
+        });
+        tabs.closed.connect ((gone) => { if (gone == answering_in) stop (); });
 
+        map.connect (() => ask_desktop.begin ());
         unmap.connect (() => stop ());
         window.notify["is-active"].connect (() => {
             if ((state == State.RECORDING || state == State.WAITING || state == State.TRANSCRIBING) && !win.is_active) stop ();
@@ -256,6 +295,22 @@ public class AssistantPage : Gtk.Box {
         var help = Crimson.muted ("");
         help.max_width_chars = 38;
         wake.append (help);
+        from_desktop.visible = false;
+        var from_desktop_label = (Gtk.Label) from_desktop.get_last_child ();
+        from_desktop_label.wrap = true;
+        from_desktop_label.max_width_chars = 34;
+        wake.append (from_desktop);
+        var desktop_help = Crimson.muted ("The microphone stays on while you’re signed in and the screen is unlocked. The taskbar’s microphone lights up while it listens.");
+        desktop_help.max_width_chars = 38;
+        from_desktop.bind_property ("visible", desktop_help, "visible", BindingFlags.SYNC_CREATE);
+        wake.append (desktop_help);
+        from_desktop.toggled.connect (() => {
+            if (from_desktop.active == desktop_on) return;
+            Assistant.set_desktop_listens.begin (from_desktop.active, (o, res) => {
+                if (!Assistant.set_desktop_listens.end (res)) help.label = "Couldn’t reach the desktop to change this.";
+                ask_desktop.begin ();
+            });
+        });
         phrase.activate.connect (() => save.clicked ());
         save.clicked.connect (() => {
             var value = phrase.text.strip ();
@@ -265,7 +320,8 @@ public class AssistantPage : Gtk.Box {
             }
             try {
                 Speech.remember_wake_word (value);
-                set_state (State.IDLE, value == "" ? "Wake word removed." : "Wake word saved. Choose Listen for wake word to start.");
+                set_state (State.IDLE, value == "" ? "Wake word removed." : desktop_on
+                    ? "Wake word saved. The desktop is listening for it." : "Wake word saved. Choose Listen for wake word to start.");
                 pop.popdown ();
             } catch (FileError e) { help.label = "Couldn’t save the wake word. Check your configuration folder."; }
         });
@@ -347,7 +403,8 @@ public class AssistantPage : Gtk.Box {
         pop.child = scroll;
         pop.show.connect (() => {
             phrase.text = Speech.wake_word ();
-            help.label = "Select Listen for wake word in Assistant to start listening. Save an empty field to remove the phrase.";
+            help.label = "“Listen for wake word” on this page listens until you stop it or switch away. Save an empty field to remove the phrase.";
+            ask_desktop.begin ();
             var missing = Speech.missing ();
             details.visible = download.visible = !FileUtils.test (Speech.model_path (), FileTest.IS_REGULAR);
             setup_info.wrap_mode = Pango.WrapMode.WORD_CHAR;
@@ -401,12 +458,38 @@ public class AssistantPage : Gtk.Box {
         else if (!lib.runtime) availability.label = "Install llama.cpp’s llama-server for model answers. Desktop commands still work.";
         else if (next.length == 0) availability.label = "Add a GGUF in Library for model answers. Desktop commands still work.";
         else if (lib.discovery.isolation != "bubblewrap") availability.label = "The model will run without a sandbox. Only use trusted files.";
-        else availability.label = "Answers run locally. Each question starts fresh.";
+        else availability.label = "Answers run locally. The model sees what was said earlier in this tab.";
+    }
+
+    public bool tab_key (uint k, Gdk.ModifierType mods) { return tabs.key (k, mods); }
+
+    private async void ask_desktop () {
+        var on = yield Assistant.desktop_listens ();
+        bool changed = desktop_on != (on == true);
+        from_desktop.visible = on != null;
+        desktop_on = on == true;
+        from_desktop.active = desktop_on;
+        if (changed && state == State.IDLE) set_state (State.IDLE);
+    }
+
+    private bool can_wait () {
+        return !desktop_on && Speech.missing () == null && Speech.wake_word () != "";
+    }
+
+    /// The conversation in front, or the microphone when there's nothing in it yet or it's listening.
+    private void show_talk () {
+        bool hearing = state == State.WAITING || state == State.RECORDING || state == State.TRANSCRIBING;
+        content.visible_child_name = tabs.current.empty || hearing ? "welcome" : "conversation";
+        clear.sensitive = !tabs.current.empty;
     }
 
     private void set_state (State next, string? message = null) {
         state = next;
-        bool idle = next == State.IDLE;
+        idle = next == State.IDLE;
+        if (idle && voice_name_id != 0) { Bus.unown_name (voice_name_id); voice_name_id = 0; }
+        else if (!idle && voice_name_id == 0)
+            voice_name_id = Bus.own_name (BusType.SESSION, "org.crimsonbanner.Models.Voice", BusNameOwnerFlags.NONE);
+        show_talk ();
         bool live = next == State.RECORDING;
         if (!live && tick != 0) { Source.remove (tick); tick = 0; }
         models.sensitive = setup.sensitive = examples.sensitive = idle;
@@ -416,17 +499,16 @@ public class AssistantPage : Gtk.Box {
         aloud.sensitive = idle && Speech.can_speak ();
         send.sensitive = idle && entry.text.strip () != "";
         var missing = idle ? Speech.missing () : null;
-        wait_key.visible = idle && missing == null && Speech.wake_word () != "";
+        wait_key.visible = idle && can_wait ();
         setup_input.visible = missing != null;
         talk.visible = (idle && missing == null) || live;
         talk.label = live ? "Finish" : "Talk";
         talk.sensitive = true;
         stop_key.visible = !idle;
         stop_key.label = live ? "Cancel" : "Stop";
-        read.visible = idle && readable && Speech.can_speak ();
-        copy.visible = idle && readable;
         examples.visible = idle;
-        heading.label = idle ? "How can I help?" : live ? "Listening…" :
+        bool answers = next == State.DESKTOP || next == State.ASKING;    // in another tab, if the welcome is showing
+        heading.label = idle || answers ? "How can I help?" : live ? "Listening…" :
             next == State.WAITING ? "Waiting for your wake word" :
             next == State.SPEAKING ? "Reading aloud…" : "Transcribing…";
         mic.queue_draw ();
@@ -447,8 +529,11 @@ public class AssistantPage : Gtk.Box {
             hint.label = (Speech.has_kokoro () ? Speech.VOICES[voices.selected] : "eSpeak NG") + " · Microphone off";
             break;
         default:
+            var ready = "Microphone off. Press Talk or Ctrl+Space to record.";
+            if (desktop_on && Speech.wake_word () != "")
+                ready = "The desktop is listening for “%s”. You can also press Talk or Ctrl+Space.".printf (Speech.wake_word ());
             status.label = missing == null ? "Ready to talk" : "Speech input needs setup";
-            hint.label = message ?? missing ?? "Microphone off. Press Talk or Ctrl+Space to record.";
+            hint.label = message ?? missing ?? ready;
             break;
         }
         status.announce (message ?? status.label, Gtk.AccessibleAnnouncementPriority.MEDIUM);
@@ -470,8 +555,6 @@ public class AssistantPage : Gtk.Box {
     private async void listen (string phrase = "") {
         var session = new Speech ();
         audio = session;
-        sheet.visible = false;
-        readable = false;
         try {
             string? text = null;
             if (phrase != "") {
@@ -521,13 +604,13 @@ public class AssistantPage : Gtk.Box {
         }
     }
 
-    private async void speak (string? preview = null) {
-        if (state != State.IDLE || (preview == null && (!readable || sheet.text == ""))) return;
+    private async void speak (string text) {
+        if (state != State.IDLE || text == "") return;
         var session = new Speech ();
         audio = session;
         set_state (State.SPEAKING);
         string? error = null;
-        try { yield session.speak (preview ?? sheet.text, Speech.VOICES[voices.selected]); } catch (Error e) { error = e.message; }
+        try { yield session.speak (text, Speech.VOICES[voices.selected]); } catch (Error e) { error = e.message; }
         if (session != audio) return;
         audio = null;
         set_state (State.IDLE, error);
@@ -541,8 +624,12 @@ public class AssistantPage : Gtk.Box {
             var old = request;
             request = null;
             old.cancel ();
-            sheet.mark ("Incomplete");
-            sheet.note = "Stopped before the answer was complete.";
+        }
+        if (answering != null) {
+            var turn = turn_of (answering);
+            turn.sheet.mark ("Incomplete");
+            turn.sheet.note = "Stopped before the answer was complete.";
+            finish (AnswerState.STOPPED);
         }
         set_state (State.IDLE, "Stopped.");
         return true;
@@ -551,16 +638,19 @@ public class AssistantPage : Gtk.Box {
     private async void submit (bool voice) {
         var words = entry.text.strip ();
         if (state != State.IDLE || words == "") return;
-        content.vadjustment.value = 0;
-        sources.visible = sources.expanded = false;
-        copy.label = "Copy";
-        sheet.question = words;
-        sheet.visible = true;
-        sheet.who_line = "Desktop";
-        sheet.mark (null);
-        sheet.note = "";
-        readable = false;
-        sheet.text = "";
+        var talk = tabs.current;
+        var history = talk.answers.history ();
+        var a = new Answer ("", "Desktop", words);
+        a.desktop = true;
+        var shown = new AssistantTurn (words);
+        var sheet = shown.sheet;
+        shown.read.clicked.connect (() => speak.begin (sheet.text));
+        bind_property ("idle", shown.read, "sensitive", BindingFlags.SYNC_CREATE);
+        talk.add (a, shown);
+        answering = a;
+        answering_in = talk;
+        entry.text = "";
+        talk.follow ();
         var current = new Cancellable ();
         command = current;
         set_state (State.DESKTOP);
@@ -570,53 +660,65 @@ public class AssistantPage : Gtk.Box {
         if (reply == null) reply = Assistant.desktop_reply (words, new DateTime.now_local ());
         if (reply != null) {
             sheet.text = reply;
-            readable = true;
+            shown.ready ();
+            finish (AnswerState.DONE);
             set_state (State.IDLE);
-            if (voice && aloud.active) speak.begin ();
+            if (voice && aloud.active) speak.begin (reply);
             return;
         }
         var lib = win.lib;
         if (lib == null || !lib.runtime || models.selected >= ids.length) {
             sheet.text = availability.label;
+            finish (AnswerState.DONE);
             set_state (State.IDLE);
             return;
         }
         var id = ids[models.selected];
         sheet.who_line = "Answer from " + lib.model (id).name;
-        sheet.text = "";
+        a.desktop = false;
         win.remember_last (id);
         set_state (State.ASKING);
-        var turn = new Request (win.program, Assistant.question (id, words), 900);
+        var turn = new Request (win.program, Assistant.question (id, words, history.get_length () > 0 ? history : null), 900);
         request = turn;
         string turn_id = turn.id;
         turn.status.connect ((msg) => { if (request != null && request.id == turn_id) status.label = msg; });
-        turn.delta.connect ((part) => { if (request != null && request.id == turn_id) sheet.text += part; });
+        turn.delta.connect ((part) => { if (request != null && request.id == turn_id) { a.add (part); sheet.text = a.text; } });
         turn.failed.connect ((code, msg) => {
             if (request == null || request.id != turn_id) return;
             request = null;
             sheet.mark (sheet.text == "" ? "Not answered" : "Incomplete");
             sheet.note = msg;
+            finish (AnswerState.FAILED, msg);
             set_state (State.IDLE);
         });
         turn.done.connect ((event) => {
             if (request == null || request.id != turn_id) return;
             request = null;
-            readable = sheet.text.strip () != "";
+            bool readable = a.text.strip () != "";
+            if (readable) shown.ready ();
             var note = Discovery.text_of (event, "source_note");
             if (!readable) sheet.note = "The model returned no answer.";
             else if (note != "") {
                 sheet.note = "Model summary. Check the sources below.";
-                citations.label = note.has_prefix ("Sources: ") ? note.substring (9) : note;
-                sources.visible = true;
+                shown.cite (note.has_prefix ("Sources: ") ? note.substring (9) : note);
             }
             else {
                 var notice = Discovery.text_of (event, "notice");
                 sheet.note = notice != "" ? notice : "Model answers can be wrong. Check important details.";
             }
+            finish (AnswerState.DONE);
             set_state (State.IDLE);
             sheet.announce ("Answer from " + lib.model (id).name, Gtk.AccessibleAnnouncementPriority.MEDIUM);
-            if (voice && aloud.active) speak.begin ();
+            if (voice && aloud.active) speak.begin (a.text);
         });
+    }
+
+    private AssistantTurn turn_of (Answer a) { return (AssistantTurn) answering_in.widget_of (a); }
+
+    private void finish (AnswerState how, string failure = "") {
+        answering.finish (how, failure);
+        answering = null;
+        answering_in = null;
     }
 
 }

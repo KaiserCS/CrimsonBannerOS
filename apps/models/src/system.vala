@@ -14,6 +14,23 @@ namespace Models.Assistant {
         return reply;
     }
 
+    /// Whether the desktop listens for the wake word, with Models closed too (shell/src/wake.vala); null when it can't.
+    public async bool? desktop_listens () {
+        try {
+            var all = (yield shell_call ("GetSettings", null, "(a{ss})", new Cancellable ())).get_child_value (0);
+            string value;
+            if (all.lookup ("VoiceWakeWord", "s", out value)) return value == "true";
+        } catch (Error e) { }
+        return null;
+    }
+
+    public async bool set_desktop_listens (bool on) {
+        try {
+            yield shell_call ("SetSetting", new Variant ("(ss)", "VoiceWakeWord", on.to_string ()), "()", new Cancellable ());
+            return true;
+        } catch (Error e) { return false; }
+    }
+
     private async string status_reply (string key, Cancellable cancel) throws Error {
         var state = (yield shell_call ("PanelState", null, "(a{ss})", cancel)).get_child_value (0);
         string value;

@@ -147,6 +147,8 @@ shell)
   XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" crimson-gtk/test/in-compositor.sh \
     env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- python shell/test/accessibility.py \
     shell/build/crimson-shell utilities/build/crimson-panels
+  crimson-gtk/test/in-compositor.sh dbus-run-session -- shell/test/wake-word.sh "$PWD/shell/build/crimson-shell" \
+    "$OUT/shell-wake-word.png"
   XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" draw shell-start shell/build/crimson-shell
   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh "$OUT/shell-session.png" "$PWD/shell/build/crimson-shell" \
     "$PWD/utilities/build/crimson-files" "$PWD/utilities/build/crimson-calculator"
@@ -305,6 +307,7 @@ models)
   CRIMSON_MODELS_HELPER=$F FAKE_HELPER=empty draw models-empty $M --page library
   CRIMSON_MODELS_HELPER=$F draw models-ask $M --page ask --sample answers
   CRIMSON_MODELS_HELPER=$F draw models-ask-stopped $M --page ask --sample stopped
+  CRIMSON_MODELS_HELPER=$F draw models-conversation $M --page ask --sample conversation
   CRIMSON_MODELS_HELPER=$F FAKE_HELPER=no-runtime draw models-ask-missing $M --page ask
   CRIMSON_MODELS_HELPER=$F draw models-asking $M --page ask --ask "Why does a plan keep a stock buffer?"
   CRIMSON_MODELS_HELPER=$F draw models-assistant $M --page assistant

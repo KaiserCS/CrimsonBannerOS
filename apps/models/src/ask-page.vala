@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Ask page (PLAN.md, "Ask"): each answer on its own sheet, naming the model that wrote it, kept until the window
-// closes and never written anywhere; the question at the bottom, as in a conversation; Ask turning into Stop in the
-// same place. Each question is asked on its own: earlier answers aren't sent with the next.
+// The Ask page (PLAN.md, "Ask"): conversations in tabs, each answer on its own sheet, naming the model that wrote it,
+// kept until its tab or the window closes and never written anywhere; the question at the bottom; Ask turning into
+// Stop in the same place. A question goes with what was said before it in the same tab.
 namespace Models {
 
 public class AskPage : Gtk.Box {
     private weak ModelsWindow win;
-    private Answers answers = new Answers ();
-    private HashTable<Answer, AnswerSheet> sheets = new HashTable<Answer, AnswerSheet> (direct_hash, direct_equal);
+    private ConversationTabs tabs = new ConversationTabs ();
     private Answer? writing = null;
+    /// The conversation the answer being written is in.
+    private Conversation? writing_in = null;
     private Request? request = null;
 
     private Gtk.DropDown model_choice;
@@ -20,9 +21,6 @@ public class AskPage : Gtk.Box {
     private Gtk.Label threads_words;
     private Gtk.Stack body = new Gtk.Stack ();
     private Gtk.Box empty_slot = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-    private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
-    private Gtk.Box sheet_list = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
-    private Gtk.Label dropped = new Gtk.Label ("");
     private Gtk.TextView question = new Gtk.TextView ();
     private Gtk.ScrolledWindow question_frame = new Gtk.ScrolledWindow ();
     private Gtk.Button ask_button;
@@ -81,19 +79,8 @@ public class AskPage : Gtk.Box {
         settings.popover = pop;
         top.append (settings);
         append (top);
-
-        // the answers, oldest at the top and the newest beside the question
-        dropped.add_css_class ("caption");
-        dropped.xalign = 0;
-        dropped.visible = false;
-        var list_col = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
-        list_col.append (dropped);
-        list_col.append (sheet_list);
-        list_col.valign = Gtk.Align.END;
-        scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
-        scroll.child = list_col;
-        scroll.vexpand = true;
-        body.add_named (scroll, "answers");
+        append (tabs);
+        body.add_named (tabs.pages, "answers");
         var welcome = Crimson.empty_state ("document-edit-symbolic", "Ask the model directly",
             "Write a question or paste text below. It skips desktop commands and sources. Every local model run here starts with the project’s socialist values.");
         body.add_named (welcome, "welcome");
@@ -126,13 +113,13 @@ public class AskPage : Gtk.Box {
         question.add_controller (keys);
 
         var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
-        var hint = new Gtk.Label ("Ctrl+Enter to send. Each prompt starts fresh. Answers disappear when you close the window.");
+        var hint = new Gtk.Label ("Ctrl+Enter to send. The model sees what was said earlier in this tab. Closing the tab or the window clears it.");
         hint.add_css_class ("caption");
         hint.xalign = 0;
         hint.wrap = true;
         hint.hexpand = true;
         foot.append (hint);
-        forget_button = Crimson.pill ("Forget answers");
+        forget_button = Crimson.pill ("Clear conversation");
         forget_button.valign = Gtk.Align.CENTER;
         forget_button.sensitive = false;
         forget_button.clicked.connect (forget);
@@ -150,10 +137,14 @@ public class AskPage : Gtk.Box {
                               + ".question-field textview, .question-field textview text { background-color: transparent; }");
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
-        answers.removed.connect ((a) => {
-            var sheet = sheets.get (a);
-            if (sheet != null) { sheet_list.remove (sheet); sheets.remove (a); }
+        tabs.leaving.connect ((old) => { old.draft = question.buffer.text; old.model = wanted; });
+        tabs.switched.connect (() => {
+            question.buffer.text = tabs.current.draft;
+            if (tabs.current.model != "") wanted = tabs.current.model;
+            models_changed ();
+            focus_question ();
         });
+        tabs.closed.connect ((gone) => { if (gone == writing_in) request.cancel (); });
         models_changed ();
     }
 
@@ -178,6 +169,9 @@ public class AskPage : Gtk.Box {
         for (int i = 0; i < model_ids.length; i++) if (model_ids[i] == id) model_choice.selected = i;
     }
 
+    /// A tab's keys (conversations.vala).
+    public bool tab_key (uint k, Gdk.ModifierType mods) { return tabs.visible && tabs.key (k, mods); }
+
     public void focus_question () {
         if (question.get_mapped () || body.visible_child_name == "answers") question.grab_focus ();
     }
@@ -197,7 +191,8 @@ public class AskPage : Gtk.Box {
 
         for (var c = empty_slot.get_first_child (); c != null; c = empty_slot.get_first_child ()) empty_slot.remove (c);
         bool can_ask = lib != null && lib.runtime && ids.length > 0;
-        if (!can_ask && answers.list.length == 0) {
+        bool blank = tabs.current.empty;
+        if (!can_ask && blank) {
             Gtk.Box empty;
             if (lib == null) {
                 empty = Crimson.empty_state ("dialog-warning-symbolic", "Models can't see its library",
@@ -224,20 +219,27 @@ public class AskPage : Gtk.Box {
             empty_slot.append (empty);
             body.visible_child_name = "empty";
         } else {
-            body.visible_child_name = answers.list.length == 0 ? "welcome" : "answers";
+            body.visible_child_name = blank ? "welcome" : "answers";
         }
         // the choices only once there's something to ask with
-        bool choosing = (lib != null && lib.runtime && ids.length > 0) || answers.list.length > 0;
+        bool choosing = (lib != null && lib.runtime && ids.length > 0) || !blank;
+        tabs.visible = choosing;
         model_choice.visible = length_choice.visible = settings_button.visible = choosing;
         model_choice.sensitive = ids.length > 0 && writing == null;
         bool field = can_ask || writing != null;
         question_frame.visible = field;
-        ask_button.get_parent ().visible = field || answers.list.length > 0;
+        ask_button.get_parent ().visible = field || !blank;
         update_send ();
     }
 
     private void update_send () {
-        ask_button.sensitive = writing != null || (chosen () != "" && question.buffer.text.strip () != "");
+        // one answer at a time: another tab's is stopped in its own tab
+        bool here = writing != null && writing_in == tabs.current;
+        ask_button.label = here ? "STOP" : "ASK";
+        ask_button.update_property (Gtk.AccessibleProperty.LABEL, here ? "Stop the answer" : "Ask", -1);
+        ask_button.sensitive = here || (writing == null && chosen () != "" && question.buffer.text.strip () != "");
+        ask_button.tooltip_text = writing != null && !here ? "Another conversation is being answered." : null;
+        forget_button.sensitive = !tabs.current.empty;
     }
 
     private void open_software () {
@@ -255,48 +257,55 @@ public class AskPage : Gtk.Box {
         if (id == "" || writing != null) return;
         if (text == "") { question.grab_focus (); return; }
         body.visible_child_name = "answers";
-        var a = answers.add (new Answer (id, chosen_name (), text));
+        var talk = tabs.current;
+        var history = talk.answers.history ();
+        var a = new Answer (id, chosen_name (), text);
         var sheet = new AnswerSheet ();
         sheet.question = text;
-        sheets.insert (a, sheet);
-        sheet_list.append (sheet);
-        show_answer (a);
-        forget_button.sensitive = true;
-        update_dropped ();
+        talk.add (a, sheet);
+        show_answer (talk, a);
         writing = a;
+        writing_in = talk;
+        question.buffer.text = "";
         win.remember_last (id);
-        set_asking (true);
+        model_choice.sensitive = false;
+        update_send ();
 
         var req = Helper.request ("ask");
         req.set_string_member ("model", id);
         req.set_string_member ("prompt", text);
+        if (history.get_length () > 0) req.set_array_member ("history", history);
         req.set_int_member ("max_tokens", LENGTHS[length_choice.selected.clamp (0, 2)]);
         req.set_int_member ("threads", (int) threads.value);
         var r = new Request (win.program, req, 900);
         request = r;
-        r.delta.connect ((piece) => { a.add (piece); show_answer (a); });
-        r.done.connect (() => end (a, AnswerState.DONE, ""));
+        r.delta.connect ((piece) => { a.add (piece); show_answer (talk, a); });
+        r.done.connect (() => end (talk, a, AnswerState.DONE, ""));
         r.failed.connect ((code, msg) => {
-            if (code == "cancelled") end (a, AnswerState.STOPPED, "");
-            else if (code == "busy") end (a, AnswerState.FAILED, "Another answer is being written, here or in Planner. Wait for it, or stop it, then ask again.");
-            else end (a, AnswerState.FAILED, msg);
+            if (code == "cancelled") end (talk, a, AnswerState.STOPPED, "");
+            else if (code == "busy") end (talk, a, AnswerState.FAILED, "Another answer is being written, here or in Planner. Wait for it, or stop it, then ask again.");
+            else end (talk, a, AnswerState.FAILED, msg);
         });
-        scroll_to_end ();
+        talk.follow ();
     }
 
-    private void end (Answer a, AnswerState how, string failure) {
+    private void end (Conversation talk, Answer a, AnswerState how, string failure) {
         a.finish (how, failure);
-        if (writing == a) { writing = null; request = null; }
-        show_answer (a);
-        set_asking (false);
+        if (writing == a) { writing = null; writing_in = null; request = null; }
+        // nothing came of it: the question goes back where it was typed, to send again
+        if (how == AnswerState.FAILED && a.text == "") {
+            if (talk != tabs.current) { if (talk.draft == "") talk.draft = a.question; }
+            else if (question.buffer.text == "") question.buffer.text = a.question;
+        }
+        show_answer (talk, a);
         // heard when it's finished, never token by token: the model's name first
-        var sheet = sheets.get (a);
+        var sheet = (AnswerSheet?) talk.widget_of (a);
         if (sheet != null) sheet.announce (a.announcement (), Gtk.AccessibleAnnouncementPriority.MEDIUM);
         models_changed ();
     }
 
-    private void show_answer (Answer a) {
-        var sheet = sheets.get (a);
+    private void show_answer (Conversation talk, Answer a) {
+        var sheet = (AnswerSheet?) talk.widget_of (a);
         if (sheet == null) return;
         sheet.who_line = a.who ();
         sheet.text = a.shown ();
@@ -312,17 +321,9 @@ public class AskPage : Gtk.Box {
             copy.clicked.connect (() => { get_clipboard ().set_text (a.text); copy.label = "Copied"; });
             sheet.add_action (copy);
         }
-        if (a.state == AnswerState.WRITING) scroll_to_end ();
     }
 
-    private void set_asking (bool on) {
-        ask_button.label = on ? "STOP" : "ASK";
-        ask_button.update_property (Gtk.AccessibleProperty.LABEL, on ? "Stop the answer" : "Ask", -1);
-        model_choice.sensitive = !on;
-        update_send ();
-    }
-
-    /// Stop the answer being written; false when there isn't one.
+    /// Stop the answer being written, whichever tab it's in; false when there isn't one.
     public bool stop () {
         if (writing == null || request == null) return false;
         request.cancel ();
@@ -330,27 +331,10 @@ public class AskPage : Gtk.Box {
     }
 
     private void forget () {
-        stop ();
-        answers.forget ();
-        update_dropped ();
-        forget_button.sensitive = false;
+        if (writing_in == tabs.current) stop ();
+        tabs.current.forget ();
         models_changed ();
         question.grab_focus ();
-    }
-
-    private void update_dropped () {
-        dropped.visible = answers.dropped > 0;
-        dropped.label = answers.dropped == 1
-            ? "The oldest answer has gone: the window keeps the last %d.".printf (Answers.LIMIT)
-            : "The %d oldest answers have gone: the window keeps the last %d.".printf (answers.dropped, Answers.LIMIT);
-    }
-
-    private void scroll_to_end () {
-        Idle.add (() => {
-            var adj = scroll.vadjustment;
-            adj.value = adj.upper - adj.page_size;
-            return Source.REMOVE;
-        });
     }
 
     // ── for the pictures CI draws ──
@@ -362,19 +346,20 @@ public class AskPage : Gtk.Box {
 
     public void sample (string question_text, string[] pieces, AnswerState how, string model_name = "") {
         var id = chosen ();
-        var a = answers.add (new Answer (id, model_name != "" ? model_name : chosen_name (), question_text));
+        var a = new Answer (id, model_name != "" ? model_name : chosen_name (), question_text);
         var sheet = new AnswerSheet ();
         sheet.question = question_text;
-        sheets.insert (a, sheet);
-        sheet_list.append (sheet);
+        tabs.current.add (a, sheet);
         foreach (var p in pieces) a.add (p);
         a.first_word_at = get_monotonic_time () - 14 * 1000000;
         a.tokens = a.word_count * 4 / 3;     // a model's pieces are tokens, about four for every three words
         a.finish (how);
-        show_answer (a);
-        forget_button.sensitive = true;
-        question.buffer.text = question_text;
+        show_answer (tabs.current, a);
         models_changed ();
+    }
+
+    public void sample_tab () {
+        tabs.open ();
     }
 }
 

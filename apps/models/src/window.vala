@@ -117,7 +117,9 @@ public class ModelsWindow : Gtk.ApplicationWindow {
                 }
                 return stack.visible_child.child_focus (Gtk.DirectionType.TAB_FORWARD);
             }
+            if (page == "ask" && ask_page.tab_key (k, m)) return true;
             if (page == "assistant") {
+                if (assistant.tab_key (k, m)) return true;
                 if (k == Gdk.Key.Escape) return assistant.stop ();
                 if (k == Gdk.Key.space && (m & Gdk.ModifierType.CONTROL_MASK) != 0) {
                     assistant.toggle_talk ();
@@ -448,7 +450,7 @@ public class ModelsWindow : Gtk.ApplicationWindow {
             { "What is every model told?",
               "Each local model run is asked to be a loyal, helpful comrade who gives honest advice on economic matters and everyday tasks. It starts with the project’s socialist values: solidarity, workers’ dignity and democratic control of shared resources. They guide advice. They never replace facts, and Planner’s rules about figures still apply." },
             { "What stays private?",
-              "Your questions and answers stay on this computer. Each question starts fresh. Closing the window clears the answers. Models remembers your last model and voice preferences." },
+              "Your questions and answers stay on this computer. A model sees what was said earlier in the same tab, and nothing from the others. Closing a tab or the window clears it. Models remembers your last model and voice preferences." },
             { "When does Models go online?",
               "Only downloads you request contact their hosts. Hugging Face sees your IP address and the requested model. Downloads continue after you close Models. Pause or resume them in Library." },
             { "Which files can I trust?",

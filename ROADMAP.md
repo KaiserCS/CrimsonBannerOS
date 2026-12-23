@@ -218,7 +218,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 
 - [ ] **Voice Assistant.** The owner adopted [Voice Assistant](apps/models/README.md#voice-assistant)
   as a feature of Models and the taskbar, separately from the pilot above. It is built and
-  in the catalogue. Still open: set up speech on a clean Arch installation, try the
+  in the catalogue. 23 Dec 2026: the desktop can listen for the wake word with Models closed,
+  off until it's turned on (`shell/src/wake.vala`, `shell/test/wake-word.sh` with a stand-in
+  microphone), and Assistant and Ask model keep conversations in tabs. Still open: set up speech on a clean Arch installation, try the
   microphone, wake word and reply voices on the reference desktop and an older laptop,
   and check keyboard use, Orca, both appearances and small windows.
 - [ ] **News and Weather.** Try [News](apps/news/README.md), [Weather](apps/weather/README.md)

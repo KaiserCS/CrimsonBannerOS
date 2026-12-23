@@ -255,6 +255,33 @@ class Helper(unittest.TestCase):
                                             {"role": "user", "content": "Private question 4417"}])
         self.assertNotIn("4417", stderr)
 
+    def test_ask_in_a_conversation(self):
+        ask = dict(id="a", version=1, task="ask", model="Local - test", prompt="And in winter?")
+        turns = [{"question": "How does rain form?", "answer": "Vapour condenses."},
+                 {"question": "Private question 4417", "answer": "Private answer 4418"}]
+        for assistant in (False, True):
+            with self.subTest(assistant=assistant):
+                found, stderr = self.run_one(dict(ask, history=turns, assistant=assistant))
+                self.assertEqual(found[-1]["event"], "done", found)
+                body, _ = self.sent()
+                self.assertEqual([m["role"] for m in body["messages"]],
+                                 ["system", "user", "assistant", "user", "assistant", "user"])
+                self.assertEqual([m["content"] for m in body["messages"][1:]],
+                                 ["How does rain form?", "Vapour condenses.", "Private question 4417",
+                                  "Private answer 4418", "And in winter?"])
+                self.assertNotIn("441", stderr)
+
+    def test_conversation_room(self):
+        turn = {"question": "q", "answer": "é" * 2000}
+        kept = helper.conversation({"history": [dict(turn, question="old")] + [turn] * 2})
+        self.assertEqual([m["content"] for m in kept[::2]], ["q", "q"])
+        self.assertEqual(helper.conversation({}), [])
+        self.assertEqual(helper.conversation({"history": [turn, {"question": "q", "answer": "a" * 12000}]}), [])
+        for bad in ("text", [1], [{"question": "q"}], [{"question": "q", "answer": " "}],
+                    [{"question": "q", "answer": 1}], [dict(turn, role="system")], [turn] * (helper.MAX_HISTORY + 1)):
+            with self.subTest(bad=str(bad)[:40]), self.assertRaises(helper.RequestError):
+                helper.conversation({"history": bad})
+
     def test_every_run_keeps_the_values(self):
         for request in (dict(task="ask", prompt="How does rain form?"),
                         dict(task="ask", prompt="How does rain form?", assistant=True),
@@ -811,7 +838,8 @@ class Sandbox(Helper):
     test_guide_uses_bundled_principles = test_guide_uses_bundled_readings = None
     # the protocol tests are Helper's, against the ordinary stand-in
     test_explain = test_ask = test_assistant = test_advise_plan = test_suggest_changes = test_bad_plans = None
-    test_revise_text = test_summarise_passage = test_bad_text = None
+    test_ask_in_a_conversation = test_conversation_room = test_revise_text = None
+    test_summarise_passage = test_bad_text = None
     test_cancel_while_writing = test_cancel_while_loading = test_sigterm = test_failures = test_bad_requests = None
 
 

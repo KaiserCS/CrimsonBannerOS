@@ -42,17 +42,35 @@ startup.
 ### Wake word
 
 In **Voice setup** → **Wake word**, enter a word or phrase such as **Hey Crimson** and choose
-**Save**. Save a blank field to remove it. Once speech input is ready, choose
-**Listen for wake word** on the Assistant page and say “Hey Crimson, open
-Paint”. If you say just the phrase, wait for the prompt, then start
-speaking within eight seconds.
+**Save**. Save a blank field to remove it. If you say just the phrase, wait for
+the prompt, then start speaking within eight seconds.
 
-The microphone stays on while Assistant waits, and the red ring shows it.
-Assistant keeps only what is being said now and up to four earlier phrases in
+**From the desktop, with Models closed.** Tick **Listen from the desktop, even
+with Models closed** in the same place, or **Listen for Voice Assistant’s wake
+word** in Settings → Taskbar, or choose **Listen for “Hey Crimson”** in the
+taskbar’s right-click menu. It is off until you turn it on, and the choice is
+kept when you sign out. Say “Hey Crimson, open Paint” at any time: the taskbar’s
+Voice Assistant opens with the answer, listens again, and closes itself after
+half a minute unless you use it.
+
+- The taskbar’s microphone lights up red while the desktop listens, and is shown
+  then even if you have hidden it.
+- The microphone stays on while you’re signed in. It is off on the lock screen,
+  while the assistant answers and while Models itself is listening or answering.
+- Whisper runs each time someone near the computer stops speaking, so talk, music
+  or a film in the room uses the processor. Turn it off where that matters.
+
+**From the Assistant page only.** With the desktop not listening, **Listen for
+wake word** on the page waits for one request.
+
+The microphone stays on while the page waits, and the red ring shows it.
+The page’s listening ends after one request, when you choose **Stop**, or when
+you switch away.
+
+Either way, Voice Assistant keeps only what is being said now and up to four earlier phrases in
 memory, checks each one locally with Whisper once the speaker pauses, and
 discards unrelated speech. A request is heard whole for up to 12 seconds.
-Listening ends after one request, when you choose **Stop**, or when you
-switch away. Anyone within microphone range can trigger a request.
+Anyone within microphone range can trigger a request, and so can a recording.
 The phrase can't start with a command word such as Open or What.
 **Talk** and the taskbar microphone still work with or without the phrase.
 
@@ -167,14 +185,16 @@ sign-out. Hiding the button leaves the Start shortcut available.
    Under **Voice setup** → **Input** → **Choose speech model**, select that file or a
    trusted English whisper.cpp model you already have. **Talk** appears
    when all three requirements are met. The microphone stays off until
-   you press **Talk**, **Ctrl+Space** or **Listen for wake word**.
+   you press **Talk**, **Ctrl+Space** or **Listen for wake word**, or have the
+   desktop [listen for the wake word](#wake-word).
    The app remembers the path in `$XDG_CONFIG_HOME/crimson-models/whisper-model`
    (normally under `~/.config`). With no selection it looks in
    `$XDG_DATA_HOME/crimson-models/ggml-base.en.bin`.
 3. For general questions, install `llama-cpp`, add a GGUF in **Library** and
    choose it in **Assistant**. This is separate from the speech model.
    Assistant uses the existing Models helper and its generation lock. Each
-   request includes just the current question and a short instruction for
+   request includes the question, the model's earlier answers
+   [in the same tab](#conversations-in-tabs) and a short instruction for
    spoken answers. The page flags an unavailable sandbox. Keep sensitive
    information out of the question, especially when isolation is unavailable.
 
@@ -182,11 +202,29 @@ Press **Finish** to transcribe and submit, or wait for the 30-second limit.
 **Escape** cancels recording, transcription, generation or playback. Leaving
 the page also stops a turn. Changing windows while recording cancels capture.
 The app passes audio in memory to `whisper-cli`, which runs as your user.
-It keeps only the current exchange on the page. **Clear** removes it.
+**Clear** empties the conversation in front.
 Under **Voice setup** → **Reply voice**, **Speak voice replies** controls
 automatic playback for spoken questions.
 **Read aloud** also works after a typed question. Recognition and generated
 answers can be wrong.
+
+### Conversations in tabs
+
+**Assistant** and **Ask model** each keep conversations in tabs. **+** or
+**Ctrl+T** starts one, **×**, a middle click or **Ctrl+W** closes one, and
+**Ctrl+Tab** or **Ctrl+Page Up** and **Page Down** move between them. A tab is
+named after its first question and keeps its answers, what you were typing and
+the model you chose.
+
+Ask a follow-up and the model is sent the earlier questions with its answers from
+that tab, newest first up to 12,000 bytes, about 2,000 words. Older ones stay on
+the page, but the model no longer sees them. Replies from the desktop (the
+weather, headlines, your calendar) are never sent to a model, nor are stopped
+answers or anything from another tab. One answer is written at a time across all tabs.
+A long conversation takes longer to answer, because the model reads it again each time.
+
+Conversations are held in memory only. Closing the tab or the window forgets
+them. The taskbar's pop-up answers one request at a time without a history.
 
 ### Desktop requests
 
@@ -314,15 +352,16 @@ both synthesis and playback.
    **Remove…** (delete the library's copy; an original you added is untouched).
 6. On **Ask model**, **Ask** sends the prompt directly to the chosen model
    without Assistant commands or reading notes. The shared values still apply. **Ctrl+Enter** asks too; **Ask** turns into
-   **Stop** while it writes, and **Escape** stops. Each question is asked on its
-   own, with a fresh CPU process and a 4,096-token context. The answer length
+   **Stop** while it writes, and **Escape** stops. A follow-up goes with what was
+   said earlier [in the same tab](#conversations-in-tabs). Each question starts a
+   fresh process, with a 4,096-token context, or 8,192 in a conversation. The answer length
    (Short, Medium or Long: 256, 512 or 1,024 tokens) and the cores it may use
    (the settings button) suit it to your computer. A model's file size isn't
    the memory it needs: start small.
 7. Every answer sits on its own sheet, in a serif, naming the model that wrote it
    and when. A stopped answer is marked INCOMPLETE and ends in "…". **Copy** puts
-   it on the clipboard. Answers are kept, at most 50, until the window closes or
-   **Forget answers**; they're never written to disk.
+   it on the clipboard. A tab keeps its last 50 answers until it or the window closes, or
+   **Clear conversation**; they're never written to disk.
 8. **How it works** explains the library and local inference. For speech, see [Voice Assistant](#voice-assistant).
 
 **F6** moves between the sidebar and the page. Repeated controls carry their

@@ -52,6 +52,7 @@ public const string[] SETTINGS = {
     "Taskbar\tShow window previews when I point at a taskbar button\tthumbnails",
     "Taskbar\tShow Task View next to Start\tbutton virtual desktops",
     "Taskbar\tShow Voice Assistant on the taskbar\tmicrophone button",
+    "Taskbar\tListen for Voice Assistant’s wake word\tmicrophone hey crimson speech",
     "Taskbar\tShow windows from every desktop on the taskbar\tvirtual workspaces",
     "Taskbar\tShow windows from every screen on each screen's taskbar\tmonitors multiple",
     "Windows & desktops\tSuggest another window when I snap a window\ttile split side assist",

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One explicit press owns a single local turn. No audio device or model is
-// opened when the taskbar itself starts. Closing the popover discards the turn.
+// One explicit press, or the wake word (wake.vala), owns a single local turn. No audio device or model is opened when
+// the taskbar itself starts, unless the person turned the wake word on. Closing the popover discards the turn.
 namespace Shell {
 
 public class VoicePanel : Gtk.Box {
     public signal void dismiss ();
+    /// A request is being heard or answered, so the wake word waits.
+    public signal void in_turn (bool on);
     private Gtk.DrawingArea mic = new Gtk.DrawingArea ();
     private Gtk.Label status = new Gtk.Label ("");
     private Gtk.Label hint = new Gtk.Label ("");
@@ -19,6 +21,12 @@ public class VoicePanel : Gtk.Box {
     private uint tick;
     private int elapsed;
     private bool live;
+    // opened by voice, it closes by itself some time after the answer, unless it's being used
+    private bool by_voice;
+    /// How to ask again, said when an answer is over.
+    public string again = "Press Talk to ask another question.";
+    private uint leaving;
+    private const int STAY = 30;
 
     public VoicePanel () {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
@@ -78,6 +86,7 @@ public class VoicePanel : Gtk.Box {
         var keys = new Gtk.EventControllerKey ();
         keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
         keys.key_pressed.connect ((key, code, mods) => {
+            stay ();
             if (key == Gdk.Key.Escape) { dismiss (); return true; }
             if (key == Gdk.Key.space && (mods & Gdk.ModifierType.CONTROL_MASK) != 0) {
                 if (action.visible && action.sensitive) toggle ();
@@ -86,6 +95,9 @@ public class VoicePanel : Gtk.Box {
             return false;
         });
         add_controller (keys);
+        var pointer = new Gtk.EventControllerMotion ();
+        pointer.motion.connect (() => stay ());
+        add_controller (pointer);
         unmap.connect (() => {
             cancel ();
             mic.set_draw_func (null);
@@ -117,13 +129,24 @@ public class VoicePanel : Gtk.Box {
         mic.queue_draw ();
     }
 
+    private void stay () {
+        by_voice = false;
+        if (leaving != 0) { Source.remove (leaving); leaving = 0; }
+    }
+
     private void stop_timer () {
         live = false;
         if (tick != 0) { Source.remove (tick); tick = 0; }
     }
 
     public void cancel () {
+        discard ();
+        in_turn (false);
+    }
+
+    private void discard () {
         stop_timer ();
+        if (leaving != 0) { Source.remove (leaving); leaving = 0; }
         if (command != null) { command.cancel (); command = null; }
         if (audio != null) { audio.cancel (); audio = null; }
         if (request != null) {
@@ -133,13 +156,16 @@ public class VoicePanel : Gtk.Box {
         }
     }
 
-    private void ready (string detail = "Press Talk to ask another question.") {
+    private void ready (string? problem = null) {
+        string detail = problem ?? again;
         stop_timer ();
         audio = null;
         close_key.label = "Close";
         action.label = "Talk";
         action.visible = action.sensitive = Models.Speech.missing () == null;
         show_status (action.visible ? "Ready to talk" : "Speech input needs setup", detail);
+        in_turn (false);
+        if (by_voice) leaving = Timeout.add_seconds (STAY, () => { leaving = 0; dismiss (); return Source.REMOVE; });
     }
 
     public void listen () {
@@ -154,6 +180,8 @@ public class VoicePanel : Gtk.Box {
             else close_key.grab_focus ();
             return;
         }
+        stay ();
+        in_turn (true);
         close_key.label = "Cancel";
         action.visible = action.sensitive = true;
         action.label = "Finish";
@@ -173,6 +201,42 @@ public class VoicePanel : Gtk.Box {
         capture.begin ();
     }
 
+    /// The wake word was heard. An empty request means the speaker paused after it: session is still recording.
+    public async void hear (Models.Speech session, string heard) {
+        discard ();
+        in_turn (true);
+        by_voice = true;
+        answer.label = "";
+        transcript.visible = false;
+        setup.visible = Environment.find_program_in_path ("crimson-models") != null;
+        close_key.label = "Cancel";
+        action.visible = false;
+        close_key.grab_focus ();
+        if (heard != "") { reply_to.begin (heard); return; }
+        audio = session;
+        live = true;
+        show_status ("I heard you. What’s your request?", "Microphone on. Start speaking within eight seconds.");
+        try {
+            string text = "";
+            while (text == "") {
+                var sample = yield session.next_utterance (8);
+                if (session != audio) return;
+                if (sample == null) throw new IOError.FAILED ("I didn’t hear a request.");
+                var words = yield session.recognise (sample, true);
+                if (session != audio) return;
+                text = Models.Speech.wake_command (words, Models.Speech.wake_word ()) ?? words;
+            }
+            session.cancel ();
+            stop_timer ();
+            audio = null;
+            reply_to.begin (text);
+        } catch (Error e) {
+            if (session != audio) return;
+            session.cancel ();
+            ready (e.message);
+        }
+    }
+
     private async void capture () {
         var session = new Models.Speech ();
         audio = session;
@@ -185,21 +249,24 @@ public class VoicePanel : Gtk.Box {
             var text = yield session.recognise (recording);
             if (session != audio) return;
             audio = null;
-            text = Models.Speech.manual_command (text);
-            answer.label = text;
-            transcript.visible = true;
-            var current = new Cancellable ();
-            command = current;
-            show_status ("Checking the desktop…", "Microphone off");
-            var reply = yield Models.Assistant.system_reply (text, current);
-            if (command != current) return;
-            command = null;
-            if (reply == null) reply = Models.Assistant.desktop_reply (text, new DateTime.now_local ());
-            if (reply != null) respond.begin (reply);
-            else discover (text);
+            reply_to.begin (Models.Speech.manual_command (text));
         } catch (Error e) {
             if (session == audio) ready (e.message);
         }
+    }
+
+    private async void reply_to (string text) {
+        answer.label = text;
+        transcript.visible = true;
+        var current = new Cancellable ();
+        command = current;
+        show_status ("Checking the desktop…", "Microphone off");
+        var reply = yield Models.Assistant.system_reply (text, current);
+        if (command != current) return;
+        command = null;
+        if (reply == null) reply = Models.Assistant.desktop_reply (text, new DateTime.now_local ());
+        if (reply != null) respond.begin (reply);
+        else discover (text);
     }
 
     private void discover (string text) {

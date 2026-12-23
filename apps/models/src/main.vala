@@ -4,7 +4,7 @@
 //   crimson-models --page NAME           start on a page: library, ask, assistant or how
 //   crimson-models --download ID         start downloading a catalogue model (CI's picture of a download)
 //   crimson-models --ask QUESTION        ask the first model QUESTION, as if typed and Ctrl+Enter pressed (CI)
-//   crimson-models --sample NAME         put sample answers on the Ask page: answers, stopped (CI's pictures)
+//   crimson-models --sample NAME         put sample answers on the Ask page: answers, stopped, conversation (CI's pictures)
 //   crimson-models --screenshot FILE     draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-models --light               light, whatever the desktop says (with --screenshot)
 // $CRIMSON_MODELS_HELPER names the helper to run (tests, or running from the source tree: apps/models/helper.py);
@@ -120,7 +120,7 @@ int main (string[] args) {
         else if (args[i] == "--download" && i + 1 < args.length) download = args[++i];
         else if (args[i] == "--ask" && i + 1 < args.length) question = args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-models [--page library|ask|assistant|how] [--download ID] [--ask QUESTION] [--sample answers|stopped] [--screenshot FILE] [--light]\n");
+            print ("crimson-models [--page library|ask|assistant|how] [--download ID] [--ask QUESTION] [--sample answers|stopped|conversation] [--screenshot FILE] [--light]\n");
             return 0;
         }
     }
@@ -160,6 +160,15 @@ int main (string[] args) {
 /// The answers CI's pictures show: written by the sample helper's models, never by a model.
 void samples (ModelsWindow win, string which) {
     const string Q1 = "Why does a plan keep a stock buffer, in two sentences?";
+    if (which == "conversation") {
+        win.ask_page.sample ("Plan a week of soup for ten people", { "Lentil on Monday, leek and potato on Tuesday…" }, AnswerState.DONE);
+        win.ask_page.sample_tab ();
+        win.ask_page.sample (Q1, { "A stock buffer absorbs the difference between what was planned and what people actually take. ",
+            "A late delivery or a busy week then doesn't leave the shelves empty." }, AnswerState.DONE);
+        win.ask_page.sample ("How big should it be?", { "Big enough to cover the longest delay you expect. ",
+            "If a delivery can be a week late, hold about a week of what people take." }, AnswerState.DONE);
+        return;
+    }
     if (which == "stopped") {
         win.ask_page.sample (Q1, { "A stock buffer ", "absorbs the difference ", "between what was planned ",
             "and what people actually take, so a late delivery ", "or a busy week doesn't leave the shelves ",

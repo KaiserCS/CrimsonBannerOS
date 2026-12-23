@@ -425,8 +425,10 @@ def generation_lock(root=None):
     return lock
 
 
-def answer(model, prompt, stop, emit, status, threads=2, tokens=512, system=None, schema=None, context=4096):
-    """Stream one answer. schema: a JSON schema the answer must follow (llama.cpp's grammar keeps it to it).
+def answer(model, prompt, stop, emit, status, threads=2, tokens=512, system=None, schema=None, context=4096,
+           history=()):
+    """Stream one answer. history: the messages before the prompt. schema: a JSON schema the answer must follow
+    (llama.cpp's grammar keeps it to it).
     True when the answer reached tokens and was cut off there."""
     binary = shutil.which("llama-server")
     if not binary:
@@ -440,14 +442,15 @@ def answer(model, prompt, stop, emit, status, threads=2, tokens=512, system=None
             check(stop)
             try:
                 return _answer(binary, env, model, prompt, stop, emit, status, threads, tokens, system, schema, context,
-                               graphics)
+                               history, graphics)
             except LoadFailed:
                 # a driver that fails, or a card with no room left: the processor can still answer
                 if not graphics:
                     raise
 
 
-def _answer(binary, env, model, prompt, stop, emit, status, threads, tokens, system, schema, context, graphics):
+def _answer(binary, env, model, prompt, stop, emit, status, threads, tokens, system, schema, context, history,
+            graphics):
     # A private socket, never an open TCP port.
     with tempfile.TemporaryDirectory(prefix="models-", dir="/tmp") as folder:
         path = folder + "/local.sock"
@@ -497,7 +500,7 @@ def _answer(binary, env, model, prompt, stop, emit, status, threads, tokens, sys
                     stop.wait(.2)
                 status("Generating locally…")
                 messages = [{"role": "system", "content": system}] if system else []
-                messages.append({"role": "user", "content": prompt})
+                messages += [*history, {"role": "user", "content": prompt}]
                 body = {"messages": messages,
                         "max_tokens": tokens, "stream": True,
                         "chat_template_kwargs": {"enable_thinking": False},
