@@ -302,7 +302,7 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   an independent security review, trying it on an installed system, and bringing passwords in from another browser.*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). The owner tried
-  a real one on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review. Passkeys kept on the computer come after.*
+  a YubiKey with Google on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review. Passkeys kept on the computer come after.*
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.
