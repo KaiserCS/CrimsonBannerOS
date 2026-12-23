@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The shell's app icons, drawn as objects on the deck's glossy key (DESIGN.md, "Icons"; branding/README.md).
 
-    python3 branding/app-icons.py       writes branding/src/apps/*.svg and branding/src/app-*.svg (committed)
-    python3 branding/render.py          then renders them to assets/apps and apps/*/icon.png
+    python3 branding/app-icons.py       writes branding/src/apps/*.svg, app-*.svg and parts/*.svg (committed)
+    python3 branding/render.py          then renders them to assets/apps, apps/*/icon.png and utilities/data/parts
     python3 branding/icon-theme.py      and copies them into the icon theme
 
 Each picture is the thing the app is in its restyle (DESIGN.md, "Deck"): Calculator's keypad and red display,
@@ -352,13 +352,57 @@ APPS = {
         rect(52, 178, 152, 11, 4, "#5A5A63", "#2A2A2E", 1), rect(120, 171, 58, 9, 4, "url(#red)", "#5E0614", 1))),
 }
 
+# Task Manager's Specifications: the parts of a computer. Storage is Disks' picture, and System the mark on its tile
+PARTS = {
+    "computer": ("a computer's silver case: its drive bays, a grille of slots and a crimson power lamp", lift(
+        rect(82, 214, 22, 12, 4, "url(#steel)", "#000000", 1.5), rect(152, 214, 22, 12, 4, "url(#steel)", "#000000", 1.5),
+        rect(70, 32, 116, 186, 14, "url(#silver)", "#000000", 2), rect(70, 32, 116, 186, 14, "url(#soft-sheen)"),
+        rect(82, 46, 92, 24, 5, "url(#bezel)", "#000000", 1.5), rect(90, 56, 58, 5, 2.5, "#0C0C0E"), circle(162, 58, 4, "url(#chrome)"),
+        rect(82, 76, 92, 24, 5, "url(#bezel)", "#000000", 1.5), rect(90, 86, 58, 5, 2.5, "#0C0C0E"), circle(162, 88, 4, "url(#chrome)"),
+        lamp(128, 124, 11),
+        *[rect(88, y, 80, 7, 3.5, "#2A2A2F") for y in (150, 163, 176, 189)])),
+
+    "processor": ("a processor: a chrome lid on its board, gold contacts round it and a crimson corner mark", lift(
+        *[rect(x, 38, 10, 180, 3, "url(#brass)", "#4A3208", 1) for x in range(67, 188, 22)],
+        *[rect(38, y, 180, 10, 3, "url(#brass)", "#4A3208", 1) for y in range(67, 188, 22)],
+        rect(52, 52, 152, 152, 12, "url(#felt)", "#000000", 2), rect(52, 52, 152, 152, 12, "url(#soft-sheen)"),
+        rect(74, 74, 108, 108, 12, "url(#chrome)", "#000000", 1.5),
+        rect(82, 82, 92, 92, 8, "url(#silver)", "#FFFFFF", 1.5, ' stroke-opacity="0.6"'),
+        rect(82, 82, 92, 46, 8, "url(#soft-sheen)"),
+        path("M 90 166 L 90 144 L 112 166 Z", "url(#red)", "#5E0614", 1))),
+
+    "memory": ("two memory sticks: dark chips on a green board, gold contacts and a crimson heat spreader", lift(
+        *[part for y, fill in ((52, "url(#felt)"), (134, "url(#felt)")) for part in (
+            rect(28, y, 200, 62, 6, fill, "#000000", 2), rect(28, y, 200, 62, 6, "url(#soft-sheen)"),
+            *[rect(x, y + 60, 9, 14, 2, "url(#brass)", "#4A3208", 1) for x in (*range(36, 116, 14), *range(136, 216, 14))])],
+        *[rect(x, 64, 34, 38, 4, "url(#plastic)", "#000000", 1.5) for x in (39, 87, 135, 183)],
+        rect(28, 134, 200, 44, 8, "url(#red)", "#4A0410", 1.5), rect(28, 134, 200, 44, 8, "url(#soft-sheen)"),
+        *[rect(x, 142, 6, 28, 3, "#5E0614") for x in range(48, 208, 22)])),
+
+    "graphics": ("a graphics card: two fans in a dark shroud, its steel bracket, gold edge and a crimson lamp", lift(
+        rect(78, 178, 96, 18, 3, "url(#brass)", "#4A3208", 1.5),
+        *[rect(x, 180, 2, 16, 0, "#4A3208") for x in range(90, 170, 12)],
+        rect(30, 56, 14, 156, 4, "url(#steel)", "#000000", 1.5),
+        rect(40, 70, 192, 110, 14, "url(#plastic)", "#000000", 2), rect(40, 70, 192, 110, 14, "url(#soft-sheen)"),
+        *[part for cx in (90, 178) for part in (
+            circle(cx, 124, 41, "url(#chrome)", "#000000", 1.5), circle(cx, 124, 35, "url(#glass)"),
+            *[f'<path d="M {cx} 124 Q {cx + 4} 100 {cx + 22} 100 Q {cx + 20} 116 {cx} 124 Z" fill="url(#steel)" '
+              f'transform="rotate({a} {cx} 124)"/>' for a in range(0, 360, 60)],
+            circle(cx, 124, 10, "url(#silver)", "#000000", 1))],
+        lamp(134, 166, 5))),
+}
+
 
 def main():
+    os.makedirs(os.path.join(SRC, "parts"), exist_ok=True)
+    for name, (what, body) in PARTS.items():
+        with open(os.path.join(SRC, "parts", name + ".svg"), "w") as f:
+            f.write(page(body, what, who=f"Specifications' {name}", src="branding/app-icons.py"))
     for name, (what, body) in APPS.items():
         out = os.path.join(SRC, name + ".svg") if name.startswith("app-") else os.path.join(SRC, "apps", name + ".svg")
         with open(out, "w") as f:
             f.write(page(body, what, who=f"The app icon {name.removeprefix('app-')}", src="branding/app-icons.py"))
-    print(f"branding/src: {len(APPS)} app icons")
+    print(f"branding/src: {len(APPS)} app icons, {len(PARTS)} computer parts")
 
 if __name__ == "__main__":
     main()

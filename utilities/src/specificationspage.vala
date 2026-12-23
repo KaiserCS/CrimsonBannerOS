@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Task Manager's Specifications page: a panel for each part of the computer, and a key that copies it all as text.
+// Task Manager's Specifications page: a panel for each part of the computer with its picture, and a key that copies it all as text.
 namespace Utility {
 
 internal class SpecificationsPage : Gtk.Box {
@@ -50,11 +50,22 @@ internal class SpecificationsPage : Gtk.Box {
             if (s.section != section) {
                 section = s.section;
                 var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
-                panel.append (Crimson.kicker (section));
                 grid = new Gtk.Grid ();
                 grid.column_spacing = 18;
                 grid.row_spacing = 6;
-                panel.append (grid);
+                var facts = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+                facts.hexpand = true;
+                facts.append (Crimson.kicker (section));
+                facts.append (grid);
+                var across = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
+                across.append (facts);
+                // Storage has Disks' picture, and the rest their own. The words beside it say what it is
+                var part = new Gtk.Image.from_paintable (picture (section == "Storage" ? "disks" : "parts/" + section.down ()));
+                part.pixel_size = 64;
+                part.valign = Gtk.Align.CENTER;
+                part.accessible_role = Gtk.AccessibleRole.PRESENTATION;
+                across.append (part);
+                panel.append (across);
                 sections.append (panel);
                 row = 0;
             }

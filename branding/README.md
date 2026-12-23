@@ -8,9 +8,10 @@ licence, GPL-3.0-or-later.
 |---|---|
 | `src/mark.svg` | **The mark:** a crimson swallowtail banner on a rod, with the star. The installer's logo, the boot menu, the Start button, the app icon |
 | `src/tile.svg` | the app icon's graphite tile (the mark goes on it) |
-| `app-icons.py`, `deck_art.py` | draw the app icons below (`src/apps/*.svg`, `src/app-*.svg`) and the icon theme's pictures from the deck's materials: run `python3 branding/app-icons.py` after changing one, then `render.py` and `icon-theme.py` |
+| `app-icons.py`, `deck_art.py` | draw the app icons and computer parts below (`src/apps/*.svg`, `src/app-*.svg`, `src/parts/*.svg`) and the icon theme's pictures from the deck's materials: run `python3 branding/app-icons.py` after changing one, then `render.py` and `icon-theme.py` |
 | `file_art.py` | draws the icon theme's folders, Trash and files: run `icon-theme.py` after changing one |
 | `src/apps/*.svg` | **The shell's app icons**, one per app (`assets/apps/{id}.png`, shown wherever the app appears: Start menu, taskbar, switcher, notifications, Settings); Writer, Sheets and Slides also make Studio's three pictures |
+| `src/parts/*.svg` | **The parts of a computer** in Task Manager's Specifications (`utilities/data/parts/`): the case, the processor, memory and a graphics card. Storage uses Disks' picture, and System the app icon |
 | `src/app-planner.svg` | Planner (`apps/planner`): a plan's columns rising to a crimson target line |
 | `src/app-archive.svg` | People's Archive (`apps/archive`): an open book with a crimson ribbon |
 | `src/app-atlas.svg` | Atlas (`apps/atlas`): a folded map with a road, a river and a crimson pin |

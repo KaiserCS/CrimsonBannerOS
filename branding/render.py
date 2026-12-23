@@ -178,6 +178,12 @@ def main():
         if f.endswith(".svg"):
             save(svg(f"apps/{f}", 128), "assets", "apps", f[:-4] + ".png")
 
+    # the parts of a computer, in Task Manager's Specifications (64 px there, twice that for sharp screens)
+    for f in sorted(os.listdir(os.path.join(SRC, "parts"))):
+        if f.endswith(".svg"):
+            save(svg(f"parts/{f}", 128), "utilities", "data", "parts", f[:-4] + ".png")
+    save(icon(128), "utilities", "data", "parts", "system.png")
+
     # our own apps in Software (apps/*): their icons
     save(svg("app-planner.svg", 256), "apps", "planner", "icon.png")
     save(svg("app-archive.svg", 256), "apps", "archive", "icon.png")
