@@ -298,7 +298,10 @@ public class Tab : Gtk.Box {
         else title.label = "New tab";
         head.tooltip_text = title.label;
         key.show_tab ();
-        if (!win.private_window && has_title) app.store.update_title (u, view.title);
+        if (!win.private_window && has_title) {
+            app.store.update_title (u, view.title);
+            app.dial.name (to_reopen (), view.title);
+        }
         if (win.current == this) win.update_title ();
     }
 

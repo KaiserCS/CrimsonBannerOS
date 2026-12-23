@@ -4,8 +4,8 @@ Crimson Online can register and sign in with a security key on USB (FIDO2), on s
 it, [WebAuthn](https://www.w3.org/TR/webauthn-3/). WebKitGTK has none of this, so the browser does it itself, with
 [libfido2](https://github.com/Yubico/libfido2) talking to the key.
 
-It's tested against a pretend key only. **It still needs trying with real keys on real hardware, and an independent
-security review.**
+The automatic tests use a pretend key. The owner tried a YubiKey with Google on 23 December 2026, and it worked. **Other makes still need
+trying, and it needs an independent security review.**
 
 ## Using one
 

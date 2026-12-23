@@ -25,6 +25,7 @@ public class App : Gtk.Application {
     public Ext.Shop shop;
     public Covers covers;
     public Library library;
+    public DialRecord dial;
     /// Security keys, for sites (passkeys.vala).
     public Keys.Desk keys;
     public Passwords.PasswordDesk passwords;
@@ -109,6 +110,8 @@ public class App : Gtk.Application {
         filters = new Filters (cache);
         covers = new Covers (this, cache);
         library = new Library (this, Environment.get_user_data_dir ());
+        dial = new DialRecord (Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-dial.json"));
+        dial.refresh (time_now ());
         extensions = new Ext.Runner (this, cache);
         shop = new Ext.Shop (this);
         keys = new Keys.Desk (this);
@@ -176,12 +179,14 @@ public class App : Gtk.Application {
         Gtk.Settings.get_default ().gtk_cursor_theme_size = size;
     }
 
-    private static bool large_pointer () {
+    private static bool large_pointer () { return desktop_has ("LargeCursor"); }
+    /// A switch in the desktop's settings.
+    public static bool desktop_has (string name) {
         try {
             var p = new Json.Parser ();
             p.load_from_file (config_file ("settings.json"));
             var o = p.get_root () != null && p.get_root ().get_node_type () == Json.NodeType.OBJECT ? p.get_root ().get_object () : null;
-            return o != null && o.get_boolean_member_with_default ("LargeCursor", false);
+            return o != null && o.get_boolean_member_with_default (name, false);
         } catch (Error e) { return false; }
     }
 
@@ -194,7 +199,7 @@ public class App : Gtk.Application {
             { "win.zoom-in", "<Control>plus <Control>equal <Control>KP_Add" }, { "win.zoom-out", "<Control>minus <Control>KP_Subtract" },
             { "win.zoom-reset", "<Control>0 <Control>KP_0" }, { "win.print", "<Control>p" }, { "win.reader", "F9 <Control><Alt>r" },
             { "win.save-pdf", "<Control>s" }, { "win.inspector", "F12 <Control><Shift>i" }, { "win.bookmark", "<Control>d" }, { "win.pin", "<Control><Shift>d" },
-            { "win.keep", "<Control><Shift>s" }, { "win.library", "<Control><Shift>l" },
+            { "win.keep", "<Control><Shift>s" }, { "win.library", "<Control><Shift>l" }, { "win.dial", "<Control><Shift>h" },
             { "win.next-tab", "<Control>Tab <Control>Page_Down" }, { "win.prev-tab", "<Control><Shift>Tab <Control>Page_Up" },
             { "win.move-tab-back", "<Control><Shift>Page_Up" }, { "win.move-tab-on", "<Control><Shift>Page_Down" },
             { "win.fold-tabs", "F4" }, { "win.fullscreen", "F11" }, { "win.downloads", "<Control>j" }, { "app.new-window", "<Control>n" },
@@ -286,6 +291,7 @@ public class App : Gtk.Application {
 
     public void window_closing (BrowserWindow w) {
         if (!w.private_window) {
+            if (session_pending != 0 && !quitting) dial_note ();      // as they were before it went
             int ordinary = 0;
             foreach (var other in browsers) if (!other.private_window) ordinary++;
             if (ordinary == 1) {                    // the last one: its tabs come back next time
@@ -410,6 +416,7 @@ public class App : Gtk.Application {
     public void session_save () {
         if (session_pending != 0) { Source.remove (session_pending); session_pending = 0; }
         if (last_window (false) == null) return;    // the last one saved its own as it closed
+        if (!quitting) dial_note ();
         string[] urls = {};
         if (store.settings ().restore_session)
             for (unowned var l = browsers.last (); l != null; l = l.prev) {
@@ -420,6 +427,25 @@ public class App : Gtk.Application {
                 }
             }
         if (string.joinv ("\n", urls) != string.joinv ("\n", store.session ())) store.set_session (urls);
+    }
+
+    private bool quitting;
+    public static int64 time_now () { return get_real_time () / 1000000; }
+
+    /// For the dial: what's open now, in the ordinary windows.
+    public void dial_note () {
+        if (!store.settings ().save_history) return;
+        string[] urls = {}, titles = {};
+        for (unowned var l = browsers.last (); l != null; l = l.prev) {
+            if (l.data.private_window) continue;
+            for (int i = 0; i < l.data.tabs.get_n_pages (); i++) {
+                var t = (Tab) l.data.tabs.get_nth_page (i);
+                if (t.to_reopen () == "") continue;
+                urls += t.to_reopen ();
+                titles += t.view.title ?? "";
+            }
+        }
+        dial.note (time_now (), urls, titles);
     }
 
     // ── extensions' own windows (extension-pages.vala) ──
@@ -487,13 +513,18 @@ public class App : Gtk.Application {
 
     private void act_new_window () { var w = open_window (false); w.add_tab (START_URL, true); w.present (); }
     private void act_new_private () { var w = open_window (true); w.add_tab (START_URL, true); w.present (); }
-    private void act_clear_history () { store.clear_history (); covers.tidy (); rebuild_menus (); }
+    private void act_clear_history () { store.clear_history (); dial.clear (); covers.tidy (); rebuild_menus (); }
     protected override void shutdown () {
         downloads.leave ();
+        dial.save ();
         base.shutdown ();
     }
 
-    public void act_quit () { foreach (var w in browsers.copy ()) w.close (); }
+    public void act_quit () {
+        if (session_pending != 0) dial_note ();
+        quitting = true;            // they close one by one: what's left isn't what was open
+        foreach (var w in browsers.copy ()) w.close ();
+    }
 
     private void sync_actions () {
         unowned var s = store.settings ();

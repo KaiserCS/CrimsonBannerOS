@@ -125,9 +125,44 @@ namespace Session.BrowserData {
         store (p, o);
     }
 
+    /// Which tabs were open when, for the browser's dial (browser/src/dial-model.vala).
+    private string dial_file () { return Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-dial.json"); }
+
+    /// Takes the times since `cutoff` out of it, and the pages only they had: those leave an empty place, since the times say
+    /// which page by its number.
+    private void clear_dial (string? path, int64 cutoff) throws Error {
+        if (path == null || !FileUtils.test (path, FileTest.EXISTS)) return;
+        var o = load (path);
+        var times = o.get_member ("Moments");
+        var pages = o.get_member ("Pages");
+        var kept = new Json.Array ();
+        var used = new GenericSet<int64?> (int64_hash, int64_equal);
+        if (cutoff > 0 && times != null && times.get_node_type () == Json.NodeType.ARRAY)
+            foreach (var n in times.get_array ().get_elements ()) {
+                var m = n.get_node_type () == Json.NodeType.ARRAY ? n.get_array () : null;
+                if (m == null || m.get_length () == 0 || m.get_int_element (0) >= cutoff) continue;
+                kept.add_element (n.copy ());
+                for (uint i = 1; i < m.get_length (); i++) used.add (m.get_int_element (i));
+            }
+        if (kept.get_length () == 0 || pages == null || pages.get_node_type () != Json.NodeType.ARRAY) {
+            if (FileUtils.unlink (path) != 0) throw new FileError.FAILED ("couldn't clear which tabs were open");
+            return;
+        }
+        var left = new Json.Array ();
+        int64 at = 0;
+        foreach (var n in pages.get_array ().get_elements ()) {
+            if (used.contains (at++)) left.add_element (n.copy ()); else left.add_null_element ();
+        }
+        o.set_array_member ("Moments", kept);
+        o.set_array_member ("Pages", left);
+        var root = new Json.Node (Json.NodeType.OBJECT);
+        root.set_object (o);
+        FileUtils.set_contents_full (path, Json.to_string (root, false), -1, FileSetContentsFlags.CONSISTENT, 0600);
+    }
+
     /// Clears history (within the range: 0 the last hour, 1 a day, 2 a week, 3 all time) and the sites' settings; what
     /// was cleared, for the browser's own cookies and cache, is for the caller. The things cleared, in words.
-    public string[] clear (string[] kinds, int range, int64 now, string? path = null) throws Error {
+    public string[] clear (string[] kinds, int range, int64 now, string? path = null, string? dial = null) throws Error {
         var p = path ?? file ();
         var o = load (p);
         string[] done = {};
@@ -139,8 +174,11 @@ namespace Session.BrowserData {
                 if (h != null && h.get_int_member_with_default ("Time", 0) < cutoff) kept.add_element (n.copy ());
             }
             o.set_array_member ("History", kept);
+        }
+        if ("history" in kinds) {
+            clear_dial (dial ?? (path == null ? dial_file () : null), range == 3 ? 0 : range == 0 ? now - 3600 : now - (range == 1 ? 1 : 7) * 86400);
             done += "history";
-        } else if ("history" in kinds) done += "history";
+        }
         if ("sites" in kinds) {
             var settings = member (o, "Settings");
             if (settings != null) {

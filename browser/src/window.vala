@@ -20,6 +20,8 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private bool narrow;
     private Tuner tuner = new Tuner ();
     public Finds finds;
+    public DialTabs dial_tabs;
+    public Dial dial { get { return tuner.dial; } }
     private Gtk.Button new_tab;
     private Gtk.Box toolbar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.Button back;
@@ -44,7 +46,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "passwords", act_passwords }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "dial", act_dial }, { "passwords", act_passwords }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
@@ -185,6 +187,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             t.load (to);
             t.view.grab_focus ();
         });
+        build_dial ();
         toolbar.append (tuner);
 
         new_tab = tool ("tab-new-symbolic", "New tab", "Ctrl+T", "win.new-tab");
@@ -201,6 +204,78 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         label_tool (menu, "Menu", null);
         menu.primary = true;                        // F10 opens it
         toolbar.append (menu);
+    }
+
+    // ── turning back the dial (dial.vala) ──
+
+    private void build_dial () {
+        dial.record = app.dial;
+        dial_tabs = new DialTabs (dial, tuner);
+        if (private_window) { dial.visible = false; return; }          // nothing of it is remembered
+        dial.wanted.connect (turn_back);
+        app.dial.shifted.connect (dial_shifted);
+        dial.turned.connect (() => { show_moment (); say (dial.chosen < 0 ? dial_tabs.words : dial.said ()); });      // Orca doesn't read a dial's value by itself
+        dial.left.connect (() => leave_dial (true));
+        dial.enter_list.connect (dial_tabs.focus_list);
+        dial.open_all.connect (reopen_all);
+        dial_tabs.left.connect (() => leave_dial (true));
+        dial_tabs.back_to_dial.connect (() => dial.grab_focus ());
+        dial_tabs.open_all.connect (reopen_all);
+        dial_tabs.open_one.connect ((url, behind) => {
+            if (behind) { add_tab (url, false); show_moment (); return; }
+            leave_dial (false);
+            Tab? there = null;
+            app.each_tab ((t) => { if (!t.for_private && t.to_reopen () == url && (there == null || t.get_root () == this)) there = t; });
+            if (there == null) { add_tab (url, true); return; }
+            there.come_forward ();
+            ((Gtk.Window) there.get_root ()).present ();
+        });
+        tuner.unmap.connect (() => leave_dial (false));
+        notify["focus-widget"].connect (() => {
+            if (!dial.on) return;
+            Idle.add (() => {               // it's between two of the panel's own parts for a moment
+                var f = closing ? null : get_focus ();
+                if (dial.on && f != null && f != dial && !f.is_ancestor (dial_tabs)) leave_dial (false);
+                return Source.REMOVE;
+            });
+        });
+    }
+
+    private void turn_back () {
+        if (dial.on || private_window || fullscreened) return;
+        finds.popdown ();
+        app.dial_note ();
+        app.dial.refresh (App.time_now ());
+        tuner.show_dial (true);
+        dial.come_on (App.time_now (), App.desktop_has ("Clock24h"));
+        dial.grab_focus ();
+    }
+
+    private void dial_shifted () { leave_dial (true); }
+
+    private void show_moment () {
+        tuner.show_time ();
+        var open = new GenericSet<string> (str_hash, str_equal);
+        app.each_tab ((t) => { if (!t.for_private) open.add (t.to_reopen ()); });
+        dial_tabs.show_moment (open, app.store.settings ().save_history);
+    }
+
+    private void leave_dial (bool to_page) {
+        if (!dial.on) return;
+        dial.go_off ();
+        dial_tabs.popdown ();
+        tuner.show_dial (false);
+        if (to_page && current != null) current.view.grab_focus ();
+    }
+
+    /// As they were, in a window of their own: the tabs open now stay as they are.
+    private void reopen_all () {
+        if (dial.chosen < 0) return;
+        var pages = app.dial.moments[dial.chosen].pages;
+        leave_dial (false);
+        var w = app.open_window (false);
+        for (int i = 0; i < pages.length; i++) w.add_tab (pages[i].url, i == 0);
+        w.present ();
     }
 
     private Gtk.Widget media_notice () {
@@ -342,6 +417,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     public Tab add_tab (string? to, bool front, WebKit.WebView? from = null) {
         var t = new Tab (this, from);
+        if (front) leave_dial (false);
         int at = tabs.insert_page (t, t.head, from != null || !front ? tabs.get_current_page () + 1 : -1);
         tabs.set_tab_reorderable (t, true);
         app.extensions.tab_event (t, "created");
@@ -389,6 +465,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         closing = true;
         extensions.shut ();
         finds.unparent ();
+        dial_tabs.unparent ();
         for (int i = 0; i < tabs.get_n_pages (); i++) {
             var t = (Tab) tabs.get_nth_page (i);
             t.gone = true;
@@ -470,6 +547,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             for (int i = 0; i < seen.length; i++) open_item (recent, seen[i]);
             if (seen.length == 0) recent.append ("Nothing yet", "win.nothing");
             var clear = new Menu ();
+            clear.append ("Turn Back the Dial", "win.dial");
             clear.append ("Clear History", "app.clear-history");
             visits.append_section (null, recent);
             visits.append_section (null, clear);
@@ -581,7 +659,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         closed.remove_index (closed.length - 1);
         add_tab (last, true);
     }
-    private void act_focus_address () { address.grab_focus (); }
+    private void act_focus_address () { leave_dial (false); address.grab_focus (); }
     private void act_reload () { if (current != null) current.view.reload (); }
     private void act_reload_hard () { if (current != null) current.view.reload_bypass_cache (); }
     private void act_back () { if (current != null) current.view.go_back (); }
@@ -635,6 +713,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     }
     private void act_store () { if (current != null) current.load (STORE_URL); else add_tab (STORE_URL, true); }
     private void act_keep () { if (current != null) app.library.keep.begin (current, true); }
+    private void act_dial () { if (dial.on) leave_dial (true); else turn_back (); }
     private void act_library () { if (current != null) current.load (LIBRARY_URL); else add_tab (LIBRARY_URL, true); }
     private void act_passwords () { app.passwords.show_all (this); }
     private void turn (int by) {

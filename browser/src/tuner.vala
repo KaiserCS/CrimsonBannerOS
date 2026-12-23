@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The address, on a tuner's dark glass: a scale under it, and a needle that crosses it while a page loads.
+// The address, on a tuner's dark glass: a scale under it, and a needle that crosses it while a page loads. Turned back (dial.vala), the
+// scale is the day, and the address makes way for the time.
 namespace Online {
 
 /// What's behind the words. Its colours come from online.css: `color` is the needle's, and the scale's is its child's.
@@ -67,6 +68,11 @@ public class Tuner : Gtk.Box {
     private Gtk.Label percent = new Gtk.Label (null);
     private Gtk.Button keep = new Gtk.Button ();
     private Gtk.Button star = new Gtk.Button ();
+    public Dial dial = new Dial ();
+    private Gtk.Box row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+    private Gtk.Box readout = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+    private Gtk.Label time = new Gtk.Label (null);
+    private Gtk.Label when = new Gtk.Label (null);
 
     public Tuner () {
         Object (orientation: Gtk.Orientation.HORIZONTAL, spacing: 0);
@@ -88,7 +94,6 @@ public class Tuner : Gtk.Box {
         keep.add_css_class ("flat");
         keep.add_css_class ("tuner-star");
         keep.action_name = "win.keep";
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         row.add_css_class ("tuner-row");
         row.valign = Gtk.Align.START;
         row.append (security);
@@ -101,6 +106,16 @@ public class Tuner : Gtk.Box {
         over.child = face;
         over.add_overlay (row);
         over.set_measure_overlay (row, true);
+        readout.add_css_class ("tuner-readout");
+        readout.valign = Gtk.Align.START;
+        readout.can_target = false;         // the dial is under all of it
+        readout.visible = false;
+        time.add_css_class ("tuner-time");
+        when.ellipsize = Pango.EllipsizeMode.END;
+        readout.append (time);
+        readout.append (when);
+        over.add_overlay (dial);
+        over.add_overlay (readout);
         append (over);
     }
 
@@ -108,6 +123,19 @@ public class Tuner : Gtk.Box {
         percent.visible = loading;
         percent.label = "%d%%".printf ((int) (fraction * 100));
         face.point (loading ? fraction : at_start ? 0 : 1, loading);
+    }
+
+    /// The day in place of the address, or the address again.
+    public void show_dial (bool on) {
+        row.visible = !on;
+        readout.visible = on;
+        face.opacity = on ? 0 : 1;
+        if (on) add_css_class ("dialled"); else remove_css_class ("dialled");
+    }
+    public void show_time () {
+        time.label = dial.time ();
+        time.visible = time.label != "";
+        when.label = dial.chosen < 0 ? "Nothing to turn back to yet" : dial.when () + " · " + dial.count ();
     }
 
     public void show_star (bool on) {
