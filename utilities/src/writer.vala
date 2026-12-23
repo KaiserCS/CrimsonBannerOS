@@ -3,7 +3,7 @@
 // row of tools; an outline of the headings beside real pages; find and replace; a strip of a table's or a
 // picture's tools while one is in hand; a start page of templates and recent documents. Its own format is .cbdoc;
 // OpenDocument and Word open and save too, Markdown, web pages and text as words. Spelling through libspelling.
-//   crimson-writer [FILE…] [--sample [doc|start|find|save|revise]] [--screenshot FILE] [--light]
+//   crimson-writer [FILE…] [--sample [doc|letter|start|find|save|revise]] [--screenshot FILE] [--light]
 using Utility;
 
 int main (string[] args) {
@@ -1604,6 +1604,12 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     // ── the samples CI draws ──
 
     private void fill_sample (string page) {
+        if (page == "letter") {
+            // lines on the right and lines on the left, all selected: the words and their marking in the same place
+            load_doc (template_doc ("letter"), null);
+            view.select_all ();
+            return;
+        }
         var d = new WDoc ();
         var k = new WPara.of_text ("EASTSIDE TENANTS’ ASSOCIATION");
         k.format (0, k.length (), (r) => { r.font = "Noto Sans"; r.size = 9; r.color = "#6b6e76"; });
