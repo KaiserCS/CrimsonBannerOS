@@ -64,8 +64,9 @@ public class Extension : Object {
 
     /// The person's own, from a folder they chose: nobody has reviewed it.
     public bool own { get { return Choices.is_own (id); } }
-    /// From the store: tried in this browser, though nobody has read its code.
-    public bool listed { get { return choice.listing != null; } }
+    /// From the store and tried without faults, though nobody has read its code: it needs no developer mode. An experimental
+    /// one does, like the person's own.
+    public bool listed;
 
     public void read_again () {
         manifest = null;
@@ -247,6 +248,8 @@ public class Seat : Object {
 public class Runner : Object {
     public GenericArray<Extension> all = new GenericArray<Extension> ();
     public Choices choices;
+    /// The store's list.
+    public Catalogue catalogue;
     /// Something to show has changed: which are on, a badge, a site.
     public signal void changed ();
 
@@ -262,6 +265,8 @@ public class Runner : Object {
     public Runner (App app, string cache) {
         this.app = app;
         shim = (string) resources_lookup_data_or_die ("/org/redstaros/Online/ext-shim.js").get_data ();
+        try { catalogue = new Catalogue ((string) resources_lookup_data_or_die ("/org/redstaros/Online/catalogue.json").get_data ()); }
+        catch (Error e) { error ("the store's list: %s", e.message); }
         choices = new Choices (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "online-extensions.json"));
         settings.enable_developer_extras = true;
         // someone is writing one: what it says and what goes wrong in it, where they'll see it
@@ -301,10 +306,17 @@ public class Runner : Object {
         for (int i = 0; i < all.length; i++) if (all[i].running) wake (all[i], "startup");
     }
 
-    /// Those from the store, and in developer mode the rest.
+    /// Those from the store, and in developer mode the experimental ones and the rest.
     private void list_own () {
         var ids = choices.own ();
-        for (int i = 0; i < ids.length; i++) if ((choices.developer || choices.of (ids[i]).listing != null) && find (ids[i]) == null) all.add (new Extension (ids[i], choices.of (ids[i]).folder, choices.of (ids[i])));
+        for (int i = 0; i < ids.length; i++) {
+            var c = choices.of (ids[i]);
+            bool listed = catalogue.vouched (c.listing);
+            if (!choices.developer && !listed || find (ids[i]) != null) continue;
+            var x = new Extension (ids[i], c.folder, c);
+            x.listed = listed;
+            all.add (x);
+        }
     }
 
     // ── developer mode: the person's own extensions ──
@@ -320,11 +332,12 @@ public class Runner : Object {
             for (int i = 0; i < all.length; i++) if (all[i].own && !all[i].listed && all[i].running) wake (all[i], "startup");
         } else for (int i = all.length - 1; i >= 0; i--) if (all[i].own && !all[i].listed) { stop (all[i]); all.remove_index (i); }
         settle_all ();
+        app.store_changed ();
     }
 
     /// Reads the extension in `folder`. It's in no list and does nothing until `add`. `listing` is its name in the store.
     public Extension open_own (string folder, string? listing = null) throws Error {
-        if (!choices.developer && listing == null) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+        if (!choices.developer && !catalogue.vouched (listing)) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var real = Posix.realpath (folder);
         if (real == null) throw new IOError.NOT_FOUND ("That folder can't be opened");
         var id = Choices.own_id (real);
@@ -334,6 +347,7 @@ public class Runner : Object {
         choice.folder = real;
         choice.listing = listing;
         var x = new Extension (id, real, choice);
+        x.listed = catalogue.vouched (listing);
         if (x.problem != null) throw new IOError.FAILED ("%s", x.problem);
         return x;
     }
@@ -351,7 +365,7 @@ public class Runner : Object {
     /// `listing` is its name in the store, for a file that's the very one in the store's list (ext-shop.vala checks).
     public Extension open_package (string file, out Extension? older, string? listing = null) throws Error {
         older = null;
-        if (!choices.developer && listing == null) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
+        if (!choices.developer && !catalogue.vouched (listing)) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var from = new Package (file);
         var folder = Path.build_filename (packages (), from.key ()), fresh = folder + ".new", old = folder + ".old";
         delete_folder (fresh);
@@ -368,6 +382,7 @@ public class Runner : Object {
             delete_folder (old);
             if (here != null) {
                 here.choice.listing = listing;
+                here.listed = catalogue.vouched (listing);
                 choices.save ();
                 reload (here);
                 older = here;

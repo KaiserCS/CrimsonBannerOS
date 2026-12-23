@@ -95,7 +95,7 @@ public class App : Gtk.Application {
             var from = req.get_web_view ().get_root () as BrowserWindow;
             // one not in a window yet can't be told apart: nothing visited is shown to it
             var html = req.get_path () == "extensions" ? Pages.shop (shop, extensions)
-                : Pages.start (store, covers, from == null || from.private_window, shop.catalogue.all.length);
+                : Pages.start (store, covers, from == null || from.private_window, shop.shown.length);
             req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
         });
 
@@ -309,6 +309,11 @@ public class App : Gtk.Application {
             var t = (Tab) w.tabs.get_nth_page (i);
             if (own_page (t.shown_uri) && t.shown_uri.has_prefix (page)) t.view.evaluate_javascript.begin (script, -1, null, null);
         }
+    }
+
+    /// Developer mode was turned on or off, and the store has more in it or less.
+    public void store_changed () {
+        foreach (unowned string page in new string[] { START_URL, STORE_URL }) tell_own_pages (page, "location.reload()");
     }
 
     /// What a key on one of the browser's own pages asks for. Only those pages are listened to (tab.vala).

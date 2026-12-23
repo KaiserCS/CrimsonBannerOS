@@ -88,7 +88,8 @@ browser, so looking through it asks nobody anything and works offline.
 - **Add** fetches the extension from `addons.mozilla.org`, without cookies. Mozilla sees the computer's address and which
   file was asked for. We pass no copies on.
 - The list names one version, its size and its SHA-256. A file that differs in any way isn't used.
-- It then asks for the same consent as any other, and where the extension may work. Developer mode isn't needed.
+- It then asks for the same consent as any other, and where the extension may work. Only the experimental ones need
+  developer mode.
 - Nothing updates by itself. When a new version of the browser lists a newer one, the store offers **Update**. Until then a
   fault fixed upstream stays, so look at the list before each release.
 - Free software comes first and can be shown alone. The licence is the one its maker states at Mozilla. Nobody has checked it.
@@ -98,8 +99,8 @@ such an address gets nothing.
 
 ### What may be listed
 
-On 23 December 2026 the owner asked for the ones that ran without faults. Of the 119 tried that day, 81 did. The list has 43.
-Left out are:
+On 23 December 2026 the owner asked for the ones that ran without faults. Of the 119 tried that day, 81 did. 43 of them
+are listed for everyone. Left out are:
 
 - ones tried only as made for Chrome, whose store keeps no fixed address for one version;
 - ones whose main work needs what isn't here: a program on the computer, saving files, a proxy, a search engine or theme of
@@ -108,6 +109,26 @@ Left out are:
 
 Running without faults means that it loaded, its popup and settings opened, a page opened with it on, and it logged no errors
 of its own. It doesn't mean that every part works or that it's safe.
+
+### Experimental ones
+
+The same day the owner asked for more in developer mode. While that's on, the store also lists 10 that have known faults or limits
+but were seen at their main job: Absolute Enable Right Click & Copy, Adblock Plus, Bitwarden, Dark Background and Light Text,
+Dark Reader, JSON Lite, Link Gopher, Stylebot, Stylus and Web Developer. Bitwarden is the exception: it was only seen as far as
+logging in, as the rest needs an account.
+
+- In `data/catalogue.json` an entry with a `fault` is experimental. The fault is said in the store, before it's added and in the
+  Extensions window.
+- They need developer mode and stop when it's turned off, like the person's own.
+- They come last, are marked on their covers, and can be shown alone.
+- Tried and left out, as their main job wasn't seen to work: AdGuard, AdBlocker Ultimate, DuckDuckGo, Ghostery, CanvasBlocker, ColorZilla,
+  DeepL, JSONView, LeechBlock, Read Aloud, Redirector, RSSPreview, Skip Redirect, User-Agent Switcher, Vimium, Web Archives and
+  screenshot tools (`tabs.captureVisibleTab` isn't here).
+- Return YouTube Dislike and Unhook couldn't be judged: YouTube turned the test computer away.
+
+One moves to the list for everyone when its `fault` is taken out, once it runs without any.
+
+### Adding to the list
 
 To add one or take a newer version, try it first in developer mode as above. Then put it in `data/catalogue.json` with your own
 words for what it does, saying so if it needs an account or sends away what the person does. `tools/catalogue.py ID` fills in the
@@ -133,7 +154,8 @@ and Chrome (`.crx`, `.zip`) use.
 - The extension runs inside the same walls and asks for the same consent. The window marks it as not reviewed.
 - **Reload** reads the folder again after a change. If it now asks for more, it waits until that's agreed to.
 - **Inspect Background** opens the developer tools on its background page.
-- Turning developer mode off stops all of them, but not those from the store. Turning it on again brings them back as they were.
+- The store lists [experimental ones](#experimental-ones) too.
+- Turning developer mode off stops all of these, but not the rest from the store. Turning it on again brings them back as they were.
 - **Remove** deletes what the extension stored. The folder is left alone.
 
 An extension in a folder can be changed by anything that can write there. Keep the folder somewhere private.

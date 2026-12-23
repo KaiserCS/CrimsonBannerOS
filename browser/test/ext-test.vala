@@ -44,7 +44,7 @@ void catalogue (string file) throws Error {
     FileUtils.get_contents (file, out text);
     var c = new Catalogue (text);
     bool whole = true, once = true;
-    int free = 0;
+    int free = 0, trials = 0;
     for (int i = 0; i < c.all.length; i++) {
         var x = c.all[i];
         if (x.name == "" || x.by == "" || x.kind == "" || x.about == "" || x.version == "" || x.size <= 0 || !Regex.match_simple ("^[0-9a-f]{64}$", x.sha256)
@@ -53,9 +53,17 @@ void catalogue (string file) throws Error {
             || (x.icon != "") != x.free || x.icon != "" && !FileUtils.test (Path.build_filename (Path.get_dirname (file), "icons", x.icon), FileTest.EXISTS)) { whole = false; print ("  no cover for: %s\n", x.id); }
         if (c.find (x.id) != x) once = false;
         if (x.free) free++;
+        if (x.experimental) trials++;
     }
     check (c.all.length > 0 && whole, "each in the store's list says what it is, where its file is and what it has to be");
     check (once && free > 0 && c.find ("no-such") == null, "once each, and it's known which are free software");
+    var most = c.shown (false);
+    var every = c.shown (true);
+    bool hidden = true, last = true;
+    for (int i = 0; i < most.length; i++) if (most[i].experimental || most[i] != every[i]) hidden = false;
+    for (int i = most.length; i < every.length; i++) if (!every[i].experimental || c.vouched (every[i].id)) last = false;
+    check (trials > 0 && hidden && most.length == c.all.length - trials, "without developer mode the experimental ones aren't shown");
+    check (last && every.length == c.all.length && c.vouched (most[0].id) && c.vouched ("no-such") && !c.vouched (null), "with it they come last, and need it");
     var l = new Listing ();
     l.size = 3;
     l.sha256 = Checksum.compute_for_string (ChecksumType.SHA256, "abc");

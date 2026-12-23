@@ -17,13 +17,18 @@ private async void said (Gtk.Window? w, Error e) { yield Crimson.tell (w, "That 
 
 /// Asks what it may do, and adds it. True when it was.
 internal async bool bring_in (Gtk.Window w, Runner runner, Extension x) {
-    if (yield agreed (w, x)) { try { runner.add (x); return true; } catch (Error e) { said.begin (w, e); } }
+    if (yield agreed (w, x, runner.catalogue)) { try { runner.add (x); return true; } catch (Error e) { said.begin (w, e); } }
     runner.leave_package (x);
     return false;
 }
 
-private async bool agreed (Gtk.Window w, Extension x) {
-    var can = (x.listed ? "It was tried here and ran without faults, but nobody has reviewed its code. " : x.own ? "Nobody has reviewed this one. " : "") + "It can:\n• " + string.joinv ("\n• ", x.manifest.in_words ());
+private async bool agreed (Gtk.Window w, Extension x, Catalogue store) {
+    var l = x.choice.listing != null ? store.find (x.choice.listing) : null;
+    var can = "";
+    if (x.listed) can = "It was tried here and ran without faults, but nobody has reviewed its code. ";
+    else if (l != null) can = "It's experimental and has known faults. %s Nobody has reviewed its code. ".printf (l.fault);
+    else if (x.own) can = "Nobody has reviewed this one. ";
+    can += "It can:\n• " + string.joinv ("\n• ", x.manifest.in_words ());
     var wont = x.manifest.wont_work ();
     if (wont.length > 0) can += "\n\nIt also asks for these, which Crimson Online doesn't offer, so parts of it won't work:\n• " + string.joinv ("\n• ", wont);
     if ((yield Crimson.ask (w, "Add %s?".printf (x.name), can, { "Cancel", "Add" }, 0, 1)) != 1) return false;
@@ -228,10 +233,10 @@ public class Manager : Gtk.Window {
         on.toggled.connect (() => { bool now = on.active; Idle.add (() => { turn_developer.begin (now); return Source.REMOVE; }); });
         list.append (on);
         if (!r.choices.developer) {
-            list.append (Crimson.muted ("Load extensions of your own, and ones made for Firefox and Chrome. Nobody has reviewed those."));
+            list.append (Crimson.muted ("Load extensions of your own, and ones made for Firefox and Chrome. The store then lists experimental ones too. Nobody has reviewed those."));
             return;
         }
-        list.append (Crimson.muted ("Extensions from your own folders, and files made for Firefox (.xpi) or Chrome (.crx, .zip). Nobody has reviewed them. Turning this off stops them, but not those from the store."));
+        list.append (Crimson.muted ("Extensions from your own folders, and files made for Firefox (.xpi) or Chrome (.crx, .zip). Nobody has reviewed them. The store lists experimental ones too. Turning this off stops all of these, but not the rest from the store."));
         for (int i = 0; i < r.all.length; i++) if (r.all[i].own && !r.all[i].listed) list.append (panel (r.all[i]));
         var load = Crimson.pill ("Load a folder…");
         load.clicked.connect (() => load_own.begin ());
@@ -297,9 +302,10 @@ public class Manager : Gtk.Window {
         name.wrap = true;
         name.add_css_class ("heading");
         words.append (name);
-        if (x.listed) {
+        if (x.choice.listing != null) {
             var l = app.shop.catalogue.find (x.choice.listing);
             words.append (Crimson.muted (l != null && app.shop.state_of (l) == "update" ? "From the store, which has version %s now".printf (l.version) : "From the store"));
+            if (l != null && l.experimental) words.append (Crimson.muted ("Experimental. " + l.fault));
         } else if (x.own) words.append (Crimson.muted (app.extensions.from_file (x) ? "From a file" : x.root));
         words.append (Crimson.muted (x.problem != null ? "It can't be used: %s.".printf (x.problem) : x.manifest.description));
         top.append (words);

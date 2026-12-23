@@ -620,9 +620,9 @@ private class SelfTest : Object {
         var one = Base64.decode (PACKED_ONE), two = Base64.decode (PACKED_TWO);
         FileUtils.set_data (Path.build_filename (dir, "one.xpi"), one);
         FileUtils.set_data (Path.build_filename (dir, "two.xpi"), two);
-        var row = "{\"from\":\"" + here + "/\",\"page\":\"\",\"extensions\":[{\"id\":\"packed\",\"name\":\"Packed\",\"by\":\"\",\"kind\":\"\",\"about\":\"\",\"licence\":\"\",\"version\":\"%s\",\"size\":%d,\"sha256\":\"%s\",\"file\":\"%s\",\"rating\":4.5,\"users\":10,\"colours\":[\"#101010\",\"#202020\"],\"icon\":\"\"}]}";
+        var row = "{\"from\":\"" + here + "/\",\"page\":\"\",\"extensions\":[{\"id\":\"packed\",\"name\":\"Packed\",\"by\":\"\",\"kind\":\"\",\"about\":\"\",\"fault\":\"%s\",\"licence\":\"\",\"version\":\"%s\",\"size\":%d,\"sha256\":\"%s\",\"file\":\"%s\",\"rating\":4.5,\"users\":10,\"colours\":[\"#101010\",\"#202020\"],\"icon\":\"\"}]}";
         var whole = app.shop.catalogue;
-        app.shop.catalogue = new Ext.Catalogue (row.printf ("1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("", "1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
         var l = app.shop.catalogue.all[0];
         var file = yield app.shop.fetch (l);
         Ext.Extension? older;
@@ -632,18 +632,42 @@ private class SelfTest : Object {
         runner.set_developer (true);
         runner.set_developer (false);
         check (runner.find (x.id) == x && x.running && saved_choices ().contains ("\"Listing\""), "turning that off leaves it on");
-        app.shop.catalogue = new Ext.Catalogue (row.printf ("2", two.length, Checksum.compute_for_data (ChecksumType.SHA256, two), "two.xpi"));
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("", "2", two.length, Checksum.compute_for_data (ChecksumType.SHA256, two), "two.xpi"));
         l = app.shop.catalogue.all[0];
         check (app.shop.state_of (l) == "update", "a newer one in the list is offered");
         yield app.shop.bring (w, l);
         check (app.shop.state_of (l) == "added" && x.manifest.version == "2", "and takes its place");
-        app.shop.catalogue = new Ext.Catalogue (row.printf ("1", two.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "two.xpi"));
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("", "1", two.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "two.xpi"));
         string? no = null;
         try { yield app.shop.fetch (app.shop.catalogue.all[0]); } catch (Error e) { no = e.message; }
         check (no != null && no.contains ("isn't the one"), "a file that isn't the one tried isn't used");
         FileUtils.unlink (file);
         runner.remove (x);
         check (app.shop.states () == "{}" && !FileUtils.test (x.root, FileTest.EXISTS), "removed, it's gone");
+
+        // an experimental one: only in developer mode, and it stops with it
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("Half of it.", "1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
+        l = app.shop.catalogue.all[0];
+        no = null;
+        try { runner.open_package (Path.build_filename (dir, "one.xpi"), out older, l.id); } catch (Error e) { no = e.message; }
+        yield app.shop.bring (w, l);
+        check (no == "Developer mode is off" && app.shop.shown.length == 0 && runner.from_store (l.id) == null, "with developer mode off, an experimental one isn't shown or added");
+        yield go (w.current, STORE_URL);
+        yield titled (w, "Extension Store");
+        check ((yield ask (w.current, "'' + document.querySelectorAll('.flow li').length")) == "0", "nor on the store's page");
+        runner.set_developer (true);
+        for (int i = 0; i < 40 && (yield ask (w.current, "'' + document.querySelectorAll('.fault').length")) != "1"; i++) yield pause (50);
+        check ((yield ask (w.current, "document.querySelector('.fault dd').textContent")) == "Half of it.", "with it on, the open page shows it and says what's wrong with it");
+        x = runner.open_package (Path.build_filename (dir, "one.xpi"), out older, l.id);
+        runner.add (x);
+        check (x.running && !x.listed && app.shop.states () == "{\"packed\":\"added\"}", "it's added then");
+        runner.set_developer (false);
+        check (runner.find (x.id) == null && x.background == null, "developer mode off, it stops");
+        runner.set_developer (true);
+        x = runner.find (x.id);
+        check (x != null && x.running && !x.listed, "and on again, it's back");
+        runner.remove (x);
+        runner.set_developer (false);
         app.shop.catalogue = whole;
     }
 

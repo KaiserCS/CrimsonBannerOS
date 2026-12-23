@@ -192,26 +192,29 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         var h = head ("Extension Store");
         h.append ("<nav aria-label=Extensions><ol class=flow>");
         uint ink = 9;
-        foreach (bool free in new bool[] { true, false }) for (int i = 0; i < c.all.length; i++) {
-            var x = c.all[i];
-            if (x.free != free) continue;
+        var list = shop.shown;
+        bool developer = runner.choices.developer;
+        string[] kinds = {};
+        for (int i = 0; i < list.length; i++) {
+            var x = list[i];
+            if (!(x.kind in kinds)) kinds += x.kind;
             var more = new StringBuilder ();
-            string[,] facts = { { "id", x.id }, { "site", x.about }, { "by", x.by }, { "kind", x.kind }, { "licence", x.licence }, { "version", x.version }, { "size", format_size (x.size) }, { "page", x.page } };
+            string[,] facts = { { "id", x.id }, { "site", x.about }, { "by", x.by }, { "kind", x.kind }, { "fault", x.fault }, { "licence", x.licence }, { "version", x.version }, { "size", format_size (x.size) }, { "page", x.page } };
             for (int k = 0; k < facts.length[0]; k++) more.append_printf (" data-%s=\"%s\"", facts[k, 0], html_escape (facts[k, 1]));
             var look = new Look ();
             look.paper = deep (x.paper, 0.06);
             look.shape = x.shape;
             look.icon = extension_icon (x, runner.from_store (x.id));
-            look.over = x.kind;
+            look.over = x.experimental ? "Experimental" : x.kind;
             look.under = "★ %.1f · %s".printf (x.rating, many (x.users));
             ink = sleeve (h, "li", x.name, "#about", x.id, more.str, 0, ink, look);
         }
-        h.append_printf (DIAL, c.all.length - 1);
+        h.append_printf (DIAL, list.length - 1);
         h.append ("<div class=shelf><section class='pane about' aria-label='The one in front' aria-live=polite><dl></dl><p class=keys><a class='key main' role=button></a><a class=key target=_blank>About it at Mozilla</a></p>"
-            + "<p>Each ran here without faults. Nobody has reviewed their code. Ratings and users: Mozilla, " + html_escape (c.figures) + ".</p></section><section class='pane find' aria-label=Find><h2>Find</h2><input type=search placeholder='Name or use' aria-label='Name or use'>"
+            + "<p>" + (developer ? "Those marked experimental have known faults. The others" : "Each") + " ran here without faults. Nobody has reviewed their code. Ratings and users: Mozilla, " + html_escape (c.figures) + ".</p></section><section class='pane find' aria-label=Find><h2>Find</h2><input type=search placeholder='Name or use' aria-label='Name or use'>"
             + "<select aria-label=Kind><option value=''>Every kind</option>");
-        foreach (var k in c.kinds ()) h.append (@"<option>$k</option>");
-        h.append ("</select><label><input type=checkbox> Free software only</label><p class=count role=status></p><a class=key href='redstar:manage?all'>Your Extensions…</a></section></div><script>");
+        foreach (var k in kinds) h.append (@"<option>$k</option>");
+        h.append ("</select><label><input type=checkbox> Free software only</label>" + (developer ? "<label><input type=checkbox class=trial> Experimental only</label>" : "") + "<p class=count role=status></p><a class=key href='redstar:manage?all'>Your Extensions…</a></section></div><script>");
         h.append (part ("home.js"));
         h.append (part ("shop.js"));
         h.append ("states(" + shop.states () + ");</script></body></html>");

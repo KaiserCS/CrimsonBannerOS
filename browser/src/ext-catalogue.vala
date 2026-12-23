@@ -10,6 +10,7 @@ public class Listing : Object {
     public string by;
     public string kind;
     public string about;
+    public string fault;            // what's known not to work, "" when it ran without faults
     public string licence;          // "" when it isn't free software; else as its maker states it
     public string version;
     public int64 size;
@@ -22,6 +23,8 @@ public class Listing : Object {
     public string shape;
     public string icon;             // the icon's file in data/icons, "" when it isn't free to pass on
 
+    /// It works, but has known faults: only for developer mode.
+    public bool experimental { get { return fault != ""; } }
     public bool free { get { return licence != ""; } }
 
     /// These bytes are the file that was tried.
@@ -47,6 +50,7 @@ public class Catalogue : Object {
             x.by = e.get_string_member ("by");
             x.kind = e.get_string_member ("kind");
             x.about = e.get_string_member ("about");
+            x.fault = e.get_string_member_with_default ("fault", "");
             x.licence = e.get_string_member ("licence");
             x.version = e.get_string_member ("version");
             x.size = e.get_int_member ("size");
@@ -67,11 +71,21 @@ public class Catalogue : Object {
         return null;
     }
 
-    /// The kinds there are, in the list's order.
-    public string[] kinds () {
-        string[] k = {};
-        for (int i = 0; i < all.length; i++) if (!(all[i].kind in k)) k += all[i].kind;
-        return k;
+    /// What the store shows, in its order: free software first, and the experimental ones last, in developer mode only.
+    public GenericArray<Listing> shown (bool developer) {
+        var list = new GenericArray<Listing> ();
+        foreach (bool experimental in developer ? new bool[] { false, true } : new bool[] { false })
+            foreach (bool free in new bool[] { true, false })
+                for (int i = 0; i < all.length; i++) if (all[i].experimental == experimental && all[i].free == free) list.add (all[i]);
+        return list;
+    }
+
+    /// May one that came from the store under this name be used without developer mode? One no longer in the list was tried
+    /// once too.
+    public bool vouched (string? id) {
+        if (id == null) return false;
+        var l = find (id);
+        return l == null || !l.experimental;
     }
 }
 

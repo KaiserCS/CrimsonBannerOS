@@ -5,7 +5,7 @@
   'use strict';
   document.body.classList.add('shop');
   const flow = document.querySelector('.flow'), facts = document.querySelector('.about dl'), [main, more] = document.querySelectorAll('.about .key');
-  const words = document.querySelector('.find [type=search]'), kind = document.querySelector('.find select'), free = document.querySelector('.find [type=checkbox]');
+  const words = document.querySelector('.find [type=search]'), kind = document.querySelector('.find select'), free = document.querySelector('.find [type=checkbox]'), trial = document.querySelector('.find .trial');
   const count = document.querySelector('.count'), title = document.querySelector('.now a');
   let front = null, now = {};
 
@@ -23,10 +23,11 @@
     if (!front) { title.textContent = 'Nothing like that here'; return; }
     title.removeAttribute('href');
     const d = front.dataset;
-    facts.replaceChildren(...[['From', d.by], ['Kind', d.kind], ['Licence', d.licence ? d.licence + ', free software' : 'Not free software'], ['Version', d.version], ['Size', d.size]].map(([k, v]) => {
+    facts.replaceChildren(...[['From', d.by], ['Kind', d.kind], ['Licence', d.licence ? d.licence + ', free software' : 'Not free software'], ['Version', d.version], ['Size', d.size], ['Known faults', d.fault]].filter(([, v]) => v).map(([k, v]) => {
       const row = document.createElement('div'), t = document.createElement('dt'), w = document.createElement('dd');
       t.textContent = k;
       w.textContent = v;
+      if (k === 'Known faults') row.className = 'fault';
       row.append(t, w);
       return row;
     }));
@@ -41,13 +42,13 @@
     const w = words.value.trim().toLowerCase();
     let n = 0;
     showOnly(c => {
-      const d = c.dataset, fits = (!kind.value || d.kind === kind.value) && (!free.checked || d.licence) && (c.title + ' ' + d.site + ' ' + d.by + ' ' + d.kind).toLowerCase().includes(w);
+      const d = c.dataset, fits = (!kind.value || d.kind === kind.value) && (!free.checked || d.licence) && (!trial || !trial.checked || d.fault) && (c.title + ' ' + d.site + ' ' + d.by + ' ' + d.kind).toLowerCase().includes(w);
       if (fits) n++;
       return fits;
     });
     count.textContent = n === 1 ? '1 extension' : n + ' extensions';
   };
-  for (const x of [words, kind, free]) x.addEventListener('input', find);
+  for (const x of [words, kind, free, trial]) if (x) x.addEventListener('input', find);
 
   window.states = s => {
     now = s;

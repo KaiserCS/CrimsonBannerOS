@@ -120,6 +120,7 @@ body.shop { --size: clamp(120px, min(40vw, 30vh), 280px); }
 .about { flex: 1; display: flex; flex-direction: column; gap: 12px; }
 .about dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px 14px; margin: 0; }
 .about dt { font-size: 12px; }
+.about .fault { grid-column: 1 / -1; }
 .about dd { margin: 0; overflow-wrap: anywhere; }
 .keys { display: flex; flex-wrap: wrap; gap: 10px; }
 .about .keys { margin-top: auto; color: #fff; }

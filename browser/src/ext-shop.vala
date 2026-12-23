@@ -6,7 +6,9 @@ namespace Online.Ext {
 
 public class Shop : Object {
     private unowned App app;
-    public Catalogue catalogue;
+    public Catalogue catalogue { get { return app.extensions.catalogue; } set { app.extensions.catalogue = value; } }
+    /// What the store shows now.
+    public GenericArray<Listing> shown { owned get { return catalogue.shown (app.extensions.choices.developer); } }
     private Soup.Session net = new Soup.Session ();
     private GenericSet<string> fetching = new GenericSet<string> (str_hash, str_equal);
 
@@ -14,8 +16,6 @@ public class Shop : Object {
         this.app = app;
         net.user_agent = "CrimsonOnline (extensions)";
         net.timeout = 30;
-        try { catalogue = new Catalogue ((string) resources_lookup_data ("/org/redstaros/Online/catalogue.json", ResourceLookupFlags.NONE).get_data ()); }
-        catch (Error e) { error ("the store's list: %s", e.message); }
         app.extensions.changed.connect (tell);
     }
 
@@ -32,9 +32,10 @@ public class Shop : Object {
     public string states () {
         var b = new Json.Builder ();
         b.begin_object ();
-        for (int i = 0; i < catalogue.all.length; i++) {
-            var s = state_of (catalogue.all[i]);
-            if (s != "") b.set_member_name (catalogue.all[i].id).add_string_value (s);
+        var list = shown;
+        for (int i = 0; i < list.length; i++) {
+            var s = state_of (list[i]);
+            if (s != "") b.set_member_name (list[i].id).add_string_value (s);
         }
         b.end_object ();
         return Json.to_string (b.get_root (), false);
@@ -65,7 +66,7 @@ public class Shop : Object {
     /// Fetches it, asks what it may do, and adds it. Or a new version of it, which keeps what the person chose.
     public async void bring (Gtk.Window w, Listing l) {
         var r = app.extensions;
-        if (fetching.contains (l.id)) return;
+        if (fetching.contains (l.id) || l.experimental && !r.choices.developer) return;
         var here = r.from_store (l.id);
         if (here != null && here.waiting) { yield bring_in (w, r, here); return; }
         fetching.add (l.id);
@@ -75,7 +76,7 @@ public class Shop : Object {
             file = yield fetch (l);
             here = r.already (file);
             // one the person opened themselves, or that says it's this one
-            if (here != null && !here.listed && (yield Crimson.ask (w, "Replace %s?".printf (here.name),
+            if (here != null && here.choice.listing == null && (yield Crimson.ask (w, "Replace %s?".printf (here.name),
                 "You already have version %s, from a file. The store's takes over its settings, its data and the sites you allowed.".printf (here.manifest != null ? here.manifest.version : "?"),
                 { "Cancel", "Replace" }, 0, 1, true)) != 1) return;
             Extension? older;
