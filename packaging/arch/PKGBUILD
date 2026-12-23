@@ -73,7 +73,6 @@ package_crimson-banner() {
               'cdparanoia: audio CDs in Music'
               'hunspell-en_gb: British English spelling in Writer (and hunspell-de, -fr, -es… for other languages)'
               "gst-plugin-gtk4: smoother video in Video (GTK 4's own video sink)"
-              'gst-plugins-bad: more kinds of video in Video'
               'gst-plugins-good: sound and video in web pages; Voice Memos (recording and playing)'
               'gst-plugins-bad: sound and video in web pages'
               'gst-libav: sound and video in web pages'
@@ -91,7 +90,7 @@ package_crimson-banner() {
 
 package_crimson-banner-shell() {
   pkgdesc='Crimson Banner OS: the desktop, its apps and the login-screen session'
-  depends=('gtk4>=4.14' vte4 gdk-pixbuf2 librsvg json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-libav archlinux-appstream-data wayland
+  depends=('gtk4>=4.14' vte4 gdk-pixbuf2 librsvg json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav libdvdcss archlinux-appstream-data wayland
            xdg-desktop-portal-gtk 'xdg-desktop-portal-wlr>=0.8.0' zenity
            dbus polkit pam libxcrypt systemd glibc pacman-contrib python pyalpm util-linux rsync)
   optdepends=("timeshift: optional pre-upgrade recovery points on ext4")

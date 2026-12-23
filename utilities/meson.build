@@ -18,7 +18,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
 model = files('src/model.vala', 'src/calcmodel.vala', 'src/media.vala', 'src/holidays.vala', 'src/games.vala', 'src/system.vala', 'src/specifications.vala', 'src/disks.vala', 'src/terminalmodel.vala',
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
-              'src/messengermodel.vala', 'src/videomodel.vala',
+              'src/messengermodel.vala', 'src/videomodel.vala', 'src/dvd.vala',
               'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala',
               'src/panelsmodel.vala')
 # compiled once, and linked into every program and test below (each used to compile all of it again)
@@ -162,8 +162,10 @@ if get_option('app')
   # Video, on GStreamer (playbin; GTK 4's own video sink when gst-plugin-gtk4 is installed, else an appsink); its
   # thumbnails made by itself (crimson-video --thumbnail), into the freedesktop.org thumbnail cache
   gst = [dependency('gstreamer-1.0', version: '>= 1.20'), dependency('gstreamer-app-1.0'), dependency('gstreamer-video-1.0')]
-  video = executable('crimson-video', common, 'src/video.vala', 'src/videoplayer.vala', 'src/videothumbs.vala', link_with: shared,
+  video = executable('crimson-video', common, 'src/video.vala', 'src/videoplayer.vala', 'src/dvdplayer.vala', 'src/videothumbs.vala', link_with: shared,
     dependencies: base + [gtk] + pixbuf + gst, install: true)
+  dvd = executable('dvd-test', 'test/dvd.vala', 'src/videoplayer.vala', 'src/dvdplayer.vala', link_with: shared, dependencies: base + [gtk] + gst)
+  test('Video: a DVD, its menu, chapters, languages and subtitles', find_program('test/dvd.sh'), args: [dvd], timeout: 120)
   test('Video: a thumbnail from a real video, as the freedesktop.org specification has it', find_program('test/video-thumbnail.sh'),
     args: [video], timeout: 60)
   install_data('crimson-video.desktop', install_dir: get_option('datadir') / 'applications')

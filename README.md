@@ -74,7 +74,8 @@ applications. The graphical login screen uses greetd.
   presentations in Slides and reopen recent files in Studio.
 - **Communication** — Browse with the WebKitGTK-based Crimson Online or exchange
   signed, encrypted messages with [Messenger](MESSENGER.md).
-- **Media** — Play albums, podcasts and audio CDs in Music. Use Video, Paint,
+- **Media** — Play albums, podcasts and audio CDs in Music. Watch films
+  and DVDs in Video. Use Paint,
   Camera, Image Viewer, Voice Memos, Screenshot and Screen Recorder.
 - **Utilities** — Files, Terminal, Calculator, Calendar, Clock, Notes, Disks and Backup.
   Open a compressed file in **Unpack** to search its contents and extract selected

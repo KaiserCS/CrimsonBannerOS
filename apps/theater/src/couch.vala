@@ -31,8 +31,8 @@ public class Couch : Layers {
     public signal void ask_text (string prompt, string start, bool secret, bool address, string done_word, TypedBox then);
     public signal void notice (string words);
     public signal void sites_changed ();
-    /// A site's own picture came, for its key.
-    public signal void pictured (string host);
+    /// A page on the wall says where its own pictures are, for its key.
+    public signal void pictured (string host, string[] urls);
 
     private Gtk.Stack stack = new Gtk.Stack ();
     private Gtk.ProgressBar progress = new Gtk.ProgressBar ();
@@ -73,7 +73,6 @@ public class Couch : Layers {
         session.set_itp_enabled (true);
         // nothing is saved from the couch: a file there is for the desk
         session.download_started.connect ((d) => {
-            if (d in own_downloads) return;
             d.cancel ();
             notice ("Theater Mode doesn't save files. Open this page in Crimson Online to download it.");
         });
@@ -100,9 +99,17 @@ public class Couch : Layers {
         ucm.register_script_message_handler ("couch", WORLD);
         var o = new OpenSite ();
         o.site = site;
-        if (related != null) o.view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "related-view", related, "user-content-manager", ucm);
-        else o.view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", session, "user-content-manager", ucm, "settings", settings);
-        ucm.script_message_received.connect ((v) => { if (current == o) typing = v.is_boolean () && v.to_boolean (); });
+        // a site that was opened may be heard: WebKit's own rule plays silent films but refuses a song that isn't
+        // begun in the very moment of a press, and most sites fetch theirs first
+        var policies = (WebKit.WebsitePolicies) Object.new (typeof (WebKit.WebsitePolicies), "autoplay", WebKit.AutoplayPolicy.ALLOW);
+        if (related != null) o.view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "related-view", related, "user-content-manager", ucm, "website-policies", policies);
+        else o.view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", session, "user-content-manager", ucm, "settings", settings, "website-policies", policies);
+        ucm.script_message_received.connect ((v) => {
+            if (v.is_string ()) {               // the page is there, though its pictures may still be coming
+                run.begin (o, "couch.accent (%s)".printf (quoted (accent)));
+                run.begin (o, "couch.cursor (%s)".printf (cursor.to_string ()));
+            } else if (current == o) typing = v.is_boolean () && v.to_boolean ();
+        });
         follow (o);
         open_sites.insert (0, o);
         stack.add_child (o.view);
@@ -113,12 +120,14 @@ public class Couch : Layers {
     }
 
     public void bring (OpenSite o) {
+        let_go ();
         current = o;
         typing = false;
         stack.visible_child = o.view;
         o.view.zoom_level = page_size * Look.factor;
         show_progress ();
         say_where (o);
+        show_cursor ();
         o.view.grab_focus ();
         Idle.add (() => { if (current == o) o.view.grab_focus (); return Source.REMOVE; });
     }
@@ -135,6 +144,7 @@ public class Couch : Layers {
     /// The person goes back to the wall; the site stays as it is, its film stopped.
     public async void leave () {
         var o = current;
+        let_go ();
         current = null;
         typing = false;
         if (o != null) {
@@ -160,7 +170,6 @@ public class Couch : Layers {
                 typing = false;
                 if (current == o) say_where (o);
             } else if (e == WebKit.LoadEvent.FINISHED) {
-                run.begin (o, "couch.accent (%s)".printf (quoted (accent)));
                 picture.begin (o);
             }
         });
@@ -282,10 +291,10 @@ public class Couch : Layers {
         var o = current;
         if (o == null) return;
         switch (a) {
-        case Action.UP: arrow.begin (o, "up"); break;
-        case Action.DOWN: arrow.begin (o, "down"); break;
-        case Action.LEFT: arrow.begin (o, "left"); break;
-        case Action.RIGHT: arrow.begin (o, "right"); break;
+        case Action.UP: case Action.DOWN: case Action.LEFT: case Action.RIGHT:
+            if (cursor) step (a, 60);           // a gamepad's pad, which repeats by itself
+            else arrow.begin (o, a == Action.UP ? "up" : a == Action.DOWN ? "down" : a == Action.LEFT ? "left" : "right");
+            break;
         case Action.OK: press.begin (o); break;
         case Action.PLAY: run.begin (o, "couch.playPause ()"); break;
         case Action.PREVIOUS: run.begin (o, "couch.skip (-10)"); break;
@@ -299,6 +308,86 @@ public class Couch : Layers {
         case Action.SEARCH: address (); break;
         default: break;
         }
+    }
+
+    // ── the cursor ──
+
+    /// The arrows move a cursor, rather than go from link to link.
+    public bool cursor = true;
+    public signal void steer_chosen (bool cursor);
+    private Action[] held = {};
+    private bool skips;                 // left and right go through the film that fills the page
+    private uint steering;
+    private int64 held_since;
+    private double owed_x;              // not sent yet: the page is still busy with the last
+    private double owed_y;
+    private bool sending;
+
+    public void show_cursor () { if (current != null) run.begin (current, "couch.cursor (%s)".printf (cursor.to_string ())); }
+
+    /// An arrow of a keyboard or a remote went down or came up.
+    public void hold (Action a, bool down) {
+        if (a == Action.NONE) return;
+        if (!down) {
+            Action[] still = {};
+            foreach (var h in held) if (h != a) still += h;
+            held = still;
+            return;
+        }
+        if (current == null || a in held) return;       // (a keyboard repeats what's held)
+        if (held.length == 0) held_since = 0;
+        held += a;
+        step (a, 14);
+        if (steering == 0) steering = add_tick_callback (steer);
+    }
+    public void let_go () { held = {}; owed_x = owed_y = 0; }
+
+    /// Slowly at first, so a tap lands on a word, then across the screen in about a second.
+    private bool steer (Gtk.Widget w, Gdk.FrameClock clock) {
+        if (held.length == 0 || current == null) { steering = 0; return Source.REMOVE; }
+        int64 now = clock.get_frame_time ();
+        if (held_since == 0) { held_since = steered = now; return Source.CONTINUE; }
+        double t = (now - held_since) / 1000000.0, frame = double.min (0.1, (now - steered) / 1000000.0);
+        steered = now;
+        if (t < 0.12) return Source.CONTINUE;           // a tap is one step
+        double ramp = double.min (1, t / 0.9);
+        foreach (var a in held) if (!(skips && (a == Action.LEFT || a == Action.RIGHT))) move_by (a, (240 + 1360 * ramp * ramp) * frame);
+        return Source.CONTINUE;
+    }
+    private int64 steered;
+
+    /// One press of an arrow; over a film that fills the page, left and right go through it instead.
+    private void step (Action a, double far) {
+        var o = current;
+        if (a == Action.UP || a == Action.DOWN) { move_by (a, far); return; }
+        run.begin (o, "couch.watching ()", (obj, res) => {
+            var r = run.end (res);
+            if (current != o) return;
+            skips = r != null && r.get_boolean_member_with_default ("watching", false);
+            if (skips) run.begin (o, a == Action.LEFT ? "couch.skip (-10)" : "couch.skip (10)"); else move_by (a, far);
+        });
+    }
+
+    /// In units of the screen, whatever size the page is shown at.
+    private void move_by (Action a, double far) {
+        point (a == Action.LEFT ? -far : a == Action.RIGHT ? far : 0, a == Action.UP ? -far : a == Action.DOWN ? far : 0);
+    }
+
+    public void point (double dx, double dy) {
+        if (current == null) return;
+        double k = Look.factor / current.view.zoom_level;
+        owed_x += dx * k;
+        owed_y += dy * k;
+        if (!sending) send.begin (current);
+    }
+    private async void send (OpenSite o) {
+        sending = true;
+        while (current == o && (owed_x != 0 || owed_y != 0)) {
+            var js = "couch.point (%d, %d)".printf ((int) Math.round (owed_x * 100), (int) Math.round (owed_y * 100));
+            owed_x = owed_y = 0;
+            yield run (o, js);
+        }
+        sending = false;
     }
 
     private async void arrow (OpenSite o, string way) {
@@ -351,7 +440,6 @@ public class Couch : Layers {
         }
     }
 
-    public void point (double dx, double dy) { if (current != null) run.begin (current, "couch.point (%d, %d)".printf ((int) dx, (int) dy)); }
     public void scroll (double dy) { if (current != null) run.begin (current, "couch.scroll (%d)".printf ((int) dy)); }
 
     public void address () {
@@ -378,6 +466,7 @@ public class Couch : Layers {
                 notice (there ? "%s is off the wall.".printf (o.name) : "%s is on the wall.".printf (o.name));
             }));
         }
+        list.add (new Option (cursor ? "Arrows from link to link" : "Move a cursor", () => steer_chosen (!cursor)));
         list.add (new Option ("Text and picture size", () => sizes (o), "%d%%".printf ((int) (page_size * 100))));
         list.add (new Option ("Load again", () => o.view.reload ()));
         list.add (new Option ("Open in Crimson Online", () => {
@@ -402,48 +491,17 @@ public class Couch : Layers {
 
     // ── the sites' pictures ──
 
-    private GenericSet<WebKit.Download> own_downloads = new GenericSet<WebKit.Download> (direct_hash, direct_equal);
-
-    public static string picture_file (string host) {
-        return Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "theater", "keys", Checksum.compute_for_string (ChecksumType.MD5, host) + ".png");
-    }
-
-    /// Keeps the picture a site gives for a phone's home screen, for its key: only a site on the wall's, once.
+    /// What an open page names itself with, once it has run.
     private async void picture (OpenSite o) {
-        var uri = o.view.uri;
-        if (uri == null || !on_wall_host (site_host (uri))) return;
-        var file = picture_file (site_host (uri));
-        if (FileUtils.test (file, FileTest.EXISTS)) return;
-        var r = yield run (o, "couch.picture ()");
-        if (r == null || r.get_null_member ("url")) return;
-        var from = r.get_string_member_with_default ("url", "");
-        if (!from.has_prefix ("https://")) return;
-        DirUtils.create_with_parents (Path.get_dirname (file), 0700);
-        var part = file + ".part";
-        FileUtils.unlink (part);
-        var d = o.view.download_uri (from);
-        own_downloads.add (d);
-        d.allow_overwrite = true;
-        bool failed = false;
-        d.decide_destination.connect ((n) => { d.set_destination (part); return true; });
-        d.received_data.connect (() => { if (d.get_received_data_length () > 1024 * 1024) d.cancel (); });
-        d.failed.connect ((e) => { failed = true; });
-        d.finished.connect (() => {
-            own_downloads.remove (d);
-            if (!failed && is_png (part) && FileUtils.rename (part, file) == 0) pictured (site_host (uri));
-            else FileUtils.unlink (part);
-        });
+        var host = site_host (o.view.uri ?? "");
+        if (host == "" || !on_wall_host (host)) return;
+        var r = yield run (o, "couch.pictures ()");
+        if (r == null || !r.has_member ("urls")) return;
+        string[] urls = {};
+        foreach (var n in r.get_array_member ("urls").get_elements ()) urls += n.get_string ();
+        if (urls.length > 0) pictured (host, urls);
     }
     public signal bool on_wall_host (string host);
-
-    private static bool is_png (string file) {
-        try {
-            var s = File.new_for_path (file).read ();
-            var b = s.read_bytes (8);
-            uint8[] mark = { 0x89, 'P', 'N', 'G', 13, 10, 26, 10 };
-            return b.compare (new Bytes (mark)) == 0;
-        } catch (Error e) { return false; }
-    }
 }
 
 /// A Typed that can go through a signal.

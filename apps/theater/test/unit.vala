@@ -70,6 +70,10 @@ void library () {
     put ("A Trip to the Moon (1902).mp4");
     put ("garden.mp4");
     put ("notes.txt");
+    put ("Harvest (1931)/VIDEO_TS/VIDEO_TS.IFO");
+    put ("Harvest (1931)/VIDEO_TS/VTS_01_1.VOB");
+    put ("Harvest (1931)/poster.jpg");
+    put ("Backup of my files (2020).iso");
     put (".hidden (1950).mkv");
     put ("Decoy/Season 1/Decoy S01E10.mkv");
     put ("Decoy/Season 1/Decoy S01E02 Stranglehold.mkv");
@@ -83,11 +87,12 @@ void library () {
     var l = Library.read ({ dir, dir });
     var titles = "";
     foreach (var f in l.films) titles += "%s (%d);".printf (f.title, f.year);
-    eq (titles, "The General (1926);Metropolis (1927);A Trip to the Moon (1902);", "films, in order without their articles");
-    var m = l.films[1];
+    eq (titles, "The General (1926);Harvest (1931);Metropolis (1927);A Trip to the Moon (1902);", "films, in order without their articles");
+    yes (l.films[1].path.has_suffix ("Harvest (1931)") && l.films[1].poster.has_suffix ("poster.jpg"), "a DVD copied as a folder is one film");
+    var m = l.films[2];
     yes (m.poster.has_suffix ("Poster.JPG") && m.still.has_suffix ("fanart.jpg") && m.minutes == 153, "Metropolis's pictures and length");
     eq (m.facts (), "1927, 2 h 33 min, directed by Fritz Lang", "a film's facts");
-    yes (l.films[0].poster.has_suffix ("-poster.png") && l.films[2].poster == null, "a poster is its own film's");
+    yes (l.films[0].poster.has_suffix ("-poster.png") && l.films[3].poster == null, "a poster is its own film's");
     yes (l.others.length == 1 && l.others[0].title == "garden", "a home video isn't a film");
     yes (l.shows.length == 2, "two shows");
     var s = l.shows[0];
@@ -134,10 +139,12 @@ void sites (string file) {
     c.move_first (c.on_wall ("https://example.org/"));
     c.video_folders = { "/films" };
     c.page_size = 1.75;
+    yes (c.cursor && c.site_pictures, "a cursor and pictures to begin with");
+    c.cursor = c.site_pictures = false;
     yes (c.save (), "saved");
     var k = new Choices (c.file);
     yes (k.load () && k.sites.length == c.sites.length && k.sites[0].title == "Example" && k.sites[0].colour == "rose", "the wall kept");
-    yes (k.page_size == 1.75 && "/films" in k.folders (), "the rest kept");
+    yes (k.page_size == 1.75 && !k.cursor && !k.site_pictures && "/films" in k.folders (), "the rest kept");
     // a file someone else wrote to
     put ("bad.json", """{"folders": [1, "/a"], "sites": [3, {"url": "javascript:alert(1)"}, {"url": "https://a.org/", "colour": "red; }"}], "page_size": 40}""");
     var b = new Choices (Path.build_filename (dir, "bad.json"));
@@ -207,6 +214,27 @@ void lit_wall () {
     }
 }
 
+string listed (GenericArray<IconLink> icons) {
+    var s = new StringBuilder ();
+    foreach (var i in icons) s.append ("%s %d;".printf (i.url, i.size));
+    return s.str;
+}
+
+void icons () {
+    string manifest;
+    eq (listed (icons_in_page ("""<!doctype html><LINK REL="shortcut icon" href=/favicon.ico><link rel='apple-touch-icon' href='touch.png?a=1&amp;b=2'>
+        <link rel="icon" sizes="16x16 512x512" href="//cdn.example.org/big.png"><link rel="icon" sizes="192x192" href="https://example.org/m.png">
+        <link rel="stylesheet" href="a.css"><link rel="manifest" href="/app/site.webmanifest"><link rel="icon" href="http://example.org/plain.png">""",
+        "https://example.org/films/", out manifest)),
+        "https://example.org/films/touch.png?a=1&b=2 180;https://example.org/m.png 192;https://cdn.example.org/big.png 512;https://example.org/favicon.ico 32;", "a page's pictures");
+    eq (manifest, "https://example.org/app/site.webmanifest", "a page's manifest");
+    eq (listed (icons_in_page ("<p>nothing <link", "https://example.org/", out manifest)), "", "a page with none");
+    eq (manifest, null, "no manifest");
+    eq (listed (icons_in_manifest ("""{"icons":[{"src":"a.png","sizes":"48x48"},{"src":"mono.png","sizes":"512x512","purpose":"monochrome"},{"src":"b.svg","sizes":"any"},7]}""",
+        "https://example.org/app/m.json")), "https://example.org/app/b.svg 512;https://example.org/app/a.png 48;", "a manifest's pictures");
+    eq (listed (icons_in_manifest ("[1]", "https://example.org/")), "", "a manifest that isn't one");
+}
+
 int main (string[] args) {
     Intl.setlocale (LocaleCategory.ALL, "C.UTF-8");
     try { dir = DirUtils.make_tmp ("theater-test-XXXXXX"); } catch (Error e) { error ("%s", e.message); }
@@ -216,6 +244,7 @@ int main (string[] args) {
     sites (args[1]);
     remote ();
     lit_wall ();
+    icons ();
     clear (dir);
     print ("theater: ok\n");
     return 0;

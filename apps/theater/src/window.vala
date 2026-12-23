@@ -13,6 +13,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     public GenericArray<SiteGroup> directory = new GenericArray<SiteGroup> ();
     public Choices choices;
     public Couch couch;
+    public SitePictures site_pictures = new SitePictures ();
+    public Utility.DiscWatch drives = new Utility.DiscWatch ();
     public bool sample;
     /// The folders are being read.
     public bool looking;
@@ -84,7 +86,10 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         couch.accent = accent;
         couch.left.connect (() => { show_front (); refresh (); });
         couch.sites_changed.connect (() => { if (showing_front ()) refresh (); });
-        couch.pictured.connect (() => { if (showing_front ()) refresh (); });
+        couch.cursor = choices.cursor;
+        couch.steer_chosen.connect (steer_with);
+        couch.pictured.connect ((host, urls) => { if (choices.site_pictures) site_pictures.from_page.begin (host, urls); });
+        choices.added.connect (ask_for_pictures);
         couch.notice.connect ((w) => notice (w));
         couch.ask_options.connect ((t, b, o, at) => ask_list (t, b, o, at));
         couch.ask_text.connect ((p, s, secret, address, word, box) => ask_text (p, s, secret, address, word, (t) => box.call (t)));
@@ -95,19 +100,24 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
 
         build (accent);
         if (!sample) start_player ();
-        film.pressed.connect (() => act (Action.OK));
+        film.pressed.connect ((x, y) => { if (in_disc_menu ()) player.dvd.point_on (film.picture, x, y, true); else act (Action.OK); });
+        film.pointed.connect ((x, y) => { if (in_disc_menu ()) player.dvd.point_on (film.picture, x, y, false); });
+        drives.changed.connect (discs_changed);
+        if (!sample) drives.start.begin ();
         film.seek_to.connect ((ms) => { if (player != null) player.seek_to (ms); });
         pictures.changed.connect ((on) => keep_awake (on));
 
         var keys = new Gtk.EventControllerKey ();
         keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
         keys.key_pressed.connect (key);
+        keys.key_released.connect ((value) => couch.hold (arrow_of (value), false));
         ((Gtk.Widget) this).add_controller (keys);
+        notify["is-active"].connect (() => { if (!is_active) couch.let_go (); });
         pads = new Gamepads ((a) => { if (is_active) { saw_pad (true); act (a); } }, stick);
         pads.stick_points_now.connect (() => pointing);
         if (!sample) pads.start ();
         Timeout.add (1000, () => { tick (); return Source.CONTINUE; });
-        close_request.connect (() => { stop_film (false); choices.save (); if (player != null) player.stop (); return false; });
+        close_request.connect (() => { stop_film (false); choices.save (); drives.stop (); if (player != null) player.stop (); return false; });
     }
 
     // ── building ──
@@ -291,8 +301,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
 
     private void show_page (Page p) {
         trail.add (p);
+        say (p.title, p.line, "");      // (first: the ring may already be on one of its tiles once it's up)
         put_up (p);
-        say (p.title, p.line, "");
     }
 
     private void put_up (Page p) {
@@ -389,12 +399,9 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         // someone typing into a page on a real keyboard has all of it but the way out
         if (page && couch.has_keys && value != Gdk.Key.Escape && value != Gdk.Key.Menu && value != Gdk.Key.F10) return false;
         if (page && (control || (state & Gdk.ModifierType.ALT_MASK) != 0)) return false;
-        var a = Action.NONE;
+        var a = arrow_of (value);
+        if (page && a != Action.NONE && couch.cursor) { couch.hold (a, true); return true; }
         switch (value) {
-        case Gdk.Key.Up: case Gdk.Key.KP_Up: a = Action.UP; break;
-        case Gdk.Key.Down: case Gdk.Key.KP_Down: a = Action.DOWN; break;
-        case Gdk.Key.Left: case Gdk.Key.KP_Left: a = Action.LEFT; break;
-        case Gdk.Key.Right: case Gdk.Key.KP_Right: a = Action.RIGHT; break;
         case Gdk.Key.Return: case Gdk.Key.KP_Enter: case Gdk.Key.Select: a = Action.OK; break;
         case Gdk.Key.Escape: case Gdk.Key.Back: case Gdk.Key.Cancel: a = Action.BACK; break;
         case Gdk.Key.BackSpace: if (!page) a = Action.BACK; break;
@@ -410,6 +417,16 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         if (a == Action.NONE) return false;
         act (a);
         return true;
+    }
+
+    private static Action arrow_of (uint value) {
+        switch (value) {
+        case Gdk.Key.Up: case Gdk.Key.KP_Up: return Action.UP;
+        case Gdk.Key.Down: case Gdk.Key.KP_Down: return Action.DOWN;
+        case Gdk.Key.Left: case Gdk.Key.KP_Left: return Action.LEFT;
+        case Gdk.Key.Right: case Gdk.Key.KP_Right: return Action.RIGHT;
+        default: return Action.NONE;
+        }
     }
 
     /// The sticks, thirty times a second while they're pushed.
@@ -475,6 +492,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
 
     private void put_over (Sheet s) {
         if (sheet != null) take_down ();
+        couch.let_go ();
         before_sheet = focus_widget;
         sheet = s;
         frost = new Frost (screens, s);
@@ -589,13 +607,15 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         player.ended.connect (ended);
         player.failed.connect ((why) => {
             if (film_path != null) {
+                bool dvd = player.dvd != null;
                 stop_film (false);
-                notice ("This film can't be played: %s".printf (why));
+                notice ("This %s can't be played: %s".printf (dvd ? "DVD" : "film", why));
             } else if (album != null) { var t = queue.after_failure (); if (t != null) play_song (t); else stop_music (); }
         });
         player.changed.connect (() => { tick (); if (player.playing) queue.played (); });
-        player.tracks.connect (() => { player.subtitles_on = memory.subtitles; });
-        player.set_volume (memory.volume, memory.muted);
+        player.tracks.connect (() => { if (player.dvd == null) player.subtitles_on = memory.subtitles; else disc_moved (); });
+        player.lacking.connect ((what) => notice (what));
+        player.set_volume (volume, false);
         mpris = new Mpris (this, "Theater Mode", "crimson-theater");
     }
 
@@ -619,6 +639,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         film.begin (title, sub);
         if (player.paintable == null) film.picture.paintable = null;
         player.rate = 1.0;
+        player.pictures = true;
         player.open (path, from_start ? 0 : memory.start_at (path));
         keep_awake (true);
         lights_down ();
@@ -639,8 +660,33 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         });
     }
 
+    // ── DVDs ──
+
+    private bool in_disc_menu () { return film_path != null && player != null && player.dvd != null && player.dvd.in_menu; }
+
+    /// Into the disc's menu, or out of it.
+    private void disc_moved () {
+        if (film.menu == player.dvd.in_menu) return;
+        film.menu = player.dvd.in_menu;
+        film.show_foot ();                  // (which its menu keeps down)
+    }
+
+    private void discs_changed () {
+        if (film_path != null && film_path.has_prefix ("/dev/")) {
+            bool there = false;
+            foreach (var d in drives.discs) if (d.device == film_path) there = true;
+            if (!there) { stop_film (false); return; }
+        }
+        if (trail.length > 0 && here == Place.HOME) refresh ();
+    }
+
+    public async void eject (string device) {
+        if (film_path == device) stop_film (false);
+        try { yield drives.eject (device); } catch (Error e) { notice ("The disc couldn't be taken out: %s".printf (e.message)); }
+    }
+
     private void keep_film_place () {
-        if (film_path == null || player == null) return;
+        if (film_path == null || player == null || player.dvd != null) return;
         var path = film_path;
         int64 at = player.position_ms (), all = player.length_ms;
         if (all <= 0) return;
@@ -678,6 +724,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     private bool offered;
 
     private void act_film (Action a) {
+        if (player.dvd != null && act_dvd (a)) return;
         switch (a) {
         case Action.OK: case Action.PLAY: player.play_pause (); film.show_foot (); break;
         case Action.LEFT: skip (-10); break;
@@ -689,6 +736,24 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         case Action.OPTIONS: film_options (); break;
         case Action.BACK: case Action.HOME: stop_film (false); break;
         default: break;
+        }
+    }
+    /// What's a DVD's own: its menu's buttons, and its chapters.
+    private bool act_dvd (Action a) {
+        if (!player.dvd.in_menu) {
+            if (a != Action.PREVIOUS && a != Action.NEXT) return false;
+            player.dvd.step_chapter (a == Action.NEXT ? 1 : -1);
+            film.show_foot ();
+            return true;
+        }
+        switch (a) {
+        case Action.UP: player.dvd.press (Gst.Video.NavigationCommand.UP); return true;
+        case Action.DOWN: player.dvd.press (Gst.Video.NavigationCommand.DOWN); return true;
+        case Action.LEFT: player.dvd.press (Gst.Video.NavigationCommand.LEFT); return true;
+        case Action.RIGHT: player.dvd.press (Gst.Video.NavigationCommand.RIGHT); return true;
+        case Action.OK: player.dvd.press (Gst.Video.NavigationCommand.ACTIVATE); return true;
+        case Action.PREVIOUS: case Action.NEXT: return true;
+        default: return false;
         }
     }
     private void skip (int seconds) {
@@ -706,6 +771,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     private void film_options () {
         var list = new GenericArray<Option> ();
         int subs = player.count ("text"), sounds = player.count ("audio");
+        if (player.dvd != null && !player.dvd.in_menu) list.add (new Option ("Disc menu", () => player.dvd.menu (),
+            player.dvd.chapters > 1 ? "Chapter %d of %d".printf (player.dvd.chapter, player.dvd.chapters) : ""));
         if (subs > 0) list.add (new Option ("Subtitles", () => {
             var l = new GenericArray<Option> ();
             l.add (new Option ("Off", () => subtitles (-1), "", !player.subtitles_on));
@@ -717,7 +784,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
             for (int i = 0; i < sounds; i++) { int n = i; l.add (new Option (player.track_name ("audio", i), () => player.choose ("audio", n), "", player.current ("audio") == i)); }
             ask_list ("Language", null, l, int.max (0, player.current ("audio")));
         }, player.track_name ("audio", int.max (0, player.current ("audio")))));
-        list.add (new Option ("Speed", () => {
+        if (player.dvd == null) list.add (new Option ("Speed", () => {
             var l = new GenericArray<Option> ();
             int at = 0;
             foreach (var s in new double[] { 0.75, 1.0, 1.25, 1.5, 2.0 }) {
@@ -728,14 +795,16 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
             }
             ask_list ("Speed", null, l, at);
         }, Utility.video_speed_text (player.rate)));
-        list.add (new Option ("From the beginning", () => player.seek_to (0)));
+        if (!in_disc_menu ()) list.add (new Option ("From the beginning", () => player.seek_to (0)));
         if (next_episode () != null) list.add (new Option ("Next episode", () => act_film (Action.NEXT)));
-        list.add (new Option ("Stop", () => stop_film (false), "It keeps your place"));
+        list.add (new Option ("Stop", () => stop_film (false), player.dvd == null ? "It keeps your place" : ""));
+        if (film_path.has_prefix ("/dev/")) { var disc = film_path; list.add (new Option ("Take the disc out", () => eject.begin (disc))); }
         ask_list (film_title, null, list);
     }
     private void subtitles (int n) {
         if (n >= 0) player.choose ("text", n);
-        player.subtitles_on = n >= 0;
+        if (n < 0 || player.dvd == null) player.subtitles_on = n >= 0;      // (choosing a DVD's turns them on)
+        if (player.dvd != null) return;
         change_memory (() => { memory.subtitles = n >= 0; });
     }
 
@@ -755,6 +824,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     }
     private void play_song (Utility.Track t) {
         player.rate = 1.0;
+        player.pictures = false;
         player.open (t.path, 0);
         song_words ();
     }
@@ -773,9 +843,22 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         if (song != null && player.playing) player.play_pause ();
         screens.visible_child_name = "web";
         couch.open (s);
-        if (!told) { told = true; notice (pad_used ? "The arrows go from link to link, the stick is a pointer, and ☰ has the rest." : "The arrows go from link to link, Enter opens, and Menu or F10 has the rest."); }
+        if (!told) {
+            told = true;
+            var arrows = couch.cursor ? "The arrows move the cursor" : "The arrows go from link to link";
+            notice (pad_used ? arrows + ", A presses, and ☰ has the rest." : arrows + ", Enter presses, and Menu or F10 has the rest.");
+        }
     }
     private bool told;
+
+    /// Sites on the wall without a picture are asked for theirs: as the Web page is opened, and as one is added.
+    public void ask_for_pictures () { if (!sample && choices.site_pictures) site_pictures.look (choices.sites); }
+
+    public void steer_with (bool cursor) {
+        choices.cursor = couch.cursor = cursor;
+        choices.save ();
+        couch.show_cursor ();
+    }
     public void bring_site (OpenSite o) { keep_place (); screens.visible_child_name = "web"; couch.bring (o); }
 
     public void open_pictures (string[] files, int at, bool slideshow) {
@@ -792,6 +875,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         if (!sample) clock.label = new DateTime.now_local ().format (clock_format ()).strip ();
         if (player == null) return;
         if (film_path != null) {
+            if (player.dvd != null) player.dvd.look ();
             int64 at = player.position_ms (), all = player.length_ms;
             if (skip_until < get_monotonic_time ()) film.progress (at, all, player.playing);
             var n = next_episode ();
@@ -828,8 +912,11 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     }
     public int64 deck_position () { return player != null ? player.position_ms () : 0; }
     public int64 deck_length () { return player != null ? player.length_ms : 0; }
-    public int deck_volume () { return memory.volume; }
-    public void deck_set_volume (int pct) { change_memory (() => { memory.volume = pct.clamp (0, 100); }); player.set_volume (memory.volume, memory.muted); }
+    /// Full each time it opens, for the desktop's player to turn down: nothing here shows it, so being left at what
+    /// Video was, or muted as Video was, would be silence that can't be explained.
+    private int volume = 100;
+    public int deck_volume () { return volume; }
+    public void deck_set_volume (int pct) { volume = pct.clamp (0, 100); player.set_volume (volume, false); }
     public void deck_play_pause () { if (deck_loaded ()) player.play_pause (); else if (screens.visible_child_name == "web") couch.act (Action.PLAY); }
     public void deck_play () { if (deck_loaded () && !player.playing) player.play_pause (); }
     public void deck_pause () { if (deck_loaded () && player.playing) player.play_pause (); }
@@ -837,7 +924,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     public void deck_next () { if (film_path != null) act_film (Action.NEXT); else if (album != null) { var t = queue.next (); if (t != null) play_song (t); } }
     public void deck_previous () { if (film_path != null) act_film (Action.PREVIOUS); else if (album != null) { var t = queue.previous (); if (t != null) play_song (t); } }
     public void deck_seek (int64 ms) { if (deck_loaded ()) player.seek_to (ms); }
-    public void deck_open (string path) { play_film (path, Utility.video_title (path), ""); }
+    public void deck_open (string path) { play_film (path, Utility.dvd_at (path) ? Utility.dvd_name (path) : Utility.video_title (path), ""); }
     public void deck_raise () { present (); }
     public void deck_quit () { close (); }
 

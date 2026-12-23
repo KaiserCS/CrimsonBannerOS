@@ -104,7 +104,8 @@ window.theater { background-color: #000000; color: @fg; font-size: 26u; }
 /* (six keys and the room round them are as wide as the tray, so the next page's don't show) */
 .launcher .row-line { margin: 42u 54u 0; }
 .tray .launcher .row-heading { margin-left: 88u; }
-.dots { margin: 34u 0 30u; }
+.dots { margin: 34u 0 0; }
+.tray.footed { padding-bottom: 34u; }
 .dot { min-width: 14u; min-height: 14u; border-radius: 7u; background-color: alpha(@fg, 0.28); }
 .dot.on { background-color: @fg; }
 

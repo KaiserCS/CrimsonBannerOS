@@ -39,10 +39,19 @@ async void all () {
     for (int i = 0; i < 12; i++) yield ask ("couch.move ('down')");
     yield want ("couch.move ('up')", "\"scrolled\":true", "and back up from the last");
     yield ask ("scrollTo (0, 0)");
-    yield ask ("couch.point (100000, 0)");
-    yield ask ("couch.point (-100000, -100000)");
-    yield ask ("couch.point (100, 125)");
+    yield ask ("couch.point (10000000, 0)");
+    yield ask ("couch.point (-10000000, -10000000)");
+    yield ask ("couch.point (10000, 12500)");
     yield want ("couch.press (); document.title", "pressed three", "the pointer presses what's under it");
+    // the cursor: there when it's asked for, and past the foot it takes the page with it
+    yield ask ("couch.cursor (false); scrollTo (0, 0)");
+    yield ask ("couch.cursor (true); couch.point (0, 10000000)");
+    yield ask ("couch.point (0, 30000)");
+    yield want ("String (scrollY > 200)", "true", "the cursor scrolls the page");
+    yield ask ("couch.point (0, -10000000)");
+    yield want ("String (scrollY)", "0", "and back up");
+    yield ask ("couch.cursor (false)");
+    yield want ("couch.move ('down')", "\"moved\":true", "from link to link again");
     yield want ("couch.watching ()", "false", "no film on the page");
     yield want ("typeof window.couch", "undefined", "the page can't see it", null);
     print ("couch: ok\n");

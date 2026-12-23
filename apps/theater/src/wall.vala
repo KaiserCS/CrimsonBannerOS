@@ -157,9 +157,11 @@ public class SiteTile : Tile {
     private Gtk.Overlay key = new Gtk.Overlay ();
     private Gtk.Picture picture = new Gtk.Picture ();
     private Gtk.Label letter;
+    private string host;
 
-    public SiteTile (string title, string detail, string letter_, string enamel) {
+    public SiteTile (string title, string host, string detail, string letter_, string enamel) {
         base (title, "", detail);
+        this.host = host;
         add_css_class ("site");
         var b = new Gtk.Box (Gtk.Orientation.VERTICAL, u (20));
         key.add_css_class ("site-key");
@@ -184,7 +186,14 @@ public class SiteTile : Tile {
         child = b;
     }
 
-    public void paint (Gdk.Texture t) {
+    /// Shows the site's own picture, if there's one.
+    public void picture_came (string host) {
+        var file = SitePictures.file_for (host);
+        if (host != this.host || !FileUtils.test (file, FileTest.EXISTS)) return;
+        Art.cover (file, u (172), u (172), (p) => { if (p != null) paint (p); });
+    }
+
+    private void paint (Gdk.Texture t) {
         picture.paintable = t;
         picture.content_fit = Gtk.ContentFit.COVER;
         key.child = picture;
@@ -376,7 +385,7 @@ public class Wall : Gtk.Box {
             tray.append (r);
             if (rows.length <= 4) r.want_near (r.at);
         }
-        if (foot != null) tray.append (foot);
+        if (foot != null) { tray.append (foot); tray.add_css_class ("footed"); }
     }
     /// From the screen's edge to a tray's (.tray).
     private const int TRAY = 56;

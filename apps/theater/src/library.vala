@@ -230,7 +230,7 @@ private class Listing : Object {
                 if (n.has_prefix (".")) continue;
                 if (FileUtils.test (Path.build_filename (dir, n), FileTest.IS_DIR)) { folders += n; continue; }
                 files.insert (n.down (), n);
-                if (Utility.video_file (n) && !extra (without_extension (n))) videos += n;
+                if ((Utility.video_file (n) || (n.down ().has_suffix (".iso") && Utility.dvd_at (Path.build_filename (dir, n)))) && !extra (without_extension (n))) videos += n;
             }
         } catch (Error e) { }
         sort_names (ref videos);
@@ -332,19 +332,25 @@ public class Library : Object {
             if (episode_name (without_extension (v), out show, out season, out number, out title)) add_episode (root, here, v, show, season, number, title);
             else add_film (root, here, v);
         }
-        foreach (var f in here.folders) walk (root, Path.build_filename (dir, f), depth + 1);
+        foreach (var f in here.folders) {
+            var sub = Path.build_filename (dir, f);
+            // a DVD copied as a folder is one film
+            if (f.up () != "VIDEO_TS" && Utility.dvd_folder (sub) != null) { if (count++ < MAX_VIDEOS) add_film (root, new Listing (sub), null); }
+            else walk (root, sub, depth + 1);
+        }
     }
 
-    private void add_film (string root, Listing here, string name) {
-        var stem = without_extension (name);
+    /// A film from its file in a folder, or with no name from a folder that's a DVD.
+    private void add_film (string root, Listing here, string? name) {
+        var stem = name != null ? without_extension (name) : Path.get_basename (here.dir);
         var f = new Film ();
-        f.path = Path.build_filename (here.dir, name);
+        f.path = name != null ? Path.build_filename (here.dir, name) : here.dir;
         f.added = Utility.video_modified (f.path);
         string t;
         int y;
         film_name (stem, out t, out y);
         // a film alone in its folder can go by the folder's name, and has the folder's pictures
-        bool alone = here.videos.length == 1 && here.dir != root;
+        bool alone = name == null || (here.videos.length == 1 && here.dir != root);
         if (alone && y == 0) {
             string ft;
             int fy;

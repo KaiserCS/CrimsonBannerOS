@@ -101,6 +101,7 @@ class VideoThumbs : Object {
     public void want (string path) {
         if (sample || asked.contains (path)) return;
         asked.add (path);
+        if (dvd_at (path)) return;              // a DVD starts at its menu, or a warning: it keeps the icon
         waiting.push_tail (path);
         if (!busy) next.begin ();
     }

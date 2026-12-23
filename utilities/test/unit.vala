@@ -1183,6 +1183,53 @@ int main (string[] args) {
         yes (pointer.moved (2, -3), "vertical movement wakes the controls");
     });
 
+    Test.add_func ("/dvd", () => {
+        string tmp = "";
+        try { tmp = DirUtils.make_tmp ("dvd-XXXXXX"); } catch (Error e) { error (e.message); }
+        // the least of an ISO 9660 disc: its descriptor in sector 16, and its top folder in sector 20
+        foreach (var top in new string[] { "VIDEO_TS", "PICTURES" }) {
+            var d = new uint8[21 * 2048];
+            d[16 * 2048] = 1;
+            Memory.copy (&d[16 * 2048 + 1], "CD001".data, 5);
+            Memory.copy (&d[16 * 2048 + 40], "NIGHT_TRAINS                    ".data, 32);
+            d[16 * 2048 + 156 + 2] = 20;
+            d[16 * 2048 + 156 + 10 + 1] = 8;                // 2048 bytes
+            int at = 20 * 2048;
+            d[at] = 34; d[at + 25] = 2; d[at + 32] = 1;     // the folder itself
+            at += 34;
+            d[at] = 42; d[at + 25] = 2; d[at + 32] = 8;
+            Memory.copy (&d[at + 33], top.data, 8);
+            try { FileUtils.set_data (Path.build_filename (tmp, top + ".iso"), d); FileUtils.set_data (Path.build_filename (tmp, "cut short.iso"), d[0:19 * 2048]); }
+            catch (Error e) { error (e.message); }
+        }
+        eq (dvd_label (Path.build_filename (tmp, "VIDEO_TS.iso")), "NIGHT_TRAINS", "a DVD's label from its image");
+        eq (dvd_label (Path.build_filename (tmp, "PICTURES.iso")), null, "another disc isn't one");
+        eq (dvd_label (Path.build_filename (tmp, "cut short.iso")), null, "nor is half of one");
+        eq (dvd_label ("/nowhere.iso"), null, "nor nothing");
+        yes (dvd_at (Path.build_filename (tmp, "VIDEO_TS.iso")) && !dvd_at (Path.build_filename (tmp, "PICTURES.iso")) && !dvd_at (tmp), "what plays as a DVD");
+        var film = Path.build_filename (tmp, "Harvest (1931)");
+        DirUtils.create_with_parents (Path.build_filename (film, "VIDEO_TS"), 0700);
+        try { FileUtils.set_contents (Path.build_filename (film, "VIDEO_TS", "VIDEO_TS.IFO"), "x"); } catch (Error e) { error (e.message); }
+        eq (dvd_folder (film), film, "a DVD copied as a folder");
+        eq (dvd_folder (Path.build_filename (film, "VIDEO_TS")), film, "given the folder inside it");
+        eq (dvd_name (film), "Harvest (1931)", "a folder's name");
+        eq (dvd_title ("NIGHT_TRAINS_D1") + "," + dvd_title ("Night Trains") + "," + dvd_title ("DVD_VIDEO") + "," + dvd_title (null), "Night Trains D1,Night Trains,DVD,DVD", "a label as a title");
+        Variant drives = null;
+        try {
+            drives = Variant.parse (new VariantType ("a{oa{sa{sv}}}"), """{
+                '/d/full': {'org.freedesktop.UDisks2.Drive': {'MediaAvailable': <true>, 'Optical': <true>, 'OpticalNumDataTracks': <uint32 1>}},
+                '/d/song': {'org.freedesktop.UDisks2.Drive': {'MediaAvailable': <true>, 'Optical': <true>, 'OpticalNumDataTracks': <uint32 0>}},
+                '/d/none': {'org.freedesktop.UDisks2.Drive': {'MediaAvailable': <false>, 'Optical': <false>}},
+                '/d/disk': {'org.freedesktop.UDisks2.Drive': {'MediaAvailable': <true>, 'Optical': <false>}},
+                '/b/sda': {'org.freedesktop.UDisks2.Block': {'Drive': <objectpath '/d/disk'>, 'Device': <b'/dev/sda'>}},
+                '/b/sr0': {'org.freedesktop.UDisks2.Block': {'Drive': <objectpath '/d/full'>, 'Device': <b'/dev/sr0'>}},
+                '/b/sr1': {'org.freedesktop.UDisks2.Block': {'Drive': <objectpath '/d/song'>, 'Device': <b'/dev/sr1'>}},
+                '/b/sr2': {'org.freedesktop.UDisks2.Block': {'Drive': <objectpath '/d/none'>, 'Device': <b'/dev/sr2'>}}}""");
+        } catch (Error e) { error (e.message); }
+        var discs = parse_discs (drives);
+        yes (discs.length == 1 && discs[0].device == "/dev/sr0" && discs[0].drive == "/d/full", "the drives with a disc of files in them");
+    });
+
     Test.add_func ("/video", () => {
         eq (video_time_text (7000) + " " + video_time_text (724000) + " " + video_time_text (3891000), "0:07 12:04 1:04:51", "times on the deck");
         eq (video_total_text (2460000) + " " + video_total_text (9660000) + " " + video_total_text (7200000), "41 min 2 h 41 min 2 h", "totals in words");

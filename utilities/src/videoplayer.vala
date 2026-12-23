@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // GStreamer's playbin as Video plays through it, apart from its window: opening, seeking, speed, volume, the sound and
 // subtitle tracks, and the picture, through GTK 4's own video sink when it's installed (gst-plugin-gtk4), else as frames
-// copied from an appsink. Theater Mode (apps/theater) plays films through the same one.
+// copied from an appsink. DVDs have a part of their own (dvdplayer.vala). Theater Mode (apps/theater) plays films
+// through the same one.
 using Utility;
 
 /// GStreamer's playbin and where its picture goes.
@@ -11,6 +12,9 @@ class Player : Object {
     public string? problem;
     public int64 length_ms;
     public double rate = 1.0;
+    public DvdControl? dvd;                     // while a DVD is open
+    private string dvd_device = "";
+    private Gst.Element? screen;
     private int64 start_ms;
     private bool started;
     private Mutex frame_lock = Mutex ();
@@ -24,6 +28,7 @@ class Player : Object {
     public signal void failed (string why);
     public signal void changed ();             // playing, paused, length
     public signal void tracks ();               // subtitles and sound tracks known
+    public signal void lacking (string what);   // playing, but not all of it
 
     public Player () {
         bin = Gst.ElementFactory.make ("playbin", "player");
@@ -33,6 +38,7 @@ class Player : Object {
             Gdk.Paintable p;
             gtk_sink.get ("paintable", out p);
             paintable = p;
+            screen = gtk_sink;
             bin.set ("video-sink", gtk_sink);
         } else {
             try {
@@ -41,12 +47,18 @@ class Player : Object {
                 sink.emit_signals = true;
                 sink.new_sample.connect (on_sample);
                 bin.set ("video-sink", b);
+                screen = b;
             } catch (Error e) { problem = "GStreamer's video conversion isn't installed: install gst-plugins-base."; }
         }
         bin.set ("subtitle-font-desc", "Noto Sans, Sans 20");
+        Signal.connect_swapped (bin, "source-setup", (Callback) on_source, this);
         var bus = bin.get_bus ();
         bus.add_watch (Priority.DEFAULT, on_bus);
     }
+
+    /// playbin's made what it reads from (on the thread that opened it).
+    [CCode (instance_pos = 0)]
+    private void on_source (Gst.Element source) { if (dvd != null) dvd.attach (source, dvd_device); }
 
     /// From the streaming thread: the newest frame kept, drawn once the main loop is free.
     private Gst.FlowReturn on_sample (Gst.App.Sink sink) {
@@ -86,7 +98,13 @@ class Player : Object {
             string? dbg;
             m.parse_error (out err, out dbg);
             bin.set_state (Gst.State.NULL);
-            failed (err.message);
+            failed (dvd != null ? dvd_trouble (err) : err.message);
+            break;
+        case Gst.MessageType.ELEMENT:
+            if (dvd == null) break;
+            if (m.get_structure () != null && m.get_structure ().has_name ("missing-plugin") && "audio/" in m.get_structure ().to_string ())
+                lacking ("This DVD's sound needs gst-plugins-ugly, which isn't installed. Install it from Software.");
+            dvd.look ();
             break;
         case Gst.MessageType.ASYNC_DONE:
             if (!started) {
@@ -102,6 +120,7 @@ class Player : Object {
         case Gst.MessageType.DURATION_CHANGED:
             int64 d = 0;
             if (bin.query_duration (Gst.Format.TIME, out d)) length_ms = d / 1000000;
+            if (dvd != null) dvd.look ();
             changed ();
             break;
         case Gst.MessageType.STATE_CHANGED:
@@ -118,9 +137,35 @@ class Player : Object {
         started = false;
         start_ms = start_at;
         length_ms = 0;
+        dvd = null;
+        if (dvd_at (path)) { open_dvd (path); return; }
         bin.set ("uri", File.new_for_path (path).get_uri ());
         bin.set ("suburi", subtitles != null ? File.new_for_path (subtitles).get_uri () : null);
         bin.set_state (Gst.State.PAUSED);
+    }
+
+    /// A DVD from its start, which is usually its menu: a drive's device, an image or a folder.
+    private void open_dvd (string path) {
+        if (Gst.ElementFactory.find ("rsndvdbin") == null) { dvd = new DvdControl (screen); failed ("DVDs need gst-plugins-bad, which isn't installed. Install it from Software."); return; }
+        dvd_device = path.has_prefix ("/dev/") ? path : dvd_folder (path) ?? path;
+        start_ms = 0;
+        rate = 1.0;
+        dvd = new DvdControl (screen);
+        dvd.changed.connect (() => tracks ());
+        // its menus' buttons are drawn with its subtitles, so those are never turned off here
+        uint f = 0;
+        bin.get ("flags", out f);
+        bin.set ("flags", f | 1 | 4);
+        bin.set ("suburi", null);
+        bin.set ("uri", "dvd://");
+        bin.set_state (Gst.State.PAUSED);
+    }
+
+    private static string dvd_trouble (Error e) {
+        if (!(e is Gst.ResourceError)) return e.message;
+        if (e is Gst.ResourceError.READ && !FileUtils.test ("/usr/lib/libdvdcss.so.2", FileTest.EXISTS))
+            return "it couldn't be read. Most DVDs sold in shops are copy-protected and need libdvdcss, which isn't installed. It's in Software.";
+        return "it couldn't be read. Is the disc clean, and the right way up?";
     }
 
     public void stop () { if (bin != null) bin.set_state (Gst.State.NULL); }
@@ -151,7 +196,8 @@ class Player : Object {
         bin.seek (rate, Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, Gst.SeekType.SET, ms * 1000000, Gst.SeekType.NONE, -1);
     }
 
-    public void set_rate (double r) { rate = r; if (started) seek_to (position_ms ()); }
+    /// (A DVD plays at its own speed: GStreamer's reader of them knows no other.)
+    public void set_rate (double r) { if (dvd != null) return; rate = r; if (started) seek_to (position_ms ()); }
 
     public void set_volume (int pct, bool muted) {
         if (bin == null) return;
@@ -160,11 +206,17 @@ class Player : Object {
         bin.set ("mute", muted);
     }
 
-    public int count (string what) { int n = 0; if (bin != null) bin.get ("n-" + what, out n); return n; }
-    public int current (string what) { int n = -1; if (bin != null) bin.get ("current-" + what, out n); return n; }
-    public void choose (string what, int i) { if (bin != null) bin.set ("current-" + what, i); }
+    /// Off for a song, whose cover would be shown as a film of one picture. Set before it's opened.
+    public bool pictures {
+        set { if (bin == null) return; uint f = 0; bin.get ("flags", out f); bin.set ("flags", value ? f | 1 : f & ~1); }
+    }
+
+    public int count (string what) { if (dvd != null) return dvd.count (what); int n = 0; if (bin != null) bin.get ("n-" + what, out n); return n; }
+    public int current (string what) { if (dvd != null) return dvd.current (what); int n = -1; if (bin != null) bin.get ("current-" + what, out n); return n; }
+    public void choose (string what, int i) { if (dvd != null) { if (what == "audio") dvd.choose_sound (i); else dvd.choose_words (i); } else if (bin != null) bin.set ("current-" + what, i); }
 
     public string track_name (string what, int i) {
+        if (dvd != null) return dvd.name (what, i);
         Gst.TagList? tags = null;
         Signal.emit_by_name (bin, "get-" + what + "-tags", i, out tags);
         string? code = null, title = null;
@@ -174,7 +226,7 @@ class Player : Object {
     }
 
     public bool subtitles_on {
-        get { uint f = 0; if (bin != null) bin.get ("flags", out f); return (f & 4) != 0; }
-        set { if (bin == null) return; uint f = 0; bin.get ("flags", out f); bin.set ("flags", value ? f | 4 : f & ~4); }
+        get { if (dvd != null) return dvd.subtitles; uint f = 0; if (bin != null) bin.get ("flags", out f); return (f & 4) != 0; }
+        set { if (dvd != null) { dvd.choose_words (value ? dvd.current ("text") : -1); return; } if (bin == null) return; uint f = 0; bin.get ("flags", out f); bin.set ("flags", value ? f | 4 : f & ~4); }
     }
 }

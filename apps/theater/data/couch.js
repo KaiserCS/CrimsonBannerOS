@@ -16,21 +16,28 @@
   let accent = "#C8102E";
   let host = null, ring = null, arrow = null;
   let px = 0, py = 0, pointing = false;
+  let resting = 0;
   let filling = false;      // the focus is on a box because fill () put it there
 
   const say = (o) => JSON.stringify(o);
 
   // ── drawing ──
 
+  // what fills the screen, when it can hold the cursor: a film by itself can't
+  function top() {
+    const f = document.fullscreenElement;
+    return f && !/^(video|iframe)$/i.test(f.tagName) ? f : document.documentElement;
+  }
+
   function draw() {
-    if (host && host.isConnected) return;
+    if (host && host.parentNode === top()) return;
     if (!host) {
       host = document.createElement("div");
       const root = host.attachShadow({ mode: "closed" });
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(`:host { all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
         .ring { position: fixed; box-sizing: border-box; border-radius: 8px; display: none; }
-        .arrow { position: fixed; width: 34px; height: 34px; display: none; }`);
+        .arrow { position: fixed; width: 46px; height: 46px; display: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }`);
       root.adoptedStyleSheets = [sheet];
       ring = document.createElement("div");
       ring.className = "ring";
@@ -46,18 +53,48 @@
       arrow.append(shape);
       root.append(ring, arrow);
     }
-    (document.fullscreenElement && !/^(video|iframe)$/i.test(document.fullscreenElement.tagName) ? document.fullscreenElement
-      : document.documentElement).append(host);
+    top().append(host);
   }
 
   function place() {
     if (!ring) return;
-    if (!at || !at.isConnected || pointing) { ring.style.display = "none"; return; }
-    const r = at.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) { ring.style.display = "none"; return; }
+    const e = pointing ? under() : at;
+    if (!e || !e.isConnected) { ring.style.display = "none"; return; }
+    const r = e.getBoundingClientRect();
+    // (round what the cursor would press, but not round a whole page of it)
+    if (r.width < 1 || r.height < 1 || (pointing && r.width * r.height > innerWidth * innerHeight * 0.4)) { ring.style.display = "none"; return; }
     Object.assign(ring.style, { display: "block", left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px",
       height: r.height + 12 + "px", boxShadow: `0 0 0 2px #000, 0 0 0 6px #FFF, 0 0 0 10px ${accent}` });
   }
+  function under() { const e = deepest(px, py); return e ? pressable(e) : null; }
+  function pressable(e) {
+    for (let n = e; n; n = n.parentNode || n.host) if (n.matches && n.matches(PRESSABLE)) return n;
+    return null;
+  }
+
+  // the cursor, where it is now; over a film that fills the page it goes after a while, as a film's controls do
+  function show() {
+    draw();
+    Object.assign(arrow.style, { display: "block", left: px - 4 + "px", top: py - 3 + "px" });
+    clearTimeout(resting);
+    resting = setTimeout(() => { if (couch.film()) { arrow.style.display = ring.style.display = "none"; } }, 3000);
+  }
+  function start() {
+    if (pointing) return;
+    const r = at && at.isConnected ? at.getBoundingClientRect() : null;
+    if (r && r.bottom > 0 && r.top < innerHeight) { px = r.left + r.width / 2; py = r.top + r.height / 2; }
+    else if (!px) { px = innerWidth / 2; py = innerHeight / 2; }
+    pointing = true;
+  }
+  addEventListener("fullscreenchange", () => { if (pointing) show(); });
+  // a real mouse has a cursor of its own: ours goes, and starts from there when the arrows are used again
+  addEventListener("mousemove", (e) => {
+    if (!e.isTrusted || !pointing || (e.movementX === 0 && e.movementY === 0)) return;
+    px = e.clientX;
+    py = e.clientY;
+    if (arrow) arrow.style.display = ring.style.display = "none";
+  }, { capture: true, passive: true });
+
   addEventListener("scroll", place, { capture: true, passive: true });
   addEventListener("resize", place, { passive: true });
 
@@ -204,19 +241,22 @@
 
     scroll(dy) { scrollFrom(pointing ? deepest(px, py) : at, 0, dy); place(); },
 
-    // the stick's pointer, moved by this much
-    point(dx, dy) {
-      if (!pointing) {
-        const r = at && at.isConnected ? at.getBoundingClientRect() : null;
-        if (r && r.bottom > 0 && r.top < innerHeight) { px = r.left + r.width / 2; py = r.top + r.height / 2; }
-        else if (!px) { px = innerWidth / 2; py = innerHeight / 2; }
-        pointing = true;
-      }
-      px = Math.min(innerWidth - 4, Math.max(0, px + dx));
-      py = Math.min(innerHeight - 4, Math.max(0, py + dy));
-      draw();
+    // the cursor there from the start, or the ring round what the arrows choose
+    cursor(on) {
+      if (on) { start(); show(); }
+      else if (pointing) { pointing = false; if (arrow) arrow.style.display = "none"; }
       place();
-      Object.assign(arrow.style, { display: "block", left: px - 3 + "px", top: py - 2 + "px" });
+    },
+
+    // the cursor, moved by this many hundredths of a pixel; past the top or the foot it takes the page with it
+    point(dx, dy) {
+      start();
+      const x = px + dx / 100, y = py + dy / 100;
+      px = Math.min(innerWidth - 4, Math.max(0, x));
+      py = Math.min(innerHeight - 4, Math.max(0, y));
+      if (y !== py || x !== px) scrollFrom(deepest(px, py), Math.round(x - px), Math.round(y - py));
+      show();
+      place();
       const e = deepest(px, py);
       if (e) for (const kind of ["pointermove", "mousemove", "mouseover"])
         e.dispatchEvent(new (kind.startsWith("p") ? PointerEvent : MouseEvent)(kind, { bubbles: true, composed: true, clientX: px, clientY: py, view: window }));
@@ -225,7 +265,7 @@
     press() {
       let e = pointing ? deepest(px, py) : at;
       if (!e || !e.isConnected) return couch.move("down");
-      if (pointing) e = e.closest(PRESSABLE) || e;
+      if (pointing) e = pressable(e) || e;
       at = e;
       if (e.tagName === "LABEL" && e.control) e = e.control;
       if (typing(e)) {
@@ -288,12 +328,13 @@
     },
     playPause() { const m = couch.media(); if (!m) return say({ playing: null }); m.paused ? m.play() : m.pause(); return say({ playing: !m.paused }); },
     // a film filling the screen: the arrows skip through it rather than hop round the page under it
-    watching() {
+    film() {
       const m = couch.media();
-      if (!m || m.tagName !== "VIDEO") return say({ watching: false });
+      if (!m || m.tagName !== "VIDEO") return false;
       const r = m.getBoundingClientRect(), full = document.fullscreenElement;
-      return say({ watching: !!(full && (full === m || within(full, m))) || (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.9) });
+      return !!(full && (full === m || within(full, m))) || (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.9);
     },
+    watching() { return say({ watching: couch.film() }); },
     // the screen is wanted for something else: films stop, and sound alone goes on unless it's to be quiet too
     hush(all) {
       (function look(root) {
@@ -305,15 +346,15 @@
     },
     skip(seconds) { const m = couch.media(); if (m) m.currentTime = Math.max(0, m.currentTime + seconds); },
 
-    // the page's own picture of itself, for its key on the wall
-    picture() {
-      let best = null, size = 0;
+    // the page's own pictures of itself, for its key on the wall, the best first
+    pictures() {
+      const found = [];
       for (const l of document.querySelectorAll('link[rel~="apple-touch-icon"], link[rel~="apple-touch-icon-precomposed"], link[rel~="icon"]')) {
-        if (!/^https:/.test(l.href) || /\.(svg|ico)(\?|$)/i.test(l.href)) continue;
-        const n = parseInt((l.getAttribute("sizes") || "").split("x")[0]) || (/apple/.test(l.rel) ? 180 : 32);
-        if (n > size && n <= 512) { size = n; best = l.href; }
+        if (!/^https:/.test(l.href)) continue;
+        const n = l.sizes.contains("any") ? 512 : parseInt((l.getAttribute("sizes") || "").split("x")[0]) || (/apple/.test(l.rel) ? 180 : 32);
+        found.push([n >= 144 ? 10000 - n : n, l.href]);
       }
-      return say({ url: size >= 96 ? best : null });
+      return say({ urls: found.sort((a, b) => b[0] - a[0]).slice(0, 4).map((f) => f[1]) });
     },
   };
   window.couch = couch;
@@ -322,4 +363,5 @@
   const tell = (on) => window.webkit.messageHandlers.couch.postMessage(on);
   addEventListener("focusin", (e) => { const t = e.composedPath()[0]; tell(!filling && !!(t && t.tagName && typing(t))); }, true);
   addEventListener("focusout", () => tell(false), true);
+  window.webkit.messageHandlers.couch.postMessage("ready");
 })();

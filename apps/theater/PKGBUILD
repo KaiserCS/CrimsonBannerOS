@@ -4,14 +4,15 @@
 # (browser/), so it's built from the source tree: tools/publish-app.sh sets $CRIMSON_TREE to it; by hand:
 # CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
 pkgname=crimson-theater
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Theater Mode: films, shows, music, pictures and the web from the couch (Crimson Banner OS)'
 arch=(x86_64 aarch64)
 url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later OFL-1.1)   # OFL: the marquee's typeface
 depends=(gtk4 webkitgtk-6.0 json-glib glib2 libsoup3 cairo pango gdk-pixbuf2 fontconfig noto-fonts
-  gstreamer gst-plugins-base-libs gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav)
+  gstreamer gst-plugins-base-libs gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav libdvdcss)
+optdepends=('udisks2: DVDs in the drive')
 makedepends=(vala meson ninja)
 
 prepare() {
