@@ -113,7 +113,7 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 /* the store: what the one in front is, and finding another */
 body.shop { --size: clamp(120px, min(40vw, 30vh), 280px); }
 .shop .now a { pointer-events: none; }
-.shop .now span { display: block; max-width: 620px; margin: 2px auto 0; }
+.shop .now span { display: block; max-width: 620px; min-height: 2.6em; margin: 2px auto 0; white-space: normal; }
 .flow li[data-state] .cover::before { content: "✓"; position: absolute; z-index: 1; right: 6%; top: 6%; width: 1.7em; height: 1.7em; border-radius: 99px; text-align: center; font: 700 14px/1.7 system-ui, sans-serif; color: #fff; background: #1c1c1f; box-shadow: 0 0 0 1px #fff9; }
 .flow li[data-state=getting] .cover::before { content: "…"; }
 .flow li[data-state=update] .cover::before, .flow li[data-state=waiting] .cover::before { content: "!"; }
