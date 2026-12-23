@@ -197,7 +197,7 @@ jobs:
 
       - name: What makes and plays Video's test DVD
         if: matrix.part == 'utilities'
-        run: pacman -S --noconfirm --needed dvdauthor ffmpeg libisoburn python gst-plugins-bad gst-plugins-ugly gst-libav
+        run: pacman -S --noconfirm --needed dvdauthor ffmpeg cdrtools python gst-plugins-bad gst-plugins-ugly gst-libav
 
       - name: Built, tested, driven and drawn (tools/ci-part.sh ${{ matrix.part }})
         run: tools/ci-part.sh "${{ matrix.part }}" screens

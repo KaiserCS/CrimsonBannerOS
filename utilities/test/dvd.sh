@@ -2,16 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # A small DVD made here (a menu with two buttons; a 20-second film with four chapters, two languages and two sets of
 # subtitles; a 10-second one), then played by test/dvd.vala as a folder and as an image. Skipped (77) without what
-# makes it (dvdauthor, ffmpeg, python3, genisoimage or xorriso) or what plays it (gst-plugins-bad and -ugly, gst-libav).
+# makes it (dvdauthor, ffmpeg, python3, genisoimage or mkisofs) or what plays it (gst-plugins-bad and -ugly, gst-libav).
 #   utilities/test/dvd.sh utilities/build/dvd-test
 set -euo pipefail
 program=$(realpath "${1:?the dvd-test program}")
 for c in dvdauthor spumux ffmpeg python3 gst-inspect-1.0; do command -v "$c" >/dev/null || { echo "no $c"; exit 77; }; done
 for e in rsndvdbin a52dec dvdspu avdec_mpeg2video; do gst-inspect-1.0 --exists "$e" || { echo "no GStreamer $e"; exit 77; }; done
-image=()
-if command -v genisoimage >/dev/null; then image=(genisoimage -quiet -dvd-video)
-elif command -v xorriso >/dev/null; then image=(xorriso -as mkisofs -quiet)
-else echo "no genisoimage or xorriso"; exit 77; fi
+# (xorriso won't do: it leaves out the UDF directory every DVD-Video has, and libdvdread reads that one)
+iso=$(command -v genisoimage || command -v mkisofs) || { echo "no genisoimage or mkisofs (cdrtools)"; exit 77; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -56,7 +54,7 @@ cat > disc.xml <<'X'
 X
 { spumux menu.xml < menu.mpg > menu-lit.mpg && spumux -s 0 en.xml < one.mpg > half.mpg && spumux -s 1 fr.xml < half.mpg > words.mpg &&
   dvdauthor -x disc.xml; } 2> made.log || { cat made.log; exit 1; }
-"${image[@]}" -V NIGHT_TRAINS -o night.iso NIGHT_TRAINS
+"$iso" -quiet -dvd-video -V NIGHT_TRAINS -o night.iso NIGHT_TRAINS
 
 "$program" "$tmp/NIGHT_TRAINS" "Night Trains" > folder.log 2>&1 & folder=$!
 "$program" "$tmp/night.iso" "night" > image.log 2>&1 & image=$!
