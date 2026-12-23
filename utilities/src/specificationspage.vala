@@ -34,7 +34,15 @@ internal class SpecificationsPage : Gtk.Box {
         append (foot);
         append (status);
         // read when it's looked at: a drive or a screen may have come or gone since
-        map.connect (fill);
+        map.connect (() => {
+            fill ();
+            // coming here puts the keyboard on the first value, and GTK selects its words; keep the place, not the marking
+            Idle.add (() => {
+                var on = get_root () != null ? get_root ().get_focus () as Gtk.Label : null;
+                if (on != null && on.is_ancestor (sections)) on.select_region (0, 0);
+                return GLib.Source.REMOVE;
+            });
+        });
     }
 
     private void fill () {
@@ -57,14 +65,16 @@ internal class SpecificationsPage : Gtk.Box {
                 facts.hexpand = true;
                 facts.append (Crimson.kicker (section));
                 facts.append (grid);
-                var across = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
-                across.append (facts);
+                // a grid, since a box across would make the panel as tall as its values wrapped to a letter a line
+                var across = new Gtk.Grid ();
+                across.column_spacing = 18;
+                across.attach (facts, 0, 0);
                 // Storage has Disks' picture, and the rest their own. The words beside it say what it is
                 var part = new Gtk.Image.from_paintable (picture (section == "Storage" ? "disks" : "parts/" + section.down ()));
                 part.pixel_size = 64;
                 part.valign = Gtk.Align.CENTER;
                 part.accessible_role = Gtk.AccessibleRole.PRESENTATION;
-                across.append (part);
+                across.attach (part, 1, 0);
                 panel.append (across);
                 sections.append (panel);
                 row = 0;

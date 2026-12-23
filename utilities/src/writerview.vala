@@ -33,6 +33,7 @@ class ParaLayout {
     public double x;                       // left of its text, page coordinates (all pages share x)
     public double[] line_y = {};           // each line's top, document coordinates
     public double[] line_ly = {};          // each line's top inside the layout
+    public double[] line_x = {};           // where each line starts across, past x when centred or right-aligned
     public double[] line_h = {};
     public int[] line_page = {};
     public string? marker;
@@ -249,13 +250,14 @@ public class WriterView : Gtk.Widget {
         // the lines, for paging and finding a place
         int n = lay.get_line_count ();
         l.line_ly = new double[n];
+        l.line_x = new double[n];
         l.line_h = new double[n];
         var iter = lay.get_iter ();
         int i = 0;
         do {
             Pango.Rectangle ink, logical;
             iter.get_line_extents (out ink, out logical);
-            if (i < n) { l.line_ly[i] = logical.y / (double) Pango.SCALE; l.line_h[i] = logical.height / (double) Pango.SCALE; }
+            if (i < n) { l.line_x[i] = logical.x / (double) Pango.SCALE; l.line_ly[i] = logical.y / (double) Pango.SCALE; l.line_h[i] = logical.height / (double) Pango.SCALE; }
             i++;
         } while (iter.next_line ());
         return l;
@@ -639,7 +641,8 @@ public class WriterView : Gtk.Widget {
                 Pango.cairo_show_layout (cr, mk);
             }
             cr.set_source_rgb (0.11, 0.11, 0.12);
-            cr.move_to (l.x, ly + (line_baseline (l, i)));
+            // a line drawn on its own starts at the point it's given, whatever the paragraph's alignment
+            cr.move_to (l.x + l.line_x[i], ly + (line_baseline (l, i)));
             Pango.cairo_show_layout_line (cr, line);
             if (sp != null) {
                 for (int k = 0; k + 1 < sp.spans.length; k += 2) squiggle (cr, line, l, ly, i, sp.spans[k], sp.spans[k + 1]);
@@ -662,18 +665,13 @@ public class WriterView : Gtk.Widget {
         // the array's length is the number of ranges; each is two numbers
         xr.length = xr.length * 2;
         cr.set_source_rgba (((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0, alpha);
-        double align_dx = line_x (l, i);
         for (int k = 0; k + 1 < xr.length; k += 2) {
-            double x0 = l.x + align_dx + xr[k] / (double) Pango.SCALE, x1 = l.x + align_dx + xr[k + 1] / (double) Pango.SCALE;
+            // these count from the paragraph's left, so its alignment is in them already
+            double x0 = l.x + xr[k] / (double) Pango.SCALE, x1 = l.x + xr[k + 1] / (double) Pango.SCALE;
             if (end > le && k + 2 >= xr.length) x1 += 4;
             cr.rectangle (x0, ly, double.max (x1 - x0, 2), l.line_h[i]);
         }
         cr.fill ();
-    }
-
-    /// Where a line starts across, for centred and right-aligned lines (get_x_ranges gives the line's own x).
-    private double line_x (ParaLayout l, int i) {
-        return 0;
     }
 
     private void squiggle (Cairo.Context cr, Pango.LayoutLine line, ParaLayout l, double ly, int i, int start, int end) {
@@ -705,7 +703,8 @@ public class WriterView : Gtk.Widget {
         l.layout.index_to_line_x (clamp_int (pos.off, 0, pos.p.length ()), false, out line, out xpos);
         line = clamp_int (line, 0, l.line_y.length - 1);
         if (l.line_y.length == 0) return;
-        x = l.x + xpos / (double) Pango.SCALE;
+        // counted from the line's own start
+        x = l.x + l.line_x[line] + xpos / (double) Pango.SCALE;
         y = l.line_y[line];
         h = l.line_h[line];
         page = l.line_page[line];
