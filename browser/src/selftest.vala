@@ -238,6 +238,7 @@ private class SelfTest : Object {
             "it has the page's text and none of its scripts");
 
         yield extensions (w);
+        yield turning_back (w);
         yield passwords (w);
         if (Keys.is_fake ()) yield keys (w); else print ("SKIP security keys: they need redstar-online-fake-key\n");
 
@@ -1316,6 +1317,82 @@ private class SelfTest : Object {
         if (m != null) m.close ();
         app.store.set_permission ("localhost", "passwords", true);
         yield vault.remove (site, "ana");
+    }
+
+    /// The scale turned back to the day's earlier tabs.
+    private async void turning_back (BrowserWindow w) {
+        var file = app.dial.file;
+        app.dial.clear ();
+        w.activate_action ("dial", null);
+        check (w.dial.on && w.dial.chosen == 0 && app.dial.moments[0].pages.length > 0, "the dial starts at now, with what's open");
+        w.dial.press (Gdk.Key.Escape);
+        check (!w.dial.on && w.address.get_mapped (), "Escape brings the address back");
+
+        // three times earlier, two of them the day before
+        var now = App.time_now ();
+        var a = uri ("a.html"), b = uri ("b.html"), gone = uri ("ok.png") + "?gone";
+        app.dial.clear ();
+        app.dial.note (now - 30 * 3600, { a }, { "Page A" });
+        app.dial.note (now - 29 * 3600, { a, gone }, { "Page A", "Gone" });
+        app.dial.note (now - 60, { gone, b }, { "Gone", "Page B" });
+        w.activate_action ("dial", null);
+        yield pause (100);
+        check (app.dial.moments.length == 4 && w.dial.chosen == 3 && w.get_focus () == w.dial, "now is one more, and the dial has the keyboard");
+        check (!w.address.get_mapped () && w.dial_tabs.visible, "the time is where the address was, with the tabs under it");
+        w.dial.press (Gdk.Key.Left);
+        check (w.dial.chosen == 2 && w.dial_tabs.rows () == gone + "\n" + b + "\n" && w.dial.said ().has_suffix (", 2 tabs"), "Left goes to what was open before: " + w.dial.said ());
+        w.dial.step_day (-1);
+        check (w.dial.chosen == 1 && !w.dial.has_day (-1) && w.dial.has_day (1), "and on to the day before");
+        w.dial.press (Gdk.Key.Home);
+        check (w.dial.chosen == 0, "Home is that day's first");
+        w.dial.press (Gdk.Key.End);
+        w.dial.press (Gdk.Key.Down);
+        yield pause (100);
+        check (w.dial.on && w.get_focus () != null && w.get_focus ().is_ancestor (w.dial_tabs), "Down goes into the list, and the dial stays");
+
+        int tabs = w.tabs.get_n_pages ();
+        w.dial_tabs.open_one (gone, true);
+        check (w.tabs.get_n_pages () == tabs + 1 && w.dial.on, "a middle click opens one behind, and the dial stays");
+        w.dial_tabs.open_one (gone, false);
+        check (w.tabs.get_n_pages () == tabs + 1 && w.current.to_reopen () == gone && !w.dial.on, "one that's open already comes forward");
+        w.close_tab (w.current);
+        w.activate_action ("dial", null);
+        w.dial.press (Gdk.Key.Left);
+        w.dial.press (Gdk.Key.Left);
+        w.dial_tabs.press_all ();
+        var other = app.browsers.data;
+        check (other != w && other.tabs.get_n_pages () == 2 && w.tabs.get_n_pages () == tabs, "all of them open in a window of their own, and the tabs here stay");
+        other.close ();
+        w.present ();
+
+        w.activate_action ("dial", null);
+        w.activate_action ("focus-address", null);
+        yield pause (100);
+        check (!w.dial.on && w.address.get_mapped (), "Ctrl+L leaves the dial");
+        var p = app.open_window (true);
+        p.add_tab (b, true);
+        p.present ();
+        p.activate_action ("dial", null);
+        check (!p.dial.on && !p.dial.visible, "a private window has none");
+        p.current.load (uri ("ok.png") + "?private");
+        app.dial_note ();
+        string text = "";
+        try { FileUtils.get_contents (file, out text); } catch (Error e) { }
+        check (text != "" && !text.contains ("?private"), "and nothing of it is remembered");
+        p.close ();
+        w.present ();
+        int before = app.dial.moments.length;
+        app.store.set_flag ("SaveHistory", false);
+        w.add_tab (b, true);
+        app.dial_note ();
+        w.activate_action ("dial", null);
+        check (app.dial.moments.length == before && w.dial_tabs.words.has_prefix ("Remember History is off"), "nor anything with Remember History off, which it says");
+        app.store.set_flag ("SaveHistory", true);
+        check (w.dial.on, "it can still be turned back to what there was");
+        app.dial.clear ();
+        check (!w.dial.on, "cleared while it's turned back, it goes off");
+        w.close_tab (w.current);
+        check (!FileUtils.test (file, FileTest.EXISTS), "clearing it deletes the file");
     }
 
     private async string at_once_while (Tab t, string script) {

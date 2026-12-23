@@ -1262,7 +1262,15 @@ void browser_and_diagnostics_tests () {
         yes (rows.length == 2 && rows[0] == "permission\ta.example|camera\ttrue" && rows[1] == "zoom\tb.example\t125", "sites' permissions and zoom");
         Session.BrowserData.forget ("zoom", "b.example", data);
         yes (Session.BrowserData.site_data (data).length == 1, "a site's zoom forgotten");
-        var done = Session.BrowserData.clear ({ "history" }, 1, 100000, data);
+        var dial = Path.build_filename (dir, "online-dial.json");
+        FileUtils.set_contents (dial, "{\"Format\":1,\"Pages\":[[\"https://a.example/\",\"A\"],[\"https://b.example/\",\"B\"],[\"https://c.example/\",\"C\"]],\"Moments\":[[10,0,2],[99000,1,2]]}");
+        var done = Session.BrowserData.clear ({ "history" }, 1, 100000, data, dial);
+        string turned;
+        FileUtils.get_contents (dial, out turned);
+        yes (turned.contains ("[10,0,2]") && !turned.contains ("99000") && !turned.contains ("b.example") && turned.contains ("null,[\"https://c.example/\""),
+             "the last day's open tabs cleared from the browser's dial, and older ones kept");
+        Session.BrowserData.clear ({ "history" }, 3, 100000, data + ".none", dial);
+        yes (!FileUtils.test (dial, FileTest.EXISTS), "and all of them");
         yes (done.length == 1 && done[0] == "history", "the last day's history cleared");
         string text;
         FileUtils.get_contents (data, out text);

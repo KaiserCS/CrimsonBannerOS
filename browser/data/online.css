@@ -26,6 +26,12 @@ window.online-window .tuner .tuner-percent { color: #FF6B72; font-size: smaller;
 window.online-window .tuner button.tuner-star { min-width: 28px; min-height: 28px; padding: 0; color: @lcd_text; border-radius: 999px; }
 window.online-window .tuner button.tuner-star.lit { color: #FF6B72; }
 window.online-window .tuner button.tuner-star:disabled { opacity: 0.6; }
+window.online-window .tuner dial { color: @lcd_text; font-size: 9px; font-feature-settings: "tnum"; border-radius: 12px; outline: none; }
+window.online-window .tuner .tuner-readout { min-height: 24px; padding: 1px 14px 0; color: @lcd_text; }
+window.online-window .tuner .tuner-time { color: #FF6B72; font-weight: 700; font-feature-settings: "tnum"; }
+popover.dial-tabs .dial-top { padding: 4px 4px 2px 12px; }
+popover.dial-tabs .dial-nothing { padding: 4px 12px; }
+popover.dial-tabs .dial-keys { padding: 6px; }
 popover.finds > contents { padding: 6px; }
 popover.finds row { padding: 7px 12px; border-radius: 9px; }
 
@@ -69,6 +75,7 @@ window.online-window.high-contrast .tuner { background: black; border: 1px solid
 window.online-window.high-contrast .tuner:focus-within { border-color: #FFD700; box-shadow: 0 0 0 2px #FFD700; }
 window.online-window.high-contrast .tuner tunerface { color: #FFD700; }
 window.online-window.high-contrast .tuner .tuner-percent { color: white; }
+window.online-window.high-contrast .tuner .tuner-time { color: #FFD700; }
 window.online-window.high-contrast .rack .rack-key { background: black; border: 1px solid white; box-shadow: none; color: white; }
 window.online-window.high-contrast .rack .rack-key button { background: none; border: none; box-shadow: none; }
 window.online-window.high-contrast .rack .rack-key button:focus-visible { outline: 2px solid #FFD700; outline-offset: -4px; }
