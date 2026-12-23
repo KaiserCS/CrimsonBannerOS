@@ -203,7 +203,6 @@ public class Apps : Object {
         return a != null && a != "" && b != "" && a.down () == b.down ();
     }
 
-    /// Start's group for a program, from its Categories: Office, Media, Internet, Games, System or Utilities (D2).
     /// Crimson Banner's own: built in, or one of ours installed from Software.
     public static bool is_ours (App a) { return a.builtin != "" || a.ours; }
 
@@ -227,20 +226,25 @@ public class Apps : Object {
         var c = new HashTable<string, bool> (str_hash, str_equal);
         foreach (var x in categories.split (";")) if (x.strip () != "") c.insert (x.strip (), true);
         const string[] MAP = { "Network", "Internet", "WebBrowser", "Internet", "AudioVideo", "Multimedia", "Audio", "Multimedia",
-                               "Video", "Multimedia", "Graphics", "Graphics", "Office", "Office", "Development", "Development",
+                               "Video", "Multimedia", "Graphics", "Graphics", "Economy", "Economics",
+                               "Finance", "Economics", "Office", "Office", "Development", "Development",
                                "Game", "Games", "Education", "Education", "Science", "Education", "Settings", "Settings",
                                "System", "System Tools", "Utility", "Utilities" };
         for (int i = 0; i < MAP.length; i += 2) if (c.contains (MAP[i])) return MAP[i + 1];
         return "Other";
     }
 
-    /// Our own apps' group (Office, Media, Games, Online, Utilities, System).
+    /// Our own apps' group (Office, Economics, Education, Media, Games, Online, Utilities, System). A subject comes
+    /// before Office, so an app can name both (Planner: Office;Science;Economy).
     public static string group_of (string categories) {
         var c = new HashTable<string, bool> (str_hash, str_equal);
         foreach (var x in categories.split (";")) if (x.strip () != "") c.insert (x.strip ().down (), true);
         if (c.contains ("game")) return "Games";
-        foreach (var x in new string[] { "office", "education", "science", "economy", "literature", "viewer", "finance" })
-            if (c.contains (x)) return "Office";
+        foreach (var x in new string[] { "economy", "finance" })
+            if (c.contains (x)) return "Economics";
+        foreach (var x in new string[] { "education", "science", "literature" })
+            if (c.contains (x)) return "Education";
+        if (c.contains ("office")) return "Office";
         foreach (var x in new string[] { "audiovideo", "audio", "video", "graphics", "photography" })
             if (c.contains (x)) return "Media";
         foreach (var x in new string[] { "network", "webbrowser", "email", "chat" })

@@ -35,7 +35,7 @@ public class StartMenu : Gtk.Widget {
     private const int SIDE_GAP = 20;
     private const int EDGE = 8;                 // how near one of Start's free edges a drag resizes it
     /// Our own apps' kinds, in the rail's order.
-    public const string[] GROUPS = { "Office", "Media", "Games", "Online", "Utilities", "System" };
+    public const string[] GROUPS = { "Office", "Economics", "Education", "Media", "Games", "Online", "Utilities", "System" };
 
     private unowned Desk desk;
     private Desktop.Callback close;
