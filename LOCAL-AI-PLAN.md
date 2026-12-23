@@ -317,6 +317,9 @@ thinking budget to zero; 14 revisions in a row then started at once.
   with longer texts. Record time to first token and memory.
 - [ ] Run Gemma 4 26B on 16 GB of memory and a real 8 GB card, AMD and NVIDIA. Record
   time, memory and what the sandbox shows of the card.
+  - The maintainer reports the abliterated 26B running smoothly on an RX 7600 with 8 GB
+    and 32 GB of system memory (22 December 2026). No figures were taken. NVIDIA and 16 GB
+    of memory are still to be tried.
 - [ ] Run the abliterated Qwen3.5 models and Gemma 4 26B, which were not run for this change.
 - [ ] Check Orca, and small windows.
 - [ ] Ask volunteers where a revision or summary helped, and where it misled

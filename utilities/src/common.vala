@@ -314,7 +314,7 @@ private void add_css () {
         .high-contrast .capture-prints .thumb { background: black; box-shadow: none; border: 1px solid white; }
         /* Task Manager and Disks: an instrument panel, dials with their figures under glass */
         .instrument .instrument-lcd { padding: 6px 12px; border-radius: 8px; }
-        .instrument .lcd-digits { font-size: 18px; }
+        .instrument .lcd-digits { font-size: 16px; }
         .tm-key, .disks-key, .word-key { border-radius: 999px; padding: 6px 16px; font-weight: 600; }
         /* on a window's glass every word key is the pills' size */
         .on-glass .word-key { padding: 6px 14px; min-height: 16px; font-size: 11.5px; font-weight: bold; }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the parts of a computer, for Task Manager's Specifications (branding/app-icons.py, branding/render.py) -->
+<gresources>
+  <gresource prefix="/org/redstaros/utilities">
+    <file>parts/computer.png</file>
+    <file>parts/processor.png</file>
+    <file>parts/memory.png</file>
+    <file>parts/graphics.png</file>
+    <file>parts/system.png</file>
+  </gresource>
+</gresources>
