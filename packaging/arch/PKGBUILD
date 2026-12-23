@@ -70,6 +70,8 @@ package_crimson-banner() {
               'accountsservice: Settings → Users'
               'packagekit: system updates in Settings (on systems without pacman)'
               'power-profiles-daemon: power mode'
+              'networkmanager: Wi-Fi, saved connections and VPNs in Settings (WireGuard needs nothing more)'
+              'networkmanager-openvpn: OpenVPN in Settings → VPN'
               'cdparanoia: audio CDs in Music'
               'hunspell-en_gb: British English spelling in Writer (and hunspell-de, -fr, -es… for other languages)'
               "gst-plugin-gtk4: smoother video in Video (GTK 4's own video sink)"

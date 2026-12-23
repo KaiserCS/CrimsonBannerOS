@@ -114,7 +114,7 @@ HashTable<string, string> sample_state () {
     t["user"] = "comrade"; t["host"] = "crimson-desk"; t["avatar"] = "";
     t["dark"] = "true"; t["dnd"] = "false"; t["nightlight"] = "true"; t["nightlight-status"] = "On until 07:00";
     t["tablet"] = "false"; t["tablet-offered"] = "true";
-    t["desktops"] = "2"; t["network-kind"] = "wifi"; t["network"] = "192.168.1.24";
+    t["desktops"] = "2"; t["network-kind"] = "wifi"; t["network"] = "192.168.1.24"; t["vpn"] = "Committee VPN";
     t["battery"] = "76"; t["charging"] = "true"; t["session"] = "true"; t["clock24h"] = "false";
     return t;
 }
@@ -224,17 +224,18 @@ class PanelWindow : Gtk.ApplicationWindow {
                         args.get ("(s)", out what);
                         if (what == panel) build ();
                         else if (what == "notifications" && panel == "sidebar") show_notifications.begin ();
-                        else if (what == "state" && panel == "sidebar") follow_tablet.begin ();
+                        else if (what == "state" && panel == "sidebar") follow_state.begin ();
                     });
             } catch (Error e) { }
         }
     }
 
-    /// Folded or unfolded, or tablet mode turned on in Settings, while the sidebar is open.
-    private async void follow_tablet () {
+    /// Folded or unfolded, tablet mode turned on in Settings, or a VPN connected or dropped, while the sidebar is open.
+    private async void follow_state () {
         var now = state_of (yield shell_ask ("PanelState"));
         if (get_or (now, "tablet") == get_or (state, "tablet")
-            && get_or (now, "tablet-offered") == get_or (state, "tablet-offered")) return;
+            && get_or (now, "tablet-offered") == get_or (state, "tablet-offered")
+            && get_or (now, "vpn") == get_or (state, "vpn")) return;
         state = now;
         build ();
     }
@@ -377,9 +378,10 @@ class PanelWindow : Gtk.ApplicationWindow {
                               () => toggle ("tablet")));
         }
         string kind = get_or (state, "network-kind", "offline");
-        row.append (pill (kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic",
+        string vpn = get_or (state, "vpn");
+        row.append (pill (vpn != "" ? "network-vpn-symbolic" : kind == "wifi" ? "network-wireless-symbolic" : kind == "wired" ? "network-wired-symbolic" : "network-offline-symbolic",
                           kind == "wifi" ? "Wi-Fi" : kind == "wired" ? "Wired" : "Offline",
-                          get_or (state, "network", "Not connected") + ": open the network settings", false, true,
+                          get_or (state, "network", "Not connected") + (vpn != "" ? ", with the VPN " + vpn : "") + ": open the network settings", false, true,
                           () => act ("network-settings")));
         content.append (row);
     }

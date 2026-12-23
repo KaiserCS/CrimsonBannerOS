@@ -53,7 +53,9 @@ namespace Net {
                 i.kind = kind;
                 i.ipv4 = crimson_ipv4 (n) ?? "-";
                 i.mac = read (dir, "address");
-                i.up = read (dir, "operstate") == "up";
+                // a tunnel has no cable to feel: the kernel calls it "unknown", and its flags say whether it's up
+                var state = read (dir, "operstate");
+                i.up = state == "up" || (kind == "Tunnel" && state == "unknown" && read (dir, "flags").has_suffix ("1"));
                 found.add (i);
             }
         } catch (Error e) { }

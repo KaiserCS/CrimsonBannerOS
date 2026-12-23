@@ -373,7 +373,7 @@ private class NetworkControls : Gtk.Box {
             int fd = FileUtils.open_tmp ("crimson-wifi-XXXXXX", out path);
             secrets = path;
             Posix.close (fd);
-            FileUtils.set_contents (secrets, "802-11-wireless-security.psk:" + password + "\n");
+            FileUtils.set_contents (secrets, Vpn.secret_line ("802-11-wireless-security.psk", password));
             yield settings_command ({ nmcli, "connection", "up", "uuid", made, "passwd-file", secrets }, 45);
         } catch (Error error) {
             failure = "Couldn’t connect to %s. Check the password and try again.".printf (ssid);
@@ -397,8 +397,8 @@ private class NetworkControls : Gtk.Box {
     }
 }
 
-// Connections NetworkManager keeps: Wi-Fi it has joined, wired profiles, VPNs. Joining a hidden network and adding
-// a VPN from its file (WireGuard .conf, OpenVPN .ovpn) happen here too.
+// Connections NetworkManager keeps: Wi-Fi it has joined and wired profiles. Joining a hidden network happens here too;
+// VPNs have a page of their own (settings-vpn.vala).
 private class SavedConnections : Gtk.Box {
     private Gtk.Box rows = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
     private Gtk.Label status = Utility.status_line ();
@@ -413,10 +413,6 @@ private class SavedConnections : Gtk.Box {
         append (status);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         actions.append (hidden_button ());
-        var vpn = Crimson.pill ("Add a VPN from a file…");
-        vpn.tooltip_text = "A WireGuard (.conf) or OpenVPN (.ovpn) file from your VPN's provider";
-        vpn.clicked.connect (() => import_vpn.begin ());
-        actions.append (vpn);
         var editor = Environment.find_program_in_path ("nm-connection-editor");
         if (editor != null) {
             var more = Crimson.pill ("Every detail…");
@@ -430,7 +426,6 @@ private class SavedConnections : Gtk.Box {
         append (actions);
         if (sample) {
             rows.append (device_row ("network-wireless-symbolic", "Office Wi-Fi", "Wi-Fi · In use", new Gtk.Widget[] { row_icon_button ("user-trash-symbolic", "Forget") }));
-            rows.append (device_row ("network-vpn-symbolic", "Committee VPN", "WireGuard", new Gtk.Widget[] { row_icon_button ("user-trash-symbolic", "Forget"), row_button ("Connect", "Connect") }));
             rows.append (device_row ("network-wired-symbolic", "Wired connection 1", "Wired", new Gtk.Widget[] { row_icon_button ("user-trash-symbolic", "Forget") }));
             return;
         }
@@ -444,7 +439,8 @@ private class SavedConnections : Gtk.Box {
             var found = yield settings_command ({ nmcli, "-t", "-f", "NAME,TYPE,DEVICE,UUID", "connection", "show" });
             foreach (var line in found.split ("\n")) {
                 var f = nmcli_fields (line);
-                if (f.length != 4 || f[0] == "" || f[1] == "loopback" || f[1] == "bridge" || f[1] == "tun") continue;
+                if (f.length != 4 || f[0] == "" || f[1] == "loopback" || f[1] == "bridge" || f[1] == "tun"
+                    || f[1] == "vpn" || f[1] == "wireguard") continue;
                 rows.append (connection_row (f[0], f[1], f[2] != "" && f[2] != "--", f[3]));
             }
             if (rows.get_first_child () == null) device_note (rows, "No saved connections yet.");
@@ -453,20 +449,12 @@ private class SavedConnections : Gtk.Box {
     }
 
     private Gtk.Widget connection_row (string name, string kind, bool active, string uuid) {
-        bool vpn = kind == "vpn" || kind == "wireguard";
-        string icon = vpn ? "network-vpn-symbolic" : kind == "802-11-wireless" ? "network-wireless-symbolic" : "network-wired-symbolic";
-        string label = kind == "802-11-wireless" ? "Wi-Fi" : kind == "802-3-ethernet" ? "Wired" : kind == "wireguard" ? "WireGuard"
-                     : kind == "vpn" ? "VPN" : kind;
+        string icon = kind == "802-11-wireless" ? "network-wireless-symbolic" : "network-wired-symbolic";
+        string label = kind == "802-11-wireless" ? "Wi-Fi" : kind == "802-3-ethernet" ? "Wired" : kind;
         Gtk.Widget[] actions = {};
         var forget = row_icon_button ("user-trash-symbolic", "Forget " + name);
         forget.clicked.connect (() => forget_connection.begin (name, uuid));
         actions += forget;
-        if (vpn) {
-            var toggle = row_button (active ? "Disconnect" : "Connect", (active ? "Disconnect " : "Connect ") + name);
-            toggle.clicked.connect (() => run.begin ({ "connection", active ? "down" : "up", "uuid", uuid },
-                                                    (active ? "Disconnected from " : "Connected to ") + name + "."));
-            actions += toggle;
-        }
         return device_row (icon, name, label + (active ? " · In use" : ""), actions);
     }
 
@@ -540,7 +528,7 @@ private class SavedConnections : Gtk.Box {
                 int fd = FileUtils.open_tmp ("crimson-wifi-XXXXXX", out path);
                 secrets = path;
                 Posix.close (fd);
-                FileUtils.set_contents (secrets, "802-11-wireless-security.psk:" + password + "\n");
+                FileUtils.set_contents (secrets, Vpn.secret_line ("802-11-wireless-security.psk", password));
                 yield settings_command ({ nmcli, "connection", "up", "uuid", made, "passwd-file", secrets }, 45);
             } else yield settings_command ({ nmcli, "connection", "up", "uuid", made }, 45);
         } catch (Error error) { message = "Couldn’t join %s. Check its name and password.".printf (ssid); }
@@ -550,29 +538,6 @@ private class SavedConnections : Gtk.Box {
         }
         sensitive = true;
         yield load (message);
-    }
-
-    private async void import_vpn () {
-        if (sample || nmcli == null) return;
-        var chooser = new Gtk.FileDialog ();
-        chooser.title = "Choose the VPN's file";
-        var types = new Gtk.FileFilter ();
-        types.name = "VPN files (.conf, .ovpn)";
-        types.add_pattern ("*.conf");
-        types.add_pattern ("*.ovpn");
-        var filters = new ListStore (typeof (Gtk.FileFilter));
-        filters.append (types);
-        chooser.filters = filters;
-        try {
-            var file = yield chooser.open (get_root () as Gtk.Window, null);
-            var path = file.get_path ();
-            if (path == null) return;
-            string kind = path.has_suffix (".ovpn") ? "openvpn" : "wireguard";
-            yield run ({ "connection", "import", "type", kind, "file", path }, "Added the VPN. Connect to it below.");
-        } catch (Error error) {
-            if (!(error is Gtk.DialogError.DISMISSED || error is Gtk.DialogError.CANCELLED))
-                status.label = "Couldn’t add that VPN. OpenVPN needs NetworkManager's OpenVPN plugin (networkmanager-openvpn).";
-        }
     }
 }
 
