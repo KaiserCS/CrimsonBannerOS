@@ -316,6 +316,9 @@ sec_browser() {
     eval 'has_pkgs webkitgtk-6.0 gtk4 json-glib-1.0 libsoup-3.0 libfido2 && has valac meson' || return 0
   build_and_test "Crimson Online" browser || return 0
   with_comp desktop "the browser's self-test" && check desktop "the browser's self-test (browser/test/run-selftest.sh)" browser/test/run-selftest.sh
+  if has xvfb-run xdotool dbus-run-session && python3 -c 'import gi; gi.require_version("Atspi", "2.0")' 2>/dev/null; then
+    check desktop "the browser with a screen reader (browser/test/screen-reader.sh)" browser/test/screen-reader.sh
+  else skip "the browser with a screen reader" "it needs xvfb-run, xdotool, dbus and Python's Atspi — Arch/CachyOS: pacman -S xorg-server-xvfb xdotool python-gobject at-spi2-core"; fi
 }
 
 sec_gtk() {

@@ -154,7 +154,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
-            mesa ttf-dejavu dbus gdb
+            mesa ttf-dejavu dbus gdb xorg-server-xvfb xdotool python-gobject at-spi2-core
 
       - uses: actions/checkout@v5
 
@@ -177,6 +177,9 @@ jobs:
         run: |
           REDSTAR_SELFTEST_SHOT="$PWD/online.png" browser/test/run-selftest.sh
           if [ -s online.png ]; then echo "---- screen.png (Online-window) ----"; base64 -w 0 online.png; echo; echo "---- end screen.png ----"; fi
+
+      - name: With a screen reader (the real browser, asked through AT-SPI)
+        run: browser/test/screen-reader.sh
 
   vala:
     # one leg a part, side by side, each only when the push touched it (changes.sh, by check.sh's sections); the

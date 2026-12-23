@@ -293,6 +293,10 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   drawn again in a process apart. **Pictures on Covers** in the menu's settings turns it off and deletes them.*
   *23 Dec 2026: a [Library](browser/LIBRARY.md) keeps pages whole on the computer, finds them by any word from the address, and offers
   the copy when a site is gone (the owner's decision, first of the plan for what sets the browser apart). Bookmarked pages are kept too, which can be turned off.*
+  *23 Dec 2026: [downloads](browser/DOWNLOADS.md) can be paused, and go on after the network or the browser stops
+  (`browser/test/run-selftest.sh`). With Orca, sign-in pages no longer crash, Tab leaves a page, and every page can be read
+  (`browser/test/screen-reader.sh`). The crash is WebKitGTK's fault and is [worked round](ACCESSIBILITY.md#crimson-online-with-a-screen-reader):
+  it still has to be reported to them. Orca on real hardware is still to be tried.*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). It needs trying
   with real ones, and an independent security review. Passkeys kept on the computer come after.*

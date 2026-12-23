@@ -536,10 +536,15 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         fc.search (find_entry.text, how, 1000);
     }
 
+    /// For a screen reader: what changed somewhere else than where the keyboard is.
+    public void say (string what) { if (is_active) announce (what, Gtk.AccessibleAnnouncementPriority.MEDIUM); }
+
     public void find_counted (Tab t, uint n) {
         if (t != current) return;
         if (n == 0) find_count.label = "Not found";
-        else find_count.label = n == 1 ? "1 match" : "%u matches".printf (n);
+        else if (n == 1) find_count.label = "1 match";
+        else find_count.label = "%u matches".printf (n);
+        say (find_count.label);
         app.happened (n > 0 ? "found" : "not-found");
     }
 
@@ -612,9 +617,10 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void act_bookmark () {
         if (current == null || current.address () == "") return;
         if (app.store.toggle_bookmark (current.address (), current.view.title)) {
+            say ("Bookmarked");
             app.covers.look.begin (current);
             if (app.store.settings ().keep_bookmarks) app.library.keep.begin (current, false);
-        }
+        } else say ("Bookmark removed");
         app.bookmarks_changed ();
     }
     private void act_pin (SimpleAction a, Variant? on) {

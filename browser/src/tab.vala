@@ -143,6 +143,10 @@ public class Tab : Gtk.Box {
             key.show_tab ();
         });
         view.load_changed.connect (load_changed);
+        mend_for_keys ();
+        var focus = new Gtk.EventControllerFocus ();
+        focus.enter.connect (() => { Idle.add (() => { show_to_reader (); return Source.REMOVE; }); });
+        view.add_controller (focus);
         view.load_failed.connect (load_failed);
         view.load_failed_with_tls_errors.connect ((failing, cert, flags) => {
             trouble = failing;
@@ -196,6 +200,28 @@ public class Tab : Gtk.Box {
     public void load (string address) {
         recorded = false;
         view.load_uri (address);
+    }
+
+    /// WebKit keeps a text box of its own in the view, to learn what keys mean there. Tab would go into it after a page's last link,
+    /// and not come out.
+    private void mend_for_keys () {
+        for (var w = view.get_first_child (); w != null; w = w.get_next_sibling ())
+            if (w is Gtk.TextView) {
+                w.focusable = w.can_focus = false;
+                w.update_state (Gtk.AccessibleState.HIDDEN, true, -1);
+            }
+    }
+
+    private Gtk.Accessible? shown_to_reader;
+    /// A page that arrives while its view hasn't had the keyboard yet isn't in what a screen reader is told of (GTK drops WebKit's
+    /// link to it). Putting the link in again, once the view has it, mends that.
+    private void show_to_reader () {
+        if (gone) return;
+        var page = view.get_first_accessible_child ();
+        if (page == null || page is Gtk.Widget || page == shown_to_reader) return;
+        shown_to_reader = page;
+        page.set_accessible_parent (null, null);
+        page.set_accessible_parent (view, view.get_first_child ());
     }
 
     /// The page's address, "" for a new tab.

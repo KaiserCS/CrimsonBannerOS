@@ -5,6 +5,7 @@
 #include <string.h>
 #include "../src/adblock.h"
 #include "../src/util.h"
+#include "../src/screen-reader.h"
 
 static void contains(const char *hay, const char *needle)
 {
@@ -13,6 +14,33 @@ static void contains(const char *hay, const char *needle)
 static void lacks(const char *hay, const char *needle)
 {
 	if (strstr(hay, needle)) g_error("didn't expect %s\n  in %s", needle, hay);
+}
+
+static void piece(const char *text, int offset, gboolean word, const char *want, int first)
+{
+	int start, end;
+	char *got = online_text_piece(text, offset, word, &start, &end);
+	g_assert_cmpstr(got, ==, want);
+	g_assert_cmpint(start, ==, first);
+	g_assert_cmpint(end, ==, first + (int)g_utf8_strlen(want, -1));
+	g_free(got);
+}
+
+/* What a screen reader is told of text that WebKit can't be asked about. U+FFFC is a box or picture in it. */
+static void test_reader_text(void)
+{
+	g_assert_true(online_text_plain("caf\u00e9") && !online_text_plain("\u201cso\u201d") && !online_text_plain("Name \uFFFC"));
+	piece("Name \uFFFC", 0, FALSE, "Name ", 0);
+	piece("Name \uFFFC", 5, FALSE, "\uFFFC", 5);
+	piece("Name \uFFFC", 6, FALSE, "\uFFFC", 5);
+	piece("\u0434\u0432\u0430 \u0441\u043b\u043e\u0432\u0430\n\u0435\u0449\u0451", 5, FALSE, "\u0434\u0432\u0430 \u0441\u043b\u043e\u0432\u0430\n", 0);
+	piece("\u0434\u0432\u0430 \u0441\u043b\u043e\u0432\u0430", 1, TRUE, "\u0434\u0432\u0430 ", 0);
+	piece("\u0434\u0432\u0430 \u0441\u043b\u043e\u0432\u0430", 3, TRUE, "\u0434\u0432\u0430 ", 0);
+	piece("\u0434\u0432\u0430 \u0441\u043b\u043e\u0432\u0430", 9, TRUE, "\u0441\u043b\u043e\u0432\u0430", 4);
+	piece("a\n\n\u0431", 2, FALSE, "\n", 2);
+	piece("", 0, FALSE, "", 0);
+	piece("\u0431", 7, FALSE, "", 0);
+	piece("\u0431", -1, TRUE, "", 0);
 }
 
 static void test_patterns(void)
@@ -202,6 +230,7 @@ static void test_menu_labels(void)
 int main(int argc, char **argv)
 {
 	g_test_init(&argc, &argv, NULL);
+	g_test_add_func("/online/reader-text", test_reader_text);
 	g_test_add_func("/adblock/patterns", test_patterns);
 	g_test_add_func("/adblock/network", test_network_rules);
 	g_test_add_func("/adblock/cosmetic", test_cosmetic_rules);

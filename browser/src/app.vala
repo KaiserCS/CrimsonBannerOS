@@ -75,15 +75,18 @@ public class App : Gtk.Application {
         if (!plain ("itp")) session.set_itp_enabled (true);                 // WebKit's tracking prevention
         if (!plain ("cookies")) session.get_cookie_manager ().set_accept_policy (WebKit.CookieAcceptPolicy.NO_THIRD_PARTY);
         if (!plain ("favicons")) session.get_website_data_manager ().set_favicons_enabled (true);
-        downloads = new Downloads ();
+        downloads = new Downloads (this, Environment.get_user_data_dir ());
         downloads.follow (session);
         downloads.added.connect (() => {
             foreach (var w in browsers) w.show_downloads (!self_test && w == browsers.data);
         });
         downloads.completed.connect ((file) => {
             notify_done ("Download finished", file);
+            foreach (var w in browsers) w.say ("Downloaded " + file);
             happened ("download");
         });
+        downloads.stopped.connect (() => happened ("download stopped"));
+        downloads.bring_back ();
 
         web_settings = new WebKit.Settings ();
         if (!plain ("settings")) {
@@ -483,6 +486,11 @@ public class App : Gtk.Application {
     private void act_new_window () { var w = open_window (false); w.add_tab (START_URL, true); w.present (); }
     private void act_new_private () { var w = open_window (true); w.add_tab (START_URL, true); w.present (); }
     private void act_clear_history () { store.clear_history (); covers.tidy (); rebuild_menus (); }
+    protected override void shutdown () {
+        downloads.leave ();
+        base.shutdown ();
+    }
+
     public void act_quit () { foreach (var w in browsers.copy ()) w.close (); }
 
     private void sync_actions () {

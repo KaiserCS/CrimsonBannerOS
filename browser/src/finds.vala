@@ -54,9 +54,21 @@ public class Finds : Gtk.Popover {
         Gtk.Widget? old;
         while ((old = list.get_first_child ()) != null) list.remove (old);
         if (text.strip ().char_count () >= 2) fill (text);
+        if (count_later != 0) { Source.remove (count_later); count_later = 0; }
         if (list.get_first_child () == null) { popdown (); return; }
+        count_later = Timeout.add (900, () => { count_later = 0; tell_count (); return Source.REMOVE; });     // once the typing stops
         list.width_request = int.max (240, under.get_width () - 24);
         popup ();
+    }
+
+    private uint count_later;
+    private void tell_count () {
+        int n = 0;
+        while (list.get_row_at_index (n) != null) n++;
+        var w = under.get_root () as BrowserWindow;
+        if (!visible || n == 0 || w == null) return;
+        if (n == 1) w.say ("1 found. Press Down to choose it");
+        else w.say ("%d found. Press Down to choose".printf (n));
     }
 
     private void fill (string text) {

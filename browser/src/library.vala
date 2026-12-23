@@ -27,6 +27,7 @@ public class Library : Object {
         t.keeping = false;
         app.kept_changed ();
         app.happened ("kept");
+        if (why == null && stays && !t.gone) ((BrowserWindow) t.window).say ("Kept in the Library");
         if (t.gone || !asked || app.self_test) { if (why != null) printerr ("online: keeping a page: %s\n", why); return; }
         if (why != null) Crimson.tell.begin (t.window, "This page couldn't be kept", why);
         else if (!stays) Crimson.tell.begin (t.window, "This page wasn't kept", "It went on to another page before the copy was done.");

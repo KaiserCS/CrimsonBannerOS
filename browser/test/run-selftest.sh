@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs Crimson Online's self-test: the real browser, headless inside redstar-comp (wlroots' virtual screen), on local
 # pages — the blocker, address bar, back, bookmarks, history, find, new tabs, closing and reopening, private windows,
-# downloads, the reader view, Save as PDF, the Library, extensions and the walls round them, and security keys (browser/src/selftest.vala).
+# downloads and going on with them, the reader view, Save as PDF, the Library, extensions and the walls round them, and security keys (browser/src/selftest.vala).
 # It's redstar-online with a pretend key linked in (browser/test/fake-key.c). redstar-online itself skips that part.
 #   browser/test/run-selftest.sh [path/to/redstar-online-fake-key] [path/to/redstar-comp]
 set -e

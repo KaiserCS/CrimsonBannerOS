@@ -227,6 +227,8 @@ private class SelfTest : Object {
         yield arrived ();
         check (FileUtils.test (Path.build_filename (Downloads.folder (), "file.bin"), FileTest.EXISTS), "a download is saved to Downloads");
 
+        yield resuming (w);
+
         expect ("loaded");
         w.activate_action ("reader", null);
         yield arrived ();
@@ -300,6 +302,136 @@ private class SelfTest : Object {
         dial.value = 0; dial.dispatchEvent(new Event('input')); out.push(at() === 0);
         const e = new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }); c[1].dispatchEvent(e); out.push(at() === 1 && e.defaultPrevented);
         return out.join('|'); })()""";
+
+    // ── downloads that stop part of the way ──
+
+    private const int BIG = 3000000;
+    private string big_version = "\"one\"";
+    private string big_asked = "";
+    private GenericArray<IOStream> left_open = new GenericArray<IOStream> ();
+
+    private uint8[] big (char mark) {
+        var all = new uint8[BIG];
+        for (int i = 0; i < BIG; i++) all[i] = (uint8) (i / 1000 + mark);
+        return all;
+    }
+
+    /// A server that sends half the file and hangs up (/cut), or half and then nothing more (/slow), and the rest when it's asked.
+    private uint serve_halves (Soup.Server from) throws Error {
+        from.add_handler (null, (srv, msg, path) => {
+            var q = msg.get_request_headers ();
+            var range = q.get_one ("Range");
+            big_asked += "%s|%s|%s|%s\n".printf (path, range ?? "", q.get_one ("If-Range") ?? "", q.get_list ("Cookie") ?? "");
+            var h = msg.get_response_headers ();
+            if (path == "/set") { h.append ("Set-Cookie", "ticket=yes; Path=/"); msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Ticket</title>".data); return; }
+            if (path == "/moved") { msg.set_redirect (302, "/cut"); return; }
+            var file = big (big_version == "\"one\"" ? 'a' : 'b');
+            if (range != null && q.get_one ("If-Range") == big_version) {
+                int at = int.parse (range.substring (6));
+                h.append ("ETag", big_version);
+                h.append ("Content-Range", "bytes %d-%d/%d".printf (at, BIG - 1, BIG));
+                msg.set_status (206, null);
+                // (its own ranges are left out of it: what's sent is said above)
+                msg.set_response ("application/octet-stream", Soup.MemoryUse.COPY, file[at:BIG]);
+                q.remove ("Range");
+                return;
+            }
+            if (range != null) {
+                q.remove ("Range");
+                h.append ("ETag", big_version);
+                msg.set_status (200, null);
+                msg.set_response ("application/octet-stream", Soup.MemoryUse.COPY, file);
+                return;
+            }
+            var line = msg.steal_connection ();
+            var head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %d\r\nETag: %s\r\nContent-Disposition: attachment; filename=big%s.bin\r\n\r\n"
+                .printf (BIG, big_version, path.substring (1));
+            left_open.add (line);
+            send_half.begin (line, head, (owned) file, path != "/slow");
+        });
+        from.listen_local (0, Soup.ServerListenOptions.IPV4_ONLY);
+        return from.get_uris ().data.get_port ();
+    }
+
+    private async void send_half (IOStream line, string head, owned uint8[] file, bool cut) {
+        try {
+            size_t n;
+            yield line.output_stream.write_all_async (head.data, Priority.DEFAULT, null, out n);
+            yield line.output_stream.write_all_async (file[0:BIG / 2], Priority.DEFAULT, null, out n);
+            if (!cut) return;
+            yield pause (300);
+            yield line.close_async (Priority.DEFAULT, null);
+        } catch (Error e) { }
+    }
+
+    private string sum (uint8[] data) { return Checksum.compute_for_data (ChecksumType.SHA256, data); }
+    private string sum_of (string path) {
+        uint8[] data = {};
+        try { FileUtils.get_data (path, out data); } catch (Error e) { }
+        return sum (data);
+    }
+    private int parts () {
+        int n = 0;
+        try { var d = Dir.open (Downloads.folder ()); string? f; while ((f = d.read_name ()) != null) if (f.has_suffix (".part") || f.has_suffix (".wkdownload")) n++; }
+        catch (Error e) { }
+        return n;
+    }
+
+    private async void resuming (BrowserWindow w) throws Error {
+        var srv = new Soup.Server (null);
+        var site = "http://localhost:%u".printf (serve_halves (srv));
+        var list = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-downloads.json");
+        var desk = app.downloads;
+        expect ("loaded");
+        w.add_tab (site + "/set", true);
+        yield arrived ();
+
+        expect ("download stopped");
+        w.current.view.download_uri (site + "/moved");
+        yield arrived ();
+        var u = desk.newest;
+        check (desk.newest_state == "stopped" && u.have == BIG / 2 && u.can_resume, "a download that's cut off keeps what came (%s, %s)".printf (desk.newest_state, u.have.to_string ()));
+        check (!FileUtils.test (u.path, FileTest.EXISTS), "and doesn't look finished");
+        check (parts () == 1 && FileUtils.test (list, FileTest.EXISTS), "it's remembered for next time");
+        big_asked = "";
+        expect ("download");
+        desk.press ("resume");
+        yield arrived ();
+        check (big_asked == "/moved|bytes=1500000-|\"one\"|ticket=yes\n/cut|bytes=1500000-|\"one\"|ticket=yes\n", "Resume asks only for the rest, with the site's cookies (%s)".printf (big_asked));
+        check (sum_of (u.path) == sum (big ('a')), "and the file is whole and right");
+        check (parts () == 0 && !FileUtils.test (list, FileTest.EXISTS), "with nothing left over");
+
+        expect ("download stopped");
+        w.current.view.download_uri (site + "/slow");
+        for (int i = 0; i < 100 && (desk.newest == u || desk.newest.have < BIG / 2); i++) yield pause (50);
+        u = desk.newest;
+        desk.press ("pause");
+        yield arrived ();
+        check (desk.newest_state == "stopped" && u.can_resume, "Pause stops one and keeps what came");
+        big_version = "\"two\"";
+        expect ("download");
+        desk.press ("resume");
+        yield arrived ();
+        check (sum_of (u.path) == sum (big ('b')), "one that has changed on the site since comes again from the start");
+
+        big_version = "\"one\"";
+        expect ("download stopped");
+        w.current.view.download_uri (site + "/cut");
+        yield arrived ();
+        u = desk.newest;
+        srv.disconnect ();
+        expect ("download stopped");
+        desk.press ("resume");
+        yield arrived ();
+        check (desk.newest_state == "stopped" && u.have == BIG / 2, "with the site unreachable it waits, and loses nothing");
+        desk.press ("remove");
+        check (parts () == 0 && !FileUtils.test (list, FileTest.EXISTS), "Remove deletes the part");
+
+        expect ("loaded");
+        w.current.shut ();
+        w.current.view.reload ();
+        yield arrived ();
+    }
 
     // ── extensions: the two in browser/test/extensions, one that behaves and one that doesn't ──
 

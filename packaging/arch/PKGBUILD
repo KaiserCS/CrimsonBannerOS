@@ -237,7 +237,7 @@ package_redstar-comp() {
 
 package_crimson-online() {
   pkgdesc="Crimson Online, Crimson Banner OS's web browser (GTK 4 + WebKitGTK)"
-  depends=(webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 glib2 gstreamer glibc)
+  depends=(webkitgtk-6.0 'gtk4>=4.14' json-glib libsoup3 libfido2 glib2 gstreamer glibc)
   optdepends=('gst-plugins-good: sound and video in pages'
               'gst-plugins-bad: sound and video in pages'
               'gst-libav: sound and video in pages')
