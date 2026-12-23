@@ -41,6 +41,20 @@ and Do Not Disturb is off. To read the message, open the sidebar.
 See [accessibility test results](HARDWARE.md#keyboard-and-orca) for the
 checks completed so far.
 
+## Crimson Online with a screen reader
+
+Orca reads pages and the browser's own controls. **Tab** goes through a page and out to the toolbar. Typing in the address says how many
+kept pages, bookmarks and visited pages were found, and **Down** chooses one. Keeping, bookmarking and finished downloads are spoken.
+On a sign-in page it says how many passwords are saved, and **Down** goes to them. An offer to save one is spoken too. Its
+buttons are above the page.
+
+WebKitGTK 2.52 has a fault that ends a page's process when a screen reader reads some text, such as a label with a password box in it. The
+browser works round it ([screen-reader.c](browser/src/screen-reader.c)). Until WebKitGTK is fixed, text with a character outside
+Western European letters (curly quotes too) is read by the paragraph where Orca asks for a line, and its bold, colour
+and spelling marks aren't spoken.
+
+`browser/test/screen-reader.sh` checks this through AT-SPI. Listening with Orca on real hardware is still to be done.
+
 ## Touch and tablet mode
 
 Settings → Tablet mode makes buttons, lists, the taskbar and title bars larger, opens windows

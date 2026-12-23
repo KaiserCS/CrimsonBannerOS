@@ -15,7 +15,7 @@ url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
 makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs libspelling libarchive
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
-             webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libxml2 gnupg gstreamer glib2
+             webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libsecret libxml2 gnupg gstreamer glib2
              polkit python librsvg)
 # Cordon, the blocker that comes with Crimson Online, is made from these (browser/blocker/README.md says how to take newer
 # ones): uBlock Origin 1.78.2, and its filter lists as they were on 23 December 2026
@@ -202,7 +202,8 @@ package_crimson-banner-shell() {
 package_crimson-banner-greeter() {
   pkgdesc="Crimson Banner OS's login screen, run by greetd (sudo crimson-greeter-setup enable switches to it)"
   depends=(greetd dbus 'gtk4>=4.14' json-glib glib2 redstar-comp xorg-xwayland sh bash polkit systemd)
-  optdepends=('orca: F2 screen reader at sign-in')
+  optdepends=('orca: F2 screen reader at sign-in'
+              'gnome-keyring: saved passwords open with the sign-in password')
   provides=(greetd-greeter)
   cd "$pkgbase-$pkgver"
   meson install -C "$srcdir/login" --destdir "$pkgdir" --no-rebuild
@@ -237,8 +238,9 @@ package_redstar-comp() {
 
 package_crimson-online() {
   pkgdesc="Crimson Online, Crimson Banner OS's web browser (GTK 4 + WebKitGTK)"
-  depends=(webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 glib2 gstreamer glibc)
-  optdepends=('gst-plugins-good: sound and video in pages'
+  depends=(webkitgtk-6.0 'gtk4>=4.14' json-glib libsoup3 libfido2 libsecret glib2 gstreamer glibc)
+  optdepends=('gnome-keyring: saving passwords for sites'
+              'gst-plugins-good: sound and video in pages'
               'gst-plugins-bad: sound and video in pages'
               'gst-libav: sound and video in pages')
   cd "$pkgbase-$pkgver"

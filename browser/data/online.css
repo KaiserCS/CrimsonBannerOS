@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Crimson Online's own sizes and shapes. The colours, the glass and high contrast are crimson-gtk's (deck.css, glass.css). */
+window.online-window button.small-key { padding: 3px 12px; min-height: 22px; }
 window.online-window .online-toolbar { padding: 8px 12px 10px; }
 window.online-window button.online-tool, window.online-window menubutton.online-tool > button {
     min-width: 38px; min-height: 38px; padding: 0; border-radius: 999px; }
@@ -30,6 +31,7 @@ popover.finds row { padding: 7px 12px; border-radius: 9px; }
 
 /* the line over a kept page, or over one that's gone and was kept (tab.vala) */
 window.online-window .copy-notice { padding: 6px 8px 6px 16px; }
+window.online-window .copy-notice button:not(.accent) { color: @fg; text-shadow: none; }
 
 /* the rack (rack.vala) */
 window.online-window .rack { min-width: 224px; padding: 0 8px 10px 12px; }
@@ -85,3 +87,7 @@ popover.extension-tray .cordon .cordon-site { font-weight: 600; font-size: 15px;
 popover.extension-tray .cordon .lcd { padding: 10px 14px; }
 popover.extension-tray .cordon .lcd-digits { font-size: 22px; }
 popover.extension-tray .cordon button.cordon-tool { padding: 9px 4px 7px; border-radius: 10px; font-size: smaller; font-weight: normal; }
+
+/* saved passwords (passwords.vala) */
+window.passwords list { background: none; }
+window.passwords row { padding: 8px 6px 8px 12px; border-radius: 10px; }

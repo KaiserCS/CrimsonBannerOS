@@ -1,82 +1,291 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Downloads: one list for every window, shown in whichever window's popover is open.
+// Downloads: one list for every window, shown in whichever window's popover is open. WebKit fetches them. One that stops goes on from
+// where it was with resume.vala, today or after a restart (download-model.vala).
 namespace Online {
 
 private class DownloadRow : Gtk.Box {
     public signal void completed (string file);
-    private Gtk.Label file_name;
+    public signal void stopped ();
+    public signal void unwanted ();
+    public Unfinished what { get; private set; }
+    /// "going", "stopped" or "done"
+    public string now { get; private set; default = "going"; }
+    private Gtk.Label file_name = new Gtk.Label (null);
     private Gtk.ProgressBar bar = new Gtk.ProgressBar ();
-    private Gtk.Label state = new Gtk.Label ("Downloading…");
+    private Gtk.Label state = new Gtk.Label ("Starting…");
     private Gtk.Button open = new Gtk.Button.with_label ("Open");
-    private WebKit.Download dl;
-    private string? path;
-    private bool over;
+    private Gtk.Button hold = new Gtk.Button.with_label ("Pause");
+    private Gtk.Button go = new Gtk.Button.with_label ("Resume");
+    private Gtk.Button drop = new Gtk.Button.with_label ("Remove");
+    private unowned Downloads desk;
+    private WeakRef session;
+    private WebKit.Download? dl;
+    private Fetch? fetch;
+    private bool held;                  // the person stopped it
 
-    public DownloadRow (WebKit.Download dl) {
-        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 4);
-        this.dl = dl;
-        margin_top = 6; margin_bottom = 6; margin_start = 8; margin_end = 8;
-        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        file_name = new Gtk.Label (dl.get_request ().uri);
+    public DownloadRow (Downloads desk, Unfinished what, WebKit.NetworkSession? session) {
+        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 4, accessible_role: Gtk.AccessibleRole.LIST_ITEM);
+        this.desk = desk;
+        this.what = what;
+        this.session = WeakRef (session);
+        margin_top = 6; margin_bottom = 6; margin_start = 12; margin_end = 12;
+        var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         file_name.ellipsize = Pango.EllipsizeMode.MIDDLE;
         file_name.xalign = 0;
         file_name.hexpand = true;
-        open.visible = false;
-        open.clicked.connect (() => Downloads.launch (path, this));
+        open.clicked.connect (() => Downloads.launch (this.what.path, this));
+        hold.clicked.connect (pause);
+        go.clicked.connect (carry_on);
+        drop.clicked.connect (() => { stop (); unwanted (); });
         top.append (file_name);
-        top.append (open);
+        foreach (var b in new Gtk.Button[] { open, hold, go, drop }) {
+            b.add_css_class ("small-key");
+            b.valign = Gtk.Align.CENTER;
+            top.append (b);
+        }
         state.xalign = 0;
         state.wrap = true;
         state.add_css_class ("muted");
         append (top);
         append (bar);
         append (state);
+        name_it (what.path != "" ? Path.get_basename (what.path) : what.urls.length > 0 ? what.urls[0] : "A file");
+    }
+
+    private void name_it (string name) {
+        file_name.label = name;
+        bar.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+        // (a button's own words are its name, whatever LABEL says)
+        foreach (var b in new Gtk.Button[] { open, hold, go, drop }) b.update_property (Gtk.AccessibleProperty.DESCRIPTION, name, -1);
+    }
+
+    private void show_as (string now, string words) {
+        this.now = now;
+        state.label = words;
+        // the keyboard stays in the row when the key it was on goes
+        var root = get_root () as Gtk.Window;
+        var on = root != null ? root.focus_widget : null;
+        bool here = on != null && on.is_ancestor (this);
+        open.visible = now == "done";
+        hold.visible = now == "going";
+        hold.label = what.can_restart ? "Pause" : "Cancel";
+        go.visible = now == "stopped" && what.can_restart;
+        go.label = what.can_resume ? "Resume" : "Start Again";
+        drop.visible = now == "stopped";
+        bar.visible = now != "stopped" || what.can_resume;
+        name_it (file_name.label);
+        if (here) (now == "done" ? open : now == "going" ? hold : go.visible ? go : drop).grab_focus ();
+    }
+
+    private string so_far (int64 have) {
+        var part = format_size (have);
+        if (what.total > 0) return part + " of " + format_size (what.total);
+        return part;
+    }
+    private void show_progress (int64 have) {
+        bar.fraction = what.total > 0 ? ((double) have / what.total).clamp (0, 1) : 0;
+        state.label = so_far (have);
+    }
+
+    // ── from WebKit, at first ──
+
+    public void follow (WebKit.Download dl) {
+        this.dl = dl;
+        show_as ("going", "Starting…");
         dl.decide_destination.connect ((suggested) => {
-            path = unique_path (Downloads.folder (), suggested);
-            this.dl.set_destination (path);
-            file_name.label = Path.get_basename (path);
+            what.path = unique_path (Downloads.folder (), suggested);
+            name_it (Path.get_basename (what.path));
+            learn (this.dl);
+            show_as ("going", "Starting…");
+            this.dl.set_destination (what.path);
             return true;
         });
-        dl.notify["estimated-progress"].connect (() => { bar.fraction = this.dl.get_estimated_progress (); });
+        dl.created_destination.connect (() => { hold_on_to_it (); });
+        dl.received_data.connect (() => {
+            if (this.dl == null || now != "going") return;
+            if (what.part == "") hold_on_to_it ();
+            show_progress ((int64) this.dl.get_received_data_length ());
+        });
         dl.failed.connect ((err) => {
-            over = true;
-            bar.sensitive = false;
+            if (this.dl == null) return;
+            this.dl = null;
             Error e = err;
-            state.label = e.matches (WebKit.DownloadError.quark (), WebKit.DownloadError.CANCELLED_BY_USER) ? "Cancelled" : e.message;
+            halt (e.matches (WebKit.DownloadError.quark (), WebKit.DownloadError.CANCELLED_BY_USER) ? "" : e.message);
         });
         dl.finished.connect (() => {        // (comes after "failed" too)
-            if (over) return;
-            over = true;
-            bar.fraction = 1;
-            state.label = "Done";
-            open.visible = true;
-            completed (path != null ? Path.get_basename (path) : "A file");
+            if (this.dl == null) return;
+            this.dl = null;
+            if (what.part != "" && !what.whole ()) {        // cut off, and WebKit took it for the end
+                FileUtils.unlink (what.path);
+                halt ("The connection was cut.");
+                return;
+            }
+            if (what.part != "") FileUtils.unlink (what.part);
+            finish ();
         });
+    }
+
+    private void learn (WebKit.Download dl) {
+        var r = dl.get_response ();
+        var q = dl.get_request ();
+        string[] urls = {};
+        if (q.get_http_method () in new string[] { "GET", null } && q.uri.has_prefix ("http")) {
+            urls += q.uri;
+            if (r != null && r.uri != q.uri && r.uri.has_prefix ("http")) urls += r.uri;
+        }
+        what.urls = urls;
+        var asked = q.get_http_headers ();
+        if (asked != null) what.referer = asked.get_one ("Referer") ?? "";
+        if (r == null) return;
+        var h = r.get_http_headers ();
+        if (h == null) { what.learn (0, r.mime_type, null, null, null, false); return; }
+        what.learn ((int64) r.content_length, r.mime_type, h.get_one ("ETag"), h.get_one ("Last-Modified"), h.get_one ("Accept-Ranges"),
+            (h.get_one ("Content-Encoding") ?? "identity") != "identity");
+    }
+
+    /// WebKit deletes what it has when a download fails. A second name for the same file, in the same folder, keeps it.
+    private void hold_on_to_it () {
+        if (what.part != "" || !what.can_restart) return;
+        var part = Downloads.new_part (what.path);
+        if (Posix.link (what.path + ".wkdownload", part) != 0) return;      // not yet there, or a drive that can't
+        what.part = part;
+        desk.remember (what);
+    }
+
+    // ── from where it stopped (resume.vala) ──
+
+    public void carry_on () {
+        if (now == "going" || !what.can_restart) return;
+        if (what.part == "") what.part = Downloads.new_part (what.path);
+        held = false;
+        desk.remember (what);
+        fetch = new Fetch (desk.app, what, session.get () as WebKit.NetworkSession);
+        var mine = fetch;
+        mine.moved.connect (() => { if (fetch == mine) show_progress (mine.got); });
+        show_as ("going", "Asking for the rest…");
+        mine.run.begin ((o, r) => {
+            string? why = null;
+            try { mine.run.end (r); } catch (Error e) { why = e.message; }
+            if (fetch != mine) return;
+            fetch = null;
+            if (why != null) { halt (held ? "" : why); return; }
+            Posix.Stat s;
+            if (Posix.lstat (what.path, out s) == 0) what.path = unique_path (Path.get_dirname (what.path), Path.get_basename (what.path));
+            if (FileUtils.rename (what.part, what.path) != 0) { halt (strerror (errno)); return; }
+            Posix.chmod (what.path, 0644 & ~mask ());
+            name_it (Path.get_basename (what.path));
+            finish ();
+        });
+    }
+
+    private static Posix.mode_t mask () { var m = Posix.umask (0); Posix.umask (m); return m; }
+
+    // ── its ends ──
+
+    public void pause () { held = true; stop (); }
+
+    private void stop () {
+        if (dl != null) dl.cancel ();
+        if (fetch != null) fetch.stop ();
+    }
+
+    /// `why` is "" when the person stopped it.
+    public void halt (string why) {
+        if (what.can_resume) bar.fraction = ((double) what.have / what.total).clamp (0, 1);
+        var words = why != "" ? why : what.can_resume ? "Paused" : "Cancelled";
+        if (what.can_resume) words += (words.has_suffix (".") ? " " : ". ") + so_far (what.have) + " downloaded.";
+        show_as ("stopped", words);
+        stopped ();
+    }
+
+    private void finish () {
+        bar.fraction = 1;
+        show_as ("done", "Done");
+        desk.forget (what);
+        completed (Path.get_basename (what.path));
     }
 }
 
 public class Downloads : Object {
     public signal void added ();
     public signal void completed (string file);
+    public signal void stopped ();
     public int count { get; private set; }
-    private Gtk.ListBox list = new Gtk.ListBox ();
+    public unowned App app { get; private set; }
+    private UnfinishedList unfinished;
+    private GenericArray<DownloadRow> rows = new GenericArray<DownloadRow> ();
+    // (not a ListBox: that gives the keyboard to its rows before the buttons in them)
+    private Gtk.Box list = (Gtk.Box) Object.new (typeof (Gtk.Box), "orientation", Gtk.Orientation.VERTICAL, "accessible-role", Gtk.AccessibleRole.LIST);
+    private Gtk.Label empty = Crimson.muted ("No downloads yet");
 
-    public Downloads () {
-        list.selection_mode = Gtk.SelectionMode.NONE;
+    public Downloads (App app, string data) {
+        this.app = app;
+        unfinished = new UnfinishedList (Path.build_filename (data, "redstaros", "online-downloads.json"));
         list.update_property (Gtk.AccessibleProperty.LABEL, "Downloads", -1);
-        var empty = Crimson.muted ("No downloads yet");
-        list.set_placeholder (empty);
-        list.focusable = false;            // its rows have buttons of their own
+        list.append (empty);
+    }
+
+    /// Those that were cut short last time, ready to go on.
+    public void bring_back () {
+        unfinished.load ();
+        foreach (var u in unfinished.all) put (u, app.session).halt ("Stopped when the browser closed.");
     }
 
     public void follow (WebKit.NetworkSession session) { session.download_started.connect (start); }
 
-    private void start (WebKit.Download dl) {
-        var row = new DownloadRow (dl);
-        row.completed.connect ((file) => completed (file));
-        list.prepend (row);
-        count++;
+    private void start (WebKit.NetworkSession session, WebKit.Download dl) {
+        var what = new Unfinished ();
+        what.secret = session.is_ephemeral;
+        put (what, session).follow (dl);
         added ();
+    }
+
+    private DownloadRow put (Unfinished what, WebKit.NetworkSession session) {
+        var row = new DownloadRow (this, what, session);
+        row.completed.connect ((file) => completed (file));
+        row.stopped.connect (() => stopped ());
+        row.unwanted.connect ((r) => remove (r));
+        list.prepend (row);
+        empty.visible = false;
+        rows.add (row);
+        count++;
+        return row;
+    }
+
+    private void remove (DownloadRow row) {
+        forget (row.what);
+        if (row.what.part != "") FileUtils.unlink (row.what.part);
+        rows.remove (row);
+        list.remove (row);
+        count--;
+        empty.visible = count == 0;
+    }
+
+    public void remember (Unfinished? u = null) { if (u != null) unfinished.add (u); else unfinished.save (); }
+    public void forget (Unfinished u) { unfinished.remove (u); }
+
+    /// The browser is closing: nothing of a private window's stays.
+    public void leave () {
+        foreach (var r in rows) {
+            if (!r.what.secret || r.now == "done") continue;
+            r.pause ();
+            if (r.what.part != "") FileUtils.unlink (r.what.part);
+            unfinished.remove (r.what);
+        }
+    }
+
+    /// Beside the file it will be, so that it's on the same drive.
+    public static string new_part (string path) {
+        return Path.build_filename (Path.get_dirname (path), ".crimson-%08x%08x.part".printf (Random.next_int (), Random.next_int ()));
+    }
+
+    /// For the self-test: the newest one.
+    public Unfinished? newest { get { return rows.length > 0 ? rows[rows.length - 1].what : null; } }
+    public string newest_state { get { return rows.length > 0 ? rows[rows.length - 1].now : ""; } }
+    public void press (string key) {
+        if (rows.length == 0) return;
+        var r = rows[rows.length - 1];
+        if (key == "pause") r.pause (); else if (key == "remove") remove (r); else r.carry_on ();
     }
 
     public static string folder () {
@@ -98,6 +307,7 @@ public class Downloads : Object {
         scroll.propagate_natural_height = true;
         scroll.max_content_height = 360;
         scroll.width_request = 340;
+        scroll.focusable = false;
         box.append (scroll);
         var open = new Gtk.Button.with_label ("Open Downloads folder");
         open.add_css_class ("flat");
@@ -106,6 +316,7 @@ public class Downloads : Object {
         pop.child = box;
         pop.set_data<unowned Gtk.ScrolledWindow> ("scroll", scroll);
         pop.show.connect (take_list);
+        pop.map.connect (() => { Idle.add (() => { if (box.get_focus_child () == null) box.child_focus (Gtk.DirectionType.TAB_FORWARD); return Source.REMOVE; }); });
         return pop;
     }
 

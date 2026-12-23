@@ -27,6 +27,7 @@ public class App : Gtk.Application {
     public Library library;
     /// Security keys, for sites (passkeys.vala).
     public Keys.Desk keys;
+    public Passwords.PasswordDesk passwords;
     public bool self_test;
     public bool dark;
     public int exit_status = 0;
@@ -47,7 +48,7 @@ public class App : Gtk.Application {
         { "new-window", act_new_window }, { "new-private-window", act_new_private },
         { "clear-history", act_clear_history }, { "quit", act_quit },
         { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
-        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
+        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "save-passwords", null, null, "true", act_save_passwords }, { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
         { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
         { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
     };
@@ -75,15 +76,18 @@ public class App : Gtk.Application {
         if (!plain ("itp")) session.set_itp_enabled (true);                 // WebKit's tracking prevention
         if (!plain ("cookies")) session.get_cookie_manager ().set_accept_policy (WebKit.CookieAcceptPolicy.NO_THIRD_PARTY);
         if (!plain ("favicons")) session.get_website_data_manager ().set_favicons_enabled (true);
-        downloads = new Downloads ();
+        downloads = new Downloads (this, Environment.get_user_data_dir ());
         downloads.follow (session);
         downloads.added.connect (() => {
             foreach (var w in browsers) w.show_downloads (!self_test && w == browsers.data);
         });
         downloads.completed.connect ((file) => {
             notify_done ("Download finished", file);
+            foreach (var w in browsers) w.say ("Downloaded " + file);
             happened ("download");
         });
+        downloads.stopped.connect (() => happened ("download stopped"));
+        downloads.bring_back ();
 
         web_settings = new WebKit.Settings ();
         if (!plain ("settings")) {
@@ -108,6 +112,7 @@ public class App : Gtk.Application {
         extensions = new Ext.Runner (this, cache);
         shop = new Ext.Shop (this);
         keys = new Keys.Desk (this);
+        passwords = new Passwords.PasswordDesk (this);
         if (!plain ("extensions")) extensions.start ();
         add_action_entries (ACTIONS, this);
         set_keys ();
@@ -483,6 +488,11 @@ public class App : Gtk.Application {
     private void act_new_window () { var w = open_window (false); w.add_tab (START_URL, true); w.present (); }
     private void act_new_private () { var w = open_window (true); w.add_tab (START_URL, true); w.present (); }
     private void act_clear_history () { store.clear_history (); covers.tidy (); rebuild_menus (); }
+    protected override void shutdown () {
+        downloads.leave ();
+        base.shutdown ();
+    }
+
     public void act_quit () { foreach (var w in browsers.copy ()) w.close (); }
 
     private void sync_actions () {
@@ -491,6 +501,7 @@ public class App : Gtk.Application {
         set_state ("show-bookmarks-bar", s.show_bookmarks_bar);
         set_state ("cover-pictures", s.cover_pictures);
         set_state ("keep-bookmarks", s.keep_bookmarks);
+        set_state ("save-passwords", s.save_passwords);
         set_state ("fold-tabs", s.fold_tabs);
         set_state ("tabs-on-top", s.tabs_on_top);
         set_state ("save-history", s.save_history);
@@ -516,6 +527,7 @@ public class App : Gtk.Application {
         }
     }
     private void act_keep_bookmarks (SimpleAction a, Variant? on) { turn (a, "KeepBookmarks", on); }
+    private void act_save_passwords (SimpleAction a, Variant? on) { turn (a, "SavePasswords", on); }
     private void act_fold (SimpleAction a, Variant? on) { turn (a, "FoldTabs", on); foreach (var w in browsers) w.update (); }
     private void act_on_top (SimpleAction a, Variant? on) { turn (a, "TabsOnTop", on); foreach (var w in browsers) w.update (); }
     private void act_save_history (SimpleAction a, Variant? on) { turn (a, "SaveHistory", on); }

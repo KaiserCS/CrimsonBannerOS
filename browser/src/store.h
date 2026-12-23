@@ -16,6 +16,7 @@ typedef struct {
 	gboolean show_bookmarks_bar, block_trackers, restore_session, save_history;
 	gboolean cover_pictures;   /* the home page's covers made of what the pages say of themselves */
 	gboolean keep_bookmarks;   /* a bookmarked page goes in the Library too */
+	gboolean save_passwords;   /* offer to save one that was just used */
 	gboolean fold_tabs, tabs_on_top;   /* the rack folded to the sites' pictures; the tabs in a row instead of the rack */
 	char *blocked_sites;       /* one host per line */
 	char **allow_sites;        /* where the blocker is off */
@@ -72,5 +73,7 @@ void online_store_set_zoom(OnlineStore *s, const char *host, double zoom);
 /* A remembered answer to a site's permission request: 1 allow, 0 deny, -1 not asked yet. */
 int online_store_permission(OnlineStore *s, const char *host, const char *permission);
 void online_store_set_permission(OnlineStore *s, const char *host, const char *permission, gboolean allow);
+/* The sites it was denied to, in order; NULL-terminated, free with g_strfreev. */
+char **online_store_refused(OnlineStore *s, const char *permission);
 
 void online_link_free(OnlineLink *l);

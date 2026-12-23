@@ -147,14 +147,17 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container:
+      image: archlinux:latest
+      # the keyring keeps passwords out of swap, and as root it won't start where that isn't allowed
+      options: --cap-add=IPC_LOCK
     timeout-minutes: 30
     steps:
       - name: WebKitGTK, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 \
+          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libsecret gnome-keyring \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
-            mesa ttf-dejavu dbus gdb
+            mesa ttf-dejavu dbus gdb xorg-server-xvfb xdotool python-gobject at-spi2-core
 
       - uses: actions/checkout@v5
 
@@ -171,12 +174,18 @@ jobs:
       - name: Unit tests (filters, address bar, bookmarks and history file)
         run: meson test -C browser/build --print-errorlogs
 
+      - name: Saved passwords in a real keyring
+        run: browser/test/keyring.sh
+
       - name: Self-test (the real browser, headless in redstar-comp)
         env:
           REDSTAR_SELFTEST_GDB: 1
         run: |
           REDSTAR_SELFTEST_SHOT="$PWD/online.png" browser/test/run-selftest.sh
           if [ -s online.png ]; then echo "---- screen.png (Online-window) ----"; base64 -w 0 online.png; echo; echo "---- end screen.png ----"; fi
+
+      - name: With a screen reader (the real browser, asked through AT-SPI)
+        run: browser/test/screen-reader.sh
 
   vala:
     # one leg a part, side by side, each only when the push touched it (changes.sh, by check.sh's sections); the

@@ -10,6 +10,7 @@
 #include <string.h>
 #include <gio/gunixsocketaddress.h>
 #include <webkit/webkit-web-process-extension.h>
+#include "screen-reader.h"
 
 #define ANSWER_LIMIT (1 << 20)
 #define WAIT_SECONDS 6
@@ -93,6 +94,7 @@ static void page_created (WebKitWebProcessExtension *process, WebKitWebPage *pag
 
 G_MODULE_EXPORT void webkit_web_process_extension_initialize_with_user_data (WebKitWebProcessExtension *process, const GVariant *data);
 void webkit_web_process_extension_initialize_with_user_data (WebKitWebProcessExtension *process, const GVariant *data) {
+  online_screen_reader_guard ();
   if (!data || !g_variant_is_of_type ((GVariant *) data, G_VARIANT_TYPE ("(ssb)"))) return;
   g_variant_get ((GVariant *) data, "(ssb)", &address, &password, &watching);
   g_signal_connect (process, "page-created", G_CALLBACK (page_created), NULL);

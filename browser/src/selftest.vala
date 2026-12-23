@@ -227,6 +227,8 @@ private class SelfTest : Object {
         yield arrived ();
         check (FileUtils.test (Path.build_filename (Downloads.folder (), "file.bin"), FileTest.EXISTS), "a download is saved to Downloads");
 
+        yield resuming (w);
+
         expect ("loaded");
         w.activate_action ("reader", null);
         yield arrived ();
@@ -236,6 +238,7 @@ private class SelfTest : Object {
             "it has the page's text and none of its scripts");
 
         yield extensions (w);
+        yield passwords (w);
         if (Keys.is_fake ()) yield keys (w); else print ("SKIP security keys: they need redstar-online-fake-key\n");
 
         expect ("pdf");
@@ -301,6 +304,136 @@ private class SelfTest : Object {
         const e = new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }); c[1].dispatchEvent(e); out.push(at() === 1 && e.defaultPrevented);
         return out.join('|'); })()""";
 
+    // ── downloads that stop part of the way ──
+
+    private const int BIG = 3000000;
+    private string big_version = "\"one\"";
+    private string big_asked = "";
+    private GenericArray<IOStream> left_open = new GenericArray<IOStream> ();
+
+    private uint8[] big (char mark) {
+        var all = new uint8[BIG];
+        for (int i = 0; i < BIG; i++) all[i] = (uint8) (i / 1000 + mark);
+        return all;
+    }
+
+    /// A server that sends half the file and hangs up (/cut), or half and then nothing more (/slow), and the rest when it's asked.
+    private uint serve_halves (Soup.Server from) throws Error {
+        from.add_handler (null, (srv, msg, path) => {
+            var q = msg.get_request_headers ();
+            var range = q.get_one ("Range");
+            big_asked += "%s|%s|%s|%s\n".printf (path, range ?? "", q.get_one ("If-Range") ?? "", q.get_list ("Cookie") ?? "");
+            var h = msg.get_response_headers ();
+            if (path == "/set") { h.append ("Set-Cookie", "ticket=yes; Path=/"); msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Ticket</title>".data); return; }
+            if (path == "/moved") { msg.set_redirect (302, "/cut"); return; }
+            var file = big (big_version == "\"one\"" ? 'a' : 'b');
+            if (range != null && q.get_one ("If-Range") == big_version) {
+                int at = int.parse (range.substring (6));
+                h.append ("ETag", big_version);
+                h.append ("Content-Range", "bytes %d-%d/%d".printf (at, BIG - 1, BIG));
+                msg.set_status (206, null);
+                // (its own ranges are left out of it: what's sent is said above)
+                msg.set_response ("application/octet-stream", Soup.MemoryUse.COPY, file[at:BIG]);
+                q.remove ("Range");
+                return;
+            }
+            if (range != null) {
+                q.remove ("Range");
+                h.append ("ETag", big_version);
+                msg.set_status (200, null);
+                msg.set_response ("application/octet-stream", Soup.MemoryUse.COPY, file);
+                return;
+            }
+            var line = msg.steal_connection ();
+            var head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %d\r\nETag: %s\r\nContent-Disposition: attachment; filename=big%s.bin\r\n\r\n"
+                .printf (BIG, big_version, path.substring (1));
+            left_open.add (line);
+            send_half.begin (line, head, (owned) file, path != "/slow");
+        });
+        from.listen_local (0, Soup.ServerListenOptions.IPV4_ONLY);
+        return from.get_uris ().data.get_port ();
+    }
+
+    private async void send_half (IOStream line, string head, owned uint8[] file, bool cut) {
+        try {
+            size_t n;
+            yield line.output_stream.write_all_async (head.data, Priority.DEFAULT, null, out n);
+            yield line.output_stream.write_all_async (file[0:BIG / 2], Priority.DEFAULT, null, out n);
+            if (!cut) return;
+            yield pause (300);
+            yield line.close_async (Priority.DEFAULT, null);
+        } catch (Error e) { }
+    }
+
+    private string sum (uint8[] data) { return Checksum.compute_for_data (ChecksumType.SHA256, data); }
+    private string sum_of (string path) {
+        uint8[] data = {};
+        try { FileUtils.get_data (path, out data); } catch (Error e) { }
+        return sum (data);
+    }
+    private int parts () {
+        int n = 0;
+        try { var d = Dir.open (Downloads.folder ()); string? f; while ((f = d.read_name ()) != null) if (f.has_suffix (".part") || f.has_suffix (".wkdownload")) n++; }
+        catch (Error e) { }
+        return n;
+    }
+
+    private async void resuming (BrowserWindow w) throws Error {
+        var srv = new Soup.Server (null);
+        var site = "http://localhost:%u".printf (serve_halves (srv));
+        var list = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-downloads.json");
+        var desk = app.downloads;
+        expect ("loaded");
+        w.add_tab (site + "/set", true);
+        yield arrived ();
+
+        expect ("download stopped");
+        w.current.view.download_uri (site + "/moved");
+        yield arrived ();
+        var u = desk.newest;
+        check (desk.newest_state == "stopped" && u.have == BIG / 2 && u.can_resume, "a download that's cut off keeps what came (%s, %s)".printf (desk.newest_state, u.have.to_string ()));
+        check (!FileUtils.test (u.path, FileTest.EXISTS), "and doesn't look finished");
+        check (parts () == 1 && FileUtils.test (list, FileTest.EXISTS), "it's remembered for next time");
+        big_asked = "";
+        expect ("download");
+        desk.press ("resume");
+        yield arrived ();
+        check (big_asked == "/moved|bytes=1500000-|\"one\"|ticket=yes\n/cut|bytes=1500000-|\"one\"|ticket=yes\n", "Resume asks only for the rest, with the site's cookies (%s)".printf (big_asked));
+        check (sum_of (u.path) == sum (big ('a')), "and the file is whole and right");
+        check (parts () == 0 && !FileUtils.test (list, FileTest.EXISTS), "with nothing left over");
+
+        expect ("download stopped");
+        w.current.view.download_uri (site + "/slow");
+        for (int i = 0; i < 100 && (desk.newest == u || desk.newest.have < BIG / 2); i++) yield pause (50);
+        u = desk.newest;
+        desk.press ("pause");
+        yield arrived ();
+        check (desk.newest_state == "stopped" && u.can_resume, "Pause stops one and keeps what came");
+        big_version = "\"two\"";
+        expect ("download");
+        desk.press ("resume");
+        yield arrived ();
+        check (sum_of (u.path) == sum (big ('b')), "one that has changed on the site since comes again from the start");
+
+        big_version = "\"one\"";
+        expect ("download stopped");
+        w.current.view.download_uri (site + "/cut");
+        yield arrived ();
+        u = desk.newest;
+        srv.disconnect ();
+        expect ("download stopped");
+        desk.press ("resume");
+        yield arrived ();
+        check (desk.newest_state == "stopped" && u.have == BIG / 2, "with the site unreachable it waits, and loses nothing");
+        desk.press ("remove");
+        check (parts () == 0 && !FileUtils.test (list, FileTest.EXISTS), "Remove deletes the part");
+
+        expect ("loaded");
+        w.current.shut ();
+        w.current.view.reload ();
+        yield arrived ();
+    }
+
     // ── extensions: the two in browser/test/extensions, one that behaves and one that doesn't ──
 
     private Soup.Server server = new Soup.Server (null);
@@ -328,6 +461,9 @@ private class SelfTest : Object {
                 type = "text/css";
                 body = path == "/kept.css" ? "@import 'more.css' screen; .far { width: 10px; background: url(ok.png?ground) }" : ".far { height: 77px } p:not(:defined) { color: red }";
             } else if (path == "/keys") body = KEYS_PAGE;
+            else if (path == "/login") body = LOGIN_PAGE;
+            else if (path == "/name") body = "<!doctype html><title>Name</title><form action=/login2><input name=login_id autocomplete=username></form>";
+            else if (path == "/login2") body = "<!doctype html><title>Password</title><form action=/in><input type=password name=p></form>";
             else if (path == "/visit") body = VISIT_PAGE;
             else if (path == "/headers") { type = "text/plain"; body = msg.get_request_headers ().get_one ("X-Visitor") ?? "none"; }
             else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
@@ -1032,6 +1168,154 @@ private class SelfTest : Object {
         for (int i = 0; i < 20 && tab.get () != null; i++) yield pause (100);
         check (tab.get () == null, "and it's let go of");
         Keys.Fake.reset ();
+    }
+
+    private const string LOGIN_PAGE = """<!doctype html><title>Sign in</title><form id=in action=/in method=post><input name=q type=search><input name=who>
+        <input name=p type=password></form><form id=new action=/in method=post><input name=who2 autocomplete=username><input id=n1 type=password autocomplete=new-password><input id=n2 type=password autocomplete=new-password></form>
+        <iframe srcdoc="<input type=password>"></iframe>""";
+
+    /// Signs in as a person does, on the page that's there; then waits for what comes of it.
+    private async bool signed_in (Tab t, string who, string password, string to = "/in") {
+        expect ("loaded");
+        yield ask (t, "(f => { f.who.value = '%s'; f.p.value = '%s'; f.action = '%s'; f.requestSubmit(); })(document.getElementById('in')), 0".printf (who, password, to));
+        yield arrived ();
+        for (int i = 0; i < 25 && !t.passwords.bar.visible; i++) yield pause (60);
+        return t.passwords.bar.visible;
+    }
+
+    /// What the list under a box says, once it's up; "" when it doesn't come.
+    private async string offered (Tab t, string box) {
+        yield ask (t, "document.activeElement.blur(), 0");
+        yield pause (200);
+        yield ask (t, box + ".focus(), 0");
+        for (int i = 0; i < 12 && t.passwords.listed == ""; i++) yield pause (60);
+        return t.passwords.listed;
+    }
+
+    private async void passwords (BrowserWindow w) throws Error {
+        uint port = server.get_uris ().data.get_port ();
+        string site = "http://localhost:%u".printf (port), number = "http://127.0.0.1:%u".printf (port);
+        var t = w.current;
+        var vault = (Passwords.Pretend) app.passwords.vault;
+        t.view.grab_focus ();
+        yield go (t, site + "/login");
+        check ((yield offered (t, "document.forms[0].p")) == "", "with nothing saved, a password box is left alone");
+        check (yield signed_in (t, "ana", "first"), "signing in brings an offer to save the password");
+        check (t.passwords.bar.shown_words == "Save the password for ana on http://localhost:%u?".printf (port), "it names the person and the site (%s)".printf (t.passwords.bar.shown_words));
+        expect ("password-saved");
+        t.passwords.bar.press ("Save");
+        yield arrived ();
+        var all = yield vault.find (null, false);
+        check (all.length == 1 && all[0].site == site && all[0].user == "ana" && all[0].password == "first" && !t.passwords.bar.visible, "saved, it's kept for that site, and the offer goes");
+        check (!saved ().contains ("first") && !saved ().contains ("\"ana"), "and nothing of it is in the browser's own file");
+
+        yield go (t, site + "/login");
+        check (!(yield signed_in (t, "ana", "first")), "the same one again isn't offered");
+        yield go (t, site + "/login");
+        check (!(yield signed_in (t, "ana", "wrong", "/login")), "nor one the site turned down");
+        yield go (t, site + "/login");
+        check ((yield signed_in (t, "ana", "second")) && t.passwords.bar.shown_words.has_prefix ("Change the saved password for ana"), "a new one is offered as a change");
+        expect ("password-saved");
+        t.passwords.bar.press ("Change");
+        yield arrived ();
+
+        // putting it in
+        yield go (t, site + "/login");
+        check ((yield ask (t, "document.forms[0].p.value")) == "", "nothing is put in before it's asked for");
+        check ((yield offered (t, "document.forms[0].p")) == "ana\n", "a password box offers who's saved");
+        check ((yield offered (t, "document.forms[0].who")) == "ana\n", "so does the box for the name");
+        check ((yield offered (t, "document.forms[0].q")) == "" && (yield offered (t, "document.getElementById('n1')")) == "", "a search box doesn't, nor one for a new password");
+        yield offered (t, "document.forms[0].p");
+        yield ask (t, "window.heard = [], document.addEventListener('input', e => heard.push(e.target.name)), 0");
+        expect ("password-filled");
+        t.passwords.choose (0);
+        yield arrived ();
+        check ((yield ask (t, "[document.forms[0].who.value, document.forms[0].p.value, document.getElementById('n1').value, heard].join('|')")) == "ana|second||who,p", "chosen, both are put in, there only, and the page is told");
+        check ((yield ask (t, "[typeof crimsonFill, typeof webkit === 'undefined' || !webkit.messageHandlers || !webkit.messageHandlers.crimson_password].join()")) == "undefined,true", "the page can't reach what puts it there");
+        vault.locked = true;
+        vault.unlocks = false;
+        yield go (t, site + "/login");
+        check ((yield offered (t, "document.forms[0].p")) == "ana\n", "locked, it still says who");
+        t.passwords.choose (0);
+        yield pause (300);
+        check ((yield ask (t, "document.forms[0].p.value")) == "", "and gives nothing while it stays locked");
+        vault.unlocks = true;
+        yield offered (t, "document.forms[0].p");
+        expect ("password-filled");
+        t.passwords.choose (0);
+        yield arrived ();
+        check ((yield ask (t, "document.forms[0].p.value")) == "second", "unlocked, it does");
+
+        // a name on one page, the password on the next
+        yield go (t, site + "/name");
+        expect ("loaded");
+        yield ask (t, "(f => { f.login_id.value = 'bo'; f.requestSubmit(); })(document.forms[0]), 0");
+        yield arrived ();
+        expect ("password-offered");
+        yield ask (t, "(f => { f.p.value = 'third'; f.requestSubmit(); })(document.forms[0]), 0");
+        yield arrived ();
+        check (t.passwords.bar.shown_words.has_prefix ("Save the password for bo on"), "a name given on the page before goes with the password");
+        t.passwords.bar.press ("Not Now");
+        // and one that never leaves the page
+        yield go (t, site + "/login");
+        expect ("password-offered");
+        yield ask (t, "(f => { f.addEventListener('submit', e => { e.preventDefault(); setTimeout(() => f.remove(), 100); }); f.who.value = 'cy'; f.p.value = 'fourth'; f.requestSubmit(); })(document.getElementById('in')), 0");
+        yield arrived ();
+        check (t.passwords.bar.shown_words.has_prefix ("Save the password for cy on"), "so does a page that signs in without leaving");
+
+        // where it says nothing
+        t.passwords.bar.press ("Not Now");
+        yield go (t, number + "/login");
+        check ((yield offered (t, "document.forms[0].p")) == "" && !(yield signed_in (t, "dee", "x")), "a site with no encryption is offered nothing, and nothing of its is saved");
+        yield go (t, number + "/login");
+        yield offered (t, "document.forms[0].p");
+        var forged = "{\"op\":\"at\",\"site\":\"%s\",\"x\":1,\"y\":1,\"wide\":9,\"high\":9}".printf (site);
+        t.passwords.hear (forged);
+        t.passwords.hear ("[]");
+        t.passwords.hear ("{");
+        yield pause (150);
+        check (t.passwords.listed == "", "a message about another site than the one that's there is refused");
+        yield t.passwords.fill (all[0]);
+        check ((yield ask (t, "document.forms[0].p.value")) == "", "so is putting its password in");
+
+        yield go (t, site + "/login");
+        yield signed_in (t, "eve", "fifth");
+        t.passwords.bar.press ("Never for This Site");
+        yield go (t, site + "/login");
+        check (!(yield signed_in (t, "eve", "fifth")), "a site can be left out for good");
+        app.store.set_permission ("localhost", "passwords", true);
+        app.activate_action ("save-passwords", null);
+        yield go (t, site + "/login");
+        check (!(yield signed_in (t, "eve", "fifth")), "and all of them, in Settings");
+        app.activate_action ("save-passwords", null);
+
+        var p = app.open_window (true);
+        expect ("loaded");
+        p.add_tab (site + "/login", true);
+        p.present ();
+        yield arrived ();
+        check (!(yield signed_in (p.current, "eve", "fifth")), "a private window saves none");
+        yield go (p.current, site + "/login");
+        p.current.view.grab_focus ();
+        check ((yield offered (p.current, "document.forms[0].p")) == "ana\n", "though it can use them");
+        p.close ();
+        w.present ();
+
+        app.store.set_permission ("localhost", "passwords", false);
+        yield vault.save ("https://example.org", "bo", "sixth");
+        expect ("passwords-listed");
+        w.activate_action ("passwords", null);
+        yield arrived ();
+        var m = app.passwords.open_manager;
+        check (m != null && m.rows () == "example.org bo\nhttp://localhost:%u ana\n".printf (port), "the Passwords window lists them all");
+        expect ("passwords-listed");
+        if (m != null) m.remove_one.begin (new Passwords.Login ("https://example.org", "bo", null), "");
+        yield arrived ();
+        check ((yield vault.find (null, false)).length == 1, "and removes one");
+        check (string.joinv (" ", app.store.refused ("passwords")) == "localhost", "with the sites that aren't asked about");
+        if (m != null) m.close ();
+        app.store.set_permission ("localhost", "passwords", true);
+        yield vault.remove (site, "ana");
     }
 
     private async string at_once_while (Tab t, string script) {

@@ -182,7 +182,8 @@ all of these licences as free. Nothing here sends anything anywhere.
 - **Backups to a comrade's computer over the mesh** (Yggdrasil, as Messenger uses): a backup the other person can't
   read, so encrypted before it leaves (restic or duplicity, a new dependency to decide on then).
 - **Guided in-place encryption** from the live ISO.
-- **The browser's and Messenger's secrets** in a keyring unlocked at sign-in.
+- **Messenger's secrets** in the keyring that opens at sign-in. The browser's passwords have been there since 23 Dec 2026
+  ([Saved passwords](browser/PASSWORDS.md)).
 
 ## The owner's answers (11 Dec 2026)
 

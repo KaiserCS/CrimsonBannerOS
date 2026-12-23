@@ -125,6 +125,7 @@ static void read_settings(OnlineStore *s)
 	s->settings.save_history = boolean(set, "SaveHistory", TRUE);
 	s->settings.cover_pictures = boolean(set, "CoverPictures", TRUE);
 	s->settings.keep_bookmarks = boolean(set, "KeepBookmarks", TRUE);
+	s->settings.save_passwords = boolean(set, "SavePasswords", TRUE);
 	s->settings.fold_tabs = boolean(set, "FoldTabs", FALSE);
 	s->settings.tabs_on_top = boolean(set, "TabsOnTop", FALSE);
 	s->settings.blocked_sites = g_strdup(str(set, "BlockedSites"));
@@ -466,4 +467,24 @@ void online_store_set_permission(OnlineStore *s, const char *host, const char *p
 	json_object_set_boolean_member(p, key, allow);
 	g_free(key);
 	save(s);
+}
+
+static int by_name(gconstpointer a, gconstpointer b) { return strcmp(*(char *const *)a, *(char *const *)b); }
+
+char **online_store_refused(OnlineStore *s, const char *permission)
+{
+	GPtrArray *sites = g_ptr_array_new();
+	JsonObject *set = holds(root_obj(s), "Settings", JSON_NODE_OBJECT) ? json_object_get_object_member(root_obj(s), "Settings") : NULL;
+	JsonObject *p = set && holds(set, "SitePermissions", JSON_NODE_OBJECT) ? json_object_get_object_member(set, "SitePermissions") : NULL;
+	GList *all = p ? json_object_get_members(p) : NULL;
+	for (GList *l = all; l; l = l->next) {
+		const char *key = l->data, *bar = strrchr(key, '|');
+		if (!bar || bar == key || strcmp(bar + 1, permission)) continue;
+		gchar *host = g_strndup(key, (gsize)(bar - key));
+		if (online_store_permission(s, host, permission) == 0) g_ptr_array_add(sites, host); else g_free(host);
+	}
+	g_list_free(all);
+	g_ptr_array_sort(sites, by_name);
+	g_ptr_array_add(sites, NULL);
+	return (char **)g_ptr_array_free(sites, FALSE);
 }
