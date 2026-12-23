@@ -7,8 +7,8 @@ publish for reading apps (RSS and Atom), keeps their articles on your computer a
 
 Once you follow a feed, News opens on Front Page. The newest unread article leads, or the newest article if
 you have read them all. The next two spaces go to other feeds when possible. The remaining headlines run newest
-first, up to ten stories in total. Choose any story to open it in All articles. The cityscape belongs to News
-and is drawn locally. No pictures are fetched.
+first, up to ten stories in total. Choose any story to open it in All articles. The printing press in the
+masthead comes with News. No pictures are fetched.
 
 At narrower widths, use the menu to reach your feeds. In a single pane, **Articles** takes you back to the list.
 The arrows above the reader move between articles. Reading mode hides the other panes until you press Esc or
@@ -72,6 +72,13 @@ Other programs may read the file (the desktop's widgets, for instance): each fee
 `checked` and `articles`; each article `id`, `title`, `link`, `summary`, `published` and `found` (Unix seconds),
 and `read` and `saved` when they're true. The top level's `checked` is the last check of every feed.
 
+## The masthead's picture
+
+The press is William Bullock's of 1865, the first to print from a continuous roll of paper. The engraving is from
+Robert Hoe's *A Short History of the Printing Press* (New York, 1902), as scanned by
+[Project Gutenberg](https://www.gutenberg.org/ebooks/63545). It's in the public domain in the United States. News
+colours its paper crimson.
+
 ## Building
 
 News is Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`), like People's Archive and Atlas. It reads
@@ -84,7 +91,8 @@ feeds and articles with libxml2 and reaches feeds with libsoup; nothing else is 
 | `src/store.vala` | what's kept: merging each check, letting old articles go, and `news.json` |
 | `src/fetch.vala` | the network (libsoup): one feed at a time, not-modified answers, refusals in plain words |
 | `src/samples.vala` | three made-up feeds from the planning examples' town of Ashford, one per format, on example.org |
-| `src/edition.vala` | Front Page, its headlines and the local cityscape |
+| `src/edition.vala` | Front Page, its headlines and the masthead's press |
+| `data/press-dark.png`, `data/press-light.png` | the press for the dark and the light theme, made by `branding/news-press.py` |
 | `src/reader.vala`, `src/window.vala`, `src/main.vala` | the article, the window (the lists, Manage feeds) |
 | `test/unit.vala` | the model's tests: the three formats, dates, articles as text, a page's feed, OPML, what's kept and its file, and the network through a stand-in server on this computer, so no test goes online |
 

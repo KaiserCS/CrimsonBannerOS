@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The front page is typeset entirely from local feed text. Its cityscape is
-// part of the masthead, never a picture attributed to an article or site.
+// The front page is typeset entirely from local feed text. The press is part
+// of the masthead (branding/news-press.py), never a picture attributed to an article or site.
 namespace News {
 
 internal class Edition : Gtk.Box {
@@ -101,77 +101,55 @@ internal class Edition : Gtk.Box {
         return dot;
     }
 
+    // An engraving of a web press, scaled down to fit a narrow window. It's only decoration, so it says nothing to a
+    // screen reader.
     public static Gtk.Widget vignette (bool small = false) {
-        var city = new Gtk.DrawingArea ();
-        city.content_height = small ? 72 : 108;
-        city.hexpand = true;
+        var press = (Gtk.DrawingArea) Object.new (typeof (Gtk.DrawingArea),
+                                                  "accessible-role", Gtk.AccessibleRole.PRESENTATION);
+        press.content_height = small ? 90 : 124;
+        press.hexpand = true;
         if (small) {
-            city.content_width = 264;
-            city.halign = Gtk.Align.CENTER;
+            press.content_width = 217;
+            press.halign = Gtk.Align.CENTER;
         }
-        city.set_draw_func ((area, cr, w, h) => {
-            double scale = small ? 0.51 : 1;
+        press.set_draw_func ((area, cr, w, h) => {
+            var ink = area.get_color ();
+            var picture = engraving (ink.red + ink.green + ink.blue > 1.5);
+            if (picture == null || w < 120) return;
+            double scale = double.min ((double) w / picture.get_width (), (double) h / picture.get_height ());
+            cr.translate (w - picture.get_width () * scale, h - picture.get_height () * scale);
             cr.scale (scale, scale);
-            skyline (cr, (int) (w / scale), (int) (h / scale), area.get_color ());
+            cr.set_source_surface (picture, 0, 0);
+            cr.get_source ().set_filter (Cairo.Filter.BEST);
+            cr.paint ();
         });
-        return city;
+        return press;
     }
 
-    // Two-colour printer's vignette. Crop the left bank first on small windows.
-    private static void skyline (Cairo.Context cr, int w, int h, Gdk.RGBA ink) {
-        if (w < 160) return;
-        cr.translate (w - 510, h - 108);
-        cr.set_source_rgb (0.81, 0.09, 0.20);
-        cr.arc (348, 58, 42, 0, 2 * Math.PI);
-        cr.fill ();
-        Gdk.cairo_set_source_rgba (cr, ink);
-        cr.set_line_width (1);
-        for (int i = 0; i < 12; i++) {
-            double x = 240 - i * 9;
-            cr.move_to (x, 24.5 + i * 4);
-            cr.rel_line_to (46 + i * 11, 0);
-            cr.move_to (406, 24.5 + i * 4);
-            cr.rel_line_to (20 + i * 6, 0);
+    private static Cairo.ImageSurface? on_dark;
+    private static Cairo.ImageSurface? on_light;
+
+    private static Cairo.ImageSurface? engraving (bool dark) {
+        if (dark) return on_dark ?? (on_dark = load ("press-dark.png"));
+        return on_light ?? (on_light = load ("press-light.png"));
+    }
+
+    private static Cairo.ImageSurface? load (string name) {
+        try {
+            var bytes = resources_lookup_data ("/org/redstaros/news/" + name, ResourceLookupFlags.NONE);
+            size_t at = 0;
+            var picture = new Cairo.ImageSurface.from_png_stream ((data) => {
+                if (at + data.length > bytes.get_size ()) return Cairo.Status.READ_ERROR;
+                Memory.copy (data, (uint8*) bytes.get_data () + at, data.length);
+                at += data.length;
+                return Cairo.Status.SUCCESS;
+            });
+            if (picture.status () == Cairo.Status.SUCCESS) return picture;
+            warning ("News: %s: %s", name, picture.status ().to_string ());
+        } catch (Error e) {
+            warning ("News: %s: %s", name, e.message);
         }
-        cr.stroke ();
-        // Distant rooftops, clock tower, mill and chimneys.
-        for (int i = 0; i < 22; i++) {
-            int x = 120 + i * 18;
-            int y = 55 + (i * 23 % 21);
-            cr.rectangle (x, y, 18, 84 - y);
-            if (i % 3 == 0) cr.rectangle (x + 4, y - 6, 4, 8);
-        }
-        cr.rectangle (239, 34, 24, 46);
-        cr.move_to (235, 34); cr.line_to (251, 8); cr.line_to (267, 34); cr.close_path ();
-        for (int i = 0; i < 3; i++) {
-            cr.rectangle (416 + 20 * i, 19 + i * 7, 8, 50);
-            cr.rectangle (414 + 20 * i, 17 + i * 7, 12, 3);
-        }
-        cr.fill ();
-        cr.save ();
-        cr.set_operator (Cairo.Operator.CLEAR);
-        cr.arc (251, 45, 7, 0, 2 * Math.PI);
-        for (int i = 0; i < 63; i++) {
-            cr.rectangle (124 + i * 6, 76, 3, 4);
-            if (i % 5 != 0) cr.rectangle (124 + i * 6, 69, 3, 4);
-        }
-        cr.fill ();
-        cr.restore ();
-        cr.move_to (251, 40); cr.line_to (251, 45); cr.line_to (255, 47); cr.stroke ();
-        // Bridge and its reflection.
-        cr.rectangle (12, 82, 498, 4); cr.fill ();
-        cr.set_line_width (3);
-        for (int i = 0; i < 6; i++) {
-            cr.move_to (24 + i * 81, 100);
-            cr.rel_curve_to (10, -20, 70, -20, 81, 0);
-        }
-        cr.stroke ();
-        cr.set_line_width (1);
-        for (int i = 0; i < 4; i++) {
-            cr.move_to (i * 20, 99.5 + i * 2);
-            cr.line_to (510 - i * 11, 99.5 + i * 2);
-        }
-        cr.stroke ();
+        return null;
     }
 }
 }

@@ -1,0 +1,4 @@
+<gresources><gresource prefix="/org/redstaros/news">
+  <file>press-dark.png</file>
+  <file>press-light.png</file>
+</gresource></gresources>
