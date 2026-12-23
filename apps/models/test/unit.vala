@@ -62,6 +62,11 @@ void test_words () {
     assert (Words.provenance (q, lib.entry ("Converted")) == "Qwen's model, converted by ggml-org, and matches the SHA-256 they published.");
     lib.entry ("Converted").abliterated_by = "huihui-ai";
     assert (Words.provenance (q, lib.entry ("Converted")).has_prefix ("Qwen's model, changed by huihui-ai to seldom refuse and converted by ggml-org, and matches"));
+    lib.entry ("Converted").maker = "Google";
+    assert (Words.provenance (q, lib.entry ("Converted")).has_prefix ("Google's model, changed by huihui-ai"));
+    lib.entry ("Converted").abliterated_by = "";
+    lib.entry ("Converted").publisher = "google";
+    assert (Words.provenance (q, lib.entry ("Converted")) == "From Google, and matches the SHA-256 they published.");
     assert (Words.badge (q) == "Verified");
     q.verified = false;
     assert (Words.badge (q) == "Doesn't match");

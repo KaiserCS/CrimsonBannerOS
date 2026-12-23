@@ -343,18 +343,20 @@ and restores it on startup. The optional speech model path is stored separately.
 ## Provenance and privacy
 
 [The bundled catalogue](catalog.json) pins each download by revision, filename,
-byte count and SHA-256. The weights are Qwen's, labelled Apache-2.0. Qwen publishes
-no GGUF of these models, so the files are others' conversions. Review the
-model cards and licence before redistribution.
+byte count and SHA-256. The weights are Qwen's and Google's, labelled Apache-2.0.
+Google publishes its own GGUF files. Qwen publishes none of these models, so those
+files are others' conversions. Review the model cards and licence before redistribution.
 
 | Model | File from | Abliterated version |
 | --- | --- | --- |
 | Qwen3.5 0.8B, Q8_0 | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF) |
 | Qwen3.5 2B, Q8_0 | [unsloth](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF) |
 | Qwen3.5 4B, Q4_K_M | [ggml-org](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF) | [mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF) |
+| Gemma 4 E2B, Q4_0 | [google](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-GGUF) |
+| Gemma 4 E4B, Q4_0 | [google](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-GGUF) |
 
 An abliterated model is one changed after training so that it seldom refuses.
-huihui-ai made these, not Qwen. They're in a section of their own with a warning,
+huihui-ai made these, not Qwen or Google. They're in a section of their own with a warning,
 and an app never starts with one while another model is installed. The sandbox and
 the checks on what a model writes are the same for them.
 

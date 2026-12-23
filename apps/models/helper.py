@@ -255,7 +255,7 @@ def catalogue(root):
         listed.append(dict(id=stem, name=entry.get("title") or stem, quant=entry.get("quant", ""),
                            about=entry.get("about", ""), licence=entry.get("licence", ""), size=entry["size"],
                            sha256=entry["sha256"], url=url, revision=revision,
-                           publisher=entry.get("publisher", "Qwen"),
+                           maker=entry.get("maker", "Qwen"), publisher=entry.get("publisher", "Qwen"),
                            abliterated_by=entry.get("abliterated_by", ""), retired=entry.get("retired", False),
                            partial=part.stat().st_size if part.is_file() and not part.is_symlink() else 0,
                            installed=target.is_file() and not target.is_symlink()))

@@ -14,7 +14,9 @@ public class CatalogEntry : Object {
     public string sha256 = "";
     public string url = "";
     public string revision = "";
-    /// Who published the file: Qwen themselves, or whoever converted their model.
+    /// Who trained the model: Qwen or Google.
+    public string maker = "Qwen";
+    /// Who published the file: its maker, or whoever converted the model.
     public string publisher = "Qwen";
     /// Who changed the model so that it seldom refuses; "" when nobody did.
     public string abliterated_by = "";
@@ -61,6 +63,8 @@ public class Library : Object {
                 e.sha256 = Discovery.text_of (o, "sha256");
                 e.url = Discovery.text_of (o, "url");
                 e.revision = Discovery.text_of (o, "revision");
+                var maker = Discovery.text_of (o, "maker");
+                if (maker != "") e.maker = maker;
                 var publisher = Discovery.text_of (o, "publisher");
                 if (publisher != "") e.publisher = publisher;
                 e.abliterated_by = Discovery.text_of (o, "abliterated_by");
@@ -145,12 +149,13 @@ namespace Words {
                 if (e.quant != "") parts.add (e.quant);
                 if (parts.length > 0) tail = " " + string.joinv (", ", parts.data) + ".";
             }
-            // the weights are always Qwen's; the file can be someone else's conversion of them
-            string from = "From Qwen";
+            // the file can be someone else's conversion of its maker's model
+            string maker = e != null ? e.maker : "Qwen";
+            string from = "From " + maker;
             if (e != null && e.abliterated_by != "")
-                from = "Qwen's model, changed by %s to seldom refuse%s".printf (e.abliterated_by,
+                from = "%s's model, changed by %s to seldom refuse%s".printf (maker, e.abliterated_by,
                     e.publisher != e.abliterated_by ? " and converted by " + e.publisher : "");
-            else if (e != null && e.publisher != "Qwen") from = "Qwen's model, converted by %s".printf (e.publisher);
+            else if (e != null && e.publisher.down () != maker.down ()) from = "%s's model, converted by %s".printf (maker, e.publisher);
             if (m.verified) return from + ", and matches the SHA-256 they published." + tail;
             return from + ", but it no longer matches the SHA-256 they published. Remove it and download it again.";
         }

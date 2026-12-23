@@ -9,7 +9,7 @@ public class ModelInfo : Object {
     public string id = "";
     public string name = "";
     public int64 size;
-    /// "qwen" (a download checked against the publisher's digest) or "your-file".
+    /// "qwen" (a download from the catalogue, whoever made it, checked against the publisher's digest) or "your-file".
     public string source = "";
     public bool verified;
     /// From the library's provenance index, where it has them: the file's SHA-256, the day it was added (YYYY-MM-DD),

@@ -46,7 +46,7 @@ class Models(unittest.TestCase):
         for e in engine.CATALOG:
             self.assertRegex(e["name"], r"^[\w.-]+\.gguf$")
             publisher = e.get("publisher", "Qwen")
-            self.assertIn(publisher, ("Qwen", "ggml-org", "unsloth", "mradermacher", "huihui-ai"))
+            self.assertIn(publisher, ("Qwen", "google", "ggml-org", "unsloth", "mradermacher", "huihui-ai"))
             self.assertRegex(e["sha256"], "^[a-f0-9]{64}$")
             self.assertRegex(e["url"], rf"^https://huggingface\.co/{publisher}/[^/]+/resolve/[a-f0-9]{{40}}/")
             self.assertTrue(e["url"].endswith("/" + e["name"]))

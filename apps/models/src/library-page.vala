@@ -87,7 +87,7 @@ public class LibraryPage : Gtk.Box {
         if (plain.length > 0)
             offer_list ("Available to download", "Downloads share your IP address and the file name with Hugging Face.", plain);
         if (abliterated.length > 0)
-            offer_list ("Abliterated versions", "The same models, changed by huihui-ai, not by Qwen, so that they seldom refuse. " +
+            offer_list ("Abliterated versions", "The same models, changed by huihui-ai, not by Qwen or Google, so that they seldom refuse. " +
                 "They can write harmful or untrue things the originals would decline, and can be less accurate. " +
                 "Not for children, or for a computer people share.", abliterated);
         var note = new Gtk.Label ("While it answers, a model can take more memory than its file. Close other programs if this computer has less than 8 GB.");
