@@ -15,6 +15,7 @@ typedef struct {
 	char *search_engine;       /* "DuckDuckGo", "Google"… */
 	gboolean show_bookmarks_bar, block_trackers, restore_session, save_history;
 	gboolean cover_pictures;   /* the home page's covers made of what the pages say of themselves */
+	gboolean keep_bookmarks;   /* a bookmarked page goes in the Library too */
 	gboolean fold_tabs, tabs_on_top;   /* the rack folded to the sites' pictures; the tabs in a row instead of the rack */
 	char *blocked_sites;       /* one host per line */
 	char **allow_sites;        /* where the blocker is off */

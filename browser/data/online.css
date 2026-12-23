@@ -23,6 +23,13 @@ window.online-window .tuner entry.online-address, window.online-window .tuner en
     min-height: 32px; padding: 0; color: @lcd_text; background: none; border: none; box-shadow: none; outline: none; }
 window.online-window .tuner .tuner-percent { color: #FF6B72; font-size: smaller; font-weight: 600; font-feature-settings: "tnum"; }
 window.online-window .tuner button.tuner-star { min-width: 28px; min-height: 28px; padding: 0; color: @lcd_text; border-radius: 999px; }
+window.online-window .tuner button.tuner-star.lit { color: #FF6B72; }
+window.online-window .tuner button.tuner-star:disabled { opacity: 0.6; }
+popover.finds > contents { padding: 6px; }
+popover.finds row { padding: 7px 12px; border-radius: 9px; }
+
+/* the line over a kept page, or over one that's gone and was kept (tab.vala) */
+window.online-window .copy-notice { padding: 6px 8px 6px 16px; }
 
 /* the rack (rack.vala) */
 window.online-window .rack { min-width: 224px; padding: 0 8px 10px 12px; }

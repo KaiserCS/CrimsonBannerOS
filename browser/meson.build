@@ -39,7 +39,7 @@ theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crims
 vala = meson.get_compiler('vala')
 needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, meson.get_compiler('c').find_library('m', required: false)]
 browser = static_library('online-browser',
-  'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/permissions.vala', 'src/downloads.vala',
+  'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/finds.vala', 'src/permissions.vala', 'src/downloads.vala',
   'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkeys.vala', theme, theme_resources, resources, version_h,
   dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
     vala.find_library('webkit-more', dirs: meson.current_source_dir() / 'vapi')],
@@ -63,6 +63,8 @@ key_test = executable('online-key-test', 'test/seckey-test.c', 'test/fake-key.c'
 passkey_test = executable('online-passkey-test', 'test/passkey-test.vala', 'src/passkey-model.vala',
   dependencies: [glib, gio, json, soup, webkit, gtk, vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src'))
+library_test = executable('online-library-test', 'test/library-test.vala', 'src/library-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
+test('the Library: keeping, finding and removing pages', library_test)
 test('security keys: registering, signing in, PINs', key_test)
 test('security keys: which site may ask for what', passkey_test)
 test('converter and address bar', unit)
