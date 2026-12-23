@@ -76,7 +76,8 @@ inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
 - [x] An optional copilot, adopted by the owner on 16 Dec 2026: a model on this
   computer answers questions about the plan and drafts changes to its own settings
   (stock cover, smoothing, turnover band, correction periods), each checked,
-  previewed and applied or dismissed by the planner. See the
+  previewed and applied or dismissed by the planner. Since 23 Dec 2026 it takes follow-up
+  questions and drafts a note to the councils for the planner to edit. See the
   [Local AI plan](../../LOCAL-AI-PLAN.md#planners-copilot). ([copilot.vala](src/copilot.vala),
   [copilot-page.vala](src/copilot-page.vala), the `/copilot` test; CI draws
   `planner-copilot.png` and `planner-copilot-drafts.png`.)

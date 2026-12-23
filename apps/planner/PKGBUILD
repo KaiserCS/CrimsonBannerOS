@@ -12,7 +12,7 @@ license=(GPL-3.0-or-later)
 depends=(gnupg gtk4 json-glib glib2)
 makedepends=(vala meson ninja)
 checkdepends=(python)          # the stand-in for Models' helper in the tests
-optdepends=('crimson-models: Explain locally, a pilot with a model on this computer')
+optdepends=('crimson-models: Explain locally and the copilot, with a model on this computer')
 
 prepare() {
   : "${CRIMSON_TREE:?Planner is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"

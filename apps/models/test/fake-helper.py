@@ -48,7 +48,7 @@ if request["task"] == "discover":
                        source="your-file", verified=False, added="2026-12-16", original="mistral-7b-instruct Q4_K_M.gguf")]
         CATALOG[0]["installed"] = True
         CATALOG[1]["partial"] = 700000000
-    send("done", protocol=1, tasks=["discover", "revise_text", "summarise_passage", "ask", "download", "import", "remove", "check"],
+    send("done", protocol=1, tasks=["discover", "revise_text", "summarise_passage", "explain_motion", "draft_agenda", "ask", "download", "import", "remove", "check"],
          runtime=mode != "no-runtime", isolation="bubblewrap", models=models, catalog=CATALOG,
          free=62700000000, memory=15600000000, cores=8)
 elif request["task"] == "download":
@@ -63,13 +63,22 @@ elif request["task"] == "ask":
         time.sleep(0.05)
         send("delta", text=word)
     send("done", words=13)
-elif request["task"] in ("revise_text", "summarise_passage"):
-    # Writer's and People's Archive's, whose tests and pictures use this stand-in too. FAKE_HELPER_ANSWER: a file with
-    # the answer to give; without one, a revision that changes nothing or a summary that cites the first paragraph.
-    given = request["paragraphs"]
+elif request["task"] in ("revise_text", "summarise_passage", "explain_motion", "draft_agenda"):
+    # Writer's, People's Archive's and Council's, whose tests and pictures use this stand-in too. FAKE_HELPER_ANSWER: a
+    # file with the answer to give; without one, a revision that changes nothing, a summary that cites the first
+    # paragraph, an explanation of the example's motion, or an item for each motion.
+    given = request.get("paragraphs")
     if os.environ.get("FAKE_HELPER_ANSWER"):
         with open(os.environ["FAKE_HELPER_ANSWER"], encoding="utf-8") as f:
             answer = f.read()
+    elif request["task"] == "explain_motion":
+        answer = ("The association would write one letter to the landlord about the heating, and every flat that agrees "
+                  "would sign it {R}. Eleven flats have had no heating for a week or more {E}.\n\nThe amendment keeps the "
+                  "letter and also asks the council's housing office to inspect {A1}.\n\nThe text doesn't say who writes "
+                  "the letter, or by when.")
+    elif request["task"] == "draft_agenda":
+        answer = json.dumps(dict(items=[dict(title=m["title"], background="The meeting is asked to decide: " + m["resolution"])
+                                        for m in request["motions"]]), ensure_ascii=False)
     elif request["task"] == "revise_text":
         answer = json.dumps(dict(paragraphs=given), ensure_ascii=False)
     else:

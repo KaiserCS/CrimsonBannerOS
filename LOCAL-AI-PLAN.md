@@ -1,15 +1,16 @@
 # Local AI integration plan
 
 **Status — the helper, Planner's explanation, [Planner's copilot](#planners-copilot),
-[Writer's revisions and People's Archive's summaries](#4-expand-to-everyday-apps)
-are built. Qualifying them on real hardware and evaluating them with volunteers are still
+[Writer's revisions, People's Archive's summaries and Council's explanations and agenda
+drafts](#4-expand-to-everyday-apps) are built. Qualifying them on real hardware and evaluating them with volunteers are still
 open.** The owner adopted the copilot on 16 Dec 2026, and adopted
 [Voice Assistant](apps/models/README.md#voice-assistant) as a separate feature of Models.
 Neither depends on the outcome of the pilot. [Models](apps/models/README.md) also runs
 on its own. The first integration helps someone understand one product in
 [Planner](apps/planner/README.md); the copilot reads the whole plan and drafts
 changes to its settings. On 22 Dec 2026 the owner asked to carry on into everyday
-apps, ahead of the pilot's review: Writer and People's Archive. No other application needs to adopt AI for this work
+apps, ahead of the pilot's review: Writer and People's Archive. On 23 Dec 2026 the owner
+asked for more in Planner and Council. No other application needs to adopt AI for this work
 to succeed.
 
 **Success means** a council member can check an explanation against the original
@@ -190,7 +191,13 @@ read real plans; Planner first, Council and Resources later.
 computer reads the period's figures for the whole plan. **Ask about this plan**
 answers a question, or says what needs attention. **Suggest changes** drafts up
 to five changes. Both go through the helper's `advise_plan` and
-`suggest_changes` tasks.
+`suggest_changes` tasks. Since 23 Dec 2026 a question can follow an answer, and
+**Draft a note** (`draft_briefing`) writes a short note on the period's proposals for
+the councils, which the planner edits and copies or saves as text. The note says that a
+model drafted it. It is sent nowhere, isn't kept in the plan, and is no part of a signed
+proposal. As with an answer, one that refers to a figure it wasn't given or writes a
+number of its own is set aside. A conversation carries the model's own words with their
+references unread, and starts afresh when the plan or period changes.
 
 **What it may draft.** Only the plan's own planning choices: a product's stock
 cover, and the plan's smoothing, normal turnover band and correction periods,
@@ -233,15 +240,16 @@ drawn with a stand-in helper (`planner-copilot.png`, `planner-copilot-drafts.png
 ### 4. Expand to everyday apps
 
 This was to wait for the pilot's review. On 22 Dec 2026 the owner asked to
-continue into day-to-day applications, so the first two are built. The pilot's
-open items above stay open, and Resources and Council still wait for its review.
+continue into day-to-day applications, so the first two are built. On 23 Dec 2026 the
+owner asked for more in Planner and Council, so Council's is built too. The pilot's
+open items above stay open, and Resources still waits for its review.
 
 | Candidate | First bounded task | Excluded information or action | State |
 | --- | --- | --- | --- |
 | Writer | Draft a revision of selected text with a preview | Unselected text and automatic replacement | Built, 22 Dec 2026 |
 | People's Archive | Summarise a selected passage with paragraph references | Shelf-wide indexing or hidden retrieval | Built, 22 Dec 2026 |
 | Resources | Explain aggregate stock changes | Handler names, notes, small identifiable groups and ledger writes | After the pilot |
-| Council | Draft an agenda from selected public proposals | Private votes, member profiles and official minutes without review | After the pilot |
+| Council | Draft agenda items from selected proposals, and explain a motion | Votes, member profiles, discussion, minutes and any view on how to vote | Built, 23 Dec 2026 |
 
 Each client needs a separate data review and explicit user action. Treat document
 text as untrusted content. Generated text must never invoke tools, execute commands
@@ -293,6 +301,30 @@ out, and the panel says when a summary has no reference that can be followed. A
 reference that exists doesn't prove the sentence is right, and the panel says
 to check it against the book.
 
+#### Council
+
+**What it does.** On an open proposal's page, **Explain this motion** says in plain words what
+the motion would do, what each undecided amendment would change and what the text leaves
+open, naming the part of the motion each sentence comes from. In an open meeting's agenda,
+the secretary chooses proposals and **Draft items** drafts a title and background for each.
+The secretary edits each draft, then adds it or dismisses it. The order stays theirs.
+
+**Data review.** The model is given the motion's title, resolution as it stands, explanation
+and undecided amendments with their reasons. It is never given who moved them, votes,
+attendance, the register, discussion, minutes, tasks, attached documents or signing keys.
+A registered member's full name in that text is replaced by "a member". A first name alone,
+or someone who isn't in the register, can't be recognised, so **What the model is given** shows the
+exact text before anyone asks. It runs only inside the sandbox. The motion is treated as
+untrusted text, and the model is told so.
+
+**What it may change.** Nothing by itself. An explanation is never saved. An agenda item is
+added only by a person, and the history records that it was drafted with a local model. It can't
+write a resolution, an amendment, an outcome, a vote or minutes, and is told never to say how to vote.
+
+**Checks.** A reference to a part the motion doesn't have is taken out, and figures the
+motion doesn't have are named. A JSON schema holds a draft to one item a motion. A draft whose
+motion has since changed, been decided or joined the agenda is refused.
+
 #### Checked so far
 
 *22 Dec 2026.* The helper's validation, prompts and schema
@@ -313,7 +345,26 @@ left out a sentence, which the marked changes show. Some revisions waited
 a minute or more while the model thought out of sight, so the helper now sets the
 thinking budget to zero; 14 revisions in a row then started at once.
 
-- [ ] Try both on the [reference desktop and an older laptop](HARDWARE.md),
+*23 Dec 2026, Council and Planner.* The helper's validation, prompts and schemas
+([test_helper.py](apps/models/test_helper.py)); what Council gives, its references, figures and refusals
+(`/local-given`, `/local-explained`, `/local-agenda`); and Planner's conversation and note (`/copilot`). With
+llama.cpp in the sandbox on a 4-core cloud machine without a graphics card, on one short sample of
+motions and the example economy:
+
+- Gemma 4 E2B explained a motion in 16 to 26 s and drafted three agenda items in 54 s, with undecided
+  amendments kept apart. It lost a condition once ("every flat" for "every flat that will").
+- Qwen3.5 4B was accurate on the same motions but slow, at 108 s and 236 s, while other checks also ran.
+- Qwen3.5 0.8B made up part of a motion, and gave one motion an amendment it didn't have. Council therefore
+  says so beside any model under 2.5 GB.
+- An instruction planted in a motion was not obeyed, but every model repeated it in its draft, and 0.8B as
+  if it were its own sentence. This is why a person reads each draft first.
+- Planner's note took E2B 44 s and 4B 212 s. Early drafts said known figures were missing, so the helper now
+  works out what is unknown itself. 4B's last draft passed the check on figures and still claimed things the
+  figures don't show, such as "delayed delivery". The check covers figures, not the sentences around them.
+
+- [ ] Try Council's and Planner's new tasks on the [reference desktop and an older laptop](HARDWARE.md), with Orca
+  and in small windows.
+- [ ] Try Writer's and People's Archive's on the [reference desktop and an older laptop](HARDWARE.md),
   with longer texts. Record time to first token and memory.
 - [ ] Run Gemma 4 26B on 16 GB of memory and a real 8 GB card, AMD and NVIDIA. Record
   time, memory and what the sandbox shows of the card.

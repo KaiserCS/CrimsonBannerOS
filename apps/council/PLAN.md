@@ -85,5 +85,13 @@ Extend [Council tests](test/unit.vala) and the [exchange harness](../exchange/te
 Run the [Ashford exercise](../PLANNING-SUITE.md#ashford-acceptance-exercise) with
 a changed digest, wrong recipient, stale decision, repeat import and cancelled
 export. Reopen the files and verify the history and effective decision. Inspect
-exports for unintended personal data. Any future AI assistance is restricted
-to reviewed public material under the [local AI plan](../../LOCAL-AI-PLAN.md).
+exports for unintended personal data.
+
+## 4. Optional help from a local model
+
+- [x] Explain a motion in plain words, and draft agenda items from chosen proposals, as the
+  owner asked on 23 Dec 2026. The [local AI plan](../../LOCAL-AI-PLAN.md#council) sets what a
+  model is given and may do. ([local.vala](src/local.vala), [local-panel.vala](src/local-panel.vala), the `/local-given`,
+  `/local-explained` and `/local-agenda` tests; CI draws `council-explain-motion.png` and `council-draft-agenda.png`.)
+- [ ] Check it with Orca and in small windows, and ask volunteers whether an explanation helped
+  or misled them. Collect no automatic usage data.

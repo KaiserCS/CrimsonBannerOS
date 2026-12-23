@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The copilot (LOCAL-AI-PLAN.md, "Planner's copilot"), the part without GTK. A model on this computer, through
-// Models' helper, reads the period's figures for the whole plan, answers the planner's questions about them and drafts
-// changes for the planner to check. It may draft changes only to the plan's own planning choices: a product's stock
+// Models' helper, reads the period's figures for the whole plan, answers the planner's questions about them, drafts a
+// note on them for the councils and drafts changes for the planner to check. It may draft changes only to the plan's own planning choices: a product's stock
 // cover, and the smoothing, the normal turnover band and the correction periods. What the councils state (capacity,
 // labour, what each product takes), their reports, the rules they decide by, their decisions, the ledger and the
 // files Planner signs are never among them. Nothing it drafts is applied until a person applies it, one change at a
@@ -180,10 +180,62 @@ namespace Copilot {
             return g.to_data (null);
         }
 
+        /// A product's reference written without its braces ("P4 is piling up") is still a reference, not a number.
+        private string braced (string raw) {
+            try {
+                return new Regex ("\\{[^{}]*\\}?|\\bP[0-9]+\\b").replace_eval (raw, -1, 0, 0, (m, b) => {
+                    var found = m.fetch (0);
+                    b.append (product (found) != null ? "{" + found + "}" : found);
+                    return false;
+                });
+            } catch (RegexError e) {
+                return raw;
+            }
+        }
+
         /// The model's answer to a question, checked as Explain locally's is.
         public Local.Rendered render (string raw, bool finished) {
-            return Local.render_with (raw, (id) => shown (id), finished);
+            return Local.render_with (braced (raw), (id) => shown (id), finished);
         }
+    }
+
+    // ── the conversation ──
+
+    /// Questions answered about one context, as the helper takes them: the model's own words, its references unread,
+    /// so they still name figures and never carry one.
+    public class Conversation : Object {
+        private GenericArray<string> questions = new GenericArray<string> ();
+        private GenericArray<string> answers = new GenericArray<string> ();
+        /// About what fits beside a plan: Models' helper (apps/models/helper.py) leaves out the oldest that don't.
+        public const int MAX_TURNS = 6;
+
+        public int length { get { return questions.length; } }
+
+        public void add (string question, string answer) {
+            if (question.strip () == "" || answer.strip () == "") return;
+            questions.add (question);
+            answers.add (answer);
+            if (questions.length > MAX_TURNS) { questions.remove_index (0); answers.remove_index (0); }
+        }
+
+        public Json.Array to_array () {
+            var list = new Json.Array ();
+            for (int i = 0; i < questions.length; i++) {
+                var o = new Json.Object ();
+                o.set_string_member ("question", questions[i]);
+                o.set_string_member ("answer", answers[i]);
+                list.add_object_element (o);
+            }
+            return list;
+        }
+    }
+
+    // ── the note to the councils ──
+
+    /// A checked draft as the planner gets it to edit: what it's about before it, and how it was written after it.
+    public string briefing (string body, Plan plan, int period, string writer) {
+        return "%s, period %d: a note to the councils\n\n%s\n\nDrafted with %s, a model on the planner's computer. The figures are Planner's. The councils decide.\n".printf (
+            plan.name, period, body.strip (), writer);
     }
 
     // ── drafted changes ──

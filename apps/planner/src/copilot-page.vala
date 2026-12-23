@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Copilot page (LOCAL-AI-PLAN.md, "Planner's copilot"): a model on this computer, through Models' helper, answers
-// questions about this period's plan and drafts changes to the plan's own settings. Each draft is checked and previewed
+// questions about this period's plan, one after another, drafts a note on it for the councils, which the planner edits
+// and copies or saves, and drafts changes to the plan's own settings. Each draft is checked and previewed
 // (copilot.vala); the planner applies it or dismisses it, and can undo what they applied. The page keeps its answers and
 // drafts while the window is open and the plan stands: when the plan changes some other way, they're marked as no
 // longer standing. Without Models, a model or llama.cpp it says so, and the rest of Planner works as before.
@@ -13,7 +14,7 @@ public class CopilotPanel : Gtk.Box {
     private Models.Discovery? found = null;
     private Models.Request? discovering = null;
     private Models.Request? asking = null;
-    /// What the running request is: "advise" or "suggest".
+    /// What the running request is: "advise", "brief" or "suggest".
     private string asking_for = "";
     private Copilot.Context? context = null;
     private StringBuilder raw = new StringBuilder ();
@@ -22,6 +23,7 @@ public class CopilotPanel : Gtk.Box {
     private bool applying = false;
     /// For the pictures: ask, then draft, as soon as a model is found (main.vala's --copilot).
     public static bool ask_at_once = false;
+    private bool suggest_next = false;
 
     private Gtk.Box status_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
     private Gtk.Box ask_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
@@ -30,7 +32,17 @@ public class CopilotPanel : Gtk.Box {
     private Gtk.Entry question = new Gtk.Entry ();
     private Gtk.Button ask_button;
     private Gtk.Button draft_button;
+    /// The answers so far, oldest first, and the one being written or written last.
+    private Gtk.Box sheets = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
     private Models.AnswerSheet? sheet = null;
+    private Gtk.Button again;
+    private Copilot.Conversation talk = new Copilot.Conversation ();
+    private string asked = "";
+    private Gtk.Box brief_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
+    private Gtk.Button brief_button;
+    private Gtk.Label brief_line;
+    private Gtk.TextView brief_text = new Gtk.TextView ();
+    private Gtk.Box brief_draft = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
     private Gtk.Box cards = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
     private Gtk.Label draft_line;
     private Gtk.Box set_aside_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
@@ -55,9 +67,51 @@ public class CopilotPanel : Gtk.Box {
         var ask_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         ask_row.append (question);
         ask_row.append (ask_button);
+        again = flat ("Start again");
+        again.tooltip_text = "Clear these answers, so the next question starts afresh";
+        again.visible = false;
+        again.clicked.connect (start_again);
+        ask_row.append (again);
         ask_box.append (ask_row);
-        ask_box.append (PlannerWindow.muted ("Leave it empty to ask what needs attention. The answer refers to this period's figures; where it names one, Planner puts in its own."));
+        ask_box.append (PlannerWindow.muted ("Leave it empty to ask what needs attention. The answer refers to this period's figures; where it names one, Planner puts in its own. You can follow an answer with another question."));
+        ask_box.append (sheets);
         append (ask_box);
+
+        brief_box.add_css_class ("panel");
+        brief_box.append (Crimson.kicker ("Note to the councils", true));
+        brief_box.append (PlannerWindow.muted ("Drafts a short note on this period's proposals in plain words: what changes, what holds the plan back and what isn't known. Edit it, then copy or save it. Planner sends it nowhere and it's no part of a signed proposal."));
+        brief_button = Crimson.pill ("Draft a note", true);
+        brief_button.halign = Gtk.Align.START;
+        brief_button.clicked.connect (() => { if (asking != null && asking_for == "brief") asking.cancel (); else brief (); });
+        brief_box.append (brief_button);
+        brief_line = PlannerWindow.muted ("");
+        brief_line.visible = false;
+        brief_box.append (brief_line);
+        brief_text.wrap_mode = Gtk.WrapMode.WORD_CHAR;
+        brief_text.accepts_tab = false;
+        brief_text.top_margin = 10;
+        brief_text.bottom_margin = 10;
+        brief_text.left_margin = 12;
+        brief_text.right_margin = 12;
+        brief_text.update_property (Gtk.AccessibleProperty.LABEL, "The note to the councils", -1);
+        var frame = new Gtk.Frame (null);
+        frame.child = brief_text;
+        frame.height_request = 180;
+        brief_draft.append (frame);
+        var brief_actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        var copy = Crimson.pill ("Copy");
+        copy.clicked.connect (() => {
+            get_clipboard ().set_text (brief_text.buffer.text);
+            brief_line.label = "Copied.";
+        });
+        var save = Crimson.pill ("Save as…");
+        save.clicked.connect (() => save_note.begin ());
+        brief_actions.append (copy);
+        brief_actions.append (save);
+        brief_draft.append (brief_actions);
+        brief_draft.visible = false;
+        brief_box.append (brief_draft);
+        append (brief_box);
 
         draft_box.add_css_class ("panel");
         draft_box.append (Crimson.kicker ("Suggested changes", true));
@@ -102,6 +156,7 @@ public class CopilotPanel : Gtk.Box {
     private void set_ready (bool ready) {
         ask_button.sensitive = ready;
         draft_button.sensitive = ready;
+        brief_button.sensitive = ready;
         question.sensitive = ready;
     }
 
@@ -112,6 +167,8 @@ public class CopilotPanel : Gtk.Box {
 
     private void discovered (Models.Discovery? d) {
         found = d;
+        // the note came later than the other two
+        brief_box.visible = d != null && d.can ("draft_briefing");
         if (d == null || !d.can ("advise_plan") || !d.can ("suggest_changes")) {
             status ("This version of Models can't read a whole plan. Update Models to use the copilot.");
             return;
@@ -170,18 +227,26 @@ public class CopilotPanel : Gtk.Box {
         var m = found.models[(int) picker.selected];
         writer = m.name;
         raw.truncate ();
+        // the page is told of every change, but an answer about other figures must never be carried on from
+        if (context == null || context.stale (window.plan) || context.result.period != window.result ().period)
+            talk = new Copilot.Conversation ();
         context = current ();
         var req = Models.Helper.request (task);
         req.set_string_member ("model", m.id);
         req.set_object_member ("facts", context.facts);
-        if (task == "advise_plan") req.set_string_member ("question", question.text.strip ());
-        asking = new Models.Request (program, req, 300);
+        if (task == "advise_plan") {
+            req.set_string_member ("question", question.text.strip ());
+            if (talk.length > 0) req.set_array_member ("history", talk.to_array ());
+        }
+        asking = new Models.Request (program, req, 900);     // a whole plan is slow to read without a graphics card
         asking_for = what;
         picker.sensitive = false;
         question.sensitive = false;
         ask_button.sensitive = what == "advise";
         draft_button.sensitive = what == "suggest";
+        brief_button.sensitive = what == "brief";
         if (what == "advise") ask_button.label = "Stop".up ();
+        else if (what == "brief") brief_button.label = "Stop".up ();
         else draft_button.label = "Stop".up ();
         return true;
     }
@@ -191,29 +256,33 @@ public class CopilotPanel : Gtk.Box {
         asking_for = "";
         ask_button.label = "Ask".up ();
         draft_button.label = "Suggest changes".up ();
+        brief_button.label = "Draft a note".up ();
         if (picker != null) picker.sensitive = true;
         set_ready (picker != null);
     }
 
     // ── asking ──
 
+    private void start_again () {
+        if (asking != null && asking_for == "advise") asking.cancel ();
+        clear (sheets);
+        sheet = null;
+        again.visible = false;
+        talk = new Copilot.Conversation ();
+        question.placeholder_text = "What needs attention this period?";
+        question.grab_focus ();
+    }
+
     private void advise () {
-        if (sheet == null) {
-            sheet = new Models.AnswerSheet ();
-            var clear_button = new Gtk.Button.with_label ("Clear");
-            clear_button.add_css_class ("flat");
-            clear_button.clicked.connect (() => {
-                if (asking != null && asking_for == "advise") asking.cancel ();
-                ask_box.remove (sheet);
-                sheet = null;
-            });
-            sheet.add_action (clear_button);
-            ask_box.append (sheet);
-        }
         if (!start ("advise_plan", "advise")) return;
-        sheet.mark (null);
+        // answers that no longer stand make way for the first that does
+        if (talk.length == 0) clear (sheets);
+        sheet = new Models.AnswerSheet ();
+        sheets.append (sheet);
+        again.visible = true;
         var q = question.text.strip ();
-        sheet.question = q == "" ? "What needs attention this period?" : q;
+        asked = q == "" ? "What needs attention this period?" : q;
+        sheet.question = asked;
         sheet.text = "";
         sheet.note = "";
         sheet.who_line = "Loading %s… The first answer takes longest.".printf (writer);
@@ -232,7 +301,8 @@ public class CopilotPanel : Gtk.Box {
         idle ();
         if (ask_at_once) {
             ask_at_once = false;
-            Idle.add (() => { suggest (); return Source.REMOVE; });
+            suggest_next = true;
+            Idle.add (() => { brief (); return Source.REMOVE; });
         }
         if (sheet == null) return;
         var r = context.render (raw.str, true);
@@ -241,10 +311,67 @@ public class CopilotPanel : Gtk.Box {
             sheet.who_line = "Written by %s on this computer at %s, for period %d. The figures are Planner's; check what it says about them.".printf (writer, at, context.result.period);
             sheet.text = r.text;
             sheet.update_property (Gtk.AccessibleProperty.DESCRIPTION, "Answer from %s".printf (writer), -1);
+            talk.add (asked, raw.str);
+            question.text = "";
+            question.placeholder_text = "Ask something more about it";
         } else {
             sheet.mark ("Set aside");
             sheet.who_line = "%s's answer was set aside at %s: %s. Ask again, or try another model.".printf (writer, at, string.joinv ("; ", r.problems.data));
             sheet.text = "";
+        }
+    }
+
+    // ── the note to the councils ──
+
+    private void brief () {
+        if (!start ("draft_briefing", "brief")) return;
+        brief_line.visible = true;
+        brief_line.label = "Loading %s… The first answer takes longest.".printf (writer);
+        asking.status.connect ((text) => {
+            if (text.has_prefix ("Generating")) brief_line.label = "%s is drafting on this computer…".printf (writer);
+        });
+        asking.delta.connect ((text) => { raw.append (text); });
+        asking.done.connect ((ev) => { briefed (ev.has_member ("cut")); });
+        asking.failed.connect ((code, message) => { stopped (code, message); });
+    }
+
+    private void briefed (bool cut) {
+        idle ();
+        if (suggest_next) {
+            suggest_next = false;
+            Idle.add (() => { suggest (); return Source.REMOVE; });
+        }
+        var r = context.render (raw.str, true);
+        string at = new DateTime.now_local ().format ("%-l:%M %p");
+        // an earlier draft, perhaps edited, stays until there's one to put in its place, and then Undo has it
+        if (!r.ok || cut) {
+            brief_line.label = "%s's draft was set aside at %s: %s. Draft it again, or try another model.".printf (
+                writer, at, r.ok ? "it ran out of room before it finished" : string.joinv ("; ", r.problems.data));
+            return;
+        }
+        bool another = brief_text.buffer.text != "";
+        Gtk.TextIter from, to;
+        brief_text.buffer.begin_user_action ();
+        brief_text.buffer.get_bounds (out from, out to);
+        brief_text.buffer.delete (ref from, ref to);
+        brief_text.buffer.insert_at_cursor (Copilot.briefing (r.text, window.plan, context.result.period, writer), -1);
+        brief_text.buffer.end_user_action ();
+        brief_draft.visible = true;
+        brief_line.label = "Drafted by %s on this computer at %s, for period %d. The figures are Planner's; check what it says about them before you pass it on.%s".printf (
+            writer, at, context.result.period, another ? " Ctrl+Z in the note brings back the one before." : "");
+        brief_line.announce ("Note from %s ready".printf (writer), Gtk.AccessibleAnnouncementPriority.MEDIUM);
+    }
+
+    private async void save_note () {
+        try {
+            var dialog = new Gtk.FileDialog ();
+            dialog.title = "Save the note to the councils";
+            dialog.initial_name = "period-%d-note.txt".printf (window.result ().period);
+            var file = yield dialog.save (window, null);
+            yield file.replace_contents_async (brief_text.buffer.text.data, null, false, FileCreateFlags.PRIVATE, null, null);
+            brief_line.label = "Saved as %s.".printf (file.get_basename ());
+        } catch (Error e) {
+            if (!(e is Gtk.DialogError.DISMISSED)) yield Crimson.tell (window, "Couldn't save the note", e.message);
         }
     }
 
@@ -353,10 +480,7 @@ public class CopilotPanel : Gtk.Box {
     /// After one draft is applied or undone, the others' effects are worked out again against the plan as it is now.
     private void repreview () {
         if (asking != null) asking.cancel ();
-        if (sheet != null && sheet.text != "") {
-            sheet.mark ("Out of date");
-            sheet.note = "The plan has changed since this was written. Ask again for an answer about it as it is now.";
-        }
+        out_of_date ();
         context = current ();
         for (var c = cards.get_first_child (); c != null; c = c.get_next_sibling ()) {
             var s = c.get_data<Copilot.Suggestion> ("draft");
@@ -365,6 +489,18 @@ public class CopilotPanel : Gtk.Box {
             Copilot.preview (s, window.plan, context.result.period);
             effect.label = s.effect_text ();
         }
+    }
+
+    /// The answers and the note were about the plan as it was, so no question carries on from them.
+    private void out_of_date () {
+        for (var c = sheets.get_first_child (); c != null; c = c.get_next_sibling ()) {
+            var s = (Models.AnswerSheet) c;
+            s.mark ("Out of date");
+            s.note = c == sheets.get_last_child () ? "The plan has changed since this was written. Ask again for an answer about it as it is now." : "";
+        }
+        talk = new Copilot.Conversation ();
+        question.placeholder_text = "What needs attention this period?";
+        if (brief_draft.visible) brief_line.label = "The plan has changed since this note was drafted, so its figures may be out of date. Draft it again.";
     }
 
     private void stopped (string code, string message) {
@@ -378,6 +514,8 @@ public class CopilotPanel : Gtk.Box {
             sheet.mark (code == "cancelled" ? "Stopped" : null);
             sheet.who_line = text;
             sheet.text = "";
+        } else if (what == "brief") {
+            brief_line.label = text;
         } else {
             draft_line.label = text;
         }
@@ -389,10 +527,7 @@ public class CopilotPanel : Gtk.Box {
         if (applying || context == null) return;
         if (!context.stale (window.plan) && context.result.period == window.result ().period) return;
         if (asking != null) asking.cancel ();
-        if (sheet != null) {
-            sheet.mark ("Out of date");
-            sheet.note = "The plan has changed since this was written. Ask again for an answer about it as it is now.";
-        }
+        out_of_date ();
         bool any = false;
         for (var c = cards.get_first_child (); c != null; c = c.get_next_sibling ()) {
             var s = c.get_data<Copilot.Suggestion> ("draft");

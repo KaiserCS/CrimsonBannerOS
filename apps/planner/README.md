@@ -112,7 +112,9 @@ else changes. Closing the window stops the model (`src/local.vala`, `src/local-p
 product's name, unit and figures, and the plan's settings, never the councils' names, their reports or the ledger
 (**What the model is given** shows it all). **Ask about this plan** answers a question, or says what needs attention,
 with Planner's figures put in where it refers to them; an answer that refers to anything else or writes a number of
-its own is set aside. **Suggest changes** drafts up to five changes to the plan's own planning choices: a product's
+its own is set aside. A further question carries on from the answers before it, until **Start again** or a change to
+the plan. **Draft a note** writes a short note on the period's proposals for the councils, under the same check; the
+planner edits it and copies or saves it as text. Planner sends it nowhere, and it's no part of a signed proposal. **Suggest changes** drafts up to five changes to the plan's own planning choices: a product's
 stock cover, the smoothing, the normal turnover band and the correction periods. It can't draft anything the
 councils state (capacity, labour, what each product takes), their reports, the rules they decide by (major shift,
 quorum), decisions, signatures or the ledger. Planner checks each draft (a product it was given, a value it takes, a
@@ -121,7 +123,7 @@ this period's proposals, and shows that beside it. The planner applies a draft o
 undo what they applied; an applied change is the planner's own, as one made by hand is. Answers and drafts are marked
 out of date when the plan or the period changes some other way. Without Models, a model, llama.cpp or the sandbox,
 the page says what's missing (`src/copilot.vala`, `src/copilot-page.vala`; the `/copilot` test; CI draws
-`planner-copilot.png` and `planner-copilot-drafts.png` with the stand-in helper).
+`planner-copilot.png`, `planner-copilot-note.png` and `planner-copilot-drafts.png` with the stand-in helper).
 
 Where the document speaks of A.I., Planner uses these transparent methods instead, so that every quota can be
 explained to the council deciding it. Encrypting plan files is left for a later version.

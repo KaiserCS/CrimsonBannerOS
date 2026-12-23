@@ -19,6 +19,10 @@ public class CouncilWindow : Gtk.ApplicationWindow {
     private Gtk.Entry recorder = new Gtk.Entry ();
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
 
+    // a local model's panels (local-panel.vala), kept while their pages are rebuilt
+    private ExplainMotionPanel? explaining = null;
+    private DraftAgendaPanel? drafting = null;
+
     public static string folder () {
         var docs = Environment.get_user_special_dir (UserDirectory.DOCUMENTS) ?? Path.build_filename (Environment.get_home_dir (), "Documents");
         return Path.build_filename (docs, "Council");
@@ -82,6 +86,41 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         root.append (Crimson.deck_sheet (scroll, "beside"));
         child = root;
         show_page ("overview");
+        close_request.connect (() => { drop_panels (); return false; });
+    }
+
+    /// Stops a model that's writing, and forgets what it wrote.
+    private void drop_panels () {
+        if (explaining != null) explaining.stop ();
+        if (drafting != null) drafting.stop ();
+        explaining = null;
+        drafting = null;
+    }
+
+    /// A kept panel moves from the page that was to the one being built.
+    private static Gtk.Widget moved (Gtk.Widget panel) {
+        var parent = panel.get_parent () as Gtk.Box;
+        if (parent != null) parent.remove (panel);
+        return panel;
+    }
+
+    private Gtk.Widget explain_panel (Proposal p) {
+        if (explaining == null || explaining.proposal_id != p.id) {
+            if (explaining != null) explaining.stop ();
+            explaining = new ExplainMotionPanel (org, p);
+        } else explaining.changed ();
+        return moved (explaining);
+    }
+
+    private Gtk.Widget draft_panel (Meeting m) {
+        if (drafting == null || drafting.meeting != m) {
+            if (drafting != null) drafting.stop ();
+            drafting = new DraftAgendaPanel (org, m);
+            drafting.add_item.connect ((motion, title, background) => {
+                act (() => { Local.add_to_agenda (org, m, motion, title, background); }, "%s is on the agenda.".printf (motion.id));
+            });
+        } else drafting.changed ();
+        return moved (drafting);
     }
 
     private const string[] PLACES = { "overview", "Overview", "meetings", "Meetings", "proposals", "Proposals",
@@ -363,6 +402,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             fresh.path = Path.build_filename (folder (), safe (n) + ".council.json");
             if (FileUtils.test (fresh.path, FileTest.EXISTS)) { say ("There's already an organisation by that name here.", true); refresh (); return; }
             fresh.record ("organisation started", n);
+            drop_panels ();
             org = fresh;
             persist = true;
             save ();
@@ -386,7 +426,9 @@ public class CouncilWindow : Gtk.ApplicationWindow {
                 var b = Crimson.nav (f.replace (".council.json", ""));
                 b.clicked.connect (() => {
                     try {
-                        org = Organization.load (path);
+                        var other = Organization.load (path);
+                        drop_panels ();
+                        org = other;
                         persist = true;
                         recorder.text = org.recorder;
                         remember (path);
@@ -759,6 +801,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         w.append (attach);
         col.append (w);
         if (p.source != null) col.append (source_panel (p));
+        if (p.open) col.append (explain_panel (p));
 
         var am = Crimson.panel ();
         am.append (Crimson.kicker ("Amendments"));
@@ -1002,6 +1045,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             });
             ar.append (add);
             s4.append (ar);
+            s4.append (draft_panel (m));
         }
 
         // 5 · responsibilities
