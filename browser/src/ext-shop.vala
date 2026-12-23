@@ -84,7 +84,7 @@ public class Shop : Object {
             FileUtils.unlink (file);
             file = null;
             if (older != null && !x.waiting) return;
-            if ((yield bring_in (w, r, x)) && older == null) yield ask_where (w, x);
+            if ((yield bring_in (w, r, x)) && older == null) yield ask_where (w, r, x);
         } catch (Error e) {
             yield Crimson.tell (w, "%s couldn't be added".printf (l.name), e.message);
         } finally {
@@ -92,15 +92,6 @@ public class Shop : Object {
             fetching.remove (l.id);
             tell ();
         }
-    }
-
-    /// It sees no site until it's let: most people want it on all it's for, so that's asked at once.
-    private async void ask_where (Gtk.Window w, Extension x) {
-        if (x.manifest.sites ().length == 0) return;
-        if ((yield Crimson.ask (w, "%s is added. Where may it work?".printf (x.name),
-            "On those sites it can read and change what you see and type, passwords too. If you choose one at a time, allow each from the Extensions button while you're on it.",
-            { "One Site at a Time", "Every Site It Asks For" }, 0, 0)) != 1) return;
-        try { app.extensions.allow_everywhere (x, true); } catch (Error e) { said.begin (w, e); }
     }
 }
 

@@ -739,6 +739,25 @@ public string? file_in (string root, string asked) {
 
 // ── blocking rules ──
 
+/// What a request is for, going by what it takes and its address.
+public string guess_type (string url, string takes, bool whole_page) {
+    if (takes.has_prefix ("text/html")) return whole_page ? "main_frame" : "sub_frame";
+    if (takes.has_prefix ("image/")) return "image";
+    if (takes.has_prefix ("text/css")) return "stylesheet";
+    var path = url.split_set ("?#")[0].down ().replace ("://", "");
+    var name = path.substring (path.last_index_of_char ('/') + 1);
+    int dot = name.last_index_of_char ('.');
+    switch (dot < 0 || !("/" in path) ? "" : name.substring (dot + 1)) {
+    case "js": case "mjs": return "script";
+    case "css": return "stylesheet";
+    case "woff": case "woff2": case "ttf": case "otf": return "font";
+    case "mp4": case "webm": case "mp3": case "ogg": case "m4a": case "m3u8": case "ts": return "media";
+    case "png": case "jpg": case "jpeg": case "gif": case "webp": case "svg": case "ico": case "avif": return "image";
+    case "json": case "txt": return "xmlhttprequest";
+    }
+    return "other";
+}
+
 /// The standard's blocking rules (declarativeNetRequest) as the ad blocker's own language, which adblock.c turns into
 /// WebKit's. Blocking and exceptions come across; what redirects or changes headers doesn't, and is counted.
 public string rules_as_filters (string json, out int left_out) throws Error {

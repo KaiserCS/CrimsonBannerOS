@@ -22,6 +22,15 @@ internal async bool bring_in (Gtk.Window w, Runner runner, Extension x) {
     return false;
 }
 
+/// It sees no site until it's let: most people want it on all it's for, so that's asked at once.
+internal async void ask_where (Gtk.Window w, Runner runner, Extension x) {
+    if (x.manifest.sites ().length == 0) return;
+    if ((yield Crimson.ask (w, "%s is added. Where may it work?".printf (x.name),
+        "On those sites it can read and change what you see and type, passwords too. If you choose one at a time, allow each from the Extensions button while you're on it.",
+        { "One Site at a Time", "Every Site It Asks For" }, 0, 0)) != 1) return;
+    try { runner.allow_everywhere (x, true); } catch (Error e) { said.begin (w, e); }
+}
+
 private async bool agreed (Gtk.Window w, Extension x, Catalogue store) {
     var l = x.choice.listing != null ? store.find (x.choice.listing) : null;
     var can = "";
@@ -336,7 +345,7 @@ public class Manager : Gtk.Window {
         var act = Crimson.pill (x.waiting ? "Review" : x.choice.on ? "Remove" : "Add", !x.choice.on || x.waiting);
         act.valign = Gtk.Align.CENTER;
         act.update_property (Gtk.AccessibleProperty.LABEL, act.label + " " + x.name, -1);
-        act.clicked.connect (() => { if (x.running) take_off.begin (x); else bring_in.begin (this, app.extensions, x); });
+        act.clicked.connect (() => { if (x.running) take_off.begin (x); else bring.begin (x); });
         top.append (act);
         if (x.waiting) p.append (Crimson.muted ("Off: this version asks for more than you agreed to."));
         if (!x.running) return p;
@@ -378,6 +387,11 @@ public class Manager : Gtk.Window {
             Idle.add (() => { try { turn (now); } catch (Error e) { said.begin (this, e); } return Source.REMOVE; });
         });
         return c;
+    }
+
+    private async void bring (Extension x) {
+        bool first = !x.waiting;
+        if ((yield bring_in (this, app.extensions, x)) && first && !x.own) yield ask_where (this, app.extensions, x);
     }
 
     private async void take_off (Extension x) {

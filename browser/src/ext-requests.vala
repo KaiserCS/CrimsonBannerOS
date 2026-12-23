@@ -104,11 +104,13 @@ private class Requests : Object {
         app.each_tab ((one) => { if (one.view.get_page_id () == page) t = one; });
         var url = q.get_child_value (3).get_string ();
         if (t == null) return answer (false, "", null, {});
-        var kind = "";
+        string kind = "", takes = "";
         var sent = q.get_child_value (5);
         for (size_t i = 0; i < sent.n_children (); i++)
             if (sent.get_child_value (i).get_child_value (0).get_string ().down () == "sec-fetch-dest") kind = sent.get_child_value (i).get_child_value (1).get_string ();
-        var type = type_of (kind);
+            else if (sent.get_child_value (i).get_child_value (0).get_string ().down () == "accept") takes = sent.get_child_value (i).get_child_value (1).get_string ();
+        // WebKit only says what it's for to sites with a secure connection
+        var type = kind != "" ? type_of (kind) : guess_type (url, takes, url == t.view.uri);
         // the page it's for is what the person allowed the extension on: for a page being opened, that page
         var at = type == "main_frame" ? url : t.shown_uri;
         var headers = new Json.Array ();
@@ -125,7 +127,7 @@ private class Requests : Object {
         o.set_string_member ("method", q.get_child_value (2).get_string ());
         o.set_string_member ("type", type);
         o.set_int_member ("tabId", t.seat.number);
-        o.set_int_member ("frameId", type == "sub_frame" ? 1 : 0);
+        o.set_int_member ("frameId", type == "sub_frame" ? t.seat.frame_number (url) : 0);
         o.set_int_member ("parentFrameId", type == "sub_frame" ? 0 : -1);
         o.set_boolean_member ("incognito", t.in_private);
         if (type != "main_frame") {
