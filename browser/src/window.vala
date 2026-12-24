@@ -50,7 +50,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "dial", act_dial }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "import", act_import }, { "addresses", act_addresses }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "new-shelf", act_new_shelf }, { "open-shelf", act_open_shelf }, { "dial", act_dial }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "import", act_import }, { "addresses", act_addresses }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
@@ -575,6 +575,20 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             places.append_submenu ("History", visits);
         }
         places.append ("Library", "win.library");
+        var shelves = new Menu ();
+        var made = new Menu ();
+        var racked = app.shelves.rack.all ();
+        for (int i = 0; i < int.min (racked.length, 20); i++) {
+            var it = new MenuItem (menu_label (racked[i].name, "", 48), null);
+            it.set_action_and_target_value ("win.open", new Variant.string (racked[i].address));
+            made.append_item (it);
+        }
+        var more = new Menu ();
+        more.append ("Make a Shelf…", "win.new-shelf");
+        more.append ("Open a Shelf File…", "win.open-shelf");
+        shelves.append_section (null, made);
+        shelves.append_section (null, more);
+        places.append_submenu ("Shelves", shelves);
         places.append ("Passwords", "win.passwords");
         places.append ("Addresses", "win.addresses");
         places.append ("Bring In from Another Browser…", "win.import");
@@ -742,7 +756,11 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void act_pass_on () { leave_dial (false); if (tuner.offers.get_mapped ()) tuner.offers.popup (); }
     private void act_explain () { if (current != null) current.explain (); }
     private void act_dial () { if (dial.on) leave_dial (true); else turn_back (); }
-    private void act_library () { if (current != null) current.load (LIBRARY_URL); else add_tab (LIBRARY_URL, true); }
+    private void act_library () { show_own (LIBRARY_URL); }
+    /// One of the browser's own pages, in this tab.
+    public void show_own (string page) { if (current != null) current.load (page); else add_tab (page, true); }
+    private void act_new_shelf () { app.shelves.edit (this, null); }
+    private void act_open_shelf () { app.shelves.choose.begin (this); }
     private void act_passwords () { app.passwords.show_all (this); }
     private void act_addresses () { app.forms.show_all (this); }
     private void act_import () { new Import.ImportWindow (app, this).present (); }

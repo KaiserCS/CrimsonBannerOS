@@ -49,7 +49,7 @@ endforeach
 vala = meson.get_compiler('vala')
 needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, secret, meson.get_compiler('c').find_library('m', required: false)]
 browser = static_library('online-browser',
-  'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/finds.vala', 'src/dial-model.vala', 'src/dial.vala', 'src/epub.vala', 'src/offers.vala', 'src/page-text.vala', 'src/explain.vala', 'src/permissions.vala', 'src/download-model.vala', 'src/resume.vala', 'src/downloads.vala',
+  'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/shelf-model.vala', 'src/shelves.vala', 'src/finds.vala', 'src/dial-model.vala', 'src/dial.vala', 'src/epub.vala', 'src/offers.vala', 'src/page-text.vala', 'src/explain.vala', 'src/permissions.vala', 'src/download-model.vala', 'src/resume.vala', 'src/downloads.vala',
   'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkey-safe.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/page-list.vala', 'src/passwords.vala', 'src/form-model.vala', 'src/forms.vala', 'src/import-model.vala', 'src/import.vala', theme, theme_resources, models_client, resources, version_h,
   dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
     vala.find_library('webkit-more', dirs: meson.current_source_dir() / 'vapi')],
@@ -83,6 +83,10 @@ safe_test = executable('online-safe-test', 'test/passkey-safe-test.vala', 'src/p
   dependencies: [glib, gio, json, soup, webkit, gtk, secret, vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src'))
 test('passkeys kept on this computer', safe_test)     # (test/keyring.sh, with a real keyring)
+shelf_test = executable('online-shelf-test', 'test/shelf-test.vala', 'src/shelf-model.vala', 'src/util.c', link_with: softkey,
+  dependencies: [glib, gio, json, soup, webkit, gtk, vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
+  include_directories: include_directories('src'))
+test('shelves: the file, its signature, and whose is whose', shelf_test)
 import_test = executable('online-import-test', 'test/import-test.vala', 'src/import-model.vala', 'src/password-model.vala', 'src/passkey-model.vala',
   dependencies: [glib, gio, json, soup, webkit, gtk, secret, vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src'))
@@ -100,4 +104,5 @@ test('security keys: which site may ask for what', passkey_test)
 test('converter and address bar', unit)
 test('bookmarks and history file', store_test)
 
+install_data('data/org.redstaros.Online.xml', install_dir: get_option('datadir') / 'mime/packages')     # .crimsonshelf
 install_data('data/org.redstaros.Online.desktop', install_dir: get_option('datadir') / 'applications')

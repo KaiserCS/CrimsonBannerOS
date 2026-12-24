@@ -13,7 +13,7 @@ public const string STORE_URL = "redstar:extensions";
 public const string LIBRARY_URL = "redstar:library";
 
 /// A page the browser writes itself: home, the store and the Library.
-public bool own_page (string url) { return url == START_URL || url.split ("#")[0] in new string[] { STORE_URL, LIBRARY_URL }; }
+public bool own_page (string url) { return url == START_URL || url.has_prefix (SHELF_URL) || url.split ("#")[0] in new string[] { STORE_URL, LIBRARY_URL }; }
 
 public class App : Gtk.Application {
     public Store store;
@@ -25,6 +25,7 @@ public class App : Gtk.Application {
     public Ext.Shop shop;
     public Covers covers;
     public Library library;
+    public Shelves shelves;
     public Offers offers;
     public DialRecord dial;
     /// Security keys, for sites (passkeys.vala).
@@ -110,13 +111,15 @@ public class App : Gtk.Application {
             // one not in a window yet can't be told apart: nothing visited is shown to it
             var html = req.get_path () == "extensions" ? Pages.shop (shop, extensions)
                 : req.get_path () == "library" ? Pages.library (library.shelf)
-                : Pages.start (store, covers, from == null || from.private_window, shop.shown.length, library.shelf.pages ().length);
+                : req.get_path ().has_prefix ("shelf/") ? Pages.shelf (shelves, covers, req.get_path ().substring (6))
+                : Pages.start (store, covers, shelves.rack, from == null || from.private_window, shop.shown.length, library.shelf.pages ().length);
             req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
         });
 
         filters = new Filters (cache);
         covers = new Covers (this, cache);
         library = new Library (this, Environment.get_user_data_dir ());
+        shelves = new Shelves (this, Environment.get_user_data_dir ());
         offers = new Offers (this, cache);
         dial = new DialRecord (Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-dial.json"));
         dial.refresh (time_now ());
@@ -252,7 +255,13 @@ public class App : Gtk.Application {
             }
             if (urls.length == 0 && w.current == null) w.add_tab (START_URL, true);
         }
-        foreach (var u in urls) w.add_tab (u, true);
+        foreach (var u in urls) {
+            // a shelf somebody gave
+            if (u.has_prefix ("file:") && u.has_suffix (".crimsonshelf")) {
+                if (w.current == null) w.add_tab (START_URL, true);
+                shelves.receive.begin (w, File.new_for_uri (u));
+            } else w.add_tab (u, true);
+        }
         w.present ();
         return 0;
     }
@@ -372,6 +381,14 @@ public class App : Gtk.Application {
             var ids = new StringBuilder ();
             foreach (var f in library.shelf.search (with, int.MAX, false)) ids.append ((ids.len > 0 ? "," : "") + in_script (f.kept.id));
             tell_own_pages (LIBRARY_URL, "found(" + in_script (with.strip ()) + ",[" + ids.str + "])");
+            break;
+        case "redstar:shelve": shelves.edit (w, null); break;
+        case "redstar:edit-shelf": case "redstar:give-shelf": case "redstar:drop-shelf":
+            var s = shelves.rack.find (with);
+            if (s == null) break;
+            if (what.has_prefix ("redstar:drop")) shelves.drop.begin (w, s);
+            else if (s.mine && what.has_prefix ("redstar:edit")) shelves.edit (w, s);
+            else if (s.mine) shelves.give.begin (w, s);
             break;
         case "redstar:manage":
             show_extensions (w);

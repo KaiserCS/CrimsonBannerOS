@@ -8,5 +8,7 @@
 GBytes *online_soft_key_new(void);
 /* Its public half, as SubjectPublicKeyInfo: 91 bytes, whose last 64 are the point's x and y. NULL when `key` isn't one. */
 GBytes *online_soft_key_public(GBytes *key);
+/* Whether `sig` is what the holder of `pub`'s other half made of `data`. */
+gboolean online_soft_key_verify(GBytes *pub, const guint8 *data, gsize len, const guint8 *sig, gsize sig_len);
 /* The signature of `data`, as the web has it (DER). NULL when `key` isn't one. */
 GBytes *online_soft_key_sign(GBytes *key, const guint8 *data, gsize len);

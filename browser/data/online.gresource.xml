@@ -57,6 +57,7 @@
     <file>passkeys-door.js</file>
     <file>passwords.js</file>
     <file>forms.js</file>
+    <file>shelf.js</file>
     <file>online.css</file>
   </gresource>
 </gresources>

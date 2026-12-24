@@ -761,9 +761,59 @@ private class SelfTest : Object {
         yield packed (w, runner, here);
         yield covers (w, here);
         yield library (w, here);
+        yield shelves (w, here);
         yield from_the_store (w, runner, here);
         yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));
+    }
+
+    private async void shelves (BrowserWindow w, string here) throws Error {
+        app.library.shelf.add (here + "/one", "First <b>page", "", "<p>one", "words about roses", "", "");
+        app.library.shelf.add (here + "/two", "Second page", "", "<p>two", "words about bread", "", "");
+        yield go (w.current, uri ("a.html"));
+        w.activate_action ("new-shelf", null);
+        yield pause (100);
+        var e = app.shelves.editor;
+        check (e != null, "Make a Shelf opens its window");
+        e.write ("Bread & <i>roses", "Ana", "roses");
+        check (e.pick ("Start <b>here") == here + "/one", "pages are found by their words, and Enter adds the first");
+        e.write ("Bread & <i>roses", "Ana", "bread");
+        e.pick ("Then this");
+        e.swap ();
+        e.swap ();
+        expect ("loaded");
+        e.keep ();
+        yield arrived ();
+        yield pause (200);
+        var racked = app.shelves.rack.all ();
+        check (racked.length == 1 && racked[0].mine && racked[0].pages.length == 2 && racked[0].pages[0].url == here + "/one" && w.current.shown_uri == racked[0].address && w.current.address () == "", "saved, it opens on a page of its own");
+        const string SHOWN = "document.querySelector('h1').textContent + '|' + [...document.querySelectorAll('.flow .cover')].map(c => c.title).join() + '|' + document.querySelector('.about .words').textContent + '|' + document.querySelectorAll('h1 i, .cover b.x, .words b').length + '|' + document.querySelectorAll('.find .key').length";
+        var seen = yield ask (w.current, SHOWN);
+        check (seen == "Bread & <i>roses|First <b>page,Second page|Start <b>here|0|3", "with the note on the one in front, and nothing in it taken for a page's own code (%s)".printf (seen));
+
+        // given to somebody, and taken in
+        var words = yield app.shelves.sealed (w, racked[0]);
+        var file = File.new_for_path (Path.build_filename (DirUtils.make_tmp ("shelf-XXXXXX"), "s.crimsonshelf"));
+        FileUtils.set_contents (file.get_path (), words);
+        expect ("loaded");
+        var got = yield app.shelves.receive (w, file);
+        yield arrived ();
+        check (got != null && !got.mine && "whose hand is new here" in app.shelves.hand (got) && got.sign in app.shelves.hand (got), "a shelf that's given opens in a tab, and says who signed it (%s)".printf (app.shelves.hand (got)));
+        seen = yield ask (w.current, SHOWN);
+        check (seen.has_suffix ("|1"), "with no key to change it");
+        FileUtils.set_contents (file.get_path (), words.replace ("/two", "/bad"));
+        check ((yield app.shelves.receive (w, file)) == null && app.shelves.rack.all ().length == 2, "one that was changed on the way isn't taken");
+        yield go (w.current, START_URL);
+        seen = yield ask (w.current, "[...document.querySelectorAll('.pins h2 a')].map(a => a.textContent).join() + '|' + document.querySelectorAll('.pins')[1].querySelectorAll('.cover').length + '|' + document.querySelectorAll('.pins')[2].querySelector('small').textContent");
+        check (seen == "Bread & <i>roses,Bread & <i>roses|2|From Ana · 2 pages", "the home page has a row for each (%s)".printf (seen));
+        expect ("loaded");
+        yield app.shelves.drop (w, got);
+        yield arrived ();
+        check ((yield ask (w.current, "'' + document.querySelectorAll('.pins').length")) == "2", "removed, its row goes");
+        yield app.shelves.drop (w, racked[0]);
+        file.delete ();
+        w.close_tab (w.current);
+        foreach (unowned string at in new string[] { "/one", "/two" }) app.library.shelf.remove (app.library.shelf.of (here + at));
     }
 
     private const string VISIT_PAGE = """<!doctype html><title>Visit</title><script>window.fromPage = 'page ';</script><p>words</p><script>

@@ -137,6 +137,6 @@
   };
   // some on either side to begin with
   flow.classList.add('dragging');
-  show(Math.min(3, last >> 1));
+  show('first' in flow.dataset ? 0 : Math.min(3, last >> 1));
   requestAnimationFrame(() => flow.classList.remove('dragging'));
 })();

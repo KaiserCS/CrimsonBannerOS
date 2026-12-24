@@ -21,15 +21,20 @@ GBytes *online_soft_key_new(void)
 	return g_bytes_new_with_free_func(der, (gsize)n, wipe, held);
 }
 
+static EVP_PKEY *right_curve(EVP_PKEY *k)
+{
+	char curve[32] = "";
+	if (k && (!EVP_PKEY_is_a(k, "EC") || !EVP_PKEY_get_group_name(k, curve, sizeof curve, NULL) || !g_str_equal(curve, "prime256v1"))) { EVP_PKEY_free(k); return NULL; }
+	return k;
+}
+
 static EVP_PKEY *read_key(GBytes *key)
 {
 	gsize n;
 	const unsigned char *p = g_bytes_get_data(key, &n);
 	if (!p || n > 1024) return NULL;
 	EVP_PKEY *k = d2i_PrivateKey(EVP_PKEY_EC, NULL, &p, (long)n);
-	char curve[32] = "";
-	if (k && (!EVP_PKEY_get_group_name(k, curve, sizeof curve, NULL) || !g_str_equal(curve, "prime256v1"))) { EVP_PKEY_free(k); return NULL; }
-	return k;
+	return right_curve(k);
 }
 
 GBytes *online_soft_key_public(GBytes *key)
@@ -53,4 +58,16 @@ GBytes *online_soft_key_sign(GBytes *key, const guint8 *data, gsize len)
 	EVP_MD_CTX_free(c);
 	EVP_PKEY_free(k);
 	return ok ? g_bytes_new(sig, n) : NULL;
+}
+
+gboolean online_soft_key_verify(GBytes *pub, const guint8 *data, gsize len, const guint8 *sig, gsize sig_len)
+{
+	gsize n;
+	const unsigned char *p = g_bytes_get_data(pub, &n);
+	EVP_PKEY *k = p && n <= 1024 ? right_curve(d2i_PUBKEY(NULL, &p, (long)n)) : NULL;
+	EVP_MD_CTX *c = k ? EVP_MD_CTX_new() : NULL;
+	gboolean ok = c && sig && EVP_DigestVerifyInit(c, NULL, EVP_sha256(), NULL, k) == 1 && EVP_DigestVerify(c, sig, sig_len, data, len) == 1;
+	EVP_MD_CTX_free(c);
+	EVP_PKEY_free(k);
+	return ok;
 }

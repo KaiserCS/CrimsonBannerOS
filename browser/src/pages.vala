@@ -103,7 +103,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
     /// The home page, which a new tab opens with: the bookmarks as covers to flip through, the first nine with a number
     /// (Alt and the number opens one from anywhere, the number alone from here), then, outside private windows, the pages
     /// visited last. The address bar is the search.
-    public string start (Store store, Covers covers, bool private_window, int in_store, int in_library) {
+    public string start (Store store, Covers covers, ShelfRack rack, bool private_window, int in_store, int in_library) {
         var h = head ("Home");
         var marks = store.bookmarks ();
         int shown = int.min (marks.length, COVERS), count = shown;
@@ -128,6 +128,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         h.append_printf ("</section><div class=ways><a class='pane store' href='%s'><span class='fan books' aria-hidden=true><i class='cover i3 s0'></i><i class='cover i0 s0'></i><i class='cover i1 s0'></i><i class='cover i2 s0'></i></span>"
             + "<span><strong>Library</strong><small>%s</small></span></a><a class='pane store' href='%s'><span class=fan aria-hidden=true><i class='cover i2 s0'><b class=art></b></i><i class='cover i1 s3'><b class=art></b></i><i class='cover i0 s2'><b class=art></b></i></span>"
             + "<span><strong>Extension Store</strong><small>%d that work here</small></span></a></div></div>", LIBRARY_URL, held, STORE_URL, in_store);
+        foreach (var s in rack.all ()) shelf_row (h, s, covers);
         if (marks.length == 0) h.append ("<p class='note muted'>Your bookmarks go here. Press Ctrl+D on a page to add it.</p>");
         if (private_window) h.append ("<p class='note muted'>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark or pin are kept.</p>");
         if (marks.length > shown) {
@@ -144,6 +145,52 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         return h.str;
     }
 
+    /// A shelf on the home page: its name, whose it is, and the first pages on it.
+    private void shelf_row (StringBuilder h, PageShelf s, Covers covers) {
+        const int FIRST = 8;
+        var name = html_escape (s.name);
+        h.append_printf ("<div class=shelf><section class='pane pins' aria-label=\"Shelf: %s\"><h2><a href='%s'>%s</a><small>%s · %s</small></h2><ul>", name, s.address, name,
+            s.mine ? "Yours" : html_escape (s.by != "" ? "From " + s.by : "From somebody else"), s.pages.length == 1 ? "1 page" : "%d pages".printf (s.pages.length));
+        uint ink = 9;
+        for (int i = 0; i < int.min (s.pages.length, FIRST); i++) ink = sleeve (h, "li", s.pages[i].title != "" ? s.pages[i].title : s.pages[i].url, s.pages[i].url, host (s.pages[i].url), "", 0, ink, small (covers, s.pages[i].url));
+        h.append ("</ul></section></div>");
+    }
+
+    /// For a little cover: the icon and the name.
+    private Look? small (Covers covers, string url) {
+        var look = covers.of (url);
+        if (look == null) return null;
+        if (look.paper != null) look.paper = deep (look.paper, 0.17);
+        look.over = null;
+        if (look.icon != null) look.picture = null;
+        return look;
+    }
+
+    /// A shelf: its pages as covers, with the note on the one in front (shelf.js).
+    public string shelf (Shelves shelves, Covers covers, string place) {
+        var s = shelves.rack.find (place);
+        if (s == null) return head ("Shelf").str + "<p class='note muted'>This shelf isn't here any more.</p></body></html>";
+        var h = head (html_escape (s.name));
+        h.append ("<nav aria-label='On the shelf'><ol class=flow data-first>");
+        uint ink = 9;
+        foreach (var p in s.pages) {
+            var look = covers.of (p.url);
+            if (look != null && look.over == null) look.over = host (p.url);
+            if (look != null && look.paper != null) look.paper = deep (look.paper, 0.17);
+            ink = sleeve (h, "li", p.title != "" ? p.title : p.url, p.url, host (p.url), " data-site=\"%s\" data-note=\"%s\"".printf (html_escape (host (p.url)), html_escape (p.note)), 0, ink, look);
+        }
+        h.append_printf (DIAL, s.pages.length - 1);
+        h.append ("<div class=shelf><section class='pane about' aria-label='The one in front' aria-live=polite><p class=words></p><p class=keys><a class='key main'>Open</a></p></section><section class='pane find' aria-label='This shelf'>");
+        if (s.about != "") h.append_printf ("<p>%s</p>", html_escape (s.about));
+        h.append_printf ("<p>%s</p><p class=keys>", s.mine ? "Yours, last changed on %s.".printf (s.day) : html_escape (shelves.hand (s)));
+        if (s.mine) h.append_printf ("<a class=key role=button href='redstar:give-shelf?%s'>Give…</a><a class=key role=button href='redstar:edit-shelf?%s'>Edit…</a>", s.place, s.place);
+        h.append_printf ("<a class=key role=button href='redstar:drop-shelf?%s'>Remove…</a></p></section></div><script>", s.place);
+        h.append (part ("home.js"));
+        h.append (part ("shelf.js"));
+        h.append ("</script></body></html>");
+        return h.str;
+    }
+
     /// The inside of the home page's pane of pinned sites. home.js puts a new one there when they change.
     public string pins (Store store, Covers covers) {
         var h = new StringBuilder ("<h2>Pinned</h2>");
@@ -156,9 +203,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         uint ink = 9;
         for (int i = 0; i < list.length; i++) {
             var name = list[i].title != "" ? list[i].title : list[i].url;
-            // a small one: the icon and the name
-            var look = covers.of (list[i].url);
-            if (look != null) { if (look.paper != null) look.paper = deep (look.paper, 0.17); look.over = null; if (look.icon != null) look.picture = null; }
+            var look = small (covers, list[i].url);
             ink = sleeve (h, "li", name, list[i].url, host (list[i].url) != "" ? host (list[i].url) : list[i].url, "", 0, ink, look);
             // (inside the item the sleeve opened)
             h.truncate (h.len - "</li>".length);
@@ -253,7 +298,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         }
         h.append_printf (DIAL, shown - 1);
         h.append ("<div class=shelf><section class='pane about' aria-label='The one in front' aria-live=polite><dl></dl><p class=keys><a class='key main'>Open</a><a class=key>Live Page</a><a class=key role=button>Remove…</a></p></section>"
-            + "<section class='pane find' aria-label=Find><h2>Find</h2><input type=search placeholder='Any word in a page' aria-label='Any word in a page'><p class=count role=status></p></section></div>");
+            + "<section class='pane find' aria-label=Find><h2>Find</h2><input type=search placeholder='Any word in a page' aria-label='Any word in a page'><p class=count role=status></p><a class=key role=button href='redstar:shelve?new'>Make a Shelf…</a></section></div>");
         if (all.length > shown) {
             h.append ("<div class=more><h2>Kept before</h2>");
             for (int i = shown; i < all.length; i++)
