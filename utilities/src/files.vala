@@ -320,7 +320,8 @@ public class Hub : Object {
         store = FilesStore.load (store_file);
         string text = "";
         if (!sample) { try { FileUtils.get_contents (bookmarks_file (), out text); } catch (Error e) { } }
-        pins = Bookmarks.parse (text);
+        pins = Bookmarks.parse (text ?? "");      // there's no file until something is pinned: reading it leaves null
+        history.moved_back.connect ((from, to) => follow (from, to));
         if (first && !sample) {
             store.import_shell (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "settings.json"), pins);
             store.save ();
@@ -336,6 +337,16 @@ public class Hub : Object {
             } catch (Error e) { warning ("%s", e.message); }
         }
         pins_changed ();
+    }
+
+    /// What's kept by path (stars, tags, the Shelf, pins, earlier versions) goes with files that moved.
+    public void follow (string[] from, string[] to) {
+        for (int i = 0; i < from.length; i++) {
+            store.moved (from[i], to[i]);
+            pins.moved (from[i], to[i]);
+            versions_moved (from[i], to[i]);
+        }
+        save_pins ();
     }
 
     public void toggle_pin (string path) {
@@ -373,14 +384,14 @@ public class Hub : Object {
             s.from = t.made_from.data;
             s.to = t.made_to.data;
             history.record (s);
-            if (t.move) {
-                for (int i = 0; i < t.made_from.length; i++) {
-                    store.moved (t.made_from[i], t.made_to[i]);
-                    pins.moved (t.made_from[i], t.made_to[i]);
-                    versions_moved (t.made_from[i], t.made_to[i]);
-                }
-                save_pins ();
-            }
+            if (t.move) follow (t.made_from.data, t.made_to.data);
+        }
+        if (t.from_shelf) {
+            // what didn't go (skipped, stopped or failed) goes back on the Shelf
+            string[] left = {};
+            foreach (var s in t.sources)
+                if (!t.made_from.find_with_equal_func (s, str_equal) && Path.get_dirname (s) != t.dest && exists (s)) left += s;
+            if (left.length > 0) store.shelve (left);
         }
         if (t.cancel.is_cancelled ()) note = "Stopped: " + t.label.down ();
         else if (t.errors.length == 0) note = t.label.replace ("Copying", "Copied").replace ("Moving", "Moved");
@@ -391,9 +402,11 @@ public class Hub : Object {
         foreach (var s in t.replaced) touched (Path.get_dirname (s));
     }
 
-    /// Copies or moves things into a folder, after asking what to do about any already there.
-    public async void send (Gtk.Window parent, string[] paths, string dest, bool move) {
-        if (paths.length == 0) return;
+    /// Copies or moves things into a folder, after asking what to do about any already there. False when the person
+    /// cancelled, so nothing was started. `from_shelf`: they leave the Shelf as they go. (`paths` is owned: the caller's
+    /// own array is gone by the time a question has been answered.)
+    public async bool send (Gtk.Window parent, owned string[] paths, string dest, bool move, bool from_shelf = false) {
+        if (paths.length == 0) return false;
         var c = clashes (paths, dest);
         var t = new Transfer (paths, dest, move);
         t.remember_conflicts (c);
@@ -404,12 +417,15 @@ public class Hub : Object {
                                             "Replacing puts what's there now in the Trash" + (store.versions ? ", and documents are kept as earlier versions." : "."),
                                             { "Cancel", "Skip", "Replace", "Keep both" }, 0, 3);
             if (answer == 2) answer = 3; else if (answer == 3) answer = 2;   // the buttons' order: the safe choice last
-            if (answer == 0) return;
+            if (answer == 0) return false;
             clash = answer == 1 ? Clash.SKIP : (answer == 2 ? Clash.KEEP_BOTH : Clash.REPLACE);
         }
         t.clash = clash;
         t.label = "%s %s to %s".printf (move ? "Moving" : "Copying", paths.length == 1 ? "“%s”".printf (Path.get_basename (paths[0])) : items_text (paths.length), Path.get_basename (dest));
+        t.from_shelf = from_shelf;
+        if (from_shelf) foreach (var p in paths) store.unshelve (p);
         start (t);
+        return true;
     }
 
     /// What the status strip says about the copy under way.
@@ -430,6 +446,7 @@ public class Miller : Object {
     public Gtk.SingleSelection sel;
     public Gtk.ListView view;
     public Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
+    public int filling;                       // the latest reading of the folder: an older one that ends later is dropped
     public bool quiet;                        // selection set by Files, not the person
 
     public Miller (string dir) {
@@ -440,7 +457,16 @@ public class Miller : Object {
         sel.selected = Gtk.INVALID_LIST_POSITION;
     }
 
+    /// The folder's files as they are now; what hasn't changed stays where it is.
+    public void fill (GenericArray<Entry> now) {
+        quiet = true;
+        update_entries (store, now, true);
+        quiet = false;
+    }
+
     public void select_named (string? path) {
+        var has = sel.selected_item as Entry;
+        if (has != null ? has.path == path : path == null) return;
         quiet = true;
         sel.selected = Gtk.INVALID_LIST_POSITION;
         if (path != null) {
@@ -493,7 +519,8 @@ public class Pane : Object {
     private Gtk.Label empty_title = new Gtk.Label ("");
     private Gtk.Label empty_body = new Gtk.Label ("");
     private Gtk.PopoverMenu menu;
-    private FileMonitor? monitor;
+    private GenericArray<FileMonitor> monitors = new GenericArray<FileMonitor> ();
+    private string shown = "";               // the place whose files are in the list now
     private uint reload_id;
     private Cancellable? loading;
     private HashTable<string, Entry> by_path = new HashTable<string, Entry> (str_hash, str_equal);
@@ -557,6 +584,7 @@ public class Pane : Object {
         millers_scroll.add_css_class ("miller-scroll");
 
         empty.add_css_class ("fm-empty");
+        empty.focusable = true;                  // so the keys (paste, undo) work in an empty folder too
         empty.halign = Gtk.Align.CENTER;
         empty.valign = Gtk.Align.CENTER;
         empty_icon.pixel_size = 40;
@@ -662,6 +690,7 @@ public class Pane : Object {
         group = g;
         filter.changed (Gtk.FilterChange.DIFFERENT);
         show_view ();
+        if (mode == ViewMode.COLUMNS) rebuild_millers ();
         changed ();
     }
 
@@ -678,6 +707,7 @@ public class Pane : Object {
         var c = by == SortBy.KIND ? col_kind : (by == SortBy.SIZE ? col_size : (by == SortBy.MODIFIED ? col_mod : col_name));
         list.sort_by_column (c, hub.store.descending ? Gtk.SortType.DESCENDING : Gtk.SortType.ASCENDING);
         setting_sort = false;
+        if (loaded && mode == ViewMode.COLUMNS) rebuild_millers ();
     }
 
     /// What's chosen: the columns view's pick, else the selection.
@@ -700,6 +730,19 @@ public class Pane : Object {
         string[] p = {};
         foreach (var e in selected ()) p += e.path;
         return p;
+    }
+
+    /// The list's selection, put back after the files were read again, without moving the view.
+    private void reselect (string[] paths) {
+        var now = selected_paths ();
+        var want = new GenericSet<string> (str_hash, str_equal);
+        foreach (var p in paths) if (by_path.contains (p)) want.add (p);
+        bool same = now.length == want.length;
+        foreach (var p in now) if (!want.contains (p)) same = false;
+        if (same) return;
+        selection.unselect_all ();
+        for (uint i = 0; i < sorted.get_n_items (); i++)
+            if (want.contains (((Entry) sorted.get_item (i)).path)) selection.select_item (i, false);
     }
 
     public void select_paths (string[] paths) {
@@ -812,22 +855,33 @@ public class Pane : Object {
         }
         if (c.is_cancelled ()) return;
         problem = trouble;
-        by_path.remove_all ();
-        var objs = new Object[got.length];
-        for (int i = 0; i < got.length; i++) {
-            var e = got[i];
+        foreach (var e in got) {
             var t = hub.thumbs.lookup (e);
             if (t != null) e.thumb = t;
-            by_path.insert (e.path, e);
-            objs[i] = e;
         }
-        store.splice (0, store.get_n_items (), objs);
+        // the same place read again changes only what's different, so the view stays where it was scrolled to
+        var place = location == SEARCH ? "%s%s\n%s".printf (SEARCH, search_root, search_query) : location;
+        bool again = loaded && place == shown;
+        shown = place;
+        // the files have the keys: they keep them in the new place, rather than some button beside them
+        var has = win.get_focus ();
+        bool mine = !again && (has == null || has.is_ancestor (stack));
+        if (again) update_entries (store, got, false);
+        else store.splice (0, store.get_n_items (), got.data);
+        by_path.remove_all ();
+        for (uint i = 0; i < store.get_n_items (); i++) {
+            var e = (Entry) store.get_item (i);
+            by_path.insert (e.path, e);
+        }
+        if (picked != null && Path.get_dirname (picked.path) == location) picked = by_path.lookup (picked.path);
         loaded = true;
         watch ();
         update_bar ();
         show_view ();
         if (mode == ViewMode.COLUMNS) rebuild_millers ();
-        select_paths (keep_selected);
+        if (select == null && again) reselect (keep_selected);
+        else select_paths (keep_selected);
+        if (mine) take_keys ();
         if (location == hub.home + "/Downloads" || location == Environment.get_user_special_dir (UserDirectory.DOWNLOAD)) {
             hub.store.downloads_seen = new DateTime.now_utc ().to_unix ();
             hub.store.save ();
@@ -872,13 +926,16 @@ public class Pane : Object {
     }
 
     private void watch () {
-        if (monitor != null) { monitor.cancel (); monitor = null; }
-        string? dir = null;
-        if (is_folder_place (location)) dir = location;
-        else if (location == TRASH) dir = Path.build_filename (trash_home (), "files");
-        if (dir == null || hub.sample) return;
+        foreach (var m in monitors) m.cancel ();
+        monitors.remove_range (0, monitors.length);
+        if (hub.sample) return;
+        if (is_folder_place (location)) watch_folder (location);
+        else if (location == TRASH) foreach (var t in trash_dirs ()) watch_folder (Path.build_filename (t, "files"));
+    }
+
+    private void watch_folder (string dir) {
         try {
-            monitor = File.new_for_path (dir).monitor_directory (FileMonitorFlags.WATCH_MOVES, null);
+            var monitor = File.new_for_path (dir).monitor_directory (FileMonitorFlags.WATCH_MOVES, null);
             monitor.changed.connect ((f, other, ev) => {
                 if (ev == FileMonitorEvent.CHANGES_DONE_HINT && hub.store.versions && f.get_path () != null) {
                     var e = Entry.for_path (f.get_path ());
@@ -886,6 +943,7 @@ public class Pane : Object {
                 }
                 reload_soon ();
             });
+            monitors.add (monitor);
         } catch (Error e) { }
     }
 
@@ -905,6 +963,15 @@ public class Pane : Object {
         }
         if (mode == ViewMode.COLUMNS && is_folder_place (location)) stack.visible_child_name = "columns";
         else stack.visible_child_name = mode == ViewMode.GRID ? "grid" : "list";
+    }
+
+    private void take_keys () {
+        switch (stack.visible_child_name) {
+        case "empty": empty.grab_focus (); break;
+        case "grid": grid.grab_focus (); break;
+        case "columns": if (millers.length > 0) millers[millers.length - 1].view.grab_focus (); break;
+        default: list.grab_focus (); break;
+        }
     }
 
     private void fill_empty () {
@@ -1263,16 +1330,13 @@ public class Pane : Object {
         }
         for (int i = 0; i < chain.length; i++) {
             string? next = i + 1 < chain.length ? chain[i + 1] : (picked != null && Path.get_dirname (picked.path) == chain[i] ? picked.path : null);
-            if (i < keep) {
-                if (i + 1 < chain.length || next != null) millers[i].select_named (next);
-                continue;
-            }
+            if (i < keep) { fill_miller.begin (millers[i], next); continue; }
             var m = new_miller (chain[i]);
             millers.add (m);
             millers_box.append (m.scroll);
             fill_miller.begin (m, next);
         }
-        Idle.add (() => {
+        if (keep < chain.length) Idle.add (() => {
             var adj = millers_scroll.hadjustment;
             adj.value = adj.upper - adj.page_size;
             return GLib.Source.REMOVE;
@@ -1337,15 +1401,16 @@ public class Pane : Object {
 
     private async void fill_miller (Miller m, string? select) {
         GenericArray<Entry> got;
+        int turn = ++m.filling;
         try { got = yield list_folder (m.dir, null); } catch (Error e) { got = new GenericArray<Entry> (); }
-        var shown = new GenericArray<Entry> ();
-        foreach (var e in got) if (!e.hidden || hub.store.show_hidden) shown.add (e);
-        shown.sort_with_data ((a, b) => { int r = folders_first (a, b); return r != 0 ? r : compare_entries (a, b, SortBy.NAME); });
-        var objs = new Object[shown.length];
-        for (int i = 0; i < shown.length; i++) objs[i] = shown[i];
-        m.quiet = true;
-        m.store.splice (0, m.store.get_n_items (), objs);
-        m.quiet = false;
+        if (turn != m.filling) return;
+        // the kinds chosen above narrow the folder they count, the last column; the ones before it are the way there
+        var listed = new GenericArray<Entry> ();
+        foreach (var e in got) if (m.dir == location ? keep (e) : (!e.hidden || hub.store.show_hidden)) listed.add (e);
+        var by = sort_from_id (hub.store.sort);
+        int way = hub.store.descending ? -1 : 1;
+        listed.sort_with_data ((a, b) => { int r = folders_first (a, b); return r != 0 ? r : way * compare_entries (a, b, by); });
+        m.fill (listed);
         m.select_named (select);
     }
 

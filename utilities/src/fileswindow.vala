@@ -84,8 +84,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         actions ();
         notify["default-width"].connect (() => fit_to (default_width));
         volumes = VolumeMonitor.get ();
-        volumes.mount_added.connect (() => sidebar_soon ());
-        volumes.mount_removed.connect (() => sidebar_soon ());
+        volumes.mount_added.connect (() => { sidebar_soon (); reload_trash (); });
+        volumes.mount_removed.connect (() => { sidebar_soon (); reload_trash (); });
         volumes.mount_changed.connect (() => sidebar_soon ());
         volumes.volume_added.connect (() => sidebar_soon ());
         volumes.volume_removed.connect (() => sidebar_soon ());
@@ -209,7 +209,6 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         tab_stack.margin_start = 10;
         tab_stack.margin_end = 10;
         tab_stack.transition_type = Gtk.StackTransitionType.NONE;
-        file_keys (tab_stack);
         folder.append (tab_stack);
         folder.append (build_shelf ());
         folder.append (build_status ());
@@ -231,6 +230,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             Timeout.add (250, () => { dragging_in = false; show_shelf (); return GLib.Source.REMOVE; });
         });
         root.add_controller (dragged);
+        file_keys ();
         child = root;
     }
 
@@ -456,10 +456,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (f == null || hub.store.shelf.length == 0) return;
         string[] paths = {};
         foreach (var p in hub.store.shelf) if (exists (p)) paths += p;
-        hub.send.begin (this, paths, f, move, (o, r) => {
-            hub.send.end (r);
-            if (move) hub.store.clear_shelf ();
-        });
+        hub.send.begin (this, paths, f, move, move);
     }
 
     private Gtk.Box lcd_pair (string label) {
@@ -1927,9 +1924,15 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         add_action (sort);
     }
 
-    /// Keys for the files themselves, only while the files have the focus (so they're the search's and the path's
-    /// own while those are being typed in).
-    private void file_keys (Gtk.Widget w) {
+    /// Whether the keys are the files': not while something is being typed (the search, the path) or a menu is open.
+    private bool files_have_keys () {
+        var f = get_focus ();
+        return f == null || !(f is Gtk.Editable || f.get_ancestor (typeof (Gtk.Popover)) != null);
+    }
+
+    /// Keys for the files themselves, wherever in the window the focus is, so Ctrl+V works after choosing a place in
+    /// the sidebar.
+    private void file_keys () {
         var keys = new Gtk.ShortcutController ();
         keys.scope = Gtk.ShortcutScope.LOCAL;
         keys.propagation_phase = Gtk.PropagationPhase.BUBBLE;
@@ -1940,9 +1943,15 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             { "<Control>Return", "win.open-tab" }, { "F5", "win.copy-across" }, { "F6", "win.move-across" }, { "Escape", "win.unselect" },
             { "<Alt>Return", "win.show-details" }, { "<Control>s", "win.star" }
         };
-        for (int i = 0; i < map.length[0]; i++)
-            keys.add_shortcut (new Gtk.Shortcut (Gtk.ShortcutTrigger.parse_string (map[i, 0]), new Gtk.NamedAction (map[i, 1])));
-        w.add_controller (keys);
+        for (int i = 0; i < map.length[0]; i++) {
+            var name = map[i, 1];
+            keys.add_shortcut (new Gtk.Shortcut (Gtk.ShortcutTrigger.parse_string (map[i, 0]), new Gtk.CallbackAction ((w, a) => {
+                if (!files_have_keys ()) return false;
+                ((Gtk.Widget) this).activate_action_variant (name, null);
+                return true;
+            })));
+        }
+        ((Gtk.Widget) this).add_controller (keys);
     }
 
     private int tab_index () {
@@ -2043,8 +2052,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             } catch (Error e2) { }
         }
         if (paths.length == 0) { note ("Nothing to paste: copy files first"); return; }
-        yield hub.send (this, paths, dest, cut);
-        if (cut) { cb.set_content (null); clip_paths = {}; }
+        bool sent = yield hub.send (this, paths, dest, cut);
+        if (cut && sent) { cb.set_content (null); clip_paths = {}; }
     }
 
     private void across (bool move) {
@@ -2056,7 +2065,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         hub.send.begin (this, paths, dest, move);
     }
 
-    public async void trash_paths (string[] paths) {
+    public async void trash_paths (owned string[] paths) {
         if (paths.length == 0) return;
         string[] done = {};
         string[] failed = {};
@@ -2071,6 +2080,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             hub.history.record (s);
             note ("Moved %s to the Trash: Ctrl+Z puts %s back".printf (done.length == 1 ? "“%s”".printf (Path.get_basename (done[0])) : items_text (done.length), done.length == 1 ? "it" : "them"));
             foreach (var p in done) hub.touched (Path.get_dirname (p));
+            hub.touched (trash_home ());
             sidebar_soon ();
         }
         if (failed.length > 0) {
@@ -2098,7 +2108,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         yield delete_paths (paths);
     }
 
-    private async void delete_paths (string[] paths) {
+    private async void delete_paths (owned string[] paths) {
         foreach (var path in paths) {
             try { yield delete_tree (File.new_for_path (path), null); hub.store.forget (path); }
             catch (Error e) { show_error ("Couldn't delete “%s”".printf (Path.get_basename (path)), e.message); }
@@ -2127,11 +2137,17 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         int a = yield Crimson.ask (this, "Empty the Trash?", "The %s in it will be deleted for good. This can't be undone.".printf (items_text (n)),
                                    { "Cancel", "Empty Trash" }, 0, 1, true);
         if (a != 1) return;
-        yield empty_trash ();
-        note ("The Trash is empty");
+        int left = yield empty_trash ();
         hub.touched (trash_home ());
-        foreach (var t in tabs) foreach (var pn in t.panes) if (pn.location == TRASH) pn.reload_soon ();
+        reload_trash ();
         sidebar_soon ();
+        if (left == 0) { note ("The Trash is empty"); return; }
+        note (null);
+        show_error ("%s couldn't be deleted".printf (items_text (left)), "They're still in the Trash. A drive they're on may be read-only, or they may belong to someone else.");
+    }
+
+    private void reload_trash () {
+        foreach (var t in tabs) foreach (var pn in t.panes) if (pn.location == TRASH) pn.reload_soon ();
     }
 
     private async void rename () {
@@ -2147,8 +2163,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
                 s.from = from;
                 s.to = to;
                 hub.history.record (s);
-                for (int i = 0; i < from.length; i++) { hub.store.moved (from[i], to[i]); hub.pins.moved (from[i], to[i]); versions_moved (from[i], to[i]); }
-                hub.save_pins ();
+                hub.follow (from, to);
                 p.load.begin (null);
                 note ("Renamed %s".printf (items_text (from.length)));
             });
@@ -2168,10 +2183,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         s.from = { e.path };
         s.to = { dest };
         hub.history.record (s);
-        hub.store.moved (e.path, dest);
-        hub.pins.moved (e.path, dest);
-        hub.save_pins ();
-        versions_moved (e.path, dest);
+        hub.follow ({ e.path }, { dest });
         if (p.location == e.path) p.go (dest, false);
         else p.load.begin (dest);
     }

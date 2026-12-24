@@ -98,6 +98,51 @@ async void files_on_disk (string tmp) throws Error {
     yes (exists (Path.build_filename (a, "Budget 2027 (copy).ods")), "back where it was");
     yes (history.next_label == null, "nothing more to undo");
 
+    // what's kept by path follows an undo
+    string followed = "";
+    history.moved_back.connect ((from, to) => followed = "%s>%s".printf (Path.get_basename (from[0]), Path.get_basename (to[0])));
+    var renamed = new Step (Did.RENAMED, "Renaming");
+    FileUtils.set_contents (Path.build_filename (a, "after.txt"), "x");
+    renamed.from = { Path.build_filename (a, "before.txt") };
+    renamed.to = { Path.build_filename (a, "after.txt") };
+    history.record (renamed);
+    yield history.undo ();
+    eq (followed, "after.txt>before.txt", "undoing a rename says where the file went back to");
+    FileUtils.remove (Path.build_filename (a, "before.txt"));
+
+    // a USB stick keeps its own Trash, with places written from the top of the stick
+    var stick = Path.build_filename (tmp, "stick");
+    var its = Path.build_filename (stick, ".Trash-1000");
+    foreach (var dir in new string[] { "files", "info" }) DirUtils.create_with_parents (Path.build_filename (its, dir), 0700);
+    trash_override = Path.build_filename (tmp, "trash");
+    trash_drives_override = { its };
+    FileUtils.set_contents (Path.build_filename (its, "files", "minutes.2.txt"), "minutes");
+    FileUtils.set_contents (Path.build_filename (its, "info", "minutes.2.txt.trashinfo"), "[Trash Info]\nPath=June%202026/minutes.txt\nDeletionDate=2026-12-03T10:41:00\n");
+    FileUtils.set_contents (Path.build_filename (its, "files", "sly"), "sly");
+    FileUtils.set_contents (Path.build_filename (its, "info", "sly.trashinfo"), "[Trash Info]\nPath=../../sly\nDeletionDate=2026-12-03T10:41:00\n");
+    eq (trash_count ().to_string (), "2", "a drive's Trash counted with the home folder's");
+    var origin = Path.build_filename (stick, "June 2026", "minutes.txt");
+    bool there = false;
+    foreach (var e in yield list_trash ()) {
+        if (e.name == "minutes.txt" && e.place == Path.get_dirname (origin)) there = true;
+        if (e.trash_name.has_suffix ("sly")) yes (e.place == null, "a place outside the drive isn't believed");
+    }
+    yes (there, "listed by the name and place it had");
+    var binned = new Step (Did.TRASHED, "Moving to the Trash");
+    binned.from = { origin };
+    history.record (binned);
+    yield history.undo ();
+    yes (exists (origin) && !exists (Path.build_filename (its, "info", "minutes.2.txt.trashinfo")), "undone on the stick itself");
+    history.record (binned);
+    try {
+        yield history.undo ();
+        error ("said it undid what isn't in the Trash");
+    } catch (IOError.NOT_FOUND e) { }
+    int stuck = yield empty_trash ();
+    yes (stuck == 0 && trash_count () == 0, "and emptied with the rest");
+    trash_override = null;
+    trash_drives_override = null;
+
     var incoming = a + "/incoming";
     var landing = b + "/incoming";
     FileUtils.set_contents (incoming, "keep");
@@ -959,6 +1004,22 @@ int main (string[] args) {
         yes (versionable (doc), "documents do");
         eq (moved_path ("/h/a/b/c.txt", "/h/a", "/h/z"), "/h/z/b/c.txt", "inside what moved");
         eq (moved_path ("/h/ab", "/h/a", "/h/z"), "/h/ab", "not a folder of a similar name");
+        eq (string.joinv ("|", drive_mounts ("/dev/sda2 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /run/media/ana/MY\\040STICK vfat rw 0 0\nserver:/x /mnt/x nfs rw 0 0\n")),
+            "/run/media/ana/MY STICK", "only the drives, spaces and all");
+        // a folder read again: only what's different changes
+        foreach (var in_order in new bool[] { true, false }) {
+            var shown = new GLib.ListStore (typeof (Entry));
+            var first = new GenericArray<Entry> ();
+            foreach (var n in new string[] { "a", "b", "c", "d" }) { var e = new Entry ("/f/" + n, n, false); e.size = 1; first.add (e); }
+            update_entries (shown, first, in_order);
+            var again = new GenericArray<Entry> ();
+            foreach (var n in new string[] { "a", "b", "c2", "d" }) { var e = new Entry ("/f/" + n, n, false); e.size = n == "b" ? 2 : 1; again.add (e); }
+            update_entries (shown, again, in_order);
+            string names = "";
+            for (uint i = 0; i < shown.get_n_items (); i++) names += ((Entry) shown.get_item (i)).name + " ";
+            eq (names, in_order ? "a b c2 d " : "a d b c2 ", "the folder as it is now");
+            yes (shown.get_item (0) == first[0] && shown.get_item (in_order ? 3 : 1) == first[3], "what didn't change is left alone");
+        }
         var bm = Bookmarks.parse ("file:///home/ana/Banner%20artwork\nsftp://server/x Server\nfile:///home/ana/Committee Committee work\n");
         var pins = bm.pins ();
         eq (pins.length.to_string (), "2", "only local folders are pins");

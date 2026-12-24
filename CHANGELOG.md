@@ -90,6 +90,11 @@ These come from Software and update separately from the system.
 ### Fixed
 
 - Opening the taskbar while a program was running could crash the desktop.
+- Files showed an empty Trash for what was deleted on a USB drive, and Undo said it was back when it wasn't. The Trash now
+  holds the drives' files too.
+- Files could crash after asking what to do about a name that's taken. Cancelling there no longer empties the Shelf.
+- In Files, Ctrl+V works in an empty folder, Pin works on a new account, stars and tags come back with Undo, Columns shows new
+  files and follows the order and kinds chosen, and the list stays put while its folder changes.
 - The close button on a taskbar preview opened the window instead of closing it.
 - Long notifications lost their last lines and buttons.
 - Clear data in Settings now clears the browser's cookies and cache.
