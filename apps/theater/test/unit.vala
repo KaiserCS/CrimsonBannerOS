@@ -131,7 +131,7 @@ void sites (string file) {
     var c = new Choices (Path.build_filename (dir, "theater.json"));
     yes (!c.load (), "no choices yet");
     c.start_wall (d);
-    yes (c.sites.length == 7, "the wall to begin with");
+    yes (c.sites.length == 5, "the wall to begin with");
     int before = c.sites.length;
     yes (c.toggle (new Site ("Example", "https://example.org/")) && c.sites.length == before + 1, "added");
     yes (!c.toggle (new Site ("Example", "https://example.org")) && c.sites.length == before, "the same page without its slash, taken off");

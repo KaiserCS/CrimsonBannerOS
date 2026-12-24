@@ -1927,11 +1927,11 @@ esac
         var now = App.time_now ();
         var a = uri ("a.html"), b = uri ("b.html"), gone = uri ("ok.png") + "?gone";
         app.dial.clear ();
-        var today = new DateTime.from_unix_local (now);
-        // about noon: a number of hours ago can be either side of a midnight
-        var noon = new DateTime.local (today.get_year (), today.get_month (), today.get_day_of_month (), 12, 0, 0).add_days (-1).to_unix ();
-        app.dial.note (noon, { a }, { "Page A" });
-        app.dial.note (noon + 3600, { a, gone }, { "Page A", "Gone" });
+        // (by the clock on the wall: so many hours ago is two different days when it's just past five in the morning)
+        var noon = new DateTime.now_local ().add_days (-1);
+        noon = new DateTime.local (noon.get_year (), noon.get_month (), noon.get_day_of_month (), 12, 0, 0);
+        app.dial.note (noon.to_unix (), { a }, { "Page A" });
+        app.dial.note (noon.to_unix () + 3600, { a, gone }, { "Page A", "Gone" });
         app.dial.note (now - 60, { gone, b }, { "Gone", "Page B" });
         w.activate_action ("dial", null);
         yield pause (100);
