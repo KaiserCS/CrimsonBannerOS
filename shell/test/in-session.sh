@@ -8,7 +8,8 @@
 # focus is where stray focus rings show); and the on-screen keyboard (OUT-keyboard.png) where Squeekboard is installed.
 # CRIMSON_SESSION_THEME=Light starts the desktop in its light look (settings.json's Theme).
 # On a session bus (its own, where there's none and dbus-daemon is there): a link opened through the shell's OpenUri
-# reaches the browser, a stand-in here (Settings' "Open as an issue" once opened nothing).
+# reaches the browser, a stand-in here (Settings' "Open as an issue" once opened nothing); and a notification's
+# pop-up is as tall as its own text whatever the one before it was (OUT-toast.png).
 #   crimson-gtk/test/in-compositor.sh shell/test/in-session.sh OUT.png CRIMSON-SHELL [APP-WITH-A-WINDOW...]
 set -e
 OUT="${1:?where to write the picture}"
@@ -35,7 +36,8 @@ mkdir -p "$HOME/bin"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/browser.args"\n' > "$HOME/bin/redstar-online"
 chmod +x "$HOME/bin/redstar-online"
 export PATH="$HOME/bin:$PATH"
-"$SHELL_BIN" >"$HOME/shell.log" 2>&1 &
+# without a screen reader's bus, which isn't always there (accessibility.py tests that)
+GTK_A11Y=none "$SHELL_BIN" >"$HOME/shell.log" 2>&1 &
 pid=$!
 sleep 4
 for app in "$@"; do "$app" --sample >/dev/null 2>&1 & sleep 2; done
@@ -74,6 +76,27 @@ if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v gdbus >/dev/null 2>&1; t
   [ "$(cat "$HOME/browser.args" 2>/dev/null)" = "$link" ] || { echo "OpenUri: the browser wasn't given the link (got: $(cat "$HOME/browser.args" 2>/dev/null))"; exit 1; }
   echo "ok   a link opens in the browser"
   alive "after opening a link"
+  # a long notification after a short one closed looks as it does when it takes the short one's place on screen (it
+  # was once as short as the one before it, its last lines cut off). Urgent ones, which stay until they're closed
+  notes() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+    --method "org.freedesktop.Notifications.$@"; }
+  toast() {
+    id="$(notes Notify Test 0 "" Reminder "$1" "['yes', 'Answer']" "{'urgency': <byte 2>}" -- -1 | sed 's/[^0-9]*uint32 \([0-9]*\).*/\1/')"
+    sleep 1
+  }
+  corner() { grim -t ppm -g "900,300 380x360" "$HOME/$1.ppm"; }
+  long="The minutes of the meeting are ready: shall I read them out before the vote on the hall, or would you rather have them printed and handed round with the agenda?"
+  corner none
+  toast "Ready."; corner short
+  notes CloseNotification "$id" >/dev/null; sleep 1
+  toast "$long"; corner opened; grim "${OUT%.png}-toast.png"
+  notes CloseNotification "$id" >/dev/null; sleep 1
+  toast "Ready."; toast "$long"; corner grown
+  notes CloseNotification "$id" >/dev/null
+  alive "after the notifications"
+  ! cmp -s "$HOME/none.ppm" "$HOME/short.ppm" || { echo "a notification didn't pop up"; exit 1; }
+  cmp -s "$HOME/opened.ppm" "$HOME/grown.ppm" || { echo "a notification's pop-up isn't its own height after a shorter one (${OUT%.png}-toast.png)"; exit 1; }
+  echo "ok   a notification is as tall as its text"
 fi
 kill "$pid" 2>/dev/null || true
 [ -s "$HOME/bus.pid" ] && kill "$(cat "$HOME/bus.pid")" 2>/dev/null || true

@@ -101,6 +101,7 @@ public class NotifyServer : Object {
 /// The pop-up: the newest notification, for six seconds (an urgent one stays until it's dealt with).
 public class Toast : Gtk.Window {
     private const string TITLE = "Crimson Banner notification";
+    private const int WIDTH = 360;
     private unowned Desk desk;
     private uint timer = 0;
     public uint showing { get; private set; }
@@ -111,7 +112,7 @@ public class Toast : Gtk.Window {
         decorated = false;
         resizable = false;
         add_css_class ("crimson-toast");
-        set_default_size (360, -1);
+        set_default_size (WIDTH, -1);
     }
 
     public void show_note (Session.Note n) {
@@ -147,7 +148,7 @@ public class Toast : Gtk.Window {
             box.append (t);
         }
         if (n.text != "") {
-            var m = new Gtk.Label (n.text);
+            var m = new Gtk.Label (Session.Notes.brief (n.text));
             m.xalign = 0;
             m.wrap = true;
             m.wrap_mode = Pango.WrapMode.WORD_CHAR;
@@ -179,6 +180,8 @@ public class Toast : Gtk.Window {
         box.add_controller (click);
         child = box;
         if (!visible) {
+            // GTK opens a hidden window again at its last height: this one's own, or its last lines are cut off
+            set_default_size (WIDTH, -1);
             // its role before it appears: redstar-comp then puts it in the corner and leaves the keyboard alone
             if (desk.comp.connected) desk.comp.role ("notification", TITLE);
             present ();
