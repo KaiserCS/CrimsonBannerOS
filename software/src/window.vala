@@ -694,8 +694,16 @@ public class Window : Gtk.ApplicationWindow {
         return n;
     }
 
+    /// What a screen reader calls a button when the words on it aren't enough. A button made with a label is named by
+    /// that label first, so that has to go before the name counts.
+    private static void say_name (Gtk.Widget button, string name) {
+        button.reset_relation (Gtk.AccessibleRelation.LABELLED_BY);
+        button.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+    }
+
     private void register_result (Gtk.Button button, string key, string name, string description) {
-        button.update_property (Gtk.AccessibleProperty.LABEL, name, Gtk.AccessibleProperty.DESCRIPTION, description, -1);
+        say_name (button, name);
+        button.update_property (Gtk.AccessibleProperty.DESCRIPTION, description, -1);
         button.set_data<string> ("result-key", key);
         if (first_result == null) first_result = button;
         if (key == restore_key) restore_result = button;
@@ -844,7 +852,7 @@ public class Window : Gtk.ApplicationWindow {
             var b = new Gtk.Button.with_label (action + "  ›");
             b.add_css_class ("flat");
             b.add_css_class ("more");
-            b.update_property (Gtk.AccessibleProperty.LABEL, action + ": " + title, -1);
+            say_name (b, action + ": " + title);
             Act go_there = (owned) act;
             b.clicked.connect (() => go_there ());
             row.append (b);
@@ -937,11 +945,11 @@ public class Window : Gtk.ApplicationWindow {
         else if (it.installed) {
             if (!own_update (it)) return here_mark ();
             w = pill ("Update", false, () => asked (it, "Updating"));
-            w.update_property (Gtk.AccessibleProperty.LABEL, "Update " + p.name, -1);
+            say_name (w, "Update " + p.name);
         } else {
             if (warning_of (p) != null || it.source == Source.AUR || method_for (it) == null) return null;
             w = pill ("Install", false, () => asked (it, "Installing"));
-            w.update_property (Gtk.AccessibleProperty.LABEL, "Install " + p.name, -1);
+            say_name (w, "Install " + p.name);
         }
         w.valign = Gtk.Align.CENTER;
         return w;
@@ -1261,8 +1269,15 @@ public class Window : Gtk.ApplicationWindow {
         row.margin_top = 4;
         var b_now = busy.lookup (key_of (it));
         if (b_now != null) row.append (Crimson.muted (b_now.verb + "…"));
-        else if (it.installed && can_open (it)) row.append (pill ("Open", true, () => asked (it, "Opening")));
-        else if (!it.installed && method_for (it) != null) row.append (pill ("Install", true, () => asked (it, "Installing")));
+        else if (it.installed && can_open (it)) {
+            var open = pill ("Open", true, () => asked (it, "Opening"));
+            say_name (open, "Open " + p.name);
+            row.append (open);
+        } else if (!it.installed && method_for (it) != null) {
+            var install = pill ("Install", true, () => asked (it, "Installing"));
+            say_name (install, "Install " + p.name);
+            row.append (install);
+        }
         var more = pill ("More about it", false, () => open_program (p));
         register_result (more, "feature:" + p.key, "More about " + p.name, face.summary);
         row.append (more);
@@ -1441,10 +1456,10 @@ public class Window : Gtk.ApplicationWindow {
         Gtk.Button? act_key = null;
         if (own_update (i)) {
             act_key = pill ("Update", only_update, () => asked (i, "Updating"));
-            act_key.update_property (Gtk.AccessibleProperty.LABEL, "Update " + i.name, -1);
+            say_name (act_key, "Update " + i.name);
         } else if (can_open (i)) {
             act_key = pill ("Open", false, () => asked (i, "Opening"));
-            act_key.update_property (Gtk.AccessibleProperty.LABEL, "Open " + i.name, -1);
+            say_name (act_key, "Open " + i.name);
         }
         if (act_key != null) { act_key.valign = Gtk.Align.CENTER; r.append (act_key); }
         r.append (row_menu (i));
