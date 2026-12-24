@@ -328,7 +328,7 @@ private class SelfTest : Object {
             var range = q.get_one ("Range");
             big_asked += "%s|%s|%s|%s\n".printf (path, range ?? "", q.get_one ("If-Range") ?? "", q.get_list ("Cookie") ?? "");
             var h = msg.get_response_headers ();
-            if (path == "/set") { h.append ("Set-Cookie", "ticket=yes; Path=/"); msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Ticket</title>".data); return; }
+            if (path == "/set") { h.append ("Set-Cookie", "ticket=yes; Path=/; Max-Age=3600"); msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Ticket</title>".data); return; }
             if (path == "/moved") { msg.set_redirect (302, "/cut"); return; }
             var file = big (big_version == "\"one\"" ? 'a' : 'b');
             if (range != null && q.get_one ("If-Range") == big_version) {
@@ -403,6 +403,19 @@ private class SelfTest : Object {
         desk.press ("resume");
         yield arrived ();
         check (big_asked == "/moved|bytes=1500000-|\"one\"|ticket=yes\n/cut|bytes=1500000-|\"one\"|ticket=yes\n", "Resume asks only for the rest, with the site's cookies (%s)".printf (big_asked));
+        // written down, or the person would be signed out of everything whenever the browser closes
+        var jar = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online", "cookies.sqlite");
+        bool there = false;
+        for (int i = 0; i < 20 && !there; i++) {
+            try {
+                uint8[] all;
+                FileUtils.get_data (jar, out all);
+                for (int k = 0; k + 6 <= all.length && !there; k++) there = Memory.cmp (&all[k], "ticket", 6) == 0;
+            } catch (Error e) { }
+            if (!there) yield pause (100);
+        }
+        Posix.Stat folder = {};
+        check (there && Posix.stat (Path.get_dirname (jar), out folder) == 0 && (folder.st_mode & 0077) == 0, "a lasting cookie is kept for next time, in a folder only the person can open");
         check (sum_of (u.path) == sum (big ('a')), "and the file is whole and right");
         check (parts () == 0 && !FileUtils.test (list, FileTest.EXISTS), "with nothing left over");
 

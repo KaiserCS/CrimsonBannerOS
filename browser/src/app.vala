@@ -72,12 +72,17 @@ public class App : Gtk.Application {
 
         var data = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online");
         var cache = Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "online");
-        DirUtils.create_with_parents (cache, 0700);
+        foreach (unowned string folder in new string[] { data, cache }) {
+            DirUtils.create_with_parents (folder, 0700);
+            FileUtils.chmod (folder, 0700);         // what's in them signs the person in
+        }
         if (Environment.get_variable ("REDSTAR_ONLINE_PLAIN") != null)
             printerr ("online: REDSTAR_ONLINE_PLAIN=%s — some of the usual setup left out\n", Environment.get_variable ("REDSTAR_ONLINE_PLAIN"));
         session = plain ("session") ? WebKit.NetworkSession.get_default () : new WebKit.NetworkSession (data, cache);
         if (!plain ("itp")) session.set_itp_enabled (true);                 // WebKit's tracking prevention
         if (!plain ("cookies")) session.get_cookie_manager ().set_accept_policy (WebKit.CookieAcceptPolicy.NO_THIRD_PARTY);
+        // WebKit forgets every sign-in at the end otherwise
+        if (!plain ("session")) session.get_cookie_manager ().set_persistent_storage (Path.build_filename (data, "cookies.sqlite"), WebKit.CookiePersistentStorage.SQLITE);
         if (!plain ("favicons")) session.get_website_data_manager ().set_favicons_enabled (true);
         downloads = new Downloads (this, Environment.get_user_data_dir ());
         downloads.follow (session);
