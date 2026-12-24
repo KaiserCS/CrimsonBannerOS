@@ -240,6 +240,7 @@ package_crimson-online() {
   pkgdesc="Crimson Online, Crimson Banner OS's web browser (GTK 4 + WebKitGTK)"
   depends=(webkitgtk-6.0 'gtk4>=4.14' json-glib libsoup3 libfido2 libsecret glib2 gstreamer glibc)
   optdepends=('gnome-keyring: saving passwords for sites'
+              'crimson-models: explain or translate a page with a model on this computer'
               'gst-plugins-good: sound and video in pages'
               'gst-plugins-bad: sound and video in pages'
               'gst-libav: sound and video in pages')

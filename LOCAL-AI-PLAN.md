@@ -1,8 +1,8 @@
 # Local AI integration plan
 
 **Status — the helper, Planner's explanation, [Planner's copilot](#planners-copilot),
-[Writer's revisions, People's Archive's summaries and Council's explanations and agenda
-drafts](#4-expand-to-everyday-apps) are built. Qualifying them on real hardware and evaluating them with volunteers are still
+[Writer's revisions, People's Archive's summaries, Council's explanations and agenda
+drafts, and Crimson Online's explanations and translations](#4-expand-to-everyday-apps) are built. Qualifying them on real hardware and evaluating them with volunteers are still
 open.** The owner adopted the copilot on 16 Dec 2026, and adopted
 [Voice Assistant](apps/models/README.md#voice-assistant) as a separate feature of Models.
 Neither depends on the outcome of the pilot. [Models](apps/models/README.md) also runs
@@ -10,7 +10,7 @@ on its own. The first integration helps someone understand one product in
 [Planner](apps/planner/README.md); the copilot reads the whole plan and drafts
 changes to its settings. On 22 Dec 2026 the owner asked to carry on into everyday
 apps, ahead of the pilot's review: Writer and People's Archive. On 23 Dec 2026 the owner
-asked for more in Planner and Council. No other application needs to adopt AI for this work
+asked for more in Planner and Council, and for Crimson Online. No other application needs to adopt AI for this work
 to succeed.
 
 **Success means** a council member can check an explanation against the original
@@ -248,6 +248,7 @@ open items above stay open, and Resources still waits for its review.
 | --- | --- | --- | --- |
 | Writer | Draft a revision of selected text with a preview | Unselected text and automatic replacement | Built, 22 Dec 2026 |
 | People's Archive | Summarise a selected passage with paragraph references | Shelf-wide indexing or hidden retrieval | Built, 22 Dec 2026 |
+| Crimson Online | Explain or translate the page being read | Hidden words, the address, forms, other pages, and any action on a page | Built, 24 Dec 2026 |
 | Resources | Explain aggregate stock changes | Handler names, notes, small identifiable groups and ledger writes | After the pilot |
 | Council | Draft agenda items from selected proposals, and explain a motion | Votes, member profiles, discussion, minutes and any view on how to vote | Built, 23 Dec 2026 |
 
@@ -325,6 +326,24 @@ write a resolution, an amendment, an outcome, a vote or minutes, and is told nev
 motion doesn't have are named. A JSON schema holds a draft to one item a motion. A draft whose
 motion has since changed, been decided or joined the agenda is refused.
 
+#### Crimson Online
+
+**What it does.** On a web page, **Explain or Translate** (Ctrl+Shift+E) opens a panel beside it. A model explains the
+article in up to six sentences, each linked to its paragraph, or translates it a part at a time into one of 29 languages
+([Explaining and translating](browser/EXPLAINING.md)). The owner asked for it on 23 Dec 2026, as part of the plan for what sets the browser apart.
+
+**Data review.** The model is given the article's words as they're shown, or the words selected, and the language. It isn't
+given the address, the title in the tab, forms, comments, history or cookies. A page can be anything, a signed-in one included, so it
+goes to a model only inside the sandbox. An explanation is limited to 12,000 characters and 60 paragraphs. A
+translation is asked for in parts of up to 2,400 characters. Nothing is saved, in private windows either.
+
+**What it may change.** Nothing. A web page is the least trusted text any client gives. It is treated as such, the model is told so, and words
+the page hides are left out. The answer is shown as plain text in the panel, never put into the page, and its only links are to
+the page's own paragraphs. The plan's rule stands: it never clicks, buys or signs in.
+
+**Checks.** A reference to a paragraph that wasn't given is taken out. A JSON schema holds a translation to one paragraph for each
+given, and one with another number is refused. Neither shows that the words are right, and the panel says to check them.
+
 #### Checked so far
 
 *22 Dec 2026.* The helper's validation, prompts and schema
@@ -362,6 +381,17 @@ motions and the example economy:
   works out what is unknown itself. 4B's last draft passed the check on figures and still claimed things the
   figures don't show, such as "delayed delivery". The check covers figures, not the sentences around them.
 
+*24 Dec 2026, Crimson Online.* The helper's validation, prompts and schema ([test_helper.py](apps/models/test_helper.py));
+what's given, references and parts (`page-text-test.vala` and the browser's self-test); and dark, light and high contrast, a small
+window, the keyboard and Orca. With llama.cpp in the sandbox on a 4-core cloud machine, Gemma 4 E2B explained a made-up article
+of six paragraphs in 28 to 40 s, in English and in Spanish, with the right references and figures, and translated it into Spanish in 51 s, some
+of it while other checks ran. An instruction planted in it was never obeyed: it was translated like any other sentence, left out of three
+explanations, and in a fourth, with an earlier wording of the prompt, reported as something the page says. It once guessed that a person was a
+woman, and did so again after being told not to. Qwen3.5 0.8B's French, in 31 s, was poor, with one paragraph's words repeated in
+another, so the panel warns of small models.
+
+- [ ] Try Crimson Online's on public sites and on the [reference desktop and an older laptop](HARDWARE.md), with long articles.
+- [ ] Ask people who read the languages how good the translations are, right-to-left ones too.
 - [ ] Try Council's and Planner's new tasks on the [reference desktop and an older laptop](HARDWARE.md), with Orca
   and in small windows.
 - [ ] Try Writer's and People's Archive's on the [reference desktop and an older laptop](HARDWARE.md),

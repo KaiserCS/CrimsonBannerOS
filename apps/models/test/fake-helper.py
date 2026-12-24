@@ -48,7 +48,7 @@ if request["task"] == "discover":
                        source="your-file", verified=False, added="2026-12-16", original="mistral-7b-instruct Q4_K_M.gguf")]
         CATALOG[0]["installed"] = True
         CATALOG[1]["partial"] = 700000000
-    send("done", protocol=1, tasks=["discover", "revise_text", "summarise_passage", "explain_motion", "draft_agenda", "ask", "download", "import", "remove", "check"],
+    send("done", protocol=1, tasks=["discover", "revise_text", "summarise_passage", "explain_page", "translate_page", "explain_motion", "draft_agenda", "ask", "download", "import", "remove", "check"],
          runtime=mode != "no-runtime", isolation="bubblewrap", models=models, catalog=CATALOG,
          free=62700000000, memory=15600000000, cores=8)
 elif request["task"] == "download":
@@ -63,9 +63,9 @@ elif request["task"] == "ask":
         time.sleep(0.05)
         send("delta", text=word)
     send("done", words=13)
-elif request["task"] in ("revise_text", "summarise_passage", "explain_motion", "draft_agenda"):
-    # Writer's, People's Archive's and Council's, whose tests and pictures use this stand-in too. FAKE_HELPER_ANSWER: a
-    # file with the answer to give; without one, a revision that changes nothing, a summary that cites the first
+elif request["task"] in ("revise_text", "summarise_passage", "explain_page", "translate_page", "explain_motion", "draft_agenda"):
+    # Writer's, People's Archive's, Crimson Online's and Council's, whose tests and pictures use this stand-in too. FAKE_HELPER_ANSWER: a
+    # file with the answer to give; without one, a revision or translation that changes nothing, a summary that cites the first
     # paragraph, an explanation of the example's motion, or an item for each motion.
     given = request.get("paragraphs")
     if os.environ.get("FAKE_HELPER_ANSWER"):
@@ -79,7 +79,7 @@ elif request["task"] in ("revise_text", "summarise_passage", "explain_motion", "
     elif request["task"] == "draft_agenda":
         answer = json.dumps(dict(items=[dict(title=m["title"], background="The meeting is asked to decide: " + m["resolution"])
                                         for m in request["motions"]]), ensure_ascii=False)
-    elif request["task"] == "revise_text":
+    elif request["task"] in ("revise_text", "translate_page"):
         answer = json.dumps(dict(paragraphs=given), ensure_ascii=False)
     else:
         answer = "The passage opens with its main claim {S1}. It then gives its reasons {S%d}." % len(given)

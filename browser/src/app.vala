@@ -201,7 +201,7 @@ public class App : Gtk.Application {
             { "win.zoom-in", "<Control>plus <Control>equal <Control>KP_Add" }, { "win.zoom-out", "<Control>minus <Control>KP_Subtract" },
             { "win.zoom-reset", "<Control>0 <Control>KP_0" }, { "win.print", "<Control>p" }, { "win.reader", "F9 <Control><Alt>r" },
             { "win.save-pdf", "<Control>s" }, { "win.inspector", "F12 <Control><Shift>i" }, { "win.bookmark", "<Control>d" }, { "win.pin", "<Control><Shift>d" },
-            { "win.keep", "<Control><Shift>s" }, { "win.library", "<Control><Shift>l" }, { "win.dial", "<Control><Shift>h" }, { "win.pass-on", "<Control><Shift>o" },
+            { "win.keep", "<Control><Shift>s" }, { "win.library", "<Control><Shift>l" }, { "win.dial", "<Control><Shift>h" }, { "win.pass-on", "<Control><Shift>o" }, { "win.explain", "<Control><Shift>e" },
             { "win.next-tab", "<Control>Tab <Control>Page_Down" }, { "win.prev-tab", "<Control><Shift>Tab <Control>Page_Up" },
             { "win.move-tab-back", "<Control><Shift>Page_Up" }, { "win.move-tab-on", "<Control><Shift>Page_Down" },
             { "win.fold-tabs", "F4" }, { "win.fullscreen", "F11" }, { "win.downloads", "<Control>j" }, { "app.new-window", "<Control>n" },

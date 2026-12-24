@@ -37,11 +37,17 @@ theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-
 theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
   source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
 
+# Models' helper client, copied as the theme is, to explain and translate pages. Models itself is only needed at run time
+models_client = []
+foreach f : ['helper', 'answer', 'picker']
+  models_client += configure_file(input: tree / 'apps/models/client' / f + '.vala', output: 'models-' + f + '.vala', copy: true)
+endforeach
+
 vala = meson.get_compiler('vala')
 needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, secret, meson.get_compiler('c').find_library('m', required: false)]
 browser = static_library('online-browser',
-  'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/finds.vala', 'src/dial-model.vala', 'src/dial.vala', 'src/epub.vala', 'src/offers.vala', 'src/permissions.vala', 'src/download-model.vala', 'src/resume.vala', 'src/downloads.vala',
-  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/passwords.vala', theme, theme_resources, resources, version_h,
+  'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/finds.vala', 'src/dial-model.vala', 'src/dial.vala', 'src/epub.vala', 'src/offers.vala', 'src/page-text.vala', 'src/explain.vala', 'src/permissions.vala', 'src/download-model.vala', 'src/resume.vala', 'src/downloads.vala',
+  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/passwords.vala', theme, theme_resources, models_client, resources, version_h,
   dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
     vala.find_library('webkit-more', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src', 'test'))
@@ -67,10 +73,12 @@ passkey_test = executable('online-passkey-test', 'test/passkey-test.vala', 'src/
 library_test = executable('online-library-test', 'test/library-test.vala', 'src/library-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
 download_test = executable('online-download-test', 'test/download-test.vala', 'src/download-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
 epub_test = executable('online-epub-test', 'test/epub-test.vala', 'src/epub.vala', dependencies: [glib, gio])
+page_text_test = executable('online-page-text-test', 'test/page-text-test.vala', 'src/page-text.vala', dependencies: [glib, gio, json])
 dial_test = executable('online-dial-test', 'test/dial-test.vala', 'src/dial-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
 password_test = executable('online-password-test', 'test/password-test.vala', 'src/password-model.vala', dependencies: [glib, gio, secret])
 test('saved passwords: what to offer, and keeping them', password_test)     # (and test/keyring.sh, with a real keyring)
 test('a web page as a book', epub_test)
+test('a page for a model: parts, references and translations', page_text_test, env: ['TREE=' + meson.current_source_dir() / tree])
 test('the dial, which tabs were open when', dial_test)
 test('downloads: going on from where they stopped', download_test)
 test('the Library: keeping, finding and removing pages', library_test)

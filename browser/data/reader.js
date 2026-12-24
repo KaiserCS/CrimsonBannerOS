@@ -21,6 +21,7 @@
     if (adj > top) { top = adj; best = el; }
   }
   const pick = (top >= 3 && best) || document.querySelector('article') || document.querySelector('main') || document.querySelector('[role=main]') || document.body;
+  if (typeof crimsonFound === 'function') crimsonFound(pick, SKIP);     // page-text.js
   const c = pick.cloneNode(true);
   c.querySelectorAll(SKIP).forEach((n) => n.remove());
   c.querySelectorAll('picture source,video,audio').forEach((n) => n.remove());

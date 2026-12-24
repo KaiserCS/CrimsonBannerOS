@@ -44,6 +44,10 @@ popover.finds row { padding: 7px 12px; border-radius: 9px; }
 window.online-window .copy-notice { padding: 6px 8px 6px 16px; }
 window.online-window .copy-notice button:not(.accent) { color: @fg; text-shadow: none; }
 
+/* a model beside the page (explain.vala) */
+window.online-window .explain { padding: 14px; border-left: 1px solid @border; }
+window.online-window .under > .explain { border-left: none; border-top: 1px solid @border; }
+
 /* the rack (rack.vala) */
 window.online-window .rack { min-width: 224px; padding: 0 8px 10px 12px; }
 window.online-window .rack.folded { min-width: 44px; padding: 0 8px 10px 8px; }
