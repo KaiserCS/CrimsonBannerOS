@@ -17,6 +17,7 @@ typedef struct {
 	gboolean cover_pictures;   /* the home page's covers made of what the pages say of themselves */
 	gboolean keep_bookmarks;   /* a bookmarked page goes in the Library too */
 	gboolean save_passwords;   /* offer to save one that was just used */
+	gboolean save_addresses;   /* the same for an address typed into a form */
 	gboolean fold_tabs, tabs_on_top;   /* the rack folded to the sites' pictures; the tabs in a row instead of the rack */
 	char *blocked_sites;       /* one host per line */
 	char **allow_sites;        /* where the blocker is off */

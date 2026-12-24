@@ -46,6 +46,8 @@ It asks for a password of its own when:
 **Bring In from Another Browser…**, in the menu, reads the files that other browsers write: bookmarks as HTML, and passwords as CSV
 from Firefox, Chrome and those made from it, Safari, Bitwarden, KeePassXC and others with a column each for the address, the name and
 the password. It never looks in another browser's own folders.
+The Settings app's Crimson Online page can do that for bookmarks and history (`shell/session/browserimport.vala`), when the other
+browser is on the same computer.
 
 - It says how many there are, and brings in nothing until **Bring In** is pressed.
 - One already saved for the same site and name stays as it is.

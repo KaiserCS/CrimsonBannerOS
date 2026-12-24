@@ -305,7 +305,7 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   *23 Dec 2026: it saves [passwords](browser/PASSWORDS.md) in the desktop's keyring, at the owner's decision, and puts one in
   only when it's chosen (`browser/test/run-selftest.sh`, `browser/test/keyring.sh`). The keyring opens with the sign-in password. Still open:
   an independent security review, and trying it on an installed system. Bookmarks and passwords come in from the files other browsers
-  export (`browser/test/import-test.vala`).*
+  export (`browser/test/import-test.vala`). It [fills in names and addresses](browser/ADDRESSES.md) too (`browser/test/form-test.vala`).*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). The owner tried
   a YubiKey with Google on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review. Passkeys kept on the computer come after.*

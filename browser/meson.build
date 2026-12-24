@@ -47,7 +47,7 @@ vala = meson.get_compiler('vala')
 needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, secret, meson.get_compiler('c').find_library('m', required: false)]
 browser = static_library('online-browser',
   'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/finds.vala', 'src/dial-model.vala', 'src/dial.vala', 'src/epub.vala', 'src/offers.vala', 'src/page-text.vala', 'src/explain.vala', 'src/permissions.vala', 'src/download-model.vala', 'src/resume.vala', 'src/downloads.vala',
-  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/passwords.vala', 'src/import-model.vala', 'src/import.vala', theme, theme_resources, models_client, resources, version_h,
+  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/page-list.vala', 'src/passwords.vala', 'src/form-model.vala', 'src/forms.vala', 'src/import-model.vala', 'src/import.vala', theme, theme_resources, models_client, resources, version_h,
   dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
     vala.find_library('webkit-more', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src', 'test'))
@@ -80,6 +80,8 @@ import_test = executable('online-import-test', 'test/import-test.vala', 'src/imp
   dependencies: [glib, gio, json, soup, webkit, gtk, secret, vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src'))
 test('bookmarks and passwords from other browsers', import_test)
+form_test = executable('online-form-test', 'test/form-test.vala', 'src/form-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
+test('addresses: keeping them, and what goes in a form', form_test)
 test('saved passwords: what to offer, and keeping them', password_test)     # (and test/keyring.sh, with a real keyring)
 test('a web page as a book', epub_test)
 test('a page for a model: parts, references and translations', page_text_test, env: ['TREE=' + meson.current_source_dir() / tree])

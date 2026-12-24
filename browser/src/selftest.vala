@@ -242,6 +242,7 @@ private class SelfTest : Object {
         yield explaining (w);
         yield turning_back (w);
         yield passwords (w);
+        yield addresses (w);
         if (Keys.is_fake ()) yield keys (w); else print ("SKIP security keys: they need redstar-online-fake-key\n");
 
         expect ("pdf");
@@ -465,6 +466,7 @@ private class SelfTest : Object {
                 body = path == "/kept.css" ? "@import 'more.css' screen; .far { width: 10px; background: url(ok.png?ground) }" : ".far { height: 77px } p:not(:defined) { color: red }";
             } else if (path == "/keys") body = KEYS_PAGE;
             else if (path == "/login") body = LOGIN_PAGE;
+            else if (path == "/order") body = ORDER_PAGE;
             else if (path == "/name") body = "<!doctype html><title>Name</title><form action=/login2><input name=login_id autocomplete=username></form>";
             else if (path == "/login2") body = "<!doctype html><title>Password</title><form action=/in><input type=password name=p></form>";
             else if (path == "/visit") body = VISIT_PAGE;
@@ -1320,6 +1322,96 @@ private class SelfTest : Object {
         if (m != null) m.close ();
         app.store.set_permission ("localhost", "passwords", true);
         yield vault.remove (site, "ana");
+    }
+
+    /// The first form says what its boxes are for. The second only names them, and asks for things that no address has.
+    private const string ORDER_PAGE = """<!doctype html><html lang=en><title>Order</title><form id=told action=/in method=post>
+        <input name=a autocomplete="shipping name"><textarea name=b autocomplete="shipping street-address"></textarea><input name=c autocomplete="shipping address-level2">
+        <select name=d autocomplete="shipping address-level1"><option value="">Choose<option value=CA>California<option value=NY>New York</select>
+        <input name=e autocomplete="shipping postal-code"><input name=f autocomplete="billing name"><input name=g type=tel autocomplete="shipping tel" style="opacity:0">
+        <input name=h autocomplete="cc-number"></form>
+        <form id=named action=/in method=post><label>First name <input name=x1></label><label>Last name <input name=x2></label><input id=streetAddress><input name=address2 placeholder="Apt, suite">
+        <label for=x3>Town / City</label><input id=x3><select name=state><option>-</select><input name=zip_code maxlength=5><select name=country><option value=GBR>United Kingdom<option value=USA>United States of America</select>
+        <input name=phoneNumber><input name=email><input name=card_name><input name=coupon></form>
+        <form id=other><input name=city><input name=q placeholder=Search></form>
+        <script>const s = document.getElementById('named'); s.country.onchange = () => setTimeout(() => s.state.innerHTML = s.country.value === 'USA' ? '<option>-<option>Alabama<option>New York' : '<option>-', 200);</script>""";
+
+    private async string address_offered (Tab t, string box) {
+        yield ask (t, "document.activeElement.blur(), 0");
+        yield pause (200);
+        yield ask (t, box + ".focus(), 0");
+        for (int i = 0; i < 10 && t.forms.listed == ""; i++) yield pause (60);
+        return t.forms.listed;
+    }
+
+    private async void addresses (BrowserWindow w) throws Error {
+        string site = "http://localhost:%u".printf (server.get_uris ().data.get_port ()), number = "http://127.0.0.1:%u".printf (server.get_uris ().data.get_port ());
+        var t = w.current;
+        t.view.grab_focus ();
+        yield go (t, site + "/order");
+        check ((yield address_offered (t, "document.forms.told.a")) == "", "with no address saved, a form is left alone");
+        expect ("loaded");
+        yield ask (t, "(f => { f.a.value = 'Ana Ruiz'; f.b.value = '12 Long Street\\nFlat 3'; f.c.value = 'Albany'; f.d.value = 'NY'; f.e.value = '12207'; f.h.value = '4111'; f.requestSubmit(); })(document.forms.told), 0");
+        yield arrived ();
+        for (int i = 0; i < 25 && !t.forms.bar.visible; i++) yield pause (60);
+        check (t.forms.bar.shown_words == "Save the address of Ana Ruiz, 12 Long Street, Flat 3, for other forms?", "sending one brings an offer to save it (%s)".printf (t.forms.bar.shown_words));
+        t.forms.bar.press (true);
+        var book = app.forms.book;
+        check (book.all.length == 1 && book.all[0]["region"] == "New York" && book.all[0]["street"] == "12 Long Street\nFlat 3" && !t.forms.bar.visible, "saved, it's all there");
+
+        // changing it in the window
+        w.activate_action ("addresses", null);
+        yield pause (100);
+        var m = app.forms.open_window;
+        m.edit (book.all[0]);
+        m.type (7, "USA");
+        m.type (8, "+1 518 555 0100");
+        m.type (9, "ana@example.org");
+        m.keep ();
+        check (new Forms.AddressBook (book.file).all[0]["email"] == "ana@example.org", "the Addresses window changes it");
+        m.close ();
+        w.present ();
+
+        yield go (t, site + "/order");
+        t.view.grab_focus ();
+        check ((yield address_offered (t, "document.forms.told.c")) == "Fills in name, street, city, region, postal code|Ana Ruiz", "a form offers it, and says what goes in: not the hidden box (%s)".printf (t.forms.listed));
+        expect ("address-filled");
+        t.forms.choose (0);
+        yield arrived ();
+        var got = yield ask (t, "(f => [f.a, f.b, f.c, f.d, f.e, f.f, f.g, f.h].map(b => b.value.replace('\\n', '/')).join('|'))(document.forms.told)");
+        check (got == "Ana Ruiz|12 Long Street/Flat 3|Albany|NY|12207|||", "chosen, it goes in there only: not the billing part, nor the card (%s)".printf (got));
+
+        check ((yield address_offered (t, "document.forms.named.x2")).has_prefix ("Fills in name, street, city, region, postal code, country, phone, email|"), "a form that doesn't say what its boxes are for is understood (%s)".printf (t.forms.listed));
+        yield ask (t, "document.forms.named.x3.value = 'Troy', 0");
+        expect ("address-filled");
+        t.forms.choose (0);
+        yield arrived ();
+        got = yield ask (t, "[...document.forms.named.elements].map(b => b.value).join('|')");
+        check (got == "Ana|Ruiz|12 Long Street|Flat 3|Troy|New York|12207|USA|+1 518 555 0100|ana@example.org||", "with states that come after the country; what's typed already stays (%s)".printf (got));
+        check ((yield address_offered (t, "document.forms.other.city")) == "" && (yield address_offered (t, "document.forms.named.coupon")) == "", "a search by city isn't an address");
+        check ((yield ask (t, "typeof crimsonFillForm")) == "undefined", "the page can't reach what puts it there");
+
+        yield go (t, number + "/order");
+        check ((yield address_offered (t, "document.forms.told.a")) == "", "a site with no encryption is offered nothing");
+        yield go (t, site + "/order");
+        t.forms.hear ("{\"op\":\"at\",\"site\":\"https://example.org\",\"boxes\":[\"name\"]}");
+        t.forms.hear ("[]");
+        t.forms.hear ("{");
+        t.forms.hear ("{\"op\":\"at\",\"site\":\"%s\",\"boxes\":7}".printf (site));
+        check (t.forms.listed == "", "a message that makes no sense is left alone");
+        t.forms.hear ("{\"op\":\"sent\",\"site\":\"%s\",\"typed\":{\"name\":\"ANA RUIZ\",\"address-line1\":\"12 Long Street Flat 3\",\"postal-code\":\"1\"}}".printf (site));
+        check (!t.forms.bar.visible, "the same address isn't offered again");
+        var other = "{\"op\":\"sent\",\"site\":\"%s\",\"typed\":{\"name\":\"Bo\",\"address-line1\":\"1 Short Street\",\"postal-code\":\"1\"}}".printf (site);
+        t.forms.hear (other);
+        check (t.forms.bar.visible, "another is");
+        t.forms.bar.press (false);
+        t.forms.hear (other);
+        check (!t.forms.bar.visible, "though not twice");
+        app.activate_action ("save-addresses", null);
+        t.forms.hear (other.replace ("Bo", "Cy"));
+        check (!t.forms.bar.visible, "nor when it's turned off");
+        app.activate_action ("save-addresses", null);
+        book.remove (book.all[0]);
     }
 
     /// Other browsers' files.

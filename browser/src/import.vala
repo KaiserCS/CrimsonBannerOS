@@ -82,6 +82,16 @@ public class ImportWindow : Gtk.Window {
         words.xalign = 0;
         words.wrap = true;
         page.append (words);
+        if (Environment.find_program_in_path ("crimson-settings") != null) {
+            var here = Crimson.pill ("Another Browser on This Computer…");
+            here.halign = Gtk.Align.START;
+            here.tooltip_text = "Settings brings in its bookmarks and history, without a file";
+            here.clicked.connect (() => {
+                try { new Subprocess (SubprocessFlags.NONE, "crimson-settings", "crimson-settings:" + Uri.escape_string ("Crimson Online", null, true)); close (); }
+                catch (Error e) { printerr ("online: Settings: %s\n", e.message); }
+            });
+            page.append (here);
+        }
         how ("Firefox", "in Manage Bookmarks, choose Import and Backup, then Export Bookmarks to HTML.", "on the Passwords page, choose Export Passwords from the menu at the top right.");
         how ("Chrome", "in Bookmark Manager, choose Export Bookmarks from the menu at the top right.", "in Google Password Manager, choose Settings, then Export Passwords.");
         how ("Safari", "In the File menu, choose Export Browsing Data to File. Open the .zip file it makes: the bookmarks and the passwords are in it.", null);

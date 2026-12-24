@@ -20,6 +20,7 @@ namespace Online {
 		public bool cover_pictures;
 		public bool keep_bookmarks;
 		public bool save_passwords;
+		public bool save_addresses;
 		public bool fold_tabs;
 		public bool tabs_on_top;
 		public unowned string? blocked_sites;
