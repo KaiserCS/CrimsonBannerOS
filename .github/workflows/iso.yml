@@ -249,7 +249,7 @@ jobs:
             v="${tag#v}"
             awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
             echo >> "$RUNNER_TEMP/notes.md"
-            echo '**Before writing a USB**, [verify the complete ISO](https://github.com/KaiserCS/CrimsonBannerOS/blob/main/README.md#verify-an-installer-iso) with its .iso.sig file. Signatures are added offline after testing. Wait for the signature if it is missing.' >> "$RUNNER_TEMP/notes.md"
+            echo '**Before writing a USB**, [verify the complete ISO](https://github.com/KaiserCS/CrimsonBannerOS/blob/main/README.md#verify-an-installer-iso) with its .iso.sha256 file.' >> "$RUNNER_TEMP/notes.md"
             gh release view "$tag" >/dev/null 2>&1 \
               || gh release create "$tag" --verify-tag --title "Crimson Banner OS $v" --notes-file "$RUNNER_TEMP/notes.md" \
               || gh release view "$tag" >/dev/null   # the other ISO job may have made it at the same moment
@@ -340,7 +340,7 @@ jobs:
             v="${tag#v}"
             awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
             echo >> "$RUNNER_TEMP/notes.md"
-            echo '**Before writing a USB**, [verify the complete ISO](https://github.com/KaiserCS/CrimsonBannerOS/blob/main/README.md#verify-an-installer-iso) with its .iso.sig file. Signatures are added offline after testing. Wait for the signature if it is missing.' >> "$RUNNER_TEMP/notes.md"
+            echo '**Before writing a USB**, [verify the complete ISO](https://github.com/KaiserCS/CrimsonBannerOS/blob/main/README.md#verify-an-installer-iso) with its .iso.sha256 file.' >> "$RUNNER_TEMP/notes.md"
             gh release view "$tag" >/dev/null 2>&1 \
               || gh release create "$tag" --verify-tag --title "Crimson Banner OS $v" --notes-file "$RUNNER_TEMP/notes.md" \
               || gh release view "$tag" >/dev/null   # the other ISO job may have made it at the same moment

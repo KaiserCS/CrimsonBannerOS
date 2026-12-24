@@ -104,7 +104,7 @@ adds commit distance and revision to development builds. Separately distributed
    and changelog, commits and signs the tag. Skipping local checks does not waive
    signature verification. Review the tag before pushing.
 2. The tagged [ISO workflow](.github/workflows/iso.yml) builds and tests images.
-   Complete [offline ISO signing and independent verification](SIGNING.md#installer-iso-signatures).
+   Images get a checksum and [no signature of their own](SIGNING.md#installer-iso-signatures).
 3. Follow the [stable publication procedure](SIGNING.md#stable-package-publication).
    `tools/publish-os.sh` builds the latest release in a temporary worktree.
    `--tag vYY.MM.N` selects a specific tag. Stable publication checks the remote

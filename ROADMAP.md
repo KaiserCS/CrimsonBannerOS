@@ -1,22 +1,35 @@
 # Crimson Banner OS roadmap
 
-**First, sign and verify the 26.12.7 installer.**
-Then shorten the time it takes to check a change, consolidate shared application code
+**First, test and release 27.1.0, codename Monoceros. Features are frozen until then.**
+Afterwards shorten the time it takes to check a change, consolidate shared application code
 and finish the exchange of records between Resources, Planner and Council.
 
 Security incidents, data loss and regressions take precedence throughout.
 The [archived roadmap](ROADMAP-ARCHIVE.md) preserves earlier decisions, release evidence
 and the scope of [Gates A, B and C](ROADMAP-ARCHIVE.md#8-after-the-conversion-depth-before-breadth).
 
-## P0 — Verify the 26.12.7 installer
+## P0 — Release 27.1.0 (Monoceros)
 
-The [26.12.7 release](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/v26.12.7)
-was published on 18 Dec 2026. [Installer ISOs](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/50318984315)
-passed, but the [release assets](https://github.com/KaiserCS/CrimsonBannerOS/releases/expanded_assets/v26.12.7)
-list the ISO and checksum without a detached ISO signature.
+On 23 Dec 2026 the owner froze features and settled the next release: it is 27.1.0, no release
+takes place before January 2027, and the codename Monoceros opens a new era after Project Andromeda.
+Fixes continue. The new features listed further down wait until after it.
 
-- [ ] **Sign and verify the published ISO.** Complete [offline signing](SIGNING.md#installer-iso-signatures),
-  upload the `.iso.sig` and verify a fresh download against the project key.
+- [ ] **Installation.** Run the [ISO workflow](.github/workflows/iso.yml) on `main` with `publish` off and
+  `test_encryption` on. A release tag doesn't run the encrypted install, so start that one by hand.
+  Then install the image on a real computer.
+- [ ] **Upgrade.** Take a computer from 26.12.7 through an update, a restart and a graphical login, with
+  its settings and files intact.
+- [ ] **AMD desktop.** Repeat the [hardware checklist](HARDWARE.md), and try passkeys, rooms, the VPN page,
+  switching people, and installing and removing a program in Software.
+- [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
+  This and an older Intel laptop can follow the release if its notes say what is untested.
+- [ ] **Release notes.** Introduce Monoceros. Say that computers already using our login screen need
+  `sudo crimson-greeter-setup enable` once more, so that signing in opens the keyring.
+- [ ] **Dependencies.** Review the entries the [register](PRINCIPLES.md#dependency-register) still marks as proposed.
+- [ ] **Optional apps.** Publish them again with the release. All 12 have changed since 23 Dec 2026.
+
+Signing the 26.12.7 ISO was dropped on 23 Dec 2026, when the owner decided that installer images need
+[no signature of their own](SIGNING.md#installer-iso-signatures).
 
 ## P1 — Shorten the development cycle
 
