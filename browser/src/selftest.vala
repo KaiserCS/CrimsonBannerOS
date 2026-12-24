@@ -188,19 +188,23 @@ private class SelfTest : Object {
         app.activate_action ("peek-tabs", null);
         w.activate_action ("fold-tabs", null);
         yield pause (300);
-        int wide = w.tabs.get_width (), key_at = place_of (w.current.key, w);
+        int wide = w.tabs.get_width (), page_wide = w.current.view.get_width (), key_at = place_of (w.current.key, w);
         w.rack.show_peek (true);
         yield pause (300);
-        check (w.rack.peeking && !w.rack.has_css_class ("folded") && w.tabs.get_width () == wide && w.rack.get_width () > 200, "folded, it opens over the page, which stays where it was");
+        Graphene.Rect sheet, page = Graphene.Rect.zero ();
+        bool drawn = w.current.sheet.compute_bounds (w, out sheet) && w.current.view.compute_bounds (w, out page);
+        check (w.rack.peeking && !w.rack.has_css_class ("folded") && w.rack.get_width () > 200, "folded, it opens for the pointer");
+        check (drawn && w.rack.reach > 100 && (int) (sheet.origin.x - page.origin.x) == w.rack.reach && w.tabs.get_width () == wide && w.current.view.get_width () == page_wide,
+            "the sheet draws back, and the page on it keeps its place and its width");
         check (place_of (w.current.key, w) == key_at, "and each tab stays at its height, under the pointer");
         w.rack.show_peek (false);
         yield pause (300);
-        check (w.rack.has_css_class ("folded") && w.tabs.get_width () == wide, "and folds again");
+        check (w.rack.has_css_class ("folded") && w.rack.drawn == 0 && w.tabs.get_width () == wide && w.current.view.get_width () == page_wide, "and folds again");
         w.rack.show_peek (true);
         w.activate_action ("fold-tabs", null);
         app.activate_action ("peek-tabs", null);
         yield pause (300);
-        check (!w.rack.peeking && !w.rack.has_css_class ("over") && w.tabs.get_width () < wide, "F4 keeps it open");
+        check (!w.rack.peeking && !w.rack.has_css_class ("over") && w.rack.drawn == 0 && w.tabs.get_width () < wide, "F4 keeps it open");
 
         // a tab's own menu
         var under = (Tab) w.tabs.get_nth_page (0);

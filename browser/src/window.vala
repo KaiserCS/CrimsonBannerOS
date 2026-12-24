@@ -15,7 +15,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     public Gtk.Entry address { get { return tuner.address; } }
     public Rack rack = new Rack ();
     public TabMenu tab_menu;
-    /// The rack's place beside the page. As wide as the rack, but for when that lies open over the page.
+    /// The rack's place beside the page. As wide as the rack, but for when that is open for the pointer.
     private Gtk.Box slot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.SizeGroup as_wide = new Gtk.SizeGroup (Gtk.SizeGroupMode.HORIZONTAL);
     public Gtk.SearchEntry find_entry = new Gtk.SearchEntry ();
@@ -97,6 +97,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         tabs.vexpand = true;
         Crimson.on_glass (tabs.get_first_child ());         // the row of tabs. The pages are sheets, with the theme's own colours
         tabs.switch_page.connect ((p, n) => {
+            ((Tab) p).draw_back (rack.drawn, rack.reach);
             Idle.add (() => {                       // the window can close first
                 if (closing) return Source.REMOVE;
                 update ();
@@ -122,6 +123,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         tab_menu = new TabMenu (this, page);
         rack.busy = () => tab_menu.up;
         rack.peeked.connect (lay_out);
+        rack.slid.connect (() => { if (current != null) current.draw_back (rack.drawn, rack.reach); });
         var menu_key = new Gtk.EventControllerKey ();         // a tab across the top has the keyboard through the notebook
         menu_key.key_pressed.connect ((key, code, mods) => {
             if (current == null || !tabs.is_focus () || !TabMenu.asks (key, mods)) return false;
@@ -454,8 +456,8 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         bool folded = narrow || s.fold_tabs;
         rack.can_peek = folded && s.peek_tabs && rack.visible;
         if (rack.peeking != (slot.width_request >= 0)) {
-            // the page stays where it is, under it
-            if (rack.peeking) { slot.width_request = slot.get_width (); as_wide.remove_widget (rack); }
+            // the page keeps its place and its width; only its sheet's edge moves
+            if (rack.peeking) { slot.width_request = rack.shut_width; as_wide.remove_widget (rack); }
             else { slot.width_request = -1; as_wide.add_widget (rack); }
         }
         // a new tab's page has the bookmarks on it already

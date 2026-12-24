@@ -8,6 +8,8 @@ public class Tab : Gtk.Box {
     /// The tab's key: the site's picture, the title and the close button.
     public Gtk.Box head { get; private set; }
     public Gtk.Box sheet { get; private set; }
+    private Slide sheet_slide;
+    private Slide page_slide;
     /// Its key in the rack (rack.vala).
     public RackKey key { get; private set; }
     public string shown_title { get { return title.label; } }
@@ -133,8 +135,10 @@ public class Tab : Gtk.Box {
         page.append (forms.bar);
         beside.append (over);
         page.append (beside);
-        sheet = Crimson.deck_sheet (page, "under-bar");
-        append (sheet);
+        page_slide = new Slide (page, true);
+        sheet = Crimson.deck_sheet (page_slide, "under-bar");
+        sheet_slide = new Slide (sheet, false);
+        append (sheet_slide);
 
         head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         icon.pixel_size = 16;
@@ -446,6 +450,9 @@ public class Tab : Gtk.Box {
         if (panel == null) { panel = new ExplainPanel (this); beside.append (panel); panel.stack (beside.homogeneous); }
         panel.open.begin ();
     }
+
+    /// Draws the sheet back from its left edge, for the rack; what's on it stays where it is.
+    public void draw_back (int by, int room) { sheet_slide.put (by, room); page_slide.put (by, room); }
 
     /// Whether the panel goes under the page, in a window too narrow for the two side by side.
     public void stack (bool on) {

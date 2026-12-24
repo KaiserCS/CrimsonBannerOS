@@ -42,7 +42,8 @@ study circles joins the catalogue.
 ### Crimson Online
 
 - **A new window.** Tabs sit down the side or across the top, and come back after a crash. The home page has covers of your
-  bookmarks and recent pages, with pinned sites below. Right-click a tab for its own menu, and let the folded tabs open when the pointer rests on them.
+  bookmarks and recent pages, with pinned sites below. Right-click a tab for its own menu, and let the folded tabs open when the pointer rests on them:
+  the page draws back and the names appear beside the pictures.
 - **Staying signed in.** Sites no longer sign you out when the browser closes.
 - **Passwords, addresses and passkeys.** Save them on this computer and choose when each is filled in. Bring bookmarks and
   passwords in from another browser. Sites can also use a security key on USB.

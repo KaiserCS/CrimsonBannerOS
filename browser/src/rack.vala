@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The rack: what's open as a column of keys down the left of the window, the one in front pressed in and lit, with the
-// bookmarks under them. Folded, it's only the sites' pictures. BrowserWindow's notebook holds the pages and their
+// bookmarks under them. Folded, it's only the sites' pictures, and their names beside them while it's open for the
+// pointer. BrowserWindow's notebook holds the pages and their
 // order; this shows it. (Settings → Tabs Across the Top puts the notebook's own tabs back instead.)
 namespace Online {
 
@@ -14,7 +15,9 @@ public class RackKey : Gtk.Box {
     private Gtk.Image picture = new Gtk.Image ();
     private Gtk.Button shut = new Gtk.Button.from_icon_name ("window-close-symbolic");
     private Gtk.Image quiet = quiet_picture ();
+    private string said = "";
     private bool folded;
+    private bool peeking;
     /// One is being dragged: the rack stays as it is.
     public static bool dragging;
 
@@ -36,19 +39,27 @@ public class RackKey : Gtk.Box {
         face.add_css_class ("flat");
         face.add_css_class ("tab-select");
         face.hexpand = true;
+        face.has_tooltip = true;
+        face.query_tooltip.connect ((x, y, by_key, tip) => {
+            if (words.visible && !words.get_layout ().is_ellipsized ()) return false;        // it's there to read
+            tip.set_text (said);
+            return true;
+        });
         lamp.add_css_class ("lamp");
         lamp.valign = Gtk.Align.CENTER;
         words.ellipsize = Pango.EllipsizeMode.END;
         words.width_chars = 6;
         words.max_width_chars = 6;
+        words.add_css_class ("tab-words");
         words.xalign = 0;
         words.hexpand = true;
         picture.pixel_size = 18;
+        letter.width_request = 18;             // as wide as a picture
         var inside = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         inside.append (lamp);
-        inside.append (words);
         inside.append (letter);
         inside.append (picture);
+        inside.append (words);
         face.child = inside;
         face.clicked.connect (() => tab.come_forward ());
         shut.add_css_class ("flat");
@@ -87,7 +98,7 @@ public class RackKey : Gtk.Box {
         var name = tab.shown_title;
         words.label = name;
         if (tab.view.is_muted) name += " (muted)";
-        face.tooltip_text = name;
+        said = name;
         face.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
         shut.update_property (Gtk.AccessibleProperty.LABEL, "Close " + name, -1);
         letter.label = name.get_char (0).toupper ().to_string ();
@@ -98,17 +109,19 @@ public class RackKey : Gtk.Box {
 
     private void lay_out (bool has_picture) {
         quiet.visible = !folded && tab.view.is_muted;
-        lamp.visible = words.visible = shut.visible = !folded;
-        picture.visible = folded && has_picture;
-        letter.visible = folded && !has_picture;
+        lamp.visible = !folded && !peeking;
+        words.visible = shut.visible = !folded;
+        picture.visible = !lamp.visible && has_picture;
+        letter.visible = !lamp.visible && !has_picture;
         ((Gtk.Box) face.child).halign = folded ? Gtk.Align.CENTER : Gtk.Align.FILL;
     }
 
-    public void show_as (bool front, bool fold) {
+    public void show_as (bool front, bool fold, bool peek) {
         if (front) add_css_class ("on"); else remove_css_class ("on");
         face.update_state (Gtk.AccessibleState.SELECTED, front, -1);
-        if (folded == fold) return;
+        if (folded == fold && peeking == peek) return;
         folded = fold;
+        peeking = peek;
         if (fold) add_css_class ("folded"); else remove_css_class ("folded");
         lay_out (tab.view.get_favicon () != null);
     }
@@ -119,16 +132,30 @@ public class Rack : Gtk.Box {
     private Gtk.Box top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.Label heading;
     private Gtk.Button fold;
+    private Gtk.Button add;
+    private Gtk.Label fold_words = new Gtk.Label ("Keep Open");
+    private Gtk.Label add_words = new Gtk.Label ("New Tab");
     private Gtk.Box keys;
     private Gtk.ScrolledWindow keys_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Box lower = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
     private Gtk.ScrolledWindow marks_scroll = new Gtk.ScrolledWindow ();
 
-    /// Folded, it may open over the page while the pointer rests on it. `peeking` says that it has.
-    public bool can_peek { get { return may_peek; } set { may_peek = value; if (!value) { peeking = false; stop_waiting (); } } }
+    /// Folded, it may open while the pointer rests on it, with the page's sheet drawn back (slide.vala). `peeking` says
+    /// that it has, until it's shut again.
+    public bool can_peek { get { return may_peek; } set { may_peek = value; if (!value) { stop_waiting (); stay_shut (); } } }
     private bool may_peek;
     public bool peeking { get; private set; }
     public signal void peeked ();
+    /// The sheet's edge has moved: it's `drawn` back so far, out of `reach`.
+    public signal void slid ();
+    public int drawn { get; private set; }
+    public int reach { get; private set; }
+    /// As wide as it was folded.
+    public int shut_width { get; private set; }
+    private bool opening;
+    private double part;            // 0 shut, 1 open
+    private uint tick;
+    private const int WAY = 170;            // ms, from shut to open
     /// Something of its own is open: it stays until that has closed.
     public delegate bool Busy ();
     public Busy? busy;
@@ -138,7 +165,7 @@ public class Rack : Gtk.Box {
 
     /// Opens it in a moment, if the pointer is still here then.
     private void entered () {
-        if (!may_peek || peeking || waiting != 0) return;
+        if (!may_peek || opening || waiting != 0) return;
         waiting = Timeout.add (REST, () => {
             waiting = 0;
             if (under_pointer ()) { show_peek (true); watch (); }
@@ -149,8 +176,8 @@ public class Rack : Gtk.Box {
     private void watch () {
         int off = 0;
         waiting = Timeout.add (LOOK, () => {
-            if (peeking && (RackKey.dragging || busy != null && busy () || under_pointer ())) { off = 0; return Source.CONTINUE; }
-            if (peeking && ++off < 3) return Source.CONTINUE;
+            if (opening && (RackKey.dragging || busy != null && busy () || under_pointer ())) { off = 0; return Source.CONTINUE; }
+            if (opening && ++off < 3) return Source.CONTINUE;
             waiting = 0;
             show_peek (false);
             return Source.REMOVE;
@@ -169,9 +196,63 @@ public class Rack : Gtk.Box {
     private void stop_waiting () { if (waiting != 0) { Source.remove (waiting); waiting = 0; } }
     /// (Public for the self-test, which has no pointer.)
     public void show_peek (bool open) {
-        if (open == peeking || open && !may_peek) return;
-        peeking = open;
-        peeked ();
+        if (open == opening || open && !may_peek) return;
+        opening = open;
+        if (open && !peeking) {
+            shut_width = (int) bounds ().size.width;
+            peeking = true;
+            peeked ();
+            int wide;
+            measure (Gtk.Orientation.HORIZONTAL, -1, null, out wide, null, null);
+            reach = int.max (0, wide - shut_width);
+        }
+        if (!Gtk.Settings.get_default ().gtk_enable_animations || !get_mapped ()) { arrive (open ? 1 : 0); return; }
+        if (tick != 0) return;              // on its way: it turns round
+        int64 last = 0;
+        tick = add_tick_callback ((w, clock) => {
+            int64 now = clock.get_frame_time ();
+            double step = last == 0 ? 0 : (now - last) / (WAY * 1000.0);
+            last = now;
+            part = (part + (opening ? step : -step)).clamp (0, 1);
+            if (part != (opening ? 1 : 0)) { move (); return Source.CONTINUE; }
+            tick = 0;
+            arrive (part);
+            return Source.REMOVE;
+        });
+    }
+    private void move () {
+        drawn = (int) Math.round (reach * part * part * (3 - 2 * part));
+        slid ();
+        queue_draw ();
+    }
+    private void arrive (double at) {
+        part = at;
+        if (at == 0) reach = 0;
+        move ();
+        if (at == 0 && peeking) { peeking = false; peeked (); }
+    }
+    /// Shut at once, by who is laying the window out.
+    private void stay_shut () {
+        if (!peeking) return;
+        if (tick != 0) { remove_tick_callback (tick); tick = 0; }
+        opening = peeking = false;
+        part = reach = 0;
+        move ();
+    }
+    /// With its padding, which get_width () leaves out.
+    private Graphene.Rect bounds () {
+        Graphene.Rect all;
+        if (!compute_bounds (this, out all)) all = Graphene.Rect.zero ();
+        return all;
+    }
+    /// Only as far as the sheet's edge.
+    protected override void snapshot (Gtk.Snapshot s) {
+        if (!peeking) { base.snapshot (s); return; }
+        var all = bounds ();
+        all.size.width = shut_width + drawn;
+        s.push_clip (all);
+        base.snapshot (s);
+        s.pop ();
     }
     public override void dispose () { stop_waiting (); base.dispose (); }
 
@@ -185,7 +266,10 @@ public class Rack : Gtk.Box {
         fold = BrowserWindow.tool ("sidebar-show-symbolic", "Fold the tabs", "F4", "win.fold-tabs");
         top.append (heading);
         top.append (fold);
-        top.append (BrowserWindow.tool ("tab-new-symbolic", "New tab", "Ctrl+T", "win.new-tab"));
+        add = BrowserWindow.tool ("tab-new-symbolic", "New tab", "Ctrl+T", "win.new-tab");
+        top.append (add);
+        worded (fold, fold_words);
+        worded (add, add_words);
         append (top);
         var pointer = new Gtk.EventControllerMotion ();
         pointer.enter.connect (() => entered ());
@@ -209,6 +293,18 @@ public class Rack : Gtk.Box {
         marks_scroll.vexpand = true;
         lower.append (marks_scroll);
         append (lower);
+    }
+
+    /// The key's name beside its picture, for when the rack is open for the pointer.
+    private static void worded (Gtk.Button key, Gtk.Label words) {
+        var inside = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        inside.halign = Gtk.Align.CENTER;
+        inside.append (new Gtk.Image.from_icon_name (key.icon_name));
+        inside.append (words);
+        key.child = inside;
+        key.add_css_class ("image-button");
+        words.add_css_class ("key-words");
+        words.visible = false;
     }
 
     private static Gtk.Label title (string words) {
@@ -235,14 +331,18 @@ public class Rack : Gtk.Box {
     }
 
     public void show_as (Tab? front, bool folded, bool can_fold, bool bookmarks) {
-        for (var k = keys.get_first_child (); k != null; k = k.get_next_sibling ()) ((RackKey) k).show_as (((RackKey) k).tab == front, folded);
+        for (var k = keys.get_first_child (); k != null; k = k.get_next_sibling ()) ((RackKey) k).show_as (((RackKey) k).tab == front, folded, peeking);
         if (folded) add_css_class ("folded"); else remove_css_class ("folded");
         if (peeking) add_css_class ("over"); else remove_css_class ("over");
-        // as high as it was, so that no other tab comes under the pointer
-        if (peeking != (top.height_request >= 0)) top.height_request = peeking ? top.get_height () : -1;
-        top.orientation = folded ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
-        heading.visible = !folded;
+        // open for the pointer, every key stays where it was and has its name beside it
+        bool column = folded || peeking;
+        top.orientation = column ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
+        heading.visible = !column;
         top.halign = folded ? Gtk.Align.CENTER : Gtk.Align.FILL;
+        foreach (var words in new Gtk.Label[] { fold_words, add_words }) {
+            words.visible = peeking;
+            words.get_parent ().halign = peeking ? Gtk.Align.START : Gtk.Align.CENTER;
+        }
         fold.visible = can_fold;
         fold.tooltip_text = peeking ? "Keep the tabs open (F4)" : folded ? "Unfold the tabs (F4)" : "Fold the tabs (F4)";
         fold.update_property (Gtk.AccessibleProperty.LABEL, peeking ? "Keep the tabs open" : folded ? "Unfold the tabs" : "Fold the tabs", -1);
