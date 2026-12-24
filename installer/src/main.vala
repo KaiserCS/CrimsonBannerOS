@@ -4,8 +4,8 @@
 //   crimson-installer --test-plan FILE      fills its fields from FILE (KEY=VALUE lines: disk, fs, fullname, user,
 //                                           password, hostname, autologin, keyboard, timezone), goes through the
 //                                           pages and installs; exits 0 once installed, 1 if not (the ISO's test)
-//   crimson-installer --sample [PAGE]       a page with sample choices, touching nothing: region, disk, account,
-//                                           review, installing, done or failed
+//   crimson-installer --sample [PAGE]       a page with sample choices, touching nothing: region, disk, alongside,
+//                                           encrypted, manual, account, review, installing, done or failed
 //   ... --screenshot FILE                   that page drawn to FILE (PNG), then closed (CI's check)
 using Installer;
 
@@ -24,7 +24,7 @@ int main (string[] args) {
         else if (args[i] == "--help" || args[i] == "-h") {
             print ("crimson-installer: puts Crimson Banner OS on this computer's disk.\n" +
                    "  --test-plan FILE   install to the explicit disk in FILE (for the ISO's test)\n" +
-                   "  --sample [PAGE]    a page with sample choices: region, disk, manual, manual-review, manual-change, account, review, installing, done, failed\n" +
+                   "  --sample [PAGE]    a page with sample choices: region, disk, alongside, encrypted, manual, manual-review, manual-change, account, review, installing, done, failed\n" +
                    "  --screenshot FILE  draw it to FILE, then close\n");
             return 0;
         }
@@ -62,9 +62,11 @@ int main (string[] args) {
     int result = 0;
     var app = new Gtk.Application ("org.redstaros.Installer", ApplicationFlags.NON_UNIQUE);
     app.activate.connect (() => {
+        // always dark and always crimson: nobody has chosen a theme or an accent yet, but high contrast may be on
         Crimson.Theme.apply_mode (Crimson.Mode.DARK);
+        Crimson.Theme.set_high_contrast (Crimson.Theme.high_contrast_from_settings ());
         var css = new Gtk.CssProvider ();
-        css.load_from_string (InstallerWindow.CSS);
+        css.load_from_resource ("/org/redstaros/installer/installer.css");
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
         var win = new InstallerWindow (app, mode);
         win.finished.connect ((ok, why) => {

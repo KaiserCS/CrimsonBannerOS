@@ -84,7 +84,7 @@ installer)
   installer/build.sh
   meson test -C installer/build --print-errorlogs
   installer/test/ui-flow.sh installer/build
-  for page in region disk manual manual-review manual-change account review installing done failed; do
+  for page in region disk alongside encrypted manual manual-review manual-change account review installing done failed; do
     draw installer-$page installer/build/crimson-installer --sample $page
   done
   ;;

@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The installer's own parts (DESIGN.md, "Installer"). Its keys, fields, menus, panels and trays are the deck's
+   (crimson-gtk/data/deck.css), and its banner and foot are on the glass (glass.css): only what no other program has is here. */
+window.installer { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
+
+/* words */
+.page { padding: 24px 0 18px; }
+.page > * { margin-bottom: 14px; }
+.page > *:last-child { margin-bottom: 0; }
+.h1 { font-size: 25px; font-weight: 600; }
+.h1.big { font-size: 30px; }
+.h2 { font-size: 18px; font-weight: 600; }
+.lead { font-size: 14px; color: mix(@fg, @muted, 0.5); }
+.body { font-size: 14px; color: mix(@fg, @muted, 0.4); }
+.field-label { font-size: 13px; color: mix(@fg, @muted, 0.6); }
+.note { font-size: 12px; color: @muted; }
+.note.bad { color: #FF8A95; }
+.note.good { color: #8FD3A9; }
+button.link-like { background: none; border: none; box-shadow: none; color: @accent_text; padding: 2px 4px; min-height: 0; font-size: 13px; }
+button.link-like:hover { color: @fg; text-decoration: underline; }
+entry.field, passwordentry.field, dropdown.field > button { min-height: 26px; font-size: 14px; }
+passwordentry.field, .field > text { font-size: 14px; }
+
+/* the banner and the foot */
+.rail-step { font-size: 14px; color: rgba(255, 255, 255, 0.72); }
+.rail-step.done { color: rgba(255, 255, 255, 0.90); }
+.rail-step.current { color: #FFFFFF; font-weight: 700; }
+.foot { min-height: 40px; padding: 10px 16px 12px 18px; }
+.foot-note { font-size: 13px; }
+
+/* the world, under display glass */
+worldmap { background-color: @lcd_glass; border-radius: 12px;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.6), 0 1px 0 1px rgba(255, 255, 255, 0.09); }
+
+/* the drives and the ways to use one: raised, the chosen one pressed in */
+button.drive, checkbutton.choice { color: @fg; border: none; border-radius: 12px; background-color: mix(@backdrop_top, @fg, 0.05);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.0) 45%, rgba(0, 0, 0, 0.08));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 3px rgba(0, 0, 0, 0.30); }
+button.drive { padding: 10px 12px; font-weight: normal; }
+checkbutton.choice { padding: 9px 14px; }
+button.drive:hover, checkbutton.choice:hover { background-color: mix(@backdrop_top, @fg, 0.09); }
+button.drive:checked, checkbutton.choice:checked { background-color: mix(@backdrop_top, @accent, 0.14);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.04));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px alpha(@accent, 0.85), 0 0 8px alpha(@accent, 0.25), 0 1px rgba(255, 255, 255, 0.06); }
+button.drive:disabled, checkbutton.choice:disabled { opacity: 0.5; }
+.choice-title { font-size: 14px; font-weight: 600; }
+.choice-text { font-size: 12.5px; color: mix(@fg, @muted, 0.75); }
+.before-after { padding: 12px 16px; }
+
+/* the partitions to choose from */
+.editor { padding: 0 4px; }
+.parts > label { padding: 7px 16px 7px 0; border-bottom: 1px solid @panel_border; }
+.parts > button { border-bottom: 1px solid @panel_border; border-radius: 0; }
+.table-head { font-size: 12px; color: @muted; }
+.table-cell { font-size: 13px; color: mix(@fg, @muted, 0.4); }
+.table-cell-on { font-size: 13px; font-weight: 600; }
+.options > title { font-size: 13px; color: mix(@fg, @muted, 0.4); }
+
+/* the account's tile */
+.tile { padding: 12px 18px; }
+.person { min-width: 58px; min-height: 58px; border-radius: 999px; background-color: @accent; color: #FFFFFF; font-size: 26px; font-weight: 600; }
+.tick { font-size: 13px; }
+levelbar.strength trough { min-height: 6px; border-radius: 3px; border: none; background-color: rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.70), 0 1px rgba(255, 255, 255, 0.08); }
+levelbar.strength block.filled { border: none; border-radius: 3px; background-color: #3FA66B; }
+levelbar.strength.weak block.filled { background-color: @warning; }
+levelbar.strength block.empty { background: none; border: none; }
+
+/* the review */
+.review { padding: 2px 18px; }
+.review-row { padding: 9px 0; border-bottom: 1px solid @panel_border; }
+.review-row:last-child { border-bottom: none; }
+.review-key { font-size: 13px; color: @muted; }
+.review-value { font-size: 13.5px; }
+.warning { padding: 11px 14px; border-radius: 12px; background-color: alpha(@danger, 0.13); box-shadow: inset 0 0 0 1px alpha(@danger, 0.50); }
+.warning-text { font-size: 13px; color: #FFD7DB; }
+.warning image { color: #FF8A95; }
+
+/* installing */
+.readout { padding: 10px 18px 12px; }
+.readout-words { font-size: 12.5px; color: @lcd_text; }
+progressbar.install trough { min-height: 10px; border: none; border-radius: 999px; background-color: rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.70), 0 1px rgba(255, 255, 255, 0.08); }
+progressbar.install progress { min-height: 10px; border: none; border-radius: 999px; background-color: @accent;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.0) 55%, rgba(0, 0, 0, 0.15));
+    box-shadow: 0 0 6px alpha(@accent, 0.60); }
+.steps { padding: 10px 18px 10px 14px; border-radius: 12px; }
+.steps > box { min-height: 23px; }
+.step-line { font-size: 13px; color: @muted; }
+.step-line.done { color: mix(@fg, @muted, 0.3); }
+.step-line.now { color: @fg; font-weight: 600; }
+.tip { padding: 20px 22px; }
+.tip-dot { min-width: 7px; min-height: 7px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.16); }
+.tip-dot.on { min-width: 20px; background-color: @accent; }
+
+/* the end */
+.number { min-width: 26px; min-height: 26px; border-radius: 999px; background-color: @accent; color: #FFFFFF; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.error-text { font-size: 14px; padding: 14px 16px; border-radius: 12px; }
+
+/* high contrast: black with white edges, and yellow on what's chosen or done */
+.high-contrast worldmap, .high-contrast button.drive, .high-contrast checkbutton.choice, .high-contrast .warning, .high-contrast .steps,
+.high-contrast .error-text, .high-contrast levelbar.strength trough, .high-contrast progressbar.install trough {
+    background: #000000; box-shadow: none; border: 1px solid #FFFFFF; }
+.high-contrast button.drive:checked, .high-contrast checkbutton.choice:checked { border: 2px solid #FFD700; }
+.high-contrast levelbar.strength block.filled, .high-contrast progressbar.install progress, .high-contrast .tip-dot.on { background: #FFD700; box-shadow: none; }
+.high-contrast .person, .high-contrast .number { border: 1px solid #FFFFFF; }
+.high-contrast label.note, .high-contrast label.lead, .high-contrast label.body, .high-contrast label.field-label, .high-contrast label.choice-text,
+.high-contrast label.review-key, .high-contrast label.step-line, .high-contrast label.table-head, .high-contrast label.table-cell,
+.high-contrast label.warning-text, .high-contrast button.link-like { color: #FFFFFF; }

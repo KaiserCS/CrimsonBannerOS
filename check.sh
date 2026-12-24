@@ -342,7 +342,7 @@ sec_installer() {
     check ui "every page driven, with a stand-in for crimson-install-system (installer/test/ui-flow.sh)" installer/test/ui-flow.sh installer/build
   fi
   if with_comp screenshot "the installer's pages drawn"; then
-    for page in region disk manual manual-review manual-change account review installing done failed; do
+    for page in region disk alongside encrypted manual manual-review manual-change account review installing done failed; do
       shot "page $page drawn" installer/build/crimson-installer --sample $page
     done
   fi
