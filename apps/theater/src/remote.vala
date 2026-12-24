@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What a remote, a keyboard or a gamepad asks for, all as the same few actions; where a press of an arrow lands; and
-// the on-screen keyboard's keys. Infrared and HDMI-CEC remotes come as keyboards. No GTK.
+// What a remote, a keyboard or a gamepad asks for, all as the same few actions, and where a press of an arrow lands.
+// Infrared and HDMI-CEC remotes come as keyboards. No GTK.
 namespace Theater {
 
 public enum Action { NONE, UP, DOWN, LEFT, RIGHT, OK, BACK, OPTIONS, HOME, PLAY, PREVIOUS, NEXT, SEARCH }
@@ -97,15 +97,5 @@ public double scrolled (double now, double page, double all, double start, doubl
     if (start + width + room > to + page) to = start + width + room - page;
     return double.max (0, double.min (to, all - page));
 }
-
-/// The rows of the on-screen keyboard. A name longer than a letter is a key that does something.
-public string[] keyboard_rows (bool symbols, bool shift, bool address) {
-    if (symbols) return { "1 2 3 4 5 6 7 8 9 0", "@ # $ % & * ( ) - _", "! ? : ; ' \" / \\ + =", "abc [ ] { } < > | ~ delete", keyboard_foot (address) };
-    var rows = new string[] { "1 2 3 4 5 6 7 8 9 0", "q w e r t y u i o p", "a s d f g h j k l -", "shift z x c v b n m . delete" };
-    if (shift) { rows[1] = rows[1].up (); rows[2] = rows[2].up (); rows[3] = "shift Z X C V B N M . delete"; }
-    rows += keyboard_foot (address);
-    return rows;
-}
-private string keyboard_foot (bool address) { return address ? "symbols / space .com .org done" : "symbols , space ' done"; }
 
 }

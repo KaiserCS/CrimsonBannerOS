@@ -4,6 +4,7 @@
 const string WORLD = "couch";
 
 WebKit.WebView view;
+int wanted;         // how often the page asked for the keyboard
 
 async string ask (string js, string? world = WORLD) {
     try {
@@ -15,6 +16,11 @@ async string ask (string js, string? world = WORLD) {
 async void want (string js, string words, string what, string? world = WORLD) {
     var got = yield ask (js, world);
     if (!(words in got)) error ("%s: got «%s», expected «%s» in it", what, got, words);
+}
+
+/// The cursor on the middle of this.
+async void point_at (string what) {
+    yield ask ("{ couch.cursor (true); couch.point (-10000000, 0); couch.point (0, -10000000); scrollTo (0, 0); const r = document.querySelector ('%s').getBoundingClientRect (); couch.point ((r.left + r.width / 2) * 100, (r.top + r.height / 2) * 100); }".printf (what));
 }
 
 async void all () {
@@ -53,6 +59,30 @@ async void all () {
     yield ask ("couch.cursor (false)");
     yield want ("couch.move ('down')", "\"moved\":true", "from link to link again");
     yield want ("couch.watching ()", "false", "no film on the page");
+    // boxes: the keys that suit them, one after another, and when the keyboard is wanted
+    yield ask ("couch.cursor (false); scrollTo (0, 0); for (const e of document.querySelectorAll ('[hidden]')) e.hidden = false");
+    yield point_at ("[name=who]");
+    yield want ("couch.press ()", "\"keys\":\"email\"", "an email box's keys");
+    yield want ("couch.press ()", "\"next\":true", "another box after it");
+    yield want ("couch.fill ('rosa@example.org', false)", "\"taken\":true", "typed");
+    yield want ("couch.after ()", "\"secret\":true", "on to the password");
+    yield want ("couch.box (false)", "\"next\":false", "the last box");
+    yield ask ("couch.fill ('spark', true)");
+    yield want ("document.title", "sent rosa@example.org spark", "Enter sends the form", null);
+    yield point_at ("#day");
+    yield want ("couch.press ()", "\"keys\":\"number\",\"hint\":\"2026-12-31\"", "a date's keys, and how it's written");
+    yield want ("couch.fill ('next week', true)", "\"taken\":false", "what it won't take");
+    yield want ("couch.fill ('2026-05-01', true)", "\"taken\":true", "what it will");
+    yield point_at ("#fixed");
+    yield want ("couch.press (); document.title", "pressed fixed", "a box that can't be typed in is pressed");
+    wanted = 0;
+    yield point_at ("#glass");
+    yield ask ("couch.press ()");
+    yield want ("couch.box (true)", "\"name\":\"Search here\"", "the box the page chose");
+    if (wanted != 1) error ("the keyboard was asked for %d times, expected once", wanted);
+    yield ask ("document.getElementById ('box').blur (); document.getElementById ('box').focus ()", null);
+    yield want ("couch.box (true)", "\"kind\":\"text\"", "a box the page chose by itself");
+    if (wanted != 1) error ("the keyboard came up with nothing pressed");
     yield want ("typeof window.couch", "undefined", "the page can't see it", null);
     print ("couch: ok\n");
 }
@@ -68,6 +98,7 @@ int main (string[] args) {
     var ucm = new WebKit.UserContentManager ();
     ucm.add_script (new WebKit.UserScript.for_world (script, WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, null, null));
     ucm.register_script_message_handler ("couch", WORLD);
+    ucm.script_message_received.connect ((v) => { if (v.to_string () == "type") wanted++; });
     view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", new WebKit.NetworkSession.ephemeral (), "user-content-manager", ucm);
     var w = new Gtk.Window ();
     w.set_default_size (1000, 700);

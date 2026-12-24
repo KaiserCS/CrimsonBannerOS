@@ -442,7 +442,8 @@ public bool finds (string words, string text) {
     return true;
 }
 
-private string plain (string text) {
+/// Small letters without their accents, to compare by.
+public string plain (string text) {
     var s = new StringBuilder ();
     unichar c;
     var d = text.normalize (-1, NormalizeMode.ALL) ?? text;
