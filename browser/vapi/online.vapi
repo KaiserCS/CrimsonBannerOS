@@ -22,6 +22,7 @@ namespace Online {
 		public bool save_passwords;
 		public bool save_addresses;
 		public bool fold_tabs;
+		public bool peek_tabs;
 		public bool tabs_on_top;
 		public unowned string? blocked_sites;
 		[CCode (array_length = false, array_null_terminated = true)]

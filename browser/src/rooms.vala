@@ -91,6 +91,16 @@ public class Rooms : Object {
         return w;
     }
 
+    /// A page in the room `id`, or in an ordinary window for "".
+    public void open_in (string id, string url) {
+        var r = id != "" ? list.find (id) : null;
+        if (r != null) { open (r, url); return; }
+        if (id != "") return;
+        var w = app.ordinary_window ();
+        w.add_tab (url, true);
+        w.present ();
+    }
+
     /// The tabs in each open one, to bring back.
     public void note () {
         bool changed = false;
@@ -136,7 +146,7 @@ public class Rooms : Object {
         var to = link ? hit.link_uri : t.address ();
         if (!to.has_prefix ("http://") && !to.has_prefix ("https://")) return;
         var items = new List<WebKit.ContextMenuItem> ();
-        if (w.room != null) items.append (way ("open-ordinary", "No Room", () => { var o = app.ordinary_window (); o.add_tab (to, true); o.present (); }));
+        if (w.room != null) items.append (way ("open-ordinary", "No Room", () => open_in ("", to)));
         foreach (var r in list.all) if (r != w.room) items.append (way ("open-" + r.id, r.name.replace ("_", "__"), () => open (r, to)));
         if (items.length () == 0) return;
         menu.append (new WebKit.ContextMenuItem.separator ());
