@@ -70,14 +70,17 @@ every time. Name one or more to make only those (`python3 branding/abstracts.py 
 | `threads-4k.jpg` | **Threads**: ribbons of lit thread on graphite | Banner and the nebulae |
 | `porcelain-4k.jpg` | **Porcelain**: the same thread on white, for the light theme | Daylight |
 
-They follow the accent. The files are crimson on greys, and the desktop and Wallpapers turn the crimson into whatever
+## Wallpapers in the person's accent
+
+The three above, **Folds** and the three nebulae [below](#pictures-by-others) follow the accent. The files are crimson on greys, and the desktop and Wallpapers turn the crimson into whatever
 accent is chosen as they show them, a theme pack's own too (`crimson-gtk/accentpicture.vala`, which names the files that
-do). The other wallpapers keep their own colours.
+do). Banner, Deck and Daylight show the emblem, so they stay crimson. Flatirons, Paranal Sunset and Twilight keep their
+own colours.
 
 ## Pictures by others
 
 Since 23 Dec 2026 the wallpaper collection has five photographs and a painting beside our own. The **Cone Nebula**
-in crimson and graphite is the default. They replace the red-star collection, and a galaxy picture whose source and
+in the person's accent (crimson until they pick another) and graphite is the default. They replace the red-star collection, and a galaxy picture whose source and
 licence nobody had recorded. A person who had chosen one of those gets the default.
 
 | File in `assets/wallpapers` | Picture | Made by | Licence |

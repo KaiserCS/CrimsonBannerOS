@@ -189,7 +189,7 @@ public class Desktop : Gtk.ApplicationWindow {
         }
     }
 
-    /// Ember, Threads and Porcelain in the chosen accent; false for any other picture, or one that can't be read.
+    /// A wallpaper that follows the accent (Crimson.AccentPicture), in the chosen one; false for any other picture, or one that can't be read.
     /// Every change of a setting comes through here, so it's drawn again only for another picture or accent.
     private bool show_in_accent (string path) {
         if (!Crimson.AccentPicture.follows (path, Session.Paths.wallpapers_dir ())) return false;

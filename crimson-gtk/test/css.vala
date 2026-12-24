@@ -71,7 +71,10 @@ int main (string[] args) {
     // never changed
     Test.add_data_func ("/theme/accent-picture", () => {
         assert (Crimson.AccentPicture.follows ("/usr/pictures/ember-4k.jpg", "/usr/pictures"));
-        assert (!Crimson.AccentPicture.follows ("/usr/pictures/cone-nebula-4k.jpg", "/usr/pictures"));
+        assert (Crimson.AccentPicture.follows ("/usr/pictures/cone-nebula-4k.jpg", "/usr/pictures"));
+        // the emblem is crimson whatever the accent, and a photograph keeps its colours
+        foreach (var own in new string[] { "crimson-banner", "crimson-deck", "crimson-daylight", "flatirons" })
+            assert (!Crimson.AccentPicture.follows ("/usr/pictures/" + own + "-4k.jpg", "/usr/pictures"));
         assert (!Crimson.AccentPicture.follows ("/home/comrade/ember-4k.jpg", "/usr/pictures"));
         var drawn = new Gdk.Pixbuf (Gdk.Colorspace.RGB, false, 8, 3, 2);      // 3 wide: its rows are padded
         drawn.fill ((uint32) 0x808080FF);

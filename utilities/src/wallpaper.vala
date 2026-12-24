@@ -823,16 +823,20 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             b.add_css_class ("wall-card");
             var name = Path.get_basename (f);
             bool follows = Crimson.AccentPicture.follows (f, prefs.lookup ("CollectionFolder") ?? "");
-            var credit = follows ? "Follows your accent colour" : credits[name];
-            b.tooltip_text = credit != null ? name + "\n" + credit : name;
-            b.update_property (Gtk.AccessibleProperty.LABEL, credit != null ? name + ", " + wall_credit_short (credit) : name, -1);
+            // the plaque's lines, and the tooltip's, whose credit keeps its web address
+            string[] plaque_lines = {}, lines = { name };
+            if (credits[name] != null) { plaque_lines += wall_credit_short (credits[name]); lines += credits[name]; }
+            if (follows) { plaque_lines += "Follows your accent colour"; lines += "Follows your accent colour"; }
+            b.tooltip_text = string.joinv ("\n", lines);
+            b.update_property (Gtk.AccessibleProperty.LABEL,
+                               plaque_lines.length > 0 ? name + ", " + string.joinv (", ", plaque_lines) : name, -1);
             var pic = new Gtk.Picture ();
-            if (credit != null) {
+            if (plaque_lines.length > 0) {
                 // who made it, on a plaque under the print: their licences ask for it where the picture is shown
-                // (or, on ours that do, that it follows the accent)
+                // (or, on those that do, that it follows the accent)
                 var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
                 card.append (frame (pic));
-                var plaque = new Gtk.Label (wall_credit_short (credit));
+                var plaque = new Gtk.Label (string.joinv ("\n", plaque_lines));
                 plaque.add_css_class ("wall-badge");
                 plaque.add_css_class ("wall-credit");
                 plaque.wrap = true;

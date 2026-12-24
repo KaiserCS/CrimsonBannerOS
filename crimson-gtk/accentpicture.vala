@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The wallpapers that follow the accent: Ember, Threads and Porcelain (branding/abstracts.py) are drawn in crimson on
-// greys, and shown in whatever accent the person has chosen, a theme pack's own too. The desktop and Wallpapers share
+// The wallpapers that follow the accent: the nebulae (branding/photos.py), Folds, and Ember, Threads and Porcelain
+// (branding/abstracts.py) are crimson on greys, and shown in whatever accent the person has chosen, a theme pack's own too. The desktop and Wallpapers share
 // this, so the print in Wallpapers is the picture the desktop shows. The files themselves are never changed.
 namespace Crimson.AccentPicture {
 
-/// The ones in the collection that follow the accent. Any other picture is shown as it is.
-public const string[] FILES = { "ember-4k.jpg", "threads-4k.jpg", "porcelain-4k.jpg" };
+/// The ones in the collection that follow the accent. Any other picture is shown as it is: Banner, Deck and Daylight
+/// show the emblem, which is crimson whatever the accent (DESIGN.md, `@brand`), and the rest have colours of their own.
+public const string[] FILES = { "cone-nebula-4k.jpg", "blazing-starbirth-4k.jpg", "prawn-nebula-4k.jpg", "crimson-folds-4k.jpg",
+                                "ember-4k.jpg", "threads-4k.jpg", "porcelain-4k.jpg" };
 
 /// Whether the picture at `path` is one of them, in the `collection` folder: a file of the person's own with the same
 /// name is left alone.
