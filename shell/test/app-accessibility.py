@@ -78,7 +78,7 @@ try:
         press("f6")
         expect("Cancel")
         press("enter")
-        expect("Element")
+        expect("More about Atlas")
         press("+ctrl f -ctrl")
         expect("Search programs")
         for query, name, summary in (("inkscape", "Inkscape", "Vector drawing"),
@@ -86,7 +86,7 @@ try:
             press(" ".join(query) + " down")
             assert summary in expect(name)
             press("enter")
-            expect("‹  Back")
+            expect("Back to Search")
             press("esc")
             expect(name)
             press("f6")

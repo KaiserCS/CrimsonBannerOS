@@ -235,6 +235,22 @@ public async HashTable<string, string> pacman_versions () {
     return parse_pacman_q (code == 0 && text != null ? text : "");
 }
 
+/// The Start menu entries pacman's packages brought, by package.
+public async HashTable<string, GenericArray<string>> package_entries () {
+    const string FOLDER = "/usr/share/applications";
+    var pacman = Environment.find_program_in_path ("pacman");
+    string[] argv = { pacman ?? "", "-Qo" };
+    try {
+        var d = Dir.open (FOLDER);
+        string? n;
+        while ((n = d.read_name ()) != null) if (n.has_suffix (".desktop")) argv += Path.build_filename (FOLDER, n);
+    } catch (Error e) { }
+    if (pacman == null || argv.length == 2) return parse_owners ("");
+    // an entry no package owns makes pacman answer with an error, beside the answers for the rest
+    int code;
+    return parse_owners ((yield output_of (argv, 30, out code)) ?? "");
+}
+
 /// The packages Software installed from Arch's repositories and the AUR (~/.local/share/redstaros/software-packages:
 /// "arch NAME" or "aur NAME" a line), so Installed can show them among the system's thousand.
 private string package_records_file () {

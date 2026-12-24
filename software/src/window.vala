@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Software's window: a sidebar (Explore, Crimson Banner, Categories, Installed, Updates, and "Free software only"), a
-// top bar (what Software is doing, and the search), and the page. Programs, not sources: the same program from our
-// catalogue, Arch, Flathub, AppImageHub or the AUR is one card, and its page says where it can come from ("Get it
-// from", Arch suggested after our own). Packages that aren't programs (libraries, fonts, tools) have pages too,
-// reached from what a program needs and from the search. When the window is narrow the sidebar keeps only its icons
-// and a program's page puts its sources under its description.
+// Software's window: a sidebar (Explore, Crimson Banner, Installed, Updates, the categories, and "Free software only"),
+// a top bar (the way back, what Software is doing, and the search), and the page. Programs, not sources: the same
+// program from our catalogue, Arch, Flathub, AppImageHub or the AUR is one card, and its page has Install beside its
+// name with a menu of where to get it from (Arch suggested after our own). Packages that aren't programs (libraries,
+// fonts, tools) have pages too, reached from what a program needs and from the search. When the window is narrow the
+// sidebar keeps only its icons, with one for a page of the categories, and a program's buttons go under its name.
 namespace Software {
 
 public enum Place { EXPLORE, CRIMSON, CATEGORIES, INSTALLED, UPDATES, SEARCH }
@@ -42,15 +42,23 @@ public void add_css () {
         .sw-side { padding: 20px 14px 16px 14px; }
         .sw-side.narrow { padding: 20px 8px 16px 8px; }
         .sw-side button.nav { padding: 8px 10px; }
-        .glow { background-image: linear-gradient(155deg, alpha(@accent, 0.19), transparent 55%); }
-        .hero { padding: 24px 28px; }
-        button.card { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 14px; min-height: 80px; }
+        .sw-side button.cat { padding: 4px 10px; font-size: 13px; }
+        .feature { padding: 0; }
+        .feature-name { font-size: 28px; font-weight: bold; }
+        .lead { font-size: 14px; }
+        .sw-card { padding: 4px 14px 4px 4px; }
+        button.open-key { background: none; border: none; box-shadow: none; border-radius: 10px; padding: 8px 10px; }
+        button.open-key:hover { background-color: @hover; }
+        button.card { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 14px; min-height: 60px; }
         button.card:hover { background-color: @hover; }
+        button.app-tile { padding: 14px 6px 11px 6px; }
+        button.more { color: @accent_text; font-size: 12.5px; font-weight: 600; padding: 4px 8px; }
+        menubutton.pill > button { border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: bold; }
+        menubutton.round > button { border-radius: 999px; padding: 6px; min-width: 20px; min-height: 20px; }
         button.row { background: none; border: none; border-bottom: 1px solid alpha(@rule, 0.6); border-radius: 0; padding: 10px 14px; }
         button.row:hover { background-color: @hover; }
-        button.src { background-color: transparent; border: 1px solid @panel_border; border-radius: 10px; padding: 10px 12px; }
+        button.src { background: none; border: none; box-shadow: none; border-radius: 8px; padding: 9px 10px; }
         button.src:hover { background-color: @hover; }
-        button.src.on { background-color: @accent_soft; border-color: alpha(@accent, 0.55); }
         button.chip { background-color: @panel; border: 1px solid @panel_border; border-radius: 8px; padding: 5px 11px; }
         button.chip:hover { background-color: @hover; }
         .app-icon { border-radius: 12px; }
@@ -61,51 +69,41 @@ public void add_css () {
         .card-name { font-size: 14.5px; font-weight: 600; }
         .card-summary { font-size: 12px; }
         .from { font-size: 11px; }
-        .from.warn, .mark.warn { color: #DD6B20; }
+        .from.warn { color: @warning; }
         .mark { font-size: 10px; font-weight: bold; letter-spacing: 0.5px; }
-        .mark.installed, .dot.ready { color: #38A169; }
-        .mark.update, .dot.busy { color: #DD6B20; }
+        .mark.installed { color: @muted; }
+        .dot.busy { color: @warning; }
         .dot.updates { color: @accent_text; }
         .shot { border-radius: 12px; background-color: @panel; border: 1px solid @panel_border; }
         .fact-key { font-size: 10px; }
+        .fact { font-size: 14px; font-weight: 600; }
+        .facts { padding: 12px 4px; }
+        expander > title { padding: 6px 2px; }
         .pkg-name { font-family: monospace; font-weight: 600; }
         .script { font-family: monospace; font-size: 12px; padding: 14px; background-color: @panel; }
         .log { font-family: monospace; font-size: 11.5px; padding: 10px 12px; background-color: alpha(black, 0.3); border-radius: 8px; color: alpha(@theme_fg_color, 0.75); }
         .stage { font-size: 10.5px; font-weight: bold; letter-spacing: 0.4px; border-radius: 999px; padding: 2px 10px; border: 1px solid alpha(@theme_fg_color, 0.15); }
         .stage.now { background-color: @accent_soft; border-color: alpha(@accent, 0.55); }
         .stage.next { color: alpha(@theme_fg_color, 0.5); }
-        .warn-card { border-left: 3px solid #DD6B20; }
+        .warn-card { border-left: 3px solid @warning; }
 
-        /* Software on the deck (DESIGN.md, "Deck keys"), as the apps restyled with it: the programs' cards, sources, chips and
-           pills as raised keys that press in, the chosen place, source or filter pressed in with an accent edge, the
-           hero a raised panel, the search sunk, the letter icons glossy tiles. Made of the theme's own backdrop, so it
-           follows dark and light. */
-        window.sw-window button.pill, window.sw-window button.card, window.sw-window button.src, window.sw-window button.chip { border: none; color: @fg;
-            background-color: mix(@backdrop_top, @fg, 0.04);
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
-        window.sw-window button.card { border-radius: 14px; }
-        window.sw-window button.pill:hover, window.sw-window button.card:hover, window.sw-window button.src:hover, window.sw-window button.chip:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
-        window.sw-window button.pill:active, window.sw-window button.card:active, window.sw-window button.src:active, window.sw-window button.chip:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
+        /* Software on the deck (DESIGN.md, "Deck"): the shared sheet has the pills, trays, panels and fields; here are the
+           cards and chips, raised keys that press in, what Software is doing, sunk, and the letter icons, glossy tiles. */
+        window.sw-window button.card, window.sw-window button.chip { border: none; color: @fg;
+            background-color: mix(@backdrop_top, @fg, 0.035);
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.0) 45%, rgba(0, 0, 0, 0.06));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.18); }
+        window.sw-window button.card:hover, window.sw-window button.chip:hover { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05) 55%, rgba(0, 0, 0, 0.04)); }
+        window.sw-window button.card:active, window.sw-window button.chip:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); transform: translateY(1px); }
-        window.sw-window button.pill.on, window.sw-window button.src.on, window.sw-window button.chip.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
-        window.sw-window button.pill.accent { background-color: @accent; color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.22));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
-        window.sw-window button.pill.accent:hover { background-color: shade(@accent, 1.08); }
-        window.sw-window button.pill:disabled { opacity: 0.45; }
-        window.sw-window .hero { border: none; border-radius: 16px; background-color: mix(@backdrop_top, @fg, 0.035);
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 3px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.20); }
-        window.sw-window searchentry.pill-field, window.sw-window .status { border: none; background-color: alpha(@fg, 0.035);
+        window.sw-window .status { border: none; background-color: alpha(@fg, 0.035);
             box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
         window.sw-window .letter-icon { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.0) 50%), linear-gradient(160deg, #4A4A54, #1E1E24);
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.35); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
         window.sw-window .shot { border: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.30); }
-        window.high-contrast.sw-window button.pill, window.high-contrast.sw-window button.card, window.high-contrast.sw-window button.src, window.high-contrast.sw-window button.chip,
-        window.high-contrast.sw-window .hero, window.high-contrast.sw-window searchentry.pill-field, window.high-contrast.sw-window .status, window.high-contrast.sw-window .sw-side button.nav.on {
+        window.high-contrast.sw-window button.card, window.high-contrast.sw-window button.chip, window.high-contrast.sw-window .status {
             background-image: none; box-shadow: none; text-shadow: none; transform: none; border: 1px solid white; }
-        window.high-contrast.sw-window button.pill.on, window.high-contrast.sw-window button.src.on, window.high-contrast.sw-window button.chip.on, window.high-contrast.sw-window .sw-side button.nav.on { border: 2px solid #FFD700; }
+        window.high-contrast.sw-window .sw-side button.nav.on { border: 2px solid #FFD700; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 }
@@ -123,11 +121,30 @@ public string source_name (Source s) {
 /// What getting it from a source means, in a line.
 private string source_why (Item i) {
     switch (i.source) {
-    case Source.CRIMSON_BANNER: return "Made by the project, signed with its key; installs from [crimson-banner-apps] and updates with the system.";
-    case Source.ARCH: return "Signed by Arch's packagers. Updates with the rest of the system; the administrator password is asked for.";
-    case Source.FLATPAK: return "Sandboxed, for your account only: no password. Updates on its own.";
+    case Source.CRIMSON_BANNER: return "Made by the project and signed with its key. Updates with the system.";
+    case Source.ARCH: return "Signed by Arch's packagers. Updates with the rest of the system.";
+    case Source.FLATPAK: return "Sandboxed, for your account only. Updates on its own.";
     case Source.APPIMAGE: return "One file in ~/Applications, from the project's own release, checked before it's kept.";
-    default: return "Community-built, not reviewed: built here from its script with yay, which you read first.";
+    default: return "Community-built, not reviewed. Built here from its script with yay, which you read first.";
+    }
+}
+
+/// The same for the facts on a program's page: who vouches for it, and how it's kept up to date.
+private string source_trust (Source s) {
+    switch (s) {
+    case Source.CRIMSON_BANNER: return "Signed by the project";
+    case Source.ARCH: return "Signed by its packagers";
+    case Source.FLATPAK: return "Sandboxed";
+    case Source.APPIMAGE: return "Checked before it's kept";
+    default: return "Community-built";
+    }
+}
+
+private string source_updates (Source s) {
+    switch (s) {
+    case Source.CRIMSON_BANNER: case Source.ARCH: return "Updates with the system";
+    case Source.AUR: return "Updates when you've agreed";
+    default: return "Updates on its own";
     }
 }
 
@@ -199,6 +216,9 @@ public class Window : Gtk.ApplicationWindow {
     private string? restore_key;
     private Gtk.Button? cancel_review;
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
+    private Gtk.Button back_key;
+    private Gtk.Label back_label = new Gtk.Label ("");
+    private Gtk.Box status;
     private Gtk.Label status_dot = new Gtk.Label ("●");
     private Gtk.Label status_text = new Gtk.Label ("");
     private Gtk.ScrolledWindow page = new Gtk.ScrolledWindow ();
@@ -208,6 +228,8 @@ public class Window : Gtk.ApplicationWindow {
     private Gtk.Button[] nav = new Gtk.Button[PLACES];
     private Gtk.Label[] nav_labels = new Gtk.Label[PLACES];
     private Gtk.Label updates_badge;
+    private Gtk.Widget cats;                  // the sidebar's categories, while there's room for their names
+    private Gtk.Button[] cat_keys = {};
 
     // what's on this computer
     private GenericArray<FlatpakInstalled> flatpak_rows = new GenericArray<FlatpakInstalled> ();
@@ -217,6 +239,8 @@ public class Window : Gtk.ApplicationWindow {
     private HashTable<string, string> pacman_have = new HashTable<string, string> (str_hash, str_equal);
     private HashTable<string, string> package_records = new HashTable<string, string> (str_hash, str_equal);
     private GenericArray<PackageUpdate> aur_waiting = new GenericArray<PackageUpdate> ();
+    private HashTable<string, GenericArray<string>> entries = new HashTable<string, GenericArray<string>> (str_hash, str_equal);   // package → its Start menu entries
+    private HashTable<string, AppInfo> launchers = new HashTable<string, AppInfo> (str_hash, str_equal);   // the entries Start shows, by id
     private bool has_yay;
     private GenericArray<PackageUpdate> system = new GenericArray<PackageUpdate> ();
     private string? system_error;
@@ -254,6 +278,7 @@ public class Window : Gtk.ApplicationWindow {
         Object (application: app, title: "Software");
         set_default_size (1120, 740);
         add_css_class ("sw-window");
+        add_css_class ("deck-look");
         Crimson.glass_window (this);
         system_item.id = "system";
         system_item.name = "The system";
@@ -275,7 +300,9 @@ public class Window : Gtk.ApplicationWindow {
         var top = top_bar ();
         Crimson.on_glass (top);
         main.append (top);
-        page.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        // no scrollbar, and no say in how narrow the window goes: a page made for more columns is drawn again for fewer
+        page.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
+        page.min_content_width = 340;
         page.vexpand = true;
         main.append (Crimson.deck_sheet (page, "under-bar beside"));
         root.append (main);
@@ -295,7 +322,7 @@ public class Window : Gtk.ApplicationWindow {
             }
             if (k == Gdk.Key.F6) {
                 if (current != null && current.is_ancestor (page))
-                    return nav[(int) (place == Place.SEARCH ? before_search : place)].grab_focus ();
+                    return place_key ().grab_focus ();
                 focus_results ();
                 return true;
             }
@@ -322,7 +349,7 @@ public class Window : Gtk.ApplicationWindow {
         base.size_allocate (width, height, baseline);
         bool n = width < NARROW;
         int cols = columns_for (250);
-        content_width = width - (n ? 64 : 236) - 8;      // the glass past the sheet
+        content_width = width - (n ? 64 : 220) - 8;      // the glass past the sheet
         if (n != narrow) {
             narrow = n;
             Idle.add (() => { fit_width (); return GLib.Source.REMOVE; });
@@ -330,11 +357,14 @@ public class Window : Gtk.ApplicationWindow {
     }
 
     private void fit_width () {
-        side.width_request = narrow ? 64 : 236;
+        side.width_request = narrow ? 64 : 220;
+        search.width_request = narrow ? 200 : 340;
         if (narrow) side.add_css_class ("narrow"); else side.remove_css_class ("narrow");
         brand.visible = !narrow;
         side_foot.visible = !narrow;
         foreach (var l in nav_labels) l.visible = !narrow;
+        cats.visible = !narrow;
+        nav[Place.CATEGORIES].visible = narrow;
         updates_badge.visible = !narrow && updates_badge.label != "0";
         render (true);
     }
@@ -344,18 +374,17 @@ public class Window : Gtk.ApplicationWindow {
     private Gtk.Widget sidebar () {
         side = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         side.add_css_class ("sw-side");
-        side.width_request = 236;
+        side.width_request = 220;
         side.hexpand = false;          // set, so the labels' own hexpand doesn't spread up to it
-        var b_ = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        b_.margin_start = 10;
-        b_.margin_bottom = 20;
-        b_.append (Crimson.kicker ("Crimson Banner OS", true));
         var name = new Gtk.Label ("Software");
         name.add_css_class ("h1");
         name.xalign = 0;
-        b_.append (name);
-        brand = b_;
+        name.margin_start = 10;
+        name.margin_bottom = 14;
+        brand = name;
         side.append (brand);
+        // the places scroll when the window is short: the categories are a long list
+        var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 3);
         string[] labels = { "Explore", "Crimson Banner", "Categories", "Installed", "Updates" };
         string[] icons = { "view-grid-symbolic", "security-high-symbolic", "view-list-bullet-symbolic", "view-list-symbolic", "software-update-available-symbolic" };
         for (int i = 0; i < PLACES; i++) {
@@ -379,15 +408,34 @@ public class Window : Gtk.ApplicationWindow {
             Place p = (Place) i;
             b.clicked.connect (() => go (p));
             nav[i] = b;
-            side.append (b);
+            list.append (b);
         }
-        var spring = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        spring.vexpand = true;
-        side.append (spring);
+        nav[Place.CATEGORIES].visible = false;
+        var c = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        var ck = Crimson.kicker ("Categories");
+        ck.xalign = 0;
+        ck.margin_start = 10; ck.margin_top = 16; ck.margin_bottom = 4;
+        c.append (ck);
+        for (int i = 0; i < CAT_KEYS.length; i++) {
+            var b = Crimson.nav (CAT_LABELS[i]);
+            b.add_css_class ("cat");
+            var key = CAT_KEYS[i];
+            b.clicked.connect (() => go (Place.CATEGORIES, key));
+            cat_keys += b;
+            c.append (b);
+        }
+        cats = c;
+        list.append (cats);
+        var sc = new Gtk.ScrolledWindow ();
+        sc.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        sc.vexpand = true;
+        sc.child = list;
+        side.append (sc);
         // free software comes first everywhere; this hides the rest, for those who want only free software
         var f = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
         f.margin_start = 10;
-        var label = Crimson.kicker ("Free software only");
+        f.margin_top = 8;
+        var label = new Gtk.Label ("Free software only");
         label.hexpand = true;
         label.xalign = 0;
         f.append (label);
@@ -406,18 +454,29 @@ public class Window : Gtk.ApplicationWindow {
     private Gtk.Widget top_bar () {
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         top.margin_start = 12; top.margin_end = 16; top.margin_top = 12; top.margin_bottom = 12;
-        var status = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        back_key = new Gtk.Button ();
+        back_key.add_css_class ("pill");
+        back_label.ellipsize = Pango.EllipsizeMode.END;
+        back_label.max_width_chars = 24;
+        back_key.child = back_label;
+        back_key.valign = Gtk.Align.CENTER;
+        back_key.visible = false;
+        back_key.clicked.connect (back);
+        top.append (back_key);
+        status = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         status.add_css_class ("status");
         status.valign = Gtk.Align.CENTER;
-        status.hexpand = true;
-        status.halign = Gtk.Align.START;
         status_dot.add_css_class ("dot");
+        status_text.ellipsize = Pango.EllipsizeMode.END;
         status.append (status_dot);
         status.append (status_text);
         top.append (status);
+        var spring = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        spring.hexpand = true;
+        top.append (spring);
         search.placeholder_text = "Search programs";
         search.add_css_class ("pill-field");
-        search.width_request = 300;
+        search.width_request = 340;
         search.valign = Gtk.Align.CENTER;
         search.update_property (Gtk.AccessibleProperty.LABEL, "Search programs", -1);
         search.search_changed.connect (on_search);
@@ -574,6 +633,7 @@ public class Window : Gtk.ApplicationWindow {
         // Enter can arrive before SearchEntry's delayed search-changed signal.
         on_search ();
         if (cancel_review != null) cancel_review.grab_focus ();
+        else if (back_key.visible && get_focus () != back_key) back_key.grab_focus ();
         else if (first_result != null) first_result.grab_focus ();
         else page.child.child_focus (Gtk.DirectionType.TAB_FORWARD);
     }
@@ -583,6 +643,27 @@ public class Window : Gtk.ApplicationWindow {
         if (package_page_of != null) package_page_of = null; else detail = null;
         render (true, target);
         if (restore_result == null) focus_results ();
+    }
+
+    /// Where the back key goes: the program a package was opened from, else the place.
+    private string back_to () {
+        if (package_page_of != null && detail != null) return detail.name;
+        if (place == Place.SEARCH) return "Search";
+        if (place == Place.CATEGORIES && category != null) return category_label (category);
+        return nav_labels[(int) place].label;
+    }
+
+    /// The sidebar's key for where the window is.
+    private Gtk.Button place_key () {
+        var p = place == Place.SEARCH ? before_search : place;
+        if (p == Place.CATEGORIES && !narrow)
+            for (int i = 0; i < CAT_KEYS.length; i++) if (category == null || CAT_KEYS[i] == category) return cat_keys[i];
+        return nav[(int) p];
+    }
+
+    private static string category_label (string key) {
+        for (int i = 0; i < CAT_KEYS.length; i++) if (CAT_KEYS[i] == key) return CAT_LABELS[i];
+        return key;
     }
 
     private void open_program (Program p) { detail = p; package_page_of = null; render (); focus_results (); }
@@ -633,9 +714,21 @@ public class Window : Gtk.ApplicationWindow {
                 on ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
             if (on) nav[i].add_css_class ("on"); else nav[i].remove_css_class ("on");
         }
+        for (int i = 0; i < cat_keys.length; i++) {
+            bool on = CAT_KEYS[i] == category && (place == Place.CATEGORIES || (place == Place.SEARCH && before_search == Place.CATEGORIES));
+            cat_keys[i].update_state (Gtk.AccessibleState.PRESSED,
+                on ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
+            if (on) cat_keys[i].add_css_class ("on"); else cat_keys[i].remove_css_class ("on");
+        }
+        back_key.visible = review == null && (detail != null || package_page_of != null);
+        if (back_key.visible) {
+            back_label.label = "‹  " + back_to ();
+            back_key.update_property (Gtk.AccessibleProperty.LABEL, "Back to " + back_to (), -1);
+        }
         int waiting = updates + system.length + aur_waiting.length;
         updates_badge.label = waiting.to_string ();
         updates_badge.visible = waiting > 0 && !narrow;
+        nav[Place.UPDATES].tooltip_text = waiting > 0 ? "Updates: %d waiting".printf (waiting) : "Updates";
         set_status (updates);
         Gtk.Widget content;
         if (review != null) content = review_page (review);
@@ -678,7 +771,9 @@ public class Window : Gtk.ApplicationWindow {
         else if (loading_appimage) { text = "Reading AppImageHub…"; kind = "busy"; }
         else if (aur_asking) { text = "Asking the AUR…"; kind = "busy"; }
         else if (updates + system.length + aur_waiting.length > 0) { int u = updates + system.length + aur_waiting.length; text = "%d update%s waiting".printf (u, u == 1 ? "" : "s"); kind = "updates"; }
-        else { text = "Ready"; kind = "ready"; }
+        else { text = ""; kind = "ready"; }
+        // only while there's something to say: the sidebar already counts the updates, when it has room to
+        status.visible = kind == "busy" || (kind == "updates" && narrow && !back_key.visible && place != Place.UPDATES);
         if (text.char_count () > 52) text = text.substring (0, text.index_of_nth_char (51)) + "…";
         status_text.label = text.up ();
         foreach (var k in new string[] { "busy", "updates", "ready" }) status_dot.remove_css_class (k);
@@ -690,23 +785,15 @@ public class Window : Gtk.ApplicationWindow {
     private Gtk.Box column () {
         var c = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
         int m = narrow ? 16 : 28;
-        c.margin_start = m; c.margin_end = m; c.margin_top = 6; c.margin_bottom = 32;
+        c.margin_start = m; c.margin_end = m; c.margin_top = narrow ? 16 : 24; c.margin_bottom = 32;
         return c;
     }
 
-    private Gtk.Box hero () {
-        var h = Crimson.panel (Gtk.Orientation.VERTICAL, 6);
-        h.add_css_class ("glow");
-        h.add_css_class ("hero");
-        return h;
-    }
-
-    /// A page's own title, without the hero's panel: a kicker, the title, and a line under it.
-    private Gtk.Widget page_title (string kicker, string text, string? sub) {
+    /// A page's own title: a kicker when it says something the title doesn't, the title, and a line under it.
+    private Gtk.Widget page_title (string? kicker, string text, string? sub) {
         var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         t.margin_start = 4;
-        t.margin_top = 6;
-        t.append (Crimson.kicker (kicker, true));
+        if (kicker != null) t.append (Crimson.kicker (kicker, true));
         t.append (display (text));
         if (sub != null) t.append (Crimson.muted (sub));
         return t;
@@ -753,7 +840,15 @@ public class Window : Gtk.ApplicationWindow {
         var spring = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         spring.hexpand = true;
         row.append (spring);
-        if (action != null && act != null) row.append (pill (action + "  ›", false, (owned) act));
+        if (action != null && act != null) {
+            var b = new Gtk.Button.with_label (action + "  ›");
+            b.add_css_class ("flat");
+            b.add_css_class ("more");
+            b.update_property (Gtk.AccessibleProperty.LABEL, action + ": " + title, -1);
+            Act go_there = (owned) act;
+            b.clicked.connect (() => go_there ());
+            row.append (b);
+        }
         return row;
     }
 
@@ -762,6 +857,7 @@ public class Window : Gtk.ApplicationWindow {
         d.add_css_class ("disc");
         d.set_size_request (size, size);
         d.valign = Gtk.Align.CENTER;
+        d.vexpand = false;      // the picture fills the disc; the card around it doesn't grow with it
         var img = new Gtk.Image.from_icon_name (icon);
         img.pixel_size = size / 2;
         img.vexpand = true;
@@ -794,19 +890,7 @@ public class Window : Gtk.ApplicationWindow {
         return frame;
     }
 
-    /// A picture from a file as large as it fits in <frame>. False when there's none that can be shown.
-    private static bool show_picture (Gtk.Box frame, string? path) {
-        var picture = load_picture (path);
-        if (picture == null) return false;
-        var pic = new Gtk.Picture.for_paintable (picture);
-        pic.content_fit = Gtk.ContentFit.CONTAIN;
-        pic.vexpand = true;
-        pic.hexpand = true;
-        frame.append (pic);
-        return true;
-    }
-
-    /// The same for an icon, at exactly <size>: a Gtk.Picture asks for its file's own size and takes the room a card
+    /// An icon from a file, at exactly <size>; false when there's none that can be shown. An Image, since a Gtk.Picture asks for its file's own size and takes the room a card
     /// has to spare, so icons side by side came out in different sizes and places.
     private static bool show_icon (Gtk.Box frame, string? path, int size) {
         var picture = load_picture (path);
@@ -827,61 +911,121 @@ public class Window : Gtk.ApplicationWindow {
         return false;
     }
 
-    /// Where a program comes from, for its card: the source it's installed from, else the one suggested.
-    private string from_line (Program p, out bool warn) {
-        var inst = p.installed_offer;
-        var o = inst ?? p.suggested;
-        warn = o.source == Source.AUR || p.licence != Verdict.FREE;
-        string s = "from " + source_name (o.source);
-        if (o.source == Source.AUR) s += " · community-built";
-        if (p.licence == Verdict.NOT_FREE) s += " · not free software";
-        else if (p.licence == Verdict.UNSTATED) s += " · licence not stated";
-        int others = p.offers.length - 1;
-        if (others > 0 && inst == null) s += " · %d more source%s".printf (others, others == 1 ? "" : "s");
-        return s;
+    /// What a card has to warn of: a program that isn't free, or that comes only from the AUR. Null for the rest, whose
+    /// source is on their page.
+    private string? warning_of (Program p) {
+        var o = p.installed_offer ?? p.suggested;
+        string s = o.source == Source.AUR ? "Community-built" : "";
+        if (p.licence != Verdict.FREE) s += (s.length > 0 ? " · " : "") + (p.licence == Verdict.NOT_FREE ? "Not free software" : "Licence not stated");
+        return s.length > 0 ? s : null;
+    }
+
+    private static Gtk.Widget here_mark () {
+        var m = new Gtk.Label ("✓ Installed");
+        m.add_css_class ("caption");
+        m.valign = Gtk.Align.CENTER;
+        return m;
+    }
+
+    /// The one thing to do with a program from its card: update it, or install it. A program with something to read
+    /// first (not free, or built from the AUR) is only opened from there. Null when the page has nothing to add.
+    private Gtk.Widget? card_action (Program p) {
+        var it = chosen_offer (p);
+        var b_now = busy.lookup (key_of (it));
+        Gtk.Widget w;
+        if (b_now != null) { w = Crimson.muted (b_now.verb + "…"); w.add_css_class ("caption"); }
+        else if (it.installed) {
+            if (!own_update (it)) return here_mark ();
+            w = pill ("Update", false, () => asked (it, "Updating"));
+            w.update_property (Gtk.AccessibleProperty.LABEL, "Update " + p.name, -1);
+        } else {
+            if (warning_of (p) != null || it.source == Source.AUR || method_for (it) == null) return null;
+            w = pill ("Install", false, () => asked (it, "Installing"));
+            w.update_property (Gtk.AccessibleProperty.LABEL, "Install " + p.name, -1);
+        }
+        w.valign = Gtk.Align.CENTER;
+        return w;
+    }
+
+    /// How this computer would install it, if it can.
+    private Method? method_for (Item item) {
+        if (sample) return item.methods.length > 0 ? item.methods[0] : null;
+        return usable (item, (p) => Environment.find_program_in_path (p));
+    }
+
+    /// The part of a card or row that opens a page: the picture, the name and what's under it.
+    private Gtk.Button open_key (Gtk.Widget picture, string name, Gtk.Widget?[] under) {
+        var b = new Gtk.Button ();
+        b.add_css_class ("open-key");
+        b.hexpand = true;
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        row.append (picture);
+        var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        text.valign = Gtk.Align.CENTER;
+        text.hexpand = true;
+        var n = new Gtk.Label (name);
+        n.add_css_class ("card-name");
+        n.xalign = 0;
+        n.ellipsize = Pango.EllipsizeMode.END;
+        text.append (n);
+        foreach (var u in under) if (u != null) text.append (u);
+        row.append (text);
+        b.child = row;
+        return b;
     }
 
     private Gtk.Widget card (Program p) {
         var face = p.face;
-        var b = new Gtk.Button ();
-        b.add_css_class ("card");
-        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
-        row.append (icon_for (face, 52));
-        var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 3);
-        text.valign = Gtk.Align.CENTER;
-        text.hexpand = true;
-        var name = new Gtk.Label (p.name);
-        name.add_css_class ("card-name");
-        name.xalign = 0;
-        name.ellipsize = Pango.EllipsizeMode.END;
-        text.append (name);
+        var box = Crimson.panel (Gtk.Orientation.HORIZONTAL, 4);
+        box.add_css_class ("sw-card");
+        Gtk.Label? s = null, w = null;
         if (face.summary.length > 0) {
-            var s = new Gtk.Label (face.summary);
+            s = new Gtk.Label (face.summary);
             s.add_css_class ("muted");
             s.add_css_class ("card-summary");
             s.xalign = 0;
+            s.wrap = true;
+            s.lines = 2;
             s.ellipsize = Pango.EllipsizeMode.END;
+            s.width_chars = 10;
             s.max_width_chars = 30;
-            text.append (s);
         }
-        bool warn;
-        var from = new Gtk.Label (from_line (p, out warn));
-        from.add_css_class ("from");
-        from.add_css_class (warn ? "warn" : "dim-label");
-        from.xalign = 0;
-        from.ellipsize = Pango.EllipsizeMode.END;
-        text.append (from);
-        if (p.update_available || p.installed_offer != null) {
-            var m = new Gtk.Label (p.update_available ? "● UPDATE WAITING" : "● INSTALLED");
-            m.add_css_class ("mark");
-            m.add_css_class (p.update_available ? "update" : "installed");
-            m.xalign = 0;
-            text.append (m);
+        var warning = warning_of (p);
+        if (warning != null) {
+            w = new Gtk.Label (warning);
+            w.add_css_class ("from");
+            w.add_css_class ("warn");
+            w.xalign = 0;
+            w.ellipsize = Pango.EllipsizeMode.END;
         }
-        row.append (text);
-        b.child = row;
-        register_result (b, p.key, p.name, face.summary + " · " + from.label +
+        var b = open_key (icon_for (face, 44), p.name, { s, w });
+        register_result (b, p.key, p.name, face.summary + (warning != null ? " · " + warning : "") +
             (p.update_available ? " · Update waiting" : p.installed_offer != null ? " · Installed" : ""));
+        b.clicked.connect (() => open_program (p));
+        box.append (b);
+        var action = card_action (p);
+        if (action != null) box.append (action);
+        return box;
+    }
+
+    /// One of our own apps on Explore: its picture, its name, and whether it's here.
+    private Gtk.Widget app_tile (Program p) {
+        var b = new Gtk.Button ();
+        b.add_css_class ("card");
+        b.add_css_class ("app-tile");
+        var v = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        var icon = icon_for (p.face, 56);
+        icon.halign = Gtk.Align.CENTER;
+        v.append (icon);
+        var n = new Gtk.Label (p.name);
+        n.add_css_class ("card-name");
+        n.margin_top = 4;
+        n.ellipsize = Pango.EllipsizeMode.END;
+        v.append (n);
+        if (p.installed_offer != null) v.append (here_mark ());
+        else { var not = new Gtk.Label ("Not installed"); not.add_css_class ("caption"); v.append (not); }
+        b.child = v;
+        register_result (b, "tile:" + p.key, p.name, p.face.summary + (p.installed_offer != null ? " · Installed" : ""));
         b.clicked.connect (() => open_program (p));
         return b;
     }
@@ -904,10 +1048,11 @@ public class Window : Gtk.ApplicationWindow {
         public void finish () { for (int i = n; i < cols; i++) attach (new Gtk.Box (Gtk.Orientation.VERTICAL, 0), i, 0); }
     }
 
+    /// The room between a page's margins.
+    private int page_width () { return (content_width > 0 ? content_width : 1120 - 228) - (narrow ? 32 : 56); }
+
     private int columns_for (int min_w) {
-        int cw = content_width > 0 ? content_width : 1120 - 236;
-        cw -= narrow ? 32 : 56;
-        return int.max (1, int.min (6, (cw + 12) / (min_w + 12)));
+        return int.max (1, int.min (6, (page_width () + 12) / (min_w + 12)));
     }
 
     private Tiles tiles (int min_w) { return new Tiles (columns_for (min_w)); }
@@ -1004,30 +1149,18 @@ public class Window : Gtk.ApplicationWindow {
 
     private Gtk.Widget explore_page () {
         var col = column ();
-        var h = hero ();
-        var row = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 24);
-        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
-        words.hexpand = true;
-        words.valign = Gtk.Align.CENTER;
-        words.append (Crimson.kicker ("Software · free software first", true));
-        words.append (display ("Everything for Crimson Banner OS"));
-        words.append (Crimson.muted ("Our own catalogue, Arch's packages, the AUR, Flathub and AppImageHub, in one place: each program once, with where it can come from. Free software comes first; programs that aren't free are marked as such."));
-        var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        actions.margin_top = 10;
-        actions.append (pill ("Crimson Banner apps", true, () => go (Place.CRIMSON)));
-        actions.append (pill ("Refresh", false, () => refresh_lists.begin ()));
-        words.append (actions);
-        row.append (words);
-        row.append (lcd ({ "Ours", "Arch", "Flatpak", "AppImage" },
-            { count_from (Source.CRIMSON_BANNER), count_from (Source.ARCH), count_from (Source.FLATPAK), count_from (Source.APPIMAGE) }, { 2, 4, 4, 4 }));
-        h.append (row);
-        col.append (h);
-
-        var updates = new GenericArray<Program> ();
-        foreach (var p in programs) foreach (var o in p.offers) if (own_update (o)) { updates.add (p); break; }
-        if (updates.length > 0) {
-            col.append (section_head ("Updates waiting", updates.length, "Updates", () => go (Place.UPDATES)));
-            col.append (card_grid (updates, 4));
+        var mine = own_programs ();
+        var first = featured (mine);
+        if (first != null) col.append (feature (first));
+        if (mine.length > 0) {
+            col.append (section_head ("Made by Crimson Banner", -1, "See all %d".printf (mine.length), () => go (Place.CRIMSON)));
+            // one line of them, those not here yet first
+            var g = tiles (124);
+            int room = columns_for (124), n = 0;
+            foreach (var here in new bool[] { false, true })
+                foreach (var p in mine) if ((p.installed_offer != null) == here && p != first && n < room) { g.add (app_tile (p)); n++; }
+            g.finish ();
+            col.append (g);
         }
 
         if (programs.length == 0) {
@@ -1048,30 +1181,113 @@ public class Window : Gtk.ApplicationWindow {
         foreach (var key in rows) {
             var list = ordered (in_category (key), true);
             if (list.length == 0) continue;
-            string label = key;
-            for (int i = 0; i < CAT_KEYS.length; i++) if (CAT_KEYS[i] == key) label = CAT_LABELS[i];
             var k = key;
-            col.append (section_head (label, -1, "See all %d".printf (list.length), () => go (Place.CATEGORIES, k)));
-            col.append (card_grid (list, narrow ? 4 : 8));
+            col.append (section_head (category_label (key), -1, "See all %d".printf (list.length), () => go (Place.CATEGORIES, k)));
+            int across = columns_for (250);
+            col.append (card_grid (list, across == 2 ? 4 : int.max (3, across)));
         }
+
+        // where all this comes from, and looking again
+        string[] from = {};
+        foreach (var s in new Source[] { Source.CRIMSON_BANNER, Source.ARCH, Source.FLATPAK, Source.APPIMAGE }) {
+            int n = count_from (s);
+            string where = source_name (s);
+            if (s == Source.FLATPAK) where = "Flathub";
+            else if (s == Source.APPIMAGE) where = "AppImageHub";
+            if (n > 0) from += "%d from %s".printf (n, where);
+        }
+        var foot = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 12);
+        foot.margin_top = 14;
+        foot.margin_start = 4;
+        var counts = Crimson.muted (from.length > 0 ? "Programs: " + string.joinv (", ", from) + "." : "");
+        counts.add_css_class ("caption");
+        counts.hexpand = true;
+        counts.xalign = 0;
+        counts.wrap = true;
+        foot.append (counts);
+        var again = pill ("Check for new programs", false, () => refresh_lists.begin ());
+        again.halign = Gtk.Align.START;
+        foot.append (again);
+        col.append (foot);
         return col;
+    }
+
+    private GenericArray<Program> own_programs () {
+        var mine = new GenericArray<Program> ();
+        foreach (var p in programs) if (p.has (Source.CRIMSON_BANNER)) mine.add (p);
+        return mine;
+    }
+
+    /// The app Explore opens with: one of ours with a picture to show, those not here yet first, a new one each week.
+    /// It goes by the calendar only: nothing is counted or ranked.
+    private Program? featured (GenericArray<Program> mine) {
+        var can = new GenericArray<Program> ();
+        foreach (var p in mine) if (p.face.screenshots.length > 0 && p.installed_offer == null) can.add (p);
+        if (can.length == 0) foreach (var p in mine) if (p.face.screenshots.length > 0) can.add (p);
+        if (can.length == 0) return null;
+        if (sample) return can[int.min (1, can.length - 1)];      // the same one whatever the day, for the tests
+        return can[(int) (get_real_time () / 1000000 / (7 * 86400) % can.length)];
+    }
+
+    private Gtk.Widget feature (Program p) {
+        var face = p.face;
+        var it = chosen_offer (p);
+        var panel = Crimson.panel (Gtk.Orientation.HORIZONTAL, 0);
+        panel.add_css_class ("feature");
+        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
+        words.margin_start = 26; words.margin_end = 20; words.margin_top = 24; words.margin_bottom = 24;
+        words.valign = Gtk.Align.CENTER;
+        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
+        head.append (icon_for (face, 60));
+        var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        t.valign = Gtk.Align.CENTER;
+        var from = Crimson.kicker ("From Crimson Banner");
+        from.wrap = false;
+        t.append (from);
+        var name = new Gtk.Label (p.name);
+        name.add_css_class ("feature-name");
+        name.xalign = 0;
+        name.wrap = true;
+        t.append (name);
+        head.append (t);
+        words.append (head);
+        var about = new Gtk.Label (face.summary);
+        about.add_css_class ("lead");
+        about.xalign = 0;
+        about.wrap = true;
+        about.max_width_chars = 36;
+        words.append (about);
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        row.margin_top = 4;
+        var b_now = busy.lookup (key_of (it));
+        if (b_now != null) row.append (Crimson.muted (b_now.verb + "…"));
+        else if (it.installed && can_open (it)) row.append (pill ("Open", true, () => asked (it, "Opening")));
+        else if (!it.installed && method_for (it) != null) row.append (pill ("Install", true, () => asked (it, "Installing")));
+        var more = pill ("More about it", false, () => open_program (p));
+        register_result (more, "feature:" + p.key, "More about " + p.name, face.summary);
+        row.append (more);
+        words.append (row);
+        panel.append (words);
+        if (page_width () >= 620) {
+            words.width_request = 340;
+            var shot = shot_of (face.screenshots[0], "A picture of " + p.name, -1, 236, true);
+            shot.hexpand = true;
+            shot.margin_top = 14; shot.margin_bottom = 14; shot.margin_end = 14;
+            panel.append (shot);
+        } else words.hexpand = true;
+        return panel;
     }
 
     private Gtk.Widget crimson_page () {
         var col = column ();
-        var mine = new GenericArray<Program> ();
+        var mine = own_programs ();
         int here = 0;
-        foreach (var p in programs) if (p.has (Source.CRIMSON_BANNER)) { mine.add (p); if (p.installed_offer != null) here++; }
-        var h = hero ();
-        var row = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 24);
-        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
-        words.hexpand = true;
-        words.append (Crimson.kicker ("Crimson Banner · our own", true));
-        words.append (display ("Crimson Banner apps"));
-        words.append (Crimson.muted ("Made by the project, under the GPL, and signed with its key. They install from [crimson-banner-apps] with pacman and update with the system."));
-        var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        actions.margin_top = 10;
-        actions.append (pill ("Check for new apps", false, () => {
+        foreach (var p in mine) if (p.installed_offer != null) here++;
+        var top = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 16);
+        var t = page_title (null, "Crimson Banner apps", "Made by the project, under the GPL, and signed with its key. %d of %d installed.".printf (here, mine.length));
+        t.hexpand = true;
+        top.append (t);
+        var again = pill ("Check for new apps", false, () => {
             load_catalog.begin (true, Path.build_filename (data_dir, "crimson-banner.gpg"), Path.build_filename (data_dir, "catalog.json"), (o, r) => {
                 string? n;
                 ours = load_catalog.end (r, out n);
@@ -1079,73 +1295,27 @@ public class Window : Gtk.ApplicationWindow {
                 regroup ();
                 refresh_installed.begin (false, (o2, r2) => { refresh_installed.end (r2); render (true); });
             });
-        }));
-        words.append (actions);
-        if (ours_note != null) words.append (Crimson.muted (ours_note));
-        row.append (words);
-        row.append (lcd ({ "Apps", "Installed" }, { mine.length, here }, { 2, 2 }));
-        h.append (row);
-        col.append (h);
+        });
+        again.valign = Gtk.Align.END;
+        again.halign = Gtk.Align.START;
+        top.append (again);
+        col.append (top);
+        if (ours_note != null) col.append (Crimson.muted (ours_note));
         if (mine.length == 0) {
             col.append (empty_card ("security-high-symbolic", "Nothing published yet", "When the project publishes an app (tools/publish-app.sh), it appears here."));
             return col;
         }
         var g = tiles (300);
-        foreach (var p in mine) g.add (our_card (p));
+        foreach (var p in mine) g.add (card (p));
         g.finish ();
         col.append (g);
         return col;
     }
 
-    /// Our own apps' larger cards: what each does, and the one thing to do with it.
-    private Gtk.Widget our_card (Program p) {
-        var it = p.suggested;
-        var c = Crimson.panel (Gtk.Orientation.VERTICAL, 12);
-        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
-        head.append (icon_for (it, 56));
-        var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        t.hexpand = true;
-        t.valign = Gtk.Align.CENTER;
-        var n = new Gtk.Label (it.name);
-        n.add_css_class ("card-name");
-        n.xalign = 0;
-        t.append (n);
-        var meta = Crimson.muted ((it.license ?? "GPL-3.0-or-later") + " · signed");
-        meta.add_css_class ("caption");
-        t.append (meta);
-        head.append (t);
-        c.append (head);
-        var about = new Gtk.Label (it.description.length > 0 ? first_line (it.description) : it.summary);
-        about.wrap = true;
-        about.xalign = 0;
-        about.lines = 3;
-        about.ellipsize = Pango.EllipsizeMode.END;
-        about.max_width_chars = 40;
-        about.vexpand = true;
-        about.valign = Gtk.Align.START;
-        c.append (about);
-        var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        foot.append (Crimson.badge (it.update_available ? "Update waiting" : it.installed ? "Installed" : "Free software"));
-        var spring = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        spring.hexpand = true;
-        foot.append (spring);
-        var b_now = busy.lookup (key_of (it));
-        if (b_now != null) foot.append (Crimson.muted (b_now.verb + "…"));
-        else if (!it.installed) foot.append (pill ("Install", false, () => asked (it, "Installing")));
-        foot.append (pill ("Details", false, () => open_program (p)));
-        c.append (foot);
-        return c;
-    }
-
-    private static string first_line (string s) {
-        int nl = s.index_of ("\n");
-        return nl > 0 ? s.substring (0, nl) : s;
-    }
-
     private Gtk.Widget categories_page () {
         var col = column ();
         if (category == null) {
-            col.append (page_title ("Browse", "Categories", "Programs by what they're for, free software first."));
+            col.append (page_title (null, "Categories", "Programs by what they're for, free software first."));
             var g = tiles (200);
             for (int i = 0; i < CAT_KEYS.length; i++) {
                 int n = 0;
@@ -1164,6 +1334,7 @@ public class Window : Gtk.ApplicationWindow {
                 var c = Crimson.muted ("%d program%s".printf (n, n == 1 ? "" : "s"));
                 c.add_css_class ("caption");
                 c.add_css_class ("numeric");
+                c.wrap = false;
                 t.append (c);
                 r.append (t);
                 b.child = r;
@@ -1174,24 +1345,13 @@ public class Window : Gtk.ApplicationWindow {
             col.append (g);
             return col;
         }
-        string label = category;
-        for (int i = 0; i < CAT_KEYS.length; i++) if (CAT_KEYS[i] == category) label = CAT_LABELS[i];
         var list = ordered (in_category (category), true);
-        col.append (pill ("‹  Categories", false, () => { category = null; render (); }));
-        col.append (page_title ("Category", label, "%d program%s, free software first.".printf (list.length, list.length == 1 ? "" : "s")));
-        var chips = new Gtk.FlowBox ();
-        chips.selection_mode = Gtk.SelectionMode.NONE;
-        chips.max_children_per_line = 12;
-        chips.column_spacing = 6;
-        chips.row_spacing = 6;
-        for (int c = 0; c < CAT_KEYS.length; c++) {
-            var key = CAT_KEYS[c];
-            var b = Crimson.pill (CAT_LABELS[c]);
-            if (category == key) b.add_css_class ("on");
-            b.clicked.connect (() => { category = key; shown = PAGE; render (); });
-            chips.append (b);
+        if (narrow) {
+            var up = pill ("‹  Categories", false, () => { category = null; render (); });
+            up.halign = Gtk.Align.START;
+            col.append (up);
         }
-        col.append (chips);
+        col.append (page_title (null, category_label (category), "%d program%s, free software first.".printf (list.length, list.length == 1 ? "" : "s")));
         if (list.length == 0) col.append (empty_card ("view-list-bullet-symbolic", "Nothing here yet",
             loading_flatpak || loading_arch ? "Still reading the catalogues." : "No program in the catalogues says it's for this."));
         else grid_with_more (col, list);
@@ -1201,25 +1361,24 @@ public class Window : Gtk.ApplicationWindow {
     private Gtk.Widget installed_page () {
         var col = column ();
         int updates = update_count ();
-        col.append (page_title ("This computer", "Installed",
-            installed.length == 0 ? "Programs installed from any source appear here, with their updates."
-            : "What Software put here, from every source%s.".printf (updates > 0 ? "; %d update%s waiting".printf (updates, updates == 1 ? "" : "s") : "")));
+        var top = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 8);
+        var t = page_title (null, "Installed", null);
+        t.hexpand = true;
+        top.append (t);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        actions.margin_start = 4;
-        if (updates > 0) actions.append (pill ("Update all", true, () => update_all.begin ()));
-        actions.append (pill (checking ? "Checking…" : "Check for updates", false, () => check.begin ()));
+        actions.valign = Gtk.Align.CENTER;
+        if (updates > 1) actions.append (pill ("Update all %d".printf (updates), true, () => update_all.begin ()));
         actions.append (pill ("Add an AppImage file…", false, add_appimage_file));
-        col.append (actions);
+        top.append (actions);
+        col.append (top);
         if (installed.length == 0) {
             col.append (empty_card ("view-list-symbolic", "Nothing installed from here yet", "Find a program on Explore, or search for one."));
             return col;
         }
         // a filter a source, with its count
-        var chips = new Gtk.FlowBox ();
-        chips.selection_mode = Gtk.SelectionMode.NONE;
-        chips.max_children_per_line = 8;
-        chips.column_spacing = 6;
-        chips.row_spacing = 6;
+        var chips = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        chips.add_css_class ("deck-seg");
+        chips.halign = Gtk.Align.START;
         int[] which = { -1, (int) Source.CRIMSON_BANNER, (int) Source.ARCH, (int) Source.FLATPAK, (int) Source.APPIMAGE, (int) Source.AUR };
         foreach (var w in which) {
             int n = 0;
@@ -1231,66 +1390,109 @@ public class Window : Gtk.ApplicationWindow {
             b.clicked.connect (() => { installed_filter = ww; render (true); });
             chips.append (b);
         }
-        col.append (chips);
+        // a narrow window scrolls the tray sideways rather than growing
+        var tray = new Gtk.ScrolledWindow ();
+        tray.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        tray.propagate_natural_height = true;
+        tray.child = chips;
+        col.append (tray);
         var list = Crimson.panel (Gtk.Orientation.VERTICAL, 0);
-        list.add_css_class ("list");
+        list.add_css_class ("sw-list");
+        bool any = false;
         foreach (var i in installed) {
             if (installed_filter >= 0 && (int) i.source != installed_filter) continue;
-            list.append (installed_row (i));
+            if (any) list.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+            list.append (installed_row (i, updates == 1));
+            any = true;
         }
         col.append (list);
         return col;
     }
 
-    private Gtk.Widget installed_row (Item i) {
-        var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
-        r.margin_top = 8; r.margin_bottom = 8;
-        r.append (icon_for (i, 40));
-        var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-        t.hexpand = true;
-        t.valign = Gtk.Align.CENTER;
-        var n = new Gtk.Label (i.name);
-        n.add_css_class ("card-name");
-        n.xalign = 0;
-        n.ellipsize = Pango.EllipsizeMode.END;
-        t.append (n);
+    /// A program that's here: what it is, the one button it needs now (Update, else Open), and a menu for the rest.
+    private Gtk.Widget installed_row (Item i, bool only_update) {
+        var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        r.margin_top = 2; r.margin_bottom = 2;
         string how;
-        if (i.source == Source.ARCH) how = "Arch · updates with the system";
-        else if (i.source == Source.AUR) how = "AUR · community-built";
-        else if (i.source == Source.FLATPAK) how = "Flatpak · " + (i.installed_where ?? "your account");
-        else if (i.source == Source.APPIMAGE) how = "AppImage · ~/Applications";
-        else how = "Crimson Banner · signed";
-        var w = Crimson.muted (how + (i.installed_version != null ? " · " + i.installed_version : ""));
+        if (own_update (i)) how = i.version != null && i.installed_version != null && i.version != i.installed_version
+            ? "Version %s is ready. You have %s.".printf (i.version, i.installed_version) : "An update is ready.";
+        else {
+            how = source_name (i.source).replace ("the ", "");
+            if (i.source == Source.ARCH) how += ", updates with the system";
+            else if (i.source == Source.AUR) how += i.update_available ? ", an update is waiting" : ", community-built";
+            else if (i.source == Source.FLATPAK && i.installed_where == "the system (all users)") how += ", for all users";
+        }
+        var w = Crimson.muted (how);
         w.add_css_class ("caption");
         w.xalign = 0;
+        w.wrap = false;
         w.ellipsize = Pango.EllipsizeMode.END;
-        t.append (w);
-        r.append (t);
-        if (i.update_available) {
-            var m = new Gtk.Label ("● UPDATE WAITING");
-            m.add_css_class ("mark");
-            m.add_css_class ("update");
-            m.valign = Gtk.Align.CENTER;
-            r.append (m);
-        }
+        var b = open_key (icon_for (i, 40), i.name, { w });
+        register_result (b, key_of (i), i.name, how);
+        b.clicked.connect (() => open_item_page (i));
+        r.append (b);
         var b_now = busy.lookup (key_of (i));
-        if (b_now != null) { var l = Crimson.muted (b_now.verb + "…"); l.valign = Gtk.Align.CENTER; r.append (l); }
-        else {
-            if (can_open (i)) { var o = pill ("Open", false, () => asked (i, "Opening")); o.valign = Gtk.Align.CENTER; r.append (o); }
-            var d = pill ("Details", false, () => {
-                var p = program_of (i);
-                if (p != null) open_program (p); else open_package (i);
-            });
-            d.valign = Gtk.Align.CENTER;
-            r.append (d);
-            var rm = pill ("Remove", false, () => asked (i, "Removing"));
-            rm.valign = Gtk.Align.CENTER;
-            r.append (rm);
+        if (b_now != null) {
+            var l = Crimson.muted (b_now.verb + "…");
+            l.valign = Gtk.Align.CENTER;
+            r.append (l);
+            return r;
         }
-        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        box.append (r);
-        box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-        return box;
+        Gtk.Button? act_key = null;
+        if (own_update (i)) {
+            act_key = pill ("Update", only_update, () => asked (i, "Updating"));
+            act_key.update_property (Gtk.AccessibleProperty.LABEL, "Update " + i.name, -1);
+        } else if (can_open (i)) {
+            act_key = pill ("Open", false, () => asked (i, "Opening"));
+            act_key.update_property (Gtk.AccessibleProperty.LABEL, "Open " + i.name, -1);
+        }
+        if (act_key != null) { act_key.valign = Gtk.Align.CENTER; r.append (act_key); }
+        r.append (row_menu (i));
+        return r;
+    }
+
+    private void open_item_page (Item i) {
+        var p = program_of (i);
+        if (p != null) { chosen.remove (p.key); open_program (p); } else open_package (i);
+    }
+
+    private Gtk.Widget row_menu (Item i) {
+        var acts = new SimpleActionGroup ();
+        var menu = new GLib.Menu ();
+        SimpleAction a;
+        if (own_update (i) && can_open (i)) {
+            a = new SimpleAction ("open", null);
+            a.activate.connect (() => asked (i, "Opening"));
+            acts.add_action (a);
+            menu.append ("Open", "row.open");
+        }
+        a = new SimpleAction ("details", null);
+        a.activate.connect (() => open_item_page (i));
+        acts.add_action (a);
+        menu.append ("Details", "row.details");
+        a = new SimpleAction ("remove", null);
+        a.activate.connect (() => ask_remove.begin (i));
+        acts.add_action (a);
+        menu.append ("Remove…", "row.remove");
+        var m = new Gtk.MenuButton ();
+        m.icon_name = "view-more-horizontal-symbolic";
+        m.has_frame = false;
+        m.add_css_class ("round");
+        m.valign = Gtk.Align.CENTER;
+        m.tooltip_text = "More for " + i.name;
+        m.update_property (Gtk.AccessibleProperty.LABEL, "More for " + i.name, -1);
+        m.insert_action_group ("row", acts);
+        m.menu_model = menu;
+        return m;
+    }
+
+    /// Asked first, whatever it came from: only pacman's programs would stop for a password.
+    private async void ask_remove (Item item) {
+        string detail = appimage_record (item) != null ? "Its file in ~/Applications is deleted. What you made with it stays."
+            : flatpak_row (item) != null || item.source == Source.FLATPAK ? "What you made with it, and its settings, stay."
+            : "What only it needed goes with it. What you made with it stays.";
+        int answer = yield Crimson.ask (this, "Remove %s?".printf (item.name), detail, { "Remove", "Cancel" }, 1, 0, true);
+        if (answer == 0) asked (item, "Removing");
     }
 
     private Program? program_of (Item i) {
@@ -1332,7 +1534,7 @@ public class Window : Gtk.ApplicationWindow {
             int rb = b.id.down () == qf ? 0 : b.id.down ().has_prefix (qf) ? 1 : b.id.down ().contains (qf) ? 2 : 3;
             return ra != rb ? ra - rb : strcmp (a.id, b.id);
         });
-        col.append (page_title ("Search · every source", "“%s”".printf (q),
+        col.append (page_title (null, "“%s”".printf (q),
             "%d program%s and %d package%s. Programs come first, free software first among them.".printf (found.length, found.length == 1 ? "" : "s", pk.length, pk.length == 1 ? "" : "s")));
         string? note = aur_asking ? "Asking the AUR…" : aur_note;
         if (hidden > 0) note = (note != null ? note + " " : "") + "%d more aren't shown: their licence isn't free, or doesn't say (“Free software only” is on).".printf (hidden);
@@ -1403,105 +1605,276 @@ public class Window : Gtk.ApplicationWindow {
         var face = p.face;
         var pick = chosen_offer (p);
         var col = column ();
-        col.append (pill ("‹  Back", false, back));
+
+        var head = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, narrow ? 14 : 20);
+        var who = new Gtk.Box (Gtk.Orientation.HORIZONTAL, narrow ? 14 : 20);
+        who.hexpand = true;
+        who.append (icon_for (face, narrow ? 64 : 88));
+        var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        t.valign = Gtk.Align.CENTER;
+        t.hexpand = true;
+        t.append (display (p.name));
+        if (face.summary.length > 0) {
+            var s = new Gtk.Label (face.summary);
+            s.add_css_class ("lead");
+            s.xalign = 0;
+            s.wrap = true;
+            t.append (s);
+        }
+        string by = p.licence == Verdict.FREE ? "Free software" : p.licence == Verdict.NOT_FREE ? "Not free software" : "Licence not stated";
+        if (face.developer != null && face.developer.length > 0) by += ", by " + face.developer;
+        var line = Crimson.muted (by);
+        line.xalign = 0;
+        t.append (line);
+        if (pick.out_of_date > 0 || p.update_available) {
+            var badges = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            badges.margin_top = 4;
+            if (pick.out_of_date > 0) badges.append (Crimson.badge ("Flagged out of date", true));
+            if (p.update_available) badges.append (Crimson.badge ("Update waiting", true));
+            t.append (badges);
+        }
+        who.append (t);
+        head.append (who);
+        head.append (program_actions (p, pick));
+        col.append (head);
+
+        var b_now = busy.lookup (key_of (pick));
+        if (b_now != null) {
+            var going = Crimson.panel (Gtk.Orientation.VERTICAL, 0);
+            going.append (progress_detail (b_now, false));
+            col.append (going);
+        }
+        // what to know before installing it stays open, above the pictures
+        if (pick.source == Source.AUR) col.append (aur_warning ());
+        if (p.licence != Verdict.FREE) col.append (licence_note (p.licence));
 
         if (face.screenshots.length > 0) {
+            // two side by side, the rest a scroll away
+            int w = narrow ? int.min (420, page_width ()) : (page_width () - 12) / 2;
+            w = int.min (w, 520);
+            int h = w * 9 / 16;
             var strip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-            for (int i = 0; i < face.screenshots.length && i < 6; i++) strip.append (screenshot (face.screenshots[i]));
+            for (int i = 0; i < face.screenshots.length && i < 6; i++)
+                strip.append (shot_of (face.screenshots[i], "Picture %d of %s".printf (i + 1, p.name), w, h, false));
             var sc = new Gtk.ScrolledWindow ();
             sc.vscrollbar_policy = Gtk.PolicyType.NEVER;
             sc.child = strip;
-            sc.height_request = 274;
+            sc.height_request = h + 12;
             col.append (sc);
         }
 
-        var body = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 18);
-        var main = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
-        main.hexpand = true;
-        var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
-        head.append (icon_for (face, narrow ? 64 : 88));
-        var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
-        t.valign = Gtk.Align.CENTER;
-        t.hexpand = true;
-        t.append (Crimson.kicker (face.developer != null && face.developer.length > 0 ? face.developer : "Program", true));
-        t.append (display (p.name));
-        if (face.summary.length > 0) { var s = Crimson.muted (face.summary); s.add_css_class ("h2"); t.append (s); }
-        var badges = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        badges.margin_top = 4;
-        if (p.licence == Verdict.FREE) badges.append (Crimson.badge ("Free software"));
-        else badges.append (Crimson.badge (p.licence == Verdict.NOT_FREE ? "Not free software" : "Licence not stated", true));
-        if (pick.out_of_date > 0) badges.append (Crimson.badge ("Flagged out of date", true));
-        if (p.update_available) badges.append (Crimson.badge ("Update waiting", true));
-        else if (p.installed_offer != null) badges.append (Crimson.badge ("Installed"));
-        t.append (badges);
-        head.append (t);
-        main.append (head);
-        if (pick.source == Source.AUR) main.append (aur_warning ());
-        if (p.licence != Verdict.FREE) main.append (licence_note (p.licence));
+        col.append (fact_strip (pick));
         var text = new Gtk.Label (face.description.length > 0 ? face.description : face.summary.length > 0 ? face.summary : "Its project hasn't written a description.");
+        text.add_css_class ("lead");
         text.wrap = true;
         text.xalign = 0;
         text.selectable = true;
         text.max_width_chars = 80;
-        main.append (text);
-        var needs = needs_of (pick);
-        if (needs != null) main.append (needs);
-        body.append (main);
-
-        var aside = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
-        aside.width_request = narrow ? -1 : 320;
-        aside.valign = Gtk.Align.START;
-        aside.append (sources_panel (p, pick));
-        aside.append (facts (pick));
-        body.append (aside);
-        col.append (body);
+        text.margin_start = 2;
+        col.append (text);
+        var folds = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        var needs = needs_of (pick, false);
+        if (needs != null) folds.append (needs);
+        var rest = fact_list (pick, true);
+        if (rest != null) folds.append (fold ("details", "Website and details", pick.homepage ?? "", rest, false));
+        col.append (folds);
         return col;
     }
 
-    /// "Get it from": each source that offers it, in the owner's order, with what that means; then its buttons.
-    private Gtk.Widget sources_panel (Program p, Item pick) {
-        var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 10);
-        panel.append (Crimson.kicker (p.installed_offer != null ? "Installed from" : "Get it from"));
+    /// Install, Update or Open beside a program's name, the menu of where to get it from, and Remove.
+    private Gtk.Widget program_actions (Program p, Item pick) {
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 9);
+        box.valign = Gtk.Align.CENTER;
+        box.halign = narrow ? Gtk.Align.START : Gtk.Align.END;
+        box.width_request = 250;
+        bool going = busy.contains (key_of (pick));
+        var first = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        var second = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        second.homogeneous = true;
+        string note = "";
+        if (!going) {
+            GenericArray<Gtk.Button> keys = action_keys (pick, out note);
+            for (int i = 0; i < keys.length; i++) {
+                keys[i].hexpand = true;
+                keys[i].halign = Gtk.Align.FILL;
+                (i == 0 ? first : second).append (keys[i]);
+            }
+        }
+        if (p.offers.length > 1 && !going) first.append (source_menu (p, pick));
+        if (first.get_first_child () != null) box.append (first);
+        if (second.get_first_child () != null) box.append (second);
+        if (note.length > 0) {
+            var n = Crimson.muted (note);
+            n.add_css_class ("caption");
+            n.wrap = true;
+            n.max_width_chars = 34;
+            n.xalign = narrow ? 0 : (float) 0.5;
+            box.append (n);
+        }
+        return box;
+    }
+
+    /// What can be done with it, the main thing first and filled with the accent; and a line on what that involves.
+    private GenericArray<Gtk.Button> action_keys (Item item, out string note) {
+        var keys = new GenericArray<Gtk.Button> ();
+        note = "";
+        if (!item.installed) {
+            var m = method_for (item);
+            if (m != null) {
+                keys.add (m.kind == Method.AUR ? pill ("Review and install…", true, () => start_review (item, "Installing"))
+                                               : pill ("Install", true, () => asked (item, "Installing")));
+                note = m.kind == Method.AUR ? "You read its build script first" : m.kind == Method.FLATPAK ? "No password: for your account only"
+                     : m.kind == Method.APPIMAGE ? "No password: one file in ~/Applications" : "Asks for the administrator password";
+            } else {
+                string[] kinds = {};
+                foreach (var x in item.methods) { bool seen = false; foreach (var k in kinds) if (k == x.kind) seen = true; if (!seen) kinds += x.kind; }
+                note = "This computer can't install it from here yet: it needs %s.".printf (string.joinv (" or ", kinds));
+            }
+        } else {
+            bool up = item.update_available;
+            if (up && item.source == Source.AUR) keys.add (pill ("Review and update…", true, () => start_review (item, "Updating")));
+            else if (up) keys.add (pill (item.source == Source.ARCH ? "Update the system" : "Update", true, () => asked (item, "Updating")));
+            if (up && item.source == Source.ARCH) note = "Arch updates everything together";
+            if (can_open (item)) keys.add (pill ("Open", !up, () => asked (item, "Opening")));
+            keys.add (pill ("Remove…", false, () => ask_remove.begin (item)));
+        }
+        foreach (var k in keys) k.add_css_class ("large");
+        return keys;
+    }
+
+    /// Each source that offers it, in the owner's order, with what choosing it means.
+    private Gtk.Widget source_menu (Program p, Item pick) {
+        var m = new Gtk.MenuButton ();
+        m.add_css_class ("pill");
+        m.valign = Gtk.Align.CENTER;
+        m.always_show_arrow = true;
+        var name = source_name (pick.source).replace ("the ", "");
+        m.label = "from " + name;
+        m.update_property (Gtk.AccessibleProperty.LABEL, "Where to get it from: " + name, -1);
+        var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        var pop = new Gtk.Popover ();
+        pop.has_arrow = false;
         for (int i = 0; i < p.offers.length; i++) {
             var o = p.offers[i];
             var b = new Gtk.Button ();
             b.add_css_class ("src");
-            if (o == pick) b.add_css_class ("on");
-            var v = new Gtk.Box (Gtk.Orientation.VERTICAL, 3);
-            var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-            var n = new Gtk.Label (o.source == Source.ARCH && o.repository != null ? "Arch [%s]".printf (o.repository) : source_name (o.source).replace ("the ", ""));
+            var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+            var tick = new Gtk.Image.from_icon_name ("object-select-symbolic");
+            tick.valign = Gtk.Align.START;
+            tick.margin_top = 2;
+            tick.opacity = o == pick ? 1 : 0;
+            r.append (tick);
+            var v = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+            var n = new Gtk.Label (source_name (o.source).replace ("the ", "") + (o.installed ? ", installed" : i == 0 && p.installed_offer == null ? ", suggested" : ""));
             n.add_css_class ("heading");
             n.xalign = 0;
-            n.hexpand = true;
-            top.append (n);
-            var tag = Crimson.muted (o.installed ? "installed" : i == 0 ? "suggested" : o.version ?? "");
-            tag.add_css_class ("caption");
-            top.append (tag);
-            v.append (top);
+            v.append (n);
             var why = Crimson.muted (source_why (o));
             why.add_css_class ("caption");
             why.wrap = true;
             why.xalign = 0;
-            why.max_width_chars = 34;
+            why.max_width_chars = 38;
             v.append (why);
-            b.child = v;
+            r.append (v);
+            b.child = r;
+            b.update_property (Gtk.AccessibleProperty.LABEL, n.label, Gtk.AccessibleProperty.DESCRIPTION, source_why (o), -1);
+            b.update_state (Gtk.AccessibleState.PRESSED, o == pick ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
             int at = i;
-            b.clicked.connect (() => { chosen.insert (p.key, at); render (true); });
-            panel.append (b);
+            // once the menu has gone: drawing the page again takes the menu with it
+            b.clicked.connect (() => { pop.popdown (); Idle.add (() => { chosen.insert (p.key, at); render (true); back_key.grab_focus (); return GLib.Source.REMOVE; }); });
+            list.append (b);
         }
-        var btns = buttons (pick);
-        btns.margin_top = 4;
-        panel.append (btns);
+        pop.child = list;
+        m.popover = pop;
+        return m;
+    }
+
+    /// The facts people compare, side by side: its licence, where it comes from, its version, its size.
+    private Gtk.Widget fact_strip (Item item) {
+        string?[] keys = { "Licence", "From", "Version", item.source == Source.AUR ? "Votes" : "Size" };
+        string? votes = item.votes >= 0 ? item.votes.to_string () : null;
+        string? version = item.installed && item.installed_version != null ? item.installed_version : item.version;
+        string from = item.source == Source.ARCH && item.repository != null ? "Arch [%s]".printf (item.repository) : source_name (item.source).replace ("the ", "");
+        string kept = item.installed && item.version != null && item.installed_version != null && item.version != item.installed_version
+            ? "%s is out".printf (item.version) : source_updates (item.source);
+        bool stated = item.license != null && item.license.length > 0;
+        string?[] values = {
+            stated ? item.license : "Not stated",
+            from,
+            version,
+            item.source == Source.AUR ? votes : item.size
+        };
+        string[] under = {
+            item.licence == Verdict.FREE ? "Free software" : stated ? "Not free software" : "Its own page may say more",
+            source_trust (item.source),
+            kept,
+            item.source == Source.AUR ? "On the AUR" : "Once installed"
+        };
+        var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 0);
+        panel.add_css_class ("facts");
+        var g = new Gtk.Grid ();
+        g.column_homogeneous = true;
+        g.row_spacing = 14;
+        int n = 0, cols = page_width () >= 620 ? 4 : 2;
+        for (int i = 0; i < keys.length; i++) {
+            if (values[i] == null || values[i].strip ().length == 0) continue;
+            var f = new Gtk.Box (Gtk.Orientation.VERTICAL, 1);
+            f.margin_start = 16; f.margin_end = 8;
+            var k = Crimson.muted (keys[i]);
+            k.add_css_class ("caption");
+            k.xalign = 0;
+            f.append (k);
+            var v = new Gtk.Label (values[i]);
+            v.add_css_class ("fact");
+            v.xalign = 0;
+            v.wrap = true;
+            v.wrap_mode = Pango.WrapMode.WORD_CHAR;
+            v.selectable = true;
+            f.append (v);
+            var u = Crimson.muted (under[i]);
+            u.add_css_class ("caption");
+            u.xalign = 0;
+            u.wrap = true;
+            f.append (u);
+            g.attach (f, n % cols, n / cols);
+            n++;
+        }
+        panel.append (g);
         return panel;
     }
 
+    /// A part of a page folded to one line until it's opened; it stays as it was left when the page is drawn again.
+    private Gtk.Widget fold (string id, string title, string said, Gtk.Widget inside, bool open_first) {
+        var e = new Gtk.Expander (null);
+        var l = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        var t = new Gtk.Label (title);
+        t.add_css_class ("heading");
+        t.margin_start = 6;
+        l.append (t);
+        var s = new Gtk.Label (said);
+        s.add_css_class ("caption");
+        s.ellipsize = Pango.EllipsizeMode.END;
+        l.append (s);
+        e.label_widget = l;
+        e.update_property (Gtk.AccessibleProperty.LABEL, title, Gtk.AccessibleProperty.DESCRIPTION, said, -1);
+        inside.margin_top = 6;
+        inside.margin_start = 4;
+        e.child = inside;
+        // what's kept is that it was changed from how it starts
+        var key = "fold:" + id;
+        e.expanded = open_lists.contains (key) != open_first;
+        e.notify["expanded"].connect (() => { if (e.expanded != open_first) open_lists.add (key); else open_lists.remove (key); });
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        box.append (e);
+        return box;
+    }
+
     /// What a package needs: each one, here already or coming with it, opening its own page.
-    private Gtk.Widget? needs_of (Item i) {
+    private Gtk.Widget? needs_of (Item i, bool open) {
         if (i.needs.length == 0 || (i.source != Source.ARCH && i.source != Source.AUR)) return null;
-        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
         int here = 0;
         foreach (var d in i.needs) if (pacman_here_set.contains (d)) here++;
-        box.append (Crimson.kicker ("What it needs · %d package%s, %d already here".printf (i.needs.length, i.needs.length == 1 ? "" : "s", here)));
         var chips = new Gtk.FlowBox ();
         chips.selection_mode = Gtk.SelectionMode.NONE;
         chips.max_children_per_line = 8;
@@ -1522,8 +1895,8 @@ public class Window : Gtk.ApplicationWindow {
             b.clicked.connect (() => open_package (package_item (name, i.source == Source.AUR && !in_arch (name) ? "aur" : "arch")));
             chips.append (b);
         }
-        box.append (chips);
-        return box;
+        return fold (open ? "package-needs" : "needs", "What it needs",
+            "%d package%s, %d already here".printf (i.needs.length, i.needs.length == 1 ? "" : "s", here), chips, open);
     }
 
     private bool in_arch (string name) {
@@ -1536,7 +1909,6 @@ public class Window : Gtk.ApplicationWindow {
 
     private Gtk.Widget package_page (Item item) {
         var col = column ();
-        col.append (pill ("‹  Back", false, back));
         var body = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 18);
         var main = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         main.hexpand = true;
@@ -1548,7 +1920,7 @@ public class Window : Gtk.ApplicationWindow {
         if (item.summary.length > 0) main.append (Crimson.muted (item.summary));
         if (item.source == Source.AUR) main.append (aur_warning ());
         if (item.licence != Verdict.FREE) main.append (licence_note (item.licence));
-        var needs = needs_of (item);
+        var needs = needs_of (item, true);
         if (needs != null) main.append (needs);
         // the programs that need it
         var users = new GenericArray<Program> ();
@@ -1559,7 +1931,11 @@ public class Window : Gtk.ApplicationWindow {
         }
         if (users.length > 0) {
             main.append (section_head ("Used by", users.length, null, null));
-            main.append (card_grid (users, 12));
+            // in the room beside the details
+            var g = new Tiles (int.max (1, (page_width () - (narrow ? 0 : 318) + 12) / 262));
+            for (int i = 0; i < users.length && i < 12; i++) g.add (card (users[i]));
+            g.finish ();
+            main.append (g);
         }
         body.append (main);
         var aside = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
@@ -1589,35 +1965,13 @@ public class Window : Gtk.ApplicationWindow {
             panel.append (progress_detail (b_now, false));
             return panel;
         }
-        if (!item.installed) {
-            var m = sample ? (item.methods.length > 0 ? item.methods[0] : null) : usable (item, (p) => Environment.find_program_in_path (p));
-            if (m != null) {
-                string from = item.source == Source.ARCH ? "Arch" : source_name (item.source).replace ("the ", "");
-                var b = m.kind == Method.AUR ? pill ("Review and install…", true, () => start_review (item, "Installing"))
-                                             : pill ("Install from " + from, true, () => asked (item, "Installing"));
-                b.add_css_class ("large");
-                b.halign = Gtk.Align.FILL;
-                panel.append (b);
-                var how = Crimson.muted (item.size != null ? "%s installed".printf (item.size) : m.kind == Method.FLATPAK ? "With its runtime, when it isn't here yet" : "");
-                how.add_css_class ("caption");
-                if (how.label.length > 0) panel.append (how);
-            } else {
-                string[] kinds = {};
-                foreach (var x in item.methods) { bool seen = false; foreach (var k in kinds) if (k == x.kind) seen = true; if (!seen) kinds += x.kind; }
-                var why = Crimson.muted ("This computer can't install it from here yet: it needs %s.".printf (string.joinv (" or ", kinds)));
-                why.add_css_class ("caption");
-                why.wrap = true;
-                panel.append (why);
-            }
-        } else {
-            if (item.update_available && item.source == Source.AUR) { var u = pill ("Review and update…", true, () => start_review (item, "Updating")); u.add_css_class ("large"); u.halign = Gtk.Align.FILL; panel.append (u); }
-            else if (item.update_available) { var u = pill ("Update", true, () => asked (item, "Updating")); u.add_css_class ("large"); u.halign = Gtk.Align.FILL; panel.append (u); }
-            if (can_open (item)) {
-                var o = pill ("Open", !item.update_available, () => asked (item, "Opening"));
-                o.add_css_class ("large"); o.halign = Gtk.Align.FILL; panel.append (o);
-            }
-            var r = pill ("Remove", false, () => asked (item, "Removing"));
-            r.add_css_class ("large"); r.halign = Gtk.Align.FILL; panel.append (r);
+        string note;
+        foreach (var k in action_keys (item, out note)) { k.halign = Gtk.Align.FILL; panel.append (k); }
+        if (note.length > 0) {
+            var n = Crimson.muted (note);
+            n.add_css_class ("caption");
+            n.wrap = true;
+            panel.append (n);
         }
         return panel;
     }
@@ -1626,9 +1980,17 @@ public class Window : Gtk.ApplicationWindow {
         var card = Crimson.panel (Gtk.Orientation.VERTICAL, 12);
         card.valign = Gtk.Align.START;
         card.append (Crimson.kicker ("Details"));
+        card.append (fact_list (item, false));
+        return card;
+    }
+
+    /// Its facts, one under another; with `rest`, only those a program's strip doesn't show, and null without any.
+    private Gtk.Box? fact_list (Item item, bool rest) {
+        var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         string? version = item.version ?? item.installed_version;
         if (item.installed && item.installed_version != null && item.installed_version != item.version)
             version = item.installed_version + (item.version != null ? " (latest %s)".printf (item.version) : "");
+        string? votes = item.votes >= 0 ? "%d (popularity %.2f)".printf (item.votes, item.popularity) : null;
         string?[] keys = { "Licence", "Version", "Size", "Installed in", "Website", "Votes", "Maintainer", "On the AUR" };
         string?[] values = {
             item.license != null && item.license.length > 0 ? item.license + (item.licence == Verdict.FREE ? " · free software" : " · not free software") : "Not stated: check the project's page before relying on it",
@@ -1636,12 +1998,12 @@ public class Window : Gtk.ApplicationWindow {
             item.size,
             item.installed ? item.installed_where : null,
             item.homepage,
-            item.votes >= 0 ? "%d (popularity %.2f)".printf (item.votes, item.popularity) : null,
+            votes,
             item.source == Source.AUR ? (item.developer ?? "Nobody: it's orphaned") : null,
             item.source == Source.AUR ? aur_page (item.id) : null
         };
         for (int i = 0; i < keys.length; i++) {
-            if (values[i] == null || values[i].strip ().length == 0) continue;
+            if (values[i] == null || values[i].strip ().length == 0 || (rest && i < 3)) continue;
             var f = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
             var k = Crimson.kicker (keys[i]);
             k.add_css_class ("fact-key");
@@ -1654,30 +2016,43 @@ public class Window : Gtk.ApplicationWindow {
             f.append (v);
             card.append (f);
         }
-        return card;
+        return card.get_first_child () != null ? card : null;
     }
 
-    private Gtk.Widget screenshot (string url) {
-        var frame = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+    /// A picture from the network (kept once fetched) in a frame of its own size: a Gtk.Picture asks for its file's.
+    /// Explore's fills its frame, and goes when it can't be had; a program's page shows the whole picture, or says so.
+    private Gtk.Widget shot_of (string url, string words, int width, int height, bool fill) {
+        var frame = new Gtk.Overlay ();
         frame.add_css_class ("shot");
         frame.overflow = Gtk.Overflow.HIDDEN;
-        frame.set_size_request (narrow ? 320 : 420, narrow ? 200 : 262);
+        frame.valign = Gtk.Align.CENTER;
+        var room = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        room.set_size_request (width, height);
+        frame.child = room;
         var wait = new Gtk.Spinner ();
         wait.spinning = true;
-        wait.vexpand = true;
-        frame.append (wait);
-        if (sample) return frame;
-        fetch_picture.begin (url, (o, r) => {
-            var path = fetch_picture.end (r);
-            frame.remove (wait);
-            if (!show_picture (frame, path)) {
-                var l = new Gtk.Label ("The picture couldn't be loaded.");
-                l.add_css_class ("caption");
-                l.vexpand = true;
-                frame.append (l);
-            }
-        });
+        wait.halign = Gtk.Align.CENTER;
+        wait.valign = Gtk.Align.CENTER;
+        frame.add_overlay (wait);
+        if (sample) { show_shot (frame, wait, url, words, fill); return frame; }
+        fetch_picture.begin (url, (o, r) => show_shot (frame, wait, fetch_picture.end (r), words, fill));
         return frame;
+    }
+
+    private static void show_shot (Gtk.Overlay frame, Gtk.Widget wait, string? path, string words, bool fill) {
+        frame.remove_overlay (wait);
+        var picture = load_picture (path);
+        if (picture == null) {
+            if (fill) { frame.visible = false; return; }
+            var l = new Gtk.Label ("The picture couldn't be loaded.");
+            l.add_css_class ("caption");
+            frame.add_overlay (l);
+            return;
+        }
+        var pic = new Gtk.Picture.for_paintable (picture);
+        pic.content_fit = fill ? Gtk.ContentFit.COVER : Gtk.ContentFit.CONTAIN;
+        pic.alternative_text = words;
+        frame.add_overlay (pic);
     }
 
     /// What it means that a program isn't free software, said once, plainly, on its page: no refusal, no lecture.
@@ -1687,15 +2062,24 @@ public class Window : Gtk.ApplicationWindow {
         d.valign = Gtk.Align.START;
         w.append (d);
         var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        t.hexpand = true;
         var head = new Gtk.Label (v == Verdict.NOT_FREE ? "Not free software" : "Its licence isn't stated");
         head.add_css_class ("h2");
         head.xalign = 0;
         t.append (head);
-        t.append (Crimson.muted (v == Verdict.NOT_FREE
+        t.append (long_note (v == Verdict.NOT_FREE
             ? "Its licence doesn't give everyone the freedom to use, study, change and share it, so only its makers can see what it does or fix it. Crimson Banner puts free software first and marks programs like this one; it's your choice whether to install it."
             : "The project doesn't say under which licence it's shared, so Software can't tell whether it's free software. Its own page may say more."));
         w.append (t);
         return w;
+    }
+
+    /// A paragraph that uses the page's width, up to a line that's easy to read.
+    private static Gtk.Label long_note (string text) {
+        var l = Crimson.muted (text);
+        l.width_chars = 30;
+        l.max_width_chars = 90;
+        return l;
     }
 
     private Gtk.Widget aur_warning () {
@@ -1705,11 +2089,12 @@ public class Window : Gtk.ApplicationWindow {
         d.valign = Gtk.Align.START;
         w.append (d);
         var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+        t.hexpand = true;
         var head = new Gtk.Label ("Community-built, not reviewed");
         head.add_css_class ("h2");
         head.xalign = 0;
         t.append (head);
-        t.append (Crimson.muted ("Anyone with an AUR account can publish a build script, and nobody checks it first. It runs on this computer with your permissions while it builds, and what it builds is installed for everyone. Software shows you the script before anything is built: read it, or ask someone who can."));
+        t.append (long_note ("Anyone with an AUR account can publish a build script, and nobody checks it first. It runs on this computer with your permissions while it builds, and what it builds is installed for everyone. Software shows you the script before anything is built: read it, or ask someone who can."));
         w.append (t);
         return w;
     }
@@ -1947,7 +2332,22 @@ public class Window : Gtk.ApplicationWindow {
         return null;
     }
 
-    private bool can_open (Item item) { return sample || flatpak_row (item) != null || appimage_record (item) != null; }
+    private bool can_open (Item item) { return sample || flatpak_row (item) != null || appimage_record (item) != null || launcher_of (item) != null; }
+
+    /// The Start menu entry of a program pacman put here.
+    private AppInfo? launcher_of (Item item) {
+        var pkg = pacman_package (item);
+        var ids = pkg != null ? entries.lookup (pkg) : null;
+        if (ids == null) return null;
+        var shown_ids = new GenericArray<string> ();
+        var names = new GenericArray<string> ();
+        foreach (var id in ids) {
+            var a = launchers.lookup (id);
+            if (a != null) { shown_ids.add (id); names.add (a.get_name ()); }
+        }
+        int at = pick_entry (shown_ids, names, item);
+        return at >= 0 ? launchers.lookup (shown_ids[at]) : null;
+    }
 
     private void mark (Item i) {
         if (sample) return;
@@ -2015,6 +2415,9 @@ public class Window : Gtk.ApplicationWindow {
         pacman_have = yield pacman_versions ();
         pacman_here_set = new GenericSet<string> (str_hash, str_equal);
         pacman_have.foreach ((k, v) => pacman_here_set.add (k));
+        entries = yield package_entries ();
+        launchers = new HashTable<string, AppInfo> (str_hash, str_equal);
+        foreach (var a in AppInfo.get_all ()) if (a.get_id () != null && a.should_show ()) launchers.insert (a.get_id (), a);
         package_records = load_package_records ();
 
         var list = new GenericArray<Item> ();
@@ -2206,7 +2609,11 @@ public class Window : Gtk.ApplicationWindow {
         var fp = flatpak_row (item);
         if (fp != null) { flatpak_run (fp.id); return; }
         var rec = appimage_record (item);
-        if (rec != null) appimage_run (rec);
+        if (rec != null) { appimage_run (rec); return; }
+        var app = launcher_of (item);
+        if (app == null) return;
+        try { app.launch (null, get_display ().get_app_launch_context ()); }
+        catch (Error e) { report_failure ("%s couldn't be opened".printf (item.name), e.message); }
     }
 
     private async void update_all () {
@@ -2286,7 +2693,7 @@ public class Window : Gtk.ApplicationWindow {
         var top = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 16);
         string when = checked_at > 0 ? "Last looked at %s".printf (new DateTime.from_unix_local (checked_at / 1000000).format ("%H:%M")) : "Not looked yet";
         int all = programs_n + system.length + aur_waiting.length;
-        var t = page_title ("This computer", "Updates", "%s · %s.".printf (when, all > 0 ? "%d waiting".printf (all) : "everything is up to date"));
+        var t = page_title (null, "Updates", "%s · %s.".printf (when, all > 0 ? "%d waiting".printf (all) : "everything is up to date"));
         t.hexpand = true;
         top.append (t);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -2423,6 +2830,12 @@ public class Window : Gtk.ApplicationWindow {
         i.installed_where = is_installed ? (src == Source.FLATPAK ? "your account" : "the system (pacman)") : null;
         i.description = summary + ".\n\nA longer description of what it does, how it fits with the rest of the system and who makes it.";
         if (src == Source.FLATPAK) i.app_id = id;
+        if (src == Source.CRIMSON_BANNER) {
+            // our own apps' pictures, from the tree it was built in
+            var tree = Path.build_filename (Config.SOURCE, "..", "apps", id);
+            i.icon_path = Path.build_filename (tree, "icon.png");
+            i.screenshots.add (Path.build_filename (tree, "screenshot-1.png"));
+        }
         var m = new Method (src == Source.FLATPAK ? Method.FLATPAK : src == Source.ARCH ? Method.ARCH : src == Source.AUR ? Method.AUR : src == Source.CRIMSON_BANNER ? Method.PACMAN : Method.APPIMAGE);
         m.package = id;
         if (src == Source.ARCH) { i.repository = "extra"; i.developer = null; i.size = "33.4 MB"; }
@@ -2446,6 +2859,9 @@ public class Window : Gtk.ApplicationWindow {
         ours.add (sample_item (Source.CRIMSON_BANNER, "council", "Council", "Meetings, motions and minutes", "Office", true));
         ours.add (sample_item (Source.CRIMSON_BANNER, "archive", "People's Archive", "A reading room for books and pamphlets", "Education"));
         ours.add (sample_item (Source.CRIMSON_BANNER, "atlas", "Atlas", "Maps that work without the network", "Science"));
+        ours.add (sample_item (Source.CRIMSON_BANNER, "news", "News", "The sites you follow, read without being watched", "Network"));
+        ours.add (sample_item (Source.CRIMSON_BANNER, "theater", "Theater Mode", "Films, shows, music, pictures and the web from the couch", "AudioVideo"));
+        ours.add (sample_item (Source.CRIMSON_BANNER, "weather", "Weather", "Forecasts for the places you follow", "Utility"));
         arch.add (sample_arch ("gimp", "org.gimp.GIMP", "GNU Image Manipulation Program", "Create images and edit photographs", "Graphics",
             { "babl", "gegl", "gtk3", "lcms2", "libmypaint", "poppler-glib", "libheif", "openexr", "libwmf" }));
         arch.add (sample_arch ("inkscape", "org.inkscape.Inkscape", "Inkscape", "Vector drawing", "Graphics", { "gtkmm3", "poppler-glib", "potrace" }));
