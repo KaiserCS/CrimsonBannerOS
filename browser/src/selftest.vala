@@ -1316,9 +1316,72 @@ private class SelfTest : Object {
         yield arrived ();
         check ((yield vault.find (null, false)).length == 1, "and removes one");
         check (string.joinv (" ", app.store.refused ("passwords")) == "localhost", "with the sites that aren't asked about");
+        yield brings_in (w, vault, m);
         if (m != null) m.close ();
         app.store.set_permission ("localhost", "passwords", true);
         yield vault.remove (site, "ana");
+    }
+
+    /// Other browsers' files.
+    private async void brings_in (BrowserWindow w, Passwords.Vault vault, Passwords.PasswordWindow? list) throws Error {
+        var dir = DirUtils.make_tmp ("import-XXXXXX");
+        var marks = File.new_for_path (Path.build_filename (dir, "bookmarks.html")), words = File.new_for_path (Path.build_filename (dir, "passwords.csv"));
+        var s = new StringBuilder ("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n");
+        int before = app.store.bookmarks ().length;
+        for (int i = 0; i < 1500; i++) s.append_printf ("<DT><A HREF=\"https://brought%d.example/\" ICON=\"data:image/png;base64,%s\">Brought &amp; %d</A>\n", i, string.nfill (1000, 'A'), i);
+        s.append ("<DT><A HREF=\"javascript:void(0)\">No</A>\n</DL>\n");
+        FileUtils.set_contents (marks.get_path (), s.str);
+        FileUtils.set_contents (words.get_path (), "url,username,password\nhttps://example.org/in,bo,\"new,\"\"one\"\nhttps://other.example/,cy,third\nandroid://x@y/,z,z\n");
+        yield vault.save ("https://other.example", "cy", "kept");
+
+        var g = new Import.ImportWindow (app, w);
+        g.present ();
+        expect ("import-read");
+        g.open.begin (marks);
+        yield arrived ();
+        check (g.shown.has_prefix ("1500 bookmarks to bring in\n") && g.shown.has_suffix (": 1.") && app.store.bookmarks ().length == before, "another browser's bookmarks are counted before they come in");
+        var began = get_monotonic_time ();
+        expect ("import-done");
+        g.bring_in.begin ();
+        yield arrived ();
+        print ("     (%d ms)\n", (int) ((get_monotonic_time () - began) / 1000));
+        var now = app.store.bookmarks ();
+        check (now.length == before + 1500 && now[before].title == "Brought & 0", "and come in after the ones that were there");
+        expect ("import-read");
+        g.open.begin (marks);
+        yield arrived ();
+        check (g.shown.has_prefix ("There are no new bookmarks"), "but not twice");
+
+        expect ("import-read");
+        g.open.begin (words);
+        yield arrived ();
+        check (g.shown.has_prefix ("1 password to bring in\n1 is here already"), "its passwords too");
+        expect ("import-done");
+        g.bring_in.begin ();
+        yield arrived ();
+        string got = "";
+        foreach (var l in yield vault.find (null, false)) got += "%s %s %s|".printf (l.site, l.user, l.password);
+        check ("https://example.org bo new,\"one|" in got && "https://other.example cy kept|" in got, "one that's here already stays as it is");
+        yield pause (100);
+        check (list == null || "example.org bo" in list.rows (), "the Passwords window shows them");
+        check ("without encryption" in g.shown && !("new," in g.shown), "and it says that the file is still readable");
+        expect ("import-dropped");
+        g.drop_file.begin ();
+        yield arrived ();
+        check (!words.query_exists () && marks.query_exists (), "which it can delete");
+        FileUtils.set_contents (words.get_path (), "a,b\n1,2\n");
+        expect ("import-read");
+        g.open.begin (words);
+        yield arrived ();
+        check (g.shown.has_prefix ("Nothing can come in"), "a file that's neither is refused");
+        g.close ();
+        words.delete ();
+        marks.delete ();
+        DirUtils.remove (dir);
+        yield vault.remove ("https://example.org", "bo");
+        yield vault.remove ("https://other.example", "cy");
+        for (int i = 0; i < 1500; i++) app.store.toggle_bookmark ("https://brought%d.example/".printf (i), null);
+        app.bookmarks_changed ();
     }
 
     private const string ARTICLE_PAGE = """<!doctype html><html lang=en><head><title>Bread — The Example</title><meta property=og:type content=article>

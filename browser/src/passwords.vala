@@ -37,6 +37,8 @@ public class PasswordDesk : Object {
         }
         w.present ();
     }
+    /// Some were saved by the import: the open window shows them too.
+    public void changed () { if (manager != null) manager.fill.begin (); }
     /// For the self-test.
     public PasswordWindow? open_manager { get { return manager; } }
 }
@@ -476,7 +478,7 @@ public class PasswordWindow : Gtk.Window {
         return b;
     }
 
-    private async void fill () {
+    internal async void fill () {
         GenericArray<Login>? all = null;
         try { all = yield app.passwords.vault.find (null, true); }
         catch (Error e) { printerr ("online: the keyring: %s\n", e.message); }

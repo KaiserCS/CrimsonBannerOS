@@ -80,6 +80,11 @@ static void test_changes_keep_everything_else(void)
 	g_assert_false(online_store_toggle_bookmark(s, "https://new.test/", "New"));   /* again: removed */
 	g_assert_false(online_store_is_bookmarked(s, "https://new.test/"));
 
+	const char *urls[] = { "https://one.test/", "https://two.test/", "https://one.test/", "" }, *titles[] = { "One", "", "Again", "None" };
+	g_assert_cmpuint(online_store_add_bookmarks(s, urls, titles, 4), ==, 2);
+	g_assert_cmpuint(online_store_add_bookmarks(s, urls, titles, 4), ==, 0);   /* all there already */
+	g_assert_true(online_store_is_bookmarked(s, "https://two.test/"));
+
 	online_store_set_engine(s, "Wikipedia");
 	online_store_set_flag(s, "ShowBookmarksBar", TRUE);
 	online_store_set_flag(s, "FoldTabs", TRUE);

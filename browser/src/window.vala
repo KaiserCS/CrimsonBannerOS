@@ -50,7 +50,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "dial", act_dial }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "dial", act_dial }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "import", act_import }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
@@ -494,12 +494,15 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     // ── bookmarks and the menu ──
 
+    private const int MOST_MARKS = 60;
+
     public void rebuild_bookmarks () {
         Gtk.Widget? old;
         while ((old = bookmarks.get_first_child ()) != null) bookmarks.remove (old);
         while ((old = rack.marks.get_first_child ()) != null) rack.marks.remove (old);
         var list = app.store.bookmarks ();
-        for (int i = 0; i < list.length; i++) {
+        // another browser can bring in thousands: the rest are on the home page, and found by typing
+        for (int i = 0; i < int.min (list.length, MOST_MARKS); i++) {
             bookmarks.append (bookmark (list[i].title, list[i].url, false));
             rack.marks.append (bookmark (list[i].title, list[i].url, true));
         }
@@ -571,6 +574,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         }
         places.append ("Library", "win.library");
         places.append ("Passwords", "win.passwords");
+        places.append ("Bring In from Another Browser…", "win.import");
         m.append_section (null, places);
 
         var page = new Menu ();
@@ -736,6 +740,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void act_dial () { if (dial.on) leave_dial (true); else turn_back (); }
     private void act_library () { if (current != null) current.load (LIBRARY_URL); else add_tab (LIBRARY_URL, true); }
     private void act_passwords () { app.passwords.show_all (this); }
+    private void act_import () { new Import.ImportWindow (app, this).present (); }
     private void turn (int by) {
         int n = tabs.get_n_pages ();
         if (n > 1) tabs.set_current_page ((tabs.get_current_page () + n + by) % n);

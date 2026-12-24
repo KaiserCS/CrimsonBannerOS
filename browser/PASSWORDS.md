@@ -41,11 +41,23 @@ It asks for a password of its own when:
 - While the keyring is open, **any program the person runs can ask it for passwords**. That's how the desktop's keyring works. It
   protects against someone who takes the disk or reads the files, not against a bad program in the person's own session.
 
+## From another browser
+
+**Bring In from Another Browser…**, in the menu, reads the files that other browsers write: bookmarks as HTML, and passwords as CSV
+from Firefox, Chrome and those made from it, Safari, Bitwarden, KeePassXC and others with a column each for the address, the name and
+the password. It never looks in another browser's own folders.
+
+- It says how many there are, and brings in nothing until **Bring In** is pressed.
+- One already saved for the same site and name stays as it is.
+- One saved for a site without encryption is kept for the same name's encrypted address. Those for phone apps are left out.
+- The file has every password in it for anyone to read, so it offers to delete it afterwards. It's really deleted, and doesn't go to the wastebasket.
+- Bookmarks come in after the ones that were there. Their folders are left behind, because Crimson Online has none.
+
 ## Not there yet
 
 | Missing | What it means |
 |---|---|
-| Bringing passwords in from another browser, or taking them out | each is saved again on signing in |
+| Taking passwords out, for another browser | the keyring's own app (Passwords and Keys, KeePassXC) can show them |
 | Making up a strong password | a site's "new password" box is left alone |
 | Sign-in boxes in a frame from another site | they have to be typed in |
 | Sharing one between a site's several addresses | each saves its own |
@@ -59,9 +71,10 @@ The sign-in box a server itself puts up (HTTP authentication) is WebKitGTK's own
 |---|---|
 | `data/passwords.js` | finds the boxes, in a script world the page can't reach |
 | `src/password-model.vala` | what to offer, and the keyring, through [libsecret](https://gitlab.gnome.org/GNOME/libsecret) |
+| `src/import-model.vala`, `src/import.vala` | read other browsers' files, and the window for them |
 | `src/passwords.vala` | checks which site it is, and shows the offer, the list and the Passwords window |
 
 ## Testing
 
-`test/password-test.vala` checks what's offered. `test/keyring.sh` runs it against a real GNOME Keyring, in a home and on a bus of its
+`test/password-test.vala` checks what's offered, and `test/import-test.vala` how files are read. `test/keyring.sh` runs it against a real GNOME Keyring, in a home and on a bus of its
 own. `test/run-selftest.sh` signs in on pages of its own with a pretend keyring, so none of them touches the person's.
