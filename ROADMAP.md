@@ -23,8 +23,7 @@ Fixes continue. The new features listed further down wait until after it.
   switching people, and installing and removing a program in Software.
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   This and an older Intel laptop can follow the release if its notes say what is untested.
-- [ ] **Release notes.** Introduce Monoceros. Say that computers already using our login screen need
-  `sudo crimson-greeter-setup enable` once more, so that signing in opens the keyring.
+- [ ] **Release notes.** Bring the [27.1.0 changelog](CHANGELOG.md) up to date with any later fix before tagging.
 - [ ] **Dependencies.** Review the entries the [register](PRINCIPLES.md#dependency-register) still marks as proposed.
 - [ ] **Optional apps.** Publish them again with the release. All 12 have changed since 23 Dec 2026.
 
