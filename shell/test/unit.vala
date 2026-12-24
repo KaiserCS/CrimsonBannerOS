@@ -735,6 +735,8 @@ void notification_tests () {
     yes (notes.count == 0, "cleared");
     yes (Session.Notes.plain ("The minutes are <b>ready</b> &amp; waiting.<br/>Bring &lt;leaflets&gt;")
          == "The minutes are ready & waiting.\nBring <leaflets>", "a body without markup");
+    yes (Session.Notes.brief ("1\n2\n3\n4\n5\n6") == "1\n2\n3\n4\n5\n6"
+         && Session.Notes.brief ("1\n2\n3\n4\n5\n6\n7\n8") == "1\n2\n3\n4\n5\n6\n…", "a long list in the pop-up");
 }
 
 void recent_tests () {

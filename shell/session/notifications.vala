@@ -107,6 +107,16 @@ public class Notes : Object {
              .replace ("&#39;", "'").replace ("&nbsp;", " ").replace ("&amp;", "&");
         return s.strip ();
     }
+
+    /// The most lines of a body the pop-up starts; the sidebar has the rest.
+    private const int BRIEF = 6;
+
+    /// A body for the pop-up: its first lines, so that a long list doesn't push the pop-up off the screen.
+    public static string brief (string text) {
+        var lines = text.split ("\n");
+        if (lines.length <= BRIEF) return text;
+        return string.joinv ("\n", lines[0:BRIEF]).chomp () + "\n…";
+    }
 }
 
 }
