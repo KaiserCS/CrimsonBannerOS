@@ -109,6 +109,12 @@ def panel(out):
                             'hostnameDict', 'r.pageCounts', 'isTrustedSite', 'globalBlockedRequestCount', 'r.hasUnprocessedRequest', 'userFiltersAreEnabled',
                             'r.noCosmeticFiltering', 'r.noPopups', 'r.noLargeMedia', 'r.noRemoteFonts', 'r.noScripting'],
         'js/ublock.js': ['details.persist'],
+        # and the sites a page reached (src/cordon-sites.vala)
+        'js/background.js': ['export default µBlock', 'µBlock.filteringContext = '],
+        'js/storage.js': [f'µb.{w} = ' for w in ('appendUserFilters', 'saveUserFilters', 'loadUserFilters', 'loadFilterLists')],
+        'js/filtering-context.js': ['setURL(', 'setDocOriginFromURL(', 'setType(', 'duplicate('],
+        'js/static-net-filtering.js': ['matchRequest(fctxt', 'toLogData('],
+        'js/reverselookup.js': ['export const staticFilteringReverseLookup', 'fromNetFilter,', 'resetLists,'],
     }
     for name, parts in asked.items():
         text = (out / name).read_text(encoding='utf-8')

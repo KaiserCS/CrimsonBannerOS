@@ -6,6 +6,9 @@ namespace Online {
 public class BrowserWindow : Gtk.ApplicationWindow {
     public unowned App app { get; private set; }
     public bool private_window { get; private set; }
+    /// Whose sign-ins these are (rooms.vala); null in an ordinary window and in a private one.
+    public Room? room { get; private set; }
+    public bool ordinary { get { return !private_window && room == null; } }
     public WebKit.NetworkSession session { get; private set; }
     public Permissions permissions { get; private set; }
     public Gtk.Notebook tabs = new Gtk.Notebook ();
@@ -27,6 +30,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     public OfferList offer_list;
     public Dial dial { get { return tuner.dial; } }
     private Gtk.Button new_tab;
+    private Gtk.Label badge = Crimson.badge ("");
     private Gtk.Box toolbar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.Button back;
     private Gtk.Button forward;
@@ -50,16 +54,17 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "dial", act_dial }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "import", act_import }, { "addresses", act_addresses }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "new-shelf", act_new_shelf }, { "open-shelf", act_open_shelf }, { "dial", act_dial }, { "room", act_room, "s" }, { "new-room", act_new_room }, { "edit-room", act_edit_room }, { "remove-room", act_remove_room }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "import", act_import }, { "addresses", act_addresses }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
     };
 
-    public BrowserWindow (App app, bool private_window) {
+    public BrowserWindow (App app, bool private_window, Room? room = null) {
         Object (application: app, title: "Crimson Online", icon_name: "web-browser");
         this.app = app;
         this.private_window = private_window;
+        this.room = room;
         set_default_size (1200, 820);
         Crimson.glass_window (this);
         add_css_class ("online-window");
@@ -69,7 +74,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             session = new WebKit.NetworkSession.ephemeral ();
             session.set_itp_enabled (true);         // off in a new session, private ones too
             app.downloads.follow (session);
-        } else session = app.session;
+        } else session = room != null ? app.rooms.session (room) : app.session;
         add_action_entries (ACTIONS, this);
 
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -145,11 +150,12 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         toolbar.append (forward);
         toolbar.append (reload);
         toolbar.append (tool ("go-home-symbolic", "Home", "Alt+Home", "win.home"));
-        if (private_window) {                       // in words too: colour alone wouldn't say it
-            var badge = Crimson.badge ("Private");
-            badge.margin_start = 6;
-            toolbar.append (badge);
-        }
+        badge.margin_start = 6;                     // in words too: colour alone wouldn't say it
+        badge.ellipsize = Pango.EllipsizeMode.END;
+        badge.max_width_chars = 14;
+        badge.visible = !ordinary;
+        toolbar.append (badge);
+        if (private_window) badge.label = "PRIVATE"; else show_room ();
 
         address.placeholder_text = private_window ? "Search privately or type an address" : "Search the web or type an address";
         address.activate.connect (() => {
@@ -217,7 +223,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void build_dial () {
         dial.record = app.dial;
         dial_tabs = new DialTabs (dial, tuner);
-        if (private_window) { dial.visible = false; return; }          // nothing of it is remembered
+        if (!ordinary) { dial.visible = false; return; }          // a private window's tabs aren't remembered, and a room has its own
         dial.wanted.connect (turn_back);
         app.dial.shifted.connect (dial_shifted);
         dial.turned.connect (() => { show_moment (); say (dial.chosen < 0 ? dial_tabs.words : dial.said ()); });      // Orca doesn't read a dial's value by itself
@@ -231,7 +237,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             if (behind) { add_tab (url, false); show_moment (); return; }
             leave_dial (false);
             Tab? there = null;
-            app.each_tab ((t) => { if (!t.for_private && t.to_reopen () == url && (there == null || t.get_root () == this)) there = t; });
+            app.each_tab ((t) => { if (t.in_ordinary && t.to_reopen () == url && (there == null || t.get_root () == this)) there = t; });
             if (there == null) { add_tab (url, true); return; }
             there.come_forward ();
             ((Gtk.Window) there.get_root ()).present ();
@@ -248,7 +254,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     }
 
     private void turn_back () {
-        if (dial.on || private_window || fullscreened) return;
+        if (dial.on || !ordinary || fullscreened) return;
         finds.popdown ();
         app.dial_note ();
         app.dial.refresh (App.time_now ());
@@ -262,7 +268,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void show_moment () {
         tuner.show_time ();
         var open = new GenericSet<string> (str_hash, str_equal);
-        app.each_tab ((t) => { if (!t.for_private) open.add (t.to_reopen ()); });
+        app.each_tab ((t) => { if (t.in_ordinary) open.add (t.to_reopen ()); });
         dial_tabs.show_moment (open, app.store.settings ().save_history);
     }
 
@@ -397,7 +403,22 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     public void update_title () {
         var name = current != null ? current.view.title ?? "" : "";
-        title = (name != "" ? name + " — " : "") + (private_window ? "Private — " : "") + "Crimson Online";
+        // (not all in one: Vala frees a text twice when one choice is inside another)
+        var whose = private_window ? "Private" : "";
+        if (room != null) whose = room.name;
+        if (whose != "") whose += " — ";
+        title = (name != "" ? name + " — " : "") + whose + "Crimson Online";
+    }
+
+    /// The room's name and its colour, now and when they're changed.
+    public void show_room () {
+        if (room == null) return;
+        foreach (unowned string c in RoomList.COLOURS) remove_css_class (Rooms.style (c));
+        add_css_class (Rooms.style (room.colour));
+        badge.label = room.name.up ();
+        badge.width_chars = int.min (badge.label.char_count (), 10);        // (or a short name is cut too)
+        badge.tooltip_text = "The room “%s”. It has its own sign-ins.".printf (room.name);
+        update_title ();
     }
 
     /// Full screen (F11, or a page's video) is the page alone.
@@ -553,6 +574,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         windows.append ("New Tab", "win.new-tab");
         windows.append ("New Window", "app.new-window");
         windows.append ("New Private Window", "app.new-private-window");
+        windows.append_submenu ("Rooms", app.rooms.menu (this));
         m.append_section (null, windows);
 
         var places = new Menu ();
@@ -568,13 +590,27 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             for (int i = 0; i < seen.length; i++) open_item (recent, seen[i]);
             if (seen.length == 0) recent.append ("Nothing yet", "win.nothing");
             var clear = new Menu ();
-            clear.append ("Turn Back the Dial", "win.dial");
+            if (ordinary) clear.append ("Turn Back the Dial", "win.dial");
             clear.append ("Clear History", "app.clear-history");
             visits.append_section (null, recent);
             visits.append_section (null, clear);
             places.append_submenu ("History", visits);
         }
         places.append ("Library", "win.library");
+        var shelves = new Menu ();
+        var made = new Menu ();
+        var racked = app.shelves.rack.all ();
+        for (int i = 0; i < int.min (racked.length, 20); i++) {
+            var it = new MenuItem (menu_label (racked[i].name, "", 48), null);
+            it.set_action_and_target_value ("win.open", new Variant.string (racked[i].address));
+            made.append_item (it);
+        }
+        var more = new Menu ();
+        more.append ("Make a Shelf…", "win.new-shelf");
+        more.append ("Open a Shelf File…", "win.open-shelf");
+        shelves.append_section (null, made);
+        shelves.append_section (null, more);
+        places.append_submenu ("Shelves", shelves);
         places.append ("Passwords", "win.passwords");
         places.append ("Addresses", "win.addresses");
         places.append ("Bring In from Another Browser…", "win.import");
@@ -742,7 +778,18 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void act_pass_on () { leave_dial (false); if (tuner.offers.get_mapped ()) tuner.offers.popup (); }
     private void act_explain () { if (current != null) current.explain (); }
     private void act_dial () { if (dial.on) leave_dial (true); else turn_back (); }
-    private void act_library () { if (current != null) current.load (LIBRARY_URL); else add_tab (LIBRARY_URL, true); }
+    private void act_room (SimpleAction a, Variant? id) {
+        var r = app.rooms.list.find (id.get_string ());
+        if (r != null) app.rooms.open (r);
+    }
+    private void act_new_room () { app.rooms.edit (this, null); }
+    private void act_edit_room () { if (room != null) app.rooms.edit (this, room); }
+    private void act_remove_room () { if (room != null) app.rooms.remove.begin (this, room); }
+    private void act_library () { show_own (LIBRARY_URL); }
+    /// One of the browser's own pages, in this tab.
+    public void show_own (string page) { if (current != null) current.load (page); else add_tab (page, true); }
+    private void act_new_shelf () { app.shelves.edit (this, null); }
+    private void act_open_shelf () { app.shelves.choose.begin (this); }
     private void act_passwords () { app.passwords.show_all (this); }
     private void act_addresses () { app.forms.show_all (this); }
     private void act_import () { new Import.ImportWindow (app, this).present (); }

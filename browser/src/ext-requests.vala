@@ -136,6 +136,7 @@ private class Requests : Object {
             o.set_boolean_member ("thirdParty", !same_site (Choice.site_of (at), Choice.site_of (url)));
         }
         o.set_array_member ("requestHeaders", headers);
+        note (t.seat, url, type);
         if (t.seat.requests.length > 2000) t.seat.requests.remove_all ();       // (stopped ones never end)
         t.seat.requests[url] = id + " " + type + " " + q.get_child_value (2).get_string ();
 
@@ -177,6 +178,19 @@ private class Requests : Object {
         }
         Source.remove (late);
         return answer (stop, to, set, gone);
+    }
+
+    private static void note (Seat seat, string url, string type) {
+        if (type == "main_frame") { seat.asked.remove_all (); return; }
+        string host = "";
+        try { host = (Uri.parse (url, UriFlags.ENCODED | UriFlags.PARSE_RELAXED).get_host () ?? "").down (); } catch (Error e) { }
+        if (host == "") return;
+        var a = seat.asked[host];
+        if (a == null) {
+            if (seat.asked.length >= 500) return;       // (a page can make up as many as it likes)
+            seat.asked[host] = a = new Asked ();
+        }
+        a.add (url, type);
     }
 
     /// The person let it on the page, and its manifest asks for where the request goes.

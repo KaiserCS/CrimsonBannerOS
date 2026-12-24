@@ -71,6 +71,14 @@ private class SelfTest : Object {
         FileUtils.set_data (Path.build_filename (dir, "file.bin"), { 1, 2, 3, 32, 110, 111, 116, 32, 97, 32, 112, 97, 103, 101 });
     }
 
+    /// A file has these letters in it somewhere.
+    private static bool holds (string file, string what) {
+        uint8[] all;
+        try { FileUtils.get_data (file, out all); } catch (Error e) { return false; }
+        for (int k = 0; k + what.length <= all.length; k++) if (Memory.cmp (&all[k], what, what.length) == 0) return true;
+        return false;
+    }
+
     private void ready () { app.happened ("filters"); }
 
     public async void run () {
@@ -406,14 +414,7 @@ private class SelfTest : Object {
         // written down, or the person would be signed out of everything whenever the browser closes
         var jar = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online", "cookies.sqlite");
         bool there = false;
-        for (int i = 0; i < 20 && !there; i++) {
-            try {
-                uint8[] all;
-                FileUtils.get_data (jar, out all);
-                for (int k = 0; k + 6 <= all.length && !there; k++) there = Memory.cmp (&all[k], "ticket", 6) == 0;
-            } catch (Error e) { }
-            if (!there) yield pause (100);
-        }
+        for (int i = 0; i < 20 && !there; i++) { there = holds (jar, "ticket"); if (!there) yield pause (100); }
         Posix.Stat folder = {};
         check (there && Posix.stat (Path.get_dirname (jar), out folder) == 0 && (folder.st_mode & 0077) == 0, "a lasting cookie is kept for next time, in a folder only the person can open");
         check (sum_of (u.path) == sum (big ('a')), "and the file is whole and right");
@@ -761,9 +762,126 @@ private class SelfTest : Object {
         yield packed (w, runner, here);
         yield covers (w, here);
         yield library (w, here);
+        yield shelves (w, here);
+        yield rooms (w, here, there);
         yield from_the_store (w, runner, here);
         yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));
+    }
+
+    /// Two sign-ins on the same site, one of them in a room.
+    private async void rooms (BrowserWindow w, string here, string there) throws Error {
+        const string WHO = "document.cookie + '|' + (localStorage.who ?? 'nobody')";
+        var desk = app.rooms;
+        yield go (w.current, here + "/page");
+        yield ask (w.current, "document.cookie = 'who=me; max-age=9000', localStorage.who = 'me', 0");
+        w.activate_action ("new-room", null);
+        check (desk.editor != null && desk.editor.keep (" ") == null, "Make a Room asks for a name");
+        expect ("loaded");
+        var work = desk.editor.keep ("Work_1");
+        yield arrived ();
+        var r = desk.window (work);
+        check (r != null && r != w && r.has_css_class (Rooms.style (work.colour)) && "Work_1 — " in r.title && !w.has_css_class (Rooms.style (work.colour)), "it opens a window in its colour, with its name");
+        check ("Work_1" in (yield ask (r.current, "document.body.textContent")), "and its home page says so");
+        yield go (r.current, here + "/page");
+        var seen = yield ask (r.current, WHO);
+        check (!("who" in seen) && seen.has_suffix ("|nobody"), "a site there doesn't know who's signed in elsewhere (%s)".printf (seen));
+        yield ask (r.current, "document.cookie = 'who=work; max-age=9000', localStorage.who = 'work', 0");
+        yield go (w.current, here + "/page");
+        seen = yield ask (w.current, WHO);
+        check ("who=me" in seen && seen.has_suffix ("|me"), "nor here who signed in there (%s)".printf (seen));
+        expect ("loaded");
+        yield ask (r.current, "window.open('/page2'), 0");
+        yield arrived ();
+        check (r.tabs.get_n_pages () == 2 && "who=work" in (yield ask (r.current, WHO)), "a tab its page opens is in the room too");
+        expect ("loaded");
+        check (desk.open (work, here + "/page3") == r, "it has the one window");
+        yield arrived ();
+        check (desk.whose (r.session) == work.id && desk.whose (w.session) == "" && r.session.get_itp_enabled (), "a download there would go on with the room's cookies");
+
+        app.session_save ();
+        bool mixed = false;
+        foreach (var u in app.store.session ()) if (u.has_suffix ("/page3")) mixed = true;
+        check (!mixed && work.tabs.length == 3 && work.tabs[2] == here + "/page3", "its tabs are kept with it, and don't come back in an ordinary window");
+        r.activate_action ("edit-room", null);
+        var was = work.colour;
+        desk.editor.keep ("Work");
+        check ("Work — " in r.title && work.colour == was, "it can have another name");
+        r.close ();
+        yield pause (100);
+        expect ("loaded");
+        r = desk.open (work);
+        yield arrived ();
+        seen = "";                      // (another of its tabs may be the first to load)
+        for (int i = 0; i < 50 && !("who=work" in seen); i++) { yield pause (100); seen = yield ask (r.current, WHO); }
+        check (r.tabs.get_n_pages () == 3 && "who=work" in seen, "closed and opened again, it has its tabs and is still signed in");
+        var folder = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-rooms", work.id);
+        check (FileUtils.test (folder, FileTest.IS_DIR), "what sites keep there is in a folder of its own");
+        expect ("room removed");
+        r.activate_action ("remove-room", null);
+        yield arrived ();
+        check (desk.window (work) == null && desk.list.all.length == 0, "removed, its window goes");
+        bool left = false;
+        for (int i = 0; i < 20; i++) { left = holds (Path.build_filename (folder, "cookies.sqlite"), "who"); if (!left) break; yield pause (100); }
+        check (!left && desk.list.gone.length == 1, "its sign-ins are out of its files at once, and the folder is marked to go");
+        // as at the next start, in a folder nothing has open
+        var old = DirUtils.make_tmp ("rooms-XXXXXX");
+        var its = Path.build_filename (old, "redstaros", "online-rooms", work.id), other = Path.build_filename (old, "redstaros", "online-rooms", "0123456789abcdef");
+        foreach (unowned string at in new string[] { its, other }) { DirUtils.create_with_parents (at, 0700); FileUtils.set_contents (Path.build_filename (at, "x"), "x"); }
+        FileUtils.set_contents (Path.build_filename (old, "redstaros", "online-rooms.json"), "{\"Rooms\":[],\"Removed\":[\"%s\"]}".printf (work.id));
+        var later = new Rooms (app, old, old);
+        check (!FileUtils.test (its, FileTest.EXISTS) && FileUtils.test (other, FileTest.EXISTS) && later.list.gone.length == 0, "which it does at the next start, and no other");
+        seen = yield ask (w.current, WHO);
+        check ("who=me" in seen && seen.has_suffix ("|me"), "and nobody else is signed out");
+    }
+
+    private async void shelves (BrowserWindow w, string here) throws Error {
+        app.library.shelf.add (here + "/one", "First <b>page", "", "<p>one", "words about roses", "", "");
+        app.library.shelf.add (here + "/two", "Second page", "", "<p>two", "words about bread", "", "");
+        yield go (w.current, uri ("a.html"));
+        w.activate_action ("new-shelf", null);
+        yield pause (100);
+        var e = app.shelves.editor;
+        check (e != null, "Make a Shelf opens its window");
+        e.write ("Bread & <i>roses", "Ana", "roses");
+        check (e.pick ("Start <b>here") == here + "/one", "pages are found by their words, and Enter adds the first");
+        e.write ("Bread & <i>roses", "Ana", "bread");
+        e.pick ("Then this");
+        e.swap ();
+        e.swap ();
+        expect ("loaded");
+        e.keep ();
+        yield arrived ();
+        yield pause (200);
+        var racked = app.shelves.rack.all ();
+        check (racked.length == 1 && racked[0].mine && racked[0].pages.length == 2 && racked[0].pages[0].url == here + "/one" && w.current.shown_uri == racked[0].address && w.current.address () == "", "saved, it opens on a page of its own");
+        const string SHOWN = "document.querySelector('h1').textContent + '|' + [...document.querySelectorAll('.flow .cover')].map(c => c.title).join() + '|' + document.querySelector('.about .words').textContent + '|' + document.querySelectorAll('h1 i, .cover b.x, .words b').length + '|' + document.querySelectorAll('.find .key').length";
+        var seen = yield ask (w.current, SHOWN);
+        check (seen == "Bread & <i>roses|First <b>page,Second page|Start <b>here|0|3", "with the note on the one in front, and nothing in it taken for a page's own code (%s)".printf (seen));
+
+        // given to somebody, and taken in
+        var words = yield app.shelves.sealed (w, racked[0]);
+        var file = File.new_for_path (Path.build_filename (DirUtils.make_tmp ("shelf-XXXXXX"), "s.crimsonshelf"));
+        FileUtils.set_contents (file.get_path (), words);
+        expect ("loaded");
+        var got = yield app.shelves.receive (w, file);
+        yield arrived ();
+        check (got != null && !got.mine && "whose hand is new here" in app.shelves.hand (got) && got.sign in app.shelves.hand (got), "a shelf that's given opens in a tab, and says who signed it (%s)".printf (app.shelves.hand (got)));
+        seen = yield ask (w.current, SHOWN);
+        check (seen.has_suffix ("|1"), "with no key to change it");
+        FileUtils.set_contents (file.get_path (), words.replace ("/two", "/bad"));
+        check ((yield app.shelves.receive (w, file)) == null && app.shelves.rack.all ().length == 2, "one that was changed on the way isn't taken");
+        yield go (w.current, START_URL);
+        seen = yield ask (w.current, "[...document.querySelectorAll('.pins h2 a')].map(a => a.textContent).join() + '|' + document.querySelectorAll('.pins')[1].querySelectorAll('.cover').length + '|' + document.querySelectorAll('.pins')[2].querySelector('small').textContent");
+        check (seen == "Bread & <i>roses,Bread & <i>roses|2|From Ana · 2 pages", "the home page has a row for each (%s)".printf (seen));
+        expect ("loaded");
+        yield app.shelves.drop (w, got);
+        yield arrived ();
+        check ((yield ask (w.current, "'' + document.querySelectorAll('.pins').length")) == "2", "removed, its row goes");
+        yield app.shelves.drop (w, racked[0]);
+        file.delete ();
+        w.close_tab (w.current);
+        foreach (unowned string at in new string[] { "/one", "/two" }) app.library.shelf.remove (app.library.shelf.of (here + at));
     }
 
     private const string VISIT_PAGE = """<!doctype html><title>Visit</title><script>window.fromPage = 'page ';</script><p>words</p><script>
@@ -853,6 +971,20 @@ private class SelfTest : Object {
             panel.switch_at (-1).active = false;
             yield pause (400);
             check (panel.in_words ().has_prefix ("127.0.0.1|off|Off on this site"), "so does turning it off for the site");
+            panel.switch_at (-1).active = true;
+            yield pause (400);
+            expect ("cordon sites");
+            panel.show_sites (true);
+            yield arrived ();
+            const string BOTH = "a.org (%s) %s|b.org (Not on the lists)|";
+            check (panel.sites.in_words () == BOTH.printf ("Not on the lists", "off"), "it names the sites the page reached, and those it was kept from (%s)".printf (panel.sites.in_words ()));
+            panel.sites.press ("a.org");
+            yield pause (500);
+            check (panel.sites.in_words () == BOTH.printf ("Not on the lists. You stopped it here", "on") && panel.in_words ().has_suffix ("|reload"), "one can be stopped (%s)".printf (panel.sites.in_words ()));
+            check ((yield x.background.evaluate_javascript ("told.filters", -1, null, null)).to_string () == "! mine\n||a.org^$important,domain=127.0.0.1", "by a filter of the person's own, for that site on this one");
+            panel.sites.press ("a.org");
+            yield pause (500);
+            check ((yield x.background.evaluate_javascript ("told.filters", -1, null, null)).to_string () == "! mine" && panel.sites.in_words () == BOTH.printf ("Not on the lists", "off"), "and let through again, with their other filters left alone");
         }
         panel = null;
         w.extensions.button.popdown ();

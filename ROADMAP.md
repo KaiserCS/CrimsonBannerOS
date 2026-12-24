@@ -295,6 +295,12 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   the copy when a site is gone (the owner's decision, first of the plan for what sets the browser apart). Bookmarked pages are kept too, which can be turned off.*
   *24 Dec 2026: sign-ins last after the browser closes. Until then WebKit was never told where to keep cookies, and forgot them all
   (`browser/test/run-selftest.sh`).*
+  *23 Dec 2026: [shelves](browser/SHELVES.md) of pages, with a note on each, can be signed and given to others as a file (`browser/test/shelf-test.vala`). They hold
+  links and notes. Whether they may hold whole copies of pages is a question of copyright for the committee head.*
+  *24 Dec 2026: [rooms](browser/ROOMS.md) are windows with sign-ins of their own, each in its own colour of glass (`browser/test/room-test.vala`,
+  `browser/test/run-selftest.sh`). Sending a site to its room by itself is left for later.*
+  *24 Dec 2026: Cordon's panel names the [sites a page reaches](browser/blocker/README.md#its-panel), says what each was for where its lists know, and
+  can stop one on that site (`browser/test/run-selftest.sh`). Tried with the real engine and lists on a test page.*
   *23 Dec 2026: [downloads](browser/DOWNLOADS.md) can be paused, and go on after the network or the browser stops
   (`browser/test/run-selftest.sh`). With Orca, sign-in pages no longer crash, Tab leaves a page, and every page can be read
   (`browser/test/screen-reader.sh`). The crash is WebKitGTK's fault and is [worked round](ACCESSIBILITY.md#crimson-online-with-a-screen-reader):
@@ -349,6 +355,10 @@ is in the archive.
 - [ ] Prepare a user guide, contributor guide and issue templates. Prepare interfaces
   for translation now and start translating after beta. Update public branding as code
   changes while preserving installed IDs, session names and configuration paths.
+- [ ] *Proposed by the owner on 23 Dec 2026, for later, and not adopted:* a kind of intranet, where Crimson Online opens resources shared
+  among our computers. Two ways are open: one host, run by the head of the Digital Infrastructure Committee, or computer to computer without
+  a centre, as Yggdrasil works. Messenger's network ([Principles](PRINCIPLES.md)) and signed [shelves](browser/SHELVES.md) are there to build on. To settle first:
+  which of the two, who may publish and take down, how a reader knows whose a page is, and what a computer that's off means for its pages.
 - [ ] Revisit the libre and Intel Mac ISO recipes when hardware and testing capacity permit.
 
 ## How we review changes

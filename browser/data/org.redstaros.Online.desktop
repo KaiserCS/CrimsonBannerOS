@@ -7,7 +7,7 @@ Exec=redstar-online %U
 Icon=web-browser
 Terminal=false
 Categories=Network;WebBrowser;
-MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;application/x-crimson-shelf;
 StartupWMClass=org.redstaros.Online
 Actions=new-window;private-window;
 

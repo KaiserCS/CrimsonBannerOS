@@ -13,18 +13,20 @@ public const string STORE_URL = "redstar:extensions";
 public const string LIBRARY_URL = "redstar:library";
 
 /// A page the browser writes itself: home, the store and the Library.
-public bool own_page (string url) { return url == START_URL || url.split ("#")[0] in new string[] { STORE_URL, LIBRARY_URL }; }
+public bool own_page (string url) { return url == START_URL || url.has_prefix (SHELF_URL) || url.split ("#")[0] in new string[] { STORE_URL, LIBRARY_URL }; }
 
 public class App : Gtk.Application {
     public Store store;
     public WebKit.NetworkSession session;
     public WebKit.Settings web_settings;
     public Downloads downloads;
+    public Rooms rooms;
     public Filters filters;
     public Ext.Runner extensions;
     public Ext.Shop shop;
     public Covers covers;
     public Library library;
+    public Shelves shelves;
     public Offers offers;
     public DialRecord dial;
     /// Security keys, for sites (passkeys.vala).
@@ -72,18 +74,9 @@ public class App : Gtk.Application {
 
         var data = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online");
         var cache = Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "online");
-        foreach (unowned string folder in new string[] { data, cache }) {
-            DirUtils.create_with_parents (folder, 0700);
-            FileUtils.chmod (folder, 0700);         // what's in them signs the person in
-        }
         if (Environment.get_variable ("REDSTAR_ONLINE_PLAIN") != null)
             printerr ("online: REDSTAR_ONLINE_PLAIN=%s — some of the usual setup left out\n", Environment.get_variable ("REDSTAR_ONLINE_PLAIN"));
-        session = plain ("session") ? WebKit.NetworkSession.get_default () : new WebKit.NetworkSession (data, cache);
-        if (!plain ("itp")) session.set_itp_enabled (true);                 // WebKit's tracking prevention
-        if (!plain ("cookies")) session.get_cookie_manager ().set_accept_policy (WebKit.CookieAcceptPolicy.NO_THIRD_PARTY);
-        // WebKit forgets every sign-in at the end otherwise
-        if (!plain ("session")) session.get_cookie_manager ().set_persistent_storage (Path.build_filename (data, "cookies.sqlite"), WebKit.CookiePersistentStorage.SQLITE);
-        if (!plain ("favicons")) session.get_website_data_manager ().set_favicons_enabled (true);
+        session = make_session (data, cache);
         downloads = new Downloads (this, Environment.get_user_data_dir ());
         downloads.follow (session);
         downloads.added.connect (() => {
@@ -95,6 +88,8 @@ public class App : Gtk.Application {
             happened ("download");
         });
         downloads.stopped.connect (() => happened ("download stopped"));
+        rooms = new Rooms (this, Environment.get_user_data_dir (), Environment.get_user_cache_dir ());
+        tint_windows ();
         downloads.bring_back ();
 
         web_settings = new WebKit.Settings ();
@@ -110,13 +105,15 @@ public class App : Gtk.Application {
             // one not in a window yet can't be told apart: nothing visited is shown to it
             var html = req.get_path () == "extensions" ? Pages.shop (shop, extensions)
                 : req.get_path () == "library" ? Pages.library (library.shelf)
-                : Pages.start (store, covers, from == null || from.private_window, shop.shown.length, library.shelf.pages ().length);
+                : req.get_path ().has_prefix ("shelf/") ? Pages.shelf (shelves, covers, req.get_path ().substring (6))
+                : Pages.start (store, covers, shelves.rack, from == null || from.private_window, from != null ? from.room : null, shop.shown.length, library.shelf.pages ().length);
             req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
         });
 
         filters = new Filters (cache);
         covers = new Covers (this, cache);
         library = new Library (this, Environment.get_user_data_dir ());
+        shelves = new Shelves (this, Environment.get_user_data_dir ());
         offers = new Offers (this, cache);
         dial = new DialRecord (Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-dial.json"));
         dial.refresh (time_now ());
@@ -133,6 +130,21 @@ public class App : Gtk.Application {
             apply_filters ();
             filters.update (false);
         }
+    }
+
+    /// Where sites keep what's theirs, for the ordinary windows or for a room.
+    public WebKit.NetworkSession make_session (string data, string cache) {
+        foreach (unowned string folder in new string[] { data, cache }) {
+            DirUtils.create_with_parents (folder, 0700);
+            FileUtils.chmod (folder, 0700);         // what's in them signs the person in
+        }
+        var s = plain ("session") ? WebKit.NetworkSession.get_default () : new WebKit.NetworkSession (data, cache);
+        if (!plain ("itp")) s.set_itp_enabled (true);                 // WebKit's tracking prevention
+        if (!plain ("cookies")) s.get_cookie_manager ().set_accept_policy (WebKit.CookieAcceptPolicy.NO_THIRD_PARTY);
+        // WebKit forgets every sign-in at the end otherwise
+        if (!plain ("session")) s.get_cookie_manager ().set_persistent_storage (Path.build_filename (data, "cookies.sqlite"), WebKit.CookiePersistentStorage.SQLITE);
+        if (!plain ("favicons")) s.get_website_data_manager ().set_favicons_enabled (true);
+        return s;
     }
 
     private static string config_file (string name) { return Path.build_filename (Environment.get_user_config_dir (), "redstaros", name); }
@@ -163,17 +175,18 @@ public class App : Gtk.Application {
         } catch (Error e) { }       // it then changes the next time the browser starts
     }
 
-    /// A private window's pane is violet whatever tint the person has, so it's never mistaken for an ordinary one. It's
-    /// made as every app's window is, at the person's opacity.
-    private void tint_private () {
+    /// A private window's pane is violet whatever tint the person has, so it's never mistaken for an ordinary one, and a room's
+    /// is in the room's colour. They're made as every app's window is, at the person's opacity.
+    private void tint_windows () {
         int r, g, b, opacity;
         Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
         private_glass.load_from_string ("window.online-window.private.glass-look:not(.high-contrast) { background-color: %s; }"
             .printf (Crimson.window_glass_colour (VIOLET[0], VIOLET[1], VIOLET[2], opacity)));
+        if (rooms != null) rooms.tint (opacity);
     }
 
     private void apply_look () {
-        tint_private ();
+        tint_windows ();
         Crimson.Mode mode;
         string accent;
         Crimson.Theme.from_settings (out mode, out accent);
@@ -252,15 +265,21 @@ public class App : Gtk.Application {
             }
             if (urls.length == 0 && w.current == null) w.add_tab (START_URL, true);
         }
-        foreach (var u in urls) w.add_tab (u, true);
+        foreach (var u in urls) {
+            // a shelf somebody gave
+            if (u.has_prefix ("file:") && u.has_suffix (".crimsonshelf")) {
+                if (w.current == null) w.add_tab (START_URL, true);
+                shelves.receive.begin (w, File.new_for_uri (u));
+            } else w.add_tab (u, true);
+        }
         w.present ();
         return 0;
     }
 
     // ── windows ──
 
-    public BrowserWindow open_window (bool private_window) {
-        var w = new BrowserWindow (this, private_window);
+    public BrowserWindow open_window (bool private_window, Room? room = null) {
+        var w = new BrowserWindow (this, private_window, room);
         browsers.prepend (w);
         return w;
     }
@@ -279,7 +298,7 @@ public class App : Gtk.Application {
     }
 
     private BrowserWindow? last_window (bool private_window) {
-        foreach (var w in browsers) if (w.private_window == private_window) return w;
+        foreach (var w in browsers) if (w.private_window == private_window && w.room == null) return w;
         return null;
     }
 
@@ -299,10 +318,11 @@ public class App : Gtk.Application {
     }
 
     public void window_closing (BrowserWindow w) {
-        if (!w.private_window) {
+        if (w.room != null) rooms.note ();
+        else if (!w.private_window) {
             if (session_pending != 0 && !quitting) dial_note ();      // as they were before it went
             int ordinary = 0;
-            foreach (var other in browsers) if (!other.private_window) ordinary++;
+            foreach (var other in browsers) if (other.ordinary) ordinary++;
             if (ordinary == 1) {                    // the last one: its tabs come back next time
                 if (!self_test) session_save ();
                 store.flush ();
@@ -373,6 +393,14 @@ public class App : Gtk.Application {
             foreach (var f in library.shelf.search (with, int.MAX, false)) ids.append ((ids.len > 0 ? "," : "") + in_script (f.kept.id));
             tell_own_pages (LIBRARY_URL, "found(" + in_script (with.strip ()) + ",[" + ids.str + "])");
             break;
+        case "redstar:shelve": shelves.edit (w, null); break;
+        case "redstar:edit-shelf": case "redstar:give-shelf": case "redstar:drop-shelf":
+            var s = shelves.rack.find (with);
+            if (s == null) break;
+            if (what.has_prefix ("redstar:drop")) shelves.drop.begin (w, s);
+            else if (s.mine && what.has_prefix ("redstar:edit")) shelves.edit (w, s);
+            else if (s.mine) shelves.give.begin (w, s);
+            break;
         case "redstar:manage":
             show_extensions (w);
             break;
@@ -424,12 +452,13 @@ public class App : Gtk.Application {
     /// The ordinary windows' tabs, the window used longest ago first; none with "Reopen Tabs at Start" off.
     public void session_save () {
         if (session_pending != 0) { Source.remove (session_pending); session_pending = 0; }
+        rooms.note ();
         if (last_window (false) == null) return;    // the last one saved its own as it closed
         if (!quitting) dial_note ();
         string[] urls = {};
         if (store.settings ().restore_session)
             for (unowned var l = browsers.last (); l != null; l = l.prev) {
-                if (l.data.private_window) continue;
+                if (!l.data.ordinary) continue;
                 for (int i = 0; i < l.data.tabs.get_n_pages (); i++) {
                     var at = ((Tab) l.data.tabs.get_nth_page (i)).to_reopen ();
                     if (at != "") urls += at;
@@ -446,7 +475,7 @@ public class App : Gtk.Application {
         if (!store.settings ().save_history) return;
         string[] urls = {}, titles = {};
         for (unowned var l = browsers.last (); l != null; l = l.prev) {
-            if (l.data.private_window) continue;
+            if (!l.data.ordinary) continue;
             for (int i = 0; i < l.data.tabs.get_n_pages (); i++) {
                 var t = (Tab) l.data.tabs.get_nth_page (i);
                 if (t.to_reopen () == "") continue;
@@ -497,6 +526,7 @@ public class App : Gtk.Application {
         hold ();                // until it's done, even with no window open
         try { yield session.get_website_data_manager ().clear (types, 0, null); }
         catch (Error e) { printerr ("online: couldn't clear browsing data: %s\n", e.message); }
+        yield rooms.clear (types);
         release ();
     }
 

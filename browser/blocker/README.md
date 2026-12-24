@@ -13,6 +13,7 @@ make and support. Cordon does nothing until a person adds it, under **Extensions
 | `make.py` | our changes. It stops if uBlock Origin has something else where a change goes |
 | `layer.js` | what this browser can't do and Firefox can, added to uBlock Origin's own file for Firefox |
 | `../src/cordon-panel.vala` | its panel in the browser, in place of uBlock Origin's popup |
+| `../src/cordon-sites.vala` | the sites a page reached, in that panel |
 | `about.html`, `support.html`, `icon.svg` | our pages and icon |
 | `../../packaging/arch/PKGBUILD` | the files it's made from, at fixed versions with their SHA-256. `build.sh` reads them from there |
 
@@ -33,7 +34,19 @@ The Extensions button opens a panel of the browser's own for Cordon: what it did
 hide something, and five things it may do there. If Cordon is the only extension that's on and may work everywhere, the button opens
 the panel at once. What's switched there is kept for that site.
 
-The panel asks Cordon what uBlock Origin's popup asks, in the same way, so the engine doesn't know the difference. `make.py` checks
+**Sites This Page Reaches** names each site the page asked for something:
+
+- What it was for, where a list knows: adverts, tracking, or known to be harmful. "Not on the lists" means only that. Beside it is what
+  was asked for, such as scripts or pictures.
+- What came of it. Those the lists stopped say so.
+- A switch to stop one here. It writes a filter such as `||example.org^$important,domain=news.example` under **My filters**, where it can be
+  seen and changed, and covers all of that site's addresses on this one only. Letting one through again has the lists read again, which
+  takes a moment. A page can stop working without a site it needs.
+
+Sites can't be stopped from a private window, because which ones are is saved. To say what a site was for, the browser remembers a few of the
+page's requests to each until the next page, in memory only, and asks Cordon's lists on this computer.
+
+The panel asks Cordon what uBlock Origin's popup asks, in the same way, so the engine doesn't know the difference. For the list of sites it uses the engine's own modules. `make.py` checks
 that all it asks for is still there. That popup has one thing the panel hasn't, rules for each site a page reaches. People who turn on
 "I am an advanced user" in the settings get a button for it.
 

@@ -13,6 +13,7 @@ public class Unfinished : Object {
     public string kind = "";        // the MIME type
     public int64 total = 0;         // 0: the site didn't say
     public bool ranges = false;     // the site sends a file from the middle, and says which version it is
+    public string room = "";        // the room it was asked for in (rooms.vala): whose cookies go with it
     public bool secret = false;     // from a private window: never remembered
 
     public int64 have {
@@ -108,6 +109,7 @@ public class UnfinishedList : Object {
             u.etag = text (o, "etag");
             u.modified = text (o, "modified");
             u.kind = text (o, "type");
+            u.room = text (o, "room");
             u.total = int64.parse (text (o, "total"));
             u.ranges = text (o, "ranges") == "yes";
             if (u.urls.length == 0 || !Path.is_absolute (u.path)) { FileUtils.unlink (u.part); return; }     // a private window's
@@ -148,6 +150,7 @@ public class UnfinishedList : Object {
                 put (b, "etag", u.etag);
                 put (b, "modified", u.modified);
                 put (b, "type", u.kind);
+                if (u.room != "") put (b, "room", u.room);
                 put (b, "total", u.total.to_string ());
                 put (b, "ranges", u.ranges ? "yes" : "no");
             }

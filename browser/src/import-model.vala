@@ -54,8 +54,9 @@ private string plain (string html) throws Error {
 private Haul bookmarks (string text) throws Error {
     var all = new Haul ();
     var seen = new GenericSet<string> (str_hash, str_equal);
+    var whole = text.make_valid ();     // (the finds point into it)
     MatchInfo m;
-    new Regex ("<a\\s[^>]*?href\\s*=\\s*\"([^\"]*)\"[^>]*>([^<]*(?:<(?!/a>|dt|dl|/dl)[^<]*)*)", RegexCompileFlags.CASELESS).match (text.make_valid (), 0, out m);
+    new Regex ("<a\\s[^>]*?href\\s*=\\s*\"([^\"]*)\"[^>]*>([^<]*(?:<(?!/a>|dt|dl|/dl)[^<]*)*)", RegexCompileFlags.CASELESS).match (whole, 0, out m);
     while (m.matches ()) {
         var url = plain (m.fetch (1));
         var title = plain (m.fetch (2));

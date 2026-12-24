@@ -98,6 +98,7 @@ namespace Online {
 			[CCode (cname = "online_soft_key_public")]
 			public GLib.Bytes? public_half (GLib.Bytes key);
 			public GLib.Bytes? sign (GLib.Bytes key, [CCode (array_length_type = "gsize")] uint8[] data);
+			public bool verify (GLib.Bytes pub, [CCode (array_length_type = "gsize")] uint8[] data, [CCode (array_length_type = "gsize")] uint8[] sig);
 			[CCode (cname = "getentropy", cheader_filename = "unistd.h")]
 			public int random (void* to, size_t n);
 		}

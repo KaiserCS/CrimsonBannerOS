@@ -253,6 +253,8 @@ public class Seat : Object {
     internal GenericArray<WebKit.UserContentFilter> filters = new GenericArray<WebKit.UserContentFilter> ();
     /// Rules of style extensions put over the page that's open and its frames, gone with it.
     internal GenericArray<Coat> coats = new GenericArray<Coat> ();
+    /// Where the page's requests went, by the name of the place, while an extension watches them (cordon-sites.vala).
+    internal HashTable<string, Asked> asked = new HashTable<string, Asked> (str_hash, str_equal);
     /// Something was changed in Cordon's panel that the page only follows once it's loaded again.
     internal bool stale;
     /// Numbers for the frames in the page, by address: WebKit doesn't tell them apart, so two at one address are one.
