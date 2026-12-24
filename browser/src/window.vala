@@ -17,6 +17,9 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     /// Under this wide the rack is folded whatever was chosen.
     private const int NARROW = 640;
+    /// Under this wide a page's panel goes under it.
+    private const int TIGHT = 900;
+    private bool tight;
     private bool narrow;
     private Tuner tuner = new Tuner ();
     public Finds finds;
@@ -47,7 +50,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "dial", act_dial }, { "pass-on", act_pass_on }, { "passwords", act_passwords }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "dial", act_dial }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
@@ -83,7 +86,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         tabs.scrollable = true;
         tabs.show_border = false;
         tabs.vexpand = true;
-        Crimson.on_glass (tabs);
+        Crimson.on_glass (tabs.get_first_child ());         // the row of tabs. The pages are sheets, with the theme's own colours
         tabs.switch_page.connect ((p, n) => {
             Idle.add (() => {                       // the window can close first
                 if (closing) return Source.REMOVE;
@@ -367,6 +370,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         bool offer = current != null && current.can_offer && Offers.any ();
         tuner.show_offers (offer, offer && current.has_feed);
         ((SimpleAction) lookup_action ("pass-on")).set_enabled (offer);
+        ((SimpleAction) lookup_action ("explain")).set_enabled (current != null && current.can_explain);
         tuner.show_kept (kept != null ? kept.day : null, can, current != null && current.keeping);
         ((SimpleAction) lookup_action ("keep")).set_enabled (can && !current.keeping);
         ((SimpleAction) lookup_action ("bookmark")).set_enabled (current != null && current.address () != "");
@@ -408,14 +412,18 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         rack.visible = !bare && !top;
         // a new tab's page has the bookmarks on it already
         rack.show_as (current, narrow || s.fold_tabs, !narrow, marks && current != null && current.address () != "");
-        for (int i = 0; i < tabs.get_n_pages (); i++)
-            Crimson.sheet_place (((Tab) tabs.get_nth_page (i)).sheet, bare ? "bare" : top ? "under-bar" : "under-bar beside");
+        for (int i = 0; i < tabs.get_n_pages (); i++) {
+            var t = (Tab) tabs.get_nth_page (i);
+            Crimson.sheet_place (t.sheet, bare ? "bare" : top ? "under-bar" : "under-bar beside");
+            t.stack (tight);
+        }
     }
 
     protected override void size_allocate (int width, int height, int baseline) {
         base.size_allocate (width, height, baseline);
-        if (closing || narrow == (width < NARROW)) return;
+        if (closing || narrow == (width < NARROW) && tight == (width < TIGHT)) return;
         narrow = width < NARROW;
+        tight = width < TIGHT;
         Idle.add (() => { if (!closing) lay_out (); return Source.REMOVE; });       // not while it's being laid out
     }
 
@@ -458,6 +466,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         app.extensions.forget (t.view);
         app.keys.left (t);
         t.passwords.shut ();
+        if (t.panel != null) t.panel.shut ();
         app.extensions.tab_event (t, "removed");
         rack.follow (tabs);
         if (!private_window && t.address () != "") closed.add (t.to_reopen ());
@@ -478,6 +487,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             app.extensions.forget (t.view);
             app.keys.left (t);
             t.passwords.shut ();
+            if (t.panel != null) t.panel.shut ();
         }
         return false;
     }
@@ -566,6 +576,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         var page = new Menu ();
         page.append ("Keep in the Library", "win.keep");
         if (!private_window && Offers.any ()) page.append ("Pass On to Another App…", "win.pass-on");
+        if (Models.Helper.find () != null) page.append ("Explain or Translate…", "win.explain");
         page.append ("Pin to Home", "win.pin");
         page.append ("Find in Page…", "win.find");
         var zoom = new Menu ();
@@ -721,6 +732,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void act_store () { if (current != null) current.load (STORE_URL); else add_tab (STORE_URL, true); }
     private void act_keep () { if (current != null) app.library.keep.begin (current, true); }
     private void act_pass_on () { leave_dial (false); if (tuner.offers.get_mapped ()) tuner.offers.popup (); }
+    private void act_explain () { if (current != null) current.explain (); }
     private void act_dial () { if (dial.on) leave_dial (true); else turn_back (); }
     private void act_library () { if (current != null) current.load (LIBRARY_URL); else add_tab (LIBRARY_URL, true); }
     private void act_passwords () { app.passwords.show_all (this); }

@@ -47,6 +47,11 @@ public class Tab : Gtk.Box {
     }
     /// Times in a row this page asked for a security key and was turned down: it isn't let go on for ever.
     public int key_refusals = 0;
+    /// A model on this computer beside the page (explain.vala), once it's asked for.
+    public ExplainPanel? panel { get; private set; }
+    private Gtk.Box beside = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    /// There's a page with words in it here. Nothing of it is kept, so a private window's can be explained too.
+    public bool can_explain { get { return !gone && arrived && (copy != null || trouble != view.uri && shown_uri.has_prefix ("http")); } }
     /// The page came over a connection whose certificate is good.
     public bool encrypted {
         get {
@@ -115,7 +120,8 @@ public class Tab : Gtk.Box {
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         page.append (notice);
         page.append (passwords.bar);
-        page.append (over);
+        beside.append (over);
+        page.append (beside);
         sheet = Crimson.deck_sheet (page, "under-bar");
         append (sheet);
 
@@ -291,6 +297,7 @@ public class Tab : Gtk.Box {
         if (u != null && !view.is_loading && Ext.Choice.site_of (u) == Ext.Choice.site_of (shown_uri) && u != shown_uri) {
             shown_uri = u;
             app.extensions.tab_event (this, "moved");
+            if (panel != null) panel.shut ();
         }
         if (u != null && u != uri) {
             uri = u;
@@ -327,6 +334,7 @@ public class Tab : Gtk.Box {
             app.extensions.went (this);
             app.keys.left (this);
             passwords.went ();
+            if (panel != null) panel.shut ();
             key_refusals = 0;
             if (entering_reader) entering_reader = false; else reader = false;
             var site = host (view.uri);
@@ -395,6 +403,22 @@ public class Tab : Gtk.Box {
         view.zoom_level = z;
         var site = host (view.uri);
         if (site != "" && !win.private_window) app.store.set_zoom (site, z);
+    }
+
+    // ── explaining and translating ──
+
+    public void explain () {
+        if (!can_explain) return;
+        if (panel == null) { panel = new ExplainPanel (this); beside.append (panel); panel.stack (beside.homogeneous); }
+        panel.open.begin ();
+    }
+
+    /// Whether the panel goes under the page, in a window too narrow for the two side by side.
+    public void stack (bool on) {
+        beside.orientation = on ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
+        beside.homogeneous = on;
+        if (panel != null) panel.stack (on);
+        if (on) beside.add_css_class ("under"); else beside.remove_css_class ("under");
     }
 
     // ── the reader view ──

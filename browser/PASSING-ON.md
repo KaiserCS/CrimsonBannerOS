@@ -9,6 +9,8 @@ Crimson Online can give a page to the desktop's other apps. The key near the end
 | **Add to People's Archive** | The page has a long article | The article as a book (EPUB): words, links, pictures, author, date and address |
 | **Play in Theater Mode** | The page has a video | The page's address |
 
+With Models installed, the list also has **Explain or Translate**, which [stays in the browser](EXPLAINING.md).
+
 An app that isn't installed isn't listed, and with none of them there's no key. Nothing is handed over until a row is chosen.
 A private window passes nothing on.
 

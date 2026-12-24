@@ -432,11 +432,12 @@ card. If the card's driver fails or it has no room, the processor answers instea
 
 `crimson-models-helper` is how other apps use a model: Planner's **Explain
 locally** and its **Copilot**, Writer's **Revise with a local model…**, People's
-Archive's **Summarise** and Council's **Explain this motion** and **Draft items** are its clients. It reads one JSON request on standard input
+Archive's **Summarise** and Council's **Explain this motion** and **Draft items**, and Crimson Online's
+**Explain** and **Translate** are its clients. It reads one JSON request on standard input
 and writes events as JSON lines on standard output, as the [Local AI plan's
 interface](../../LOCAL-AI-PLAN.md#proposed-application-interface) describes;
 [helper.py](helper.py) lists its tasks and error codes: `discover`, `ask`,
-Planner's tasks, `revise_text`, `summarise_passage`, Council's `explain_motion` and `draft_agenda`, and the library's own, `download`, `import`, `remove` and
+Planner's tasks, `revise_text`, `summarise_passage`, Crimson Online's `explain_page` and `translate_page`, Council's `explain_motion` and `draft_agenda`, and the library's own, `download`, `import`, `remove` and
 `check`, which report `progress` events. Models' window is a client like
 Planner, and only one answer is written at a time between them: a second request
 gets `busy` rather than waiting. Writing a library file takes that file's lock,

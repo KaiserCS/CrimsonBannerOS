@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the desktop's other apps can do with the page: News follows its feed, People's Archive takes its article as a book, and Theater Mode
-// shows its video on the big screen. The key beside the address lights when the page names a feed. The rest is looked for
+// shows its video on the big screen. Models can explain or translate it here (explain.vala). The key beside the address lights when the page names a feed. The rest is looked for
 // once the key is pressed, and nothing is handed over before a choice is made.
 namespace Online {
 
@@ -36,7 +36,7 @@ public class Offers : Object {
     }
 
     public static bool installed (string program) { return Environment.find_program_in_path (program) != null; }
-    public static bool any () { return installed (NEWS) || installed (ARCHIVE) || installed (THEATER); }
+    public static bool any () { return installed (NEWS) || installed (ARCHIVE) || installed (THEATER) || Models.Helper.find () != null; }
 
     private async Json.Object ask (Tab t, string step) throws Error {
         var reader = (string) resources_lookup_data ("/org/redstaros/Online/reader.js", ResourceLookupFlags.NONE).get_data ();
@@ -68,13 +68,14 @@ public class Offers : Object {
         } catch (Error e) { }
     }
 
-    public async void look (Tab t, out Feeding[] feeds, out bool article, out bool video) throws Error {
+    public async void look (Tab t, out Feeding[] feeds, out bool article, out bool video, out bool words) throws Error {
         feeds = {};
-        article = video = false;
+        article = video = words = false;
         var o = yield ask (t, "look");
         if (installed (NEWS)) feeds = feeds_in (o);
         var letters = o.get_int_member ("article");
         article = installed (ARCHIVE) && (letters >= LONG || letters >= SHORT && o.get_boolean_member ("said"));
+        words = letters > 0 && Models.Helper.find () != null;
         video = installed (THEATER) && o.get_boolean_member ("video");
     }
 
@@ -174,10 +175,10 @@ public class OfferList : Gtk.Popover {
         clear ();
         box.append (Crimson.muted ("Looking at the page…"));
         Feeding[] feeds;
-        bool article, video;
+        bool article, video, text;
         string? why = null;
-        try { yield win.app.offers.look (t, out feeds, out article, out video); }
-        catch (Error e) { why = e.message; feeds = {}; article = video = false; }
+        try { yield win.app.offers.look (t, out feeds, out article, out video, out text); }
+        catch (Error e) { why = e.message; feeds = {}; article = video = text = false; }
         if (now != turn || t.gone) return;
         if (why != null) { words (why); win.app.happened ("offers"); return; }
         clear ();
@@ -187,6 +188,7 @@ public class OfferList : Gtk.Popover {
         }
         if (article) row ("document-send-symbolic", "Add to People's Archive", "The article, to read as a book", () => { book.begin (t); });
         if (video) row ("video-display-symbolic", "Play in Theater Mode", "This page, over the whole screen", () => { attempt (() => win.app.offers.to_theater (t)); });
+        if (text) row ("accessories-dictionary-symbolic", "Explain or Translate", "With a model on this computer", () => { popdown (); t.explain (); });
         if (box.get_first_child () == null) words ("There's no feed, long article or video here for the other apps.");
         else box.get_first_child ().grab_focus ();
         win.app.happened ("offers");
