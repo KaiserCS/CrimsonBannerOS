@@ -5,7 +5,7 @@ and other operating systems. The [native installer](installer/README.md) default
 
 ## Prepare an installer USB
 
-Download the Linux image and its matching detached signature from the same
+Download the Linux image and its matching `.iso.sha256` checksum from the same
 [release](https://github.com/KaiserCS/CrimsonBannerOS/releases). Check the published size
 against your USB drive. Writing an image erases the contents of the selected drive.
 

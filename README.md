@@ -149,10 +149,9 @@ Erase the disk.** Check the target drive and every partition operation before co
 
 ### Choose an installation method
 
-- **New installation.** Check [Releases](https://github.com/KaiserCS/CrimsonBannerOS/releases)
-  for the standard Linux ISO **and its matching signature**. On 21 Dec 2026 the
-  26.12.7 ISO was still [waiting for its signature](ROADMAP.md#p0--verify-the-26127-installer).
-  Check the actual release assets before proceeding.
+- **New installation.** Download the standard Linux ISO and its `.iso.sha256` checksum from
+  [Releases](https://github.com/KaiserCS/CrimsonBannerOS/releases), then
+  [check the download](#verify-an-installer-iso).
 - **Existing Arch, CachyOS or EndeavourOS system.** Follow the
   [local build instructions](INSTALLATION.md#install-on-an-existing-system).
   `install-arch.sh` builds the selected checkout and configures pacman to trust
@@ -166,25 +165,19 @@ recipe adds hardware-specific support including Broadcom’s proprietary driver.
 
 ### Verify an installer ISO
 
-Download the matching `.iso.sig` from the same release. For a split download,
-[join all parts first](INSTALLATION.md#prepare-an-installer-usb). The signature covers the complete ISO. SHA-256 checks
-detect damaged downloads but anyone replacing the image could replace its
-checksum too. **If the signature is missing or verification fails, stop.**
-Older releases and testing builds may have no signature.
-
-From a trusted, current checkout with Bash and GnuPG installed, replace
-`VERSION` with your release number and adjust the filename for your edition.
+Download the matching `.iso.sha256` from the same release into the same folder. For a split download,
+[join all parts first](INSTALLATION.md#prepare-an-installer-usb). Replace `VERSION` with your release number.
 
 ```bash
-tools/iso-signature.sh verify ~/Downloads/crimson-banner-VERSION-x86_64.iso
+sha256sum -c crimson-banner-VERSION-x86_64.iso.sha256
 ```
 
-The helper uses a temporary keyring. Confirm the project fingerprint through
-an independent trusted source. Require a successful exit and a final
-`Verified … with project key 8BCEA98FE6BB214480D13B7B566DCBDB8C5187D4` line.
-GnuPG may warn about unknown trust in the empty keyring. The helper checks
-the primary fingerprint directly. Check the intended version separately,
-since an older authentic image can still have a valid signature.
+Require `OK`. If the check fails, download the image again and don't install from it.
+
+The checksum detects a damaged or incomplete download. It can't prove who made the image, because anyone
+able to replace the ISO on the release page could replace its checksum too. Installer images
+[aren't signed separately](SIGNING.md#installer-iso-signatures). Release tags, and the packages
+that installed systems update from, are signed with the project key.
 
 After verification, [prepare the USB drive](INSTALLATION.md#prepare-an-installer-usb)
 and review the [disk layouts](installer/README.md). Advanced partitioning opens

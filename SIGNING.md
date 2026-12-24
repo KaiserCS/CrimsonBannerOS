@@ -161,6 +161,11 @@ verification authenticates the source commit. ISO signatures are separate.
 
 ## Installer ISO signatures
 
+**Not part of a release.** On 23 Dec 2026 the owner decided that signing the ISO on top of the signed
+release tag, the signed packages and the published checksum is redundant. No published image has had a
+signature. The checksum shares a host with the image, so it can't reveal a replaced one. The procedure
+below still works, if images are to be signed later.
+
 Use a trusted checkout with the signed tag and current public certificate
 on both machines. Wait for the tag build and installer tests to pass.
 Confirm the workflow commit matches `tools/verify-release.sh "$tag"` and
@@ -192,8 +197,8 @@ tools/iso-signature.sh publish "$tag" "$iso"
 
 This checks the signature, remote tag object and published checksum before
 uploading the signature without overwriting an existing asset. Download the
-published files into a clean directory and follow the [user verification
-steps](README.md#verify-an-installer-iso). Record the tag, workflow run,
+published files into a clean directory and run
+`tools/iso-signature.sh verify` on the image. Record the tag, workflow run,
 digest and verification result. Use a new version for a replacement image.
 Keep the private key offline and out of GitHub Actions.
 

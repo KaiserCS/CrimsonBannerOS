@@ -45,7 +45,7 @@ versions. Reports about them are welcome.
 - For local builds, follow the [update instructions](README.md#updates)
   to rebuild from updated sources. Run `crimson-repo status` to identify
   your setup. Changing channels can leave a newer testing package installed.
-- For fresh installs, use a current image and [verify its signature](README.md#verify-an-installer-iso)
+- For fresh installs, use a current image and [check the download](README.md#verify-an-installer-iso)
   before writing it to USB. For a suspected signing key compromise,
   pause updates from the affected source and independently confirm the
   replacement fingerprint before trusting it.

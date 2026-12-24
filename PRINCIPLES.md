@@ -238,6 +238,9 @@ Organise work without measuring workers, as agreed on 29 Nov 2026.
 - **12 Dec 2026.** GTK and GLib replaced Avalonia and .NET in the shell.
   The X11 session retired. Xwayland still supports X11 clients. The earlier
   [development record](ROADMAP-ARCHIVE.md) documents the migration and its checks.
+- **23 Dec 2026.** The owner dropped separate signatures on installer images as redundant beside
+  signed tags, signed packages and checksums. A checksum can't reveal an image replaced on the
+  release page. Reconsider as more people install the system, or if images are hosted elsewhere.
 
 ## Layer scores
 

@@ -2,6 +2,96 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 27.1.0 (not released yet)
+
+**Codename Monoceros**, the first release of a new era after Project Andromeda. It is named for the
+constellation where the Cone Nebula lies, the picture on the new default wallpaper. The browser, the
+installer and Software are rebuilt or redesigned, the whole desktop is glass, and a set of apps for
+study circles joins the catalogue.
+
+### Before you update
+
+- **Login screen.** If you already use ours, run `sudo crimson-greeter-setup enable` once more after updating.
+  Signing in then opens the keyring that holds the browser's saved passwords and passkeys.
+- **Two optional packages.** Systems installed earlier may need `gnome-keyring` for saved passwords and passkeys, and
+  `networkmanager-openvpn` for OpenVPN. Software has both.
+- **Wallpapers.** The red-star wallpapers and the galaxy are gone. If you had chosen one, you get the new default.
+- **Settings.** Desktop & Taskbar is now Taskbar, Windows & desktops and Notifications. Glass is under Appearance.
+
+### Desktop
+
+- **Glass.** Every app's window is a pane of glass in a tint and opacity you choose, as are Start, the taskbar, the sidebar
+  and notifications. Title bars can be glass or brushed metal. High contrast stays solid.
+- **Theme packs.** Save your accent, glass and title bars in one `.crimson-theme` file, share it, or start from one of four.
+- **Wallpapers.** The Cone Nebula leads a new collection, with credits shown in Wallpapers. Seven of them follow your accent.
+- **Desktop icons.** Select by dragging a box, move files by drag and drop, see pictures as thumbnails, and keep the Trash and
+  your home folder on the desktop.
+- **Start.** Tiles have live previews and groups that fold, and search finds single settings. Education and Economics are
+  new categories.
+- **Tablet mode, pens and touch.** Folding the keyboard back makes controls larger and windows fill the screen, and swipes
+  from the edges open Task View, the sidebar and Start. Pen pressure and touch reach the programs that use them.
+- **Switching people.** A second person can sign in while the first stays signed in and locked. Choose a profile picture in
+  Settings → Account.
+- **Settings.** Redrawn with one kind of row. Controls that did nothing now work.
+- **VPN.** Add WireGuard and OpenVPN connections in Settings → VPN. There is no kill switch: if the VPN drops, traffic uses
+  the ordinary connection.
+- **Sound.** Choose where sound plays from the sidebar.
+
+### Crimson Online
+
+- **A new window.** Tabs sit down the side or across the top, and come back after a crash. The home page has covers of your
+  bookmarks and recent pages, with pinned sites below.
+- **Staying signed in.** Sites no longer sign you out when the browser closes.
+- **Passwords, addresses and passkeys.** Save them on this computer and choose when each is filled in. Bring bookmarks and
+  passwords in from another browser. Sites can also use a security key on USB.
+- **Library.** Keep whole pages on the computer, find them by any word, and read them when the site is gone.
+- **Rooms.** Windows with sign-ins of their own, to keep two accounts on one site apart.
+- **Shelves.** Collect pages with a note on each, and give them to others as a signed file.
+- **Turn back the dial.** Reopen the tabs you had earlier, for up to a week.
+- **Cordon.** A blocker made from uBlock Origin, off until you add it. Its panel names every site a page reaches.
+- **Extensions.** The store offers 43 made for Firefox that ran here without faults. Developer mode opens others.
+- **Pass a page on** to News, People's Archive or Theater Mode, or have a model on this computer explain or translate it.
+- **Downloads** can be paused, and go on after the network or the browser stops.
+
+### Installing and finding programs
+
+- **Installer.** It draws the disk as it is now and as it will be before you confirm, and a map sets your time zone.
+  Install alongside can't be chosen without 20 GiB of free room. **Erase the disk is still the default choice.**
+- **Software.** Browse by category, open programs from their page, and confirm before removing one.
+
+### Apps
+
+- **Video** plays DVDs with their menus, chapters and subtitles, including copy-protected ones.
+- **Task Manager** has a Specifications page, and shows graphics memory where the driver reports it.
+- **Games.** Chess, Minefield and Brick Breaker are new. Blocks is redesigned, with music.
+- **Paint** has refined tools and a new palette, and protects saved images.
+- **Writer** can draft a revision of selected text with a model on this computer, and shows each change before you accept it.
+
+### Optional apps
+
+These come from Software and update separately from the system.
+
+- **Theater Mode** (new). Films, music, pictures, DVDs and websites on a television, with a remote, a gamepad or a keyboard.
+- **Quizzes, Lessons and Whiteboard** (new). Write and print questions, plan and share a course, and draw together on pages
+  without edges.
+- **Voice Assistant** (new, part of Models). Ask by voice or typing, with answers worked out on this computer. Listening for
+  a wake word is off until you turn it on.
+- **Atlas** plans routes by car, by bicycle or on foot, measures distances and shows street names. Your routes stay on the computer.
+- **News and Weather** are redesigned. Weather shows official alerts in the United States.
+- **Planner and Council** can explain plans and motions and draft notes and agenda items with a local model. A person
+  reviews every draft.
+- **People's Archive** summarises a selected passage with a local model, and no longer freezes on Project Gutenberg's catalogue.
+
+### Fixed
+
+- Opening the taskbar while a program was running could crash the desktop.
+- The close button on a taskbar preview opened the window instead of closing it.
+- Long notifications lost their last lines and buttons.
+- Clear data in Settings now clears the browser's cookies and cache.
+- Writer and Mahjongg could crash as they started.
+- Writer draws centred and right-aligned text where it belongs, on the page and in print.
+- With Orca, pages with a password box no longer crash.
+
 ## 26.12.7 (2026-12-18)
 
 - **Desktop.** Move the taskbar to any screen edge, adjust its opacity and drag pinned
