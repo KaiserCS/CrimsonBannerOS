@@ -3,7 +3,7 @@
 # GTK theme (crimson-gtk/), playing through the same GStreamer player as Video (utilities/) and showing pages with
 # WebKitGTK and Crimson Online's ad blocker (browser/).
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 webkitgtk-6.0 json-glib libsoup3 gstreamer gst-plugins-base-libs cairo pango meson ninja
-project('crimson-theater', ['vala', 'c'], version: '0.3.0', license: 'GPL-3.0-or-later',
+project('crimson-theater', ['vala', 'c'], version: '0.3.1', license: 'GPL-3.0-or-later',
   default_options: ['c_std=gnu11', 'warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')

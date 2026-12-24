@@ -86,7 +86,7 @@ public class Choices : Object {
 
     /// The wall before anyone has changed it.
     public void start_wall (GenericArray<SiteGroup> directory) {
-        foreach (var name in new string[] { "Internet Archive", "Means TV", "PeerTube", "Blender Films", "NASA+", "SomaFM", "Wikipedia" })
+        foreach (var name in new string[] { "Internet Archive", "PeerTube", "Blender Films", "NASA+", "Wikipedia" })
             foreach (var g in directory) foreach (var s in g.sites) if (s.title == name) sites.add (s);
     }
 
