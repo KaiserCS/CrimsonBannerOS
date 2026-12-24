@@ -407,6 +407,23 @@ private void add_css () {
         .game-baize { background-color: #1F4A33;
             background-image: radial-gradient(ellipse at center, #2C6646, #1A3F2B 70%, #12301F),
                 repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 1px, rgba(0, 0, 0, 0.03) 1px, rgba(0, 0, 0, 0.03) 3px); }
+        .chess-panel { padding: 12px; box-shadow: inset 1px 0 #000000, inset 2px 0 alpha(@fg, 0.08); }
+        .chess-player { padding: 9px 12px 11px; border-radius: 12px; background-color: @panel; box-shadow: inset 0 0 0 1px @panel_border; }
+        .chess-player.on { background-color: @field; box-shadow: inset 0 0 0 1px alpha(@accent, 0.85), 0 0 8px alpha(@accent, 0.35); }
+        .chess-player .heading { font-weight: 600; }
+        .chess-turn { font-size: 12px; font-weight: 600; color: @accent_text; }
+        .chess-result { font-size: 19px; font-weight: 600; }
+        .chess-tray { border-radius: 8px; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45); }
+        .chess-panel list.till-roll > row { padding: 3px 8px; outline-offset: -2px; }
+        .chess-move { padding: 1px 4px; margin-left: -4px; }
+        .chess-move.latest { font-weight: bold; border-radius: 3px; background-color: alpha(@accent, 0.13); box-shadow: inset 0 -2px @accent; }
+        .chess-choice { padding: 8px 10px; border-radius: 12px; }
+        window.high-contrast .chess-panel { box-shadow: inset 1px 0 white; }
+        window.high-contrast .chess-player { background: black; box-shadow: inset 0 0 0 1px white; }
+        window.high-contrast .chess-player.on { box-shadow: inset 0 0 0 2px #FFD700; }
+        window.high-contrast .chess-turn { color: #FFD700; }
+        window.high-contrast .chess-tray { box-shadow: none; }
+        window.high-contrast .chess-move.latest { background: none; box-shadow: inset 0 -2px #FFD700; }
         .high-contrast .game-cabinet { background: black; box-shadow: none; border: 1px solid white; }
         .high-contrast .game-cabinet > * { box-shadow: none; }
         .high-contrast .game-baize { background: black; }

@@ -7,20 +7,27 @@ int main (string[] args) {
 }
 
 class ChessWindow : Gtk.ApplicationWindow {
-    private const string ART = "/org/redstaros/utilities/chess/";
+    // Narrower or lower than this, the column gives way to a line under the board and a Moves key.
+    private const int WIDE = 820;
+    private const int TALL = 540;
     private const string[] MODES = {"Two players", "Computer · Easy", "Computer · Normal"};
-    private const string[] PIECES = {"Empty", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"};
     private Chess game = new Chess ();
     private ChessMove[] legal;
     private Gtk.DrawingArea board = new Gtk.DrawingArea ();
     private Gtk.Label status = new Gtk.Label ("");
     private Gtk.Label info = new Gtk.Label ("");
+    private ChessPanel side = new ChessPanel ();
+    private Gtk.Box footer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+    private Gtk.Button start_key;
+    private Gtk.Button moves_key;
     private Gtk.Button undo_key;
     private Gtk.Button hint_key;
-    private Cairo.ImageSurface?[] art = new Cairo.ImageSurface?[13];
+    private Cairo.ImageSurface? wood = resource_surface (ChessArt.PATH + "board.png");
     // The artwork resampled once for the current size, so each frame copies pixels instead of filtering them.
     private Cairo.ImageSurface?[] sized = new Cairo.ImageSurface?[13];
     private double sized_for;
+    private bool contrast;
+    private bool narrow;
     private Scores prefs = new Scores ();
     private int mode = 2;
     private int human = 1;
@@ -57,16 +64,13 @@ class ChessWindow : Gtk.ApplicationWindow {
             sound = prefs.number ("ChessSound", 1) != 0;
         }
         flipped = human < 0;
-        art[0] = resource_surface (ART + "board.png");
-        for (int i = 1; i <= 12; i++)
-            art[i] = resource_surface (ART + (i <= 6 ? "w" : "b") + "pnbrqk".substring ((i - 1) % 6, 1) + ".png");
-
         var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         bar.add_css_class ("game-bar");
-        var start = game_key ("New game", true);
-        start.tooltip_text = "F2";
-        start.clicked.connect (setup_game);
+        start_key = game_key ("New game");
+        start_key.tooltip_text = "F2";
+        start_key.clicked.connect (setup_game);
+        side.again.clicked.connect (setup_game);
         undo_key = game_key ("Undo");
         undo_key.tooltip_text = "Ctrl+Z";
         undo_key.clicked.connect (undo);
@@ -76,22 +80,26 @@ class ChessWindow : Gtk.ApplicationWindow {
         var flip = game_key ("Flip");
         flip.tooltip_text = "F";
         flip.clicked.connect (flip_board);
-        var log = game_key ("History");
-        log.tooltip_text = "M";
-        log.clicked.connect (history);
+        moves_key = game_key ("Moves");
+        moves_key.tooltip_text = "M";
+        moves_key.clicked.connect (show_moves_list);
         var options = game_key ("Settings");
         options.tooltip_text = "S";
         options.clicked.connect (preferences);
-        bar.append (start); bar.append (undo_key); bar.append (hint_key);
-        bar.append (flip); bar.append (log); bar.append (options);
+        options.hexpand = true;
+        options.halign = Gtk.Align.END;
+        bar.append (start_key); bar.append (undo_key); bar.append (hint_key);
+        bar.append (flip); bar.append (moves_key); bar.append (options);
         root.append (bar);
         board.focusable = true;
         board.hexpand = board.vexpand = true;
         board.set_size_request (340, 260);
         board.add_css_class ("game-baize");
         board.set_draw_func (draw);
-        root.append (board);
-        var footer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        var table = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        table.append (board);
+        table.append (side);
+        root.append (table);
         footer.add_css_class ("game-bar");
         status.hexpand = true;
         status.xalign = 0;
@@ -102,6 +110,8 @@ class ChessWindow : Gtk.ApplicationWindow {
         footer.append (info);
         root.append (footer);
         child = Crimson.glass_page (this, root, bar, footer);
+        arrange ();
+        notify["css-classes"].connect (() => board.queue_draw ());
 
         var drag = new Gtk.GestureDrag ();
         drag.drag_begin.connect ((x, y) => {
@@ -136,10 +146,11 @@ class ChessWindow : Gtk.ApplicationWindow {
             else if (k == Gdk.Key.F11) { if (fullscreened) unfullscreen (); else fullscreen (); }
             else if (k == Gdk.Key.h) hint ();
             else if (k == Gdk.Key.f) flip_board ();
-            else if (k == Gdk.Key.m) history ();
+            else if (k == Gdk.Key.m) show_moves_list ();
+            else if (k == Gdk.Key.c && (m & Gdk.ModifierType.CONTROL_MASK) != 0) copy_moves ();
             else if (k == Gdk.Key.s) preferences ();
             else if (k == Gdk.Key.z && (m & Gdk.ModifierType.CONTROL_MASK) != 0) undo ();
-            else if (k == Gdk.Key.Escape) { focus_square = selected = hint_end = -1; refresh (); }
+            else if (k == Gdk.Key.Escape) { focus_square = selected = hint_end = -1; board.grab_focus (); refresh (); }
             else if (k == Gdk.Key.Return || k == Gdk.Key.space) activate_square (focus_square);
             else if (k == Gdk.Key.Left || k == Gdk.Key.Right || k == Gdk.Key.Up || k == Gdk.Key.Down) {
                 int i = focus_square < 0 ? 52 : view (focus_square);
@@ -160,6 +171,27 @@ class ChessWindow : Gtk.ApplicationWindow {
             game = new Chess.after (game, ChessMove (52, 36));
         }
         changed ();
+    }
+
+    public override void size_allocate (int width, int height, int baseline) {
+        base.size_allocate (width, height, baseline);
+        bool small = width < WIDE || height < TALL;
+        if (small == narrow) return;
+        narrow = small;
+        Idle.add (() => { arrange (); return Source.REMOVE; });     // not while the window is being laid out
+    }
+
+    private void arrange () {
+        side.visible = !narrow;
+        footer.visible = moves_key.visible = narrow;
+        Crimson.sheet_place (footer.get_prev_sibling (), narrow ? "under-bar over-foot" : "under-bar");
+        mark_start ();
+    }
+
+    // The one accent key is New game, once a game is over: in the column, or on the bar without one.
+    private void mark_start () {
+        if (ended && narrow) start_key.add_css_class ("accent"); else start_key.remove_css_class ("accent");
+        if (ended && narrow) status.add_css_class ("heading"); else status.remove_css_class ("heading");
     }
 
     private Gtk.Box panel (string title, out Gtk.Window window) {
@@ -237,30 +269,31 @@ class ChessWindow : Gtk.ApplicationWindow {
         w.present ();
     }
 
-    private void history () {
+    private void show_moves_list () {
+        if (!narrow) { side.moves.focus_last (); return; }
         Gtk.Window w;
-        var box = panel ("Move history", out w);
-        var moves = new GenericArray<string> ();
-        for (var p = game; p.previous != null; p = p.previous) moves.add (p.last.notation ());
-        var text = new StringBuilder ();
-        for (int i = 0; i < moves.length; i++) {
-            if (i % 2 == 0) text.append_printf ("%3d.   ", i / 2 + 1);
-            text.append_printf ("%-6s", moves[moves.length - i - 1]);
-            if (i % 2 == 1) text.append_c ('\n');
-        }
-        var label = new Gtk.Label (moves.length == 0 ? "No moves yet" : text.str);
-        label.selectable = true;
-        label.add_css_class ("monospace");
-        var scroll = new Gtk.ScrolledWindow ();
-        scroll.set_size_request (260, 300);
-        scroll.child = label;
-        box.append (scroll);
+        var box = panel ("Moves", out w);
+        var moves = new ChessMoves ();
+        moves.update (game);
+        moves.set_size_request (260, 300);
+        box.append (moves);
         var done = raised_key ("Close");
         done.clicked.connect (() => w.close ());
         done.halign = Gtk.Align.END;
         box.append (done);
         w.child = Crimson.glass_page (w, box, null, done);
         w.present ();
+        done.grab_focus ();
+    }
+
+    private void copy_moves () {
+        var text = new StringBuilder ();
+        var moves = game.score ();
+        for (int i = 0; i < moves.length; i++) {
+            if (i % 2 == 0) text.append_printf ("%d. ", i / 2 + 1);
+            text.append (moves[i] + (i == moves.length - 1 ? "" : " "));
+        }
+        get_clipboard ().set_text (text.str);
     }
 
     private void cancel_reply () {
@@ -291,15 +324,42 @@ class ChessWindow : Gtk.ApplicationWindow {
         status.label = ended ? result : (game.turn == 1 ? "White to move" : "Black to move");
         if (computer) status.label = "Computer thinking…";
         if (!ended && game.check (game.turn)) status.label += " · Check";
+        side.moves.update (game);
+        show_players (result, computer);
+        mark_start ();
         refresh ();
+    }
+
+    private void show_players (string result, bool thinking) {
+        int near = flipped ? -1 : 1;
+        for (int who = -1; who <= 1; who += 2) {
+            string name = mode == 0 ? (who == 1 ? "White" : "Black") : who == human ? "You" : "Computer";
+            string detail = mode == 0 ? "" : who == 1 ? "White" : "Black";
+            if (mode != 0 && who != human) detail += mode == 1 ? " · Easy" : " · Normal";
+            string turn = "";
+            if (!ended && game.turn == who) {
+                turn = thinking ? "Thinking…" : mode == 0 ? "To move" : "Your move";
+                if (game.check (who)) turn = "Check · " + turn.down ();
+            }
+            (who == near ? side.near : side.far).update (name, detail, turn, game.taken (-who));
+        }
+        if (!ended) { side.show_result ("", ""); return; }
+        if (!result.has_suffix ("checkmate")) {
+            bool draw = result.has_prefix ("Draw ");
+            side.show_result (draw ? "Draw" : result, draw ? result.substring (5, 1).up () + result.substring (6) : "Nobody wins");
+            return;
+        }
+        int moves = (game.score ().length + 1) / 2;
+        string winner = mode == 0 ? (game.turn == 1 ? "Black wins" : "White wins") : game.turn == human ? "The computer wins" : "You win";
+        side.show_result ("Checkmate", "%s in %d moves".printf (winner, moves));
     }
 
     private void refresh () {
         string detail = MODES[mode];
-        if (game.previous != null) detail += "   " + game.last.notation ();
+        if (game.previous != null) detail += "   " + game.san ();
         if (focus_square >= 0) {
             int p = game.cells[focus_square];
-            detail = Chess.square (focus_square) + " " + (p > 0 ? "White " : p < 0 ? "Black " : "") + PIECES[p.abs ()];
+            detail = Chess.square (focus_square) + " " + (p > 0 ? "White " : p < 0 ? "Black " : "") + ChessArt.NAMES[p.abs ()];
         }
         if (selected >= 0) {
             detail = Chess.square (selected) + " selected";
@@ -328,6 +388,7 @@ class ChessWindow : Gtk.ApplicationWindow {
 
     private void flip_board () {
         flipped = !flipped;
+        show_players (ended ? game.outcome (legal) : "", pending != 0);
         board.queue_draw ();
     }
 
@@ -335,7 +396,7 @@ class ChessWindow : Gtk.ApplicationWindow {
         game = new Chess.after (game, m);
         if (sound && !sample) {
             // Opening a media stream builds a pipeline, so the sound is opened once and rewound.
-            if (click == null) click = Gtk.MediaFile.for_resource (ART + "move.wav");
+            if (click == null) click = Gtk.MediaFile.for_resource (ChessArt.PATH + "move.wav");
             // GTK can be installed without a media backend.
             if (click.get_error () == null) {
                 if (click.playing || click.ended) click.seek (0);
@@ -361,7 +422,7 @@ class ChessWindow : Gtk.ApplicationWindow {
         foreach (var m in legal) {
             if (m.start != selected || m.end != i) continue;
             if (m.promotion == 0) play_move (m);
-            else promote.begin (m);
+            else promote (m);
             return;
         }
         selected = i >= 0 && i != selected && game.cells[i] * game.turn > 0 ? i : -1;
@@ -369,27 +430,42 @@ class ChessWindow : Gtk.ApplicationWindow {
         refresh ();
     }
 
-    private async void promote (ChessMove m) {
-        var dialog = new Gtk.AlertDialog ("Promote pawn");
-        dialog.buttons = {"Queen", "Rook", "Bishop", "Knight", "Cancel"};
-        dialog.cancel_button = 4;
-        try {
-            int n = yield dialog.choose (this, null);
-            if (n >= 0 && n < 4) play_move (ChessMove (m.start, m.end, Chess.QUEEN - n));
-        } catch (Error e) { warning ("%s", e.message); }
+    private void promote (ChessMove m) {
+        Gtk.Window w;
+        var box = panel ("Promote the pawn to", out w);
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        for (int piece = Chess.QUEEN; piece >= Chess.KNIGHT; piece--) {
+            var move = ChessMove (m.start, m.end, piece);
+            var key = raised_key ("");
+            key.add_css_class ("chess-choice");
+            var face = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+            var figure = new ChessTray (92);
+            figure.width_request = 76;
+            figure.show_pieces ({ piece * game.turn });
+            figure.accessible_role = Gtk.AccessibleRole.PRESENTATION;
+            face.append (figure);
+            face.append (new Gtk.Label (ChessArt.NAMES[piece]));
+            key.child = face;
+            key.clicked.connect (() => { w.close (); play_move (move); });
+            row.append (key);
+        }
+        box.append (row);
+        w.child = Crimson.glass_page (w, box, null);
+        w.present ();
     }
 
-    // The artwork's perspective in a 2280 × 1400 frame. Both drawing and input
+    // The artwork's perspective in a 2140 × 1780 frame. Both drawing and input
     // use the same projection. view() exchanges display and game indices.
+    private const double WIDTH = 206;      // a piece's picture, on squares of 200
     private int view (int i) { return flipped ? i ^ 7 : i ^ 56; }
-    private double scale_at (double y) { return 1 / (1 - 0.043 * (y - 4)); }
-    private double px (double x, double y) { return 1140 + (x - 4) * 200 * scale_at (y); }
-    private double py (double y) { return 610 + (y - 4) * 134 * scale_at (y); }
+    private double scale_at (double y) { return 1 / (1 - 0.034 * (y - 4)); }
+    private double px (double x, double y) { return 1070 + (x - 4) * 200 * scale_at (y); }
+    private double py (double y) { return 772 + (y - 4) * 178 * scale_at (y); }
 
     private int hit (double x, double y) {
-        double dy = (y - top) / zoom - 610;
-        double rank = 4 + dy / (134 + 0.043 * dy);
-        double file = 4 + ((x - left) / zoom - 1140) / (200 * scale_at (rank));
+        double dy = (y - top) / zoom - 772;
+        double rank = 4 + dy / (178 + 0.034 * dy);
+        double file = 4 + ((x - left) / zoom - 1070) / (200 * scale_at (rank));
         int cell = -1;
         if (rank >= 0 && rank < 8 && file >= 0 && file < 8) cell = view ((int) rank * 8 + (int) file);
         if (dragging || (cell >= 0 && game.cells[cell] != 0)) return cell;
@@ -402,33 +478,60 @@ class ChessWindow : Gtk.ApplicationWindow {
                 double row = view (front) / 8 + 0.5;
                 double dx = (x - left) / zoom - px (view (front) % 8 + 0.5, row);
                 double height = (py (row) - ((y - top) / zoom)) / scale_at (row);
-                if (dx.abs () < 40 * scale_at (row) && height < (p.abs () == Chess.PAWN ? 145 : 200)) return front;
+                if (dx.abs () < 42 * scale_at (row) && height < (p.abs () == Chess.PAWN ? 105 : 165)) return front;
             }
         }
         return cell;
     }
 
-    private void highlight (Cairo.Context cr, int x, int y, string tint) {
-        cr.move_to (px (x, y), py (y));
-        cr.line_to (px (x + 1, y), py (y));
-        cr.line_to (px (x + 1, y + 1), py (y + 1));
-        cr.line_to (px (x, y + 1), py (y + 1));
+    private void trace (Cairo.Context cr, int x, int y, double inset = 0) {
+        double a = x + inset, b = x + 1 - inset, c = y + inset, d = y + 1 - inset;
+        cr.move_to (px (a, c), py (c));
+        cr.line_to (px (b, c), py (c));
+        cr.line_to (px (b, d), py (d));
+        cr.line_to (px (a, d), py (d));
         cr.close_path ();
-        colour (cr, tint, 0.54);
-        cr.fill_preserve ();
-        colour (cr, tint);
+    }
+
+    /// A wash over a square, and an edge inside it for what needs to stand out. High contrast has the edge alone.
+    private void highlight (Cairo.Context cr, int x, int y, string tint, double wash, string? edge = null) {
+        if (!contrast) {
+            trace (cr, x, y);
+            colour (cr, tint, wash);
+            cr.fill ();
+        }
+        if (edge == null && !contrast) return;
+        trace (cr, x, y, 0.035);
+        colour (cr, edge ?? tint);
+        cr.set_line_width (contrast ? 11 : 8);
+        cr.stroke ();
+    }
+
+    /// The board for high contrast: flat squares in black and grey with a white edge.
+    private void flat_board (Cairo.Context cr) {
+        for (int j = 0; j < 64; j++) {
+            trace (cr, j % 8, j / 8);
+            colour (cr, (j / 8 + j % 8) % 2 == 0 ? "#6E6E6E" : "#000000");
+            cr.fill ();
+        }
+        cr.move_to (px (0, 0), py (0));
+        cr.line_to (px (8, 0), py (0));
+        cr.line_to (px (8, 8), py (8));
+        cr.line_to (px (0, 8), py (8));
+        cr.close_path ();
+        colour (cr, "#FFFFFF");
         cr.set_line_width (5);
         cr.stroke ();
     }
 
     private void piece (Cairo.Context cr, int p, double x, double y, double k) {
-        var image = sized[p.abs () + (p < 0 ? 6 : 0)];
+        var image = sized[ChessArt.index (p)];
         if (image == null) return;
         cr.save ();
         cr.translate (x, y);
-        cr.scale (x < 1140 && p.abs () == Chess.KNIGHT ? -k : k, k);
-        cr.scale (224.0 / image.get_width (), 336.0 / image.get_height ());
-        cr.set_source_surface (image, -image.get_width () / 2, -image.get_height () * 264.0 / 336);
+        cr.scale (x < 1070 && p.abs () == Chess.KNIGHT ? -k : k, k);
+        cr.scale (WIDTH / image.get_width (), WIDTH * 1.5 / image.get_height ());
+        cr.set_source_surface (image, -image.get_width () / 2, -image.get_height () * ChessArt.FOOT);
         cr.paint ();
         cr.restore ();
     }
@@ -436,8 +539,8 @@ class ChessWindow : Gtk.ApplicationWindow {
     private void coordinate (Cairo.Context cr, string text, double x, double y) {
         cr.save ();
         cr.translate (px (x, y), py (y));
-        cr.set_font_size (32 * scale_at (y));
-        cr.move_to (-11 * scale_at (y), 11 * scale_at (y));
+        cr.set_font_size (40 * scale_at (y));
+        cr.move_to (-13 * scale_at (y), 14 * scale_at (y));
         cr.show_text (text);
         cr.restore ();
     }
@@ -455,16 +558,19 @@ class ChessWindow : Gtk.ApplicationWindow {
 
     // Pieces nearest the viewer are drawn about 1.2 times their nominal size.
     private void resize_art (double pixels) {
-        if (pixels == sized_for) return;
+        bool plain = has_css_class ("high-contrast");
+        if (pixels == sized_for && plain == contrast) return;
         sized_for = pixels;
-        sized[0] = resample (art[0], 2280 * pixels, 1400 * pixels);
-        for (int i = 1; i <= 12; i++) sized[i] = resample (art[i], 224 * 1.2 * pixels, 336 * 1.2 * pixels);
+        contrast = plain;
+        sized[0] = resample (wood, 2140 * pixels, 1780 * pixels);
+        for (int p = -6; p <= 6; p++)
+            if (p != 0) sized[ChessArt.index (p)] = resample (ChessArt.picture (p, contrast), WIDTH * 1.2 * pixels, WIDTH * 1.8 * pixels);
     }
 
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int w, int h) {
-        zoom = double.min (w / 2280.0, h / 1400.0);
-        left = Math.round ((w - 2280 * zoom) / 2);
-        top = Math.round ((h - 1400 * zoom) / 2);
+        zoom = double.min (w / 2140.0, h / 1780.0);
+        left = Math.round ((w - 2140 * zoom) / 2);
+        top = Math.round ((h - 1780 * zoom) / 2);
         double device = area.get_scale_factor ();
         var surface = area.get_native ()?.get_surface ();
         if (surface != null) device = surface.get_scale ();
@@ -472,13 +578,16 @@ class ChessWindow : Gtk.ApplicationWindow {
         cr.translate (left, top);
         cr.scale (zoom, zoom);
         if (sized[0] == null) return;
-        cr.save ();
-        cr.scale (2280.0 / sized[0].get_width (), 1400.0 / sized[0].get_height ());
-        cr.set_source_surface (sized[0], 0, 0);
-        cr.paint ();
-        cr.restore ();
+        if (contrast) flat_board (cr);
+        else {
+            cr.save ();
+            cr.scale (2140.0 / sized[0].get_width (), 1780.0 / sized[0].get_height ());
+            cr.set_source_surface (sized[0], 0, 0);
+            cr.paint ();
+            cr.restore ();
+        }
         if (coords) {
-            colour (cr, "#ffe2b0");
+            colour (cr, contrast ? "#FFFFFF" : "#ffe2b0");
             cr.select_font_face ("Sans", Cairo.FontSlant.NORMAL, Cairo.FontWeight.BOLD);
             for (int j = 0; j < 8; j++) {
                 string file = Chess.square (view (j)).substring (0, 1).up ();
@@ -491,30 +600,22 @@ class ChessWindow : Gtk.ApplicationWindow {
         bool check = game.check (game.turn);
         for (int j = 0; j < 64; j++) {
             int i = view (j), x = j % 8, y = j / 8;
-            if (game.previous != null && (game.last.start == i || game.last.end == i)) highlight (cr, x, y, "#ffdc49");
-            if (check && game.cells[i] == Chess.KING * game.turn) highlight (cr, x, y, "#ea3030");
-            if (selected == i || hint_end == i) highlight (cr, x, y, "#60cfff");
-            if (focus_square == i) highlight (cr, x, y, "#ffffff");
-        }
-        if (show_moves) foreach (var m in legal) {
-            if (selected != m.start) continue;
-            int j = view (m.end);
-            double y = j / 8 + 0.5, k = scale_at (y);
-            cr.save ();
-            cr.translate (px (j % 8 + 0.5, y), py (y));
-            cr.scale (k, k * 0.68);
-            if (game.cells[m.end] != 0) {
-                colour (cr, "#8deaff");
-                cr.arc (0, 0, 90, 0, 2 * Math.PI);
-                cr.set_line_width (9);
+            if (game.previous != null && (game.last.start == i || game.last.end == i)) highlight (cr, x, y, contrast ? "#FFFFFF" : "#ffcd46", 0.41);
+            if (check && game.cells[i] == Chess.KING * game.turn) highlight (cr, x, y, "#e81123", 0.47, "#ff4650");
+            if (selected == i || hint_end == i) highlight (cr, x, y, "#ffd65a", 0.5, contrast ? "#FFD700" : "#ffe282");
+            if (focus_square == i) {
+                // White inside a dark line, so that it shows on either wood and round any mark.
+                trace (cr, x, y);
+                colour (cr, "#1a0d05");
+                cr.set_line_width (14);
+                cr.stroke_preserve ();
+                colour (cr, "#ffffff");
+                cr.set_line_width (8);
                 cr.stroke ();
-            } else {
-                colour (cr, "#173350", 0.8);
-                cr.arc (0, 0, 26, 0, 2 * Math.PI);
-                cr.fill ();
             }
-            cr.restore ();
         }
+        // A piece that can be taken is ringed, under the pieces; the free squares' dots go over them, below.
+        if (show_moves) mark_moves (cr, true);
         var shadow = new Cairo.Pattern.radial (0, 0, 0, 0, 0, 1);
         shadow.add_color_stop_rgba (0, 0.08, 0.03, 0, 1);
         shadow.add_color_stop_rgba (0.55, 0.08, 0.03, 0, 0.69);
@@ -533,16 +634,41 @@ class ChessWindow : Gtk.ApplicationWindow {
             }
             double k = scale_at (row);
             double x = px (file, row), y = py (row);
-            cr.save ();
-            cr.translate (x + 14 * k, y);
-            cr.scale (110 * k, 59 * k);
-            cr.set_source (shadow);
-            // The gradient ends at radius 1; painting without a path would cover the whole window.
-            cr.arc (0, 0, 1, 0, 2 * Math.PI);
-            cr.fill ();
-            cr.restore ();
+            if (!contrast) {
+                cr.save ();
+                cr.translate (x + 14 * k, y);
+                cr.scale (104 * k, 74 * k);
+                cr.set_source (shadow);
+                // The gradient ends at radius 1; painting without a path would cover the whole window.
+                cr.arc (0, 0, 1, 0, 2 * Math.PI);
+                cr.fill ();
+                cr.restore ();
+            }
             piece (cr, p, x, y - lift, k);
         }
+        if (show_moves) mark_moves (cr, false);
         if (dragging && selected >= 0) piece (cr, game.cells[selected], drag_x, drag_y, 1.05);
+    }
+    private void mark_moves (Cairo.Context cr, bool taking) {
+        foreach (var m in legal) {
+            if (selected != m.start || m.promotion != 0 && m.promotion != Chess.QUEEN) continue;
+            // a pawn taken in passing isn't on the square: that one is marked with a dot
+            if ((game.cells[m.end] != 0) != taking) continue;
+            int j = view (m.end);
+            double y = j / 8 + 0.5, k = scale_at (y);
+            cr.save ();
+            cr.translate (px (j % 8 + 0.5, y), py (y));
+            cr.scale (k, k * 0.86);
+            cr.arc (0, 0, taking ? 86 : 25, 0, 2 * Math.PI);
+            colour (cr, contrast ? "#000000" : "#3c1c0a");
+            cr.set_line_width (taking ? 21 : 14);
+            cr.stroke_preserve ();
+            colour (cr, contrast ? "#FFD700" : "#fff0cd");
+            if (taking) {
+                cr.set_line_width (14);
+                cr.stroke ();
+            } else cr.fill ();
+            cr.restore ();
+        }
     }
 }

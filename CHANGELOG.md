@@ -66,7 +66,8 @@ study circles joins the catalogue.
 
 - **Video** plays DVDs with their menus, chapters and subtitles, including copy-protected ones.
 - **Task Manager** has a Specifications page, and shows graphics memory where the driver reports it.
-- **Games.** Chess, Minefield and Brick Breaker are new. Blocks is redesigned, with music.
+- **Games.** Chess, Minefield and Brick Breaker are new. Chess lists the moves and taken pieces beside the
+  board. Blocks is redesigned, with music.
 - **Paint** has refined tools and a new palette, and protects saved images.
 - **Writer** can draft a revision of selected text with a model on this computer, and shows each change before you accept it.
 

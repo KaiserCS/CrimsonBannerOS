@@ -572,6 +572,14 @@ public Gtk.Box glass_page (Gtk.Window w, Gtk.Box page, Gtk.Widget? head, Gtk.Wid
         if (c != top && c != bottom) work.append (c);
         c = next;
     }
+    // glass.css draws the keys inside a bar, so a lone button is put in one
+    if (bottom is Gtk.Button) {
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        bottom.margin_top = 0; bottom.margin_bottom = 0; bottom.margin_start = 0; bottom.margin_end = 0;
+        bottom.hexpand = true;
+        row.append (bottom);
+        bottom = row;
+    }
     foreach (var bar in new Gtk.Widget?[] { top, bottom }) {
         if (bar == null) continue;
         bar.margin_start = 18; bar.margin_end = 16;

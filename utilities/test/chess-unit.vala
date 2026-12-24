@@ -64,5 +64,40 @@ int main (string[] args) {
         r.cells[17] = -Chess.QUEEN;
         assert (r.outcome (r.moves ()) == "Stalemate");
     });
+    Test.add_func ("/chess/notation", () => {
+        assert (new Chess ().san () == "" && new Chess ().score ().length == 0);
+        assert (string.joinv (" ", play (new Chess (), "e2e4 e7e5 g1f3").score ()) == "e4 e5 Nf3");
+        assert (play (new Chess (), "e2e4").san () == "e4");
+        assert (play (new Chess (), "g1f3").san () == "Nf3");
+        assert (play (new Chess (), "e2e4 d7d5 e4d5").san () == "exd5");
+        assert (play (new Chess (), "e2e4 a7a6 e4e5 d7d5 e5d6").san () == "exd6");
+        assert (play (new Chess (), "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1").san () == "O-O");
+        assert (play (new Chess (), "d2d4 d7d5 b1c3 b8c6 c1f4 c8f5 d1d2 d8d7 e1c1").san () == "O-O-O");
+        assert (play (new Chess (), "a2a4 h7h5 a4a5 h5h4 a5a6 h4h3 a6b7 h3g2 b7a8n").san () == "bxa8=N");
+        assert (play (new Chess (), "e2e4 e7e5 d1h5 b8c6 h5f7").san () == "Qxf7+");
+        assert (play (new Chess (), "f2f3 e7e5 g2g4 d8h4").san () == "Qh4#");
+        // one knight can reach d2, then two can, then two rooks on one file, then queens that need both
+        assert (play (new Chess (), "g1f3 a7a6 d2d3 a6a5 f3d2 a5a4 b1c3 h7h6 d2b1 h6h5 c1g5 h5h4 b1d2").san () == "Nd2");
+        assert (play (new Chess (), "g1f3 a7a6 d2d3 a6a5 c1g5 a5a4 b1d2").san () == "Nbd2");
+        var r = new Chess ();
+        r.cells = new int[64];
+        r.cells[7] = Chess.KING;
+        r.cells[62] = -Chess.KING;
+        r.cells[0] = r.cells[32] = Chess.ROOK;
+        assert (play (r, "a1a3").san () == "R1a3");
+        r.cells[0] = r.cells[32] = 0;
+        r.cells[24] = r.cells[27] = r.cells[0] = Chess.QUEEN;
+        assert (play (r, "a4d1").san () == "Qa4d1");
+    });
+    Test.add_func ("/chess/taken", () => {
+        var p = play (new Chess (), "e2e4 a7a6 e4e5 d7d5 e5d6 d8d6 f1a6 b8a6");
+        var white = p.taken (1), black = p.taken (-1);
+        assert (white.length == 2 && white[0] == Chess.BISHOP && white[1] == Chess.PAWN);
+        assert (black.length == 2 && black[0] == -Chess.PAWN && black[1] == -Chess.PAWN);
+        assert (p.previous.taken (1).length == 1);
+        // a promoted pawn that is taken counts as what it became
+        var q = play (new Chess (), "a2a4 h7h5 a4a5 h5h4 a5a6 h4h3 a6b7 h3g2 b7a8n g2h1q");
+        assert (q.taken (-1)[0] == -Chess.ROOK && q.taken (1)[0] == Chess.ROOK);
+    });
     return Test.run ();
 }

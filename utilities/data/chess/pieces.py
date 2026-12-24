@@ -4,7 +4,7 @@ from mathutils import Vector
 b.ops.wm.read_factory_settings(use_empty=True)
 s=b.context.scene
 s.render.engine='CYCLES'
-s.cycles.samples=22
+s.cycles.samples=96
 s.cycles.use_denoising=False
 s.render.film_transparent=True
 s.render.resolution_x=320
@@ -16,7 +16,9 @@ s.view_settings.view_transform='AgX'
 s.view_settings.look='AgX - Medium High Contrast'
 def point(o,v):
  o.rotation_euler=(Vector(v)-o.location).to_track_quat('-Z','Y').to_euler()
-b.ops.object.camera_add(location=(0,-8,6.8))
+# 50 degrees above the board. The app puts a piece's foot 246/336 down its picture, which follows from this angle.
+TILT=m.radians(50)
+b.ops.object.camera_add(location=(0,-10.1*m.cos(TILT),.65+10.1*m.sin(TILT)))
 cam=s.camera=b.context.object
 cam.data.type='ORTHO'
 cam.data.ortho_scale=1.8

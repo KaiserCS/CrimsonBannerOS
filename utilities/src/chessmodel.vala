@@ -32,6 +32,7 @@ public class Chess : Object {
     private int rights = 15;
     private int ep = -1;
     private int quiet;
+    private string? written;
 
     public Chess () {
         int[] row = {ROOK, KNIGHT, BISHOP, QUEEN, KING, BISHOP, KNIGHT, ROOK};
@@ -193,6 +194,67 @@ public class Chess : Object {
         for (var p = previous; p != null; p = p.previous)
             if (same (p) && ++count == 3) return "Draw by repetition";
         return "";
+    }
+
+    // The pawn taken in passing stands beside the square the move ends on.
+    private int captured () {
+        if (previous == null) return 0;
+        int piece = previous.cells[last.end];
+        return piece == 0 && last.end == previous.ep && previous.cells[last.start].abs () == PAWN ? PAWN * turn : piece;
+    }
+
+    /// The pieces of one side taken so far, the most valuable first.
+    public int[] taken (int side) {
+        int[] counts = new int[KING];
+        for (var p = this; p.previous != null; p = p.previous)
+            if (p.captured () * side > 0) counts[p.captured ().abs ()]++;
+        int[] result = {};
+        for (int piece = QUEEN; piece >= PAWN; piece--)
+            for (int i = 0; i < counts[piece]; i++) result += piece * side;
+        return result;
+    }
+
+    /// The last move as players write it (Nf3, exd5, O-O, b8=Q+), with English piece letters.
+    public string san () {
+        if (written == null) written = write_move ();
+        return written;
+    }
+
+    /// Every move so far, as san () writes it.
+    public string[] score () {
+        var moves = new GenericArray<string> ();
+        for (var p = this; p.previous != null; p = p.previous) moves.insert (0, p.san ());
+        return moves.data;
+    }
+
+    private string write_move () {
+        if (previous == null) return "";
+        int a = last.start, b = last.end, piece = previous.cells[a].abs ();
+        var text = new StringBuilder ();
+        if (piece == KING && (b - a).abs () == 2) text.append (b > a ? "O-O" : "O-O-O");
+        else {
+            bool takes = captured () != 0;
+            if (piece == PAWN) {
+                if (takes) text.append (square (a).substring (0, 1));
+            } else {
+                text.append ("  NBRQK".substring (piece, 1));
+                // Another piece of the same kind could have gone there: say the file, else the rank, else both.
+                bool other = false, file = false, rank = false;
+                foreach (var m in previous.moves ()) {
+                    if (m.end != b || m.start == a || previous.cells[m.start] != previous.cells[a]) continue;
+                    other = true;
+                    if (m.start % 8 == a % 8) file = true;
+                    if (m.start / 8 == a / 8) rank = true;
+                }
+                if (other && (!file || rank)) text.append (square (a).substring (0, 1));
+                if (file) text.append (square (a).substring (1));
+            }
+            if (takes) text.append_c ('x');
+            text.append (square (b));
+            if (last.promotion != 0) text.append ("=" + "  NBRQ".substring (last.promotion, 1));
+        }
+        if (check (turn)) text.append_c (moves ().length == 0 ? '#' : '+');
+        return text.str;
     }
 
     private static int centre (int i) {
