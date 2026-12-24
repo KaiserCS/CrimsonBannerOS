@@ -21,6 +21,14 @@ public class Tab : Gtk.Box {
     public bool gone = false;
     /// What extensions have in this tab (extensions.vala).
     public Ext.Seat seat = new Ext.Seat ();
+    /// The site in the tab, when it's one that what's saved may go back to: encrypted, or on this very computer. Else "".
+    public string trusted_site () {
+        if (gone || reader || copy != null) return "";
+        string host, origin = Keys.origin_of (shown_uri, out host);
+        return Keys.may_ask (origin, host) && (encrypted || origin.has_prefix ("http:")) ? origin : "";
+    }
+    /// The addresses to fill in here (forms.vala).
+    public Forms.FormSeat forms { get; private set; }
     /// Saved passwords here (passwords.vala).
     public Passwords.PasswordSeat passwords { get; private set; }
     /// The address of the page that's really there. The view's own is already the next one's while that's on its way.
@@ -87,6 +95,7 @@ public class Tab : Gtk.Box {
         app.filters.follow (seat.ucm);
         app.keys.follow (this);
         passwords = app.passwords.follow (this);
+        forms = app.forms.follow (this);
         app.extensions.settle (seat, win.private_window);
         // (one a page opened would share the other tab's, and its extensions' messages would seem to come from there)
         if (related != null)
@@ -120,6 +129,7 @@ public class Tab : Gtk.Box {
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         page.append (notice);
         page.append (passwords.bar);
+        page.append (forms.bar);
         beside.append (over);
         page.append (beside);
         sheet = Crimson.deck_sheet (page, "under-bar");
@@ -163,7 +173,7 @@ public class Tab : Gtk.Box {
         view.add_controller (focus);
         var pressed = new Gtk.EventControllerKey ();
         pressed.propagation_phase = Gtk.PropagationPhase.CAPTURE;
-        pressed.key_pressed.connect ((k, c, m) => passwords.key (k));
+        pressed.key_pressed.connect ((k, c, m) => passwords.key (k) || forms.key (k));
         view.add_controller (pressed);
         view.load_failed.connect (load_failed);
         view.load_failed_with_tls_errors.connect ((failing, cert, flags) => {
@@ -334,6 +344,7 @@ public class Tab : Gtk.Box {
             app.extensions.went (this);
             app.keys.left (this);
             passwords.went ();
+            forms.went ();
             if (panel != null) panel.shut ();
             key_refusals = 0;
             if (entering_reader) entering_reader = false; else reader = false;

@@ -17,6 +17,7 @@ typedef struct {
 	gboolean cover_pictures;   /* the home page's covers made of what the pages say of themselves */
 	gboolean keep_bookmarks;   /* a bookmarked page goes in the Library too */
 	gboolean save_passwords;   /* offer to save one that was just used */
+	gboolean save_addresses;   /* the same for an address typed into a form */
 	gboolean fold_tabs, tabs_on_top;   /* the rack folded to the sites' pictures; the tabs in a row instead of the rack */
 	char *blocked_sites;       /* one host per line */
 	char **allow_sites;        /* where the blocker is off */
@@ -46,6 +47,8 @@ GPtrArray *online_store_bookmarks(OnlineStore *s);
 gboolean online_store_is_bookmarked(OnlineStore *s, const char *url);
 /* Adds the bookmark, or removes it when it's there; returns TRUE when it is bookmarked now. */
 gboolean online_store_toggle_bookmark(OnlineStore *s, const char *url, const char *title);
+/* Adds those of n that aren't there yet, in one write; returns how many. */
+guint online_store_add_bookmarks(OnlineStore *s, const char *const *urls, const char *const *titles, int n);
 
 /* The sites pinned to the home page, in the order they were pinned; the same three as for bookmarks. */
 GPtrArray *online_store_pins(OnlineStore *s);

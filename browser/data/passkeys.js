@@ -39,7 +39,7 @@
     getAuthenticatorData() { return buffer(this.#a.auth); }
     getPublicKey() { return buffer(this.#a.key); }
     getPublicKeyAlgorithm() { return this.#a.alg; }
-    getTransports() { return ['usb']; }
+    getTransports() { return [this.#a.here ? 'internal' : 'usb']; }
   }
   class AuthenticatorAssertionResponse extends AuthenticatorResponse {
     constructor(m, a) {
@@ -55,22 +55,23 @@
       only(m);
       this.#a = a;
       this.#results = results;
-      fixed(this, { id: a.id, type: 'public-key', rawId: buffer(a.id), authenticatorAttachment: 'cross-platform',
+      fixed(this, { id: a.id, type: 'public-key', rawId: buffer(a.id), authenticatorAttachment: a.here ? 'platform' : 'cross-platform',
         response: a.attestation ? new AuthenticatorAttestationResponse(made, a) : new AuthenticatorAssertionResponse(made, a) });
     }
     getClientExtensionResults() { return structuredClone(this.#results); }
     toJSON() {
       const a = this.#a, response = a.attestation
-        ? { clientDataJSON: a.client, authenticatorData: a.auth, transports: ['usb'], publicKey: a.key, publicKeyAlgorithm: a.alg, attestationObject: a.attestation }
+        ? { clientDataJSON: a.client, authenticatorData: a.auth, transports: this.response.getTransports(), publicKey: a.key, publicKeyAlgorithm: a.alg, attestationObject: a.attestation }
         : { clientDataJSON: a.client, authenticatorData: a.auth, signature: a.signature, ...(a.user ? { userHandle: a.user } : {}) };
-      return { id: a.id, rawId: a.id, type: 'public-key', authenticatorAttachment: 'cross-platform', response, clientExtensionResults: this.getClientExtensionResults() };
+      return { id: a.id, rawId: a.id, type: 'public-key', authenticatorAttachment: this.authenticatorAttachment, response, clientExtensionResults: this.getClientExtensionResults() };
     }
-    // no key is part of the computer itself, and the browser fills in no forms with one
-    static async isUserVerifyingPlatformAuthenticatorAvailable() { return false; }
+    // one can be kept on this computer, where there's a keyring and a way to tell who's there. The browser fills in no forms with one
+    static async isUserVerifyingPlatformAuthenticatorAvailable() { return (await ask({ op: 'here' })).here === true; }
     static async isConditionalMediationAvailable() { return false; }
     static async getClientCapabilities() {
-      return { conditionalCreate: false, conditionalGet: false, hybridTransport: false, passkeyPlatformAuthenticator: false,
-        userVerifyingPlatformAuthenticator: false, relatedOrigins: false, 'extension:credProps': true };
+      const here = await this.isUserVerifyingPlatformAuthenticatorAvailable();
+      return { conditionalCreate: false, conditionalGet: false, hybridTransport: false, passkeyPlatformAuthenticator: here,
+        userVerifyingPlatformAuthenticator: here, relatedOrigins: false, 'extension:credProps': true };
     }
     static parseCreationOptionsFromJSON(o) {
       return { ...o, challenge: buffer(o.challenge), user: { ...o.user, id: buffer(o.user.id) }, excludeCredentials: (o.excludeCredentials || []).map(c => ({ ...c, id: buffer(c.id) })) };
@@ -92,7 +93,7 @@
       user: given(o.user.id, 'user.id'), name: String(o.user.name ?? ''), display: String(o.user.displayName ?? ''),
       algs: params.length ? params.filter(p => p.type === 'public-key').map(p => Number(p.alg)) : [-7, -257],
       list: list(o.excludeCredentials, 'id'), verify: String(s.userVerification || 'preferred'),
-      keep: String(s.residentKey || (s.requireResidentKey ? 'required' : 'discouraged')), builtIn: s.authenticatorAttachment === 'platform' };
+      keep: String(s.residentKey || (s.requireResidentKey ? 'required' : 'discouraged')), where: String(s.authenticatorAttachment || '') };
   };
   const go = async (create, options) => {
     const signal = options.signal;

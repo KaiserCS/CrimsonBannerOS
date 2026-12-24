@@ -34,9 +34,12 @@ public class PasswordDesk : Object {
         if (w == null) {
             w = new PasswordWindow (app, over);
             manager = w;
+            w.close_request.connect (() => { manager = null; return false; });
         }
         w.present ();
     }
+    /// Some were saved by the import: the open window shows them too.
+    public void changed () { if (manager != null) manager.fill.begin (); }
     /// For the self-test.
     public PasswordWindow? open_manager { get { return manager; } }
 }
@@ -47,7 +50,8 @@ public class PasswordSeat : Object {
     public Bar bar { get; private set; }
     private unowned App app;
     private weak Tab tab;
-    private Choices? choices;
+    private PageList list;
+    private GenericArray<Login> known = new GenericArray<Login> ();       // those in the list
     private uint turn;                      // the last box that was asked about
     private string named = "";              // the name given on an earlier page of the same site
     private string named_at = "";
@@ -59,19 +63,15 @@ public class PasswordSeat : Object {
         this.app = app;
         this.tab = tab;
         bar = new Bar (this);
+        list = new PageList (tab, "Saved passwords");
+        list.chosen.connect ((i) => { if (i < known.length) fill.begin (known[i]); else manage (); });
         Signal.connect_object (tab.seat.ucm, "script-message-received::crimson_password", (Callback) got, this, 0);
         tab.seat.ucm.register_script_message_handler ("crimson_password", WORLD);
     }
 
     private static void got (WebKit.UserContentManager ucm, JSC.Value value, PasswordSeat self) { if (value.is_string ()) self.hear (value.to_string ()); }
 
-    /// The site in the tab, when it's one that may have passwords; else "".
-    private string site () {
-        var t = tab;
-        if (t == null || t.gone || t.reader || t.copy != null) return "";
-        string host, origin = Keys.origin_of (t.shown_uri, out host);
-        return Keys.may_ask (origin, host) && (t.encrypted || origin.has_prefix ("http:")) ? origin : "";
-    }
+    private string site () { return tab != null ? tab.trusted_site () : ""; }
 
     internal void hear (string message) {
         if (message.length > 64 * 1024) return;
@@ -87,8 +87,7 @@ public class PasswordSeat : Object {
         var user = o.get_string_member_with_default ("user", "").strip ();
         switch (o.get_string_member_with_default ("op", "")) {
         case "at":
-            var box = Graphene.Rect ().init ((float) number (o, "x"), (float) number (o, "y"), (float) number (o, "wide"), (float) number (o, "high"));
-            show_choices.begin (here, box);
+            show_choices.begin (here, PageList.box_in (o));
             break;
         case "away": put_away (false); break;
         case "named": named = user; named_at = here; break;
@@ -106,12 +105,6 @@ public class PasswordSeat : Object {
         }
     }
 
-    private static double number (Json.Object o, string name) {
-        var n = o.get_member (name);
-        var d = n != null && n.get_node_type () == Json.NodeType.VALUE ? n.get_double () : 0;
-        return d.is_finite () ? d.clamp (-10000, 10000) : 0;
-    }
-
     /// Another page is there.
     public void went () {
         put_away (true);
@@ -123,7 +116,7 @@ public class PasswordSeat : Object {
     public void shut () {
         turn++;
         sent = null;
-        if (choices != null) { choices.unparent (); choices = null; }
+        list.shut ();
     }
 
     // ── putting one in ──
@@ -134,14 +127,13 @@ public class PasswordSeat : Object {
         try { known = yield app.passwords.vault.find (site, false); } catch (Error e) { return; }      // no keyring
         var t = tab;
         if (mine != turn || t == null || t.gone || !t.in_front || known.length == 0 || this.site () != site) return;
-        if (choices == null) {
-            choices = new Choices (this);
-            choices.set_parent (t);
+        this.known = known;
+        string[] names = {}, lines = {};
+        foreach (var l in known) {
+            names += l.user != "" ? l.user : "No name";
+            lines += l.password == null ? "The keyring is locked" : "Password for " + l.host;
         }
-        Graphene.Point at;
-        double z = t.view.zoom_level;
-        if (!t.view.compute_point (t, Graphene.Point () { x = (float) (box.origin.x * z), y = (float) (box.origin.y * z) }, out at)) return;
-        choices.show_for (known, Gdk.Rectangle () { x = (int) at.x, y = (int) at.y, width = int.max (1, (int) (box.size.width * z)), height = int.max (1, (int) (box.size.height * z)) });
+        if (!list.show_for (box, null, "dialog-password-symbolic", names, lines, "Passwords…")) return;
         ((BrowserWindow) t.window).say (known.length == 1 ? "1 saved password. Press Down to choose it" : "%d saved passwords. Press Down to choose".printf (known.length));
         app.happened ("passwords-shown");
     }
@@ -149,22 +141,11 @@ public class PasswordSeat : Object {
     /// The page's box lost the keyboard: to the list itself, perhaps.
     private void put_away (bool now) {
         turn++;
-        if (choices == null || !choices.visible) return;
-        if (now) { choices.popdown (); return; }
-        uint mine = turn;
-        Timeout.add (120, () => {
-            if (mine == turn && choices != null && !choices.has_keyboard) choices.popdown ();
-            return Source.REMOVE;
-        });
+        list.put_away (now);
     }
 
     /// A key pressed in the page while the list is up. True when it was for the list.
-    public bool key (uint key) {
-        if (choices == null || !choices.visible || choices.has_keyboard) return false;
-        if (key == Gdk.Key.Down) { choices.enter (); return true; }
-        if (key == Gdk.Key.Escape) { choices.popdown (); return true; }
-        return false;
-    }
+    public bool key (uint key) { return list.key (key); }
 
     internal void back_to_page () { if (tab != null && !tab.gone) tab.view.grab_focus (); }
 
@@ -194,8 +175,14 @@ public class PasswordSeat : Object {
     }
 
     /// For the self-test: who's in the list, and choosing one.
-    public string listed { owned get { return choices != null && choices.visible ? choices.names () : ""; } }
-    public void choose (int i) { choices.choose (i); }
+    public string listed {
+        owned get {
+            var s = new StringBuilder ();
+            if (list.up) foreach (var l in known) s.append (l.user + "\n");
+            return s.str;
+        }
+    }
+    public void choose (int i) { list.choose (i); }
 
     internal void manage () { if (tab != null) app.passwords.show_all (tab.window); }
 
@@ -299,88 +286,6 @@ public class Bar : Gtk.Box {
     public void press (string label) { foreach (var b in new Gtk.Button[] { never, no, yes }) if (b.visible && b.label == label) b.clicked (); }
 }
 
-/// The names saved for a site, under the box they'd go in.
-private class Choices : Gtk.Popover {
-    private weak PasswordSeat seat;
-    private Gtk.ListBox list = new Gtk.ListBox ();
-    private GenericArray<Login> known = new GenericArray<Login> ();
-    public bool has_keyboard {
-        get {
-            var w = get_root () as Gtk.Window;
-            return w != null && w.focus_widget != null && (w.focus_widget == this || w.focus_widget.is_ancestor (this));
-        }
-    }
-
-    public Choices (PasswordSeat seat) {
-        this.seat = seat;
-        autohide = false;                   // typing goes on
-        has_arrow = false;
-        position = Gtk.PositionType.BOTTOM;
-        halign = Gtk.Align.START;
-        add_css_class ("finds");
-        update_property (Gtk.AccessibleProperty.LABEL, "Saved passwords", -1);
-        list.selection_mode = Gtk.SelectionMode.NONE;
-        list.row_activated.connect ((r) => {
-            int at = r.get_index ();
-            popdown ();
-            if (this.seat == null) return;
-            if (at < known.length) this.seat.fill.begin (known[at]); else this.seat.manage ();
-        });
-        var keys = new Gtk.EventControllerKey ();
-        keys.key_pressed.connect ((k, c, m) => {
-            if (k != Gdk.Key.Escape) return false;
-            popdown ();
-            if (this.seat != null) this.seat.back_to_page ();
-            return true;
-        });
-        list.add_controller (keys);
-        child = list;
-    }
-
-    public void show_for (GenericArray<Login> known, Gdk.Rectangle box) {
-        this.known = known;
-        Gtk.Widget? old;
-        while ((old = list.get_first_child ()) != null) list.remove (old);
-        foreach (var l in known) list.append (row ("dialog-password-symbolic", l.user != "" ? l.user : "No name", l.password == null ? "The keyring is locked" : "Password for " + l.host));
-        list.append (row ("emblem-system-symbolic", "Passwords…", null));
-        list.width_request = box.width.clamp (240, 420);
-        pointing_to = box;
-        popup ();
-    }
-
-    private static Gtk.ListBoxRow row (string icon, string name, string? line) {
-        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 1);
-        words.valign = Gtk.Align.CENTER;
-        var top = new Gtk.Label (name);
-        top.xalign = 0;
-        top.ellipsize = Pango.EllipsizeMode.END;
-        words.append (top);
-        if (line != null) {
-            var under = Crimson.muted (line);
-            under.xalign = 0;
-            under.wrap = false;
-            under.ellipsize = Pango.EllipsizeMode.END;
-            words.append (under);
-        }
-        var all = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        all.append (new Gtk.Image.from_icon_name (icon));
-        all.append (words);
-        var r = new Gtk.ListBoxRow ();
-        r.child = all;
-        r.update_property (Gtk.AccessibleProperty.LABEL, line != null ? name + ", " + line : name, -1);
-        return r;
-    }
-
-    public string names () {
-        var out = new StringBuilder ();
-        foreach (var l in known) out.append (l.user + "\n");
-        return out.str;
-    }
-    public void choose (int i) { list.row_activated (list.get_row_at_index (i)); }
-
-    public void enter () { list.get_row_at_index (0).grab_focus (); }
-}
-
 /// Every saved password, to look at, copy or remove, and the sites that aren't asked about.
 public class PasswordWindow : Gtk.Window {
     private unowned App app;
@@ -388,6 +293,7 @@ public class PasswordWindow : Gtk.Window {
     private Gtk.ListBox list = new Gtk.ListBox ();
     private Gtk.Box note = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private Gtk.Box quiet = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+    private Gtk.Box passkeys = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
     private bool closed;
 
     private class Row : Gtk.ListBoxRow {
@@ -445,6 +351,7 @@ public class PasswordWindow : Gtk.Window {
         var all = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
         all.append (note);
         all.append (list);
+        all.append (passkeys);
         all.append (quiet);
         var scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -476,7 +383,7 @@ public class PasswordWindow : Gtk.Window {
         return b;
     }
 
-    private async void fill () {
+    internal async void fill () {
         GenericArray<Login>? all = null;
         try { all = yield app.passwords.vault.find (null, true); }
         catch (Error e) { printerr ("online: the keyring: %s\n", e.message); }
@@ -500,7 +407,49 @@ public class PasswordWindow : Gtk.Window {
         } else if (!some)
             note.append (Crimson.empty_state ("dialog-password-symbolic", "No saved passwords", "When you sign in to a site, Crimson Online offers to save the password here."));
         show_quiet ();
+        yield show_passkeys ();
         app.happened ("passwords-listed");
+    }
+
+    /// Those kept on this computer (passkey-safe.vala).
+    private async void show_passkeys () {
+        GenericArray<Keys.Held> all;
+        try { all = yield app.keys.safe.find (null, false); } catch (Error e) { all = new GenericArray<Keys.Held> (); }
+        if (closed) return;
+        Gtk.Widget? old;
+        while ((old = passkeys.get_first_child ()) != null) passkeys.remove (old);
+        passkeys.visible = all.length > 0;
+        if (all.length == 0) return;
+        passkeys.append (Crimson.kicker ("Passkeys on this computer"));
+        foreach (var h in all) {
+            var one = h;
+            var words = new Gtk.Label ("%s on %s".printf (h.title, h.rp));
+            words.xalign = 0;
+            words.hexpand = true;
+            words.ellipsize = Pango.EllipsizeMode.END;
+            var drop = new Gtk.Button.from_icon_name ("user-trash-symbolic");
+            drop.add_css_class ("flat");
+            drop.tooltip_text = "Remove";
+            drop.update_property (Gtk.AccessibleProperty.LABEL, "Remove the passkey for " + words.label, -1);
+            drop.clicked.connect (() => remove_passkey.begin (one));
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+            row.margin_start = 12;
+            row.margin_end = 6;
+            row.append (words);
+            row.append (drop);
+            passkeys.append (row);
+        }
+    }
+
+    internal async void remove_passkey (Keys.Held h) {
+        if (!app.self_test && (yield Crimson.ask (this, "Remove the passkey for %s on %s?".printf (h.title, h.rp),
+            "It can't be brought back. Make sure that you can sign in there another way first.", { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
+        try { yield app.keys.safe.remove (h); }
+        catch (Error e) {
+            printerr ("online: the keyring: %s\n", e.message);
+            Crimson.tell.begin (this, "The passkey wasn't removed", "The keyring didn't open.");
+        }
+        yield show_passkeys ();
     }
 
     private void show_quiet () {

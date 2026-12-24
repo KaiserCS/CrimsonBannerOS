@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A passkey kept on this computer: making its pair of keys and signing with it (ES256: ECDSA on P-256 with SHA-256), through
+// OpenSSL, which libfido2 brings already. Where it's kept, and who may use it, is decided elsewhere (passkeys.vala).
+#pragma once
+#include <glib.h>
+
+/* A new one, as the bytes to keep secret (RFC 5915's ECPrivateKey). NULL when it can't be made. */
+GBytes *online_soft_key_new(void);
+/* Its public half, as SubjectPublicKeyInfo: 91 bytes, whose last 64 are the point's x and y. NULL when `key` isn't one. */
+GBytes *online_soft_key_public(GBytes *key);
+/* The signature of `data`, as the web has it (DER). NULL when `key` isn't one. */
+GBytes *online_soft_key_sign(GBytes *key, const guint8 *data, gsize len);

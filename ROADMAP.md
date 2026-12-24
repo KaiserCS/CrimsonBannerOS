@@ -293,6 +293,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   drawn again in a process apart. **Pictures on Covers** in the menu's settings turns it off and deletes them.*
   *23 Dec 2026: a [Library](browser/LIBRARY.md) keeps pages whole on the computer, finds them by any word from the address, and offers
   the copy when a site is gone (the owner's decision, first of the plan for what sets the browser apart). Bookmarked pages are kept too, which can be turned off.*
+  *24 Dec 2026: sign-ins last after the browser closes. Until then WebKit was never told where to keep cookies, and forgot them all
+  (`browser/test/run-selftest.sh`).*
   *23 Dec 2026: [downloads](browser/DOWNLOADS.md) can be paused, and go on after the network or the browser stops
   (`browser/test/run-selftest.sh`). With Orca, sign-in pages no longer crash, Tab leaves a page, and every page can be read
   (`browser/test/screen-reader.sh`). The crash is WebKitGTK's fault and is [worked round](ACCESSIBILITY.md#crimson-online-with-a-screen-reader):
@@ -304,10 +306,13 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   (`browser/test/page-text-test.vala`). Tried with Gemma 4 E2B in a cloud machine. Still to be tried on real hardware, on public sites and with speakers of the languages.*
   *23 Dec 2026: it saves [passwords](browser/PASSWORDS.md) in the desktop's keyring, at the owner's decision, and puts one in
   only when it's chosen (`browser/test/run-selftest.sh`, `browser/test/keyring.sh`). The keyring opens with the sign-in password. Still open:
-  an independent security review, trying it on an installed system, and bringing passwords in from another browser.*
+  an independent security review, and trying it on an installed system. Bookmarks and passwords come in from the files other browsers
+  export (`browser/test/import-test.vala`). It [fills in names and addresses](browser/ADDRESSES.md) too (`browser/test/form-test.vala`).*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). The owner tried
-  a YubiKey with Google on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review. Passkeys kept on the computer come after.*
+  a YubiKey with Google on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review.*
+  *23 Dec 2026: [passkeys can be kept on this computer](browser/SECURITY-KEYS.md#passkeys-on-this-computer) too, in the desktop's keyring (`browser/test/passkey-safe-test.vala`,
+  `browser/test/keyring.sh`). Still open: trying them on an installed system with real sites, and the same security review.*
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.

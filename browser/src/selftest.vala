@@ -242,6 +242,7 @@ private class SelfTest : Object {
         yield explaining (w);
         yield turning_back (w);
         yield passwords (w);
+        yield addresses (w);
         if (Keys.is_fake ()) yield keys (w); else print ("SKIP security keys: they need redstar-online-fake-key\n");
 
         expect ("pdf");
@@ -327,7 +328,7 @@ private class SelfTest : Object {
             var range = q.get_one ("Range");
             big_asked += "%s|%s|%s|%s\n".printf (path, range ?? "", q.get_one ("If-Range") ?? "", q.get_list ("Cookie") ?? "");
             var h = msg.get_response_headers ();
-            if (path == "/set") { h.append ("Set-Cookie", "ticket=yes; Path=/"); msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Ticket</title>".data); return; }
+            if (path == "/set") { h.append ("Set-Cookie", "ticket=yes; Path=/; Max-Age=3600"); msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Ticket</title>".data); return; }
             if (path == "/moved") { msg.set_redirect (302, "/cut"); return; }
             var file = big (big_version == "\"one\"" ? 'a' : 'b');
             if (range != null && q.get_one ("If-Range") == big_version) {
@@ -402,6 +403,19 @@ private class SelfTest : Object {
         desk.press ("resume");
         yield arrived ();
         check (big_asked == "/moved|bytes=1500000-|\"one\"|ticket=yes\n/cut|bytes=1500000-|\"one\"|ticket=yes\n", "Resume asks only for the rest, with the site's cookies (%s)".printf (big_asked));
+        // written down, or the person would be signed out of everything whenever the browser closes
+        var jar = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online", "cookies.sqlite");
+        bool there = false;
+        for (int i = 0; i < 20 && !there; i++) {
+            try {
+                uint8[] all;
+                FileUtils.get_data (jar, out all);
+                for (int k = 0; k + 6 <= all.length && !there; k++) there = Memory.cmp (&all[k], "ticket", 6) == 0;
+            } catch (Error e) { }
+            if (!there) yield pause (100);
+        }
+        Posix.Stat folder = {};
+        check (there && Posix.stat (Path.get_dirname (jar), out folder) == 0 && (folder.st_mode & 0077) == 0, "a lasting cookie is kept for next time, in a folder only the person can open");
         check (sum_of (u.path) == sum (big ('a')), "and the file is whole and right");
         check (parts () == 0 && !FileUtils.test (list, FileTest.EXISTS), "with nothing left over");
 
@@ -465,6 +479,7 @@ private class SelfTest : Object {
                 body = path == "/kept.css" ? "@import 'more.css' screen; .far { width: 10px; background: url(ok.png?ground) }" : ".far { height: 77px } p:not(:defined) { color: red }";
             } else if (path == "/keys") body = KEYS_PAGE;
             else if (path == "/login") body = LOGIN_PAGE;
+            else if (path == "/order") body = ORDER_PAGE;
             else if (path == "/name") body = "<!doctype html><title>Name</title><form action=/login2><input name=login_id autocomplete=username></form>";
             else if (path == "/login2") body = "<!doctype html><title>Password</title><form action=/in><input type=password name=p></form>";
             else if (path == "/visit") body = VISIT_PAGE;
@@ -1028,6 +1043,10 @@ private class SelfTest : Object {
         }
         </script>""";
 
+    private async string ask_page (Tab t, string promise) throws Error {
+        return (yield t.view.call_async_javascript_function ("return String(await " + promise + ")", -1, null, null, null)).to_string ();
+    }
+
     /// The prompt, once it says `words`.
     private async Keys.Prompt? prompted (string words) {
         for (int i = 0; i < 60; i++) {
@@ -1108,6 +1127,63 @@ private class SelfTest : Object {
         got = yield left_on (w.current, "said");
         check (got.has_prefix ("di|") && got.has_suffix ("|5|true"), "and signs in as that one (%s)".printf (got));
         Keys.Fake.pin (null);
+
+        // kept on this computer
+        var safe = (Keys.PretendSafe) app.keys.safe;
+        safe.there = true;
+        check ((yield ask_page (w.current, "PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()")) == "true", "with a keyring, a site hears that passkeys can be kept here");
+        yield start (w.current, "register('el', { authenticatorSelection: { residentKey: 'required', userVerification: 'required' } })");
+        p = yield prompted ("Where should it be kept");
+        check (p != null && safe.asked == 0, "the person says where a new one goes");
+        if (p != null) p.press_account (0);
+        got = yield left_on (w.current, "said");
+        check (got == "true|webauthn.create,make el,true,false|true|5|true|true|true|-7" && safe.asked == 1 && safe.all.length == 1 && safe.all[0].rp == "localhost", "one is made here, once it's certain who's there (%s)".printf (got));
+        yield start (w.current, "login(null, { userVerification: 'required' })");
+        p = yield prompted ("Which one");
+        if (p != null) p.press_account (0);
+        got = yield left_on (w.current, "said");
+        check (got == "el|webauthn.get,sign in,true,false|5|true", "it signs in, and the signature is right (%s)".printf (got));
+        yield start (w.current, "login('el', { userVerification: 'discouraged' }).then(s => s + known.el.authenticatorAttachment + known.el.response.getTransports())");
+        p = yield prompted ("Which one");
+        if (p != null) p.press_account (0);
+        got = yield left_on (w.current, "said");
+        check (got == "el|webauthn.get,sign in,true,false|1|trueplatforminternal" && safe.asked == 2, "a site that doesn't want the person checked isn't told that they were (%s)".printf (got));
+        safe.agrees = false;
+        yield start (w.current, "login('el')");
+        p = yield prompted ("Which one");
+        if (p != null) p.press_account (0);
+        p = yield prompted ("wasn't confirmed");
+        check (p != null && p.has_failed, "someone else can't use it");
+        if (p != null) p.press_cancel ();
+        check ((yield left_on (w.current, "said")) == "NotAllowedError", "and the site isn't told why");
+        safe.agrees = true;
+        yield start (w.current, "register('el', { excludeCredentials: allowed('el') })");
+        p = yield prompted ("Where should it be kept");
+        if (p != null) p.press_account (0);
+        p = yield prompted ("already has a passkey");
+        check (p != null && safe.all.length == 1, "one that's registered already isn't made again");
+        if (p != null) p.press_cancel ();
+        check ((yield left_on (w.current, "said")) == "InvalidStateError", "which the site then hears");
+        yield start (w.current, "login('bo')");
+        got = yield left_on (w.current, "said");
+        check (got.has_prefix ("bo|"), "a security key is asked straight away when none here would do (%s)".printf (got));
+        yield start (w.current, "login(null)");
+        p = yield prompted ("Which one");
+        if (p != null) p.press_account (1);
+        p = yield prompted ("Which account");
+        check (p != null, "or when it's chosen");
+        if (p != null) p.press_cancel ();
+        yield left_on (w.current, "said");
+        expect ("passwords-listed");
+        w.activate_action ("passwords", null);
+        yield arrived ();
+        yield app.passwords.open_manager.remove_passkey (safe.all[0]);
+        check (safe.all.length == 0, "the Passwords window removes one");
+        app.passwords.open_manager.close ();
+        w.present ();
+        safe.there = false;
+        yield start (w.current, "register('x', { authenticatorSelection: { authenticatorAttachment: 'platform' } })");
+        check ((yield left_on (w.current, "said")) == "NotAllowedError", "with no keyring, a site that wants one here is turned down");
 
         // sites that lie, or ask from where they may not
         int asked = Keys.Fake.asked ();
@@ -1316,9 +1392,162 @@ private class SelfTest : Object {
         yield arrived ();
         check ((yield vault.find (null, false)).length == 1, "and removes one");
         check (string.joinv (" ", app.store.refused ("passwords")) == "localhost", "with the sites that aren't asked about");
+        yield brings_in (w, vault, m);
         if (m != null) m.close ();
         app.store.set_permission ("localhost", "passwords", true);
         yield vault.remove (site, "ana");
+    }
+
+    /// The first form says what its boxes are for. The second only names them, and asks for things that no address has.
+    private const string ORDER_PAGE = """<!doctype html><html lang=en><title>Order</title><form id=told action=/in method=post>
+        <input name=a autocomplete="shipping name"><textarea name=b autocomplete="shipping street-address"></textarea><input name=c autocomplete="shipping address-level2">
+        <select name=d autocomplete="shipping address-level1"><option value="">Choose<option value=CA>California<option value=NY>New York</select>
+        <input name=e autocomplete="shipping postal-code"><input name=f autocomplete="billing name"><input name=g type=tel autocomplete="shipping tel" style="opacity:0">
+        <input name=h autocomplete="cc-number"></form>
+        <form id=named action=/in method=post><label>First name <input name=x1></label><label>Last name <input name=x2></label><input id=streetAddress><input name=address2 placeholder="Apt, suite">
+        <label for=x3>Town / City</label><input id=x3><select name=state><option>-</select><input name=zip_code maxlength=5><select name=country><option value=GBR>United Kingdom<option value=USA>United States of America</select>
+        <input name=phoneNumber><input name=email><input name=card_name><input name=coupon></form>
+        <form id=other><input name=city><input name=q placeholder=Search></form>
+        <script>const s = document.getElementById('named'); s.country.onchange = () => setTimeout(() => s.state.innerHTML = s.country.value === 'USA' ? '<option>-<option>Alabama<option>New York' : '<option>-', 200);</script>""";
+
+    private async string address_offered (Tab t, string box) {
+        yield ask (t, "document.activeElement.blur(), 0");
+        yield pause (200);
+        yield ask (t, box + ".focus(), 0");
+        for (int i = 0; i < 10 && t.forms.listed == ""; i++) yield pause (60);
+        return t.forms.listed;
+    }
+
+    private async void addresses (BrowserWindow w) throws Error {
+        string site = "http://localhost:%u".printf (server.get_uris ().data.get_port ()), number = "http://127.0.0.1:%u".printf (server.get_uris ().data.get_port ());
+        var t = w.current;
+        t.view.grab_focus ();
+        yield go (t, site + "/order");
+        check ((yield address_offered (t, "document.forms.told.a")) == "", "with no address saved, a form is left alone");
+        expect ("loaded");
+        yield ask (t, "(f => { f.a.value = 'Ana Ruiz'; f.b.value = '12 Long Street\\nFlat 3'; f.c.value = 'Albany'; f.d.value = 'NY'; f.e.value = '12207'; f.h.value = '4111'; f.requestSubmit(); })(document.forms.told), 0");
+        yield arrived ();
+        for (int i = 0; i < 25 && !t.forms.bar.visible; i++) yield pause (60);
+        check (t.forms.bar.shown_words == "Save the address of Ana Ruiz, 12 Long Street, Flat 3, for other forms?", "sending one brings an offer to save it (%s)".printf (t.forms.bar.shown_words));
+        t.forms.bar.press (true);
+        var book = app.forms.book;
+        check (book.all.length == 1 && book.all[0]["region"] == "New York" && book.all[0]["street"] == "12 Long Street\nFlat 3" && !t.forms.bar.visible, "saved, it's all there");
+
+        // changing it in the window
+        w.activate_action ("addresses", null);
+        yield pause (100);
+        var m = app.forms.open_window;
+        m.edit (book.all[0]);
+        m.type (7, "USA");
+        m.type (8, "+1 518 555 0100");
+        m.type (9, "ana@example.org");
+        m.keep ();
+        check (new Forms.AddressBook (book.file).all[0]["email"] == "ana@example.org", "the Addresses window changes it");
+        m.close ();
+        w.present ();
+
+        yield go (t, site + "/order");
+        t.view.grab_focus ();
+        check ((yield address_offered (t, "document.forms.told.c")) == "Fills in name, street, city, region, postal code|Ana Ruiz", "a form offers it, and says what goes in: not the hidden box (%s)".printf (t.forms.listed));
+        expect ("address-filled");
+        t.forms.choose (0);
+        yield arrived ();
+        var got = yield ask (t, "(f => [f.a, f.b, f.c, f.d, f.e, f.f, f.g, f.h].map(b => b.value.replace('\\n', '/')).join('|'))(document.forms.told)");
+        check (got == "Ana Ruiz|12 Long Street/Flat 3|Albany|NY|12207|||", "chosen, it goes in there only: not the billing part, nor the card (%s)".printf (got));
+
+        check ((yield address_offered (t, "document.forms.named.x2")).has_prefix ("Fills in name, street, city, region, postal code, country, phone, email|"), "a form that doesn't say what its boxes are for is understood (%s)".printf (t.forms.listed));
+        yield ask (t, "document.forms.named.x3.value = 'Troy', 0");
+        expect ("address-filled");
+        t.forms.choose (0);
+        yield arrived ();
+        got = yield ask (t, "[...document.forms.named.elements].map(b => b.value).join('|')");
+        check (got == "Ana|Ruiz|12 Long Street|Flat 3|Troy|New York|12207|USA|+1 518 555 0100|ana@example.org||", "with states that come after the country; what's typed already stays (%s)".printf (got));
+        check ((yield address_offered (t, "document.forms.other.city")) == "" && (yield address_offered (t, "document.forms.named.coupon")) == "", "a search by city isn't an address");
+        check ((yield ask (t, "typeof crimsonFillForm")) == "undefined", "the page can't reach what puts it there");
+
+        yield go (t, number + "/order");
+        check ((yield address_offered (t, "document.forms.told.a")) == "", "a site with no encryption is offered nothing");
+        yield go (t, site + "/order");
+        t.forms.hear ("{\"op\":\"at\",\"site\":\"https://example.org\",\"boxes\":[\"name\"]}");
+        t.forms.hear ("[]");
+        t.forms.hear ("{");
+        t.forms.hear ("{\"op\":\"at\",\"site\":\"%s\",\"boxes\":7}".printf (site));
+        check (t.forms.listed == "", "a message that makes no sense is left alone");
+        t.forms.hear ("{\"op\":\"sent\",\"site\":\"%s\",\"typed\":{\"name\":\"ANA RUIZ\",\"address-line1\":\"12 Long Street Flat 3\",\"postal-code\":\"1\"}}".printf (site));
+        check (!t.forms.bar.visible, "the same address isn't offered again");
+        var other = "{\"op\":\"sent\",\"site\":\"%s\",\"typed\":{\"name\":\"Bo\",\"address-line1\":\"1 Short Street\",\"postal-code\":\"1\"}}".printf (site);
+        t.forms.hear (other);
+        check (t.forms.bar.visible, "another is");
+        t.forms.bar.press (false);
+        t.forms.hear (other);
+        check (!t.forms.bar.visible, "though not twice");
+        app.activate_action ("save-addresses", null);
+        t.forms.hear (other.replace ("Bo", "Cy"));
+        check (!t.forms.bar.visible, "nor when it's turned off");
+        app.activate_action ("save-addresses", null);
+        book.remove (book.all[0]);
+    }
+
+    /// Other browsers' files.
+    private async void brings_in (BrowserWindow w, Passwords.Vault vault, Passwords.PasswordWindow? list) throws Error {
+        var dir = DirUtils.make_tmp ("import-XXXXXX");
+        var marks = File.new_for_path (Path.build_filename (dir, "bookmarks.html")), words = File.new_for_path (Path.build_filename (dir, "passwords.csv"));
+        var s = new StringBuilder ("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n");
+        int before = app.store.bookmarks ().length;
+        for (int i = 0; i < 1500; i++) s.append_printf ("<DT><A HREF=\"https://brought%d.example/\" ICON=\"data:image/png;base64,%s\">Brought &amp; %d</A>\n", i, string.nfill (1000, 'A'), i);
+        s.append ("<DT><A HREF=\"javascript:void(0)\">No</A>\n</DL>\n");
+        FileUtils.set_contents (marks.get_path (), s.str);
+        FileUtils.set_contents (words.get_path (), "url,username,password\nhttps://example.org/in,bo,\"new,\"\"one\"\nhttps://other.example/,cy,third\nandroid://x@y/,z,z\n");
+        yield vault.save ("https://other.example", "cy", "kept");
+
+        var g = new Import.ImportWindow (app, w);
+        g.present ();
+        expect ("import-read");
+        g.open.begin (marks);
+        yield arrived ();
+        check (g.shown.has_prefix ("1500 bookmarks to bring in\n") && g.shown.has_suffix (": 1.") && app.store.bookmarks ().length == before, "another browser's bookmarks are counted before they come in");
+        var began = get_monotonic_time ();
+        expect ("import-done");
+        g.bring_in.begin ();
+        yield arrived ();
+        print ("     (%d ms)\n", (int) ((get_monotonic_time () - began) / 1000));
+        var now = app.store.bookmarks ();
+        check (now.length == before + 1500 && now[before].title == "Brought & 0", "and come in after the ones that were there");
+        expect ("import-read");
+        g.open.begin (marks);
+        yield arrived ();
+        check (g.shown.has_prefix ("There are no new bookmarks"), "but not twice");
+
+        expect ("import-read");
+        g.open.begin (words);
+        yield arrived ();
+        check (g.shown.has_prefix ("1 password to bring in\n1 is here already"), "its passwords too");
+        expect ("import-done");
+        g.bring_in.begin ();
+        yield arrived ();
+        string got = "";
+        foreach (var l in yield vault.find (null, false)) got += "%s %s %s|".printf (l.site, l.user, l.password);
+        check ("https://example.org bo new,\"one|" in got && "https://other.example cy kept|" in got, "one that's here already stays as it is");
+        yield pause (100);
+        check (list == null || "example.org bo" in list.rows (), "the Passwords window shows them");
+        check ("without encryption" in g.shown && !("new," in g.shown), "and it says that the file is still readable");
+        expect ("import-dropped");
+        g.drop_file.begin ();
+        yield arrived ();
+        check (!words.query_exists () && marks.query_exists (), "which it can delete");
+        FileUtils.set_contents (words.get_path (), "a,b\n1,2\n");
+        expect ("import-read");
+        g.open.begin (words);
+        yield arrived ();
+        check (g.shown.has_prefix ("Nothing can come in"), "a file that's neither is refused");
+        g.close ();
+        words.delete ();
+        marks.delete ();
+        DirUtils.remove (dir);
+        yield vault.remove ("https://example.org", "bo");
+        yield vault.remove ("https://other.example", "cy");
+        for (int i = 0; i < 1500; i++) app.store.toggle_bookmark ("https://brought%d.example/".printf (i), null);
+        app.bookmarks_changed ();
     }
 
     private const string ARTICLE_PAGE = """<!doctype html><html lang=en><head><title>Bread — The Example</title><meta property=og:type content=article>

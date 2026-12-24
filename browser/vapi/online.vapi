@@ -20,6 +20,7 @@ namespace Online {
 		public bool cover_pictures;
 		public bool keep_bookmarks;
 		public bool save_passwords;
+		public bool save_addresses;
 		public bool fold_tabs;
 		public bool tabs_on_top;
 		public unowned string? blocked_sites;
@@ -44,6 +45,7 @@ namespace Online {
 		public GLib.GenericArray<unowned Link> bookmarks ();
 		public bool is_bookmarked (string url);
 		public bool toggle_bookmark (string url, string? title);
+		public uint add_bookmarks ([CCode (array_length = false)] string[] urls, string[] titles);
 		public GLib.GenericArray<unowned Link> pins ();
 		public bool is_pinned (string url);
 		public bool toggle_pin (string url, string? title);
@@ -87,6 +89,18 @@ namespace Online {
 		public delegate void Told (Step step, int number);
 		[CCode (cname = "online_key_is_fake", cheader_filename = "seckey.h")]
 		public bool is_fake ();
+
+		// a passkey kept on this computer
+		[CCode (lower_case_cprefix = "online_soft_key_", cheader_filename = "softkey.h")]
+		namespace Soft {
+			[CCode (cname = "online_soft_key_new")]
+			public GLib.Bytes? make ();
+			[CCode (cname = "online_soft_key_public")]
+			public GLib.Bytes? public_half (GLib.Bytes key);
+			public GLib.Bytes? sign (GLib.Bytes key, [CCode (array_length_type = "gsize")] uint8[] data);
+			[CCode (cname = "getentropy", cheader_filename = "unistd.h")]
+			public int random (void* to, size_t n);
+		}
 
 		// the tests' pretend key: only when is_fake ()
 		[CCode (lower_case_cprefix = "online_fake_key_", cheader_filename = "fake-key.h")]

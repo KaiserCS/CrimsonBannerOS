@@ -108,3 +108,5 @@ popover.extension-tray .cordon button.cordon-tool { padding: 9px 4px 7px; border
 /* saved passwords (passwords.vala) */
 window.passwords list { background: none; }
 window.passwords row { padding: 8px 6px 8px 12px; border-radius: 10px; }
+window.passwords textview.address-street { border-radius: 10px; border: 1px solid @border; background: alpha(black, 0.12); }
+window.passwords textview.address-street > text { background: none; }
