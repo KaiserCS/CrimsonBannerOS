@@ -406,7 +406,7 @@ jobs:
           rm /etc/crimson-ext4-recovery.uuid
           pacman -Qi crimson-banner crimson-banner-shell redstar-comp crimson-online | grep -E '^(Name|Version)'
           for f in /usr/bin/crimson-shell /usr/bin/redstaros-session /usr/bin/redstar-comp \
-                   /usr/bin/redstar-online /usr/share/backgrounds/crimson-banner/crimson-banner-4k.jpg \
+                   /usr/bin/redstar-online /usr/share/backgrounds/crimson-banner/cone-nebula-4k.jpg \
                    /usr/share/wayland-sessions/redstaros-wayland.desktop /etc/pam.d/crimson-banner \
                    /usr/share/applications/org.redstaros.Online.desktop; do
             test -e "$f" || { echo "missing: $f"; exit 1; }

@@ -43,9 +43,14 @@ void settings_tests () {
     yes (string.joinv (",", missing.pinned_apps) == "files,online,video" && !missing.clock_24h && missing.taskbar_labels
          && missing.theme == "Dark" && missing.accent == "#C8102E" && missing.desktop_count == 1,
          "no file: the defaults");
-    // the wallpaper until one is chosen: Crimson Banner's flag, from the installed collection (assets/wallpapers)
+    // the wallpaper until one is chosen: the Cone Nebula, from the installed collection (assets/wallpapers)
     yes (missing.wallpaper == Session.Paths.default_wallpaper () && FileUtils.test (missing.wallpaper, FileTest.EXISTS),
          "the default wallpaper");
+    var chosen = new Session.Settings (copy_to_tmp ("settings.json"));
+    chosen.set_string ("WallpaperPath", Path.build_filename (Session.Paths.wallpapers_dir (), "left-out-4k.jpg"));
+    yes (chosen.wallpaper == Session.Paths.default_wallpaper (), "one the collection no longer has: the default");
+    chosen.set_string ("WallpaperPath", "/media/usb/mine.jpg");
+    yes (chosen.wallpaper == "/media/usb/mine.jpg", "a picture of one's own, kept while its drive is away");
     var keep = Environment.get_variable ("CRIMSON_WALLPAPERS");
     Environment.set_variable ("CRIMSON_WALLPAPERS", "/nonexistent", true);
     yes (missing.wallpaper == null, "no collection installed: the plain red");

@@ -30,9 +30,9 @@ public string avatars_dir () {
     return d != null && d != "" ? d : Path.build_filename (DATADIR, "crimson-banner", "avatars");
 }
 
-/// The wallpaper until one is chosen: the Crimson Banner flag.
+/// The wallpaper until one is chosen: the Cone Nebula in crimson and graphite.
 public string default_wallpaper () {
-    return Path.build_filename (wallpapers_dir (), "crimson-banner-4k.jpg");
+    return Path.build_filename (wallpapers_dir (), "cone-nebula-4k.jpg");
 }
 
 }

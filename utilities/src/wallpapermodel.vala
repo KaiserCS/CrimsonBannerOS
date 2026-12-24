@@ -243,6 +243,25 @@ public string wall_credit (WallResult r, string file) {
     return "%s — “%s” by %s, %s, %s\n".printf (Path.get_basename (file), r.title, r.creator ?? "unknown", r.licence ?? "see source", r.page_url);
 }
 
+/// The credits kept in a folder's credits.txt (wall_credit's lines), by the picture's file name.
+public HashTable<string, string> wall_credits_in (string folder) {
+    var t = new HashTable<string, string> (str_hash, str_equal);
+    string text;
+    try { FileUtils.get_contents (Path.build_filename (folder, "credits.txt"), out text); } catch (Error e) { return t; }
+    if (!text.validate ()) return t;
+    foreach (var line in text.split ("\n")) {
+        int i = line.index_of (" — ");
+        if (i > 0) t.insert (line.substring (0, i), line.substring (i + " — ".length).strip ());
+    }
+    return t;
+}
+
+/// A credit without its web address, to show under the picture.
+public string wall_credit_short (string credit) {
+    int i = credit.last_index_of (", http");
+    return i > 0 ? credit.substring (0, i) : credit;
+}
+
 /// The recent searches with `query` first (once, in any case), twelve at most.
 public string[] wall_remember (string[] recent, string query) {
     var q = query.strip ();

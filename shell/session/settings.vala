@@ -142,10 +142,11 @@ public class Settings : Object {
     }
     public string theme { owned get { return get_string ("Theme", "Dark"); } }
     public string accent { owned get { return get_string ("Accent", "#C8102E"); } }
-    /// The chosen wallpaper, else Crimson Banner's default (when it's installed); null for the plain red.
+    /// The chosen wallpaper, else Crimson Banner's default (when it's installed); null for the plain red. One chosen from
+    /// the collection that a later version left out is the default again.
     public string? wallpaper { owned get {
         var p = get_optional ("WallpaperPath");
-        if (p != null && p != "") return p;
+        if (p != null && p != "" && (Path.get_dirname (p) != Paths.wallpapers_dir () || FileUtils.test (p, FileTest.EXISTS))) return p;
         var d = Paths.default_wallpaper ();
         return FileUtils.test (d, FileTest.EXISTS) ? d : null;
     } }

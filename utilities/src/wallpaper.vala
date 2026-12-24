@@ -179,6 +179,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             .wall-badge { color: #2B2112; border-radius: 2px; padding: 1px 7px; font-size: 10.5px; font-weight: bold; margin: 10px;
                 background-image: linear-gradient(to bottom, #EED58C, #C9A24A 55%, #A88234);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.55), 0 0 0 1px rgba(60, 40, 10, 0.55), 0 1px 2px rgba(0, 0, 0, 0.4); }
+            .wall-credit { margin: 7px 0 0 0; font-weight: normal; }
             .wall-saved { color: #FFFFFF; background-image: linear-gradient(to bottom, #3DA35A, #1D7A3A);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 40, 10, 0.6); }
             .wall-preview { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 22px; }
@@ -796,12 +797,31 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             local_grid.append (l);
             return;
         }
+        var credits = wall_credits_in (dir);
         foreach (var f in files) {
             var b = new Gtk.Button ();
             b.add_css_class ("wall-card");
-            b.tooltip_text = Path.get_basename (f);
+            var name = Path.get_basename (f);
+            var credit = credits[name];
+            b.tooltip_text = credit != null ? name + "\n" + credit : name;
+            b.update_property (Gtk.AccessibleProperty.LABEL, credit != null ? name + ", " + wall_credit_short (credit) : name, -1);
             var pic = new Gtk.Picture ();
-            b.child = frame (pic);
+            if (credit != null) {
+                // who made it, on a plaque under the print: their licences ask for it where the picture is shown
+                var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+                card.append (frame (pic));
+                var plaque = new Gtk.Label (wall_credit_short (credit));
+                plaque.add_css_class ("wall-badge");
+                plaque.add_css_class ("wall-credit");
+                plaque.wrap = true;
+                plaque.wrap_mode = Pango.WrapMode.WORD_CHAR;
+                plaque.max_width_chars = 30;
+                plaque.justify = Gtk.Justification.CENTER;
+                plaque.halign = Gtk.Align.CENTER;
+                card.append (plaque);
+                b.child = card;
+            } else b.child = frame (pic);
+            b.valign = Gtk.Align.START;
             b.halign = Gtk.Align.CENTER;
             b.set_data<string> ("file", f);
             var file = f;
