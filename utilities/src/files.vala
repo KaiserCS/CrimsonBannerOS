@@ -69,7 +69,7 @@ public void files_css () {
         .fm-pane columnview > header > button:hover { color: @fg; }
         columnview > listview > row { border-radius: 6px; }
         columnview > listview > row > cell { padding: 6px 10px; }
-        columnview > listview > row:selected, gridview > child:selected, listview.miller > row:selected {
+        columnview > listview > row:selected, columnview > listview > row.banded, gridview > child:selected, gridview > child.banded, listview.miller > row:selected {
             background-color: @accent_soft; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); color: @fg; }
         columnview > listview > row:selected .muted { color: @fg; }
         gridview > child { border-radius: 12px; padding: 10px 6px; }
@@ -176,7 +176,7 @@ public void files_css () {
             box-shadow: inset 1px 0 alpha(white, 0.24), inset -1px 0 alpha(black, 0.26); }
         window.files-window:not(.high-contrast) .fm-side progressbar.fill.full > trough > progress {
             background-color: mix(@warning, white, 0.24); }
-        window.files-window columnview > listview > row:selected, window.files-window listview.miller > row:selected {
+        window.files-window columnview > listview > row:selected, window.files-window columnview > listview > row.banded, window.files-window listview.miller > row:selected {
             background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
 
         /* in the grid, folders and files are raised cards (a folder's with a tab), pictures are prints */
@@ -194,7 +194,7 @@ public void files_css () {
             box-shadow: none; }
         window.files-window .tile-pic.folder image { margin-top: 10px; }
         window.files-window gridview > child { border-radius: 12px; }
-        window.files-window gridview > child:selected { background-color: alpha(@accent, 0.08); background-image: none;
+        window.files-window gridview > child:selected, window.files-window gridview > child.banded { background-color: alpha(@accent, 0.08); background-image: none;
             box-shadow: inset 0 0 0 2px alpha(@accent, 0.70); }
 
         /* the Shelf is a shelf: a recessed back wall in the theme's colours, and a ledge along its foot that the
@@ -438,6 +438,35 @@ public class Hub : Object {
 }
 
 // ── the views ──
+
+/// Marks the files a selection box is over while it's being drawn, as GTK selects them only when it's let go.
+/// `view` is the list or grid that holds the rows.
+private void show_band (Gtk.Widget view) {
+    uint ticking = 0;
+    var moves = new Gtk.EventControllerMotion ();
+    moves.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+    moves.motion.connect ((x, y) => {
+        if (ticking != 0 || (moves.get_current_event_state () & Gdk.ModifierType.BUTTON1_MASK) == 0) return;
+        int without = 0;
+        // every frame, as the box also grows while the view scrolls under a still pointer
+        ticking = view.add_tick_callback (() => {
+            Gtk.Widget? band = null;
+            for (var c = view.get_first_child (); c != null; c = c.get_next_sibling ()) if (c.get_type ().name () == "GtkGizmo") band = c;   // (GTK gives the box no name here)
+            Graphene.Rect box = {}, at = {};
+            bool drawn = band != null && band.compute_bounds (view, out box);
+            for (var c = view.get_first_child (); c != null; c = c.get_next_sibling ()) {
+                if (c == band) continue;
+                if (drawn && c.get_mapped () && c.compute_bounds (view, out at) && at.intersection (box, null)) c.add_css_class ("banded");
+                else c.remove_css_class ("banded");
+            }
+            without = band != null ? 0 : without + 1;
+            if (without < 3) return GLib.Source.CONTINUE;   // (the box comes a little after the first move)
+            ticking = 0;
+            return GLib.Source.REMOVE;
+        });
+    });
+    view.add_controller (moves);
+}
 
 /// One folder in the columns view.
 public class Miller : Object {
@@ -881,7 +910,12 @@ public class Pane : Object {
         if (mode == ViewMode.COLUMNS) rebuild_millers ();
         if (select == null && again) reselect (keep_selected);
         else select_paths (keep_selected);
-        if (mine) take_keys ();
+        // once the new rows are laid out, as there's nothing to give the keys to before
+        if (mine) Idle.add (() => {
+            var now = win.get_focus ();
+            if (now == null || !(now is Gtk.Editable || now.is_ancestor (stack))) take_keys ();
+            return GLib.Source.REMOVE;
+        }, Priority.LOW);
         if (location == hub.home + "/Downloads" || location == Environment.get_user_special_dir (UserDirectory.DOWNLOAD)) {
             hub.store.downloads_seen = new DateTime.now_utc ().to_unix ();
             hub.store.save ();
@@ -1175,6 +1209,7 @@ public class Pane : Object {
         list.append_column (col_size);
         list.append_column (col_mod);
         list.activate.connect ((pos) => open_at (pos));
+        show_band (list.get_last_child ());
     }
 
     /// A quiet cell; figures (sizes, times) in tabular digits, so a column of them lines up.
@@ -1253,7 +1288,7 @@ public class Pane : Object {
             var tags = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
             tags.halign = Gtk.Align.CENTER;
             b.append (tags);
-            // The picture is a drag handle; the label and tile margins remain selection surfaces.
+            // The picture drags the file; the name and margins start a selection box until the file is selected.
             wire (b, li, null, frame);
             li.child = b;
         });
@@ -1279,6 +1314,7 @@ public class Pane : Object {
         grid.min_columns = 2;
         grid.enable_rubberband = true;
         grid.activate.connect ((pos) => open_at (pos));
+        show_band (grid);
     }
 
     private void tile (Gtk.Box b, Entry e) {
@@ -1411,7 +1447,8 @@ public class Pane : Object {
         int way = hub.store.descending ? -1 : 1;
         listed.sort_with_data ((a, b) => { int r = folders_first (a, b); return r != 0 ? r : way * compare_entries (a, b, by); });
         m.fill (listed);
-        m.select_named (select);
+        // the last column's file may have been chosen since the folder was asked for
+        m.select_named (m.dir == location ? (picked != null && Path.get_dirname (picked.path) == m.dir ? picked.path : null) : select);
     }
 
     // ── opening, menus, dragging and dropping ──
@@ -1428,7 +1465,8 @@ public class Pane : Object {
         win.open_entries (all, this);
     }
 
-    /// The right button, dragging out and dropping in, on one file's row or tile.
+    /// The right button, dragging out and dropping in, on one file's row or tile. `drag_handle` drags the file at any
+    /// time; the rest of `w` does once it's selected, and starts a selection box until then.
     private void wire (Gtk.Widget w, Gtk.ListItem li, Miller? m = null, Gtk.Widget? drag_handle = null) {
         var click = new Gtk.GestureClick ();
         click.button = Gdk.BUTTON_SECONDARY;
@@ -1449,8 +1487,7 @@ public class Pane : Object {
         w.add_controller (click);
 
         if (drag_handle != null) {
-            // Separate the file drag from GTK's rubber-band gesture spatially.
-            // Capture on the handle only; the rest of the row stays with the native view.
+            // In the capture phase, to come before the view's own gesture for the selection box
             var drag = new Gtk.DragSource ();
             drag.propagation_phase = Gtk.PropagationPhase.CAPTURE;
             drag.actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE;
@@ -1463,7 +1500,11 @@ public class Pane : Object {
                 if (m != null) paths = { e.path };
                 else {
                     if (li.position == Gtk.INVALID_LIST_POSITION || li.position >= sorted.get_n_items ()) return null;
-                    if (!selection.is_selected (li.position)) selection.select_item (li.position, true);
+                    if (!selection.is_selected (li.position)) {
+                        Graphene.Rect handle;
+                        if (!drag_handle.compute_bounds (w, out handle) || !handle.contains_point ({ (float) x, (float) y })) return null;
+                        selection.select_item (li.position, true);
+                    }
                     paths = selected_paths ();
                 }
                 return paths.length > 0 ? files_content (paths, false) : null;
@@ -1472,7 +1513,7 @@ public class Pane : Object {
                 var e = li.item as Entry;
                 if (e != null) drag.set_icon (Gtk.IconTheme.get_for_display (w.get_display ()).lookup_icon (kind_icon (e.kind), null, 32, 1, Gtk.TextDirection.NONE, (Gtk.IconLookupFlags) 0), 0, 0);
             });
-            drag_handle.add_controller (drag);
+            w.add_controller (drag);
         }
 
         var drop = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY | Gdk.DragAction.MOVE);
