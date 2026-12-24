@@ -53,7 +53,7 @@ public class App : Gtk.Application {
         { "new-window", act_new_window }, { "new-private-window", act_new_private },
         { "clear-history", act_clear_history }, { "quit", act_quit },
         { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
-        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "save-passwords", null, null, "true", act_save_passwords }, { "save-addresses", null, null, "true", act_save_addresses }, { "fold-tabs", null, null, "false", act_fold }, { "tabs-on-top", null, null, "false", act_on_top },
+        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "save-passwords", null, null, "true", act_save_passwords }, { "save-addresses", null, null, "true", act_save_addresses }, { "fold-tabs", null, null, "false", act_fold }, { "peek-tabs", null, null, "false", act_peek }, { "tabs-on-top", null, null, "false", act_on_top },
         { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
         { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
     };
@@ -574,6 +574,7 @@ public class App : Gtk.Application {
         set_state ("save-passwords", s.save_passwords);
         set_state ("save-addresses", s.save_addresses);
         set_state ("fold-tabs", s.fold_tabs);
+        set_state ("peek-tabs", s.peek_tabs);
         set_state ("tabs-on-top", s.tabs_on_top);
         set_state ("save-history", s.save_history);
         set_state ("restore-session", s.restore_session);
@@ -601,6 +602,7 @@ public class App : Gtk.Application {
     private void act_save_passwords (SimpleAction a, Variant? on) { turn (a, "SavePasswords", on); }
     private void act_save_addresses (SimpleAction a, Variant? on) { turn (a, "SaveAddresses", on); }
     private void act_fold (SimpleAction a, Variant? on) { turn (a, "FoldTabs", on); foreach (var w in browsers) w.update (); }
+    private void act_peek (SimpleAction a, Variant? on) { turn (a, "PeekTabs", on); foreach (var w in browsers) w.update (); }
     private void act_on_top (SimpleAction a, Variant? on) { turn (a, "TabsOnTop", on); foreach (var w in browsers) w.update (); }
     private void act_save_history (SimpleAction a, Variant? on) { turn (a, "SaveHistory", on); }
     private void act_restore (SimpleAction a, Variant? on) { turn (a, "RestoreSession", on); }

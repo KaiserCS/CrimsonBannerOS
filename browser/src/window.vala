@@ -14,6 +14,10 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     public Gtk.Notebook tabs = new Gtk.Notebook ();
     public Gtk.Entry address { get { return tuner.address; } }
     public Rack rack = new Rack ();
+    public TabMenu tab_menu;
+    /// The rack's place beside the page. As wide as the rack, but for when that lies open over the page.
+    private Gtk.Box slot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private Gtk.SizeGroup as_wide = new Gtk.SizeGroup (Gtk.SizeGroupMode.HORIZONTAL);
     public Gtk.SearchEntry find_entry = new Gtk.SearchEntry ();
     public Gtk.Box bookmarks = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
     public Tab? current { get { return tabs.get_nth_page (tabs.get_current_page ()) as Tab; } }
@@ -106,9 +110,25 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         tabs.page_reordered.connect ((p, n) => { rack.follow (tabs); if (!this.private_window) this.app.session_changed (); });
         tabs.hexpand = true;
         var work = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        work.append (rack);
+        work.append (slot);
         work.append (tabs);
-        page.append (work);
+        var over = new Gtk.Overlay ();
+        over.child = work;
+        rack.halign = Gtk.Align.START;
+        over.add_overlay (rack);
+        as_wide.add_widget (slot);
+        as_wide.add_widget (rack);
+        page.append (over);
+        tab_menu = new TabMenu (this, page);
+        rack.busy = () => tab_menu.up;
+        rack.peeked.connect (lay_out);
+        var menu_key = new Gtk.EventControllerKey ();         // a tab across the top has the keyboard through the notebook
+        menu_key.key_pressed.connect ((key, code, mods) => {
+            if (current == null || !tabs.is_focus () || !TabMenu.asks (key, mods)) return false;
+            current.ask_menu (current.head, -1, -1);
+            return true;
+        });
+        tabs.add_controller (menu_key);
         child = page;
 
         notify["is-active"].connect (() => { if (is_active && !closing) this.app.activated (this); });
@@ -430,9 +450,16 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         new_tab.visible = top;
         bookmarks_bar.visible = !bare && top && marks;
         tabs.show_tabs = !bare && top && tabs.get_n_pages () > 1;
-        rack.visible = !bare && !top;
+        rack.visible = slot.visible = !bare && !top;
+        bool folded = narrow || s.fold_tabs;
+        rack.can_peek = folded && s.peek_tabs && rack.visible;
+        if (rack.peeking != (slot.width_request >= 0)) {
+            // the page stays where it is, under it
+            if (rack.peeking) { slot.width_request = slot.get_width (); as_wide.remove_widget (rack); }
+            else { slot.width_request = -1; as_wide.add_widget (rack); }
+        }
         // a new tab's page has the bookmarks on it already
-        rack.show_as (current, narrow || s.fold_tabs, !narrow, marks && current != null && current.address () != "");
+        rack.show_as (current, folded && !rack.peeking, !narrow, marks && current != null && current.address () != "");
         for (int i = 0; i < tabs.get_n_pages (); i++) {
             var t = (Tab) tabs.get_nth_page (i);
             Crimson.sheet_place (t.sheet, bare ? "bare" : top ? "under-bar" : "under-bar beside");
@@ -481,6 +508,18 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         if (i >= 0) tabs.remove_page (i);
     }
 
+    /// The same page again, beside it.
+    public void add_tab_after (Tab t) {
+        var n = add_tab (t.to_reopen (), true);
+        tabs.reorder_child (n, tabs.page_num (t) + 1);
+    }
+
+    /// Every tab from the place `first` on but `keep`, which comes forward if the one in front goes.
+    public void close_others (Tab keep, int first) {
+        if (tabs.page_num (current) >= first) bring (keep);
+        for (int i = tabs.get_n_pages () - 1; i >= first; i--) if (tabs.get_nth_page (i) != keep) tabs.remove_page (i);
+    }
+
     private void removed (Gtk.Widget page, uint n) {
         if (closing) return;
         var t = (Tab) page;
@@ -504,6 +543,8 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         extensions.shut ();
         finds.unparent ();
         dial_tabs.unparent ();
+        tab_menu.shut ();
+        rack.busy = null;
         for (int i = 0; i < tabs.get_n_pages (); i++) {
             var t = (Tab) tabs.get_nth_page (i);
             t.gone = true;
@@ -649,6 +690,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         prefs.append ("Offer to Save Passwords", "app.save-passwords");
         prefs.append ("Offer to Save Addresses", "app.save-addresses");
         prefs.append ("Fold the Tabs", "app.fold-tabs");
+        prefs.append ("Open Folded Tabs on Hover", "app.peek-tabs");
         prefs.append ("Tabs Across the Top", "app.tabs-on-top");
         prefs.append ("Show Bookmarks", "app.show-bookmarks-bar");
         prefs.append ("Remember History", "app.save-history");
@@ -759,19 +801,21 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             if (f != null && f.get_path () != null && !t.gone) t.save_pdf (f.get_path ());
         } catch (Error e) { }       // cancelled
     }
-    private void act_bookmark () {
-        if (current == null || current.address () == "") return;
-        if (app.store.toggle_bookmark (current.address (), current.view.title)) {
+    private void act_bookmark () { if (current != null) bookmark_tab (current); }
+    public void bookmark_tab (Tab t) {
+        if (t.address () == "") return;
+        if (app.store.toggle_bookmark (t.address (), t.view.title)) {
             say ("Bookmarked");
-            app.covers.look.begin (current);
-            if (app.store.settings ().keep_bookmarks) app.library.keep.begin (current, false);
+            app.covers.look.begin (t);
+            if (app.store.settings ().keep_bookmarks) app.library.keep.begin (t, false);
         } else say ("Bookmark removed");
         app.bookmarks_changed ();
     }
-    private void act_pin (SimpleAction a, Variant? on) {
-        if (current == null || current.address () == "") return;
-        if (app.store.toggle_pin (current.address (), current.view.title)) app.covers.look.begin (current);
-        app.covers.tidy (current.address ());
+    private void act_pin (SimpleAction a, Variant? on) { if (current != null) pin_tab (current); }
+    public void pin_tab (Tab t) {
+        if (t.address () == "") return;
+        if (app.store.toggle_pin (t.address (), t.view.title)) app.covers.look.begin (t);
+        app.covers.tidy (t.address ());
         app.pins_changed ();
     }
     private void act_store () { if (current != null) current.load (STORE_URL); else add_tab (STORE_URL, true); }

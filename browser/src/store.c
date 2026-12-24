@@ -128,6 +128,7 @@ static void read_settings(OnlineStore *s)
 	s->settings.save_passwords = boolean(set, "SavePasswords", TRUE);
 	s->settings.save_addresses = boolean(set, "SaveAddresses", TRUE);
 	s->settings.fold_tabs = boolean(set, "FoldTabs", FALSE);
+	s->settings.peek_tabs = boolean(set, "PeekTabs", FALSE);
 	s->settings.tabs_on_top = boolean(set, "TabsOnTop", FALSE);
 	s->settings.blocked_sites = g_strdup(str(set, "BlockedSites"));
 	GPtrArray *allow = g_ptr_array_new();

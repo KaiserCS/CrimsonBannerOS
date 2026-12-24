@@ -79,6 +79,11 @@ private class SelfTest : Object {
         return false;
     }
 
+    private static int place_of (Gtk.Widget w, Gtk.Widget within) {
+        Graphene.Rect r;
+        return w.compute_bounds (within, out r) ? (int) r.origin.y : -1;
+    }
+
     private void ready () { app.happened ("filters"); }
 
     public async void run () {
@@ -177,6 +182,59 @@ private class SelfTest : Object {
         check (w.rack.has_css_class ("folded") && saved ().contains ("\"FoldTabs\":true"), "F4 folds the rack in a wide window, and it's remembered");
         w.activate_action ("fold-tabs", null);
         check (!w.rack.has_css_class ("folded"), "and unfolds it");
+        // the folded rack open over the page, as when the pointer rests on it
+        w.rack.show_peek (true);
+        check (!w.rack.peeking, "an unfolded rack has nothing to open");
+        app.activate_action ("peek-tabs", null);
+        w.activate_action ("fold-tabs", null);
+        yield pause (300);
+        int wide = w.tabs.get_width (), key_at = place_of (w.current.key, w);
+        w.rack.show_peek (true);
+        yield pause (300);
+        check (w.rack.peeking && !w.rack.has_css_class ("folded") && w.tabs.get_width () == wide && w.rack.get_width () > 200, "folded, it opens over the page, which stays where it was");
+        check (place_of (w.current.key, w) == key_at, "and each tab stays at its height, under the pointer");
+        w.rack.show_peek (false);
+        yield pause (300);
+        check (w.rack.has_css_class ("folded") && w.tabs.get_width () == wide, "and folds again");
+        w.rack.show_peek (true);
+        w.activate_action ("fold-tabs", null);
+        app.activate_action ("peek-tabs", null);
+        yield pause (300);
+        check (!w.rack.peeking && !w.rack.has_css_class ("over") && w.tabs.get_width () < wide, "F4 keeps it open");
+
+        // a tab's own menu
+        var under = (Tab) w.tabs.get_nth_page (0);
+        const string MENU = "Reload,Duplicate,%s;Copy Address,%s,Pin to Home;Close,Close the Others,%s,Reopen the Last Closed;";
+        check (w.tab_menu.in_words (under) == MENU.printf ("Mute", "Remove Bookmark", "Close Those Below"), "a tab's menu is about that tab, not the one in front (%s)".printf (w.tab_menu.in_words (under)));
+        check ("(Close Those Below)" in w.tab_menu.in_words (w.current), "and what it can't do for the last one is off");
+        w.tab_menu.choose (under, "mute");
+        yield pause (100);
+        check (under.view.is_muted && !w.current.view.is_muted && w.tab_menu.in_words (under).has_prefix ("Reload,Duplicate,Unmute;"), "it can be muted, and says so");
+        w.tab_menu.choose (under, "mute");
+        yield pause (100);
+        expect ("loaded");
+        w.tab_menu.choose (under, "duplicate");
+        yield arrived ();
+        yield titled (w, "Page A");
+        check (w.rack.names () == "Page A|Page A|Page B" && w.tabs.get_current_page () == 1, "duplicated, it's the next one down (%s)".printf (w.rack.names ()));
+        w.tab_menu.choose (w.current, "close");
+        yield pause (100);
+        check (w.rack.names () == "Page A|Page B", "and closed");
+        w.tab_menu.choose (under, "after");
+        yield pause (100);
+        check (w.rack.names () == "Page A" && w.current == under, "those below it can be closed together");
+        expect ("loaded");
+        w.activate_action ("reopen-tab", null);
+        yield arrived ();
+        yield titled (w, "Page B");
+        w.tab_menu.open (under, under.key, 10, 10);
+        check (w.tab_menu.up, "it opens at the pointer");
+        yield pause (200);
+        under.ask_menu (under.key, -1, -1);
+        yield pause (200);
+        check (w.tab_menu.up, "and from the keyboard");
+        w.tab_menu.put_down ();
+
         app.activate_action ("tabs-on-top", null);
         check (!w.rack.visible && w.tabs.show_tabs, "the tabs can go across the top instead");
         app.activate_action ("tabs-on-top", null);

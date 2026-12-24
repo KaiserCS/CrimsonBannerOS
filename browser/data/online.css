@@ -51,6 +51,9 @@ window.online-window .under > .explain { border-left: none; border-top: 1px soli
 /* the rack (rack.vala) */
 window.online-window .rack { min-width: 224px; padding: 0 8px 10px 12px; }
 window.online-window .rack.folded { min-width: 44px; padding: 0 8px 10px 8px; }
+/* folded, and open over the page while the pointer is on it */
+window.online-window .rack.over { background-color: rgb(26, 26, 30); border-radius: 0 14px 14px 0; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset -1px 0 rgba(255, 255, 255, 0.10); }
+window.online-window.high-contrast .rack.over { background-color: black; border: 1px solid white; box-shadow: none; }
 window.online-window .rack button.online-tool { min-width: 30px; min-height: 30px; }
 window.online-window .rack .rack-title { font-size: smaller; font-weight: 600; padding: 4px 14px; }
 window.online-window .rack .rack-keys { padding: 3px; }

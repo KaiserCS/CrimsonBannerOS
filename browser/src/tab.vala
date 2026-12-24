@@ -82,6 +82,7 @@ public class Tab : Gtk.Box {
     private HashTable<string, WebKit.WebResource> parts = new HashTable<string, WebKit.WebResource> (str_hash, str_equal);
     private Gtk.Box notice = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
     private Gtk.Label notice_words = new Gtk.Label (null);
+    private Gtk.Image quiet = RackKey.quiet_picture ();
     private Gtk.Button notice_key = Crimson.pill ("");
     private string notice_to = "";
     private string? reader_of;
@@ -150,11 +151,14 @@ public class Tab : Gtk.Box {
         close.clicked.connect (shut);
         head.append (icon);
         head.append (title);
+        head.append (quiet);
         head.append (close);
         var middle = new Gtk.GestureClick ();
         middle.button = Gdk.BUTTON_MIDDLE;
         middle.released.connect ((n, x, y) => shut ());
         head.add_controller (middle);
+        menu_on (head);
+        view.notify["is-muted"].connect (() => { quiet.visible = view.is_muted; key.show_tab (); });
 
         view.notify["title"].connect (named);
         view.notify["uri"].connect (named);
@@ -222,6 +226,24 @@ public class Tab : Gtk.Box {
     public bool for_private { get { return win.private_window; } }
     public bool in_ordinary { get { return win.ordinary; } }
     public void shut () { win.close_tab (this); }
+    /// Its menu, by a right click, the Menu key or Shift+F10 on `w`. (Here, not in TabMenu: a handler given the tab would keep it.)
+    public void menu_on (Gtk.Widget w) {
+        var second = new Gtk.GestureClick ();
+        second.button = Gdk.BUTTON_SECONDARY;
+        second.pressed.connect ((g, n, x, y) => {
+            g.set_state (Gtk.EventSequenceState.CLAIMED);
+            ask_menu (g.get_widget (), x, y);
+        });
+        w.add_controller (second);
+        var keys = new Gtk.EventControllerKey ();
+        keys.key_pressed.connect ((c, key, code, mods) => {
+            if (!TabMenu.asks (key, mods)) return false;
+            ask_menu (c.get_widget (), -1, -1);
+            return true;
+        });
+        w.add_controller (keys);
+    }
+    public void ask_menu (Gtk.Widget from, double x, double y) { win.tab_menu.open (this, from, x, y); }
     public void come_forward () { win.bring (this); }
     /// `other` moves to where this one is. False when it's another window's.
     public bool take_place (Tab other) { return win.move_tab (other, this); }
