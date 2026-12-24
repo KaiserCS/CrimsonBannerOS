@@ -47,9 +47,15 @@ public class CordonPanel : Gtk.Box {
     private Gtk.Label why = Crimson.muted ("");
     private Gtk.Button more = new Gtk.Button.with_label ("Rules for Each Site…");
     private bool filling;
+    private bool has_rules;
     private string page = "";
     private string host = "";
     private uint timer;
+    /// All but the top and the line about loading again: the sites take its place.
+    private Gtk.Box front = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
+    private Gtk.Button reached = new Gtk.Button ();
+    private Gtk.Label reached_words = new Gtk.Label ("Sites This Page Reaches");
+    public CordonSites sites { get; private set; }
 
     public CordonPanel (App app, Extension x, Tab tab) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 14);
@@ -80,9 +86,24 @@ public class CordonPanel : Gtk.Box {
         var lcd = Crimson.lcd ({ "Blocked", "Of all", "Sites reached" }, { "0", "0%", "0/0" });
         lcd.halign = Gtk.Align.FILL;
         for (var c = lcd.get_first_child (); c != null; c = c.get_next_sibling ()) { c.hexpand = true; figures += (Gtk.Label) c.get_last_child (); }
-        append (lcd);
+        front.append (lcd);
         total.add_css_class ("caption");
-        append (total);
+        front.append (total);
+
+        var go = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        reached_words.hexpand = true;
+        reached_words.xalign = 0;
+        go.append (reached_words);
+        go.append (new Gtk.Image.from_icon_name ("go-next-symbolic"));
+        reached.child = go;
+        reached.add_css_class ("cordon-more");
+        reached.update_property (Gtk.AccessibleProperty.LABEL, "Sites This Page Reaches", -1);
+        reached.clicked.connect (() => show_sites (true));
+        front.append (reached);
+        sites = new CordonSites (app, x, tab);
+        sites.visible = false;
+        sites.left.connect (() => { show_sites (false); reached.grab_focus (); });
+        sites.changed.connect (() => look.begin ());
 
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         row.homogeneous = true;
@@ -90,7 +111,7 @@ public class CordonPanel : Gtk.Box {
         row.append (tool ("color-select-symbolic", "Always Hide", "Choose something to hide on this site from now on", () => pick.begin (false)));
         row.append (tool ("view-list-symbolic", "Log", "See what this page asks for, and what happens to it", () => open_page ("logger-ui.html#_+%d".printf (this.tab != null ? this.tab.seat.number : 0))));
         row.append (tool ("preferences-system-symbolic", "Settings", "Cordon's lists, rules and settings", () => open_page (x.manifest.options)));
-        append (row);
+        front.append (row);
 
         here.append (Crimson.kicker ("On this site"));
         for (int i = 0; i < KINDS.length[0]; i++) {
@@ -109,7 +130,9 @@ public class CordonPanel : Gtk.Box {
             line.append (s);
             here.append (line);
         }
-        append (here);
+        front.append (here);
+        append (front);
+        append (sites);
 
         why.hexpand = true;
         why.max_width_chars = 24;
@@ -132,7 +155,7 @@ public class CordonPanel : Gtk.Box {
     }
 
     /// In a popover GTK's switches take Enter and not Space.
-    private static void by_space (Gtk.Switch s) {
+    internal static void by_space (Gtk.Switch s) {
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((key, code, mods) => {
             if (key != Gdk.Key.space && key != Gdk.Key.KP_Space) return false;
@@ -158,6 +181,15 @@ public class CordonPanel : Gtk.Box {
         b.clicked.connect (() => act ());
         tools += b;
         return b;
+    }
+
+    public void show_sites (bool on) {
+        front.visible = !on;
+        more.visible = !on && has_rules;
+        sites.visible = on;
+        if (!on) return;
+        sites.look.begin ();
+        sites.start ();
     }
 
     /// Where the keyboard starts.
@@ -216,7 +248,10 @@ public class CordonPanel : Gtk.Box {
         total.label = "%'lld blocked since it was added".printf (o.get_int_member ("ever"));
         var had = o.get_array_member ("on");
         for (int i = 0; i < kinds.length; i++) kinds[i].active = had.get_boolean_element (i) == (KINDS[i, 2] != "");
-        more.visible = o.get_boolean_member ("rules");
+        has_rules = o.get_boolean_member ("rules");
+        more.visible = has_rules && front.visible;
+        reached.sensitive = web;
+        if (sites.visible) sites.look.begin ();
         bool late = o.get_boolean_member ("late"), changed = tab != null && tab.seat.stale;
         again.visible = web && (changed || late);
         why.label = changed ? "The page follows once it's loaded again." : "Some of this page loaded before Cordon was ready.";

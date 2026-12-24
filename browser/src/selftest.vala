@@ -971,6 +971,20 @@ private class SelfTest : Object {
             panel.switch_at (-1).active = false;
             yield pause (400);
             check (panel.in_words ().has_prefix ("127.0.0.1|off|Off on this site"), "so does turning it off for the site");
+            panel.switch_at (-1).active = true;
+            yield pause (400);
+            expect ("cordon sites");
+            panel.show_sites (true);
+            yield arrived ();
+            const string BOTH = "a.org (%s) %s|b.org (Not on the lists)|";
+            check (panel.sites.in_words () == BOTH.printf ("Not on the lists", "off"), "it names the sites the page reached, and those it was kept from (%s)".printf (panel.sites.in_words ()));
+            panel.sites.press ("a.org");
+            yield pause (500);
+            check (panel.sites.in_words () == BOTH.printf ("Not on the lists. You stopped it here", "on") && panel.in_words ().has_suffix ("|reload"), "one can be stopped (%s)".printf (panel.sites.in_words ()));
+            check ((yield x.background.evaluate_javascript ("told.filters", -1, null, null)).to_string () == "! mine\n||a.org^$important,domain=127.0.0.1", "by a filter of the person's own, for that site on this one");
+            panel.sites.press ("a.org");
+            yield pause (500);
+            check ((yield x.background.evaluate_javascript ("told.filters", -1, null, null)).to_string () == "! mine" && panel.sites.in_words () == BOTH.printf ("Not on the lists", "off"), "and let through again, with their other filters left alone");
         }
         panel = null;
         w.extensions.button.popdown ();
