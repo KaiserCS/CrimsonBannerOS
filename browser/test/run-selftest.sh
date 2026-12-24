@@ -27,9 +27,9 @@ status=0
 RUN="env REDSTAR_ONLINE_EXTENSIONS='$HERE/extensions' REDSTAR_ONLINE_MODULES='$(cd "$(dirname "$ONLINE")" && pwd)' $ONLINE --self-test"
 # REDSTAR_SELFTEST_SHOT=FILE: the window drawn to FILE
 [ -n "${REDSTAR_SELFTEST_SHOT:-}" ] && RUN="env REDSTAR_SELFTEST_SHOT='$REDSTAR_SELFTEST_SHOT' $RUN"
-# REDSTAR_SELFTEST_GDB=1: under gdb, with a backtrace if it crashes
+# REDSTAR_SELFTEST_GDB=1: under gdb, with a backtrace if it crashes. (WebKit's garbage collector pauses threads with SIGUSR1.)
 if [ "${REDSTAR_SELFTEST_GDB:-}" = 1 ] && command -v gdb >/dev/null 2>&1; then
-	RUN="gdb -q -batch -ex 'set debuginfod enabled off' -ex 'set pagination off' -ex 'handle SIGPIPE nostop noprint' -ex run -ex 'bt 30' -ex 'info registers rip' -ex 'x/6i $pc-12' --args $RUN"
+	RUN="gdb -q -batch -ex 'set debuginfod enabled off' -ex 'set pagination off' -ex 'handle SIGPIPE SIGUSR1 nostop noprint' -ex run -ex 'bt 30' -ex 'info registers rip' -ex 'x/6i $pc-12' --args $RUN"
 fi
 command -v dbus-run-session >/dev/null 2>&1 && RUN="dbus-run-session -- $RUN"
 RUN="$RUN; echo \"redstar-online exited with \$?\" >&2"
