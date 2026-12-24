@@ -1869,8 +1869,11 @@ esac
         var now = App.time_now ();
         var a = uri ("a.html"), b = uri ("b.html"), gone = uri ("ok.png") + "?gone";
         app.dial.clear ();
-        app.dial.note (now - 30 * 3600, { a }, { "Page A" });
-        app.dial.note (now - 29 * 3600, { a, gone }, { "Page A", "Gone" });
+        var today = new DateTime.from_unix_local (now);
+        // about noon: a number of hours ago can be either side of a midnight
+        var noon = new DateTime.local (today.get_year (), today.get_month (), today.get_day_of_month (), 12, 0, 0).add_days (-1).to_unix ();
+        app.dial.note (noon, { a }, { "Page A" });
+        app.dial.note (noon + 3600, { a, gone }, { "Page A", "Gone" });
         app.dial.note (now - 60, { gone, b }, { "Gone", "Page B" });
         w.activate_action ("dial", null);
         yield pause (100);
