@@ -23,7 +23,8 @@ study circles joins the catalogue.
 - **Glass.** Every app's window is a pane of glass in a tint and opacity you choose, as are Start, the taskbar, the sidebar
   and notifications. Title bars can be glass or brushed metal. High contrast stays solid.
 - **Theme packs.** Save your accent, glass and title bars in one `.crimson-theme` file, share it, or start from one of four.
-- **Wallpapers.** The Cone Nebula leads a new collection, with credits shown in Wallpapers. Seven of them follow your accent.
+- **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
+  credit. Seven of them follow your accent.
 - **Desktop icons.** Select by dragging a box, move files by drag and drop, see pictures as thumbnails, and keep the Trash and
   your home folder on the desktop.
 - **Start.** Tiles have live previews and groups that fold, and search finds single settings. Education and Economics are

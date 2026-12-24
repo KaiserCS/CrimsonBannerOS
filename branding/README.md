@@ -28,7 +28,7 @@ someone else's artwork, except the woodcut in News's masthead, which its maker g
 | `src/app-quizzes.svg` | Quizzes (`apps/quizzes`): a question card, the chosen answer crimson |
 | `src/app-whiteboard.svg` | Whiteboard (`apps/whiteboard`): a board on its stand with a crimson arrow |
 | `src/avatars/*.svg` | **Account pictures** to choose from in Settings → Account: each emblem on a disc of its own colour (`assets/avatars/`, installed to `/usr/share/crimson-banner/avatars` beside the default `avatar.png`) |
-| `src/wallpaper-banner.svg` | **Banner**, a wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`), and, blurred and dimmed, the login screen's backdrop |
+| `src/wallpaper-banner.svg` | **Banner**, a wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`) |
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |
 | `src/wallpaper-deck.svg` | **Deck**: plain graphite with one red line of light, like Music's panel |
 | `src/wallpaper-daylight.svg` | **Daylight**: the banner in a pale room, for the light theme |
@@ -39,7 +39,7 @@ python3 branding/render.py    # needs rsvg-convert (librsvg), Pillow and NumPy
 ```
 
 It writes the 4K wallpapers to `assets/wallpapers/` (installed to `/usr/share/backgrounds/crimson-banner`), the login
-backdrop, the app pictures, a new account's picture, the BIOS boot menu's
+backdrop (the default wallpaper, the Cone Nebula, blurred and dimmed), the app pictures, a new account's picture, the BIOS boot menu's
 splash and the installer's logo and welcome picture. The results are committed, so a build doesn't need these
 tools: run it again only after changing a source.
 

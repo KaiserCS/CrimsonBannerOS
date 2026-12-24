@@ -22,7 +22,7 @@ Fixes continue. The new features listed further down wait until after it.
 - [ ] **AMD desktop.** Repeat the [hardware checklist](HARDWARE.md), and try passkeys, rooms, the VPN page,
   switching people, and installing and removing a program in Software.
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
-  This and an older Intel laptop can follow the release if its notes say what is untested.
+  This and an older Intel laptop can follow the release.
 - [ ] **Release notes.** Bring the [27.1.0 changelog](CHANGELOG.md) up to date with any later fix before tagging.
 - [ ] **Dependencies.** Review the entries the [register](PRINCIPLES.md#dependency-register) still marks as proposed.
 - [ ] **Optional apps.** Publish them again with the release. All 12 have changed since 23 Dec 2026.
